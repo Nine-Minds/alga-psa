@@ -16,7 +16,7 @@ FEATURE_FLAG_TENANTS__<KEY>=<tenant-uuid>[,<tenant-uuid>...]
 ```
 
 `<KEY>` is the flag key upper-cased with each run of non-alphanumeric characters
-replaced by `_` (`release-v2-0-feature` becomes `RELEASE_V2_0_FEATURE`).
+replaced by `_` (`contract-simulator` becomes `CONTRACT_SIMULATOR`).
 
 - Unset: not targeted; PostHog (or the existing evaluator) decides.
 - Set and valid: authoritative for that flag only. On for the listed tenants, off
@@ -31,29 +31,22 @@ capability probe and the browser bootstrap) and by the `FeatureFlags` runtime
 separate from the in-process `FeatureFlags.setOverride`, which is untenanted,
 set from code and cannot be configured by an operator.
 
-#### Co-managed review: only `release-v2-0-feature` is needed
+#### Co-managed review: no flag is needed
 
-Co-managed is gated by `release-v2-0-feature` AND a durable entitlement. To run
-the production review:
+Co-managed shipped with 2.0 and reads no release flag. It admits on a durable
+entitlement row and serves on durable participation, so the production review
+needs no environment configuration:
 
-1. Set `FEATURE_FLAG_TENANTS__RELEASE_V2_0_FEATURE=<oz-uuid>,<emerald-uuid>` on
-   the server, using the fixture uuidv5 tenant IDs (never names: the wired
-   database has two tenants named "Oz"). Leave Kansas out.
-2. Restart the server only after the Temporal worker reports the deployed SHA.
-3. Keep `FORCE_CAPABILITIES` unset (`co-managed:on` bypasses eligibility).
+1. Keep `FORCE_CAPABILITIES` unset (`co-managed:on` bypasses eligibility).
+2. Seed the review fixtures (`scripts/dev/co-managed-fixtures`).
 
-Oz (flag on plus the fixture `admin_grant` entitlement) is admitted and served.
-Emerald (flag on, no entitlement) sees no co-managed UI. Kansas (flag off) is
-closed. Existing participants remain served independently of the flag. Workers
-use participation and never evaluate targeting.
+Oz (the fixture `admin_grant` entitlement) is admitted and served. Emerald and
+Kansas (no entitlement, no relationship) see no co-managed UI. Existing
+participants stay served whatever PostHog does; workers use participation and
+never evaluate a flag.
 
 Kill switch: `FORCE_CAPABILITIES=co-managed:off` closes admission and service for
-every tenant, listed or not, and overrides targeting and participation. To stop
-new admission only, set the variable to an empty value and restart; to return to
-PostHog, remove it and restart.
-
-This does not prove PostHog targeting is configured; that remains an accepted
-limitation.
+every tenant and overrides entitlement and participation.
 
 ### 1. `billing-enabled`
 Controls access to billing-related features across the application.
@@ -255,40 +248,115 @@ Controls discovery of the Contract Simulator while it is being rolled out.
 - Simulator routes, APIs, server actions, and all other entry points remain unchanged. This
   flag controls only the Contract Details tab and is not an authorization boundary.
 
-### 14. `release-v2-0-feature`
-Gates the project Timeline (Gantt) view while the 2.0 release is prepared. It has two
-consumers: the Timeline view (below) and the `co-managed` capability gate (see
-[Capabilities](#capabilities)), which admits a tenant only when this flag is on **and** the
-tenant is eligible.
+### 14. `asset-checkout`
+Controls the asset checkout and check-in UI rollout across MSP and client-portal asset surfaces.
+
+**Affected Areas:**
+- **MSP Portal (Asset Detail `/msp/assets/[asset_id]`):**
+  - Identity tile **Owner**, **Held by**, and **Physical location** rows (replacing `AssetAssigneeRow` and the legacy `Location` row):
+    - **Owner** (`asset-bento-owner`): owning client link/drawer trigger, or MSP owner indicator for MSP-owned assets
+    - **Held by** (`AssetHolderRow`): holder chip, expected check-in date, overdue badge, acceptance badge, and Check out / Check in dialogs
+    - **Physical location** (`asset-bento-physical-location`): derived from an open MSP custody episode (stock location + bin, or With vendor) with an In custody indicator, falling back to the asset's location when not in custody
+  - Checkouts history panel (`AssetCheckoutsPanel`) displaying the asset's checkout ledger
+  - Requested checkouts (S25): a **Requested** badge on the Held by row and in the Checkouts panel, with **Approve** / **Reject** (Reject asks for a note) for an approver, and a "Requested, awaiting approval" state for the requester; a rejected request shows a **Rejected** badge with the approver and the reason in the Checkouts panel
+  - Strict custody (S25, only when the tenant's `strict_custody` setting is on): **Request check-in** for the user holding a checkout, and "Check-in requested by X" with a **Check in** button for an approver
+  - **Internal** holder group (S25) in the Check out dialog and the asset form / quick-add Held by field for MSP-owned assets: one picker for MSP users and contacts of the tenant's own company
+  - **Email the holder** checkbox in the Check out and Check in dialogs (holder receipt emails; see Behavior)
+  - **Requires acceptance** switch in the Check out dialog (contact and user holders only; defaults from the tenant's `default_requires_acceptance`), and **Resend** / **Mark accepted** (a small dialog with a required note) on the Held by row while acceptance is pending or declined (S31)
+- **MSP Portal (Settings → Assets `/msp/settings/assets`):**
+  - Checkout settings section (`AssetCheckoutSettings`) for configuring default checkout period, reminder lead time, acceptance default, holder email switches, effective-holder notification, and the versioned acceptance agreement
+- **Holder field and chip surfaces (S37):**
+  - Full asset form (`AssetForm`) and quick-add (`QuickAddAsset`): the "Assigned to" contact picker becomes a "Held by" field (`AssetHolderField` / `HolderPicker`) covering contact, user, location, asset and client holders
+  - Asset drawer (`AssetDetailDrawerClient`): the "Assigned to" row becomes a "Held by" row rendering `CheckoutHolderChip`
+  - Client Assets tab (`MspClientAssets`): the "Assigned to" column becomes "Held by" and renders `CheckoutHolderChip` (names resolved by `listAssets`)
+  - Contact page Equipment section (`ContactAssetsSection` → `HolderEquipmentSection`): held-asset rows show `CheckoutHolderChip` for the direct holder (the contact itself, or the held-via asset)
+- **Requesting equipment through service requests (S41):**
+  - **Requestable** toggle in the asset form (`AssetForm`, client-owned assets only) and in the product inventory settings (`QuickAddProduct`, for products with an Accessory or Consumable role)
+  - **Equipment** field type in the service-request form builder palette (`FormBuilder`)
+  - **Check out to requester** option in the answer-mapping destination picker (`AnswerMappingSection`)
+  - Portal and MSP "submit on behalf" forms, and the submit paths behind them, for a form that already holds an Equipment field
+
+**Behavior:**
+- When disabled (default, and while loading): The asset detail page renders the existing `AssetAssigneeRow` (Assign UI) and legacy `Location` row unchanged, and omits the `Owner`, `Physical location`, and Checkouts panel surfaces; `/msp/settings/assets` omits the Checkout settings section.
+- When enabled: The asset detail page renders the three distinct Identity tile rows (`Owner`, `Held by` via `AssetHolderRow` supporting Contact, User, Location, and Asset holders with Check out / Check in dialogs, and `Physical location`) plus the `AssetCheckoutsPanel` ledger view; `/msp/settings/assets` shows the Checkout settings section.
+- Holder receipt emails (Check out / Check in dialogs): the **Email the holder** checkbox is reachable only through `AssetHolderRow`, so with the flag off no dialog opens, no caller passes `notifyHolder`, and no receipt is sent. With the flag on it shows only when the matching tenant setting (`email_holders_on_checkout` / `email_holders_on_checkin`) is on and the holder is a contact or user, or an asset holder when `notify_effective_holder` is on (the receipt then goes to the asset chain's effective contact). Location holders have no effective contact, so they never get the checkbox or a receipt. It defaults on for contact holders and off otherwise. The dialog sends `notifyHolder`, which the `assetEmailSubscriber` honours only for `ASSET_CHECKED_OUT` / `ASSET_CHECKED_IN` on asset items, using the `Checkout Receipt` / `Check-in Receipt` templates (tenant `tenant_email_templates` overrides win). The payload field is optional, so API, RMM, import, bulk, loaner and license paths never send mail regardless of flag state.
+- Bootstrapped server-side in `server/src/app/layout.tsx` via `evaluateFeatureFlag('asset-checkout', { tenantId })` so `FEATURE_FLAG_TENANTS__ASSET_CHECKOUT` and PostHog tenant targeting take effect on first paint without rebuilding the client bundle.
+- Form and quick-add (S37): When enabled, saving the holder field checks the asset out through the checkout engine (`checkOutAsset` with source `manual`). On edit, a changed holder is a transfer and a cleared holder is a check-in; an unchanged holder makes no call. `contact_name_id` and `setAssetAssignee` are never written from these forms. When disabled, the contact picker and the `contact_name_id` payload are unchanged.
+- Drawer, client Assets tab and contact page (S37): When enabled, the holder renders as `CheckoutHolderChip` for every holder kind. When disabled, the existing "Assigned to" text and `contact_name` are unchanged.
+- Requested checkouts and strict custody (S25): the controls live inside `AssetHolderRow` and `AssetCheckoutsPanel`, so they exist only with the flag on. With the flag off, none of them render and the asset detail page is unchanged. With the flag on, `getAssetCheckouts` returns a `viewer` block (`user_id`, `can_approve`, `strict_custody`) derived from the session, and the UI uses it only to show or hide controls. The server actions (`approveAssetCheckout`, `rejectAssetCheckout`, `requestAssetCheckin`, `checkInAsset`) remain the authority on permission and separation of duties. Approve and Reject show only to a user holding `asset_checkout:approve` who is neither the requester nor the user holder; the requester sees the pending state; anyone else sees the badge only. Request check-in and the approver's Check in button appear only while `strict_custody` is on. With it on, the holder's own Check in / Transfer buttons are hidden (the engine refuses them), and while a check-in request is pending a user without the approve permission cannot close the checkout. With it off, the holder row is exactly as in S13/S24.
+- Internal holder group (S25): `HolderPicker` takes an opt-in `showInternal` prop, set only by `CheckOutDialog` (via `AssetHolderRow`) and `AssetHolderField`, all flagged surfaces, and only for MSP-owned items. Picking an MSP user or an own-company contact (`tenant_companies.is_default`) resolves to the existing holder kinds `user` or `contact`; no new holder kind exists. The license seat dialog and every other `HolderPicker` caller are unchanged.
+- Check-in reminder and overdue emails (S34): the `assetEmailSubscriber` also handles `ASSET_CHECKIN_DUE` (phases `reminder` and `overdue`; `due` sends nothing; assets only) and re-checks `asset-checkout` server-side. Flag off: no reminder or overdue holder emails. Flag on: they are sent when the tenant enabled holder emails (`email_holders_on_checkout`), to the same holders as receipts, using the `Check-in Reminder` / `Checkout Overdue` templates; stale or closed checkouts send nothing.
+- Checkout acceptance (S31): the **Requires acceptance** switch lives in `CheckOutDialog` and **Resend** / **Mark accepted** in `AssetHolderRow`; both also read the flag, so with it off neither renders and the dialog and row are exactly as before. With it on, the switch shows only for contact and user holders on the default asset flow (not on the license or other `onConfirm` flows) and the dialog sends `requiresAcceptance`. Resend and Mark accepted show only to a user whose `viewer.can_approve` is true, because `resendAssetCheckoutAcceptance` and `markAssetCheckoutAccepted` require `asset_checkout:approve` plus record-level read and update on the asset. Resend revokes the live link (`superseded`) and issues a new one, with no email in this slice. Mark accepted records an `msp_marked` decision with the note and the acting user as signer. A declined checkout stays open. The server side is not flagged: `checkOut` with `requiresAcceptance` (contact or user holders only; other holder kinds ignore it and stay `not_required`), the decision function `recordCheckoutAcceptanceDecision`, the `CHECKOUT_ACCEPTED` / `CHECKOUT_DECLINED` events and `checkout.accepted` / `checkout.declined` webhooks, and the decline in-app notification to the user who did the checkout (`asset-checkout-declined`), which is not flag-gated server-side because a decline can only exist on a checkout created with `requiresAcceptance`. The overdue in-app notification (`asset-checkout-overdue`, from `ASSET_CHECKIN_DUE` in the `overdue` phase) **is** flag-gated: `handleCheckinDueOverdue` evaluates `asset-checkout` for the tenant and creates nothing when it is off, or when evaluation is unavailable or fails (treated as off). With the flag off, due-dated loaners emit `ASSET_CHECKIN_DUE` as before and no bell notification is created, so flag-off tenants see no change. With it on, the user who did the checkout gets the overdue notification.
+- Backend checkout tables (including `asset_checkout_settings`), engine, server actions, and derived asset API fields (`owner`, `holder`, and `physical_location` on `GET /api/v1/assets`, `GET /api/v1/assets/{id}`, `getAsset`, and `getAssetDetailBundle`) remain active regardless of flag state.
+- Equipment requests (S41): The migration adds `assets.requestable` (default `false`), and `product_inventory_settings.requestable` already existed; both are readable and writable through actions regardless of flag state, and always default to `false`. With the flag off the Requestable toggles, the Equipment palette entry and the **Check out to requester** option do not render, and `AssetForm` never sends `requestable`, so existing forms, builders and mappings behave as before. With it on, an Equipment field offers the signed-in requester's own client's requestable assets (available when not held and with no open or requested checkout) and requestable accessory/consumable products (available quantity = on hand less reserved and held across the client's own stock pools), each shown by name with its availability. Submitting re-validates the answer on the server (tenant and client scoped, still requestable, still available); the **Check out to requester** destination re-validates again when the mapping runs, then calls the engine's `checkOut` with `requested: true`, `source: 'request'` and the requester contact as holder, so nothing is held and no stock moves until an approver opens it through the S25 approve path. Rejecting it leaves the item available. A form that was published with an Equipment field while the flag is on and is viewed with the flag off **drops that field**: the portal and on-behalf forms do not render it, it is not required or validated, no answer to it is stored, and the destination refuses to run. Turning the flag back on restores the field with no republish. Surveys never offer the field.
+- S37 also adds `holder_name` and `holder_client_id` to `listAssets` rows and `holder_kind`, `holder_id`, `holder_name` and `holder_client_id` to held-asset rows of `getHolderEquipment`; these are returned regardless of flag state.
+
+### 15. `alga-pay`
+Controls access to the AlgaPay payment connection and collection integration across Essentials (CE) and Pro (EE).
 
 **Affected Areas:**
 - **MSP Portal:**
-  - Project Details → view switcher → Timeline
-- **Capability `co-managed`:** flag term of the admission decision. No co-managed UI exists yet.
+  - Billing sidebar → Invoicing → Payments link (`/msp/billing?tab=payments`, hidden when disabled or without `algapay:manage_connection`)
+  - Billing dashboard → Payments tab (`/msp/billing?tab=payments`, hidden when disabled; direct navigation falls back to the default billing tab without rendering any AlgaPay UI)
+  - Invoice preview panel (`packages/billing/src/components/billing-dashboard/invoicing/InvoicePreviewPanel.tsx`): shows the AlgaPay provisioning-pending notice with a Retry button (`retryAlgaPayInvoicePaymentLinkAction`) only when `alga-pay` is enabled
+- **Server Actions & Read/Write Seams:**
+  - `packages/billing/src/actions/algapayConnectionActions.ts` (`startAlgaPayConnectionAction`, `pollAlgaPayConnectionAction`, `getAlgaPayConnectionStatusAction`, `refreshAlgaPayConnectionAction`, `reauthorizeAlgaPayConnectionAction`, `revokeAlgaPayConnectionAction`, `retryAlgaPayRemoteRevokeAction`, `listAlgaPayMerchantMappingsAction`, `setDefaultAlgaPayMerchantAction`, `initiateAlgaPayTransferAction`, `reconcileAlgaPayTransferAction`)
+  - `packages/billing/src/actions/invoiceModification.ts` (`finalizeInvoiceWithKnex` atomic delegation intent + outbox enqueue for eligible positive finalized invoices)
+  - `packages/billing/src/actions/invoiceEmailLinkContext.ts` (`getInvoiceEmailLinkContext` returning stored `hosted_url` independent of any public PSA origin, or `paymentLinkPending: true` while provisioning lags)
+  - `packages/billing/src/actions/invoicePaymentLinkActions.ts` (`getInvoicePaymentLinkAction` returning stored `hosted_url` or `algapay-provisioning-pending`; `retryAlgaPayInvoicePaymentLinkAction` nudging pending outbox dispatch)
+  - `packages/billing/src/actions/payLinkResolver.ts` (`resolvePayLink` safely redirecting to stored `hosted_url` or returning `unavailable` while pending without calling direct Stripe)
+  - `packages/billing/src/actions/paymentActions.ts` & `packages/client-portal/src/actions/clientPaymentActions.ts` (returning stored `hosted_url` or retryable `algapay_provisioning_pending` for AlgaPay-owned invoices on CE and EE without requiring a public PSA origin)
 
 **Behavior:**
-- When disabled (default): The Timeline option is not offered in the project view switcher.
-  A saved Timeline preference or a `?view=gantt` link falls back to the Kanban view; the
-  preference itself is left untouched, so it applies again once the flag is on.
-- When enabled: The Timeline option is available alongside Kanban, List and Billing.
-- Task start dates, the dependency warnings, CSV, API, templates, mobile and client portal
-  changes that shipped with the timeline are not gated. This flag controls only the view's
-  entry point and is not an authorization boundary.
-- The server evaluates the flag per tenant (distinct id `tenant_<id>`, group `tenant`) in the
-  root layout and passes it through `PostHogProvider initialFeatureFlags`, so the Timeline
-  follows the flag even when posthog-js is blocked in the browser. A flag evaluation failure
-  omits the value and the Timeline falls back to posthog-js, as before.
+- Default is off (`'alga-pay': false` in `DEFAULT_BOOLEAN_FLAGS`).
+- Bootstrapped server-side in `server/src/lib/feature-flags/rootFeatureFlagBootstrap.ts` via `evaluateFeatureFlag('alga-pay', { tenantId })` so `FEATURE_FLAG_TENANTS__ALGA_PAY`, `DISABLE_FEATURE_FLAGS`, and PostHog tenant targeting take effect on first paint without rebuilding the client bundle, while still honoring `NEXT_PUBLIC_FORCE_FEATURE_FLAGS=alga-pay:true` in `useFeatureFlag`.
+- When disabled (default): The Billing → Payments sidebar link and tab are hidden, direct `/msp/billing?tab=payments` requests fall through to the default Billing tab without rendering any AlgaPay content, and every AlgaPay connection server action refuses before checking permissions or touching persistence. `finalizeInvoiceWithKnex` creates zero `algapay_invoice_delegations` and zero `algapay_command_outbox` rows, and email/copy-link/pay-link/client-portal surfaces preserve exact pre-S7 behavior (portal-only or `online-payments-off` for delegated rows; never exposing AlgaPay URLs or retry controls).
+- When enabled: Users with `algapay:manage_connection` can access Billing → Payments in both Essentials (CE) and Pro (EE) to review terms/data sharing/fees, onboard and manage AlgaPay connections, select default merchants, handle transfer/reconciliation, and disconnect. Users without `algapay:manage_connection` do not see the sidebar link and see an access-denied notice if navigating directly to `/msp/billing?tab=payments`. Finalizing an eligible positive invoice evaluates MSP → client → billing profile → invoice preferences, capabilities, currency, and granular data-sharing consent, atomically recording one delegation and one `payment_request.publish` outbox command with zero remote calls inside the transaction. Once published by the outbound sync engine, email, copy-link, `/pay/<token>`, and client portal surfaces return the stored revocable `hosted_url` independent of any public PSA origin, or surface a clear pending/retry state without ever substituting a direct Stripe session. Existing EE direct Stripe payment settings (`/msp/settings/billing?tab=payments`) remain untouched.
+
+### 16. `release-v2-0-feature`
+Rollout flag for the `ticket-conversations` capability (see [Capabilities](#capabilities)). The
+2.0 release shipped with it: the projects Timeline and the `co-managed` capability no longer read
+it, so turning it on for a tenant affects ticket conversations only.
+
+**Affected Areas:**
+- **Capability `ticket-conversations`:** flag term of the admission decision. Every tenant is
+  eligible, so the flag alone admits it; it is not served until its participation resolver is
+  registered. No conversation UI exists yet.
+
+**Behavior:**
+- When disabled (default): `ticket-conversations` is not admitted and the probe answers the 404.
+- When enabled: `ticket-conversations` is admitted for the tenant (`admitted: true, served: false`).
+- `FORCE_CAPABILITIES=ticket-conversations:off` closes it everywhere regardless of the flag.
 
 ## Capabilities
 
-`@alga-psa/core/capability` is a registry of capability gates. `co-managed` and
-`co-managed-seat` are both keyed on `release-v2-0-feature`; each has its own resolvers and
-its own `FORCE_CAPABILITIES` key.
+`@alga-psa/core/capability` is a registry of capability gates. `co-managed`,
+`co-managed-seat` and `ticket-conversations` each have their own resolvers and their own
+`FORCE_CAPABILITIES` key. The keys are listed once in `CAPABILITY_KEYS`; the bootstrap, the probe
+route and the middleware exemption all derive from it, so adding a capability is one key plus one
+row in the seed table. `co-managed` and `co-managed-seat` shipped with 2.0 and carry no release
+flag. A gate may declare one (`featureFlag` in its seed row, or `registerCapabilityGate`) while a
+capability is rolling out, and then `admits` is flag AND eligibility; `ticket-conversations` does,
+on `release-v2-0-feature`.
 
-| Capability | Admits (with the flag) | Serves |
+| Capability | Admits | Serves |
 | --- | --- | --- |
 | `co-managed` | an entitlement row | a relationship row (either side), an entitlement row, or a `co_managed` tenant |
 | `co-managed-seat` | a `psa` tenant with an operational pool entitlement row, or an eligible hosted Seat-trial sponsor | any seat arrangement row |
+| `ticket-conversations` | every tenant (a constant `true` seeded in core, no SQL), so `release-v2-0-feature` alone admits it | unregistered until the conversations package registers it; an admitted tenant is meanwhile not served (`resolver-unregistered`) |
+
+**Seat surfaces on the hot path.** With no release flag to answer first, the seat surfaces ask
+`serves('co-managed-seat')` only where the authorization facts loaded with the reader say a seat
+subject exists: the technician's list views need their own live scope, and the MSP list's
+responsibility column and handoff need the tenant to hold a seat subject at all (the native
+tenant probe loads those facts only then). A PSA tenant with no seat technician therefore still
+reads no co-managed table on the ticket list and ticket screen paths.
+
+**Purchase surface.** A purchase is how the first entitlement row comes to exist, so the
+purchase/offer surface cannot be gated by `admits`. It is open for every tenant that reaches it
+(hosted Pro, `account_management` read+update) whenever a co-managed offer is configured, and is
+closed only by an unconfigured offer or `FORCE_CAPABILITIES=co-managed:off`. Unsetting the offer
+(`STRIPE_CO_MANAGED_USER_PRICE_ID` / the catalog publication) is what keeps the entry point dark.
 
 `co-managed-seat` eligibility has a second path for the hosted 15-day Seat trial (EE). A
 `psa` tenant with no operational entitlement row is eligible when it appears in the
@@ -299,45 +367,52 @@ check requires a configured offer and reads the `co-managed` key, not `co-manage
 `FORCE_CAPABILITIES=co-managed:off` therefore also closes trial eligibility, while
 `co-managed-seat:off` closes the seat shape as usual. The gate only decides whether a trial
 may start; whether a trial-funded technician is served is decided at Seat admission from the
-trial deadline and the base-subscription access end, independent of the flag.
+trial deadline and the base-subscription access end.
 
-- `admits(capability, tenantId)`: may start new state. Forced value, else flag AND eligibility.
-  Eligibility defaults to false until a resolver is registered.
+- `admits(capability, tenantId)`: may start new state. Forced value, else eligibility (AND the
+  gate's release flag while it declares one). Eligibility defaults to false until a resolver is
+  registered (or the key's seed supplies one).
 - `serves(capability, tenantId)` / `filterServed`: keep serving existing state (workers,
-  reads, inbound). Forced value, else participation. Never evaluates the flag.
+  reads, inbound). Forced value, else participation. Never evaluates a flag.
 - Every branch fails closed; errors never escape the gate. Decisions are cached for
   `CAPABILITY_CACHE_TTL_MS` (default 30000).
 - Adapters: server action (`CapabilityUnavailableError`), REST (the standard 404
   `NotFoundError` body), RSC (`notFound()`), job (`job_skipped_capability_closed`), subscriber
   (fall-through), Temporal (`CapabilitySkip`). Next-bound adapters are in
   `@alga-psa/core/capability/server`; workers import only `@alga-psa/core/capability`.
-- Browser: `useCapability('co-managed')` reads the server bootstrap and never evaluates
+- Browser: `useCapability('<key>')` (e.g. `'co-managed'`, `'ticket-conversations'`) reads the server bootstrap and never evaluates
   anything itself.
 - `registerCapabilityGate` merges into the existing definition; resolvers registered
   separately survive a re-declaration. Remove one explicitly with
   `registerCapabilityEligibility(key, null)` / `registerCapabilityParticipation(key, null)`.
 
-**Server-bootstrapped flags.** The root layout evaluates `release-v2-0-feature` for the tenant
-(`tenant_<id>`, group `tenant`) and passes it to `PostHogProvider initialFeatureFlags`.
-`useFeatureFlag` treats a bootstrapped flag as decided: it does not re-evaluate it in
-posthog-js, which identifies the person (`anonymous_<tenant>_<user>`, no group) and could
-answer a group, person or percentage rule differently. Target `release-v2-0-feature` by the
-`tenant` group or the `tenant` person property; both are what the server sends. Flags that are
-not bootstrapped still follow PostHog updates.
+**Server-bootstrapped values.** The root layout passes `capability:<key>` (served),
+`capability:<key>:admit` (admitted), and evaluated rollout flags such as `asset-checkout` to
+`PostHogProvider initialFeatureFlags`. `useCapability` reads only the capability keys. `useFeatureFlag`
+treats a bootstrapped flag as decided: it does not re-evaluate it in posthog-js, which
+identifies the person (`anonymous_<tenant>_<user>`, no group) and could answer a group, person
+or percentage rule differently. A gate that declares a flag again should therefore be targeted
+by the `tenant` group or the `tenant` person property; both are what the server sends. Flags
+that are not bootstrapped still follow PostHog updates.
 
-Cost per server process: one PostHog evaluation per tenant per 60 s (flag cache) and one
-`tenants` read per tenant per 5 min (`TENANT_FLAG_PROPERTIES_TTL_MS`, the person properties
-every server flag evaluation sends). The capability decision itself makes no query and no
-PostHog call until resolvers are registered.
+Cost per server process: the bootstrap makes no PostHog call and no query at all, and the
+capability decision itself makes none either until resolvers are registered. A flag evaluated
+elsewhere costs one PostHog evaluation per tenant per 60 s (flag cache) and one `tenants` read
+per tenant per 5 min (`TENANT_FLAG_PROPERTIES_TTL_MS`, the person properties every server flag
+evaluation sends).
 
-**Probe:** `GET /api/v1/capabilities/co-managed` (authenticated MSP session; the probe path is exempted from the middleware API-key check by exact match (`exactApiKeySkipPaths`) because the route authenticates the session itself; other paths under `/api/v1/capabilities/` still need an API key) returns the
+**Probe:** `GET /api/v1/capabilities/<key>` for each key in `CAPABILITY_KEYS` (authenticated MSP session; each probe path is exempted from the middleware API-key check by exact match, generated from `CAPABILITY_KEYS` in `exactApiKeySkipPaths`, because the route authenticates the session itself; other paths under `/api/v1/capabilities/` still need an API key) returns the
 caller's own tenant decision and reasons with `Cache-Control: no-store`, or the standard 404
-while the gate is closed. It accepts no parameters.
+while the gate is closed. An unknown key gets the same 404, so the probe cannot be used to list
+capabilities. It accepts no parameters. With the flag on, `/api/v1/capabilities/ticket-conversations`
+answers `admitted: true, served: false` (`reasons.served: resolver-unregistered`).
 
 **Kill switch `FORCE_CAPABILITIES`** (server env): comma-separated `key:on|off`, e.g.
-`co-managed:off`. A malformed value on a known key forces that capability off. It overrides
-the flag and resolvers for that capability only; `release-v2-0-feature` and the Timeline are
-unaffected. Keys are matched whole: `co-managed-seat:off` closes the seat shape for every tenant
+`co-managed:off` or `ticket-conversations:off`. A malformed value on a known key forces that capability off. It overrides the
+resolvers (and any declared flag) for that capability only, and no feature flag is affected:
+`ticket-conversations:off` closes ticket conversations everywhere without touching `co-managed`,
+`co-managed-seat` or any other tenant's flag.
+Keys are matched whole: `co-managed-seat:off` closes the seat shape for every tenant
 and leaves `co-managed` as it was, and `co-managed:off` does not close `co-managed-seat`. `NEXT_PUBLIC_FORCE_CAPABILITIES` is a dev/CI fallback for the browser only when
 the bootstrap key is absent, and is ignored in production builds.
 

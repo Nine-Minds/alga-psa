@@ -334,7 +334,8 @@
     },
     "address": {
       "title": "Företagsadress",
-      "description": "Förifylld från dina faktureringsuppgifter – granska och rätta vid behov. Den här adressen visas på dina fakturor och offerter.",
+      "description": "Den här adressen visas på dina fakturor och offerter.",
+      "prefilledFromBilling": "Vissa av värdena har fyllts i från dina faktureringsuppgifter. Granska dem.",
       "fields": {
         "addressLine1": {
           "label": "Adressrad 1",
@@ -589,6 +590,7 @@
         "empty": "Den här tavlan har redan alla standardkategorier."
       },
       "errors": {
+        "import": "Det gick inte att importera kategorier. Försök igen.",
         "missingParents": "Det går inte att importera underkategorier utan deras överordnade kategorier. Markera även: {{parents}}",
         "duplicate": "Kategorin finns redan på den här tavlan",
         "create": "Det gick inte att skapa kategorin. Försök igen.",
@@ -919,7 +921,7 @@
     "supportEmail": {
       "label": "Supportens e-postadress",
       "placeholder": "support@youritcompany.com",
-      "help": "Sparas som din kontaktadress för support – visas för kunder i portalen och används i e-postmeddelanden om bokningar. Anslut en postlåda senare via Inställningar > E-post för att automatiskt omvandla inkommande e-post till ärenden."
+      "help": "Sparas som din kontaktadress för support – används i e-postmeddelanden om bokningar och visas i panelen ”Behöver du hjälp?” i kundportalen när du väljer den under Inställningar > Kundportal > Varumärkesprofil. Anslut en postlåda senare via Inställningar > E-post för att automatiskt omvandla inkommande e-post till ärenden."
     },
     "finalRequirement": {
       "label": "Obligatoriskt:",

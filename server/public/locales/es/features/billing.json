@@ -153,7 +153,8 @@
     "backToBilling": "Volver a facturación",
     "retryFailed": "Aún no pudimos iniciar el pago. Inténtelo de nuevo en un momento.",
     "loading": "Cargando...",
-    "offlinePaymentMethod": "Esta factura se paga con cheque o transferencia bancaria, por lo que no se puede pagar en línea. Siga las instrucciones de pago de la factura."
+    "offlinePaymentMethod": "Esta factura se paga con cheque o transferencia bancaria, por lo que no se puede pagar en línea. Siga las instrucciones de pago de la factura.",
+    "provisioningPending": "Su enlace de pago aún se está preparando. Inténtelo de nuevo en un momento."
   },
   "quotes": {
     "pendingQuotes": "Cotizaciones pendientes",
@@ -309,8 +310,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Semanal",
+      "bi-weekly": "Quincenal",
       "monthly": "Mensual",
       "quarterly": "Trimestral",
+      "semi-annually": "Semestral",
       "annually": "Anual"
     },
     "contractLineType": {
@@ -367,6 +370,7 @@
     },
     "billingPeriod": {
       "weekly": "por semana",
+      "bi-weekly": "por dos semanas",
       "monthly": "por mes",
       "quarterly": "por trimestre",
       "semi-annually": "por semestre",

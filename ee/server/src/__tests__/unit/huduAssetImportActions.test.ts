@@ -16,6 +16,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { contactDesignatedLayoutIds } from '@ee/lib/integrations/hudu/assetLayoutMapShared';
 
 import { deriveHuduAssetTag, huduImportAssetStatus } from '../../lib/integrations/hudu/assetImport';
 import { buildHuduFieldsAttribute } from '../../lib/integrations/hudu/assetAttributes';
@@ -93,6 +94,7 @@ const getHuduAssetMappingRowsMock = vi.fn();
 const setHuduAssetMappingRowMock = vi.fn();
 const resolveAlgaAssetIdForHuduAssetMock = vi.fn();
 const getHuduAssetLayoutTypeMapMock = vi.fn();
+const getHuduLayoutImportScopeMock = vi.fn();
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth:
@@ -138,10 +140,11 @@ vi.mock('@ee/lib/integrations/hudu/assetMapping', async (importOriginal) => ({
   resolveAlgaAssetIdForHuduAsset: resolveAlgaAssetIdForHuduAssetMock,
 }));
 
-// Keep resolveAssetTypeForLayout REAL; fake only the settings read.
+// Keep resolveAssetTypeForLayout REAL; fake only the settings reads.
 vi.mock('@ee/lib/integrations/hudu/assetLayoutMap', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   getHuduAssetLayoutTypeMap: getHuduAssetLayoutTypeMapMock,
+  getHuduLayoutImportScope: getHuduLayoutImportScopeMock,
 }));
 
 async function importActions() {
@@ -243,6 +246,12 @@ beforeEach(() => {
   }));
   resolveAlgaAssetIdForHuduAssetMock.mockResolvedValue(null);
   getHuduAssetLayoutTypeMapMock.mockResolvedValue({ '7': 'workstation' });
+  // Phase 3: the import reads the map AND the contact-sync scope together.
+  // Derive the scope from the faked map so the designation logic stays real.
+  getHuduLayoutImportScopeMock.mockImplementation(async () => {
+    const map = await getHuduAssetLayoutTypeMapMock();
+    return { map, contactLayoutIds: contactDesignatedLayoutIds(map) };
+  });
 });
 
 // ============================================================================
@@ -562,6 +571,29 @@ describe('T259: layout_excluded single import', () => {
     expect(createAssetMock).not.toHaveBeenCalled();
     expect(setHuduAssetMappingRowMock).not.toHaveBeenCalled();
     expect(deleteAssetMock).not.toHaveBeenCalled();
+  });
+
+  /**
+   * The duplicate this prevents: a layout the admin picked in the contact-sync
+   * card but never designated is read as People by the contact sync, so the
+   * asset import must not create a device for the same person. The import
+   * honours the contact sync's OWN scope, not the designation alone.
+   */
+  it('refuses a layout the enabled contact sync reads, even if undesignated', async () => {
+    getHuduAssetLayoutTypeMapMock.mockResolvedValue({ '7': 'workstation' });
+    getHuduLayoutImportScopeMock.mockResolvedValue({
+      map: { '7': 'workstation' },
+      contactLayoutIds: [7],
+    });
+    const { importHuduAsset, importAllUnmatchedHuduAssets } = await importActions();
+
+    const single = await importHuduAsset({ clientId: CLIENT_1, huduAssetId: 1 });
+    expect(single).toMatchObject({ success: false, code: 'layout_contacts' });
+    expect(createAssetMock).not.toHaveBeenCalled();
+
+    // The bulk path counts it skipped rather than attempting it.
+    const bulk = await importAllUnmatchedHuduAssets({ clientId: CLIENT_1 });
+    expect(bulk).toMatchObject({ success: true, data: { skipped: 2 } });
   });
 
   it('only the excluded layout is blocked — other layouts still import', async () => {

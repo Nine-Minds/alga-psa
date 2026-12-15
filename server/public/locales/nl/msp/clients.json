@@ -330,7 +330,9 @@
       "loadFailed": "Checklistsjablonen laden mislukt",
       "retry": "Opnieuw proberen"
     },
-    "audits": "Audits"
+    "audits": "Audits",
+    "submitServiceRequest": "Serviceaanvraag indienen",
+    "editDetails": "Details bewerken"
   },
   "clientCommandCenter": {
     "cards": {
@@ -448,6 +450,7 @@
     "record": {
       "accountManager": "Accountmanager",
       "additionalInfo": "Aanvullende informatie",
+      "clientName": "Klantnaam",
       "clientSince": "Klant sinds",
       "defaultContact": "Standaardcontact",
       "edit": "Bewerken",
@@ -751,7 +754,9 @@
       "periods": "{{count}} aankomende factureringsperiode(n) over {{lines}} contractregel(s) worden opnieuw opgebouwd volgens het nieuwe schema.",
       "from": "Opnieuw opgebouwd vanaf {{date}}.",
       "billedPreserved": "Reeds gefactureerde kosten blijven behouden en veranderen niet.",
-      "confirmHint": "Kies ‘Bevestigen en opslaan’ om toe te passen."
+      "confirmHint": "Kies ‘Bevestigen en opslaan’ om toe te passen.",
+      "perPeriodRates": "{{count}} contractregel(s) worden per facturatieperiode van de klant gefactureerd. Hun tarief wordt niet herrekend: elke regel brengt voortaan het volledige bedrag per {{cycle}} periode in rekening.",
+      "perPeriodExample": "Bijvoorbeeld: een regel van {{amount}} brengt {{amount}} per {{cycle}} periode in rekening."
     }
   },
   "clientContractAssignment": {
@@ -1040,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Klant niet gevonden",
     "loadError": "Kan klantgegevens niet laden",
+    "contactsLoadError": "Klantcontacten konden niet worden geladen",
     "unknownError": "Er is iets misgegaan"
   },
   "clientServiceOverlapMatrix": {
@@ -1394,7 +1400,8 @@
         "unnamed": "Naamloze locatie",
         "contactCount_one": "1 contactpersoon",
         "contactCount_other": "{{count}} contactpersonen",
-        "contactPrimary": "Primair"
+        "contactPrimary": "Primair",
+        "equipment": "Uitrusting"
       },
       "dialog": {
         "addTitle": "Nieuwe locatie toevoegen",
@@ -1770,7 +1777,8 @@
         "agent": "Medewerker",
         "patching": "Patches",
         "coverage": "Dekking",
-        "assignedTo": "Toegewezen aan"
+        "assignedTo": "Toegewezen aan",
+        "heldBy": "In bezit van"
       },
       "details": {
         "local": "Lokaal",

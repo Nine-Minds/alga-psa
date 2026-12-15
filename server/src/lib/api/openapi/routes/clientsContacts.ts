@@ -214,6 +214,13 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
       is_active: zOpenApi.boolean().optional(),
       custom_rate: zOpenApi.number().min(0).optional(),
       client_contract_id: zOpenApi.string().guid().optional(),
+      // The assignment clones a template line onto the client's contract. A
+      // client-cadence line bills once per CLIENT billing period at its full
+      // rate, so a template frequency the client's cycle does not match needs an
+      // explicit answer instead of being accepted and ignored.
+      divergent_frequency_resolution: zOpenApi
+        .enum(['contract-cadence', 'client-period'])
+        .optional(),
     }),
   );
 
@@ -969,7 +976,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'put',
     path: '/api/v1/contacts/{id}',
     summary: 'Update contact',
-    description: 'Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients).',
+    description: 'Inherited ApiBaseController update route for one contact_name_id. work_arrangement and locations[] behave as on create; locations omitted leaves the links untouched, an empty array removes them all, and changing client_id removes them (a location never crosses clients). A different email replaces the primary address and drops the old one unless it is re-sent in additional_email_addresses (sending one of the contact\'s own additional addresses with no additional_email_addresses in the body promotes it and keeps the old primary as an additional row, leaving the contact\'s other addresses alone); an address already used by another contact is refused.',
     tags: [contactTag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: ContactIdParam, body: { schema: ContactUpdateBody } },
@@ -1133,7 +1140,7 @@ export function registerClientContactRoutes(registry: ApiOpenApiRegistry) {
     method: 'post',
     path: '/api/v1/client-contract-lines',
     summary: 'Assign contract line to client',
-    description: 'Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. Authenticated and tenant-scoped via withApiKeyRouteAuth.',
+    description: 'Assigns one contract line to a client by cloning a template line into the client contract, using createClientContractLineSchema validation. A template line that invoices on the client billing schedule at a frequency other than the client billing cycle requires divergent_frequency_resolution; without it the request is refused (400) and nothing is written. Authenticated and tenant-scoped via withApiKeyRouteAuth.',
     tags: [contractTag],
     security: [{ ApiKeyAuth: [] }],
     request: { body: { schema: ClientContractLineBody } },

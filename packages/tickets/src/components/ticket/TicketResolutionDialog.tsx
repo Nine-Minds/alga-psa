@@ -16,8 +16,10 @@ import { useTicketDataSource } from "./TicketDataSourceContext";
 import {
   CommentAudienceSelect,
   audienceIsInternal,
+  defaultAudienceAmong,
   nativeComposerAudiences,
   useComposerAudiences,
+  usePreferredComposerAudience,
   type NativeComposerAudience,
 } from "./CommentAudienceControl";
 import { createTicketRichTextParagraph } from "../../lib/ticketRichText";
@@ -110,11 +112,14 @@ export default function TicketResolutionDialog({
   const [editorKey, setEditorKey] = useState(0);
   const [isInternalToggle, setIsInternal] = useState(false);
   // A resolution is written through the native path, so `shared_it` is never offered. With an audience
-  // config the author must choose (no default) and the Internal switch is not shown.
+  // config the Internal switch is not shown; the audience starts on the data source's default when it is
+  // offered here, else the narrowest one offered.
   const configuredAudiences = useComposerAudiences();
   const audiences = configuredAudiences ? nativeComposerAudiences(configuredAudiences) : [];
   const useAudiences = audiences.length > 0;
-  const [audience, setAudience] = useState<NativeComposerAudience | null>(null);
+  const defaultAudience = defaultAudienceAmong(audiences, usePreferredComposerAudience());
+  const [chosen, setAudience] = useState<NativeComposerAudience | null>(null);
+  const audience = chosen != null && audiences.includes(chosen) ? chosen : defaultAudience;
   const isInternal = useAudiences ? audienceIsInternal(audience) : isInternalToggle;
   const defaultNotificationSuppression = useDefaultNotificationSuppression();
   const [notificationSuppression, setNotificationSuppression] =

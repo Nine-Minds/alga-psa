@@ -1,0 +1,53 @@
+{
+  "database": {
+    "database": "alga_card255f8e1d_evidence",
+    "applied_migrations": 1341,
+    "has_conversation_attachments": true
+  },
+  "comments": [
+    {
+      "comment_id": "f6b9ab9e-992a-44f7-95d4-d7d8549c86e6",
+      "is_internal": true,
+      "author_type": "internal",
+      "created_at": "2026-12-01T04:19:34.189Z",
+      "has_restricted_canary": true,
+      "has_control_canary": false,
+      "has_title": false
+    },
+    {
+      "comment_id": "e19870fc-8b87-4dda-8d2a-6de751bd5a12",
+      "is_internal": true,
+      "author_type": "internal",
+      "created_at": "2026-12-01T04:27:15.108Z",
+      "has_restricted_canary": false,
+      "has_control_canary": true,
+      "has_title": true
+    }
+  ],
+  "notifications": [
+    {
+      "user_id": "340aa261-3f33-5eb2-8e56-36dfb1e4a02e",
+      "type": "info",
+      "title": "New Comment",
+      "message": "Customer Admin commented on ticket #Shared ticket: \"\"",
+      "created_at": "2026-12-01T04:19:34.907Z"
+    },
+    {
+      "user_id": "395c61f9-6cb1-52df-944d-5829636e2136",
+      "type": "info",
+      "title": "New Comment",
+      "message": "Customer Admin commented on ticket #NOTIFY-001: \"Unrestricted control CONTROL-A242-20261201042648. The visible sponsor is authorized to see this...\"",
+      "created_at": "2026-12-01T04:27:15.634Z"
+    }
+  ],
+  "reference": {
+    "before": {
+      "assigned_to": "395c61f9-6cb1-52df-944d-5829636e2136",
+      "reference_id": "feafdce2-2138-5db6-853a-9129996f11c0"
+    },
+    "after": {
+      "assigned_to": "340aa261-3f33-5eb2-8e56-36dfb1e4a02e",
+      "reference_id": "feafdce2-2138-5db6-853a-9129996f11c0"
+    }
+  }
+}

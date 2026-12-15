@@ -1,0 +1,957 @@
+[
+  {
+    "id": "T001",
+    "description": "RmmProvider typecheck test accepts 'action1' in all three union declarations",
+    "implemented": true,
+    "featureIds": [
+      "F003"
+    ]
+  },
+  {
+    "id": "T002",
+    "description": "getAvailableRmmProviderRegistry omits Action1 for a non-enterprise context and includes it for enterprise",
+    "implemented": true,
+    "featureIds": [
+      "F004"
+    ]
+  },
+  {
+    "id": "T003",
+    "description": "RmmIntegrationsSetup renders an Action1 tile with an icon and resolves its settings component",
+    "implemented": true,
+    "featureIds": [
+      "F005"
+    ]
+  },
+  {
+    "id": "T004",
+    "description": "getRmmProviderDisplayName('action1') returns 'Action1'",
+    "implemented": true,
+    "featureIds": [
+      "F006"
+    ]
+  },
+  {
+    "id": "T005",
+    "description": "The EE import-counterpart guard passes for every Action1 @enterprise import",
+    "implemented": true,
+    "featureIds": [
+      "F007"
+    ]
+  },
+  {
+    "id": "T006",
+    "description": "The client rejects a base URL outside the five regional origins",
+    "implemented": true,
+    "featureIds": [
+      "F008"
+    ]
+  },
+  {
+    "id": "T007",
+    "description": "The client rejects a non-HTTPS URL and does not follow a redirect",
+    "implemented": true,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T008",
+    "description": "An error thrown for a failed request contains neither the client secret nor the bearer token",
+    "implemented": true,
+    "featureIds": [
+      "F009"
+    ]
+  },
+  {
+    "id": "T009",
+    "description": "Two sequential requests fetch one token; a request after expiry fetches a second",
+    "implemented": true,
+    "featureIds": [
+      "F010"
+    ]
+  },
+  {
+    "id": "T010",
+    "description": "A 401 on a data call triggers exactly one token refresh and one retry",
+    "implemented": true,
+    "featureIds": [
+      "F011"
+    ]
+  },
+  {
+    "id": "T011",
+    "description": "Two consecutive 401s surface an authentication error without looping",
+    "implemented": true,
+    "featureIds": [
+      "F011"
+    ]
+  },
+  {
+    "id": "T012",
+    "description": "With the throttle at 20 per minute, 25 queued requests do not all dispatch within the first minute (fake timers)",
+    "implemented": true,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T013",
+    "description": "requestsPerMinute of 100 is clamped to 30 and of 1 to 5",
+    "implemented": true,
+    "featureIds": [
+      "F012"
+    ]
+  },
+  {
+    "id": "T014",
+    "description": "A 429 with retry_after 30 delays the retry by 30 seconds and then succeeds",
+    "implemented": true,
+    "featureIds": [
+      "F013"
+    ]
+  },
+  {
+    "id": "T015",
+    "description": "Repeated 429s stop after the retry bound and surface a rate-limit error",
+    "implemented": true,
+    "featureIds": [
+      "F013"
+    ]
+  },
+  {
+    "id": "T016",
+    "description": "An interactive request enqueued behind ten background requests dispatches before them",
+    "implemented": true,
+    "featureIds": [
+      "F014"
+    ]
+  },
+  {
+    "id": "T017",
+    "description": "The paging helper returns all items across three pages and stops when next_page is empty",
+    "implemented": true,
+    "featureIds": [
+      "F015"
+    ]
+  },
+  {
+    "id": "T018",
+    "description": "The paging helper rejects a walk whose total_items changes between pages",
+    "implemented": true,
+    "featureIds": [
+      "F015"
+    ]
+  },
+  {
+    "id": "T019",
+    "description": "The paging helper rejects a walk containing a repeated endpoint id",
+    "implemented": true,
+    "featureIds": [
+      "F015"
+    ]
+  },
+  {
+    "id": "T020",
+    "description": "The endpoint schema parses reboot_required 'Yes', 'yes' and 'No' and drops unknown fields",
+    "implemented": true,
+    "featureIds": [
+      "F016"
+    ]
+  },
+  {
+    "id": "T021",
+    "description": "getAction1Settings reports hasClientSecret true and returns no secret value",
+    "implemented": true,
+    "featureIds": [
+      "F017"
+    ]
+  },
+  {
+    "id": "T022",
+    "description": "saveAction1Configuration performs no HTTP request and leaves is_active false",
+    "implemented": true,
+    "featureIds": [
+      "F018"
+    ]
+  },
+  {
+    "id": "T023",
+    "description": "saveAction1Configuration rejects a region change when a mapping exists",
+    "implemented": true,
+    "featureIds": [
+      "F019"
+    ]
+  },
+  {
+    "id": "T024",
+    "description": "testAction1Connection sets is_active true on success and leaves it false on an auth failure",
+    "implemented": true,
+    "featureIds": [
+      "F020"
+    ]
+  },
+  {
+    "id": "T025",
+    "description": "disconnectAction1Integration clears both secrets and deactivates the integration",
+    "implemented": true,
+    "featureIds": [
+      "F021"
+    ]
+  },
+  {
+    "id": "T026",
+    "description": "Each Action1 settings action returns Forbidden without system_settings permission and throws without the ADVANCED_ASSETS tier",
+    "implemented": true,
+    "featureIds": [
+      "F022"
+    ]
+  },
+  {
+    "id": "T027",
+    "description": "Action1IntegrationSettings renders the region select and disables Test connection until credentials are saved",
+    "implemented": true,
+    "featureIds": [
+      "F023"
+    ]
+  },
+  {
+    "id": "T028",
+    "description": "Discovery inserts new organizations unmapped with auto sync off",
+    "implemented": true,
+    "featureIds": [
+      "F024"
+    ]
+  },
+  {
+    "id": "T029",
+    "description": "Rediscovery updates a renamed organization and keeps its client mapping",
+    "implemented": true,
+    "featureIds": [
+      "F024"
+    ]
+  },
+  {
+    "id": "T030",
+    "description": "Add new client opens QuickAddClient with the organization name and maps the created client back",
+    "implemented": true,
+    "featureIds": [
+      "F025"
+    ]
+  },
+  {
+    "id": "T031",
+    "description": "Changing a mapping's client invokes moveRmmOrganizationAssets",
+    "implemented": true,
+    "featureIds": [
+      "F026"
+    ]
+  },
+  {
+    "id": "T032",
+    "description": "mapAction1Endpoint maps name, serial, manufacturer, OS, address, user, last_seen, last_boot_time and agent_version to the documented snapshot fields",
+    "implemented": true,
+    "featureIds": [
+      "F027"
+    ]
+  },
+  {
+    "id": "T033",
+    "description": "mapAction1Endpoint puts only MAC, architecture, disk, reboot_required, vulnerabilities and custom in systemInfo",
+    "implemented": true,
+    "featureIds": [
+      "F027"
+    ]
+  },
+  {
+    "id": "T034",
+    "description": "'Windows Server 2022' maps to server, 'Windows 11' and macOS to workstation, Ubuntu to unknown",
+    "implemented": true,
+    "featureIds": [
+      "F028"
+    ]
+  },
+  {
+    "id": "T035",
+    "description": "A Linux endpoint keeps an existing asset's type on re-sync",
+    "implemented": true,
+    "featureIds": [
+      "F028"
+    ]
+  },
+  {
+    "id": "T036",
+    "description": "Connected maps to online/active and Disconnected to offline/offline",
+    "implemented": true,
+    "featureIds": [
+      "F029"
+    ]
+  },
+  {
+    "id": "T037",
+    "description": "'16Gb' parses to ramGb 16 and an unparseable RAM string leaves ramGb unset",
+    "implemented": true,
+    "featureIds": [
+      "F030"
+    ]
+  },
+  {
+    "id": "T038",
+    "description": "A sync of two mapped organizations issues one listing walk against orgId all",
+    "implemented": true,
+    "featureIds": [
+      "F031"
+    ]
+  },
+  {
+    "id": "T039",
+    "description": "Endpoints from an unmapped organization produce no asset writes",
+    "implemented": true,
+    "featureIds": [
+      "F032"
+    ]
+  },
+  {
+    "id": "T040",
+    "description": "A listing walk that fails validation produces no asset writes and the sync rejects",
+    "implemented": true,
+    "featureIds": [
+      "F033"
+    ]
+  },
+  {
+    "id": "T041",
+    "description": "A mapping whose client changes between listing and ingest aborts that organization's transaction",
+    "implemented": true,
+    "featureIds": [
+      "F034"
+    ]
+  },
+  {
+    "id": "T042",
+    "description": "An endpoint with no serial does not clear an existing asset serial number",
+    "implemented": true,
+    "featureIds": [
+      "F035"
+    ]
+  },
+  {
+    "id": "T043",
+    "description": "An asset missing from the listing is not marked deleted",
+    "implemented": true,
+    "featureIds": [
+      "F036"
+    ]
+  },
+  {
+    "id": "T044",
+    "description": "Incremental sync skips an unchanged endpoint last seen before the cursor and ingests a new one",
+    "implemented": true,
+    "featureIds": [
+      "F037"
+    ]
+  },
+  {
+    "id": "T045",
+    "description": "With includePatchCounts off the listing omits the count fields and pendingPatches is not written",
+    "implemented": true,
+    "featureIds": [
+      "F038"
+    ]
+  },
+  {
+    "id": "T046",
+    "description": "With assignment mode auto, a matching logged-on user assigns the contact; a manual assignment is not overridden",
+    "implemented": true,
+    "featureIds": [
+      "F039"
+    ]
+  },
+  {
+    "id": "T047",
+    "description": "syncAction1Devices returns created, updated and failed counts",
+    "implemented": true,
+    "featureIds": [
+      "F040"
+    ]
+  },
+  {
+    "id": "T048",
+    "description": "action1DeviceSyncStrategy throws when the underlying sync reports failure",
+    "implemented": true,
+    "featureIds": [
+      "F041"
+    ]
+  },
+  {
+    "id": "T049",
+    "description": "rmmDeviceSyncEligibility treats 'action1' as schedulable and RmmDeviceSyncSettings shows the schedule control for it",
+    "implemented": true,
+    "featureIds": [
+      "F042"
+    ]
+  },
+  {
+    "id": "T050",
+    "description": "Tenant-scoping contract test finds no Action1 query without a tenant predicate",
+    "implemented": true,
+    "featureIds": [
+      "F043"
+    ]
+  },
+  {
+    "id": "T051",
+    "description": "Refreshing an asset calls the installed-software endpoint once and syncs the software list",
+    "implemented": true,
+    "featureIds": [
+      "F044"
+    ]
+  },
+  {
+    "id": "T052",
+    "description": "A scheduled run with 120 assets and softwarePerRun 50 makes 50 software calls, never-synced assets first",
+    "implemented": true,
+    "featureIds": [
+      "F045"
+    ]
+  },
+  {
+    "id": "T053",
+    "description": "softwareSyncedAt is written after a successful software ingest and not after a failed one",
+    "implemented": true,
+    "featureIds": [
+      "F046"
+    ]
+  },
+  {
+    "id": "T054",
+    "description": "A failing software call increments softwareFailed and the device sync still completes",
+    "implemented": true,
+    "featureIds": [
+      "F047"
+    ]
+  },
+  {
+    "id": "T055",
+    "description": "refresh rejects an asset whose organization mapping no longer matches the asset's client",
+    "implemented": true,
+    "featureIds": [
+      "F048"
+    ]
+  },
+  {
+    "id": "T056",
+    "description": "assetRmmActions dispatch resolves the Action1 adapter in an EE build and null in CE",
+    "implemented": true,
+    "featureIds": [
+      "F049"
+    ]
+  },
+  {
+    "id": "T057",
+    "description": "reboot rejects with a not-supported message",
+    "implemented": true,
+    "featureIds": [
+      "F050"
+    ]
+  },
+  {
+    "id": "T058",
+    "description": "remoteControlTypes returns ['splashtop'] for a Windows asset and [] for Mac and Linux assets",
+    "implemented": true,
+    "featureIds": [
+      "F051"
+    ]
+  },
+  {
+    "id": "T059",
+    "description": "remoteControlTypes makes no Action1 API call",
+    "implemented": true,
+    "featureIds": [
+      "F051"
+    ]
+  },
+  {
+    "id": "T060",
+    "description": "remoteControlUrl posts connection_type 'assistance', polls until connected is yes and returns remote_session",
+    "implemented": true,
+    "featureIds": [
+      "F052"
+    ]
+  },
+  {
+    "id": "T061",
+    "description": "remoteControlUrl gives up after 30 seconds with a user-readable error (fake timers)",
+    "implemented": true,
+    "featureIds": [
+      "F052"
+    ]
+  },
+  {
+    "id": "T062",
+    "description": "An http URL, a non-action1.com host and a javascript: URL are each rejected",
+    "implemented": true,
+    "featureIds": [
+      "F053"
+    ]
+  },
+  {
+    "id": "T063",
+    "description": "A user without rmm:execute_command gets no remote types and a denied error on URL request",
+    "implemented": true,
+    "featureIds": [
+      "F054"
+    ]
+  },
+  {
+    "id": "T064",
+    "description": "RemoteAccessButton offers Remote Desktop for an Action1 asset",
+    "implemented": true,
+    "featureIds": [
+      "F055"
+    ]
+  },
+  {
+    "id": "T065",
+    "description": "With the fallback enabled, remoteControlUrl returns the console URL with org and URL-encoded endpoint name",
+    "implemented": true,
+    "featureIds": [
+      "F056"
+    ]
+  },
+  {
+    "id": "T066",
+    "description": "Launching a remote session writes an audit record naming the user and asset",
+    "implemented": true,
+    "featureIds": [
+      "F057"
+    ]
+  },
+  {
+    "id": "T067",
+    "description": "An endpoint Disconnected for 25 hours yields a failing ENDPOINT_OFFLINE observation; 2 hours yields healthy",
+    "implemented": true,
+    "featureIds": [
+      "F060",
+      "F059"
+    ]
+  },
+  {
+    "id": "T068",
+    "description": "reboot_required Yes beyond the grace period yields a failing REBOOT_REQUIRED observation",
+    "implemented": true,
+    "featureIds": [
+      "F061"
+    ]
+  },
+  {
+    "id": "T069",
+    "description": "missing_updates.critical of 3 yields failing MISSING_CRITICAL_UPDATES; 0 yields healthy",
+    "implemented": true,
+    "featureIds": [
+      "F062"
+    ]
+  },
+  {
+    "id": "T070",
+    "description": "A listing error yields uncertain observations and reconciliation synthesizes no reset",
+    "implemented": true,
+    "featureIds": [
+      "F063"
+    ]
+  },
+  {
+    "id": "T071",
+    "description": "A disabled signal produces no observations",
+    "implemented": true,
+    "featureIds": [
+      "F064"
+    ]
+  },
+  {
+    "id": "T072",
+    "description": "Observations are produced only for endpoints of mapped organizations",
+    "implemented": true,
+    "featureIds": [
+      "F059"
+    ]
+  },
+  {
+    "id": "T073",
+    "description": "A failing then healthy sequence opens one ticket and auto-resolves it when the rule enables autoResolveTicket",
+    "implemented": true,
+    "featureIds": [
+      "F065",
+      "F059"
+    ]
+  },
+  {
+    "id": "T074",
+    "description": "Action1 settings persist signal toggles and grace periods",
+    "implemented": true,
+    "featureIds": [
+      "F066"
+    ]
+  },
+  {
+    "id": "T075",
+    "description": "Locale resource test finds every Action1 key in all locales",
+    "implemented": true,
+    "featureIds": [
+      "F068"
+    ]
+  },
+  {
+    "id": "T076",
+    "description": "With ACTION1_API_BASE_URL unset the client refuses every non-region host; with it set the token call and every API call go to that origin (plain http included) and the remote-session URL check accepts exactly that origin and nothing else",
+    "implemented": true,
+    "featureIds": [
+      "F069"
+    ]
+  },
+  {
+    "id": "T077",
+    "description": "A value that is not an http(s) URL in ACTION1_API_BASE_URL is ignored rather than widening the allowlist",
+    "implemented": true,
+    "featureIds": [
+      "F069"
+    ]
+  },
+  {
+    "id": "T078",
+    "description": "Emulator wire tests: the token grant in both encodings, a wrong secret, an expired and a revoked token, organization paging, the endpoint projection with Yes/No booleans and the documented date format, the fields= gate, the four platforms and three statuses, installed software, remote sessions, ETP refusal, the 429 ceiling and every fault",
+    "implemented": true,
+    "featureIds": [
+      "F070",
+      "F071",
+      "F072"
+    ]
+  },
+  {
+    "id": "T079",
+    "description": "The emulator boots with four organizations and 25 endpoints across all four platforms, with offline, reboot-required, unpatched and vulnerable machines and software on each, before any control call",
+    "implemented": true,
+    "featureIds": [
+      "F071"
+    ]
+  },
+  {
+    "id": "T080",
+    "description": "Against the emulator over HTTP: the token is cached across calls, refreshed before expiry with a short bearer lifetime, and a revoked token drops only the failed token and retries once",
+    "implemented": true,
+    "featureIds": [
+      "F010",
+      "F011",
+      "F073"
+    ]
+  },
+  {
+    "id": "T081",
+    "description": "Against the emulator over HTTP: organization discovery pages a 154-organization listing, a rename lands and a removed organization disappears",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F024",
+      "F073"
+    ]
+  },
+  {
+    "id": "T082",
+    "description": "Against the emulator over HTTP: a drifting total_items, a repeated id and a malformed page each reject the walk, and the same walk succeeds once the fault is disarmed",
+    "implemented": true,
+    "featureIds": [
+      "F015",
+      "F033",
+      "F073"
+    ]
+  },
+  {
+    "id": "T083",
+    "description": "Against the emulator over HTTP: a 429 is retried after retry_after on both a listing and the token grant and the call still completes, while the client's own spacing stays under the configured rate",
+    "implemented": true,
+    "featureIds": [
+      "F012",
+      "F013",
+      "F073"
+    ]
+  },
+  {
+    "id": "T084",
+    "description": "Against the emulator over HTTP: a 5xx and a request timeout both surface the same sanitized message, carrying no secret, token or upstream detail",
+    "implemented": true,
+    "featureIds": [
+      "F009",
+      "F073"
+    ]
+  },
+  {
+    "id": "T085",
+    "description": "Against the emulator and a real database: saving credentials mints no token and leaves the integration inactive, the connection test activates it, a wrong secret fails cleanly without leaking, and disconnect removes both secrets",
+    "implemented": true,
+    "featureIds": [
+      "F018",
+      "F020",
+      "F021",
+      "F073"
+    ]
+  },
+  {
+    "id": "T086",
+    "description": "Against the emulator and a real database: discovery preserves a client mapping through a rediscovery, picks up a rename, keeps a removed organization's row, and the region is locked once an organization is mapped",
+    "implemented": true,
+    "featureIds": [
+      "F019",
+      "F024",
+      "F073"
+    ]
+  },
+  {
+    "id": "T087",
+    "description": "Against the emulator and a real database: a manual sync writes only the mapped organization's endpoints with every mapped field and leaves no secret, token or session URL in the asset or its mapping metadata; a second sync creates no duplicates, updates changed fields and leaves a vanished endpoint alone",
+    "implemented": true,
+    "featureIds": [
+      "F027",
+      "F032",
+      "F035",
+      "F036",
+      "F073"
+    ]
+  },
+  {
+    "id": "T088",
+    "description": "Against the emulator and a real database: a drifting, duplicated or malformed walk writes nothing, and a failed /all listing falls back to the per-organization walk and still ingests",
+    "implemented": true,
+    "featureIds": [
+      "F031",
+      "F033",
+      "F073"
+    ]
+  },
+  {
+    "id": "T089",
+    "description": "Against the emulator and a real database: the scheduled strategy refreshes assets with no manual action and an incremental run skips unchanged endpoints",
+    "implemented": true,
+    "featureIds": [
+      "F037",
+      "F041",
+      "F073"
+    ]
+  },
+  {
+    "id": "T090",
+    "description": "Against the emulator and a real database: a single-asset refresh pulls that endpoint's software into the shared catalog, a scheduled run stamps at most softwarePerRun endpoints, and a failing software call is counted without failing the sync",
+    "implemented": true,
+    "featureIds": [
+      "F044",
+      "F045",
+      "F046",
+      "F047",
+      "F073"
+    ]
+  },
+  {
+    "id": "T091",
+    "description": "Against the emulator and a real database: missing-update and vulnerability counts land on the asset, follow a change in the emulator, and are absent when includePatchCounts is off",
+    "implemented": true,
+    "featureIds": [
+      "F038",
+      "F073"
+    ]
+  },
+  {
+    "id": "T092",
+    "description": "Against the emulator and a real database: remote desktop is offered on a Windows asset and not a Mac one, returns the session URL once connected, stores nothing about the session, and falls back to the same console deep link both on an ETP refusal and when the session never connects within the poll budget; reboot stays unsupported",
+    "implemented": true,
+    "featureIds": [
+      "F050",
+      "F051",
+      "F052",
+      "F053",
+      "F056",
+      "F073"
+    ]
+  },
+  {
+    "id": "T093",
+    "description": "Against the emulator and a real database: with every signal off a poll opens nothing; with them on, each of the four signals opens one ticket per endpoint through the alert rules, a repeat poll opens nothing more, a failed listing neither opens nor resolves anything, an unmapped organization produces nothing, and recovery resolves them",
+    "implemented": true,
+    "featureIds": [
+      "F059",
+      "F060",
+      "F061",
+      "F062",
+      "F063",
+      "F064",
+      "F065",
+      "F073"
+    ]
+  },
+  {
+    "id": "T094",
+    "description": "Against the emulator and a real database: changing a mapping's client moves its assets through the shared confirmation path, and a stale expectation is refused",
+    "implemented": true,
+    "featureIds": [
+      "F026",
+      "F073"
+    ]
+  },
+  {
+    "id": "T095",
+    "description": "The suite boots the Action1 emulator alongside the others and runs the action1-endpoint-lifecycle scenario to its recovered state",
+    "implemented": true,
+    "featureIds": [
+      "F070",
+      "F073"
+    ]
+  },
+  {
+    "id": "T096",
+    "description": "updateAction1AlertSettings turns settings.alertPolling.enabled on with the first signal, keeps it on while another signal is enabled, and retires it when the last one is cleared, merging rather than replacing intervalMinutes and lastPolledAt",
+    "implemented": true,
+    "featureIds": [
+      "F074"
+    ]
+  },
+  {
+    "id": "T097",
+    "description": "Against the emulator and a real database: with every signal off reconcileRmmPollingSchedules creates no rmm-alert-reconciliation schedule; saving one signal creates it for this tenant and integration, and rmmAlertReconciliationHandler then opens an ENDPOINT_OFFLINE ticket with no manual reconciliation call",
+    "implemented": true,
+    "featureIds": [
+      "F074",
+      "F059",
+      "F065"
+    ]
+  },
+  {
+    "id": "T098",
+    "description": "A mapping whose Action1 organization was deleted (404 on the fallback listing) leaves the sync completed and the device-sync strategy resolving, while a live organization that refuses its listing still fails the run",
+    "implemented": true,
+    "featureIds": [
+      "F075"
+    ]
+  },
+  {
+    "id": "T099",
+    "description": "runAction1AlertCheck runs one reconciliation cycle and reports opened/resolved counts, refuses before the connection test, refuses while every signal is off, and sanitizes a provider failure; the settings card renders the button and shows the cycle result",
+    "implemented": true,
+    "featureIds": [
+      "F076"
+    ]
+  },
+  {
+    "id": "T100",
+    "description": "Against the emulator: Check conditions now opens the ENDPOINT_OFFLINE ticket immediately, and the scheduled rmmAlertReconciliationHandler then resolves it on recovery",
+    "implemented": true,
+    "featureIds": [
+      "F076",
+      "F074"
+    ]
+  },
+  {
+    "id": "T101",
+    "description": "The shared alert rule editor lists action1 among the providers with no outbound reset, so the switch is hidden and saved as false rather than offered dead",
+    "implemented": true,
+    "featureIds": [
+      "F077"
+    ]
+  },
+  {
+    "id": "T102",
+    "description": "With the quick-add provider absent (the settings routes), the Action1 panel still opens the client form from Add new client with the organization name pre-filled and maps the created client back",
+    "implemented": true,
+    "featureIds": [
+      "F078"
+    ]
+  },
+  {
+    "id": "T103",
+    "description": "Against the emulator: a condition observed with no alert rule is recorded without a ticket, a second scheduled poll leaves it alone, and Check conditions now after the rule is added re-offers it and opens the ticket",
+    "implemented": true,
+    "featureIds": [
+      "F079"
+    ]
+  },
+  {
+    "id": "T104",
+    "description": "The shared pipeline re-evaluates the rules for a live alert with no ticket only when the caller re-offers it, still skips a redelivery that has an open ticket, and reconciliation reports tickets apart from conditions recorded without one",
+    "implemented": true,
+    "featureIds": [
+      "F079"
+    ]
+  },
+  {
+    "id": "T105",
+    "description": "vulnerabilityCounts narrows the untyped system_info blob: it reads critical and other counts, keeps a reported zero, defaults the absent half, accepts numeric strings, and returns null for a missing, non-object or unparseable blob instead of a wrong zero",
+    "implemented": true,
+    "featureIds": [
+      "F080"
+    ]
+  },
+  {
+    "id": "T106",
+    "description": "The asset bento Security tile renders the vulnerabilities row with the critical count and the other count when the sync stored them, drops the other count at zero, and leaves the row blank when no counts were reported",
+    "implemented": true,
+    "featureIds": [
+      "F080"
+    ]
+  },
+  {
+    "id": "T107",
+    "description": "Reconciliation counts a recovery the fetcher reports as a reset event in its own resolved total (the stale-reset pass a condition-derived provider never reaches stays zero), so Check conditions now reports the tickets it auto-resolved; the emulator lifecycle asserts the reported count after all four signals recover",
+    "implemented": true,
+    "featureIds": [
+      "F076"
+    ]
+  },
+  {
+    "id": "T108",
+    "description": "The client walks a server that serves fewer items than the requested limit (40 of 100 asked for) in full, advancing from by what arrived, and stops on an empty page rather than paging forever; mocked unit test",
+    "implemented": true,
+    "featureIds": [
+      "F082"
+    ]
+  },
+  {
+    "id": "T109",
+    "description": "Against the emulator with maxPageSize 7, a listing of 24 organizations is walked in full with no duplicates and the offsets advance 7 at a time even though every request asked for 100",
+    "implemented": true,
+    "featureIds": [
+      "F082",
+      "F084"
+    ]
+  },
+  {
+    "id": "T110",
+    "description": "The emulator serves no more than maxPageSize however large a limit is asked for, reports the size actually served in the envelope, and still links next_page until the listing is exhausted; emulator wire test",
+    "implemented": true,
+    "featureIds": [
+      "F084"
+    ]
+  },
+  {
+    "id": "T111",
+    "description": "A manual sync of 200 endpoints pulls software for at most the inline cap (3) and never raises the rotation above softwarePerRun; the manual server action passes ACTION1_INLINE_SOFTWARE_LIMIT and reports it, and on the fake clock a 1,000-endpoint listing plus the capped software pull finishes inside a minute at the default 20 requests a minute",
+    "implemented": true,
+    "featureIds": [
+      "F081"
+    ]
+  },
+  {
+    "id": "T112",
+    "description": "buildAction1Client hands back the same client for the same tenant, a different one for another tenant, and a fresh one after a rotated secret, a saved configuration, a changed region or a changed request ceiling",
+    "implemented": true,
+    "featureIds": [
+      "F083"
+    ]
+  },
+  {
+    "id": "T113",
+    "description": "Against the emulator and the real condition lifecycle, an open condition ticket survives every poll that produces no evidence for it: its signal switched off (with another signal still polling, and with all of them off), its organization left unmapped, and its patch counts switched off while the signal stays on - nothing is auto-resolved, no stale reset is synthesized, no new alert opens without counts, and the ticket resolves only once the endpoint actually recovers with the signal back on",
+    "implemented": true,
+    "featureIds": [
+      "F059",
+      "F063",
+      "F064"
+    ]
+  }
+]

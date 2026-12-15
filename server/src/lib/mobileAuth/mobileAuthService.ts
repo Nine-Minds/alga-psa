@@ -520,6 +520,7 @@ async function safeAuditLog(input: {
     await runWithTenant(input.tenantId, async () => {
       const knex = await connectionFactory(input.tenantId);
       await auditLog(knex, {
+        tenant: input.tenantId,
         userId: input.userId,
         operation: input.operation,
         tableName: 'mobile_auth',

@@ -18,8 +18,10 @@ vi.mock('@alga-psa/ui/hooks', () => ({
   useCapability: (cap: string) => ({ enabled: cap === 'co-managed' && state.served, admitted: state.served && state.admitted, resolved: true }),
 }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: (_k: string, o?: any) => o?.defaultValue ?? _k }) }));
-vi.mock('@alga-psa/user-composition/actions/userQueryActions', () => ({
-  getCurrentUserPermissions: () => Promise.resolve(state.permissions),
+// The sidebar resolves exactly the keys its menu gates on; the user holds `state.permissions`.
+vi.mock('@/lib/auth/currentUserGrants', () => ({
+  resolveCurrentUserGrants: (keys: readonly string[]) =>
+    Promise.resolve(state.permissions.filter((key) => keys.includes(key))),
 }));
 vi.mock('@enterprise/components/co-managed/useCoManagedPurchaseNavigation', () => ({
   useCoManagedPurchaseNavigation: () => state.purchase
@@ -115,11 +117,11 @@ describe('Co-managed IT link for first-purchase discovery (commercial eligibilit
     expect(hrefs()).not.toContain('/msp/co-managed/archive');
   });
 
-  it('both paths apply: exactly one link, and the archive row still answers to its own gate', async () => {
+  it('both paths apply: exactly one link, and the archive is never a sidebar row (it lives on the overview)', async () => {
     state.purchase = true;
     await mount();
     expect(links()).toHaveLength(1);
-    expect(hrefs()).toContain('/msp/co-managed/archive');
+    expect(hrefs()).not.toContain('/msp/co-managed/archive');
   });
 
   it('served but without co_management:read: the purchaser gets the root, never the archive', async () => {

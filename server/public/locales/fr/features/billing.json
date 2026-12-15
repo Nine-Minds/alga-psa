@@ -87,7 +87,7 @@
     "quarterly": "Trimestriel",
     "annual": "Annuel",
     "weekly": "Hebdomadaire",
-    "biweekly": "Bihebdomadaire"
+    "biweekly": "Toutes les deux semaines"
   },
   "contractLine": {
     "detailsTitle": "Détails du forfait",
@@ -153,7 +153,8 @@
     "backToBilling": "Retour à la facturation",
     "retryFailed": "Nous n'avons toujours pas pu démarrer le paiement. Veuillez réessayer dans un instant.",
     "loading": "Chargement...",
-    "offlinePaymentMethod": "Cette facture se règle par chèque ou virement bancaire : le paiement en ligne n’est pas disponible. Veuillez suivre les instructions de paiement figurant sur la facture."
+    "offlinePaymentMethod": "Cette facture se règle par chèque ou virement bancaire : le paiement en ligne n’est pas disponible. Veuillez suivre les instructions de paiement figurant sur la facture.",
+    "provisioningPending": "Votre lien de paiement est encore en cours de préparation. Veuillez réessayer dans un instant."
   },
   "quotes": {
     "pendingQuotes": "Devis en attente",
@@ -309,8 +310,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Hebdomadaire",
+      "bi-weekly": "Toutes les deux semaines",
       "monthly": "Mensuel",
       "quarterly": "Trimestriel",
+      "semi-annually": "Semestriel",
       "annually": "Annuel"
     },
     "contractLineType": {
@@ -367,6 +370,7 @@
     },
     "billingPeriod": {
       "weekly": "par semaine",
+      "bi-weekly": "toutes les deux semaines",
       "monthly": "par mois",
       "quarterly": "par trimestre",
       "semi-annually": "par semestre",

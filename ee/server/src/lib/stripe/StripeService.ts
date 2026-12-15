@@ -25,10 +25,11 @@ import { tierFromStripeProduct } from './stripeTierMapping';
 import { stripeApiOverride } from './stripeApiOverride';
 import { countLicensedInternalUsers, lockCoManagedSponsorPool, reconcileHostedCoManagedEntitlement, runCoManagedPurchase, type CoManagedPurchaseResult } from '@alga-psa/licensing';
 import { bindTrialPurchase, reconcileTrialPurchase, releaseTrialPurchase, type SeatTrialQuote } from '../co-managed/seatTrialConversion';
-import { billingPeriodEnd, coManagedSnapshotFromStripe, isCoManagedSubscription, assertCoManagedPrice, currentProSubscriptionExpiry } from './coManagedSubscription';
+import { billingPeriodEnd, coManagedSnapshotFromStripe, isCoManagedSubscription, assertCoManagedPrice, currentProSubscriptionExpiry, recognizesPrice } from './coManagedSubscription';
 import { CoManagedPurchaseBlockedError } from './coManagedPurchaseErrors';
 import {
   StripeOwnershipError,
+  bindStripeCustomerId,
   selectOwnedCustomer,
   stripeMetadataClaimsOtherTenant,
   stripeMetadataTenant,
@@ -37,22 +38,13 @@ import { dispatchPaymentEvent } from './paymentEventRegistry';
 import { createCoManagedPaymentHandlers } from './coManagedPaymentEvents';
 import { bindPortalPurchase, deliverPendingFulfillments, handlePortalPurchaseEvent, PortalFulfillmentRetryableError, portalPurchaseIdOfEvent, reconcilePortalPurchase } from './coManagedFulfillment';
 import {
-  CO_MANAGED_SEAT_OFFER_KEY, OfferTermsChangedError, createOfferCatalog, createScopeResolver,
-  stripeLivemodeFromSecretKey, type CatalogOperator, type OfferCatalog, type ResolvedOffer,
+  CO_MANAGED_SEAT_OFFER_KEY, OfferTermsChangedError, UnmappedPriceError, type CatalogOperator, type OfferCatalog, type ResolvedOffer,
 } from './offerCatalog';
+import { createBillingOfferCatalog, resolveStripeSecretKey } from './offerCatalog/catalogFactory';
 
 /** The one supported co-managed seat cadence. A new cadence is a new catalog identity, not a flag. */
 const CO_MANAGED_SEAT_INTERVAL = 'month' as const;
 
-async function loadConfiguredBillingAccount(db: Knex, livemode: boolean): Promise<string | undefined> {
-  try {
-    const row = await db('stripe_offer_catalog_settings').where({ livemode }).first('stripe_account');
-    return row?.stripe_account;
-  } catch (error) {
-    if ((error as { code?: string }).code === '42P01') return undefined;
-    throw error;
-  }
-}
 import {
   getAppleIapConfig,
   getAllSubscriptionStatuses,
@@ -129,10 +121,7 @@ async function getStripeConfig() {
 
   // Get secrets using the secret provider system (supports env, filesystem, vault)
   // Try secret provider first, fall back to environment variables
-  let secretKey = await secretProvider.getAppSecret('stripe_secret_key');
-  if (!secretKey && process.env.STRIPE_SECRET_KEY) {
-    secretKey = process.env.STRIPE_SECRET_KEY;
-  }
+  const secretKey = await resolveStripeSecretKey();
 
   let webhookSecret = await secretProvider.getAppSecret('stripe_webhook_secret');
   if (!webhookSecret && process.env.STRIPE_WEBHOOK_SECRET) {
@@ -506,6 +495,59 @@ export class StripeService {
       .first();
 
     if (customer) {
+      const stripeCustomerId = customer.stripe_customer_external_id;
+      const binding = stripeCustomerId
+        ? await tenantDb(knex, tenantId)
+            .unscoped('stripe_customer_bindings', 'Verify the global owner of an existing Stripe customer mapping')
+            .where({ stripe_customer_external_id: stripeCustomerId })
+            .first()
+        : undefined;
+
+      if (!binding || binding.tenant !== tenantId) {
+        const err = new StripeOwnershipError(
+          'already_bound',
+          tenantId,
+          stripeCustomerId ? [stripeCustomerId] : [],
+          !binding
+            ? 'Existing Stripe customer mapping has no global ownership binding.'
+            : `Existing Stripe customer mapping belongs to this tenant but its binding names tenant ${binding.tenant}.`,
+        );
+        logger.warn(`[StripeService] Refusing existing Stripe customer mapping: ${err.detail}`);
+        throw err;
+      }
+
+      let response: Stripe.Response<Stripe.Customer | Stripe.DeletedCustomer> | Stripe.Customer | Stripe.DeletedCustomer;
+      try {
+        response = await this.stripe.customers.retrieve(stripeCustomerId);
+      } catch (cause) {
+        const err = new StripeOwnershipError(
+          'not_owned', tenantId, [stripeCustomerId],
+          `Could not retrieve the existing Stripe customer to verify ownership: ${String(cause)}`,
+        );
+        logger.warn(`[StripeService] Refusing existing Stripe customer mapping: ${err.detail}`);
+        throw err;
+      }
+
+      if (response.deleted) {
+        const err = new StripeOwnershipError(
+          'customer_deleted', tenantId, [stripeCustomerId], 'The mapped Stripe customer has been deleted.',
+        );
+        logger.warn(`[StripeService] Refusing existing Stripe customer mapping: ${err.detail}`);
+        throw err;
+      }
+
+      const remoteCustomer = response as Stripe.Customer;
+      if (remoteCustomer.id !== stripeCustomerId || stripeMetadataTenant(remoteCustomer) !== tenantId) {
+        const err = new StripeOwnershipError(
+          'not_owned', tenantId, [stripeCustomerId],
+          remoteCustomer.id !== stripeCustomerId
+            ? 'Stripe returned a different customer id for the existing mapping.'
+            : 'Stripe customer metadata does not name this tenant.',
+        );
+        logger.warn(`[StripeService] Refusing existing Stripe customer mapping: ${err.detail}`);
+        throw err;
+      }
+
       logger.info(`[StripeService] Customer found in database for tenant ${tenantId}`);
       return customer;
     }
@@ -612,34 +654,14 @@ export class StripeService {
     return customer;
   }
 
-  /**
-   * Claim a Stripe customer id for a tenant in the global binding table.
-   * Idempotent for the same tenant; throws StripeOwnershipError('already_bound')
-   * when another tenant holds it. Must run in the same transaction as the
-   * stripe_customers write.
-   */
+  /** Claim the id globally before the stripe_customers write; see bindStripeCustomerId. */
   private async bindStripeCustomerId(trx: Knex | Knex.Transaction, tenantId: string, stripeCustomerId: string): Promise<void> {
-    const claimed = await tenantDb(trx, tenantId).table('stripe_customer_bindings')
-      .insert({ stripe_customer_external_id: stripeCustomerId, tenant: tenantId })
-      .onConflict('stripe_customer_external_id')
-      .ignore()
-      .returning('stripe_customer_external_id');
-    if (claimed.length > 0) return;
-
-    const existing = await tenantDb(trx, tenantId)
-      .unscoped('stripe_customer_bindings', 'Global uniqueness check: which tenant already holds this Stripe customer id')
-      .where({ stripe_customer_external_id: stripeCustomerId })
-      .first();
-    if (existing?.tenant === tenantId) return;
-
-    const err = new StripeOwnershipError(
-      'already_bound',
-      tenantId,
-      [stripeCustomerId],
-      `Stripe customer is already bound to tenant ${existing?.tenant ?? 'unknown'}.`,
-    );
-    logger.warn(`[StripeService] Refusing Stripe customer import: ${err.detail}`);
-    throw err;
+    try {
+      await bindStripeCustomerId(trx, tenantId, stripeCustomerId);
+    } catch (err) {
+      if (err instanceof StripeOwnershipError) logger.warn(`[StripeService] Refusing Stripe customer import: ${err.detail}`);
+      throw err;
+    }
   }
 
   /**
@@ -706,10 +728,9 @@ export class StripeService {
       const customer = await this.importStripeCustomer(tenantId, stripeCustomerId, trx);
       await this.importCustomerSubscriptions(tenantId, stripeCustomerId, trx);
 
-      // audit_logs stamps tenant from the GUC; auditLog skips when it is unset.
-      await trx.raw('select set_config(?, ?, true)', ['app.current_tenant', tenantId]);
       const uuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       await auditLog(trx, {
+        tenant: tenantId,
         userId: uuidLike.test(actor) ? actor : undefined,
         operation: 'stripe_customer_link',
         tableName: 'stripe_customers',
@@ -1716,15 +1737,10 @@ export class StripeService {
   async getOfferCatalog(): Promise<OfferCatalog> {
     await this.ensureInitialized();
     if (!this.offerCatalogInstance) {
-      const { getAdminConnection } = await import('@alga-psa/db/admin');
-      const db = await getAdminConnection();
-      this.offerCatalogInstance = createOfferCatalog({
-        db, stripe: this.stripe, subscriptions: this.stripe.subscriptions,
-        livemode: () => stripeLivemodeFromSecretKey(this.config.secretKey),
-        scope: createScopeResolver(this.stripe, this.config.secretKey, process.env, (livemode, connection = db) => {
-          return loadConfiguredBillingAccount(connection, livemode);
-        }),
-      });
+      // The memoised catalog holds policy, not a pool: the admin connection is resolved per operation
+      // because getAdminConnection() may destroy and rebuild its pool after a connection reset.
+      const resolveDb = async () => (await import('@alga-psa/db/admin')).getAdminConnection();
+      this.offerCatalogInstance = createBillingOfferCatalog({ db: resolveDb, stripe: this.stripe, secretKey: this.config.secretKey });
     }
     return this.offerCatalogInstance;
   }
@@ -1984,13 +2000,18 @@ export class StripeService {
     if (subscription) await this.syncCoManagedSubscription(tenant, subscription, db);
   }
 
+  /**
+   * The display terms of the current seat offer. `resolveCurrentOffer` has already re-read the price from
+   * Stripe in the catalog's account and validated it as a sellable monthly licensed per-seat price (a superset
+   * of `assertCoManagedPrice`'s shape checks), and that read is shared with the rest of the request, so no
+   * second Stripe call is made here. Only the recognition check is left to do.
+   */
   async coManagedSeatPrice() {
     await this.ensureInitialized();
     const recognized = await this.recognizedCoManagedPrices();
     const offer = await (await this.getOfferCatalog()).resolveCurrentOffer(CO_MANAGED_SEAT_OFFER_KEY, CO_MANAGED_SEAT_INTERVAL);
-    const price = await this.stripe.prices.retrieve(offer.priceId);
-    assertCoManagedPrice(price, recognized);
-    return { unitAmount: price.unit_amount!, currency: price.currency };
+    if (!recognizesPrice(recognized, offer.priceId)) throw new UnmappedPriceError(offer.priceId);
+    return { unitAmount: offer.terms.unitAmount, currency: offer.terms.currency };
   }
 
   /**

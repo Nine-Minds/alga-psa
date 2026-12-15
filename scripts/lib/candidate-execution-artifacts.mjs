@@ -3,7 +3,7 @@ import path from 'node:path';
 
 // The gate's committed requirement selects the artifact directory, filenames,
 // format and producer checkout root. Job outcomes come from CI, not the report.
-export function readCandidateExecutionBundle({ id, format, directory, sourceRoot, outcome, files = {} }) {
+export function readCandidateExecutionBundle({ id, format, directory, sourceRoot, outcome, selection, files = {} }) {
   if (typeof sourceRoot !== 'string' || !path.isAbsolute(sourceRoot)) throw new Error(`Missing producer checkout root: ${id}`);
   const read = (key, fallback, json = true) => {
     const value = readFileSync(path.resolve(directory, files[key] ?? fallback), 'utf8');
@@ -12,9 +12,14 @@ export function readCandidateExecutionBundle({ id, format, directory, sourceRoot
   const evidence = read('evidence', 'evidence.json');
   if (evidence.schemaVersion !== 1) throw new Error(`Unsupported execution evidence: ${id}`);
   const mode = evidence.selection?.mode;
-  // A judged run must carry its judgment: the revision it was made for, the
-  // threshold applied, and every excused identity with its probability.
-  if (mode === 'jev' && format === 'playwright') {
+  if (selection) {
+    // A committed plan names the selection the execution must have followed.
+    if (mode !== selection.mode || evidence.selection.digest !== selection.digest) {
+      throw new Error('Execution does not match the required plan: ' + id);
+    }
+  } else if (mode === 'jev' && format === 'playwright') {
+    // A judged run must carry its judgment: the revision it was made for, the
+    // threshold applied, and every excused identity with its probability.
     const jev = evidence.selection.jev;
     if (!jev || typeof jev.threshold !== 'number' || !Array.isArray(jev.deferred) || jev.revision !== evidence.source?.before?.revision) {
       throw new Error(`Judged execution must record threshold, deferred cases and its revision: ${id}`);

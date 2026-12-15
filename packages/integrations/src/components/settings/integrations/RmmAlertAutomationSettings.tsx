@@ -420,9 +420,10 @@ interface RuleEditorDialogProps {
   saving: boolean;
   formOptions: RmmAlertRuleFormOptions | null;
   /**
-   * Providers with no outbound alert-reset surface (UniFi: offline alerts are
-   * derived, there is nothing to reset on the provider side) hide the
-   * "reset alert when ticket closes" switch rather than offer a dead control.
+   * Providers with no outbound alert-reset surface (UniFi and Action1: their
+   * alerts are derived from observed conditions, so there is nothing to reset
+   * on the provider side) hide the "reset alert when ticket closes" switch
+   * rather than offer a dead control. See PROVIDERS_WITHOUT_ALERT_RESET.
    */
   hideResetOnClose?: boolean;
 }
@@ -1100,7 +1101,17 @@ function WindowEditorDialog({
 // ---------------------------------------------------------------------------
 
 // LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
-const POLLING_PROVIDERS = new Set(["ninjaone", "tacticalrmm", "unifi", "datto"]);
+const POLLING_PROVIDERS = new Set(["ninjaone", "tacticalrmm", "unifi", "datto", "xcitium"]);
+
+/**
+ * Providers whose alerts are derived from an observed condition rather than
+ * fetched from a provider-side alert record (UniFi device state, Xcitium
+ * monitor state, Action1 condition evaluation): there is no outbound adapter
+ * to reset (see resolveAdapter in rmmAlertTicketClosedSubscriber), the
+ * condition clears itself, and the switch is hidden instead of stored dead.
+ */
+// LEVERAGE: pattern rmm-provider-registration — provider lists are hand-maintained per capability
+const PROVIDERS_WITHOUT_ALERT_RESET = new Set(["unifi", "xcitium", "action1"]);
 
 export function RmmAlertAutomationSettings({
   integrationId,
@@ -1235,8 +1246,11 @@ export function RmmAlertAutomationSettings({
     setSavingRule(true);
     try {
       const { conditions, actions } = formToRuleInput(ruleForm);
-      // The reset-on-close switch is hidden for UniFi (alerts are derived, nothing to reset provider-side).
-      if (provider === "unifi") actions.resetAlertOnTicketClose = false;
+      // The reset-on-close switch is hidden for derived-condition providers
+      // (alerts are observed, so there is nothing to reset provider-side).
+      if (PROVIDERS_WITHOUT_ALERT_RESET.has(provider)) {
+        actions.resetAlertOnTicketClose = false;
+      }
       let res;
       if (editingRule) {
         res = await updateRmmAlertRule({
@@ -1904,7 +1918,7 @@ export function RmmAlertAutomationSettings({
         onSave={handleSaveRule}
         saving={savingRule}
         formOptions={formOptions}
-        hideResetOnClose={provider === "unifi"}
+        hideResetOnClose={PROVIDERS_WITHOUT_ALERT_RESET.has(provider)}
       />
 
       {/* ── Window editor dialog ──────────────────────────────────────────── */}

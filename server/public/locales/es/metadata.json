@@ -242,6 +242,9 @@
       },
       "formBuilder": {
         "title": "Editor de formularios"
+      },
+      "submit": {
+        "title": "Enviar solicitud de servicio"
       }
     },
     "surveys": {
@@ -260,7 +263,10 @@
       "settings": {
         "title": "Configuración de encuestas"
       },
-      "title": "Encuestas"
+      "title": "Encuestas",
+      "formBuilder": {
+        "title": "Formulario de respuesta de la encuesta"
+      }
     },
     "technicianDispatch": {
       "title": "Despacho de técnicos"
@@ -381,6 +387,10 @@
       "audits": {
         "title": "Auditorías de sitios",
         "detailTitle": "Auditoría de sitio"
+      },
+      "licenses": {
+        "title": "Licencias",
+        "detailTitle": "Licencia"
       }
     },
     "chat": {

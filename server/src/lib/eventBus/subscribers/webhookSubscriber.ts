@@ -9,6 +9,7 @@ import {
   type TicketWebhookSourceEvent,
 } from './webhook/webhookTicketPayload';
 import { applyPayloadAllowlist, webhookEntityForEventType } from '../../webhooks/payloadFields';
+import { matchesEventFilter } from '../../webhooks/eventFilter';
 import { webhookModel } from '../../webhooks/webhookModel';
 import { WebhookDeliveryQueue } from '../../webhooks/WebhookDeliveryQueue';
 import {
@@ -158,11 +159,21 @@ async function dispatchWebhookDelivery(internalEvent: TicketWebhookBusEvent): Pr
       continue;
     }
 
-    const matchingSubscribers = subscribers.filter((subscriber) =>
-      matchesEntityIdFilter(subscriber.eventFilter, internalEvent.payload.ticketId),
-    );
-
     const entity = webhookEntityForEventType(publicEventType);
+
+    // Filters run against the full payload, before the per-subscriber allowlist.
+    const matchingSubscribers: typeof subscribers = [];
+    for (const subscriber of subscribers) {
+      const matches = await matchesEventFilter(subscriber.eventFilter, {
+        entityType: entity,
+        candidateIds: [internalEvent.payload.ticketId],
+        payload,
+        getTags: () => payload.tags ?? [],
+      });
+      if (matches) {
+        matchingSubscribers.push(subscriber);
+      }
+    }
 
     // Per-subscriber allowlist for THIS entity.
     // - subscriber.payloadFields === null/undefined  -> full payload
@@ -255,17 +266,4 @@ function toTicketWebhookSourceEvent(event: unknown): TicketWebhookBusEvent | nul
     eventType: candidate.eventType as TicketWebhookInternalEvent,
     payload: candidate.payload,
   };
-}
-
-function matchesEntityIdFilter(
-  eventFilter: Record<string, unknown> | null,
-  entityId: string,
-): boolean {
-  const entityIds = eventFilter?.entity_ids;
-
-  if (!Array.isArray(entityIds) || entityIds.length === 0) {
-    return true;
-  }
-
-  return entityIds.includes(entityId);
 }

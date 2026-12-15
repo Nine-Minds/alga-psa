@@ -18,10 +18,15 @@ import { verifyPaymentLinkToken } from '../lib/payments/paymentLinkToken';
 import {
   buildPortalInvoiceUrl,
   isInvoiceLinkEligible,
-  isInvoiceOnlinePaymentAllowed,
   type InvoiceLinkEligibilityFields,
 } from './invoiceEmailLinkContext';
 import { getPaymentService } from './paymentActions';
+import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
+import {
+  isAlgaPayFlagEnabled,
+  lookupAlgaPayInvoiceHostedLink,
+} from '../services/algapay/hostedLinkResolver';
+import { isValidAlgaPayHostedUrl } from '../services/algapay/publishPolicy';
 
 export type PayLinkFallbackReason =
   | 'invalid'
@@ -39,6 +44,9 @@ export interface PayLinkDeps {
   /** Active/new provider session URL, or null when none can be produced. May throw. */
   getCheckoutUrl: (tenantId: string, invoiceId: string) => Promise<string | null>;
   buildPortalUrl: (tenantId: string, invoiceId: string) => Promise<string | null>;
+  /** Optional overrides for AlgaPay flag & hosted URL lookup (defaults to live flag + DB lookup). */
+  isAlgaPayEnabled?: (tenantId: string) => Promise<boolean>;
+  getAlgaPayHostedUrl?: (tenantId: string, invoiceId: string) => Promise<string | 'pending' | null>;
 }
 
 /**
@@ -79,6 +87,13 @@ const defaultDeps: PayLinkDeps = {
     return link?.url ?? null;
   },
   buildPortalUrl: buildPortalInvoiceUrl,
+  isAlgaPayEnabled: (tenantId) => isAlgaPayFlagEnabled({ tenantId }),
+  async getAlgaPayHostedUrl(tenantId, invoiceId) {
+    const lookup = await lookupAlgaPayInvoiceHostedLink(tenantId, invoiceId);
+    if (lookup.status === 'ready') return lookup.url;
+    if (lookup.status === 'pending') return 'pending';
+    return null;
+  },
 };
 
 export async function resolvePayLink(
@@ -97,9 +112,29 @@ export async function resolvePayLink(
 
   try {
     const invoice = await deps.loadInvoice(tenantId, invoiceId);
-    if (!invoice || !isInvoiceLinkEligible(invoice) || !isInvoiceOnlinePaymentAllowed(invoice)) {
-      return fallback('not_payable');
+    if (!invoice || !isInvoiceLinkEligible(invoice)) return fallback('not_payable');
+
+    // Only a direct-owned invoice may mint a Checkout session. An AlgaPay-owned
+    // invoice never calls getCheckoutUrl; when `alga-pay` is enabled it redirects
+    // safely to its stored hosted_url (or falls back `unavailable` while pending).
+    const { owner } = await resolveInvoiceCollectionOwner({ tenantId, invoiceId, invoice, skipProviderProbe: true });
+    if (owner === 'algapay') {
+      const checkAlgaPayEnabled = deps.isAlgaPayEnabled ?? defaultDeps.isAlgaPayEnabled!;
+      if (!(await checkAlgaPayEnabled(tenantId))) {
+        return fallback('not_payable');
+      }
+      const resolveAlgaPayUrl = deps.getAlgaPayHostedUrl ?? defaultDeps.getAlgaPayHostedUrl!;
+      const hostedUrl = await resolveAlgaPayUrl(tenantId, invoiceId);
+      if (!hostedUrl || hostedUrl === 'pending') {
+        return fallback('unavailable');
+      }
+      if (!isValidAlgaPayHostedUrl(hostedUrl) || !isSafeCheckoutRedirect(hostedUrl)) {
+        logger.error('[billing/payLinkResolver] Rejected unsafe AlgaPay hosted redirect URL', { tenantId, invoiceId });
+        return fallback('unavailable');
+      }
+      return { kind: 'redirect', url: hostedUrl };
     }
+    if (owner !== 'direct') return fallback('not_payable');
 
     const url = await deps.getCheckoutUrl(tenantId, invoiceId);
     if (!url) return fallback('not_payable');

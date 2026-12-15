@@ -86,7 +86,14 @@ export function matchesTicketListChange(
     if (isPredicateGroup(node)) return node.clauses.some(hasUnknownPath);
     return typeof node.path !== 'string' || readPath(record, node.path) === undefined;
   };
-  if (hasUnknownPath(group)) return null;
+  // Category ids alone cannot reproduce R9: the SQL predicate also resolves standard
+  // copies and retained migration identities. Reconcile these through the list query.
+  const needsCategoryQuery = (node: PredicateNode): boolean => {
+    if (isPredicateGroup(node)) return node.clauses.some(needsCategoryQuery);
+    return ['category', 'category_id', 'subcategory_id'].includes(node.path) &&
+      !['is_empty', 'is_not_empty'].includes(node.operator);
+  };
+  if (needsCategoryQuery(group) || hasUnknownPath(group)) return null;
   if (!evaluatePredicate(group, record)) return false;
   const query = filters.searchQuery?.trim().toLocaleLowerCase();
   // The list uses PostgreSQL full-text, prefix and trigram search (including

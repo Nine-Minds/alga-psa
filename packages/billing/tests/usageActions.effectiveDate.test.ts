@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { adjustQuantityDraw } from '@alga-psa/shared/billingClients/drawAdjustments';
+import { BucketUsageError, BUCKET_USAGE_ERROR_MESSAGES } from '@alga-psa/shared/billingClients/bucketUsageErrors';
 
 const createTenantKnexMock = vi.fn();
 const getEligibleContractLinesMock = vi.fn();
@@ -102,6 +104,27 @@ function createUsageDbStub(options?: { existing?: UsageRecord }) {
 describe('usage actions effective-date contract resolution', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('returns a translation key when bucket history prevents a usage write', async () => {
+    const { db } = createUsageDbStub();
+    createTenantKnexMock.mockResolvedValue({ knex: db });
+    getEligibleContractLinesMock.mockResolvedValue([{ client_contract_line_id: 'line-default' }]);
+    vi.mocked(adjustQuantityDraw).mockRejectedValueOnce(
+      new BucketUsageError('BUCKET_USAGE_PERIOD_CONFLICT', 'private bucket details'),
+    );
+    const { createUsageRecord } = await import('../src/actions/usageActions');
+
+    const result = await (createUsageRecord as any)(
+      { user_id: 'user-1' }, { tenant: 'tenant-1' },
+      { client_id: 'client-1', service_id: 'service-1', quantity: 3, usage_date: '2025-02-10' },
+    );
+
+    expect(result).toEqual({
+      actionError: BUCKET_USAGE_ERROR_MESSAGES.BUCKET_USAGE_PERIOD_CONFLICT,
+      messageKey: 'msp/billing:errors.usage.bucketPeriodConflict',
+    });
+    expect(revalidatePathMock).not.toHaveBeenCalled();
   });
 
   it('T004: createUsageRecord resolves default line with the usage effective date', async () => {

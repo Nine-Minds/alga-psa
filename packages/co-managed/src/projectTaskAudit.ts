@@ -3,7 +3,6 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { withCoManagedSharedWork, type CoManagedSharedResource, type CoManagedSharedWorkContext } from './sharedWork';
 import { recordCoManagedWorkAudit } from './sharedWorkAudit';
-import { withAuditOwnerTenant } from './auditOwnerTenant';
 import { CoManagedSharedWorkError, snapshotCoManagedSessionActor, isCoManagedUuid, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
 import { isCoManagedTaskResourceHidden, projectCoManagedChanges } from './sharedWorkProjection';
@@ -36,9 +35,8 @@ export async function findCoManagedTaskReplay<Receipt>(context: CoManagedSharedW
 export async function recordCoManagedTaskAudit(context: CoManagedSharedWorkContext, input: {
   operation: CoManagedTaskAuditOperation; operationId: string; requestHash: string; changes: Record<string, unknown>; receipt: unknown;
 }) {
-  // audit_logs files rows under app.current_tenant; pin it to the customer for the whole audit write (insert and evidence).
-  await withAuditOwnerTenant(context.trx, context.resource.tenant, () => recordCoManagedWorkAudit(context, { operation: input.operation, operationId: input.operationId,
-    changes: input.changes, details: { request_hash: input.requestHash, receipt: input.receipt } }));
+  await recordCoManagedWorkAudit(context, { operation: input.operation, operationId: input.operationId,
+    changes: input.changes, details: { request_hash: input.requestHash, receipt: input.receipt } });
 }
 
 export interface CoManagedTaskHistoryEntry {

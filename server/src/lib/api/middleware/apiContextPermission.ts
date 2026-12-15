@@ -4,8 +4,30 @@ import { hasPermission } from '../../auth/rbac';
 
 interface PermissionSubjectContext {
   tenant: string;
+  /** The verified effective user id. When set it wins over whatever the loaded user object says. */
+  userId?: string;
   user?: unknown;
   viaPrincipalUserId?: string | null;
+}
+
+type PermissionSubject = Parameters<typeof hasPermission>[0] & Record<string, unknown>;
+
+/**
+ * The subject whose roles are read: the loaded user object with its id taken from the verified
+ * `userId` when present. Service-level callers may attach a partial user while still carrying the
+ * verified id; that id must decide which roles are read, so the roles query never receives an
+ * `undefined` `user_roles.user_id` binding.
+ *
+ * Returns `null` when the context carries no usable id at all: such a subject can hold no role.
+ */
+function permissionSubject(context: PermissionSubjectContext): PermissionSubject | null {
+  const loaded = (context.user ?? {}) as Record<string, unknown>;
+  const verifiedUserId =
+    typeof context.userId === 'string' && context.userId.length > 0 ? context.userId : undefined;
+  const loadedUserId = typeof loaded.user_id === 'string' && loaded.user_id.length > 0 ? loaded.user_id : undefined;
+  const userId = verifiedUserId ?? loadedUserId;
+  if (!userId) return null;
+  return { ...loaded, user_id: userId } as PermissionSubject;
 }
 
 /**
@@ -25,17 +47,21 @@ export async function hasApiContextPermission(
   action: string,
   knex?: Parameters<typeof hasPermission>[3],
 ): Promise<boolean> {
+  // Preserve the documented rule that a context with no user sees nothing, even if it carries an id.
   if (!context.user) return false;
-  return runWithTenant(context.tenant, () => effectiveAndPrincipalHold(context, resource, action, knex));
+  const subject = permissionSubject(context);
+  if (!subject) return false;
+  return runWithTenant(context.tenant, () => effectiveAndPrincipalHold(context, subject, resource, action, knex));
 }
 
 async function effectiveAndPrincipalHold(
   context: PermissionSubjectContext,
+  subject: PermissionSubject,
   resource: string,
   action: string,
   knex?: Parameters<typeof hasPermission>[3],
 ): Promise<boolean> {
-  if (!(await hasPermission(context.user as Parameters<typeof hasPermission>[0], resource, action, knex))) {
+  if (!(await hasPermission(subject, resource, action, knex))) {
     return false;
   }
   if (!context.viaPrincipalUserId) return true;

@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import {
   getInboundTicketDefaults,
@@ -175,13 +175,15 @@ export function EmailProviderList({
           count: filteredProviders.length,
         })}</h3>
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
-          <Input
+          <SearchInput
             id="provider-search"
             placeholder={t('list.filters.searchPlaceholder', {
               defaultValue: 'Search providers...',
             })}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
+            onClear={() => setSearchTerm('')}
+            className="w-full h-9 text-sm"
           />
           <CustomSelect
             id="provider-filter"

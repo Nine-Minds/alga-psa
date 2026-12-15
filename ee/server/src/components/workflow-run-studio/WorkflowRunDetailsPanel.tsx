@@ -11,7 +11,7 @@ import { Card } from '@alga-psa/ui/components/Card';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
@@ -55,6 +55,7 @@ import {
 } from '../workflow-designer/useWorkflowRunTriggerPresentation';
 import {
   buildRunDisplayError,
+  localizeWorkflowCadenceError,
   getWorkflowRunLaunchFailure,
   buildStepDisplayError,
   getWorkflowErrorCode,
@@ -326,6 +327,8 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
   onClose
 }) => {
   const { t } = useTranslation('msp/workflows');
+  useTranslation('msp/contract-lines');
+  useTranslation('features/billing');
   const formatWorkflowRunStatus = useFormatWorkflowRunStatus();
   const formatWorkflowStepStatus = useFormatWorkflowStepStatus();
   const formatWorkflowLogLevel = useFormatWorkflowLogLevel();
@@ -580,25 +583,26 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
     [invocations, selectedStepPath]
   );
   const selectedStepDisplayError = useMemo(
-    () => buildStepDisplayError(selectedStep, stepInvocations),
-    [selectedStep, stepInvocations]
+    () => buildStepDisplayError(selectedStep, stepInvocations, t),
+    [selectedStep, stepInvocations, t]
   );
   const stepDisplayErrorsByPath = useMemo(() => {
     const map = new Map<string, WorkflowDisplayError>();
     steps.forEach((step) => {
       const displayError = buildStepDisplayError(
         step,
-        invocations.filter((invocation) => invocation.step_path === step.step_path)
+        invocations.filter((invocation) => invocation.step_path === step.step_path),
+        t,
       );
       if (displayError) {
         map.set(step.step_path, displayError);
       }
     });
     return map;
-  }, [steps, invocations]);
+  }, [steps, invocations, t]);
   const runDisplayError = useMemo(
-    () => buildRunDisplayError(run, steps, invocations),
-    [run, steps, invocations]
+    () => buildRunDisplayError(run, steps, invocations, t),
+    [run, steps, invocations, t]
   );
   // A run that never reached the workflow engine gets the Run dialog's plain-language explanation.
   const runLaunchFailure = useMemo(() => {
@@ -1574,7 +1578,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                           {getWorkflowErrorCode(invocation.error_json)}
                         </Badge>
                       )}
-                      <div className="text-xs text-destructive mt-1">{invocation.error_message}</div>
+                      <div className="text-xs text-destructive mt-1">{localizeWorkflowCadenceError(invocation.error_json, invocation.error_message, t)}</div>
                     </div>
                   )}
                   <div className="text-xs text-gray-500 mt-1">
@@ -1623,15 +1627,21 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
               })}
             </div>
             <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(12rem,1fr)_minmax(12rem,14rem)]">
-              <Input
-                id="workflow-run-logs-search"
-                label={t('runDetails.logs.searchLabel', { defaultValue: 'Search' })}
-                value={logFilters.search}
-                onChange={(event) => setLogFilters((prev) => ({ ...prev, search: event.target.value }))}
-                placeholder={t('runDetails.logs.searchPlaceholder', {
-                  defaultValue: 'Search log message',
-                })}
-              />
+              <div>
+                <label htmlFor="workflow-run-logs-search" className="mb-1 block text-sm font-medium text-[rgb(var(--color-text-700))]">
+                  {t('runDetails.logs.searchLabel', { defaultValue: 'Search' })}
+                </label>
+                <SearchInput
+                  id="workflow-run-logs-search"
+                  value={logFilters.search}
+                  onChange={(event) => setLogFilters((prev) => ({ ...prev, search: event.target.value }))}
+                  onClear={() => setLogFilters((prev) => ({ ...prev, search: '' }))}
+                  placeholder={t('runDetails.logs.searchPlaceholder', {
+                    defaultValue: 'Search log message',
+                  })}
+                  className="w-full h-9 text-sm"
+                />
+              </div>
               <CustomSelect
                 id="workflow-run-logs-level"
                 label={t('runDetails.logs.levelLabel', { defaultValue: 'Level' })}

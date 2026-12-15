@@ -57,6 +57,7 @@ const deleteTenantSecretMock = vi.fn();
 let integrationRow: Record<string, unknown> | null = null;
 const getHuduIntegrationMock = vi.fn();
 const upsertHuduIntegrationMock = vi.fn();
+const connectHuduIntegrationMock = vi.fn();
 const setHuduIntegrationActiveMock = vi.fn();
 const touchHuduIntegrationLastSyncedMock = vi.fn();
 
@@ -105,9 +106,12 @@ vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', () => ({
+// Keep HUDU_INSTANCE_SCOPED_SETTINGS_KEYS real; fake only the knex-level writers.
+vi.mock('@ee/lib/integrations/hudu/huduIntegrationRepository', async (importOriginal) => ({
+  ...((await importOriginal()) as Record<string, unknown>),
   getHuduIntegration: getHuduIntegrationMock,
   upsertHuduIntegration: upsertHuduIntegrationMock,
+  connectHuduIntegration: connectHuduIntegrationMock,
   setHuduIntegrationActive: setHuduIntegrationActiveMock,
   touchHuduIntegrationLastSynced: touchHuduIntegrationLastSyncedMock,
 }));
@@ -138,6 +142,9 @@ vi.mock('@ee/lib/integrations/hudu/revealAudit', () => ({
 // Dynamic imports: a static import would invoke the partial module factories
 // before the mock consts above are initialized (TDZ).
 const { HuduRequestError } = await import('@ee/lib/integrations/hudu/huduClient');
+const { HUDU_INSTANCE_SCOPED_SETTINGS_KEYS } = await import(
+  '@ee/lib/integrations/hudu/huduIntegrationRepository'
+);
 const {
   clearHuduReferenceCache,
   clearHuduReferenceCacheForTenant,
@@ -187,6 +194,25 @@ beforeEach(() => {
       ...(integrationRow ?? {}),
       ...input,
       settings: input.settings ?? (integrationRow?.settings as Record<string, unknown>) ?? {},
+    };
+    return integrationRow;
+  });
+  // Mirrors the real statement: the connection columns are written and
+  // password_access is MERGED into whatever settings the tenant already had
+  // (only a different instance drops the instance-scoped keys).
+  connectHuduIntegrationMock.mockImplementation(async (_knex, tenant, input) => {
+    const kept = { ...((integrationRow?.settings as Record<string, unknown>) ?? {}) };
+    if (input.resetInstanceScopedSettings) {
+      for (const key of HUDU_INSTANCE_SCOPED_SETTINGS_KEYS) delete kept[key];
+    }
+    integrationRow = {
+      integration_id: 'integration-1',
+      ...(integrationRow ?? {}),
+      tenant,
+      base_url: input.baseUrl,
+      is_active: true,
+      connected_at: input.connectedAt,
+      settings: { ...kept, password_access: input.passwordAccess === true },
     };
     return integrationRow;
   });

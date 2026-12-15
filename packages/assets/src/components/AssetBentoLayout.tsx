@@ -35,6 +35,7 @@ import {
   BENTO_TONE_TEXT,
 } from '@alga-psa/ui/components/bento';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import useSWR from 'swr';
 import { getAssetLinkedTickets, getAssetMaintenanceReport } from '../actions/assetActions';
 import { CustodyCard } from './custody/CustodyCard';
@@ -52,14 +53,20 @@ import {
   formatAge,
   formatUptime,
   osLabel,
+  vulnerabilityCounts,
   warrantyPhrase,
   worstStorage,
 } from '../lib/assetSignals';
 import { formatMinorUnits } from '../lib/money';
 import { useAssetStatusRegistry } from './shared/useAssetStatusOptions';
 import { assetStatusLabel } from '../lib/assetStatus';
+import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
+import { formatCustodyPlace } from '../lib/custodyDisplay';
 import { calendarDateToLocalDate } from '../lib/calendarDate';
 import { AssetAssigneeRow } from './AssetAssigneeRow';
+import { AssetCheckoutsPanel } from './checkouts/AssetCheckoutsPanel';
+import { AssetLicenseSeatsCard } from './licenses/AssetLicenseSeatsCard';
+import { AssetHolderRow } from './checkouts/AssetHolderRow';
 import { AssetSignedInUserRow } from './AssetSignedInUserRow';
 import { AssetGroupDrawer } from './groups/AssetGroupDrawer';
 import { AssetTimeline } from './AssetTimeline';
@@ -116,6 +123,9 @@ export function AssetBentoLayout({
   onFocusChange: (viewId: string | null) => void;
 }) {
   const { t } = useTranslation('msp/assets');
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  // Treat both loading and disabled as off so unfinished/gated checkout UI never flickers.
+  const assetCheckoutEnabled = !assetCheckoutFlag.loading && assetCheckoutFlag.enabled;
   // Provided by MspClientDrawerProvider in WorkspaceProviders, so it is present
   // on every /msp route. Optional by design — fall back to a link if absent.
   const clientDrawer = useClientDrawer();
@@ -168,6 +178,76 @@ export function AssetBentoLayout({
 
   const pendingPatches =
     (ext?.pending_os_patches ?? 0) + (ext?.pending_software_patches ?? 0) || ext?.pending_patches;
+  // Reported by providers that collect vulnerability counts (Action1); the row
+  // stays blank for the ones that don't, like the patch rows above it.
+  const vulnerabilities = vulnerabilityCounts(ext?.system_info);
+
+  // FR-M M3 (F094): distinct Owner and Physical location values for the Identity tile when asset-checkout is on.
+  const isMspOwned = asset.owner ? asset.owner.kind === 'msp' : asset.ownership === 'msp';
+  const ownerClientId = asset.owner?.client_id ?? asset.client?.client_id ?? null;
+  const ownerName = (asset.owner?.name?.trim() || asset.client?.client_name?.trim() || null);
+  const ownerValue: React.ReactNode = isMspOwned
+    ? (
+      <span className="inline-flex items-center justify-end gap-1.5 min-w-0 max-w-full">
+        {ownerName ? <span className="truncate">{ownerName}</span> : null}
+        <BentoChip tone="info">{t('assetBento.ownerMsp', { defaultValue: 'MSP' })}</BentoChip>
+      </span>
+    )
+    : ownerName && ownerClientId
+      ? clientDrawer
+        ? (
+          <button
+            id="asset-bento-owner-client-link"
+            type="button"
+            onClick={() => void clientDrawer.openClientDrawer(ownerClientId)}
+            className="inline-flex items-center gap-1 hover:underline truncate max-w-full"
+          >
+            <Building2 className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+            <span className="truncate">{ownerName}</span>
+          </button>
+        )
+        : (
+          <Link
+            id="asset-bento-owner-client-link"
+            href={`/msp/clients/${ownerClientId}`}
+            className="inline-flex items-center gap-1 hover:underline truncate max-w-full"
+          >
+            <Building2 className="h-3.5 w-3.5 flex-shrink-0" aria-hidden="true" />
+            <span className="truncate">{ownerName}</span>
+          </Link>
+        )
+      : (ownerName ?? undefined);
+
+  const physicalLocationValue: React.ReactNode = (() => {
+    const loc = asset.physical_location;
+    if (loc?.source === 'custody') {
+      if (loc.custody_state === 'with_vendor') {
+        return (
+          <span className="inline-flex flex-wrap items-center justify-end gap-1.5 min-w-0 max-w-full">
+            <span className="truncate">{t('custody.card.withVendor', { defaultValue: 'With vendor' })}</span>
+            <BentoChip tone="warning">{t('assetBento.inCustody', { defaultValue: 'In custody' })}</BentoChip>
+          </span>
+        );
+      }
+      const custodyPlace =
+        formatCustodyPlace(loc.stock_location_name, loc.bin)
+        ?? loc.label
+        ?? t('custody.state.in_office', { defaultValue: 'In office' });
+      return (
+        <span className="inline-flex flex-wrap items-center justify-end gap-1.5 min-w-0 max-w-full">
+          <span className="truncate">{custodyPlace}</span>
+          <BentoChip tone="info">{t('assetBento.inCustody', { defaultValue: 'In custody' })}</BentoChip>
+        </span>
+      );
+    }
+    if (loc?.source === 'asset') {
+      return loc.label ?? loc.location_name ?? undefined;
+    }
+    if (loc === null) {
+      return undefined;
+    }
+    return asset.location || undefined;
+  })();
 
   const closeFooter = (
     <Button id="asset-bento-focus-done" variant="outline" onClick={() => onFocusChange(null)}>
@@ -304,21 +384,54 @@ export function AssetBentoLayout({
                 <BentoLabelValue label={t('assetBento.tag', { defaultValue: 'Tag' })} value={asset.asset_tag} mono />
                 <BentoLabelValue label={t('assetBento.serial', { defaultValue: 'Serial' })} value={asset.serial_number} mono />
                 <BentoLabelValue label={t('assetBento.status', { defaultValue: 'Status' })} value={assetStatusLabel(t, asset.status, assetStatuses)} />
-                {/* FR-C6: the assignee is always shown, even when empty. */}
-                <AssetAssigneeRow
-                  assetId={asset.asset_id}
-                  clientId={asset.client_id}
-                  contactNameId={asset.contact_name_id ?? null}
-                  contactName={asset.contact_name ?? null}
-                  sharedWorkspace={asset.group?.kind === 'shared_workspace'
-                    ? {
-                        group_id: asset.group.group_id,
-                        name: asset.group.name,
-                        user_count: asset.group.user_count ?? 0,
-                      }
-                    : null}
-                />
-                <BentoLabelValue label={t('assetBento.location', { defaultValue: 'Location' })} value={asset.location} />
+                {/* FR-C6 / F018 / F088 / F094: render Owner, Held by, and Physical location when asset-checkout is on; preserve Assign + Location UI when off. */}
+                {assetCheckoutEnabled ? (
+                  <>
+                    <BentoLabelValue
+                      id="asset-bento-owner"
+                      label={t('assetBento.owner', { defaultValue: 'Owner' })}
+                      value={ownerValue}
+                    />
+                    <AssetHolderRow
+                      assetId={asset.asset_id}
+                      clientId={asset.client_id}
+                      clientName={asset.client?.client_name ?? null}
+                      ownership={asset.ownership ?? 'client'}
+                      assetName={asset.name}
+                      assetTag={asset.asset_tag}
+                      currentStatus={asset.status}
+                      sharedWorkspace={asset.group?.kind === 'shared_workspace'
+                        ? {
+                            group_id: asset.group.group_id,
+                            name: asset.group.name,
+                            user_count: asset.group.user_count ?? 0,
+                          }
+                        : null}
+                    />
+                    <BentoLabelValue
+                      id="asset-bento-physical-location"
+                      label={t('assetBento.physicalLocation', { defaultValue: 'Physical location' })}
+                      value={physicalLocationValue}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <AssetAssigneeRow
+                      assetId={asset.asset_id}
+                      clientId={asset.client_id}
+                      contactNameId={asset.contact_name_id ?? null}
+                      contactName={asset.contact_name ?? null}
+                      sharedWorkspace={asset.group?.kind === 'shared_workspace'
+                        ? {
+                            group_id: asset.group.group_id,
+                            name: asset.group.name,
+                            user_count: asset.group.user_count ?? 0,
+                          }
+                        : null}
+                    />
+                    <BentoLabelValue label={t('assetBento.location', { defaultValue: 'Location' })} value={asset.location} />
+                  </>
+                )}
                 {/* FR-A1 rows are hidden when empty rather than showing a dash. */}
                 {asset.manufacturer ? (
                   <BentoLabelValue id="asset-bento-manufacturer" label={t('assetBento.manufacturer', { defaultValue: 'Manufacturer' })} value={asset.manufacturer} />
@@ -369,6 +482,52 @@ export function AssetBentoLayout({
                       </span>
                     )}
                   />
+                ) : null}
+                {/* FR-K K7 / FR-J J8: import provenance from migration_identity_mappings; omitted when not imported. */}
+                {asset.import_sources && asset.import_sources.length > 0 ? (
+                  asset.import_sources.length === 1 ? (
+                    <BentoLabelValue
+                      id="asset-bento-import-source"
+                      label={t('assetBento.importedFrom', { defaultValue: 'Imported from' })}
+                      value={(
+                        <span className="inline-flex items-baseline justify-end gap-1.5 min-w-0">
+                          {(() => {
+                            const systemLabel = asset.import_sources[0].source_system_label
+                              || formatImportSourceSystem(asset.import_sources[0].source_system, asset.import_sources[0].namespace);
+                            return systemLabel ? <span className="truncate">{systemLabel}</span> : null;
+                          })()}
+                          <span className="font-mono text-xs text-[rgb(var(--color-text-500))] flex-shrink-0">
+                            {asset.import_sources[0].source_id}
+                          </span>
+                        </span>
+                      )}
+                    />
+                  ) : (
+                    <div id="asset-bento-import-source" className="space-y-1 min-w-0">
+                      <div className="text-[rgb(var(--color-text-500))]">
+                        {t('assetBento.importedFrom', { defaultValue: 'Imported from' })}
+                      </div>
+                      <div className="space-y-1">
+                        {asset.import_sources.map((source) => {
+                          const systemLabel = source.source_system_label
+                            || formatImportSourceSystem(source.source_system, source.namespace);
+                          return (
+                            <div
+                              key={`${source.namespace}:${source.source_id}`}
+                              className="flex items-baseline justify-between gap-2 min-w-0 text-xs"
+                            >
+                              <span className="font-medium text-[rgb(var(--color-text-800))] truncate">
+                                {systemLabel}
+                              </span>
+                              <span className="font-mono text-[rgb(var(--color-text-600))] flex-shrink-0">
+                                {source.source_id}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )
                 ) : null}
               </div>
             </BentoTile>
@@ -507,8 +666,11 @@ export function AssetBentoLayout({
           </div>
 
           {/* Centre — the spine */}
-          <div className="order-1 lg:order-2 lg:col-span-8 xl:col-span-6 min-w-0">
+          <div className="order-1 lg:order-2 lg:col-span-8 xl:col-span-6 space-y-4 min-w-0">
             <AssetTimeline id="asset-bento-timeline" asset={asset} />
+            {assetCheckoutEnabled ? <AssetCheckoutsPanel assetId={asset.asset_id} /> : null}
+            {/* S19/F049: renders only when this asset holds a license seat; independent of the asset-checkout flag. */}
+            <AssetLicenseSeatsCard assetId={asset.asset_id} />
           </div>
 
           {/* Right rail — how it's doing */}
@@ -555,6 +717,23 @@ export function AssetBentoLayout({
                 <BentoLabelValue
                   label={t('assetBento.failedPatches', { defaultValue: 'Failed patches' })}
                   value={ext?.failed_patches != null ? <span className={BENTO_TONE_TEXT[ext.failed_patches > 0 ? 'bad' : 'good']}>{ext.failed_patches}</span> : undefined}
+                />
+                <BentoLabelValue
+                  id="asset-bento-security-vulnerabilities"
+                  label={t('assetBento.vulnerabilities', { defaultValue: 'Vulnerabilities' })}
+                  value={vulnerabilities ? (
+                    <>
+                      <span className={BENTO_TONE_TEXT[vulnerabilities.critical > 0 ? 'bad' : 'good']}>
+                        {t('assetBento.vulnerabilitiesCritical', { defaultValue: '{{count}} critical', count: vulnerabilities.critical })}
+                      </span>
+                      {vulnerabilities.other > 0 ? (
+                        <span className="text-[rgb(var(--color-text-400))]">
+                          {' '}
+                          {t('assetBento.vulnerabilitiesOther', { defaultValue: '+{{count}} other', count: vulnerabilities.other })}
+                        </span>
+                      ) : null}
+                    </>
+                  ) : undefined}
                 />
                 <BentoLabelValue label={t('assetBento.lastScan', { defaultValue: 'Last scan' })} value={formatAge(ext?.last_patch_scan_at, now, t) ?? undefined} />
                 <BentoLabelValue label={t('assetBento.agentVersion', { defaultValue: 'Agent' })} value={ext?.agent_version} mono />

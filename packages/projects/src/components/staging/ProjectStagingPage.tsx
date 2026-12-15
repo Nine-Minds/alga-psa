@@ -197,6 +197,10 @@ export default function ProjectStagingPage({ projectId, containerId }: Props) {
       const ok = results.filter((r) => r.ok).length;
       const failed = results.filter((r): r is Extract<InstallLineResult, { ok: false }> => !r.ok);
       if (ok > 0) toast.success(st('installed', '{{count}} item(s) installed. They are now project materials.', { count: ok }));
+      // Asset-link problems on installed lines (server text verbatim, as drop-ship does).
+      for (const r of results) {
+        if (r.ok) r.warnings?.forEach((warning) => toast(warning, { icon: '⚠️', duration: 10000 }));
+      }
       const overrideable = failed.filter((f) => f.stockConflict?.overrideable);
       for (const f of failed.filter((f) => !f.stockConflict?.overrideable)) toast.error(f.message);
       if (overrideable.length > 0 && !allowReservedOverride) {

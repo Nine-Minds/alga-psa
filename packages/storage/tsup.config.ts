@@ -17,6 +17,7 @@ export default defineConfig({
     'ingest/mime': 'src/ingest/mime.ts',
   },
   format: ['esm'],
+  outExtension: () => ({ js: '.mjs' }),
   dts: false,
   bundle: true,
   splitting: true,

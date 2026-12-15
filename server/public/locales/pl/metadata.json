@@ -254,7 +254,10 @@
       "settings": {
         "title": "Ustawienia ankiet"
       },
-      "title": "Ankiety"
+      "title": "Ankiety",
+      "formBuilder": {
+        "title": "Formularz odpowiedzi ankiety"
+      }
     },
     "technicianDispatch": {
       "title": "Dyspozycja techników"
@@ -375,6 +378,10 @@
       "audits": {
         "title": "Audyty lokalizacji",
         "detailTitle": "Audyt lokalizacji"
+      },
+      "licenses": {
+        "title": "Licencje",
+        "detailTitle": "Licencja"
       }
     },
     "createContact": {
@@ -447,6 +454,9 @@
       },
       "formBuilder": {
         "title": "Kreator formularza"
+      },
+      "submit": {
+        "title": "Prześlij zgłoszenie usługi"
       }
     },
     "timeEntry": {

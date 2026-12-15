@@ -20,6 +20,7 @@ export async function POST(request: Request): Promise<Response> {
   const resolved = await resolveEntraQueueToNewContact({
     tenantId: accessGate.tenantId,
     queueItemId,
+    actor: accessGate.user,
     resolvedBy: accessGate.userId,
   });
 

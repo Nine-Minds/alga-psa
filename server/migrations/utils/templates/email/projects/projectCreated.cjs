@@ -121,6 +121,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Novo projeto criado: {{project.name}}';
+SUBJECTS.af = 'Nuwe projek geskep: {{project.name}}';
 SUBJECTS.sv = 'Nytt projekt skapat: {{project.name}}';
 COPY.pt = {
   headerLabel: 'Novo projeto criado',
@@ -134,6 +135,19 @@ COPY.pt = {
   textHeader: 'Novo projeto criado',
   textIntro: 'Um novo projeto foi criado:',
   textView: 'Ver projeto em',
+};
+COPY.af = {
+  headerLabel: 'Nuwe projek geskep',
+  intro: '’n Nuwe projek is geskep:',
+  projectName: 'Projeknaam',
+  description: 'Beskrywing',
+  startDate: 'Begindatum',
+  projectManager: 'Projekbestuurder',
+  viewButton: 'Bekyk projek',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Nuwe projek geskep',
+  textIntro: '’n Nuwe projek is geskep:',
+  textView: 'Bekyk die projek hier',
 };
 COPY.sv = {
   headerLabel: 'Nytt projekt skapat',

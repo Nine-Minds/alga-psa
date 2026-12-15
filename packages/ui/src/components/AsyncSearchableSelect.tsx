@@ -15,7 +15,7 @@ export interface SelectOption {
   value: string;
   label: string;
   /** Muted second line under the label; omit to keep the row single-line. */
-  secondaryLabel?: string;
+  secondaryLabel?: React.ReactNode;
   disabled?: boolean;
   /** Native tooltip for the row (e.g. why it is disabled). */
   title?: string;
@@ -166,10 +166,16 @@ export function AsyncSearchableSelect({
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [hasLoadError, setHasLoadError] = useState(false);
 
   const pageRef = useRef(1);
   const requestGenerationRef = useRef(0);
+  // Term the rendered options were loaded for; null until a load lands.
+  const loadedTermRef = useRef<string | null>(null);
+  const inFlightTermRef = useRef<string | null>(null);
+  // Term an Enter is waiting on: the top result is selected once that term's options arrive.
+  const pendingEnterTermRef = useRef<string | null>(null);
+  const selectOptionRef = useRef<(option: SelectOption) => void>(() => {});
   const listRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -361,18 +367,24 @@ export function AsyncSearchableSelect({
   useEffect(() => {
     if (open) return;
     setSearch('');
-    setLoadError(null);
+    setHasLoadError(false);
+    pendingEnterTermRef.current = null;
   }, [open]);
+
+  useEffect(() => {
+    loadedTermRef.current = null;
+  }, [loadOptions]);
 
   const fetchOptions = useCallback(
     async (term: string, page: number) => {
       const generation = ++requestGenerationRef.current;
       if (page === 1) {
+        inFlightTermRef.current = term;
         setLoading(true);
       } else {
         setLoadingMore(true);
       }
-      setLoadError(null);
+      setHasLoadError(false);
       try {
         const result = await loadOptions({ search: term, page, limit });
         if (generation !== requestGenerationRef.current) return;
@@ -383,16 +395,27 @@ export function AsyncSearchableSelect({
         }
         setTotal(result.total);
         pageRef.current = page;
+        if (page === 1) {
+          loadedTermRef.current = term;
+          if (pendingEnterTermRef.current === term) {
+            pendingEnterTermRef.current = null;
+            const first = result.options.find((o) => !o.disabled);
+            if (first) selectOptionRef.current(first);
+          }
+        }
       } catch (e) {
         if (generation !== requestGenerationRef.current) return;
         console.error('[AsyncSearchableSelect] Failed to load options:', e);
         if (page === 1) {
           setOptions([]);
           setTotal(0);
+          loadedTermRef.current = term;
+          pendingEnterTermRef.current = null;
         }
-        setLoadError('Failed to load results');
+        setHasLoadError(true);
       } finally {
         if (generation === requestGenerationRef.current) {
+          inFlightTermRef.current = null;
           setLoading(false);
           setLoadingMore(false);
         }
@@ -439,6 +462,35 @@ export function AsyncSearchableSelect({
     return () => scrollEl.removeEventListener('scroll', handleScroll);
   }, [open, fetchNextPage]);
 
+  const selectOption = (option: SelectOption) => {
+    if (option.disabled) return;
+    if (isMulti) {
+      onValuesChange!(
+        isSelected(option.value)
+          ? selectedValues.filter((v) => v !== option.value)
+          : [...selectedValues, option.value],
+      );
+      return;
+    }
+    onChange!(option.value, option);
+    closeAndRestoreFocus();
+  };
+  useEffect(() => {
+    selectOptionRef.current = selectOption;
+  });
+
+  // A barcode scanner (or a fast typist) sends Enter inside the debounce window, while the
+  // list still shows an earlier term's options. Never select from that list: load the typed
+  // term now and select its top result.
+  const handleCommandKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+    const term = search.trim();
+    if (loadedTermRef.current === term) return;
+    e.preventDefault();
+    pendingEnterTermRef.current = term;
+    if (inFlightTermRef.current !== term) void fetchOptions(term, 1);
+  };
+
   const dropdown = (
     <div
       ref={contentRef}
@@ -449,13 +501,16 @@ export function AsyncSearchableSelect({
       )}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <Command className="w-full h-full" shouldFilter={false}>
+      <Command className="w-full h-full" shouldFilter={false} onKeyDown={handleCommandKeyDown}>
         <div className="flex items-center border-b px-3 py-2">
           <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
           <Command.Input
             autoFocus={autoFocusSearch}
             value={search}
-            onValueChange={setSearch}
+            onValueChange={(next) => {
+              pendingEnterTermRef.current = null;
+              setSearch(next);
+            }}
             className="flex h-9 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-[rgb(var(--color-text-400))]"
             placeholder={resolvedSearchPlaceholder}
           />
@@ -465,8 +520,8 @@ export function AsyncSearchableSelect({
         {headerContent}
 
         <Command.List ref={listRef} className="overflow-y-auto overscroll-contain p-1" style={{ maxHeight: resolvedMaxListHeight }}>
-          {loadError ? (
-            <div className="py-6 text-center text-sm text-red-600">{loadError}</div>
+          {hasLoadError ? (
+            <div className="py-6 text-center text-sm text-red-600">{t('messages.loadError', { defaultValue: 'Failed to load data' })}</div>
           ) : options.length > 0 ? (
             <>
               {options.map((option) => (
@@ -475,19 +530,7 @@ export function AsyncSearchableSelect({
                   value={option.value}
                   title={option.title}
                   disabled={option.disabled}
-                  onSelect={() => {
-                    if (option.disabled) return;
-                    if (isMulti) {
-                      onValuesChange!(
-                        isSelected(option.value)
-                          ? selectedValues.filter((v) => v !== option.value)
-                          : [...selectedValues, option.value],
-                      );
-                      return;
-                    }
-                    onChange!(option.value, option);
-                    closeAndRestoreFocus();
-                  }}
+                  onSelect={() => selectOption(option)}
                   aria-disabled={option.disabled || undefined}
                   className={cn(
                     'flex items-center px-2 py-1.5 text-sm rounded-sm',
@@ -526,7 +569,7 @@ export function AsyncSearchableSelect({
                     </span>
                     {option.trailing}
                   </span>
-                  {isSelected(option.value) && <Check className="w-4 h-4 text-primary-600" aria-label="selected" />}
+                  {isSelected(option.value) && <Check className="w-4 h-4 text-primary-600" aria-label={t('form.selected', { defaultValue: 'Selected' })} />}
                 </Command.Item>
               ))}
 

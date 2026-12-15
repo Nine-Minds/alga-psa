@@ -535,7 +535,9 @@
         "renewal": "avtalets beslutsdatum för förnyelse",
         "contractEnd": "avtalets slutdatum",
         "warrantyEnd": "tillgångens slutdatum för garantin",
+        "licenseExpiration": "licensens utgångsdatum (eller påminnelsedatum)",
         "maintenanceDue": "underhållets förfallodatum för tillgången",
+        "checkinDue": "tillgångens förväntade återlämningsdatum",
         "ticketDueDate": "ärendets förfallodatum",
         "ticketStatusAge": "dagen då ärendet når antalet dagar i status"
       }
@@ -741,6 +743,7 @@
       "pauseTitle": "Aktivt: nya händelser startar körningar. Klicka för att pausa.",
       "pausedBadge": "Pausat",
       "activeBadge": "Aktivt",
+      "autoPausedTitle": "Pausades automatiskt efter {{rate}} % fel ({{failed}} av {{finished}} körningar). Klicka för att aktivera det.",
       "runPausedReason": "Pausat: återuppta arbetsflödet för att köra det.",
       "pauseTitleDate": "Aktivt: körningar startar på de datum som arbetsflödet bevakar. Klicka för att pausa.",
       "resumeTitleDate": "Pausat: bevakade datum startar inga körningar. Klicka för att aktivera det.",
@@ -798,7 +801,9 @@
       "dateSourceRenewal": "Beslutsdatum för avtalsförnyelse",
       "dateSourceContractEnd": "Avtalets slutdatum",
       "dateSourceWarranty": "Tillgångens garantislut",
+      "dateSourceLicenseExpiration": "Licensen löper ut",
       "dateSourceMaintenanceDue": "Underhåll av tillgång förfaller",
+      "dateSourceCheckinDue": "Återlämning av tillgång förfaller",
       "dateOffset": "Dagar",
       "dateDirection": "Tidpunkt",
       "before": "Före",
@@ -1046,6 +1051,10 @@
       "assets.set_maintenance_paused": {
         "label": "Pausa eller återuppta underhåll",
         "description": "Pausa eller återuppta en underhållsplan."
+      },
+      "assets.find": {
+        "label": "Sök tillgångar",
+        "description": "Välj de enheter som uppfyller ett villkor: väntande patchar, misslyckade patchar, agentstatus, för gammal senaste anslutning, tid sedan senaste omstart, garanti, diskanvändning eller antivirusstatus."
       }
     },
     "validation": {
@@ -1165,6 +1174,10 @@
           "label": "Ärende",
           "description": "Ärendeåtgärder"
         },
+        "asset": {
+          "label": "Tillgång",
+          "description": "Välj de enheter som uppfyller ett villkor, till exempel väntande patchar eller en för gammal senaste anslutning."
+        },
         "contact": {
           "label": "Kontakt",
           "description": "Kontaktåtgärder"
@@ -1193,6 +1206,10 @@
           "label": "CRM",
           "description": "CRM-åtgärder"
         },
+        "activities": {
+          "label": "Aktiviteter",
+          "description": "Lös upp användarnas aktivitetsgrupper och sortera in aktiviteter som ärenden i dem."
+        },
         "transform": {
           "label": "Transformering",
           "description": "Transformeringsåtgärder"
@@ -1208,6 +1225,10 @@
         "maintenance": {
           "label": "Underhåll",
           "description": "Hitta underhåll, länka ärenden, slutför eller hoppa över tillfällen och pausa eller återuppta planer."
+        },
+        "tags": {
+          "label": "Taggar",
+          "description": "Lägg till eller ta bort taggar på ärenden, kunder, kontakter och andra taggbara poster."
         }
       },
       "noMatches": {
@@ -1273,6 +1294,7 @@
       "autoPauseFailureRate": "Pausa automatiskt vid hög felfrekvens",
       "failureRateThreshold": "Tröskelvärde för felfrekvens",
       "minRunsBeforeAutoPause": "Minsta antal körningar före automatisk paus",
+      "autoPausedNotice": "Pausades automatiskt efter {{rate}} % fel ({{failed}} av {{finished}} körningar).",
       "resizeHint": "Dra för att ändra storlek. Dubbelklicka för att göra bredare eller smalare."
     },
     "trigger": {
@@ -1456,7 +1478,6 @@
         "not_contains_ci": "innehåller inte utan skiftlägeskänslighet",
         "starts_with": "börjar med",
         "ends_with": "slutar med",
-        "not_contains": "innehåller inte",
         "not_starts_with": "börjar inte med",
         "not_ends_with": "slutar inte med",
         "is_empty": "är tomt",

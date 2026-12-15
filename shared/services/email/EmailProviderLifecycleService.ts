@@ -5,7 +5,7 @@ import { EmailWebhookMaintenanceService } from './EmailWebhookMaintenanceService
 import { buildMicrosoftEmailProviderConfig } from './microsoftEmailProviderConfig';
 import { GmailAdapter } from './providers/GmailAdapter';
 import { MicrosoftGraphAdapter } from './providers/MicrosoftGraphAdapter';
-import { getEmailWebhookBaseUrl } from './webhookBaseUrl';
+import { getEmailWebhookBaseUrl, getNonPublicWebhookUrlReason } from './webhookBaseUrl';
 import { INBOUND_AUTH_FAILURE_PAUSE_THRESHOLD } from './InboundEmailAuthFailurePolicy';
 import {
   dispatchInboundAuthPauseNotification,
@@ -460,6 +460,26 @@ export class EmailProviderLifecycleService {
     const db = tenantDb(knex, tenant);
     const adapterConfig = this.toAdapterConfig(provider, vendorConfig);
     if (provider.provider_type === 'microsoft') {
+      const nonPublicReason = getNonPublicWebhookUrlReason(adapterConfig.webhook_notification_url);
+      if (nonPublicReason) {
+        await new EmailWebhookMaintenanceService().usePollingDelivery({
+          providerId,
+          tenant,
+          reason: nonPublicReason,
+        });
+        await db.table('email_providers').where({ id: providerId }).update({
+          status: 'connected',
+          error_message: null,
+          updated_at: knex.fn.now(),
+        });
+        console.info('[EmailProviderLifecycle] Webhook URL is not publicly reachable; using polling delivery', {
+          tenant,
+          providerId,
+          reason: nonPublicReason,
+        });
+        return false;
+      }
+
       const adapter = new MicrosoftGraphAdapter(
         await buildMicrosoftEmailProviderConfig(adapterConfig)
       );

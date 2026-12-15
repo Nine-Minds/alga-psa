@@ -153,7 +153,8 @@
     "backToBilling": "Wróć do rozliczeń",
     "retryFailed": "Nadal nie udało się rozpocząć płatności. Spróbuj ponownie za chwilę.",
     "loading": "Ładowanie...",
-    "offlinePaymentMethod": "Ta faktura jest opłacana czekiem lub przelewem bankowym, więc płatność online jest niedostępna. Postępuj zgodnie z instrukcjami płatności na fakturze."
+    "offlinePaymentMethod": "Ta faktura jest opłacana czekiem lub przelewem bankowym, więc płatność online jest niedostępna. Postępuj zgodnie z instrukcjami płatności na fakturze.",
+    "provisioningPending": "Twój link do płatności jest jeszcze przygotowywany. Spróbuj ponownie za chwilę."
   },
   "quotes": {
     "pendingQuotes": "Oczekujące oferty",
@@ -309,8 +310,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Tygodniowo",
+      "bi-weekly": "Co dwa tygodnie",
       "monthly": "Miesięcznie",
       "quarterly": "Kwartalnie",
+      "semi-annually": "Półrocznie",
       "annually": "Rocznie"
     },
     "contractLineType": {
@@ -367,6 +370,7 @@
     },
     "billingPeriod": {
       "weekly": "tygodniowo",
+      "bi-weekly": "co dwa tygodnie",
       "monthly": "miesięcznie",
       "quarterly": "kwartalnie",
       "semi-annually": "półrocznie",

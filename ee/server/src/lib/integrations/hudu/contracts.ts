@@ -91,6 +91,22 @@ export interface HuduAssetLayoutDetail extends HuduAssetLayout {
   fields?: HuduAssetLayoutFieldDef[];
 }
 
+/**
+ * Write input for create/update asset (write-through, Phase 3).
+ *
+ * `custom_fields` keys are the layout's field LABELS verbatim: Hudu matches
+ * `label.tr('_', ' ').downcase` against the layout label, so a derived
+ * snake_case key silently misses any punctuated label (e.g. "Office Phone
+ * number (DID)"). Create is company-scoped (`POST /companies/{id}/assets`).
+ */
+export interface HuduAssetWriteInput {
+  name: string;
+  asset_layout_id: number;
+  primary_serial?: string | null;
+  /** One object of `{ "<Hudu field label>": value }` — Hudu reads the first entry. */
+  custom_fields?: Record<string, unknown>;
+}
+
 /** Hudu Article (knowledge-base document). */
 export interface HuduArticle {
   id: number;
@@ -102,8 +118,21 @@ export interface HuduArticle {
   enable_sharing?: boolean | null;
   draft?: boolean | null;
   archived?: boolean | null;
+  /** Article body HTML. Present on list and single GETs, and on writes. */
+  content?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+}
+
+/** Write input for create/update article (write-through, Phase 3). */
+export interface HuduArticleWriteInput {
+  name: string;
+  /** Body HTML. Hudu sanitizes server-side; we also sanitize before sending. */
+  content: string;
+  /** Omit (or null) for a central/global KB article. */
+  company_id?: number | null;
+  folder_id?: number | null;
+  enable_sharing?: boolean | null;
 }
 
 /**
@@ -176,4 +205,10 @@ export interface HuduAssetLayoutResponse {
 }
 export interface HuduAssetPasswordResponse {
   asset_password: HuduAssetPassword;
+}
+export interface HuduAssetResponse {
+  asset: HuduAsset;
+}
+export interface HuduArticleResponse {
+  article: HuduArticle;
 }
