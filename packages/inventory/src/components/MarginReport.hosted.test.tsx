@@ -59,6 +59,8 @@ describe('MarginReport hosted in the reports hub', () => {
 
     await waitFor(() => {
       expect(marginReport).toHaveBeenCalledWith({ from: '2026-02-01', to: '2026-02-28' });
+      // The action call is observable before its promise resolves and React commits the report.
+      expect(document.querySelector('#margin-report-totals')).toBeTruthy();
     });
 
     expect(document.querySelector('#margin-report-from')).toBeNull();
