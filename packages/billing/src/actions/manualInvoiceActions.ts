@@ -14,8 +14,10 @@ import { getAnalyticsAsync } from '../lib/authHelpers';
 
 import { tenantDb, resolveTenantToday } from '@alga-psa/db';
 import { getInitialInvoiceTaxSource } from './taxSourceActions';
-import { resolveEffectiveBillingIdentity } from '@alga-psa/shared/billingClients/billingProfileSettings';
-import { dueDateForPaymentTerms } from '../lib/billing/invoiceDueDate';
+import { z } from 'zod';
+import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import { resolveManualInvoiceCurrency } from '../lib/billing/resolveManualInvoiceCurrency';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
@@ -53,6 +55,8 @@ interface ManualInvoiceRequest {
    * behaviour it had before profiles existed.
    */
   billingProfileId?: string | null;
+  paymentTermId?: string | null;
+  dueDate?: string;
   invoiceNumber?: string;
   items: ManualInvoiceItem[];
   expirationDate?: string; // Add expiration date for prepayments
@@ -204,11 +208,6 @@ export const generateManualInvoice = withAuth(async (
       }
     }
 
-    // Resolve preferences only after validating the selected profile. An omitted
-    // selection inherits the client's default profile.
-    const billingIdentity = await resolveEffectiveBillingIdentity(knex, tenant, clientId, billingProfileId);
-    const dueDate = dueDateForPaymentTerms(currentDate, billingIdentity.paymentTerms);
-
     const invoiceNumber = request.invoiceNumber?.trim() || await generateInvoiceNumber();
     const invoiceId = uuidv4();
     const taxSource = await getInitialInvoiceTaxSource(clientId);
@@ -222,8 +221,6 @@ export const generateManualInvoice = withAuth(async (
       client_id: clientId,
       billing_profile_id: billingProfileId,
       invoice_date: currentDate,
-      due_date: dueDate,
-      payment_method: billingIdentity.preferredPaymentMethod,
       invoice_number: invoiceNumber,
       status: 'draft',
       currency_code: currencyCode,
@@ -243,7 +240,11 @@ export const generateManualInvoice = withAuth(async (
     };
 
     return await knex.transaction(async (trx) => {
-      await tenantDb(trx, tenant).table('invoices').insert(invoice);
+      const terms = await resolveInvoiceBillingTerms(trx, tenant, clientId, currentDate, billingProfileId, request.paymentTermId);
+      await tenantDb(trx, tenant).table('invoices').insert({
+        ...invoice, ...invoiceTermSnapshot(terms, z.iso.date().optional().parse(request.dueDate)),
+        payment_method: terms.paymentMethod,
+      });
       await invoiceService.persistManualInvoiceCharges(
         trx,
         invoiceId,
@@ -295,6 +296,10 @@ export const generateManualInvoice = withAuth(async (
       };
     });
   } catch (error) {
+    if (error instanceof InvalidPaymentTermError) {
+      return handledManualInvoiceFailure('INVALID_PAYMENT_TERM', error.message, context);
+    }
+
     if (error instanceof ManualInvoiceError) {
       return handledManualInvoiceFailure(
         error.code,

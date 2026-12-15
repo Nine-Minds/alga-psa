@@ -294,6 +294,8 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
     }),
   );
 
+  const termSelection = zOpenApi.string().nullable().optional()
+    .describe('Built-in payment term key or active tenant payment term UUID. Null inherits the billing profile or client terms.');
   const InvoiceCreateBody = registry.registerSchema(
     'InvoiceCreateBody',
     // Mirrors the create surface of INVOICE_FIELD_POLICY (schemas/invoiceFieldPolicy.ts): an
@@ -304,7 +306,8 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
     zOpenApi.object({
       client_id: zOpenApi.string().guid().describe('Must be a client in the caller\'s tenant.'),
       invoice_date: zOpenApi.string(),
-      due_date: zOpenApi.string(),
+      due_date: zOpenApi.string().optional().describe('Manual due date (YYYY-MM-DD). Omit to calculate from payment terms.'),
+      payment_term_id: termSelection,
       payment_method: zOpenApi.enum(PREFERRED_PAYMENT_METHODS).nullable().optional(),
       billing_profile_id: zOpenApi.string().guid().nullable().optional(),
       status: zOpenApi
@@ -323,9 +326,11 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
   // to or removed from the allowlist without updating this shape (see invoiceUpdateFields.test.ts).
   // Field types mirror updateInvoiceSchema in schemas/invoiceSchemas.ts.
   const invoiceUpdateShape = {
+    payment_term_id: termSelection,
+    due_date_overridden: zOpenApi.literal(false).optional().describe('Send false without due_date to restore the calculated date.'),
     payment_method: zOpenApi.enum(PREFERRED_PAYMENT_METHODS).nullable().optional(),
     billing_profile_id: zOpenApi.string().guid().nullable().optional(),
-    due_date: zOpenApi.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('YYYY-MM-DD. Draft invoices only.').optional(),
+    due_date: zOpenApi.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('Manual due date (YYYY-MM-DD). Draft invoices only.').optional(),
     invoice_date: zOpenApi.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('YYYY-MM-DD. Draft invoices only.').optional(),
     items: zOpenApi
       .array(
@@ -357,6 +362,9 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
     'InvoiceManualBody',
     zOpenApi.object({
       clientId: zOpenApi.string().guid(),
+      paymentTermId: termSelection,
+      billingProfileId: zOpenApi.string().guid().optional(),
+      dueDate: zOpenApi.string().optional(),
       items: zOpenApi.array(zOpenApi.record(zOpenApi.string(), zOpenApi.unknown())).min(1),
       expirationDate: zOpenApi.string().optional(),
       isPrepayment: zOpenApi.boolean().optional(),
@@ -1254,7 +1262,7 @@ export function registerFinancialInvoiceRoutes(registry: ApiOpenApiRegistry) {
 
   const invoiceByIdBaseRoutes: Array<[string, string, string, string, any?, number?]> = [
     ['get', '/api/v1/invoices/{id}', 'Get invoice by id', 'Returns one invoice with optional include flags.', undefined, 200],
-    ['put', '/api/v1/invoices/{id}', 'Update invoice', 'Updates editable billing terms only (payment_method, billing_profile_id, due_date, invoice_date, items, tax_source). Status, client, totals, credits and other lifecycle fields are rejected with 400; use the finalize, send and payment endpoints (or the bulk status operation for void) instead.', InvoiceUpdateBody, 200],
+    ['put', '/api/v1/invoices/{id}', 'Update invoice', 'Updates editable billing terms only (payment_term_id, due_date_overridden, payment_method, billing_profile_id, due_date, invoice_date, items, tax_source). Status, client, totals, credits and other lifecycle fields are rejected with 400; use the finalize, send and payment endpoints (or the bulk status operation for void) instead.', InvoiceUpdateBody, 200],
     ['delete', '/api/v1/invoices/{id}', 'Delete invoice', 'Deletes one invoice using ApiBaseController.delete().', undefined, 204],
   ];
 

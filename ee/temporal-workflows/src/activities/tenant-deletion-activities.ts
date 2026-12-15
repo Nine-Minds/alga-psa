@@ -744,6 +744,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'tenant_extension_install',
   'extensions',
   'tenant_addons',
+  'tenant_payment_terms',
   'tenant_settings',
   'tax_rates',
   'tax_regions',

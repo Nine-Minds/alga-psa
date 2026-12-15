@@ -439,6 +439,7 @@
       "INVALID_QUANTITY": "Ilość musi być większa od zera.",
       "NO_TAX_RATE": "Nie znaleziono aktywnej stawki podatku dla regionu {{region}} w dniu {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Nie znaleziono usługi {{serviceId}} dla tego rabatu.",
+      "INVALID_PAYMENT_TERM": "Ten termin płatności jest niedostępny. Odśwież stronę i wybierz aktywny termin.",
       "INVOICE_NUMBER_CONFLICT": "Ten numer faktury jest już używany.",
       "PERMISSION_DENIED": "Nie masz uprawnień do tworzenia ani aktualizowania tej faktury.",
       "UNEXPECTED": "Wystąpił błąd podczas generowania faktury. Kontaktując się z pomocą techniczną, podaj numer referencyjny {{ref}}.",

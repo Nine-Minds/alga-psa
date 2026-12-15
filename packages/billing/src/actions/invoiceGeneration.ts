@@ -24,7 +24,8 @@ import { findRecurringInvoiceBillingCycle } from '../lib/billing/recurringInvoic
 import { paymentMethodDisplayLabel } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { prepaidBlockFeeDescription } from '../lib/billing/compute/prepaidBlockDescriptions';
 import { claimTicketChargeSources } from '../lib/billing/ticketChargeClaims';
-import { dueDateForPaymentTerms } from '../lib/billing/invoiceDueDate';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { invoiceTermsFromIdentity } from '../lib/billing/invoiceDueDate';
 import ProjectBillingCapUsage from '../models/projectBillingCapUsage';
 import ProjectBillingConfig from '../models/projectBillingConfig';
 import ProjectBillingScheduleEntry from '../models/projectBillingScheduleEntry';
@@ -2492,7 +2493,7 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     client_id,
     selectedProfileId,
   );
-  const due_date = dueDateForPaymentTerms(previewInvoiceDate, previewBillingIdentity.paymentTerms);
+  const previewTerms = invoiceTermSnapshot(invoiceTermsFromIdentity(previewBillingIdentity, previewInvoiceDate));
   const previewProfileScope = await resolveInvoiceProfileScope(
     knex,
     tenant,
@@ -2756,10 +2757,11 @@ async function buildPreviewInvoiceForSelectionInputs(params: {
     },
     client,
     invoiceItems,
-    due_date,
+    previewTerms.due_date,
     previewTax,
     tenant,
   );
+  Object.assign(viewModel, previewTerms);
   viewModel.paymentMethod = paymentMethodDisplayLabel(previewBillingIdentity.preferredPaymentMethod);
 
   const usageServicePeriodStatuses = billingResult.usageServicePeriodStatuses;
@@ -4078,7 +4080,7 @@ export async function createInvoiceFromBillingResultImpl(
   // Terms and payment method come from the invoice's profile too. The method
   // is snapshotted so a later profile edit never changes an issued invoice,
   // including whether it offers online payment.
-  const due_date = dueDateForPaymentTerms(currentDate, billingIdentity.paymentTerms);
+  const billingTerms = invoiceTermsFromIdentity(billingIdentity, currentDate);
 
   // Create base invoice object
   const invoiceData = {
@@ -4089,7 +4091,7 @@ export async function createInvoiceFromBillingResultImpl(
     payment_method: billingIdentity.preferredPaymentMethod,
     po_number: invoicePoNumber,
     invoice_date: toISODate(Temporal.PlainDate.from(currentDate)),
-    due_date,
+    ...invoiceTermSnapshot(billingTerms),
     subtotal: 0,
     tax: 0,
     total_amount: 0,

@@ -1120,6 +1120,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'tenant_extension_install', deletion: 'ordered' },
   { table: 'extensions', deletion: 'ordered' },
   { table: 'tenant_addons', deletion: 'ordered' },
+  { table: 'tenant_payment_terms', deletion: 'ordered', export: { rank: 15.9 }, citus: 'distributed' },
   { table: 'tenant_settings', deletion: 'ordered' },
   { table: 'tax_rates', deletion: 'ordered' },
   { table: 'tax_regions', deletion: 'ordered' },
