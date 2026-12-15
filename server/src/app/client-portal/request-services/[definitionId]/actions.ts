@@ -14,7 +14,8 @@ import {
   collectSubmissionValidationIssues,
   resolveLookupOptionsForFields,
   type LookupOption,
-  toPortalFormView,
+  toPortalFormViewWithEquipment,
+  applyEquipmentFlagToDetail,
   ServiceRequestSubmissionValidationError,
   type ServiceRequestPortalFormView,
 } from '../../../../lib/service-requests';
@@ -148,7 +149,8 @@ export const getRequestServiceDefinitionDetailAction = withAuth(async (
       (detail.formSchema as { fields?: unknown } | null)?.fields,
       requester
     );
-    return { ...toPortalFormView(detail), lookupOptions };
+    // S41: carries the requester's client's requestable equipment when the form has an Equipment field.
+    return { ...(await toPortalFormViewWithEquipment(trx, tenant, clientId, detail)), lookupOptions };
   });
 });
 
@@ -191,7 +193,7 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
   const { knex } = await createTenantKnex();
   const outcome = await withTransaction(knex, async (trx) => {
     const clientId = await getAuthenticatedClientId(trx, currentUser.user_id, tenant);
-    const detail = await getVisiblePublishedServiceRequestDefinitionDetail(
+    const loadedDetail = await getVisiblePublishedServiceRequestDefinitionDetail(
       trx,
       {
         tenant,
@@ -202,12 +204,14 @@ export const submitRequestServiceDefinitionAction = withAuth(async (
       definitionId
     );
 
-    if (!detail) {
+    if (!loadedDetail) {
       return {
         status: 'error' as const,
         message: 'not_visible',
       };
     }
+    // With `asset-checkout` off a published Equipment field is not part of the form (S41).
+    const detail = await applyEquipmentFlagToDetail(tenant, loadedDetail);
 
     const fields = Array.isArray((detail.formSchema as any)?.fields)
       ? ((detail.formSchema as any).fields as any[])

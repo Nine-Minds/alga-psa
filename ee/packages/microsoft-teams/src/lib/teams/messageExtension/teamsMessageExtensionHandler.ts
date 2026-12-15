@@ -1355,6 +1355,7 @@ export async function handleTeamsMessageExtensionActivity(
     microsoftTenantId:
       options.verifiedIdentity?.microsoftTenantId || getTeamsTenantId(activity) || undefined,
     requiredCapability: 'message_extension',
+    allowedPsaTenants: options.verifiedIdentity?.allowedPsaTenants ?? null,
   });
 
   if (tenantContext.status !== 'resolved') {

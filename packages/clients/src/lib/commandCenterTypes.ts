@@ -247,6 +247,7 @@ export interface ClientPulseNotes {
 }
 
 export interface ClientPulseRecord {
+  clientName: string | null;
   /** Client website URL, for the identity strip. */
   url: string | null;
   accountManagerName: string | null;

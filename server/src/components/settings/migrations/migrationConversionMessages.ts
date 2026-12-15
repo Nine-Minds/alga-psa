@@ -15,6 +15,8 @@ const keys: Record<string, string> = {
   CSV_EMPTY_ROW: 'emptyRow', CSV_MISSING_REQUIRED: 'missingRequired',
   CSV_DUPLICATE_RECORD: 'duplicate', CSV_UNMAPPED_COLUMN: 'unmapped',
   CSV_UNRESOLVED_REFERENCE: 'unresolved', CSV_ROW_NUMBER_IDS: 'rowIds',
+  CSV_REFERENCE_CLEARED: 'referenceCleared', CSV_REFERENCED_ROW_SKIPPED: 'referencedRowSkipped',
+  CSV_TEXT_TRUNCATED: 'textTruncated',
   CSV_INVALID_NAME: 'invalidValue', CSV_INVALID_TIMESTAMP: 'invalidValue',
   CSV_INVALID_DATE: 'invalidValue', CSV_INVALID_FLAG: 'invalidValue',
   CSV_INVALID_CURRENCY: 'invalidValue', CSV_INVALID_NUMBER: 'invalidValue',

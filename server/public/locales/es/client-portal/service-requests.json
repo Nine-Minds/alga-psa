@@ -28,9 +28,16 @@
       "minDate": "Elija {{minDate}} o posterior.",
       "maxDate": "Elija {{maxDate}} o anterior.",
       "minSelected": "Elija al menos {{minSelected}}.",
-      "maxSelected": "Elija {{maxSelected}} como máximo."
+      "maxSelected": "Elija {{maxSelected}} como máximo.",
+      "equipment": "Este artículo ya no está disponible para solicitar."
     },
-    "unsupportedField": "Esta pregunta no está disponible."
+    "unsupportedField": "Esta pregunta no está disponible.",
+    "equipment": {
+      "none": "No hay nada disponible para solicitar.",
+      "available": "Disponible",
+      "unavailable": "No disponible",
+      "availableCount": "{{quantity}} disponibles"
+    }
   },
   "myRequests": {
     "title": "Mis solicitudes",
@@ -48,7 +55,8 @@
     "statuses": {
       "pending": "Pendiente",
       "succeeded": "Completada",
-      "failed": "Fallida"
+      "failed": "Fallida",
+      "cancelled": "Cancelada"
     },
     "noTicket": "Sin ticket"
   },
@@ -67,7 +75,8 @@
     "historyOperations": {
       "service_request_submission_created": "Solicitud enviada",
       "service_request_submission_execution_succeeded": "Procesamiento completado",
-      "service_request_submission_execution_failed": "Error en el procesamiento"
+      "service_request_submission_execution_failed": "Error en el procesamiento",
+      "service_request_submission_cancelled": "Solicitud cancelada"
     },
     "unnamedAttachment": "Archivo adjunto",
     "lookupUnavailable": "(ya no está disponible)"

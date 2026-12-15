@@ -368,7 +368,7 @@ describe('service request lookup fields', () => {
     // Publishable on main (the type check was unreachable), so such versions may exist in live use.
     const legacyFields = (required: boolean) => [
       { key: 'summary', type: 'short-text', label: 'Summary', required: true },
-      { key: 'satisfaction', type: 'rating', label: 'Satisfaction score', required },
+      { key: 'satisfaction', type: 'hologram', label: 'Satisfaction score', required },
     ];
 
     it('stays submittable when the unsupported question is required (the portal shows it as unavailable)', async () => {

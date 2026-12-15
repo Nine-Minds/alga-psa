@@ -282,6 +282,49 @@ const DEFINITIONS: Record<FieldTypeKey, FieldTypeDefinition> = {
     // The answer is an id: only a resolved label is readable. No label, no text; never the id.
     format: (value, options) => options?.find((option) => option.value === toTrimmedString(value))?.label ?? '',
   },
+  rating: {
+    key: 'rating',
+    kind: 'input',
+    valueShape: 'number',
+    control: 'rating',
+    // The scale is the element's own (`field.rating.scale`), so min/max would
+    // be a second, contradictory source of truth.
+    validationRules: [],
+    operators: NUMBER_OPERATORS,
+    supportsOptions: false,
+    supportsPlaceholder: false,
+    // A survey must record what the visitor chose, never a score nobody gave.
+    supportsDefaultValue: false,
+    supportsHelpText: true,
+    group: 'choice',
+    coerce: coerceNumber,
+    isEmpty: (value) => coerceNumber(value) === null,
+    format: (value) => {
+      const parsed = coerceNumber(value);
+      return parsed === null ? '' : String(parsed);
+    },
+  },
+  equipment: {
+    key: 'equipment',
+    kind: 'input',
+    valueShape: 'string',
+    // The portal supplies the requester's client's requestable items as options at render time;
+    // the stored answer is an item reference (`asset:<id>` / `product:<id>`), see `equipmentRef`.
+    control: 'equipment',
+    validationRules: [],
+    operators: PRESENCE,
+    supportsOptions: false,
+    supportsPlaceholder: true,
+    // Nobody can be pre-assigned a piece of equipment by the form author.
+    supportsDefaultValue: false,
+    supportsHelpText: true,
+    group: 'choice',
+    coerce: (value) => toTrimmedString(value).trim(),
+    isEmpty: isBlankString,
+    // An item reference has no words of its own; callers that know the item's name (the portal
+    // detail, the ticket text) are given it as an option label.
+    format: (value, options) => labelForOption(toTrimmedString(value).trim(), options),
+  },
   section: displayType('section'),
   text: displayType('text'),
   callout: displayType('callout'),

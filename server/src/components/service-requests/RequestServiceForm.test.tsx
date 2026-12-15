@@ -277,6 +277,49 @@ describe("RequestServiceForm conditional sections", () => {
   });
 });
 
+describe("RequestServiceForm appearance", () => {
+  afterEach(() => cleanup());
+
+  const labels = {
+    selectPlaceholder: "Select",
+    datePlaceholder: "Date",
+    submit: "Submit request",
+    requiredField: "This field is required.",
+  };
+
+  it("paints the submit button in the author's accent, with a readable label", () => {
+    render(
+      <RequestServiceForm
+        action={vi.fn()}
+        fields={[{ key: "details", type: "long-text", label: "Details" }]}
+        settings={{ appearance: { accent: "#0b4f9c" } }}
+        initialValues={{}}
+        labels={labels}
+        clientSubmissionKey="attempt-1"
+      />,
+    );
+
+    const submit = document.getElementById("request-service-submit") as HTMLButtonElement;
+    expect(submit.style.backgroundColor).toBe("rgb(11, 79, 156)");
+    expect(submit.style.color).toBe("rgb(255, 255, 255)");
+  });
+
+  it("leaves the portal's own button styling alone when no accent is set", () => {
+    render(
+      <RequestServiceForm
+        action={vi.fn()}
+        fields={[{ key: "details", type: "long-text", label: "Details" }]}
+        initialValues={{}}
+        labels={labels}
+        clientSubmissionKey="attempt-1"
+      />,
+    );
+
+    const submit = document.getElementById("request-service-submit") as HTMLButtonElement;
+    expect(submit.getAttribute("style")).toBeNull();
+  });
+});
+
 describe("RequestServiceForm lookup fields", () => {
   afterEach(() => cleanup());
 
@@ -366,10 +409,10 @@ describe("RequestServiceForm lookup fields", () => {
       <RequestServiceForm
         action={action}
         fields={[
-          { key: "rating", type: "rating" as BasicFormField["type"], label: "Satisfaction score", required: true },
+          { key: "hologram", type: "hologram" as BasicFormField["type"], label: "Satisfaction score", required: true },
           { key: "summary", type: "short-text", label: "Summary" },
         ]}
-        initialValues={{ rating: "5" }}
+        initialValues={{ hologram: "5" }}
         labels={labels}
         clientSubmissionKey="attempt-1"
       />,
@@ -385,6 +428,6 @@ describe("RequestServiceForm lookup fields", () => {
     await user.click(screen.getByRole("button", { name: "Submit request" }));
     expect(action).toHaveBeenCalledTimes(1);
     const submitted = action.mock.calls[0][0] as FormData;
-    expect(submitted.has("rating")).toBe(false);
+    expect(submitted.has("hologram")).toBe(false);
   });
 });

@@ -42,6 +42,7 @@ tags:
   - name: Inventory v1
   - name: Invoices
   - name: Knowledge Base
+  - name: Licenses
   - name: Marketing v1
   - name: Meta & Utility v1
   - name: Mobile v1
@@ -196,11 +197,24 @@ components:
         - quote.conversion_reverted
         - quote.superseded
         - quote.cancelled
+        - asset.created
+        - asset.updated
+        - asset.deleted
+        - asset.checked_out
+        - asset.checked_in
+        - checkout.overdue
+        - checkout.requested
+        - checkout.approved
+        - checkout.rejected
+        - checkout.accepted
+        - checkout.declined
+        - checkout.checkin_requested
       description: Public webhook event name from the single event registry (ticket.*,
-        project.*, client.*, contact.*, client_location.*, quote.*). Webhooks
-        created earlier may still store retired names (time.entry.*, invoice.*,
-        asset.*, system.*, workflow.*, custom.event); those are returned as
-        stored, never deliver, and are rejected when newly added.
+        project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+        checkout.*). Webhooks created earlier may still store retired names
+        (time.entry.*, invoice.*, unregistered asset.*, system.*, workflow.*,
+        custom.event); those are returned as stored, never deliver, and are
+        rejected when newly added.
     TicketCreatedDeliveryV1:
       type: object
       properties:
@@ -375,6 +389,14 @@ components:
             - "null"
           format: date-time
         due_date:
+          type:
+            - string
+            - "null"
+        ticket_origin:
+          type:
+            - string
+            - "null"
+        source:
           type:
             - string
             - "null"
@@ -1966,8 +1988,9 @@ components:
           type: array
           items:
             type: string
-          description: Restrict exported columns to this set. Repeat the param or pass a
-            comma-separated list.
+          description: Restrict exported columns to this set (asset fields plus
+            holder_kind, holder_name and checkout_due_date). Repeat the param or
+            pass a comma-separated list.
     AssetIdParams:
       type: object
       properties:
@@ -2455,6 +2478,133 @@ components:
         - success
         - data
         - meta
+    AssetOwnerSummary:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - client
+            - msp
+          description: Whether the asset is owned by a client or by the MSP.
+        client_id:
+          type: string
+          format: uuid
+          description: Owning client UUID (the tenant default client when kind is msp).
+        name:
+          type:
+            - string
+            - "null"
+          description: Owning client or MSP company display name.
+      required:
+        - kind
+        - client_id
+        - name
+      description: Derived owner summary for the asset (FR-M M3).
+    AssetHolderSummary:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+            - contact
+            - user
+            - location
+            - asset
+            - client
+          description: Kind of accountable holder currently holding the asset.
+        id:
+          type: string
+          format: uuid
+          description: Holder UUID in the corresponding entity table.
+        name:
+          type:
+            - string
+            - "null"
+          description: Display name of the holder, or null when unavailable or unreadable.
+        client_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Client UUID associated with the holder when applicable.
+      required:
+        - kind
+        - id
+        - name
+        - client_id
+      description: Derived accountable holder summary for the asset (FR-M M3).
+    AssetPhysicalLocation:
+      type: object
+      properties:
+        source:
+          type: string
+          enum:
+            - custody
+            - asset
+          description: Whether the physical location comes from an open MSP custody
+            episode or the asset record.
+        custody_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Open asset_custody.custody_id when source is custody; otherwise null.
+        custody_state:
+          type:
+            - string
+            - "null"
+          enum:
+            - in_office
+            - with_vendor
+            - null
+          description: Current custody state when source is custody; otherwise null.
+        stock_location_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Custody stock_locations.location_id when in_office; otherwise null.
+        stock_location_name:
+          type:
+            - string
+            - "null"
+          description: Custody stock location name when in_office; otherwise null.
+        bin:
+          type:
+            - string
+            - "null"
+          description: Custody shelf/bin label when in_office; otherwise null.
+        location_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Asset client_locations.location_id when source is asset; otherwise
+            null.
+        location_name:
+          type:
+            - string
+            - "null"
+          description: Resolved client location name or free-text location when source is
+            asset; otherwise null.
+        label:
+          type:
+            - string
+            - "null"
+          description: Human-readable physical location label.
+      required:
+        - source
+        - custody_id
+        - custody_state
+        - stock_location_id
+        - stock_location_name
+        - bin
+        - location_id
+        - location_name
+        - label
+      description: "Derived physical location for the asset: open custody stock
+        location/bin (or with_vendor), else asset location (FR-M M3)."
     AssetResource:
       type: object
       properties:
@@ -2478,6 +2628,38 @@ components:
         status:
           type: string
           description: Asset status.
+        ownership:
+          type: string
+          enum:
+            - client
+            - msp
+          description: Asset ownership from assets.ownership (client or msp).
+        owner:
+          type:
+            - object
+            - "null"
+          properties:
+            kind:
+              type: string
+              enum:
+                - client
+                - msp
+              description: Whether the asset is owned by a client or by the MSP.
+            client_id:
+              type: string
+              format: uuid
+              description: Owning client UUID (the tenant default client when kind is msp).
+            name:
+              type:
+                - string
+                - "null"
+              description: Owning client or MSP company display name.
+          required:
+            - kind
+            - client_id
+            - name
+          description: Derived asset owner (client or MSP), separate from holder and
+            physical_location.
         location_id:
           type:
             - string
@@ -2489,6 +2671,80 @@ components:
             - string
             - "null"
           description: Asset location, when recorded.
+        physical_location:
+          type:
+            - object
+            - "null"
+          properties:
+            source:
+              type: string
+              enum:
+                - custody
+                - asset
+              description: Whether the physical location comes from an open MSP custody
+                episode or the asset record.
+            custody_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: Open asset_custody.custody_id when source is custody; otherwise
+                null.
+            custody_state:
+              type:
+                - string
+                - "null"
+              enum:
+                - in_office
+                - with_vendor
+                - null
+              description: Current custody state when source is custody; otherwise null.
+            stock_location_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: Custody stock_locations.location_id when in_office; otherwise null.
+            stock_location_name:
+              type:
+                - string
+                - "null"
+              description: Custody stock location name when in_office; otherwise null.
+            bin:
+              type:
+                - string
+                - "null"
+              description: Custody shelf/bin label when in_office; otherwise null.
+            location_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: Asset client_locations.location_id when source is asset; otherwise
+                null.
+            location_name:
+              type:
+                - string
+                - "null"
+              description: Resolved client location name or free-text location when source is
+                asset; otherwise null.
+            label:
+              type:
+                - string
+                - "null"
+              description: Human-readable physical location label.
+          required:
+            - source
+            - custody_id
+            - custody_state
+            - stock_location_id
+            - stock_location_name
+            - bin
+            - location_id
+            - location_name
+            - label
+          description: Derived physical location (open custody episode stock location/bin
+            or with_vendor, otherwise asset location).
         serial_number:
           type:
             - string
@@ -2511,6 +2767,59 @@ components:
           format: uuid
           description: The contact this asset is assigned to; drives portal contact-scoped
             visibility.
+        holder_kind:
+          type:
+            - string
+            - "null"
+          enum:
+            - contact
+            - user
+            - location
+            - asset
+            - client
+            - null
+          description: Direct holder kind from assets.holder_kind.
+        holder_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Direct holder UUID from assets.holder_id.
+        holder:
+          type:
+            - object
+            - "null"
+          properties:
+            kind:
+              type: string
+              enum:
+                - contact
+                - user
+                - location
+                - asset
+                - client
+              description: Kind of accountable holder currently holding the asset.
+            id:
+              type: string
+              format: uuid
+              description: Holder UUID in the corresponding entity table.
+            name:
+              type:
+                - string
+                - "null"
+              description: Display name of the holder, or null when unavailable or unreadable.
+            client_id:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: Client UUID associated with the holder when applicable.
+          required:
+            - kind
+            - id
+            - name
+            - client_id
+          description: Derived accountable holder summary across all five holder kinds.
         manufacturer:
           type:
             - string
@@ -2771,8 +3080,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AssetResource"
-          description: All asset rows returned by AssetService.list with default list
-            options. Export filters are currently not applied.
+          description: Exported asset rows after authorization and redaction. Every row
+            also carries holder_kind (contact, user, location, asset or client),
+            holder_name (display name of the holder, never an id) and
+            checkout_due_date (ISO timestamp of the open checkout expected
+            check-in); all three are empty strings when the asset has no open
+            checkout. The CSV export has the same three columns.
       required:
         - data
     AssetExportJsonResponse:
@@ -4319,8 +4632,16 @@ components:
             - string
             - "null"
           format: uuid
-          description: Ticket the equipment was received for; its client must match the
-            asset.
+          description: Ticket the equipment was received for. MSP-owned assets are
+            accepted whatever their client; a client-owned asset on another
+            client is refused (400 CLIENT_MISMATCH) unless
+            transfer_to_ticket_client is true.
+        transfer_to_ticket_client:
+          type: boolean
+          description: "Explicit opt-in with ticket_id: move a client-owned asset recorded
+            on another client to the ticket client and receive it in one
+            transaction. Requires asset update permission on the asset
+            (403/PERMISSION_DENIED otherwise; nothing is changed)."
         location_id:
           type: string
           format: uuid
@@ -4523,13 +4844,12 @@ components:
       properties:
         type:
           type: string
-          enum:
-            - splashtop
-            - teamviewer
-            - vnc
-            - rdp
-            - shell
-          description: Remote-control protocol (default splashtop).
+          maxLength: 64
+          description: "Remote connection type id (default splashtop), matched
+            case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp,
+            shell, ninjaone_remote. The provider decides which types a device
+            offers and may publish others; pass them as returned. Malformed ids
+            are rejected with 400."
     AssetSoftwareQuery:
       type: object
       properties:
@@ -4565,6 +4885,83 @@ components:
         pagination:
           type: object
           additionalProperties: {}
+      required:
+        - data
+    AssetSoftwareReplaceBody:
+      type: object
+      properties:
+        software:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+                maxLength: 500
+                description: Software title. With publisher it forms the catalog identity; a
+                  title that normalizes to nothing (no letters, digits, ".", "+"
+                  or "-") is rejected.
+              publisher:
+                type:
+                  - string
+                  - "null"
+                maxLength: 255
+                description: Publisher; part of the catalog identity. Omitted or null means no
+                  publisher.
+              version:
+                type:
+                  - string
+                  - "null"
+                maxLength: 100
+                description: Installed version. Omitted keeps the stored value, null clears it.
+              install_date:
+                type:
+                  - string
+                  - "null"
+                description: Calendar date (YYYY-MM-DD); the GET returns this column as a
+                  timestamp, so send only its calendar day. Omitted keeps the
+                  stored value, null clears it.
+              size_bytes:
+                type:
+                  - integer
+                  - "null"
+                minimum: 0
+                description: Size on disk. Omitted keeps the stored value, null clears it.
+            required:
+              - name
+          maxItems: 5000
+          description: The complete list of software currently installed. An empty array
+            is valid and marks everything uninstalled.
+      required:
+        - software
+    AssetSoftwareReplaceResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            installed:
+              type:
+                - integer
+                - "null"
+              description: Titles newly installed or reinstalled by this request (null when
+                the reader may not see install state).
+            uninstalled:
+              type:
+                - integer
+                - "null"
+              description: Titles marked uninstalled by this request.
+            total_current:
+              type:
+                - integer
+                - "null"
+              description: Titles currently installed on the asset after the request.
+          required:
+            - installed
+            - uninstalled
+            - total_current
+        message:
+          type: string
       required:
         - data
     AssetSummaryResponse:
@@ -5041,6 +5438,672 @@ components:
     AssetAuditErrorResponse:
       type: object
       properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details: {}
+          required:
+            - code
+            - message
+      required:
+        - error
+    LicenseIdParams:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Software license UUID from software_licenses.license_id.
+      required:
+        - id
+    LicenseSeatCheckInParams:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Software license UUID from software_licenses.license_id.
+        checkoutId:
+          type: string
+          format: uuid
+          description: Seat checkout UUID from checkouts.checkout_id.
+      required:
+        - id
+        - checkoutId
+    LicenseListQuery:
+      type: object
+      properties:
+        page:
+          type: string
+          description: Page number. Defaults to 1.
+        limit:
+          type: string
+          description: Page size, 1 through 100. Defaults to 25.
+        client_id:
+          type: string
+          format: uuid
+          description: Filter to licenses owned by this client.
+        software_id:
+          type: string
+          format: uuid
+          description: Filter to licenses linked to this software catalog entry.
+        vendor_id:
+          type: string
+          format: uuid
+          description: Filter to licenses purchased from this vendor.
+        search:
+          type: string
+          description: Case-insensitive substring match against license name,
+            manufacturer, order number, licensee, client, software, or vendor.
+        reassignable:
+          type: string
+          enum:
+            - "true"
+            - "false"
+          description: Filter by whether seats can be reassigned after check-in.
+    LicenseSeatsQuery:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - open
+            - closed
+            - all
+          description: Seat checkout status filter. Defaults to open.
+    CreateLicenseRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Display name of the software license.
+        client_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Owning client UUID, or null for an MSP-internal license.
+        software_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Optional software_catalog.software_id link.
+        manufacturer:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        vendor_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Optional vendors.vendor_id link.
+        seats:
+          type: integer
+          minimum: 1
+          description: Total seat count (>= 1). Defaults to 1.
+        product_key:
+          type:
+            - string
+            - "null"
+          maxLength: 4096
+          description: Optional software product key. Stored exclusively in the tenant
+            secret provider and never returned in plaintext on create, update,
+            list, or detail responses.
+        licensed_to_name:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        licensed_to_email:
+          type:
+            - string
+            - "null"
+          maxLength: 320
+        purchase_date:
+          type:
+            - string
+            - "null"
+          description: ISO 8601 date or timestamp.
+        purchase_cost:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: Purchase cost in minor units (e.g. cents).
+        purchase_cost_currency:
+          type:
+            - string
+            - "null"
+          maxLength: 3
+          description: 3-letter ISO 4217 currency code.
+        order_number:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        expiration_date:
+          type:
+            - string
+            - "null"
+          description: ISO 8601 date or timestamp.
+        termination_date:
+          type:
+            - string
+            - "null"
+          description: ISO 8601 date or timestamp.
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 5000
+        reassignable:
+          type: boolean
+          description: Whether checked-out seats may be checked back in and reassigned.
+            Defaults to true.
+        requires_acceptance:
+          type: boolean
+          description: Default acceptance requirement for seat checkouts. Defaults to false.
+      required:
+        - name
+    UpdateLicenseRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        client_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Owning client UUID (cannot be changed while seats are checked out).
+        software_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        manufacturer:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        vendor_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        seats:
+          type: integer
+          minimum: 1
+          description: Total seat count (cannot be reduced below seats_used).
+        product_key:
+          type:
+            - string
+            - "null"
+          maxLength: 4096
+          description: Omit to keep existing product key unchanged; pass null or empty
+            string to delete it; pass a non-empty string to set or rotate it.
+        licensed_to_name:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        licensed_to_email:
+          type:
+            - string
+            - "null"
+          maxLength: 320
+        purchase_date:
+          type:
+            - string
+            - "null"
+        purchase_cost:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+        purchase_cost_currency:
+          type:
+            - string
+            - "null"
+          maxLength: 3
+        order_number:
+          type:
+            - string
+            - "null"
+          maxLength: 255
+        expiration_date:
+          type:
+            - string
+            - "null"
+        termination_date:
+          type:
+            - string
+            - "null"
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 5000
+        reassignable:
+          type: boolean
+        requires_acceptance:
+          type: boolean
+    CheckOutLicenseSeatRequest:
+      type: object
+      properties:
+        holder:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+                - contact
+                - user
+                - asset
+              description: Holder kind allowed for license seats.
+            id:
+              type: string
+              format: uuid
+              description: UUID of the contact, MSP user, or asset receiving the seat.
+          required:
+            - kind
+            - id
+        expected_checkin_at:
+          type:
+            - string
+            - "null"
+          description: Optional ISO 8601 expected check-in timestamp.
+        checkout_note:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+        requires_acceptance:
+          type: boolean
+        source:
+          type: string
+          enum:
+            - manual
+            - api
+            - rmm
+            - bundle
+            - import
+            - merge
+            - system
+            - request
+            - receiving
+            - delivery
+            - staging
+          description: Checkout source. Defaults to api for REST requests.
+      required:
+        - holder
+    CheckInLicenseSeatRequest:
+      type: object
+      properties:
+        checkin_note:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+    SoftwareLicense:
+      type: object
+      properties:
+        tenant:
+          type: string
+          format: uuid
+        license_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        client_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        software_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        manufacturer:
+          type:
+            - string
+            - "null"
+        vendor_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        seats:
+          type: integer
+        seats_used:
+          type: integer
+        seats_available:
+          type: integer
+        has_product_key:
+          type: boolean
+          description: True when a product key is stored in the tenant secret provider.
+        product_key_masked:
+          type:
+            - string
+            - "null"
+          description: Masked preview of the stored product key (plaintext is never
+            returned here).
+        client_name:
+          type:
+            - string
+            - "null"
+        software_name:
+          type:
+            - string
+            - "null"
+        vendor_name:
+          type:
+            - string
+            - "null"
+        licensed_to_name:
+          type:
+            - string
+            - "null"
+        licensed_to_email:
+          type:
+            - string
+            - "null"
+        purchase_date:
+          type:
+            - string
+            - "null"
+        purchase_cost:
+          type:
+            - integer
+            - "null"
+        purchase_cost_currency:
+          type:
+            - string
+            - "null"
+        order_number:
+          type:
+            - string
+            - "null"
+        expiration_date:
+          type:
+            - string
+            - "null"
+        termination_date:
+          type:
+            - string
+            - "null"
+        notes:
+          type:
+            - string
+            - "null"
+        reassignable:
+          type: boolean
+        requires_acceptance:
+          type: boolean
+        created_at:
+          type: string
+        updated_at:
+          type: string
+      required:
+        - tenant
+        - license_id
+        - name
+        - client_id
+        - software_id
+        - manufacturer
+        - vendor_id
+        - seats
+        - seats_used
+        - seats_available
+        - has_product_key
+        - product_key_masked
+        - client_name
+        - software_name
+        - vendor_name
+        - licensed_to_name
+        - licensed_to_email
+        - purchase_date
+        - purchase_cost
+        - purchase_cost_currency
+        - order_number
+        - expiration_date
+        - termination_date
+        - notes
+        - reassignable
+        - requires_acceptance
+        - created_at
+        - updated_at
+    SoftwareLicenseSeat:
+      type: object
+      properties:
+        tenant:
+          type: string
+          format: uuid
+        checkout_id:
+          type: string
+          format: uuid
+        item_kind:
+          type: string
+          enum:
+            - license
+        item_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+        holder_kind:
+          type: string
+          enum:
+            - contact
+            - user
+            - asset
+        holder_id:
+          type: string
+          format: uuid
+        holder_name:
+          type:
+            - string
+            - "null"
+        holder_email:
+          type:
+            - string
+            - "null"
+        client_id:
+          type: string
+          format: uuid
+        checked_out_at:
+          type: string
+        checked_out_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        checked_out_by_name:
+          type:
+            - string
+            - "null"
+        expected_checkin_at:
+          type:
+            - string
+            - "null"
+        checked_in_at:
+          type:
+            - string
+            - "null"
+        checked_in_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        checked_in_by_name:
+          type:
+            - string
+            - "null"
+        checkout_note:
+          type:
+            - string
+            - "null"
+        checkin_note:
+          type:
+            - string
+            - "null"
+        source:
+          type: string
+        state:
+          type: string
+          enum:
+            - requested
+            - open
+            - closed
+            - rejected
+        acceptance_state:
+          type: string
+          enum:
+            - not_required
+            - pending
+            - accepted
+            - declined
+      required:
+        - tenant
+        - checkout_id
+        - item_kind
+        - item_id
+        - quantity
+        - holder_kind
+        - holder_id
+        - holder_name
+        - client_id
+        - checked_out_at
+        - checked_out_by
+        - expected_checkin_at
+        - checked_in_at
+        - checked_in_by
+        - checkout_note
+        - checkin_note
+        - source
+        - state
+        - acceptance_state
+    LicenseResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/SoftwareLicense"
+      required:
+        - success
+        - data
+    LicenseListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SoftwareLicense"
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            totalPages:
+              type: integer
+          required:
+            - page
+            - limit
+            - total
+            - totalPages
+      required:
+        - success
+        - data
+        - pagination
+    LicenseDeleteResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            deleted:
+              type: boolean
+            license_id:
+              type: string
+              format: uuid
+          required:
+            - deleted
+            - license_id
+      required:
+        - success
+        - data
+    LicenseProductKeyRevealResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            license_id:
+              type: string
+              format: uuid
+            product_key:
+              type:
+                - string
+                - "null"
+              description: Plaintext product key from the tenant secret provider, or null if
+                none is stored.
+          required:
+            - license_id
+            - product_key
+      required:
+        - success
+        - data
+    LicenseSeatResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          $ref: "#/components/schemas/SoftwareLicenseSeat"
+      required:
+        - success
+        - data
+    LicenseSeatListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SoftwareLicenseSeat"
+      required:
+        - success
+        - data
+    LicenseErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
         error:
           type: object
           properties:
@@ -7059,10 +8122,7 @@ components:
             - total_clients
             - active_clients
             - inactive_clients
-            - clients_by_billing_cycle
             - clients_by_client_type
-            - total_credit_balance
-            - average_credit_balance
         meta:
           type: object
           additionalProperties: {}
@@ -8655,6 +9715,35 @@ components:
           items:
             type: object
             additionalProperties: {}
+        allow_mid_period:
+          type: boolean
+          description: Opt in to a dated, quantity-only mid-period true-up. Requires
+            quantity and mid_period_effective_date; price fields are rejected.
+        mid_period_effective_date:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: YYYY-MM-DD date inside an unbilled service period on which the new
+            quantity takes effect. One prorated charge or credit covers the date
+            through period end; the standing quantity changes at period end.
+        effective_period_start:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          description: "Optional YYYY-MM-DD boundary guard: the end of the period
+            containing mid_period_effective_date. A different value is rejected
+            with MID_PERIOD_BOUNDARY_MISMATCH."
+        expected_version:
+          type: integer
+          minimum: 1
+          description: Version of the existing revision at this boundary to replace.
+            Required to replace a different change; stale values return
+            REVISION_VERSION_CONFLICT.
+        idempotency_key:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Retry key. Same key and same request returns 200 with replayed=true
+            and no new charge; same key with a different request returns 409
+            IDEMPOTENCY_KEY_REUSED.
     ContractLineActivationBody:
       type: object
       properties:
@@ -9575,6 +10664,7 @@ components:
             - pl
             - pt
             - sv
+            - af
             - xx
             - yy
           description: Filter to one language code.
@@ -9609,6 +10699,7 @@ components:
             - pl
             - pt
             - sv
+            - af
             - xx
             - yy
           description: Language code to read. Defaults to the first language the template
@@ -9628,6 +10719,7 @@ components:
             - pl
             - pt
             - sv
+            - af
             - xx
             - yy
           description: Language code whose tenant override is removed.
@@ -9799,6 +10891,7 @@ components:
             - pl
             - pt
             - sv
+            - af
             - xx
             - yy
           description: Language of the template being edited.
@@ -10563,6 +11656,18 @@ components:
               quantity:
                 type: number
                 minimum: 0
+              unit_code:
+                type:
+                  - string
+                  - "null"
+                description: UN/ECE Rec 20 unit code (e.g. C62, HUR). Derived from unit_label or
+                  linked service_catalog when omitted.
+              unit_label:
+                type:
+                  - string
+                  - "null"
+                description: Display unit label (e.g. License, Each, Hour). Takes precedence
+                  over linked service_catalog when supplied.
               unit_price:
                 type: integer
                 minimum: 0
@@ -10614,6 +11719,10 @@ components:
           type: string
         isPrepayment:
           type: boolean
+        currency_code:
+          type: string
+          minLength: 3
+          maxLength: 3
       required:
         - clientId
         - items
@@ -11036,6 +12145,22 @@ components:
             - string
             - "null"
           format: uuid
+        client_scope:
+          type: string
+          enum:
+            - all
+            - restricted
+          description: "all (the default: every client may see it, subject to status and
+            audience) or restricted to client_ids. A restricted article with no
+            client_ids is visible to no client, and restricted is not allowed
+            with audience public."
+        client_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Clients a restricted article is visible to. Present on a
+            single-article read.
         review_cycle_days:
           type:
             - integer
@@ -11129,6 +12254,22 @@ components:
             - markdown
             - blocknote
           description: Defaults to markdown.
+        client_scope:
+          type: string
+          enum:
+            - all
+            - restricted
+          description: "all (the default: every client may see it, subject to status and
+            audience) or restricted to client_ids. A restricted article with no
+            client_ids is visible to no client, and restricted is not allowed
+            with audience public."
+        client_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Clients a restricted article is visible to; must belong to the
+            tenant.
       required:
         - title
     KbArticleUpdateRequest:
@@ -11165,6 +12306,22 @@ components:
             - review
             - published
             - archived
+        client_scope:
+          type: string
+          enum:
+            - all
+            - restricted
+          description: "all (the default: every client may see it, subject to status and
+            audience) or restricted to client_ids. A restricted article with no
+            client_ids is visible to no client, and restricted is not allowed
+            with audience public."
+        client_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Replaces the restricted article's clients. Omitted leaves them as
+            they are.
     KbArticleContentUpdateRequest:
       type: object
       properties:
@@ -11214,6 +12371,10 @@ components:
           format: uuid
         search:
           type: string
+        client_id:
+          type: string
+          format: uuid
+          description: Only articles restricted to this client.
     KbArticleResponse:
       type: object
       properties:
@@ -13609,6 +14770,7 @@ components:
                 - pending
                 - succeeded
                 - failed
+                - cancelled
             ticketId:
               type:
                 - string
@@ -15037,18 +16199,20 @@ components:
               - contact
               - client_location
               - quote
+              - asset
+              - checkout
           description: Deliver only for these payload entities (ticket, project, client,
-            contact, client_location, quote). An entity that none of the
-            subscribed event_types produces is rejected with 400, since such a
-            filter could never match.
+            contact, client_location, quote, asset, checkout). An entity that
+            none of the subscribed event_types produces is rejected with 400,
+            since such a filter could never match.
         entity_ids:
           type: array
           items:
             type: string
             format: uuid
           description: "Deliver only when the event names one of these ids: the record
-            itself or, where the event declares one, its parent (a contact or
-            client location event also matches its client_id, a quote event its
+            itself or, where the event declares one, its parent (a contact,
+            client location, quote, asset or checkout event also matches its
             client_id)."
         conditions:
           type: array
@@ -15069,10 +16233,12 @@ components:
             correctly) and fail on mixed types, in/not_in test membership of the
             supplied array by strict equality. A value whose type the operator
             cannot use is rejected with 400. The opt-in payload sections
-            `comments`, `phases` and `task_counts` are hydrated after filtering
-            and cannot be used as condition fields. On a webhook subscribed to
-            several entities a condition therefore also blocks the entities
-            whose payload has no such field."
+            `comments`, `phases`, `task_counts`, and opt-in commercial fields
+            (`purchase_cost`, `purchase_cost_currency`, `purchase_date`,
+            `order_number`, `vendor_id`) are hydrated after filtering and cannot
+            be used as condition fields. On a webhook subscribed to several
+            entities a condition therefore also blocks the entities whose
+            payload has no such field."
         tags:
           type: array
           items:
@@ -15173,6 +16339,8 @@ components:
                   - updated_at
                   - closed_at
                   - due_date
+                  - ticket_origin
+                  - source
                   - tags
                   - comment
                   - changes
@@ -15281,6 +16449,97 @@ components:
                   - released_invoice_id
                   - superseded_by_quote_id
                   - next_version
+            asset:
+              type:
+                - array
+                - "null"
+              items:
+                type: string
+                enum:
+                  - name
+                  - asset_tag
+                  - serial_number
+                  - asset_type
+                  - status
+                  - previous_status
+                  - location_id
+                  - changed_fields
+                  - created_at
+                  - updated_at
+                  - deleted_at
+                  - client_id
+                  - checkout_id
+                  - item_kind
+                  - item_id
+                  - quantity
+                  - holder_kind
+                  - holder_id
+                  - holder_name
+                  - expected_checkin_at
+                  - checked_out_at
+                  - checked_in_at
+                  - source
+                  - acceptance_state
+                  - note
+                  - transfer
+                  - previous_checkout_id
+                  - purchase_cost
+                  - purchase_cost_currency
+                  - purchase_date
+                  - order_number
+                  - vendor_id
+            checkout:
+              type:
+                - array
+                - "null"
+              items:
+                type: string
+                enum:
+                  - asset_id
+                  - name
+                  - asset_tag
+                  - serial_number
+                  - asset_type
+                  - status
+                  - previous_status
+                  - location_id
+                  - changed_fields
+                  - created_at
+                  - updated_at
+                  - deleted_at
+                  - client_id
+                  - item_kind
+                  - item_id
+                  - quantity
+                  - holder_kind
+                  - holder_id
+                  - holder_name
+                  - expected_checkin_at
+                  - checked_out_at
+                  - checked_in_at
+                  - source
+                  - acceptance_state
+                  - note
+                  - requested_by_user_id
+                  - requested_at
+                  - approved_by_user_id
+                  - approved_at
+                  - rejected_by_user_id
+                  - rejected_at
+                  - rejection_note
+                  - checkin_requested_by_user_id
+                  - checkin_requested_at
+                  - method
+                  - signer_name
+                  - accepted_at
+                  - declined_at
+                  - transfer
+                  - previous_checkout_id
+                  - purchase_cost
+                  - purchase_cost_currency
+                  - purchase_date
+                  - order_number
+                  - vendor_id
           description: "Per-entity payload allowlist. null/{} = full payload everywhere. {
             ticket: null } = full ticket payload. { ticket: [] } =
             required-only. { ticket: [a,b] } = explicit allowlist plus required
@@ -15292,24 +16551,41 @@ components:
             priority_id, priority_name, client_id, client_name, contact_name_id,
             contact_name, contact_email, assigned_to, assigned_to_name,
             assigned_team_id, board_id, board_name, category_id, subcategory_id,
-            entered_at, updated_at, closed_at, due_date, tags, comment, changes,
-            comments; project: project_name, wbs_code, description, status_id,
-            status_name, is_closed, previous_status_id, previous_status_name,
-            client_id, client_name, contact_name_id, contact_name,
-            contact_email, assigned_to, assigned_to_name, start_date, end_date,
-            budgeted_hours, url, changes, phases, task_counts, task_id,
-            phase_id, phase_name, task_name, estimated_hours, actual_hours,
-            due_date, priority_id, priority_name, tags; client: changed_fields;
-            contact: client_id, changed_fields; client_location: client_id,
-            changed_fields; quote: client_id, quote_number, version, contact_id,
-            opportunity_id, previous_status, new_status, currency_code,
-            total_amount, performed_by_type, performed_by_id, sent_at,
-            viewed_at, approved_at, accepted_at, rejected_at, expired_at,
-            converted_at, conversion_reverted_at, superseded_at, cancelled_at,
-            accepted_by_name, accepted_on_behalf, selected_optional_item_ids,
-            rejection_reason, conversion_targets, contract_id, invoice_id,
-            sales_order_id, released_invoice_id, superseded_by_quote_id,
-            next_version."
+            entered_at, updated_at, closed_at, due_date, ticket_origin, source,
+            tags, comment, changes, comments; project: project_name, wbs_code,
+            description, status_id, status_name, is_closed, previous_status_id,
+            previous_status_name, client_id, client_name, contact_name_id,
+            contact_name, contact_email, assigned_to, assigned_to_name,
+            start_date, end_date, budgeted_hours, url, changes, phases,
+            task_counts, task_id, phase_id, phase_name, task_name,
+            estimated_hours, actual_hours, due_date, priority_id, priority_name,
+            tags; client: changed_fields; contact: client_id, changed_fields;
+            client_location: client_id, changed_fields; quote: client_id,
+            quote_number, version, contact_id, opportunity_id, previous_status,
+            new_status, currency_code, total_amount, performed_by_type,
+            performed_by_id, sent_at, viewed_at, approved_at, accepted_at,
+            rejected_at, expired_at, converted_at, conversion_reverted_at,
+            superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf,
+            selected_optional_item_ids, rejection_reason, conversion_targets,
+            contract_id, invoice_id, sales_order_id, released_invoice_id,
+            superseded_by_quote_id, next_version; asset: name, asset_tag,
+            serial_number, asset_type, status, previous_status, location_id,
+            changed_fields, created_at, updated_at, deleted_at, client_id,
+            checkout_id, item_kind, item_id, quantity, holder_kind, holder_id,
+            holder_name, expected_checkin_at, checked_out_at, checked_in_at,
+            source, acceptance_state, note, transfer, previous_checkout_id,
+            purchase_cost, purchase_cost_currency, purchase_date, order_number,
+            vendor_id; checkout: asset_id, name, asset_tag, serial_number,
+            asset_type, status, previous_status, location_id, changed_fields,
+            created_at, updated_at, deleted_at, client_id, item_kind, item_id,
+            quantity, holder_kind, holder_id, holder_name, expected_checkin_at,
+            checked_out_at, checked_in_at, source, acceptance_state, note,
+            requested_by_user_id, requested_at, approved_by_user_id,
+            approved_at, rejected_by_user_id, rejected_at, rejection_note,
+            checkin_requested_by_user_id, checkin_requested_at, method,
+            signer_name, accepted_at, declined_at, transfer,
+            previous_checkout_id, purchase_cost, purchase_cost_currency,
+            purchase_date, order_number, vendor_id."
         payload_transformation:
           type: object
           additionalProperties: {}
@@ -15557,6 +16833,8 @@ components:
                   - updated_at
                   - closed_at
                   - due_date
+                  - ticket_origin
+                  - source
                   - tags
                   - comment
                   - changes
@@ -15665,6 +16943,97 @@ components:
                   - released_invoice_id
                   - superseded_by_quote_id
                   - next_version
+            asset:
+              type:
+                - array
+                - "null"
+              items:
+                type: string
+                enum:
+                  - name
+                  - asset_tag
+                  - serial_number
+                  - asset_type
+                  - status
+                  - previous_status
+                  - location_id
+                  - changed_fields
+                  - created_at
+                  - updated_at
+                  - deleted_at
+                  - client_id
+                  - checkout_id
+                  - item_kind
+                  - item_id
+                  - quantity
+                  - holder_kind
+                  - holder_id
+                  - holder_name
+                  - expected_checkin_at
+                  - checked_out_at
+                  - checked_in_at
+                  - source
+                  - acceptance_state
+                  - note
+                  - transfer
+                  - previous_checkout_id
+                  - purchase_cost
+                  - purchase_cost_currency
+                  - purchase_date
+                  - order_number
+                  - vendor_id
+            checkout:
+              type:
+                - array
+                - "null"
+              items:
+                type: string
+                enum:
+                  - asset_id
+                  - name
+                  - asset_tag
+                  - serial_number
+                  - asset_type
+                  - status
+                  - previous_status
+                  - location_id
+                  - changed_fields
+                  - created_at
+                  - updated_at
+                  - deleted_at
+                  - client_id
+                  - item_kind
+                  - item_id
+                  - quantity
+                  - holder_kind
+                  - holder_id
+                  - holder_name
+                  - expected_checkin_at
+                  - checked_out_at
+                  - checked_in_at
+                  - source
+                  - acceptance_state
+                  - note
+                  - requested_by_user_id
+                  - requested_at
+                  - approved_by_user_id
+                  - approved_at
+                  - rejected_by_user_id
+                  - rejected_at
+                  - rejection_note
+                  - checkin_requested_by_user_id
+                  - checkin_requested_at
+                  - method
+                  - signer_name
+                  - accepted_at
+                  - declined_at
+                  - transfer
+                  - previous_checkout_id
+                  - purchase_cost
+                  - purchase_cost_currency
+                  - purchase_date
+                  - order_number
+                  - vendor_id
           description: "Per-entity payload allowlist. null/{} = full payload everywhere. {
             ticket: null } = full ticket payload. { ticket: [] } =
             required-only. { ticket: [a,b] } = explicit allowlist plus required
@@ -15676,24 +17045,41 @@ components:
             priority_id, priority_name, client_id, client_name, contact_name_id,
             contact_name, contact_email, assigned_to, assigned_to_name,
             assigned_team_id, board_id, board_name, category_id, subcategory_id,
-            entered_at, updated_at, closed_at, due_date, tags, comment, changes,
-            comments; project: project_name, wbs_code, description, status_id,
-            status_name, is_closed, previous_status_id, previous_status_name,
-            client_id, client_name, contact_name_id, contact_name,
-            contact_email, assigned_to, assigned_to_name, start_date, end_date,
-            budgeted_hours, url, changes, phases, task_counts, task_id,
-            phase_id, phase_name, task_name, estimated_hours, actual_hours,
-            due_date, priority_id, priority_name, tags; client: changed_fields;
-            contact: client_id, changed_fields; client_location: client_id,
-            changed_fields; quote: client_id, quote_number, version, contact_id,
-            opportunity_id, previous_status, new_status, currency_code,
-            total_amount, performed_by_type, performed_by_id, sent_at,
-            viewed_at, approved_at, accepted_at, rejected_at, expired_at,
-            converted_at, conversion_reverted_at, superseded_at, cancelled_at,
-            accepted_by_name, accepted_on_behalf, selected_optional_item_ids,
-            rejection_reason, conversion_targets, contract_id, invoice_id,
-            sales_order_id, released_invoice_id, superseded_by_quote_id,
-            next_version."
+            entered_at, updated_at, closed_at, due_date, ticket_origin, source,
+            tags, comment, changes, comments; project: project_name, wbs_code,
+            description, status_id, status_name, is_closed, previous_status_id,
+            previous_status_name, client_id, client_name, contact_name_id,
+            contact_name, contact_email, assigned_to, assigned_to_name,
+            start_date, end_date, budgeted_hours, url, changes, phases,
+            task_counts, task_id, phase_id, phase_name, task_name,
+            estimated_hours, actual_hours, due_date, priority_id, priority_name,
+            tags; client: changed_fields; contact: client_id, changed_fields;
+            client_location: client_id, changed_fields; quote: client_id,
+            quote_number, version, contact_id, opportunity_id, previous_status,
+            new_status, currency_code, total_amount, performed_by_type,
+            performed_by_id, sent_at, viewed_at, approved_at, accepted_at,
+            rejected_at, expired_at, converted_at, conversion_reverted_at,
+            superseded_at, cancelled_at, accepted_by_name, accepted_on_behalf,
+            selected_optional_item_ids, rejection_reason, conversion_targets,
+            contract_id, invoice_id, sales_order_id, released_invoice_id,
+            superseded_by_quote_id, next_version; asset: name, asset_tag,
+            serial_number, asset_type, status, previous_status, location_id,
+            changed_fields, created_at, updated_at, deleted_at, client_id,
+            checkout_id, item_kind, item_id, quantity, holder_kind, holder_id,
+            holder_name, expected_checkin_at, checked_out_at, checked_in_at,
+            source, acceptance_state, note, transfer, previous_checkout_id,
+            purchase_cost, purchase_cost_currency, purchase_date, order_number,
+            vendor_id; checkout: asset_id, name, asset_tag, serial_number,
+            asset_type, status, previous_status, location_id, changed_fields,
+            created_at, updated_at, deleted_at, client_id, item_kind, item_id,
+            quantity, holder_kind, holder_id, holder_name, expected_checkin_at,
+            checked_out_at, checked_in_at, source, acceptance_state, note,
+            requested_by_user_id, requested_at, approved_by_user_id,
+            approved_at, rejected_by_user_id, rejected_at, rejection_note,
+            checkin_requested_by_user_id, checkin_requested_at, method,
+            signer_name, accepted_at, declined_at, transfer,
+            previous_checkout_id, purchase_cost, purchase_cost_currency,
+            purchase_date, order_number, vendor_id."
         payload_transformation:
           type:
             - object
@@ -17872,6 +19258,13 @@ components:
           type:
             - string
             - "null"
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Present on POST only, when a delivered serialized unit could not be
+            linked to an asset (cross-client or ambiguous serial, already
+            linked, checkout refused or failed). The material was still added.
       required:
         - project_material_id
         - project_id
@@ -20531,6 +21924,13 @@ components:
           type:
             - string
             - "null"
+        warnings:
+          type: array
+          items:
+            type: string
+          description: Present on POST only, when a delivered serialized unit could not be
+            linked to an asset (cross-client or ambiguous serial, already
+            linked, checkout refused or failed). The material was still added.
       required:
         - ticket_material_id
         - ticket_id
@@ -20771,6 +22171,57 @@ components:
       required:
         - system
         - external_id
+    WorkV1TicketProjectLinkParams:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Ticket UUID.
+        linkId:
+          type: string
+          format: uuid
+          description: Project link UUID from project_ticket_links.link_id, as returned by
+            GET /api/v1/tickets/{id}/project-links.
+      required:
+        - id
+        - linkId
+    WorkV1TicketProjectLinkCreateBody:
+      type: object
+      properties:
+        task_id:
+          type: string
+          format: uuid
+          description: Required. Project task to link the ticket to, from GET
+            /api/v1/projects/{id}/tasks or GET
+            /api/v1/projects/{id}/phases/{phaseId}/tasks. Its phase and project
+            are resolved server-side.
+        phase_id:
+          type: string
+          format: uuid
+          description: Optional assertion about the task's own phase, from GET
+            /api/v1/projects/{id}/phases. When sent it must be the phase that
+            task belongs to, or the request is refused with 400; it is never
+            needed, since the task resolves its own phase.
+        bill_under_project:
+          type: boolean
+          description: Whether the ticket's uninvoiced time is asked to bill as project
+            work. Defaults to true; send false to keep billing it at the
+            ticket's client.
+      required:
+        - task_id
+      description: "A link always names one project task: a link with no task would be
+        a row the product shows nowhere while still counting for billing, so
+        task_id is required and a body without it is refused with 400."
+    WorkV1TicketProjectLinkUpdateBody:
+      type: object
+      properties:
+        bill_under_project:
+          type: boolean
+          description: Required. True bills the ticket's uninvoiced time as project work;
+            false bills it at the ticket's client.
+      required:
+        - bill_under_project
     WorkV1TicketTemplateParams:
       type: object
       properties:
@@ -22667,6 +24118,111 @@ components:
           description: Contract UUID from contracts.contract_id.
       required:
         - contractId
+    ContractTemplateIdParamV1:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+          description: Contract template UUID from contract_templates.template_id.
+      required:
+        - templateId
+    ContractTemplateLineParamsV1:
+      type: object
+      properties:
+        templateId:
+          type: string
+          format: uuid
+          description: Contract template UUID from contract_templates.template_id.
+        templateLineId:
+          type: string
+          format: uuid
+          description: Contract template line UUID from
+            contract_template_lines.template_line_id.
+      required:
+        - templateId
+        - templateLineId
+    UpdateContractTemplateLineBodyV1:
+      type: object
+      properties:
+        template_line_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Template line display name.
+        contract_line_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Alias for template_line_name.
+        billing_frequency:
+          type: string
+          enum:
+            - weekly
+            - bi-weekly
+            - monthly
+            - quarterly
+            - semi-annually
+            - annually
+        billing_timing:
+          type: string
+          enum:
+            - arrears
+            - advance
+          description: Advance is allowed on Fixed template lines only; Hourly/Usage lines
+            must use arrears.
+        cadence_owner:
+          type: string
+          enum:
+            - client
+            - contract
+        custom_rate:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          description: Template line rate in minor units; synchronized with base_rate on
+            Fixed template lines.
+        base_rate:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          description: Fixed template line base_rate in minor units; synchronized with
+            custom_rate.
+        enable_proration:
+          type: boolean
+          description: Partial-period proration setting for Fixed template lines.
+        billing_cycle_alignment:
+          type: string
+          enum:
+            - start
+            - end
+            - prorated
+          description: Billing cycle alignment for Fixed template lines.
+        invoice_line_description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        invoice_line_subtitle:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        minimum_billable_time:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+        round_up_to_nearest:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+        is_active:
+          type: boolean
+      additionalProperties: false
     QuotesContractsListQueryV1:
       type: object
       properties:
@@ -32085,11 +33641,13 @@ paths:
             type: array
             items:
               type: string
-            description: Restrict exported columns to this set. Repeat the param or pass a
-              comma-separated list.
+            description: Restrict exported columns to this set (asset fields plus
+              holder_kind, holder_name and checkout_due_date). Repeat the param
+              or pass a comma-separated list.
           required: false
-          description: Restrict exported columns to this set. Repeat the param or pass a
-            comma-separated list.
+          description: Restrict exported columns to this set (asset fields plus
+            holder_kind, holder_name and checkout_due_date). Repeat the param or
+            pass a comma-separated list.
           name: fields
           in: query
       responses:
@@ -33096,7 +34654,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/AssetCustodyEnvelope"
         "400":
-          description: Validation failed (inactive location, client mismatch, invalid date).
+          description: Validation failed (inactive location, client mismatch, invalid
+            date). A transferable client mismatch carries details.assetId and
+            details.transferable.
           content:
             application/json:
               schema:
@@ -35145,15 +36705,18 @@ paths:
           in: path
         - schema:
             type: string
-            enum:
-              - splashtop
-              - teamviewer
-              - vnc
-              - rdp
-              - shell
-            description: Remote-control protocol (default splashtop).
+            maxLength: 64
+            description: "Remote connection type id (default splashtop), matched
+              case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp,
+              shell, ninjaone_remote. The provider decides which types a device
+              offers and may publish others; pass them as returned. Malformed
+              ids are rejected with 400."
           required: false
-          description: Remote-control protocol (default splashtop).
+          description: "Remote connection type id (default splashtop), matched
+            case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp,
+            shell, ninjaone_remote. The provider decides which types a device
+            offers and may publish others; pass them as returned. Malformed ids
+            are rejected with 400."
           name: type
           in: query
       responses:
@@ -35319,6 +36882,82 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AssetSoftwareResponse"
+        "401":
+          description: x-api-key missing/invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetMiddlewareUnauthorizedResponse"
+        "403":
+          description: Caller lacks the required asset permission.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetApiErrorEnvelope"
+        "404":
+          description: Asset not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetApiErrorEnvelope"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetApiErrorEnvelope"
+    put:
+      summary: Replace asset software inventory
+      description: Replaces the complete software list of the asset. Titles absent
+        from the body are marked uninstalled — never deleted, so their install
+        history is kept — and an empty software array is valid and uninstalls
+        everything. Within one title, an OMITTED field keeps the stored value
+        while an explicit null clears it. Two items that resolve to the same
+        catalog identity (same normalized name and publisher) collapse into one
+        row, and the LAST such item in the list wins. At most 5000 items per
+        request. On an asset linked to an RMM (rmm_provider set) the provider
+        periodically replaces this same list from the device, so software added,
+        edited, or removed through this endpoint may be overwritten at the next
+        sync.
+      tags:
+        - Assets
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: asset
+        x-rbac-action: update
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Asset UUID from assets.asset_id.
+          required: true
+          description: Asset UUID from assets.asset_id.
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetSoftwareReplaceBody"
+      responses:
+        "200":
+          description: Software inventory replaced.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetSoftwareReplaceResponse"
+        "400":
+          description: "Invalid body: software is not an array, an item is malformed, or a
+            field exceeds its limit."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetApiErrorEnvelope"
         "401":
           description: x-api-key missing/invalid.
           content:
@@ -35934,6 +37573,766 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AssetAuditErrorResponse"
+  /api/v1/licenses:
+    get:
+      summary: List software licenses
+      description: Returns paginated software licenses with seat usage counts and
+        masked product key metadata. Plaintext product keys are never returned
+        by this endpoint.
+      tags:
+        - Licenses
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-request-context-required: true
+        x-rbac-resource: license
+        x-rbac-action: read
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            description: Page number. Defaults to 1.
+          required: false
+          description: Page number. Defaults to 1.
+          name: page
+          in: query
+        - schema:
+            type: string
+            description: Page size, 1 through 100. Defaults to 25.
+          required: false
+          description: Page size, 1 through 100. Defaults to 25.
+          name: limit
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: Filter to licenses owned by this client.
+          required: false
+          description: Filter to licenses owned by this client.
+          name: client_id
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: Filter to licenses linked to this software catalog entry.
+          required: false
+          description: Filter to licenses linked to this software catalog entry.
+          name: software_id
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: Filter to licenses purchased from this vendor.
+          required: false
+          description: Filter to licenses purchased from this vendor.
+          name: vendor_id
+          in: query
+        - schema:
+            type: string
+            description: Case-insensitive substring match against license name,
+              manufacturer, order number, licensee, client, software, or vendor.
+          required: false
+          description: Case-insensitive substring match against license name,
+            manufacturer, order number, licensee, client, software, or vendor.
+          name: search
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+            description: Filter by whether seats can be reassigned after check-in.
+          required: false
+          description: Filter by whether seats can be reassigned after check-in.
+          name: reassignable
+          in: query
+      responses:
+        "200":
+          description: Paginated list of software licenses.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseListResponse"
+        "400":
+          description: Request body, query, or reference failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "401":
+          description: x-api-key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "403":
+          description: Caller lacks the required license permission or product access.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "404":
+          description: License, seat checkout, or holder not found in this tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+    post:
+      summary: Create a software license
+      description: Creates a software license record. If product_key is supplied, it
+        is written exclusively to the tenant secret provider and returned only
+        in masked form.
+      tags:
+        - Licenses
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-request-context-required: true
+        x-rbac-resource: license
+        x-rbac-action: create
+        x-not-paginated: true
+      x-alga-products:
+        - psa
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLicenseRequest"
+      responses:
+        "201":
+          description: Software license created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseResponse"
+        "400":
+          description: Request body, query, or reference failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "401":
+          description: x-api-key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "403":
+          description: Caller lacks the required license permission or product access.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "404":
+          description: License, seat checkout, or holder not found in this tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+  /api/v1/licenses/{id}:
+    get:
+      summary: Get a software license
+      description: Returns software license details, seat usage counts, and masked
+        product key metadata. Plaintext product keys are never returned here;
+        use GET /api/v1/licenses/{id}/product-key with license:update.
+      tags:
+        - Licenses
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-request-context-required: true
+        x-rbac-resource: license
+        x-rbac-action: read
+        x-not-paginated: true
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Software license UUID from software_licenses.license_id.
+          required: true
+          description: Software license UUID from software_licenses.license_id.
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Software license returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseResponse"
+        "400":
+          description: Request body, query, or reference failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "401":
+          description: x-api-key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "403":
+          description: Caller lacks the required license permission or product access.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "404":
+          description: License, seat checkout, or holder not found in this tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+    patch:
+      summary: Update a software license
+      description: Partially updates a software license. Omitting product_key
+        preserves the stored secret; passing null or an empty string deletes it;
+        passing a non-empty string sets or rotates it. Returns masked key
+        metadata only.
+      tags:
+        - Licenses
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-request-context-required: true
+        x-rbac-resource: license
+        x-rbac-action: update
+        x-not-paginated: true
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Software license UUID from software_licenses.license_id.
+          required: true
+          description: Software license UUID from software_licenses.license_id.
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLicenseRequest"
+      responses:
+        "200":
+          description: Software license updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseResponse"
+        "400":
+          description: Request body, query, or reference failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "401":
+          description: x-api-key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "403":
+          description: Caller lacks the required license permission or product access.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "404":
+          description: License, seat checkout, or holder not found in this tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "409":
+          description: Operation conflicts with current seat allocations or license
+            reassignability rules.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+    put:
+      summary: Replace or update a software license
+      description: Updates a software license using the same partial-update and
+        product key semantics as PATCH /api/v1/licenses/{id}. Returns masked key
+        metadata only.
+      tags:
+        - Licenses
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-request-context-required: true
+        x-rbac-resource: license
+        x-rbac-action: update
+        x-not-paginated: true
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Software license UUID from software_licenses.license_id.
+          required: true
+          description: Software license UUID from software_licenses.license_id.
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLicenseRequest"
+      responses:
+        "200":
+          description: Software license updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseResponse"
+        "400":
+          description: Request body, query, or reference failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "401":
+          description: x-api-key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "403":
+          description: Caller lacks the required license permission or product access.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "404":
+          description: License, seat checkout, or holder not found in this tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "409":
+          description: Operation conflicts with current seat allocations or license
+            reassignability rules.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+    delete:
+      summary: Delete a software license
+      description: Deletes a software license and removes any stored product key from
+        the tenant secret provider. Refuses deletion with 409 CONFLICT while any
+        seats remain checked out.
+      tags:
+        - Licenses
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-request-context-required: true
+        x-rbac-resource: license
+        x-rbac-action: delete
+        x-not-paginated: true
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Software license UUID from software_licenses.license_id.
+          required: true
+          description: Software license UUID from software_licenses.license_id.
+          name: id
+          in: path
+      responses:
+        "200":
+          description: Software license deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseDeleteResponse"
+        "400":
+          description: Request body, query, or reference failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "401":
+          description: x-api-key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "403":
+          description: Caller lacks the required license permission or product access.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "404":
+          description: License, seat checkout, or holder not found in this tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "409":
+          description: Operation conflicts with current seat allocations or license
+            reassignability rules.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+  /api/v1/licenses/{id}/product-key:
+    get:
+      summary: Reveal a software license product key
+      description: "Reveals the plaintext product key stored in the tenant secret
+        provider. Requires license:update (license:read alone is refused with
+        403) and responds with Cache-Control: no-store."
+      tags:
+        - Licenses
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-request-context-required: true
+        x-rbac-resource: license
+        x-rbac-action: update
+        x-not-paginated: true
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Software license UUID from software_licenses.license_id.
+          required: true
+          description: Software license UUID from software_licenses.license_id.
+          name: id
+          in: path
+      responses:
+        "200":
+          description: "Plaintext product key returned with Cache-Control: no-store."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseProductKeyRevealResponse"
+        "400":
+          description: Request body, query, or reference failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "401":
+          description: x-api-key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "403":
+          description: Caller lacks the required license permission or product access.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "404":
+          description: License, seat checkout, or holder not found in this tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+  /api/v1/licenses/{id}/seats:
+    get:
+      summary: List software license seat checkouts
+      description: Lists seat checkouts for a software license, filtered by status
+        (open by default, closed, or all).
+      tags:
+        - Licenses
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-request-context-required: true
+        x-rbac-resource: license
+        x-rbac-action: read
+        x-not-paginated: true
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Software license UUID from software_licenses.license_id.
+          required: true
+          description: Software license UUID from software_licenses.license_id.
+          name: id
+          in: path
+        - schema:
+            type: string
+            enum:
+              - open
+              - closed
+              - all
+            description: Seat checkout status filter. Defaults to open.
+          required: false
+          description: Seat checkout status filter. Defaults to open.
+          name: status
+          in: query
+      responses:
+        "200":
+          description: Seat checkouts returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseSeatListResponse"
+        "400":
+          description: Request body, query, or reference failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "401":
+          description: x-api-key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "403":
+          description: Caller lacks the required license permission or product access.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "404":
+          description: License, seat checkout, or holder not found in this tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+  /api/v1/licenses/{id}/seats/checkout:
+    post:
+      summary: Check out a software license seat
+      description: Checks out one seat of the license to a contact, MSP user, or asset
+        holder through the transactional checkout engine. Requires
+        license:update. Returns 409 CONFLICT when no seats are available.
+      tags:
+        - Licenses
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-request-context-required: true
+        x-rbac-resource: license
+        x-rbac-action: update
+        x-not-paginated: true
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Software license UUID from software_licenses.license_id.
+          required: true
+          description: Software license UUID from software_licenses.license_id.
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckOutLicenseSeatRequest"
+      responses:
+        "201":
+          description: License seat checked out.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseSeatResponse"
+        "400":
+          description: Request body, query, or reference failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "401":
+          description: x-api-key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "403":
+          description: Caller lacks the required license permission or product access.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "404":
+          description: License, seat checkout, or holder not found in this tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "409":
+          description: Operation conflicts with current seat allocations or license
+            reassignability rules.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+  /api/v1/licenses/{id}/seats/{checkoutId}/checkin:
+    post:
+      summary: Check in a software license seat
+      description: Checks in an open seat checkout belonging to this license through
+        the transactional checkout engine. Requires license:update. Refuses with
+        409 CONFLICT if the license is not reassignable or the seat is already
+        closed, and 404 NOT_FOUND if checkoutId does not belong to this license.
+      tags:
+        - Licenses
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-request-context-required: true
+        x-rbac-resource: license
+        x-rbac-action: update
+        x-not-paginated: true
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Software license UUID from software_licenses.license_id.
+          required: true
+          description: Software license UUID from software_licenses.license_id.
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Seat checkout UUID from checkouts.checkout_id.
+          required: true
+          description: Seat checkout UUID from checkouts.checkout_id.
+          name: checkoutId
+          in: path
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckInLicenseSeatRequest"
+      responses:
+        "200":
+          description: License seat checked in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseSeatResponse"
+        "400":
+          description: Request body, query, or reference failed validation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "401":
+          description: x-api-key is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "403":
+          description: Caller lacks the required license permission or product access.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "404":
+          description: License, seat checkout, or holder not found in this tenant.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "409":
+          description: Operation conflicts with current seat allocations or license
+            reassignability rules.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
+        "500":
+          description: Unexpected error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseErrorResponse"
   /api/v1/integrations/rmm:
     get:
       summary: List RMM integrations
@@ -39191,10 +41590,12 @@ paths:
   /api/v1/contract-lines:
     get:
       summary: List contract lines
-      description: Lists contract lines with pagination/filtering and optional include
-        flags. Authenticated and tenant-scoped via withApiKeyRouteAuth. Query
-        parsing/validation uses contractLineListQuerySchema, then
-        listWithOptions reads from contract_lines for the tenant context.
+      description: Lists non-template contract lines with pagination/filtering and
+        optional include flags (shadow rows belonging to contract_template_lines
+        are excluded; use GET /api/v1/contract-templates instead). Authenticated
+        and tenant-scoped via withApiKeyRouteAuth. Query parsing/validation uses
+        contractLineListQuerySchema, then listWithOptions reads from
+        contract_lines for the tenant context.
       tags:
         - Contract Lines
       security:
@@ -39442,8 +41843,10 @@ paths:
   /api/v1/contract-lines/{id}:
     get:
       summary: Get contract line
-      description: Returns one contract line by contract_line_id, including optional
-        related data through include query flags.
+      description: Returns one non-template contract line by contract_line_id,
+        including optional related data through include query flags. Template
+        line IDs are rejected with 409 directing callers to
+        /api/v1/contract-templates/{templateId}/lines/{templateLineId}.
       tags:
         - Contract Lines
       security:
@@ -39483,6 +41886,13 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "409":
+          description: Target ID belongs to a contract template line; use
+            /api/v1/contract-templates/{templateId}/lines/{templateLineId}.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContractLineApiError"
         "500":
           description: Request context missing or unhandled service failure.
           content:
@@ -39491,17 +41901,19 @@ paths:
                 $ref: "#/components/schemas/ContractLineApiError"
     put:
       summary: Update contract line
-      description: Updates a contract line by contract_line_id using
-        updateContractLineSchema validation. A line that invoices on the client
-        billing schedule (cadence_owner `client`) is billed once per client
-        billing cycle and its billing_frequency is never read, so a request that
-        SETS a billing_frequency other than the owning client billing cycle — or
-        switches cadence_owner to `client` while a divergent frequency is stored
-        — is refused with 400 `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously
-        such a value was accepted and silently ignored by the billing engine. A
-        request that repeats the stored values of an existing divergent line, or
-        that changes unrelated fields, still succeeds and leaves
-        billing_frequency untouched.
+      description: Updates a non-template contract line by contract_line_id using
+        updateContractLineSchema validation (template line IDs are rejected with
+        409 directing callers to
+        /api/v1/contract-templates/{templateId}/lines/{templateLineId}). A line
+        that invoices on the client billing schedule (cadence_owner `client`) is
+        billed once per client billing cycle and its billing_frequency is never
+        read, so a request that SETS a billing_frequency other than the owning
+        client billing cycle — or switches cadence_owner to `client` while a
+        divergent frequency is stored — is refused with 400
+        `CLIENT_CADENCE_FREQUENCY_NOT_ALLOWED`. Previously such a value was
+        accepted and silently ignored by the billing engine. A request that
+        repeats the stored values of an existing divergent line, or that changes
+        unrelated fields, still succeeds and leaves billing_frequency untouched.
       tags:
         - Contract Lines
       security:
@@ -40282,8 +42694,9 @@ paths:
   /api/v1/contract-lines/{id}/fixed-config:
     get:
       summary: Get fixed contract line config
-      description: Returns fixed-plan configuration for a contract line; returns 404
-        when not found.
+      description: Returns fixed-plan configuration for a non-template contract line;
+        returns 404 when not found and 409 for contract template line IDs (use
+        /api/v1/contract-templates/{templateId}/lines/{templateLineId}).
       tags:
         - Contract Lines
       security:
@@ -40331,7 +42744,9 @@ paths:
                 $ref: "#/components/schemas/ContractLineApiError"
     put:
       summary: Upsert fixed contract line config
-      description: Creates or updates fixed-plan configuration for a contract line.
+      description: Creates or updates fixed-plan configuration for a non-template
+        contract line. Rejects contract template line IDs with 409 pointing to
+        /api/v1/contract-templates/{templateId}/lines/{templateLineId}.
       tags:
         - Contract Lines
       security:
@@ -40537,7 +42952,9 @@ paths:
                 $ref: "#/components/schemas/ContractLineApiError"
     put:
       summary: Update contract line service
-      description: Updates service configuration for one `{id}` + `{serviceId}` pair.
+      description: "Updates service configuration for one `{id}` + `{serviceId}` pair.
+        With `allow_mid_period: true` it records a dated quantity-only true-up
+        (see docs/api/contract-line-mid-period-true-ups.md)."
       tags:
         - Contract Lines
       security:
@@ -40574,13 +42991,15 @@ paths:
               $ref: "#/components/schemas/ContractLineUpdateServiceBody"
       responses:
         "200":
-          description: Service configuration updated.
+          description: Service configuration updated. Mid-period requests also return
+            `replayed` and `unchanged` flags and the `revision`.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiSuccess"
         "400":
-          description: Invalid request payload.
+          description: "VALIDATION_ERROR: invalid payload, bad date, missing quantity/date
+            with allow_mid_period, or price fields on a mid-period change."
           content:
             application/json:
               schema:
@@ -40591,6 +43010,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ContractLineApiError"
+        "409":
+          description: REVISION_EXISTS, REVISION_VERSION_CONFLICT or
+            IDEMPOTENCY_KEY_REUSED. details.current_revision carries the stored
+            revision for the first two.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
+        "422":
+          description: MID_PERIOD_DATE_NOT_ELIGIBLE, MID_PERIOD_BOUNDARY_MISMATCH or
+            TRUE_UP_NOT_ELIGIBLE.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details: {}
+                    required:
+                      - code
+                      - message
+                required:
+                  - error
         "500":
           description: Request context missing or service failure.
           content:
@@ -41573,6 +44035,7 @@ paths:
               - pl
               - pt
               - sv
+              - af
               - xx
               - yy
             description: Filter to one language code.
@@ -41670,6 +44133,7 @@ paths:
               - pl
               - pt
               - sv
+              - af
               - xx
               - yy
             description: Language code to read. Defaults to the first language the template
@@ -41810,6 +44274,7 @@ paths:
               - pl
               - pt
               - sv
+              - af
               - xx
               - yy
             description: Language code whose tenant override is removed.
@@ -47525,8 +49990,9 @@ paths:
     get:
       summary: List knowledge base articles
       description: Returns a paginated list of KB articles for the tenant, with
-        optional status, audience, article_type, category_id, and free-text
-        search filters. Each row includes the joined document name.
+        optional status, audience, article_type, category_id, client_id
+        (articles restricted to that client) and free-text search filters. Each
+        row includes the joined document name and its client_scope.
       tags:
         - Knowledge Base
       security:
@@ -47591,6 +50057,14 @@ paths:
             type: string
           required: false
           name: search
+          in: query
+        - schema:
+            type: string
+            format: uuid
+            description: Only articles restricted to this client.
+          required: false
+          description: Only articles restricted to this client.
+          name: client_id
           in: query
       responses:
         "200":
@@ -61640,11 +64114,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -61667,11 +64147,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -61860,11 +64346,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -61887,11 +64379,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -62242,11 +64740,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -62269,11 +64773,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -62531,11 +65041,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -62558,11 +65074,17 @@ paths:
                         minimum: 0
                       effective_date: {}
                       price_id: {}
+                      is_retired:
+                        type: boolean
+                        enum:
+                          - false
                       service_id: {}
                       tenant: {}
                       created_at: {}
                       updated_at: {}
                       display_order: {}
+                      price_book_id: {}
+                      created_by: {}
                     required:
                       - currency_code
                       - rate
@@ -63053,7 +65575,7 @@ paths:
       summary: List available webhook events
       description: Returns the supported webhook event types from
         webhookEventTypeSchema (ticket.*, project.*, client.*, contact.*,
-        client_location.*, quote.*).
+        client_location.*, quote.*, asset.*).
       tags:
         - Webhooks
       security:
@@ -63790,6 +66312,8 @@ paths:
                           - updated_at
                           - closed_at
                           - due_date
+                          - ticket_origin
+                          - source
                           - tags
                           - comment
                           - changes
@@ -63898,6 +66422,97 @@ paths:
                           - released_invoice_id
                           - superseded_by_quote_id
                           - next_version
+                    asset:
+                      type:
+                        - array
+                        - "null"
+                      items:
+                        type: string
+                        enum:
+                          - name
+                          - asset_tag
+                          - serial_number
+                          - asset_type
+                          - status
+                          - previous_status
+                          - location_id
+                          - changed_fields
+                          - created_at
+                          - updated_at
+                          - deleted_at
+                          - client_id
+                          - checkout_id
+                          - item_kind
+                          - item_id
+                          - quantity
+                          - holder_kind
+                          - holder_id
+                          - holder_name
+                          - expected_checkin_at
+                          - checked_out_at
+                          - checked_in_at
+                          - source
+                          - acceptance_state
+                          - note
+                          - transfer
+                          - previous_checkout_id
+                          - purchase_cost
+                          - purchase_cost_currency
+                          - purchase_date
+                          - order_number
+                          - vendor_id
+                    checkout:
+                      type:
+                        - array
+                        - "null"
+                      items:
+                        type: string
+                        enum:
+                          - asset_id
+                          - name
+                          - asset_tag
+                          - serial_number
+                          - asset_type
+                          - status
+                          - previous_status
+                          - location_id
+                          - changed_fields
+                          - created_at
+                          - updated_at
+                          - deleted_at
+                          - client_id
+                          - item_kind
+                          - item_id
+                          - quantity
+                          - holder_kind
+                          - holder_id
+                          - holder_name
+                          - expected_checkin_at
+                          - checked_out_at
+                          - checked_in_at
+                          - source
+                          - acceptance_state
+                          - note
+                          - requested_by_user_id
+                          - requested_at
+                          - approved_by_user_id
+                          - approved_at
+                          - rejected_by_user_id
+                          - rejected_at
+                          - rejection_note
+                          - checkin_requested_by_user_id
+                          - checkin_requested_at
+                          - method
+                          - signer_name
+                          - accepted_at
+                          - declined_at
+                          - transfer
+                          - previous_checkout_id
+                          - purchase_cost
+                          - purchase_cost_currency
+                          - purchase_date
+                          - order_number
+                          - vendor_id
                   description: "Per-entity payload allowlist. null/{} = full payload everywhere. {
                     ticket: null } = full ticket payload. { ticket: [] } =
                     required-only. { ticket: [a,b] } = explicit allowlist plus
@@ -63911,26 +66526,47 @@ paths:
                     client_name, contact_name_id, contact_name, contact_email,
                     assigned_to, assigned_to_name, assigned_team_id, board_id,
                     board_name, category_id, subcategory_id, entered_at,
-                    updated_at, closed_at, due_date, tags, comment, changes,
-                    comments; project: project_name, wbs_code, description,
-                    status_id, status_name, is_closed, previous_status_id,
-                    previous_status_name, client_id, client_name,
-                    contact_name_id, contact_name, contact_email, assigned_to,
-                    assigned_to_name, start_date, end_date, budgeted_hours, url,
-                    changes, phases, task_counts, task_id, phase_id, phase_name,
-                    task_name, estimated_hours, actual_hours, due_date,
-                    priority_id, priority_name, tags; client: changed_fields;
-                    contact: client_id, changed_fields; client_location:
-                    client_id, changed_fields; quote: client_id, quote_number,
-                    version, contact_id, opportunity_id, previous_status,
-                    new_status, currency_code, total_amount, performed_by_type,
-                    performed_by_id, sent_at, viewed_at, approved_at,
-                    accepted_at, rejected_at, expired_at, converted_at,
-                    conversion_reverted_at, superseded_at, cancelled_at,
-                    accepted_by_name, accepted_on_behalf,
-                    selected_optional_item_ids, rejection_reason,
-                    conversion_targets, contract_id, invoice_id, sales_order_id,
-                    released_invoice_id, superseded_by_quote_id, next_version."
+                    updated_at, closed_at, due_date, ticket_origin, source,
+                    tags, comment, changes, comments; project: project_name,
+                    wbs_code, description, status_id, status_name, is_closed,
+                    previous_status_id, previous_status_name, client_id,
+                    client_name, contact_name_id, contact_name, contact_email,
+                    assigned_to, assigned_to_name, start_date, end_date,
+                    budgeted_hours, url, changes, phases, task_counts, task_id,
+                    phase_id, phase_name, task_name, estimated_hours,
+                    actual_hours, due_date, priority_id, priority_name, tags;
+                    client: changed_fields; contact: client_id, changed_fields;
+                    client_location: client_id, changed_fields; quote:
+                    client_id, quote_number, version, contact_id,
+                    opportunity_id, previous_status, new_status, currency_code,
+                    total_amount, performed_by_type, performed_by_id, sent_at,
+                    viewed_at, approved_at, accepted_at, rejected_at,
+                    expired_at, converted_at, conversion_reverted_at,
+                    superseded_at, cancelled_at, accepted_by_name,
+                    accepted_on_behalf, selected_optional_item_ids,
+                    rejection_reason, conversion_targets, contract_id,
+                    invoice_id, sales_order_id, released_invoice_id,
+                    superseded_by_quote_id, next_version; asset: name,
+                    asset_tag, serial_number, asset_type, status,
+                    previous_status, location_id, changed_fields, created_at,
+                    updated_at, deleted_at, client_id, checkout_id, item_kind,
+                    item_id, quantity, holder_kind, holder_id, holder_name,
+                    expected_checkin_at, checked_out_at, checked_in_at, source,
+                    acceptance_state, note, transfer, previous_checkout_id,
+                    purchase_cost, purchase_cost_currency, purchase_date,
+                    order_number, vendor_id; checkout: asset_id, name,
+                    asset_tag, serial_number, asset_type, status,
+                    previous_status, location_id, changed_fields, created_at,
+                    updated_at, deleted_at, client_id, item_kind, item_id,
+                    quantity, holder_kind, holder_id, holder_name,
+                    expected_checkin_at, checked_out_at, checked_in_at, source,
+                    acceptance_state, note, requested_by_user_id, requested_at,
+                    approved_by_user_id, approved_at, rejected_by_user_id,
+                    rejected_at, rejection_note, checkin_requested_by_user_id,
+                    checkin_requested_at, method, signer_name, accepted_at,
+                    declined_at, transfer, previous_checkout_id, purchase_cost,
+                    purchase_cost_currency, purchase_date, order_number,
+                    vendor_id."
                 payload_transformation:
                   type: object
                   additionalProperties: {}
@@ -71362,10 +73998,17 @@ paths:
       description: Creates ticket via ApiTicketController.create(). Supplying
         assigned_team_id assigns the lead when no user is supplied and adds
         active members as additional agents; an explicit user is preserved.
-        Teams without a lead are now refused with 400. Optional suppression
-        flags make this operation silent for customer notifications or for all
-        human notifications while preserving audit, workflow, and webhook
-        records.
+        Teams without a lead are now refused with 400. Optional `project_task`
+        ({task_id, bill_under_project}) links the new ticket to a project task
+        in the same transaction, asking for the time later logged on it to bill
+        as project work unless bill_under_project is false — the billing
+        resolver still requires the project to belong to the ticket's own
+        client, so read bills_as_project_time from GET
+        /api/v1/tickets/{id}/project-links for the effective answer. A task that
+        does not exist, or that the caller cannot read or update, refuses the
+        create and writes no ticket. Optional suppression flags make this
+        operation silent for customer notifications or for all human
+        notifications while preserving audit, workflow, and webhook records.
       tags:
         - Work Management v1
       security:
@@ -79280,7 +81923,11 @@ paths:
       summary: List the project tasks a ticket is linked to
       description: Returns each project task the ticket is linked to, with its
         project, phase and current status (custom status name, then project
-        status, then standard), is_closed, and when the task last changed.
+        status, then standard), is_closed, and when the task last changed. Each
+        link carries both bill_under_project (what was asked for) and
+        bills_as_project_time (what the billing resolver actually does with it —
+        false when the project belongs to another client, or when the ticket is
+        linked into more than one project and so attributes its time to none).
         Requires read on the ticket and on project; links to projects the caller
         cannot read are omitted.
       tags:
@@ -79306,6 +81953,255 @@ paths:
       responses:
         "200":
           description: Linked project tasks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiSuccess"
+        "400":
+          description: Validation or request parsing failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "401":
+          description: API key missing/invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "403":
+          description: RBAC denied for ticket resource action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "404":
+          description: Ticket or sub-resource not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+    post:
+      summary: Link a ticket to a project task
+      description: "Links the ticket to a project task, so the work on the ticket is
+        tracked as part of the project. Linking asks for the ticket's uninvoiced
+        time to bill as project work, which it does unless bill_under_project is
+        false. Two further conditions decide the outcome, and both are the
+        resolver's, not this request's: the project must belong to the ticket's
+        own client, and the ticket must have exactly one such link, because a
+        ticket linked into two projects attributes its time to neither. Read
+        bills_as_project_time on the returned link for the effective answer
+        rather than assuming bill_under_project settles it. A ticket may be
+        linked to several tasks; the same ticket and task pair twice returns
+        409. Needs project read and update plus ticket:read, and the caller must
+        be able to update the task's project — the same rules the Projects UI
+        applies. Returns the created link in the same shape GET
+        /api/v1/tickets/{id}/project-links returns."
+      tags:
+        - Work Management v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: project
+        x-rbac-action: update
+        x-rbac-additional-required: ticket:read
+        x-chat-approval-required: true
+      x-alga-products:
+        - psa
+        - algadesk
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: UUID path identifier from underlying resource tables.
+          required: true
+          description: UUID path identifier from underlying resource tables.
+          name: id
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkV1TicketProjectLinkCreateBody"
+      responses:
+        "201":
+          description: Project link created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiSuccess"
+        "400":
+          description: Validation or request parsing failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "401":
+          description: API key missing/invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "403":
+          description: RBAC denied for ticket resource action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "404":
+          description: Ticket or sub-resource not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+  /api/v1/tickets/{id}/project-links/{linkId}:
+    patch:
+      summary: Change whether a project link bills as project work
+      description: "Flips bill_under_project on a link that belongs to this ticket
+        (404 otherwise). Linking asks for the ticket's uninvoiced time to bill
+        as project work, which it does unless bill_under_project is false. Two
+        further conditions decide the outcome, and both are the resolver's, not
+        this request's: the project must belong to the ticket's own client, and
+        the ticket must have exactly one such link, because a ticket linked into
+        two projects attributes its time to neither. Read bills_as_project_time
+        on the returned link for the effective answer rather than assuming
+        bill_under_project settles it; setting it false hands that time back to
+        the ticket's own client billing. Invoiced time is never re-attributed
+        either way. Returns the updated link in the same shape GET
+        /api/v1/tickets/{id}/project-links returns."
+      tags:
+        - Work Management v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: project
+        x-rbac-action: update
+        x-rbac-additional-required: ticket:read
+        x-chat-approval-required: true
+      x-alga-products:
+        - psa
+        - algadesk
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Ticket UUID.
+          required: true
+          description: Ticket UUID.
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Project link UUID from project_ticket_links.link_id, as returned by
+              GET /api/v1/tickets/{id}/project-links.
+          required: true
+          description: Project link UUID from project_ticket_links.link_id, as returned by
+            GET /api/v1/tickets/{id}/project-links.
+          name: linkId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkV1TicketProjectLinkUpdateBody"
+      responses:
+        "200":
+          description: Project link updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiSuccess"
+        "400":
+          description: Validation or request parsing failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "401":
+          description: API key missing/invalid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "403":
+          description: RBAC denied for ticket resource action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "404":
+          description: Ticket or sub-resource not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkV1ApiError"
+    delete:
+      summary: Unlink a ticket from a project task
+      description: "Removes a link that belongs to this ticket (404 otherwise). Only
+        the link is deleted: the ticket and the project task both remain, as
+        does any time already logged. The ticket's uninvoiced time stops billing
+        as that project's work from then on; invoiced time is untouched. Note
+        the one case where unlinking starts attribution instead of stopping it:
+        a ticket linked into two projects attributes its time to neither, so
+        removing one of the two links leaves the remaining project carrying it."
+      tags:
+        - Work Management v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-rbac-resource: project
+        x-rbac-action: update
+        x-rbac-additional-required: ticket:read
+        x-chat-approval-required: true
+      x-alga-products:
+        - psa
+        - algadesk
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Ticket UUID.
+          required: true
+          description: Ticket UUID.
+          name: id
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Project link UUID from project_ticket_links.link_id, as returned by
+              GET /api/v1/tickets/{id}/project-links.
+          required: true
+          description: Project link UUID from project_ticket_links.link_id, as returned by
+            GET /api/v1/tickets/{id}/project-links.
+          name: linkId
+          in: path
+      responses:
+        "200":
+          description: Project link removed.
           content:
             application/json:
               schema:
@@ -83699,6 +86595,447 @@ paths:
                 $ref: "#/components/schemas/QuotesContractsApiSuccessV1"
         "204":
           description: Delete-like operation can return no content.
+        "400":
+          description: Validation or request parsing failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "401":
+          description: API key missing/invalid or associated user missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "403":
+          description: RBAC denied for contract resource action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "404":
+          description: Target record not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "409":
+          description: Conflicts with current state (invoices exist, already assigned,
+            mixed currency).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "422":
+          description: Refused by business rule (system-managed contract).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+  /api/v1/contract-templates:
+    get:
+      summary: List contract templates
+      description: Lists canonical contract templates from contract_templates.
+        Requires billing:read.
+      tags:
+        - Quotes & Contracts v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-auth-mechanism: x-api-key validated in ApiBaseController.authenticate() or
+          route middleware before handler
+        x-tenant-header: x-tenant-id (optional; inferred from API key when omitted)
+        x-rbac-resource: contract_line
+        x-controller-origin: ApiContractLineController (v2) mounted under v1 routes
+        x-request-context-wiring-gap: Controller requires req.context via
+          requireRequestContext(req); v1 route lacks explicit withApiKeyAuth
+          wrapper.
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+          required: false
+          name: page
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: limit
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: sort
+          in: query
+        - schema:
+            type: string
+            enum:
+              - asc
+              - desc
+          required: false
+          name: order
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: search
+          in: query
+        - schema:
+            type: string
+          required: false
+          name: status
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+          required: false
+          name: include_items
+          in: query
+        - schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+          required: false
+          name: include_client
+          in: query
+      responses:
+        "200":
+          description: Paginated contract templates returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiPaginatedV1"
+        "400":
+          description: Validation or request parsing failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "401":
+          description: API key missing/invalid or associated user missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "403":
+          description: RBAC denied for contract resource action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+  /api/v1/contract-templates/{templateId}:
+    get:
+      summary: Get contract template
+      description: Gets a contract template together with its canonical lines from
+        contract_template_lines and contract_template_line_fixed_config.
+        Requires billing:read.
+      tags:
+        - Quotes & Contracts v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-auth-mechanism: x-api-key validated in ApiBaseController.authenticate() or
+          route middleware before handler
+        x-tenant-header: x-tenant-id (optional; inferred from API key when omitted)
+        x-rbac-resource: contract_line
+        x-controller-origin: ApiContractLineController (v2) mounted under v1 routes
+        x-request-context-wiring-gap: Controller requires req.context via
+          requireRequestContext(req); v1 route lacks explicit withApiKeyAuth
+          wrapper.
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Contract template UUID from contract_templates.template_id.
+          required: true
+          description: Contract template UUID from contract_templates.template_id.
+          name: templateId
+          in: path
+      responses:
+        "200":
+          description: Operation succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiSuccessV1"
+        "400":
+          description: Validation or request parsing failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "401":
+          description: API key missing/invalid or associated user missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "403":
+          description: RBAC denied for contract resource action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "404":
+          description: Target record not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+  /api/v1/contract-templates/{templateId}/lines/{templateLineId}:
+    get:
+      summary: Get contract template line
+      description: Gets one canonical contract template line (including Fixed
+        enable_proration, billing_cycle_alignment, and base_rate). Requires
+        billing:read.
+      tags:
+        - Quotes & Contracts v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-auth-mechanism: x-api-key validated in ApiBaseController.authenticate() or
+          route middleware before handler
+        x-tenant-header: x-tenant-id (optional; inferred from API key when omitted)
+        x-rbac-resource: contract_line
+        x-controller-origin: ApiContractLineController (v2) mounted under v1 routes
+        x-request-context-wiring-gap: Controller requires req.context via
+          requireRequestContext(req); v1 route lacks explicit withApiKeyAuth
+          wrapper.
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Contract template UUID from contract_templates.template_id.
+          required: true
+          description: Contract template UUID from contract_templates.template_id.
+          name: templateId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Contract template line UUID from
+              contract_template_lines.template_line_id.
+          required: true
+          description: Contract template line UUID from
+            contract_template_lines.template_line_id.
+          name: templateLineId
+          in: path
+      responses:
+        "200":
+          description: Operation succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiSuccessV1"
+        "400":
+          description: Validation or request parsing failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "401":
+          description: API key missing/invalid or associated user missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "403":
+          description: RBAC denied for contract resource action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "404":
+          description: Target record not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+    put:
+      summary: Update contract template line
+      description: Updates a canonical contract template line in
+        contract_template_lines and contract_template_line_fixed_config (the
+        sole supported REST endpoint for editing template lines; shared with the
+        template editor). Requires billing:update.
+      tags:
+        - Quotes & Contracts v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-auth-mechanism: x-api-key validated in ApiBaseController.authenticate() or
+          route middleware before handler
+        x-tenant-header: x-tenant-id (optional; inferred from API key when omitted)
+        x-rbac-resource: contract_line
+        x-controller-origin: ApiContractLineController (v2) mounted under v1 routes
+        x-request-context-wiring-gap: Controller requires req.context via
+          requireRequestContext(req); v1 route lacks explicit withApiKeyAuth
+          wrapper.
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Contract template UUID from contract_templates.template_id.
+          required: true
+          description: Contract template UUID from contract_templates.template_id.
+          name: templateId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Contract template line UUID from
+              contract_template_lines.template_line_id.
+          required: true
+          description: Contract template line UUID from
+            contract_template_lines.template_line_id.
+          name: templateLineId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateContractTemplateLineBodyV1"
+      responses:
+        "200":
+          description: Operation succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiSuccessV1"
+        "400":
+          description: Validation or request parsing failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "401":
+          description: API key missing/invalid or associated user missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "403":
+          description: RBAC denied for contract resource action.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "404":
+          description: Target record not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "409":
+          description: Conflicts with current state (invoices exist, already assigned,
+            mixed currency).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "422":
+          description: Refused by business rule (system-managed contract).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+        "500":
+          description: Unexpected controller/service failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiErrorV1"
+    patch:
+      summary: Patch contract template line
+      description: Partial update alias of PUT
+        /api/v1/contract-templates/{templateId}/lines/{templateLineId}. Requires
+        billing:update.
+      tags:
+        - Quotes & Contracts v1
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-scoped: true
+        x-auth-mechanism: x-api-key validated in ApiBaseController.authenticate() or
+          route middleware before handler
+        x-tenant-header: x-tenant-id (optional; inferred from API key when omitted)
+        x-rbac-resource: contract_line
+        x-controller-origin: ApiContractLineController (v2) mounted under v1 routes
+        x-request-context-wiring-gap: Controller requires req.context via
+          requireRequestContext(req); v1 route lacks explicit withApiKeyAuth
+          wrapper.
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Contract template UUID from contract_templates.template_id.
+          required: true
+          description: Contract template UUID from contract_templates.template_id.
+          name: templateId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Contract template line UUID from
+              contract_template_lines.template_line_id.
+          required: true
+          description: Contract template line UUID from
+            contract_template_lines.template_line_id.
+          name: templateLineId
+          in: path
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateContractTemplateLineBodyV1"
+      responses:
+        "200":
+          description: Operation succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotesContractsApiSuccessV1"
         "400":
           description: Validation or request parsing failure.
           content:
@@ -97058,45 +100395,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-  /api/migrations/spreadsheet:
-    post:
-      summary: POST migrations
-      description: This operation was generated automatically from the route
-        inventory. Replace with canonical OpenAPI metadata.
-      tags:
-        - migrations
-      extensions:
-        x-generated-from: docs/openapi/route-inventory.json
-        x-placeholder: true
-      x-alga-products: []
-      requestBody:
-        description: Placeholder request body
-        required: true
-        content:
-          application/json:
-            description: Placeholder request body
-            schema:
-              $ref: "#/components/schemas/PlaceholderObject"
-      responses:
-        "201":
-          description: Placeholder success response
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PlaceholderObject"
-        "401":
-          description: Authentication required
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "403":
-          description: Forbidden
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-  /api/migrations/upload:
+  /api/migrations/jobs:
     post:
       summary: POST migrations
       description: This operation was generated automatically from the route
@@ -103555,11 +106854,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -103630,11 +106929,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -103704,11 +107003,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -103778,11 +107077,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -103853,11 +107152,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -103929,11 +107228,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:
@@ -104005,11 +107304,11 @@ webhooks:
             $ref: "#/components/schemas/WebhookEventTypeV1"
           required: true
           description: Public webhook event name from the single event registry (ticket.*,
-            project.*, client.*, contact.*, client_location.*, quote.*).
-            Webhooks created earlier may still store retired names
-            (time.entry.*, invoice.*, asset.*, system.*, workflow.*,
-            custom.event); those are returned as stored, never deliver, and are
-            rejected when newly added.
+            project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
+            checkout.*). Webhooks created earlier may still store retired names
+            (time.entry.*, invoice.*, unregistered asset.*, system.*,
+            workflow.*, custom.event); those are returned as stored, never
+            deliver, and are rejected when newly added.
           name: x-alga-event-type
           in: header
         - schema:

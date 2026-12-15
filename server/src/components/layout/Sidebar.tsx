@@ -353,8 +353,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <Image
                   src="/images/avatar-purple-background.png"
                   alt={t('sidebar.logoAlt', { defaultValue: appLogoAlt })}
-                  width={200}
-                  height={200}
+                  width={32}
+                  height={32}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -518,8 +518,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             <Image
               src="/images/avatar-purple-background.png"
               alt=""
-              width={200}
-              height={200}
+              width={32}
+              height={32}
               aria-hidden="true"
               className={`rounded-full object-cover ${sidebarOpen ? 'w-3.5 h-3.5' : 'w-4 h-4'}`}
             />

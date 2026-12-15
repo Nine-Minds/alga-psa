@@ -60,13 +60,22 @@ describe('Xcitium inventory client', () => {
       cpu: null, ram: { total: 8192, usage_mb: 'bad' }, disks: [null, { name: 'C:', size: 1024, free: 512 }],
       net: { internal_ip_addresses: [null, '10.0.1.2'], external_ip_addresses: null },
       logged_in_user: 'HOST\\user', last_logged_at: 1700000000, os_type: 3, os_version: null,
+      patches_available_count: 'many', third_party_upgradable_count: 4, patches_status: '2', third_party_patch_status: 1,
+      securityClientStatus: [], formfactor: 'desktop', added_at: 1700000000, ccs_version: '12.6.0',
+      is_ces_installed: 'yes', is_edr_installed: true, active_components: { AG: 1, AV: 'bad' },
     }]));
     const [result] = await makeClient().listDevices(1);
     expect(result).toMatchObject({ id: 10, hardware: { serial_number: 'SYNTHETIC-SERIAL', system_model: 'Synthetic model' },
       ram: { total: 8192 }, disks: [{ name: 'C:', size: 1024, free: 512 }],
-      net: { internal_ip_addresses: ['10.0.1.2'] }, logged_in_user: 'HOST\\user', last_logged_at: 1700000000, os_type: 3 });
+      net: { internal_ip_addresses: ['10.0.1.2'] }, logged_in_user: 'HOST\\user', last_logged_at: 1700000000, os_type: 3,
+      third_party_upgradable_count: 4, third_party_patch_status: 1, added_at: 1700000000, ccs_version: '12.6.0',
+      is_edr_installed: true, active_components: { AG: 1 } });
     expect(result.cpu).toBeUndefined(); expect(result.os_version).toBeUndefined();
     expect(result.ram?.usage_mb).toBeUndefined(); expect(result.hardware?.processor).toBeUndefined();
+    // Garbage in the newer optional fields is dropped, never fatal for the device.
+    expect(result.patches_available_count).toBeUndefined(); expect(result.patches_status).toBeUndefined();
+    expect(result.securityClientStatus).toBeUndefined(); expect(result.formfactor).toBeUndefined();
+    expect(result.is_ces_installed).toBeUndefined();
     expect(JSON.stringify(result)).not.toMatch(/must-not-be-stored|active_components_html/);
   });
   it.each([{ currentPage: 1 }, { pageCount: 2 }, { pageCount: 0 }, { offset: 1 }, { itemCount: 100 }])('rejects incomplete device inventory %s', async pagination => {
@@ -168,4 +177,158 @@ describe('Xcitium remote link generation', () => {
 it('retains the readable OS name separately from its numeric build', async () => {
   request.mockResolvedValue(inventory([{ ...device, os_name: 'Microsoft Windows 11 Pro (x64)', os_version: '10.0.26200' }]));
   expect((await makeClient().listDevices(1))[0]).toMatchObject({ os_name: 'Microsoft Windows 11 Pro (x64)', os_version: '10.0.26200' });
+});
+
+describe('Xcitium monitor states', () => {
+  const row = (id: number, status = 'OFF', lastHitTime = 0) => ({ monitoring: { id, name: `Monitor ${id}`, link: '/monitoring/list' },
+    status, lastHitTime, lastUpdateTime: 1796763918, hitCounters: { last24h: 0 } });
+  const page = (data: unknown[], count = data.length, offset = 0) => ({ data: { $I: { data, pagination: { limit: 100, offset, count } } } });
+
+  it('reads every monitor of a device from the regional v2 gateway', async () => {
+    request.mockResolvedValue(page([row(74, 'ON', 1796770785), row(75)]));
+    expect(await makeClient().listMonitorStates(969)).toEqual([
+      { monitorId: 74, name: 'Monitor 74', status: 'ON', lastHitAt: 1796770785, lastUpdatedAt: 1796763918 },
+      { monitorId: 75, name: 'Monitor 75', status: 'OFF', lastHitAt: null, lastUpdatedAt: 1796763918 },
+    ]);
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', url: '/monitors/logs-by-device/969',
+      data: expect.objectContaining({ $S: { pagination: { limit: 100, offset: 0 } } }) }));
+  });
+  it('walks pages until the reported total is reached', async () => {
+    request.mockResolvedValueOnce(page(Array.from({ length: 100 }, (_, i) => row(i + 1)), 101))
+      .mockResolvedValueOnce(page([row(101)], 101, 100));
+    expect(await makeClient().listMonitorStates(969)).toHaveLength(101);
+    expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ data: expect.objectContaining({ $S: { pagination: { limit: 100, offset: 100 } } }) }));
+  });
+  it.each([
+    ['a malformed body', { data: { $I: { data: [{ status: 'ON' }], pagination: { limit: 100, offset: 0, count: 1 } } } }, 'invalid monitor data'],
+    ['a short page', page([row(74)], 2), 'incomplete or changing'],
+    ['a repeated monitor', page([row(74), row(74)]), 'repeated a monitor'],
+  ])('rejects %s instead of returning a partial listing', async (_name, body, message) => {
+    request.mockResolvedValue(body);
+    await expect(makeClient().listMonitorStates(969)).rejects.toThrow(message);
+  });
+  it('reports an unreadable listing without exposing the transport error', async () => {
+    request.mockRejectedValue(Object.assign(new Error('secret-bearing axios error'), { isAxiosError: true, response: { status: 500 } }));
+    await expect(makeClient().listMonitorStates(969)).rejects.toThrow('Unable to read Xcitium monitor data.');
+    await expect(makeClient().listMonitorStates(0)).rejects.toThrow('Invalid Xcitium device ID.');
+  });
+  it('returns the newest ON description and tolerates a missing or malformed log', async () => {
+    request.mockResolvedValueOnce({ data: { $I: { data: [
+      { data: 'old trigger', status: 'ON', time: 10 }, { data: ' RAM Monitor : usage is 24% ', status: 'ON', time: 30 },
+      { data: 'recovered', status: 'OFF', time: 40 },
+    ] } } });
+    expect(await makeClient().getMonitorTriggerDetail(969, 74)).toBe('RAM Monitor : usage is 24%');
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/monitors/execution-log-details',
+      data: expect.objectContaining({ $S: { pagination: { limit: 20, offset: 0 }, attributes: { monitorSetId: 74, deviceId: 969 } } }) }));
+    request.mockResolvedValueOnce({ data: { unexpected: true } });
+    expect(await makeClient().getMonitorTriggerDetail(969, 74)).toBeNull();
+  });
+});
+
+describe('Xcitium device summary and security status', () => {
+  const selection = { id: 969, uuid: 'abcdef12-abcd-4bcd-8bcd-abcdef123456' };
+  const summary = (fields: Record<string, unknown> = {}) => ({ data: { $I: { id: 969, 'uuid ': selection.uuid, os: { type: 3 },
+    is_requires_reboot: true, uptime: '173148472', last_reboot: { time: 1796070200, reason: '  Synthetic restart  ' }, ...fields } } });
+  const ccs = (row: Record<string, unknown> = {}, count = 1, data: unknown[] = [{ name: 'SYNTHETIC', owner: 'x', av_installation_status: true,
+    av_status: 1, fw_status: 2, containment_status: 4, av_db_state: 6, malware_status: 2, scan_state: 7, scan_date: 1796070200, ...row }]) =>
+    ({ data: { $I: { data, pagination: { limit: 1, offset: 0, count } } } });
+
+  it('reads reboot facts from the identity-verified summary and ignores the vendor uptime', async () => {
+    request.mockResolvedValue(summary());
+    expect(await makeClient().getDeviceSummary(selection)).toEqual({ id: 969, uuid: selection.uuid, osType: 3,
+      rebootRequired: true, lastRebootAt: new Date(1796070200 * 1000).toISOString(), lastRebootReason: 'Synthetic restart' });
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'GET', url: '/devices/969/summary' }));
+  });
+  it('drops malformed reboot fields without weakening the identity check', async () => {
+    request.mockResolvedValue(summary({ is_requires_reboot: 'yes', last_reboot: { time: 'soon', reason: 'x'.repeat(900) } }));
+    const result = await makeClient().getDeviceSummary(selection);
+    expect(result).toMatchObject({ rebootRequired: undefined, lastRebootAt: undefined });
+    expect(result.lastRebootReason).toHaveLength(500);
+    request.mockResolvedValue(summary({ last_reboot: null, is_requires_reboot: undefined }));
+    expect(await makeClient().getDeviceSummary(selection)).toMatchObject({ rebootRequired: undefined, lastRebootAt: undefined, lastRebootReason: undefined });
+  });
+  it.each([
+    ['another ID', summary({ id: 970 })],
+    ['another UUID', summary({ 'uuid ': '11111111-1111-4111-8111-111111111111' })],
+    ['conflicting UUID spellings', summary({ uuid: '11111111-1111-4111-8111-111111111111' })],
+    ['a missing OS', summary({ os: undefined })],
+    ['a malformed body', { data: { unexpected: true } }],
+  ])('rejects a summary with %s', async (_name, body) => {
+    request.mockResolvedValue(body);
+    await expect(makeClient().getDeviceSummary(selection)).rejects.toThrow('identity could not be verified');
+  });
+  it('reports an unreadable summary without exposing the transport error', async () => {
+    request.mockRejectedValue({ isAxiosError: true, response: { status: 500, data: 'CUSTOMER-DATA' } });
+    const error = await makeClient().getDeviceSummary(selection).catch(error => error);
+    expect(error.message).toContain('Unable to read the Xcitium device summary');
+    expect(error.message).not.toMatch(/CUSTOMER-DATA/);
+  });
+  it('reuses a verified summary so software inventory costs no second summary request', async () => {
+    request.mockResolvedValue({ data: { $I: { data: [{ id: 1, name: 'Synthetic App' }], pagination: { count: 1, limit: 200, offset: 0 } } } });
+    const client = makeClient();
+    expect(await client.getSoftwareInventory(selection, { id: 969, uuid: selection.uuid, osType: 3 })).toEqual([{ name: 'Synthetic App', version: undefined, publisher: undefined }]);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', url: '/devices/windows/list-software-inventory/969' }));
+    expect(await client.getSoftwareInventory(selection, { id: 969, uuid: selection.uuid, osType: 1 })).toBeUndefined();
+    await expect(client.getSoftwareInventory(selection, { id: 970, uuid: selection.uuid, osType: 3 })).rejects.toThrow('identity');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  const verified = { id: 969, uuid: selection.uuid, osType: 3 };
+  const softwarePage = (data: unknown[], count: number, offset = 0) => ({ data: { $I: { data, pagination: { count, limit: 200, offset } } } });
+  it('keeps every software row when the vendor reports catalog id 0 for most of them', async () => {
+    request.mockResolvedValue(softwarePage([{ id: 21337, name: 'Browser', version: '1' }, { id: 0, name: 'Agent', vendor: 'V' },
+      { id: 0, name: 'VPN', version: '7' }, { id: 0, name: 'Agent', vendor: 'V' }], 4));
+    expect(await makeClient().getSoftwareInventory(selection, verified)).toEqual([
+      { name: 'Browser', version: '1', publisher: undefined }, { name: 'Agent', version: undefined, publisher: 'V' },
+      { name: 'VPN', version: '7', publisher: undefined }, { name: 'Agent', version: undefined, publisher: 'V' }]);
+  });
+  it('walks software pages and rejects a page returned twice', async () => {
+    const full = (seed: number) => Array.from({ length: 200 }, (_, i) => ({ id: 0, name: `App ${seed}-${i}` }));
+    request.mockResolvedValueOnce(softwarePage(full(1), 401)).mockResolvedValueOnce(softwarePage(full(2), 401, 200))
+      .mockResolvedValueOnce(softwarePage([{ id: 0, name: 'Last' }], 401, 400));
+    expect(await makeClient().getSoftwareInventory(selection, verified)).toHaveLength(401);
+    request.mockReset();
+    request.mockResolvedValueOnce(softwarePage(full(1), 401)).mockResolvedValueOnce(softwarePage(full(1), 401, 200));
+    await expect(makeClient().getSoftwareInventory(selection, verified)).rejects.toThrow('repeated a software inventory page');
+  });
+  it('rejects a short or changing software page instead of storing a partial inventory', async () => {
+    request.mockResolvedValue(softwarePage([{ id: 0, name: 'Only' }], 2));
+    await expect(makeClient().getSoftwareInventory(selection, verified)).rejects.toThrow('incomplete or changing software inventory');
+  });
+  it('reads the summary itself when none is supplied', async () => {
+    request.mockResolvedValueOnce(summary({ os: { type: 1 } }));
+    expect(await makeClient().getSoftwareInventory(selection)).toBeUndefined();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  it('decodes one device security status with the documented code tables', async () => {
+    request.mockResolvedValue(ccs());
+    expect(await makeClient().getSecurityStatus(969)).toEqual({ antivirusInstalled: true, antivirus: 'active', firewall: 'not_active',
+      containment: 'sandbox_with_baseline', malware: 'requires_attention', virusDb: 'empty_db', lastScanState: 'starting',
+      lastScanAt: new Date(1796070200 * 1000).toISOString() });
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'POST', url: '/devices/load-with-ccs-details',
+      data: { $S: { pagination: { limit: 1, offset: 0 }, attributes: { id: { value: [969], type: 'in:enum' } } } } }));
+  });
+  it('maps unknown, malformed and missing codes to unknown instead of failing', async () => {
+    request.mockResolvedValue(ccs({ av_installation_status: 'yes', av_status: 9, fw_status: '-1', containment_status: null,
+      malware_status: 'bad', av_db_state: 0, scan_state: 4, scan_date: 0 }));
+    expect(await makeClient().getSecurityStatus(969)).toEqual({ antivirusInstalled: undefined, antivirus: 'unknown', firewall: 'error',
+      containment: 'unknown', malware: 'unknown', virusDb: 'unknown', lastScanState: 'unknown', lastScanAt: undefined });
+  });
+  it.each([
+    ['no match', ccs({}, 0, [])],
+    ['a count above one', ccs({}, 2)],
+    ['a count without a row', ccs({}, 1, [])],
+    ['a non-object row', ccs({}, 1, ['row'])],
+    ['missing pagination', { data: { $I: { data: [{ av_status: 1 }] } } }],
+    ['a malformed body', { data: '<html>' }],
+  ])('rejects %s instead of guessing', async (_name, body) => {
+    request.mockResolvedValue(body);
+    await expect(makeClient().getSecurityStatus(969)).rejects.toThrow('exactly one security status');
+  });
+  it('rejects an invalid ID before any request and hides transport errors', async () => {
+    await expect(makeClient().getSecurityStatus(0)).rejects.toThrow('Invalid Xcitium device ID.');
+    expect(request).not.toHaveBeenCalled();
+    request.mockRejectedValue({ isAxiosError: true, response: { status: 403, data: 'CUSTOMER-DATA' } });
+    await expect(makeClient().getSecurityStatus(969)).rejects.toThrow('Unable to read Xcitium security status');
+  });
 });

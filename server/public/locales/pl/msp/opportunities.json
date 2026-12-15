@@ -622,5 +622,21 @@
       "editEvidence": "Edytuj dowody",
       "addEvidence": "Dodaj dowód"
     }
+  },
+  "reports": {
+    "title": "Lejek sprzedaży",
+    "csv": {
+      "currency": "Waluta",
+      "stage": "Etap",
+      "byStage": "Według etapu",
+      "openCount": "Otwarte transakcje",
+      "openMrr": "Otwarty MRR",
+      "openOneTime": "Otwarte jednorazowe",
+      "weightedMrr": "Ważony MRR",
+      "weightedOneTime": "Ważone jednorazowe",
+      "closing30dCount": "Zamknięcie w 30 dni",
+      "wonQuarterCount": "Wygrane w tym kwartale",
+      "wonQuarterMrr": "Wygrany MRR w tym kwartale"
+    }
   }
 }

@@ -50,6 +50,15 @@ interface ResolveTeamsTenantContextInput {
    * Microsoft tenant can reach the MSP's bot for guest intake.
    */
   verifiedSenderMicrosoftTenantId?: string | null;
+  /**
+   * PSA tenants the inbound token's audience is valid for, from
+   * `TeamsVerifiedInboundIdentity.allowedPsaTenants`. Null (the default) means
+   * the deployment authenticates with a single environment-configured bot
+   * identity and no per-tenant restriction applies. When set, a tenant outside
+   * the list is never resolved, so a token minted for one tenant's bot cannot
+   * act in another.
+   */
+  allowedPsaTenants?: readonly string[] | null;
 }
 
 function normalizeOptionalString(value: string | null | undefined): string | null {
@@ -87,6 +96,21 @@ function mapRow(row: TeamsTenantContextRow): ResolvedTeamsTenantContext {
     botId: row.bot_id || null,
     microsoftTenantId: row.microsoft_tenant_id,
   };
+}
+
+/**
+ * Restrict resolution to the PSA tenants the inbound token was issued for. An
+ * absent list means the deployment has a single bot identity, so every tenant
+ * stays reachable exactly as before.
+ */
+function buildTenantAudienceFilter(
+  allowedPsaTenants: readonly string[] | null | undefined
+): (tenant: string) => boolean {
+  if (!allowedPsaTenants) {
+    return () => true;
+  }
+  const allowed = new Set(allowedPsaTenants);
+  return (tenant: string) => allowed.has(tenant);
 }
 
 function isRowEligible(row: TeamsTenantContextRow, requiredCapability?: TeamsCapability): boolean {
@@ -179,8 +203,11 @@ export async function resolveTeamsTenantContext(
 ): Promise<TeamsTenantContextResolution> {
   const explicitTenantId = await resolveTenantId(normalizeOptionalString(input.explicitTenantId));
   const microsoftTenantId = normalizeOptionalString(input.microsoftTenantId);
+  const isTenantAllowed = buildTenantAudienceFilter(input.allowedPsaTenants);
   const db = await getAdminConnection();
-  const rows = await queryTeamsIntegrationRows(db, explicitTenantId, microsoftTenantId);
+  const rows = (await queryTeamsIntegrationRows(db, explicitTenantId, microsoftTenantId)).filter((row) =>
+    isTenantAllowed(row.tenant)
+  );
   const eligibleRows = rows.filter((row) => isRowEligible(row, input.requiredCapability));
 
   if (eligibleRows.length === 1) {
@@ -205,7 +232,11 @@ export async function resolveTeamsTenantContext(
     const clientMatch = await discoverTeamsClientTenantByEntraTenantId(
       input.verifiedSenderMicrosoftTenantId
     );
-    if (clientMatch && (!explicitTenantId || clientMatch.tenant === explicitTenantId)) {
+    if (
+      clientMatch &&
+      isTenantAllowed(clientMatch.tenant) &&
+      (!explicitTenantId || clientMatch.tenant === explicitTenantId)
+    ) {
       const clientTenantRows = await queryTeamsIntegrationRows(db, clientMatch.tenant, null);
       const clientTenantEligible = clientTenantRows.filter((row) =>
         isRowEligible(row, input.requiredCapability)

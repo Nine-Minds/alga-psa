@@ -21,7 +21,8 @@ import UserPicker from '../components/UserPicker';
 import type { IContact, IUser } from '@alga-psa/types';
 import { getFieldType } from './registry';
 import type { FieldLookupEntity, FieldLookupOption } from './lookup';
-import type { FieldOption, FieldTypeKey } from './types';
+import { DEFAULT_RATING_LABELS, getRatingMark } from './ratingMarks';
+import type { FieldOption, FieldRatingConfig, FieldTypeKey } from './types';
 
 export interface FieldInputControlProps {
   /** Element id, also the anchor an error message points at. */
@@ -49,6 +50,26 @@ export interface FieldInputControlProps {
     selectPlaceholder?: string;
     datePlaceholder?: string;
   };
+  /** A rating element's marks, scale and per-score wording. */
+  rating?: FieldRatingConfig;
+}
+
+/** The scores a rating element offers, with the mark and the wording for each. */
+export function ratingChoices(
+  rating: FieldRatingConfig | undefined,
+): Array<{ score: number; mark: string; label: string }> {
+  const scale = Number(rating?.scale) > 0 ? Math.floor(Number(rating?.scale)) : 5;
+  const type = rating?.type ?? 'emojis';
+  const defaults = DEFAULT_RATING_LABELS[scale] ?? {};
+  return Array.from({ length: scale }, (_entry, index) => {
+    const score = index + 1;
+    const key = String(score);
+    return {
+      score,
+      mark: getRatingMark(score, type, scale),
+      label: rating?.labels?.[key] ?? defaults[key] ?? key,
+    };
+  });
 }
 
 function toIsoDateString(value: Date | undefined): string {
@@ -136,6 +157,49 @@ export function FieldInputControl(props: FieldInputControlProps): React.ReactEle
   }));
 
   switch (control) {
+    case 'rating': {
+      const choices = ratingChoices(props.rating);
+      const selected = typeof value === 'number' ? value : Number(asText(value));
+      return (
+        <>
+          <div
+            id={id}
+            role="radiogroup"
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            className="flex flex-wrap gap-2"
+          >
+            {choices.map((choice) => {
+              const isSelected = selected === choice.score;
+              return (
+                <button
+                  key={choice.score}
+                  id={`${id}-${choice.score}`}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  aria-label={`${choice.score} ${choice.label}`}
+                  disabled={disabled}
+                  onClick={() => onChange(choice.score)}
+                  className={`flex min-w-[4rem] flex-col items-center gap-1 rounded-lg border px-3 py-2 text-center transition-colors ${
+                    isSelected
+                      ? 'border-[rgb(var(--color-primary-500))] bg-[rgb(var(--color-primary-50))]'
+                      : 'border-[rgb(var(--color-border-200))] hover:border-[rgb(var(--color-border-300))]'
+                  }`}
+                >
+                  <span aria-hidden="true" className="text-2xl leading-none">
+                    {choice.mark}
+                  </span>
+                  <span className="text-xs text-[rgb(var(--color-text-700))]">{choice.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {name ? <input type="hidden" name={name} value={asText(value)} /> : null}
+        </>
+      );
+    }
+
     case 'textarea':
       return (
         <TextArea
@@ -154,6 +218,10 @@ export function FieldInputControl(props: FieldInputControlProps): React.ReactEle
         />
       );
 
+    // An Equipment answer is picked from the options the portal computed for the requester's
+    // client at render time, so it renders as the same searchable select; the stored value is the
+    // item reference. Each option carries the item's name and its availability, never an id.
+    case 'equipment':
     case 'select':
       return (
         <>

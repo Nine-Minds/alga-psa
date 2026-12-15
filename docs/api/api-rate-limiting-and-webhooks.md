@@ -129,6 +129,24 @@ Integrations that forward ticket events to an external system can read these
 flags to avoid double-notifying contacts when the MSP operator already chose
 to suppress the native notification.
 
+### Ticket Origin
+
+Ticket payloads carry two fields that say where the ticket came from:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `ticket_origin` | string or null | The channel that created the ticket: `internal` (an MSP user in the app), `client_portal`, `inbound_email`, `api`, or `recurring` (generated from a recurring ticket schedule). |
+| `source` | string or null | A free-form label recorded by the code path that created the ticket, such as `web_app`, `client_portal`, or `recurring_ticket`. It is not a closed enum. |
+
+Base routing logic on `ticket_origin` and treat `source` as extra detail.
+Either field can be `null`, and consumers should accept `ticket_origin` values
+they do not recognize. Both are selectable in `payload_fields.ticket` and can be
+used as `event_filter` condition fields. For example,
+`{ "field": "ticket_origin", "operator": "in", "value": ["client_portal", "inbound_email"] }`
+delivers only tickets that customers opened themselves. The workflow
+`tickets.find` action now also returns `source` and `assigned_team_id` for each
+ticket.
+
 ### Delivery Envelope
 
 Every outbound webhook is delivered as JSON:
@@ -164,6 +182,8 @@ Every outbound webhook is delivered as JSON:
     "updated_at": "2026-05-05T14:10:00.000Z",
     "closed_at": null,
     "due_date": null,
+    "ticket_origin": "client_portal",
+    "source": "client_portal",
     "tags": ["printer", "onsite"],
     "suppress_contact_notifications": false,
     "suppress_internal_notifications": false,
@@ -611,6 +631,8 @@ Twelve events cover the lifecycle of clients, contacts, and client locations. Th
 | Contact | `contact.created`, `contact.updated`, `contact.deactivated`, `contact.deleted` |
 | Client location | `client_location.created`, `client_location.updated`, `client_location.deactivated`, `client_location.deleted` |
 | Quote | `quote.sent`, `quote.viewed`, `quote.approved`, `quote.accepted`, `quote.rejected`, `quote.expired`, `quote.converted`, `quote.conversion_reverted`, `quote.superseded`, `quote.cancelled` |
+| Asset | `asset.created`, `asset.updated`, `asset.deleted`, `asset.checked_out`, `asset.checked_in` |
+| Checkout | `checkout.requested`, `checkout.approved`, `checkout.rejected`, `checkout.checkin_requested`, `checkout.overdue` |
 
 ### What Triggers Each Event
 
@@ -748,9 +770,48 @@ Treat `quote.conversion_reverted` and `quote.superseded` as retractions of earli
 
 Event IDs are stable for the tenant and recorded transition. Successful outbound deliveries retain a database receipt, so replay after Redis cache expiry does not create another successful delivery. Network failures still require idempotent consumers: a receiver can process a request before its response is lost.
 
+## Asset Lifecycle and Checkout Webhooks
+
+Asset events publish after the transaction commits and deliver asset identity, client, lifecycle, and checkout holder details.
+
+| Event | Fires when | Sources |
+| --- | --- | --- |
+| `asset.created` | An asset is created. | Web UI, REST API |
+| `asset.updated` | An asset's fields, assignment, group membership, or custody status change. | Web UI, REST API, custody updates |
+| `asset.deleted` | An asset is deleted. | Web UI, REST API |
+| `asset.checked_out` | An asset is checked out or assigned to a holder (contact, MSP user, location, asset, or client). | Identity tile, asset form, bulk update, REST API, checkout engine |
+| `asset.checked_in` | An asset checkout is closed (returned or transferred). | Identity tile, asset form, REST API, checkout engine |
+
+Use `event_filter.entity_ids` to match either the `asset_id` or its owning `client_id`. `asset_id` is always included in delivered payloads. Commercial fields (`purchase_cost`, `purchase_cost_currency`, `purchase_date`, `order_number`, `vendor_id`) are **opt-in only**: they are excluded by default even when `payload_fields` is `null` or `payload_fields.asset` is omitted, and are delivered only when explicitly listed in `payload_fields.asset`. License keys are never included in webhook payloads.
+
+Pre-existing webhook rows created before `asset.*` events entered the registry remain non-delivering for those legacy `asset.*` names until an admin explicitly re-saves the webhook's `event_types`.
+
+### Checkout Events
+
+| Event | Fires when | Sources |
+| --- | --- | --- |
+| `checkout.overdue` | An open checkout becomes overdue. A checkout with an expected check-in date is due for that whole day in the tenant's timezone and becomes overdue at the next tenant-local midnight; one with an explicit check-in time becomes overdue at that time. Fires once per expected check-in, and only if the checkout is still open (a checkout returned on time never fires it). Changing the expected check-in on an open checkout re-arms it. | Hourly date-trigger scan (delivered within about an hour of the checkout becoming overdue) |
+
+The payload carries `checkout_id` (always) plus `asset_id`, `client_id`, `item_kind`, `item_id`, `holder_kind`, `holder_id`, `holder_name` (the holder's display name), and `expected_checkin_at`. Use `event_filter.entity_ids` to match the `checkout_id`, `asset_id`, or `client_id`. The reminder sent ahead of the due date (the tenant's reminder lead time) and the due date itself are not webhook events.
+
+## Checkout Request and Approval Webhooks
+
+Checkouts of assets, software license seats, and accessory products can be requested and then approved or rejected by a second person. `checkout.*` events follow that approval flow. They use the `checkout` payload entity and publish after the transaction commits.
+
+| Event | Fires when |
+| --- | --- |
+| `checkout.requested` | A checkout is recorded as `requested` instead of opening. This happens when a user explicitly requests an item, or, when the tenant's strict custody setting is on, when a user checks an MSP-owned item out to themselves. The item is not checked out yet. |
+| `checkout.approved` | A user holding `asset_checkout:approve` approves a requested checkout and it opens. The approver cannot be the requester or the holder. The normal `asset.checked_out` event (and, for a transfer, the check-in events of the prior checkout) also fires. |
+| `checkout.rejected` | A user holding `asset_checkout:approve` rejects a requested checkout. A note is required and is delivered as `rejection_note`. Reject has no requester restriction, so a requester with the approve permission can withdraw their own request. |
+| `checkout.checkin_requested` | With strict custody on, the user holding an open checkout asks for it to be checked in. A repeat request changes nothing and does not fire again. |
+
+**Strict custody.** The tenant setting `asset_checkout_settings.strict_custody` is off by default. With it off, check-in and transfer behave as before and `checkout.checkin_requested` never fires. With it on, the holder can never check in or transfer their own checkout (Admins and `asset_checkout:approve` holders included). The rule applies on every close path: asset, license seat, and product (accessory, consumable, component) check-in, loaner check-in, asset transfer, and holder reassignment from the asset edit form. While a check-in request is pending, only a different user who holds `asset_checkout:approve` can check the item in or transfer it; anyone else is refused with `checkin_approver_required`. A refused close writes nothing and publishes no event.
+
+`checkout_id` is always included in delivered payloads, and `event_filter.entity_ids` matches the `checkout_id`, the `asset_id`, or the `client_id`. `payload_fields.checkout` accepts the asset and holder fields of the asset payload plus the request fields `requested_by_user_id`, `requested_at`, `approved_by_user_id`, `approved_at`, `rejected_by_user_id`, `rejected_at`, `rejection_note`, `checkin_requested_by_user_id`, and `checkin_requested_at`. Commercial fields follow the same opt-in-only rule as asset events.
+
 ## Shared Webhook Mechanics
 
-Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location).
+Signature, verification, delivery semantics, retry, and outbound rate limits apply to all webhook events regardless of family (ticket, project, client, contact, client location, quote, asset, checkout).
 
 ### Event Filters
 
@@ -758,7 +819,7 @@ Signature, verification, delivery semantics, retry, and outbound rate limits app
 
 | Part | Meaning |
 | --- | --- |
-| `entity_types` | Deliver only for these payload entities (`ticket`, `project`, `client`, `contact`, `client_location`, `quote`). |
+| `entity_types` | Deliver only for these payload entities (`ticket`, `project`, `client`, `contact`, `client_location`, `quote`, `asset`, `checkout`). |
 | `entity_ids` | Deliver only when the event names one of these ids (the record itself or, where the event declares one, its parent). |
 | `conditions` | Deliver only when **every** condition holds. |
 | `tags` | Deliver only when the entity carries **at least one** of these tags. |
@@ -983,7 +1044,7 @@ When a delivery is blocked by SSRF protection, the delivery record is marked `fa
 
 ### Subscriptions with Retired Event Names
 
-The webhook API no longer offers `time.entry.*`, `invoice.*`, `asset.*`, `system.*`, `workflow.*`, or `custom.event`. Alga never delivered these events.
+The webhook API no longer offers `time.entry.*`, `invoice.*`, unregistered `asset.*` names (such as `asset.retired`), `system.*`, `workflow.*`, or `custom.event`. Alga never delivered these events. Pre-existing rows storing now-supported `asset.*` names stay inert until an admin explicitly re-saves the webhook's `event_types`.
 
 Webhooks that already store one of these names keep working:
 

@@ -61,6 +61,13 @@ export async function reconcileConditionObservations(args: {
   scopeObservationTimes?: Record<string, string>;
   unmanagedScopes?: string[];
   unmanagedObservedAt?: string;
+  /**
+   * Re-offer an outage whose alert is recorded without a ticket, so an alert
+   * rule added after the outage opened can still ticket it. Costs one outbox
+   * row per unticketed outage per call, so callers turn it on for a check a
+   * person asked for, not for every poll.
+   */
+  reofferUnticketed?: boolean;
   graceMs: number;
   maxEvidenceGapMs: number;
   now?: Date;
@@ -166,12 +173,17 @@ export async function reconcileConditionObservations(args: {
         const evidenceGap = priorAt !== -Infinity && gap > args.maxEvidenceGapMs;
         if (state === 'unmanaged' && outageId && row.current_external_alert_id) state = 'firing';
         if (state === 'firing' && outageId && row.current_external_alert_id) {
-          const suppressedAlert = await scoped.table('rmm_alerts').where({
+          const liveAlert = await scoped.table('rmm_alerts').where({
             integration_id: args.integrationId,
             external_alert_id: row.current_external_alert_id,
-            status: 'suppressed',
-          }).first('alert_id');
-          if (suppressedAlert) {
+          }).whereIn('status', ['active', 'acknowledged', 'suppressed']).first('alert_id', 'status', 'ticket_id');
+          // A maintenance window that has ended, and — when the caller asks for
+          // it — an outage recorded without a ticket, both need the same
+          // re-offer: the outage is still the current one, so no new transition
+          // is warranted, but the pipeline has to see it again.
+          const needsReoffer = liveAlert && (liveAlert.status === 'suppressed'
+            || (args.reofferUnticketed === true && !liveAlert.ticket_id));
+          if (needsReoffer) {
             const pendingRecheck = await scoped.table('rmm_condition_transitions').where({
               integration_id: args.integrationId, scope_key: observation.scopeKey,
               subject_key: observation.subjectKey, condition_key: observation.conditionKey,

@@ -37,6 +37,12 @@ export interface ClientAuditsRenderProps {
   clientId: string;
 }
 
+export interface LocationEquipmentRenderProps {
+  locationId: string;
+  locationName?: string | null;
+  clientId: string;
+}
+
 export interface HourBlocksSectionRenderProps {
   clientId: string;
   currencyCode?: string;
@@ -188,6 +194,12 @@ export interface ClientCrossFeatureCallbacks {
    * this client). Absent in AlgaDesk and in the quick view.
    */
   renderClientAudits?: (props: ClientAuditsRenderProps) => ReactNode;
+  /**
+   * Optional: held equipment for a client location (F060 / F061).
+   * Owned by `@alga-psa/assets`, which `@alga-psa/clients` must not depend on.
+   * Absent in AlgaDesk, quick view, and the client portal.
+   */
+  renderLocationEquipment?: (props: LocationEquipmentRenderProps) => ReactNode;
   /**
    * asset:read probe for the Audits tab. The tab is gated on the real
    * permission, not merely on the callback being supplied, so a user without

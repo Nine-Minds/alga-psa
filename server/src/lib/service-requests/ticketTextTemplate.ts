@@ -10,7 +10,7 @@
  */
 
 import { listTokens } from '@alga-psa/tickets/lib/titleTokens';
-import { describeFormAnswer } from './formSchema';
+import { describeFormAnswer, readEquipmentNames } from './formSchema';
 import { isInputFieldType, resolveFieldType } from '@alga-psa/ui/form-fields';
 
 export interface ServiceRequestTemplateField {
@@ -27,6 +27,8 @@ export interface ServiceRequestTemplateFormat {
   /** Display labels for lookup answers by field key; the stored answer is an id and is never shown. */
   referenceLabels?: Record<string, string>;
   unresolved?: string;
+  /** Names for Equipment answers, from the submission payload; callers need not set it. */
+  itemNames?: Record<string, string>;
 }
 
 interface SchemaField extends ServiceRequestTemplateField {
@@ -102,7 +104,10 @@ export function renderServiceRequestTemplate(
       if (field?.type === 'file-upload') return '';
       if (!Object.prototype.hasOwnProperty.call(payload, token)) return '';
       // A payload key with no schema field (older callers, no schema) renders as its raw string.
-      return formatAnswer(field, payload[token], context.format);
+      return formatAnswer(field, payload[token], {
+        ...context.format,
+        itemNames: readEquipmentNames(payload),
+      });
     });
   } catch {
     return '';

@@ -11,11 +11,14 @@
     "./csv": {
       "types": "./src/csv/index.ts",
       "import": "./src/csv/index.ts"
-    }
+    },
+    "./worker/conversion": "./worker/conversionWorker.mjs",
+    "./worker/source-loader": "./worker/registerSourceLoader.mjs"
   },
   "scripts": {
     "test": "vitest run --config vitest.config.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "benchmark:conversion": "tsx scripts/benchmarkConversion.ts"
   },
   "dependencies": {
     "@alga-psa/core": "*",

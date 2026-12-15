@@ -41,11 +41,22 @@ describe('getTicketFormData', () => {
   });
 
   it('loads only the prefilled client by id', async () => {
-    getClientByIdMock.mockResolvedValue({ client_id: 'c1', client_name: 'Acme', client_type: 'company' });
+    getClientByIdMock.mockResolvedValue({
+      client_id: 'c1',
+      client_name: 'Acme',
+      client_type: 'company',
+      properties: { primary_contact_id: 'contact-1' },
+    });
     const result: any = await (getTicketFormData as any)('c1');
     expect(getAllClientsMock).not.toHaveBeenCalled();
     expect(getClientByIdMock).toHaveBeenCalledWith('c1');
-    expect(result.selectedClient).toEqual({ client_id: 'c1', client_name: 'Acme', client_type: 'company' });
+    expect(getContactsByClientMock).toHaveBeenCalledWith('c1');
+    expect(result.selectedClient).toEqual({
+      client_id: 'c1',
+      client_name: 'Acme',
+      client_type: 'company',
+      default_contact_id: 'contact-1',
+    });
   });
 
   it('starts on the only client the picker would offer', async () => {
@@ -54,10 +65,41 @@ describe('getTicketFormData', () => {
       total: 1,
     });
     getContactsByClientMock.mockResolvedValue([{ contact_name_id: 'k1' }]);
+    getClientByIdMock.mockResolvedValue({
+      client_id: 'c1',
+      client_name: 'Wonderland',
+      client_type: 'company',
+      properties: { primary_contact_id: 'k1' },
+    });
     const result: any = await (getTicketFormData as any)();
     expect(searchClientsForPickerMock).toHaveBeenCalledWith({ pageSize: 2, status: 'active' });
-    expect(result.selectedClient).toEqual({ client_id: 'c1', client_name: 'Wonderland', client_type: 'company' });
+    expect(getClientByIdMock).toHaveBeenCalledWith('c1');
+    expect(result.selectedClient).toEqual({
+      client_id: 'c1',
+      client_name: 'Wonderland',
+      client_type: 'company',
+      default_contact_id: 'k1',
+    });
     expect(result.contacts).toEqual([{ contact_name_id: 'k1' }]);
+  });
+
+  it('still starts on the only client when loading its details fails, without a default contact', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    searchClientsForPickerMock.mockResolvedValue({
+      clients: [{ client_id: 'c1', client_name: 'Wonderland', client_type: 'company' }],
+      total: 1,
+    });
+    getClientByIdMock.mockRejectedValue(new Error('boom'));
+    const result: any = await (getTicketFormData as any)();
+    expect(result.selectedClient).toEqual({
+      client_id: 'c1',
+      client_name: 'Wonderland',
+      client_type: 'company',
+      default_contact_id: null,
+    });
+    expect(getContactsByClientMock).toHaveBeenCalledWith('c1');
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('only available client'), expect.any(Error));
+    consoleError.mockRestore();
   });
 
   it('leaves the client empty when there is a choice to make, or the search is refused', async () => {
@@ -80,5 +122,24 @@ describe('getTicketFormData', () => {
     getClientByIdMock.mockResolvedValue({ client_id: 'c1', client_name: 'Acme', client_type: 'company' });
     await (getTicketFormData as any)('c1');
     expect(searchClientsForPickerMock).not.toHaveBeenCalled();
+  });
+
+  it('loads contacts for a prefilled individual client so its default contact can be selected', async () => {
+    getClientByIdMock.mockResolvedValue({
+      client_id: 'c1',
+      client_name: 'Dorothy Gale',
+      client_type: 'individual',
+      properties: { primary_contact_id: 'contact-1' },
+    });
+    const result: any = await (getTicketFormData as any)('c1');
+    expect(getAllClientsMock).not.toHaveBeenCalled();
+    expect(getClientByIdMock).toHaveBeenCalledWith('c1');
+    expect(getContactsByClientMock).toHaveBeenCalledWith('c1');
+    expect(result.selectedClient).toEqual({
+      client_id: 'c1',
+      client_name: 'Dorothy Gale',
+      client_type: 'individual',
+      default_contact_id: 'contact-1',
+    });
   });
 });

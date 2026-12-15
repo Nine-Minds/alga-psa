@@ -136,6 +136,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Seu ticket foi criado • {{ticket.title}}';
+SUBJECTS.af = 'U ondersteuningskaartjie is geskep • {{ticket.title}}';
 SUBJECTS.sv = 'Ditt ärende har skapats • {{ticket.title}}';
 COPY.pt = {
   headerLabel: 'Ticket criado',
@@ -150,6 +151,20 @@ COPY.pt = {
   textHeader: 'Seu ticket foi criado',
   textDescription: 'Descrição',
   textView: 'Ver ticket',
+};
+COPY.af = {
+  headerLabel: 'Ondersteuningskaartjie geskep',
+  intro: 'U ondersteuningskaartjie vir <strong>{{ticket.clientName}}</strong> is geskep. Ons span sal dit nagaan en u terugvoer gee. U kan die vordering via die skakel hieronder volg.',
+  badgePrefix: 'Ondersteuningskaartjie #',
+  priority: 'Prioriteit',
+  status: 'Status',
+  assignedTo: 'Toegewys aan',
+  descriptionLabel: 'Beskrywing',
+  viewButton: 'Bekyk ondersteuningskaartjie',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'U ondersteuningskaartjie is geskep',
+  textDescription: 'Beskrywing',
+  textView: 'Bekyk ondersteuningskaartjie',
 };
 COPY.sv = {
   headerLabel: 'Ärende skapat',

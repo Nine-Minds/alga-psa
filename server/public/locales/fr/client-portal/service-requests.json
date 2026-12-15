@@ -28,9 +28,16 @@
       "minDate": "Choisissez le {{minDate}} ou après.",
       "maxDate": "Choisissez le {{maxDate}} ou avant.",
       "minSelected": "Choisissez-en au moins {{minSelected}}.",
-      "maxSelected": "Choisissez-en {{maxSelected}} au maximum."
+      "maxSelected": "Choisissez-en {{maxSelected}} au maximum.",
+      "equipment": "Cet article n'est plus disponible à la demande."
     },
-    "unsupportedField": "Cette question n'est pas disponible."
+    "unsupportedField": "Cette question n'est pas disponible.",
+    "equipment": {
+      "none": "Rien n'est disponible à la demande.",
+      "available": "Disponible",
+      "unavailable": "Non disponible",
+      "availableCount": "{{quantity}} disponible(s)"
+    }
   },
   "myRequests": {
     "title": "Mes demandes",
@@ -48,7 +55,8 @@
     "statuses": {
       "pending": "En attente",
       "succeeded": "Réussie",
-      "failed": "Échouée"
+      "failed": "Échouée",
+      "cancelled": "Annulée"
     },
     "noTicket": "Pas de ticket"
   },
@@ -67,7 +75,8 @@
     "historyOperations": {
       "service_request_submission_created": "Demande envoyée",
       "service_request_submission_execution_succeeded": "Traitement terminé",
-      "service_request_submission_execution_failed": "Échec du traitement"
+      "service_request_submission_execution_failed": "Échec du traitement",
+      "service_request_submission_cancelled": "Demande annulée"
     },
     "unnamedAttachment": "Pièce jointe",
     "lookupUnavailable": "(n'est plus disponible)"

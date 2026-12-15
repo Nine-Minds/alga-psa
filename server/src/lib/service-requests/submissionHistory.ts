@@ -14,7 +14,7 @@ export interface ServiceRequestSubmissionHistoryDetail {
   definition_version_id: string;
   request_name: string;
   submitted_payload: Record<string, unknown>;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   execution_error_summary: string | null;
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
@@ -28,7 +28,7 @@ export interface ServiceRequestSubmissionHistoryDetail {
 export interface ServiceRequestClientSubmissionListRow {
   submission_id: string;
   request_name: string;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   submitted_at: Date;
   /** Ticket created by the execution provider, if any. */
   created_ticket_id: string | null;
@@ -45,7 +45,7 @@ export interface ServiceRequestClientSubmissionDetail {
   submission_id: string;
   request_name: string;
   submitted_payload: Record<string, unknown>;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   created_ticket_id: string | null;
   /** Display number of the linked ticket (joined from tickets table). */
   ticket_number: string | null;
@@ -100,7 +100,7 @@ export interface ServiceRequestAdminDefinitionSubmissionRow {
   requester_user_id: string | null;
   client_id: string;
   contact_id: string | null;
-  execution_status: 'pending' | 'succeeded' | 'failed';
+  execution_status: 'pending' | 'succeeded' | 'failed' | 'cancelled';
   created_ticket_id: string | null;
   workflow_execution_id: string | null;
   submitted_at: Date;
@@ -228,6 +228,24 @@ async function listSubmissionAttachments(
     .where({ submission_id: submissionId })
     .orderBy('created_at', 'asc')
     .select('submission_attachment_id', 'field_key', 'file_name', 'mime_type');
+}
+
+/**
+ * Whether a submission id really belongs to the definition the caller named. Lifecycle
+ * mutations resolve the pair before acting, so a submission id borrowed from another
+ * definition (or another tenant) is simply "not found".
+ */
+export async function serviceRequestSubmissionBelongsToDefinition(
+  knex: Knex,
+  tenant: string,
+  definitionId: string,
+  submissionId: string
+): Promise<boolean> {
+  const row = await tenantDb(knex, tenant).table('service_request_submissions')
+    .where({ submission_id: submissionId, definition_id: definitionId })
+    .first('submission_id');
+
+  return Boolean(row);
 }
 
 export async function getServiceRequestSubmissionDetailForDefinition(

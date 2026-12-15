@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { v4 as uuidv4 } from 'uuid';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
@@ -67,7 +68,9 @@ function SubmitOnBehalfFlow({
   const [loadError, setLoadError] = useState(false);
   const [outcome, setOutcome] = useState<OnBehalfSubmitOutcome | null>(null);
   // One idempotency key per rendered form attempt; double-clicks and retries resend it.
-  const [submissionKey, setSubmissionKey] = useState(() => crypto.randomUUID());
+  // Use uuid v4 (backed by crypto.getRandomValues) instead of crypto.randomUUID so plain-HTTP
+  // LAN/tailnet origins (non-secure contexts) do not throw on render.
+  const [submissionKey, setSubmissionKey] = useState(() => uuidv4());
 
   // Client -> contacts. Changing the client clears everything downstream.
   useEffect(() => {
@@ -110,7 +113,7 @@ function SubmitOnBehalfFlow({
     setFormView(null);
     setFormUnavailable(false);
     setOutcome(null);
-    setSubmissionKey(crypto.randomUUID());
+    setSubmissionKey(uuidv4());
     if (!clientId || !contactId || !definitionId) return;
     getOnBehalfDefinitionFormAction(clientId, contactId, definitionId)
       .then((view) => {
@@ -259,6 +262,7 @@ function SubmitOnBehalfFlow({
                     context: formView.visibilityContext,
                   }}
                   clientSubmissionKey={submissionKey}
+                  equipmentItems={formView.form.equipmentItems}
                   labels={{
                     selectPlaceholder: t('submit.selectOption', { defaultValue: 'Select an option' }),
                     datePlaceholder: t('submit.datePlaceholder', { defaultValue: 'Select a date' }),
@@ -275,6 +279,13 @@ function SubmitOnBehalfFlow({
                       maxDate: tForm('detail.validation.maxDate'),
                       minSelected: tForm('detail.validation.minSelected'),
                       maxSelected: tForm('detail.validation.maxSelected'),
+                      equipment: tForm('detail.validation.equipment'),
+                    },
+                    equipment: {
+                      none: tForm('detail.equipment.none'),
+                      available: tForm('detail.equipment.available'),
+                      unavailable: tForm('detail.equipment.unavailable'),
+                      availableCount: tForm('detail.equipment.availableCount'),
                     },
                   }}
                 />

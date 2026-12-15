@@ -18,7 +18,7 @@ const EXEMPT: Record<string, string> = {
   'packages/tickets/src/actions/ticketImportActions.ts': 'bulk import is silent by design (silentTicketCreation)',
   'packages/assets/src/actions/assetActions.ts':
     'maintenance only sets the linked ticket assignee (setOccurrenceTicketAssignee); it never writes status_id/board_id, and it publishes no ticket lifecycle event today',
-  'server/src/lib/migrations/appliers/entityAppliers.ts': 'data migration is silent by design (silentTicketCreation)',
+  'packages/jobs/src/lib/migrations/apply/entityAppliers.ts': 'data migration is silent by design (silentTicketCreation)',
 };
 
 function walk(dir: string, out: string[]) {

@@ -26,13 +26,13 @@ import {
   parseVisibilityRules,
   type ElementVisibilityRule,
   type VisibilityRule,
-} from '../../../../lib/service-requests/formVisibility';
-import type { BasicFormField } from '../../../../lib/service-requests/formSchema';
+} from '@alga-psa/forms';
+import type { BasicFormField } from '@alga-psa/forms';
 import {
   VISIBILITY_CONTEXT_SOURCES,
   getVisibilityOperatorsForType,
   getVisibilitySourceFields,
-} from '../fieldVisibilityModel';
+} from '../../../../components/forms/fieldVisibilityModel';
 
 export interface LegacyVisibilityAdoption {
   /** The elements, with every adopted rule appended to their own conditions. */

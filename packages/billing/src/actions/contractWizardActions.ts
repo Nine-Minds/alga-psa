@@ -28,6 +28,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { ClientContractError, createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
+import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -1850,6 +1851,7 @@ async function runClientContractWizardSave(
             },
           },
         );
+        onlyPublishedPriceBookRows(servicesWithPricesQuery, 'sp');
         const servicesWithPrices = (await servicesWithPricesQuery) as unknown as Array<{
           service_id: string;
           service_name: string;

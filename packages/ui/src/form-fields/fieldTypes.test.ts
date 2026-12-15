@@ -202,7 +202,7 @@ describe('lookup field type', () => {
 
 describe('unsupported types', () => {
   it('is whatever the registry has no entry for; a missing type is not unsupported', () => {
-    expect(isUnsupportedFieldType('rating')).toBe(true);
+    expect(isUnsupportedFieldType('hologram')).toBe(true);
     expect(isUnsupportedFieldType('short-text')).toBe(false);
     expect(isUnsupportedFieldType(undefined)).toBe(false);
     expect(isUnsupportedFieldType(null)).toBe(false);
