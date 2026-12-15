@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { checkClientPortalPermissions } from '@alga-psa/client-portal/actions';
-import { ClientAuditReportDetail } from '@alga-psa/client-portal/components';
+import { ClientAuditReportDetail, ClientReportsShell } from '@alga-psa/client-portal/components';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 interface AuditPageProps {
@@ -26,5 +26,13 @@ export default async function ClientPortalAuditReportPage({ params }: AuditPageP
     notFound();
   }
   const { audit_id: auditId } = await params;
-  return <ClientAuditReportDetail auditId={auditId} />;
+  return (
+    <ClientReportsShell
+      selectedKey="audits"
+      hasWarrantyReportAccess={permissions.hasWarrantyReportAccess}
+      hasAuditReportAccess={permissions.hasAuditReportAccess}
+    >
+      <ClientAuditReportDetail auditId={auditId} />
+    </ClientReportsShell>
+  );
 }

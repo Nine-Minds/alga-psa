@@ -1225,13 +1225,8 @@
     }
   },
   "reports": {
-    "intro": "Berichte, die Ihr Dienstleister für Sie freigegeben hat.",
-    "none": "Für Ihr Konto wurden keine Berichte freigegeben.",
     "actions": {
-      "open": "Bericht öffnen",
-      "exportCsv": "CSV exportieren",
-      "previous": "Zurück",
-      "next": "Weiter"
+      "exportCsv": "CSV exportieren"
     },
     "errors": {
       "load": "Dieser Bericht konnte nicht geladen werden. Bitte versuchen Sie es erneut."
@@ -1241,7 +1236,6 @@
       "description": "Ihre Geräte, gruppiert nach der verbleibenden Garantiedauer.",
       "asOf": "Verbleibende Garantie zum {{date}}",
       "empty": "Für keines Ihrer Geräte ist bisher ein Garantiedatum hinterlegt.",
-      "bucketEmpty": "Keine Geräte in dieser Gruppe.",
       "truncated": "Angezeigt werden die {{count}} Geräte mit dem nächsten Ablauf; die Zahlen oben umfassen alle Geräte.",
       "buckets": {
         "expired": "Abgelaufen",
@@ -1256,12 +1250,17 @@
         "device": "Gerät",
         "serial": "Seriennummer / Tag",
         "expiry": "Garantie endet",
-        "timeRemaining": "Verbleibende Zeit"
+        "timeRemaining": "Verbleibende Zeit",
+        "devices": "Geräte"
       },
       "metrics": {
         "total": "Geräte mit Garantie",
         "within90": "Innerhalb von 90 Tagen",
         "withoutWarranty": "Kein Garantiedatum hinterlegt"
+      },
+      "sections": {
+        "buckets": "Geräte nach verbleibender Zeit",
+        "devices": "Geräte nach Garantieende"
       }
     },
     "audits": {
@@ -1279,12 +1278,6 @@
       "unavailable": "Diese Standortinventur ist nicht mehr verfügbar.",
       "sectionEmpty": "Diese Liste ist leer.",
       "redactedDevice": "Ein Gerät, das nicht zu Ihrem Bestand gehört",
-      "pageOf": "Seite {{page}} von {{total}}",
-      "counts": {
-        "present": "Gefunden: {{count}}",
-        "missing": "Fehlend: {{count}}",
-        "unexpected": "Unerwartet: {{count}}"
-      },
       "sections": {
         "present": "Gefundene Geräte",
         "missing": "Nicht gefundene Geräte",
@@ -1294,7 +1287,8 @@
         "expected": "Erwartete Geräte"
       },
       "columns": {
-        "result": "Ergebnis"
+        "result": "Ergebnis",
+        "audited": "Geprüft am"
       }
     }
   }

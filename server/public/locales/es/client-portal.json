@@ -1229,13 +1229,8 @@
     }
   },
   "reports": {
-    "intro": "Informes que su proveedor puso a su disposición.",
-    "none": "No se ha compartido ningún informe con su cuenta.",
     "actions": {
-      "open": "Abrir informe",
-      "exportCsv": "Exportar CSV",
-      "previous": "Anterior",
-      "next": "Siguiente"
+      "exportCsv": "Exportar CSV"
     },
     "errors": {
       "load": "No se pudo cargar este informe. Inténtelo de nuevo."
@@ -1245,7 +1240,6 @@
       "description": "Sus dispositivos agrupados según la garantía que les queda.",
       "asOf": "Garantía restante al {{date}}",
       "empty": "Ninguno de sus dispositivos tiene todavía una fecha de garantía registrada.",
-      "bucketEmpty": "No hay dispositivos en este grupo.",
       "truncated": "Se muestran los {{count}} dispositivos que vencen antes; los totales de arriba cubren todos sus dispositivos.",
       "buckets": {
         "expired": "Vencida",
@@ -1260,12 +1254,17 @@
         "device": "Dispositivo",
         "serial": "Número de serie / etiqueta",
         "expiry": "La garantía termina",
-        "timeRemaining": "Tiempo restante"
+        "timeRemaining": "Tiempo restante",
+        "devices": "Dispositivos"
       },
       "metrics": {
         "total": "Dispositivos con garantía",
         "within90": "En 90 días o menos",
         "withoutWarranty": "Sin fecha de garantía registrada"
+      },
+      "sections": {
+        "buckets": "Dispositivos por tiempo restante",
+        "devices": "Dispositivos por fin de garantía"
       }
     },
     "audits": {
@@ -1283,12 +1282,6 @@
       "unavailable": "Esta auditoría de sitio ya no está disponible.",
       "sectionEmpty": "No hay nada en esta lista.",
       "redactedDevice": "Un dispositivo que no pertenece a su inventario",
-      "pageOf": "Página {{page}} de {{total}}",
-      "counts": {
-        "present": "Encontrados: {{count}}",
-        "missing": "Faltantes: {{count}}",
-        "unexpected": "No esperados: {{count}}"
-      },
       "sections": {
         "present": "Dispositivos encontrados",
         "missing": "Dispositivos no encontrados",
@@ -1298,7 +1291,8 @@
         "expected": "Dispositivos esperados"
       },
       "columns": {
-        "result": "Resultado"
+        "result": "Resultado",
+        "audited": "Fecha de auditoría"
       }
     }
   }

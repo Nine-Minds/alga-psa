@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { checkClientPortalPermissions } from '@alga-psa/client-portal/actions';
-import { ClientAuditReportList } from '@alga-psa/client-portal/components';
+import { ClientAuditReportList, ClientReportsShell } from '@alga-psa/client-portal/components';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -18,5 +18,13 @@ export default async function ClientPortalAuditReportsPage() {
   if (!permissions.hasAuditReportAccess) {
     notFound();
   }
-  return <ClientAuditReportList />;
+  return (
+    <ClientReportsShell
+      selectedKey="audits"
+      hasWarrantyReportAccess={permissions.hasWarrantyReportAccess}
+      hasAuditReportAccess={permissions.hasAuditReportAccess}
+    >
+      <ClientAuditReportList />
+    </ClientReportsShell>
+  );
 }

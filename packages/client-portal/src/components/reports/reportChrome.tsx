@@ -9,6 +9,23 @@
  */
 
 import type { ReactNode } from 'react';
+import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+
+/** The MSP hub's `LoadingReport`, in the portal's own chrome: tiles, then the table. */
+export function PortalReportLoading({ id, metrics = 4 }: { id?: string; metrics?: number }) {
+  return (
+    <div id={id} className="space-y-4">
+      {metrics > 0 ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: metrics }).map((_, index) => (
+            <Skeleton key={index} className="h-20" />
+          ))}
+        </div>
+      ) : null}
+      <Skeleton className="h-64" />
+    </div>
+  );
+}
 
 export function PortalReportPrintRoot({ children }: { children: ReactNode }) {
   return <div className="app-print-root app-print-only">{children}</div>;

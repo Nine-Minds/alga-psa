@@ -1233,13 +1233,8 @@
     }
   },
   "reports": {
-    "intro": "Raporty udostępnione przez dostawcę.",
-    "none": "Dla tego konta nie udostępniono żadnych raportów.",
     "actions": {
-      "open": "Otwórz raport",
-      "exportCsv": "Eksportuj CSV",
-      "previous": "Poprzednia",
-      "next": "Następna"
+      "exportCsv": "Eksportuj CSV"
     },
     "errors": {
       "load": "Nie udało się wczytać tego raportu. Spróbuj ponownie."
@@ -1249,7 +1244,6 @@
       "description": "Urządzenia pogrupowane według pozostałego okresu gwarancji.",
       "asOf": "Pozostała gwarancja na dzień {{date}}",
       "empty": "Żadne urządzenie nie ma jeszcze zapisanej daty gwarancji.",
-      "bucketEmpty": "Brak urządzeń w tej grupie.",
       "truncated": "Pokazano {{count}} urządzeń z najbliższym terminem; liczby powyżej obejmują wszystkie urządzenia.",
       "buckets": {
         "expired": "Wygasła",
@@ -1264,12 +1258,17 @@
         "device": "Urządzenie",
         "serial": "Numer seryjny / znacznik",
         "expiry": "Koniec gwarancji",
-        "timeRemaining": "Pozostały czas"
+        "timeRemaining": "Pozostały czas",
+        "devices": "Urządzenia"
       },
       "metrics": {
         "total": "Urządzenia z gwarancją",
         "within90": "W ciągu 90 dni",
         "withoutWarranty": "Brak zapisanej daty gwarancji"
+      },
+      "sections": {
+        "buckets": "Urządzenia według pozostałego czasu",
+        "devices": "Urządzenia według końca gwarancji"
       }
     },
     "audits": {
@@ -1287,12 +1286,6 @@
       "unavailable": "Ten audyt lokalizacji nie jest już dostępny.",
       "sectionEmpty": "Ta lista jest pusta.",
       "redactedDevice": "Urządzenie, które nie należy do tego inwentarza",
-      "pageOf": "Strona {{page}} z {{total}}",
-      "counts": {
-        "present": "Znalezione: {{count}}",
-        "missing": "Brakujące: {{count}}",
-        "unexpected": "Nieoczekiwane: {{count}}"
-      },
       "sections": {
         "present": "Znalezione urządzenia",
         "missing": "Nieznalezione urządzenia",
@@ -1302,7 +1295,8 @@
         "expected": "Oczekiwane urządzenia"
       },
       "columns": {
-        "result": "Wynik"
+        "result": "Wynik",
+        "audited": "Data audytu"
       }
     }
   }

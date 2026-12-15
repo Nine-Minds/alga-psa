@@ -1229,13 +1229,8 @@
     "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}"
   },
   "reports": {
-    "intro": "Rapporten die uw provider voor u beschikbaar heeft gesteld.",
-    "none": "Er zijn geen rapporten met uw account gedeeld.",
     "actions": {
-      "open": "Rapport openen",
-      "exportCsv": "CSV exporteren",
-      "previous": "Vorige",
-      "next": "Volgende"
+      "exportCsv": "CSV exporteren"
     },
     "errors": {
       "load": "Dit rapport kon niet worden geladen. Probeer het opnieuw."
@@ -1245,7 +1240,6 @@
       "description": "Uw apparaten gegroepeerd naar de garantie die ze nog hebben.",
       "asOf": "Resterende garantie op {{date}}",
       "empty": "Voor geen van uw apparaten is al een garantiedatum vastgelegd.",
-      "bucketEmpty": "Geen apparaten in deze groep.",
       "truncated": "De {{count}} apparaten met de eerstvolgende einddatum worden getoond; de aantallen hierboven dekken alle apparaten.",
       "buckets": {
         "expired": "Verlopen",
@@ -1260,12 +1254,17 @@
         "device": "Apparaat",
         "serial": "Serienummer / tag",
         "expiry": "Garantie eindigt",
-        "timeRemaining": "Resterende tijd"
+        "timeRemaining": "Resterende tijd",
+        "devices": "Apparaten"
       },
       "metrics": {
         "total": "Apparaten met garantie",
         "within90": "Binnen 90 dagen",
         "withoutWarranty": "Geen garantiedatum vastgelegd"
+      },
+      "sections": {
+        "buckets": "Apparaten per resterende tijd",
+        "devices": "Apparaten per einde van de garantie"
       }
     },
     "audits": {
@@ -1283,12 +1282,6 @@
       "unavailable": "Deze controle op locatie is niet langer beschikbaar.",
       "sectionEmpty": "Niets in deze lijst.",
       "redactedDevice": "Een apparaat dat niet in uw inventaris staat",
-      "pageOf": "Pagina {{page}} van {{total}}",
-      "counts": {
-        "present": "Aangetroffen: {{count}}",
-        "missing": "Ontbrekend: {{count}}",
-        "unexpected": "Onverwacht: {{count}}"
-      },
       "sections": {
         "present": "Aangetroffen apparaten",
         "missing": "Niet aangetroffen apparaten",
@@ -1298,7 +1291,8 @@
         "expected": "Verwachte apparaten"
       },
       "columns": {
-        "result": "Resultaat"
+        "result": "Resultaat",
+        "audited": "Gecontroleerd op"
       }
     }
   }

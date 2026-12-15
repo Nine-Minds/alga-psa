@@ -1229,13 +1229,8 @@
     }
   },
   "reports": {
-    "intro": "Reports your provider has made available to you.",
-    "none": "No reports have been shared with your account.",
     "actions": {
-      "open": "Open report",
-      "exportCsv": "Export CSV",
-      "previous": "Previous",
-      "next": "Next"
+      "exportCsv": "Export CSV"
     },
     "errors": {
       "load": "This report could not be loaded. Please try again."
@@ -1245,7 +1240,6 @@
       "description": "Your devices grouped by how much warranty cover they have left.",
       "asOf": "Warranty cover remaining as of {{date}}",
       "empty": "None of your devices has a warranty date on file yet.",
-      "bucketEmpty": "No devices in this group.",
       "truncated": "Showing the {{count}} devices closest to expiry; the counts above cover every device.",
       "buckets": {
         "expired": "Expired",
@@ -1260,12 +1254,17 @@
         "device": "Device",
         "serial": "Serial / tag",
         "expiry": "Warranty ends",
-        "timeRemaining": "Time remaining"
+        "timeRemaining": "Time remaining",
+        "devices": "Devices"
       },
       "metrics": {
         "total": "Devices with a warranty",
         "within90": "Within 90 days",
         "withoutWarranty": "No warranty date on file"
+      },
+      "sections": {
+        "buckets": "Devices by time remaining",
+        "devices": "Devices by warranty end date"
       }
     },
     "audits": {
@@ -1283,12 +1282,6 @@
       "unavailable": "This site audit is no longer available.",
       "sectionEmpty": "Nothing in this list.",
       "redactedDevice": "A device that is not in your inventory",
-      "pageOf": "Page {{page}} of {{total}}",
-      "counts": {
-        "present": "Found: {{count}}",
-        "missing": "Missing: {{count}}",
-        "unexpected": "Unexpected: {{count}}"
-      },
       "sections": {
         "present": "Devices found",
         "missing": "Devices not found",
@@ -1298,7 +1291,8 @@
         "expected": "Devices expected"
       },
       "columns": {
-        "result": "Result"
+        "result": "Result",
+        "audited": "Audited"
       }
     }
   }

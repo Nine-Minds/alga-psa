@@ -1229,13 +1229,8 @@
     }
   },
   "reports": {
-    "intro": "Rapporter som din IT-leverantör har gjort tillgängliga för dig.",
-    "none": "Inga rapporter har delats med ditt konto.",
     "actions": {
-      "open": "Öppna rapport",
-      "exportCsv": "Exportera CSV",
-      "previous": "Föregående",
-      "next": "Nästa"
+      "exportCsv": "Exportera CSV"
     },
     "errors": {
       "load": "Rapporten kunde inte läsas in. Försök igen."
@@ -1245,7 +1240,6 @@
       "description": "Dina enheter grupperade efter hur mycket garanti som återstår.",
       "asOf": "Återstående garanti per {{date}}",
       "empty": "Ingen av dina enheter har något garantidatum registrerat än.",
-      "bucketEmpty": "Inga enheter i den här gruppen.",
       "truncated": "Visar de {{count}} enheter som löper ut först; siffrorna ovan omfattar alla enheter.",
       "buckets": {
         "expired": "Utgången",
@@ -1260,12 +1254,17 @@
         "device": "Enhet",
         "serial": "Serienummer / inventarienummer",
         "expiry": "Garantin slutar",
-        "timeRemaining": "Återstående tid"
+        "timeRemaining": "Återstående tid",
+        "devices": "Enheter"
       },
       "metrics": {
         "total": "Enheter med garanti",
         "within90": "Inom 90 dagar",
         "withoutWarranty": "Inget garantidatum registrerat"
+      },
+      "sections": {
+        "buckets": "Enheter efter återstående tid",
+        "devices": "Enheter efter garantins slut"
       }
     },
     "audits": {
@@ -1283,12 +1282,6 @@
       "unavailable": "Den här inventeringen på plats är inte längre tillgänglig.",
       "sectionEmpty": "Inget i den här listan.",
       "redactedDevice": "En enhet som inte finns i ditt register",
-      "pageOf": "Sida {{page}} av {{total}}",
-      "counts": {
-        "present": "Hittade: {{count}}",
-        "missing": "Saknas: {{count}}",
-        "unexpected": "Oväntade: {{count}}"
-      },
       "sections": {
         "present": "Hittade enheter",
         "missing": "Enheter som inte hittades",
@@ -1298,7 +1291,8 @@
         "expected": "Förväntade enheter"
       },
       "columns": {
-        "result": "Resultat"
+        "result": "Resultat",
+        "audited": "Inventerad"
       }
     }
   }

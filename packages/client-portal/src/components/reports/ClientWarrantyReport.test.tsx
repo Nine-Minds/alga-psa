@@ -3,11 +3,10 @@
  */
 import React from 'react';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toCsv } from '@alga-psa/ui/lib/csv';
 
 const reportMock = vi.hoisted(() => vi.fn());
-const downloads = vi.hoisted(() => [] as Array<{ name: string; body: string }>);
 
 vi.mock('@alga-psa/client-portal/actions', () => ({
   getClientWarrantyReport: (...args: unknown[]) => reportMock(...args),
@@ -24,22 +23,37 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
   useFormatters: () => ({ formatCalendarDate: (day: string) => day }),
 }));
-vi.mock('@alga-psa/ui/components/PrintButton', () => ({
-  PrintButton: (props: { id?: string }) => <button type="button" id={props.id}>print</button>,
+// The shared table is covered by its own suite; here it stands in as the rows it would paint, run
+// through this report's own column renderers so the cells are the ones the reader sees.
+vi.mock('@alga-psa/ui/components/DataTable', () => ({
+  DataTable: ({ id, data, columns }: any) => (
+    <table id={id}>
+      <tbody>
+        {data.map((row: any, index: number) => (
+          <tr key={index}>
+            {columns.map((column: any, cell: number) => (
+              <td key={cell}>
+                {column.render
+                  ? column.render(row[column.dataIndex as string], row, index)
+                  : String(row[column.dataIndex as string] ?? '')}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ),
 }));
-// The CSV helper writes through an anchor click; capture what it would hand the
-// browser instead (the blob body is what the test is actually about).
-vi.mock('./reportCsv', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./reportCsv')>();
-  return {
-    ...actual,
-    downloadCsv: (name: string, header: string[], rows: string[][]) => {
-      downloads.push({ name, body: [header.map(actual.csvCell).join(','), ...rows.map((row) => row.join(','))].join('\r\n') });
-    },
-  };
-});
 
-import { ClientWarrantyReport } from './ClientWarrantyReport';
+import { buildWarrantyCsv, ClientWarrantyReport } from './ClientWarrantyReport';
+
+const t = (key: string, options?: Record<string, any>) => {
+  const template = options?.defaultValue ?? key;
+  if (typeof template !== 'string' || !options) return template;
+  return template.replace(/\{\{(\w+)\}\}/g, (match, token) =>
+    options[token] === undefined ? match : String(options[token]),
+  );
+};
 
 function device(overrides: Record<string, unknown> = {}) {
   return {
@@ -69,30 +83,31 @@ function report(rows: any[], withoutWarranty = 0, overrides: Record<string, unkn
     }),
     truncated: false,
     ...overrides,
-  };
+  } as any;
 }
 
 describe('ClientWarrantyReport', () => {
   beforeEach(() => {
     reportMock.mockReset();
-    downloads.length = 0;
   });
   afterEach(cleanup);
 
-  it('renders a device under its time-remaining group, with a localized type', async () => {
+  it('renders a device with its time-remaining group and a localized type', async () => {
     reportMock.mockResolvedValue(report([device()]));
 
     const { container } = render(<ClientWarrantyReport />);
 
     expect(await screen.findAllByText('Emerald Workstation')).not.toHaveLength(0);
-    expect(container.querySelector('#client-warranty-report-bucket-d30')).toBeTruthy();
+    expect(container.querySelector('#client-warranty-report-table')).toBeTruthy();
     expect(screen.getAllByText('Within 30 days').length).toBeGreaterThan(0);
     expect(screen.getAllByText('OZ-1234 / TAG-1').length).toBeGreaterThan(0);
     // The registry slug never reaches the screen.
     expect(screen.queryByText('workstation')).toBeNull();
+    // The day the buckets were measured from, which the report is only true as of.
+    expect(container.querySelector('#client-warranty-report-as-of')?.textContent).toContain('2026-12-04');
   });
 
-  it('leads with the expired group and counts it in the tiles', async () => {
+  it('breaks the fleet down over the whole scale, empty groups included', async () => {
     reportMock.mockResolvedValue(
       report([device({ bucket: 'expired', asset_id: 'a0', name: 'Rusted Server', days_remaining: -12 }), device()], 3),
     );
@@ -100,31 +115,33 @@ describe('ClientWarrantyReport', () => {
     const { container } = render(<ClientWarrantyReport />);
 
     await waitFor(() => expect(container.querySelector('#client-warranty-report-bucket-expired')).toBeTruthy());
-    const groups = Array.from(container.querySelectorAll('[id^="client-warranty-report-bucket-"]'))
-      .map((node) => node.id);
-    expect(groups).toEqual([
-      'client-warranty-report-bucket-expired',
-      'client-warranty-report-bucket-d30',
-    ]);
+    // Every bucket of the shared spec, so a reader can see what was asked rather than
+    // guessing which groups were left out — the same scale the MSP report shows.
+    const groups = Array.from(container.querySelectorAll('[id^="client-warranty-report-bucket-"]')).map(
+      (node) => node.id.replace('client-warranty-report-bucket-', ''),
+    );
+    expect(groups).toEqual(['expired', 'd30', 'd60', 'd90', 'y1', 'm18', 'later']);
     expect(screen.getAllByText('No warranty date on file').length).toBeGreaterThan(0);
     expect(screen.getAllByText('3').length).toBeGreaterThan(0);
   });
 
-  it('hides a group with nothing in it, and says so when nothing has a warranty at all', async () => {
+  it('says so when nothing has a warranty at all, and shows no table', async () => {
     reportMock.mockResolvedValue(report([], 2));
 
     const { container } = render(<ClientWarrantyReport />);
 
+    // On screen and in the print region, which prints the same sentence under the empty tables.
     expect(
-      await screen.findByText('None of your devices has a warranty date on file yet.'),
-    ).toBeTruthy();
+      await screen.findAllByText('None of your devices has a warranty date on file yet.'),
+    ).not.toHaveLength(0);
+    expect(container.querySelector('#client-warranty-report-table')).toBeNull();
     expect(container.querySelector('[id^="client-warranty-report-bucket-"]')).toBeNull();
   });
 
   it('says the rows are capped while the group counts still cover the fleet', async () => {
     // One listed row, but the group count reports the whole fleet behind it.
     const capped = report([device()], 0, { truncated: true, total: 900 });
-    capped.buckets = capped.buckets.map((bucket) =>
+    capped.buckets = capped.buckets.map((bucket: any) =>
       bucket.bucket === 'd30' ? { ...bucket, count: 900 } : bucket,
     );
     reportMock.mockResolvedValue(capped);
@@ -148,21 +165,19 @@ describe('ClientWarrantyReport', () => {
     expect(container.querySelector('#client-warranty-report-truncated')).toBeNull();
   });
 
-  it('exports what it shows, group label included and no financial column', async () => {
-    reportMock.mockResolvedValue(report([device()]));
+  it('exports what it shows, group label included and no financial column', () => {
+    const csv = toCsv(buildWarrantyCsv(report([device()]), t, (day) => day.split('-').reverse().join('/')));
 
-    const { container } = render(<ClientWarrantyReport />);
-    await screen.findAllByText('Emerald Workstation');
-
-    await userEvent.click(container.querySelector('#client-warranty-report-export-button') as Element);
-
-    expect(downloads).toHaveLength(1);
-    expect(downloads[0].name).toBe('warranty-expiry-2026-12-04.csv');
-    const [header, row] = downloads[0].body.split('\r\n');
-    expect(header).toBe('"Time remaining","Device","Type","Serial / tag","Location","Warranty ends"');
-    expect(row).toBe('"Within 30 days","Emerald Workstation","Workstations","OZ-1234 / TAG-1","Throne Room","2026-12-20"');
+    const lines = csv.split('\n');
+    expect(lines).toContain('Devices by time remaining');
+    expect(lines).toContain('Within 30 days,1');
+    expect(lines).toContain('Later,0');
+    expect(lines).toContain('Time remaining,Device,Type,Serial / tag,Location,Warranty ends');
+    // The expiry reads in the viewer's own date format, as it does on screen.
+    expect(lines).toContain('Within 30 days,Emerald Workstation,Workstations,OZ-1234 / TAG-1,Throne Room,20/12/2026');
+    expect(buildWarrantyCsv(report([device()]), t, (day) => day).filename).toBe('warranty-expiry-2026-12-04');
     for (const forbidden of ['purchase', 'cost', 'vendor', 'supplier', 'order_number', 'billing']) {
-      expect(downloads[0].body.toLowerCase()).not.toContain(forbidden);
+      expect(csv.toLowerCase()).not.toContain(forbidden);
     }
   });
 
