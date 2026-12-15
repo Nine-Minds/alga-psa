@@ -55,6 +55,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { UnitOfMeasureInput, type UnitSelection } from '@alga-psa/ui/components/UnitOfMeasureInput';
 import { listTenantUnitsOfMeasure, registerTenantUnitOfMeasure } from '@alga-psa/billing/actions/unitOfMeasureActions';
@@ -82,6 +83,9 @@ interface QuickAddProductProps {
 
 export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: QuickAddProductProps) {
   const { t } = useTranslation('msp/billing-settings');
+  // S41 / F064: the Requestable toggle only exists with `asset-checkout` on.
+  const assetCheckoutFlagState = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled = !assetCheckoutFlagState.loading && assetCheckoutFlagState.enabled;
   const defaultAssetTypeOptions = useBuiltinAssetTypeOptions();
   const { money } = useCurrencyFormat();
   const isEditMode = !!product;
@@ -138,6 +142,8 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
     default_asset_type: string;
     default_asset_ownership: 'client' | 'msp';
     asset_role: ProductAssetRole;
+    /** S41 / F064: offered on service-request Equipment fields (flag `asset-checkout`). */
+    requestable: boolean;
     /** flat spec field map (os_type, model, ...) for the selected default asset type */
     default_asset_metadata: AssetSpecValues;
   };
@@ -151,6 +157,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
     default_asset_type: '',
     default_asset_ownership: 'client',
     asset_role: 'none',
+    requestable: false,
     default_asset_metadata: {},
   });
   const [invSectionOpen, setInvSectionOpen] = useState(false);
@@ -243,6 +250,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               default_asset_type: s.default_asset_type ?? '',
               default_asset_ownership: s.default_asset_ownership ?? 'client',
               asset_role: s.asset_role ?? 'none',
+              requestable: s.requestable === true,
               default_asset_metadata: normalizeAssetSpecValues(s.default_asset_type ?? '', s.default_asset_metadata),
             });
           } else {
@@ -306,6 +314,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
           reorder_point: reorderToNum(inv.reorder_point),
           reorder_quantity: reorderToNum(inv.reorder_quantity),
           asset_role: inv.asset_role,
+          requestable: inv.requestable,
         });
         if (isReturnedActionError(result)) {
           toast.error(getErrorMessage(result));
@@ -574,6 +583,7 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               reorder_point: reorderToNum(inv.reorder_point),
               reorder_quantity: reorderToNum(inv.reorder_quantity),
               asset_role: inv.asset_role,
+              requestable: inv.requestable,
             });
             if (isReturnedActionError(inventoryResult)) {
               toast.error(`Product created, but ${getErrorMessage(inventoryResult)}`);
@@ -1172,6 +1182,25 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
                           </p>
                         )}
                       </div>
+
+                      {assetCheckoutEnabled && inv.asset_role !== 'none' && inv.asset_role !== 'component' && (
+                        <label className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
+                          <input
+                            id="quick-add-product-requestable"
+                            type="checkbox"
+                            checked={inv.requestable}
+                            onChange={(e) => {
+                              setInv((prev) => ({ ...prev, requestable: e.target.checked }));
+                              persistInventoryPatch({ requestable: e.target.checked });
+                            }}
+                          />
+                          <span>
+                            {t('quickAddProduct.fields.inventory.requestable', {
+                              defaultValue: 'Requestable through service requests',
+                            })}
+                          </span>
+                        </label>
+                      )}
 
                       <label className="flex items-center gap-2 text-sm text-[rgb(var(--color-text-700))]">
                         <input

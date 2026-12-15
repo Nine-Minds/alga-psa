@@ -105,7 +105,8 @@
         "text": "Instruktioner",
         "callout": "Framhävd notis",
         "divider": "Avdelare",
-        "rating": "Betyg"
+        "rating": "Betyg",
+        "equipment": "Utrustning"
       },
       "visibility": {
         "title": "Visa när…",
@@ -714,6 +715,9 @@
       },
       "rating": {
         "description": "Ett betyg på en skala, som emoji, stjärnor eller siffror"
+      },
+      "equipment": {
+        "description": "En av klientens tillgångar eller produkter som kan begäras"
       }
     },
     "inspector": {
@@ -874,7 +878,8 @@
         "minDate": "Välj {{minDate}} eller senare.",
         "maxDate": "Välj {{maxDate}} eller tidigare.",
         "minSelected": "Välj minst {{minSelected}}.",
-        "maxSelected": "Välj högst {{maxSelected}}."
+        "maxSelected": "Välj högst {{maxSelected}}.",
+        "equipment": "Den här artikeln kan inte längre begäras."
       }
     },
     "templates": {

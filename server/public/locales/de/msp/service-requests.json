@@ -105,7 +105,8 @@
         "text": "Hinweistext",
         "callout": "Hervorgehobener Hinweis",
         "divider": "Trennlinie",
-        "rating": "Bewertung"
+        "rating": "Bewertung",
+        "equipment": "Ausrüstung"
       },
       "visibility": {
         "title": "Anzeigen, wenn…",
@@ -714,6 +715,9 @@
       },
       "rating": {
         "description": "Eine Note auf einer Skala, als Emoji, Sterne oder Zahlen"
+      },
+      "equipment": {
+        "description": "Eines der anforderbaren Assets oder Produkte des Kunden"
       }
     },
     "inspector": {
@@ -874,7 +878,8 @@
         "minDate": "{{minDate}} oder später wählen.",
         "maxDate": "{{maxDate}} oder früher wählen.",
         "minSelected": "Mindestens {{minSelected}} auswählen.",
-        "maxSelected": "Höchstens {{maxSelected}} auswählen."
+        "maxSelected": "Höchstens {{maxSelected}} auswählen.",
+        "equipment": "Dieser Artikel kann nicht mehr angefordert werden."
       }
     },
     "templates": {

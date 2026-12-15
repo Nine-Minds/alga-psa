@@ -6,7 +6,8 @@ import { StorageService } from '@alga-psa/storage/StorageService';
 import {
   getVisiblePublishedServiceRequestDefinitionDetail,
   resolveSubmissionVisibility,
-  toPortalFormView,
+  toPortalFormViewWithEquipment,
+  applyEquipmentFlagToDetail,
   collectSubmissionValidationIssues,
   ServiceRequestSubmissionValidationError,
   type ServiceRequestPortalCatalogItem,
@@ -70,7 +71,7 @@ export const getOnBehalfDefinitionFormAction = withAuth(async (
   );
   if (!detail) return null;
   return {
-    form: toPortalFormView(detail),
+    form: await toPortalFormViewWithEquipment(knex, tenant, clientId, detail),
     visibilityContext: { requesterUserId: requester.requesterUserId, clientId, contactId },
   };
 });
@@ -118,14 +119,16 @@ export const submitOnBehalfServiceRequestAction = withAuth(async (
     try {
       await requireContactInReadScope(trx, tenant, user, contactId);
       const requester = await resolveRequesterForMspSubmission(trx, tenant, clientId, contactId, user.user_id);
-      const detail = await getVisiblePublishedServiceRequestDefinitionDetail(
+      const loadedDetail = await getVisiblePublishedServiceRequestDefinitionDetail(
         trx,
         { tenant, requesterUserId: requester.requesterUserId, clientId, contactId },
         definitionId
       );
-      if (!detail) {
+      if (!loadedDetail) {
         throw new MspSubmissionError('definition_not_visible', 'Service request is not visible to this contact');
       }
+      // With `asset-checkout` off a published Equipment field is not part of the form (S41).
+      const detail = await applyEquipmentFlagToDetail(tenant, loadedDetail);
 
       // LEVERAGE: pattern service-request-formdata-payload — same FormData→payload/upload extraction as client-portal/request-services/[definitionId]/actions.ts; a shared parser would remove the copy.
       const fields = Array.isArray((detail.formSchema as any)?.fields) ? ((detail.formSchema as any).fields as any[]) : [];

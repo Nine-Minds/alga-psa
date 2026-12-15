@@ -25,7 +25,8 @@ export function readImpactJournal(journal, assigned) {
     if (!expected.delete(row.test) || !Array.isArray(row.hits)) throw new Error('Invalid impact journal');
     hits[row.test] = row.hits;
     if (row.inputs) {
-      if (![row.inputs.files, row.inputs.directories].every(entries =>
+      const traces = row.inputs.child ? [row.inputs, row.inputs.child] : [row.inputs];
+      if (!traces.flatMap(reads => [reads.files, reads.directories]).every(entries =>
         Array.isArray(entries) && entries.every(entry => typeof entry === 'string'))) throw new Error('Invalid input trace');
       inputs[row.test] = row.inputs;
     }

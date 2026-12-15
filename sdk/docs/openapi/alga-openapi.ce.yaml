@@ -206,6 +206,8 @@ components:
         - checkout.requested
         - checkout.approved
         - checkout.rejected
+        - checkout.accepted
+        - checkout.declined
         - checkout.checkin_requested
       description: Public webhook event name from the single event registry (ticket.*,
         project.*, client.*, contact.*, client_location.*, quote.*, asset.*,
@@ -4842,13 +4844,12 @@ components:
       properties:
         type:
           type: string
-          enum:
-            - splashtop
-            - teamviewer
-            - vnc
-            - rdp
-            - shell
-          description: Remote-control protocol (default splashtop).
+          maxLength: 64
+          description: "Remote connection type id (default splashtop), matched
+            case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp,
+            shell, ninjaone_remote. The provider decides which types a device
+            offers and may publish others; pass them as returned. Malformed ids
+            are rejected with 400."
     AssetSoftwareQuery:
       type: object
       properties:
@@ -16528,6 +16529,10 @@ components:
                   - rejection_note
                   - checkin_requested_by_user_id
                   - checkin_requested_at
+                  - method
+                  - signer_name
+                  - accepted_at
+                  - declined_at
                   - transfer
                   - previous_checkout_id
                   - purchase_cost
@@ -16577,7 +16582,8 @@ components:
             checked_out_at, checked_in_at, source, acceptance_state, note,
             requested_by_user_id, requested_at, approved_by_user_id,
             approved_at, rejected_by_user_id, rejected_at, rejection_note,
-            checkin_requested_by_user_id, checkin_requested_at, transfer,
+            checkin_requested_by_user_id, checkin_requested_at, method,
+            signer_name, accepted_at, declined_at, transfer,
             previous_checkout_id, purchase_cost, purchase_cost_currency,
             purchase_date, order_number, vendor_id."
         payload_transformation:
@@ -17017,6 +17023,10 @@ components:
                   - rejection_note
                   - checkin_requested_by_user_id
                   - checkin_requested_at
+                  - method
+                  - signer_name
+                  - accepted_at
+                  - declined_at
                   - transfer
                   - previous_checkout_id
                   - purchase_cost
@@ -17066,7 +17076,8 @@ components:
             checked_out_at, checked_in_at, source, acceptance_state, note,
             requested_by_user_id, requested_at, approved_by_user_id,
             approved_at, rejected_by_user_id, rejected_at, rejection_note,
-            checkin_requested_by_user_id, checkin_requested_at, transfer,
+            checkin_requested_by_user_id, checkin_requested_at, method,
+            signer_name, accepted_at, declined_at, transfer,
             previous_checkout_id, purchase_cost, purchase_cost_currency,
             purchase_date, order_number, vendor_id."
         payload_transformation:
@@ -36694,15 +36705,18 @@ paths:
           in: path
         - schema:
             type: string
-            enum:
-              - splashtop
-              - teamviewer
-              - vnc
-              - rdp
-              - shell
-            description: Remote-control protocol (default splashtop).
+            maxLength: 64
+            description: "Remote connection type id (default splashtop), matched
+              case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp,
+              shell, ninjaone_remote. The provider decides which types a device
+              offers and may publish others; pass them as returned. Malformed
+              ids are rejected with 400."
           required: false
-          description: Remote-control protocol (default splashtop).
+          description: "Remote connection type id (default splashtop), matched
+            case-insensitively. Known ids: splashtop, teamviewer, vnc, rdp,
+            shell, ninjaone_remote. The provider decides which types a device
+            offers and may publish others; pass them as returned. Malformed ids
+            are rejected with 400."
           name: type
           in: query
       responses:
@@ -66488,6 +66502,10 @@ paths:
                           - rejection_note
                           - checkin_requested_by_user_id
                           - checkin_requested_at
+                          - method
+                          - signer_name
+                          - accepted_at
+                          - declined_at
                           - transfer
                           - previous_checkout_id
                           - purchase_cost
@@ -66545,9 +66563,10 @@ paths:
                     acceptance_state, note, requested_by_user_id, requested_at,
                     approved_by_user_id, approved_at, rejected_by_user_id,
                     rejected_at, rejection_note, checkin_requested_by_user_id,
-                    checkin_requested_at, transfer, previous_checkout_id,
-                    purchase_cost, purchase_cost_currency, purchase_date,
-                    order_number, vendor_id."
+                    checkin_requested_at, method, signer_name, accepted_at,
+                    declined_at, transfer, previous_checkout_id, purchase_cost,
+                    purchase_cost_currency, purchase_date, order_number,
+                    vendor_id."
                 payload_transformation:
                   type: object
                   additionalProperties: {}

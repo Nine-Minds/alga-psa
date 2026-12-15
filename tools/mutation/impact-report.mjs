@@ -25,11 +25,11 @@ export function scoreMutations(mutants, predictions, ids, durations) {
   const results = {};
   const details = [];
   const seen = new Set();
-  for (const { file, id, status, mutatorName, location, testsCompleted, killedBy = [] } of mutants) {
+  for (const { file, id, status, mutatorName, location, replacement, testsCompleted, killedBy = [] } of mutants) {
     assert.ok(typeof id === 'string' && !seen.has(id), 'Duplicate or invalid mutant');
     seen.add(id);
     outcomes[status] = (outcomes[status] ?? 0) + 1;
-    const detail = { file, id, status, mutatorName, location };
+    const detail = { file, id, status, mutatorName, location, replacement };
     details.push(detail);
     if (!['Killed', 'Survived'].includes(status)) {
       assert.ok(['Timeout', 'NoCoverage', 'CompileError', 'RuntimeError', 'Ignored'].includes(status), 'Unknown mutant status');
@@ -57,9 +57,9 @@ export function scoreMutations(mutants, predictions, ids, durations) {
   return { outcomes, results, details };
 }
 
-export function summarize({ revision, outcomes, results, details, suites, tests, fraction }) {
+export function summarize({ revision, outcomes, results, details, suites, tests, fraction }, title = '## Test selection under mutation') {
   const killed = outcomes.Killed ?? 0;
-  const lines = ['## Test selection under mutation', '',
+  const lines = [title, '',
     'Revision `' + revision + '` ran ' + tests + ' tests in ' + suites.length + ' files with a '
       + (100 * fraction) + '% selection budget. Required CI checks are unchanged.', '',
     Object.entries(outcomes).map(([status, count]) => count + ' ' + status).join(' · '), '',
@@ -85,4 +85,41 @@ export function summarize({ revision, outcomes, results, details, suites, tests,
     }
   }
   return lines.join('\n') + '\n';
+}
+
+// Stryker renumbers mutants when the mutation scope changes. Join by the
+// original edit, never by ID. A timeout cannot contribute a kill.
+export function compareZones(results) {
+  const [base] = results;
+  const indexed = results.map(result => {
+    assert.equal(result.revision, base.revision, 'Revision changed between time zones');
+    const byFile = Map.groupBy(result.details, row => row.file);
+    assert.deepEqual([...byFile.keys()].sort(), [...result.modules].sort(), 'Wrong mutation comparison scope');
+    return { zone: result.zone, byFile };
+  });
+  assert.equal(new Set(indexed.map(run => run.zone)).size, results.length, 'Duplicate mutation zone');
+  return base.modules.map(file => {
+    const perZone = {};
+    const killed = new Set();
+    const caught = new Set();
+    let expected;
+    for (const { zone, byFile } of indexed) {
+      if (!byFile.has(file)) continue;
+      const edits = new Set();
+      perZone[zone] = 0;
+      for (const row of byFile.get(file)) {
+        const { start, end } = row.location;
+        const key = JSON.stringify([start.line, start.column, end.line, end.column, row.mutatorName, row.replacement]);
+        assert.ok(!edits.has(key), 'Ambiguous mutation identity');
+        edits.add(key);
+        if (row.status !== 'Killed') continue;
+        perZone[zone]++;
+        killed.add(key);
+        if (row.plans.combined.some(test => row.failed.includes(test))) caught.add(key);
+      }
+      expected ??= edits;
+      assert.deepEqual(edits, expected, 'Different mutations for ' + file + ' in ' + zone);
+    }
+    return { file, mutations: expected.size, killed: killed.size, caught: caught.size, perZone };
+  });
 }

@@ -274,6 +274,27 @@ const DEFINITIONS: Record<FieldTypeKey, FieldTypeDefinition> = {
       return parsed === null ? '' : String(parsed);
     },
   },
+  equipment: {
+    key: 'equipment',
+    kind: 'input',
+    valueShape: 'string',
+    // The portal supplies the requester's client's requestable items as options at render time;
+    // the stored answer is an item reference (`asset:<id>` / `product:<id>`), see `equipmentRef`.
+    control: 'equipment',
+    validationRules: [],
+    operators: PRESENCE,
+    supportsOptions: false,
+    supportsPlaceholder: true,
+    // Nobody can be pre-assigned a piece of equipment by the form author.
+    supportsDefaultValue: false,
+    supportsHelpText: true,
+    group: 'choice',
+    coerce: (value) => toTrimmedString(value).trim(),
+    isEmpty: isBlankString,
+    // An item reference has no words of its own; callers that know the item's name (the portal
+    // detail, the ticket text) are given it as an option label.
+    format: (value, options) => labelForOption(toTrimmedString(value).trim(), options),
+  },
   section: displayType('section'),
   text: displayType('text'),
   callout: displayType('callout'),

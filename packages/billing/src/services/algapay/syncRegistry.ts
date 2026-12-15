@@ -9,6 +9,7 @@ import type {
 } from '@alga-psa/shared/lib/algapay';
 import type { AlgapayCommandOutboxRow } from '@alga-psa/db';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
+import { registerAlgaPayPublishHandlers } from './publishHandlers';
 import type { ResolvedAlgaPayRoute } from './routing';
 import type { AlgaPayCommandCategory } from './syncPolicy';
 import type { AlgaPaySyncStore, AlgaPaySyncTx } from './syncStore';
@@ -270,11 +271,16 @@ export function createAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
 }
 
 const defaultServerRegistry = new AlgaPaySyncHandlerRegistry();
+let defaultServerRegistryInitialized = false;
 
 /**
  * Process-wide AlgaPay sync handler registry used by the background job runner.
- * Empty in S5; later slices (S7–S11) register domain handlers into this registry.
+ * Automatically registers built-in domain handlers (S7 publish handlers and subsequent slices).
  */
 export function getAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
+  if (!defaultServerRegistryInitialized) {
+    defaultServerRegistryInitialized = true;
+    registerAlgaPayPublishHandlers(defaultServerRegistry);
+  }
   return defaultServerRegistry;
 }

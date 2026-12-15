@@ -265,7 +265,7 @@
   {
     "id": "F033",
     "description": "A checkout with requires-acceptance creates an acceptance request for a contact or user holder and sets acceptance_state pending",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D2"
     ]
@@ -281,7 +281,7 @@
   {
     "id": "F035",
     "description": "MSP can resend an acceptance request or mark it accepted on the holder's behalf with a note",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D5"
     ]
@@ -297,7 +297,7 @@
   {
     "id": "F037",
     "description": "Declining keeps the checkout open with acceptance_state declined and publishes CHECKOUT_DECLINED; accepting publishes CHECKOUT_ACCEPTED",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D6",
       "FR-E E2"
@@ -331,7 +331,7 @@
   {
     "id": "F041",
     "description": "Asset email subscriber sends reminder and overdue emails from asset.checkin_due emissions",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4"
     ]
@@ -339,7 +339,7 @@
   {
     "id": "F042",
     "description": "In-app notification to the checking-out MSP user on decline and on overdue",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4"
     ]
@@ -521,7 +521,7 @@
   {
     "id": "F064",
     "description": "Assets and products can be flagged requestable from the MSP UI",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H3"
     ]
@@ -529,7 +529,7 @@
   {
     "id": "F065",
     "description": "Service-request form builder gains an Equipment field type offering the requester's client's requestable assets and products with availability",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H3"
     ]
@@ -537,7 +537,7 @@
   {
     "id": "F066",
     "description": "Service-request answer-mapping destination Check out to requester creates a requested checkout with source request, which the MSP approves to fulfil",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H4"
     ]

@@ -2966,9 +2966,10 @@ export const bulkUpdateTicketStatus = withAuth(async (
     let phase = 'status' as 'resolution' | 'status';
     try {
       await withTransaction(knex, async (trx: Knex.Transaction) => {
+        let closingCommentIds: string[] | undefined;
         if (resolutionContent) {
           phase = 'resolution';
-          await addTicketCommentInTransaction(trx, user as IUserWithRoles, tenant, {
+          const resolution = await addTicketCommentInTransaction(trx, user as IUserWithRoles, tenant, {
             ticketId,
             content: resolutionContent,
             isInternal: resolutionComment?.isInternal === true,
@@ -2979,10 +2980,16 @@ export const bulkUpdateTicketStatus = withAuth(async (
               suppressInternalNotifications: statusOptions.suppressInternalNotifications,
             },
           });
+          // This bulk close wrote that resolution and suppressed its comment email, so the close
+          // email is the message that carries it — named on the event, per ticket.
+          if (resolution?.comment_id) closingCommentIds = [resolution.comment_id];
           phase = 'status';
         }
 
-        await updateTicketInTransaction(trx, user as IUserWithRoles, tenant, ticketId, { status_id: statusId }, statusOptions);
+        await updateTicketInTransaction(trx, user as IUserWithRoles, tenant, ticketId, { status_id: statusId }, {
+          ...statusOptions,
+          ...(closingCommentIds ? { closingCommentIds } : {}),
+        });
       });
       updatedIds.push(ticketId);
     } catch (error: unknown) {

@@ -753,7 +753,8 @@
       "orderNumber": "Ordernr.",
       "billingProfile": "Faktureringsprofil",
       "ownership": "Ägarskap",
-      "heldBy": "Innehas av"
+      "heldBy": "Innehas av",
+      "requestable": "Kan begäras"
     },
     "placeholders": {
       "loadingClients": "Läser in kunder…",
@@ -903,7 +904,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Fjärrsession"
     },
     "remoteDesktop": "Fjärrskrivbord",
     "remoteShell": "Fjärrskal",
@@ -935,7 +938,7 @@
       "save": "Spara",
       "label": "Knapptext",
       "template": "URL-mall",
-      "ninjaExample": "Exempel på NinjaOne-enhetsinstrumentpanel: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Byt ut värden mot din NinjaOne-region: app, eu, ca, oc eller us2 .ninjarmm.com.",
+      "ninjaExample": "Exempel på NinjaOne-enhetsinstrumentpanel: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Byt ut app i värdnamnet mot din NinjaOne-region: app, eu, ca, oc eller us2.",
       "tokens": "Använd {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} och {field.<key>} med anpassade fältnycklar som definieras under Inställningar → Tillgångar → Tillgångstyper.",
       "errors": {
         "load": "Det gick inte att läsa in länkar för fjärråtkomst.",
@@ -2765,6 +2768,23 @@
       "checkinPending": "Återlämning begärd, väntar på en godkännare",
       "checkinRequestedBy": "Återlämning begärd av {{name}}",
       "rejectionReason": "Anledning: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Kräver godkännande",
+      "requiresAcceptanceHint": "Innehavaren ombeds godkänna utlåningsavtalet.",
+      "resend": "Skicka igen",
+      "resendSuccess": "Ny godkännandelänk utfärdad",
+      "resendFailed": "Det gick inte att skicka godkännandebegäran igen.",
+      "markAccepted": "Markera som godkänd",
+      "markAcceptedTitle": "Markera utlåningen som godkänd",
+      "markAcceptedDescription": "Registrera att {{name}} godkände utlåningen utanför appen. Ditt namn och anteckningen sparas tillsammans med beslutet.",
+      "noteLabel": "Anteckning",
+      "notePlaceholder": "Hur godkände innehavaren? Till exempel muntligt på plats.",
+      "noteRequired": "Ange en anteckning om hur innehavaren godkände.",
+      "markAcceptedSubmit": "Markera som godkänd",
+      "markAcceptedSubmitting": "Sparar...",
+      "markAcceptedSuccess": "Utlåningen markerades som godkänd",
+      "markAcceptedFailed": "Det gick inte att markera utlåningen som godkänd."
     }
   },
   "holderEquipment": {

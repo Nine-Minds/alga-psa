@@ -28,7 +28,14 @@
       "minDate": "Elija {{minDate}} o posterior.",
       "maxDate": "Elija {{maxDate}} o anterior.",
       "minSelected": "Elija al menos {{minSelected}}.",
-      "maxSelected": "Elija {{maxSelected}} como máximo."
+      "maxSelected": "Elija {{maxSelected}} como máximo.",
+      "equipment": "Este artículo ya no está disponible para solicitar."
+    },
+    "equipment": {
+      "none": "No hay nada disponible para solicitar.",
+      "available": "Disponible",
+      "unavailable": "No disponible",
+      "availableCount": "{{quantity}} disponibles"
     }
   },
   "myRequests": {

@@ -28,7 +28,14 @@
       "minDate": "Scegli {{minDate}} o una data successiva.",
       "maxDate": "Scegli {{maxDate}} o una data precedente.",
       "minSelected": "Scegline almeno {{minSelected}}.",
-      "maxSelected": "Scegline al massimo {{maxSelected}}."
+      "maxSelected": "Scegline al massimo {{maxSelected}}.",
+      "equipment": "Questo articolo non è più disponibile per la richiesta."
+    },
+    "equipment": {
+      "none": "Non c'è nulla di disponibile da richiedere.",
+      "available": "Disponibile",
+      "unavailable": "Non disponibile",
+      "availableCount": "{{quantity}} disponibili"
     }
   },
   "myRequests": {

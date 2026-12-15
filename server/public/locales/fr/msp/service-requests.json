@@ -105,7 +105,8 @@
         "text": "Consignes",
         "callout": "Encadré",
         "divider": "Séparateur",
-        "rating": "Évaluation"
+        "rating": "Évaluation",
+        "equipment": "Équipement"
       },
       "visibility": {
         "title": "Afficher quand…",
@@ -714,6 +715,9 @@
       },
       "rating": {
         "description": "Une note sur une échelle, en émojis, étoiles ou chiffres"
+      },
+      "equipment": {
+        "description": "Un des actifs ou produits demandables du client"
       }
     },
     "inspector": {
@@ -874,7 +878,8 @@
         "minDate": "Choisissez le {{minDate}} ou après.",
         "maxDate": "Choisissez le {{maxDate}} ou avant.",
         "minSelected": "Choisissez-en au moins {{minSelected}}.",
-        "maxSelected": "Choisissez-en {{maxSelected}} au maximum."
+        "maxSelected": "Choisissez-en {{maxSelected}} au maximum.",
+        "equipment": "Cet article n'est plus disponible à la demande."
       }
     },
     "templates": {

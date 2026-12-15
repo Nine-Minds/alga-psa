@@ -50,6 +50,9 @@ export const FORM_PALETTE_ENTRIES: readonly FormPaletteEntry[] = [
 
   { id: 'file-upload', category: 'files', icon: 'Paperclip', sortOrder: 1 },
 
+  // S41: offered only while `asset-checkout` is on; see FormBuilder.
+  { id: 'equipment', category: 'choices', icon: 'Laptop', sortOrder: 6 },
+
   { id: 'section', category: 'layout', icon: 'Rows3', sortOrder: 1 },
   { id: 'text', category: 'layout', icon: 'TextQuote', sortOrder: 2 },
   { id: 'callout', category: 'layout', icon: 'Info', sortOrder: 3 },

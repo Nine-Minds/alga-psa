@@ -752,7 +752,8 @@
       "orderNumber": "Bestelnr.",
       "billingProfile": "Faktureringsprofiel",
       "ownership": "Eienaarskap",
-      "heldBy": "In besit van"
+      "heldBy": "In besit van",
+      "requestable": "Aanvraagbaar"
     },
     "placeholders": {
       "loadingClients": "Laai kliënte…",
@@ -903,7 +904,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Afgeleë sessie"
     },
     "remoteDesktop": "Afgeleë werkskerm",
     "remoteShell": "Afgeleë opdragreël",
@@ -935,7 +938,7 @@
       "save": "Stoor",
       "label": "Knoppie-etiket",
       "template": "URL-sjabloon",
-      "ninjaExample": "Voorbeeld van ’n NinjaOne-toestelkontrolepaneel: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Gebruik die gasheernaam vir u NinjaOne-streek. Plaas app, eu, ca, oc of us2 voor .ninjarmm.com.",
+      "ninjaExample": "Voorbeeld van ’n NinjaOne-toestelkontrolepaneel: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Vervang app in die gasheernaam met u NinjaOne-streek: app, eu, ca, oc of us2.",
       "tokens": "Gebruik {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} en {field.<key>} met die sleutels vir pasgemaakte velde wat onder Instellings → Bates → Batetipes gedefinieer is.",
       "errors": {
         "load": "Die skakels vir afstandtoegang kon nie gelaai word nie.",
@@ -2654,7 +2657,22 @@
     "holderRow": {
       "heldBy": "In besit van",
       "available": "Beskikbaar",
-      "dueDate": "Terugbesorgingsdatum: {{date}}"
+      "dueDate": "Terugbesorgingsdatum: {{date}}",
+      "editDueDate": "Wysig verwagte terugbesorgingsdatum",
+      "editDueDateShort": "Wysig",
+      "setDueDate": "Stel terugbesorgingsdatum"
+    },
+    "editExpectedCheckin": {
+      "title": "Wysig verwagte terugbesorging",
+      "dateLabel": "Verwagte terugbesorgingsdatum",
+      "heldBy": "In besit van:",
+      "submit": "Stoor",
+      "submitting": "Stoor tans...",
+      "success": "Verwagte terugbesorgingsdatum bygewerk",
+      "errors": {
+        "dateRequired": "Kies ’n verwagte terugbesorgingsdatum.",
+        "failed": "Die verwagte terugbesorgingsdatum kon nie bygewerk word nie."
+      }
     },
     "checkOut": {
       "title": "Reik bate uit",
@@ -2750,6 +2768,23 @@
       "checkinPending": "Terugbesorging aangevra, wag op ’n goedkeurder",
       "checkinRequestedBy": "Terugbesorging aangevra deur {{name}}",
       "rejectionReason": "Rede: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Aanvaarding vereis",
+      "requiresAcceptanceHint": "Die houer word gevra om die uitreikooreenkoms te aanvaar.",
+      "resend": "Stuur weer",
+      "resendSuccess": "Nuwe aanvaardingskakel uitgereik",
+      "resendFailed": "Kon nie die aanvaardingsversoek weer stuur nie.",
+      "markAccepted": "Merk as aanvaar",
+      "markAcceptedTitle": "Merk uitreiking as aanvaar",
+      "markAcceptedDescription": "Teken aan dat {{name}} hierdie uitreiking buite die program aanvaar het. U naam en die nota word saam met die besluit gestoor.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "Hoe het die houer aanvaar? Byvoorbeeld mondeling ter plaatse.",
+      "noteRequired": "Voer ’n nota in wat verduidelik hoe die houer aanvaar het.",
+      "markAcceptedSubmit": "Merk as aanvaar",
+      "markAcceptedSubmitting": "Stoor tans...",
+      "markAcceptedSuccess": "Uitreiking as aanvaar gemerk",
+      "markAcceptedFailed": "Kon nie die uitreiking as aanvaar merk nie."
     }
   },
   "holderEquipment": {

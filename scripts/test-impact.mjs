@@ -41,7 +41,8 @@ export async function planImpact({ tests, durations, changed, prior, fraction, c
   const { models, usage } = client && !fallback ? await scoreWithJev(client, changes, rows) : { models: [] };
   const plans = strategies(rows, fraction, fallback);
   if (prior) {
-    plans.runtimeFloor ??= plans.combined;
+    // Preserve the historical plan name in longitudinal comparisons.
+    plans.runtimeFloor = plans.combined;
     plans.runtime = rows.filter(row => fallback || row.changed || row.loaded).map(row => row.test);
     if (prior.inputs && Object.keys(prior.inputs).length) {
       plans.inputs = rows.filter(row => fallback || row.changed || row.input).map(row => row.test);

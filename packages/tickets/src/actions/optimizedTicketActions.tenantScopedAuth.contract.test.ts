@@ -111,6 +111,21 @@ describe('optimized ticket action tenant-scoped authorization SQL contract', () 
     expect(section).not.toContain("'mt.tenant': tenant");
   });
 
+  it('reads the ticket contact phone numbers on the contact row, not in a statement of their own', () => {
+    const source = fs.readFileSync(path.resolve(__dirname, './optimizedTicketActions.ts'), 'utf8');
+    const start = source.indexOf('// Fetch specific client and contact data if available');
+    const end = source.indexOf('// Track ticket view analytics', start);
+    const section = source.slice(start, end);
+
+    // The hottest page's statement count is pinned (server/src/test/contract/hotPathQueryBudget.json),
+    // so the numbers ride along as a scalar projection on the contact read.
+    expect(section).toContain("contactPhoneNumbersForEntityQuery(trx, tenant, 'contacts.contact_name_id').as('phone_numbers')");
+    expect(section).not.toContain("tenantScopedTable(trx, 'contact_phone_numbers'");
+    // Tenant bound inside the subquery is what keeps it single-shard on Citus.
+    expect(source).toContain("tenantScopedTable(conn, 'contact_phone_numbers as cpn', tenant)");
+    expect(source).toContain("conn.ref(entityIdColumn)");
+  });
+
   it('delegates consolidated comment bundle provenance to the shared read layer', () => {
     const source = fs.readFileSync(path.resolve(__dirname, './optimizedTicketActions.ts'), 'utf8');
     const start = source.indexOf('// Comments, with read-time bundle provenance owned by the shared read');

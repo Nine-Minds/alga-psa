@@ -1217,7 +1217,8 @@
         "assetRoleAccessory": "Accessoire",
         "assetRoleConsumable": "Consommable",
         "assetRoleComponent": "Composant",
-        "assetRoleSerializedHint": "Les sorties depuis les réserves de stock client ne sont prises en charge que pour les produits non sérialisés."
+        "assetRoleSerializedHint": "Les sorties depuis les réserves de stock client ne sont prises en charge que pour les produits non sérialisés.",
+        "requestable": "Demandable via les demandes de service"
       },
       "barcode": {
         "label": "Code-barres (UPC/EAN)"
