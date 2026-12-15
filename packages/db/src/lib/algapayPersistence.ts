@@ -189,6 +189,54 @@ export interface AlgapayPreferencesJson {
   share_pdf?: boolean | null;
 }
 
+export type AlgapayDelegationPendingAction =
+  | 'amend_pending'
+  | 'withdraw_pending'
+  | 'authority_update_pending'
+  | 'reconciliation_required';
+
+/**
+ * Non-secret, payer-PII-free record of an outside-settlement or remote-settlement mismatch
+ * awaiting explicit reconciliation before authority renewal (slice S9, F007).
+ */
+export interface AlgapayOutsideSettlementMismatch {
+  code: string;
+  payment_id?: string | null;
+  method?: string | null;
+  amount_minor: number;
+  local_balance_after_minor: number;
+  effective_amount_minor?: number | null;
+  detected_at: string;
+  reconciled_at?: string | null;
+  reconciled_by?: string | null;
+  resolution_note?: string | null;
+}
+
+/**
+ * Non-secret, payer-PII-free delegation coordination state persisted in
+ * `algapay_invoice_delegations.coordination_state` (slice S9, F007).
+ */
+export interface AlgapayDelegationCoordinationStateJson {
+  pending_action?: AlgapayDelegationPendingAction | null;
+  /** Monotonic local mutation counter blocking renewal until synced/reconciled. */
+  pending_local_change_version?: number | null;
+  /** Short machine error/block reason code (never secrets or payer PII). */
+  blocked_reason?: string | null;
+  /** Last known remote paid amount in integer minor units. */
+  remote_amount_paid_minor?: number | null;
+  /** Last known remote remaining amount in integer minor units. */
+  remote_amount_remaining_minor?: number | null;
+  /** True when explicit reconciliation is required before renewing collection authority. */
+  reconciliation_required?: boolean;
+  /** Mismatches from outside settlements or remote conflicts preserved for review. */
+  outside_settlement_mismatches?: AlgapayOutsideSettlementMismatch[];
+  /** Last local mutation kind applied to this delegated invoice. */
+  last_local_mutation_kind?: string | null;
+  last_local_mutation_at?: string | null;
+  /** Timestamp of the most recent remote state sync/reconciliation. */
+  last_reconciled_at?: string | null;
+}
+
 export interface AlgapayInvoiceDelegationRow {
   tenant: string;
   connection_id: string;
@@ -204,6 +252,12 @@ export interface AlgapayInvoiceDelegationRow {
   hosted_url: string | null;
   authority_expires_at: Date | null;
   writer_generation: number;
+  /** Last balance (minor units) confirmed at AlgaPay. */
+  effective_amount_minor: string | number | null;
+  /** Local balance due (minor units) awaiting remote sync/reconciliation; null when aligned. */
+  pending_amount_minor: string | number | null;
+  /** Non-secret, payer-PII-free coordination bookkeeping. */
+  coordination_state: AlgapayDelegationCoordinationStateJson | null;
   created_at: Date;
   updated_at: Date;
 }

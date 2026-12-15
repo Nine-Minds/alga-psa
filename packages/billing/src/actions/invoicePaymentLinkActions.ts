@@ -27,6 +27,9 @@ export type InvoicePaymentLinkRefusalReason =
   | 'offline-payment-method'
   | 'online-payments-off'
   | 'algapay-provisioning-pending'
+  | 'algapay-authority-expired'
+  | 'algapay-withdrawal-pending'
+  | 'algapay-reconciliation-required'
   | 'no-public-origin'
   | 'link-unavailable';
 
@@ -44,6 +47,9 @@ const REFUSAL_MESSAGES: Record<InvoicePaymentLinkRefusalReason, string> = {
   'offline-payment-method': 'This invoice is billed by a method that is not paid online, so it has no payment link.',
   'online-payments-off': 'Online payments are not enabled for this account, so there is no payment link.',
   'algapay-provisioning-pending': 'The AlgaPay payment link is still being prepared. Please retry in a moment.',
+  'algapay-authority-expired': 'AlgaPay collection authority for this invoice has expired. Reconcile and renew collection authority before sharing a payment link.',
+  'algapay-withdrawal-pending': 'AlgaPay collection withdrawal is pending for this invoice, so no active payment link is available.',
+  'algapay-reconciliation-required': 'This AlgaPay invoice requires balance reconciliation before a payment link can be shared.',
   'link-unavailable': 'The payment link could not be created right now. Please try again.',
   'no-public-origin': 'No public web address is configured for the client portal, so a payment link cannot be built.',
 };
@@ -117,6 +123,11 @@ export const getInvoicePaymentLinkAction = withAuth(async (
       }
       if (lookup.status === 'pending') {
         return refuse('algapay-provisioning-pending');
+      }
+      if (lookup.status === 'unavailable') {
+        if (lookup.reason === 'authority_expired') return refuse('algapay-authority-expired');
+        if (lookup.reason === 'withdraw_pending') return refuse('algapay-withdrawal-pending');
+        if (lookup.reason === 'reconciliation_required') return refuse('algapay-reconciliation-required');
       }
       return refuse('link-unavailable');
     }
@@ -197,6 +208,11 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
     const initial = await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoice_id, knex);
     if (initial.status === 'ready') {
       return { url: initial.url };
+    }
+    if (initial.status === 'unavailable') {
+      if (initial.reason === 'authority_expired') return refuse('algapay-authority-expired');
+      if (initial.reason === 'withdraw_pending') return refuse('algapay-withdrawal-pending');
+      if (initial.reason === 'reconciliation_required') return refuse('algapay-reconciliation-required');
     }
     if (initial.status !== 'pending') {
       return refuse('link-unavailable');

@@ -46,7 +46,10 @@ export interface PayLinkDeps {
   buildPortalUrl: (tenantId: string, invoiceId: string) => Promise<string | null>;
   /** Optional overrides for AlgaPay flag & hosted URL lookup (defaults to live flag + DB lookup). */
   isAlgaPayEnabled?: (tenantId: string) => Promise<boolean>;
-  getAlgaPayHostedUrl?: (tenantId: string, invoiceId: string) => Promise<string | 'pending' | null>;
+  getAlgaPayHostedUrl?: (
+    tenantId: string,
+    invoiceId: string,
+  ) => Promise<string | 'pending' | 'expired' | null>;
 }
 
 /**
@@ -92,6 +95,7 @@ const defaultDeps: PayLinkDeps = {
     const lookup = await lookupAlgaPayInvoiceHostedLink(tenantId, invoiceId);
     if (lookup.status === 'ready') return lookup.url;
     if (lookup.status === 'pending') return 'pending';
+    if (lookup.status === 'unavailable' && lookup.reason === 'authority_expired') return 'expired';
     return null;
   },
 };
@@ -125,6 +129,9 @@ export async function resolvePayLink(
       }
       const resolveAlgaPayUrl = deps.getAlgaPayHostedUrl ?? defaultDeps.getAlgaPayHostedUrl!;
       const hostedUrl = await resolveAlgaPayUrl(tenantId, invoiceId);
+      if (hostedUrl === 'expired') {
+        return fallback('expired');
+      }
       if (!hostedUrl || hostedUrl === 'pending') {
         return fallback('unavailable');
       }

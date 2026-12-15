@@ -25,6 +25,7 @@ import {
   buildAlgaPayCustomerIdempotencyKey,
   isValidAlgaPayHostedUrl,
 } from './publishPolicy';
+import { buildDelegationPatchFromRemoteRequest } from './delegationMutationGuard';
 import { sanitizeSyncErrorCode } from './syncPolicy';
 import type {
   AlgaPayCommandHandler,
@@ -280,15 +281,20 @@ export function createAlgaPayPaymentRequestPublishHandler(
         });
       }
 
+      const currentDelegation =
+        ctx.command.delegation_id && typeof ctx.store?.findDelegationById === 'function'
+          ? await ctx.store.findDelegationById(ctx.tenant, ctx.command.delegation_id)
+          : (ctx.route.delegation ?? null);
+
       return {
-        delegationPatch: {
-          remote_request_id: created.request_id,
-          hosted_url: created.hosted_url,
-          revision: created.revision,
-          state: created.state,
-          authority_expires_at: new Date(created.collection.authority_until),
-          writer_generation: ctx.route.writerGeneration,
-        },
+        delegationPatch: buildDelegationPatchFromRemoteRequest(
+          currentDelegation,
+          created,
+          ctx.clock().toISOString(),
+          {
+            writerGeneration: ctx.route.writerGeneration,
+          },
+        ),
       };
     },
     onConflict: async (ctx, error, currentState) => {
@@ -302,16 +308,20 @@ export function createAlgaPayPaymentRequestPublishHandler(
         isValidAlgaPayHostedUrl(parsedCanonical.data.hosted_url)
       ) {
         const canonical = parsedCanonical.data;
+        const currentDelegation =
+          ctx.command.delegation_id && typeof ctx.store?.findDelegationById === 'function'
+            ? await ctx.store.findDelegationById(ctx.tenant, ctx.command.delegation_id)
+            : (ctx.route.delegation ?? null);
         return {
           outcome: 'succeeded',
-          delegationPatch: {
-            remote_request_id: canonical.request_id,
-            hosted_url: canonical.hosted_url,
-            revision: canonical.revision,
-            state: canonical.state,
-            authority_expires_at: new Date(canonical.collection.authority_until),
-            writer_generation: ctx.route.writerGeneration,
-          },
+          delegationPatch: buildDelegationPatchFromRemoteRequest(
+            currentDelegation,
+            canonical,
+            ctx.clock().toISOString(),
+            {
+              writerGeneration: ctx.route.writerGeneration,
+            },
+          ),
         };
       }
 

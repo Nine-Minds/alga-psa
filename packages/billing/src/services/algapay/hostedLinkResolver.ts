@@ -1,16 +1,26 @@
 import type { Knex } from 'knex';
-import { algapayTables, getConnection } from '@alga-psa/db';
+import {
+  algapayTables,
+  getConnection,
+  type AlgapayDelegationCoordinationStateJson,
+} from '@alga-psa/db';
 import { featureFlags } from '@alga-psa/core/server';
 import { ALGAPAY_FEATURE_FLAG } from './connectionConfig';
 import { isValidAlgaPayHostedUrl } from './publishPolicy';
 
 /**
- * Shared read-seam helper for AlgaPay hosted checkout links (plan pl-9b55ce36, slice S7).
+ * Shared read-seam helper for AlgaPay hosted checkout links (plan pl-9b55ce36, slices S7 + S9).
  *
  * Returns the persisted `hosted_url` from `algapay_invoice_delegations` completely independent
- * of any public PSA origin, or signals a pending state when provisioning lags so callers never
- * substitute a direct Stripe Checkout session.
+ * of any public PSA origin, or signals a pending / unavailable state (expired authority,
+ * pending withdrawal, or reconciliation required) so callers never return a misleading active
+ * link or substitute a direct Stripe Checkout session.
  */
+
+export type AlgaPayHostedLinkUnavailableReason =
+  | 'authority_expired'
+  | 'withdraw_pending'
+  | 'reconciliation_required';
 
 export type AlgaPayHostedLinkLookup =
   | {
@@ -27,6 +37,13 @@ export type AlgaPayHostedLinkLookup =
       connectionId: string;
     }
   | {
+      status: 'unavailable';
+      reason: AlgaPayHostedLinkUnavailableReason;
+      delegationId: string;
+      connectionId: string;
+      authorityExpiresAt: Date | null;
+    }
+  | {
       status: 'not_found';
     };
 
@@ -41,15 +58,15 @@ export async function isAlgaPayFlagEnabled(context: {
 }
 
 /**
- * Terminal or non-payable delegation states that must never return a `ready` or `pending`
- * hosted checkout link.
+ * Terminal delegation states that have no payable hosted checkout link.
  */
-const NON_PAYABLE_DELEGATION_STATES = new Set(['paid', 'withdrawn', 'expired']);
+const TERMINAL_DELEGATION_STATES = new Set(['paid', 'withdrawn']);
 
 export async function lookupAlgaPayInvoiceHostedLink(
   tenantId: string,
   invoiceId: string,
   knex?: unknown,
+  options: { now?: Date } = {},
 ): Promise<AlgaPayHostedLinkLookup> {
   const conn = (typeof knex === 'function' ? knex : await getConnection()) as
     | Knex
@@ -64,6 +81,7 @@ export async function lookupAlgaPayInvoiceHostedLink(
       remote_request_id?: string | null;
       hosted_url?: string | null;
       authority_expires_at?: Date | string | null;
+      coordination_state?: AlgapayDelegationCoordinationStateJson | null;
     }>(
       'delegation_id',
       'connection_id',
@@ -71,6 +89,7 @@ export async function lookupAlgaPayInvoiceHostedLink(
       'remote_request_id',
       'hosted_url',
       'authority_expires_at',
+      'coordination_state',
     );
 
   if (!row) {
@@ -78,24 +97,65 @@ export async function lookupAlgaPayInvoiceHostedLink(
   }
 
   const normalizedState = typeof row.state === 'string' ? row.state.trim().toLowerCase() : '';
-  if (NON_PAYABLE_DELEGATION_STATES.has(normalizedState)) {
+  if (TERMINAL_DELEGATION_STATES.has(normalizedState)) {
     return { status: 'not_found' };
   }
 
-  if (isValidAlgaPayHostedUrl(row.hosted_url)) {
-    const authorityExpiresAt = row.authority_expires_at
-      ? new Date(row.authority_expires_at)
+  const now = options.now ?? new Date();
+  const authorityExpiresAt = row.authority_expires_at
+    ? new Date(row.authority_expires_at)
+    : null;
+  const validExpiry =
+    authorityExpiresAt && Number.isFinite(authorityExpiresAt.getTime())
+      ? authorityExpiresAt
       : null;
+
+  const coord =
+    row.coordination_state && typeof row.coordination_state === 'object'
+      ? row.coordination_state
+      : null;
+
+  if (coord?.pending_action === 'withdraw_pending') {
+    return {
+      status: 'unavailable',
+      reason: 'withdraw_pending',
+      delegationId: row.delegation_id,
+      connectionId: row.connection_id,
+      authorityExpiresAt: validExpiry,
+    };
+  }
+
+  if (
+    coord?.reconciliation_required === true ||
+    coord?.pending_action === 'reconciliation_required'
+  ) {
+    return {
+      status: 'unavailable',
+      reason: 'reconciliation_required',
+      delegationId: row.delegation_id,
+      connectionId: row.connection_id,
+      authorityExpiresAt: validExpiry,
+    };
+  }
+
+  if (normalizedState === 'expired' || (validExpiry && validExpiry.getTime() <= now.getTime())) {
+    return {
+      status: 'unavailable',
+      reason: 'authority_expired',
+      delegationId: row.delegation_id,
+      connectionId: row.connection_id,
+      authorityExpiresAt: validExpiry,
+    };
+  }
+
+  if (isValidAlgaPayHostedUrl(row.hosted_url)) {
     return {
       status: 'ready',
       url: row.hosted_url,
       delegationId: row.delegation_id,
       connectionId: row.connection_id,
       remoteRequestId: row.remote_request_id ?? null,
-      authorityExpiresAt:
-        authorityExpiresAt && Number.isFinite(authorityExpiresAt.getTime())
-          ? authorityExpiresAt
-          : null,
+      authorityExpiresAt: validExpiry,
     };
   }
 

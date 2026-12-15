@@ -9,6 +9,10 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { assertInvoiceNotExported } from '../services/accountingSync/invoiceExportGuards';
 import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from '../services/algapay/delegationMutationGuard';
+import {
   resolveEffectiveTaxSourceForClientInternal,
   type ClientTaxSourceInfo,
 } from '../lib/billing/resolveEffectiveTaxSource';
@@ -198,6 +202,15 @@ export async function changeInvoiceTaxSourceInternal(
       await assertInvoiceNotExported(trx, tenant, invoiceId, 'change_tax_source');
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+    const algapayGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx,
+      tenant,
+      invoiceId,
+      mutationKind: 'tax_source_change',
+    });
+    if (isAlgaPayDelegationGuardBlocked(algapayGuard)) {
+      return { success: false, error: algapayGuard.message };
     }
     await db.table('invoices')
       .where({ invoice_id: invoiceId })
