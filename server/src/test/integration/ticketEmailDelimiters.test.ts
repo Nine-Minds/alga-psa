@@ -38,6 +38,7 @@ interface UserRecord {
   first_name: string;
   last_name: string;
   email?: string | null;
+  timezone?: string | null;
 }
 
 interface ProjectRecord {
@@ -493,6 +494,14 @@ function userTableBuilder() {
   return builder;
 }
 
+// resolveEffectiveTimeZone reads the profile zone and the tenant default in one
+// `users as u LEFT JOIN tenant_settings as ts` statement; tenant_settings is empty here.
+function userTimeZoneJoinBuilder() {
+  return createQuery(() =>
+    currentUser ? { user_timezone: currentUser.timezone ?? null, tenant_timezone: null } : null,
+  );
+}
+
 function resourceTableBuilder() {
   const builder = createQuery(() => currentResources);
   builder.select = () => builder;
@@ -908,6 +917,8 @@ function createMockKnex() {
         return projectTableBuilder();
       case 'users':
         return userTableBuilder();
+      case 'users as u':
+        return userTimeZoneJoinBuilder();
       case 'tenant_settings':
         return createQuery(() => null);
       case 'ticket_resources as tr':

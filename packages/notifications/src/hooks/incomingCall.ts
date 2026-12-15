@@ -1,43 +1,31 @@
-import type { IncomingCallEntry } from '@alga-psa/telephony/types';
-
-export type { IncomingCallEntry };
-
-/** A ring older than this on reconnect is stale: the phone stopped ringing long ago. */
-export const INCOMING_CALL_MAX_AGE_MS = 60_000;
-
 /**
- * Folds one `incomingCall` map entry into the card state: a fresh ring shows
- * (replacing whatever was up), `connected`/`ended` clear only the same call.
+ * The incoming-call card's state machine lives in the telephony package, next
+ * to the card that renders it and the payload types both sides share. This hook
+ * module stays the notification layer's entry point to it.
  */
-export function reduceIncomingCall(
-  current: IncomingCallEntry | null,
-  entry: unknown,
-  now: number = Date.now(),
-): IncomingCallEntry | null {
-  if (!isIncomingCallEntry(entry)) {
-    return current;
-  }
-  if (entry.event === 'ringing') {
-    const receivedAt = Date.parse(entry.receivedAt);
-    if (Number.isFinite(receivedAt) && now - receivedAt > INCOMING_CALL_MAX_AGE_MS) {
-      return current;
-    }
-    return entry;
-  }
-  if (current && current.call.callId === entry.call.callId) {
-    return null;
-  }
-  return current;
-}
-
-function isIncomingCallEntry(value: unknown): value is IncomingCallEntry {
-  if (!value || typeof value !== 'object') return false;
-  const entry = value as Partial<IncomingCallEntry>;
-  return (
-    (entry.event === 'ringing' || entry.event === 'connected' || entry.event === 'ended') &&
-    !!entry.call &&
-    typeof entry.call === 'object' &&
-    typeof entry.call.callId === 'string' &&
-    typeof entry.receivedAt === 'string'
-  );
-}
+export {
+  capIncomingCalls,
+  foreignIncomingCallStorageKeys,
+  incomingCallElapsedMs,
+  incomingCallKey,
+  incomingCallStorageKey,
+  incomingCallTimedOut,
+  INCOMING_CALL_MAX_AGE_MS,
+  INCOMING_CALL_STORAGE_PREFIX,
+  MAX_CALL_DURATION_MS,
+  MAX_INCOMING_CALL_CARDS,
+  mergeIncomingCalls,
+  parseStoredIncomingCalls,
+  patchIncomingCall,
+  pruneIncomingCalls,
+  reduceIncomingCalls,
+  serializeIncomingCalls,
+  STORED_CALL_MAX_AGE_MS,
+  touchIncomingCall,
+  WRAP_UP_IDLE_MS,
+} from '@alga-psa/telephony/lib/incomingCallCard';
+export type {
+  IncomingCallCardEntry,
+  IncomingCallCardState,
+  IncomingCallEntry,
+} from '@alga-psa/telephony/lib/incomingCallCard';

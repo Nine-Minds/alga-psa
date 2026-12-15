@@ -1217,7 +1217,8 @@
         "assetRoleAccessory": "Accessorio",
         "assetRoleConsumable": "Consumabile",
         "assetRoleComponent": "Componente",
-        "assetRoleSerializedHint": "I prelievi dalle scorte di riserva del cliente sono supportati solo per prodotti non serializzati."
+        "assetRoleSerializedHint": "I prelievi dalle scorte di riserva del cliente sono supportati solo per prodotti non serializzati.",
+        "requestable": "Richiedibile tramite richieste di servizio"
       },
       "barcode": {
         "label": "Codice a barre (UPC/EAN)"

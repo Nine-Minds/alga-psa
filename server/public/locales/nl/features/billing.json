@@ -184,7 +184,8 @@
     "backToBilling": "Terug naar facturering",
     "retryFailed": "We konden de betaling nog steeds niet starten. Probeer het over een moment opnieuw.",
     "loading": "Laden...",
-    "offlinePaymentMethod": "Deze factuur wordt betaald per cheque of bankoverschrijving, dus online betalen is niet mogelijk. Volg de betalingsinstructies op de factuur."
+    "offlinePaymentMethod": "Deze factuur wordt betaald per cheque of bankoverschrijving, dus online betalen is niet mogelijk. Volg de betalingsinstructies op de factuur.",
+    "provisioningPending": "Uw betaallink wordt nog voorbereid. Probeer het over een moment opnieuw."
   },
   "quotes": {
     "pendingQuotes": "Openstaande offertes",

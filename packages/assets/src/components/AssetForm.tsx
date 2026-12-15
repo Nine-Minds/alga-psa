@@ -1881,6 +1881,17 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                     className="mt-1"
                   />
                 </div>
+                {assetCheckoutFlag && !isMspOwned ? (
+                  <div className="flex items-end pb-1">
+                    {/* S41 / F064: formData.requestable is only ever set here, so with the flag off it is never sent. */}
+                    <Checkbox
+                      id="asset-requestable"
+                      label={t('assetForm.fields.requestable', { defaultValue: 'Requestable' })}
+                      checked={formData.requestable ?? asset?.requestable ?? false}
+                      onChange={(event) => setFormData((prev) => ({ ...prev, requestable: event.target.checked }))}
+                    />
+                  </div>
+                ) : null}
                 <div>
                   <label htmlFor="purchase_date" className="block text-sm font-medium text-[rgb(var(--color-text-700))] mb-1">
                     {t('assetForm.fields.purchaseDate', { defaultValue: 'Purchase Date' })}

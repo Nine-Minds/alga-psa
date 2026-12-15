@@ -105,7 +105,9 @@
         "text": "Instruksies",
         "callout": "Uitgeligte nota",
         "divider": "Skeidslyn",
-        "rating": "Gradering"
+        "lookup": "Opsoek",
+        "rating": "Gradering",
+        "equipment": "Toerusting"
       },
       "visibility": {
         "title": "Wys wanneer…",
@@ -417,7 +419,11 @@
           "failed": "Misluk",
           "no_op": "Geen wysigings"
         }
-      }
+      },
+      "answersTitle": "Ingediende antwoorde",
+      "noResponse": "Geen antwoord",
+      "unnamedAttachment": "Aanhangsel",
+      "lookupUnavailable": "(nie meer beskikbaar nie)"
     },
     "answerMapping": {
       "title": "Antwoordkartering",
@@ -595,7 +601,8 @@
         "choices": "Keuses",
         "datesAndNumbers": "Datums en getalle",
         "files": "Lêers",
-        "layout": "Uitleg"
+        "layout": "Uitleg",
+        "data": "Data"
       }
     },
     "saveStatus": {
@@ -636,7 +643,8 @@
       "validationChip": "Die antwoord word gekontroleer",
       "datePlaceholder": "Kies ’n datum",
       "emptyHint": "Hier is nog niks nie. Gebruik die oortjie “Voeg by” aan die linkerkant om u eerste vraag by te voeg.",
-      "showTemplates": "Wys sjablone"
+      "showTemplates": "Wys sjablone",
+      "unsupportedField": "Hierdie vraag is nie beskikbaar nie."
     },
     "outline": {
       "empty": "Daar is nog niks op die vorm nie.",
@@ -712,8 +720,14 @@
       "divider": {
         "description": "’n Lyn tussen elemente"
       },
+      "lookup": {
+        "description": "’n Persoon gekies uit ’n lys rekords"
+      },
       "rating": {
         "description": "’n Telling op ’n skaal met emoji’s, sterre of getalle"
+      },
+      "equipment": {
+        "description": "Een van die kliënt se aanvraagbare bates of produkte"
       }
     },
     "inspector": {
@@ -818,6 +832,21 @@
       "renameBreaksTemplates": "Die onderwerp of beskrywing van die ondersteuningskaartjie verwys steeds na “{{key}}”. Werk die verwysing op die versoekbladsy by.",
       "renameKeyEmpty": "’n Antwoordsleutel kan nie leeg wees nie. Die vorige sleutel is steeds in gebruik.",
       "renameKeyTaken": "’n Ander vraag gebruik reeds die antwoordsleutel “{{key}}”. Die vorige sleutel is steeds in gebruik.",
+      "lookup": {
+        "title": "Opsoek",
+        "help": "Die keuses is die persone op rekord, vir elke versoeker bepaal wanneer die vorm oopmaak.",
+        "entity": "Soek op",
+        "entities": {
+          "contact": "Kontakpersoon",
+          "user": "MSP-gebruiker"
+        },
+        "scope": "Opsies kom van",
+        "scopes": {
+          "requester-client": "Die versoeker se kliënt",
+          "tenant": "Hele werkruimte"
+        }
+      },
+      "unsupportedType": "Nie-ondersteunde veldtipe \"{{type}}\". Verwyder hierdie veld en voeg dit weer by voordat u publiseer.",
       "rating": {
         "title": "Gradering",
         "description": "Die skaal waarop gebruikers hierdie vraag beantwoord. Dieselfde simbole en bewoording verskyn ook in die uitnodiging per e-pos.",
@@ -874,7 +903,8 @@
         "minDate": "Kies {{minDate}} of later.",
         "maxDate": "Kies {{maxDate}} of vroeër.",
         "minSelected": "Kies minstens {{minSelected}}.",
-        "maxSelected": "Kies hoogstens {{maxSelected}}."
+        "maxSelected": "Kies hoogstens {{maxSelected}}.",
+        "equipment": "Hierdie item is nie meer beskikbaar om aan te vra nie."
       }
     },
     "templates": {

@@ -537,6 +537,7 @@
         "warrantyEnd": "la data di fine garanzia dell’asset",
         "licenseExpiration": "la data di scadenza della licenza (o la sua data di promemoria)",
         "maintenanceDue": "la data di scadenza della manutenzione dell’asset",
+        "checkinDue": "la data di restituzione prevista dell’asset",
         "ticketDueDate": "la scadenza del ticket",
         "ticketStatusAge": "il giorno in cui il ticket raggiunge il numero di giorni nello stato"
       }
@@ -802,6 +803,7 @@
       "dateSourceWarranty": "Fine garanzia dell’asset",
       "dateSourceLicenseExpiration": "Scadenza della licenza",
       "dateSourceMaintenanceDue": "Manutenzione dell’asset in scadenza",
+      "dateSourceCheckinDue": "Restituzione dell’asset in scadenza",
       "dateOffset": "Giorni",
       "dateDirection": "Tempistica",
       "before": "Prima",

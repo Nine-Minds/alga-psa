@@ -258,20 +258,18 @@ export function ServiceSelectionDialog({
 
         <div className="flex flex-col space-y-4 h-full">
           {/* Search and filters */}
-          <div className="flex flex-col md:flex-row gap-4 shrink-0">
-            <div className="relative flex-1">
-              <SearchInput
-                id="service-search-input"
-                placeholder={t('serviceSelection.searchPlaceholder', {
-                  defaultValue: 'Search services/products...',
-                })}
-                className="w-full h-9 text-sm"
-                value={searchQuery}
-                onChange={handleSearchChange}
-                onClear={() => setSearchQuery('')}
-              />
-            </div>
-            
+          <div className="flex flex-col gap-3 shrink-0">
+            <SearchInput
+              id="service-search-input"
+              placeholder={t('serviceSelection.searchPlaceholder', {
+                defaultValue: 'Search services/products...',
+              })}
+              className="w-full"
+              value={searchQuery}
+              onChange={handleSearchChange}
+              onClear={() => setSearchQuery('')}
+            />
+
             <div className="flex flex-wrap gap-2">
               {serviceTypes.map((type, index) => (
                 <Button

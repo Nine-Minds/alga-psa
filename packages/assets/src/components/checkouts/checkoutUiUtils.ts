@@ -29,12 +29,49 @@ export function assetCheckoutsCacheKey(assetId: string): readonly ['asset', stri
 }
 
 /**
- * Formats an `expected_checkin_at` ISO string as a local calendar date without
- * UTC-midnight off-by-one-day drift.
+ * True when an `expected_checkin_at` is a calendar date (stored as exactly UTC midnight) rather than a timed
+ * deadline. Mirrors `isDateOnlyExpectedCheckin` in `shared/models/checkoutOverdue.ts`, which decides `is_overdue`.
+ */
+export function isDateOnlyExpectedCheckin(iso: string | null | undefined): boolean {
+  if (!iso) return false;
+  const date = new Date(iso);
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.getUTCHours() === 0 &&
+    date.getUTCMinutes() === 0 &&
+    date.getUTCSeconds() === 0 &&
+    date.getUTCMilliseconds() === 0
+  );
+}
+
+/**
+ * The expected check-in as the picker shows it: the stored calendar date for a date-only value (no UTC-midnight
+ * off-by-one-day drift), the viewer's local date of a timed deadline.
+ */
+export function expectedCheckinToLocalDate(iso: string | null | undefined): Date | undefined {
+  if (!iso) return undefined;
+  if (isDateOnlyExpectedCheckin(iso)) return calendarDateToLocalDate(iso);
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/**
+ * Formats an `expected_checkin_at` for display. A date-only value is its calendar date (due through that whole day);
+ * a timed deadline also shows its local time, the moment it becomes overdue.
  */
 export function formatExpectedCheckinDate(iso: string | null | undefined): string | null {
-  const local = calendarDateToLocalDate(iso);
-  return local ? local.toLocaleDateString() : null;
+  if (!iso) return null;
+  if (isDateOnlyExpectedCheckin(iso)) {
+    const local = calendarDateToLocalDate(iso);
+    return local ? local.toLocaleDateString() : null;
+  }
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    const local = calendarDateToLocalDate(iso);
+    return local ? local.toLocaleDateString() : null;
+  }
+  return `${date.toLocaleDateString()} ${date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
 }
 
 /** Formats an instant timestamp (e.g. `checked_out_at`, `checked_in_at`) for display. */

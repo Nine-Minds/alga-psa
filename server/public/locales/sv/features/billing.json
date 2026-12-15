@@ -184,7 +184,8 @@
     "backToBilling": "Tillbaka till fakturering",
     "retryFailed": "Det gick fortfarande inte att starta betalningen. Försök igen om en stund.",
     "loading": "Läser in…",
-    "offlinePaymentMethod": "Den här fakturan betalas med check eller banköverföring, så betalning online är inte tillgänglig. Följ betalningsanvisningarna på fakturan."
+    "offlinePaymentMethod": "Den här fakturan betalas med check eller banköverföring, så betalning online är inte tillgänglig. Följ betalningsanvisningarna på fakturan.",
+    "provisioningPending": "Din betalningslänk förbereds fortfarande. Försök igen om en stund."
   },
   "quotes": {
     "pendingQuotes": "Väntande offerter",

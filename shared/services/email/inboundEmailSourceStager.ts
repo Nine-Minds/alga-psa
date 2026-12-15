@@ -18,7 +18,7 @@ import { simpleParser } from 'mailparser';
 import { INBOUND_MIME_PARSE_OPTIONS } from './inboundMimeParseOptions';
 import type { EmailMessageDetails } from '../../interfaces/inbound-email.interfaces';
 import { buildInboundSourceObjectKey, normalizeInboundMessageIdentity } from './inboundEmailIdentity';
-import { extractMessageIds, repairUtf8Mojibake } from './inboundEmailMimeHelpers';
+import { deriveReplyIdentity, repairUtf8Mojibake } from './inboundEmailMimeHelpers';
 import type { InboundProviderType } from '../../interfaces/inbound-email.interfaces';
 import { resolveInboundHeaders } from '../../lib/email/inboundHeaderBag';
 
@@ -136,9 +136,9 @@ export async function parseStagedMimeIntoEmailDetails(params: {
 
   const to = parsed?.to?.value || [];
   const cc = parsed?.cc?.value || [];
-  const references = extractMessageIds(parsed?.references);
-  const inReplyTo = extractMessageIds(parsed?.inReplyTo)[0];
-  const threadId = references[0] || inReplyTo;
+  const replyIdentity = deriveReplyIdentity({
+    headers: { references: parsed?.references, 'in-reply-to': parsed?.inReplyTo },
+  });
 
   // Shared with V1 (unifiedInboundEmailQueueJobProcessor.ts) via
   // resolveInboundHeaders: lower-cased header bag with x-resolved-*/x-list-*
@@ -202,9 +202,7 @@ export async function parseStagedMimeIntoEmailDetails(params: {
           };
         })
       : [],
-    threadId: threadId || undefined,
-    references: references.length ? references : undefined,
-    inReplyTo: inReplyTo || undefined,
+    ...replyIdentity,
     rawMimeBase64: params.rawMime.toString('base64'),
     headers: resolved.headers,
   };

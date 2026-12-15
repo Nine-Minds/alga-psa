@@ -69,6 +69,7 @@ const ENTITY_PAYLOAD_SPECS: Record<EntityWebhookEntity, EntityPayloadSpec> = {
       'previousCheckoutId',
     ],
   },
+  // checkout.* (CHECKOUT_* events, plus ASSET_CHECKIN_DUE overdue phase for checkout.overdue). Carried fields are a subset of WEBHOOK_CHECKOUT_PAYLOAD_FIELDS.
   checkout: {
     idKey: 'checkout_id',
     idSource: () => 'checkoutId',
@@ -94,6 +95,11 @@ const ENTITY_PAYLOAD_SPECS: Record<EntityWebhookEntity, EntityPayloadSpec> = {
       'rejectionNote',
       'checkinRequestedByUserId',
       'checkinRequestedAt',
+      // CHECKOUT_ACCEPTED / CHECKOUT_DECLINED. Signer email, agreement hash and the holder's free-text comment are not carried.
+      'method',
+      'signerName',
+      'acceptedAt',
+      'declinedAt',
     ],
   },
 };
@@ -136,6 +142,12 @@ export function buildEntityWebhookPayload(
     return null;
   }
 
+  // Neither the reminder nor the due-date emission is an overdue signal (a checkout is due for its whole due date):
+  // only the overdue phase, emitted once the checkout is actually overdue and still open, feeds checkout.overdue.
+  if (entity === 'checkout' && internalEvent === 'ASSET_CHECKIN_DUE' && payload.phase !== 'overdue') {
+    return null;
+  }
+
   const spec = ENTITY_PAYLOAD_SPECS[entity];
   const entityId = nonEmptyString(payload[spec.idSource(internalEvent)]);
   if (!entityId) return null;
@@ -151,6 +163,10 @@ export function buildEntityWebhookPayload(
   for (const field of spec.carriedFields ?? []) {
     if (payload[field] !== undefined) data[toSnakeFieldPath(field)] = payload[field];
   }
+
+  // The decision events carry no acceptanceState of their own; the decision is the state.
+  if (entity === 'checkout' && internalEvent === 'CHECKOUT_ACCEPTED') data.acceptance_state = 'accepted';
+  if (entity === 'checkout' && internalEvent === 'CHECKOUT_DECLINED') data.acceptance_state = 'declined';
 
   if (entity === 'asset' && internalEvent === 'ASSET_DELETED') {
     const deletedAt = nonEmptyString(payload.deletedAt) ?? nonEmptyString(payload.timestamp);

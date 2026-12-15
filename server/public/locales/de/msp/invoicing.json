@@ -954,8 +954,10 @@
         "offline-payment-method": "Diese Rechnung wird nicht über eine Online-Zahlungsart abgerechnet und hat daher keinen Zahlungslink.",
         "online-payments-off": "Online-Zahlungen sind für dieses Konto nicht aktiviert, daher gibt es keinen Zahlungslink.",
         "no-public-origin": "Für das Kundenportal ist keine öffentliche Webadresse konfiguriert, daher kann kein Zahlungslink erstellt werden.",
-        "link-unavailable": "Der Zahlungslink konnte gerade nicht erstellt werden. Bitte versuchen Sie es erneut."
-      }
+        "link-unavailable": "Der Zahlungslink konnte gerade nicht erstellt werden. Bitte versuchen Sie es erneut.",
+        "algapay-provisioning-pending": "Der AlgaPay-Zahlungslink wird noch vorbereitet. Bitte versuchen Sie es gleich erneut."
+      },
+      "retry": "Erneut versuchen"
     }
   },
   "templateEditor": {

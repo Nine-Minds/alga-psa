@@ -954,8 +954,10 @@
         "offline-payment-method": "Esta fatura é cobrada por um método que não é pago online e, por isso, não tem link de pagamento.",
         "online-payments-off": "Os pagamentos online não estão ativados para esta conta, por isso não há link de pagamento.",
         "no-public-origin": "Não há um endereço web público configurado para o portal do cliente, por isso não é possível criar um link de pagamento.",
-        "link-unavailable": "Não foi possível criar o link de pagamento agora. Tente novamente."
-      }
+        "link-unavailable": "Não foi possível criar o link de pagamento agora. Tente novamente.",
+        "algapay-provisioning-pending": "O link de pagamento do AlgaPay ainda está sendo preparado. Tente novamente em instantes."
+      },
+      "retry": "Tentar novamente"
     }
   },
   "templateEditor": {

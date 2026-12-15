@@ -74,8 +74,11 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import logger from '@alga-psa/core/logger';
+import { featureFlags } from '@alga-psa/core/server';
 import type { PreferredPaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { ALGAPAY_FEATURE_FLAG, isAlgaPayConfigured } from '../services/algapay/connectionConfig';
+import { recordAlgaPayFinalizationIntentInTx } from '../services/algapay/invoicePublishService';
 import { applyDraftBillingProfileChange } from '../lib/billing/applyDraftBillingProfileChange';
 import {
   ManualInvoiceError,
@@ -1246,10 +1249,20 @@ export async function finalizeInvoiceWithKnex(
     throw error;
   }
 
+  // Evaluate the AlgaPay release flag before opening the finalization transaction so
+  // flag-off (the default) and unconnected installs perform zero extra DB work inside trx.
+  const algaPayFinalizationEnabled =
+    isAlgaPayConfigured() &&
+    (await featureFlags.isEnabled(ALGAPAY_FEATURE_FLAG, {
+      tenantId: tenant,
+      ...(userId ? { userId } : {}),
+    }));
+
   // Everything that is part of the finalize itself commits atomically here:
   // the status change, hour-block activation, prepayment / negative-total
-  // credit issuance and the audit row. Anything that can fail without
-  // invalidating the finalize runs after the commit (see runPostCommitStep).
+  // credit issuance, AlgaPay delegation/outbox intent (when enabled & eligible)
+  // and the audit row. Anything that can fail without invalidating the finalize
+  // runs after the commit (see runPostCommitStep).
   await withTransaction(knex, async (trx: Knex.Transaction) => {
     // Check if invoice exists and is not already finalized
     invoice = await tenantScopedTable(trx, tenant, 'invoices')
@@ -1313,10 +1326,11 @@ export async function finalizeInvoiceWithKnex(
       .where({ invoice_id: invoiceId })
       .sum('amount as total')
       .first();
+    const netPaymentsTotal = parseInt(String((netPaymentsRow as any)?.total ?? '0'), 10) || 0;
     derivedStatus = deriveInvoiceStatus({
       totalAmount: Number(invoice.total_amount),
       creditApplied: Number(invoice.credit_applied ?? 0),
-      totalPaid: parseInt(String((netPaymentsRow as any)?.total ?? '0'), 10) || 0,
+      totalPaid: netPaymentsTotal,
       currentStatus: 'sent'
     });
 
@@ -1478,6 +1492,22 @@ export async function finalizeInvoiceWithKnex(
       };
 
       console.log(`Created credit of ${creditAmount} from negative invoice ${invoiceId} (${invoice.invoice_number})`);
+    }
+
+    // Atomically record one AlgaPay delegation intent + one outbox command for
+    // eligible positive finalized invoices (zero remote calls inside trx; rolls
+    // back with the invoice if anything later in this transaction fails).
+    if (algaPayFinalizationEnabled) {
+      await recordAlgaPayFinalizationIntentInTx({
+        trx,
+        tenant,
+        invoice: {
+          ...invoice,
+          status: derivedStatus,
+          finalized_at: finalizedAtValue,
+        },
+        totalPaid: netPaymentsTotal,
+      });
     }
 
     // Audit row in the same transaction: a failed audit rolls the finalize back.

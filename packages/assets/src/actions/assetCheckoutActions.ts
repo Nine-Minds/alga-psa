@@ -15,6 +15,7 @@ import type {
   AssetCheckoutRecord,
   AssetCheckoutsResult,
   AssetCheckoutViewer,
+  Checkout,
   CheckoutAcceptanceState,
   CheckoutHolderKind,
   CheckoutItemKind,
@@ -26,6 +27,11 @@ import {
   approveCheckout,
   checkIn,
   checkOut,
+  isCheckoutOverdue,
+  markCheckoutAccepted,
+  resendCheckoutAcceptance,
+  resolveCheckoutTimezone,
+  updateCheckoutExpectedCheckin,
   rejectCheckout,
   requestCheckin,
   type ApproveCheckoutOptions,
@@ -34,6 +40,7 @@ import {
   type CheckInResult,
   type CheckOutOptions,
   type CheckOutResult,
+  type CheckoutAcceptanceDecisionResult,
   type CheckoutHolderRef,
   type RejectCheckoutOptions,
   type RejectCheckoutResult,
@@ -288,6 +295,7 @@ export const getAssetCheckouts = withAuth(async (
       );
 
       const nowMs = Date.now();
+      const timezone = await resolveCheckoutTimezone(trx, tenant);
       const checkouts: AssetCheckoutRecord[] = rows.map((row) => {
         const holderKind = row.holder_kind as CheckoutHolderKind;
         const holderId = String(row.holder_id ?? '');
@@ -336,13 +344,11 @@ export const getAssetCheckouts = withAuth(async (
           }
         }
 
-        const expectedMs = expectedCheckinAt ? Date.parse(expectedCheckinAt) : Number.NaN;
-        const isOverdue =
-          state === 'open' &&
-          !checkedInAt &&
-          expectedCheckinAt !== null &&
-          Number.isFinite(expectedMs) &&
-          expectedMs < nowMs;
+        const isOverdue = isCheckoutOverdue(
+          { state, checked_in_at: checkedInAt, expected_checkin_at: expectedCheckinAt },
+          nowMs,
+          timezone,
+        );
 
         return {
           checkout_id: String(row.checkout_id),
@@ -743,6 +749,320 @@ export const requestAssetCheckin = withAuth(async (
       }
 
       return requestCheckin(trx, tenant, row.checkout_id, { actorUserId: user.user_id });
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Edits the expected check-in date of an OPEN asset checkout (F028), from the holder row.
+ *
+ * Same authorization as check-out / check-in: coarse `asset:update`, then record-level `read` and `update`
+ * on the checked-out asset; a missing checkout or an unreadable asset fails closed with the same not-found
+ * error. A closed checkout is rejected (`checkout_not_open`). `expectedCheckinAt` is a calendar date
+ * (`YYYY-MM-DD`) or an ISO timestamp, stored like the check-out dialog's date. Moving the date re-arms the
+ * `asset.checkin_due` trigger: its dedupe keys include the expected date.
+ */
+export const updateAssetCheckoutExpectedCheckin = withAuth(async (
+  user,
+  { tenant },
+  checkoutId: string,
+  expectedCheckinAt: string
+): Promise<Checkout | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const normalizedId = typeof checkoutId === 'string' ? checkoutId.trim() : '';
+      if (!normalizedId) {
+        throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+      }
+
+      const normalizedDate = typeof expectedCheckinAt === 'string' ? expectedCheckinAt.trim() : '';
+      if (!normalizedDate || !Number.isFinite(new Date(normalizedDate).getTime())) {
+        throw new AssetCheckoutError('invalid_timestamp', 'A valid expected check-in date is required');
+      }
+
+      const row = await tenantDb(trx, tenant)
+        .table('checkouts')
+        .where({ checkout_id: normalizedId })
+        .first<{ checkout_id: string; item_kind: string; item_id: string }>(
+          'checkout_id',
+          'item_kind',
+          'item_id'
+        );
+
+      if (!row || row.item_kind !== 'asset') {
+        throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+      }
+
+      // Throws "Asset not found" (unreadable) / "Permission denied" (outside update scope).
+      await assertAssetUpdateAllowed(trx, tenant, user as AssetAuthUser, row.item_id);
+
+      return updateCheckoutExpectedCheckin(trx, tenant, row.checkout_id, normalizedDate, {
+        actorUserId: user.user_id,
+      });
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+export interface BulkAssetCheckoutResult {
+  asset_id: string;
+  success: boolean;
+  /** Check in only: the asset had no open checkout, so there was nothing to do (not a failure). */
+  skipped?: boolean;
+  error?: string;
+}
+
+export interface BulkAssetCheckoutResponse {
+  total: number;
+  succeeded: number;
+  failed: number;
+  skipped: number;
+  results: BulkAssetCheckoutResult[];
+}
+
+const BULK_ASSET_CHECKOUT_LIMIT = 100;
+
+function normalizeBulkCheckoutAssetIds(assetIds: string[]): string[] {
+  const ids = Array.from(new Set((assetIds ?? []).map((id) => (typeof id === 'string' ? id.trim() : '')).filter(Boolean)));
+  if (ids.length === 0) throw new Error('Select at least one asset');
+  if (ids.length > BULK_ASSET_CHECKOUT_LIMIT) {
+    throw new Error(`Bulk actions are limited to ${BULK_ASSET_CHECKOUT_LIMIT} assets at a time`);
+  }
+  return ids;
+}
+
+function buildBulkCheckoutResponse(results: BulkAssetCheckoutResult[]): BulkAssetCheckoutResponse {
+  const skipped = results.filter((result) => result.skipped).length;
+  const succeeded = results.filter((result) => result.success && !result.skipped).length;
+  return {
+    total: results.length,
+    succeeded,
+    failed: results.length - succeeded - skipped,
+    skipped,
+    results,
+  };
+}
+
+function bulkFailureMessage(error: unknown): string {
+  return error instanceof Error ? error.message : 'Action failed';
+}
+
+/**
+ * S36 / F023: bulk Check out. Runs `checkOutAsset` once per asset (its own transaction, so one refused asset never
+ * rolls back the others), which keeps the single-asset rules: coarse `asset:update`, record-level read/update on each
+ * asset and on the holder, and every engine rule (A3 already-out, A4 holder/client match, A11 separation of duties).
+ * Failures come back per asset for the partial-failure toast. Bulk never sends holder receipts.
+ */
+export const bulkCheckOutAssets = withAuth(async (
+  user,
+  _ctx,
+  assetIds: string[],
+  holder: CheckoutHolderRef,
+  options?: Omit<CheckOutAssetOptions, 'notifyHolder'>
+): Promise<BulkAssetCheckoutResponse | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
+  }
+
+  let ids: string[];
+  try {
+    ids = normalizeBulkCheckoutAssetIds(assetIds);
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+
+  const results: BulkAssetCheckoutResult[] = [];
+  for (const assetId of ids) {
+    try {
+      const result = await checkOutAsset(assetId, holder, { ...options, source: options?.source ?? 'manual' });
+      if (isAssetActionErrorResult(result)) {
+        results.push({ asset_id: assetId, success: false, error: actionErrorText(result) });
+      } else {
+        results.push({ asset_id: assetId, success: true });
+      }
+    } catch (error) {
+      results.push({ asset_id: assetId, success: false, error: bulkFailureMessage(error) });
+    }
+  }
+  return buildBulkCheckoutResponse(results);
+});
+
+/**
+ * S36 / F023: bulk Check in. Looks up each selected asset's open checkout server-side (so a selection that spans
+ * pages needs no client-side checkout ids), then runs `checkInAsset` per asset. Assets with no open checkout are
+ * reported as skipped. Permissions and the strict-custody / separation-of-duties rules are `checkInAsset`'s.
+ */
+export const bulkCheckInAssets = withAuth(async (
+  user,
+  { tenant },
+  assetIds: string[],
+  options?: CheckInAssetOptions
+): Promise<BulkAssetCheckoutResponse | AssetActionError> => {
+  if (!await hasPermission(user, 'asset', 'update')) {
+    return permissionError('Permission denied: Cannot update assets', 'msp/assets:errors.permissions.updateAssets');
+  }
+
+  let ids: string[];
+  try {
+    ids = normalizeBulkCheckoutAssetIds(assetIds);
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+
+  const { knex } = await createTenantKnex();
+  const openRows = await tenantDb(knex, tenant)
+    .table('checkouts')
+    .where({ item_kind: 'asset', state: 'open' })
+    .whereNull('checked_in_at')
+    .whereIn('item_id', ids)
+    .select<Array<{ checkout_id: string; item_id: string }>>('checkout_id', 'item_id');
+  const checkoutByAsset = new Map(openRows.map((row) => [row.item_id, row.checkout_id]));
+
+  const results: BulkAssetCheckoutResult[] = [];
+  for (const assetId of ids) {
+    const checkoutId = checkoutByAsset.get(assetId);
+    if (!checkoutId) {
+      results.push({ asset_id: assetId, success: true, skipped: true });
+      continue;
+    }
+    try {
+      const result = await checkInAsset(checkoutId, options);
+      if (isAssetActionErrorResult(result)) {
+        results.push({ asset_id: assetId, success: false, error: actionErrorText(result) });
+      } else {
+        results.push({ asset_id: assetId, success: true });
+      }
+    } catch (error) {
+      results.push({ asset_id: assetId, success: false, error: bulkFailureMessage(error) });
+    }
+  }
+  return buildBulkCheckoutResponse(results);
+});
+
+function isAssetActionErrorResult(value: unknown): value is AssetActionError {
+  return assetActionErrorFrom(value) !== null;
+}
+
+function actionErrorText(error: AssetActionError): string {
+  const candidate = error as { permissionError?: unknown; actionError?: unknown };
+  return typeof candidate.permissionError === 'string'
+    ? candidate.permissionError
+    : String(candidate.actionError ?? 'Action failed');
+}
+
+
+/**
+ * Loads the checkout and enforces the approve/reject gate for the acceptance actions: coarse
+ * `asset_checkout:approve` (checked by the caller) plus record-level `read` and `update` on the
+ * checkout's asset. Missing or unreadable checkouts fail closed with `checkout_not_found`.
+ * Acceptance is asset-checkout only in this slice.
+ */
+async function assertAcceptanceActionAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: AssetAuthUser,
+  checkoutId: string,
+): Promise<string> {
+  const normalizedId = typeof checkoutId === 'string' ? checkoutId.trim() : '';
+  if (!normalizedId) {
+    throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  }
+  const row = await tenantDb(trx, tenant)
+    .table('checkouts')
+    .where({ checkout_id: normalizedId })
+    .first<{ checkout_id: string; item_kind: string; item_id: string }>('checkout_id', 'item_kind', 'item_id');
+  if (!row || row.item_kind !== 'asset') {
+    throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+  }
+  const context = await createAssetReadContext(trx, tenant, user);
+  const asset = await tenantDb(trx, tenant)
+    .table('assets')
+    .where({ asset_id: row.item_id })
+    .first<AssetAuthorizationInput>('asset_id', 'client_id');
+  if (!asset || !await isAssetReadAllowed(trx, tenant, context, asset)) {
+    throw new AssetCheckoutError('checkout_not_found', `Checkout "${normalizedId}" not found`);
+  }
+  if (!await isAssetMutationAllowed(trx, tenant, context, asset, 'update')) {
+    throw new Error('Permission denied: Cannot update assets');
+  }
+  return row.checkout_id;
+}
+
+/** What the browser gets back from Resend: never the raw link token (S33 emails it server-side). */
+export type ResendAssetCheckoutAcceptanceResult = {
+  checkout: Checkout;
+  requestId: string;
+  linkExpiresAt: string;
+};
+
+/**
+ * Resend the acceptance request for an asset checkout (F035): revokes the live link (`superseded`) and issues a
+ * fresh one. Same gate as approve/reject. No email is sent in this slice (S33 hangs the email on
+ * `resendCheckoutAcceptance`), so the action returns no token.
+ */
+export const resendAssetCheckoutAcceptance = withAuth(async (
+  user,
+  { tenant },
+  checkoutId: string,
+): Promise<ResendAssetCheckoutAcceptanceResult | AssetActionError> => {
+  if (!await hasPermission(user, 'asset_checkout', 'approve')) {
+    return permissionError('Permission denied: Cannot approve asset checkouts');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const id = await assertAcceptanceActionAllowed(trx, tenant, user as AssetAuthUser, checkoutId);
+      const { checkout, requestId, linkExpiresAt } = await resendCheckoutAcceptance(trx, tenant, id, {
+        actorUserId: user.user_id,
+      });
+      return { checkout, requestId, linkExpiresAt };
+    });
+  } catch (error) {
+    const expected = assetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Mark an asset checkout accepted on the holder's behalf (F035): method `msp_marked`, required note, the acting
+ * user as signer. Same gate as approve/reject; the holder themselves is refused by the model.
+ */
+export const markAssetCheckoutAccepted = withAuth(async (
+  user,
+  { tenant },
+  checkoutId: string,
+  note: string,
+): Promise<CheckoutAcceptanceDecisionResult | AssetActionError> => {
+  if (!await hasPermission(user, 'asset_checkout', 'approve')) {
+    return permissionError('Permission denied: Cannot approve asset checkouts');
+  }
+
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const id = await assertAcceptanceActionAllowed(trx, tenant, user as AssetAuthUser, checkoutId);
+      return markCheckoutAccepted(trx, tenant, id, { actorUserId: user.user_id, note });
     });
   } catch (error) {
     const expected = assetActionErrorFrom(error);

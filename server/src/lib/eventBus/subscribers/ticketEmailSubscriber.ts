@@ -64,7 +64,8 @@ import {
   type CountryDateFormat,
 } from '@alga-psa/core/i18n/countryDateFormat';
 import { resolveEffectiveTimeZone } from '../../utils/workDate';
-import { rewriteTicketImagesToCid } from './ticketCommentInlineImageEmail';
+import { rewriteTicketImagesToCid, stripTicketImagesFromHtml } from './ticketCommentInlineImageEmail';
+import { TICKET_CLOSE_EMAIL_LEDGER } from '@shared/lib/deliveryLedger';
 import {
   buildTicketDescriptionEmailParts,
   resolveTicketRawDescription,
@@ -75,7 +76,7 @@ import {
   sendOneEmailPerWatcher,
   resolveInternalWatcherEmails,
 } from './watcherRecipients';
-import { readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
+import { readCommentClosesTicket, readCommentEmailRecipients } from '@shared/lib/tickets/commentEmailRecipients';
 import {
   NOTIFICATION_AUDIENCE_TOKEN_KEY,
   TICKET_FACTS_AUDIENCE,
@@ -96,7 +97,7 @@ import {
 } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
 import { optionalEmailData } from '../../notifications/optionalEmailData';
 import type { CommentEmailRecipient, CommentEmailRecipients } from '@alga-psa/types';
-import type { EmailAddress } from '../../../types/email.types';
+import type { EmailAddress, EmailAttachment } from '../../../types/email.types';
 import {
   INBOUND_OUTBOX_EVENT_TYPES,
   withInboundOutboxDelivery,
@@ -104,10 +105,20 @@ import {
 } from '@alga-psa/shared/services/email/inboundEmailConsumerDedupe';
 
 /**
+ * One rendering of a ticket email: its context and, when it quotes a comment, that comment's
+ * files. The two travel together so a recipient swapped to the client-safe rendering is sent the
+ * client-visible resolution's attachments, never the internal one's.
+ */
+type TicketEmailRendering = {
+  context: Record<string, unknown>;
+  attachments?: EmailAttachment[];
+  quotedComment?: SendEmailParams['quotedComment'];
+};
+/**
  * What a ticket email quotes, richest rendering first (`selectAudienceContent`). Every handler
  * says it for every send: a message that does not is never mailed to a seat technician.
  */
-type TicketEmailAudience = ReadonlyArray<AudienceContent<Record<string, unknown>>>;
+type TicketEmailAudience = ReadonlyArray<AudienceContent<TicketEmailRendering>>;
 /**
  * `addressedAs` is who the send path addressed: `client` (requester contact, external watcher,
  * copied address) or `msp` (staff). A send names the internal template and the person; the
@@ -700,7 +711,23 @@ async function sendNotificationIfEnabled(
     };
     let sent: boolean;
     if (message.original) {
-      sent = await sendTicketEmailMessage(knex, { ...unaddressed, ...copies }, subtypeName, message.recipient, recipientUserId);
+      // A ledgered send that asked for it records the copies this authorized envelope really
+      // carries, against the claim's own identity, so a replay cannot mail them a second time.
+      const delivery = unaddressed.delivery?.trackCopies
+        ? {
+          ...unaddressed.delivery,
+          copies: [
+            ...message.cc.map((address) => ({ email: address.email, role: 'cc' })),
+            ...message.bcc.map((address) => ({ email: address.email, role: 'bcc' })),
+          ].map(({ email, role }) => ({
+            key: { ...unaddressed.delivery!.key, recipient: email },
+            extra: { ...unaddressed.delivery!.extra, recipient_role: role },
+          })),
+        }
+        : unaddressed.delivery;
+      sent = await sendTicketEmailMessage(
+        knex, { ...unaddressed, ...(delivery ? { delivery } : {}), ...copies }, subtypeName, message.recipient, recipientUserId,
+      );
     } else {
       // A different person than the caller addressed: nothing that names the original `To`
       // (their contact, their delivery claim, their sponsor identity) travels with it.
@@ -771,9 +798,14 @@ async function sendTicketEmailMessage(
     };
     if (externalLinks) params = { ...params, context: toPortal(params.context) };
     if (admission.selected) {
+      const rendering = admission.selected.content;
       params = {
         ...params,
-        context: toPortal(admission.selected.content ?? params.context),
+        context: toPortal(rendering?.context ?? params.context),
+        // A swapped rendering brings its own quoted comment and files with it, so an internal
+        // resolution's attachments never ride on the client-safe body.
+        ...(rendering && 'attachments' in rendering ? { attachments: rendering.attachments } : {}),
+        ...(rendering && 'quotedComment' in rendering ? { quotedComment: rendering.quotedComment } : {}),
         ...(params.replyContext ? {
           replyContext: {
             ...params.replyContext,
@@ -3384,6 +3416,11 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
     const commentEmailAudience: TicketEmailAudience = [{
       audience: lazyAudience(() => readTicketCommentAudience(db, tenantId, payload.comment?.id)),
     }];
+    // Every send below quotes this comment, so every send carries its files (the bundle child
+    // message quotes the master's comment, which is where its files live).
+    const commentQuote = payload.comment?.id
+      ? { quotedComment: { ticketId: payload.ticketId, commentId: payload.comment.id, contextTarget: 'comment' as const } }
+      : {};
 
     const sentEmails = new Set<string>();
     const sendIfUnique = async (
@@ -3566,6 +3603,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
             principalId: recipient.principalId,
           } } : {}),
           attachments: projection?.conversationSuppressed ? [] : inlineCommentImageAttachments,
+          ...commentQuote,
           ...commentThreadHeaderParams,
         }, 'Ticket Comment Added', recipient.kind === 'customer_user' ? recipient.principalId : undefined);
       }
@@ -3597,6 +3635,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           threadId: ticket.email_metadata?.threadId
         },
         attachments: inlineCommentImageAttachments,
+        ...commentQuote,
         ...commentThreadHeaderParams,
         // Real Cc/Bcc headers, so the requester sees who was copied and
         // reply-all reaches them. One message, one Message-ID, one reply token.
@@ -3637,6 +3676,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
         context: buildContext(portalUrl),
         replyContext: fallbackReplyContext,
         attachments: inlineCommentImageAttachments,
+        ...commentQuote,
         ...commentThreadHeaderParams,
         ...(ticket.client_id ? { recipientClientId: ticket.client_id } : {}),
       };
@@ -3718,6 +3758,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
               threadId: childMeta.threadId
             },
             attachments: inlineCommentImageAttachments,
+            ...commentQuote,
             headers: Object.keys(headers).length > 0 ? headers : undefined,
             recipientClientId: child.client_id || undefined
           }, 'Ticket Comment Added (Bundled Child)');
@@ -3756,6 +3797,9 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
               commentId: payload.comment?.id,
               threadId: ticket.email_metadata?.threadId
             },
+            // The watcher body already carries `cid:` image sources, so the parts must ride along.
+            attachments: inlineCommentImageAttachments,
+            ...commentQuote,
           }, 'Ticket Comment Added');
         },
         {
@@ -3790,6 +3834,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           threadId: ticket.email_metadata?.threadId
         },
         attachments: inlineCommentImageAttachments,
+        ...commentQuote,
       }, 'Ticket Comment Added', ticket.assigned_to);
     }
 
@@ -3818,6 +3863,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
             threadId: ticket.email_metadata?.threadId
           },
           attachments: inlineCommentImageAttachments,
+          ...commentQuote,
         }, 'Ticket Comment Added', resource.user_id);
       }
     }
@@ -3901,6 +3947,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
               threadId: ticket.email_metadata?.threadId
             },
             attachments: inlineCommentImageAttachments,
+            ...commentQuote,
           }, 'Ticket Comment Added', recipient.userId);
           notifiedFallbackUserIds.add(recipient.userId);
         }
@@ -3965,6 +4012,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           context: buildContext(internalUrl),
           replyContext: boardReplyReplyContext,
           attachments: inlineCommentImageAttachments,
+          ...commentQuote,
         }, 'Board Client Reply Unassigned', recipient.userId);
         excludedBoardRuleUserIds.add(recipient.userId);
       }
@@ -3984,6 +4032,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           context: buildContext(internalUrl),
           replyContext: { ...boardReplyReplyContext, issueReplyToken: false },
           attachments: inlineCommentImageAttachments,
+          ...commentQuote,
         }, 'Board Client Reply Unassigned');
         if (sentToAddress) addressesSent += 1;
       }
@@ -4024,6 +4073,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           context: buildContext(internalUrl),
           replyContext: boardReplyReplyContext,
           attachments: inlineCommentImageAttachments,
+          ...commentQuote,
         }, 'Board Ticket Customer Reply', recipient.userId);
         excludedBoardRuleUserIds.add(recipient.userId);
       }
@@ -4040,6 +4090,7 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
           context: buildContext(internalUrl),
           replyContext: { ...boardReplyReplyContext, issueReplyToken: false },
           attachments: inlineCommentImageAttachments,
+          ...commentQuote,
         }, 'Board Ticket Customer Reply');
         if (sentToAddress) addressesSent += 1;
       }
@@ -4064,7 +4115,19 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
   }
 }
 
-type ResolutionCommentRow = { note?: unknown; is_internal?: boolean | null } | null | undefined;
+type ResolutionCommentRow = {
+  comment_id?: string;
+  note?: unknown;
+  is_internal?: boolean | null;
+  metadata?: unknown;
+} | null | undefined;
+
+/** One resolution comment as the close email prints it. */
+function closeEmailResolutionHtml(comment: ResolutionCommentRow): string {
+  if (!comment) return '';
+  const formatting = formatBlockNoteContent(comment.note);
+  return formatting.html || formatting.text || '';
+}
 
 /**
  * Close-email resolution bodies, split by recipient visibility. A resolution can
@@ -4076,20 +4139,27 @@ function resolveCloseEmailResolutions(
   latestResolution: ResolutionCommentRow,
   latestClientVisibleResolution: ResolutionCommentRow,
 ): { internalResolutionHtml: string; externalResolutionHtml: string } {
-  const toHtml = (comment: ResolutionCommentRow): string => {
-    if (!comment) return '';
-    const formatting = formatBlockNoteContent(comment.note);
-    return formatting.html || formatting.text || '';
-  };
-
   return {
-    internalResolutionHtml: toHtml(latestResolution),
+    internalResolutionHtml: closeEmailResolutionHtml(latestResolution),
     // Defence in depth: an internal row reaching this argument still yields an
     // empty external body.
     externalResolutionHtml: latestClientVisibleResolution?.is_internal
       ? ''
-      : toHtml(latestClientVisibleResolution),
+      : closeEmailResolutionHtml(latestClientVisibleResolution),
   };
+}
+
+/** Comment ids and event ids are written by the server; the ledger and the pairing take nothing else. */
+const EMAIL_LEDGER_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The comments this close wrote and whose comment email it suppressed, as the event names them.
+ * An empty list is the normal shape of a close that wrote nothing: the notification still goes
+ * out, carrying no files of an earlier resolution.
+ */
+function readClosingCommentIds(payload: { closingCommentIds?: unknown }): string[] {
+  const ids = Array.isArray(payload.closingCommentIds) ? payload.closingCommentIds : [];
+  return [...new Set(ids.filter((id): id is string => typeof id === 'string' && EMAIL_LEDGER_UUID_PATTERN.test(id)))];
 }
 
 async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
@@ -4098,6 +4168,10 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
   const suppression = resolveTicketNotificationSuppression(payload);
   // Resolve userId from domain-specific field or base field, falling back to legacy
   const closerUserId = (payload as any).closedByUserId || payload.actorUserId || (payload as any).userId;
+  // This close's identity for the delivery ledger. It is the event's own id, which survives every
+  // redelivery of the same close and every queued retry of one of its messages; a later close of
+  // the same ticket is a different event, and so a different set of deliveries.
+  const closeEventId = typeof event.id === 'string' && EMAIL_LEDGER_UUID_PATTERN.test(event.id) ? event.id : undefined;
 
   try {
     const db = await getConnection(tenantId);
@@ -4214,31 +4288,105 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       return closer ? `${closer.first_name} ${closer.last_name}` : 'System';
     }, optionalMeta);
 
-    // Resolution bodies for the close email, split by recipient visibility: the
-    // latest resolution of any visibility for internal recipients, the latest
-    // client-visible one for contacts, bundle child requesters and external
-    // watchers.
-    const resolutionCommentQuery = () => tenantDb(db, tenantId).table('comments')
-      .where({ ticket_id: payload.ticketId, is_resolution: true })
+    // What THIS close wrote, named by the event (`closingCommentIds`), because a timestamp or
+    // "the latest resolution" alone picks up a resolution that was posted earlier and already had
+    // its own comment email. Re-read here, so a comment deleted or unpublished since the close is
+    // no longer paired.
+    const closingCommentIds = readClosingCommentIds(payload);
+    const closingComments: ResolutionCommentRow[] = closingCommentIds.length > 0
+      ? await tenantDb(db, tenantId).table('comments')
+        .where({ ticket_id: payload.ticketId, publish_state: 'published' })
+        .whereIn('comment_id', closingCommentIds)
+        .whereNull('deleted_at')
+        .orderBy('created_at', 'asc')
+      : [];
+    const lastOf = (rows: ResolutionCommentRow[]) => (rows.length > 0 ? rows[rows.length - 1] : null);
+    // A close can write both notes (a workflow does): staff read the latest of any visibility,
+    // everyone outside the latest client-visible one.
+    const pairedInternalComment = lastOf(closingComments);
+    const pairedExternalComment = lastOf(closingComments.filter((comment) => !comment?.is_internal));
+    // Nothing of this close to quote for an audience (the resolution predates it, or the close
+    // wrote nothing that audience may read): the stored resolution text still belongs in the
+    // Resolution box, but none of its files, links or images travel with this message.
+    const storedResolutionQuery = () => tenantDb(db, tenantId).table('comments')
+      .where({ ticket_id: payload.ticketId, is_resolution: true, publish_state: 'published' })
+      .whereNull('deleted_at')
       .orderBy('created_at', 'desc');
-    const latestResolutionComment = await resolutionCommentQuery().first();
-    const latestClientVisibleResolutionComment = !latestResolutionComment || !latestResolutionComment.is_internal
-      ? latestResolutionComment
-      : await resolutionCommentQuery().where('is_internal', false).first();
-    const { internalResolutionHtml, externalResolutionHtml } = resolveCloseEmailResolutions(
-      latestResolutionComment,
-      latestClientVisibleResolutionComment,
+    const storedResolution = async (clientVisibleOnly: boolean): Promise<ResolutionCommentRow> => {
+      const query = storedResolutionQuery();
+      return clientVisibleOnly ? query.where('is_internal', false).first() : query.first();
+    };
+    // The close email is the only message a resolution written to close the ticket gets, so it
+    // carries that resolution's images and files: its inline images become `cid:` parts here, and
+    // the comment it quotes travels on every send so the files are prepared per recipient.
+    const resolutionImages = (html: string, commentId?: string) => optionalEmailData(
+      'the resolution inline images',
+      { html, attachments: [] as EmailAttachment[], outcomes: [] },
+      () => rewriteTicketImagesToCid({ db, tenantId, ticketId: payload.ticketId, html, cidScope: 'comment' }),
+      { tenantId, ticketId: payload.ticketId, commentId },
     );
-    // A resolution written to close the ticket has its own comment email
-    // suppressed (metadata.closes_ticket), so this message is the one that
-    // carries its one-off Cc/Bcc. Only that comment's recipients are used: a
-    // resolution left without a close already mailed them itself.
-    const closePairedResolutionComment =
-      latestClientVisibleResolutionComment
-      && !latestClientVisibleResolutionComment.is_internal
-      && (latestClientVisibleResolutionComment.metadata as Record<string, unknown> | null)?.closes_ticket === true
-        ? latestClientVisibleResolutionComment
-        : null;
+    const quoteResolution = (comment: ResolutionCommentRow) => (comment?.comment_id
+      ? { ticketId: payload.ticketId, commentId: comment.comment_id, contextTarget: 'ticket.resolution' as const }
+      : undefined);
+    // Which comment each audience reads: the one this close wrote, else the resolution already on
+    // the ticket. The visibility split is decided in one place, as before. The rendered comment is
+    // also whose audience the message belongs to, paired or not.
+    const internalSourceComment = pairedInternalComment ?? await storedResolution(false);
+    const externalSourceComment = pairedExternalComment ?? await storedResolution(true);
+    // A close that names nothing at all still has to carry a resolution written FOR a close: the
+    // `closes_ticket` flag is what suppresses that comment's own email (see handleTicketCommentAdded),
+    // so without this no message ever carries its files, inline images or one-off Cc/Bcc. Such rows
+    // outlive the close they were written for — before this change the resolution was stored before
+    // the status, so a refused or abandoned close leaves one behind on an open ticket — and the
+    // close that finally lands (a status change in the portal, the REST API) wrote no comment to
+    // name. A resolution NOT written to close the ticket had its own comment email, with its files
+    // and its copied recipients, so it stays a quote-free text in the Resolution box. A close that
+    // DID name what it wrote is trusted exactly: it never reaches back to an older resolution the
+    // other audience happens to read.
+    const writtenToCloseTicket = (comment: ResolutionCommentRow): ResolutionCommentRow =>
+      (closingCommentIds.length === 0 && readCommentClosesTicket(comment?.metadata) ? comment : null);
+    const quotedInternalComment = pairedInternalComment ?? writtenToCloseTicket(internalSourceComment);
+    const quotedExternalComment = pairedExternalComment ?? writtenToCloseTicket(externalSourceComment);
+    const { internalResolutionHtml, externalResolutionHtml } = resolveCloseEmailResolutions(
+      internalSourceComment,
+      externalSourceComment,
+    );
+    type CloseResolutionRendering = { html: string; attachments: EmailAttachment[]; quotedComment?: SendEmailParams['quotedComment'] };
+    // Quoting is keyed on the comment row, never on the rendered body: a resolution typed as
+    // nothing but an attached file renders to no text at all, and that file is exactly what has to
+    // travel. A body this close did not write keeps its text and loses its images.
+    const renderResolution = async (html: string, paired: ResolutionCommentRow): Promise<CloseResolutionRendering> => {
+      if (!paired) return { html: stripTicketImagesFromHtml(html), attachments: [] };
+      const inlined = await resolutionImages(html, paired.comment_id);
+      return { html: inlined.html, attachments: inlined.attachments, quotedComment: quoteResolution(paired) };
+    };
+    const internalResolution = await renderResolution(internalResolutionHtml, quotedInternalComment);
+    // One rewrite when both renderings quote the same comment: identical bodies, identical parts.
+    const externalResolution = quotedExternalComment?.comment_id === quotedInternalComment?.comment_id && externalResolutionHtml === internalResolutionHtml
+      ? internalResolution
+      : await renderResolution(externalResolutionHtml, quotedExternalComment);
+    const internalQuotedComment = internalResolution.quotedComment;
+    const externalQuotedComment = externalResolution.quotedComment;
+    // A comment written to close the ticket has its own comment email suppressed, so this message
+    // is the one that carries its one-off Cc/Bcc — whether this close named it or an earlier,
+    // abandoned close left it behind. A resolution that was not written to close the ticket had its
+    // own comment email, and its copied recipients were mailed there.
+    const closePairedResolutionComment = quotedExternalComment;
+    // Only a close that really carries files claims a delivery row. There the claim earns its
+    // keep — nobody should be mailed the same attachments or download links twice, and an unknown
+    // provider outcome has to be reconciled rather than repeated. A close with nothing managed
+    // attached keeps the plain retry behaviour every other ticket email has: EventEmailRetryQueue
+    // can replay it, because what a replay risks duplicating is only the notification.
+    const quotedCloseCommentIds = [...new Set(
+      [quotedInternalComment?.comment_id, quotedExternalComment?.comment_id]
+        .filter((id): id is string => typeof id === 'string'),
+    )];
+    const closeCarriesManagedFiles = quotedCloseCommentIds.length > 0 && Boolean(
+      await tenantDb(db, tenantId).table('ticket_comment_attachments')
+        .whereIn('comment_id', quotedCloseCommentIds)
+        .first(),
+    );
+    const closeDeliveryEventId = closeCarriesManagedFiles ? closeEventId : undefined;
 
     const { internalUrl, portalUrl } = await resolveTicketLinks(db, tenantId, ticket.ticket_id, ticket.ticket_number);
 
@@ -4319,7 +4467,7 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       ...emptyTicketEmailDetailBlocks(emailLocale),
       // Client-safe by default: every context that spreads this base is
       // external except internalContext, which overrides the body below.
-      resolution: externalResolutionHtml
+      resolution: externalResolution.html
     };
 
     const externalContext = {
@@ -4331,21 +4479,28 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
     const internalContext = {
       ticket: {
         ...baseTicketContext,
-        resolution: internalResolutionHtml,
+        resolution: internalResolution.html,
         url: internalUrl
       }
     };
 
-    // The internal rendering quotes the latest resolution of any visibility, so its audience is
-    // that comment's. A recipient whose audience does not admit it gets the client-visible
-    // resolution instead, still with the MSP link. Every other rendering is client-safe already.
+    // The internal rendering shows one comment, whatever its visibility, so its audience is that
+    // comment's — the one this close wrote when there is one, else the resolution already on the
+    // ticket. A recipient whose audience does not admit it gets the client-visible rendering
+    // instead, still with the MSP link. Every other rendering is client-safe already.
     const internalCloseAudience: TicketEmailAudience = [
       {
-        audience: latestResolutionComment?.comment_id
-          ? lazyAudience(() => readTicketCommentAudience(db, tenantId, latestResolutionComment.comment_id))
+        audience: internalSourceComment?.comment_id
+          ? lazyAudience(() => readTicketCommentAudience(db, tenantId, internalSourceComment.comment_id!))
           : 'requester',
       },
-      { audience: 'requester', content: { ticket: { ...externalContext.ticket, url: internalUrl } } },
+      // Swapped to the client-visible resolution: its body, its inline images and its files,
+      // never the internal resolution's.
+      { audience: 'requester', content: {
+        context: { ticket: { ...externalContext.ticket, url: internalUrl } },
+        attachments: externalResolution.attachments,
+        quotedComment: externalQuotedComment,
+      } },
     ];
 
     // Send to contact email if available, otherwise client email
@@ -4376,10 +4531,25 @@ async function handleTicketClosed(event: TicketClosedEvent): Promise<void> {
       sentEmails.add(key);
       // The flag reports whether a message really went out, so the Cc/Bcc
       // fallback below never treats a gated send as "the requester was reached".
+      // Which resolution this copy quotes decides which files it carries.
+      const internalRendering = params.context === internalContext;
       return sendNotificationIfEnabled({
         ...params,
         detailBlocksForLocale: params.detailBlocksForLocale ?? masterDetailsForLocale,
-        audienceContent: params.context === internalContext ? internalCloseAudience : TICKET_FACTS_AUDIENCE,
+        audienceContent: internalRendering ? internalCloseAudience : TICKET_FACTS_AUDIENCE,
+        attachments: params.attachments ?? (internalRendering ? internalResolution.attachments : externalResolution.attachments),
+        quotedComment: params.quotedComment ?? (internalRendering ? internalQuotedComment : externalQuotedComment),
+        // One delivery per actual recipient of a close that carries files, under the close's own
+        // identity: a replay finds the `sent` rows and mails nobody twice, a confirmed failure is
+        // retried, and an already-sent comment email can never suppress the close itself.
+        ...(closeDeliveryEventId ? {
+          delivery: {
+            ledger: TICKET_CLOSE_EMAIL_LEDGER,
+            key: { close_event_id: closeDeliveryEventId, recipient: email },
+            extra: { recipient_role: 'to' },
+            trackCopies: true,
+          },
+        } : {}),
         mailClass: 'ticket',
         boardId: params.boardId ?? ticket.board_id,
       }, subtypeName, recipientUserId ?? undefined);

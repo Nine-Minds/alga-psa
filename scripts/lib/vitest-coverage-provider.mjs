@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appendFileSync, writeFileSync, existsSync } from 'node:fs';
-import { traceInputs, trackedInputs } from './impact-inputs.mjs';
+import { traceSuite, trackedInputs } from './impact-inputs.mjs';
 import coverageV8 from '@vitest/coverage-v8';
 
 // The v8 provider with the untested-file crawl moved out of the shards and into
@@ -78,7 +78,7 @@ export default {
   async startCoverage(options) {
     await coverageV8.startCoverage(options);
     if (process.env.TEST_IMPACT_JOURNAL && options.isolate !== false) {
-      try { process[inputSession] = traceInputs(repository); }
+      try { process[inputSession] = traceSuite(repository); }
       catch (error) { console.warn('Impact tracing unavailable', error.message); }
     }
   },
@@ -116,7 +116,9 @@ export default {
     provider.mergeReports = async (coverageMaps) => {
       const coverageMap = provider.createCoverageMap();
       for (const coverage of coverageMaps) coverageMap.merge(coverage);
-      if (provider.options.include != null) {
+      // A partial run reports loaded sources only. Do not turn files outside
+      // the selected execution into thousands of zero-coverage observations.
+      if (process.env.SERVER_UNIT_COVERAGE_SCOPE !== 'impact' && provider.options.include != null) {
         coverageMap.merge(await provider.getCoverageMapForUncoveredFiles(coverageMap.files()));
       }
       coverageMap.filter((filename) => existsSync(filename)

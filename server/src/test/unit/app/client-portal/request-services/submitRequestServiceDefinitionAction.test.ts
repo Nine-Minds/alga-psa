@@ -9,6 +9,7 @@ const {
   submitPortalServiceRequestMock,
   collectSubmissionValidationIssuesMock,
   resolveSubmissionVisibilityMock,
+  applyEquipmentFlagToDetailMock,
 } = vi.hoisted(() => ({
   createTenantKnexMock: vi.fn(),
   withTransactionMock: vi.fn(),
@@ -18,6 +19,7 @@ const {
   submitPortalServiceRequestMock: vi.fn(),
   collectSubmissionValidationIssuesMock: vi.fn(),
   resolveSubmissionVisibilityMock: vi.fn(),
+  applyEquipmentFlagToDetailMock: vi.fn(),
 }));
 
 const testUser = {
@@ -60,6 +62,7 @@ vi.mock('../../../../../lib/service-requests', () => ({
   collectSubmissionValidationIssues: collectSubmissionValidationIssuesMock,
   toPortalFormView: vi.fn(),
   resolveSubmissionVisibility: resolveSubmissionVisibilityMock,
+  applyEquipmentFlagToDetail: applyEquipmentFlagToDetailMock,
   ServiceRequestSubmissionValidationError: class ServiceRequestSubmissionValidationError extends Error {
     issues: unknown[];
 
@@ -105,6 +108,8 @@ describe('submitRequestServiceDefinitionAction', () => {
       formBehaviorProvider: 'basic',
       formBehaviorConfig: {},
     });
+    // `asset-checkout` on (or no Equipment field): the detail is used as loaded.
+    applyEquipmentFlagToDetailMock.mockImplementation(async (_tenant: string, detail: unknown) => detail);
     collectSubmissionValidationIssuesMock.mockReturnValue([]);
     resolveSubmissionVisibilityMock.mockImplementation(
       (detail: { visibleFieldKeys: string[] }) => detail.visibleFieldKeys
@@ -315,5 +320,38 @@ describe('submitRequestServiceDefinitionAction', () => {
     expect(redirectUrl).toContain('5');
     expect(redirectUrl).not.toContain('Submission validation failed');
     expect(redirectUrl).not.toContain('must be at most');
+  });
+
+  it('S41: with asset-checkout off, a published Equipment field is dropped from the submitted payload', async () => {
+    withTransactionMock.mockImplementation(async (_knex: unknown, callback: (trx: unknown) => Promise<unknown>) =>
+      callback({ trx: true }),
+    );
+    const loaded = {
+      ...(await getVisiblePublishedServiceRequestDefinitionDetailMock()),
+      formSchema: {
+        fields: [
+          { key: 'employee_name', type: 'short-text', label: 'Employee Name', required: true },
+          { key: 'equipment', type: 'equipment', label: 'Equipment', required: true },
+        ],
+      },
+      visibleFieldKeys: ['employee_name', 'equipment'],
+    };
+    getVisiblePublishedServiceRequestDefinitionDetailMock.mockResolvedValue(loaded);
+    applyEquipmentFlagToDetailMock.mockImplementation(async (_tenant: string, detail: any) => ({
+      ...detail,
+      formSchema: { fields: detail.formSchema.fields.filter((field: any) => field.type !== 'equipment') },
+      visibleFieldKeys: detail.visibleFieldKeys.filter((key: string) => key !== 'equipment'),
+    }));
+
+    const formData = new FormData();
+    formData.set('employee_name', 'Casey Parker');
+    formData.set('equipment', 'asset:11111111-1111-1111-1111-111111111111');
+
+    await submitRequestServiceDefinitionAction('definition-1', formData);
+
+    expect(applyEquipmentFlagToDetailMock).toHaveBeenCalledWith('tenant-1', loaded);
+    const submitted = submitPortalServiceRequestMock.mock.calls[0][0];
+    expect(submitted.payload).toEqual({ employee_name: 'Casey Parker' });
+    expect(submitted.payload).not.toHaveProperty('equipment');
   });
 });

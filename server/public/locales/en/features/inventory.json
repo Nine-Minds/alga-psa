@@ -729,6 +729,8 @@
       "notFound": "Vendor not found"
     },
     "stockPools": {
+      "checkoutNotFound": "Checkout request not found. Please refresh and try again.",
+      "checkoutNotRequested": "This request is no longer awaiting approval. Please refresh and try again.",
       "clientNotFound": "Client not found. It may have been deleted. Please refresh and try again.",
       "holderClientMismatch": "Selected holder does not belong to this client.",
       "holderNotFound": "Selected holder was not found. Please choose another holder.",
@@ -740,6 +742,7 @@
       "invalidStockLocation": "Stock location is not active for this client.",
       "nonMspUser": "Selected user is not an MSP staff user.",
       "productNotFound": "Product not found. Refresh and try again.",
+      "selfApprovalForbidden": "You cannot approve a request that you made.",
       "serializedProductNotSupported": "Serialized products cannot be checked out from spare-stock pools.",
       "sharedMailboxContact": "Shared mailbox contacts cannot hold equipment.",
       "unsupportedProductRole": "This product is not configured as an accessory, consumable, or component."
@@ -2211,6 +2214,17 @@
       "checkedOut": "Accessory checked out.",
       "issued": "Consumable issued.",
       "installed": "Component installed."
+    },
+    "pending": {
+      "title": "Pending requests",
+      "count": "{{count}} pending",
+      "summary": "{{product}} × {{quantity}}",
+      "requestedBy": "Requested by {{name}} on {{date}}",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approved": "Request approved.",
+      "rejected": "Request rejected.",
+      "failed": "Unable to update this request right now."
     }
   }
 }

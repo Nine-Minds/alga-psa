@@ -77,6 +77,15 @@ export interface AssetOwnerSummary {
 }
 
 /** Derived accountable holder summary for an asset (FR-M M3). */
+/** The asset's open checkout as the asset list shows it (Held by / Due columns, bulk Check in); read-only. */
+export interface AssetListOpenCheckout {
+  checkout_id: string;
+  expected_checkin_at: string | null;
+  /** Derived with the shared overdue rule in the tenant timezone. */
+  is_overdue: boolean;
+  acceptance_state: CheckoutAcceptanceState;
+}
+
 export interface AssetHolderSummary {
   kind: CheckoutHolderKind;
   id: string;
@@ -108,6 +117,11 @@ export interface Asset {
   status: string;
   /** Who owns the device: the client (default) or the MSP. Custody intake only ever handles client-owned devices. */
   ownership?: AssetOwnership;
+  /**
+   * Whether a client's contacts may request this asset through a service request's Equipment
+   * field (S41 / F064). Defaults to false; only meaningful for client-owned assets.
+   */
+  requestable?: boolean;
   /** Derived owner summary (client or MSP); read-only. */
   owner?: AssetOwnerSummary | null;
   location_id?: string | null;
@@ -123,6 +137,8 @@ export interface Asset {
   holder_client_id?: string | null;
   /** Derived accountable holder summary; read-only. */
   holder?: AssetHolderSummary | null;
+  /** The open checkout (if any), returned by `listAssets` only; read-only. */
+  open_checkout?: AssetListOpenCheckout | null;
   /** Display name of the assigned contact; read-only, joined on read. */
   contact_name?: string | null;
   /** Derived physical location (open custody stock location/bin or with_vendor, else asset location); read-only. */
@@ -573,6 +589,8 @@ export interface CreateAssetRequest {
   status: string;
   /** Who owns the device. Defaults to 'client' server-side. */
   ownership?: 'client' | 'msp';
+  /** Offer this asset on service-request Equipment fields; defaults to false. */
+  requestable?: boolean;
   location_id?: string | null;
   contact_name_id?: string | null;
   location?: string;
@@ -660,6 +678,12 @@ export interface AssetQueryParams {
   ownership?: 'client' | 'msp';
   /** true: only assets with an open custody episode. false: only assets without one. */
   in_custody?: boolean;
+  /** Only assets whose open checkout is held by this kind of holder. */
+  holder_kind?: CheckoutHolderKind;
+  /** true: only assets with an overdue open checkout (shared overdue rule, tenant timezone). */
+  checkout_overdue?: boolean;
+  /** Only assets whose open checkout is in this acceptance state. */
+  checkout_acceptance_state?: CheckoutAcceptanceState;
   vendor_id?: string;
   group_id?: string;
   /** Only assets that are not in any group. */

@@ -748,12 +748,11 @@ describe('ticket workflow runtime board-scoped statuses', () => {
     expect(runtimeState.createCommentMock).toHaveBeenCalledWith(
       expect.objectContaining({
         is_resolution: true,
-        metadata: expect.objectContaining({
-          closes_ticket: true,
+        metadata: {
           source: 'workflow',
           run_id: 'run-1',
           step_path: 'step-1',
-        }),
+        },
       }),
       'tenant-1',
       expect.any(Function),
@@ -761,6 +760,12 @@ describe('ticket workflow runtime board-scoped statuses', () => {
       undefined,
       'user-1'
     );
+    // No `closes_ticket`: that flag suppresses a comment's own email because the Ticket Closed
+    // email carries the comment instead, named by the close event's `closingCommentIds`. This
+    // action publishes no TICKET_CLOSED and no comment event, so there is no message to pair
+    // with — flagging the note would only arm the suppression against whatever ships next.
+    const [commentInput] = runtimeState.createCommentMock.mock.calls[0];
+    expect(commentInput.metadata).not.toHaveProperty('closes_ticket');
   });
 
   it('T040: tickets.create hands tags to the creation service and preserves mirrored attributes.tags', async () => {

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
 // Installed only in an isolated coverage worker. Preserve the original call,
@@ -52,6 +53,53 @@ export function traceInputs(root) {
   }
 }
 
+// A fresh directory and environment per isolated fork also cover shell
+// commands, nested Node processes and children that change working directory.
+export function traceSuite(root) {
+  const stop = traceInputs(root);
+  const previous = { NODE_OPTIONS: process.env.NODE_OPTIONS, TEST_IMPACT_CHILD_DIR: process.env.TEST_IMPACT_CHILD_DIR };
+  let directory;
+  try {
+    const file = path.join(import.meta.dirname, 'impact-child.mjs');
+    fs.accessSync(file, fs.constants.R_OK);
+    const preload = pathToFileURL(file).href;
+    directory = fs.mkdtempSync(path.join(tmpdir(), 'vitest-inputs-'));
+    process.env.TEST_IMPACT_CHILD_DIR = directory;
+    process.env.NODE_OPTIONS = [previous.NODE_OPTIONS, '--import=' + preload].filter(Boolean).join(' ');
+  } catch (error) {
+    console.warn('Impact child tracing unavailable', error.message);
+  }
+  return () => {
+    for (const [name, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    const inputs = stop();
+    if (!directory) return inputs;
+    const child = { files: new Set(), directories: new Set(), recursive: new Set() };
+    try {
+      for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+        try {
+          const reads = JSON.parse(fs.readFileSync(path.join(directory, entry.name), 'utf8'));
+          for (const key of Object.keys(child)) {
+            if (!Array.isArray(reads[key])) continue;
+            for (const name of reads[key]) if (typeof name === 'string') child[key].add(name);
+          }
+        } catch { /* Ignore incomplete reports from children still exiting. */ }
+      }
+    } catch (error) {
+      console.warn('Impact child traces unavailable', error.message);
+    } finally {
+      try { fs.rmSync(directory, { recursive: true, force: true }); } catch { /* best effort */ }
+    }
+    if (child.files.size || child.directories.size) {
+      inputs.child = Object.fromEntries(Object.entries(child).map(([key, paths]) => [key, [...paths]]));
+    }
+    return inputs;
+  };
+}
+
 function inventory(root, args) {
   return new Set(execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     .split('\0').filter(Boolean));
@@ -68,7 +116,7 @@ function treeEntries(files) {
 export function trackedInputs(root) {
   const files = inventory(root, ['ls-files', '-z']);
   const entries = treeEntries(files);
-  return (inputs, test) => {
+  function filter(inputs, test) {
     const directories = new Set(inputs.directories.filter(dir => entries.has(dir) && !files.has(dir)));
     for (const root of inputs.recursive ?? []) {
       for (const dir of entries) {
@@ -79,6 +127,11 @@ export function trackedInputs(root) {
       files: inputs.files.filter(file => files.has(file) && file !== test).sort(),
       directories: [...directories].sort(),
     };
+  }
+  return (inputs, test) => {
+    const observed = filter(inputs, test);
+    if (inputs.child) observed.child = filter(inputs.child, test);
+    return observed;
   };
 }
 

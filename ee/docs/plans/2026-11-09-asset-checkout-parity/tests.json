@@ -107,7 +107,7 @@
   {
     "id": "T012",
     "description": "Playwright: asset list Held by/Due columns and overdue filter show a past-due checkout; bulk check out to a location and bulk check in update all selected",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F022",
       "F023",
@@ -136,7 +136,7 @@
   {
     "id": "T015",
     "description": "Integration: asset.checkin_due emits once at lead time and once at due date for a checkout, not again on rescan, re-arms after the expected date changes, and loaner checkouts appear overdue",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F028",
       "F029"
@@ -166,7 +166,7 @@
   {
     "id": "T018",
     "description": "Integration: decline keeps checkout open as declined, notifies the MSP user in-app; MSP mark-accepted and resend work",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F035",
       "F037",
@@ -186,7 +186,7 @@
   {
     "id": "T020",
     "description": "Integration: reminder and overdue emails are sent from asset.checkin_due emissions; template seed exists for every supported locale",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F038",
       "F041"
@@ -278,7 +278,7 @@
   {
     "id": "T030",
     "description": "Playwright (portal + MSP): requestable asset offered in an Equipment service-request field; submitting creates a requested checkout that the MSP approves, opening it for the requester with source request",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F064",
       "F065",
@@ -408,7 +408,7 @@
   {
     "id": "T044",
     "description": "Integration + Playwright: custody-history API orders checkouts, approvals, acceptance, custody events, receiving, delivery and staging for one asset, and the timeline renders them",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F095",
       "F096"

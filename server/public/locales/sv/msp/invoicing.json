@@ -954,8 +954,10 @@
         "offline-payment-method": "Fakturan faktureras med en metod som inte betalas online och har därför ingen betalningslänk.",
         "online-payments-off": "Onlinebetalningar är inte aktiverade för det här kontot, så det finns ingen betalningslänk.",
         "no-public-origin": "Ingen offentlig webbadress är konfigurerad för kundportalen, så en betalningslänk kan inte skapas.",
-        "link-unavailable": "Betalningslänken kunde inte skapas just nu. Försök igen."
-      }
+        "link-unavailable": "Betalningslänken kunde inte skapas just nu. Försök igen.",
+        "algapay-provisioning-pending": "Betalningslänken från AlgaPay förbereds fortfarande. Försök igen om en stund."
+      },
+      "retry": "Försök igen"
     }
   },
   "templateEditor": {

@@ -27,7 +27,7 @@
   {
     "id": "F006",
     "description": "Combine profile and invoice preferences, capability and sharing consent into eligible publication at finalization with hosted links independent of the PSA origin.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F007",

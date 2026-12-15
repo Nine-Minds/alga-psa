@@ -1,9 +1,11 @@
+import type { AlgapayInvoiceDelegationRow } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { loadAlgaPayServerConfig } from './connectionConfig';
 import { AlgaPayConnectionService } from './connectionService';
 import { createKnexAlgaPayConnectionStore } from './connectionStore';
 import { AlgaPayPublishGate } from './publishGate';
+import { createAlgaPayExternalReferenceResolver } from './publishPolicy';
 import { AlgaPaySyncEngine } from './syncEngine';
 import {
   getAlgaPaySyncObservability,
@@ -49,10 +51,11 @@ export async function createServerAlgaPayPublishGate(): Promise<AlgaPayPublishGa
   });
 }
 
-/** Server-only composition for the outbound AlgaPay sync engine (S5). */
+/** Server-only composition for the outbound AlgaPay sync engine (S5/S7). */
 export async function createServerAlgaPaySyncEngine(options?: {
   tenant?: string;
   registry?: AlgaPaySyncHandlerRegistry;
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
 }): Promise<AlgaPaySyncEngine> {
   const config = loadAlgaPayServerConfig();
   const { knex } = await createTenantKnex(options?.tenant);
@@ -61,6 +64,8 @@ export async function createServerAlgaPaySyncEngine(options?: {
     store: createKnexAlgaPaySyncStore(knex),
     secrets: await createAlgaPaySecretStore(),
     registry: options?.registry ?? getAlgaPaySyncHandlerRegistry(),
+    externalReferenceResolver:
+      options?.externalReferenceResolver ?? createAlgaPayExternalReferenceResolver(config),
   });
 }
 
