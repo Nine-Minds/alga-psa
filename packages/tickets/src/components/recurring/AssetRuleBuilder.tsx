@@ -8,9 +8,9 @@ import {
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Input } from '@alga-psa/ui/components/Input';
-import { Label } from '@alga-psa/ui/components/Label';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { RecurringAssetRule } from '../../lib/recurring/definitionInput';
+import { useRecurringTicketsCrossFeature } from './RecurringTicketsFeatureContext';
 
 /** The numeric conditions, with the bounds the shared schema validates against. */
 const NUMERIC_CONDITIONS = [
@@ -33,8 +33,6 @@ export interface AssetRuleBuilderProps {
   /** Null when the schedule links only the fixed per-client asset lists. */
   value: RecurringAssetRule | null;
   disabled?: boolean;
-  /** Asset type slugs in use in this tenant, from the rule preview. */
-  assetTypeOptions: string[];
   onChange: (rule: RecurringAssetRule | null) => void;
 }
 
@@ -43,11 +41,13 @@ export interface AssetRuleBuilderProps {
  * must hold. Not free-form — each row is one condition of the shared asset-condition schema, so what
  * the editor can build is exactly what the generator (and `assets.find`) can answer.
  */
-export function AssetRuleBuilder({ idPrefix, value, disabled, assetTypeOptions, onChange }: AssetRuleBuilderProps) {
+export function AssetRuleBuilder({ idPrefix, value, disabled, onChange }: AssetRuleBuilderProps) {
   const { t } = useTranslation('features/tickets');
-  // Agent statuses and asset type names are the asset pack's own vocabulary; a second copy of it here
-  // would be a second thing to keep translated. A custom type the pack does not name shows its slug.
+  // Agent statuses are the asset pack's own vocabulary; a second copy of it here would be a second
+  // thing to keep translated. Asset types come from the tenant's registry through the seam, so a
+  // custom type is named here exactly as it is on every asset screen.
   const { t: tAssets } = useTranslation('msp/assets');
+  const { renderAssetTypePicker } = useRecurringTicketsCrossFeature();
   const rule = value ?? {};
 
   const patch = (changes: Partial<RecurringAssetRule>) => onChange({ ...rule, ...changes });
@@ -149,27 +149,17 @@ export function AssetRuleBuilder({ idPrefix, value, disabled, assetTypeOptions, 
         </div>
       )}
 
-      {assetTypeOptions.length > 0 && row(
+      {renderAssetTypePicker && row(
         'asset_types',
         t('recurring.assetRule.conditions.assetTypes', 'Only these asset types'),
         rule.asset_types !== undefined,
         (enabled) => (enabled ? patch({ asset_types: [] }) : clear('asset_types')),
-        <div className="flex flex-wrap gap-3">
-          {assetTypeOptions.map((slug) => (
-            <Checkbox
-              key={slug}
-              id={`${idPrefix}-asset-type-${slug}`}
-              checked={rule.asset_types?.includes(slug) ?? false}
-              disabled={disabled}
-              label={tAssets(`assetDashboardClient.types.${slug}`, slug)}
-              onChange={(event) => patch({
-                asset_types: event.target.checked
-                  ? [...(rule.asset_types ?? []), slug]
-                  : (rule.asset_types ?? []).filter((selected) => selected !== slug),
-              })}
-            />
-          ))}
-        </div>
+        renderAssetTypePicker({
+          id: `${idPrefix}-asset-type`,
+          value: rule.asset_types ?? [],
+          disabled,
+          onChange: (asset_types) => patch({ asset_types }),
+        })
       )}
 
       {row(

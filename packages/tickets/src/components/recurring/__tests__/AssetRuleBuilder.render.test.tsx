@@ -11,19 +11,46 @@ const mocks = vi.hoisted(() => ({
     const template = typeof fallback === 'string' ? fallback : fallback?.defaultValue;
     return typeof template === 'string' ? template : key;
   },
+  /** Stands in for the composition layer's registry-backed picker (assets are PSA-only). */
+  crossFeature: { renderAssetTypePicker: undefined as unknown },
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: mocks.translate, i18n: { language: 'en' } }),
 }));
 
-const renderBuilder = (value: RecurringAssetRule | null, assetTypeOptions: string[] = ['workstation', 'server']) => {
+vi.mock('../RecurringTicketsFeatureContext', () => ({
+  useRecurringTicketsCrossFeature: () => mocks.crossFeature,
+}));
+
+/** The registry-backed picker the composition layer supplies: one checkbox per registered type. */
+function assetTypePicker(
+  { id, value, onChange }: { id: string; value: string[]; onChange: (types: string[]) => void },
+) {
+  return (
+    <div id={id}>
+      {['workstation', 'server'].map((slug) => (
+        <input
+          key={slug}
+          type="checkbox"
+          id={`${id}-${slug}`}
+          checked={value.includes(slug)}
+          onChange={(event) => onChange(event.target.checked
+            ? [...value, slug]
+            : value.filter((selected) => selected !== slug))}
+        />
+      ))}
+    </div>
+  );
+}
+
+const renderBuilder = (value: RecurringAssetRule | null, withAssetSeam = true) => {
+  mocks.crossFeature.renderAssetTypePicker = withAssetSeam ? assetTypePicker : undefined;
   const onChange = vi.fn();
   render(
     <AssetRuleBuilder
       idPrefix="rule"
       value={value}
-      assetTypeOptions={assetTypeOptions}
       onChange={onChange}
     />,
   );
@@ -75,13 +102,13 @@ describe('AssetRuleBuilder', () => {
     expect(onChange).toHaveBeenCalledWith({ rmm_managed: true });
   });
 
-  it('hides the asset-type scope when the tenant has no asset types to offer', () => {
-    renderBuilder({}, []);
+  it('hides the asset-type scope where there is no asset seam to name the types', () => {
+    renderBuilder({}, false);
     expect(document.querySelector('#rule-asset_types')).toBeNull();
     expect(document.querySelector('#rule-rmm_managed')).not.toBeNull();
   });
 
-  it('adds and removes one asset type at a time', async () => {
+  it('adds and removes one asset type at a time, through the seam the composition layer supplies', async () => {
     const onChange = renderBuilder({ asset_types: ['workstation'] });
     await userEvent.click(document.querySelector('#rule-asset-type-server') as HTMLElement);
     expect(onChange).toHaveBeenCalledWith({ asset_types: ['workstation', 'server'] });

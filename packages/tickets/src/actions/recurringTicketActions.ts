@@ -888,16 +888,13 @@ export const previewRecurringAssetRule = withAuth(async (
       readable.push(projection.record);
     }
 
-    const typeRows = await tenantDb(knex, tenant).table('assets').distinct('asset_type');
     return {
       matches: readable,
       fields,
+      // `count` is of the devices this caller may read; `truncated` is of the capped read under it. So
+      // together they promise a floor, never "more than count": past the cap may be nothing readable.
       count: readable.length,
       truncated: matched.truncated,
-      asset_type_options: typeRows
-        .map((row) => row.asset_type as string | null)
-        .filter((slug): slug is string => Boolean(slug))
-        .sort((left, right) => left.localeCompare(right)),
     };
   } catch (error) {
     const expected = recurringActionErrorFrom(error);

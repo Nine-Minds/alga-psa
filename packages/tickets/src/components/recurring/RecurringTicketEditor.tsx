@@ -48,7 +48,7 @@ import {
 } from '../../lib/recurring/definitionInput';
 import type { RecurringTicketOverrides } from '../../lib/recurring/effectiveFields';
 import { TICKET_TITLE_TOKENS } from '../../lib/ticketTitleTokens';
-import type { RecurringAssetRulePreview, RecurringDefinitionDetail, RecurringSchedulePreview } from '../../lib/recurring/types';
+import type { RecurringDefinitionDetail, RecurringSchedulePreview } from '../../lib/recurring/types';
 import { AssetRuleBuilder } from './AssetRuleBuilder';
 import { AssetRuleMatchesPreview } from './AssetRuleMatchesPreview';
 import { RecurringClientsSection } from './RecurringClientsSection';
@@ -206,9 +206,6 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
   const [preview, setPreview] = useState<RecurringSchedulePreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
-  // The tenant-wide rule preview also answers "which asset types exist here?" for the builder.
-  const [rulePreview, setRulePreview] = useState<RecurringAssetRulePreview | null>(null);
-  const assetTypeOptions = rulePreview?.asset_type_options ?? [];
   // Assets are a PSA-only surface: without the asset seam (AlgaDesk) there is nothing to rule over.
   const showAssets = useRecurringTicketsCrossFeature().renderAssetPicker !== undefined;
 
@@ -706,14 +703,12 @@ function RecurringTicketEditorBody({ definitionId }: RecurringTicketEditorProps)
                 idPrefix={`${ID}-asset-rule`}
                 value={form.asset_rule}
                 disabled={readOnly}
-                assetTypeOptions={assetTypeOptions}
                 onChange={(asset_rule) => patch({ asset_rule })}
               />
               <AssetRuleMatchesPreview
                 id={`${ID}-asset-rule-preview`}
                 clientId={null}
                 rule={form.asset_rule}
-                onPreview={setRulePreview}
               />
               <div className="flex items-start gap-3">
                 <Switch

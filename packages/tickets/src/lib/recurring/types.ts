@@ -70,12 +70,10 @@ export interface RecurringAssetRulePreview {
   matches: AssetConditionSignalRecord[];
   /** The signals this rule matched on, so a previewed device line says why it is listed. */
   fields: Array<keyof AssetConditionSignals>;
-  /** How many of the client's devices the rule matches, as far as the capped read saw. */
+  /** How many matching devices the caller may read, as far as the capped read saw. */
   count: number;
-  /** More devices match than were read: the list is the first page of them. */
+  /** More devices match than were read: the list is the first page of them, so `count` is a floor. */
   truncated: boolean;
-  /** Asset type slugs in use in this tenant, for the rule builder's type scope. */
-  asset_type_options: string[];
 }
 
 export interface RecurringDefinitionClientRecord {

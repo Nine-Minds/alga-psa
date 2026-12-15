@@ -4,7 +4,6 @@ import React from 'react';
 import { formatAssetConditionSummary } from '@alga-psa/shared/lib/assets/assetConditionsSchema';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { RecurringAssetRule } from '../../lib/recurring/definitionInput';
-import type { RecurringAssetRulePreview } from '../../lib/recurring/types';
 import { useAssetRulePreview } from './useAssetRulePreview';
 
 export interface AssetRuleMatchesPreviewProps {
@@ -12,8 +11,6 @@ export interface AssetRuleMatchesPreviewProps {
   /** Null previews across every client; a client id previews that client's devices. */
   clientId: string | null;
   rule: RecurringAssetRule | null;
-  /** The schedule's own card lifts the asset type options out of its tenant-wide preview. */
-  onPreview?: (preview: RecurringAssetRulePreview | null) => void;
 }
 
 /**
@@ -23,11 +20,9 @@ export interface AssetRuleMatchesPreviewProps {
  * A reminder, not a promise: the preview is narrowed to what this user may read, while generation runs
  * as the system, so a user whose asset access is narrowed can see fewer devices than will be linked.
  */
-export function AssetRuleMatchesPreview({ id, clientId, rule, onPreview }: AssetRuleMatchesPreviewProps) {
+export function AssetRuleMatchesPreview({ id, clientId, rule }: AssetRuleMatchesPreviewProps) {
   const { t } = useTranslation('features/tickets');
   const { preview, error, loading } = useAssetRulePreview(clientId, rule);
-
-  React.useEffect(() => { onPreview?.(preview); }, [preview, onPreview]);
 
   if (rule === null) return null;
   if (error) return <p id={id} className="text-sm text-[rgb(var(--color-text-500))]">{error}</p>;
