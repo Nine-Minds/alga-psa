@@ -328,6 +328,7 @@
       "chooseClientHint": "Choisissez un client pour comparer les dépenses entre ses profils de facturation. Seuls les clients facturés via plus d'un profil ont quelque chose à comparer."
     },
     "serviceSummary": {
+      "balanceAsOf": "Soldes actuels au {{date}} ; il ne s’agit pas des soldes historiques de la période sélectionnée.",
       "printTitle": "Synthèse de service — {{client}}",
       "pickClient": "Sélectionner un client",
       "pickClientHint": "Choisissez un client pour générer sa synthèse de service.",

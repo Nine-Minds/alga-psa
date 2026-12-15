@@ -45,3 +45,10 @@ describe('service summary exports', () => {
     for (const omitted of ['Remote support', 'Support block', 'Satisfaction', 'Response met', 'Tickets opened']) expect(csv).not.toContain(omitted);
   });
 });
+
+it('preserves the current-balance qualification in both exports', () => {
+  for (const audience of ['portal', 'msp'] as const) {
+    const csv = toCsv(buildClientServiceSummaryCsv({ ...report, bucketBalanceAsOf: '2026-12-15' }, audience, t, day));
+    expect(csv).toContain('Current balances as of localized(2026-12-15); not historical balances for the selected period.');
+  }
+});

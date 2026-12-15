@@ -328,6 +328,7 @@
       "chooseClientHint": "Scegli un cliente per confrontare la spesa tra i suoi profili di fatturazione. Solo i clienti fatturati con più di un profilo hanno qualcosa da confrontare."
     },
     "serviceSummary": {
+      "balanceAsOf": "Saldi attuali al {{date}}; non sono i saldi storici del periodo selezionato.",
       "printTitle": "Riepilogo servizio — {{client}}",
       "pickClient": "Seleziona un cliente",
       "pickClientHint": "Scegli un cliente per generare il suo riepilogo servizio.",

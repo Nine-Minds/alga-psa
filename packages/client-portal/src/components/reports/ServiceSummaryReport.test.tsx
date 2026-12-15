@@ -14,12 +14,13 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getClientPortalServiceSummary = vi.fn();
+let formatterLocale = 'en';
 /** Every key this screen asked for, so a key from the wrong namespace shows. */
 const requestedKeys: string[] = [];
 
 vi.mock('./ClientReportsShell', () => ({ ClientReportsShell: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
-  useFormatters: () => ({ formatCalendarDate: (day: string) => `localized(${day})` }),
+  useFormatters: () => ({ formatNumber: (n: number, opts?: Intl.NumberFormatOptions) => new Intl.NumberFormat(formatterLocale, opts).format(n), formatCalendarDate: (day: string) => `localized(${day})` }),
   useTranslation: () => ({
     t: (key: string, options?: Record<string, any>) => {
       requestedKeys.push(key);
@@ -306,3 +307,14 @@ describe('client portal ServiceSummaryReport', () => {
    expect(screen.queryByText('Your feedback')).toBeNull();
    expect(screen.queryByText('Remote support')).toBeNull();
  });
+
+it('labels current prepaid balances and formats ratings using the application locale', async () => {
+  formatterLocale = 'de';
+  try {
+    getClientPortalServiceSummary.mockResolvedValue(summary({ bucketBalanceAsOf: '2026-12-15' }));
+    const { container } = render(<ServiceSummaryReport />);
+    await screen.findByText('4,6 / 5');
+    expect(container.querySelector('.app-print-root')?.textContent).toContain('Current balances as of localized(2026-12-15); not historical balances');
+    expect(screen.getByText('128,5 h')).toBeTruthy();
+  } finally { formatterLocale = 'en'; }
+});

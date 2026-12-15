@@ -33,6 +33,7 @@ import { withAuth } from '@alga-psa/auth';
 import { buildInvoiceEmailJobPayload } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { isClientUserType, JobStatus } from '@alga-psa/types';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
+import { queryClientHourBlockBalances } from '@alga-psa/shared/billingClients/hourBlockReadQueries';
 import { blockOwnerAtDate, computeRemainingBlockValueMinor } from '@alga-psa/shared/billingClients/hourBlockService';
 import { getAvailableCredit } from '@alga-psa/billing/lib/creditBalance';
 import {
@@ -1425,37 +1426,13 @@ export const getClientHourBlocks = withAuth(async (user, { tenant }): Promise<Cl
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
-      const db = tenantDb(trx, tenant);
       // "Today" for the expiring-soon badge is the TENANT's calendar date (same
       // invariant as auto-expiration / the burn engine): the badge must be
       // worker-independent, so a UTC server cannot shift a Berlin tenant's
       // "expires in N days". resolveEffectiveTimeZone falls back to UTC.
       const timeZone = await resolveEffectiveTimeZone(trx, tenant);
       const today = toCalendarDateStringInTimeZone(new Date(), timeZone);
-      const query = db.table('hour_blocks as hb');
-      db.tenantJoin(query, 'service_catalog as sc', 'hb.service_id', 'sc.service_id', { type: 'left' });
-      query.leftJoin('contract_lines as cl', function () {
-        this.on('cl.tenant', '=', 'hb.tenant')
-          .andOn('cl.contract_line_id', '=', blockOwnerAtDate(trx, tenant, today, 'contract_line_id'));
-      });
-      db.tenantJoin(query, 'contracts as ct', 'cl.contract_id', 'ct.contract_id', { type: 'left' });
-      const rows = await query
-        .where({ 'hb.client_id': clientId, 'hb.status': 'active' })
-        .where('hb.remaining_minutes', '>', 0)
-        .select(
-          'hb.block_id',
-          'hb.total_minutes',
-          'hb.remaining_minutes',
-          'hb.expiration_date',
-          'hb.valid_from',
-          'hb.hourly_rate',
-          'hb.status',
-          'hb.currency_code',
-          { service_name: 'sc.service_name' },
-          { contract_name: 'ct.contract_name' },
-        )
-        .orderBy('hb.purchased_at', 'asc')
-        .orderBy('hb.created_at', 'asc');
+      const rows = await queryClientHourBlockBalances(trx, tenant, clientId, today);
 
       return rows.map((row: Record<string, unknown>) => {
         const remaining = Number(row.remaining_minutes ?? 0);

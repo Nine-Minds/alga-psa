@@ -328,6 +328,7 @@
       "chooseClientHint": "Escolha um cliente para comparar a despesa entre os seus perfis de faturação. Apenas os clientes faturados através de mais de um perfil têm algo a comparar."
     },
     "serviceSummary": {
+      "balanceAsOf": "Saldos atuais em {{date}}; não são saldos históricos do período selecionado.",
       "printTitle": "Resumo de serviço — {{client}}",
       "pickClient": "Selecione um cliente",
       "pickClientHint": "Escolha um cliente para gerar o resumo de serviço.",

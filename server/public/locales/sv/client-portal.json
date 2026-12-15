@@ -1251,6 +1251,7 @@
       }
     },
     "serviceSummary": {
+      "balanceAsOf": "Aktuella saldon per {{date}}; inte historiska saldon för den valda perioden.",
       "title": "Serviceöversikt",
       "period": "{{start}} till {{end}}",
       "sections": {

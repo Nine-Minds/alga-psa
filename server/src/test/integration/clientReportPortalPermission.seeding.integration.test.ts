@@ -109,7 +109,11 @@ describe('add_client_report_portal_permission migration integration', () => {
   it('leaves a freshly seeded tenant with the row and no holders either', async () => {
     // Onboarding seeds run against the current catalog, so the row is already
     // there; what matters is that client:Admin still does not hold it.
-    const tenantId = await seededTenant('client report fresh tenant');
+    const tenantId = await createTenant(ctx.db, 'client report fresh tenant', { productCode: 'psa' });
+    const onboardingDir = path.resolve(__dirname, '../../../../ee/server/seeds/onboarding/psa');
+    for (const seed of ['01_roles.cjs', '02_permissions.cjs', '03_role_permissions.cjs']) {
+      await require(path.join(onboardingDir, seed)).seed(ctx.db, tenantId);
+    }
 
     const rows = await clientReportRows(tenantId);
     expect(rows).toHaveLength(1);

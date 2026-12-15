@@ -24,7 +24,7 @@ import type { IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType, TIER_FEATURES } from '@alga-psa/types';
 import { assertPsaOnlyTenantAccess } from '@shared/services/productAccessGuard';
 import { assertTenantTierAccess } from '@alga-psa/licensing';
-import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError, CodedError } from '@alga-psa/ui/lib/errorHandling';
 import {
   buildClientServiceSummary,
   type ClientServiceSummary,
@@ -53,10 +53,10 @@ export const getClientPortalServiceSummary = withAuth(async (
 ): Promise<ClientServiceSummary | ClientPortalActionError> => {
   try {
     if (!isClientUserType(user.user_type)) {
-      throw new Error('Unauthorized: Invalid user type for client portal');
+      return permissionError('Unauthorized: Invalid user type for client portal', 'client-portal:errors.access.unauthorized');
     }
     if (!user.contact_id) {
-      throw new Error('Unauthorized: Contact information not found');
+      return permissionError('Unauthorized: Contact information not found', 'client-portal:errors.account.userNotLinkedToContact');
     }
 
     const requestedWindow = resolveReportRange(rangeInput);
@@ -118,7 +118,7 @@ export const getClientPortalServiceSummary = withAuth(async (
         .select('client_id')
         .first();
       if (!contact?.client_id) {
-        throw new Error('Unauthorized: Client information not found');
+        throw new CodedError('Unauthorized: Client information not found', 'UNAUTHORIZED', 'client-portal:errors.account.contactNotLinkedToClient');
       }
 
       const visibility = await getClientContactVisibilityContext(trx, tenant, user.contact_id as string);

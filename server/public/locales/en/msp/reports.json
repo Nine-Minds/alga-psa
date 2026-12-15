@@ -328,6 +328,7 @@
       "chooseClientHint": "Choose a client to compare spend across its billing profiles. Only clients billed through more than one profile have something to compare."
     },
     "serviceSummary": {
+      "balanceAsOf": "Current balances as of {{date}}; not historical balances for the selected period.",
       "printTitle": "Service summary — {{client}}",
       "pickClient": "Select a client",
       "pickClientHint": "Choose a client to build their service summary.",

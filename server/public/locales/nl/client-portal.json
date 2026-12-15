@@ -1251,6 +1251,7 @@
       }
     },
     "serviceSummary": {
+      "balanceAsOf": "Actuele saldi per {{date}}; geen historische saldi voor de geselecteerde periode.",
       "title": "Serviceoverzicht",
       "period": "{{start}} tot {{end}}",
       "sections": {

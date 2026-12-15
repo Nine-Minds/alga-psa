@@ -1247,6 +1247,7 @@
       }
     },
     "serviceSummary": {
+      "balanceAsOf": "Aktuelle Guthaben zum {{date}}; keine historischen Guthaben für den gewählten Zeitraum.",
       "title": "Leistungsübersicht",
       "period": "{{start}} bis {{end}}",
       "sections": {

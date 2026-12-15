@@ -328,6 +328,7 @@
       "chooseClientHint": "Wybierz klienta, aby porównać wydatki w jego profilach rozliczeniowych. Tylko klienci rozliczani w więcej niż jednym profilu mają co porównywać."
     },
     "serviceSummary": {
+      "balanceAsOf": "Bieżące salda na dzień {{date}}; nie są to salda historyczne z wybranego okresu.",
       "printTitle": "Podsumowanie usług — {{client}}",
       "pickClient": "Wybierz klienta",
       "pickClientHint": "Wybierz klienta, aby zbudować jego podsumowanie usług.",

@@ -40,13 +40,6 @@ type TranslateFn = ReturnType<typeof useTranslation>['t'];
 const isReturnedActionError = (value: unknown): boolean =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-function formatHours(value: number, t: TranslateFn): string {
-  return t('reports.units.hours', {
-    defaultValue: '{{value}} h',
-    value: value.toLocaleString(undefined, { maximumFractionDigits: 1 }),
-  });
-}
-
 /**
  * A response/resolution time, in the viewer's language — the unit markers are
  * translated, not the English "h"/"m", using the key shapes the SLA badge uses.
@@ -90,7 +83,10 @@ export function ServiceSummaryReport({ initialRange = 90, ...access }: ClientPor
 export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: ReportRangeInput }) {
   const { t } = useTranslation('client-portal');
   const { t: csvT } = useTranslation('msp/reports');
-  const { formatCalendarDate } = useFormatters();
+  const { formatCalendarDate, formatNumber } = useFormatters();
+  const formatHours = (value: number, translate: TranslateFn) => translate('reports.units.hours', {
+    defaultValue: '{{value}} h', value: formatNumber(value, { maximumFractionDigits: 1 }),
+  });
   const [rangeDays, setRangeDays] = useState<ReportRangeDays>(initialRange === 7 || initialRange === 30 ? initialRange : 90);
   const [customRange, setCustomRange] = useState<DateRange>(typeof initialRange === 'object' ? { from: new Date(`${initialRange.from}T00:00:00`), to: new Date(`${initialRange.to}T00:00:00`) } : { from: undefined, to: undefined });
   const [today] = useState(() => new Date());
@@ -233,8 +229,8 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
           {report.includedSections.includes('sla') && report.sla ? (
             <SummarySection title={t('reports.serviceSummary.sections.sla', { defaultValue: 'Service levels' })}>
               <div className="grid gap-3 md:grid-cols-4">
-                <Metric label={t('reports.serviceSummary.metrics.responseRate', { defaultValue: 'Response on time' })} value={`${report.sla.responseRate}%`} />
-                <Metric label={t('reports.serviceSummary.metrics.resolutionRate', { defaultValue: 'Resolved on time' })} value={`${report.sla.resolutionRate}%`} />
+                <Metric label={t('reports.serviceSummary.metrics.responseRate', { defaultValue: 'Response on time' })} value={`${formatNumber(report.sla.responseRate)}%`} />
+                <Metric label={t('reports.serviceSummary.metrics.resolutionRate', { defaultValue: 'Resolved on time' })} value={`${formatNumber(report.sla.resolutionRate)}%`} />
                 <Metric label={t('reports.serviceSummary.metrics.avgResponse', { defaultValue: 'Average response' })} value={formatMinutes(report.sla.avgResponseMinutes, dash, t)} />
                 <Metric label={t('reports.serviceSummary.metrics.avgResolution', { defaultValue: 'Average resolution' })} value={formatMinutes(report.sla.avgResolutionMinutes, dash, t)} />
               </div>
@@ -269,6 +265,10 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
 
           {report.includedSections.includes('buckets') && report.buckets ? (
             <SummarySection title={t('reports.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}>
+              {report.bucketBalanceAsOf && <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{t('reports.serviceSummary.balanceAsOf', {
+                defaultValue: 'Current balances as of {{date}}; not historical balances for the selected period.',
+                date: formatCalendarDate(report.bucketBalanceAsOf),
+              })}</p>}
               {report.buckets.length === 0 ? (
                 <p className="text-sm text-[rgb(var(--color-text-500))]">
                   {t('reports.serviceSummary.empty.noBuckets', { defaultValue: 'You have no prepaid hour pools.' })}
@@ -277,7 +277,7 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
                 <ul className="space-y-2">
                   {report.buckets.map((row) => (
                     <li key={row.bucketKey} className="flex flex-wrap justify-between gap-3 text-sm">
-                      <span className="truncate text-[rgb(var(--color-text-700))]">{row.label}</span>
+                      <span className="truncate text-[rgb(var(--color-text-700))]">{row.label || t('reports.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}</span>
                       <span className="text-[rgb(var(--color-text-900))]">
                         {t('reports.serviceSummary.bucketLine', {
                           defaultValue: '{{used}} used of {{purchased}} — {{remaining}} remaining',
@@ -331,12 +331,12 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
               <div className="grid gap-3 md:grid-cols-3">
                 <Metric
                   label={t('reports.serviceSummary.metrics.csatPeriod', { defaultValue: 'Average rating' })}
-                  value={report.csat.periodAverage === null ? dash : `${report.csat.periodAverage.toFixed(1)} / 5`}
+                  value={report.csat.periodAverage === null ? dash : `${formatNumber(report.csat.periodAverage, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`}
                 />
                 <Metric label={t('reports.serviceSummary.metrics.csatResponses', { defaultValue: 'Responses' })} value={report.csat.responseCount} />
                 <Metric
                   label={t('reports.serviceSummary.metrics.csatAllTime', { defaultValue: 'All-time average' })}
-                  value={report.csat.allTimeAverage === null ? dash : `${report.csat.allTimeAverage.toFixed(1)} / 5`}
+                  value={report.csat.allTimeAverage === null ? dash : `${formatNumber(report.csat.allTimeAverage, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`}
                 />
               </div>
             </SummarySection>

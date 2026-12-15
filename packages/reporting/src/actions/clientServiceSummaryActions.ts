@@ -11,6 +11,7 @@
  * declared missing rather than silently absent.
  */
 
+import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { assertReportAccess } from '../catalog/assertReportAccess';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
@@ -70,24 +71,24 @@ export const getClientServiceSummaryReport = withAuth(
       // The reports surface is internal-only. Checked before anything else so a
       // portal role that somehow held `reports:read` could still not get here.
       if (user.user_type !== 'internal') {
-        throw new Error('Permission denied: this report is for internal users only');
+        return permissionError('Permission denied: this report is for internal users only', 'msp/reports:errors.report.access.internalOnly');
       }
       if (typeof clientId !== 'string' || clientId.trim() === '') {
-        throw new Error('Validation Error: a client is required for this report.');
+        return actionError('A client is required for this report.', 'msp/reports:reportsPage.serviceSummary.pickClient');
       }
 
       const requestedWindow = resolveReportRange(rangeInput);
       const { knex } = await createTenantKnex();
 
       if (!(await hasPermission(user, 'reports', 'read', knex))) {
-        throw new Error('Permission denied: Cannot read reports');
+        return permissionError('Permission denied: Cannot read reports', 'msp/reports:errors.report.access.notPermitted');
       }
       await assertTenantTierAccess(tenant, TIER_FEATURES.CLIENT_SERVICE_SUMMARY);
 
       // Reading one named client needs client:read, and the client has to be
       // one this (possibly portfolio-restricted) user may read at all.
       if (!(await hasPermission(user, 'client', 'read', knex))) {
-        throw new Error('Permission denied: Cannot read clients');
+        return permissionError('Permission denied: Cannot read clients', 'msp/reports:errors.report.access.notPermitted');
       }
       await assertReportAccess(user, tenant, 'client-service-summary', knex);
       const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId);

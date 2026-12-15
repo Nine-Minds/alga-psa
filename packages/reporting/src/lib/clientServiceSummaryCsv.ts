@@ -64,8 +64,11 @@ export function buildClientServiceSummaryCsv(
     add('hours', 'Work delivered', [label('table.service', 'Service'), t('reportsPage.metrics.totalHours', { defaultValue: 'Total hours' })],
       hours.byService.map((row) => [row.serviceName || label('table.noService', 'Other work'), row.hours]));
   }
+  if (has('buckets') && report.bucketBalanceAsOf) sections.push({ rows: [[t('reportsPage.serviceSummary.balanceAsOf', {
+    defaultValue: 'Current balances as of {{date}}; not historical balances for the selected period.', date: day(report.bucketBalanceAsOf),
+  })]] });
   if (has('buckets')) add('buckets', 'Prepaid hours', ['pool', 'purchased', 'used', 'rollover', 'remaining'].map((key, i) => label(`table.${key}`, ['Prepaid pool', 'Purchased', 'Used', 'Rolled over', 'Remaining'][i])),
-    report.buckets!.map((row) => [row.label, row.purchasedHours, row.usedHours, row.rolloverHours, row.remainingHours]));
+    report.buckets!.map((row) => [row.label || label('table.pool', 'Prepaid pool'), row.purchasedHours, row.usedHours, row.rolloverHours, row.remainingHours]));
   if (has('projects')) {
     const projects = report.projects!;
     add('projects', 'Projects', metricHeaders, [

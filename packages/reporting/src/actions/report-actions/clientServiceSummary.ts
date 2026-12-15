@@ -13,7 +13,7 @@
  */
 
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
 import {
   applyTicketVisibilityFilter,
   type TicketVisibilityScope,
@@ -22,6 +22,7 @@ import {
   querySlaAverageTimes,
   querySlaComplianceRate,
 } from '@alga-psa/shared/lib/sla/slaMetricsQueries';
+import { queryClientHourBlockBalances } from '@alga-psa/shared/billingClients/hourBlockReadQueries';
 import { queryClientSurveyPeriodSummary } from '@alga-psa/shared/lib/surveys/clientPeriodSummary';
 import {
   queryClientBucketUsage,
@@ -153,6 +154,8 @@ export interface ClientServiceSummary extends ReportRangeEcho {
   sla: ClientServiceSummarySla | null;
   hours: ClientServiceSummaryHours | null;
   buckets: ClientServiceSummaryBucket[] | null;
+  /** Current ledger balances, explicitly separate from the activity window. */
+  bucketBalanceAsOf?: string;
   projects: ClientServiceSummaryProjects | null;
   csat: ClientServiceSummaryCsat | null;
 }
@@ -186,6 +189,7 @@ function toCount(value: unknown): number {
 }
 
 function toNullableNumber(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -292,6 +296,10 @@ export async function buildClientServiceSummary(
   const omitted = [...options.omitted];
   const bounds = windowBounds(reportWindow, timeZone);
   const visibility = options.ticketVisibility;
+  // Billing periods use the tenant's calendar, just like the portal balance card.
+  const balanceDay = wanted.has('buckets')
+    ? localDateForInstant(new Date(), await resolveEffectiveTimeZone(conn, tenant)).toString()
+    : undefined;
 
   // Boards the viewer may read, or null for "every board". The ticket queries
   // get the whole visibility predicate; the SLA and satisfaction figures are
@@ -317,7 +325,7 @@ export async function buildClientServiceSummary(
       : Promise.resolve(null),
     wanted.has('sla') ? buildSla(conn, tenant, clientId, bounds, visibleBoardIds) : Promise.resolve(null),
     wanted.has('hours') ? buildHours(conn, tenant, clientId, bounds) : Promise.resolve(null),
-    wanted.has('buckets') ? buildBuckets(conn, tenant, clientId, bounds) : Promise.resolve(null),
+    wanted.has('buckets') ? buildBuckets(conn, tenant, clientId, balanceDay!) : Promise.resolve(null),
     wanted.has('projects')
       ? buildProjects(conn, scopedDb, clientId, bounds, options.detail)
       : Promise.resolve(null),
@@ -338,6 +346,7 @@ export async function buildClientServiceSummary(
     sla,
     hours,
     buckets,
+    ...(buckets ? { bucketBalanceAsOf: balanceDay } : {}),
     projects,
     csat,
   };
@@ -354,6 +363,7 @@ async function buildTickets(
 ): Promise<ClientServiceSummaryTickets> {
   const entered = rangeConditionSql('t.entered_at', reportWindow, timeZone);
   const closed = rangeConditionSql('t.closed_at', reportWindow, timeZone);
+  const transition = rangeConditionSql('a.occurred_at', reportWindow, timeZone);
   // Open at the end of the window: raised by then and either still open or
   // closed only after the window ran out. A rolling preset ends at "now", so
   // its upper bound is NOW().
@@ -377,16 +387,37 @@ async function buildTickets(
     return query;
   };
 
+  // A reopen clears tickets.closed_at. Recover the state at the boundary from
+  // the first later transition's OLD status, then the last earlier NEW status.
+  // Legacy/imported tickets with no activity retain the denormalized fallback.
+  const closedAtEndSql = `COALESCE(
+    (SELECT s.is_closed FROM ticket_audit_logs a
+      JOIN statuses s ON s.tenant = a.tenant AND s.status_id::text = a.changes->'status_id'->>'old'
+      WHERE a.tenant = t.tenant AND a.ticket_id = t.ticket_id AND a.occurred_at >= ${windowEnd.sql}
+      ORDER BY a.occurred_at, a.created_at, a.audit_id LIMIT 1),
+    (SELECT s.is_closed FROM ticket_audit_logs a
+      JOIN statuses s ON s.tenant = a.tenant AND s.status_id::text = a.changes->'status_id'->>'new'
+      WHERE a.tenant = t.tenant AND a.ticket_id = t.ticket_id AND a.occurred_at < ${windowEnd.sql}
+      ORDER BY a.occurred_at DESC, a.created_at DESC, a.audit_id DESC LIMIT 1),
+    t.closed_at < ${windowEnd.sql}, false)`;
+  const closedAtEndBindings = [...windowEnd.bindings, ...windowEnd.bindings, ...windowEnd.bindings];
+  const closureInPeriodSql = `EXISTS (
+    SELECT 1 FROM ticket_audit_logs a
+      JOIN statuses ns ON ns.tenant = a.tenant AND ns.status_id::text = a.changes->'status_id'->>'new'
+      JOIN statuses os ON os.tenant = a.tenant AND os.status_id::text = a.changes->'status_id'->>'old'
+    WHERE a.tenant = t.tenant AND a.ticket_id = t.ticket_id
+      AND ns.is_closed = true AND COALESCE(os.is_closed, false) = false
+      AND ${transition.sql})`;
+
   const [openedRow, closedRow, openAtEndRow, statusRows, rows] = await Promise.all([
     byClient().whereRaw(entered.sql, entered.bindings).count<{ count: string }[]>('* as count').first(),
     byClient()
-      .whereNotNull('t.closed_at')
-      .whereRaw(closed.sql, closed.bindings)
+      .whereRaw(`(${closureInPeriodSql} OR (${closed.sql}))`, [...transition.bindings, ...closed.bindings])
       .count<{ count: string }[]>('* as count')
       .first(),
     byClient()
-      .whereRaw(`t.entered_at <= ${windowEnd.sql}`, windowEnd.bindings)
-      .whereRaw(`(t.closed_at IS NULL OR t.closed_at > ${windowEnd.sql})`, windowEnd.bindings)
+      .whereRaw(`t.entered_at < ${windowEnd.sql}`, windowEnd.bindings)
+      .whereRaw(`NOT ${closedAtEndSql}`, closedAtEndBindings)
       .count<{ count: string }[]>('* as count')
       .first(),
     (() => {
@@ -455,6 +486,7 @@ async function buildSla(
     clientId,
     dateFrom: bounds.from.toISOString(),
     dateTo: bounds.to.toISOString(),
+    endExclusive: true,
     ...(visibleBoardIds ? { boardIds: visibleBoardIds } : {}),
   };
   const [compliance, averages] = await Promise.all([
@@ -485,6 +517,7 @@ async function buildHours(
   const rows = await queryClientHoursByService(conn, tenant, clientId, {
     startDate: bounds.from.toISOString(),
     endDate: bounds.to.toISOString(),
+    endExclusive: true,
     billableOnly: false,
     // "Hours logged" has to be every hour logged. Time entered without a
     // service comes back as its own row so it is counted in the total and
@@ -514,23 +547,38 @@ async function buildBuckets(
   conn: Knex | Knex.Transaction,
   tenant: string,
   clientId: string,
-  bounds: ClientServiceSummaryWindowBounds,
+  today: string,
 ): Promise<ClientServiceSummaryBucket[]> {
-  // Pools are read as of the end of the window, so a report for last quarter
-  // quotes the balance the client had then rather than today's.
-  const rows = await queryClientBucketUsage(conn, tenant, clientId, bounds.toDay);
-
-  return rows.map((row) => ({
-    bucketKey: `${row.contract_line_id}:${row.service_id}`,
-    label: row.display_label,
-    serviceName: row.service_name,
-    purchasedHours: Math.round(((row.total_minutes + row.rolled_over_minutes) / 60) * 100) / 100,
-    usedHours: row.hours_used,
-    rolloverHours: Math.round((row.rolled_over_minutes / 60) * 100) / 100,
-    remainingHours: row.hours_remaining,
-    periodStart: row.period_start ?? null,
-    periodEnd: row.period_end ?? null,
-  }));
+  // These ledgers and their allowance/configuration are mutable. They are
+  // current balances, never an invented snapshot of the selected period end.
+  const [rows, blocks] = await Promise.all([
+    queryClientBucketUsage(conn, tenant, clientId, today),
+    queryClientHourBlockBalances(conn, tenant, clientId, today, true),
+  ]);
+  return [
+    ...rows.map((row) => ({
+      bucketKey: `${row.contract_line_id}:${row.service_id}`,
+      label: row.display_label,
+      serviceName: row.service_name,
+      purchasedHours: Math.round((row.total_minutes / 60) * 100) / 100,
+      usedHours: row.hours_used,
+      rolloverHours: Math.round((row.rolled_over_minutes / 60) * 100) / 100,
+      remainingHours: row.hours_remaining,
+      periodStart: row.period_start ?? null,
+      periodEnd: row.period_end ?? null,
+    })),
+    ...blocks.map((row) => ({
+      bucketKey: `block:${row.block_id}`,
+      label: [row.contract_name, row.service_name].filter(Boolean).join(' - '),
+      serviceName: row.service_name ?? '',
+      purchasedHours: Number(row.total_minutes) / 60,
+      usedHours: (Number(row.total_minutes) - Number(row.remaining_minutes)) / 60,
+      rolloverHours: 0,
+      remainingHours: Number(row.remaining_minutes) / 60,
+      periodStart: toDayString(row.valid_from),
+      periodEnd: toDayString(row.expiration_date),
+    })),
+  ];
 }
 
 async function buildProjects(
@@ -663,7 +711,7 @@ async function buildCsat(
     conn as Knex,
     tenant,
     clientId,
-    { from: bounds.from, to: bounds.to },
+    { from: bounds.from, to: bounds.to, endExclusive: true },
     { boardIds: visibleBoardIds },
   );
 

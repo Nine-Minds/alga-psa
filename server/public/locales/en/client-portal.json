@@ -1251,6 +1251,7 @@
       }
     },
     "serviceSummary": {
+      "balanceAsOf": "Current balances as of {{date}}; not historical balances for the selected period.",
       "title": "Service summary",
       "period": "{{start}} to {{end}}",
       "sections": {

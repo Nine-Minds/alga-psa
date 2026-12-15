@@ -328,6 +328,7 @@
       "chooseClientHint": "Välj en kund för att jämföra kostnader mellan dess faktureringsprofiler. Endast kunder som faktureras via mer än en profil har något att jämföra."
     },
     "serviceSummary": {
+      "balanceAsOf": "Aktuella saldon per {{date}}; inte historiska saldon för den valda perioden.",
       "printTitle": "Serviceöversikt — {{client}}",
       "pickClient": "Välj en kund",
       "pickClientHint": "Välj en kund för att bygga deras serviceöversikt.",

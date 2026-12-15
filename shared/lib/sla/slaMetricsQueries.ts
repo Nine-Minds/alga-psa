@@ -20,6 +20,7 @@ export interface SlaMetricsFilters {
   dateFrom?: string;
   /** Inclusive calendar day or exact timestamp bound. */
   dateTo?: string;
+  endExclusive?: boolean;
   boardId?: string;
   /** Boards the caller may read; an empty list means nothing is visible */
   boardIds?: string[];
@@ -64,7 +65,7 @@ export function applySlaMetricsFilters(
       next.setUTCDate(next.getUTCDate() + 1);
       query.where(`${tableAlias}.entered_at`, '<', next.toISOString().slice(0, 10));
     } else {
-      query.where(`${tableAlias}.entered_at`, '<=', filters.dateTo);
+      query.where(`${tableAlias}.entered_at`, filters.endExclusive ? '<' : '<=', filters.dateTo);
     }
   }
   if (filters.boardId) {

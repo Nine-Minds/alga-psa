@@ -1251,6 +1251,7 @@
       }
     },
     "serviceSummary": {
+      "balanceAsOf": "Soldes actuels au {{date}} ; il ne s’agit pas des soldes historiques de la période sélectionnée.",
       "title": "Synthèse de service",
       "period": "Du {{start}} au {{end}}",
       "sections": {

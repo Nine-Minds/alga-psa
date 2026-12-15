@@ -7,7 +7,7 @@ export async function queryClientSurveyPeriodSummary(
     knex: Knex,
     tenantId: string,
     clientId: string,
-    period: { from: Date; to: Date },
+    period: { from: Date; to: Date; endExclusive?: boolean },
     options: { boardIds?: string[] | null } = {}
   ): Promise<SurveyClientPeriodSummary> {
     const db = tenantDb(knex, tenantId);
@@ -26,11 +26,11 @@ export async function queryClientSurveyPeriodSummary(
         db.table<any>(`survey_responses as sr`)
           .where({ 'sr.client_id': clientId })
           .andWhere('sr.submitted_at', '>=', period.from)
-          .andWhere('sr.submitted_at', '<=', period.to),
+          .andWhere('sr.submitted_at', period.endExclusive ? '<' : '<=', period.to),
         'sr.ticket_id'
       )
         .select(
-          knex.raw('AVG(sr.rating)::numeric as average_rating'),
+          knex.raw('AVG(sr.rating * 5.0 / NULLIF(sr.rating_scale, 0))::numeric as average_rating'),
           knex.raw('COUNT(sr.response_id) as response_count')
         )
         .first(),
@@ -38,7 +38,7 @@ export async function queryClientSurveyPeriodSummary(
         db.table<any>(`survey_invitations as si`)
           .where({ 'si.client_id': clientId })
           .andWhere('si.sent_at', '>=', period.from)
-          .andWhere('si.sent_at', '<=', period.to),
+          .andWhere('si.sent_at', period.endExclusive ? '<' : '<=', period.to),
         'si.ticket_id'
       )
         .count<{ count: string }>('si.invitation_id as count')
@@ -48,7 +48,7 @@ export async function queryClientSurveyPeriodSummary(
         'sr.ticket_id'
       )
         .select(
-          knex.raw('AVG(sr.rating)::numeric as average_rating'),
+          knex.raw('AVG(sr.rating * 5.0 / NULLIF(sr.rating_scale, 0))::numeric as average_rating'),
           knex.raw('COUNT(sr.response_id) as response_count')
         )
         .first(),

@@ -117,6 +117,7 @@ export interface SurveyClientSatisfactionSummary {
  * average alongside it for context. Period-bounded counterpart of
  * {@link SurveyClientSatisfactionSummary}.
  */
+/** Period and all-time ratings are normalized to five points using each response’s stored scale. */
 export interface SurveyClientPeriodSummary {
   clientId: string;
   periodAverageRating: number | null;

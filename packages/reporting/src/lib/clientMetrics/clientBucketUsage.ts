@@ -2,12 +2,9 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
 /**
- * The prepaid/bucket pools one client has bought and how much of each is left,
- * as of a calendar day.
- *
- * Extracted verbatim from the client portal's `getClientBucketUsage` so the
- * portal's bucket card and the client service summary report quote the same
- * purchased / used / remaining numbers. The portal action delegates here.
+ * Current bucket configuration and stored totals for the billing period containing
+ * a calendar day. This does not reconstruct a historical balance: both the
+ * allowance and whole-period usage are mutable. The portal card delegates here.
  */
 export interface ClientBucketUsageRow {
   contract_line_id: string;
@@ -53,7 +50,7 @@ export async function queryClientBucketUsage(
     .andWhere('cc.start_date', '<=', conn.raw('?', [asOfDate]))
     .andWhere(function (this: Knex.QueryBuilder) {
       this.whereNull('cc.end_date')
-        .orWhere('cc.end_date', '>', conn.raw('?', [asOfDate]));
+        .orWhere('cc.end_date', '>=', conn.raw('?', [asOfDate]));
     })
     .select(
       'cl.contract_line_id',
@@ -88,7 +85,7 @@ export async function queryClientBucketUsage(
     on(join) {
       join.andOn('cc.client_id', '=', 'bu.client_id')
         .andOn('bu.period_start', '<=', conn.raw('?', [asOfDate]))
-        .andOn('bu.period_end', '>', conn.raw('?', [asOfDate]));
+        .andOn('bu.period_end', '>=', conn.raw('?', [asOfDate]));
     },
   });
 
@@ -99,14 +96,11 @@ export async function queryClientBucketUsage(
     const minutesUsed = toNumber(row.minutes_used);
     const rolledOverMinutes = toNumber(row.rolled_over_minutes);
     const remainingMinutes = totalMinutes + rolledOverMinutes - minutesUsed;
-    const serviceName = row.service_name
-      ? String(row.service_name)
-      : row.covers_all_services
-        ? 'All services'
-        : 'Bucket pool';
+    // Empty names are rendered with translated fallback text by the surfaces.
+    const serviceName = row.service_name ? String(row.service_name) : '';
     const displayLabel = row.bucket_name
       ? String(row.bucket_name)
-      : `${row.contract_line_name} - ${serviceName}`;
+      : [row.contract_line_name, serviceName].filter(Boolean).join(' - ');
 
     const totalWithRollover = totalMinutes + rolledOverMinutes;
     const percentageUsed = totalWithRollover > 0 ? (minutesUsed / totalWithRollover) * 100 : 0;

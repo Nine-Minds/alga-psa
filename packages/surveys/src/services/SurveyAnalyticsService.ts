@@ -460,7 +460,7 @@ const SurveyAnalyticsService = {
     knex: Knex,
     tenantId: string,
     clientId: string,
-    period: { from: Date; to: Date },
+    period: { from: Date; to: Date; endExclusive?: boolean },
     options: { boardIds?: string[] | null } = {}
   ): Promise<SurveyClientPeriodSummary> {
     return queryClientSurveyPeriodSummary(knex, tenantId, clientId, period, options);

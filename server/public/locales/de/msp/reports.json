@@ -328,6 +328,7 @@
       "chooseClientHint": "Wählen Sie einen Kunden, um die Ausgaben über seine Abrechnungsprofile zu vergleichen. Nur Kunden, die über mehr als ein Profil abgerechnet werden, haben etwas zu vergleichen."
     },
     "serviceSummary": {
+      "balanceAsOf": "Aktuelle Guthaben zum {{date}}; keine historischen Guthaben für den gewählten Zeitraum.",
       "printTitle": "Leistungsübersicht – {{client}}",
       "pickClient": "Kunde auswählen",
       "pickClientHint": "Wählen Sie einen Kunden, um dessen Leistungsübersicht zu erstellen.",

@@ -10,6 +10,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const getClientServiceSummaryReport = vi.fn();
+let formatterLocale = 'en';
 
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
   useAutomationIdAndRegister: (params?: { id?: string }) => ({
@@ -29,7 +30,7 @@ const stubTranslation = { t: stubT };
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => stubTranslation,
-  useFormatters: () => ({ formatCalendarDate: (day: string) => day }),
+  useFormatters: () => ({ formatNumber: (n: number, opts?: Intl.NumberFormatOptions) => new Intl.NumberFormat(formatterLocale, opts).format(n), formatCalendarDate: (day: string) => day }),
 }));
 
 vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({
@@ -219,4 +220,16 @@ describe('Client Service Summary (MSP) rendering', () => {
 
     expect(await screen.findByText('You do not have access to this client.')).toBeTruthy();
   });
+});
+
+it('labels current prepaid balances in both screen and print and uses the app locale', async () => {
+  formatterLocale = 'de';
+  try {
+    getClientServiceSummaryReport.mockResolvedValue(summary({ bucketBalanceAsOf: '2026-12-15' }));
+    const { container } = render(<ClientServiceSummaryReport range={90} clientId="client-a" />);
+    await screen.findAllByText('4,6 / 5');
+    expect(screen.getAllByText(/128,5 hrs/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Current balances as of 2026-12-15/).length).toBeGreaterThan(1);
+    expect(container.querySelector('.app-print-root')?.textContent).toContain('not historical balances');
+  } finally { formatterLocale = 'en'; }
 });

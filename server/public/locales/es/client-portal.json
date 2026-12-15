@@ -1251,6 +1251,7 @@
       }
     },
     "serviceSummary": {
+      "balanceAsOf": "Saldos actuales al {{date}}; no son saldos históricos del período seleccionado.",
       "title": "Resumen de servicio",
       "period": "Del {{start}} al {{end}}",
       "sections": {

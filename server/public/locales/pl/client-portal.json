@@ -1255,6 +1255,7 @@
       }
     },
     "serviceSummary": {
+      "balanceAsOf": "Bieżące salda na dzień {{date}}; nie są to salda historyczne z wybranego okresu.",
       "title": "Podsumowanie usług",
       "period": "Od {{start}} do {{end}}",
       "sections": {

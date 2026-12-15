@@ -17,12 +17,9 @@
  *  - every MSP reporting action, and the report engine itself, refuses a portal
  *    user, including one whose role holds the new portal report permission.
  *
- * The permission matrix that does not need a database — per-section gates for
- * a role missing ticket/billing/project read, the tier refusal, the
- * client-out-of-scope refusal for a portfolio-restricted internal user, and the
- * contact-scoped visibility case — is covered deterministically in
- * packages/reporting/src/actions/clientServiceSummaryActions.permissions.test.ts
- * and packages/client-portal/src/actions/client-portal-actions/client-reports.permissions.test.ts.
+ * Source permissions use seeded role grants and the real RBAC resolver. Portfolio
+ * and contact visibility use published bundles and visibility-group records.
+ * Only session identity and the edition-specific licensing resolver are stubbed.
  *
  * Self-sufficient: seeds its own tenant and never depends on dev-DB fixtures.
  */
@@ -64,8 +61,6 @@ vi.mock('next/cache', async (importOriginal) => ({
 
 let mockDb: Knex;
 let mockCurrentUser: any = null;
-/** `${resource}:${action}` the current caller holds, for the rbac mock. */
-let grantedPermissions = new Set<string>();
 
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -84,8 +79,10 @@ const withAuthMock = (action: any) => async (...args: any[]) => {
   return runWithTenant(user.tenant, () => action(user, { tenant: user.tenant }, ...args));
 };
 
-const hasPermissionMock = vi.fn(async (_user: any, resource: string, action: string) =>
-  grantedPermissions.has(`${resource}:${action}`));
+const hasPermissionMock = async (user: any, resource: string, action: string, conn?: Knex) => {
+  const { hasPermission } = await vi.importActual<typeof import('@alga-psa/auth/rbac')>('@alga-psa/auth/rbac');
+  return hasPermission(user, resource, action, conn ?? mockDb);
+};
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: withAuthMock,
@@ -100,10 +97,13 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: (...args: any[]) => (hasPermissionMock as any)(...args),
 }));
 
-// CE licensing no-ops tier gating; keep the suite independent of the edition.
+let deniedTierTenant: string | null = null;
+// Stub the edition-specific resolver; authorization and source queries remain real.
 vi.mock('@alga-psa/licensing', async (importOriginal) => {
   const actual = await importOriginal<any>();
-  return { ...actual, assertTenantTierAccess: vi.fn(async () => undefined) };
+  return { ...actual, assertTenantTierAccess: vi.fn(async (tenant: string) => {
+    if (tenant === deniedTierTenant) throw Object.assign(new Error('Plan required'), { name: 'TierAccessError', requiredTier: 'pro' });
+  }) };
 });
 
 vi.mock('@shared/services/productAccessGuard', () => ({
@@ -643,14 +643,32 @@ describe('client service summary (real DB)', () => {
     await db?.destroy().catch(() => undefined);
   }, 60_000);
 
-  function asMsp(): void {
-    mockCurrentUser = { user_id: internalUserId, tenant: tenantId, user_type: 'internal', roles: [] };
-    grantedPermissions = new Set([
-      'reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read',
-    ]);
+  async function assignGrants(grants: string[]) {
+    const isPortal = mockCurrentUser.user_type === 'client';
+    const roleId = randomUUID();
+    await scoped().table('roles').insert({ tenant: tenantId, role_id: roleId, role_name: `Summary-${roleId}`, msp: !isPortal, client: isPortal });
+    await scoped().table('user_roles').where('user_id', mockCurrentUser.user_id).delete();
+    await scoped().table('user_roles').insert({ tenant: tenantId, user_id: mockCurrentUser.user_id, role_id: roleId });
+    for (const grant of grants) {
+      const [resource, action] = grant.split(':');
+      // reports remains internal-only even in this seeded integration fixture.
+      if (isPortal && resource === 'reports') continue;
+      let permission = await scoped().table('permissions').where({ resource, action, msp: !isPortal, client: isPortal }).first();
+      if (!permission) {
+        const permissionId = randomUUID();
+        await scoped().table('permissions').insert({ tenant: tenantId, permission_id: permissionId, resource, action, msp: !isPortal, client: isPortal });
+        permission = { permission_id: permissionId };
+      }
+      await scoped().table('role_permissions').insert({ tenant: tenantId, role_id: roleId, permission_id: permission.permission_id });
+    }
   }
 
-  function asPortalUser(permissions: string[] = ['client_report:read', 'ticket:read', 'project:read']): void {
+  async function asMsp(permissions = ['reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read']): Promise<void> {
+    mockCurrentUser = { user_id: internalUserId, tenant: tenantId, user_type: 'internal', roles: [] };
+    await assignGrants(permissions);
+  }
+
+  async function asPortalUser(permissions: string[] = ['client_report:read', 'ticket:read', 'project:read', 'billing:read']): Promise<void> {
     mockCurrentUser = {
       user_id: portalUserId,
       tenant: tenantId,
@@ -658,7 +676,7 @@ describe('client service summary (real DB)', () => {
       contact_id: portalContactId,
       roles: [],
     };
-    grantedPermissions = new Set(permissions);
+    await assignGrants(permissions);
   }
 
   async function setServiceSummaryEnabled(enabled: boolean): Promise<void> {
@@ -670,9 +688,177 @@ describe('client service summary (real DB)', () => {
       .merge({ settings: JSON.stringify(settings), updated_at: now });
   }
 
+  describe('seeded authorization gates', () => {
+    it.each([
+      ['billing:read', ['hours', 'buckets']],
+      ['project:read', ['projects']],
+      ['ticket:read', ['tickets', 'sla']],
+    ])('omits source data without %s', async (missing, sections) => {
+      await asMsp(['reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read'].filter(p => p !== missing));
+      const report = await getClientServiceSummaryReport(clientA, RANGE);
+      for (const section of sections) {
+        expect(report[section]).toBeNull();
+        expect(report.omittedSections).toContainEqual({ section, reason: 'permission' });
+      }
+    });
+
+    it('requires the chosen client read permission', async () => {
+      await asMsp(['reports:read', 'ticket:read']);
+      expect((await getClientServiceSummaryReport(clientA, RANGE)).permissionError).toContain('Cannot read clients');
+    });
+
+    it('refuses both actions and the client tab below the paid tier', async () => {
+      deniedTierTenant = tenantId;
+      try {
+        await asMsp();
+        expect((await getClientServiceSummaryReport(clientA, RANGE)).actionError).toContain('Pro');
+        const { hasClientServiceSummaryAccess } = await import('@alga-psa/reporting/actions/clientServiceSummaryActions');
+        expect(await hasClientServiceSummaryAccess(clientA)).toBe(false);
+        await asPortalUser();
+        await setServiceSummaryEnabled(true);
+        expect((await getClientPortalServiceSummary(RANGE)).permissionError).toBeTruthy();
+      } finally { deniedTierTenant = null; }
+    });
+
+    it('narrows the report, picker and client tab to the assigned portfolio', async () => {
+      await asMsp();
+      const { createAuthorizationBundle, upsertBundleRule, publishBundleRevision, createBundleAssignment } = await import('@alga-psa/authorization/bundles/service');
+      const actor = { tenant: tenantId, actorUserId: internalUserId };
+      const bundle = await createAuthorizationBundle(db, { ...actor, name: `Summary portfolio ${randomUUID()}` });
+      await upsertBundleRule(db, { ...actor, bundleId: bundle.bundleId, revisionId: bundle.revisionId, resourceType: 'client', action: 'read', templateKey: 'client_portfolio', config: {} });
+      await publishBundleRevision(db as any, { ...actor, bundleId: bundle.bundleId, revisionId: bundle.revisionId });
+      await scoped().table('user_client_portfolios').insert({ tenant: tenantId, user_id: internalUserId, client_id: clientB });
+      await createBundleAssignment(db, { ...actor, bundleId: bundle.bundleId, targetType: 'user', targetId: internalUserId });
+      try {
+        expect((await getClientServiceSummaryReport(clientA, RANGE)).permissionError).toBe('You do not have access to this client.');
+        const { hasClientServiceSummaryAccess } = await import('@alga-psa/reporting/actions/clientServiceSummaryActions');
+        expect(await hasClientServiceSummaryAccess(clientA)).toBe(false);
+        expect(await hasClientServiceSummaryAccess(clientB)).toBe(true);
+        const { searchClientsForPicker } = await import('@alga-psa/clients/actions/clientPickerActions');
+        const picker = await searchClientsForPicker({});
+        expect(picker.clients.map((client: any) => client.client_id)).toEqual([clientB]);
+      } finally {
+        await scoped().table('authorization_bundle_assignments').where('bundle_id', bundle.bundleId).delete();
+        await scoped().table('user_client_portfolios').where('user_id', internalUserId).delete();
+      }
+    });
+
+    it('hides ticket-derived CSAT and project data for a contact-scoped group', async () => {
+      await asPortalUser();
+      await setServiceSummaryEnabled(true);
+      const groupId = randomUUID();
+      await scoped().table('client_portal_visibility_groups').insert({ tenant: tenantId, group_id: groupId, client_id: clientA, name: 'Summary contact scope', ticket_scope: 'contact', project_scope: 'contact' });
+      await scoped().table('contacts').where('contact_name_id', portalContactId).update({ portal_visibility_group_id: groupId, is_client_admin: false });
+      try {
+        const report = await getClientPortalServiceSummary(RANGE);
+        for (const section of ['tickets', 'sla', 'csat', 'projects']) {
+          expect(report[section]).toBeNull();
+          expect(report.omittedSections).toContainEqual({ section, reason: 'scope' });
+        }
+      } finally {
+        await scoped().table('contacts').where('contact_name_id', portalContactId).update({ portal_visibility_group_id: null });
+        await scoped().table('client_portal_visibility_groups').where('group_id', groupId).delete();
+      }
+    });
+  });
+
+  describe('historical and numeric regressions', () => {
+    async function withReportTransaction(check: (trx: Knex.Transaction, report: () => Promise<any>) => Promise<void>) {
+      const trx = await db.transaction();
+      try {
+        const { buildClientServiceSummary } = await import('@alga-psa/reporting/actions/report-actions/clientServiceSummary');
+        const { resolveReportRange } = await import('@alga-psa/reporting/actions/reportRange');
+        const report = () => buildClientServiceSummary(trx, tenantId, clientA, resolveReportRange(RANGE), 'UTC', {
+          sections: ['tickets', 'hours', 'sla', 'csat', 'buckets'], omitted: [], detail: true,
+        });
+        await check(trx, report);
+      } finally { await trx.rollback(); }
+    }
+
+    it('excludes next-midnight tickets, hours, ratings and invitations consistently', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const before = await report();
+        const end = new Date(`${windowTo}T00:00:00Z`);
+        end.setUTCDate(end.getUTCDate() + 1);
+        const tables = tenantDb(trx, tenantId);
+        const ticket = await tables.table('tickets').where({ client_id: clientA }).whereNotNull('sla_policy_id').first();
+        await tables.table('tickets').insert({ ...ticket, ticket_id: randomUUID(), ticket_number: `BOUND-${randomUUID()}`, entered_at: end, closed_at: end });
+        const entry = await tables.table('time_entries').where({ work_item_id: ticket.ticket_id }).first();
+        await tables.table('time_entries').insert({ ...entry, entry_id: randomUUID(), start_time: end, end_time: new Date(end.getTime() + 3600000), billable_duration: 60 });
+        const response = await tables.table('survey_responses').where({ client_id: clientA }).first();
+        await tables.table('survey_responses').insert({ ...response, response_id: randomUUID(), survey_token_hash: randomUUID(), submitted_at: end });
+        const invitation = await tables.table('survey_invitations').where({ client_id: clientA }).first();
+        await tables.table('survey_invitations').insert({ ...invitation, invitation_id: randomUUID(), survey_token_hash: randomUUID(), sent_at: end });
+        const after = await report();
+        for (const section of ['tickets', 'hours', 'sla']) expect(after[section]).toEqual(before[section]);
+        expect(after.csat).toMatchObject({ periodAverage: before.csat.periodAverage, responseCount: before.csat.responseCount, responseRate: before.csat.responseRate });
+      });
+    });
+
+    it('preserves empty CSAT and normalizes stored three-, five- and ten-point scales', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const responses = tenantDb(trx, tenantId).table('survey_responses').where({ client_id: clientA });
+        const rows = await responses.clone().select('response_id');
+        for (let i = 0; i < rows.length; i++) {
+          const scale = [3, 5, 10][i % 3];
+          await responses.clone().where('response_id', rows[i].response_id).update({ rating: scale, rating_scale: scale });
+        }
+        expect((await report()).csat).toMatchObject({ periodAverage: 5, allTimeAverage: 5 });
+        await responses.clone().delete();
+        expect((await report()).csat).toMatchObject({ periodAverage: null, allTimeAverage: null, responseCount: 0 });
+      });
+    });
+
+    it('retains past closures and end-state after a later reopen clears closed_at', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const before = await report();
+        const tables = tenantDb(trx, tenantId);
+        const closed = await tables.table('tickets').where({ client_id: clientA }).where('closed_at', '>=', windowFrom).first();
+        const open = await tables.table('tickets').where({ client_id: clientA }).whereNull('closed_at').first();
+        const closedStatus = await tables.table('statuses').where({ is_closed: true, status_type: 'ticket' }).first();
+        await tables.table('ticket_audit_logs').insert([
+          { tenant: tenantId, audit_id: randomUUID(), ticket_id: closed.ticket_id, event_type: 'TICKET_UPDATED', entity_type: 'ticket', actor_type: 'user', source: 'ui', occurred_at: closed.closed_at,
+            changes: JSON.stringify({ status_id: { old: open.status_id, new: closedStatus.status_id } }) },
+          { tenant: tenantId, audit_id: randomUUID(), ticket_id: closed.ticket_id, event_type: 'TICKET_UPDATED', entity_type: 'ticket', actor_type: 'user', source: 'ui', occurred_at: new Date(),
+            changes: JSON.stringify({ status_id: { old: closedStatus.status_id, new: open.status_id } }) },
+        ]);
+        await tables.table('tickets').where('ticket_id', closed.ticket_id).update({ closed_at: null, status_id: open.status_id });
+        const after = await report();
+        expect(after.tickets.closedInPeriod).toBe(before.tickets.closedInPeriod);
+        expect(after.tickets.openAtPeriodEnd).toBe(before.tickets.openAtPeriodEnd);
+      });
+    });
+
+    it('includes purchased hour blocks only for this client and labels balances as current', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        const blockId = randomUUID();
+        await tables.table('hour_blocks').insert([
+          { tenant: tenantId, block_id: blockId, client_id: clientA, service_id: serviceId, total_minutes: 600, remaining_minutes: 120, hourly_rate: 10000, status: 'active', purchased_at: new Date() },
+          { tenant: tenantId, block_id: randomUUID(), client_id: clientB, service_id: serviceId, total_minutes: 6000, remaining_minutes: 1200, hourly_rate: 10000, status: 'active', purchased_at: new Date() },
+        ]);
+        const summary = await report();
+        expect(summary.bucketBalanceAsOf).toBe(dayOf(new Date()));
+        expect(summary.buckets).toHaveLength(2);
+        expect(summary.buckets.find((row: any) => row.bucketKey === `block:${blockId}`)).toMatchObject({ purchasedHours: 10, usedHours: 8, remainingHours: 2, rolloverHours: 0 });
+      });
+    });
+
+    it('includes the final bucket and assignment day without counting rollover as purchased', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        await tables.table('client_contracts').where({ client_id: clientA }).update({ end_date: windowTo });
+        await tables.table('bucket_usage').where({ client_id: clientA }).update({ period_end: windowTo });
+        const { queryClientBucketUsage } = await import('@alga-psa/reporting/lib/clientMetrics/clientBucketUsage');
+        const pools = await queryClientBucketUsage(trx, tenantId, clientA, windowTo);
+        expect(pools[0]).toMatchObject({ total_minutes: 600, rolled_over_minutes: 60, minutes_used: 180, remaining_minutes: 480 });
+      });
+    });
+  });
+
   describe('MSP summary for one client and window', () => {
     it('reports the seeded ticket, SLA, hours, pool, project and rating figures', async () => {
-      asMsp();
+      await asMsp();
 
       const report = await getClientServiceSummaryReport(clientA, RANGE);
 
@@ -716,7 +902,7 @@ describe('client service summary (real DB)', () => {
       // 600 bought + 60 rolled over, 180 used, 480 left.
       expect(report.buckets).toHaveLength(1);
       expect(report.buckets[0].label).toBe('Summary pool');
-      expect(report.buckets[0].purchasedHours).toBe(11);
+      expect(report.buckets[0].purchasedHours).toBe(10);
       expect(report.buckets[0].usedHours).toBe(3);
       expect(report.buckets[0].rolloverHours).toBe(1);
       expect(report.buckets[0].remainingHours).toBe(8);
@@ -734,7 +920,7 @@ describe('client service summary (real DB)', () => {
     });
 
     it('never includes another client’s tickets, hours, pools, projects or ratings', async () => {
-      asMsp();
+      await asMsp();
 
       const report = await getClientServiceSummaryReport(clientA, RANGE);
       const serialized = JSON.stringify(report);
@@ -757,7 +943,7 @@ describe('client service summary (real DB)', () => {
     });
 
     it('counts hours logged against project tasks, not only against tickets', async () => {
-      asMsp();
+      await asMsp();
 
       const report = await getClientServiceSummaryReport(clientA, RANGE);
 
@@ -772,7 +958,7 @@ describe('client service summary (real DB)', () => {
     });
 
     it('counts every project of a client with more than the row cap', async () => {
-      asMsp();
+      await asMsp();
 
       const report = await getClientServiceSummaryReport(clientC, RANGE);
 
@@ -787,7 +973,7 @@ describe('client service summary (real DB)', () => {
   describe('portal summary', () => {
     it('reports the signed-in contact’s own client, and only that client', async () => {
       await setServiceSummaryEnabled(true);
-      asPortalUser();
+      await asPortalUser();
 
       const report = await getClientPortalServiceSummary(RANGE);
 
@@ -803,7 +989,7 @@ describe('client service summary (real DB)', () => {
 
     it('leaves out the boards the portal does not expose', async () => {
       await setServiceSummaryEnabled(true);
-      asPortalUser();
+      await asPortalUser();
 
       const report = await getClientPortalServiceSummary(RANGE);
 
@@ -820,7 +1006,7 @@ describe('client service summary (real DB)', () => {
 
     it('is refused when the MSP switch is off, even with the role grant', async () => {
       await setServiceSummaryEnabled(false);
-      asPortalUser();
+      await asPortalUser();
 
       const result = await getClientPortalServiceSummary(RANGE);
 
@@ -830,7 +1016,7 @@ describe('client service summary (real DB)', () => {
 
     it('is refused without the portal report permission', async () => {
       await setServiceSummaryEnabled(true);
-      asPortalUser(['ticket:read', 'project:read']);
+      await asPortalUser(['ticket:read', 'project:read']);
 
       const result = await getClientPortalServiceSummary(RANGE);
 
@@ -841,11 +1027,14 @@ describe('client service summary (real DB)', () => {
   describe('MSP reporting actions refuse portal users', () => {
     it('refuses a portal user holding client_report:read everywhere', async () => {
       await setServiceSummaryEnabled(true);
-      // The worst case: a portal role that also (wrongly) held reports:read.
-      asPortalUser(['client_report:read', 'reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read']);
+      // Even a portal role with every source-area grant cannot enter MSP reports.
+      await asPortalUser(['client_report:read', 'reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read']);
 
-      const workload = await getTicketWorkloadReport(30);
-      expect(workload.permissionError ?? workload.actionError).toContain('internal users only');
+      const helpdesk = await import('@alga-psa/reporting/actions/helpdeskReportActions');
+      for (const action of [getTicketWorkloadReport, helpdesk.getTimeUtilizationReport, helpdesk.getTeamPerformanceReport, helpdesk.getEmailChannelHealthReport, helpdesk.getTicketAgingReport, helpdesk.getEmployeeUtilizationReport]) {
+        const result = await action(30);
+        expect(result.permissionError ?? result.actionError).toContain('internal users only');
+      }
 
       const projectHours = await getProjectHoursReport();
       expect(projectHours.permissionError ?? projectHours.actionError).toContain('internal users only');

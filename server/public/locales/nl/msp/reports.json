@@ -328,6 +328,7 @@
       "chooseClientHint": "Kies een klant om de besteding over zijn facturatieprofielen te vergelijken. Alleen klanten die via meer dan één profiel worden gefactureerd hebben iets te vergelijken."
     },
     "serviceSummary": {
+      "balanceAsOf": "Actuele saldi per {{date}}; geen historische saldi voor de geselecteerde periode.",
       "printTitle": "Serviceoverzicht — {{client}}",
       "pickClient": "Selecteer een klant",
       "pickClientHint": "Kies een klant om het serviceoverzicht op te bouwen.",

@@ -1251,6 +1251,7 @@
       }
     },
     "serviceSummary": {
+      "balanceAsOf": "Saldi attuali al {{date}}; non sono i saldi storici del periodo selezionato.",
       "title": "Riepilogo servizio",
       "period": "Dal {{start}} al {{end}}",
       "sections": {

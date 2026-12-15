@@ -30,6 +30,8 @@ export interface ClientHoursByServiceRow {
 export interface ClientHoursByServiceOptions {
   startDate: string;
   endDate: string;
+  /** Use for midnight-to-midnight report windows; legacy cards retain inclusive bounds. */
+  endExclusive?: boolean;
   groupByServiceType?: boolean;
   /**
    * The portal card has always counted only entries with billable minutes.
@@ -70,7 +72,7 @@ export async function queryClientHoursByService(
 
   const timeEntriesQuery = scopedDb.table('time_entries')
     .where('start_time', '>=', startDate)
-    .where('start_time', '<=', endDate);
+    .where('start_time', options.endExclusive ? '<' : '<=', endDate);
 
   if (billableOnly) {
     timeEntriesQuery.where('time_entries.billable_duration', '>', 0);

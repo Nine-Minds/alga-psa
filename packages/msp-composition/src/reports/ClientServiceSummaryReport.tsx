@@ -35,7 +35,6 @@ import {
 } from '@alga-psa/reporting/actions/reportRange';
 import type { ReportRangeEcho } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import {
-  formatHours,
   isReportActionError,
   LoadingReport,
   MetricCard,
@@ -72,10 +71,6 @@ function formatMinutes(value: number | null, emptyText: string, t: TranslateFn):
   return minutes > 0
     ? t('reportsPage.units.durationHoursMinutes', { defaultValue: '{{hours}}h {{minutes}}m', hours, minutes })
     : t('reportsPage.units.durationHours', { defaultValue: '{{hours}}h', hours });
-}
-
-function formatRating(value: number | null, emptyText: string): string {
-  return value === null ? emptyText : `${value.toFixed(1)} / 5`;
 }
 
 /** English section names, so a missing key still reads as a sentence. */
@@ -145,8 +140,17 @@ function SummaryBody({
   const dash = t('units.dash', { defaultValue: '—' });
   // The print page is handed to the client, so its window reads as dates in the
   // viewer's locale rather than as the ISO days the server echoed.
-  const { formatCalendarDate } = useFormatters();
+  const { formatCalendarDate, formatNumber } = useFormatters();
+  const formatHours = (value: number) => t('reportsPage.profitability.formats.hours', {
+    defaultValue: '{{value}} hrs', value: formatNumber(value, { maximumFractionDigits: 1 }),
+  });
+  const formatRating = (value: number | null, empty: string) => value === null ? empty
+    : `${formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`;
 
+  const balanceCaption = report.bucketBalanceAsOf ? t('reportsPage.serviceSummary.balanceAsOf', {
+    defaultValue: 'Current balances as of {{date}}; not historical balances for the selected period.',
+    date: formatCalendarDate(report.bucketBalanceAsOf),
+  }) : '';
   const printMetrics: PrintMetric[] = [];
   if (report.includedSections.includes('tickets') && report.tickets) {
     printMetrics.push(
@@ -206,7 +210,7 @@ function SummaryBody({
 
   type BucketRow = NonNullable<ClientServiceSummary['buckets']>[number];
   const bucketColumns: PrintableTableColumn<BucketRow>[] = [
-    { key: 'label', header: t('reportsPage.serviceSummary.table.pool', { defaultValue: 'Prepaid pool' }), render: (row) => row.label },
+    { key: 'label', header: t('reportsPage.serviceSummary.table.pool', { defaultValue: 'Prepaid pool' }), render: (row) => row.label || t('reportsPage.serviceSummary.table.pool', { defaultValue: 'Prepaid pool' }) },
     { key: 'purchased', header: t('reportsPage.serviceSummary.table.purchased', { defaultValue: 'Purchased' }), render: (row) => formatHours(row.purchasedHours) },
     { key: 'used', header: t('reportsPage.serviceSummary.table.used', { defaultValue: 'Used' }), render: (row) => formatHours(row.usedHours) },
     { key: 'rollover', header: t('reportsPage.serviceSummary.table.rollover', { defaultValue: 'Rolled over' }), render: (row) => formatHours(row.rolloverHours) },
@@ -238,11 +242,11 @@ function SummaryBody({
             <div className="grid gap-3 md:grid-cols-4">
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.responseMet', { defaultValue: 'Response met' })}
-                value={`${report.sla.responseMet} / ${report.sla.responseMet + report.sla.responseMissed} (${report.sla.responseRate}%)`}
+                value={`${report.sla.responseMet} / ${report.sla.responseMet + report.sla.responseMissed} (${formatNumber(report.sla.responseRate)}%)`}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.resolutionMet', { defaultValue: 'Resolution met' })}
-                value={`${report.sla.resolutionMet} / ${report.sla.resolutionMet + report.sla.resolutionMissed} (${report.sla.resolutionRate}%)`}
+                value={`${report.sla.resolutionMet} / ${report.sla.resolutionMet + report.sla.resolutionMissed} (${formatNumber(report.sla.resolutionRate)}%)`}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.avgResponse', { defaultValue: 'Avg response' })}
@@ -279,6 +283,7 @@ function SummaryBody({
 
         {report.includedSections.includes('buckets') && report.buckets ? (
           <SectionCard title={t('reportsPage.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}>
+            {balanceCaption && <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{balanceCaption}</p>}
             {report.buckets.length === 0 ? (
               <p className="text-sm text-[rgb(var(--color-text-500))]">
                 {t('reportsPage.serviceSummary.empty.noBuckets', { defaultValue: 'This client has no prepaid hour pools.' })}
@@ -287,7 +292,7 @@ function SummaryBody({
               <ul className="space-y-1">
                 {report.buckets.map((row) => (
                   <li key={row.bucketKey} className="flex justify-between gap-3 text-sm">
-                    <span className="truncate text-[rgb(var(--color-text-700))]">{row.label}</span>
+                    <span className="truncate text-[rgb(var(--color-text-700))]">{row.label || t('reportsPage.serviceSummary.table.pool', { defaultValue: 'Prepaid pool' })}</span>
                     <span className="font-medium text-[rgb(var(--color-text-900))]">
                       {t('reportsPage.serviceSummary.bucketLine', {
                         defaultValue: '{{used}} of {{purchased}} used, {{remaining}} left',
@@ -355,11 +360,11 @@ function SummaryBody({
             metrics={[
               {
                 label: t('reportsPage.serviceSummary.metrics.responseMet', { defaultValue: 'Response met' }),
-                value: `${report.sla.responseMet}/${report.sla.responseMet + report.sla.responseMissed} (${report.sla.responseRate}%)`,
+                value: `${report.sla.responseMet}/${report.sla.responseMet + report.sla.responseMissed} (${formatNumber(report.sla.responseRate)}%)`,
               },
               {
                 label: t('reportsPage.serviceSummary.metrics.resolutionMet', { defaultValue: 'Resolution met' }),
-                value: `${report.sla.resolutionMet}/${report.sla.resolutionMet + report.sla.resolutionMissed} (${report.sla.resolutionRate}%)`,
+                value: `${report.sla.resolutionMet}/${report.sla.resolutionMet + report.sla.resolutionMissed} (${formatNumber(report.sla.resolutionRate)}%)`,
               },
               {
                 label: t('reportsPage.serviceSummary.metrics.avgResponse', { defaultValue: 'Avg response' }),
@@ -389,7 +394,7 @@ function SummaryBody({
         ) : null}
         {report.includedSections.includes('buckets') && report.buckets ? (
           <PrintableTable
-            title={t('reportsPage.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}
+            title={[t('reportsPage.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' }), balanceCaption].filter(Boolean).join(' — ')}
             rows={report.buckets}
             columns={bucketColumns}
             getRowKey={(row) => row.bucketKey}

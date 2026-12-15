@@ -215,7 +215,8 @@ describe('getClientServiceSummaryReport access gates', () => {
 
     const result: any = await getClientServiceSummaryReport('', 30);
 
-    expect(result.actionError).toContain('a client is required');
+    expect(result.actionError).toContain('A client is required');
+    expect(result.messageKey).toBe('msp/reports:reportsPage.serviceSummary.pickClient');
     expect(buildCalls).toHaveLength(0);
   });
 });

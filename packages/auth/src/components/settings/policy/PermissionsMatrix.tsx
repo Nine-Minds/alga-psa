@@ -30,6 +30,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { isManagedRole } from '../../../lib/managedRoles';
+import { isPermissionEditLocked } from '../../../lib/permissionEditPolicy';
 import { ManagedRoleNotice } from './ManagedRoleNotice';
 
 type ViewMode = 'msp' | 'client';
@@ -156,14 +157,13 @@ export default function PermissionsMatrix() {
   }, [pendingChanges]);
 
   const hasAdminRoleChanges = useMemo(() => {
-    const adminRoleIds = roles
-      .filter(r => r.role_name.toLowerCase() === 'admin')
-      .map(r => r.role_id);
-    
-    return Array.from(pendingChanges.keys()).some(roleId => 
-      adminRoleIds.includes(roleId)
-    );
-  }, [pendingChanges, roles]);
+    return Array.from(pendingChanges).some(([roleId, changes]) => {
+      const role = roles.find(r => r.role_id === roleId);
+      return !!role && Array.from(changes.keys()).some(permissionId =>
+        isPermissionEditLocked(role, permissions.find(p => p.permission_id === permissionId)),
+      );
+    });
+  }, [pendingChanges, roles, permissions]);
 
   // Fetch all role permissions
   const fetchAllRolePermissions = useCallback(async () => {
@@ -248,10 +248,10 @@ export default function PermissionsMatrix() {
       return;
     }
 
-    // Check if this is an admin role
-    if (selectedRoleObj && selectedRoleObj.role_name.toLowerCase() === 'admin') {
+    // System Admin grants stay locked; the portal report is an explicit opt-in.
+    if (selectedRoleObj && isPermissionEditLocked(selectedRoleObj, permissions.find(p => p.permission_id === permissionId))) {
       toast.error(t('permissions.messages.adminLocked'));
-      return; // Don't make any changes for admin roles
+      return;
     }
 
     // Store the change locally
@@ -296,10 +296,10 @@ export default function PermissionsMatrix() {
       return;
     }
 
-    // Check if this is an admin role
-    if (roleObj && roleObj.role_name.toLowerCase() === 'admin') {
+    // System Admin grants stay locked; the portal report is an explicit opt-in.
+    if (roleObj && isPermissionEditLocked(roleObj, permissions.find(p => p.permission_id === permissionId))) {
       toast.error(t('permissions.messages.adminLocked'));
-      return; // Don't make any changes for admin roles
+      return;
     }
 
     // Store the change locally
@@ -364,7 +364,7 @@ export default function PermissionsMatrix() {
 
   // Handle save changes
   const handleSaveChanges = async () => {
-    // Since the button is disabled for admin changes, this will only be called for non-admin changes
+    // Locked Admin grants cannot reach this save path; the report opt-in can.
     setShowConfirmDialog(true);
   };
 
