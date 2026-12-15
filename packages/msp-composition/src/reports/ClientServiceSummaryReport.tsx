@@ -141,7 +141,7 @@ function SummaryBody({
   // The print page is handed to the client, so its window reads as dates in the
   // viewer's locale rather than as the ISO days the server echoed.
   const { formatCalendarDate, formatNumber } = useFormatters();
-  const formatHours = (value: number) => t('reportsPage.profitability.formats.hours', {
+  const formatHours = (value: number) => t('contractReports.profitability.formats.hours', {
     defaultValue: '{{value}} hrs', value: formatNumber(value, { maximumFractionDigits: 1 }),
   });
   const formatRating = (value: number | null, empty: string) => value === null ? empty
