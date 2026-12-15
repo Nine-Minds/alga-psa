@@ -431,10 +431,16 @@ async function generateOccurrence(args: {
     return 'skipped';
   }
 
-  // The rule's devices on top of the client's fixed list, de-duplicated, capped at what one ticket
-  // links. The fixed list is a deliberate choice by a human, so it keeps its place when the cap bites.
-  const ruleAssetIds = (ruleMatch?.assets ?? []).map((asset) => asset.asset_id);
-  const assetIds = [...new Set([...fixedAssetIds, ...ruleAssetIds])].slice(0, RECURRING_ASSET_RULE_LINK_CAP);
+  // The rule's devices on top of the client's fixed list, de-duplicated. The fixed list is a
+  // deliberate choice by a human and is linked whole — the cap is the rule's, so a schedule that never
+  // had a rule links exactly what it always did — and the rule's matches fill whatever room is left.
+  const fixed = new Set(fixedAssetIds);
+  const room = Math.max(0, RECURRING_ASSET_RULE_LINK_CAP - fixed.size);
+  const ruleAssetIds = (ruleMatch?.assets ?? [])
+    .map((asset) => asset.asset_id)
+    .filter((assetId) => !fixed.has(assetId))
+    .slice(0, room);
+  const assetIds = [...fixedAssetIds, ...ruleAssetIds];
   const linked = new Set(assetIds);
   const linkedRuleAssets = (ruleMatch?.assets ?? []).filter((asset) => linked.has(asset.asset_id));
   // A fixed list long enough to fill the cap on its own leaves the rule's devices outside the ticket's
