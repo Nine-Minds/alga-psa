@@ -223,10 +223,8 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
             selected: feed.feed in selected ? selected[feed.feed] ?? null : total,
           });
         }
-        // Only the feeds count towards "none of them": the board list is a
-        // convenience, and counting it made five unreadable tables plus an
-        // unreadable board list claim the login could read nothing at all.
-        if (unreadable.length === CONNECTWISE_FEEDS.length) {
+        // Neither optional tables nor the board picker establish core access.
+        if (!CONNECTWISE_FEEDS.some(feed => !('optional' in feed) && !unreadable.includes(feed.table))) {
           throw new PullError('source_permission_missing',
             `This login can read none of the tables the import needs in ${settings.database}`,
             { address: session.address });

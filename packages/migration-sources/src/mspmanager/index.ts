@@ -241,8 +241,8 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
           feeds.push({ feed: feed.feed, fileName: feed.fileName, reachable: false, atSource: null, selected: null, message });
         }
       }
-      if (unreadable.length === MSPMANAGER_PULL_FEEDS.length) {
-        throw new PullError('source_unreachable', 'None of the MSP Manager feeds could be read with this connection');
+      if (!feeds.some(feed => feed.reachable && !optionalFeeds.has(feed.feed))) {
+        throw new PullError('source_unreachable', 'None of the required MSP Manager feeds could be read with this connection');
       }
       return { feeds, unreadable };
     },
@@ -273,16 +273,6 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
         if (context.signal.aborted) throw new PullError('source_pull_failed', 'The pull was cancelled');
         if (completed.has(feed.feed)) continue;
 
-        const followsTickets = feed.filteredBySince && feed.feed !== 'TicketsView';
-        if (followsTickets && !selectedTicketsComplete) {
-          // Either the ticket feed was already stored by an earlier attempt, or
-          // this attempt resumed inside it and saw only its tail. Both leave an
-          // incomplete set, so it is rebuilt from the source; ids alone are a
-          // fraction of the ticket rows.
-          selectedTickets = await selectedTicketIds(http, options.since ?? null, context);
-          selectedTicketsComplete = true;
-        }
-
         const filter = options.since && feed.feed === 'TicketsView' ? ticketSinceFilter(options.since) : null;
         const resuming = checkpoint.feed === feed.feed;
         const firstPart = resuming ? (checkpoint.nextPart ?? 1) : 1;
@@ -304,6 +294,19 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
             continue;
           }
         }
+        // Full comment exports need no extra ticket-id pass on resume. Time
+        // entries and file exclusions always follow the exported tickets.
+        const followsTickets = feed.filteredBySince && feed.feed !== 'TicketsView'
+          && (options.since || optionalFeeds.has(feed.feed));
+        if (followsTickets && !selectedTicketsComplete) {
+          // Either the ticket feed was already stored by an earlier attempt, or
+          // this attempt resumed inside it and saw only its tail. Both leave an
+          // incomplete set, so it is rebuilt from the source; ids alone are a
+          // fraction of the ticket rows.
+          selectedTickets = await selectedTicketIds(http, options.since ?? null, context);
+          selectedTicketsComplete = true;
+        }
+
         const writer = await sink.openFeed(feed, firstPart);
         let pages = 0;
         let received = receivedBefore;

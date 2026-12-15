@@ -546,6 +546,14 @@ describe('mspmanager-odata', () => {
     await expect(produce(duplicated, 'workbook-duplicate')).rejects.toThrow(/Customers has duplicate exports.*Keep one export per feed/);
   });
 
+  it('requires Users even when no optional feeds are supplied', async () => {
+    const dir = join(workDir, 'missing-users');
+    await cp(fixturesDir, dir, { recursive: true, filter: source => !source.endsWith('Users.json') });
+    await expect(produce(dir, 'missing-users')).rejects.toMatchObject({
+      name: 'MspManagerMissingFeedsError', feeds: ['Users'],
+    });
+  });
+
   it('refuses a dump directory that is missing a feed, naming it', async () => {
     const emptyDir = join(workDir, 'empty-dump');
     await mkdir(emptyDir, { recursive: true });

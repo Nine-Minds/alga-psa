@@ -103,7 +103,7 @@ export const mspManagerODataDescriptor: AmpConnectorDescriptor = {
   knownOmissions: [
     'Time entries require mapped technicians and import as nonbillable work.',
     'Attachments are metadata only. Each available ticket file name and size appears in exclusions.',
-    'Technician users are not exported; a note keeps its author name as text and no Alga user is created.',
+    'The required Users feed identifies note authors and time entry technicians. No Alga users are created.',
     'Knowledge base items are not exported. Some are passwords or credentials, and this connector never reads them.',
     'Service items import as inactive drafts. Bills and invoices are omitted.',
     'Projects are not exported.',

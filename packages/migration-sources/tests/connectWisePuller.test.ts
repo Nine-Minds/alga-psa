@@ -329,6 +329,12 @@ describe('the ConnectWise statements', () => {
 });
 
 describe('the ConnectWise puller', () => {
+  it('refuses a login with access only to optional tables and the board list', async () => {
+    const unreadable = ['Company', 'Company_Address', 'Contact', 'SR_Service', 'SR_Detail', 'Config'];
+    await expect(puller(fakeDatabase({ unreadable })).check(connection(), { since: null, excludeBoards: [] }, context()))
+      .rejects.toMatchObject({ code: 'source_permission_missing' });
+  });
+
   it('reports unreadable optional tables and still copies the original six files', async () => {
     const unreadable = ['IV_Item', 'AGR_Header', 'Member', 'Doc_Attach'];
     const options = { since: null, excludeBoards: [] };

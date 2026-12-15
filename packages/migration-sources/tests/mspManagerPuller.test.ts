@@ -94,6 +94,23 @@ const account = () => ({
 });
 
 describe('MSP Manager puller', () => {
+  it('refuses a connection that can read only optional feeds', async () => {
+    const { ServiceItems, TicketTimeEntriesView, TicketsAttachments } = account();
+    const source = puller(createFakeSource({ feeds: { ServiceItems, TicketTimeEntriesView, TicketsAttachments } }).request);
+    await expect(source.check(connection(), { since: null, excludeBoards: [] }, context()))
+      .rejects.toMatchObject({ code: 'source_unreachable' });
+  });
+
+  it('resumes a full core export without rereading tickets for comments or absent feeds', async () => {
+    const { ServiceItems, TicketTimeEntriesView, TicketsAttachments, ...feeds } = account();
+    const source = createFakeSource({ feeds });
+    const resumed = context();
+    resumed.checkpoints.load = async () => ({ completedFeeds: ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView'] });
+    const result = await puller(source.request).pull(connection(), { since: null, excludeBoards: [] }, new MemoryPullSink(), resumed);
+    expect(result.feeds.map(row => row.feed)).toEqual(['TicketsNotes', 'TicketsResponses', 'Users']);
+    expect(source.requests.some(request => request.url.includes('/TicketsView'))).toBe(false);
+  });
+
   it('reports absent optional feeds and still copies the eight core feeds', async () => {
     const { ServiceItems, TicketTimeEntriesView, TicketsAttachments, ...feeds } = account();
     const source = puller(createFakeSource({ feeds }).request);
