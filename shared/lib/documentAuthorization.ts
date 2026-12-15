@@ -431,7 +431,8 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
     for (const asset of await filterReadableAssets(trx, tenant, context, assets)) readableAssetIds.add(asset.asset_id);
   }
   const deniedDocuments = new Set(assetLinks.filter(link => !readableAssetIds.has(link.entity_id)).map(link => link.document_id));
-  for (const id of await deniedTaskDocuments(trx, tenant, user, documents, associationOverrides)) deniedDocuments.add(id);
+  for (const id of await deniedTaskDocuments(trx, tenant, user, documents, associationOverrides,
+    action === 'read' ? verifiedRecipientLifecycleAccess : undefined)) deniedDocuments.add(id);
   // Uncommitted task-description images belong to their editor's uploader.
   // This narrows the normal document policy; it never grants document access.
   for (const id of await deniedTaskDescriptionDrafts(trx, tenant, user.user_id, documents.map(doc => doc.document_id), action)) {

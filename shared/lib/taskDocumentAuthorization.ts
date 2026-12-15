@@ -14,6 +14,7 @@ type TaskLink = { document_id: string; entity_id: string; entity_type: string };
 export async function deniedTaskDocuments(
   trx: Knex.Transaction, tenant: string, user: IUser, documents: IDocument[],
   associationOverrides?: Map<string, TaskLink[]>,
+  verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
 ): Promise<Set<string>> {
   const db = tenantDb(trx, tenant);
   const parentLinks: TaskLink[] = associationOverrides
@@ -26,6 +27,17 @@ export async function deniedTaskDocuments(
     .whereIn('document_id', documents.map(doc => doc.document_id)).select('document_id');
   const denied = new Set([...parentLinks, ...templateImages].map(link => link.document_id));
   if (!denied.size) return denied;
+  // Mailbox recipients can read a specific comment attachment without a user
+  // account. Its verified lifecycle grant substitutes for ticket access only;
+  // promoted task/template images still require destination authorization.
+  if (verifiedRecipientLifecycleAccess) {
+    const destinationImages = new Set([...links, ...templateImages].map(link => link.document_id));
+    for (const documentId of new Set(ticketLinks.map(link => link.document_id))) {
+      if (!destinationImages.has(documentId) && await verifiedRecipientLifecycleAccess(documentId)) {
+        denied.delete(documentId);
+      }
+    }
+  }
   // Ticket-only images still need parent access after handoff releases comment
   // ownership. Document policy applies independently of this restriction.
   if (ticketLinks.length && await hasPermission({ ...user, tenant }, 'ticket', 'read', trx)) {

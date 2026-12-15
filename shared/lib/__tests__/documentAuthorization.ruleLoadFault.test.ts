@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   loadCalls: 0,
   descriptionSessions: [] as any[],
   projectTasks: [] as any[],
+  tickets: [] as any[],
+  templateImages: [] as any[],
   portalScope: 'client',
   deniedPermission: '',
   failingTable: null as string | null,
@@ -22,7 +24,9 @@ vi.mock('@alga-psa/db', () => ({
         ? Promise.reject(new Error(`${table} lookup failed`))
         : Promise.resolve(table === 'project_task_description_upload_sessions'
           ? state.descriptionSessions.filter(row => row.tenant === tenant && row.created_by !== excludedCreator && (!states.length || states.includes(row.state)))
-          : table === 'project_tasks as pt' ? state.projectTasks : []));
+          : table === 'project_tasks as pt' ? state.projectTasks
+          : table === 'tickets' ? state.tickets
+          : table === 'project_template_task_images' ? state.templateImages : []));
       const query: any = {
         where: () => query,
         whereNot: (condition: { created_by?: string }) => { excludedCreator = condition.created_by; return query; },
@@ -37,7 +41,7 @@ vi.mock('@alga-psa/db', () => ({
     },
   }),
 }));
-vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: async (_user: unknown, resource: string) => resource !== state.deniedPermission }));
+vi.mock('@alga-psa/authorization/rbac', () => ({ hasPermission: async (_user: unknown, resource: string) => state.deniedPermission !== '*' && resource !== state.deniedPermission }));
 vi.mock('@alga-psa/authorization/portal/visibility.server', () => ({
   getClientContactVisibilityContext: async (_trx: unknown, _tenant: string, contactId: string) => ({
     clientId: contactId.replace('contact-', ''), contactId, effectiveProjectScope: state.portalScope,
@@ -71,6 +75,8 @@ beforeEach(() => {
   state.loadCalls = 0;
   state.descriptionSessions = [];
   state.projectTasks = [];
+  state.tickets = [];
+  state.templateImages = [];
   state.portalScope = 'client';
   state.deniedPermission = '';
   state.failingTable = null;
@@ -113,6 +119,62 @@ describe('document reads when the subject cannot be resolved', () => {
     state.failingTable = table;
     await expect(authorizeAndRedactDocuments(trx, 't1', userWithoutLoadedRoles, documents)).rejects.toThrow(`${table} lookup failed`);
     expect(state.loadCalls).toBe(0);
+  });
+});
+
+describe('verified mailbox access to ticket attachments', () => {
+  // Email preparation and verified downloads use a contact/client ID, not an account.
+  const recipient = { user_id: 'contact-1', user_type: 'client', clientId: 'client-1', roles: [] } as any;
+  const images = documents.map(document => ({ ...document, is_client_visible: true }));
+  const associations = new Map(images.map(document => [document.document_id, [
+    { document_id: document.document_id, entity_type: 'ticket', entity_id: 'ticket-1' },
+  ]]));
+  const grant = async (id: string) => id === images[0].document_id;
+
+  beforeEach(() => {
+    state.deniedPermission = '*';
+    state.tickets = [{ ticket_id: 'ticket-1', client_id: 'client-1' }];
+  });
+
+  it('honors only the document-scoped grant for an accountless recipient', async () => {
+    await expect(authorizeAndRedactDocuments(trx, 't1', recipient, images, undefined, associations)).resolves.toEqual([]);
+    await expect(authorizeAndRedactDocuments(trx, 't1', recipient, images, grant, associations)).resolves.toEqual([images[0]]);
+    await expect(authorizeAndRedactDocuments(trx, 't1', recipient, images, async () => false, associations)).resolves.toEqual([]);
+  });
+
+  it.each(['update', 'delete'] as const)('does not grant %s access', async action => {
+    await expect(authorizeAndRedactDocumentsForAction(trx, 't1', recipient, images, action, grant, associations)).resolves.toEqual([]);
+  });
+
+  it('still enforces document visibility, client scope and narrowing rules', async () => {
+    await expect(authorizeAndRedactDocuments(trx, 't1', recipient,
+      [{ ...images[0], is_client_visible: false }], grant, associations)).resolves.toEqual([]);
+    await expect(authorizeAndRedactDocuments(trx, 't1', { ...recipient, clientId: 'other-client' },
+      images, grant, associations)).resolves.toEqual([]);
+    state.resolveBundleRules = async () => [{ resource: 'document', action: 'read', templateKey: 'own' }];
+    await expect(authorizeAndRedactDocuments(trx, 't1', recipient, images, grant, associations)).resolves.toEqual([]);
+  });
+
+  it('does not expose another uploader\'s pending images', async () => {
+    state.descriptionSessions = [{ tenant: 't1', created_by: 'u1', state: 'open', document_ids: ['d1'] }];
+    await expect(authorizeAndRedactDocuments(trx, 't1', recipient, images, grant, associations)).resolves.toEqual([]);
+  });
+
+  it.each(['project_task', 'template', 'asset'])('keeps %s destination authorization even with a mailbox grant', async destination => {
+    const links = new Map([...associations].map(([id, rows]) => [id, [...rows]]));
+    if (destination === 'template') {
+      state.templateImages = [{ document_id: 'd1' }];
+    } else {
+      links.get('d1')!.push({ document_id: 'd1', entity_type: destination, entity_id: 'destination-1' });
+    }
+    state.projectTasks = [{ task_id: 'destination-1', project_id: 'project-1', client_id: 'client-1' }];
+    await expect(authorizeAndRedactDocuments(trx, 't1', recipient, images, grant, links)).resolves.toEqual([]);
+  });
+
+  it('does not restore the source mailbox grant after promotion removes its ticket association', async () => {
+    const links = new Map([['d1', [{ document_id: 'd1', entity_type: 'project_task', entity_id: 'task-1' }]]]);
+    state.projectTasks = [{ task_id: 'task-1', project_id: 'project-1', client_id: 'client-1' }];
+    await expect(authorizeAndRedactDocuments(trx, 't1', recipient, [images[0]], grant, links)).resolves.toEqual([]);
   });
 });
 
