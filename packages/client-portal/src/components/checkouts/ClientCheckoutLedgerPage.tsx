@@ -107,6 +107,8 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.item', 'Item'),
       dataIndex: 'item_name',
+      width: '220px',
+      minWidth: '160px',
       sortable: false,
       render: (_: unknown, row) => (
         <div className="min-w-0">
@@ -126,6 +128,8 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.quantity', 'Qty'),
       dataIndex: 'quantity',
+      width: '72px',
+      minWidth: '64px',
       sortable: false,
     },
     {
@@ -155,6 +159,9 @@ export function ClientCheckoutLedgerPage() {
     {
       title: t('checkouts.columns.status', 'Status'),
       dataIndex: 'state',
+      // Room for the state badge and the acceptance badge side by side; the table does not wrap cells.
+      width: '240px',
+      minWidth: '220px',
       sortable: false,
       render: (_: unknown, row) => (
         <div className="flex flex-wrap items-center gap-1">
