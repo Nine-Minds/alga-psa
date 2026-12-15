@@ -52,6 +52,29 @@ describe('extractNewTicketBody', () => {
     expect(r.text).not.toMatch(/Second level|Third level|Deep Signature|Acme/);
   });
 
+  it('mode B: a mid-message "Thanks!" does not drop the actual issue', () => {
+    const text = '---------- Forwarded message ---------\nFrom: Bob <bob@client.example>\nDate: Mon, Dec 1, 2025\nSubject: Jam\nTo: help@msp.example\n\nHi team,\nThanks!\nThe printer on floor 2 is jammed again.\nIt shows error 50.\nCan someone look today?\nBob';
+    const r = extractNewTicketBody({ text, archiveConfirmed: true });
+    expect(r.mode).toBe('B');
+    expect(r.text).toContain('The printer on floor 2 is jammed again.');
+    expect(r.text).toContain('Can someone look today?');
+  });
+
+  it('mode B: a real sign-off block is still trimmed', () => {
+    const text = '---------- Forwarded message ---------\nFrom: Bob <bob@client.example>\nDate: Mon, Dec 1, 2025\nSubject: Jam\nTo: help@msp.example\n\nPrinter is jammed.\n\nThanks,\nBob Smith\nAcme IT\n555-1234';
+    const r = extractNewTicketBody({ text, archiveConfirmed: true });
+    expect(r.mode).toBe('B');
+    expect(r.text).toContain('Printer is jammed.');
+    expect(r.text).not.toMatch(/Bob Smith|Acme IT|555-1234/);
+  });
+
+  it('mode A: a mid-note "Thanks!" keeps the note', () => {
+    const text = 'Hi,\nThanks!\nPlease handle this printer issue today.\nPat\n\n---------- Forwarded message ---------\nFrom: Bob <bob@client.example>\nDate: d\nSubject: s\nTo: h@msp.example\n\nbody';
+    const r = extractNewTicketBody({ text, archiveConfirmed: true });
+    expect(r.mode).toBe('A');
+    expect(r.text).toContain('Please handle this printer issue today.');
+  });
+
   it('mode B: HTML-only Outlook (<b>From:</b>) takes text from visible HTML', () => {
     const r = extractNewTicketBody({ html: fx('forward-outlook-html-bare.html'), archiveConfirmed: true });
     expect(r.mode).toBe('B');

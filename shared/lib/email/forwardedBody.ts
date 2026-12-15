@@ -33,8 +33,17 @@ const SEPARATOR_LINE = /^(?:_{3,}|-{3,}|={3,}|\*{3,})$/;
 const SIGNATURE_DELIMITER = /^(?:--\s*|_{2,}|sent from my .*|get outlook for .*)$/i;
 const SIGN_OFF = /^(?:thanks|thank you|best|best regards|kind regards|regards|cheers)[,!.]?$/i;
 const QUOTE_ATTRIBUTION = /^on .{5,200}wrote:?$/i;
-/** A sign-off only counts as a signature when little text follows it. */
-const SIGN_OFF_MAX_TRAILING_LINES = 6;
+/** A sign-off only starts a signature when a short name/contact block follows it. */
+const SIGN_OFF_MAX_TRAILING_LINES = 3;
+const SIGN_OFF_MAX_LINE_LENGTH = 40;
+
+function looksLikeSignatureBlock(trailing: string[]): boolean {
+  const nonEmpty = trailing.map((l) => l.trim()).filter(Boolean);
+  return (
+    nonEmpty.length <= SIGN_OFF_MAX_TRAILING_LINES &&
+    nonEmpty.every((l) => l.length < SIGN_OFF_MAX_LINE_LENGTH && !/[.!?:;]$/.test(l))
+  );
+}
 
 /** htmlToVisibleText leaves named entities such as &lt; undecoded; the text we store must not. */
 function decodeBasicEntities(value: string): string {
@@ -67,7 +76,7 @@ function firstMessageOnly(lines: string[]): string[] {
       cut = i;
       break;
     }
-    if (SIGN_OFF.test(line) && lines.slice(i + 1, cut).filter((l) => l.trim()).length <= SIGN_OFF_MAX_TRAILING_LINES) {
+    if (SIGN_OFF.test(line) && looksLikeSignatureBlock(lines.slice(i + 1, cut))) {
       cut = i;
       break;
     }
