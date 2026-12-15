@@ -2503,8 +2503,9 @@ export async function processInboundEmailInApp(
 
   // A forward is trimmed in the description (and the opening comment, which reuses these blocks)
   // only when the raw MIME will be archived as the `original_email` artifact. Durable execution
-  // archives later through manifest rows, so it is not confirmable here and keeps today's body.
-  const archiveConfirmed = !skipInlineArtifacts && await canArchiveOriginalEmail(emailData);
+  // archives it after commit through an `original_email` manifest row that is always written, and
+  // its artifact worker re-parses the same staged source, so the same payload check holds there.
+  const archiveConfirmed = await canArchiveOriginalEmail(emailData);
   const { html: parsedHtml, text: parsedText } = newTicketBodyForDescription(parsedEmail, emailData.body, { archiveConfirmed });
   const blocks = await blocksFromEmailBody({
     html: parsedHtml,

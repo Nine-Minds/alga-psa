@@ -34,7 +34,7 @@ describe('extractNewTicketBody', () => {
 
   it('mode A: HTML is derived from text when the container is not recognised', () => {
     const r = extractNewTicketBody({
-      text: 'Note here\n\nFrom: A <a@x.example>\nSent: Monday\nTo: b@x.example\nSubject: S\n\nbody',
+      text: 'Note here\n\n________________________________\nFrom: A <a@x.example>\nSent: Monday\nTo: b@x.example\nSubject: S\n\nbody',
       html: '<div>Note here</div><p><b>From:</b> A</p>',
       archiveConfirmed: true,
     });
@@ -103,6 +103,34 @@ describe('extractNewTicketBody', () => {
     expect(r.mode).toBe('C');
     expect(r.text).toBe(text);
     expect(r.warnings).toContain('forward-extract-fallback');
+  });
+
+  it('mode B: keeps the first paragraph when it runs straight on from the envelope', () => {
+    const r = extractNewTicketBody({ text: fx('forward-outlook-bare-no-blank.txt'), archiveConfirmed: true });
+    expect(r.mode).toBe('B');
+    expect(r.text).toBe(
+      'From: Jane Doe <jane@client.example> · Sent: Monday, November 3, 2026 9:00 AM · Subject: Printer down\n\n'
+        + 'The printer on floor 2 is down again.\nPlease help.\n\nIt started after the update last night.',
+    );
+    expect(r.text).not.toMatch(/Did you try restarting|Earlier Person/);
+  });
+
+  it('mode C: a pasted envelope inside a new mail keeps the whole body', () => {
+    const text = fx('new-mail-pasted-envelope.txt');
+    const r = extractNewTicketBody({ text, archiveConfirmed: true });
+    expect(r.mode).toBe('C');
+    expect(r.text).toBe(text);
+    expect(r.warnings).toEqual(['forward-envelope-unseparated', 'forward-extract-fallback']);
+  });
+
+  it('mode A: an envelope under a note still trims when a recognised HTML container confirms it', () => {
+    const r = extractNewTicketBody({
+      text: 'Please handle.\n\nFrom: Dana <dana@client.example>\nSent: Monday\nTo: help@msp.example\nSubject: Disk\n\nThe disk is full.',
+      html: fx('forward-outlook-html-only.html'),
+      archiveConfirmed: true,
+    });
+    expect(r.mode).toBe('A');
+    expect(r.text).toBe('Please handle.');
   });
 
   it('mode C without warning when the mail is not a forward', () => {

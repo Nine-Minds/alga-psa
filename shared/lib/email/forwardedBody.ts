@@ -10,6 +10,8 @@ import { findForwardBoundary, findHtmlForwardContainerOffset, htmlToVisibleText 
  *  A: an authored note sits above the forward -> the note only.
  *  B: bare forward -> attribution line + the first forwarded message only.
  *  C: anything uncertain -> unchanged (caller keeps today's body); `forward-extract-fallback`.
+ *     Includes a bare From/Sent/To/Subject envelope below authored text with no marker, rule or
+ *     recognised HTML container: it may be pasted evidence with the sender's words below it.
  *     A mail with no forward evidence at all is also C, with no warning: nothing to extract.
  */
 export type ForwardBodyMode = 'A' | 'B' | 'C';
@@ -122,10 +124,18 @@ export function extractNewTicketBody(input: ForwardedBodyInput): ForwardedBodyRe
   const note = noteLines.join('\n').trim();
 
   if (note) {
+    // A bare envelope under authored text, with no marker, rule or recognised HTML forward
+    // container, may be evidence pasted into a new mail with more instructions below it.
+    // Trimming there would drop the sender's own words, so keep today's body.
+    const htmlContainer = rawHtml ? findHtmlForwardContainerOffset(rawHtml) : null;
+    if (!boundary.separated && htmlContainer === null) {
+      return fallback(input, ['forward-envelope-unseparated']);
+    }
+
     // Mode A. Cut the HTML only at a container we recognise; otherwise derive it from the text.
     const warnings: string[] = [];
     let html: string | undefined;
-    const offset = rawHtml ? findHtmlForwardContainerOffset(rawHtml) : null;
+    const offset = htmlContainer;
     if (offset !== null && offset > 0) {
       const cut = rawHtml.slice(0, offset);
       const visible = htmlToVisibleText(cut).split('\n').map((l) => l.trim()).filter(Boolean);
@@ -141,8 +151,9 @@ export function extractNewTicketBody(input: ForwardedBodyInput): ForwardedBodyRe
   const block = parseForwardedHeaderBlock(lines, boundary.headerIndex);
   if (!block) return fallback(input, []);
 
-  let bodyStart = boundary.headerIndex;
-  while (bodyStart < lines.length && lines[bodyStart].trim()) bodyStart += 1;
+  // The body starts where the envelope ends, not at the next blank line: Outlook often runs the
+  // first paragraph straight on from Subject:, and skipping to a blank line would drop it.
+  const bodyStart = block.endIndex;
   const body = trimBlankEdges(firstMessageOnly(lines.slice(bodyStart))).join('\n').trim();
   if (!body) return fallback(input, []);
 

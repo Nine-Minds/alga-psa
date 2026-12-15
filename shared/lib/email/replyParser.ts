@@ -1069,6 +1069,11 @@ export interface ForwardBoundary {
   kind: 'marker' | 'header-block';
   /** Index of the coherent envelope's From line, or null when a marker has no envelope after it. */
   headerIndex: number | null;
+  /**
+   * True when something other than the envelope itself marks the forward: a marker line or a
+   * separator rule above the envelope. A bare envelope can be evidence pasted into a new mail.
+   */
+  separated: boolean;
 }
 
 /**
@@ -1083,12 +1088,13 @@ export function findForwardBoundary(lines: string[]): ForwardBoundary | null {
       let next = i + 1;
       while (next < lines.length && !lines[next].trim()) next += 1;
       const headerIndex = next < lines.length && parseForwardedHeaderBlock(lines, next) ? next : null;
-      return { index: i, kind: 'marker', headerIndex };
+      return { index: i, kind: 'marker', headerIndex, separated: true };
     }
     if (classifyForwardedHeaderField(line) === 'from' && parseForwardedHeaderBlock(lines, i)) {
       let start = i;
       while (start > 0 && (!lines[start - 1].trim() || FORWARD_SEPARATOR_LINE.test(lines[start - 1].trim()))) start -= 1;
-      return { index: start, kind: 'header-block', headerIndex: i };
+      const separated = lines.slice(start, i).some((value) => FORWARD_SEPARATOR_LINE.test(value.trim()));
+      return { index: start, kind: 'header-block', headerIndex: i, separated };
     }
   }
   return null;

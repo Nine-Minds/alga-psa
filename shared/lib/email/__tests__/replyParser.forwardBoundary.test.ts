@@ -4,11 +4,15 @@ import { findForwardBoundary, findHtmlForwardContainerOffset, parseEmailReply } 
 describe('findForwardBoundary', () => {
   it('finds Gmail dashed marker with its envelope', () => {
     const lines = ['note', '', '---------- Forwarded message ---------', 'From: A <a@x.example>', 'Date: d', 'Subject: s', 'To: b@x.example', ''];
-    expect(findForwardBoundary(lines)).toEqual({ index: 2, kind: 'marker', headerIndex: 3 });
+    expect(findForwardBoundary(lines)).toEqual({ index: 2, kind: 'marker', headerIndex: 3, separated: true });
   });
   it('finds an Outlook envelope and includes the separator line', () => {
     const lines = ['x', '________________________________', 'From: A <a@x.example>', 'Sent: d', 'To: b@x.example', 'Subject: s'];
-    expect(findForwardBoundary(lines)).toEqual({ index: 1, kind: 'header-block', headerIndex: 2 });
+    expect(findForwardBoundary(lines)).toEqual({ index: 1, kind: 'header-block', headerIndex: 2, separated: true });
+  });
+  it('marks a bare envelope with no rule above it as unseparated', () => {
+    const lines = ['x', '', 'From: A <a@x.example>', 'Sent: d', 'To: b@x.example', 'Subject: s'];
+    expect(findForwardBoundary(lines)).toEqual({ index: 1, kind: 'header-block', headerIndex: 2, separated: false });
   });
   it('ignores a stray From: line', () => {
     expect(findForwardBoundary(['From: me', 'hello'])).toBeNull();
