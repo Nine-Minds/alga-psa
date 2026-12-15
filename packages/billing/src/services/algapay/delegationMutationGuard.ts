@@ -129,6 +129,17 @@ export interface AlgaPayDelegationMutationGuardInput {
   now?: Date;
 }
 
+export type AlgaPayDelegationMutationGuardBlockedResult = {
+  delegated: true;
+  allowed: false;
+  delegationId: string;
+  connectionId: string;
+  code: AlgaPayDelegationBlockCode;
+  message: string;
+  pendingRevocationQueued?: boolean;
+  commandId?: string | null;
+};
+
 export type AlgaPayDelegationMutationGuardResult =
   | {
       delegated: false;
@@ -153,16 +164,17 @@ export type AlgaPayDelegationMutationGuardResult =
       reconciliationRequired: boolean;
       mismatchCode?: string | null;
     }
-  | {
-      delegated: true;
-      allowed: false;
-      delegationId: string;
-      connectionId: string;
-      code: AlgaPayDelegationBlockCode;
-      message: string;
-      pendingRevocationQueued?: boolean;
-      commandId?: string | null;
-    };
+  | AlgaPayDelegationMutationGuardBlockedResult;
+
+/**
+ * Type guard that narrows blocked results cleanly under both strictNullChecks:true and false
+ * (e.g. ee/server tsconfig).
+ */
+export function isAlgaPayDelegationGuardBlocked(
+  result: AlgaPayDelegationMutationGuardResult,
+): result is AlgaPayDelegationMutationGuardBlockedResult {
+  return result.allowed === false;
+}
 
 export interface AlgaPayRenewalPreconditionResult {
   allowed: boolean;
@@ -2210,7 +2222,7 @@ export async function assertAlgaPayDelegatedInvoiceMutationAllowedInTx(
   input: AlgaPayDelegationMutationGuardInput,
 ): Promise<Extract<AlgaPayDelegationMutationGuardResult, { allowed: true }>> {
   const result = await guardAlgaPayDelegatedInvoiceMutationInTx(input);
-  if (!result.allowed) {
+  if (isAlgaPayDelegationGuardBlocked(result)) {
     throw new AlgaPayDelegationMutationBlockedError({
       code: result.code,
       message: result.message,
@@ -2220,5 +2232,5 @@ export async function assertAlgaPayDelegatedInvoiceMutationAllowedInTx(
       commandId: result.commandId,
     });
   }
-  return result;
+  return result as Extract<AlgaPayDelegationMutationGuardResult, { allowed: true }>;
 }

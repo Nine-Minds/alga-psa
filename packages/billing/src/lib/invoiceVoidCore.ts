@@ -14,6 +14,7 @@ import {
   AlgaPayDelegationMutationBlockedError,
   findAlgaPayVoidBlocker,
   guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
 } from '../services/algapay/delegationMutationGuard';
 
 /**
@@ -311,7 +312,7 @@ export async function voidInvoiceLocally(
     actorUserId,
     now: new Date(now),
   });
-  if (!algapayGuard.allowed) {
+  if (isAlgaPayDelegationGuardBlocked(algapayGuard)) {
     throw new AlgaPayDelegationMutationBlockedError({
       code: algapayGuard.code,
       message: algapayGuard.message,

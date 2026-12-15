@@ -8,7 +8,10 @@ import logger from '@alga-psa/core/logger';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import type { PaymentRecordedSource } from '@alga-psa/event-schemas';
 import { buildExternalPaymentRecordedPayload } from '../../lib/paymentRecordedEvent';
-import { guardAlgaPayDelegatedInvoiceMutationInTx } from '../algapay/delegationMutationGuard';
+import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from '../algapay/delegationMutationGuard';
 
 /**
  * Provider-agnostic landing for payments observed in an external system
@@ -467,7 +470,7 @@ export async function reverseExternalPayment(
       totalPaid: projectedPaid,
       reason: input.notes ?? 'payment_reversed',
     });
-    if (!reversalGuard.allowed) {
+    if (isAlgaPayDelegationGuardBlocked(reversalGuard)) {
       return {
         paymentId: undefined,
         newStatus: effectiveInvoice.status,

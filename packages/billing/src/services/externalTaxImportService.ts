@@ -1,7 +1,10 @@
 import { v4 as uuid4 } from 'uuid';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import { guardAlgaPayDelegatedInvoiceMutationInTx } from './algapay/delegationMutationGuard';
+import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from './algapay/delegationMutationGuard';
 import { IExternalTaxImport, TaxSource } from '@alga-psa/types';
 import {
   AccountingExportAdapter,
@@ -284,7 +287,7 @@ export class ExternalTaxImportService {
             totalPaid: Number(paidRow?.total ?? 0),
             actorUserId: userId ?? null,
           });
-          if (!guard.allowed) {
+          if (isAlgaPayDelegationGuardBlocked(guard)) {
             return guard.message;
           }
         }

@@ -8,7 +8,10 @@ import { hasPermission } from '@alga-psa/auth/rbac';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { assertInvoiceNotExported } from '../services/accountingSync/invoiceExportGuards';
-import { guardAlgaPayDelegatedInvoiceMutationInTx } from '../services/algapay/delegationMutationGuard';
+import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from '../services/algapay/delegationMutationGuard';
 import {
   resolveEffectiveTaxSourceForClientInternal,
   type ClientTaxSourceInfo,
@@ -207,7 +210,7 @@ export async function changeInvoiceTaxSourceInternal(
       mutationKind: 'tax_source_change',
       totalAmount: Number(invoice.total_amount ?? 0),
     });
-    if (!algapayGuard.allowed) {
+    if (isAlgaPayDelegationGuardBlocked(algapayGuard)) {
       return { success: false, error: algapayGuard.message };
     }
     await db.table('invoices')

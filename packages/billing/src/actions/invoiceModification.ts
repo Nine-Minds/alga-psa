@@ -78,7 +78,10 @@ import { featureFlags } from '@alga-psa/core/server';
 import type { PreferredPaymentMethod } from '@alga-psa/shared/billingClients/paymentPreferences';
 import { ALGAPAY_FEATURE_FLAG, isAlgaPayConfigured } from '../services/algapay/connectionConfig';
 import { recordAlgaPayFinalizationIntentInTx } from '../services/algapay/invoicePublishService';
-import { guardAlgaPayDelegatedInvoiceMutationInTx } from '../services/algapay/delegationMutationGuard';
+import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from '../services/algapay/delegationMutationGuard';
 import { applyDraftBillingProfileChange } from '../lib/billing/applyDraftBillingProfileChange';
 import {
   ManualInvoiceError,
@@ -834,7 +837,7 @@ async function assertInvoiceEditableUnderLock(
       invoiceId,
       mutationKind: 'manual_item_edit',
     });
-    if (!algapayGuard.allowed) {
+    if (isAlgaPayDelegationGuardBlocked(algapayGuard)) {
       throw expectedInvoiceActionError(algapayGuard.message);
     }
   }
@@ -1793,7 +1796,7 @@ export const unfinalizeInvoice = withAuth(async (
       mutationKind: 'unfinalize',
       actorUserId: user.user_id,
     });
-    if (!algapayGuard.allowed) {
+    if (isAlgaPayDelegationGuardBlocked(algapayGuard)) {
       expectedError = actionError(algapayGuard.message);
       return;
     }
@@ -2819,7 +2822,7 @@ export async function deleteInvoiceWithKnex(
       mutationKind: 'hard_delete',
       actorUserId: userId,
     });
-    if (!algapayDeleteGuard.allowed) {
+    if (isAlgaPayDelegationGuardBlocked(algapayDeleteGuard)) {
       throw expectedInvoiceActionError(algapayDeleteGuard.message);
     }
     if (options.requireDraft) {

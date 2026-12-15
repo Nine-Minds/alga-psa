@@ -4,7 +4,10 @@ import type { InvoiceStatus } from '@alga-psa/types';
 import { registerAction, type InboundActionDefinition } from '@alga-psa/shared/inboundWebhooks/actions/registry';
 import { lookupAlgaEntityByExternalId } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
 import { settlePrepaidReplenishmentInvoice } from './invoiceModification';
-import { guardAlgaPayDelegatedInvoiceMutationInTx } from '../services/algapay/delegationMutationGuard';
+import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from '../services/algapay/delegationMutationGuard';
 
 interface MarkInvoicePaidByExternalIdMappedValues extends Record<string, unknown> {
   external_id: string;
@@ -193,7 +196,7 @@ async function updateMappedInvoice(
         targetStatus: input.status,
         reason: `inbound_webhook_status_${input.status}`,
       });
-      if (!guard.allowed) {
+      if (isAlgaPayDelegationGuardBlocked(guard)) {
         return { blocked: true, invoice_id: lookup.algaEntityId, error: guard.message };
       }
     }

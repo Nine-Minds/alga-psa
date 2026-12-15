@@ -50,6 +50,7 @@ import { findLocalVoidBlocker, voidInvoiceLocally } from '@alga-psa/billing/lib/
 import {
   guardAlgaPayDelegatedInvoiceMutationInTx,
   isAlgaPayDelegationBlockedError,
+  isAlgaPayDelegationGuardBlocked,
 } from '@alga-psa/billing/services/algapay/delegationMutationGuard';
 import { computeBalanceDue, deriveInvoiceStatus } from '@alga-psa/billing/lib/balanceDue';
 import { hasConnectedQboRealm } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
@@ -995,7 +996,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           incompatibleHeaderChange,
           actorUserId: context.userId,
         });
-        if (!headerGuard.allowed) {
+        if (isAlgaPayDelegationGuardBlocked(headerGuard)) {
           throw new ConflictError(headerGuard.message);
         }
       }
@@ -2121,7 +2122,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         reason: data.reason,
         actorUserId: context.userId,
       });
-      if (!refundGuard.allowed) {
+      if (isAlgaPayDelegationGuardBlocked(refundGuard)) {
         throw new ConflictError(refundGuard.message);
       }
 
@@ -2290,7 +2291,7 @@ export class InvoiceService extends BaseService<IInvoice> {
             targetStatus: data.status,
             actorUserId: context.userId,
           });
-          if (!bulkStatusGuard.allowed) {
+          if (isAlgaPayDelegationGuardBlocked(bulkStatusGuard)) {
             results.errors.push(`${bulkStatusGuard.message} (invoice ${invoiceId})`);
             continue;
           }
