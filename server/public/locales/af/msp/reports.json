@@ -73,9 +73,9 @@
     },
     "units": {
       "daysWithCount": "Dae oop ({{count}})",
-      "durationMinutes": "{{minutes}} min.",
-      "durationHoursMinutes": "{{hours}} u. {{minutes}} min.",
-      "durationHours": "{{hours}} u."
+      "durationMinutes": "{{minutes}} min",
+      "durationHoursMinutes": "{{hours}} h {{minutes}} min",
+      "durationHours": "{{hours}} h"
     },
     "metrics": {
       "created": "Geskep",
@@ -229,7 +229,7 @@
       },
       "clientServiceSummary": {
         "title": "Kliëntdiensopsomming",
-        "description": "Een kliënt, een tydperk: ondersteuningskaartjies, diensvlakke, ure, vooruitbetaalde saldo, projekte en tevredenheid — drukbaar vir ’n hersieningsvergadering."
+        "description": "Een kliënt, een tydperk: ondersteuningskaartjies, diensvlakke, ure, vooruitbetaalde saldo, projekte en tevredenheid — kan vir ’n hersieningsvergadering gedruk word."
       }
     },
     "table": {
@@ -331,7 +331,7 @@
       "balanceAsOf": "Huidige saldo’s op {{date}}; nie historiese saldo’s vir die geselekteerde tydperk nie.",
       "printTitle": "Diensopsomming — {{client}}",
       "pickClient": "Kies ’n kliënt",
-      "pickClientHint": "Kies ’n kliënt om hul diensopsomming saam te stel.",
+      "pickClientHint": "Kies ’n kliënt om sy diensopsomming saam te stel.",
       "bucketLine": "{{used}} van {{purchased}} gebruik, {{remaining}} oor",
       "sections": {
         "tickets": "Ondersteuningskaartjies",
@@ -353,7 +353,7 @@
         "projectsCompleted": "In die tydperk voltooi",
         "csatPeriod": "Tevredenheid",
         "csatResponses": "Antwoorde",
-        "csatAllTime": "Gemiddeld oor alle tye",
+        "csatAllTime": "Gemiddeld tot op hede",
         "responseRate": "Reaksiedoel bereik (%)",
         "resolutionRate": "Oplossingsdoel bereik (%)",
         "avgResponseMinutes": "Gemiddelde reaksietyd (minute)",
@@ -362,7 +362,7 @@
         "resolutionMissed": "Oplossingsdoel gemis",
         "targetResponseMinutes": "Teikenreaksietyd (minute)",
         "targetResolutionMinutes": "Teikenoplossingstyd (minute)",
-        "csatResponseRate": "Antwoordkoers (%)"
+        "csatResponseRate": "Responskoers (%)"
       },
       "table": {
         "ticketNumber": "Ondersteuningskaartjie",
@@ -375,7 +375,7 @@
         "start": "Begin",
         "end": "Einde",
         "hoursVsBudget": "Ure / begroting",
-        "pool": "Vooruitbetaalde poel",
+        "pool": "Vooruitbetaalde urepoel",
         "purchased": "Gekoop",
         "used": "Gebruik",
         "rollover": "Oorgedra",
@@ -391,7 +391,7 @@
         "no": "Nee"
       },
       "empty": {
-        "noBuckets": "Hierdie kliënt het geen vooruitbetaalde uurpoele nie."
+        "noBuckets": "Hierdie kliënt het geen vooruitbetaalde urepoele nie."
       },
       "omitted": {
         "permission": "{{section}} word nie gewys nie: u rol sluit nie hierdie data in nie.",
