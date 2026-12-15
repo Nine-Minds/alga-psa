@@ -11,6 +11,7 @@ import {
   type PaymentSourceDescriptor,
 } from './payments/paymentSources';
 import {
+  AlgaPayDelegationMutationBlockedError,
   findAlgaPayVoidBlocker,
   guardAlgaPayDelegatedInvoiceMutationInTx,
 } from '../services/algapay/delegationMutationGuard';
@@ -298,6 +299,9 @@ export async function voidInvoiceLocally(
     .update({ status: 'cancelled', updated_at: now });
 
   // Coordinate AlgaPay withdrawal atomically with the cancellation.
+  // Local writes (hour blocks, credits, invoice status) have already run in `trx`,
+  // so any unexpected guard refusal MUST throw to roll back the transaction atomically
+  // rather than returning `{ ok: false }` (which callers commit when not throwing).
   const algapayGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
     trx,
     tenant,
@@ -308,7 +312,14 @@ export async function voidInvoiceLocally(
     now: new Date(now),
   });
   if (!algapayGuard.allowed) {
-    return { ok: false, error: algapayGuard.message, code: algapayGuard.code };
+    throw new AlgaPayDelegationMutationBlockedError({
+      code: algapayGuard.code,
+      message: algapayGuard.message,
+      delegationId: algapayGuard.delegationId,
+      connectionId: algapayGuard.connectionId,
+      pendingRevocationQueued: algapayGuard.pendingRevocationQueued,
+      commandId: algapayGuard.commandId,
+    });
   }
 
   // Terminal for this replenishment episode, but the invoice row survives:

@@ -680,8 +680,12 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     expect('actionError' in blockedRenew).toBe(true);
     expect((blockedRenew as any).actionError).toMatch(/outside payment discrepancy/i);
 
-    // Staff acknowledges reconciliation -> mismatch reconciled, pending_amount_minor still differs from effective (0 vs 18,000),
-    // so staff refreshes or aligns balance before renewal. Let's verify acknowledgement clears the mismatch hold!
+    // Remote was never mutated automatically while the reservation was active
+    const remoteBeforeReconcile = await findRemoteRequest(remoteRequestId);
+    expect(remoteBeforeReconcile?.state).toBe('open');
+
+    // Staff acknowledges reconciliation on the $0-balance invoice -> clears mismatch hold AND
+    // enqueues /withdraw so AlgaPay stops collecting on a locally settled invoice!
     const ack = await acknowledgeAlgaPayDelegationReconciliationAction({
       invoiceId,
       resolutionNote: 'Reviewed outside check, wire, and QBO payments against AlgaPay ledger',
@@ -689,10 +693,42 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     expect('summary' in ack).toBe(true);
     expect((ack as any).summary.reconciliationRequired).toBe(false);
     expect((ack as any).summary.unresolvedMismatchCount).toBe(0);
+    expect((ack as any).summary.pendingAction).toBe('withdraw_pending');
 
-    // Remote was never mutated automatically during active reservation
-    const remote = await findRemoteRequest(remoteRequestId);
-    expect(remote?.state).toBe('open');
+    const engine = makeEngine();
+    host.clock.advance(5_000);
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    const remoteAfterReconcile = await findRemoteRequest(remoteRequestId);
+    expect(remoteAfterReconcile?.state).toBe('withdrawn');
+
+    // Also verify partial outside payment during an active reservation -> release -> reconcile ->
+    // enqueues /amend and aligns remote balance to the remaining local balance due!
+    const partialInv = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 20_000 });
+    const partialResId = await seedActiveReservation(tenant, connectionId, partialInv.delegationId, 'reserved');
+    const partialPay = await recordManualInvoicePayment({
+      invoiceId: partialInv.invoiceId,
+      amount: 5_000,
+      method: 'check',
+      referenceNumber: 'CHK-PARTIAL-1',
+    });
+    expect('success' in partialPay && partialPay.success).toBe(true);
+
+    // Release reservation, then acknowledge reconciliation -> queues /amend for 15,000
+    await db('algapay_attempt_reservations')
+      .where({ tenant, reservation_id: partialResId })
+      .update({ status: 'released' });
+    const partialAck = await acknowledgeAlgaPayDelegationReconciliationAction({
+      invoiceId: partialInv.invoiceId,
+      resolutionNote: 'Confirmed partial check payment after attempt released',
+    });
+    expect('summary' in partialAck).toBe(true);
+    expect((partialAck as any).summary.pendingAction).toBe('amend_pending');
+
+    host.clock.advance(5_000);
+    await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    const partialRemoteAfter = await findRemoteRequest(partialInv.remoteRequestId);
+    expect(partialRemoteAfter?.amount).toBe(15_000);
+    expect(partialRemoteAfter?.amount_remaining).toBe(15_000);
   });
 
   it('void paths enqueue /withdraw with If-Match, hard delete is refused, and unfinalize queues revocation then succeeds once withdrawn', async () => {
@@ -777,8 +813,8 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
       method: 'card',
     });
 
-    // Advance virtual clock past authority_expires_at (31 days)
-    host.clock.advance(31 * 24 * 60 * 60 * 1000);
+    // Advance virtual clock past 24h standard authority_expires_at (25 hours)
+    host.clock.advance(25 * 60 * 60 * 1000);
 
     // In-flight completion STILL succeeds after expiry
     const completed = await control('algapay/actions/complete-collection-attempt', {
@@ -816,16 +852,22 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     const blockedRenew = await renewAlgaPayInvoiceDelegationAction({ invoiceId });
     expect('actionError' in blockedRenew).toBe(true);
 
+    // Contract enforcement: requesting renewal > 24h standard authority is rejected
+    const overCapRenew = await renewAlgaPayInvoiceDelegationAction({
+      invoiceId,
+      authorityHours: 25,
+    });
+    expect('actionError' in overCapRenew).toBe(true);
+
     // Also test a clean expired invoice whose local & remote balances agree (10,000) -> /renew succeeds with If-Match!
     const cleanInv = await seedAndPublishDelegatedInvoice(tenant, connectionId, { totalAmount: 10_000 });
-    host.clock.advance(31 * 24 * 60 * 60 * 1000);
+    host.clock.advance(25 * 60 * 60 * 1000);
     await db('algapay_connections')
       .where({ tenant, connection_id: connectionId })
       .update({ last_sync_at: host.clock.now() });
 
     const renewRes = await renewAlgaPayInvoiceDelegationAction({
       invoiceId: cleanInv.invoiceId,
-      authorityDays: 90,
     });
     expect('summary' in renewRes).toBe(true);
     await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
@@ -838,9 +880,9 @@ describeDb('AlgaPay Slice S9 / T004 — delegation mutation guard & amend/withdr
     const remoteRenewed = await findRemoteRequest(cleanInv.remoteRequestId);
     expect(remoteRenewed?.state).toBe('open');
     expect(remoteRenewed?.revision).toBe(cleanInv.revision + 1);
-    expect(new Date(remoteRenewed!.collection.authority_until).getTime()).toBeGreaterThan(
-      host.clock.now().getTime(),
-    );
+    const renewedUntilMs = new Date(remoteRenewed!.collection.authority_until).getTime();
+    expect(renewedUntilMs).toBeGreaterThan(host.clock.now().getTime());
+    expect(renewedUntilMs).toBeLessThanOrEqual(host.clock.now().getTime() + 24 * 60 * 60 * 1000 + 1_000);
   });
 
   it('reconciles 409 races (stale revision, active remote checkout attempt, and remote already paid) without corrupting AR', async () => {

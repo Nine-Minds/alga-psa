@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
-import { Dialog } from '@alga-psa/ui/components/Dialog';
+import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
 import { Input } from '@alga-psa/ui/components/Input';
 import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -270,7 +270,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
     <div
       id="algapay-delegation-status-banner"
       data-testid="algapay-delegation-status-banner"
-      className="mb-4 space-y-2 rounded-lg border border-[rgb(var(--color-border))] bg-[rgb(var(--color-card))] p-3"
+      className="mb-4 space-y-2 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -279,7 +279,7 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
           </span>
           <span
             id="algapay-delegation-state-badge"
-            className="inline-flex items-center rounded-full border border-[rgb(var(--color-border))] bg-[rgb(var(--color-surface-subtle))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-700))]"
+            className="inline-flex items-center rounded-full border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-border-50))] px-2 py-0.5 text-xs font-medium text-[rgb(var(--color-text-700))]"
           >
             {formatDelegationStateLabel(summary.state)}
           </span>
@@ -376,6 +376,17 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         </Alert>
       ) : null}
 
+      {summary.pendingAction === 'authority_update_pending' ? (
+        <Alert variant="warning" id="algapay-delegation-authority-update-pending-alert">
+          <AlertDescription className="text-xs">
+            {t('invoicePreview.algapay.authorityUpdatePending', {
+              defaultValue:
+                'Local balance changed while collection authority was expired or unavailable. Withdraw or realign collection before renewing authority.',
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       {feedback ? (
         <Alert
           variant={feedback.type === 'error' ? 'destructive' : 'success'}
@@ -464,23 +475,8 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         title={t('invoicePreview.algapay.withdrawDialogTitle', {
           defaultValue: 'Withdraw Invoice from AlgaPay',
         })}
-      >
-        <div className="space-y-3 p-4">
-          <p className="text-sm text-[rgb(var(--color-text-600))]">
-            {t('invoicePreview.algapay.withdrawDialogBody', {
-              defaultValue:
-                'Withdrawing stops AlgaPay collection for this invoice. The invoice remains in AlgaPSA for manual or alternative collection.',
-            })}
-          </p>
-          <Input
-            id="algapay-delegation-withdraw-reason"
-            label={t('invoicePreview.algapay.withdrawReasonLabel', { defaultValue: 'Reason' })}
-            value={withdrawReason}
-            onChange={(event) => setWithdrawReason(event.target.value)}
-            placeholder={t('invoicePreview.algapay.withdrawReasonPlaceholder', {
-              defaultValue: 'e.g. Customer paying by wire transfer',
-            })}
-          />
+        className="max-w-md"
+        footer={
           <div className="flex justify-end gap-2">
             <Button
               id="algapay-delegation-withdraw-cancel"
@@ -503,7 +499,27 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
                 : t('invoicePreview.algapay.confirmWithdraw', { defaultValue: 'Confirm Withdrawal' })}
             </Button>
           </div>
-        </div>
+        }
+      >
+        <DialogContent>
+          <div className="mt-2 space-y-3">
+            <p className="text-sm text-[rgb(var(--color-text-600))]">
+              {t('invoicePreview.algapay.withdrawDialogBody', {
+                defaultValue:
+                  'Withdrawing stops AlgaPay collection for this invoice. The invoice remains in AlgaPSA for manual or alternative collection.',
+              })}
+            </p>
+            <Input
+              id="algapay-delegation-withdraw-reason"
+              label={t('invoicePreview.algapay.withdrawReasonLabel', { defaultValue: 'Reason' })}
+              value={withdrawReason}
+              onChange={(event) => setWithdrawReason(event.target.value)}
+              placeholder={t('invoicePreview.algapay.withdrawReasonPlaceholder', {
+                defaultValue: 'e.g. Customer paying by wire transfer',
+              })}
+            />
+          </div>
+        </DialogContent>
       </Dialog>
 
       <Dialog
@@ -516,25 +532,8 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
         title={t('invoicePreview.algapay.reconcileDialogTitle', {
           defaultValue: 'Mark AlgaPay Discrepancy Reconciled',
         })}
-      >
-        <div className="space-y-3 p-4">
-          <p className="text-sm text-[rgb(var(--color-text-600))]">
-            {t('invoicePreview.algapay.reconcileDialogBody', {
-              defaultValue:
-                'Confirm that outside payments and AlgaPay records have been reviewed and reconciled. This clears the renewal hold without issuing automatic refunds or write-offs.',
-            })}
-          </p>
-          <Input
-            id="algapay-delegation-reconcile-note"
-            label={t('invoicePreview.algapay.reconcileNoteLabel', {
-              defaultValue: 'Resolution note',
-            })}
-            value={reconcileNote}
-            onChange={(event) => setReconcileNote(event.target.value)}
-            placeholder={t('invoicePreview.algapay.reconcileNotePlaceholder', {
-              defaultValue: 'e.g. Verified check payment against AlgaPay ledger',
-            })}
-          />
+        className="max-w-md"
+        footer={
           <div className="flex justify-end gap-2">
             <Button
               id="algapay-delegation-reconcile-cancel"
@@ -556,7 +555,29 @@ export const AlgaPayDelegationStatusBanner: React.FC<AlgaPayDelegationStatusBann
                 : t('invoicePreview.algapay.confirmReconcile', { defaultValue: 'Confirm Reconciled' })}
             </Button>
           </div>
-        </div>
+        }
+      >
+        <DialogContent>
+          <div className="mt-2 space-y-3">
+            <p className="text-sm text-[rgb(var(--color-text-600))]">
+              {t('invoicePreview.algapay.reconcileDialogBody', {
+                defaultValue:
+                  'Confirm that outside payments and AlgaPay records have been reviewed and reconciled. This clears the renewal hold without issuing automatic refunds or write-offs.',
+              })}
+            </p>
+            <Input
+              id="algapay-delegation-reconcile-note"
+              label={t('invoicePreview.algapay.reconcileNoteLabel', {
+                defaultValue: 'Resolution note',
+              })}
+              value={reconcileNote}
+              onChange={(event) => setReconcileNote(event.target.value)}
+              placeholder={t('invoicePreview.algapay.reconcileNotePlaceholder', {
+                defaultValue: 'e.g. Verified check payment against AlgaPay ledger',
+              })}
+            />
+          </div>
+        </DialogContent>
       </Dialog>
     </div>
   );
