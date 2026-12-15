@@ -9,10 +9,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { cancelTenantExport, getTenantExportDetails } from '@/lib/migrations/tenantExportActions';
+import { useExportDownload } from './useExportDownload';
+import { useExportExpiry } from './useExportExpiry';
 import type { TenantExportDetails } from '@/lib/migrations/types';
 import {
   exportArtifactLabel,
   exportArtifactsAreContent,
+  exportDisplayState,
+  exportDownloadError,
   exportExclusionDetailMessage,
   exportExclusionReasonLabel,
   exportFailureMessage,
@@ -39,6 +43,8 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<MigrationDisplayError | null>(null);
   const isMounted = useRef(true);
+  const now = useExportExpiry(details ? [details.export] : []);
+  const download = useExportDownload(code => setError(exportDownloadError(code)));
 
   const load = useCallback(
     async (showSpinner: boolean) => {
@@ -67,10 +73,9 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
   }, [load]);
 
   const record = details?.export ?? null;
+  const displayState = record ? exportDisplayState(record, now) : null;
   const active = record ? ['queued', 'running'].includes(record.state) : false;
-  // The same states the history row offers it in, under the same label: a
-  // completed export is downloaded, not run again.
-  const canRunAgain = record ? ['failed', 'cancelled', 'expired'].includes(record.state) : false;
+  const canRunAgain = displayState ? ['failed', 'cancelled', 'expired'].includes(displayState) : false;
 
   useEffect(() => {
     if (!active) return undefined;
@@ -108,7 +113,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
   const counts = Object.entries(record?.rowCounts ?? {})
     .filter(([entity, count]) => count > 0 && entity !== 'exclusions' && entity !== 'attachments')
     .sort(([, left], [, right]) => right - left);
-  const badge = record ? exportStateBadge(record.state, t) : null;
+  const badge = displayState ? exportStateBadge(displayState, t) : null;
 
   return (
     <div className="space-y-6">
@@ -159,7 +164,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                   ? t('importExport.export.detail.withFiles', { defaultValue: 'with files' })
                   : t('importExport.export.detail.recordsOnly', { defaultValue: 'records only' })}
               </p>
-              {record.state === 'completed' && record.expiresAt && (
+              {displayState === 'completed' && record.expiresAt && (
                 <p>
                   {t('importExport.export.detail.expires', { defaultValue: 'Downloads expire {{expires}}', expires: formatMigrationTimestamp(record.expiresAt, i18n.language) })}
                 </p>
@@ -167,6 +172,11 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
               {record.state === 'expired' && (
                 <p className="text-muted-foreground">
                   {t('importExport.export.detail.expired', { defaultValue: 'The artifacts of this export have been deleted; its record of what was exported is kept.' })}
+                </p>
+              )}
+              {record.state === 'completed' && displayState === 'expired' && (
+                <p className="text-muted-foreground">
+                  {migrationDisplayErrorMessage(exportDownloadError('EXPORT_EXPIRED'), t)}
                 </p>
               )}
               {failure && (
@@ -210,13 +220,15 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                         <TableCell>{formatMigrationBytes(artifact.size, i18n.language)}</TableCell>
                         <TableCell className="font-mono text-xs break-all">{artifact.sha256}</TableCell>
                         <TableCell className="text-right">
-                          {details?.canManage && record.state === 'completed' && (
+                          {details?.canManage && displayState === 'completed' && (
                             <Button
                               id={`tenant-export-detail-download-${artifact.kind}-button`}
                               variant="outline"
                               size="sm"
                               onClick={() => {
-                                window.location.href = `/api/migrations/exports/${record.exportJobId}/download?artifact=${artifact.kind}`;
+                                setError(null);
+                                if (exportDisplayState(record) !== 'completed') setError(exportDownloadError('EXPORT_EXPIRED'));
+                                else download(record.exportJobId, artifact.kind);
                               }}
                             >
                               {t('importExport.export.actions.download', { defaultValue: 'Download {{format}}', format: exportArtifactLabel(artifact.kind, t) })}

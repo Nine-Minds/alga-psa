@@ -85,6 +85,9 @@ includes billing data.
 2. On completion the row offers a download per artifact, the record counts, the list of
    exclusions with reasons, and the expiry date.
 3. The admin downloads. The download is recorded against the export.
+   A permission change, missing artifact or expiry during the request shows a localized
+   message in Settings without navigating to an API error. The browser streams the
+   attachment to disk; the UI never buffers the entire package as a Blob.
 
 **Flow C — failure and cancel**
 
@@ -93,6 +96,9 @@ includes billing data.
 
 **Flow D — expiry**
 
+- Download availability and the displayed state use `expires_at`, including when
+  Settings stays open and retention has not yet changed the stored state. An expired
+  completed row offers **Run again** without claiming its bytes have already been deleted.
 - After the retention window the artifacts are deleted and the row stays in history as
   *Expired* with who ran it, when, and what it contained.
 - Housekeeping includes suspended tenants. Upload ownership must be durable before
@@ -160,6 +166,8 @@ download.
   downloadable only through an authenticated route that re-checks permission and expiry.
 - FR15. Artifacts expire 7 days after completion; a cleanup job
   deletes the bytes and marks the export `expired`.
+  The UI disables downloads at expiry independently of this sweep, and translates
+  download errors in place while preserving streamed delivery (review finding 3).
 - FR16. Every download writes an audit row: export, artifact, user, time.
 - FR17. Before starting, the dialog shows an estimate (record counts, total file bytes) and
   whether the export fits the AMP limits. When files would exceed the package limit the user

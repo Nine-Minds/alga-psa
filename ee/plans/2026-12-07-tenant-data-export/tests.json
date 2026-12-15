@@ -895,5 +895,20 @@
       "F080"
     ],
     "commitGroup": "billing-surface"
+  },
+  {
+    "id": "T098",
+    "description": "Unit/DOM coverage: completed exports expire in both views before retention; timers update an open view; framed downloads stream with one audit; expired/missing artifacts and revoked permissions return sandboxed, nonce-authorized failure messages; forged source, origin or request IDs are ignored; all route errors have locale keys. Real-browser delivery remains unverified.",
+    "implemented": true,
+    "featureIds": [
+      "F040",
+      "F041",
+      "F042",
+      "F043",
+      "F044",
+      "F050",
+      "F057"
+    ],
+    "commitGroup": "export-ui"
   }
 ]

@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { exportDownloadError } from '@/components/settings/migrations/migrationUi';
 import {
   AMP_AUXILIARY_TABLES,
   AMP_BILLING_TABLES,
@@ -19,6 +20,24 @@ const localeNames = (): string[] =>
 
 const localeSettings = (locale: string): string =>
   readFileSync(new URL(`../../../../public/locales/${locale}/msp/settings.json`, import.meta.url), 'utf8');
+
+describe('download failure translations (T098)', () => {
+  it('localizes every route failure and the unknown-error fallback in every locale', () => {
+    const codes = ['EXPORT_EXPIRED', 'IMPORT_EXPORT_PERMISSION_DENIED', 'EXPORT_REQUIRES_SAME_ORIGIN',
+      'EXPORT_NOT_FINISHED', 'EXPORT_NOT_FOUND', 'EXPORT_ARTIFACT_UNKNOWN', 'EXPORT_ARTIFACT_NOT_FOUND',
+      'EXPORT_ARTIFACT_UNAVAILABLE', 'EXPORT_CANCELLED', 'EXPORT_FAILED', 'EXPORT_DOWNLOAD_FAILED', 'unknown'];
+    for (const locale of localeNames()) {
+      const settings = JSON.parse(localeSettings(locale));
+      for (const code of codes) {
+        const key = exportDownloadError(code).key;
+        const message = key.split('.').reduce((value, part) => value?.[part], settings);
+        expect(typeof message, `${locale}: ${key}`).toBe('string');
+        expect(message.length).toBeGreaterThan(0);
+        expect(message).not.toContain(code);
+      }
+    }
+  });
+});
 
 /** Every id a screen reader, a test or an operator may need to name an element by. */
 describe('ids on the export surface (T061)', () => {

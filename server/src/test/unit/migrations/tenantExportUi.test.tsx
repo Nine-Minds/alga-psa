@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createInstance } from 'i18next';
@@ -65,7 +65,7 @@ const exportRecord = (overrides: Partial<TenantExportJobRecord> = {}): TenantExp
   startedAt: '2026-12-07T10:00:01.000Z',
   cancelRequestedAt: null,
   completedAt: '2026-12-07T10:05:00.000Z',
-  expiresAt: '2026-12-14T10:05:00.000Z',
+  expiresAt: '2099-12-14T10:05:00.000Z',
   createdAt: '2026-12-07T10:00:00.000Z',
   updatedAt: '2026-12-07T10:05:00.000Z',
   ...overrides,
@@ -104,6 +104,14 @@ beforeEach(async () => {
 afterEach(cleanup);
 
 describe('the exports history (T050, T053, T055, T057, T059)', () => {
+  it('shows expiry and another run before retention updates the completed row', async () => {
+    actions.listTenantExports.mockResolvedValue(list([exportRecord({ expiresAt: '2000-01-01T00:00:00Z' })]));
+    render(<ExportsHome onSelectExport={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Run again' })).toBeTruthy();
+    expect(screen.getByText('Expired')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Download/ })).toBeNull();
+  });
+
   it('explains both formats when there is nothing to show yet', async () => {
     actions.listTenantExports.mockResolvedValue(list([]));
     render(<ExportsHome onSelectExport={vi.fn()} />);
@@ -200,6 +208,52 @@ describe('the exports history (T050, T053, T055, T057, T059)', () => {
 
     await screen.findByText('Running');
     expect(actions.estimateTenantExport).not.toHaveBeenCalled();
+  });
+});
+
+describe('localized streaming download failures on both export screens (T098)', () => {
+  it.each(['history', 'detail'])('keeps %s open and displays a localized failure from its own frame', async view => {
+    const record = exportRecord();
+    actions.listTenantExports.mockResolvedValue(list([record]));
+    actions.getTenantExportDetails.mockResolvedValue({ export: record, downloads: [], userNames: {}, canManage: true });
+    const mounted = render(view === 'history'
+      ? <ExportsHome onSelectExport={vi.fn()} />
+      : <ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+    const originalUrl = window.location.href;
+    await userEvent.click(await screen.findByRole('button', { name: 'Download AMP package' }));
+    const frame = document.querySelector('iframe')!;
+    expect(frame).toBeTruthy();
+    expect(frame.hidden).toBe(true);
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts allow-downloads');
+    const requestId = new URL(frame.src).searchParams.get('downloadRequest');
+    const data = { type: 'tenant-export-download-error', requestId, error: 'IMPORT_EXPORT_PERMISSION_DENIED' };
+    // Neither a forged source nor a stale request can inject an error into Settings.
+    act(() => window.dispatchEvent(new MessageEvent('message', { origin: 'null', source: window, data })));
+    act(() => window.dispatchEvent(new MessageEvent('message', { origin: 'null', source: frame.contentWindow, data: { ...data, requestId: 'wrong' } })));
+    act(() => window.dispatchEvent(new MessageEvent('message', { origin: 'https://unrelated.example', source: frame.contentWindow, data })));
+    expect(screen.queryByText(/You no longer have permission/)).toBeNull();
+    act(() => window.dispatchEvent(new MessageEvent('message', { origin: 'null', source: frame.contentWindow, data })));
+    expect(await screen.findByText(/You no longer have permission to download this export/)).toBeTruthy();
+    expect(screen.queryByText('IMPORT_EXPORT_PERMISSION_DENIED')).toBeNull();
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(window.location.href).toBe(originalUrl);
+    await userEvent.click(screen.getByRole('button', { name: 'Download CSV bundle' }));
+    expect(document.querySelector('iframe')).toBeTruthy();
+    mounted.unmount();
+    expect(document.querySelector('iframe')).toBeNull();
+  });
+
+  it('keeps an expired detail inventory without claiming retention already deleted it', async () => {
+    actions.getTenantExportDetails.mockResolvedValue({
+      export: exportRecord({ expiresAt: '2000-01-01T00:00:00Z' }), downloads: [], userNames: {}, canManage: true,
+    });
+    render(<ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Run again' })).toBeTruthy();
+    expect(screen.getByText('Expired')).toBeTruthy();
+    expect(screen.getByText('Artifacts')).toBeTruthy();
+    expect(screen.getByText(/This export has expired/)).toBeTruthy();
+    expect(screen.queryByText(/have been deleted/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Download/ })).toBeNull();
   });
 });
 

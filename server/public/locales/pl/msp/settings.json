@@ -2755,7 +2755,13 @@
         "slotTaken": "Dla tej organizacji już trwa eksport. Poczekaj na jego zakończenie albo najpierw go anuluj.",
         "noFormat": "Wybierz co najmniej jeden format eksportu.",
         "schedulingFailed": "Planowanie eksportu zakończyło się bez identyfikatora zadania.",
-        "cancelState": "Eksportu w stanie {{state}} nie można anulować."
+        "cancelState": "Eksportu w stanie {{state}} nie można anulować.",
+        "downloadExpired": "Ten eksport wygasł. Uruchom nowy eksport, aby pobrać dane.",
+        "downloadPermission": "Nie masz już uprawnień do pobrania tego eksportu. Zaloguj się na uprawnione konto.",
+        "downloadSameOrigin": "Pobierz ten eksport z ustawień tej instalacji.",
+        "downloadNotReady": "Ten eksport nie jest jeszcze gotowy. Poczekaj na jego zakończenie i spróbuj ponownie.",
+        "downloadUnavailable": "Ten plik nie jest już dostępny do pobrania. Uruchom nowy eksport.",
+        "downloadFailed": "Nie udało się rozpocząć pobierania. Spróbuj ponownie. Jeśli problem będzie się powtarzał, skontaktuj się z administratorem."
       }
     },
     "templates": {

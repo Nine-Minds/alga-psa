@@ -1433,6 +1433,34 @@ export function exportArtifactsAreContent(record: {
   return record.artifacts.length > 0 && (record.state === 'completed' || record.state === 'expired');
 }
 
+/** Retention changes stored state later; expiry already forbids downloads. */
+export function exportDisplayState(record: { state: TenantExportState; expiresAt: string | null }, now = Date.now()): TenantExportState {
+  return record.state === 'completed' && record.expiresAt && new Date(record.expiresAt).getTime() <= now
+    ? 'expired' : record.state;
+}
+
+export function exportDownloadError(code: string): MigrationDisplayError {
+  switch (code) {
+    case 'EXPORT_EXPIRED':
+      return { key: 'importExport.export.errors.downloadExpired', defaultValue: 'This export has expired. Run a new export to download your data.' };
+    case 'IMPORT_EXPORT_PERMISSION_DENIED':
+      return { key: 'importExport.export.errors.downloadPermission', defaultValue: 'You no longer have permission to download this export. Sign in with an authorized account.' };
+    case 'EXPORT_REQUIRES_SAME_ORIGIN':
+      return { key: 'importExport.export.errors.downloadSameOrigin', defaultValue: 'Download this export from Settings on this installation.' };
+    case 'EXPORT_NOT_FINISHED':
+      return { key: 'importExport.export.errors.downloadNotReady', defaultValue: 'This export is not ready. Wait for it to finish, then try again.' };
+    case 'EXPORT_NOT_FOUND':
+    case 'EXPORT_ARTIFACT_UNKNOWN':
+    case 'EXPORT_ARTIFACT_NOT_FOUND':
+    case 'EXPORT_ARTIFACT_UNAVAILABLE':
+    case 'EXPORT_CANCELLED':
+    case 'EXPORT_FAILED':
+      return { key: 'importExport.export.errors.downloadUnavailable', defaultValue: 'This download is no longer available. Run a new export.' };
+    default:
+      return { key: 'importExport.export.errors.downloadFailed', defaultValue: 'The download could not start. Try again. If it keeps failing, contact your administrator.' };
+  }
+}
+
 export function exportArtifactLabel(kind: string, translate: MigrationTranslate): string {
   if (kind === 'amp') return translate('importExport.export.formats.amp', { defaultValue: 'AMP package' });
   if (kind === 'csv') return translate('importExport.export.formats.csv', { defaultValue: 'CSV bundle' });

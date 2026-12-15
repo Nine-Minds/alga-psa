@@ -2747,7 +2747,13 @@
         "slotTaken": "’n Uitvoer loop reeds vir hierdie huurder. Wag dat dit klaarmaak, of kanselleer dit eers.",
         "noFormat": "Kies ten minste een uitvoerformaat.",
         "schedulingFailed": "Die skedulering van die uitvoer is voltooi sonder om ’n taak-id terug te gee.",
-        "cancelState": "’n Uitvoer wat {{state}} is, kan nie gekanselleer word nie."
+        "cancelState": "’n Uitvoer wat {{state}} is, kan nie gekanselleer word nie.",
+        "downloadExpired": "Hierdie uitvoer het verval. Begin ’n nuwe uitvoer om u data af te laai.",
+        "downloadPermission": "U het nie meer toestemming om hierdie uitvoer af te laai nie. Meld aan met ’n gemagtigde rekening.",
+        "downloadSameOrigin": "Laai hierdie uitvoer af via die instellings van hierdie installasie.",
+        "downloadNotReady": "Hierdie uitvoer is nog nie gereed nie. Wag totdat dit voltooi is en probeer weer.",
+        "downloadUnavailable": "Hierdie aflaai is nie meer beskikbaar nie. Begin ’n nuwe uitvoer.",
+        "downloadFailed": "Die aflaai kon nie begin nie. Probeer weer. Kontak u administrateur as die probleem voortduur."
       }
     },
     "templates": {

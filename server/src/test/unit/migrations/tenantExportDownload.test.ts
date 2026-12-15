@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { runInNewContext } from 'node:vm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ user: vi.fn(), permission: vi.fn(), get: vi.fn(), audit: vi.fn(), stream: vi.fn() }));
@@ -25,6 +26,13 @@ const request = (site = 'same-origin') => GET(
   }),
   { params: Promise.resolve({ exportJobId: 'export-1' }) },
 );
+const requestId = 'e0d9c2aa-7586-4ab1-8796-622a760ecaa0';
+const framedRequest = (id = requestId) => GET(
+  new Request(`https://destination.example/api/migrations/exports/export-1/download?artifact=amp&downloadRequest=${encodeURIComponent(id)}`, {
+    headers: { 'sec-fetch-site': 'same-origin' },
+  }),
+  { params: Promise.resolve({ exportJobId: 'export-1' }) },
+);
 
 describe('tenant export download authorization', () => {
   beforeEach(() => {
@@ -33,6 +41,7 @@ describe('tenant export download authorization', () => {
     mocks.permission.mockResolvedValue(true);
     mocks.get.mockResolvedValue(record());
     mocks.stream.mockImplementation(async () => Readable.from([Buffer.from('package')]));
+    vi.stubEnv('NEXTAUTH_URL', 'https://destination.example');
   });
 
   it('binds the stream to the authorized job and audits before returning bytes', async () => {
@@ -92,7 +101,52 @@ describe('tenant export download authorization', () => {
     const stream = Readable.from([Buffer.from('package')]);
     mocks.stream.mockResolvedValue(stream);
     mocks.audit.mockRejectedValue(new Error('audit unavailable'));
-    await expect(request()).rejects.toThrow('audit unavailable');
+    const response = await request();
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: 'EXPORT_DOWNLOAD_FAILED' });
     expect(stream.destroyed).toBe(true);
+  });
+
+  it.each([
+    ['expiry before retention', () => mocks.get.mockResolvedValue({ ...record(), expiresAt: '2000-01-01T00:00:00Z' }), 410, 'EXPORT_EXPIRED'],
+    ['revoked permission', () => mocks.permission.mockResolvedValue(false), 403, 'IMPORT_EXPORT_PERMISSION_DENIED'],
+    ['missing artifact', () => mocks.get.mockResolvedValue({ ...record(), artifacts: [] }), 404, 'EXPORT_ARTIFACT_NOT_FOUND'],
+    ['missing storage', () => mocks.stream.mockRejectedValue(new Error('provider secret')), 410, 'EXPORT_ARTIFACT_UNAVAILABLE'],
+    ['database failure', () => mocks.get.mockRejectedValue(new Error('database secret')), 500, 'EXPORT_DOWNLOAD_FAILED'],
+  ])('reports %s to the requesting Settings frame without leaking diagnostics', async (_name, setup, status, code) => {
+    setup();
+    const response = await framedRequest();
+    expect(response.status).toBe(status);
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    const csp = response.headers.get('content-security-policy')!;
+    expect(csp).toContain('sandbox allow-scripts;');
+    expect(csp).not.toContain('allow-same-origin');
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    const html = await response.text();
+    expect(html).not.toContain('secret');
+    const script = html.match(/<script nonce="([^"]+)">(.+)<\/script>/)!;
+    expect(csp).toContain(`script-src 'nonce-${script[1]}'`);
+    const postMessage = vi.fn();
+    runInNewContext(script[2], { parent: { postMessage } });
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'tenant-export-download-error', requestId, error: code }, 'https://destination.example');
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it('does not interpolate an invalid request ID into HTML', async () => {
+    mocks.permission.mockResolvedValue(false);
+    const response = await framedRequest('</script><script>alert(1)</script>');
+    expect(response.headers.get('content-type')).toContain('application/json');
+    expect(await response.json()).toEqual({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' });
+  });
+
+  it('streams a framed download and audits exactly once', async () => {
+    const response = await framedRequest();
+    expect(response.headers.get('content-type')).toBe('application/vnd.alga.amp+zip');
+    expect(response.headers.get('content-disposition')).toContain('attachment');
+    expect(response.headers.get('content-security-policy')).toBe("sandbox allow-downloads; default-src 'none'; frame-ancestors 'self'");
+    expect(await response.text()).toBe('package');
+    expect(mocks.stream).toHaveBeenCalledTimes(1);
+    expect(mocks.audit).toHaveBeenCalledTimes(1);
   });
 });

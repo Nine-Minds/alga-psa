@@ -2747,7 +2747,13 @@
         "slotTaken": "Für diesen Mandanten läuft bereits ein Export. Warten Sie, bis er fertig ist, oder brechen Sie ihn zuerst ab.",
         "noFormat": "Wählen Sie mindestens ein Exportformat.",
         "schedulingFailed": "Die Exportplanung wurde ohne Auftrags-ID abgeschlossen.",
-        "cancelState": "Ein Export mit dem Status {{state}} kann nicht abgebrochen werden."
+        "cancelState": "Ein Export mit dem Status {{state}} kann nicht abgebrochen werden.",
+        "downloadExpired": "Dieser Export ist abgelaufen. Starten Sie einen neuen Export, um Ihre Daten herunterzuladen.",
+        "downloadPermission": "Sie haben keine Berechtigung mehr, diesen Export herunterzuladen. Melden Sie sich mit einem berechtigten Konto an.",
+        "downloadSameOrigin": "Laden Sie diesen Export über die Einstellungen dieser Installation herunter.",
+        "downloadNotReady": "Dieser Export ist noch nicht fertig. Warten Sie, bis er abgeschlossen ist, und versuchen Sie es erneut.",
+        "downloadUnavailable": "Dieser Download ist nicht mehr verfügbar. Starten Sie einen neuen Export.",
+        "downloadFailed": "Der Download konnte nicht gestartet werden. Versuchen Sie es erneut. Falls das Problem weiterhin auftritt, wenden Sie sich an Ihre Administration."
       }
     },
     "templates": {

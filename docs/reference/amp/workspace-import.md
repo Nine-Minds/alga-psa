@@ -173,9 +173,23 @@ at download time, requires a same-origin request, and streams the bytes under
 `Cache-Control: no-store`, `nosniff` and a sandbox CSP. Every download writes a
 `tenant_export_downloads` row. Artifacts expire 7 days after completion; the
 `tenant-export-retention` maintenance job deletes the bytes and marks the export `expired`, keeping
-who ran it and what it contained, including each artifact's size and digest. `expired` is the
-product's statement that the bytes are gone, so a row whose deletion failed stays `completed` and is
-swept again — the download route refuses anything past `expires_at` meanwhile. Each upload
+who ran it and what it contained, including each artifact's size and digest. The stored `expired`
+state means the bytes are gone, so a row whose deletion failed stays `completed` and is
+swept again — the download route refuses anything past `expires_at` meanwhile. Settings derives
+download availability and the displayed expiry from that timestamp, even while the view stays open.
+An expired export offers **Run again** before the sweep; the detail view only says bytes were deleted
+after the stored state confirms it. Download failures (including revoked permission, expired exports
+and missing artifacts) appear as localized messages in Settings without replacing the page with JSON.
+
+Settings downloads use a hidden sandboxed frame with a random `downloadRequest` UUID. Success
+remains an attachment streamed directly by the browser, without a client-side Blob or a second
+preflight/audit request. Error responses send a small message to the installation origin using a
+nonce-authorized script, with no same-origin sandbox privilege. Settings accepts it only from the
+request's frame and matching UUID, and translates an allowlisted error code. Requests without this
+UI parameter retain JSON errors. A mid-stream connection failure is reported by the browser's
+download manager; a Settings error message is not a receipt that any bytes were saved.
+
+Each upload
 uses a durable file-upload session: its storage path is recorded **before** the provider writes
 bytes, and its export inventory is committed in the same transaction that releases upload
 recovery ownership. A crash before that commit leaves the session responsible for cleanup,

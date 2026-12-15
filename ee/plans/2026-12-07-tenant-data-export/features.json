@@ -388,7 +388,7 @@
   },
   {
     "id": "F044",
-    "description": "Download of an expired, cancelled or failed export returns a clear error",
+    "description": "Download failures (expiry, cancellation, failure, missing artifacts and changed permission) show localized errors in Settings without navigation; attachment bytes continue streaming",
     "implemented": true,
     "commitGroup": "export-api",
     "prdRefs": [
@@ -442,7 +442,7 @@
   },
   {
     "id": "F050",
-    "description": "Active rows refresh automatically and show current entity and counts",
+    "description": "Active rows refresh automatically and show current entity and counts; derive download availability and displayed expiry from expires_at while the view stays open, independently of the retention sweep",
     "implemented": true,
     "commitGroup": "export-ui",
     "prdRefs": [

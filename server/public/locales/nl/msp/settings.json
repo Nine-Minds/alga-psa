@@ -2747,7 +2747,13 @@
         "slotTaken": "Er loopt al een export voor deze tenant. Wacht tot die klaar is of annuleer die eerst.",
         "noFormat": "Kies minstens één exportformaat.",
         "schedulingFailed": "Het inplannen van de export eindigde zonder taak-id.",
-        "cancelState": "Een export met status {{state}} kan niet worden geannuleerd."
+        "cancelState": "Een export met status {{state}} kan niet worden geannuleerd.",
+        "downloadExpired": "Deze export is verlopen. Start een nieuwe export om uw gegevens te downloaden.",
+        "downloadPermission": "U hebt geen toestemming meer om deze export te downloaden. Meld u aan met een bevoegd account.",
+        "downloadSameOrigin": "Download deze export via de instellingen van deze installatie.",
+        "downloadNotReady": "Deze export is nog niet klaar. Wacht tot deze is voltooid en probeer het opnieuw.",
+        "downloadUnavailable": "Deze download is niet meer beschikbaar. Start een nieuwe export.",
+        "downloadFailed": "De download kon niet worden gestart. Probeer het opnieuw. Neem contact op met uw beheerder als het probleem aanhoudt."
       }
     },
     "templates": {

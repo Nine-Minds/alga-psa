@@ -611,3 +611,84 @@ Final upstream check:
 - No pending runtime acceptance was marked implemented. The remaining false test
   entries in tests.json are preserved, including original database/runtime cases.
   Full-transfer implementation and both directional proofs remain incomplete.
+
+## Review follow-up — download expiry and failure handling (2026-12-15)
+
+Status: **partial; the amended full-transfer implementation is still incomplete**.
+This change addresses review finding 3. Findings 1 and 2 remain unresolved.
+
+- Fetched `origin/main`: still `6174503708`, already an ancestor of this branch.
+  No further upstream merge was needed.
+- `ExportsHome` and `ExportDetail` now derive availability and displayed expiry
+  from `expires_at`, with a timer for a Settings view left open. A completed row
+  past expiry offers another export before retention changes the stored state.
+  Detail copy distinguishes expired access from confirmed deletion of bytes.
+- Downloads use a sandboxed frame so the browser streams the attachment directly
+  to disk. The route sends errors to Settings using a nonce-authorized script
+  without same-origin sandbox privilege. Settings checks the frame window, opaque
+  origin and random request UUID; forged/stale messages cannot inject errors.
+  No Blob buffering, duplicate preflight download or second audit is introduced.
+  API callers without the UI parameter keep JSON errors. Unhandled route failures
+  return a generic code, never provider/database diagnostics.
+- Added six error translations in all ten real locales and regenerated xx/yy.
+  Expired/missing artifacts, changed permission and known route errors render
+  localized recovery copy in Settings. Unknown codes use a generic translation.
+- Updated PRD, F044/F050, T098 and the AMP reference. T098 covers unit/DOM behavior;
+  it does not claim a real-browser download, real storage, or a transfer proof.
+
+Validation:
+
+- 51 distinct focused tests passed: download route 20, expiry 3, export UI 20,
+  export surface/locales 8. Initial run passed 50; after adding the locale-key
+  test and an additional forged-origin assertion, the affected two suites passed
+  all 28 tests. Other suites were not rerun without a code change.
+- `node scripts/validate-translations.cjs`: passed, zero errors/warnings.
+- `node tools/i18n/audit-all.cjs`: passed, zero untranslated/forbidden/missing keys.
+- `git diff --check`: passed.
+- No application/browser runtime was started or visited. localhost:3000 was not
+  accessed. No external resources, databases or containers were created.
+
+Plan accounting and remaining acceptance:
+
+1. export-jobs-schema: existing implementation retained; T001 PostgreSQL/Citus
+   up/down execution remains unverified without an isolated database runtime.
+2. export-profile: existing profiles retained; database/content-equivalence tests
+   T005–T012, T014, T035–T036 remain pending.
+3. csv-bundle: existing writer retained; T023 heap-growth proof remains pending.
+4. export-runner: existing runner/registrations retained; real worker/storage and
+   process-interruption checks T026–T032/T034 remain pending.
+5. retention: existing implementation retained; this change affects availability
+   before the sweep, not deletion or stored lifecycle transitions.
+6. export-api: fixed streamed download failures and tested authorization/audit
+   preservation. Original database API cases T039–T048 remain pending.
+7. export-ui: fixed expiry, in-place localized errors and retry availability.
+   Real browser acceptance T054 remains pending; no runtime is provisioned.
+8. i18n-docs: all locale changes and AMP reference updated. F060's nm-store guide
+   remains deferred until shipping outside this repository; T063 remains pending.
+9. billing-spec: existing AMP 2.3 and legacy compatibility retained. This is not
+   full-transfer capability preflight or financial-history coverage.
+10. billing-export: existing 13-entity billing export retained; database billing
+    reconciliation/export cases T068–T074 remain pending.
+11. billing-surface: CSV display and ordinary partial-import behavior retained.
+    The amended requirement for restoration is NOT implemented; T077 is pending.
+12. F079: normal upload still cannot provision an authorized fresh target with
+    package-bound server provenance. The database-owner service remains a partial
+    workspace operator path, not a usable full-transfer destination flow.
+13. F080: complete capability/exclusion/version-pair preflight is not implemented.
+14. F081/F082: the transport still lacks payments, credits, allocations,
+    transactions and complete billing configuration; native billing appliers,
+    identity and deferred-reference restoration are not implemented. Removing the
+    rejection would lose financial history, so the existing refusal remains.
+15. F083/F084: financial/count/hash reconciliation and a comprehensive activation
+    barrier across generation, dispatch, payments and accounting are absent.
+16. F085 self-hosted → hosted: NOT RUN. F086 hosted → self-hosted: NOT RUN.
+    Required restoration is unimplemented and no disposable application, storage,
+    database or job-runner runtime is provisioned. There are no new package hashes,
+    job IDs, restored counts or balances to report. No production/shared runtime
+    was used to manufacture evidence. T080–T087 remain false.
+
+F079–F086 remain false; the amended task must not be marked complete. In total,
+49 of 98 planned tests remain unimplemented. The absence of runtime proof is a
+separate gap from the missing transfer implementation, not an excuse to mark the
+implementation done. Preserve the source/package and existing safety checks until
+those paths and both directional proofs are actually implemented and validated.

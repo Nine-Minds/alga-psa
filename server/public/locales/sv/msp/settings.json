@@ -2747,7 +2747,13 @@
         "slotTaken": "En export körs redan för organisationen. Vänta tills den är klar, eller avbryt den först.",
         "noFormat": "Välj minst ett exportformat.",
         "schedulingFailed": "Schemaläggningen av exporten avslutades utan ett jobb-id.",
-        "cancelState": "En export med tillståndet {{state}} kan inte avbrytas."
+        "cancelState": "En export med tillståndet {{state}} kan inte avbrytas.",
+        "downloadExpired": "Denna export har gått ut. Starta en ny export för att ladda ner dina data.",
+        "downloadPermission": "Du har inte längre behörighet att ladda ner denna export. Logga in med ett behörigt konto.",
+        "downloadSameOrigin": "Ladda ner denna export via inställningarna för denna installation.",
+        "downloadNotReady": "Denna export är inte klar ännu. Vänta tills den är klar och försök igen.",
+        "downloadUnavailable": "Denna nedladdning är inte längre tillgänglig. Starta en ny export.",
+        "downloadFailed": "Nedladdningen kunde inte starta. Försök igen. Kontakta din administratör om problemet kvarstår."
       }
     },
     "templates": {

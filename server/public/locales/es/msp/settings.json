@@ -2747,7 +2747,13 @@
         "slotTaken": "Ya hay una exportación en ejecución para este inquilino. Espere a que termine o cancélela primero.",
         "noFormat": "Elija al menos un formato de exportación.",
         "schedulingFailed": "La programación de la exportación terminó sin devolver un identificador de trabajo.",
-        "cancelState": "Una exportación en estado {{state}} no se puede cancelar."
+        "cancelState": "Una exportación en estado {{state}} no se puede cancelar.",
+        "downloadExpired": "Esta exportación ha caducado. Inicie una nueva exportación para descargar sus datos.",
+        "downloadPermission": "Ya no tiene permiso para descargar esta exportación. Inicie sesión con una cuenta autorizada.",
+        "downloadSameOrigin": "Descargue esta exportación desde Configuración en esta instalación.",
+        "downloadNotReady": "Esta exportación aún no está lista. Espere a que termine e inténtelo de nuevo.",
+        "downloadUnavailable": "Esta descarga ya no está disponible. Inicie una nueva exportación.",
+        "downloadFailed": "No se pudo iniciar la descarga. Inténtelo de nuevo. Si el problema persiste, póngase en contacto con su administrador."
       }
     },
     "templates": {

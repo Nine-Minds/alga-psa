@@ -2747,7 +2747,13 @@
         "slotTaken": "An export is already running for this tenant. Wait for it to finish, or cancel it first.",
         "noFormat": "Choose at least one export format.",
         "schedulingFailed": "Export scheduling completed without returning a job id.",
-        "cancelState": "An export that is {{state}} cannot be cancelled."
+        "cancelState": "An export that is {{state}} cannot be cancelled.",
+        "downloadExpired": "This export has expired. Run a new export to download your data.",
+        "downloadPermission": "You no longer have permission to download this export. Sign in with an authorized account.",
+        "downloadSameOrigin": "Download this export from Settings on this installation.",
+        "downloadNotReady": "This export is not ready. Wait for it to finish, then try again.",
+        "downloadUnavailable": "This download is no longer available. Run a new export.",
+        "downloadFailed": "The download could not start. Try again. If it keeps failing, contact your administrator."
       }
     },
     "templates": {

@@ -2747,7 +2747,13 @@
         "slotTaken": "Per questo tenant è già in esecuzione un’esportazione. Attenda il termine oppure la annulli prima.",
         "noFormat": "Scelga almeno un formato di esportazione.",
         "schedulingFailed": "La pianificazione dell’esportazione è terminata senza restituire un identificativo.",
-        "cancelState": "Un’esportazione nello stato {{state}} non può essere annullata."
+        "cancelState": "Un’esportazione nello stato {{state}} non può essere annullata.",
+        "downloadExpired": "Questa esportazione è scaduta. Avvii una nuova esportazione per scaricare i dati.",
+        "downloadPermission": "Non dispone più dell’autorizzazione per scaricare questa esportazione. Acceda con un account autorizzato.",
+        "downloadSameOrigin": "Scarichi questa esportazione dalle impostazioni di questa installazione.",
+        "downloadNotReady": "Questa esportazione non è ancora pronta. Attenda il completamento, quindi riprovi.",
+        "downloadUnavailable": "Questo download non è più disponibile. Avvii una nuova esportazione.",
+        "downloadFailed": "Impossibile avviare il download. Riprovi. Se il problema persiste, contatti l’amministratore."
       }
     },
     "templates": {

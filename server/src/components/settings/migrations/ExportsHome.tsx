@@ -11,10 +11,14 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { cancelTenantExport, listTenantExports } from '@/lib/migrations/tenantExportActions';
 import type { TenantExportJobRecord, TenantExportList } from '@/lib/migrations/types';
 import NewExportDialog from './NewExportDialog';
+import { useExportDownload } from './useExportDownload';
+import { useExportExpiry } from './useExportExpiry';
 import {
   AMP_DOCS_URL,
   exportArtifactLabel,
   exportArtifactsAreContent,
+  exportDisplayState,
+  exportDownloadError,
   exportFailureMessage,
   exportStateBadge,
   formatMigrationBytes,
@@ -47,6 +51,8 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
   const [isNewExportOpen, setNewExportOpen] = useState(false);
   const [busyExportId, setBusyExportId] = useState<string | null>(null);
   const isMounted = useRef(true);
+  const now = useExportExpiry(list?.exports ?? []);
+  const download = useExportDownload(code => setActionError(exportDownloadError(code)));
 
   const load = useCallback(async (showSpinner: boolean) => {
     if (showSpinner) setIsLoading(true);
@@ -168,7 +174,8 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
               </TableHeader>
               <TableBody>
                 {(list?.exports ?? []).map(record => {
-                  const badge = exportStateBadge(record.state, t);
+                  const displayState = exportDisplayState(record, now);
+                  const badge = exportStateBadge(displayState, t);
                   const running = record.state === 'running' || record.state === 'queued';
                   const failure = record.state === 'failed' ? exportFailureMessage(record, t, i18n.language) : null;
                   return (
@@ -205,7 +212,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                       </TableCell>
                       <TableCell className="text-right" onClick={event => event.stopPropagation()}>
                         <div className="flex flex-wrap justify-end gap-2">
-                          {canManage && record.state === 'completed' &&
+                          {canManage && displayState === 'completed' &&
                             record.artifacts.map(artifact => (
                               <Button
                                 key={artifact.kind}
@@ -213,7 +220,9 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                                 variant="outline"
                                 size="sm"
                                 onClick={() => {
-                                  window.location.href = `/api/migrations/exports/${record.exportJobId}/download?artifact=${artifact.kind}`;
+                                  setActionError(null);
+                                  if (exportDisplayState(record) !== 'completed') setActionError(exportDownloadError('EXPORT_EXPIRED'));
+                                  else download(record.exportJobId, artifact.kind);
                                 }}
                               >
                                 {t('importExport.export.actions.download', {
@@ -233,7 +242,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                               {t('importExport.export.actions.cancel', { defaultValue: 'Cancel' })}
                             </Button>
                           )}
-                          {canManage && (record.state === 'failed' || record.state === 'cancelled' || record.state === 'expired') && (
+                          {canManage && (displayState === 'failed' || displayState === 'cancelled' || displayState === 'expired') && (
                             <Button
                               id="tenant-export-run-again-button"
                               variant="outline"
