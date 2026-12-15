@@ -320,7 +320,7 @@ export const updateTemplateFromEditor = withAuth(async (user, { tenant }, templa
       .where({ template_id: templateId }).pluck('template_status_mapping_id');
     const oldPhases = await tenantScopedTable(trx, 'project_template_phases', tenant)
       .where({ template_id: templateId }).pluck('template_phase_id');
-    const oldTasks = await tenantScopedTable(trx, 'project_template_tasks', tenant)
+    const oldTasks: IProjectTemplateTask[] = await tenantScopedTable(trx, 'project_template_tasks', tenant)
       .whereIn('template_phase_id', oldPhases).forUpdate().select('*');
     const previousTasks = new Map<string, IProjectTemplateTask>(oldTasks.map(task => [task.template_task_id, task]));
 

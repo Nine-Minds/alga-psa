@@ -8,6 +8,7 @@ import { nativeProjectDataSource } from '../../lib/nativeProjectDataSource';
 import * as projectTaskActions from '../../actions/projectTaskActions';
 import * as tagActions from '@alga-psa/tags/actions';
 import { getTeams } from '@alga-psa/teams/actions';
+import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IProjectPhase, ProjectStatus } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
 import { TicketIntegrationProvider, type TicketIntegrationContextType } from '../../context/TicketIntegrationContext';
@@ -461,18 +462,18 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     const editor = screen.getByPlaceholderText('Add task description...');
     fireEvent.paste(editor, { clipboardData: { files: [new File(['png'], 'image.png', { type: 'image/png' })] } });
     await waitFor(() => expect(upload).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete', exact: true }).at(-1)!);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete' }).at(-1)!);
     expect(projectTaskActions.deleteTask).not.toHaveBeenCalled();
     act(() => { finish({ success: true, document: { document_id: 'new-image', file_id: 'new-file', mime_type: 'image/png' } }); });
     await waitFor(() => expect(discard).toHaveBeenCalledOnce());
     expect(projectTaskActions.deleteTask).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete', exact: true }).at(-1)!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete' }).at(-1)!);
     await waitFor(() => expect(projectTaskActions.deleteTask).toHaveBeenCalledOnce());
     expect(onClose).not.toHaveBeenCalled();
     expect(discard.mock.invocationCallOrder[1]).toBeLessThan(vi.mocked(projectTaskActions.deleteTask).mock.invocationCallOrder[0]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Delete', exact: true }).at(-1)!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Delete' }).at(-1)!);
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     h.unmount();
     await act(async () => {});
@@ -690,7 +691,7 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     await act(async () => lastAgentPickerProps.onValuesChange([]));
     expect(savedResources).toHaveLength(1);
     if (failure === 'permission denial') {
-      vi.mocked(projectTaskActions.removeTaskResourceAction).mockResolvedValueOnce({ permissionError: 'Denied' });
+      vi.mocked(projectTaskActions.removeTaskResourceAction).mockResolvedValueOnce(permissionError('Denied'));
       submit(container);
       await waitFor(() => expect(projectTaskActions.removeTaskResourceAction).toHaveBeenCalledOnce());
       await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
@@ -762,7 +763,7 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove team assignment' })).toBeNull());
     }
-    if (failure === 'permission denial') vi.mocked(projectTaskActions.removeTeamFromProjectTask).mockResolvedValueOnce({ permissionError: 'Denied' });
+    if (failure === 'permission denial') vi.mocked(projectTaskActions.removeTeamFromProjectTask).mockResolvedValueOnce(permissionError('Denied'));
     if (['permission denial', 'removal response lost'].includes(failure)) {
       submit(container);
       await waitFor(() => expect(projectTaskActions.removeTeamFromProjectTask).toHaveBeenCalledOnce());
@@ -812,7 +813,7 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
     act(() => lastTaskTicketLinksProps.onLinksChange(change === 'remove' ? [] : [{ ...pendingLink, bill_under_project: false }]));
     // A returned permission denial keeps the form retryable as well.
     if (change === 'billing') {
-      vi.mocked(projectTaskActions.setTicketLinkBillingAction).mockResolvedValueOnce({ permissionError: 'Denied' });
+      vi.mocked(projectTaskActions.setTicketLinkBillingAction).mockResolvedValueOnce(permissionError('Denied'));
       submit(container);
       await waitFor(() => expect(projectTaskActions.setTicketLinkBillingAction).toHaveBeenCalledOnce());
       await waitFor(() => expect((container.querySelector('#save-button') as HTMLButtonElement).disabled).toBe(false));
@@ -914,12 +915,12 @@ describe('TaskForm start date, Created At and the dependency guard', () => {
       act(() => lastTagPickerProps.onPendingTagsChange(replacing ? [{ tag_text: 'Replacement', isNew: true }] : []));
     }
     if (change === 'denied removal') {
-      vi.mocked(projectTaskActions.removeTaskDependency).mockResolvedValueOnce({ permissionError: 'Denied' });
-      vi.mocked(tagActions.deleteTag).mockResolvedValueOnce({ permissionError: 'Denied' });
+      vi.mocked(projectTaskActions.removeTaskDependency).mockResolvedValueOnce(permissionError('Denied'));
+      vi.mocked(tagActions.deleteTag).mockResolvedValueOnce(permissionError('Denied'));
     }
     if (change === 'denied read') {
-      vi.mocked(projectTaskActions.getTaskDependencies).mockResolvedValueOnce({ permissionError: 'Denied' });
-      vi.mocked(tagActions.findTagsByEntityId).mockResolvedValueOnce({ permissionError: 'Denied' });
+      vi.mocked(projectTaskActions.getTaskDependencies).mockResolvedValueOnce(permissionError('Denied'));
+      vi.mocked(tagActions.findTagsByEntityId).mockResolvedValueOnce(permissionError('Denied'));
     }
     if (['lost removal', 'denied removal', 'denied read'].includes(change)) {
       submit(container);

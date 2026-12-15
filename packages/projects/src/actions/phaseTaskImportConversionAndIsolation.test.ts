@@ -432,7 +432,7 @@ describe('CSV description image error localization', () => {
     ]) {
       imageState.failure = failure;
       for (const rowNumber of [undefined, 7]) {
-        const phases = await groupRowsIntoPhases([row({ task_name: 'Screenshot', description: '![Shot](/api/documents/view/00000000-0000-4000-8000-000000000001)' })], {}, {}, {});
+        const phases = await groupRowsIntoPhases([row({ task_name: 'Screenshot', task_description: '![Shot](/api/documents/view/00000000-0000-4000-8000-000000000001)' })], {}, {}, {});
         phases[0].tasks[0].csvRowNumber = rowNumber;
         const result = await importPhasesAndTasks('project-1', phases);
         const translations = messages(locale).errors;
