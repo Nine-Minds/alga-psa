@@ -40,7 +40,7 @@ export interface CoManagedTicketQueueItem {
   tenant: string;
   relationshipId: string | null;
   ticketId: string;
-  workspaceName: string;
+  workspaceName: string | null;
   fields: {
     ticket_number?: string | null; title?: string | null; status_name?: string | null;
     priority_name?: string | null; is_closed?: boolean | null;
@@ -63,7 +63,7 @@ export interface CoManagedWorkSignals {
 }
 export interface CoManagedTicketQueuePage {
   items: CoManagedTicketQueueItem[];
-  workspaces: Array<{ tenant: string; name: string }>;
+  workspaces: Array<{ tenant: string; name: string | null }>;
   totalCount: number;
   openCount: number;
   closedCount: number;
@@ -156,6 +156,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
     // shared record read through its qualified relationship.
     function projection(ownerTenant: string, name: string, relationship: any, boardIds: string[] = []) {
       const redactions = [...homeRedactions, ...(relationship.redacted_fields ?? [])];
+      const workspaceNameVisible = !isCoManagedReadFieldHidden(redactions, expandCoManagedPolicyAliases(CO_MANAGED_ORGANIZATION_NAME_ALIASES));
       const visible = Object.fromEntries(Object.entries(sources).map(([field, aliases]) => [field, !isCoManagedReadFieldHidden(redactions, aliases)])) as Record<keyof typeof sources, boolean>;
       // Assignment-derived presence, membership, and signals share the same policy dependencies.
       const assignmentVisible = visible.has_msp_assignment;
@@ -184,7 +185,7 @@ async function readCoManagedTicketQueue(db: Knex, inputActor: CoManagedSessionAc
       });
       const policyColumns = { auth_owner: trx.raw('NULL::uuid'), auth_client: trx.raw('?::uuid', [relationship.sponsor_client_id]), auth_board: 'r.board_id', auth_assigned: 'r.assigned_to', auth_team: 'r.assigned_team_id' };
       base.select({ tenant: 't.tenant', ticket_id: 't.ticket_id', relationship_id: trx.raw('?::uuid', [relationship.relationship_id]),
-        workspace_name: trx.raw('?::text', [name]), ticket_number: 't.ticket_number', title: 't.title', status_name: 's.name', priority_name: 'p.priority_name',
+        workspace_name: workspaceNameVisible ? trx.raw('?::text', [name]) : trx.raw('NULL::text'), ticket_number: 't.ticket_number', title: 't.title', status_name: 's.name', priority_name: 'p.priority_name',
         is_closed: 's.is_closed', responsibility: trx.raw("COALESCE(w.responsibility, 'customer')"),
         client_id: trx.raw('?::uuid', [relationship.sponsor_client_id]),
         entered_at: 't.entered_at', updated_at: 't.updated_at', work_revision: 'w.revision',

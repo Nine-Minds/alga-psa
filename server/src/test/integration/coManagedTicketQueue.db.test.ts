@@ -405,6 +405,8 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
       const plainDetails = await getCoManagedSharedTicketDetails(db, tech, resource(B, 'b1'));
       expect(plainDetails.fields.customer_assignee).toEqual({ name: 'Customer Assignee' });
       const plainOversight = await rq('oversight', { state: 'all' });
+      expect(plainOversight.items.find(row => row.tenant === B.tenant)?.workspaceName).toBe('Customer B');
+      expect(plainOversight.workspaces.find(workspace => workspace.tenant === B.tenant)?.name).toBe('Customer B');
 
       // Capture durable assignment/response state before either policy is tightened.
       const storedBeforeRedaction = {
@@ -433,8 +435,13 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
       expect(bundledWorking.items.find(row => row.ticketId === unassignedId)?.fields.has_msp_assignment).toBeUndefined();
       expect(bundledWorking.items.find(row => row.ticketId === assignedId)?.fields.has_msp_assignment).toBeUndefined();
       expect(bundledWorking.signals).toEqual({ escalatedUnassigned: 0, awaitingReply: 0 });
+      expect(bundledWorking.items.every(row => row.workspaceName === null)).toBe(true);
+      expect(bundledWorking.workspaces.every(workspace => workspace.name === null)).toBe(true);
       expect((await rq('working', { signal: 'escalated_unassigned' })).items).toEqual([]);
       expect((await rq('working', { signal: 'awaiting_reply' })).items).toEqual([]);
+      const bundledEmptySignal = await rq('working', { signal: 'awaiting_reply' });
+      expect(bundledEmptySignal.items).toEqual([]);
+      expect(bundledEmptySignal.workspaces.every(workspace => workspace.name === null)).toBe(true);
       expect(JSON.stringify(bundledWorking)).not.toContain('Queue Tester');
       expect(JSON.stringify(bundledWorking)).not.toContain('Customer Assignee');
       const bundledAssignment = await getCoManagedTicketAssignment(db, tech, resource(A, 'a3'));
@@ -447,6 +454,9 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
       expect(bundledOversight.totalCount).toBe(plainOversight.totalCount);
       const bundledExport = await exportCoManagedTicketQueue(db, tech, { view: 'oversight', state: 'all' });
       expect(bundledExport.find(row => row.ticketId === assignedId)?.fields.has_msp_assignment).toBeUndefined();
+      expect(bundledOversight.items.every(row => row.workspaceName === null)).toBe(true);
+      expect(bundledOversight.workspaces.every(workspace => workspace.name === null)).toBe(true);
+      expect(bundledExport.every(row => row.workspaceName === null)).toBe(true);
       expect(JSON.stringify(bundledOversight)).not.toContain('Queue Tester');
       expect(JSON.stringify(bundledExport)).not.toContain('Queue Tester');
       expect(JSON.stringify(bundledExport)).not.toContain('Customer Assignee');
@@ -494,10 +504,16 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
       expect((await rq('working', { signal: 'escalated_unassigned' })).items).toEqual([]);
       expect((await rq('working', { signal: 'awaiting_reply' })).items).toEqual([]);
       const tightenedOversight = await rq('oversight', { state: 'all' });
+      expect(tightenedOversight.items.find(row => row.tenant === B.tenant)?.workspaceName).toBeNull();
+      expect(tightenedOversight.items.find(row => row.tenant === A.tenant)?.workspaceName).toBe('Customer A');
+      expect(tightenedOversight.workspaces.find(workspace => workspace.tenant === B.tenant)?.name).toBeNull();
+      expect(tightenedOversight.workspaces.find(workspace => workspace.tenant === A.tenant)?.name).toBe('Customer A');
       expect(tightenedOversight.totalCount).toBe(plainOversight.totalCount);
       expect(tightenedOversight.openCount).toBe(plainOversight.openCount);
       expect(tightenedWorking.assignedRelationshipCount).toBe(plainWorking.assignedRelationshipCount);
       const exported = await exportCoManagedTicketQueue(db, tech, { view: 'oversight', state: 'all' });
+      expect(exported.find(row => row.tenant === B.tenant)?.workspaceName).toBeNull();
+      expect(exported.find(row => row.tenant === A.tenant)?.workspaceName).toBe('Customer A');
       expect(exported.map(row => row.ticketId)).toEqual(expect.arrayContaining([unassignedId, assignedId, customerAssignedId]));
       expect(exported.find(row => row.ticketId === assignedId)?.fields.has_msp_assignment).toBeUndefined();
       expect(exported.find(row => row.ticketId === customerAssignedId)?.fields.has_msp_assignment).toBeUndefined();
