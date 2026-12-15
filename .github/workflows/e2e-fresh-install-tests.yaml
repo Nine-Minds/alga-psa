@@ -811,7 +811,7 @@ jobs:
                 "$E2E_REGISTRY_NAMESPACE"/e2e-*) ;;
                 *) echo "Refusing to pull $service from $reference"; exit 1 ;;
               esac
-              docker pull --quiet "$reference@$manifest_digest"
+              node scripts/wait-for-candidate-images.mjs --pull "$reference@$manifest_digest"
               docker tag "$reference@$manifest_digest" "$local_image"
               docker image inspect "$local_image" > "$RUNNER_TEMP/pulled-$service.json"
               node scripts/browser-artifact-manifest.mjs registry "$RUNNER_TEMP/pulled-$service.json" "$receipt" "$record" "$service"

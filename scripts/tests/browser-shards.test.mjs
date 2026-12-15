@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { parseShard } from '../lib/browser-journey-shards.mjs';
 
@@ -111,7 +111,7 @@ test('every shard provisions its own runtime before running its suites', t => {
 test('image acquisition overlaps the requested install, joins both and propagates either failure', t => {
   // Simulate registry and npm operations with a rendezvous. Each must start
   // before its peer finishes. No external service or real container is used.
-  const commands = `
+  const rendezvous = `
     await_peer() {
       for ((i=0; i<100; i++)); do
         if [ -f "$1" ]; then return 0; fi
@@ -119,8 +119,14 @@ test('image acquisition overlaps the requested install, joins both and propagate
       done
       return 1
     }
+  `;
+  const commands = `${rendezvous}
     timeout() { shift 2; "$@"; }
     node() {
+      if [ "$2" = --pull ]; then
+        command node "$REPO/$1" "$2" "$3"
+        return
+      fi
       if [ "$1" = scripts/install-api-test-dependencies.mjs ]; then
         touch install
         await_peer pull || return 5
@@ -129,30 +135,36 @@ test('image acquisition overlaps the requested install, joins both and propagate
       fi
       return 0
     }
-    docker() {
-      if [ "$1" = pull ]; then
-        touch pull
-        if [ "$WORKSPACE_DEPENDENCIES" = true ]; then await_peer install || return 5; fi
-        touch pulled
-        return "$PULL_EXIT"
-      fi
-      return 0
-    }
     docker-compose() {
       test -f pulled
       if [ "$WORKSPACE_DEPENDENCIES" = true ]; then test -f installed; fi
       touch verified
     }
-    jq() { echo namespace/e2e-fixture; }
+    jq() {
+      case "$2" in
+        .registry.manifestDigest) echo "sha256:${'a'.repeat(64)}" ;;
+        *) echo ghcr.io/namespace/e2e-fixture ;;
+      esac
+    }
   `;
   for (const [install, installExit, pullExit] of [[true, 0, 0], [false, 1, 0], [true, 1, 0], [true, 0, 1]]) {
     const temp = mkdtempSync(path.join(tmpdir(), 'shard-acquire-'));
     t.after(() => rmSync(temp, { recursive: true, force: true }));
+    writeFileSync(path.join(temp, 'docker'), `#!/usr/bin/env bash
+      ${rendezvous}
+      if [ "$1" = pull ]; then
+        test "$3" = "ghcr.io/namespace/e2e-fixture@sha256:${'a'.repeat(64)}" || exit 4
+        touch pull
+        if [ "$WORKSPACE_DEPENDENCIES" = true ]; then await_peer install || exit 5; fi
+        touch pulled
+        exit "$PULL_EXIT"
+      fi
+    `, { mode: 0o755 });
     const result = spawnSync('bash', ['-ec', commands + byId('candidate_images').run], {
       cwd: temp, encoding: 'utf8', timeout: 10000,
-      env: { RUNNER_TEMP: temp, PATH: process.env.PATH, GITHUB_ENV: path.join(temp, 'env'),
+      env: { RUNNER_TEMP: temp, REPO: process.cwd(), PATH: temp + path.delimiter + process.env.PATH, GITHUB_ENV: path.join(temp, 'env'),
         WORKSPACE_DEPENDENCIES: String(install), INSTALL_EXIT: String(installExit), PULL_EXIT: String(pullExit),
-        EDITION: 'enterprise', SERVER_ARCHIVE: 'server-ee', IMAGE_TRANSPORT: 'registry', E2E_REGISTRY_NAMESPACE: 'namespace' },
+        EDITION: 'enterprise', SERVER_ARCHIVE: 'server-ee', IMAGE_TRANSPORT: 'registry', E2E_REGISTRY_NAMESPACE: 'ghcr.io/namespace' },
     });
     assert.equal(result.error, undefined);
     const success = (!install || !installExit) && !pullExit;
