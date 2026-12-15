@@ -1281,14 +1281,14 @@
       "backToList": "Terug na vestigingsoudits",
       "unavailable": "Hierdie vestigingsoudit is nie meer beskikbaar nie.",
       "sectionEmpty": "Niks in hierdie lys nie.",
-      "redactedDevice": "’n Toestel wat nie in u voorraad is nie",
+      "redactedDevice": "’n Toestel wat nie in u batelys is nie",
       "sections": {
         "present": "Toestelle gevind",
         "missing": "Toestelle nie gevind nie",
         "unexpected": "Toestelle wat nie hier verwag is nie"
       },
       "metrics": {
-        "expected": "Toestelle verwag"
+        "expected": "Verwagte toestelle"
       },
       "columns": {
         "result": "Resultaat",
