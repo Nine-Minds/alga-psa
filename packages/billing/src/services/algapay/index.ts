@@ -5,6 +5,7 @@ export * from './routing';
 export * from './publishGate';
 export * from './publishPolicy';
 export * from './publishHandlers';
+export * from './confirmationHandlers';
 export * from './delegationMutationGuard';
 export * from './delegationMutationHandlers';
 export * from './invoicePublishService';
