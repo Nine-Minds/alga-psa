@@ -42,6 +42,7 @@
     "inventoryWriteOffs": "Bajas",
     "inventoryMargin": "Margen",
     "inventoryGhostUsage": "Uso fantasma",
+    "inventoryValue": "Valor del inventario",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Unidades en préstamo",
     "inventoryKits": "Kits",

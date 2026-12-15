@@ -45,7 +45,7 @@ export async function loadAccessibleReports(): Promise<ReportCatalogEntry[]> {
  * exception here could only be a contradiction, because the page mounts a component whose data action
  * asserts the whole entry — exempt a rule and the page loads, asks, and is refused with nothing to show.
  *
- * Which is why the three inventory entries carry no plan floor at all (see INVENTORY_HAS_NO_PLAN_FLOOR):
+ * Which is why the four inventory entries carry no plan floor at all (see INVENTORY_HAS_NO_PLAN_FLOOR):
  * these pages predate the hub and inventory has never been plan-gated, so the floor is dropped in the one
  * place that decides it rather than skipped in one of the three places that enforce it.
  */

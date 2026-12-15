@@ -468,6 +468,7 @@ export const inventoryNavigationSections: NavigationSection[] = [
     items: [
       { name: 'Margin', translationKey: 'nav.inventoryMargin', icon: Percent, href: '/msp/inventory/margin' },
       { name: 'Ghost Usage', translationKey: 'nav.inventoryGhostUsage', icon: Ghost, href: '/msp/inventory/ghost-usage' },
+      { name: 'Inventory Value', translationKey: 'nav.inventoryValue', icon: Coins, href: '/msp/inventory/value' },
     ]
   },
 ];
