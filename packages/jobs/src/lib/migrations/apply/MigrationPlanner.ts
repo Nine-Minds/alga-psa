@@ -172,16 +172,18 @@ export class MigrationPlanner {
       const nextState = options.applying
         ? undefined
         : (options.reservationUpdatedAt === undefined && ['applying', 'queued'].includes(job.state) ? job.state : state);
+      // Read first: Citus refuses to_char in RETURNING on a distributed table.
+      const stamp = await trx.raw(`select to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as version`);
+      const version = stamp.rows[0].version as string;
       const committed = await reservation.update({
         ...(nextState !== undefined ? { state: nextState } : {}),
         planned_outcome_counts: JSON.stringify(plannedOutcomeCounts),
-        preflighted_at: trx.fn.now(),
+        preflighted_at: version,
         updated_at: trx.fn.now(),
-      }).returning(trx.raw(`to_char(preflighted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as version`));
+      }).returning('migration_job_id');
       if (!committed.length) {
         throw new Error('This preflight was superseded by a newer request. Reopen the job to see the current preview.');
       }
-      const version = committed[0].version;
       await tx
         .table('migration_reports')
         .where({ migration_job_id: migrationJobId, report_type: 'preflight' })
