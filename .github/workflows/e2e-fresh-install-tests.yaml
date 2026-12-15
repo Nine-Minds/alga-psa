@@ -28,6 +28,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: scripts
 
       - uses: actions/setup-node@v4
         with:
@@ -266,6 +269,9 @@ jobs:
         if: matrix.prebuild
         env:
           NEXT_BUILD_CPUS: '1'
+          # Next can collect server file dependencies during the client
+          # build. The serial trace phase took 121–221s across ten builds.
+          NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
           NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
           EDITION_NAME: ${{ matrix.edition }}
           # Fixed, public encryption key for test-only server actions. Deployment
@@ -279,6 +285,15 @@ jobs:
           resource_monitor_pid=$!
           trap 'kill "$resource_monitor_pid" 2>/dev/null || true' EXIT
           scripts/build-production-server.sh "$EDITION_NAME"
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          for (const name of ['next-server', 'next-minimal-server']) {
+            const file = `server/.next/${name}.js.nft.json`;
+            const { files } = JSON.parse(readFileSync(file, 'utf8'));
+            if (!Array.isArray(files) || !files.length) throw new Error(`Empty server trace: ${file}`);
+            console.log(`${name} traced ${files.length} files`);
+          }
+          JS
           du -sh server/.next .nx/cache 2>/dev/null || true
 
       - name: Build and export ${{ matrix.service }}
@@ -1994,6 +2009,8 @@ jobs:
 
       - uses: actions/checkout@v4
         if: needs.changes.outputs.run_tests == 'true'
+        with:
+          sparse-checkout: scripts
 
       - uses: actions/setup-node@v4
         if: needs.changes.outputs.run_tests == 'true'
@@ -2067,6 +2084,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+          # Git retains the complete tracked inventory in the index.
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
