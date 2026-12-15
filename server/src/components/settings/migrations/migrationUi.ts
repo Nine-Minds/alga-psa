@@ -1207,9 +1207,16 @@ export function migrationStepLabel(step: MigrationStep, translate: MigrationTran
   return translate(`importExport.migration.steps.${step}`, { defaultValue: MIGRATION_STEP_LABELS[step] });
 }
 
+/** A per-entity phase's badge: the job states' tones, plus a neutral one for a phase not started. */
+export function migrationProgressStateBadge(state: string, translate: MigrationTranslate): MigrationStateBadge {
+  if (state === 'pending') {
+    return { label: translate('importExport.migration.states.pending', { defaultValue: 'Pending' }), variant: 'default-muted' };
+  }
+  return migrationStateBadge(state as MigrationJobState, translate);
+}
+
 export function migrationProgressStateLabel(state: string, translate: MigrationTranslate): string {
-  if (state === 'pending') return translate('importExport.migration.states.pending', { defaultValue: 'Pending' });
-  return migrationStateBadge(state as MigrationJobState, translate).label;
+  return migrationProgressStateBadge(state, translate).label;
 }
 
 export const MIGRATION_FIELD_KINDS = {
