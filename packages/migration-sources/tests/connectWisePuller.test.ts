@@ -10,7 +10,7 @@
  * spellings, which only a real database can give — and which the acceptance
  * pull in the plan's operator actions is for.
  *
- * What is checked here: the six statements produce the six files the
+ * What is checked here: the statements produce the files the
  * *unmodified* connector reads; the corrections are in the SQL; nothing but
  * bound parameters varies; a pull resumes from a mid-table key; `since` and
  * excluded boards select tickets and carry to notes by the join, never by the
@@ -121,6 +121,12 @@ const database = () => ({
       _purchased: '2024-02-02T00:00:00Z',
     },
   ],
+  IV_Item: [{ IV_Item_RecID: 400, Item_ID: 'P10', Description: 'Router', Unit_Price: '18.75' }],
+  AGR_Header: [{ AGR_Header_RecID: 500, Company_RecID: 1, AGR_Name: 'Support' }],
+  Time_Entry: [100, 101, 102].map(id => ({ Time_RecID: 500 + id, SR_Service_RecID: id,
+    Time_Start_UTC: '2024-01-02T09:00:00Z', Hours_Actual: '1.25', Member_RecID: 9 })),
+  Doc_Attach: [100, 101, 102].map(id => ({ Doc_Attach_RecID: 600 + id, SR_Service_RecID: id,
+    File_Name: 'logs.txt', File_Size: 345 })),
   SR_Board: [
     { id: 1, name: 'Service', tickets: 2 },
     { id: 2, name: 'Monitoring', tickets: 1 },
@@ -189,6 +195,21 @@ function fakeDatabase(options: FakeDatabaseOptions = {}): PullSqlSession & { sta
       const batchSize = Number(parameter(statement, 'batchSize') ?? 1000);
       const emit = async (rows: PullSqlRow[]) => { for (const row of rows) await onRow(row); return rows.length; };
 
+      for (const table of ['IV_Item', 'AGR_Header', 'Time_Entry', 'Doc_Attach'] as const) {
+        if (!sql.includes(`FROM ${table} AS`)) continue;
+        const rows = tables[table].filter(row => {
+          const key = (row as Record<string, unknown>)[CONNECTWISE_COLUMNS[table][0]];
+          if (Number(key) <= lastKey) return false;
+          if (!('SR_Service_RecID' in row)) return true;
+          expect(sql).toContain('INNER JOIN SR_Service AS s');
+          const owner = tables.SR_Service.find(ticket => ticket.SR_Service_RecID === row.SR_Service_RecID);
+          return owner && ticketSelected(owner, statement);
+        });
+        if (sql.includes('COUNT_BIG')) return emit([{ total: rows.length }]);
+        if (table === 'Time_Entry') expect(sql).toContain('LEFT JOIN Member');
+        expect(sql).toContain('@lastKey');
+        return emit(rows.slice(0, batchSize).map(row => strip(row, CONNECTWISE_COLUMNS[table])));
+      }
       if (/FROM Company AS c/.test(sql)) {
         return emit(tables.Company.filter((row) => row.Company_RecID > lastKey).slice(0, batchSize)
           .map((row) => strip(row, CONNECTWISE_COLUMNS.Company)));
@@ -303,12 +324,22 @@ describe('the ConnectWise statements', () => {
 
   it('declares a statement for every feed the connector reads', () => {
     expect(Object.keys(CONNECTWISE_STATEMENTS).sort())
-      .toEqual(['Company', 'Company_Address', 'Config', 'Contact', 'SR_Detail', 'SR_Service']);
+      .toEqual(['AGR_Header', 'Company', 'Company_Address', 'Config', 'Contact', 'Doc_Attach', 'IV_Item', 'SR_Detail', 'SR_Service', 'Time_Entry']);
   });
 });
 
 describe('the ConnectWise puller', () => {
-  it('writes the six files the unmodified connector converts', async () => {
+  it('reports unreadable optional tables and still copies the original six files', async () => {
+    const unreadable = ['IV_Item', 'AGR_Header', 'Member', 'Doc_Attach'];
+    const options = { since: null, excludeBoards: [] };
+    const source = puller(fakeDatabase({ unreadable }));
+    const check = await source.check(connection(), options, context());
+    expect(check.unreadable).toEqual(['IV_Item', 'AGR_Header', 'Time_Entry', 'Doc_Attach']);
+    const result = await source.pull(connection(), options, new MemoryPullSink(), context());
+    expect(result.feeds.map(row => row.feed)).toEqual(['Company', 'Company_Address', 'Contact', 'SR_Service', 'SR_Detail', 'Config']);
+  });
+
+  it('writes the core and optional files the connector converts', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'pull-connectwise-'));
     temporary.push(directory);
     const session = fakeDatabase();
@@ -317,8 +348,8 @@ describe('the ConnectWise puller', () => {
     );
 
     expect(result.feeds.map((feed) => feed.fileName).sort()).toEqual([
-      'companies.csv', 'configurations.csv', 'contacts.csv',
-      'service_tickets.csv', 'sites.csv', 'ticket_notes.csv',
+      'agreements.csv', 'attachments.csv', 'companies.csv', 'configurations.csv', 'contacts.csv', 'products.csv',
+      'service_tickets.csv', 'sites.csv', 'ticket_notes.csv', 'time_entries.csv',
     ]);
     // The header is the connector's own column set, written once.
     const tickets = (await readFile(join(directory, 'service_tickets.csv'), 'utf8')).trim().split('\n');
@@ -336,6 +367,7 @@ describe('the ConnectWise puller', () => {
     expect(produced.rowCounts.tickets).toBe(3);
     expect(produced.rowCounts.ticket_comments).toBe(3);
     expect(produced.rowCounts.assets).toBe(1);
+    expect(produced.rowCounts).toMatchObject({ products: 1, contracts: 1, catalog_prices: 1, time_entries: 3, exclusions: 3 });
     // Converted without a single complaint about a value. A purchase date sent
     // as a timestamp used to be dropped here, one `CW_INVALID_DATE` per asset,
     // and the row counts above stayed the same while the date went missing.
@@ -412,6 +444,8 @@ describe('the ConnectWise puller', () => {
     // And exactly its note — not the notes of the tickets that were left out,
     // even though one of them is newer than the since date (FR11).
     expect(byFeed.SR_Detail).toBe(1);
+    expect(byFeed).toMatchObject({ Time_Entry: 1, Doc_Attach: 1, IV_Item: 1, AGR_Header: 1 });
+    expect(sink.assemble('time_entries.csv')).toContain('601,101');
     const notes = sink.assemble('ticket_notes.csv').trim().split('\n');
     expect(notes[1]).toContain('201');
     expect(notes[1]).toContain('101');
@@ -430,6 +464,9 @@ describe('the ConnectWise puller', () => {
     const tickets = checked.feeds.find((feed) => feed.feed === 'SR_Service')!;
     expect(tickets.atSource).toBe(3);
     expect(tickets.selected).toBe(2);
+    for (const feed of ['Doc_Attach', 'Time_Entry']) {
+      expect(checked.feeds.find(row => row.feed === feed)).toMatchObject({ atSource: 3, selected: 2 });
+    }
     expect(checked.boards).toEqual([
       { id: '1', name: 'Service', tickets: 2 },
       { id: '2', name: 'Monitoring', tickets: 1 },

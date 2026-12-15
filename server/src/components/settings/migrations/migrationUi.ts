@@ -595,7 +595,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   AMP_CW_FEED_UNKNOWN: {
     key: 'importExport.migration.errors.cwFeedUnknown',
-    defaultValue: 'Unrecognized files: {{files}}. Use only the six listed ConnectWise CSV filenames.',
+    defaultValue: 'Unrecognized files: {{files}}. Use only the listed ConnectWise CSV filenames.',
   },
   AMP_MSP_ACCOUNT_INVALID: {
     key: 'importExport.migration.errors.mspAccountInvalid',
@@ -615,7 +615,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   AMP_MSP_FEED_UNKNOWN: {
     key: 'importExport.migration.errors.mspFeedUnknown',
-    defaultValue: "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames.",
+    defaultValue: "Unrecognized files: {{files}}. Use only the listed feeds with their original filenames.",
   },
   AMP_SNIPEIT_FILES_INVALID: {
     key: 'importExport.migration.errors.snipeItFilesInvalid',
@@ -1141,6 +1141,8 @@ export function migrationFieldKindLabel(kind: AssetTypeFieldKind, translate: Mig
 }
 
 const MIGRATION_DIAGNOSTIC_COPY = {
+  CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
+  ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
   TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
   CONTRACTS_IMPORTED_AS_DRAFTS: 'Contracts arrive as inactive drafts and require manual activation.',
   CONFIG_TICKETS_MISSING: 'Tickets are staged but no ticket configuration (board, status and priority mappings, default requester client) has been provided.',

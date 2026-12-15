@@ -64,6 +64,22 @@ const sourceFields = [
   { assetTypeName: 'Door Access', fieldName: 'Door Count', sampleValue: '3', recordCount: 1 },
 ] as never;
 
+it('leaves technician attribution blank until the operator maps a user', async () => {
+  actions.getOptions.mockResolvedValueOnce({
+    users: [{ id: 'staff', name: 'Jo', email: 'jo@example.org' }], stagedEntityTypes: ['time_entries'],
+    packageTechnicians: [{ key: 'jo@example.org', name: 'Jo' }], assetTypes: [], packageAssetCustomFields: [],
+  });
+  const details = { migrationJobId: 'job', configuration: {} } as MigrationJobDetails;
+  render(<MigrationConfigurePanel details={details} onSaved={vi.fn()} />);
+  await screen.findByRole('button', { name: 'Save configuration' });
+  const select = elementById('amp-config-technician-mapping-0-select');
+  expect((select as HTMLSelectElement).value).toBe('');
+  fireEvent.change(select, { target: { value: 'staff' } });
+  fireEvent.click(elementById('amp-save-configuration-button'));
+  await waitFor(() => expect(actions.saveConfiguration).toHaveBeenCalledWith('job',
+    expect.objectContaining({ technicians: { userMapping: { 'jo@example.org': 'staff' } } })));
+});
+
 describe('custom asset field configuration defaults', () => {
   it('keeps built-in imports free of custom mappings when reopening and preparing to save', () => {
     expect(seedCustomAssetFieldMappings(

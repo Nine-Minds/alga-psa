@@ -33,7 +33,7 @@ import { AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, type AmpPackageRows } from '@alg
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { MigrationStager } from '../../lib/migrations/MigrationStager';
-import { loadMigrationConfigurationOptions } from '../../lib/migrations/migrationActions';
+import { getMigrationReportCsv, loadMigrationConfigurationOptions } from '../../lib/migrations/migrationActions';
 import { MigrationPlanner } from '../../lib/migrations/MigrationPlanner';
 import { MigrationDomainApplier } from '../../lib/migrations/appliers/MigrationDomainApplier';
 import { ENTITY_APPLIERS } from '../../lib/migrations/appliers/entityAppliers';
@@ -679,6 +679,37 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 900_000);
 
+  it('keeps external prices available for separate review and reports attachment exclusions', async () => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const packagePath = path.join(packageDir, 'external-prices.amp');
+    buildSamplePackage(packagePath, { source_system: 'nable-msp-manager' }, {
+      ...legacySampleRows(),
+      catalog_prices: [{ package_record_id: 'price', source_record_id: '1', external_identifier_namespace: 'msp',
+        name: 'Travel', item_kind: 'service', rate_minor: 1250, currency: 'EUR' }],
+      exclusions: [{ package_record_id: 'attachment-1', entity_type: 'tickets', entity_package_record_id: 'ticket-1001',
+        reason: 'attachment_unreadable', detail: 'Ticket 1001 — report.txt (100 bytes)' }],
+    });
+    const job = await stageAndConfigure(fixture, packagePath);
+    const plan = await new MigrationPlanner(db, tenantId).preflight(job);
+    expect(plan.state).toBe('ready');
+    expect(plan.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['CATALOG_PRICES_DEFERRED', 'ATTACHMENT_FILES_EXCLUDED']));
+    const previous = permissionGrants.allowed;
+    sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
+    permissionGrants.allowed = new Set(['import_export:read', 'import_export:manage', 'billing:read', 'service:update']);
+    try {
+      await runWithTenant(tenantId, async () => {
+        expect(await getMigrationReportCsv(job, 'prices')).toContain('service,,Travel,12.50,EUR');
+        expect(await getMigrationReportCsv(job, 'exclusions')).toContain('report.txt (100 bytes)');
+        expect(await new MigrationDomainApplier(db, tenantId).applyJob(job, ownerUserId))
+          .toMatchObject({ created: 6, skipped: 1, failed: 0 });
+      });
+    } finally {
+      sessionUser.value = null;
+      permissionGrants.allowed = previous;
+    }
+  });
+
   it('stages draft agreements and operational work on an existing tenant and skips unmapped technicians', async () => {
     const fixture = await createFixture();
     const { tenantId, ownerUserId } = fixture;
@@ -691,6 +722,8 @@ describe('AMP migration pipeline integration', () => {
       ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30, billable: 1,
     }));
     const job = await stageAndConfigure(fixture, buildPackage('external-support', rows));
+    const options = await loadMigrationConfigurationOptions(tenantDb(db, tenantId), db, job, tenantId);
+    expect(options.packageTechnicians.map(user => user.key)).toEqual(['tech', 'unmapped']);
     const planner = new MigrationPlanner(db, tenantId);
     const first = await planner.preflight(job);
     expect(first.issues).toContainEqual(expect.objectContaining({ code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', recordCount: 2 }));
@@ -702,6 +735,8 @@ describe('AMP migration pipeline integration', () => {
     const applier = new MigrationDomainApplier(db, tenantId);
     expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 8, skipped: 1 });
     expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 0, skipped: 9 });
+    const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped', attempt: 1 }).first();
+    expect(JSON.stringify(skipped.warnings)).toContain('TIME_ENTRY_TECHNICIAN_UNMAPPED');
     expect(await tenantTable(tenantId, 'contracts')).toMatchObject([{
       owner_client_id: await migratedClientId(tenantId), status: 'draft', is_active: false, currency_code: 'EUR',
     }]);

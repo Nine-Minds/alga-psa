@@ -4,6 +4,9 @@ import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alg
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { featureFlags } from '@alga-psa/core/server';
+import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
+import { AMP_ASSUMED_CURRENCY_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
+import { unparseCSV } from '../utils/csvParser';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { configurationForPriceBookJob } from './priceBookJobIdentity';
 import { isOrphanedQueuedJob, ORPHANED_QUEUED_DISPATCH_STALE_MS } from './queuedDispatchGuard';
@@ -913,12 +916,36 @@ export async function getMigrationSkipProvenance(
 /** CSV export of the preflight or outcome report for download. */
 export async function getMigrationReportCsv(
   migrationJobId: string,
-  reportType: 'preflight' | 'outcome'
+  reportType: 'preflight' | 'outcome' | 'prices' | 'exclusions'
 ): Promise<string> {
   const { tenant } = await requirePermission('read');
   await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const reports = new MigrationReportService(knex, tenant);
+
+  if (reportType === 'prices' || reportType === 'exclusions') {
+    const db = tenantDb(knex, tenant);
+    const report = await reports.getPreflightReport(migrationJobId);
+    if (reportType === 'exclusions') {
+      if (!report?.issues.some(issue => issue.code === 'ATTACHMENT_FILES_EXCLUDED')) return '';
+      const row = await db.table('migration_reports')
+        .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
+      const summary = typeof row?.summary === 'string' ? JSON.parse(row.summary) : row?.summary;
+      return unparseCSV(summary?.exclusions ?? [], ['package_record_id', 'entity_package_record_id', 'reason', 'detail']);
+    }
+    if (!report?.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')) return '';
+    const prices = await db.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', planned_outcome: 'skipped' })
+      .whereNull('planned_match_key').orderBy('package_record_id').select('payload');
+    return unparseCSV(prices.map(row => {
+      const item = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+      const extension = JSON.parse(item.extension_json || '{}');
+      const currency = item.currency || extension[AMP_ASSUMED_CURRENCY_EXTENSION_KEY];
+      const price = item.rate_minor != null && currency
+        ? minorUnitsToDecimalText(item.rate_minor, currency) : extension[AMP_PRICE_TEXT_EXTENSION_KEY];
+      return { ...item, price, currency };
+    }), ['item_kind', 'sku', 'name', 'price', 'currency']);
+  }
 
   if (reportType === 'preflight') {
     const report = await reports.getPreflightReport(migrationJobId);

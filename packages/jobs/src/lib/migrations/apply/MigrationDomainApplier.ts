@@ -552,6 +552,8 @@ export class MigrationDomainApplier {
               migrationStagedRecordId: staged.migration_staged_record_id,
               attempt: context.attempt,
               action: 'skipped',
+              ...(entityType === 'catalog_prices' && !context.configuration.priceBook
+                ? { warnings: ['CATALOG_PRICES_DEFERRED'] } : {}),
               ...(entityType === 'time_entries' && !staged.planned_match_key ? { warnings: [TECHNICIAN_WARNING] } : {}),
               targetEntityType: (staged.planned_target_entity_type as string | null | undefined) ?? null,
               targetEntityId: (staged.planned_target_entity_id as string | null | undefined) ?? null,

@@ -103,7 +103,7 @@ export const MONEY_COLUMN_CURRENCY: Readonly<Record<string, string>> = {
  */
 const CURRENCY_FALLBACK: Readonly<Record<string, string>> = { cost_currency: 'price_currency' };
 const CURRENCY_COLUMNS: ReadonlySet<string> = new Set(['price_currency', 'cost_currency', 'currency']);
-const FLAG_COLUMNS: ReadonlySet<string> = new Set(['is_internal', 'is_active', 'is_preferred']);
+const FLAG_COLUMNS: ReadonlySet<string> = new Set(['is_internal', 'is_active', 'is_preferred', 'billable']);
 const MAX_LEAD_TIME_DAYS = 3650;
 
 const MONEY_FAILURE_MESSAGES: Record<MoneyParseFailure, string> = {
@@ -130,6 +130,8 @@ const REQUIRED_TEXT_COLUMNS: Partial<Record<AmpEntityType, readonly string[]>> =
   tickets: ['title'],
   ticket_comments: ['body'],
   assets: ['name'],
+  contracts: ['name'],
+  time_entries: ['starts_at'],
   products: ['name'],
   services: ['name'],
   catalog_prices: [],
@@ -537,6 +539,13 @@ function createRowConsumer(
             continue;
           }
           record[target] = code;
+        } else if (target === 'duration_minutes') {
+          const minutes = normalizeWholeNumber(transformed, 2147483647);
+          if (minutes === undefined) {
+            warn('CSV_INVALID_NUMBER', 'Expected a non-negative duration in minutes.');
+            continue;
+          }
+          record[target] = minutes;
         } else if (target === 'lead_time_days') {
           const normalized = normalizeWholeNumber(transformed, MAX_LEAD_TIME_DAYS);
           if (normalized === undefined) {
@@ -572,6 +581,11 @@ function createRowConsumer(
       let assumedCurrency: string | undefined;
       for (const [target, { header, value }] of pendingMoney) {
         const currencyColumn = MONEY_COLUMN_CURRENCY[target];
+        // Retain the original decimal when a vendor export lacks a usable currency.
+        if (entityType === 'catalog_prices' && target === 'rate_minor' && !record.currency && !input.defaultCurrency) {
+          leftover.set(AMP_PRICE_TEXT_EXTENSION_KEY, value);
+          leftover.set(AMP_PRICE_ERROR_EXTENSION_KEY, 'currency_unresolved');
+        }
         if (invalidCurrencyColumns.has(currencyColumn)) {
           warn('CSV_MONEY_DROPPED', `"${value}" in column "${header}" was dropped because its currency cell is invalid.`);
           continue;

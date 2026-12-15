@@ -29,8 +29,7 @@ One file per feed, named after the feed with a `.json`, `.csv` or `.xlsx`
 extension (`TicketsView.json`, `ticketsview.csv`, …; matching is
 case-insensitive). JSON may be the OData envelope (`{ "value": [ … ] }`) or a
 bare array. Spreadsheet headers may use any casing or separator
-(`Customer Id`, `customer_id`, `CustomerId` all resolve). All eight feeds must
-be present.
+(`Customer Id`, `customer_id`, `CustomerId` all resolve). The eight core feeds below are required.
 
 Alternatively, one Excel workbook holding the feeds as separate worksheets: the
 single `.xlsx` in the directory that is not named after a feed. A worksheet
@@ -201,13 +200,28 @@ the OpenAPI `TicketResponse` model omits `CreatedDate` and `UserId`, while the
 OData entity includes both. The connector accepts those fields when present;
 it does not invent a timestamp when an export omits one.
 
-## Known omissions
+## Optional feeds
 
-Time entries, attachments (the schema lists only a file name, size and type —
-never the bytes), technician users, knowledge base items (some are passwords or
-credentials, which this connector never reads), service items, bills, invoices,
-projects, and queues with their assigned technicians. The connector descriptor
-carries the same list for the operator-facing UI.
+- `ServiceItems` maps each `ServiceItemId` and `CustomerId` to an inactive draft
+  contract. Names, descriptions, dates and source status travel with it. AMP
+  extensions retain hourly rates, limits and renewal codes. Review terms and
+  dates before activating a contract manually.
+- `ServiceItemRates` maps `ServiceItemRateId`, `RateName` and `Rate` to named
+  service prices. The pull reads the collection via `ServiceItems?$expand=ServiceItemRates`.
+  Uploads may include `Currency` (ISO code). Otherwise configure the tenant currency.
+  Download prices in preflight for separate price-book review.
+- `TicketTimeEntriesView` includes `TicketTimeEntryId`, `TicketId`, `UserId`,
+  `StartTime`, `EndTime`, `TimeActualHrs`, `Description` and `IsBilled`.
+  Configure maps technicians identified through Users to active MSP users.
+  Unmapped work is skipped. All imported time is operational and nonbillable.
+- `TicketsAttachments` supplies `TicketAttachmentId`, `TicketId`, `FileName`
+  and `Size` in bytes. Each available row creates an `attachment_unreadable`
+  exclusion naming the ticket, file and size. The API provides no file contents.
+  Without metadata there is no file inventory. Transfer files separately.
+
+Time and attachment metadata follow the selected tickets. The pull reads both
+service feeds in full. Technician accounts, knowledge base items (including
+credentials), bills, invoices, projects, queues and assignments stay in MSP Manager.
 
 Preflight reports the source package's available history and warns about dates
 that fail the same rules used by ticket/comment creation. Results count values

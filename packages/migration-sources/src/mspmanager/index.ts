@@ -102,9 +102,14 @@ function ticketSinceFilter(since: string): string {
   return MSPMANAGER_TICKET_DATE_COLUMNS.map((column) => `${column} ge ${stamp}`).join(' or ');
 }
 
+const optionalFeeds = new Set(['ServiceItems', 'ServiceItemRates', 'TicketTimeEntriesView', 'TicketsAttachments']);
+
+// ServiceItemRates is a collection navigation property in the public OData
+// schema. Page the parents and store the expanded records as a separate feed.
 function firstPageUrl(client: PullHttpClient, feed: PullFeedDescriptor, pageSize: number, skip: number, filter: string | null): string {
   const query = [`$top=${pageSize}`, `$skip=${skip}`];
   if (filter) query.push(`$filter=${encodeURIComponent(filter)}`);
+  if (feed.feed === 'ServiceItemRates') return `${client.baseUrl}/ServiceItems?${query.join('&')}&$expand=ServiceItemRates`;
   return `${client.baseUrl}/${feed.feed}?${query.join('&')}`;
 }
 
@@ -140,6 +145,12 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
     filter: string | null,
     signal: AbortSignal,
   ): Promise<number | null> => {
+    if (feed.feed === 'ServiceItemRates') {
+      const page = await http.getJson<ODataPage>(firstPageUrl(http, feed, 1, 0, null), signal);
+      const [item] = records(page, feed.feed);
+      if (item && !Array.isArray(item.ServiceItemRates)) throw new PullError('source_feed_missing', 'ServiceItemRates expansion unavailable');
+      return item ? null : 0;
+    }
     const query = [`$top=1`, '$count=true'];
     if (filter) query.push(`$filter=${encodeURIComponent(filter)}`);
     const page = await http.getJson<ODataPage>(`${http.baseUrl}/${feed.feed}?${query.join('&')}`, signal);
@@ -167,13 +178,13 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
    */
   const selectedTicketIds = async (
     http: PullHttpClient,
-    since: string,
+    since: string | null,
     context: PullContext,
   ): Promise<Set<string>> => {
     const ids = new Set<string>();
-    const filter = ticketSinceFilter(since);
+    const filter = since ? `&$filter=${encodeURIComponent(ticketSinceFilter(since))}` : '';
     const page = (skip: number): string =>
-      `${http.baseUrl}/TicketsView?$top=${pageSize}&$skip=${skip}&$select=TicketId&$filter=${encodeURIComponent(filter)}`;
+      `${http.baseUrl}/TicketsView?$top=${pageSize}&$skip=${skip}&$select=TicketId${filter}`;
     let url: string | null = page(0);
     let seen = 0;
     while (url) {
@@ -216,12 +227,12 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
             atSource: total,
             // A comment feed's selection follows the tickets, so its own count
             // is not knowable before the tickets are pulled.
-            selected: feed.feed === 'TicketsNotes' || feed.feed === 'TicketsResponses'
+            selected: feed.filteredBySince && feed.feed !== 'TicketsView'
               ? (options.since ? null : total)
               : selected,
           });
         } catch (error) {
-          if (error instanceof PullError && (error.code === 'source_auth_failed' || error.code === 'source_permission_missing')) {
+          if (error instanceof PullError && (error.code === 'source_auth_failed' || (error.code === 'source_permission_missing' && !optionalFeeds.has(feed.feed)))) {
             throw error;
           }
           const message = error instanceof Error ? error.message : String(error);
@@ -262,13 +273,13 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
         if (context.signal.aborted) throw new PullError('source_pull_failed', 'The pull was cancelled');
         if (completed.has(feed.feed)) continue;
 
-        const commentFeed = feed.feed === 'TicketsNotes' || feed.feed === 'TicketsResponses';
-        if (options.since && commentFeed && !selectedTicketsComplete) {
+        const followsTickets = feed.filteredBySince && feed.feed !== 'TicketsView';
+        if (followsTickets && !selectedTicketsComplete) {
           // Either the ticket feed was already stored by an earlier attempt, or
           // this attempt resumed inside it and saw only its tail. Both leave an
           // incomplete set, so it is rebuilt from the source; ids alone are a
           // fraction of the ticket rows.
-          selectedTickets = await selectedTicketIds(http, options.since, context);
+          selectedTickets = await selectedTicketIds(http, options.since ?? null, context);
           selectedTicketsComplete = true;
         }
 
@@ -277,6 +288,22 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
         const firstPart = resuming ? (checkpoint.nextPart ?? 1) : 1;
         const receivedBefore = resuming ? (checkpoint.records ?? 0) : 0;
         let skip = resuming ? Number(checkpoint.position ?? 0) : 0;
+        let first: ODataPage | undefined;
+        if (!resuming && optionalFeeds.has(feed.feed)) {
+          try {
+            first = await http.getJson<ODataPage>(firstPageUrl(http, feed, pageSize, skip, filter), context.signal);
+            if (feed.feed === 'ServiceItemRates' && records(first, feed.feed).some(row => !Array.isArray(row.ServiceItemRates))) {
+              throw new PullError('source_feed_missing', 'ServiceItemRates expansion unavailable');
+            }
+          } catch (error) {
+            if (!(error instanceof PullError)) throw error;
+            // Some OData installations expose the parent but disallow $expand.
+            const unsupportedExpansion = feed.feed === 'ServiceItemRates' && error.httpStatus === 400;
+            if (!unsupportedExpansion && error.code !== 'source_feed_missing' && error.code !== 'source_permission_missing') throw error;
+            context.logger.warn('[pull:mspmanager] optional feed unavailable', { feed: feed.feed });
+            continue;
+          }
+        }
         const writer = await sink.openFeed(feed, firstPart);
         let pages = 0;
         let received = receivedBefore;
@@ -290,23 +317,40 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
           if (++pages > MSPMANAGER_MAX_PAGES_PER_FEED) {
             throw new PullError('source_pull_failed', `Feed ${feed.feed} did not finish paging after ${MSPMANAGER_MAX_PAGES_PER_FEED} pages`);
           }
-          const page = await http.getJson<ODataPage>(url, context.signal);
+          const page: ODataPage = first ?? await http.getJson<ODataPage>(url, context.signal);
+          first = undefined;
           const batch = records(page, feed.feed);
           pendingSkip += batch.length;
-          if (feed.feed === 'TicketsView' && options.since) {
+          if (feed.feed === 'TicketsView') {
             selectedTickets ??= new Set<string>();
             for (const record of batch) {
               const id = record.TicketId;
               if (typeof id === 'string' || typeof id === 'number') selectedTickets.add(String(id));
             }
           }
-          const keep = commentFeed && selectedTickets
+          const keep = followsTickets && selectedTickets
             ? batch.filter((record) => {
               const id = record[MSPMANAGER_TICKET_REFERENCE];
               return (typeof id === 'string' || typeof id === 'number') && selectedTickets!.has(String(id));
             })
             : batch;
-          const result = await writer.write(keep);
+          // Finish every expanded collection before advancing the parent checkpoint.
+          const output = feed.feed === 'ServiceItemRates' ? [] : keep;
+          if (feed.feed === 'ServiceItemRates') {
+            for (const item of keep) {
+              output.push(...records({ value: item.ServiceItemRates }, feed.feed));
+              let next = item['ServiceItemRates@odata.nextLink'];
+              while (typeof next === 'string' && next) {
+                if (++pages > MSPMANAGER_MAX_PAGES_PER_FEED) {
+                  throw new PullError('source_pull_failed', 'ServiceItemRates did not finish paging');
+                }
+                const rates = await http.getJson<ODataPage>(http.resolve(next), context.signal);
+                output.push(...records(rates, feed.feed));
+                next = rates['@odata.nextLink'];
+              }
+            }
+          }
+          const result = await writer.write(output);
           const storedRecords = receivedBefore + result.storedRecords;
           // Received is what the source has handed over, stored or still in the
           // open part; the checkpoint below counts only what is stored.
@@ -341,7 +385,7 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
         // A ticket pass that began at the first page saw every selected ticket,
         // so the comment feeds can be filtered against what it collected. A
         // resumed one did not, and says so.
-        if (feed.feed === 'TicketsView' && options.since && !resuming) selectedTicketsComplete = true;
+        if (feed.feed === 'TicketsView' && !resuming) selectedTicketsComplete = true;
         completed.add(feed.feed);
         await context.checkpoints.save({ completedFeeds: [...completed] });
         await context.onProgress(progressOf(feed, total, storedParts, 'stored'));

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,8 +44,37 @@ describe('connectwise-psa-csv', () => {
     expect(omissions).toMatch(/attachments/i);
     expect(connectwisePsaCsvDescriptor.prerequisites.join(' ')).toMatch(/CSV export/i);
     expect(Object.keys(connectwisePsaCsvDescriptor.entityCoverage).sort()).toEqual(
-      Object.keys(EXPECTED_COUNTS).sort()
+      [...Object.keys(EXPECTED_COUNTS), 'products', 'contracts', 'time_entries', 'catalog_prices'].sort()
     );
+  });
+
+  it('projects products, prices, agreements, ticket work and file exclusions with stable IDs', async () => {
+    const inputDir = join(workDir, 'expanded');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'products.csv'), 'IV_Item_RecID,Item_ID,Description,Unit_Cost,Unit_Price\n1,R-1,Router,5.20,13.40\n');
+    await writeFile(join(inputDir, 'agreements.csv'), 'AGR_Header_RecID,Company_RecID,AGR_Name,Date_Start,Rate,Hour_Limit\n2,101,Support,1/1/2025,20.25,30\n');
+    await writeFile(join(inputDir, 'time_entries.csv'), 'Time_RecID,SR_Service_RecID,Member_RecID,Member_Email,Member_Name,Time_Start_UTC,Hours_Actual,Billable_Flag\n3,401,42,a@example.org,Ada,1/5/2026 10:00,1.25,Y\n');
+    await writeFile(join(inputDir, 'attachments.csv'), 'Doc_Attach_RecID,SR_Service_RecID,File_Name,File_Size\n4,401,result.txt,128\n');
+    const hashes = [];
+    for (const pass of [1, 2]) {
+      const outputPath = join(workDir, `expanded-${pass}.amp`);
+      const result = await connectwisePsaCsvConnector.produce({ inputDir, outputPath, namespace: 'example', defaultCurrency: 'USD' });
+      hashes.push(result.manifest.content_sha256);
+      const reader = new AmpSqliteReader(outputPath);
+      try {
+        expect(reader.allRows('products')[0]).toMatchObject({ sku: 'R-1', cost_minor: 520 });
+        expect(reader.allRows('catalog_prices')[0]).toMatchObject({ product_package_record_id: 'products-1', rate_minor: 1340 });
+        const agreement = reader.allRows('contracts')[0];
+        expect(agreement).toMatchObject({ organization_package_record_id: 'organizations-101', starts_on: '2025-01-01' });
+        expect(JSON.parse(String(agreement.extension_json))).toMatchObject({ rate_minor: '2025', Hour_Limit: '30' });
+        expect(reader.allRows('time_entries')[0]).toMatchObject({ ticket_package_record_id: 'tickets-401',
+          technician_external_identifier: '42', technician_email: 'a@example.org', technician_name: 'Ada', duration_minutes: 75, billable: 1 });
+        expect(reader.allRows('exclusions')).toMatchObject([{ entity_package_record_id: 'tickets-401',
+          reason: 'attachment_unreadable', detail: expect.stringContaining('result.txt (128 bytes)') }]);
+        expect(reader.rowCount('attachments')).toBe(0);
+      } finally { reader.close(); }
+    }
+    expect(hashes[0]).toBe(hashes[1]);
   });
 
   it('produces a conformant package from a directory of CSV exports', async () => {

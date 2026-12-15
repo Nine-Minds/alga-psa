@@ -1,6 +1,9 @@
 import type { MigrationUploadErrorCode } from './migrationUploadErrors';
 
-export const MSP_MANAGER_FEEDS = ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users'] as const;
+export const MSP_MANAGER_REQUIRED_FEEDS = ['Customers', 'Locations', 'Contacts', 'AssetsView', 'TicketsView', 'TicketsNotes', 'TicketsResponses', 'Users'] as const;
+export const MSP_MANAGER_FEEDS = [
+  ...MSP_MANAGER_REQUIRED_FEEDS, 'ServiceItems', 'ServiceItemRates', 'TicketTimeEntriesView', 'TicketsAttachments',
+] as const;
 /** Stable across re-exports and independent of the package checksum. GUID source
  * ids share this account namespace; a different account gets an explicit key. */
 export function mspManagerImportNamespace(tenant: string, account = 'default'): string {
@@ -60,7 +63,7 @@ export function validateMspManagerFiles(input: unknown, bounds: FileSetBounds = 
     if (!Number.isSafeInteger(file.size) || file.size <= 0) throw new MspManagerUploadError('AMP_MSP_FILES_INVALID', [feed]);
     return { name: `${feed}.${match[2].toLowerCase()}`, size: file.size as number };
   });
-  const missing = MSP_MANAGER_FEEDS.filter((feed) => !seen.has(feed));
+  const missing = MSP_MANAGER_REQUIRED_FEEDS.filter((feed) => !seen.has(feed));
   if (missing.length) throw new MspManagerUploadError('AMP_MSP_FEED_MISSING', missing);
   if (exceeds(bounds, files.reduce((sum, file) => sum + file.size, 0))) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');
   return files;

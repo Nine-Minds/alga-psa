@@ -8,6 +8,7 @@ export interface ConversionDiagnostic {
 }
 
 const keys: Record<string, string> = {
+  ATTACHMENT_UNREADABLE: 'attachmentUnavailable',
   CW_INVALID_TIMESTAMP: 'invalidValue', CW_INVALID_DATE: 'invalidValue',
   MSPM_INVALID_TIMESTAMP: 'invalidValue', MSPM_INVALID_DATE: 'invalidValue',
   MSPM_EMPTY_RICH_TEXT: 'emptyRichText', MSPM_RICH_TEXT_FLATTENED: 'richText',

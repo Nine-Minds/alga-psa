@@ -1,7 +1,9 @@
+import { parseMoneyToMinorUnits } from '../csv/values';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
 import { AmpConnectorValidationError } from '../validationError';
 import {
   runConversion,
+  normalizeBooleanFlag,
   normalizeDateOnly,
   normalizeTimestamp,
   type CsvConversionDiagnostic,
@@ -37,9 +39,9 @@ const DERIVED = {
   authorOrganization: '__AuthorOrganization',
 } as const;
 
-const DATE_ONLY_TARGETS = new Set(['purchase_date', 'warranty_ends_on']);
-const TIMESTAMP_TARGETS = new Set(['created_at', 'updated_at', 'closed_at']);
-const BODY_TARGETS = new Set(['body', 'description']);
+const DATE_ONLY_TARGETS = new Set(['purchase_date', 'warranty_ends_on', 'starts_on', 'ends_on']);
+const TIMESTAMP_TARGETS = new Set(['created_at', 'updated_at', 'closed_at', 'starts_at', 'ends_at']);
+const BODY_TARGETS = new Set(['body', 'description', 'notes']);
 const CUSTOMER_EXTENSION_COLUMNS = ['EmailDomain', 'ReferenceId', 'AccountingRefName'];
 
 /** Source columns each feed reads directly or through a derived column. */
@@ -47,6 +49,7 @@ function feedColumns(feed: MspManagerFeed): string[] {
   return [
     ...Object.keys(feed.mapping),
     ...(feed.dropColumns ?? []),
+    ...(feed.entityType === 'contracts' ? CONTRACT_EXTENSIONS : []),
     ...(feed.entityType === 'organizations' ? CUSTOMER_EXTENSION_COLUMNS : []),
     // Inputs to the derived columns below.
     'TicketCustomStatusName',
@@ -60,6 +63,8 @@ function feedColumns(feed: MspManagerFeed): string[] {
   ];
 }
 
+const ATTACHMENT_COLUMNS = ['TicketAttachmentId', 'TicketId', 'FileName', 'Size'];
+const CONTRACT_EXTENSIONS = ['HourlyRate', 'rate_minor', 'DollarLimit', 'DollarMinimum', 'HourLimit', 'RenewalPeriodCode'];
 const USER_COLUMNS = ['UserId', 'FirstName', 'LastName', 'DisplayName', 'EmailAddress'] as const;
 
 /** How each feed's worksheet is recognized inside a single workbook. */
@@ -69,6 +74,7 @@ const WORKBOOK_FEED_SPECS: readonly WorkbookFeedSpec[] = [
     keyColumn: Object.keys(feed.mapping).find((column) => feed.mapping[column] === 'source_record_id') as string,
     columns: Object.keys(feed.mapping),
   })),
+  { feed: 'TicketsAttachments', keyColumn: 'TicketAttachmentId', columns: ATTACHMENT_COLUMNS },
   { feed: MSPMANAGER_LOOKUP_FEEDS[0], keyColumn: 'UserId', columns: USER_COLUMNS },
 ];
 
@@ -90,16 +96,16 @@ async function feedSource(
 export const mspManagerODataDescriptor: AmpConnectorDescriptor = {
   name: 'mspmanager-odata',
   version: CONNECTOR_VERSION,
-  supportedAmpVersions: '2.1.x',
+  supportedAmpVersions: '2.2.x',
   sourceSystem: SOURCE_SYSTEM,
   sourceSystemVersions: 'N-able MSP Manager Public API (OData v4), api.mspmanager.com',
   entityCoverage: mspManagerEntityCoverage(),
   knownOmissions: [
-    'Time entries are not exported; they cannot be imported into an existing tenant.',
-    'Attachments are not exported: the API exposes only a file name, size and type, never the bytes.',
+    'Time entries require mapped technicians and import as nonbillable work.',
+    'Attachments are metadata only. Each available ticket file name and size appears in exclusions.',
     'Technician users are not exported; a note keeps its author name as text and no Alga user is created.',
     'Knowledge base items are not exported. Some are passwords or credentials, and this connector never reads them.',
-    'Service items, bills and invoices are not exported.',
+    'Service items import as inactive drafts. Bills and invoices are omitted.',
     'Projects are not exported.',
     'Queues and assigned technicians are not exported; ticket routing is set up in Alga.',
   ],
@@ -114,7 +120,7 @@ export const mspManagerODataDescriptor: AmpConnectorDescriptor = {
 export const mspManagerODataConnector: AmpConnector = {
   descriptor: mspManagerODataDescriptor,
 
-  async produce({ inputDir, outputPath, namespace }) {
+  async produce({ inputDir, outputPath, namespace, defaultCurrency }) {
     requireNonEmpty(inputDir, 'inputDir');
     requireNonEmpty(outputPath, 'outputPath');
     requireNonEmpty(namespace, 'namespace');
@@ -123,30 +129,33 @@ export const mspManagerODataConnector: AmpConnector = {
     // Feeds saved together as one workbook; a per-feed file may not duplicate a sheet.
     const workbookFeeds = await readWorkbookFeeds(inputDir, WORKBOOK_FEED_SPECS);
     const workbook = workbookFeeds.feeds;
-    const users = await readUsers(inputDir, workbook, extraDiagnostics);
+    const usersFile = await feedSource(inputDir, workbook, 'Users', USER_COLUMNS);
+    const attachments = await feedSource(inputDir, workbook, 'TicketsAttachments', ATTACHMENT_COLUMNS);
 
     const files = new Map<string, FeedFile>();
     const missing: string[] = [];
     for (const feed of MSPMANAGER_FEEDS) {
       const file = await feedSource(inputDir, workbook, feed.feed, feedColumns(feed));
       if (!file) {
-        missing.push(feed.feed);
+        if (!feed.optional) missing.push(feed.feed);
         continue;
       }
       files.set(feed.feed, file);
     }
+    if (!usersFile) missing.push('Users');
     if (missing.length > 0) {
       if (workbookFeeds.workbook) {
         throw new MspManagerMissingFeedsError(describeWorkbookGaps(workbookFeeds, missing), missing);
       }
       throw new MspManagerMissingFeedsError(
         `MSP Manager dump directory ${inputDir} is missing feed(s): ${missing.join(', ')}. ` +
-          `Expected ${MSPMANAGER_FEEDS.map((feed) => feed.feed).join(', ')} as .json, .csv or .xlsx, ` +
+          `Expected Users and ${MSPMANAGER_FEEDS.filter(feed => !feed.optional).map((feed) => feed.feed).join(', ')} as .json, .csv or .xlsx, ` +
           `or as worksheets of one workbook (run "alga-migrate mspmanager pull" to download them).`,
         missing
       );
     }
 
+    const users = await readUsers(usersFile!);
     // Contacts are resolved by email so a note written by the customer is
     // attributed to the person, not to a name string.
     const contactsByEmail = await contactEmailIndex(files.get('Contacts'));
@@ -159,20 +168,28 @@ export const mspManagerODataConnector: AmpConnector = {
 
     const inputs: StreamingEntityRowsInput[] = [];
     for (const feed of MSPMANAGER_FEEDS) {
-      const file = files.get(feed.feed) as FeedFile;
-      const prepared = await prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers });
+      const file = files.get(feed.feed);
+      if (!file) continue;
+      const prepared = await prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers, defaultCurrency });
       inputs.push({
         entityType: feed.entityType,
         label: file.label,
         headers: prepared.headers,
         rows: prepared.rows,
         mapping: prepared.mapping,
-        extensionColumns: feed.entityType === 'organizations' ? CUSTOMER_EXTENSION_COLUMNS : undefined,
+        defaultCurrency,
+        extensionColumns: feed.entityType === 'organizations' ? CUSTOMER_EXTENSION_COLUMNS
+          : feed.entityType === 'contracts' ? CONTRACT_EXTENSIONS : undefined,
         transformValue: transformMspManagerValue(file.label, extraDiagnostics, feed.entityType),
       });
     }
 
     const result = await runConversion({
+      ticketAttachments: !attachments ? undefined : (async function* () {
+        for await (const row of attachments.rows) yield {
+          id: row.TicketAttachmentId, ticket: row.TicketId, name: row.FileName, size: row.Size,
+        };
+      })(),
       outputPath,
       namespace: `mspmanager:${namespace}`,
       sourceSystem: SOURCE_SYSTEM,
@@ -206,21 +223,7 @@ interface UserIdentity {
  * AMP rows: an imported note keeps its writer's name as text and never creates
  * an Alga user.
  */
-async function readUsers(
-  inputDir: string,
-  workbook: Map<string, FeedFile>,
-  diagnostics: CsvConversionDiagnostic[],
-): Promise<Map<string, UserIdentity>> {
-  const file = await feedSource(inputDir, workbook, MSPMANAGER_LOOKUP_FEEDS[0], USER_COLUMNS);
-  if (!file) {
-    diagnostics.push({
-      severity: 'info',
-      code: 'MSPM_NO_USERS_FEED',
-      message:
-        'No Users feed was found; note authors fall back to the sender name or address recorded on the note itself.',
-    });
-    return new Map();
-  }
+async function readUsers(file: FeedFile): Promise<Map<string, UserIdentity>> {
   const users = new Map<string, UserIdentity>();
   for await (const row of file.rows) {
     const id = (row.UserId ?? '').trim();
@@ -247,6 +250,7 @@ async function contactEmailIndex(contacts: FeedFile | undefined): Promise<Map<st
 }
 
 interface FeedContext {
+  defaultCurrency?: string;
   users: Map<string, UserIdentity>;
   contactsByEmail: Map<string, string | null>;
   contactNames: Map<string, string>;
@@ -325,8 +329,10 @@ async function prepareFeed(
   const derived = derivedColumnsFor(feed);
   const mapping = { ...feed.mapping, ...derived };
   const dropped = new Set(feed.dropColumns ?? []);
+  const sourceId = Object.keys(mapping).find(column => mapping[column] === 'source_record_id')!;
 
   const rows = { async *[Symbol.asyncIterator]() { for await (const row of file.rows) {
+    if (feed.optional && !row[sourceId]?.trim()) throw new Error(`${file.label} requires ${sourceId} for each record.`);
     const copy: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const [header, value] of Object.entries(row)) {
       if (!dropped.has(header)) copy[header] = value;
@@ -342,7 +348,7 @@ async function prepareFeed(
   // dropped from the mapping too.
   const present = new Set<string>();
   for await (const row of rows) for (const key of Object.keys(row)) present.add(key);
-  const headers = [...file.headers, ...Object.keys(derived)].filter(
+  const headers = [...file.headers, ...Object.keys(derived), ...(feed.entityType === 'contracts' ? ['rate_minor'] : [])].filter(
     (header, index, all) => present.has(header) && all.indexOf(header) === index
   );
   return {
@@ -353,6 +359,11 @@ async function prepareFeed(
 }
 
 function derivedColumnsFor(feed: MspManagerFeed): Record<string, string> {
+  if (feed.entityType === 'contracts') return { __status: 'status' };
+  if (feed.entityType === 'catalog_prices') return { __kind: 'item_kind' };
+  if (feed.entityType === 'time_entries') return {
+    __email: 'technician_email', __name: 'technician_name', __minutes: 'duration_minutes',
+  };
   if (feed.entityType === 'tickets') {
     return { [DERIVED.statusName]: 'status_name', [DERIVED.categoryName]: 'category_name' };
   }
@@ -372,6 +383,26 @@ function deriveRow(
   row: Record<string, string>,
   context: FeedContext,
 ): Record<string, string> {
+  if (feed.entityType === 'contracts') {
+    const active = normalizeBooleanFlag(row.IsActive ?? '');
+    const currency = row.Currency?.trim().toUpperCase() || context.defaultCurrency;
+    const rate = row.HourlyRate && currency ? parseMoneyToMinorUnits(row.HourlyRate, currency) : null;
+    return {
+      __status: active === undefined ? '' : active ? 'active' : 'inactive',
+      ...(rate?.ok ? { rate_minor: String(rate.minor) } : {}),
+    };
+  }
+  if (feed.entityType === 'catalog_prices') return { __kind: 'service' };
+  if (feed.entityType === 'time_entries') {
+    const user = context.users.get(row.UserId?.trim().toLowerCase());
+    const minutes = row.TimeActualHrs?.trim() ? Number(row.TimeActualHrs) * 60
+      : row.TimeActual?.trim() ? Number(row.TimeActual) : (Date.parse(row.EndTime) - Date.parse(row.StartTime)) / 60000;
+    return {
+      __email: user?.email || row.UserEmailAddress || '',
+      __name: user?.name || [row.UserFirstName, row.UserLastName].filter(Boolean).join(' '),
+      __minutes: Number.isFinite(minutes) ? String(Math.round(minutes)) : '',
+    };
+  }
   if (feed.entityType === 'tickets') {
     // A tenant that renamed its statuses keeps the name its techs recognise;
     // the built-in status name is the fallback.

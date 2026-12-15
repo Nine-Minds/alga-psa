@@ -17,7 +17,7 @@ export function lookupMappedTechnicianUserId(mapping: Record<string, string> | u
   return typeof value === 'string' ? value.trim() || null : null;
 }
 
-export const TECHNICIAN_WARNING = 'TIME_ENTRY_TECHNICIAN_UNMAPPED: Map the technician to an active MSP user in Configure.';
+export const TECHNICIAN_WARNING = 'TIME_ENTRY_TECHNICIAN_UNMAPPED';
 
 export class UnmappedTechnicianError extends Error {
   constructor() { super(TECHNICIAN_WARNING); }

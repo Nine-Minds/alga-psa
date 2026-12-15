@@ -1,4 +1,4 @@
-import { lookupMappedTechnicianUserId } from '../technicianUserMapping';
+import { lookupMappedTechnicianUserId, TECHNICIAN_WARNING } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { predictHistoryIssues } from './historyPlanning';
@@ -95,10 +95,31 @@ export class MigrationPlanner {
       issues.push(...await this.checkTechnicians(migrationJobId, configuration));
     }
     let serviceMatched = 0;
-    if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
+    // External imports have no reviewed book or effective date. Preserve
+    // the prices for separate review without publishing them on apply.
+    const external = ['connectwise-psa', 'nable-msp-manager'].includes(job.source_system);
+    if (external && !job.price_book_id && !stagedCounts.services && stagedCounts.catalog_prices) {
+      const deferred = await db.table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', planned_outcome: 'new' })
+        .update({ planned_outcome: 'skipped' });
+      if (deferred) issues.push({
+        severity: 'warning', code: 'CATALOG_PRICES_DEFERRED', entityType: 'catalog_prices', recordCount: Number(deferred),
+        message: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
+      });
+    } else if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
       const priceChecks = await this.checkCatalogPriceConfiguration(migrationJobId, configuration, stagedCounts);
       issues.push(...priceChecks.issues);
       serviceMatched = priceChecks.servicesMatched;
+    }
+    if (external) {
+      const inspection = await db.table('migration_reports')
+        .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
+      const summary = typeof inspection?.summary === 'string' ? JSON.parse(inspection.summary) : inspection?.summary;
+      const omitted = summary?.exclusions?.filter((item: { reason: string }) => item.reason === 'attachment_unreadable');
+      if (omitted?.length) issues.push({
+        severity: 'warning', code: 'ATTACHMENT_FILES_EXCLUDED', recordCount: omitted.length,
+        message: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
+      });
     }
     if ((stagedCounts.products ?? 0) > 0 || (stagedCounts.vendor_products ?? 0) > 0) {
       const productChecks = await this.checkProductConfiguration(
@@ -939,7 +960,7 @@ export class MigrationPlanner {
       sample.push(...skipped.slice(0, SAMPLE_LIMIT - sample.length));
     }
     return count ? [{
-      severity: 'warning', code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', entityType: 'time_entries',
+      severity: 'warning', code: TECHNICIAN_WARNING, entityType: 'time_entries',
       recordCount: count, sampleRecordIds: sample,
       message: `${count} time entries will be skipped. Map their technicians to active MSP users in Configure.`,
     }] : [];
