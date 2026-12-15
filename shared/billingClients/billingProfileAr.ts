@@ -239,11 +239,23 @@ export async function buildProfileStatement(
 ): Promise<ProfileStatement> {
   const db = tenantDb(knex, tenant);
 
-  const invoices = await db
-    .table('invoices')
-    .where({ client_id: clientId, billing_profile_id: billingProfileId })
-    .whereNotNull('finalized_at')
-    .select('invoice_id', 'invoice_number', 'invoice_date', 'total_amount', 'finalized_at');
+  // The same two rules the AR summary beside this one uses, so a statement and a
+  // balance cannot disagree about which invoices exist: a voided invoice is not a
+  // charge, and "finalized" is stamped OR no longer a draft — reading
+  // `finalized_at` alone omitted every invoice finalized by a path that never
+  // stamped it.
+  const invoiceQuery = db
+    .table('invoices as i')
+    .where({ 'i.client_id': clientId, 'i.billing_profile_id': billingProfileId });
+  whereInvoiceIsReceivable(invoiceQuery, 'i');
+  whereInvoiceIsFinalized(invoiceQuery, 'i');
+  const invoices = await invoiceQuery.select(
+    'i.invoice_id',
+    'i.invoice_number',
+    'i.invoice_date',
+    'i.total_amount',
+    'i.finalized_at',
+  );
 
   const payments = await db
     .table('invoice_payments as p')
