@@ -434,3 +434,78 @@ Runtime evidence gaps:
 - Test temporary files were confined under the worktree via TMPDIR. No containers,
   compose projects, shared databases, scheduled work or background agents created.
   Nothing pushed; CI was not watched.
+
+### Review correction round — export access, fidelity and truthful UI
+
+The amended tenant transfer is **still incomplete**. These corrections address review
+findings 2–5 and the size-localization finding, not finding 1. F079–F086 and
+T080–T087 remain false. No skipped billing result is counted as a complete transfer.
+
+Upstream: fetched origin/main, still 2af4ffc725, and confirmed it is an ancestor
+of this branch. No additional merge was necessary. Existing aa0d7ea323 and
+590cbeb2e9 integrations remain intact.
+
+Changes:
+- StorageService rejects tenant-export artifacts before generic buffered downloads,
+  streams, seekable inputs, metadata reads/replacement or deletion can access them.
+  The export route uses a dedicated stream method checking the tenant-scoped file's
+  marker, export job ID and artifact kind after its existing permission/state/expiry
+  checks. Audit failure destroys the stream without returning bytes. Background
+  retention keeps its separate deleteSystemArtifact path and emits no document event.
+- CSV attachment path/hash/size projections apply only to the file-byte columns.
+  Business paths on document folders, folder rules and software installations survive
+  the CSV ZIP roundtrip with includeFiles both enabled and disabled.
+- Runner initialization and resolution now sit inside dispatch rollback. Startup
+  failures release the queued slot; releaseUnscheduled still preserves a row already
+  claimed by a worker.
+- History, empty state and format-selection copy in every locale now explain current
+  partial-workspace admission and that this release cannot restore billing or a full
+  tenant. This corrects the UI promise; it does not fulfill full-transfer acceptance.
+- Export size values and units use Intl formatting in the three screens and stored
+  failure diagnostics, including pseudo-locale fallbacks. Corrected F065's stale 2.1
+  description to the implemented 2.3 writer. Added review regressions T088–T092 and
+  updated PRD/security and the workspace reference. Removed CR whitespace from the
+  two added route-inventory rows without rewriting the rest of the generated CSV.
+
+Verification (logs under test-results/mc4-review, ignored build/test artifacts):
+- 108 distinct server tests pass: CSV (20), dispatch rollback (4), protected download
+  (13), size formatting (8), export UI (16), lifecycle (25), surface conventions (7),
+  exclusions (15). server.log contains the initial seven-suite pass; final-regressions.log
+  contains the updated lifecycle/UI cases and exclusion tests. Repeated tests are not
+  counted twice. The initial old-copy UI expectation was corrected before the pass.
+- 20 storage tests pass across workflow events/access and artifact provenance. These
+  use mocked providers/models; they do not establish live storage or tenant-isolation
+  proof. The initial storage command used the wrong working directory and found no
+  tests; rerunning from packages/storage passed.
+- Translation validation and all-locale audit pass with zero errors/warnings;
+  glossary/template checks pass 42 tests. The audit caught and we corrected two Polish
+  glossary violations. Pseudo-locales regenerated from English.
+- ESLint reports zero errors: server 102 warnings (including two outside-base notices
+  for storage), then storage checked under the root configuration with 41 warnings.
+- git diff --check origin/main passes.
+- Full server tsc --noEmit failed with V8 heap exhaustion at 8 GiB (exit 134), before
+  reporting type diagnostics. This is not a successful full typecheck. No full test
+  suite, CI polling, production build or browser execution was performed.
+
+Remaining required work and evidence:
+- F079: normal chunked upload still has no authorized full-transfer target-provisioning
+  flow; existing installation admission is a partial-workspace operator handoff.
+- F080: 2.3 distinction and legacy guards exist, but complete transfer capability,
+  exclusion and financial-coverage preflight is not implemented.
+- F081/F082: financial history and complete billing configuration are missing from the
+  wire format; billing worker appliers, composite/text identity support and billable
+  time/reference restoration are not implemented. The importer must keep refusing them.
+- F083/F084: no full financial/count/hash reconciliation or comprehensive activation
+  barrier for billing generation, delivery, payment and accounting dispatch exists.
+  Existing inactive users and partial-workspace safety do not fulfill those requirements.
+- F085 self-hosted → hosted: NOT RUN. F086 hosted → self-hosted: NOT RUN. No runtime is
+  provisioned and neither has an actual Settings download/upload, real job ID, restored
+  count, attachment hash or reconciled balance. No new Postgres/Citus, real-worker,
+  interruption/resume/isolation or browser proof is claimed. These are implementation
+  gaps as well as absent runtime evidence; fixing UI copy does not resolve them.
+- F060 nm-store user guide remains out of this worktree and deferred to shipping.
+
+Cleanup: removed the previously untracked server/tsx-503 cache. All new test temporary
+files stayed under this worktree via TMPDIR. No resources outside the worktree, containers,
+databases, browser sessions, background agents or scheduled follow-ups were created.
+No localhost:3000 access, customer-data access or push was performed.

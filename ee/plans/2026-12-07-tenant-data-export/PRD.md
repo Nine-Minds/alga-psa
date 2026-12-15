@@ -244,6 +244,10 @@ A separate table rather than `migration_jobs`, whose required columns (`source_f
 - Download route: same-origin check, permission re-checked at download time (a user who lost
   the permission after the export finished cannot download), `Cache-Control: no-store`,
   `nosniff`, sandbox CSP, attachment disposition.
+- Generic file downloads, streams, seekable inputs, metadata replacement and deletion must
+  reject tenant-export artifacts. Only the authorized export route may open the bound
+  job/format artifact; it records the download before returning bytes. Retention uses its
+  separate server-owned cleanup path. Knowing a file ID grants no export access.
 - Artifact storage paths are under the tenant prefix and are validated before any provider
   read, as `tenantFileLocator` does today.
 - CSV cells beginning with `=`, `+`, `-`, `@`, tab or CR are neutralised to prevent formula
@@ -360,3 +364,13 @@ and be removed. No runtime is currently provisioned. Never use localhost:3000.
 The latest browser constraint permits at most one headless screen load; the full
 browser walkthrough belongs to the pipeline. Unrun directions, database, storage,
 worker and browser checks must remain explicit gaps; unit tests do not prove them.
+
+### Current capability statements (review correction, 2026-12-15)
+
+Until FR29–FR35 are implemented, the export history, empty state and format selector
+must explicitly state that this release cannot restore a complete tenant or billing.
+Supported partial workspace restoration requires an installation operator and a fresh
+destination. This limitation is not acceptance of the amended transfer requirement.
+File sizes, including failure diagnostics, use localized numbers and units in every
+export view. CSV attachment-byte projections must never replace native business paths
+on document folders, folder rules or software installations.

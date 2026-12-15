@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exportações",
-        "description": "Exporte uma cópia dos dados deste inquilino: toda a carteira de negócios como pacote AMP reimportável, como ZIP de arquivos CSV prontos para planilha, ou os dois. As exportações rodam em segundo plano e o download expira depois de sete dias. Segredos nunca são incluídos.",
+        "description": "Exporte os registros e arquivos deste locatário como pacote AMP, ZIP de CSV ou ambos. Os downloads expiram após sete dias. Os segredos são excluídos. Esta versão não oferece restauração completa do locatário, incluindo o faturamento.",
         "activeExplanation": "Apenas uma exportação roda por vez. Aguarde a atual terminar ou cancele-a.",
         "progress": "{{entity}} · {{rows}} registros · {{files}} arquivos",
         "empty": {
           "title": "Nenhuma exportação ainda",
-          "amp": "Um pacote AMP (.amp) é um arquivo portátil e validado com os registros e arquivos deste inquilino, que pode ser importado de volta para o Alga.",
+          "amp": "AMP é um arquivo validado de registros e arquivos. A importação do espaço de trabalho exige um operador da instalação e um novo destino; pacotes com dados de faturamento não podem ser restaurados.",
           "csv": "Um pacote CSV é um ZIP com uma planilha por tipo de registro, para ler os mesmos dados fora do Alga.",
           "docsLink": "Leia a referência do pacote AMP"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exporte apenas registros e a exportação caberá. Os arquivos são listados como exclusão para que nada se perca em silêncio.",
         "formatLabel": "Formato",
         "formatBoth": "Pacote AMP e pacote CSV",
-        "formatHelp": "O pacote AMP pode ser importado de volta para o Alga. O pacote CSV traz uma planilha por tipo de registro, para leitura.",
+        "formatHelp": "A importação de um espaço de trabalho AMP exige um operador da instalação e um novo destino. Esta versão não pode restaurar o faturamento nem um locatário completo. CSV fornece uma planilha por tipo de registro.",
         "includeFilesLabel": "Incluir arquivos",
         "includeFilesHelp": "O conteúdo dos documentos e anexos viaja com os registros. Desligue esta opção para exportar apenas registros.",
         "start": "Iniciar exportação",

@@ -9,11 +9,11 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import Spinner from '@alga-psa/ui/components/Spinner';
-import { formatBytes } from '@alga-psa/core/formatters';
 import { estimateTenantExport, startTenantExport } from '@/lib/migrations/tenantExportActions';
 import type { TenantExportEstimate, TenantExportFormat } from '@/lib/migrations/types';
 import {
   exportLimitMessage,
+  formatMigrationBytes,
   formatMigrationCount,
   migrationDisplayErrorMessage,
   migrationEntityLabel,
@@ -106,7 +106,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
                   defaultValue: '{{records}} records · {{files}} files · {{bytes}}',
                   records: formatMigrationCount(estimate.totalRows, i18n.language),
                   files: formatMigrationCount(estimate.fileCount, i18n.language),
-                  bytes: formatBytes(estimate.fileBytes),
+                  bytes: formatMigrationBytes(estimate.fileBytes, i18n.language),
                 })}
               </p>
               <ul className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
@@ -169,7 +169,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
               ]}
             />
             <p className="text-xs text-muted-foreground">
-              {t('importExport.export.dialog.formatHelp', { defaultValue: 'The AMP package can be imported back into Alga. The CSV bundle is one spreadsheet per record type, for reading.' })}
+              {t('importExport.export.dialog.formatHelp', { defaultValue: 'AMP workspace import requires an installation operator and a fresh destination. This release cannot restore billing or a complete tenant. CSV provides one spreadsheet per record type.' })}
             </p>
           </div>
 

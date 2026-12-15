@@ -145,7 +145,7 @@
   },
   {
     "id": "F017",
-    "description": "With files included, bytes are written under files/ and files.csv maps each file record to its path",
+    "description": "With files included, bytes are written under files/ and files.csv maps each file record to its path; native path columns on other entities are preserved",
     "implemented": true,
     "commitGroup": "csv-bundle",
     "prdRefs": [
@@ -316,7 +316,7 @@
   },
   {
     "id": "F036",
-    "description": "Start action requires import_export:manage, claims the tenant slot atomically and schedules the job",
+    "description": "Start action requires import_export:manage, claims the tenant slot atomically and schedules the job; runner initialization and resolution failures release the unscheduled slot",
     "implemented": true,
     "commitGroup": "export-api",
     "prdRefs": [
@@ -361,7 +361,7 @@
   },
   {
     "id": "F041",
-    "description": "Download route re-checks permission, tenant and same-origin, and refuses client-portal users",
+    "description": "Download route re-checks permission, tenant and same-origin, refuses client-portal users and binds file/job/format; generic storage readers, metadata replacement and deletion reject tenant-export artifacts",
     "implemented": true,
     "commitGroup": "export-api",
     "prdRefs": [
@@ -496,7 +496,7 @@
   },
   {
     "id": "F056",
-    "description": "Empty state explains both formats and links the AMP reference",
+    "description": "Empty state explains both formats and the current full-restoration limitation and links the AMP reference",
     "implemented": true,
     "commitGroup": "export-ui",
     "prdRefs": [
@@ -505,7 +505,7 @@
   },
   {
     "id": "F057",
-    "description": "All export strings use t() under importExport.export.* in every locale; interactive elements have kebab-case ids",
+    "description": "All export strings use t() under importExport.export.* in every locale; interactive elements have kebab-case ids; sizes use localized numbers and units",
     "implemented": true,
     "commitGroup": "i18n-docs",
     "prdRefs": [
@@ -577,7 +577,7 @@
   },
   {
     "id": "F065",
-    "description": "Format version bumped to 2.1.0; compatibility accepts 2.0.x and 2.1.x",
+    "description": "Extended writer uses AMP 2.3.0, distinct from both legacy 2.2 schemas; the reader preserves supported 2.0.x through 2.3.x packages",
     "implemented": true,
     "commitGroup": "billing-spec",
     "prdRefs": [

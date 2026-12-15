@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exportations",
-        "description": "Exportez une copie des données de ce locataire : tout le portefeuille sous forme de paquet AMP réimportable, de ZIP de fichiers CSV prêts pour un tableur, ou les deux. Les exportations s’exécutent en arrière-plan et le téléchargement expire au bout de sept jours. Les secrets ne sont jamais inclus.",
+        "description": "Exportez les enregistrements et fichiers de ce locataire sous forme de paquet AMP, de ZIP CSV ou des deux. Les téléchargements expirent après sept jours. Les secrets sont exclus. Cette version ne permet pas la restauration complète du locataire, facturation comprise.",
         "activeExplanation": "Une seule exportation s’exécute à la fois. Attendez la fin de l’actuelle ou annulez-la.",
         "progress": "{{entity}} · {{rows}} enregistrements · {{files}} fichiers",
         "empty": {
           "title": "Aucune exportation pour le moment",
-          "amp": "Un paquet AMP (.amp) est une archive portable et validée des enregistrements et fichiers de ce locataire, qui peut être réimportée dans Alga.",
+          "amp": "AMP est une archive validée des enregistrements et fichiers. L’import d’un espace de travail nécessite un opérateur de l’installation et une nouvelle destination ; les paquets contenant des données de facturation ne peuvent pas être restaurés.",
           "csv": "Un paquet CSV est un ZIP contenant un tableur par type d’enregistrement, pour lire les mêmes données hors d’Alga.",
           "docsLink": "Lire la référence du paquet AMP"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exportez uniquement les enregistrements et l’exportation tiendra. Les fichiers sont énumérés comme exclusion afin que rien ne soit perdu en silence.",
         "formatLabel": "Format",
         "formatBoth": "Paquet AMP et paquet CSV",
-        "formatHelp": "Le paquet AMP peut être réimporté dans Alga. Le paquet CSV contient un tableur par type d’enregistrement, pour la lecture.",
+        "formatHelp": "L’import d’un espace de travail AMP nécessite un opérateur de l’installation et une nouvelle destination. Cette version ne peut restaurer ni la facturation ni un locataire complet. CSV fournit un tableur par type d’enregistrement.",
         "includeFilesLabel": "Inclure les fichiers",
         "includeFilesHelp": "Le contenu des documents et des pièces jointes accompagne les enregistrements. Désactivez cette option pour une exportation limitée aux enregistrements.",
         "start": "Lancer l’exportation",

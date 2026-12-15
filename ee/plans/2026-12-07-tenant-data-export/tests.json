@@ -794,5 +794,56 @@
       "F086"
     ],
     "commitGroup": "transfer-proof"
+  },
+  {
+    "id": "T088",
+    "description": "Generic storage download, stream, seekable input, metadata read/replacement and delete reject tenant-export artifacts before storage access; authorized route checks permission, state, expiry and audit; bound stream rejects wrong job/format",
+    "implemented": true,
+    "featureIds": [
+      "F040",
+      "F041",
+      "F042",
+      "F043",
+      "F044"
+    ],
+    "commitGroup": "export-api"
+  },
+  {
+    "id": "T089",
+    "description": "CSV ZIP roundtrip preserves document folder, folder rule and software installation business paths with files enabled and disabled",
+    "implemented": true,
+    "featureIds": [
+      "F017"
+    ],
+    "commitGroup": "csv-bundle"
+  },
+  {
+    "id": "T090",
+    "description": "Runner initialization, resolution and scheduling failures release the queued export slot and allow retry; successful dispatch retains its slot",
+    "implemented": true,
+    "featureIds": [
+      "F036",
+      "F037"
+    ],
+    "commitGroup": "export-api"
+  },
+  {
+    "id": "T091",
+    "description": "Export size values and units are localized, including stored failure diagnostics and pseudo-locale fallbacks",
+    "implemented": true,
+    "featureIds": [
+      "F057"
+    ],
+    "commitGroup": "i18n-docs"
+  },
+  {
+    "id": "T092",
+    "description": "Export empty state and format-selection copy state that full tenant and billing restoration are unavailable, with current installation-operator admission requirements",
+    "implemented": true,
+    "featureIds": [
+      "F047",
+      "F056"
+    ],
+    "commitGroup": "export-ui"
   }
 ]

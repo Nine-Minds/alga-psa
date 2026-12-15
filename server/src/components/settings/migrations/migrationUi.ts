@@ -9,7 +9,6 @@ import {
   MIGRATION_FAILURE_CODES,
   type MigrationFailureCode,
 } from '@alga-psa/jobs/lib/migrations/migrationFailure';
-import { formatBytes } from '@alga-psa/core/formatters';
 import type {
   MigrationEntityProgress,
   MigrationFieldOwnership,
@@ -487,6 +486,16 @@ export function formatMigrationSince(value: string | null | undefined, locale: s
   }
   const parsed = new Date(`${value}T00:00:00Z`);
   return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString(migrationIntlLocale(locale), { timeZone: 'UTC' });
+}
+
+/** File sizes use the same binary scale as storage limits, with localized units. */
+export function formatMigrationBytes(bytes: number, locale: string): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '—';
+  const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte', 'petabyte'];
+  const exponent = bytes === 0 ? 0 : Math.max(0, Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024))));
+  return new Intl.NumberFormat(migrationIntlLocale(locale), {
+    style: 'unit', unit: units[exponent], unitDisplay: 'short', maximumFractionDigits: 2,
+  }).format(bytes / 1024 ** exponent);
 }
 
 /** A count as the reader's locale groups it: 1,200,000 rather than 1200000. */
@@ -1556,7 +1565,7 @@ export function exportFailureMessage(
       const key = EXPORT_LIMIT_FAILURE_KEYS[limit];
       return {
         message: copy(key, {
-          value: key === 'limitBytes' ? formatBytes(Number(values.value)) : formatMigrationCount(Number(values.value), locale),
+          value: key === 'limitBytes' ? formatMigrationBytes(Number(values.value), locale) : formatMigrationCount(Number(values.value), locale),
           entity: values.entity ? migrationEntityLabel(String(values.entity), translate) : '',
         }),
       };
@@ -1566,8 +1575,8 @@ export function exportFailureMessage(
     return {
       message: copy('artifactTooLarge', {
         format: exportArtifactLabel(String(values.kind), translate),
-        size: formatBytes(Number(values.size)),
-        limit: formatBytes(Number(values.limit)),
+        size: formatMigrationBytes(Number(values.size), locale),
+        limit: formatMigrationBytes(Number(values.limit), locale),
       }),
     };
   }

@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exports",
-        "description": "Exporteer een kopie van de gegevens van deze tenant: de hele klantenportefeuille als herimporteerbaar AMP-pakket, als ZIP met CSV-bestanden die klaar zijn voor een spreadsheet, of beide. Exports lopen op de achtergrond en de download verloopt na zeven dagen. Geheimen worden nooit meegestuurd.",
+        "description": "Exporteer de records en bestanden van deze tenant als AMP-pakket, CSV-ZIP of beide. Downloads verlopen na zeven dagen. Geheimen worden uitgesloten. Deze versie ondersteunt geen volledig herstel van een tenant, inclusief facturering.",
         "activeExplanation": "Er loopt één export tegelijk. Wacht tot de huidige klaar is of annuleer die.",
         "progress": "{{entity}} · {{rows}} records · {{files}} bestanden",
         "empty": {
           "title": "Nog geen exports",
-          "amp": "Een AMP-pakket (.amp) is een overdraagbaar, gevalideerd archief van de records en bestanden van deze tenant dat weer in Alga kan worden geïmporteerd.",
+          "amp": "AMP is een gevalideerd archief van records en bestanden. Het importeren van een werkruimte vereist een installatiebeheerder en een nieuwe bestemming; pakketten met factureringsgegevens kunnen niet worden hersteld.",
           "csv": "Een CSV-pakket is een ZIP met één spreadsheet per recordtype, om dezelfde gegevens buiten Alga te lezen.",
           "docsLink": "Lees de AMP-pakketreferentie"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exporteer alleen records en de export past. De bestanden worden als uitsluiting vermeld, zodat niets stil verdwijnt.",
         "formatLabel": "Formaat",
         "formatBoth": "AMP-pakket en CSV-pakket",
-        "formatHelp": "Het AMP-pakket kan weer in Alga worden geïmporteerd. Het CSV-pakket bevat één spreadsheet per recordtype, om te lezen.",
+        "formatHelp": "Het importeren van een AMP-werkruimte vereist een installatiebeheerder en een nieuwe bestemming. Deze versie kan geen facturering of volledige tenant herstellen. CSV bevat één spreadsheet per recordtype.",
         "includeFilesLabel": "Bestanden meenemen",
         "includeFilesHelp": "De inhoud van documenten en bijlagen reist mee met de records. Zet dit uit voor een export met alleen records.",
         "start": "Export starten",

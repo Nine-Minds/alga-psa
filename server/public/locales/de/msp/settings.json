@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exporte",
-        "description": "Exportieren Sie eine Kopie der Daten dieses Mandanten: das gesamte Geschäftsbuch als wieder importierbares AMP-Paket, als ZIP mit tabellenfertigen CSV-Dateien oder beides. Exporte laufen im Hintergrund, und der Download läuft nach sieben Tagen ab. Geheimnisse werden niemals mitgegeben.",
+        "description": "Exportieren Sie die Datensätze und Dateien dieses Mandanten als AMP-Paket, CSV-ZIP oder beides. Downloads laufen nach sieben Tagen ab. Geheimnisse sind ausgeschlossen. Diese Version unterstützt keine vollständige Mandantenwiederherstellung einschließlich Abrechnung.",
         "activeExplanation": "Es läuft immer nur ein Export. Warten Sie, bis der aktuelle fertig ist, oder brechen Sie ihn ab.",
         "progress": "{{entity}} · {{rows}} Datensätze · {{files}} Dateien",
         "empty": {
           "title": "Noch keine Exporte",
-          "amp": "Ein AMP-Paket (.amp) ist ein portables, geprüftes Archiv der Datensätze und Dateien dieses Mandanten, das wieder in Alga importiert werden kann.",
+          "amp": "AMP ist ein validiertes Archiv von Datensätzen und Dateien. Der Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel; Pakete mit Abrechnungsdaten können nicht wiederhergestellt werden.",
           "csv": "Ein CSV-Paket ist ein ZIP mit einer Tabelle pro Datensatzart, um dieselben Daten außerhalb von Alga zu lesen.",
           "docsLink": "AMP-Paketreferenz lesen"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exportieren Sie nur Datensätze, dann passt der Export. Die Dateien werden als Ausschluss aufgeführt, damit nichts stillschweigend verloren geht.",
         "formatLabel": "Format",
         "formatBoth": "AMP-Paket und CSV-Paket",
-        "formatHelp": "Das AMP-Paket kann wieder in Alga importiert werden. Das CSV-Paket enthält eine Tabelle pro Datensatzart zum Lesen.",
+        "formatHelp": "Der AMP-Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel. Diese Version kann weder Abrechnungsdaten noch einen vollständigen Mandanten wiederherstellen. CSV enthält eine Tabelle pro Datensatzart.",
         "includeFilesLabel": "Dateien einschließen",
         "includeFilesHelp": "Dokument- und Anhangsinhalte reisen mit den Datensätzen. Schalten Sie dies aus, um nur Datensätze zu exportieren.",
         "start": "Export starten",

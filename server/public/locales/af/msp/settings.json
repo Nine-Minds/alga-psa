@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Uitvoere",
-        "description": "Voer ’n kopie van hierdie huurder se data uit: die hele besigheidsboek as ’n AMP-pakket wat weer ingevoer kan word, as ’n ZIP met CSV-lêers gereed vir ’n sigblad, of albei. Uitvoere loop in die agtergrond en die aflaai verval na sewe dae. Geheime word nooit ingesluit nie.",
+        "description": "Voer hierdie huurder se rekords en lêers uit as ’n AMP-pakket, ’n CSV-ZIP of albei. Aflaaie verval ná sewe dae. Geheime word uitgesluit. Hierdie weergawe ondersteun nie volledige huurderherstel, insluitend fakturering, nie.",
         "activeExplanation": "Net een uitvoer loop op ’n slag. Wag dat die huidige een klaarmaak, of kanselleer dit.",
         "progress": "{{entity}} · {{rows}} rekords · {{files}} lêers",
         "empty": {
           "title": "Nog geen uitvoere nie",
-          "amp": "’n AMP-pakket (.amp) is ’n draagbare, gevalideerde argief van hierdie huurder se rekords en lêers wat weer in Alga ingevoer kan word.",
+          "amp": "AMP is ’n gevalideerde argief van rekords en lêers. Werkruimte-invoer vereis ’n installasie-operateur en ’n nuwe bestemming; pakkette met faktureringsdata kan nie herstel word nie.",
           "csv": "’n CSV-bundel is ’n ZIP met een sigblad per rekordsoort, om dieselfde data buite Alga te lees.",
           "docsLink": "Lees die AMP-pakketverwysing"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Voer net die rekords uit en die uitvoer sal pas. Die lêers word as ’n uitsluiting gelys sodat niks stilweg verlore gaan nie.",
         "formatLabel": "Formaat",
         "formatBoth": "AMP-pakket en CSV-bundel",
-        "formatHelp": "Die AMP-pakket kan weer in Alga ingevoer word. Die CSV-bundel is een sigblad per rekordsoort, om te lees.",
+        "formatHelp": "AMP-werkruimte-invoer vereis ’n installasie-operateur en ’n nuwe bestemming. Hierdie weergawe kan nie fakturering of ’n volledige huurder herstel nie. CSV verskaf een sigblad per rekordsoort.",
         "includeFilesLabel": "Sluit lêers in",
         "includeFilesHelp": "Die inhoud van dokumente en aanhegsels reis saam met die rekords. Skakel dit af vir ’n uitvoer van net die rekords.",
         "start": "Begin uitvoer",

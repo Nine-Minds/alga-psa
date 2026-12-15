@@ -2630,12 +2630,12 @@
     "export": {
       "home": {
         "title": "Eksporty",
-        "description": "Wyeksportuj kopię danych tej organizacji: cały portfel klientów jako pakiet AMP gotowy do ponownego importu, jako archiwum ZIP z plikami CSV gotowymi do arkusza kalkulacyjnego albo oba. Eksporty działają w tle, a pobieranie wygasa po siedmiu dniach. Sekrety nigdy nie są dołączane.",
+        "description": "Wyeksportuj rekordy i pliki tej organizacji jako pakiet AMP, ZIP z plikami CSV lub oba formaty. Pobieranie wygasa po siedmiu dniach. Sekrety są wykluczone. Ta wersja nie obsługuje pełnego odtworzenia organizacji, w tym rozliczeń.",
         "activeExplanation": "Jednocześnie działa jeden eksport. Poczekaj, aż obecny się zakończy, albo go anuluj.",
         "progress": "{{entity}} · {{rows}} rekordów · {{files}} plików",
         "empty": {
           "title": "Brak eksportów",
-          "amp": "Pakiet AMP (.amp) to przenośne, zweryfikowane archiwum rekordów i plików tej organizacji, które można ponownie zaimportować do Algi.",
+          "amp": "AMP to zweryfikowane archiwum rekordów i plików. Import obszaru roboczego wymaga operatora instalacji i nowego miejsca docelowego; pakietów zawierających dane rozliczeniowe nie można odtworzyć.",
           "csv": "Pakiet CSV to archiwum ZIP z jednym arkuszem kalkulacyjnym na typ rekordu, do czytania tych samych danych poza Algą.",
           "docsLink": "Przeczytaj dokumentację pakietu AMP"
         }
@@ -2680,7 +2680,7 @@
         "recordsOnlyOffer": "Wyeksportuj tylko rekordy i eksport zmieści się w limitach. Pliki zostaną wymienione jako wykluczenie, aby nic nie przepadło bez śladu.",
         "formatLabel": "Format",
         "formatBoth": "Pakiet AMP i pakiet CSV",
-        "formatHelp": "Pakiet AMP można ponownie zaimportować do Algi. Pakiet CSV zawiera jeden arkusz kalkulacyjny na typ rekordu, do czytania.",
+        "formatHelp": "Import obszaru roboczego AMP wymaga operatora instalacji i nowego miejsca docelowego. Ta wersja nie umożliwia odtworzenia rozliczeń ani całej organizacji. CSV zawiera jeden arkusz kalkulacyjny na typ rekordu.",
         "includeFilesLabel": "Dołącz pliki",
         "includeFilesHelp": "Treść dokumentów i załączników wędruje razem z rekordami. Wyłącz tę opcję, aby wyeksportować tylko rekordy.",
         "start": "Rozpocznij eksport",

@@ -8,7 +8,6 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import Spinner from '@alga-psa/ui/components/Spinner';
-import { formatBytes } from '@alga-psa/core/formatters';
 import { cancelTenantExport, getTenantExportDetails } from '@/lib/migrations/tenantExportActions';
 import type { TenantExportDetails } from '@/lib/migrations/types';
 import {
@@ -18,6 +17,7 @@ import {
   exportExclusionReasonLabel,
   exportFailureMessage,
   exportStateBadge,
+  formatMigrationBytes,
   formatMigrationCount,
   formatMigrationTimestamp,
   migrationDisplayErrorMessage,
@@ -207,7 +207,7 @@ const ExportDetail = ({ exportJobId, onBack, onRunAgain }: ExportDetailProps): R
                     {record.artifacts.map(artifact => (
                       <TableRow key={artifact.kind}>
                         <TableCell>{exportArtifactLabel(artifact.kind, t)}</TableCell>
-                        <TableCell>{formatBytes(artifact.size)}</TableCell>
+                        <TableCell>{formatMigrationBytes(artifact.size, i18n.language)}</TableCell>
                         <TableCell className="font-mono text-xs break-all">{artifact.sha256}</TableCell>
                         <TableCell className="text-right">
                           {details?.canManage && record.state === 'completed' && (

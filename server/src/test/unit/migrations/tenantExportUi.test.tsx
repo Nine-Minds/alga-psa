@@ -109,7 +109,8 @@ describe('the exports history (T050, T053, T055, T057, T059)', () => {
     render(<ExportsHome onSelectExport={vi.fn()} />);
 
     expect(await screen.findByText('No exports yet')).toBeTruthy();
-    expect(screen.getByText(/An AMP package \(\.amp\)/)).toBeTruthy();
+    expect(screen.getByText(/AMP is a validated archive/)).toBeTruthy();
+    expect(screen.getByText(/packages containing billing cannot be restored/)).toBeTruthy();
     expect(screen.getByText(/A CSV bundle is a ZIP/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Read the AMP package reference' })).toBeTruthy();
   });
@@ -121,7 +122,7 @@ describe('the exports history (T050, T053, T055, T057, T059)', () => {
     expect(await screen.findByRole('button', { name: 'Download AMP package' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Download CSV bundle' })).toBeTruthy();
     expect(screen.getByText('Completed')).toBeTruthy();
-    expect(screen.getByText('3 KB')).toBeTruthy();
+    expect(screen.getByText('3 kB')).toBeTruthy();
   });
 
   it('offers no download for an expired export, only another run', async () => {
@@ -208,6 +209,7 @@ describe('the new export dialog (T051, T052)', () => {
     render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={onStarted} />);
 
     expect(await screen.findByText(/4,630 records · 18 files/)).toBeTruthy();
+    expect(screen.getByText(/This release cannot restore billing or a complete tenant/)).toBeTruthy();
     expect(screen.getByText('Tickets')).toBeTruthy();
     // Billing travels with a tenant's own export, so the estimate names it (T078).
     expect(screen.getByText('Invoices')).toBeTruthy();

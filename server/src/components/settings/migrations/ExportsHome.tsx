@@ -8,7 +8,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import Spinner from '@alga-psa/ui/components/Spinner';
-import { formatBytes } from '@alga-psa/core/formatters';
 import { cancelTenantExport, listTenantExports } from '@/lib/migrations/tenantExportActions';
 import type { TenantExportJobRecord, TenantExportList } from '@/lib/migrations/types';
 import NewExportDialog from './NewExportDialog';
@@ -18,6 +17,7 @@ import {
   exportArtifactsAreContent,
   exportFailureMessage,
   exportStateBadge,
+  formatMigrationBytes,
   formatMigrationCount,
   formatMigrationTimestamp,
   migrationDisplayErrorMessage,
@@ -114,7 +114,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
           <div>
             <CardTitle>{t('importExport.export.home.title', { defaultValue: 'Exports' })}</CardTitle>
             <CardDescription>
-              {t('importExport.export.home.description', { defaultValue: 'Export a copy of this tenant’s data: the whole book of business as a re-importable AMP package, as a ZIP of spreadsheet-ready CSV files, or both. Exports run in the background, and the download expires after seven days. Secrets are never included.' })}
+              {t('importExport.export.home.description', { defaultValue: 'Export this tenant’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. Full tenant restoration, including billing, is not supported by this release.' })}
             </CardDescription>
           </div>
           {canManage && (
@@ -197,7 +197,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>{exportArtifactsAreContent(record) ? formatBytes(exportTotalBytes(record)) : '—'}</TableCell>
+                      <TableCell>{exportArtifactsAreContent(record) ? formatMigrationBytes(exportTotalBytes(record), i18n.language) : '—'}</TableCell>
                       <TableCell>
                         {record.state === 'completed' && record.expiresAt
                           ? formatMigrationTimestamp(record.expiresAt, i18n.language)
@@ -282,7 +282,7 @@ const ExportsEmptyState = (): React.JSX.Element => {
         {t('importExport.export.home.empty.title', { defaultValue: 'No exports yet' })}
       </h3>
       <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-        {t('importExport.export.home.empty.amp', { defaultValue: 'An AMP package (.amp) is a portable, validated archive of this tenant’s records and files that can be imported back into Alga.' })}
+        {t('importExport.export.home.empty.amp', { defaultValue: 'AMP is a validated archive of records and files. Workspace import requires an installation operator and a fresh destination; packages containing billing cannot be restored.' })}
       </p>
       <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
         {t('importExport.export.home.empty.csv', { defaultValue: 'A CSV bundle is a ZIP with one spreadsheet per record type, for reading the same data outside Alga.' })}

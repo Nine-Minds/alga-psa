@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Esportazioni",
-        "description": "Esporta una copia dei dati di questo tenant: l’intero portafoglio come pacchetto AMP reimportabile, come ZIP di file CSV pronti per il foglio di calcolo, o entrambi. Le esportazioni vengono eseguite in background e il download scade dopo sette giorni. I segreti non vengono mai inclusi.",
+        "description": "Esporti i record e i file di questo tenant come pacchetto AMP, ZIP CSV o entrambi. I download scadono dopo sette giorni. I segreti sono esclusi. Questa versione non supporta il ripristino completo del tenant, inclusa la fatturazione.",
         "activeExplanation": "Viene eseguita una sola esportazione alla volta. Attenda il termine di quella in corso oppure la annulli.",
         "progress": "{{entity}} · {{rows}} record · {{files}} file",
         "empty": {
           "title": "Nessuna esportazione finora",
-          "amp": "Un pacchetto AMP (.amp) è un archivio portatile e validato dei record e dei file di questo tenant, che può essere reimportato in Alga.",
+          "amp": "AMP è un archivio convalidato di record e file. L’importazione dello spazio di lavoro richiede un operatore dell’installazione e una nuova destinazione; i pacchetti contenenti dati di fatturazione non possono essere ripristinati.",
           "csv": "Un pacchetto CSV è uno ZIP con un foglio di calcolo per tipo di record, per leggere gli stessi dati fuori da Alga.",
           "docsLink": "Leggi il riferimento del pacchetto AMP"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Esporti solo i record e l’esportazione rientrerà nei limiti. I file vengono elencati come esclusione, così nulla va perso in silenzio.",
         "formatLabel": "Formato",
         "formatBoth": "Pacchetto AMP e pacchetto CSV",
-        "formatHelp": "Il pacchetto AMP può essere reimportato in Alga. Il pacchetto CSV contiene un foglio di calcolo per tipo di record, da leggere.",
+        "formatHelp": "L’importazione di uno spazio di lavoro AMP richiede un operatore dell’installazione e una nuova destinazione. Questa versione non può ripristinare la fatturazione o un tenant completo. CSV fornisce un foglio di calcolo per tipo di record.",
         "includeFilesLabel": "Includi i file",
         "includeFilesHelp": "Il contenuto di documenti e allegati viaggia con i record. Disattivi questa opzione per esportare solo i record.",
         "start": "Avvia esportazione",
