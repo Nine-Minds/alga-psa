@@ -151,6 +151,8 @@ function iso(value: unknown): string | null {
 /** The API shape of a ledger row: ISO timestamps plus the derived `is_overdue`. */
 function toApiCheckout(row: CheckoutRow, timezone: string, now: Date): Record<string, unknown> {
   const out: Record<string, unknown> = { ...row };
+  // Internal mapping to asset_assignments.assignment_id; only the assets assignments endpoint exposes it.
+  delete out.legacy_assignment_id;
   for (const key of [
     'checked_out_at',
     'expected_checkin_at',

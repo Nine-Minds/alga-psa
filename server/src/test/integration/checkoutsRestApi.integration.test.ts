@@ -471,7 +471,7 @@ describe('checkout ledger REST API (F070, F071, T033)', () => {
     expect(res.body.data[0].contact_name).toBe('Gus Globex');
   }, HOOK_TIMEOUT);
 
-  it('keeps the legacy assignment_id for dual-written assignments across assign, check-in and reassign (F071)', async () => {
+  it('keeps the legacy assignment_id at every step of assign, check-in, reassign and second check-in (F071, T033)', async () => {
     const assetId = randomUUID();
     const [contactA, contactB] = [randomUUID(), randomUUID()];
     await table(fx.tenantId, 'assets').insert({
@@ -484,45 +484,84 @@ describe('checkout ledger REST API (F070, F071, T033)', () => {
         email: `${id.slice(0, 8)}@example.com`, ...(has('contacts', 'contact_kind') ? { contact_kind: 'person' } : {}),
       });
     }
-    const assign = (contact: string | null, note: string) =>
-      db.transaction((trx) => setAssetAssignee(trx, fx.tenantId, assetId, contact, { actorUserId: fx.adminUserId, source: 'manual', note }));
-    await assign(contactA, 'first');
-    await assign(null, 'returned');
-    await assign(contactB, 'second');
-
-    const res = await call(assignmentsRoute.GET as any, req(fx, fx.adminKey, `/api/v1/assets/${assetId}/assignments`), assetId);
-    expect(res.status).toBe(200);
-    const legacyRows = await table(fx.tenantId, 'asset_assignments as aa').where({ 'aa.asset_id': assetId })
+    // A requested and a rejected checkout on the same asset are never assignments.
+    for (const state of ['requested', 'rejected'] as const) {
+      await table(fx.tenantId, 'checkouts').insert({
+        tenant: fx.tenantId, checkout_id: randomUUID(), item_kind: 'asset', item_id: assetId, quantity: 1, holder_kind: 'contact', holder_id: contactA,
+        client_id: fx.otherClientId, checked_out_at: '2026-01-01T09:00:00.000Z', source: 'request', state,
+        ...(state === 'rejected' ? { checked_in_at: '2026-01-01T09:00:00.000Z' } : {}),
+      });
+    }
+    const normalize = (row: any) => JSON.parse(JSON.stringify(row));
+    // The pre-S35 (b31d66ddf6) AssetService.getAssetAssignments query, verbatim, against asset_assignments.
+    const preS35Response = async () => normalize(await tenantDb(db, fx.tenantId).table('asset_assignments as aa')
+      .where({ 'aa.asset_id': assetId })
       .leftJoin('contacts', function () { this.on('contacts.contact_name_id', 'aa.contact_name_id').andOn('contacts.tenant', 'aa.tenant'); })
       .select('aa.assignment_id', 'aa.asset_id', 'aa.contact_name_id', 'aa.assigned_at', 'aa.assigned_by_user_id', 'aa.unassigned_at',
         'aa.unassigned_by_user_id', 'aa.source', 'aa.note', 'contacts.full_name as contact_name')
-      .orderBy('aa.assigned_at', 'desc').orderBy('aa.assignment_id', 'desc');
-    const ledgerRows = await table(fx.tenantId, 'checkouts').where({ item_kind: 'asset', item_id: assetId, holder_kind: 'contact' })
-      .select('checkout_id', 'legacy_assignment_id', 'holder_id');
-    const normalize = (row: any) => JSON.parse(JSON.stringify(row));
+      .orderBy('aa.assigned_at', 'desc'));
+    const ledger = () => table(fx.tenantId, 'checkouts').where({ item_kind: 'asset', item_id: assetId, holder_kind: 'contact' })
+      .whereIn('state', ['open', 'closed']).select('checkout_id', 'legacy_assignment_id', 'holder_id');
+    const assign = (contact: string | null, note: string) =>
+      db.transaction((trx) => setAssetAssignee(trx, fx.tenantId, assetId, contact, { actorUserId: fx.adminUserId, source: 'manual', note }));
 
-    expect(legacyRows).toHaveLength(2);
-    expect(res.body.data).toHaveLength(2);
-    // Same IDs, contacts, timestamps, actors, source and note as the legacy rows, in the same order.
-    expect(res.body.data.map(normalize)).toEqual(legacyRows.map(normalize));
-    expect(new Set(res.body.data.map((r: any) => r.assignment_id)).size).toBe(2);
-    expect(res.body.data.map((r: any) => r.contact_name_id)).toEqual([contactB, contactA]);
-    expect(res.body.data[0].unassigned_at).toBeNull();
-    expect(res.body.data[1].unassigned_at).not.toBeNull();
-    // Each row keeps its own legacy id, and that id differs from the ledger's checkout_id.
-    for (const row of res.body.data) {
-      const ledger = ledgerRows.find((l: any) => l.legacy_assignment_id === row.assignment_id);
-      expect(ledger).toBeDefined();
-      expect(ledger!.holder_id).toBe(row.contact_name_id);
-      expect(ledger!.checkout_id).not.toBe(row.assignment_id);
-    }
-    expect(ledgerRows.every((l: any) => l.legacy_assignment_id)).toBe(true);
-    if (process.env.S35_EVIDENCE) {
-      writeFileSync(process.env.S35_EVIDENCE, JSON.stringify({
-        legacy_asset_assignments: legacyRows.map((r: any) => ({ assignment_id: r.assignment_id, contact: r.contact_name, assigned_at: r.assigned_at, unassigned_at: r.unassigned_at })),
-        checkouts: ledgerRows.map((r: any) => ({ checkout_id: r.checkout_id, legacy_assignment_id: r.legacy_assignment_id })),
+    const seen = new Map<string, string>(); // assignment_id -> checkout_id observed at first sight
+    const evidence: Array<Record<string, unknown>> = [];
+    const verifyStep = async (step: string, expectedRows: number) => {
+      const res = await call(assignmentsRoute.GET as any, req(fx, fx.adminKey, `/api/v1/assets/${assetId}/assignments`), assetId);
+      expect(res.status).toBe(200);
+      const legacy = await preS35Response();
+      expect(legacy).toHaveLength(expectedRows);
+      // Identical to the legacy response: same keys, values, order.
+      expect(res.body.data.map(normalize)).toEqual(legacy);
+      const ledgerRows = await ledger();
+      expect(ledgerRows).toHaveLength(expectedRows);
+      for (const row of res.body.data) {
+        const l = ledgerRows.find((c: any) => c.legacy_assignment_id === row.assignment_id);
+        expect(l).toBeDefined();
+        expect(l!.checkout_id).not.toBe(row.assignment_id);
+        // assignment_id of an earlier step never changes.
+        if (seen.has(row.assignment_id)) expect(seen.get(row.assignment_id)).toBe(l!.checkout_id);
+        seen.set(row.assignment_id, l!.checkout_id);
+      }
+      evidence.push({
+        step,
+        legacy_assignment_ids: legacy.map((r: any) => r.assignment_id),
         endpoint_assignment_ids: res.body.data.map((r: any) => r.assignment_id),
-      }, null, 2));
+        checkout_ids: ledgerRows.map((r: any) => r.checkout_id),
+        checkouts_legacy_assignment_ids: ledgerRows.map((r: any) => r.legacy_assignment_id),
+        checkout_id_differs_from_assignment_id: res.body.data.every((r: any) => !ledgerRows.some((c: any) => c.checkout_id === r.assignment_id)),
+      });
+    };
+
+    await assign(contactA, 'first');
+    await verifyStep('assign contact A', 1);
+    await assign(null, 'returned');
+    await verifyStep('check-in', 1);
+    await assign(contactB, 'second');
+    await verifyStep('reassign to contact B', 2);
+    // PATCH (the only per-id read shape of the checkout API) returns checkout_id and no legacy key.
+    const openCheckout = (await ledger()).find((l: any) => l.holder_id === contactB)!;
+    const patched = await call(checkoutDetailRoute.PATCH as any, req(fx, fx.adminKey, `/api/v1/checkouts/${openCheckout.checkout_id}`, { method: 'PATCH', body: { expected_checkin_at: '2099-01-01' } }), openCheckout.checkout_id);
+    expect(patched.status).toBe(200);
+    expect(patched.body.data.checkout_id).toBe(openCheckout.checkout_id);
+    expect(patched.body.data).not.toHaveProperty('legacy_assignment_id');
+    await assign(null, 'returned again');
+    await verifyStep('second check-in', 2);
+    expect(new Set(seen.keys()).size).toBe(2);
+    // The closed legacy rows kept their ids (open ids from the first step are still present at the end).
+    expect((await ledger()).every((l: any) => l.legacy_assignment_id)).toBe(true);
+
+    // Checkout list keeps returning checkout_id and never exposes legacy_assignment_id.
+    const checkoutIds = (await ledger()).map((l: any) => l.checkout_id as string);
+    const listed = await list(`?item_kind=asset&limit=100`);
+    expect(listed.status).toBe(200);
+    const mine = listed.body.data.filter((r: any) => r.item_id === assetId);
+    expect(mine.map((r: any) => r.checkout_id)).toEqual(expect.arrayContaining(checkoutIds));
+    for (const r of listed.body.data) expect(r).not.toHaveProperty('legacy_assignment_id');
+    for (const id of checkoutIds) expect(seen.has(id)).toBe(false); // checkout ids are not legacy ids
+    if (process.env.S35_EVIDENCE) {
+      writeFileSync(process.env.S35_EVIDENCE, JSON.stringify({ asset_id: assetId, steps: evidence }, null, 2));
     }
   }, HOOK_TIMEOUT);
 
