@@ -101,16 +101,20 @@ vi.mock('@alga-psa/auth', async (importOriginal) => ({
   withAuth: (action: any) => (...args: any[]) => action(authState.user, { tenant: authState.tenant }, ...args),
   hasPermission: vi.fn(async () => true),
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
+vi.mock('@alga-psa/auth/rbac', async () =>
+  (await import('../../../test-utils/rbacStandIn')).rbacStandIn(vi.fn(async () => true)));
 
 vi.mock('@alga-psa/tickets/lib/liveUpdates', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   publishTicketUpdate: vi.fn(async (update: any) => { authState.liveUpdates.push(update); }),
 }));
-vi.mock('@alga-psa/formatting/avatarUtils', () => ({
+vi.mock('@alga-psa/formatting/avatarUtils', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
   getClientLogoUrl: vi.fn().mockResolvedValue(null),
   getContactAvatarUrl: vi.fn().mockResolvedValue(null),
   getUserAvatarUrl: vi.fn().mockResolvedValue(null),
+  getEntityImageUrlsBatch: vi.fn().mockResolvedValue(new Map()),
+  getContactAvatarUrlsBatchAction: vi.fn().mockResolvedValue(new Map()),
 }));
 
 vi.mock('@alga-psa/storage/StorageProviderFactory', () => ({
@@ -142,6 +146,7 @@ import { registerSlaSubscriber } from '../../lib/eventBus/subscribers/slaSubscri
 import { addClientTicketComment } from '@alga-psa/client-portal/actions/client-portal-actions/client-tickets';
 import { createComment as createMspComment } from '@alga-psa/tickets/actions/comment-actions/commentActions';
 import { mirrorCommentToChild } from '@alga-psa/tickets/actions/ticketBundleUtils';
+import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { BUNDLE_MASTER_RESPONSE_STATE_OUTBOX_EVENT_KEY } from '@alga-psa/shared/lib/tickets/responseState';
 
 const paragraph = (text: string) => JSON.stringify([{ type: 'paragraph', content: [{ type: 'text', text, styles: {} }] }]);
@@ -863,5 +868,146 @@ describe('Bundled child reply master response_state & return-trip symmetry (T001
     await flushDeferredDeliveries(state);
     expect((await getTicketRow(closingChild)).response_state).toBe('awaiting_internal');
     expect(stateEvents(closingChild)).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
+  it('T004b: getConsolidatedTicketData excludes mirrored master echoes and soft-deleted child replies while hydrating child author userMap and contactMap', async () => {
+    const masterId = await createTicket('awaiting_client');
+    const childId = await createTicket('awaiting_internal', {
+      master_ticket_id: masterId,
+      contact_name_id: contactId,
+    });
+    await setBundleSettings(masterId, 'sync_updates', false);
+
+    // Client reply on child (user who never commented on the master)
+    await portalReply(childId, 'Child client reply needing real author display');
+    await flushDeferredDeliveries(state);
+
+    // Bare-contact reply on child (contact with no user who never commented on the master)
+    const bareReplyId = uuidv4();
+    const bareReplyThreadId = uuidv4();
+    const nowIso = new Date().toISOString();
+    await table('comment_threads').insert({
+      tenant: tenantId,
+      thread_id: bareReplyThreadId,
+      ticket_id: childId,
+      root_comment_id: bareReplyId,
+      is_internal: false,
+      reply_count: 0,
+      last_activity_at: nowIso,
+      created_at: nowIso,
+      created_by: null,
+    });
+    await table('comments').insert({
+      tenant: tenantId,
+      comment_id: bareReplyId,
+      thread_id: bareReplyThreadId,
+      ticket_id: childId,
+      user_id: null,
+      contact_id: bareContactId,
+      author_type: 'client',
+      note: paragraph('Bare contact inbound email reply on child'),
+      markdown_content: 'Bare contact inbound email reply on child',
+      is_internal: false,
+      is_resolution: false,
+      created_at: nowIso,
+    });
+
+    // Soft-deleted public reply on child must never appear
+    const deletedCommentId = uuidv4();
+    const deletedThreadId = uuidv4();
+    await table('comment_threads').insert({
+      tenant: tenantId,
+      thread_id: deletedThreadId,
+      ticket_id: childId,
+      root_comment_id: deletedCommentId,
+      is_internal: false,
+      reply_count: 0,
+      last_activity_at: nowIso,
+      created_at: nowIso,
+      created_by: clientUserId,
+    });
+    await table('comments').insert({
+      tenant: tenantId,
+      comment_id: deletedCommentId,
+      thread_id: deletedThreadId,
+      ticket_id: childId,
+      user_id: clientUserId,
+      contact_id: contactId,
+      author_type: 'client',
+      note: paragraph('Deleted child comment'),
+      markdown_content: 'Deleted child comment',
+      is_internal: false,
+      is_resolution: false,
+      created_at: nowIso,
+      deleted_at: nowIso,
+    });
+
+    // Staff public reply on master mirrored to child via mirrorCommentToChild
+    const masterCommentId = uuidv4();
+    const masterThreadId = uuidv4();
+    await table('comment_threads').insert({
+      tenant: tenantId,
+      thread_id: masterThreadId,
+      ticket_id: masterId,
+      root_comment_id: masterCommentId,
+      is_internal: false,
+      reply_count: 0,
+      last_activity_at: nowIso,
+      created_at: nowIso,
+      created_by: staffUserId,
+    });
+    await table('comments').insert({
+      tenant: tenantId,
+      comment_id: masterCommentId,
+      thread_id: masterThreadId,
+      ticket_id: masterId,
+      user_id: staffUserId,
+      author_type: 'internal',
+      note: paragraph('Master reply mirrored to child'),
+      markdown_content: 'Master reply mirrored to child',
+      is_internal: false,
+      is_resolution: false,
+      created_at: nowIso,
+    });
+    await withTransaction(db, async (trx) => {
+      await mirrorCommentToChild(trx, tenantId, {
+        sourceComment: {
+          comment_id: masterCommentId,
+          note: paragraph('Master reply mirrored to child'),
+          markdown_content: 'Master reply mirrored to child',
+          user_id: staffUserId,
+          contact_id: null,
+          author_type: 'internal',
+        },
+        childTicketId: childId,
+        isResolution: false,
+      });
+    });
+
+    authState.user = { user_id: staffUserId, user_type: 'internal', tenant: tenantId };
+    authState.tenant = tenantId;
+    const consolidated = await getConsolidatedTicketData(masterId);
+    const aggregated = (consolidated.aggregatedChildClientComments || []) as Array<{
+      comment_id: string;
+      note: string;
+      user_id?: string | null;
+      contact_id?: string | null;
+    }>;
+
+    // Only the live non-mirrored child client replies appear — no mirror echo, no deleted comment
+    expect(aggregated).toHaveLength(2);
+    expect(aggregated.some((c) => c.note.includes('Child client reply needing real author display'))).toBe(true);
+    expect(aggregated.some((c) => c.note.includes('Bare contact inbound email reply on child'))).toBe(true);
+    expect(aggregated.some((c) => c.note.includes('Master reply mirrored to child'))).toBe(false);
+    expect(aggregated.some((c) => c.comment_id === deletedCommentId)).toBe(false);
+
+    // Child author user and bare contact are hydrated so UI renders real names instead of "Unknown User"
+    expect(consolidated.userMap?.[clientUserId]).toMatchObject({
+      user_id: clientUserId,
+      user_type: 'client',
+    });
+    expect(consolidated.contactMap?.[bareContactId]).toMatchObject({
+      contact_id: bareContactId,
+    });
   }, HOOK_TIMEOUT);
 });
