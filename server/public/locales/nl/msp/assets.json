@@ -167,7 +167,12 @@
       "model": "Model",
       "group": "Groep",
       "importSource": "Importbron",
-      "moreImportSources": "+{{count}} meer"
+      "moreImportSources": "+{{count}} meer",
+      "heldBy": "In bezit van",
+      "heldVia": "Effectief contact: {{name}}",
+      "due": "Vervalt",
+      "noDueDate": "—",
+      "overdue": "Achterstallig"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Niet gecontroleerd in de afgelopen 90 dagen"
       },
       "sourceIdPlaceholder": "Bron-ID",
-      "sourceIdLabel": "Filteren op bron-ID"
+      "sourceIdLabel": "Filteren op bron-ID",
+      "holderKind": {
+        "any": "Elke houder"
+      },
+      "overdue": {
+        "any": "Elke vervaldatum",
+        "overdue": "Achterstallig"
+      },
+      "acceptance": {
+        "any": "Elke acceptatie"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "naam van de klant",
       "location": "locatie",
       "actions": "acties",
-      "import_source": "importbron"
+      "import_source": "importbron",
+      "held_by": "In bezit van",
+      "due": "Vervalt"
     },
     "print": {
       "title": "Assets",
@@ -290,7 +307,9 @@
         "assignContact": "Aan contact toewijzen",
         "addToGroup": "Aan groep toevoegen",
         "printLabels": "Labels afdrukken",
-        "printLabelsLimit": "U kunt maximaal {{max}} labels tegelijk afdrukken"
+        "printLabelsLimit": "U kunt maximaal {{max}} labels tegelijk afdrukken",
+        "checkOut": "Uitgeven",
+        "checkIn": "Innemen"
       },
       "actions": {
         "apply": "Toepassen",
@@ -299,7 +318,9 @@
         "deleting": "Verwijderen...",
         "updateLocation": "Locatie-update",
         "updateStatus": "Statusupdate",
-        "assignContact": "Toewijzing"
+        "assignContact": "Toewijzing",
+        "checkOut": "Uitgeven",
+        "checkIn": "Innemen"
       },
       "deleteDialog": {
         "description": "Verwijder {{count}} geselecteerde asset(s). Assets met afhankelijkheden worden mogelijk overgeslagen.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Kan geselecteerde assets niet verwijderen.",
         "updateLocationFailed": "Kan locaties van geselecteerde assets niet bijwerken.",
         "updateStatusFailed": "Kan geselecteerde assets niet bijwerken.",
-        "assignFailed": "Kan de geselecteerde assets niet toewijzen."
+        "assignFailed": "Kan de geselecteerde assets niet toewijzen.",
+        "checkOutFailed": "Kan geselecteerde assets niet uitgeven.",
+        "checkInFailed": "Kan geselecteerde assets niet innemen."
       },
       "locationDialog": {
         "clearLocation": "Locatie wissen",
@@ -336,6 +359,15 @@
         "title": "Aan groep toevoegen",
         "description": "{{count}} geselecteerde asset(s) aan een groep van deze klant toevoegen, of een nieuwe maken.",
         "newGroup": "Een nieuwe groep maken"
+      },
+      "checkInNoneOpen": "Geen van de geselecteerde assets is uitgegeven.",
+      "checkOutDialog": {
+        "title": "Geselecteerde assets uitgeven",
+        "summary": "{{count}} geselecteerde asset(s) aan één houder uitgeven."
+      },
+      "checkInDialog": {
+        "title": "Geselecteerde assets innemen",
+        "message": "Elk geselecteerd asset met een openstaande uitgifte innemen ({{count}} geselecteerd). Assets die niet zijn uitgegeven worden overgeslagen."
       }
     }
   },
@@ -720,7 +752,8 @@
       "orderNumber": "Ordernr.",
       "billingProfile": "Factureringsprofiel",
       "ownership": "Eigendom",
-      "heldBy": "In bezit van"
+      "heldBy": "In bezit van",
+      "requestable": "Aanvraagbaar"
     },
     "placeholders": {
       "loadingClients": "Klanten laden…",
@@ -871,7 +904,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Externe sessie"
     },
     "remoteDesktop": "Extern bureaublad",
     "remoteShell": "Externe shell",
@@ -903,7 +938,7 @@
       "save": "Opslaan",
       "label": "Knoptekst",
       "template": "URL-sjabloon",
-      "ninjaExample": "Voorbeeld van het NinjaOne-apparaatdashboard: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Vervang de host door uw NinjaOne-regio: app, eu, ca, oc of us2 .ninjarmm.com.",
+      "ninjaExample": "Voorbeeld van het NinjaOne-apparaatdashboard: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Vervang app in de host door uw NinjaOne-regio: app, eu, ca, oc of us2.",
       "tokens": "Gebruik {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} en {field.<key>} met aangepaste veldsleutels uit Instellingen → Assets → Assettypen.",
       "errors": {
         "load": "Laden van koppelingen voor toegang op afstand is mislukt.",
@@ -2733,6 +2768,23 @@
       "checkinPending": "Inname aangevraagd, wacht op een goedkeurder",
       "checkinRequestedBy": "Inname aangevraagd door {{name}}",
       "rejectionReason": "Reden: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Acceptatie vereist",
+      "requiresAcceptanceHint": "De houder wordt gevraagd de uitgifteovereenkomst te accepteren.",
+      "resend": "Opnieuw verzenden",
+      "resendSuccess": "Nieuwe acceptatielink uitgegeven",
+      "resendFailed": "Het acceptatieverzoek kon niet opnieuw worden verzonden.",
+      "markAccepted": "Markeren als geaccepteerd",
+      "markAcceptedTitle": "Uitgifte markeren als geaccepteerd",
+      "markAcceptedDescription": "Leg vast dat {{name}} deze uitgifte buiten de app heeft geaccepteerd. Uw naam en de notitie worden bij de beslissing opgeslagen.",
+      "noteLabel": "Notitie",
+      "notePlaceholder": "Hoe heeft de houder geaccepteerd? Bijvoorbeeld mondeling ter plaatse.",
+      "noteRequired": "Voer een notitie in over hoe de houder heeft geaccepteerd.",
+      "markAcceptedSubmit": "Markeren als geaccepteerd",
+      "markAcceptedSubmitting": "Opslaan...",
+      "markAcceptedSuccess": "Uitgifte gemarkeerd als geaccepteerd",
+      "markAcceptedFailed": "De uitgifte kon niet als geaccepteerd worden gemarkeerd."
     }
   },
   "holderEquipment": {
@@ -2947,6 +2999,51 @@
       "title": "Licentieplaatsen",
       "checkedOut": "Uitgegeven op {{date}}",
       "expectedCheckin": "retour op {{date}}"
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Bewaarketen",
+    "empty": "Er is nog geen bewaaractiviteit voor dit activum vastgelegd.",
+    "loadError": "De bewaarketen kon niet worden geladen.",
+    "showAll": "Alles tonen ({{count}})",
+    "showLess": "Minder tonen",
+    "holder": "Houder: {{name}}",
+    "location": "Locatie: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Door {{name}}",
+    "sources": {
+      "approval": "Goedkeuring",
+      "checkout": "Uitgifte",
+      "acceptance": "Acceptatie",
+      "receiving": "Ontvangst",
+      "custody": "Bewaring",
+      "delivery": "Levering",
+      "staging": "Voorbereiding"
+    },
+    "kinds": {
+      "checkout_requested": "Uitgifte aangevraagd",
+      "checkout_approved": "Uitgifte goedgekeurd",
+      "checkout_rejected": "Uitgifte afgewezen",
+      "checked_out": "Uitgegeven",
+      "checked_in": "Ingenomen",
+      "checkin_requested": "Inname aangevraagd",
+      "acceptance_requested": "Acceptatie aangevraagd",
+      "acceptance_accepted": "Acceptatie bevestigd",
+      "acceptance_declined": "Acceptatie geweigerd",
+      "acceptance_cancelled": "Acceptatieverzoek geannuleerd",
+      "received": "In bewaring ontvangen",
+      "custody_opened": "Bewaring geopend",
+      "custody_closed": "Bewaring afgesloten",
+      "custody_moved": "Verplaatst",
+      "custody_handed_off": "Overgedragen",
+      "custody_shipped": "Verzonden",
+      "custody_returned": "Geretourneerd",
+      "delivered": "Geleverd",
+      "deployed": "Uitgerold",
+      "staging_reserved": "Gereserveerd voor projectvoorbereiding",
+      "staging_staged": "Klaargezet",
+      "staging_installed": "Geïnstalleerd vanuit voorbereiding",
+      "staging_released": "Vrijgegeven uit voorbereiding"
     }
   }
 }

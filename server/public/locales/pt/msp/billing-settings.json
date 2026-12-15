@@ -1217,7 +1217,8 @@
         "assetRoleAccessory": "Acessório",
         "assetRoleConsumable": "Consumível",
         "assetRoleComponent": "Componente",
-        "assetRoleSerializedHint": "As retiradas de produtos das reservas de estoque do cliente só são suportadas para produtos não serializados."
+        "assetRoleSerializedHint": "As retiradas de produtos das reservas de estoque do cliente só são suportadas para produtos não serializados.",
+        "requestable": "Solicitável através de pedidos de serviço"
       },
       "barcode": {
         "label": "Código de barras (UPC/EAN)"

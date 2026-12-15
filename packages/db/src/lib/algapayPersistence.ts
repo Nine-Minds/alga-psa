@@ -173,6 +173,22 @@ export interface AlgapayMerchantMappingRow {
   updated_at: Date;
 }
 
+export type AlgapayOnlinePaymentMethod = 'ach_debit' | 'card';
+
+/**
+ * Non-secret per-level AlgaPay collection and data-sharing preference overrides (slice S7).
+ * Stored in nullable `algapay_preferences` JSONB columns on `default_billing_settings`,
+ * `client_billing_settings`, `client_billing_profiles`, and `invoices`.
+ * Null/omitted fields inherit from the parent level (MSP -> client -> billing profile -> invoice).
+ */
+export interface AlgapayPreferencesJson {
+  enabled?: boolean | null;
+  allowed_methods?: AlgapayOnlinePaymentMethod[] | null;
+  share_contact?: boolean | null;
+  share_description?: boolean | null;
+  share_pdf?: boolean | null;
+}
+
 export interface AlgapayInvoiceDelegationRow {
   tenant: string;
   connection_id: string;
@@ -185,6 +201,7 @@ export interface AlgapayInvoiceDelegationRow {
   revision: number;
   state: string;
   remote_request_id: string | null;
+  hosted_url: string | null;
   authority_expires_at: Date | null;
   writer_generation: number;
   created_at: Date;

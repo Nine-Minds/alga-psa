@@ -1,6 +1,19 @@
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';
-import { registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
+import {
+  AcceptanceError,
+  cancelAcceptanceRequest,
+  createAcceptanceRequest,
+  issueLink,
+  recordDecision,
+  revokeLinksForRequest,
+  registerAfterCommit,
+  tenantDb,
+  withTransaction,
+  type AcceptanceDecisionMethod,
+  type AcceptanceDecisionValue,
+  type IAcceptanceDecision,
+} from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import {
   isLicensedUserType,
@@ -25,8 +38,10 @@ import {
   buildAssetCheckedInPayload,
   buildAssetCheckedOutPayload,
   buildAssetUnassignedPayload,
+  buildCheckoutAcceptedPayload,
   buildCheckoutApprovedPayload,
   buildCheckoutCheckinRequestedPayload,
+  buildCheckoutDeclinedPayload,
   buildCheckoutRejectedPayload,
   buildCheckoutRequestedPayload,
 } from '../workflow/streams/domainEventBuilders/assetEventBuilders';
@@ -168,7 +183,12 @@ export type AssetCheckoutErrorCode =
   | 'invalid_status'
   | 'invalid_location'
   | 'invalid_source'
-  | 'invalid_timestamp';
+  | 'invalid_timestamp'
+  | 'acceptance_agreement_missing'
+  | 'acceptance_recipient_email_missing'
+  | 'acceptance_not_required'
+  | 'acceptance_already_decided'
+  | 'acceptance_note_required';
 
 export class AssetCheckoutError extends Error {
   readonly code: AssetCheckoutErrorCode;
@@ -226,6 +246,12 @@ export interface CheckOutOptions {
    * asset checkouts only; missing means false, so API/RMM/import/bulk callers never send mail.
    */
   notifyHolder?: boolean;
+  /**
+   * Ask the holder to accept the tenant's current agreement (acceptance engine request, F033). Honoured
+   * for `contact` and `user` holders on opened asset and license checkouts; ignored (the checkout stays
+   * `not_required`) for every other holder kind and for `requested` checkouts.
+   */
+  requiresAcceptance?: boolean;
 }
 
 export interface CheckOutResult {
@@ -2425,6 +2451,7 @@ export async function checkOut(
 
   const actorUserId = normalizeUserId(options?.actorUserId);
   const requestedFlag = options?.requested === true;
+  const requiresAcceptance = options?.requiresAcceptance === true;
   const requestedByUserId = normalizeUserId(options?.requestedByUserId) ?? actorUserId;
   const note = options?.note ?? null;
   const transferNote = options?.transferNote ?? null;
@@ -2631,7 +2658,9 @@ export async function checkOut(
         })
         .returning('*');
 
-      const checkout = mapCheckoutRow(insertedRow);
+      const checkout = mapCheckoutRow(
+        await attachAcceptanceRequest(trx, tenant, insertedRow, resolvedHolder, { actorUserId, requiresAcceptance }),
+      );
       const checkoutCtx = checkoutEventCtx(tenant, checkout.checked_out_at, actorUserId);
       const checkedOutPayload = buildAssetCheckedOutPayload({
         checkoutId: checkout.checkout_id,
@@ -2805,6 +2834,8 @@ export async function checkOut(
         actorUserId,
       });
 
+      await cancelPendingCheckoutAcceptance(trx, tenant, existingOpen);
+
       const [closedRow] = await table(trx, tenant, 'checkouts')
         .where({ checkout_id: existingOpen.checkout_id })
         .update({
@@ -2873,7 +2904,9 @@ export async function checkOut(
       throw error;
     }
 
-    const checkout = mapCheckoutRow(insertedRow);
+    const checkout = mapCheckoutRow(
+      await attachAcceptanceRequest(trx, tenant, insertedRow, resolvedHolder, { actorUserId, requiresAcceptance }),
+    );
 
     const shouldUpdateLocation =
       resolvedHolder.kind === 'location' && resolvedHolder.clientId === asset.client_id;
@@ -3187,6 +3220,8 @@ export async function checkIn(
         );
       }
 
+      await cancelPendingCheckoutAcceptance(trx, tenant, checkoutRow);
+
       const [closedRow] = await table(trx, tenant, 'checkouts')
         .where({ checkout_id: checkoutId })
         .update({
@@ -3358,6 +3393,8 @@ export async function checkIn(
         locationChanged = previousLocationId !== nextLocationId;
       }
     }
+
+    await cancelPendingCheckoutAcceptance(trx, tenant, checkoutRow);
 
     const [closedRow] = await table(trx, tenant, 'checkouts')
       .where({ checkout_id: checkoutId })
@@ -4251,6 +4288,8 @@ export async function approveCheckout(
 
       await assertActorCanCloseCheckout(trx, tenant, existingOpen, { actorUserId: approverUserId });
 
+      await cancelPendingCheckoutAcceptance(trx, tenant, existingOpen);
+
       const [closedRow] = await table(trx, tenant, 'checkouts')
         .where({ checkout_id: existingOpen.checkout_id })
         .update({
@@ -4694,4 +4733,426 @@ export async function getOpenAssetCheckout(
     .first();
 
   return row ? mapCheckoutRow(row) : null;
+}
+
+
+// ---------------------------------------------------------------------------
+// Acceptance (S31: F033 / F035 / F037; PRD FR-D D2, D5, D6 and FR-E E2)
+// ---------------------------------------------------------------------------
+
+/** Subject kind written on `acceptance_requests` for checkouts. */
+export const CHECKOUT_ACCEPTANCE_SUBJECT_KIND = 'checkout';
+
+/** Holder kinds that can be asked to accept (the engine needs a contact or user recipient). */
+export const ACCEPTANCE_HOLDER_KINDS: readonly CheckoutHolderKind[] = ['contact', 'user'];
+
+type AcceptanceRecipient = { contactId: string } | { userId: string };
+
+async function resolveAcceptanceRecipient(
+  trx: Knex.Transaction,
+  tenant: string,
+  holder: Pick<CheckoutHolderRef, 'kind' | 'id'>,
+): Promise<{ recipient: AcceptanceRecipient; email: string }> {
+  if (holder.kind === 'contact') {
+    const row = await table(trx, tenant, 'contacts')
+      .where({ contact_name_id: holder.id })
+      .first<{ email?: string | null }>('email');
+    const email = typeof row?.email === 'string' ? row.email.trim() : '';
+    if (!email) {
+      throw new AssetCheckoutError(
+        'acceptance_recipient_email_missing',
+        'The contact has no email address, so an acceptance request cannot be created',
+      );
+    }
+    return { recipient: { contactId: holder.id }, email };
+  }
+  const row = await table(trx, tenant, 'users')
+    .where({ user_id: holder.id })
+    .first<{ email?: string | null }>('email');
+  const email = typeof row?.email === 'string' ? row.email.trim() : '';
+  if (!email) {
+    throw new AssetCheckoutError(
+      'acceptance_recipient_email_missing',
+      'The user has no email address, so an acceptance request cannot be created',
+    );
+  }
+  return { recipient: { userId: holder.id }, email };
+}
+
+/**
+ * Creates an acceptance request for `checkoutRow` carrying the tenant's *current* agreement text and
+ * version, links it on the checkout (`acceptance_request_id`) and sets `acceptance_state='pending'`.
+ * Runs on the caller's transaction, so the request, the link and the checkout are one unit.
+ */
+async function openAcceptanceRequestForCheckout(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkoutRow: any,
+  actorUserId: string | null,
+): Promise<any> {
+  const settings = await getAssetCheckoutSettings(trx, tenant);
+  if (!settings.agreement_text || !settings.agreement_text.trim()) {
+    throw new AssetCheckoutError(
+      'acceptance_agreement_missing',
+      'Set the checkout agreement text in Asset settings before requiring acceptance',
+    );
+  }
+  const { recipient, email } = await resolveAcceptanceRecipient(trx, tenant, {
+    kind: checkoutRow.holder_kind,
+    id: checkoutRow.holder_id,
+  });
+  const request = await createAcceptanceRequest(trx, tenant, {
+    subjectKind: CHECKOUT_ACCEPTANCE_SUBJECT_KIND,
+    subjectId: checkoutRow.checkout_id,
+    recipient: { ...recipient, email },
+    agreementText: settings.agreement_text,
+    agreementVersion: String(settings.agreement_version),
+    createdBy: actorUserId,
+  });
+  const [updated] = await table(trx, tenant, 'checkouts')
+    .where({ checkout_id: checkoutRow.checkout_id })
+    .update({ acceptance_state: 'pending', acceptance_request_id: request.request_id })
+    .returning('*');
+  return updated;
+}
+
+/**
+ * Checkout-time hook (F033). Holder kinds other than contact/user ignore the option and stay
+ * `not_required` (decision: ignore rather than reject, so bulk and API callers need no per-kind logic).
+ */
+async function attachAcceptanceRequest(
+  trx: Knex.Transaction,
+  tenant: string,
+  insertedRow: any,
+  holder: Pick<ResolvedHolder, 'kind'>,
+  options: { actorUserId: string | null; requiresAcceptance: boolean },
+): Promise<any> {
+  if (!options.requiresAcceptance || !ACCEPTANCE_HOLDER_KINDS.includes(holder.kind)) return insertedRow;
+  return openAcceptanceRequestForCheckout(trx, tenant, insertedRow, options.actorUserId);
+}
+
+/**
+ * Check-in / transfer hook: a checkout closing with acceptance still pending cancels its request (and
+ * revokes its links), then reads `not_required` since nothing is left to accept. Call before the close update.
+ */
+async function cancelPendingCheckoutAcceptance(
+  trx: Knex.Transaction,
+  tenant: string,
+  checkoutRow: { checkout_id: string; acceptance_state?: string | null; acceptance_request_id?: string | null },
+): Promise<void> {
+  if (checkoutRow.acceptance_state !== 'pending' || !checkoutRow.acceptance_request_id) return;
+  await cancelAcceptanceRequest(trx, tenant, checkoutRow.acceptance_request_id);
+  await table(trx, tenant, 'checkouts')
+    .where({ checkout_id: checkoutRow.checkout_id })
+    .update({ acceptance_state: 'not_required' });
+}
+
+export interface RecordCheckoutAcceptanceDecisionInput {
+  /** Identify the request by public token (`email_link`) or by `requestId` (`portal` / `msp_marked`). */
+  token?: string;
+  requestId?: string;
+  decision: AcceptanceDecisionValue;
+  method: AcceptanceDecisionMethod;
+  signer?: { name?: string | null; email?: string | null };
+  comment?: string | null;
+  ip?: string | null;
+  userAgent?: string | null;
+  agreementHash: string;
+  actorUserId?: string | null;
+  contactId?: string | null;
+}
+
+export interface CheckoutAcceptanceDecisionResult {
+  decision: IAcceptanceDecision;
+  /** False when the request already had a decision: nothing was written or published. */
+  created: boolean;
+  checkout: Checkout | null;
+}
+
+/**
+ * Applies an engine decision to its checkout: sets `acceptance_state`, and publishes CHECKOUT_ACCEPTED or
+ * CHECKOUT_DECLINED after commit. A decline leaves the checkout open. `created: false` (the engine's
+ * idempotent replay) does nothing, so a repeat never double-publishes.
+ */
+export async function applyCheckoutAcceptanceDecision(
+  trx: Knex.Transaction,
+  tenant: string,
+  result: { decision: IAcceptanceDecision; created: boolean },
+): Promise<CheckoutAcceptanceDecisionResult> {
+  const { decision } = result;
+  if (!result.created) return { decision, created: false, checkout: null };
+
+  const row = await table(trx, tenant, 'checkouts')
+    .where({ acceptance_request_id: decision.request_id })
+    .forUpdate()
+    .first();
+  if (!row) {
+    throw new AssetCheckoutError(
+      'checkout_not_found',
+      `No checkout is linked to acceptance request "${decision.request_id}"`,
+    );
+  }
+
+  const [updated] = await table(trx, tenant, 'checkouts')
+    .where({ checkout_id: row.checkout_id })
+    .update({ acceptance_state: decision.decision })
+    .returning('*');
+  const checkout = mapCheckoutRow(updated);
+  const decidedAt = toIsoRequired(decision.decided_at);
+  const holderName = await resolveHolderDisplayName(trx, tenant, checkout.holder_kind, checkout.holder_id);
+  const ctx = checkoutEventCtx(tenant, decidedAt, decision.actor_user_id ?? null);
+  const base = {
+    checkoutId: checkout.checkout_id,
+    itemKind: checkout.item_kind,
+    itemId: checkout.item_id,
+    ...(checkout.item_kind === 'asset' ? { assetId: checkout.item_id } : {}),
+    clientId: checkout.client_id,
+    holderKind: checkout.holder_kind,
+    holderId: checkout.holder_id,
+    acceptanceRequestId: decision.request_id,
+    decisionId: decision.decision_id,
+    method: decision.method,
+  };
+
+  if (decision.decision === 'accepted') {
+    const payload = buildCheckoutAcceptedPayload({
+      ...base,
+      signerName: decision.signer_name?.trim() || holderName || 'Holder',
+      signerEmail: decision.signer_email,
+      agreementVersion: decision.agreement_version,
+      agreementHash: decision.agreement_hash,
+      acceptedAt: decidedAt,
+    });
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'CHECKOUT_ACCEPTED',
+          payload,
+          ctx,
+          idempotencyKey: `checkout_accepted:${checkout.checkout_id}:${decision.decision_id}`,
+        }),
+      `CHECKOUT_ACCEPTED checkout=${checkout.checkout_id} ${checkout.item_kind}=${checkout.item_id}`,
+    );
+  } else {
+    const payload = buildCheckoutDeclinedPayload({
+      ...base,
+      signerName: decision.signer_name,
+      signerEmail: decision.signer_email,
+      comment: decision.comment,
+      declinedAt: decidedAt,
+    });
+    registerAfterCommit(
+      trx,
+      () =>
+        publishWorkflowEvent({
+          eventType: 'CHECKOUT_DECLINED',
+          payload,
+          ctx,
+          idempotencyKey: `checkout_declined:${checkout.checkout_id}:${decision.decision_id}`,
+        }),
+      `CHECKOUT_DECLINED checkout=${checkout.checkout_id} ${checkout.item_kind}=${checkout.item_id}`,
+    );
+  }
+
+  return { decision, created: true, checkout };
+}
+
+/**
+ * THE checkout-side entry point for every acceptance decision: S33 (email link, `method: 'email_link'`
+ * with `token`, `tenant` may be undefined) and S39 (portal, `requestId`) call this, and so does MSP
+ * mark-accepted. It records the decision through the acceptance engine and applies it to the
+ * checkout in one transaction.
+ */
+export async function recordCheckoutAcceptanceDecision(
+  conn: Knex | Knex.Transaction,
+  tenant: string | undefined,
+  input: RecordCheckoutAcceptanceDecisionInput,
+): Promise<CheckoutAcceptanceDecisionResult> {
+  return withTransaction(conn, async (trx) => {
+    const result = await recordDecision(trx, {
+      ...(input.token !== undefined ? { token: input.token } : { tenant, requestId: input.requestId }),
+      decision: input.decision,
+      method: input.method,
+      signer: input.signer,
+      comment: input.comment,
+      ip: input.ip,
+      userAgent: input.userAgent,
+      agreementHash: input.agreementHash,
+      actorUserId: input.actorUserId,
+      contactId: input.contactId,
+    });
+    return applyCheckoutAcceptanceDecision(trx, result.decision.tenant, result);
+  });
+}
+
+async function lockOpenCheckoutWithAcceptance(trx: Knex.Transaction, tenant: string, checkoutRef: CheckoutRef) {
+  const checkoutId = resolveCheckoutId(checkoutRef);
+  if (!checkoutId) throw new AssetCheckoutError('checkout_not_found', 'Checkout ID is required');
+  const row = await table(trx, tenant, 'checkouts').where({ checkout_id: checkoutId }).forUpdate().first();
+  if (!row) throw new AssetCheckoutError('checkout_not_found', `Checkout "${checkoutId}" not found`);
+  if (row.state !== 'open' || row.checked_in_at != null) {
+    throw new AssetCheckoutError('checkout_not_open', `Checkout "${checkoutId}" is not open`);
+  }
+  if (row.acceptance_state === 'not_required' || !row.acceptance_request_id) {
+    throw new AssetCheckoutError('acceptance_not_required', `Checkout "${checkoutId}" does not require acceptance`);
+  }
+  if (row.acceptance_state === 'accepted') {
+    throw new AssetCheckoutError('acceptance_already_decided', `Checkout "${checkoutId}" is already accepted`);
+  }
+  return row;
+}
+
+async function loadAcceptanceRequestWithClock(trx: Knex.Transaction, tenant: string, requestId: string) {
+  return tenantDb(trx, tenant)
+    .table('acceptance_requests')
+    .select('*', trx.raw('(expires_at <= now()) as is_expired'))
+    .where({ request_id: requestId })
+    .first<{ request_id: string; state: string; agreement_hash: string; is_expired: boolean }>();
+}
+
+/**
+ * Ensures the checkout has a live (pending, unexpired) request. A declined or expired request is
+ * never mutated; a fresh one is opened with the tenant's current agreement and the checkout is repointed.
+ */
+async function ensureLiveAcceptanceRequest(trx: Knex.Transaction, tenant: string, row: any, actorUserId: string | null) {
+  const request = await loadAcceptanceRequestWithClock(trx, tenant, row.acceptance_request_id);
+  if (request && request.state === 'pending' && !request.is_expired) return { row, request, fresh: false };
+  if (request?.state === 'pending') await cancelAcceptanceRequest(trx, tenant, request.request_id);
+  const updated = await openAcceptanceRequestForCheckout(trx, tenant, row, actorUserId);
+  const fresh = await loadAcceptanceRequestWithClock(trx, tenant, updated.acceptance_request_id);
+  return { row: updated, request: fresh!, fresh: true };
+}
+
+export interface ResendCheckoutAcceptanceResult {
+  checkout: Checkout;
+  requestId: string;
+  linkId: string;
+  linkExpiresAt: string;
+  /**
+   * The raw link token, returned once. The MSP action drops it; S33 will email it from here.
+   * No email is sent by this function.
+   */
+  token: string;
+}
+
+/**
+ * F035 Resend: revokes the checkout's live links (`superseded`) and issues a fresh one. A decided
+ * (accepted) checkout is refused. A declined or expired request starts a fresh request first.
+ */
+export async function resendCheckoutAcceptance(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkoutRef: CheckoutRef,
+  options: { actorUserId?: string | null } = {},
+): Promise<ResendCheckoutAcceptanceResult> {
+  const actorUserId = normalizeUserId(options.actorUserId);
+  return withTransaction(conn, async (trx) => {
+    const locked = await lockOpenCheckoutWithAcceptance(trx, tenant, checkoutRef);
+    const { row, request } = await ensureLiveAcceptanceRequest(trx, tenant, locked, actorUserId);
+    await revokeLinksForRequest(trx, tenant, request.request_id, 'superseded');
+    try {
+      const { link, token } = await issueLink(trx, tenant, { requestId: request.request_id, createdBy: actorUserId });
+      return {
+        checkout: mapCheckoutRow(row),
+        requestId: request.request_id,
+        linkId: link.link_id,
+        linkExpiresAt: toIsoRequired(link.expires_at),
+        token,
+      };
+    } catch (error) {
+      if (error instanceof AcceptanceError && error.code === 'not_pending') {
+        throw new AssetCheckoutError('acceptance_already_decided', 'The acceptance request has already been decided');
+      }
+      throw error;
+    }
+  });
+}
+
+/**
+ * F035 Mark accepted: records an `msp_marked` acceptance with a required note and the acting MSP user as
+ * signer. Refuses an already accepted checkout (`acceptance_already_decided`), the holder acting on their
+ * own checkout (`self_custody_forbidden`) and a missing note. A declined or expired request starts a
+ * fresh request first, so the earlier decision stays on record.
+ */
+export async function markCheckoutAccepted(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkoutRef: CheckoutRef,
+  options: { actorUserId: string; note: string },
+): Promise<CheckoutAcceptanceDecisionResult> {
+  const actorUserId = normalizeUserId(options?.actorUserId);
+  if (!actorUserId) {
+    throw new AssetCheckoutError('approver_required', 'A user ID is required to mark a checkout accepted');
+  }
+  const note = typeof options?.note === 'string' ? options.note.trim() : '';
+  if (!note) {
+    throw new AssetCheckoutError('acceptance_note_required', 'A note is required to mark a checkout accepted');
+  }
+  return withTransaction(conn, async (trx) => {
+    const locked = await lockOpenCheckoutWithAcceptance(trx, tenant, checkoutRef);
+    assertActorCanMarkCheckoutAccepted(locked, actorUserId);
+    const { request } = await ensureLiveAcceptanceRequest(trx, tenant, locked, actorUserId);
+    const actor = await table(trx, tenant, 'users')
+      .where({ user_id: actorUserId })
+      .first<{ first_name?: string | null; last_name?: string | null; username?: string | null; email?: string | null }>(
+        'first_name', 'last_name', 'username', 'email',
+      );
+    let result: CheckoutAcceptanceDecisionResult;
+    try {
+      result = await recordCheckoutAcceptanceDecision(trx, tenant, {
+        requestId: request.request_id,
+        decision: 'accepted',
+        method: 'msp_marked',
+        signer: { name: (actor && formatUserDisplayName(actor)) || null, email: actor?.email ?? null },
+        comment: note,
+        agreementHash: request.agreement_hash,
+        actorUserId,
+      });
+    } catch (error) {
+      if (error instanceof AcceptanceError && (error.code === 'not_pending' || error.code === 'expired')) {
+        throw new AssetCheckoutError('acceptance_already_decided', 'The acceptance request has already been decided');
+      }
+      throw error;
+    }
+    if (!result.created) {
+      throw new AssetCheckoutError('acceptance_already_decided', 'The acceptance request has already been decided');
+    }
+    return result;
+  });
+}
+
+/**
+ * Context for in-app notifications about a checkout (F042): who did the checkout, plus display names.
+ * Read-only and tenant-scoped.
+ */
+export async function getCheckoutNotificationContext(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  checkoutId: string,
+): Promise<{
+  checkedOutBy: string | null;
+  state: string;
+  itemName: string | null;
+  holderName: string | null;
+} | null> {
+  const row = await table(conn, tenant, 'checkouts').where({ checkout_id: checkoutId }).first();
+  if (!row) return null;
+  let itemName: string | null = null;
+  if (row.item_kind === 'asset') {
+    const asset = await table(conn, tenant, 'assets').where({ asset_id: row.item_id }).first<{ name?: string | null }>('name');
+    itemName = asset?.name?.trim() || null;
+  } else if (row.item_kind === 'license') {
+    const license = await table(conn, tenant, 'software_licenses').where({ license_id: row.item_id }).first<{ name?: string | null }>('name');
+    itemName = license?.name?.trim() || null;
+  } else if (row.item_kind === 'product') {
+    const product = await table(conn, tenant, 'service_catalog').where({ service_id: row.item_id }).first<{ service_name?: string | null }>('service_name');
+    itemName = product?.service_name?.trim() || null;
+  }
+  return {
+    checkedOutBy: row.checked_out_by ?? null,
+    state: row.state,
+    itemName,
+    holderName: await resolveHolderDisplayName(conn as Knex.Transaction, tenant, row.holder_kind, row.holder_id),
+  };
 }

@@ -233,6 +233,32 @@ function tenantScopedTable(
   return tenantDb(conn, tenant).table(table) as Knex.QueryBuilder;
 }
 
+/**
+ * Scalar projection of a contact's phone rows for an existing contact query.
+ * `contacts.*` carries no numbers — they live in contact_phone_numbers — and the
+ * ticket page needs them, so they ride along on the contact row instead of
+ * costing the hottest page another statement
+ * (server/src/test/contract/hotPathQueryBudget.json). The tenant is bound inside
+ * the subquery, which is what keeps it single-shard on Citus.
+ * `entityIdColumn` is an outer query identifier, never a value or SQL expression.
+ */
+function contactPhoneNumbersForEntityQuery(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  entityIdColumn: string
+): Knex.QueryBuilder {
+  return tenantScopedTable(conn, 'contact_phone_numbers as cpn', tenant)
+    .where('cpn.contact_name_id', conn.ref(entityIdColumn))
+    .select(conn.raw(`COALESCE(jsonb_agg(jsonb_build_object(
+      'contact_phone_number_id', cpn.contact_phone_number_id,
+      'phone_number', cpn.phone_number,
+      'extension', cpn.extension,
+      'canonical_type', cpn.canonical_type,
+      'is_default', cpn.is_default,
+      'display_order', cpn.display_order
+    ) ORDER BY cpn.is_default DESC, cpn.display_order ASC), '[]'::jsonb)`));
+}
+
 function tenantLeftJoin(
   conn: Knex | Knex.Transaction,
   tenant: string,
@@ -941,7 +967,8 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
       contactInfo = await tenantScopedTable(trx, 'contacts', tenant)
         .select(
           'contacts.*',
-          displayTagsForEntityQuery(trx, tenant, displayAudienceForUser(user), 'contact', 'contacts.contact_name_id').as('displayTags')
+          displayTagsForEntityQuery(trx, tenant, displayAudienceForUser(user), 'contact', 'contacts.contact_name_id').as('displayTags'),
+          contactPhoneNumbersForEntityQuery(trx, tenant, 'contacts.contact_name_id').as('phone_numbers')
         )
         .where({
           contact_name_id: ticket.contact_name_id
@@ -957,6 +984,23 @@ export const getConsolidatedTicketData = withAuth(async (user, { tenant }, ticke
     }
     if (contactInfo) {
       [contactInfo] = await attachContactLocations(trx, tenant, [contactInfo], (contact) => contact.contact_name_id);
+      // The numbers rode along with the contact row (contactPhoneNumbersForEntityQuery);
+      // the page used to fall through to the client and show the wrong number, or none,
+      // for a contact who has a direct line.
+      const phoneRows: Array<{ phone_number?: string | null; is_default?: boolean | null }> =
+        Array.isArray(contactInfo.phone_numbers) ? contactInfo.phone_numbers : [];
+      contactInfo.phone_numbers = phoneRows;
+      contactInfo.default_phone_number =
+        phoneRows.find((row) => row.is_default)?.phone_number
+        ?? phoneRows[0]?.phone_number
+        ?? null;
+    }
+
+    // `clients` has no phone column: the client-level number is its default
+    // location's, which is what the fallback has to read.
+    if (client) {
+      const defaultLocation = locations.find((location: any) => location.is_default) ?? locations[0];
+      client.phone_no = client.phone_no ?? defaultLocation?.phone ?? null;
     }
 
     const displayTags = {
@@ -3003,6 +3047,15 @@ export interface UpdateTicketInTransactionOptions {
    * carries a notification it is not sending.
    */
   contactNotificationCarriedByComment?: boolean;
+  /**
+   * The comments this same transaction wrote to close the ticket (a resolution, a closing note),
+   * whose own comment email is suppressed because the close email carries them. They travel on
+   * the TICKET_CLOSED payload, which is how the close email knows whose files, inline images and
+   * one-off Cc/Bcc are its own: a later close of the same ticket names its own comments, and a
+   * close that wrote nothing names none. Deliberately absent from every public wrapper's option
+   * allowlist — a caller must not be able to claim a close wrote a comment it did not write.
+   */
+  closingCommentIds?: string[];
   /** Automation exemption from close rules (workflow/import/auto-close/portal); audit-logged. */
   bypassCloseRules?: { source: CloseRuleBypassSource };
   /**
@@ -3034,6 +3087,7 @@ export async function updateTicketInTransaction(
         'bypassCloseRules',
         'propagateToChildren',
         'contactNotificationCarriedByComment',
+        'closingCommentIds',
       ]);
       const suppressContactNotifications = options?.suppressContactNotifications === true;
       const suppressInternalNotifications = options?.suppressInternalNotifications === true;
@@ -3540,6 +3594,9 @@ export async function updateTicketInTransaction(
               : { userId: user.user_id, closedByUserId: user.user_id }),
             closedAt: occurredAt,
             changes: eventChanges,
+            // What this close wrote, so the close email carries that resolution's files and
+            // images and nothing from a resolution that was posted (and emailed) earlier.
+            closingCommentIds: options?.closingCommentIds,
             suppressContactNotifications,
             suppressInternalNotifications,
           }),
@@ -3822,6 +3879,9 @@ export interface AddTicketCommentStatusAfterPostingInput {
   suppressContactNotifications?: boolean;
   suppressInternalNotifications?: boolean;
   propagateToChildren?: boolean;
+  /** Close despite unmet close rules; honored only with ticket:close_override, as on the status surface. */
+  overrideCloseRules?: boolean;
+  overrideCloseRulesReason?: string | null;
 }
 
 /**
@@ -3997,20 +4057,40 @@ export async function addTicketCommentInTransaction(
   const effectiveIsInternal = authorType === 'internal' ? isInternal : false;
   const nowIso = new Date().toISOString();
 
+  // The status this submit leaves behind, when it is one that closes the ticket: the comment and
+  // the close then commit together, and it is the CLOSE email that carries the comment (its text,
+  // its files, its inline images and its one-off Cc/Bcc) because `closes_ticket` suppresses the
+  // comment's own email.
+  const statusAfterPostingClosesTicket = Boolean(requestedStatusAfterPosting && effectiveClosesTicket
+    && (await tenantScopedTable(trx, 'statuses', tenant)
+      .where({ status_id: requestedStatusAfterPosting.statusId })
+      .first())?.is_closed);
+
   // One action, one customer email: a customer-visible comment is the
   // customer's email for this submit, so the paired status-change email is
   // always suppressed for the customer — never the caller's flag. An internal
   // note carries no comment email to the customer, so the caller's flag (the
   // "Don't notify the customer" checkbox) governs the status-change email, the
-  // same way it does from the ticket info panel.
+  // same way it does from the ticket info panel. A close paired with the comment
+  // inverts that: the comment email is the suppressed one, so the close email
+  // must reach the customer unless the caller silenced this submit outright.
   const statusAfterPostingOptions: UpdateTicketInTransactionOptions | null = requestedStatusAfterPosting
     ? {
-        suppressContactNotifications: !effectiveIsInternal
-          ? true
-          : requestedStatusAfterPosting.suppressContactNotifications === true,
+        suppressContactNotifications: statusAfterPostingClosesTicket
+          ? suppressContactNotifications || requestedStatusAfterPosting.suppressContactNotifications === true
+          : !effectiveIsInternal
+            ? true
+            : requestedStatusAfterPosting.suppressContactNotifications === true,
         suppressInternalNotifications: requestedStatusAfterPosting.suppressInternalNotifications === true,
-        ...(!effectiveIsInternal && !suppressContactNotifications
+        ...(!statusAfterPostingClosesTicket && !effectiveIsInternal && !suppressContactNotifications
           ? { contactNotificationCarriedByComment: true }
+          : {}),
+        ...(statusAfterPostingClosesTicket ? { closingCommentIds: [newCommentId] } : {}),
+        ...(requestedStatusAfterPosting.overrideCloseRules
+          ? {
+              overrideCloseRules: true,
+              overrideCloseRulesReason: requestedStatusAfterPosting.overrideCloseRulesReason ?? null,
+            }
           : {}),
         propagateToChildren: requestedStatusAfterPosting.propagateToChildren,
       }

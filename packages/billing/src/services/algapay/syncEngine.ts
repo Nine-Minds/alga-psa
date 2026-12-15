@@ -29,6 +29,7 @@ import {
 } from './connectionConfig';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import { AlgaPayPublishGate } from './publishGate';
+import { isValidAlgaPayHostedUrl } from './publishPolicy';
 import { assertDelegationMatchesMapping, type ResolvedAlgaPayRoute } from './routing';
 import {
   getAlgaPaySyncObservability,
@@ -1768,8 +1769,12 @@ export class AlgaPaySyncEngine {
       }
 
       claimedRequestIds.add(matched.request_id);
+      const safeHostedUrl = isValidAlgaPayHostedUrl(matched.hosted_url)
+        ? matched.hosted_url
+        : undefined;
       await tx.updateDelegationReconciliation(tenant, connectionId, d.delegation_id, {
         remote_request_id: matched.request_id,
+        ...(safeHostedUrl ? { hosted_url: safeHostedUrl } : {}),
         revision: matched.revision,
         state: matched.state,
         authority_expires_at: new Date(matched.collection.authority_until),

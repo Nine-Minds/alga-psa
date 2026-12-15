@@ -953,8 +953,10 @@
         "offline-payment-method": "Deze factuur wordt gefactureerd met een methode die niet online wordt betaald en heeft daarom geen betaallink.",
         "online-payments-off": "Online betalingen zijn niet ingeschakeld voor dit account, dus er is geen betaallink.",
         "no-public-origin": "Er is geen openbaar webadres ingesteld voor het klantenportaal, dus er kan geen betaallink worden gemaakt.",
-        "link-unavailable": "De betaallink kon nu niet worden gemaakt. Probeer het opnieuw."
-      }
+        "link-unavailable": "De betaallink kon nu niet worden gemaakt. Probeer het opnieuw.",
+        "algapay-provisioning-pending": "De AlgaPay-betaallink wordt nog voorbereid. Probeer het zo meteen opnieuw."
+      },
+      "retry": "Opnieuw proberen"
     }
   },
   "templateEditor": {

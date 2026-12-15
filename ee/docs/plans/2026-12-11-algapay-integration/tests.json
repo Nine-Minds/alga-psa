@@ -19,7 +19,7 @@
       "F012"
     ],
     "description": "Finalize on an Essentials appliance with no public origin. Roll back a failed transaction, retry after a lost response and verify a single published balance and usable guest URL. Exclude drafts, checks, transfers, zero balances and nonconsented fields.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T003",

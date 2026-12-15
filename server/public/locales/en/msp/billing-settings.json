@@ -1217,7 +1217,8 @@
         "assetRoleAccessory": "Accessory",
         "assetRoleConsumable": "Consumable",
         "assetRoleComponent": "Component",
-        "assetRoleSerializedHint": "Product checkouts from client stock pools are only supported for non-serialized products."
+        "assetRoleSerializedHint": "Product checkouts from client stock pools are only supported for non-serialized products.",
+        "requestable": "Requestable through service requests"
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"

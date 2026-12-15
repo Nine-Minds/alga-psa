@@ -105,7 +105,9 @@
         "text": "Hinweistext",
         "callout": "Hervorgehobener Hinweis",
         "divider": "Trennlinie",
-        "rating": "Bewertung"
+        "lookup": "Nachschlagen",
+        "rating": "Bewertung",
+        "equipment": "Ausrüstung"
       },
       "visibility": {
         "title": "Anzeigen, wenn…",
@@ -417,7 +419,11 @@
           "failed": "Fehlgeschlagen",
           "no_op": "Keine Änderungen"
         }
-      }
+      },
+      "answersTitle": "Eingereichte Antworten",
+      "noResponse": "Keine Antwort",
+      "unnamedAttachment": "Anhang",
+      "lookupUnavailable": "(nicht mehr verfügbar)"
     },
     "answerMapping": {
       "title": "Antwortzuordnung",
@@ -595,7 +601,8 @@
         "choices": "Auswahl",
         "datesAndNumbers": "Daten und Zahlen",
         "files": "Dateien",
-        "layout": "Layout"
+        "layout": "Layout",
+        "data": "Daten"
       }
     },
     "saveStatus": {
@@ -636,7 +643,8 @@
       "validationChip": "Die Antwort wird geprüft",
       "datePlaceholder": "Datum auswählen",
       "emptyHint": "Hier ist noch nichts. Fügen Sie die erste Frage über den Tab „Hinzufügen“ links hinzu.",
-      "showTemplates": "Vorlagen anzeigen"
+      "showTemplates": "Vorlagen anzeigen",
+      "unsupportedField": "Diese Frage ist nicht verfügbar."
     },
     "outline": {
       "empty": "Noch nichts im Formular.",
@@ -712,8 +720,14 @@
       "divider": {
         "description": "Eine Linie zwischen Elementen"
       },
+      "lookup": {
+        "description": "Eine Person aus einer Datensatzliste"
+      },
       "rating": {
         "description": "Eine Note auf einer Skala, als Emoji, Sterne oder Zahlen"
+      },
+      "equipment": {
+        "description": "Eines der anforderbaren Assets oder Produkte des Kunden"
       }
     },
     "inspector": {
@@ -818,6 +832,21 @@
       "renameBreaksTemplates": "Der Ticket-Betreff oder die Beschreibung verweist weiterhin auf „{{key}}“. Bitte auf der Anfrageseite anpassen.",
       "renameKeyEmpty": "Ein Antwortschlüssel darf nicht leer sein. Der bisherige Schlüssel bleibt bestehen.",
       "renameKeyTaken": "Eine andere Frage verwendet den Antwortschlüssel „{{key}}“ bereits. Der bisherige Schlüssel bleibt bestehen.",
+      "lookup": {
+        "title": "Nachschlagen",
+        "help": "Die Auswahl besteht aus den vorhandenen Personen und wird für jeden Anfragenden beim Öffnen des Formulars ermittelt.",
+        "entity": "Nachschlagen von",
+        "entities": {
+          "contact": "Kontakt",
+          "user": "MSP-Benutzer"
+        },
+        "scope": "Optionen stammen aus",
+        "scopes": {
+          "requester-client": "Kunde des Anfragenden",
+          "tenant": "Gesamter Arbeitsbereich"
+        }
+      },
+      "unsupportedType": "Nicht unterstützter Feldtyp „{{type}}“. Entfernen Sie dieses Feld und fügen Sie es vor der Veröffentlichung erneut hinzu.",
       "rating": {
         "title": "Bewertung",
         "description": "Die Skala, auf der diese Frage beantwortet wird. Ihre Zeichen und Texte erscheinen auch in der Einladungs-E-Mail.",
@@ -874,7 +903,8 @@
         "minDate": "{{minDate}} oder später wählen.",
         "maxDate": "{{maxDate}} oder früher wählen.",
         "minSelected": "Mindestens {{minSelected}} auswählen.",
-        "maxSelected": "Höchstens {{maxSelected}} auswählen."
+        "maxSelected": "Höchstens {{maxSelected}} auswählen.",
+        "equipment": "Dieser Artikel kann nicht mehr angefordert werden."
       }
     },
     "templates": {

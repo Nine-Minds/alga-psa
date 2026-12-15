@@ -196,6 +196,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   ticket_comment_attachments: { scope: 'tenant' },
   comment_attachment_drafts: { scope: 'tenant' },
   ticket_comment_email_deliveries: { scope: 'tenant' },
+  ticket_close_email_deliveries: { scope: 'tenant' },
   ticket_comment_attachment_challenges: { scope: 'tenant' },
 
   comment_reactions: { scope: 'tenant' },
@@ -658,6 +659,7 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   telephony_call_artifacts: { scope: 'tenant' },
   telephony_call_intents: { scope: 'tenant' },
   telephony_call_records: { scope: 'tenant' },
+  telephony_call_ticket_claims: { scope: 'tenant' },
   telephony_chat_records: { scope: 'tenant' },
   telephony_providers: { scope: 'tenant' },
   tenants: { scope: 'tenant' },

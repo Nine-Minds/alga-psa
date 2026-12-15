@@ -167,7 +167,12 @@
       "model": "Modelo",
       "group": "Grupo",
       "importSource": "Origen de importación",
-      "moreImportSources": "+{{count}} más"
+      "moreImportSources": "+{{count}} más",
+      "heldBy": "En poder de",
+      "heldVia": "Contacto efectivo: {{name}}",
+      "due": "Vence",
+      "noDueDate": "—",
+      "overdue": "Vencido"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Sin auditar en los últimos 90 días"
       },
       "sourceIdPlaceholder": "ID de origen",
-      "sourceIdLabel": "Filtrar por ID de origen"
+      "sourceIdLabel": "Filtrar por ID de origen",
+      "holderKind": {
+        "any": "Cualquier titular"
+      },
+      "overdue": {
+        "any": "Cualquier fecha de vencimiento",
+        "overdue": "Vencido"
+      },
+      "acceptance": {
+        "any": "Cualquier aceptación"
+      }
     },
     "activeFilters": {
       "status": "Estado: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "nombre del cliente",
       "location": "ubicación",
       "actions": "acciones",
-      "import_source": "origen de importación"
+      "import_source": "origen de importación",
+      "held_by": "En poder de",
+      "due": "Vence"
     },
     "print": {
       "title": "Activos",
@@ -290,7 +307,9 @@
         "assignContact": "Asignar a contacto",
         "addToGroup": "Añadir a grupo",
         "printLabels": "Imprimir etiquetas",
-        "printLabelsLimit": "Puede imprimir como máximo {{max}} etiquetas a la vez"
+        "printLabelsLimit": "Puede imprimir como máximo {{max}} etiquetas a la vez",
+        "checkOut": "Entregar",
+        "checkIn": "Devolver"
       },
       "actions": {
         "apply": "Aplicar",
@@ -299,7 +318,9 @@
         "deleting": "Eliminando...",
         "updateLocation": "Actualización de ubicación",
         "updateStatus": "Actualización de estado",
-        "assignContact": "Asignación"
+        "assignContact": "Asignación",
+        "checkOut": "Entregar",
+        "checkIn": "Devolver"
       },
       "deleteDialog": {
         "description": "Eliminar {{count}} activo(s) seleccionado(s). Los activos con dependencias pueden omitirse.",
@@ -309,7 +330,9 @@
         "deleteFailed": "No se pudieron eliminar los activos seleccionados.",
         "updateLocationFailed": "No se pudieron actualizar las ubicaciones de los activos seleccionados.",
         "updateStatusFailed": "No se pudieron actualizar los activos seleccionados.",
-        "assignFailed": "No se pudieron asignar los activos seleccionados."
+        "assignFailed": "No se pudieron asignar los activos seleccionados.",
+        "checkOutFailed": "No se pudieron entregar los activos seleccionados.",
+        "checkInFailed": "No se pudieron devolver los activos seleccionados."
       },
       "locationDialog": {
         "clearLocation": "Borrar ubicación",
@@ -336,6 +359,15 @@
         "title": "Añadir a grupo",
         "description": "Añadir {{count}} activo(s) seleccionado(s) a un grupo de este cliente, o crear uno nuevo.",
         "newGroup": "Crear un grupo nuevo"
+      },
+      "checkInNoneOpen": "Ninguno de los activos seleccionados está entregado.",
+      "checkOutDialog": {
+        "title": "Entregar activos seleccionados",
+        "summary": "Entregar {{count}} activo(s) seleccionado(s) a un titular."
+      },
+      "checkInDialog": {
+        "title": "Devolver activos seleccionados",
+        "message": "Devolver cada activo seleccionado que tenga una entrega abierta ({{count}} seleccionados). Los activos no entregados se omiten."
       }
     }
   },
@@ -720,7 +752,8 @@
       "orderNumber": "N.º de pedido",
       "billingProfile": "Perfil de facturación",
       "ownership": "Propiedad",
-      "heldBy": "En poder de"
+      "heldBy": "En poder de",
+      "requestable": "Solicitable"
     },
     "placeholders": {
       "loadingClients": "Cargando clientes…",
@@ -871,7 +904,9 @@
     "connectionTypes": {
       "teamviewer": "TeamViewer",
       "vnc": "VNC",
-      "rdp": "RDP"
+      "rdp": "RDP",
+      "ninjaoneRemote": "NinjaOne Remote",
+      "generic": "Sesión remota"
     },
     "remoteDesktop": "Escritorio remoto",
     "remoteShell": "Shell remoto",
@@ -903,7 +938,7 @@
       "save": "Guardar",
       "label": "Etiqueta del botón",
       "template": "Plantilla de URL",
-      "ninjaExample": "Ejemplo del panel de dispositivo de NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sustituya el host por su región de NinjaOne: app, eu, ca, oc o us2 .ninjarmm.com.",
+      "ninjaExample": "Ejemplo del panel de dispositivo de NinjaOne: https://app.ninjarmm.com/#/deviceDashboard/{asset.rmm_device_id}/overview. Sustituya app en el host por su región de NinjaOne: app, eu, ca, oc o us2.",
       "tokens": "Usa {asset.name}, {asset.asset_tag}, {asset.serial_number}, {asset.rmm_device_id}, {asset.rmm_provider}, {asset.rmm_organization_id}, {client.name} y {field.<key>} con claves de campos personalizados definidas en Configuración → Activos → Tipos de activo.",
       "errors": {
         "load": "No se pudieron cargar los enlaces de acceso remoto.",
@@ -2733,6 +2768,23 @@
       "checkinPending": "Devolución solicitada, pendiente de un aprobador",
       "checkinRequestedBy": "Devolución solicitada por {{name}}",
       "rejectionReason": "Motivo: {{note}}"
+    },
+    "acceptanceControls": {
+      "requiresAcceptanceLabel": "Requiere aceptación",
+      "requiresAcceptanceHint": "Se pide al titular que acepte el acuerdo de salida.",
+      "resend": "Reenviar",
+      "resendSuccess": "Nuevo enlace de aceptación emitido",
+      "resendFailed": "No se pudo reenviar la solicitud de aceptación.",
+      "markAccepted": "Marcar como aceptado",
+      "markAcceptedTitle": "Marcar la salida como aceptada",
+      "markAcceptedDescription": "Registre que {{name}} aceptó esta salida fuera de la aplicación. Su nombre y la nota se guardan con la decisión.",
+      "noteLabel": "Nota",
+      "notePlaceholder": "¿Cómo aceptó el titular? Por ejemplo, de palabra en el sitio.",
+      "noteRequired": "Escriba una nota que explique cómo aceptó el titular.",
+      "markAcceptedSubmit": "Marcar como aceptado",
+      "markAcceptedSubmitting": "Guardando...",
+      "markAcceptedSuccess": "Salida marcada como aceptada",
+      "markAcceptedFailed": "No se pudo marcar la salida como aceptada."
     }
   },
   "holderEquipment": {
@@ -2947,6 +2999,51 @@
       "title": "Puestos de licencia",
       "checkedOut": "Entregado el {{date}}",
       "expectedCheckin": "vence el {{date}}"
+    }
+  },
+  "assetCustodyHistory": {
+    "title": "Cadena de custodia",
+    "empty": "Aún no hay actividad de custodia registrada para este activo.",
+    "loadError": "No se pudo cargar la cadena de custodia.",
+    "showAll": "Mostrar todo ({{count}})",
+    "showLess": "Mostrar menos",
+    "holder": "Titular: {{name}}",
+    "location": "Ubicación: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Por {{name}}",
+    "sources": {
+      "approval": "Aprobación",
+      "checkout": "Salida",
+      "acceptance": "Aceptación",
+      "receiving": "Recepción",
+      "custody": "Custodia",
+      "delivery": "Entrega",
+      "staging": "Preparación"
+    },
+    "kinds": {
+      "checkout_requested": "Salida solicitada",
+      "checkout_approved": "Salida aprobada",
+      "checkout_rejected": "Salida rechazada",
+      "checked_out": "Entregado en salida",
+      "checked_in": "Devuelto",
+      "checkin_requested": "Devolución solicitada",
+      "acceptance_requested": "Aceptación solicitada",
+      "acceptance_accepted": "Aceptación confirmada",
+      "acceptance_declined": "Aceptación rechazada",
+      "acceptance_cancelled": "Solicitud de aceptación cancelada",
+      "received": "Recibido en custodia",
+      "custody_opened": "Custodia abierta",
+      "custody_closed": "Custodia cerrada",
+      "custody_moved": "Movido",
+      "custody_handed_off": "Traspasado",
+      "custody_shipped": "Enviado",
+      "custody_returned": "Devuelto",
+      "delivered": "Entregado",
+      "deployed": "Desplegado",
+      "staging_reserved": "Reservado para preparación de proyecto",
+      "staging_staged": "Preparado",
+      "staging_installed": "Instalado desde preparación",
+      "staging_released": "Liberado de preparación"
     }
   }
 }
