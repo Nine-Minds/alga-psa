@@ -43,6 +43,8 @@
       "popOut": "Maak in ’n nuwe venster oop",
       "refresh": "Verfris",
       "openOwningScreen": "Gaan na die verslag se eie skerm",
+      "requiresTier": "Vereis {{tier}}",
+      "comingSoon": "Binnekort beskikbaar",
       "scheduleReport": "Skeduleer"
     },
     "errors": {
@@ -320,6 +322,9 @@
       "client": "Kliënt",
       "pickClient": "Kies ’n kliënt",
       "chooseClientHint": "Kies ’n kliënt om die besteding per faktureringsprofiel te vergelyk. Die kliënt moet via meer as een profiel gefaktureer word."
+    },
+    "badges": {
+      "planned": "Beplan"
     }
   },
   "contractReports": {
