@@ -5,8 +5,16 @@ import { tenantDb, withTransaction } from '@alga-psa/db';
 import { recurrenceRuleSchema } from '@alga-psa/shared/lib/recurrence';
 import { loadTenantBusinessDayCalendar } from '@alga-psa/shared/lib/businessHours/loadBusinessDayCalendar';
 import type { BusinessDayCalendar } from '@alga-psa/shared/lib/businessHours/businessDayCalendar';
+import { assetConditionSignalFields } from '@alga-psa/shared/lib/assets/assetConditionsSchema';
 import { listCandidateOccurrences, type Candidate } from './candidateOccurrences';
+import { recurringAssetRuleSchema } from './definitionInput';
 import { recurringTicketOverridesSchema, type RecurringTicketOverrides } from './effectiveFields';
+import {
+  findRecurringAssetRuleMatches,
+  splitRecurringAssetRule,
+  RECURRING_ASSET_RULE_LINK_CAP,
+} from './assetRule';
+import { insertAssetRuleComment, type AssetRuleCommentTranslate } from './assetRuleComment';
 import { instantiateTicketTemplate } from '../instantiateTicketTemplate';
 
 const DEFINITIONS = 'recurring_ticket_definitions';
@@ -22,6 +30,12 @@ export interface GenerateRecurringTicketsOptions {
   timeZone: string;
   /** Tenant default locale for the `{{due_date}}`/`{{month}}` tokens. Falls back to `en`. */
   locale?: string | null;
+  /**
+   * The tenant's `features/tickets` translator, for the asset-rule device list written onto a
+   * generated ticket. The sweep runs on a job worker with no request locale, so the caller resolves
+   * the tenant's default locale and injects it; without one the list falls back to English.
+   */
+  translate?: AssetRuleCommentTranslate;
   /** Injectable clock for tests. */
   now?: Date;
 }
@@ -55,6 +69,9 @@ interface DefinitionRow {
   non_business_day_policy: 'keep' | 'previous' | 'next';
   open_previous_policy: 'always_create' | 'skip';
   notify_client_on_create: boolean;
+  /** The stored asset rule, re-validated per occurrence; null on a schedule that picks no assets by condition. */
+  asset_rule: unknown;
+  skip_when_no_matching_assets: boolean;
 }
 
 interface DefinitionClientRow {
@@ -401,6 +418,24 @@ async function generateOccurrence(args: {
     .table(CLIENT_ASSETS)
     .where({ definition_client_id: definitionClient.definition_client_id })
     .select('asset_id');
+  const fixedAssetIds = assetRows.map((row) => row.asset_id as string);
+
+  // 3a. The asset rule, evaluated for this client now. An unreadable stored rule fails this
+  // occurrence with a reason the editor can explain and the next sweep retries, rather than creating a
+  // ticket without the devices it is about.
+  const ruleMatch = definition.asset_rule
+    ? await matchRuleAssets({ trx, tenant, definition, definitionClient, now })
+    : null;
+  if (ruleMatch && ruleMatch.assets.length === 0 && definition.skip_when_no_matching_assets) {
+    await finish({ status: 'skipped', reason: 'no_matching_assets' });
+    return 'skipped';
+  }
+
+  // The rule's devices on top of the client's fixed list, de-duplicated, capped at what one ticket
+  // links. The fixed list is a deliberate choice by a human, so it keeps its place when the cap bites.
+  const ruleAssetIds = (ruleMatch?.assets ?? []).map((asset) => asset.asset_id);
+  const assetIds = [...new Set([...fixedAssetIds, ...ruleAssetIds])].slice(0, RECURRING_ASSET_RULE_LINK_CAP);
+  const linkedRuleAssets = (ruleMatch?.assets ?? []).filter((asset) => assetIds.includes(asset.asset_id));
 
   const contact = definitionClient.contact_id
     ? await db.table('contacts').where({ contact_name_id: definitionClient.contact_id }).first('full_name')
@@ -412,7 +447,7 @@ async function generateOccurrence(args: {
       client_id: definitionClient.client_id,
       contact_id: definitionClient.contact_id,
       location_id: definitionClient.location_id,
-      asset_ids: assetRows.map((row) => row.asset_id as string),
+      asset_ids: assetIds,
     },
     overrides: [
       recurringTicketOverridesSchema.parse(asJson(definition.overrides ?? {})),
@@ -437,7 +472,49 @@ async function generateOccurrence(args: {
     dueDate: candidate.dueAt,
   });
 
+  // 4. What the rule found, on the ticket itself: which devices and the reading that selected them.
+  if (ruleMatch && linkedRuleAssets.length > 0) {
+    await insertAssetRuleComment(trx, tenant, ticketId, {
+      assets: linkedRuleAssets,
+      fields: ruleMatch.fields,
+      truncated: ruleMatch.truncated || linkedRuleAssets.length < ruleAssetIds.length,
+      translate: options.translate,
+    });
+  }
+
   // 5. Close the ledger row in the same transaction as the ticket.
   await finish({ status: 'created', ticket_id: ticketId });
   return 'created';
+}
+
+/**
+ * The devices this definition's rule matches for this client, with the signals it matched on.
+ *
+ * The stored rule is re-validated here rather than trusted: it is jsonb written by an earlier release,
+ * an API client or a data repair. A rule that no longer parses throws with an `invalid_asset_rule:`
+ * reason, which `processCandidate` records as a failed occurrence — the sweep carries on with this
+ * definition's other clients and every other definition.
+ */
+async function matchRuleAssets(args: {
+  trx: Knex.Transaction;
+  tenant: string;
+  definition: DefinitionRow;
+  definitionClient: DefinitionClientRow;
+  now: Date;
+}) {
+  const { trx, tenant, definition, definitionClient, now } = args;
+  const parsed = recurringAssetRuleSchema.safeParse(asJson(definition.asset_rule));
+  if (!parsed.success) {
+    throw new Error(`invalid_asset_rule: ${parsed.error.issues.map((issue) => issue.message).join('; ')}`);
+  }
+  const matches = await findRecurringAssetRuleMatches(trx, tenant, {
+    clientId: definitionClient.client_id,
+    rule: parsed.data,
+    now,
+    limit: RECURRING_ASSET_RULE_LINK_CAP,
+  });
+  return {
+    ...matches,
+    fields: assetConditionSignalFields(splitRecurringAssetRule(parsed.data, definitionClient.client_id).conditions),
+  };
 }

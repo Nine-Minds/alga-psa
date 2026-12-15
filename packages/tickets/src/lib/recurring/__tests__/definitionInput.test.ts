@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  recurringAssetRuleSchema,
   recurringOccurrenceFiltersSchema,
   recurringSchedulePreviewInputSchema,
   recurringTicketClientUpdateSchema,
@@ -72,6 +73,63 @@ describe('recurringTicketDefinitionInputSchema', () => {
     });
     expect(parsed.overrides.priority?.priority_id).toBe(id);
     expect(parsed.assigned_team_id).toBe(id);
+  });
+
+  describe('asset rule', () => {
+    it('defaults to no rule and no skipping', () => {
+      const parsed = recurringTicketDefinitionInputSchema.parse(valid);
+      expect(parsed.asset_rule).toBeNull();
+      expect(parsed.skip_when_no_matching_assets).toBe(false);
+    });
+
+    it('carries a rule through unchanged, conditions and scope together', () => {
+      const asset_rule = {
+        pending_patches_at_least: 5,
+        has_failed_patches: true,
+        agent_status: 'offline' as const,
+        not_seen_for_days: 14,
+        last_reboot_older_than_days: 30,
+        warranty_ends_within_days: 90,
+        disk_utilization_at_least_percent: 95,
+        antivirus_status: 'at_risk',
+        asset_types: ['workstation', 'server'],
+        rmm_managed: true,
+      };
+      const parsed = recurringTicketDefinitionInputSchema.parse({ ...valid, asset_rule, skip_when_no_matching_assets: true });
+      expect(parsed.asset_rule).toEqual(asset_rule);
+      expect(parsed.skip_when_no_matching_assets).toBe(true);
+    });
+
+    it('accepts an empty rule: every in-service device of the client', () => {
+      expect(recurringTicketDefinitionInputSchema.parse({ ...valid, asset_rule: {} }).asset_rule).toEqual({});
+    });
+
+    it('refuses skipping without a rule, because nothing would ever match', () => {
+      const result = recurringTicketDefinitionInputSchema.safeParse({ ...valid, skip_when_no_matching_assets: true });
+      expect(result.success).toBe(false);
+      expect(result.success === false && result.error.issues[0].path).toEqual(['skip_when_no_matching_assets']);
+    });
+
+    it.each([
+      ['an unknown condition', { pending_patches_at_least: 1, reboot_required: true }],
+      ['a condition from outside the schema', { include_out_of_service: true }],
+      ['the client scope, which the schedule decides per client', { client_id: id }],
+      ['a zero patch threshold', { pending_patches_at_least: 0 }],
+      ['a fractional day window', { not_seen_for_days: 1.5 }],
+      ['an unknown agent status', { agent_status: 'sleeping' }],
+      ['disk use above 100%', { disk_utilization_at_least_percent: 101 }],
+    ])('rejects %s', (_label, asset_rule) => {
+      expect(recurringTicketDefinitionInputSchema.safeParse({ ...valid, asset_rule }).success).toBe(false);
+      expect(recurringAssetRuleSchema.safeParse(asset_rule).success).toBe(false);
+    });
+
+    it('keeps the object shape the OpenAPI registration reads', () => {
+      // registerSchema walks `.shape`; a refinement that wrapped the object would hide it.
+      expect(Object.keys(recurringTicketDefinitionInputSchema.shape)).toEqual(
+        expect.arrayContaining(['asset_rule', 'skip_when_no_matching_assets'])
+      );
+      expect(recurringTicketDefinitionInputSchema.shape.asset_rule.description).toContain('pending_patches_at_least');
+    });
   });
 });
 

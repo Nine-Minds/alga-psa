@@ -5,6 +5,10 @@ import {
   nonBusinessDayPolicySchema,
   recurrenceRuleSchema,
 } from '@alga-psa/shared/lib/recurrence';
+import {
+  assetConditionScopeSchema,
+  assetConditionsSchema,
+} from '@alga-psa/shared/lib/assets/assetConditionsSchema';
 import { recurringTicketOverridesSchema } from './effectiveFields';
 
 /**
@@ -17,6 +21,30 @@ const timeString = z.string().refine(isValidTimeString, 'Expected a time in HH:M
 
 export const OPEN_PREVIOUS_POLICIES = ['always_create', 'skip'] as const;
 export type OpenPreviousPolicy = (typeof OPEN_PREVIOUS_POLICIES)[number];
+
+/**
+ * Which devices a schedule links to each ticket it creates, decided when the ticket is generated:
+ * the shared asset conditions (`pending_patches_at_least`, `has_failed_patches`, ... — all of which
+ * must hold, and none of which a device with no reading for that signal satisfies) plus the two
+ * scope fields that make sense on a schedule. The client is not one of them: the rule is evaluated
+ * per client of the schedule, against that client's devices only.
+ *
+ * `include_out_of_service` is deliberately left out, so a monthly run never raises work for retired
+ * hardware on the counts its agent last reported.
+ */
+export const recurringAssetRuleSchema = assetConditionsSchema
+  .extend({
+    asset_types: assetConditionScopeSchema.shape.asset_types,
+    rmm_managed: assetConditionScopeSchema.shape.rmm_managed,
+  })
+  .strict();
+
+export type RecurringAssetRule = z.infer<typeof recurringAssetRuleSchema>;
+
+/** The condition keys of {@link recurringAssetRuleSchema}: everything in it that is not scope. */
+export const RECURRING_ASSET_RULE_CONDITION_KEYS = Object.keys(assetConditionsSchema.shape) as Array<
+  keyof typeof assetConditionsSchema.shape
+>;
 
 /**
  * A recurring ticket definition is "when, for whom, how dispatched". What the ticket looks like is the
@@ -46,8 +74,15 @@ export const recurringTicketDefinitionInputSchema = z
 
     open_previous_policy: z.enum(OPEN_PREVIOUS_POLICIES).default('always_create').describe("'always_create' makes a new ticket even if the previous one is still open; 'skip' skips the occurrence while one is open. Default always_create."),
     notify_client_on_create: z.boolean().default(false).describe('Send the usual new-ticket notification to the client contact when a ticket is created. Default false.'),
+
+    asset_rule: recurringAssetRuleSchema.nullable().default(null).describe('Picks the assets linked to each created ticket by condition instead of from a fixed list, evaluated per client when the ticket is generated: for example {"pending_patches_at_least": 1} for a monthly patch-review ticket listing the devices with updates waiting. Every condition given must hold, and a device that reports nothing for a condition\'s signal never matches it. The matched devices are linked on top of the client\'s fixed asset list (union, de-duplicated, capped at 500) and listed in an internal first comment. {} matches every in-service device of the client. Null for no rule. Default null.'),
+    skip_when_no_matching_assets: z.boolean().default(false).describe('When the rule matches no device for a client, record the occurrence as skipped (reason no_matching_assets) instead of creating a ticket with nothing to work on. Requires asset_rule. Default false.'),
   })
-  .strict();
+  .strict()
+  .refine((input) => !input.skip_when_no_matching_assets || input.asset_rule !== null, {
+    message: 'skip_when_no_matching_assets needs an asset_rule: without one, nothing is ever matched and every occurrence would skip',
+    path: ['skip_when_no_matching_assets'],
+  });
 
 export type RecurringTicketDefinitionInput = z.input<typeof recurringTicketDefinitionInputSchema>;
 export type ParsedRecurringTicketDefinitionInput = z.output<typeof recurringTicketDefinitionInputSchema>;
