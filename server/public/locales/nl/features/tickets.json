@@ -651,6 +651,7 @@
     "clientPortal": "Aangemaakt via Klantenportaal",
     "inboundEmail": "Aangemaakt via inkomende e-mail",
     "api": "Aangemaakt via API",
+    "import": "Aangemaakt via import",
     "other": "Aangemaakt via andere bron",
     "recurring": "Aangemaakt door terugkerend schema"
   },

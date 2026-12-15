@@ -655,6 +655,7 @@
     "clientPortal": "Utworzono przez Portal Klienta",
     "inboundEmail": "Utworzono przez przychodzący e-mail",
     "api": "Utworzono przez API",
+    "import": "Utworzono przez import",
     "other": "Utworzono przez inne źródło",
     "recurring": "Utworzono przez harmonogram cykliczny"
   },
