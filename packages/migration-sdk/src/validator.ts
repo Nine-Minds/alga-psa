@@ -56,12 +56,12 @@ const ENTITY_TIMESTAMP_COLUMNS = [
   'closed_at',
   'scheduled_at',
   'published_at',
-  'starts_at',
-  'ends_at',
   'checked_out_at',
   'expected_checkin_at',
   'checked_in_at',
 ];
+// Workspace schedules also use starts_at and ends_at for local clock times.
+const TIME_ENTRY_TIMESTAMP_COLUMNS = [...ENTITY_TIMESTAMP_COLUMNS, 'starts_at', 'ends_at'];
 const ENTITY_DATE_COLUMNS = ['starts_on', 'ends_on', 'purchase_date', 'warranty_ends_on', 'expiration_date', 'termination_date'];
 const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
@@ -529,7 +529,8 @@ function validateEntityRow(
     }
   }
 
-  for (const field of ENTITY_TIMESTAMP_COLUMNS) {
+  const timestampColumns = table === 'time_entries' ? TIME_ENTRY_TIMESTAMP_COLUMNS : ENTITY_TIMESTAMP_COLUMNS;
+  for (const field of timestampColumns) {
     const value = row[field];
     if (value !== null && value !== undefined && (typeof value !== 'string' || !RFC3339_UTC.test(value))) {
       diagnostics.push({
