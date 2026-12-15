@@ -568,7 +568,8 @@ export interface MigrationDisplayError {
 }
 
 export function migrationDisplayErrorMessage(error: MigrationDisplayError, translate: MigrationTranslate): string {
-  return migrationErrorMessage(error.error, translate(error.key, { defaultValue: error.defaultValue, ...error.values }), translate);
+  return migrationErrorMessage(error.error, translate(error.key, { defaultValue: error.defaultValue, ...error.values }), translate,
+    { exposeUnknown: !error.key.startsWith('importExport.export.') });
 }
 
 const MASKED_SERVER_ERROR = /^(Minified React error #\d+|An error occurred in the Server Components render)/;
@@ -583,8 +584,9 @@ function maskedServerErrorReference(error: Error): string | null | undefined {
   return MASKED_SERVER_ERROR.test(error.message) ? null : undefined;
 }
 
-/** Known action failures are localized; unknown server diagnostics stay intact. */
-export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate): string {
+/** Known action failures are localized. Imports retain their existing diagnostic
+ * behavior; export surfaces opt out of displaying unknown exception messages. */
+export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate, options: { exposeUnknown?: boolean } = {}): string {
   if (!(error instanceof Error) || !error.message) return fallback;
   const reference = maskedServerErrorReference(error);
   if (reference !== undefined) {
@@ -620,7 +622,7 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
       state: exportStateBadge(exportState[1] as TenantExportState, translate).label,
     });
   }
-  return error.message;
+  return options.exposeUnknown === false ? fallback : error.message;
 }
 
 const BUILTIN_ASSET_TYPE_NAMES: Record<string, string> = {

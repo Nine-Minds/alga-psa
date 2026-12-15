@@ -692,3 +692,119 @@ F079–F086 remain false; the amended task must not be marked complete. In total
 separate gap from the missing transfer implementation, not an excuse to mark the
 implementation done. Preserve the source/package and existing safety checks until
 those paths and both directional proofs are actually implemented and validated.
+
+## Review follow-up — bounded core reads and action copy (2026-12-15)
+
+**Incomplete amended task.** Review findings 4 and 5 are fixed. Findings 1–3,
+F079–F086 and both directional acceptance proofs remain incomplete. The code
+repairs below do not implement full tenant transfer and do not justify removing
+the billing refusal. Missing runtime evidence is separate from missing code.
+
+Upstream:
+
+- Fetched origin/main at `1a7f5507d0` and reviewed its changes since
+  `6174503708`: browser candidate-image publication/handoff and execution-evidence
+  workflow changes, no new AMP schema, destination admission or billing appliers.
+- Merged as `a563314cc2`. Kept the existing upstream AMP merge and older-reader
+  compatibility. No push or CI polling.
+
+Implementation:
+
+- `AmpExportService.ts`: all six core extractors now read sequentially in unique
+  keyset pages of at most 1,000 native rows under the existing repeatable-read
+  transaction. Only mapped rows accumulate. Every extractor enforces the same
+  500,000-row writer ceiling used by estimates, using a bounded overflow probe
+  and `WorkspaceExportLimitError` naming the core entity and limit. Cancellation
+  is checked before and after reads; progress is cumulative across core entities.
+  Existing field mapping, historical timestamp precision and tenant predicates
+  remain intact. Workspace/file extraction follows the same snapshot as before.
+- `NewExportDialog.tsx`: Start requires a successful estimate and a selection that
+  fits. Record overages block AMP and CSV even with files off; a file-only overage
+  permits records only. Failed estimates stay blocked. Closing/reopening discards
+  stale estimates and ignores late responses from the previous request.
+- `migrationUi.ts`: export action fallbacks no longer surface unknown exception
+  messages (including unmasked `Failed to fetch`). Known failures keep translated
+  copy; masked errors keep support references. Existing ordinary-import diagnostic
+  behavior is unchanged. This covers list/detail/estimate/start/cancel callers.
+- Updated PRD, F011–F013/F047/F057, added T099–T100 and updated the AMP reference.
+  No pending transfer feature or original runtime test was marked implemented.
+
+Validation:
+
+- 139 distinct tests passed across six focused suites: core SQL paging/signals
+  16, historical export 2, writer budget 1, export UI 29, all-locale action errors
+  13, existing migration i18n 78. The first run had 138 passes and one new test
+  assertion failure: the estimate includes an actual count in its translated
+  sentence. Corrected that expected text and reran the affected UI suite: 29/29.
+- Three upstream candidate-image handoff tests passed (142 distinct tests total).
+- Translation validation and all-locale audit passed with zero errors/warnings;
+  `git diff --check` passed. Logs: `test-results/mc4-review-core-actions/`.
+- SQL regression fixtures use connectionless in-memory SQLite, not PostgreSQL or
+  Citus. The public snapshot cancellation tests stub the transaction callback to
+  test signal wiring; they assert but do not prove MVCC isolation. The 1,001-row
+  fixture budget exercises real query boundaries without allocating 500,000 rows;
+  the separate existing budget test verifies the production constant is 500,000.
+- No full build/typecheck, full suite, process-heap proof or real storage/worker
+  interruption test was run. No browser/app was started or visited. No access to
+  localhost:3000, production, shared Postgres or live customer data.
+- Focused Vitest temporaries were directed inside the worktree and the directory
+  is empty after teardown. The upstream handoff test used its own OS-temporary
+  `image-handoff-*` fixture (without the required slot suffix); its `t.after`
+  removed it. No external resources remain. No databases, containers, agents or
+  scheduled follow-ups were created.
+
+Plan accounting (existing implementation is not new runtime evidence):
+
+1. export-jobs-schema: existing CE migration and tenant-scoped repository retained.
+   PostgreSQL/Citus up/down execution remains blocked by unavailable runtime.
+2. export-profile: repaired core budget/progress/cancellation in AmpExportService;
+   portable SQL coverage added. Original DB/content-equivalence checks remain open.
+3. csv-bundle: existing writer retained, no changes; bounded-heap proof remains open.
+4. export-runner: existing runner/storage/recovery/CE and Temporal registrations
+   retained; real-worker/storage and process-interruption acceptance remains open.
+5. retention: existing cleanup, suspended-tenant fan-out and retry behavior retained.
+6. export-api: existing permission, atomic slot, streamed download/audit and recovery
+   paths retained; original database-backed API acceptance remains open.
+7. export-ui: repaired estimate admission and unknown action errors. Existing expiry
+   and streamed download controls retained. Real-browser acceptance is blocked by
+   absent runtime and delegated to the pipeline under the operator's browser limit.
+8. i18n-docs: fallback behavior tested in all 12 locale dictionaries; AMP reference,
+   PRD, features, tests and scratchpad updated. F060 external nm-store guide remains
+   explicitly deferred to shipping and outside this worktree.
+9. billing-spec: existing AMP 2.3 catalog and legacy 2.2 compatibility retained.
+   Complete financial-history transport and capability preflight are not implemented.
+10. billing-export: existing 13-entity mappings retained. Payments, credits,
+    allocations, transactions and complete billing configuration remain absent.
+11. billing-surface: existing generic CSV money columns/partial-import reports
+    retained. Superseding full-transfer billing restoration is NOT implemented.
+12. Review 1 / F079: normal upload still creates an ordinary job without fresh-target
+    provenance. Staging requires that provenance. The installation importer still
+    requires owner authority and invokes staging/apply directly; there is no usable
+    downloaded-package destination through preparation/preflight/worker execution.
+13. F080: existing 2.3 version separation does not implement full capability,
+    version-pair, exclusion and unsupported-entity preflight before target writes.
+14. Review 2 / F081–F082: missing financial entities/configuration, billing appliers,
+    billing identity/deferred references and billable-time restoration prevent
+    preservation of balances. Existing refusal is preserved, not counted as restore.
+15. Review 3 / F083–F084: no source/destination count/relationship/hash/financial
+    reconciliation completion gate or comprehensive billing/payment/delivery/
+    accounting activation barrier has been implemented. Inactive users and paused
+    workflows alone do not satisfy the required activation controls.
+16. F085 self-hosted → hosted: NOT VERIFIED. Required implementation and disposable
+    application/database/storage/runner runtime are missing. No downloaded package,
+    source/destination job IDs, restored counts, attachment hashes or balances exist
+    from a directional proof in this session.
+17. F086 hosted → self-hosted: NOT VERIFIED, independently for the same reasons.
+    No authorization/nonempty-target/retry/wrong-package/isolation browser matrix
+    or disabled-co-management directional acceptance evidence was produced.
+18. Review 4: fixed core extraction and Start admission, verified by T099.
+19. Review 5: fixed unknown export action localization, verified by T100 and DOM
+    tests; ordinary imports and existing download failures remain covered.
+20. Operator actions/proposals: none executed. Only repository code, local focused
+    tests and local commits; no production transfer or shared-infrastructure writes.
+
+Plan totals: 77/86 features implemented (F060 and F079–F086 remain false),
+51/100 tests implemented; 49 original/amended acceptance entries remain false.
+These counts describe the ledger, not acceptance of a full transfer. Keep the
+source and downloaded packages; do not strip billing or forge target policies to
+work around the unsupported restoration.

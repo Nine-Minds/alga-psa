@@ -48,10 +48,13 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
 
   useEffect(() => {
     if (!isOpen) return;
+    let current = true;
     setError(null);
+    setEstimate(null);
     setIsEstimating(true);
     void estimateTenantExport()
       .then(next => {
+        if (!current) return;
         setEstimate(next);
         // Files that cannot fit are offered as a records-only export instead of
         // letting the admin start a run that is going to fail on a limit. Only
@@ -59,13 +62,18 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
         // notice, and the export excludes that one file and carries on.
         if (!next.fitsWithFiles && next.fitsRecordsOnly) setIncludeFiles(false);
       })
-      .catch(estimateError =>
-        setError({ error: estimateError, key: 'importExport.export.errors.estimate', defaultValue: 'The export estimate could not be loaded.' })
-      )
-      .finally(() => setIsEstimating(false));
+      .catch(estimateError => {
+        if (current) setError({ error: estimateError, key: 'importExport.export.errors.estimate', defaultValue: 'The export estimate could not be loaded.' });
+      })
+      .finally(() => { if (current) setIsEstimating(false); });
+    return () => { current = false; };
   }, [isOpen]);
 
+  const canStart = !isStarting && !isEstimating && estimate !== null
+    && (includeFiles ? estimate.fitsWithFiles : estimate.fitsRecordsOnly);
+
   const handleStart = useCallback(async () => {
+    if (!canStart) return;
     setIsStarting(true);
     setError(null);
     try {
@@ -76,7 +84,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
     } finally {
       setIsStarting(false);
     }
-  }, [choice, includeFiles, onStarted]);
+  }, [canStart, choice, includeFiles, onStarted]);
 
   const overLimit = estimate ? estimate.exceeded.length > 0 : false;
   const listed = (estimate?.entities ?? []).slice(0, PREVIEW_ENTITIES);
@@ -201,7 +209,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
         <Button id="tenant-export-dialog-cancel-button" variant="outline" onClick={onClose} disabled={isStarting}>
           {t('importExport.export.actions.close', { defaultValue: 'Cancel' })}
         </Button>
-        <Button id="tenant-export-dialog-start-button" onClick={() => void handleStart()} disabled={isStarting || isEstimating}>
+        <Button id="tenant-export-dialog-start-button" onClick={() => void handleStart()} disabled={!canStart}>
           {isStarting ? (
             <span className="flex items-center gap-2">
               <Spinner size="sm" />

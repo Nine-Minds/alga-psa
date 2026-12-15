@@ -91,7 +91,7 @@
   },
   {
     "id": "F011",
-    "description": "exportWith reports progress (current entity, rows read, files staged) through a callback",
+    "description": "exportWith reports cumulative progress through core keyset pages and workspace entities, including current entity, rows read and files staged",
     "implemented": true,
     "commitGroup": "export-profile",
     "prdRefs": [
@@ -100,7 +100,7 @@
   },
   {
     "id": "F012",
-    "description": "exportWith checks a cancellation signal between entities and between files and aborts cleanly",
+    "description": "exportWith checks cancellation before and after bounded core reads, between workspace entities and between files, and aborts cleanly",
     "implemented": true,
     "commitGroup": "export-profile",
     "prdRefs": [
@@ -109,7 +109,7 @@
   },
   {
     "id": "F013",
-    "description": "Row and byte limit failures raise a typed error naming the limit and the entity",
+    "description": "Row and byte limits raise typed errors naming the limit and entity; core and workspace entities enforce the same 500,000-row writer ceiling, with core native keyset pages limited to 1,000 rows",
     "implemented": true,
     "commitGroup": "export-profile",
     "prdRefs": [
@@ -415,7 +415,7 @@
   },
   {
     "id": "F047",
-    "description": "New-export dialog shows the estimate, format choice and include-files switch",
+    "description": "New-export dialog shows the estimate, format choice and include-files switch; Start requires a successful current estimate and a fitting selection, with stale responses ignored on reopen",
     "implemented": true,
     "commitGroup": "export-ui",
     "prdRefs": [
@@ -505,7 +505,7 @@
   },
   {
     "id": "F057",
-    "description": "All export strings use t() under importExport.export.* in every locale; interactive elements have kebab-case ids; sizes use localized numbers and units",
+    "description": "All export strings use t() under importExport.export.* in every locale; unknown list/detail/estimate/start/cancel exceptions use translated action fallbacks; known failures retain localized recovery; interactive elements have kebab-case ids and sizes use localized numbers and units",
     "implemented": true,
     "commitGroup": "i18n-docs",
     "prdRefs": [

@@ -149,7 +149,17 @@ only conforming. An over-limit file total can be worked around by exporting reco
 declares a files-not-requested exclusion. An individual attachment over `attachmentBytes` is not one
 of those limits: the exporter leaves that one file out, declares it, and carries on, so the dialog
 states it as a notice and still includes files. A limit hit mid-run fails the job with a message
-naming the limit and the entity.
+naming the limit and the entity. Start remains disabled until an estimate succeeds
+and the selected file mode fits. Turn files off only when the estimate offers a
+records-only export; that cannot resolve a record-count overage. Reopen the dialog
+to retry a failed estimate.
+
+Core organizations, locations, contacts, tickets, comments and assets are read
+sequentially in keyset pages of at most 1,000 rows within the same snapshot. They
+share the workspace exporter's 500,000-row per-entity budget, report cumulative
+progress, and check cancellation before and after each database read. A source
+that grows beyond the estimate fails with the named limit instead of emitting a
+partial package. This bounds query batches and row counts, not total process heap.
 
 **Exclusions on the screen.** `exclusions.detail` in the package stays English: it is package
 content, covered by `content_sha256`. The export job row additionally stores a code and its values
@@ -164,6 +174,10 @@ Exports screen renders it from `importExport.export.failures.*`, so a failure re
 language as the rest of the screen. Unrecognised failures use a generic localized
 sentence. Technical diagnostics go to worker logs with the export job ID, not the
 screen or action response; legacy unknown messages are also redacted on reads.
+Unknown list, detail, estimate, start and cancel errors use the translated action
+fallback, including unmasked network errors. Recognized failures still give
+specific localized recovery copy, and masked server errors retain their support
+reference.
 
 **Storage, download and retention.** Artifacts are stored under the tenant's own storage prefix as
 file-store objects with no `documents` row, so they never appear in a document list. They are served

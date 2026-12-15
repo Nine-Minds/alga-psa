@@ -6,6 +6,7 @@ import {
   exportWorkspaceRecords,
   reconcileWorkspaceReferences,
   tenantOwnerExportProfile,
+  WorkspaceExportLimitError,
   type WorkspaceExportSignals,
 } from './workspaceExport';
 import { exportWorkspaceFiles } from './workspaceFiles';
@@ -14,6 +15,7 @@ import { rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
+import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from '@alga-psa/jobs/lib/migrations/types';
 import {
   AMP_ENTITY_TABLES,
   AMP_LIMITS,
@@ -145,7 +147,7 @@ export class AmpExportService {
     try {
       const rows = await this.knex.transaction(async (trx) => {
         const db = tenantDb(trx, this.tenant);
-        const records = await this.exportSnapshot(db, namespace);
+        const records = await this.exportSnapshot(db, namespace, signals);
         files = await contribute(trx, records);
         reconcileWorkspaceReferences(records, (reason, detail, note) => {
           const packageRecordId = `missing-parent-${records.exclusions?.length}`;
@@ -159,11 +161,24 @@ export class AmpExportService {
     } finally { await files?.dispose(); }
   }
 
-  private async exportSnapshot(db: ReturnType<typeof tenantDb>, namespace: string): Promise<AmpPackageRows> {
-    const [organizations, locations, contacts, tickets, ticketComments, assets] = await Promise.all([
-      this.exportOrganizations(db, namespace), this.exportLocations(db, namespace), this.exportContacts(db, namespace),
-      this.exportTickets(db, namespace), this.exportTicketComments(db, namespace), this.exportAssets(db, namespace),
-    ]);
+  private async exportSnapshot(db: ReturnType<typeof tenantDb>, namespace: string, signals?: WorkspaceExportSignals): Promise<AmpPackageRows> {
+    // Read one entity at a time. Each extractor pages within the same snapshot,
+    // so cancellation and progress do not wait for all core tables to load.
+    let completedRows = 0;
+    const extract = async <T>(reader: (signals: WorkspaceExportSignals) => Promise<T[]>): Promise<T[]> => {
+      const records = await reader({
+        ...signals,
+        onProgress: update => signals?.onProgress?.({ ...update, rows: completedRows + (update.rows ?? 0) }),
+      });
+      completedRows += records.length;
+      return records;
+    };
+    const organizations = await extract(progress => this.exportOrganizations(db, namespace, progress));
+    const locations = await extract(progress => this.exportLocations(db, namespace, progress));
+    const contacts = await extract(progress => this.exportContacts(db, namespace, progress));
+    const tickets = await extract(progress => this.exportTickets(db, namespace, progress));
+    const ticketComments = await extract(progress => this.exportTicketComments(db, namespace, progress));
+    const assets = await extract(progress => this.exportAssets(db, namespace, progress));
 
     // Children whose parent rows were filtered (e.g. a comment on a ticket
     // outside the export) would break package referential integrity; drop
@@ -270,16 +285,53 @@ export class AmpExportService {
     }
   }
 
+  /** Keyset pages keep native query results bounded, including the one-row
+   * overflow probe. Only mapped records accumulate, under the writer budget.
+   * The caller supplies a tenant-scoped query ordered by its unique key. */
+  private async readCoreRows<T>(
+    query: Knex.QueryBuilder,
+    key: string,
+    entity: string,
+    map: (row: any) => T | null,
+    signals?: WorkspaceExportSignals
+  ): Promise<T[]> {
+    const records: T[] = [];
+    let read = 0;
+    let cursor: string | undefined;
+    const keyColumn = key.split('.').at(-1)!;
+    await signals?.assertNotCancelled?.();
+    await signals?.onProgress?.({ entity, rows: 0 });
+    for (;;) {
+      await signals?.assertNotCancelled?.();
+      const pageSize = Math.min(1000, WORKSPACE_EXPORT_ROWS_PER_ENTITY - read + 1);
+      const pageQuery = query.clone().limit(pageSize);
+      if (cursor !== undefined) pageQuery.where(key, '>', cursor);
+      const page = await pageQuery;
+      await signals?.assertNotCancelled?.();
+      read += page.length;
+      if (read > WORKSPACE_EXPORT_ROWS_PER_ENTITY) {
+        throw new WorkspaceExportLimitError('rowsPerEntity', entity, WORKSPACE_EXPORT_ROWS_PER_ENTITY);
+      }
+      for (const row of page) {
+        const record = map(row);
+        if (record !== null) records.push(record);
+      }
+      await signals?.onProgress?.({ entity, rows: records.length });
+      if (page.length < pageSize) return records;
+      cursor = String(page[page.length - 1][keyColumn]);
+    }
+  }
+
   private async exportOrganizations(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals
   ): Promise<AmpOrganizationRecord[]> {
-    const rows = await db
+    const query = db
       .table('clients')
       .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at')
-      .orderBy('client_id')
-;
-    return rows.map((row) => ({
+      .orderBy('client_id');
+    return this.readCoreRows(query, 'client_id', 'organizations', (row) => ({
       package_record_id: `org-${row.client_id}`,
       source_record_id: row.client_id,
       external_identifier_namespace: namespace,
@@ -288,14 +340,15 @@ export class AmpExportService {
       phone: (row.properties as { phone?: string } | null)?.phone ?? null,
       created_at: toRfc3339(row.created_at) ?? toRfc3339(new Date())!,
       updated_at: toRfc3339(row.updated_at),
-    }));
+    }), signals);
   }
 
   private async exportLocations(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals
   ): Promise<AmpLocationRecord[]> {
-    const rows = await db
+    const query = db
       .table('client_locations')
       .select(
         'location_id',
@@ -312,7 +365,7 @@ export class AmpExportService {
         'updated_at'
       )
       .orderBy('location_id');
-    return rows.map((row) => ({
+    return this.readCoreRows(query, 'location_id', 'locations', (row) => ({
       package_record_id: `loc-${row.location_id}`,
       source_record_id: row.location_id,
       external_identifier_namespace: namespace,
@@ -327,18 +380,19 @@ export class AmpExportService {
       phone: row.phone || null,
       created_at: toRfc3339(row.created_at),
       updated_at: toRfc3339(row.updated_at),
-    }));
+    }), signals);
   }
 
   private async exportContacts(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals
   ): Promise<AmpContactRecord[]> {
-    const rows = await db
+    const query = db
       .table('contacts')
       .select('contact_name_id', 'full_name', 'email', 'role', 'client_id', 'created_at', 'updated_at')
       .orderBy('contact_name_id');
-    return rows.map((row) => {
+    return this.readCoreRows(query, 'contact_name_id', 'contacts', (row) => {
       const nameParts = String(row.full_name ?? '').trim().split(/\s+/);
       const firstName = nameParts.slice(0, -1).join(' ') || nameParts[0] || null;
       const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : null;
@@ -354,14 +408,15 @@ export class AmpExportService {
         created_at: toRfc3339(row.created_at),
         updated_at: toRfc3339(row.updated_at),
       };
-    });
+    }, signals);
   }
 
   private async exportTickets(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals
   ): Promise<AmpTicketRecord[]> {
-    const rows = await db
+    const query = db
       .table('tickets as t')
       .leftJoin('statuses as s', function join() {
         this.on('s.tenant', 't.tenant').andOn('s.status_id', 't.status_id');
@@ -391,7 +446,7 @@ export class AmpExportService {
         'c.category_name'
       )
       .orderBy('t.ticket_id');
-    return rows.map((row) => ({
+    return this.readCoreRows(query, 't.ticket_id', 'tickets', (row) => ({
       package_record_id: `ticket-${row.ticket_id}`,
       source_record_id: row.ticket_id,
       external_identifier_namespace: namespace,
@@ -414,14 +469,15 @@ export class AmpExportService {
       closed_at: toRfc3339(row.closed_at),
       created_at: toRfc3339(row.entered_at),
       updated_at: toRfc3339(row.updated_at),
-    }));
+    }), signals);
   }
 
   private async exportTicketComments(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals
   ): Promise<AmpTicketCommentRecord[]> {
-    const rows = await db
+    const query = db
       .table('comments')
       .select('comment_id', 'ticket_id', 'note', 'is_internal', 'contact_id', 'thread_id', 'user_id', 'parent_comment_id', 'actor_reference_id', 'actor_display_name', 'actor_organization_name', 'publish_state',
         // Read text before pg can round microseconds through JavaScript Date.
@@ -431,9 +487,7 @@ export class AmpExportService {
       .whereNull('deleted_at')
       .whereNotNull('note')
       .orderBy('comment_id');
-    return rows
-      .filter((row) => String(row.note ?? '').trim().length > 0)
-      .map((row) => ({
+    return this.readCoreRows(query, 'comment_id', 'ticket_comments', (row) => String(row.note ?? '').trim().length === 0 ? null : ({
         package_record_id: `comment-${row.comment_id}`,
         source_record_id: row.comment_id,
         external_identifier_namespace: namespace,
@@ -452,14 +506,15 @@ export class AmpExportService {
         is_internal: row.is_internal ? 1 : 0,
         created_at: toRfc3339(row.created_at),
         updated_at: toRfc3339(row.updated_at),
-      }));
+      }), signals);
   }
 
   private async exportAssets(
     db: ReturnType<typeof tenantDb>,
-    namespace: string
+    namespace: string,
+    signals?: WorkspaceExportSignals
   ): Promise<AmpAssetRecord[]> {
-    const rows = await db
+    const query = db
       .table('assets')
       .select(
         'asset_id',
@@ -481,7 +536,7 @@ export class AmpExportService {
         'updated_at'
       )
       .orderBy('asset_id');
-    return rows.map((row) => {
+    return this.readCoreRows(query, 'asset_id', 'assets', (row) => {
       // Pre-20261009 rows kept make/model in attributes; the columns win.
       const attributes = (row.attributes ?? {}) as { manufacturer?: string; model?: string };
       return {
@@ -506,7 +561,7 @@ export class AmpExportService {
         created_at: toRfc3339(row.created_at),
         updated_at: toRfc3339(row.updated_at),
       };
-    });
+    }, signals);
   }
 }
 

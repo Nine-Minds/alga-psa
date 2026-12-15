@@ -161,7 +161,9 @@ download.
 - FR11. "Include files" off produces records only, and the export records one exclusion
   saying files were not requested.
 - FR12. Progress is persisted during the run (current entity, counts) and readable by the UI.
-- FR13. Cancel is honoured at entity and file boundaries; partial artifacts are deleted.
+- FR13. Cancel is honoured at entity and file boundaries and between bounded pages
+  of the six core entities; partial artifacts are deleted. Core extraction reports
+  cumulative progress and never loads all six tables concurrently.
 - FR14. Artifacts are stored in tenant storage, not as user-visible documents, and are
   downloadable only through an authenticated route that re-checks permission and expiry.
 - FR15. Artifacts expire 7 days after completion; a cleanup job
@@ -171,9 +173,13 @@ download.
 - FR16. Every download writes an audit row: export, artifact, user, time.
 - FR17. Before starting, the dialog shows an estimate (record counts, total file bytes) and
   whether the export fits the AMP limits. When files would exceed the package limit the user
-  is told before they start and can proceed without files.
+  is told before they start and can proceed without files. Start is disabled until
+  an estimate succeeds and the selected file mode fits. Reopening the dialog
+  invalidates its old estimate; stale responses cannot enable Start.
 - FR18. An export that hits a hard limit mid-run fails with a message naming the limit and the
-  entity, never a generic error.
+  entity, never a generic error. Core and workspace entities share the 500,000-row
+  writer ceiling, independently of the larger AMP reader limit. Core native reads
+  use keyset pages of at most 1,000 rows and a bounded overflow probe.
 - FR19. A worker that dies mid-run does not leave an export stuck in `running`: recovery marks
   it failed and frees the tenant slot.
 - FR20. UI as described in UX notes, including read-only behaviour.
@@ -389,3 +395,17 @@ destination. This limitation is not acceptance of the amended transfer requireme
 File sizes, including failure diagnostics, use localized numbers and units in every
 export view. CSV attachment-byte projections must never replace native business paths
 on document folders, folder rules or software installations.
+
+### Review follow-up: core extraction and action errors (2026-12-15)
+
+Unknown list, detail, estimate, start and cancel exceptions must use the existing
+translated action fallback, never raw network/provider text. Recognized errors and
+masked-server support references keep their localized messages. This change does
+not alter ordinary partial-import diagnostic behavior.
+
+Review findings 4 and 5 are repaired by bounded core extraction and export action
+error rendering. Findings 1–3 remain implementation gaps: authorized downloaded-AMP
+destination admission through the worker pipeline, full financial transport and
+restoration, capability preflight, reconciliation and comprehensive activation
+controls. FR29–FR35 remain required; these repairs do not satisfy them or either
+directional acceptance proof.

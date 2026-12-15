@@ -409,3 +409,86 @@ describe('one export in detail (T055, T056, T058)', () => {
     expect(actions.cancelTenantExport).toHaveBeenCalledWith('export-1');
   });
 });
+
+describe('estimate admission and unknown action failures (T099, T100)', () => {
+  it('disables Start for an entity overflow for both formats, even without files', async () => {
+    actions.estimateTenantExport.mockResolvedValue(estimate({
+      exceeded: [{ limit: 'rowsPerEntity', entity: 'tickets', value: 500_000, actual: 500_001 }],
+      fitsRecordsOnly: false, fitsWithFiles: false,
+    }));
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={vi.fn()} />);
+    await screen.findByText(/Tickets has 500,001 records/);
+    const start = screen.getByRole('button', { name: 'Start export' });
+    expect(start.hasAttribute('disabled')).toBe(true);
+    await userEvent.click(screen.getByLabelText('Include files'));
+    await userEvent.selectOptions(screen.getByLabelText('Format'), 'csv');
+    expect(start.hasAttribute('disabled')).toBe(true);
+    await userEvent.click(start);
+    expect(actions.startTenantExport).not.toHaveBeenCalled();
+  });
+
+  it('requires records only for a file overage and blocks Start if files are turned back on', async () => {
+    actions.estimateTenantExport.mockResolvedValue(estimate({
+      exceeded: [{ limit: 'packageBytes', value: 100, actual: 101 }],
+      fitsRecordsOnly: true, fitsWithFiles: false,
+    }));
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={vi.fn()} />);
+    await screen.findByText(/Export records only and the export will fit/);
+    const start = screen.getByRole('button', { name: 'Start export' });
+    expect(start.hasAttribute('disabled')).toBe(false);
+    await userEvent.click(screen.getByLabelText('Include files'));
+    expect(start.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('keeps Start disabled and localizes an unknown estimate failure', async () => {
+    actions.estimateTenantExport.mockRejectedValue(new Error('Failed to fetch'));
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={vi.fn()} />);
+    expect(await screen.findByText('The export estimate could not be loaded.')).toBeTruthy();
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start export' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('ignores a previous estimate that resolves after reopening the dialog', async () => {
+    let finishOld!: (value: TenantExportEstimate) => void;
+    actions.estimateTenantExport.mockReturnValueOnce(new Promise(resolve => { finishOld = resolve; }));
+    const props = { onClose: vi.fn(), onStarted: vi.fn() };
+    const mounted = render(<NewExportDialog isOpen {...props} />);
+    mounted.rerender(<NewExportDialog isOpen={false} {...props} />);
+    actions.estimateTenantExport.mockRejectedValueOnce(new Error('Failed to fetch'));
+    mounted.rerender(<NewExportDialog isOpen {...props} />);
+    await screen.findByText('The export estimate could not be loaded.');
+    await act(async () => { finishOld(estimate()); });
+    expect(screen.queryByText(/4,630 records/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start export' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('localizes an unknown Start failure', async () => {
+    actions.startTenantExport.mockRejectedValue(new Error('Failed to fetch'));
+    render(<NewExportDialog isOpen onClose={vi.fn()} onStarted={vi.fn()} />);
+    await screen.findByText(/4,630 records/);
+    await userEvent.click(screen.getByRole('button', { name: 'Start export' }));
+    expect(await screen.findByText('The export could not be started.')).toBeTruthy();
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
+  });
+
+  it.each(['history', 'detail'])('localizes unknown load errors on %s', async view => {
+    actions.listTenantExports.mockRejectedValue(new Error('Failed to fetch'));
+    actions.getTenantExportDetails.mockRejectedValue(new Error('Failed to fetch'));
+    render(view === 'history' ? <ExportsHome onSelectExport={vi.fn()} />
+      : <ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+    expect(await screen.findByText('Failed to load exports.')).toBeTruthy();
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
+  });
+
+  it.each(['history', 'detail'])('localizes unknown cancel errors on %s', async view => {
+    const record = exportRecord({ state: 'running', artifacts: [] });
+    actions.listTenantExports.mockResolvedValue(list([record]));
+    actions.getTenantExportDetails.mockResolvedValue({ export: record, downloads: [], userNames: {}, canManage: true });
+    actions.cancelTenantExport.mockRejectedValue(new Error('Failed to fetch'));
+    render(view === 'history' ? <ExportsHome onSelectExport={vi.fn()} />
+      : <ExportDetail exportJobId="export-1" onBack={vi.fn()} onRunAgain={vi.fn()} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText('The export could not be cancelled.')).toBeTruthy();
+    expect(screen.queryByText('Failed to fetch')).toBeNull();
+  });
+});

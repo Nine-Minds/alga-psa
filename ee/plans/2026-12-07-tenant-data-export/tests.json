@@ -910,5 +910,27 @@
       "F057"
     ],
     "commitGroup": "export-ui"
+  },
+  {
+    "id": "T099",
+    "description": "Portable SQL/DOM coverage: six core extractors enforce the writer budget, page with tenant predicates and unique cursors, stop on cancellation before/after reads, report cumulative progress and do not invoke later stages after cancellation; Start blocks row/file overages and failed or stale estimates. PostgreSQL MVCC and bounded-heap proof remain unverified.",
+    "implemented": true,
+    "featureIds": [
+      "F011",
+      "F012",
+      "F013",
+      "F047",
+      "F048"
+    ],
+    "commitGroup": "export-profile"
+  },
+  {
+    "id": "T100",
+    "description": "Unknown export list/detail/estimate/start/cancel failures render the translated fallback in DOM and all twelve locale dictionaries; known errors and masked-server references retain localized handling; ordinary import diagnostics remain unchanged.",
+    "implemented": true,
+    "featureIds": [
+      "F057"
+    ],
+    "commitGroup": "i18n-docs"
   }
 ]
