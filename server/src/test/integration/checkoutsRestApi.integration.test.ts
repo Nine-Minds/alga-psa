@@ -11,12 +11,14 @@
  *    ledger, excluding requested/rejected checkouts.
  */
 import { createHash, randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 import type { Knex } from 'knex';
 import { NextRequest } from 'next/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { tenantDb } from '@alga-psa/db';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
+import { setAssetAssignee } from '@alga-psa/shared/models/assetAssignmentModel';
 import { recordStockMovement } from '@alga-psa/shared/lib/inventory/stockMovements';
 import { createDateTriggerScanHandler } from '../../../../packages/jobs/src/lib/handlers/dateTriggerScanHandler';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
@@ -467,5 +469,86 @@ describe('checkout ledger REST API (F070, F071, T033)', () => {
       'asset_id', 'assigned_at', 'assigned_by_user_id', 'assignment_id', 'contact_name', 'contact_name_id', 'note', 'source', 'unassigned_at', 'unassigned_by_user_id',
     ]);
     expect(res.body.data[0].contact_name).toBe('Gus Globex');
+  }, HOOK_TIMEOUT);
+
+  it('keeps the legacy assignment_id for dual-written assignments across assign, check-in and reassign (F071)', async () => {
+    const assetId = randomUUID();
+    const [contactA, contactB] = [randomUUID(), randomUUID()];
+    await table(fx.tenantId, 'assets').insert({
+      tenant: fx.tenantId, asset_id: assetId, asset_type: 'unknown', client_id: fx.otherClientId, ownership: 'client',
+      asset_tag: `CO-${assetId.slice(0, 8)}`, name: 'Dual-write Laptop', status: 'active',
+    });
+    for (const [id, name] of [[contactA, 'Ann Dual'], [contactB, 'Ben Dual']] as const) {
+      await table(fx.tenantId, 'contacts').insert({
+        tenant: fx.tenantId, contact_name_id: id, client_id: fx.otherClientId, full_name: name,
+        email: `${id.slice(0, 8)}@example.com`, ...(has('contacts', 'contact_kind') ? { contact_kind: 'person' } : {}),
+      });
+    }
+    const assign = (contact: string | null, note: string) =>
+      db.transaction((trx) => setAssetAssignee(trx, fx.tenantId, assetId, contact, { actorUserId: fx.adminUserId, source: 'manual', note }));
+    await assign(contactA, 'first');
+    await assign(null, 'returned');
+    await assign(contactB, 'second');
+
+    const res = await call(assignmentsRoute.GET as any, req(fx, fx.adminKey, `/api/v1/assets/${assetId}/assignments`), assetId);
+    expect(res.status).toBe(200);
+    const legacyRows = await table(fx.tenantId, 'asset_assignments as aa').where({ 'aa.asset_id': assetId })
+      .leftJoin('contacts', function () { this.on('contacts.contact_name_id', 'aa.contact_name_id').andOn('contacts.tenant', 'aa.tenant'); })
+      .select('aa.assignment_id', 'aa.asset_id', 'aa.contact_name_id', 'aa.assigned_at', 'aa.assigned_by_user_id', 'aa.unassigned_at',
+        'aa.unassigned_by_user_id', 'aa.source', 'aa.note', 'contacts.full_name as contact_name')
+      .orderBy('aa.assigned_at', 'desc').orderBy('aa.assignment_id', 'desc');
+    const ledgerRows = await table(fx.tenantId, 'checkouts').where({ item_kind: 'asset', item_id: assetId, holder_kind: 'contact' })
+      .select('checkout_id', 'legacy_assignment_id', 'holder_id');
+    const normalize = (row: any) => JSON.parse(JSON.stringify(row));
+
+    expect(legacyRows).toHaveLength(2);
+    expect(res.body.data).toHaveLength(2);
+    // Same IDs, contacts, timestamps, actors, source and note as the legacy rows, in the same order.
+    expect(res.body.data.map(normalize)).toEqual(legacyRows.map(normalize));
+    expect(new Set(res.body.data.map((r: any) => r.assignment_id)).size).toBe(2);
+    expect(res.body.data.map((r: any) => r.contact_name_id)).toEqual([contactB, contactA]);
+    expect(res.body.data[0].unassigned_at).toBeNull();
+    expect(res.body.data[1].unassigned_at).not.toBeNull();
+    // Each row keeps its own legacy id, and that id differs from the ledger's checkout_id.
+    for (const row of res.body.data) {
+      const ledger = ledgerRows.find((l: any) => l.legacy_assignment_id === row.assignment_id);
+      expect(ledger).toBeDefined();
+      expect(ledger!.holder_id).toBe(row.contact_name_id);
+      expect(ledger!.checkout_id).not.toBe(row.assignment_id);
+    }
+    expect(ledgerRows.every((l: any) => l.legacy_assignment_id)).toBe(true);
+    if (process.env.S35_EVIDENCE) {
+      writeFileSync(process.env.S35_EVIDENCE, JSON.stringify({
+        legacy_asset_assignments: legacyRows.map((r: any) => ({ assignment_id: r.assignment_id, contact: r.contact_name, assigned_at: r.assigned_at, unassigned_at: r.unassigned_at })),
+        checkouts: ledgerRows.map((r: any) => ({ checkout_id: r.checkout_id, legacy_assignment_id: r.legacy_assignment_id })),
+        endpoint_assignment_ids: res.body.data.map((r: any) => r.assignment_id),
+      }, null, 2));
+    }
+  }, HOOK_TIMEOUT);
+
+  it('a ledger-only contact checkout over REST reports assignment_id = checkout_id', async () => {
+    const assetId = randomUUID();
+    const contactId = randomUUID();
+    await table(fx.tenantId, 'assets').insert({
+      tenant: fx.tenantId, asset_id: assetId, asset_type: 'unknown', client_id: fx.otherClientId, ownership: 'client',
+      asset_tag: `CO-${assetId.slice(0, 8)}`, name: 'Ledger-only Laptop', status: 'active',
+    });
+    await table(fx.tenantId, 'contacts').insert({
+      tenant: fx.tenantId, contact_name_id: contactId, client_id: fx.otherClientId, full_name: 'Lena Ledger',
+      email: `${contactId.slice(0, 8)}@example.com`, ...(has('contacts', 'contact_kind') ? { contact_kind: 'person' } : {}),
+    });
+    const created = await call(checkoutsRoute.POST as any, req(fx, fx.adminKey, '/api/v1/checkouts', {
+      method: 'POST', body: { item_kind: 'asset', item_id: assetId, holder_kind: 'contact', holder_id: contactId },
+    }));
+    expect(created.status).toBe(201);
+    const checkoutId = created.body.data.checkout_id as string;
+
+    const res = await call(assignmentsRoute.GET as any, req(fx, fx.adminKey, `/api/v1/assets/${assetId}/assignments`), assetId);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].assignment_id).toBe(checkoutId);
+    // The checkout endpoints keep returning checkout_id unchanged.
+    const listed = await list(`?item_kind=asset&holder_kind=contact&limit=100`);
+    expect(listed.body.data.map((r: any) => r.checkout_id)).toContain(checkoutId);
+    expect((await table(fx.tenantId, 'checkouts').where({ checkout_id: checkoutId }).first('legacy_assignment_id')).legacy_assignment_id).toBeNull();
   }, HOOK_TIMEOUT);
 });

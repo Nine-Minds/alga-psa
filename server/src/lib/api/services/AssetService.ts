@@ -1717,8 +1717,9 @@ export class AssetService extends BaseService<any> {
   /**
    * FR-C8 / F071: the asset's assignment history, newest first, served from the `checkouts` ledger
    * (contact holders only; `requested` and `rejected` checkouts were never assignments). The keys are the legacy
-   * `asset_assignments` keys: `assignment_id` is `checkout_id`, which the S1 backfill set equal to the legacy
-   * `assignment_id`.
+   * `asset_assignments` keys: `assignment_id` is `checkouts.legacy_assignment_id` (the original
+   * `asset_assignments.assignment_id`, durable across retirement of that table), falling back to `checkout_id` for
+   * ledger-only assignments that never had a legacy row.
    */
   async getAssetAssignments(assetId: string, context: ServiceContext): Promise<any[]> {
     const knex = await this.getDbForContext(context);
@@ -1726,7 +1727,7 @@ export class AssetService extends BaseService<any> {
       .where({ 'co.item_kind': 'asset', 'co.item_id': assetId, 'co.holder_kind': 'contact' })
       .whereIn('co.state', ['open', 'closed'])
       .select(
-        'co.checkout_id as assignment_id',
+        knex.raw('COALESCE(co.legacy_assignment_id, co.checkout_id) as assignment_id'),
         'co.item_id as asset_id',
         'co.holder_id as contact_name_id',
         'co.checked_out_at as assigned_at',
