@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { AMP_LIMITS } from '@alga-psa/migration-spec';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { forcedValue } from '@alga-psa/core/capability';
+import { assertWorkspaceBillingSupported } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
 import { createAmpTemporaryDirectory, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { MigrationStager } from './MigrationStager';
 import { MigrationDomainApplier } from './appliers/MigrationDomainApplier';
@@ -30,8 +30,8 @@ export class AmpWorkspaceImportService {
   constructor(private readonly knex: Knex) {}
 
   async importPackage(input: { packagePath: string; targetTenant: string; name: string; email: string }) {
-    const forced = forcedValue(process.env.FORCE_CAPABILITIES, 'co-managed');
-    if (forced === 'off' || forced === 'malformed') throw new Error('Co-managed capability disabled');
+    // Installation authority, not product edition or co-management, admits a
+    // fresh destination. The browser upload path cannot grant this authority.
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.targetTenant) || !input.name.trim() || !input.email.trim()) throw new Error('Fresh target UUID, name and email are required');
     const authority = await this.knex.raw(`SELECT r.rolsuper OR pg_has_role(current_user, d.datdba, 'MEMBER') AS allowed
       FROM pg_roles r CROSS JOIN pg_database d WHERE r.rolname=current_user AND d.datname=current_database()`);
@@ -51,6 +51,9 @@ export class AmpWorkspaceImportService {
   private async importImmutablePackage(input: { packagePath: string; targetTenant: string; name: string; email: string }) {
     const validation = validateAmpPackage(input.packagePath);
     if (!validation.valid || !validation.manifest) throw new Error(`AMP package rejected: ${validation.diagnostics.map(item => item.code).join(', ')}`);
+    // Refuse before creating even the suspended target. A carried billing row
+    // cannot become a successful tenant restore merely because apply skipped it.
+    assertWorkspaceBillingSupported(validation.rowCounts);
     if (validation.manifest.source_instance_id?.toLowerCase() === input.targetTenant.toLowerCase()) throw new Error('Source and target tenants must differ');
     const sha256 = await sha256OfFile(input.packagePath);
     // A dedicated session lock spans creation, staging and resumable application. Other destinations

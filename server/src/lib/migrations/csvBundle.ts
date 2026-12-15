@@ -120,10 +120,10 @@ function currencyResolver(
   if (!source) return null;
   if (source.own) return row => (typeof row[source.own!] === 'string' ? String(row[source.own!]) : null);
   const edge = AMP_ENTITY_REFERENCES[entity].find(candidate => candidate.column === source.through);
-  const parentCurrency = AMP_MONEY_CURRENCY_SOURCES[edge?.targetTable ?? '']?.own;
+  const parentCurrency = edge ? currencyResolver(edge.targetTable, rows) : null;
   if (!edge || !parentCurrency) return null;
   const byParent = new Map(
-    (rows[edge.targetTable] ?? []).map(parent => [String(parent.package_record_id), parent[parentCurrency]])
+    (rows[edge.targetTable] ?? []).map(parent => [String(parent.package_record_id), parentCurrency(parent)])
   );
   return row => {
     const currency = byParent.get(String(row[source.through!]));

@@ -725,72 +725,74 @@
     "id": "T080",
     "description": "Extended 2.3 writer accepts both legacy 2.2 schemas and rejects a future version; older 2.2 reader refuses extended packages before writes",
     "implemented": false,
-    "testType": "integration",
     "featureIds": [
-      "F079"
-    ]
+      "F080"
+    ],
+    "commitGroup": "transfer-compatibility"
   },
   {
     "id": "T081",
     "description": "Normal upload cannot set server-owned target provenance; unauthorized/nonempty-target/wrong-package resume refused",
     "implemented": false,
-    "testType": "integration",
     "featureIds": [
-      "F080"
-    ]
+      "F079"
+    ],
+    "commitGroup": "transfer-admission"
   },
   {
     "id": "T082",
     "description": "Full-transfer preflight blocks missing capabilities, exclusions, unsupported billing and incomplete financial history before tenant data writes",
     "implemented": false,
-    "testType": "integration",
     "featureIds": [
-      "F081"
-    ]
+      "F080"
+    ],
+    "commitGroup": "transfer-compatibility"
   },
   {
     "id": "T083",
     "description": "Restore contracts, configuration, tax, quotes, invoices, payments, credits, transactions and billable time with all links and source balances",
     "implemented": false,
-    "testType": "integration",
     "featureIds": [
-      "F082"
-    ]
+      "F081",
+      "F082",
+      "F083"
+    ],
+    "commitGroup": "transfer-billing-apply"
   },
   {
     "id": "T084",
     "description": "Interrupted full transfer resumes without duplicates and cannot complete with carried billing or unresolved references",
     "implemented": false,
-    "testType": "integration",
     "featureIds": [
       "F083"
-    ]
+    ],
+    "commitGroup": "transfer-reconciliation"
   },
   {
     "id": "T085",
     "description": "No charges, invoice delivery, payments, notifications, workflows or accounting sync replay; users inactive until review",
     "implemented": false,
-    "testType": "integration",
     "featureIds": [
       "F084"
-    ]
+    ],
+    "commitGroup": "transfer-safety"
   },
   {
     "id": "T086",
     "description": "Self-hosted to hosted Settings download/upload proof with real isolated storage, DB and workers; counts, relationships and attachment hashes reconcile",
     "implemented": false,
-    "testType": "integration",
     "featureIds": [
       "F085"
-    ]
+    ],
+    "commitGroup": "transfer-proof"
   },
   {
     "id": "T087",
     "description": "Hosted to self-hosted independent proof; co-management off, isolation, authorized provisioning and recovery documentation",
     "implemented": false,
-    "testType": "integration",
     "featureIds": [
       "F086"
-    ]
+    ],
+    "commitGroup": "transfer-proof"
   }
 ]

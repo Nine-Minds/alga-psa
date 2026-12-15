@@ -1535,7 +1535,8 @@
       "created_at": "2026-11-01T00:00:00Z",
       "service_package_record_id": "services-example",
       "currency_code": "USD",
-      "rate_minor": 1000
+      "rate_minor": 1000,
+      "effective_date": "1970-01-01"
     }
   ],
   "invoices": [
@@ -1569,9 +1570,7 @@
       "created_at": "2026-11-01T00:00:00Z",
       "invoice_package_record_id": "invoices-example",
       "service_package_record_id": "services-example",
-      "contract_line_package_record_id": "contract_lines-example",
       "client_contract_package_record_id": "client_contracts-example",
-      "parent_package_record_id": null,
       "description": "description example",
       "quantity": 1.5,
       "unit_price_minor": 1000,
@@ -1584,10 +1583,7 @@
       "manual": 1,
       "discount": 1,
       "discount_kind": "discount_kind example",
-      "discount_percentage": 1.5,
-      "service_period_start": "2026-11-01T12:00:00Z",
-      "service_period_end": "2026-11-01T12:00:00Z",
-      "billing_timing": "billing_timing example"
+      "discount_percentage": 1.5
     }
   ],
   "quotes": [
@@ -1645,6 +1641,21 @@
       "discount_percentage": 1.5,
       "taxable": 1,
       "tax_region": "tax_region example"
+    }
+  ],
+  "invoice_charge_details": [
+    {
+      "package_record_id": "invoice_charge_details-example",
+      "source_record_id": "source-invoice_charge_details",
+      "external_identifier_namespace": "neutral:example",
+      "charge_package_record_id": "invoice_charges-example",
+      "service_package_record_id": "services-example",
+      "configuration_package_record_id": "contract_line_service_configs-example",
+      "quantity": 1.5,
+      "rate_minor": 1000,
+      "service_period_start": "2026-11-01",
+      "service_period_end": "2026-12-01",
+      "billing_timing": "arrears"
     }
   ]
 }

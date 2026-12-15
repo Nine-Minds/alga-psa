@@ -7,9 +7,6 @@ if (values.help) {
   process.stdout.write('Import AMP into a fresh tenant (installation database owner only). Repeat the same package and tenant to resume.\n--package <workspace.amp> --tenant <new UUID> --name <workspace name> --email <owner email>\nUsers remain inactive, workflows paused, calendars cancelled, and connections require reauthorization.\n');
 } else {
   if (!values.package || !values.tenant || !values.name || !values.email) throw new Error('Package, fresh tenant UUID, name and email required');
-  const { forcedValue } = await import('@alga-psa/core/capability');
-  const forced = forcedValue(process.env.FORCE_CAPABILITIES, 'co-managed');
-  if (forced === 'off' || forced === 'malformed') throw new Error('Co-managed capability disabled');
   const { getAdminConnection } = await import('@alga-psa/db/admin');
   const { AmpWorkspaceImportService } = await import('../src/lib/migrations/AmpWorkspaceImportService');
   const db = await getAdminConnection();

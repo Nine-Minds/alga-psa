@@ -676,7 +676,7 @@
   },
   {
     "id": "F076",
-    "description": "Import of a package containing billing entities succeeds and reports them as carried, not applied (ordinary partial imports only; full transfers must restore and reconcile billing)",
+    "description": "Carried billing outcomes never count as a complete transfer; fresh workspace billing admission is blocked pending restoration, while ordinary partial imports retain their existing scope",
     "implemented": true,
     "commitGroup": "billing-surface",
     "prdRefs": [

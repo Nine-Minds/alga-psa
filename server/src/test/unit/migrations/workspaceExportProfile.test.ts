@@ -7,6 +7,7 @@ import {
   WorkspaceExportCancelledError,
   WorkspaceExportLimitError,
   declareOwnStoreContent,
+  declareFinancialCoverage,
   tenantOwnerExportProfile,
 } from '@/lib/migrations/workspaceExport';
 import { EXPORT_EXCLUSION_COPY } from '@/components/settings/migrations/migrationUi';
@@ -46,6 +47,15 @@ describe('workspace export profiles', () => {
     expect(AMP_BILLING_TABLES).toContain('invoices');
     expect(AMP_BILLING_TABLES).toContain('quotes');
     expect(AMP_BILLING_TABLES).toContain('contracts');
+  });
+
+  it('discloses financial coverage gaps only for tenant-owner exports', () => {
+    const notes: unknown[] = [];
+    const exclude = (...args: unknown[]) => { notes.push(args); };
+    declareFinancialCoverage(CO_MANAGED_EXPORT_PROFILE, exclude);
+    expect(notes).toEqual([]);
+    declareFinancialCoverage(tenantOwnerExportProfile({ includeFiles: true }), exclude);
+    expect(notes).toEqual([['deferred', expect.stringContaining('cannot restore tenant balances'), { code: 'FINANCIAL_HISTORY_UNSUPPORTED' }]]);
   });
 
   it('records a records-only run on the profile', () => {

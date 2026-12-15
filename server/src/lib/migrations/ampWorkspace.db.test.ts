@@ -19,6 +19,9 @@ vi.mock('@alga-psa/storage/StorageProviderFactory', () => ({ StorageProviderFact
 }) } }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(() => { throw new Error('dispatch during import'); }) }));
 import { AmpExportService } from './AmpExportService';
+import { AMP_BILLING_TABLES } from '@alga-psa/migration-spec';
+import { WORKSPACE_MAPPING } from './workspaceMapping';
+import type { WorkspaceExclusionNote } from './workspaceExport';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 
 /** Exports are temp-file artifacts, never buffers: copy the sealed package, then release it. */
@@ -110,6 +113,32 @@ beforeAll(async () => {
 afterAll(async () => { if (directory) await rm(directory, { recursive: true, force: true }); await db?.('system_interaction_types').where({ type_id: ids.systemKind }).delete().catch(() => {}); await db?.destroy(); });
 
 describe('AMP workspace replacement', () => {
+  it('maps tenant-owner billing projections to real migrated columns', async () => {
+    for (const entity of AMP_BILLING_TABLES) {
+      const mapping = WORKSPACE_MAPPING[entity];
+      const columns = await db(mapping.table).columnInfo();
+      for (const nativeColumn of [mapping.key, ...Object.values(mapping.columns)]) {
+        expect(columns, `${entity}.${nativeColumn}`).toHaveProperty(nativeColumn);
+      }
+    }
+  });
+
+  it('validates a tenant-owner records-only package without false billing field exclusions', async () => {
+    const notes: WorkspaceExclusionNote[] = [];
+    const service = new AmpExportService(db, source);
+    const path = join(directory, 'tenant-owner.amp');
+    await service.withTenantOwnerSnapshot({ includeFiles: false, signals: { onExclusion: note => { notes.push(note); } } }, async snapshot => {
+      await saveExport(path, await service.writeAmpPackage(snapshot));
+    });
+    expect(validateAmpPackage(path)).toMatchObject({ valid: true });
+    expect(notes.filter(note => note.code === 'FIELDS_NOT_PROVISIONED' && AMP_BILLING_TABLES.includes(note.entity as never))).toEqual([]);
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.allRows('organizations').map(row => row.name)).toEqual(['Customer organization']);
+      expect(reader.allRows('exclusions').some(row => row.package_record_id === 'files-not-requested')).toBe(true);
+    } finally { reader.close(); }
+  });
+
   it('keeps the existing general export within its core-record scope without reading files', async () => {
     reads.clear();
     const path = join(directory, 'core.amp');
@@ -383,9 +412,11 @@ describe('AMP workspace replacement', () => {
     await expect(new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant, name: 'Rejected', email: 'rejected@example.invalid' })).rejects.toThrow('AMP package rejected');
     expect(await db('tenants').where({ tenant: targetTenant })).toHaveLength(0);
   });
-  it('honors the kill switch before reading a package or creating a target', async () => {
+  it('allows an authorized workspace resume with co-management disabled', async () => {
     const before = process.env.FORCE_CAPABILITIES; process.env.FORCE_CAPABILITIES = 'co-managed:off';
-    try { await expect(new AmpWorkspaceImportService(db).importPackage({ packagePath: '/does-not-exist', targetTenant: randomUUID(), name: 'Closed', email: 'closed@example.invalid' })).rejects.toThrow('capability disabled'); }
+    try {
+      expect(await new AmpWorkspaceImportService(db).importPackage({ packagePath, targetTenant: target, name: 'Restored workspace', email: 'owner@example.invalid' })).toMatchObject({ state: 'completed', resumed: true });
+    }
     finally { if (before == null) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = before; }
   });
 });

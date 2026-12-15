@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
 import AdmZip from 'adm-zip';
-import { AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_LIMITS } from '@alga-psa/migration-spec';
 import { canonicalAttachmentsSha256 } from '../src/builder';
 import {
   AmpPackageBuilder,
@@ -343,6 +343,53 @@ describe('AMP validator attacks', () => {
     } finally {
       reader.close();
     }
+  });
+
+  it('accepts the main 2.2 schema without export-branch billing additions', () => {
+    const path = nextPath();
+    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.2.0' }), sampleEntityRows());
+    const db = rawDb(path);
+    for (const table of AMP_BILLING_TABLES) db.exec(`DROP TABLE ${table}`);
+    for (const column of ['billable_minutes', 'service_package_record_id', 'contract_line_package_record_id', 'tax_region', 'tax_rate_package_record_id']) {
+      db.exec(`ALTER TABLE time_records DROP COLUMN ${column}`);
+    }
+    db.close();
+    expect(validateAmpPackage(path)).toMatchObject({ valid: true, diagnostics: [] });
+  });
+
+  it('preserves legacy export-branch 2.2 charge fields and their content hash', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.invoices = [{ package_record_id: 'invoice-legacy', source_record_id: 'invoice-legacy', external_identifier_namespace: 'legacy:billing', organization_package_record_id: rows.organizations![0].package_record_id, number: 'INV-LEGACY', currency_code: 'USD', total_minor: 100 }];
+    rows.invoice_charges = [{ package_record_id: 'charge-legacy', source_record_id: 'charge-legacy', external_identifier_namespace: 'legacy:billing', invoice_package_record_id: 'invoice-legacy', description: 'Historical service', total_minor: 100, service_period_start: '2026-01-01T00:00:00Z', service_period_end: '2026-02-01T00:00:00Z', billing_timing: 'arrears' }];
+    new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.2.0' }), rows);
+    const db = rawDb(path);
+    db.exec('DROP TABLE invoice_charge_details');
+    db.exec('ALTER TABLE service_prices DROP COLUMN effective_date');
+    db.close();
+    expect(validateAmpPackage(path)).toMatchObject({ valid: true, diagnostics: [] });
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.readBatch('invoice_charges', 10, 0)[0]).toMatchObject({
+        service_period_start: '2026-01-01T00:00:00Z', billing_timing: 'arrears', total_minor: 100,
+      });
+      expect(reader.readBatch('service_prices', 10, 0)).toEqual([]);
+    } finally { reader.close(); }
+  });
+
+  it('accepts 2.3 charges with legacy columns omitted and refuses newer minors', () => {
+    const path = nextPath();
+    new AmpPackageBuilder(path).write(sampleManifest(), sampleEntityRows());
+    const db = rawDb(path);
+    for (const column of ['contract_line_package_record_id', 'parent_package_record_id', 'service_period_start', 'service_period_end', 'billing_timing']) {
+      db.exec(`ALTER TABLE invoice_charges DROP COLUMN ${column}`);
+    }
+    db.close();
+    expect(validateAmpPackage(path)).toMatchObject({ valid: true, diagnostics: [] });
+    const future = rawDb(path);
+    future.exec("UPDATE amp_manifest SET format_version = '2.4.0'");
+    future.close();
+    expect(validateAmpPackage(path).diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));
   });
 
   it('round-trips assets carrying asset_tag through builder, validator, and reader', () => {

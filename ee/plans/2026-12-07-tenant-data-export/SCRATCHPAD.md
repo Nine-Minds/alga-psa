@@ -354,3 +354,83 @@ Initial inspection: HEAD 4d05d696f9, existing uncommitted export corrections
 Fetched origin/main at 2af4ffc725. Its new AlgaPay delivery work must be included
 in the outbound-activity safety review. No runtime provisioned; no app/browser
 or shared infrastructure accessed. Both direction proofs remain pending.
+
+
+### Implementation round — compatibility and truthful admission
+
+This round is **not completion of the amended transfer card**. F079–F086 and
+T080–T087 remain false because their complete acceptance criteria are not met.
+
+Implemented:
+- Merged fetched `origin/main` 2af4ffc725 as 590cbeb2e9, retaining the earlier
+  aa0d7ea323 AMP integration. Upstream adds AlgaPay invoice delivery ownership,
+  persistence and worker behavior; no upstream changes were replaced.
+- Extended writer format is 2.3.0, distinct from main and export-branch 2.2.
+  The reader accepts both older column sets. Legacy invoice-charge contract,
+  parent and timestamp fields remain readable and hash-preserving. Validation
+  cycle checks now ignore absent additive self-reference columns as other
+  reference checks do. Tests construct and validate actual ZIP/SQLite packages.
+- Preserved and completed the starting worktree corrections: invoice charge
+  details/configuration edges, service-price effective dates, recursive CSV
+  currency resolution, labels and missing document-target exclusion reporting.
+- Committed Temporal export budget alignment as 904d11a205 (server 60 minutes,
+  completion wait 65, activity 70, workflow 75). Mock-clock tests cover exports
+  exceeding the old nine-minute completion deadline.
+- Installation workspace admission rejects populated billing tables before
+  target creation. The preflight marks them blocking on engine-owned workspace
+  targets, and worker apply repeats the refusal before ledger/native mutations,
+  including resumes of older jobs. Partial-import carried outcomes do not prove
+  full transfer. The database-owner check and digest/target binding remain.
+- Removed the co-managed capability gate from installation admission and its
+  CLI; installation authority is independent of co-management and edition.
+  Tenant-owner export records an explicit financial-history coverage exclusion,
+  localized in all locales. Co-managed exclusions remain unchanged.
+- Updated the reference with current transfer limitations, authorized operator
+  handoff for supported partial workspaces, recovery and required future proof.
+
+Outstanding implementation (not merely missing tests):
+- No full-transfer intent/admission connected to the normal chunked upload,
+  background preparation and worker job flow. Normal uploads still cannot mint
+  fresh-target provenance. The existing installation command remains a partial
+  workspace path, not a full tenant transfer endpoint.
+- Billing appliers and financial reconciliation are not implemented. Missing
+  wire coverage includes `transactions`, `credit_tracking`, `credit_allocations`,
+  `invoice_time_entries` and configuration-specific contract service tables.
+  Switching on generic workspace inserts would be incorrect: the identity
+  ledger's target_entity_id is UUID while tax_regions.region_code is text;
+  composite billing identities and configuration subtypes also need deliberate
+  projections and reference resolution. Billable time still has partial-workspace
+  operational semantics. These cannot be counted as restored balances.
+- No verification of full-transfer activation, absence of financial side effects,
+  counts/relationships/attachment hashes or financial reconciliation. Existing
+  inactive users and paused workspace policies remain, but do not prove all new
+  billing paths are safe.
+
+Final focused verification (271 distinct passing tests; no full suite):
+- SDK billing + package: 65 passed, including main 2.2, legacy billing 2.2,
+  additive-column omission and future-minor rejection.
+- Server: 148 passed across workspaceBillingAdmission (5),
+  billingCarriedNotApplied (7), billingContractShape (4), csvBundle (18),
+  tenantExportRegistration (3), tenantExportExclusions (15),
+  workspaceExportProfile (11), tenantExportSurfaceConventions (7),
+  migrationI18n (78). Admission tests use real package files and mocked DB
+  authority; they are not end-to-end database or storage proof.
+- Temporal forwarding and generic workflow: 16 passed.
+- i18n glossary/template tests: 42 passed. Translation validation and locale
+  audits: zero errors/warnings. Pseudo-locales regenerated.
+- migration-spec and migration-sdk typechecks passed. ESLint: zero errors.
+  Full server typecheck could not pass: missing `tedious` module/type declarations
+  at packages/migration-sources/src/sql.ts:104 and :401. No dependency workaround
+  or fabricated declaration was added. Working diff whitespace check passed.
+
+Runtime evidence gaps:
+- Self-hosted → hosted: NOT RUN. Hosted → self-hosted: NOT RUN.
+- No disposable runtime/database/storage/job runners were provisioned. No actual
+  Settings download/import, real job IDs, restored counts or reconciled balances
+  exist for this round. No browser was driven; localhost:3000 was not accessed.
+- DB/Citus, real-storage, runner, interruption/resume, isolation and older-reader
+  browser proofs remain pending. Existing ampWorkspace.db.test.ts was updated
+  but not run; its mocked storage cannot satisfy the real-storage requirement.
+- Test temporary files were confined under the worktree via TMPDIR. No containers,
+  compose projects, shared databases, scheduled work or background agents created.
+  Nothing pushed; CI was not watched.

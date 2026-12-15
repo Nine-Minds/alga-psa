@@ -27,6 +27,7 @@ import { featureFlags } from '@alga-psa/core/server';
 import { MigrationReportService } from '../MigrationReportService';
 import { configurationForPriceBookJob } from '../priceBookJobIdentity';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
+import { assertWorkspaceBillingSupported } from '../workspaceBillingSupport';
 
 const APPLY_BATCH_SIZE = 25;
 
@@ -75,6 +76,13 @@ export class MigrationDomainApplier {
     const workspace = await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).whereIn('entity_type', workspaceOnlyTables).first();
     const targetPolicies = migrationTargetPolicies(job);
     if (workspace && !targetPolicies) throw new Error('Workspace safety policies cannot be disabled');
+    if (targetPolicies) {
+      const staged = await db.table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId }).distinct('entity_type');
+      // Repeat admission in the worker, including resumptions of older jobs.
+      // This precedes ledger writes and every domain mutation.
+      assertWorkspaceBillingSupported(Object.fromEntries(staged.map(row => [String(row.entity_type), 1])));
+    }
     const ledger = new MigrationLedger(this.tenant);
     const attempt = (await ledger.latestAttempt(this.knex, migrationJobId)) + 1;
     const context = new ApplierContext(
@@ -524,8 +532,8 @@ export class MigrationDomainApplier {
             sourceRecordId: staged.source_record_id,
           };
 
-          // AMP 2.2 carries the billing domain so an export is complete; the
-          // import engine does not create contracts, invoices or quotes from a
+          // Extended AMP carries billing records for reference. This is not a
+          // complete transfer: the engine does not restore financial state from a
           // package. Each record is reported as carried, not applied — ahead of
           // the conflict check, since a record this engine never creates cannot
           // conflict with one that already exists.

@@ -5,13 +5,13 @@
  * version is refused.
  */
 
-export const AMP_FORMAT_VERSION = '2.2.0';
+export const AMP_FORMAT_VERSION = '2.3.0';
 
 export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 2,
+  supportedMinor: 3,
 } as const;
 
 /**
@@ -25,9 +25,11 @@ export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> =
   assets: ['asset_tag'],
   checkouts: ['stock_location_package_record_id'],
   services: ['sku', 'service_type_name', 'category_name', 'unit_of_measure', 'is_active'],
-  // 2.2 added the billing fields of a time record. The billing entities 2.2
-  // introduces are whole tables, which a reader simply does not find in an
-  // older package, so only these columns need declaring.
+  // Extended tenant exports are 2.3. The unpublished export branch also used
+  // 2.2, independently of main's catalog additions. Accept both old shapes.
+  // Whole new tables need no entry: an older file legitimately omits them.
+  service_prices: ['effective_date'],
+  invoice_charges: ['contract_line_package_record_id', 'parent_package_record_id', 'service_period_start', 'service_period_end', 'billing_timing'],
   time_records: ['billable_minutes', 'service_package_record_id', 'contract_line_package_record_id', 'tax_region', 'tax_rate_package_record_id'],
 };
 

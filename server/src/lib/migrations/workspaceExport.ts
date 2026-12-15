@@ -150,6 +150,7 @@ export interface WorkspaceExclusionNote {
 
 export type WorkspaceExclusionCode =
   | 'DOMAIN_NOT_PROVISIONED'
+  | 'FINANCIAL_HISTORY_UNSUPPORTED'
   | 'FIELDS_NOT_PROVISIONED'
   | 'COMMERCIAL_TIME'
   | 'ASSET_ATTRIBUTE_UNDECLARED'
@@ -195,6 +196,17 @@ export type WorkspaceExclude = (
   note: { code: WorkspaceExclusionCode; entity?: string; count?: number; fields?: string }
 ) => void;
 
+/** A tenant-owner export must disclose financial coverage gaps even when the
+ * source has no rows in the unsupported domains. Absence is not proof of zero
+ * balances, and the co-managed profile keeps its existing exclusions.
+ */
+export function declareFinancialCoverage(profile: WorkspaceExportProfile, exclude: WorkspaceExclude): void {
+  if (!profile.includeBilling) return;
+  exclude('deferred',
+    'Payments, credits, allocations, transaction history and complete billing configuration are not included. This export cannot restore tenant balances.',
+    { code: 'FINANCIAL_HISTORY_UNSUPPORTED' });
+}
+
 /** One explicit extractor map; every query shares the caller's tenant and MVCC snapshot. */
 export async function exportWorkspaceRecords(
   trx: Knex.Transaction,
@@ -211,6 +223,7 @@ export async function exportWorkspaceRecords(
     signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
   };
   const countRows = () => Object.values(output).reduce((total, records) => total + (records?.length ?? 0), 0);
+  declareFinancialCoverage(profile, exclude);
   for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
     await signals?.assertNotCancelled?.();
     await signals?.onProgress?.({ entity, entitiesDone: position, entitiesTotal: AMP_WORKSPACE_TABLES.length, rows: countRows() });
@@ -367,7 +380,10 @@ export async function exportWorkspaceRecords(
     output[linkEntity] = (output[linkEntity] ?? []).flatMap(row => {
       const entity = DOCUMENT_TARGET_TYPES[String(row.target_type)];
       const id = workspaceId(entity, row.target_id);
-      if (!entity || !included.get(entity)?.has(id)) return [];
+      if (!entity || !included.get(entity)?.has(id)) {
+        if (profile.includeRestrictedDocuments) exclude('deferred', `${linkEntity}: the linked target is unclassified or absent from this export.`, { code: 'PARENT_UNAVAILABLE', entity: linkEntity });
+        return [];
+      }
       return [{ ...row, target_type: entity, target_id: id }];
     });
   }

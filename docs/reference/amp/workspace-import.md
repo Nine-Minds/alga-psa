@@ -28,7 +28,9 @@ authorization. Source sessions, credentials, co-managed relationships and provid
 Workflow task responses/history are retained as audit evidence rather than executable task-inbox rows.
 There is no automatic activation or subscription provisioning.
 
-`FORCE_CAPABILITIES=co-managed:off` disables the customer export and installation workspace import.
+`FORCE_CAPABILITIES=co-managed:off` disables the co-managed customer export.
+It does not disable tenant-owner export or installation-authorized workspace import.
+Installation admission still requires database-owner authority.
 The retired workspace archive format is rejected; there is no conversion or legacy restore command.
 
 Workspace admission records machine-owned target provenance on the migration job. Editable import
@@ -45,7 +47,8 @@ The replacement migration retires the old restore tables irreversibly. It does n
 archives or restore receipts. Ordinary database migration history remains intact.
 
 The existing general AMP export keeps its core-record coverage. Full workspace domains and file bytes
-are exposed through the capability-gated customer-admin workspace export. Both produce AMP 2 packages
+are exposed through the capability-gated customer-admin workspace export and
+the tenant-owner Settings export. Both produce AMP 2 packages
 through the same writer and are consumed by the same import pipeline.
 
 ## Settings > Migrations (all tenants)
@@ -62,7 +65,7 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; only AMP `2.0.x` is accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.3.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
 | `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.0 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
@@ -86,14 +89,15 @@ Any tenant admin with `import_export:manage` can export the tenant's own data fr
 `tenant_export` job on the edition-aware runner (pg-boss on Community, forwarded from Temporal on
 Enterprise), so it survives the admin leaving the page.
 
-**Billing data.** The tenant-owner profile carries the billing domain AMP 2.2
-added — contracts, contract lines with their service configuration, invoices
+**Billing data.** The tenant-owner profile carries the billing domain AMP 2.3
+publishes — contracts, contract lines with their service configuration, invoices
 with charges, quotes with items, the tax and service-price catalogs, and
 commercial time records with their billing fields. The co-managed
 customer-admin export reads none of it and declares no exclusion for it: its
 record content and its declared exclusions stay exactly what they were.
-Importing a package that contains billing entities succeeds and reports them as
-carried, not applied; a deferred edge into the billing domain
+Ordinary partial imports report supported billing payloads as carried, not
+applied; this is not a complete tenant transfer. Installation workspace import
+refuses billing payloads before creating a tenant. In partial imports, a deferred edge into the billing domain
 (`time_records.contract_line_package_record_id`,
 `time_records.tax_rate_package_record_id`) is left empty rather than failing the
 import.
@@ -294,3 +298,51 @@ storage recovery/retention remains enabled as housekeeping. Completion does not 
 After reviewing records, users, workflows and new connections, an installation operator can release
 this specific suspension through the existing `resumeTenant` mechanism. No import command activates
 users or clears another suspension reason.
+
+
+## Full tenant transfer status and operator handoff
+
+**Full Alga-to-Alga tenant transfer is not yet supported by this release.** A
+valid downloaded AMP file is not proof that the destination can restore its
+financial state. The tenant-owner package now declares a financial-history
+exclusion: payments, credits, allocations, transactions and complete billing
+configuration are missing. Workspace admission refuses populated billing tables
+before tenant creation, and preflight and worker apply repeat the check. Ordinary
+partial imports retain their carried outcomes; these are not transfer success.
+
+Deployment model (self-hosted or hosted) is independent of Community/Enterprise
+edition and of co-management. Settings export and its permissions work for ordinary
+tenants in either model. The current browser upload prepares a partial import in
+its existing tenant; it cannot authorize a fresh tenant or manufacture provenance.
+Do not put database-owner credentials in a browser or edit uploaded policy flags.
+
+For a supported **partial workspace** migration, the source administrator downloads
+and retains the actual Settings AMP artifact and its SHA-256, then securely hands
+it to an authorized destination installation operator. On hosted installations the
+hosting operator performs this handoff; on self-hosted installations the installation
+administrator does so. Verify the file hash, validate/inspect using the CLI above,
+review exclusions, select an unused tenant UUID, and run the installation command
+with server-side database-owner configuration and access to destination storage.
+The job creates a suspended tenant and stores its digest-bound provenance. Do not
+point it at an existing unrelated tenant. Credentials never travel with the package.
+
+Retain the original package and target UUID for recovery; repeat those exact inputs
+after repairing storage or worker availability. A different package must use a fresh
+target. For a version refusal, upgrade the destination reader; never change the
+manifest version. For a billing refusal, keep the source intact and wait for a
+release implementing financial restoration and balance reconciliation. Removing
+billing rows to pass validation cannot produce a complete tenant transfer.
+
+No direction has been proved in this card's current environment: no disposable
+runtime, real storage or job runners were provisioned, and no browser flow was run.
+The database suite uses mocked attachment storage and is not a substitute for those
+proofs. Full-transfer admission through uploaded-source preparation, worker billing
+appliers, balance reconciliation and reviewed activation remain outstanding.
+
+Before enabling transfer, independently record self-hosted → hosted and hosted →
+self-hosted versions, package hash/ID, export and import job IDs, source/destination
+counts and relationships, attachment hashes, all financial totals and balances,
+exclusions, interruption/resume outcomes and the authorized activation review. Include
+co-management off, unauthorized user, nonempty target, wrong-package resume and
+cross-tenant isolation. The pipeline owns the full browser walkthrough; this card
+permits at most one headless screen load and forbids localhost:3000.

@@ -1,4 +1,4 @@
-# AMP format v2.2.0
+# AMP format v2.3.0
 
 ## Container
 
@@ -32,7 +32,7 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.2.0`, package id, UTC creation time, producer name/version, source system,
+`2.3.0`, package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -81,7 +81,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x`, `2.1.x` and `2.2.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x`, `2.1.x`, `2.2.x` and `2.3.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -98,15 +98,25 @@ control; a consumer records it as the imported ticket's origin identity.
 The existing-tenant importer scopes this identity by source system and the
 record's external identifier namespace (source account), stored together in
 `external_parent_id`. Equal numbers from unrelated sources do not collide.
-Added in 2.2: the billing entities (`contracts`, `client_contracts`,
+Main's 2.2 introduced catalog additions. An unpublished export branch also
+used 2.2 for billing; this reader accepts both shapes. Extended exports now
+write 2.3 so older readers reject them rather than silently dropping entities.
+Do not relabel a package to bypass a version refusal: upgrade the destination.
+Legacy charge-level contract, parent and service-period fields remain readable
+and hash-preserving; current exports use `invoice_charge_details` instead.
+
+Published in 2.3: the billing entities (`contracts`, `client_contracts`,
 `contract_lines`, `contract_line_services`, `contract_line_service_configs`,
-`invoices`, `invoice_charges`, `quotes`, `quote_items`) with their supporting
+`invoices`, `invoice_charges`, `invoice_charge_details`, `quotes`, `quote_items`) with their supporting
 catalogs (`tax_regions`, `tax_rates`, `tax_rate_components`, `service_prices`),
 and the billing columns of `time_records`. Money is an integer amount in the
 currency's minor units, never a decimal: a `money` column is accompanied by a
 `currency` column on the same entity, or inherits one through a required
 reference (an invoice charge is in its invoice's currency). The import engine
-reports these entities as carried, not applied.
+reports these entities as carried, not applied for partial imports. This is
+not full-transfer support; installation workspace admission refuses packages
+with billing before creating a destination. Payments, credits and transaction
+history restoration and financial reconciliation remain required work.
 
 Validation errors use stable codes from `AMP_ERROR_CODES`, including
 `AMP_UNSUPPORTED_VERSION`, `AMP_INVALID_PACKAGE_STRUCTURE`, `AMP_LIMIT_EXCEEDED`, `AMP_INVALID_VALUE`,

@@ -10,6 +10,8 @@ export interface WorkspaceField {
    * currency); `AMP_MONEY_CURRENCY_SOURCES` records which.
    */
   kind: 'text' | 'integer' | 'number' | 'flag' | 'date' | 'timestamp' | 'json' | 'reference' | 'money' | 'currency';
+  /** Readable legacy wire field with no current native projection. */
+  legacy?: boolean;
   required?: boolean;
   deferred?: boolean;
   target?: string;
@@ -874,6 +876,7 @@ export const AMP_WORKSPACE_FIELDS = {
     ends_on: { kind: 'date' },
   },
   service_prices: {
+    effective_date: { kind: 'date' },
     service_package_record_id: { kind: 'reference', target: 'services', required: true },
     currency_code: { kind: 'currency', required: true },
     rate_minor: { kind: 'money', required: true },
@@ -896,11 +899,16 @@ export const AMP_WORKSPACE_FIELDS = {
     finalized_at: { kind: 'timestamp' },
   },
   invoice_charges: {
+    // Legacy export-branch 2.2 columns. Keep them readable; current exports
+    // express configuration and service periods through invoice_charge_details.
+    contract_line_package_record_id: { legacy: true, kind: 'reference', target: 'contract_lines' },
+    parent_package_record_id: { legacy: true, kind: 'reference', target: 'invoice_charges' },
+    service_period_start: { legacy: true, kind: 'timestamp' },
+    service_period_end: { legacy: true, kind: 'timestamp' },
+    billing_timing: { legacy: true, kind: 'text' },
     invoice_package_record_id: { kind: 'reference', target: 'invoices', required: true },
     service_package_record_id: { kind: 'reference', target: 'services' },
-    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines' },
     client_contract_package_record_id: { kind: 'reference', target: 'client_contracts' },
-    parent_package_record_id: { kind: 'reference', target: 'invoice_charges' },
     description: { kind: 'text', required: true },
     quantity: { kind: 'number' },
     unit_price_minor: { kind: 'money' },
@@ -914,8 +922,17 @@ export const AMP_WORKSPACE_FIELDS = {
     discount: { kind: 'flag' },
     discount_kind: { kind: 'text' },
     discount_percentage: { kind: 'number' },
-    service_period_start: { kind: 'timestamp' },
-    service_period_end: { kind: 'timestamp' },
+  },
+  // A charge can aggregate several service configurations and periods. Keep
+  // each detail instead of inventing a single contract line on the charge.
+  invoice_charge_details: {
+    charge_package_record_id: { kind: 'reference', target: 'invoice_charges', required: true },
+    service_package_record_id: { kind: 'reference', target: 'services' },
+    configuration_package_record_id: { kind: 'reference', target: 'contract_line_service_configs' },
+    quantity: { kind: 'number' },
+    rate_minor: { kind: 'money' },
+    service_period_start: { kind: 'date' },
+    service_period_end: { kind: 'date' },
     billing_timing: { kind: 'text' },
   },
   quotes: {
@@ -988,13 +1005,14 @@ export const AMP_MONEY_CURRENCY_SOURCES: Readonly<Record<string, { own?: string;
   service_prices: { own: 'currency_code' },
   invoices: { own: 'currency_code' },
   invoice_charges: { through: 'invoice_package_record_id' },
+  invoice_charge_details: { through: 'charge_package_record_id' },
   quotes: { own: 'currency_code' },
   quote_items: { through: 'quote_package_record_id' },
 });
 
 /**
- * The billing domain, added in 2.2. A co-managed customer-admin export carries
- * none of it: those records belong to the MSP's commercial relationship, not to
+ * The billing domain, published in 2.3 (also in the legacy export-branch 2.2).
+ * A co-managed customer-admin export carries none of it: those records belong to the MSP's commercial relationship, not to
  * the customer workspace. A tenant exporting its own data carries all of it.
  */
 export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [
@@ -1009,6 +1027,7 @@ export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [
   'service_prices',
   'invoices',
   'invoice_charges',
+  'invoice_charge_details',
   'quotes',
   'quote_items',
 ];

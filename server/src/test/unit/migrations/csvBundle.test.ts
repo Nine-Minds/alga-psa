@@ -290,6 +290,10 @@ describe('CSV bundle money columns', () => {
         subtotal_minor: totalMinor, tax_minor: 0, total_minor: totalMinor, created_at: null, updated_at: null,
       },
     ],
+    invoice_charge_details: [{
+      package_record_id: 'detail-1', charge_package_record_id: 'invoice_charges-1', rate_minor: totalMinor,
+      service_period_start: '2026-11-01', service_period_end: '2026-12-01', billing_timing: 'arrears',
+    }],
     invoice_charges: [
       {
         package_record_id: 'invoice_charges-1', source_record_id: 'c1', external_identifier_namespace: 'alga:t',
@@ -334,6 +338,9 @@ describe('CSV bundle money columns', () => {
       // A charge inherits the currency of its invoice.
       const [chargeHeader, charge] = parseCsv(await entryText(bundle.path, 'invoice_charges.csv'));
       expect(charge[chargeHeader.indexOf('net')]).toBe(expected);
+      const [detailHeader, detail] = parseCsv(await entryText(bundle.path, 'invoice_charge_details.csv'));
+      expect(detail[detailHeader.indexOf('rate')]).toBe(expected);
+      expect(detail[detailHeader.indexOf('service_period_start')]).toBe('2026-11-01');
     } finally {
       await bundle.dispose();
     }

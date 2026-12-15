@@ -309,6 +309,7 @@ export const MIGRATION_ENTITY_LABELS = {
   service_prices: 'Service prices',
   invoices: 'Invoices',
   invoice_charges: 'Invoice charges',
+  invoice_charge_details: 'Invoice charge details',
   quotes: 'Quotes',
   quote_items: 'Quote items',
 } satisfies Record<AmpEntityType, string>;
@@ -1163,6 +1164,7 @@ export const MIGRATION_TARGET_ENTITIES = {
   service_prices: 'service_prices',
   invoices: 'invoices',
   invoice_charges: 'invoice_charges',
+  invoice_charge_details: 'invoice_charge_details',
   quotes: 'quotes',
   quote_items: 'quote_items',
   clients: 'organizations',
@@ -1451,6 +1453,7 @@ export const EXPORT_EXCLUSION_COPY = {
   CONVERSATION_FILE_UNLINKED: 'A conversation attachment whose message is not in this export was left out.',
   CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
   DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
+  FINANCIAL_HISTORY_UNSUPPORTED: 'Payments, credits, allocations, transaction history and complete billing configuration are not included. This export cannot restore tenant balances.',
   FIELDS_NOT_PROVISIONED: '{{entity}}: this installation does not have the fields {{fields}}.',
   COMMERCIAL_TIME: '{{count}} commercial time record(s) were left out.',
   ASSET_ATTRIBUTE_UNDECLARED: 'An inventory attribute with no declared field was left out.',

@@ -31,6 +31,7 @@ const BILLING_ENTITIES = [
   'service_prices',
   'invoices',
   'invoice_charges',
+  'invoice_charge_details',
   'quotes',
   'quote_items',
 ] as const;
@@ -113,7 +114,16 @@ describe('billing entities in the spec', () => {
         const edge = AMP_ENTITY_REFERENCES[entity as AmpEntityType].find(candidate => candidate.column === source!.through);
         expect(edge?.required, `${entity} inherits its currency through a required reference`).toBe(true);
         expect(moneyFields(edge!.targetTable).length, `${edge!.targetTable} is money-bearing`).toBeGreaterThan(0);
-        expect(AMP_MONEY_CURRENCY_SOURCES[edge!.targetTable]?.own).toBeTruthy();
+        let parent = edge!.targetTable;
+        const visited = new Set<string>([entity]);
+        while (!AMP_MONEY_CURRENCY_SOURCES[parent]?.own) {
+          expect(visited.has(parent), 'currency inheritance has no cycles').toBe(false);
+          visited.add(parent);
+          const next = AMP_ENTITY_REFERENCES[parent].find(candidate => candidate.column === AMP_MONEY_CURRENCY_SOURCES[parent]?.through);
+          expect(next?.required).toBe(true);
+          parent = next!.targetTable;
+        }
+        expect(workspaceFields(parent)[AMP_MONEY_CURRENCY_SOURCES[parent].own!].kind).toBe('currency');
       }
     }
   });
@@ -160,15 +170,16 @@ describe('billing values in a package', () => {
 });
 
 describe('format version after the billing addition', () => {
-  it('is the additive 2.2.0', () => {
-    expect(AMP_FORMAT_VERSION).toBe('2.2.0');
+  it('distinguishes extended exports as 2.3.0', () => {
+    expect(AMP_FORMAT_VERSION).toBe('2.3.0');
   });
 
   it('still accepts every 2.x package up to its own minor and refuses newer majors', () => {
     expect(isSupportedFormatVersion('2.0.0')).toBe(true);
     expect(isSupportedFormatVersion('2.1.0')).toBe(true);
     expect(isSupportedFormatVersion('2.2.0')).toBe(true);
-    expect(isSupportedFormatVersion('2.3.0')).toBe(false);
+    expect(isSupportedFormatVersion('2.3.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.4.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
 });

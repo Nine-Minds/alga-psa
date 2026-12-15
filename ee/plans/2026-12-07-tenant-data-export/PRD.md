@@ -13,16 +13,18 @@ as a re-importable AMP package (`.amp`), as a ZIP of per-entity CSV files, or bo
 from one database snapshot.
 
 The end state is that a tenant can take out **all** of its data except secrets. That is
-reached in steps; the first two are planned here:
+reached in steps; all three are now required by this card:
 
 1. **Phase 1 — workspace export for all tenants.** Open the existing full workspace export
    (about 100 entity types plus file bytes) to any tenant, add the job, history, download and
    CSV bundle.
 2. **Phase 2 — billing data.** Add contracts, invoices, quotes and billable time as new AMP
    entities so they travel in both formats.
+3. **Phase 3 — Alga-to-Alga transfer.** Restore a fresh destination including
+   historical financial state and prove both deployment directions (FR29–FR35).
 
-Later steps, not yet scheduled or broken down, add whatever tenant data is still missing
-after Phase 2 (see "Later phases").
+The operator amendment requires financial history and reconciliation now; incomplete
+coverage must be reported and cannot count as a successful full transfer.
 
 ## Problem
 

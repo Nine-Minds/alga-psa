@@ -33,13 +33,18 @@ function contractRows(): AmpPackageRows {
     ],
     contract_line_service_configs: [
       { package_record_id: 'clsc-1', contract_line_package_record_id: 'line-support', service_package_record_id: 'svc-support', configuration_kind: 'hourly', custom_rate: 150.0 },
+      { package_record_id: 'clsc-2', contract_line_package_record_id: 'line-backup', service_package_record_id: 'svc-backup', configuration_kind: 'fixed' },
     ],
     invoices: [
       { package_record_id: 'invoice-1', organization_package_record_id: 'org-1', client_contract_package_record_id: 'client-contract-1', number: 'INV-1', currency_code: 'USD', total_minor: 160000 },
     ],
+    invoice_charge_details: [
+      { package_record_id: 'detail-1', charge_package_record_id: 'charge-1', configuration_package_record_id: 'clsc-1' },
+      { package_record_id: 'detail-2', charge_package_record_id: 'charge-2', configuration_package_record_id: 'clsc-2' },
+    ],
     invoice_charges: [
-      { package_record_id: 'charge-1', invoice_package_record_id: 'invoice-1', contract_line_package_record_id: 'line-support', description: 'Support', total_minor: 150000 },
-      { package_record_id: 'charge-2', invoice_package_record_id: 'invoice-1', contract_line_package_record_id: 'line-backup', description: 'Backup', total_minor: 10000 },
+      { package_record_id: 'charge-1', invoice_package_record_id: 'invoice-1', description: 'Support', total_minor: 150000 },
+      { package_record_id: 'charge-2', invoice_package_record_id: 'invoice-1', description: 'Backup', total_minor: 10000 },
     ],
   } as unknown as AmpPackageRows;
   return rows;
@@ -51,11 +56,15 @@ const exclude = (reason: string, _detail: string, note?: { code?: string }) => {
 };
 
 describe('a contract an export carries can be read back as a contract', () => {
-  it('maps every billing field to a native column, including the line to its contract', () => {
+  it('maps current billing fields and retains legacy wire fields without invented native columns', () => {
     for (const entity of AMP_BILLING_TABLES) {
       const mapping = WORKSPACE_MAPPING[entity];
       expect(mapping, entity).toBeDefined();
-      for (const field of Object.keys(workspaceFields(entity))) {
+      for (const [field, definition] of Object.entries(workspaceFields(entity))) {
+        if (definition.legacy) {
+          expect(mapping.columns, `${entity}.${field}`).not.toHaveProperty(field);
+          continue;
+        }
         expect(mapping.columns, `${entity}.${field}`).toHaveProperty(field);
       }
     }
@@ -82,8 +91,10 @@ describe('a contract an export carries can be read back as a contract', () => {
     const lineIds = new Set(
       rows.contract_lines!.filter(line => line.contract_package_record_id === 'contract-1').map(line => line.package_record_id)
     );
+    const configIds = new Set(rows.contract_line_service_configs!.filter(config => lineIds.has(String(config.contract_line_package_record_id))).map(config => config.package_record_id));
+    const chargeIds = new Set(rows.invoice_charge_details!.filter(detail => configIds.has(String(detail.configuration_package_record_id))).map(detail => detail.charge_package_record_id));
     const charged = rows
-      .invoice_charges!.filter(charge => lineIds.has(String(charge.contract_line_package_record_id)))
+      .invoice_charges!.filter(charge => chargeIds.has(charge.package_record_id))
       .reduce((total, charge) => total + Number(charge.total_minor), 0);
     expect(charged).toBe(160000);
     // And the service membership of those lines, which is what the rate hangs on.

@@ -843,6 +843,7 @@ export const WORKSPACE_MAPPING = {
     ends_on: 'end_date',
   } },
   service_prices: { table: 'service_prices', key: 'price_id', columns: {
+    effective_date: 'effective_date',
     service_package_record_id: 'service_id',
     currency_code: 'currency_code',
     rate_minor: 'rate',
@@ -867,9 +868,7 @@ export const WORKSPACE_MAPPING = {
   invoice_charges: { table: 'invoice_charges', key: 'item_id', columns: {
     invoice_package_record_id: 'invoice_id',
     service_package_record_id: 'service_id',
-    contract_line_package_record_id: 'contract_line_id',
     client_contract_package_record_id: 'client_contract_id',
-    parent_package_record_id: 'parent_item_id',
     description: 'description',
     quantity: 'quantity',
     unit_price_minor: 'unit_price',
@@ -883,6 +882,13 @@ export const WORKSPACE_MAPPING = {
     discount: 'is_discount',
     discount_kind: 'discount_type',
     discount_percentage: 'discount_percentage',
+  } },
+  invoice_charge_details: { table: 'invoice_charge_details', key: 'item_detail_id', columns: {
+    charge_package_record_id: 'item_id',
+    service_package_record_id: 'service_id',
+    configuration_package_record_id: 'config_id',
+    quantity: 'quantity',
+    rate_minor: 'rate',
     service_period_start: 'service_period_start',
     service_period_end: 'service_period_end',
     billing_timing: 'billing_timing',

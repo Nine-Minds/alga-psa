@@ -13,9 +13,9 @@ import english from '../../../../public/locales/en/msp/settings.json';
 import german from '../../../../public/locales/de/msp/settings.json';
 
 /**
- * A billing entity is carried, not applied: no applier runs for it and no
+ * In an ordinary partial import, billing is carried, not applied: no applier runs and no
  * identity mapping is ever written. Everything downstream of apply has to agree
- * with that, or a package this product exports cannot be imported back.
+ * with that. These outcomes never prove a complete tenant transfer.
  */
 /**
  * The entry `MigrationPlanner` builds from its outcome rows before handing it
@@ -36,7 +36,7 @@ const planned = (
     blocked: counts.blocked ?? 0,
   });
 
-describe('billing records are carried, not applied', () => {
+describe('partial imports carry billing without claiming a complete transfer', () => {
   it('leaves a deferred reference to a carried entity unresolved instead of failing the import', () => {
     const deferred = deferredReferencesToApply('time_records').map(([column]) => column);
     expect(workspaceFields('time_records').contract_line_package_record_id.deferred).toBe(true);

@@ -317,9 +317,10 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `tax_regions` | `code`, `name`, `active` |
 | `tax_rates` | `region_package_record_id`, `percentage`, `description`, `starts_on`, `ends_on` |
 | `tax_rate_components` | `rate_package_record_id`, `name`, `rate`, `sequence`, `compound`, `starts_on`, `ends_on` |
-| `service_prices` | `service_package_record_id`, `currency_code`, `rate_minor` |
+| `service_prices` | `effective_date`, `service_package_record_id`, `currency_code`, `rate_minor` |
 | `invoices` | `organization_package_record_id`, `client_contract_package_record_id`, `number`, `invoice_date`, `due_date`, `currency_code`, `subtotal_minor`, `tax_minor`, `total_minor`, `credit_applied_minor`, `state`, `manual`, `purchase_order_number`, `tax_source`, `finalized_at` |
-| `invoice_charges` | `invoice_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `client_contract_package_record_id`, `parent_package_record_id`, `description`, `quantity`, `unit_price_minor`, `total_minor`, `tax_minor`, `net_minor`, `tax_region`, `tax_rate_percent`, `taxable`, `manual`, `discount`, `discount_kind`, `discount_percentage`, `service_period_start`, `service_period_end`, `billing_timing` |
+| `invoice_charges` | `invoice_package_record_id`, `service_package_record_id`, `client_contract_package_record_id`, `description`, `quantity`, `unit_price_minor`, `total_minor`, `tax_minor`, `net_minor`, `tax_region`, `tax_rate_percent`, `taxable`, `manual`, `discount`, `discount_kind`, `discount_percentage` |
+| `invoice_charge_details` | `charge_package_record_id`, `service_package_record_id`, `configuration_package_record_id`, `quantity`, `rate_minor`, `service_period_start`, `service_period_end`, `billing_timing` |
 | `quotes` | `organization_package_record_id`, `contact_package_record_id`, `number`, `title`, `description`, `quote_date`, `valid_until`, `state`, `revision`, `currency_code`, `subtotal_minor`, `discount_total_minor`, `tax_minor`, `total_minor`, `purchase_order_number`, `client_notes`, `terms`, `sent_at`, `accepted_at`, `rejected_at`, `expired_at`, `converted_at` |
 | `quote_items` | `quote_package_record_id`, `service_package_record_id`, `description`, `quantity`, `unit_price_minor`, `total_minor`, `tax_minor`, `net_minor`, `unit_of_measure`, `position`, `optional`, `selected`, `recurring`, `billing_frequency`, `discount`, `discount_kind`, `discount_percentage`, `taxable`, `tax_region` |
 
@@ -338,7 +339,7 @@ Workflow definitions/versions are authored business configuration. Execution cla
 sessions and live runs are not interchange entities. Workflow tasks and history carry historical
 business evidence; an importer must not fabricate a runnable engine execution to accommodate them.
 
-## Billing entities and money (AMP 2.2)
+## Billing entities and money (AMP 2.3)
 
 The billing entities above — contracts and their client assignments, contract
 lines with their service membership and configuration, invoices with charges,
@@ -376,5 +377,27 @@ convert with.
 `contract_lines`.`contract_package_record_id` names the contract a line belongs
 to; it is empty only for a reusable line template that belongs to no contract.
 A line's service membership is `contract_line_services`, its per-service
-configuration `contract_line_service_configs`, and the charges it produced
-`invoice_charges`.`contract_line_package_record_id`.
+configuration `contract_line_service_configs`. A charge reaches its contract
+lines through `invoice_charge_details.configuration_package_record_id` and
+then `contract_line_service_configs.contract_line_package_record_id`.
+Each detail retains its own service period (calendar dates), billing timing,
+quantity and rate in the invoice's currency. A charge can aggregate multiple
+details with different configurations or periods; manual charges may have no
+details. There is no native parent-charge relationship or single contract line
+or service period on a charge, so AMP does not invent those fields.
+
+`service_prices.effective_date` distinguishes historical, current and scheduled
+prices for the same service and currency. Legacy baseline prices carry
+`1970-01-01`; the exporter retains all dated prices, including future changes.
+
+
+Legacy export-branch AMP 2.2 also placed `contract_line_package_record_id`,
+`parent_package_record_id`, `service_period_start`, `service_period_end` and
+`billing_timing` on `invoice_charges`. The reader retains these optional fields
+and their original timestamps for hash-preserving compatibility. Current 2.3
+exports leave them empty and carry configuration/period relationships through
+`invoice_charge_details`; there is no invented charge-level native column.
+
+Payments, credit balances/allocations and transaction history are not in this
+dictionary yet. A tenant-owner export explicitly declares that limitation; it
+is not a financially complete tenant backup or transfer package.

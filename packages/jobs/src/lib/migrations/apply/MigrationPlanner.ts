@@ -48,14 +48,14 @@ export function carryBillingEntity(entry: PreflightEntityPlan): PreflightEntityP
 }
 
 /** Say on the plan screen that a staged billing record will not become an Alga record. */
-export function carriedNotAppliedIssues(plan: readonly PreflightEntityPlan[]): PreflightIssue[] {
+export function carriedNotAppliedIssues(plan: readonly PreflightEntityPlan[], workspaceTarget = false): PreflightIssue[] {
   const carried = plan.reduce((total, entry) => total + (entry.carriedNotApplied ?? 0), 0);
   if (carried === 0) return [];
   return [
     {
-      severity: 'warning',
+      severity: workspaceTarget ? 'blocking' : 'warning',
       code: 'BILLING_CARRIED_NOT_APPLIED',
-      message: `Billing records carried for reference and not created: ${carried}. Contracts, invoices, quotes and their catalogs travel in the package so an export is complete; this importer does not create them.`,
+      message: `Billing records carried for reference and not created: ${carried}. This importer does not restore financial state. ${workspaceTarget ? 'A fresh workspace cannot proceed. Keep the source and package and upgrade to a destination with billing restoration and balance reconciliation.' : 'This partial import is not a complete tenant transfer.'}`,
       recordCount: carried,
     },
   ];
@@ -185,7 +185,7 @@ export class MigrationPlanner {
       }
       return carryBillingEntity(entry);
     });
-    issues.push(...carriedNotAppliedIssues(plan));
+    issues.push(...carriedNotAppliedIssues(plan, Boolean(migrationTargetPolicies(job))));
 
     const blocking = issues.filter((issue) => issue.severity === 'blocking');
     const state: PreflightResult['state'] = blocking.length > 0 ? 'blocked' : 'ready';

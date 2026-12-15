@@ -332,14 +332,14 @@ export function validateAmpPackage(
 
     for (const table of AMP_ENTITY_TABLES) {
       if (!entityRows[table]) continue;
-      const selfColumns = AMP_ENTITY_REFERENCES[table].filter(edge => edge.targetTable === table).map(edge => edge.column);
-      if (selfColumns.length && hasReferenceCycle(reader, table, selfColumns)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table });
       // LEFT JOINs use the disk-backed identity index even for untrusted files
       // whose producer omitted indexes. Order findings as the old row scan did.
       // An additive column absent from an older package carries no references.
       const actualColumns = new Set(reader.columnNames(table));
       const additiveColumns = new Set(AMP_ADDITIVE_COLUMNS[table] ?? []);
       const references = AMP_ENTITY_REFERENCES[table].filter(ref => !additiveColumns.has(ref.column) || actualColumns.has(ref.column));
+      const selfColumns = references.filter(edge => edge.targetTable === table).map(edge => edge.column);
+      if (selfColumns.length && hasReferenceCycle(reader, table, selfColumns)) diagnostics.push({ code: 'AMP_INVALID_REFERENCE', message: 'Entity contains a self-reference cycle.', table });
       if (!references.length) continue;
       const queries = references.map((ref, index) => `SELECT r.package_record_id, r."${ref.column}" AS value, ${index} AS ref_index
         FROM ${table} r LEFT JOIN amp_ids target ON target.table_name = '${ref.targetTable}' AND target.id = CAST(r."${ref.column}" AS TEXT)
