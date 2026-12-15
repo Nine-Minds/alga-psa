@@ -15,7 +15,7 @@ test('workspace DB runner collects and executes app-credential opt-in suites wit
     mkdirSync(path.join(root, directory), { recursive: true });
   }
   for (const file of ['scripts/run-workspace-db-tests.mjs', 'scripts/lib/test-discovery.mjs',
-    'scripts/lib/test-execution-evidence.mjs', 'scripts/lib/test-revision.mjs']) {
+    'scripts/lib/test-execution-evidence.mjs', 'scripts/lib/vitest-progress-reporter.mjs', 'scripts/lib/test-revision.mjs']) {
     cpSync(path.join(repository, file), path.join(root, file));
   }
   symlinkSync(path.join(repository, 'server/node_modules'), path.join(root, 'server/node_modules'), 'dir');
@@ -28,6 +28,8 @@ test('workspace DB runner collects and executes app-credential opt-in suites wit
   // Exercise the same opt-in boundary as the real suite through both Vitest
   // collection and execution, without needing a database for this runner test.
   writeFileSync(path.join(root, 'packages/email/outbound.db.test.ts'), `
+    import { appendFileSync } from 'node:fs';
+    appendFileSync(process.env.IMPORT_LOG, 'loaded\\n');
     const suite = process.env.OUTBOUND_DIAG_DB_TESTS === '1' ? describe : describe.skip;
     suite('outbound diagnostics', () => {
       it('uses the migrated application database', () => {
@@ -68,7 +70,7 @@ test('workspace DB runner collects and executes app-credential opt-in suites wit
 
   const result = spawnSync(process.execPath, ['scripts/run-workspace-db-tests.mjs'], {
     cwd: root, encoding: 'utf8', timeout: 30000,
-    env: { ...process.env, CI: '1', DB_HOST: '127.0.0.2', DB_PORT: '15432',
+    env: { ...process.env, CI: '1', IMPORT_LOG: path.join(root, 'test-results/imports'), DB_HOST: '127.0.0.2', DB_PORT: '15432',
       DB_USER_SERVER: 'fixture_app', DB_PASSWORD_SERVER: 'fixture_password', TEST_DB_NAME: 'fixture_database',
       // Stale local opt-ins must never redirect a CI suite outside its database.
       OUTBOUND_DIAG_DB_TESTS: '0', OUTBOUND_DIAG_DB_HOST: 'stale-host',
@@ -80,6 +82,7 @@ test('workspace DB runner collects and executes app-credential opt-in suites wit
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const evidence = JSON.parse(readFileSync(path.join(root, 'test-results/workspace-db/evidence.json'), 'utf8'));
   assert.equal(evidence.status, 'passed');
+  assert.equal(readFileSync(path.join(root, 'test-results/imports'), 'utf8'), 'loaded\n');
   assert.equal(evidence.expectedTests.length, 3);
   assert.equal(evidence.counts.passed, 3);
   assert.equal(evidence.counts.skipped + evidence.counts.pending, 0);
