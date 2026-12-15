@@ -596,3 +596,18 @@ Cleanup: test temporaries stayed in this worktree via TMPDIR and were removed by
 fixture teardown. No outside resources, Docker containers, databases, background
 agents, scheduled follow-ups or browser sessions were created. No localhost:3000
 access. Work is committed locally only; no push.
+
+Final upstream check:
+- origin/main advanced during the round to 6174503708. Reviewed and merged that
+  revision as f025da30f1 after committing the review repairs as 03526f8e8c.
+- Incorporated Citus-safe catalog-price staging timestamps, imported-ticket origin
+  and migration progress badge fixes. The upstream Citus inventory expands coverage
+  but still excludes the AMP pipeline test; that is not live validation of this card.
+- Post-merge focused checks passed 117 tests: migration i18n 78, ticket origin 10,
+  ticket badge rendering 6, and repeated failure-copy/carried-billing checks 23.
+  This adds 94 distinct tests to the 221 above, for 315 distinct passing tests.
+  Citus SQL guard and the updated all-locale audit also passed. Logs are
+  latest-main.log, citus-guard.log and latest-main-locales.log in the same directory.
+- No pending runtime acceptance was marked implemented. The remaining false test
+  entries in tests.json are preserved, including original database/runtime cases.
+  Full-transfer implementation and both directional proofs remain incomplete.
