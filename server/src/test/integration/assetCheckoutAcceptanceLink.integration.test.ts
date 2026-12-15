@@ -44,6 +44,10 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishNonCatalogEventByName: vi.fn().mockResolvedValue(undefined),
   publishUnregisteredEventType: vi.fn().mockResolvedValue(undefined),
 }));
+const scheduled = vi.hoisted(() => [] as Array<{ name: string; data: any }>);
+vi.mock('../../lib/jobs/JobRunnerFactory', () => ({
+  getJobRunner: async () => ({ scheduleJob: async (name: string, data: any) => { scheduled.push({ name, data }); return { jobId: 'stub' }; } }),
+}));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
@@ -324,8 +328,10 @@ describe('S33 — acceptance email, public /accept page and stamped receipt', ()
       agreementText: AGREEMENT,
       agreementVersion: expect.any(String),
       agreementHash: hashAgreementText(AGREEMENT),
-      tenantName: 'S33 Acceptance PSA',
     });
+    // The page shows the holder, the items and the agreement, nothing else (no tenant/MSP name).
+    expect(Object.keys(loaded.view).sort()).toEqual(['agreementHash', 'agreementText', 'agreementVersion', 'holderName', 'items']);
+    expect(JSON.stringify(loaded.view)).not.toContain('S33 Acceptance PSA');
     const serialized = JSON.stringify(loaded.view);
     for (const id of [fx.tenant, fx.clientId, fx.contactId, fx.userId]) expect(serialized).not.toContain(id);
     expect(serialized).not.toContain('Acme Corp');
@@ -401,6 +407,50 @@ describe('S33 — acceptance email, public /accept page and stamped receipt', ()
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('I accept &lt;b&gt;responsibility&lt;/b&gt; &amp; will return');
     for (const text of ['abc123', '2027-01-02 03:04:05 UTC', '203.0.113.9', 'Email link', 'version 3', 'a@b.test', 'Acme &lt;MSP&gt;']) expect(html).toContain(text);
+  });
+
+  it('F036: a user holder gets the receipt on the asset and on the user (entity type "user")', async () => {
+    const assetId = await newAsset(fx, 'User Laptop');
+    published.mockClear();
+    await checkOut(db, fx.tenant, { kind: 'asset', id: assetId }, { kind: 'user', id: fx.userId }, {
+      actorUserId: fx.userId, source: 'manual', requiresAcceptance: true,
+    });
+    await handleAssetEmailEvent(lastEvent('ASSET_CHECKED_OUT'));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ to: fx.userEmail });
+    const token = tokenFrom(sent[0]);
+    const loaded = await loadPublicAcceptance(token, '198.51.100.8');
+    expect(loaded.status === 'ok' && loaded.view.holderName).toBe('Morgan Tech');
+
+    expect(await submitPublicAcceptanceDecision(token, { action: 'accept', signerName: 'Morgan Tech', agreementHash: hashAgreementText(AGREEMENT) }, meta))
+      .toEqual({ status: 'accepted', created: true });
+    const decision = await table(fx.tenant, 'acceptance_decisions').orderBy('decided_at', 'desc').first();
+    expect(await storeCheckoutAcceptanceReceipt(fx.tenant, decision.decision_id, receiptDeps())).toMatchObject({ status: 'stored' });
+    const doc = await table(fx.tenant, 'documents').where({ source_template_id: `checkout-acceptance-receipt:${decision.decision_id}` }).first();
+    const associations = await table(fx.tenant, 'document_associations').where({ document_id: doc.document_id });
+    expect(associations.map((a: any) => `${a.entity_type}:${a.entity_id}`).sort()).toEqual([`asset:${assetId}`, `user:${fx.userId}`].sort());
+  });
+
+  it('F034/F036: the decision route records the first X-Forwarded-For hop, and the receipt shows it', async () => {
+    const { POST } = await import('../../app/api/accept/[token]/decision/route');
+    const { event } = await pendingCheckout(fx);
+    await handleAssetEmailEvent(event);
+    const token = tokenFrom(sent[0]);
+    scheduled.length = 0;
+    const request = new Request(`https://psa.example.test/api/accept/${token}/decision`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.7, 127.0.0.1', 'user-agent': 'curl-test' },
+      body: JSON.stringify({ action: 'accept', signerName: 'Jane Doe', agreementHash: hashAgreementText(AGREEMENT) }),
+    });
+    const response = await POST(request as any, { params: Promise.resolve({ token }) });
+    expect(response.status).toBe(200);
+    const decision = await table(fx.tenant, 'acceptance_decisions').orderBy('decided_at', 'desc').first();
+    expect(decision.ip).toBe('203.0.113.7');
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0].data).toEqual({ tenantId: fx.tenant, decisionId: decision.decision_id });
+    await storeCheckoutAcceptanceReceiptHandler(scheduled[0].data);
+    expect(receipt.htmls.at(-1)).toContain('203.0.113.7');
+    expect(receipt.htmls.at(-1)).not.toContain('127.0.0.1');
   });
 
   it('F034: declining with a comment leaves the checkout open as declined', async () => {

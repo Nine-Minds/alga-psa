@@ -3,7 +3,7 @@
  *
  * The page and the decision route both start from the raw token. The page view is an allow-list
  * projection: the items (asset name and tag), the agreement text and version from the REQUEST SNAPSHOT
- * (never the tenant's current settings), and the holder's display name. No IDs, client or commercial data.
+ * (never the tenant's current settings), and the holder's display name. Nothing else: no IDs, tenant/MSP name, client or commercial data.
  */
 import { getConnection, resolveToken, tenantDb, type AcceptanceResolveFailure, AcceptanceError } from '@alga-psa/db';
 import { recordCheckoutAcceptanceDecision } from '@alga-psa/shared/models/assetCheckoutModel';
@@ -16,7 +16,6 @@ export interface PublicAcceptanceView {
   agreementVersion: string;
   /** Hash of the agreement text as displayed; echoed back by the form so the engine can verify it. */
   agreementHash: string;
-  tenantName: string;
 }
 
 export type PublicAcceptanceLoad =
@@ -42,14 +41,12 @@ export async function buildPublicAcceptanceView(
     const user = await db.table('users').where({ user_id: request.user_id }).first('first_name', 'last_name');
     holderName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim();
   }
-  const tenantRow = await knex('tenants').where({ tenant }).first('client_name');
   return {
     holderName,
     items: [{ name: asset.name ?? '', tag: asset.asset_tag ?? '' }],
     agreementText: request.agreement_text,
     agreementVersion: request.agreement_version,
     agreementHash: request.agreement_hash,
-    tenantName: tenantRow?.client_name ?? '',
   };
 }
 

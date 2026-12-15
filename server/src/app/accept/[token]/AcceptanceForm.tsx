@@ -65,7 +65,6 @@ export default function AcceptanceForm({ token, view, labels }: { token: string;
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-10">
       <header className="space-y-1">
-        {view.tenantName ? <p className="text-sm text-muted-foreground">{view.tenantName}</p> : null}
         <h1 className="text-2xl font-semibold">{labels.title}</h1>
         <p className="text-sm text-muted-foreground">{labels.intro}</p>
       </header>

@@ -2,30 +2,58 @@
  * T017 (plan 2026-11-09-asset-checkout-parity, S33): the emailed acceptance link opens the public
  * /accept/[token] page and accepting it works.
  *
- * NOT RUN in the authoring slice (no app server was started). It is skipped unless the environment
- * provides a stack with a pending acceptance checkout and a MailHog/SMTP sink that received its email:
- *   ACCEPT_E2E_MAILHOG_URL   MailHog API base, e.g. http://127.0.0.1:8025
- *   ACCEPT_E2E_RECIPIENT     the contact email the checkout (requires-acceptance) was issued to
- * The checkout is created beforehand through the flagged UI (Check out -> Requires acceptance) or the engine.
+ * Skipped unless ACCEPT_E2E_RECIPIENT and one mail-sink URL are set. Pick ONE sink:
+ *   ACCEPT_E2E_SMTP_SINK_URL  algasim smtp-sink control API base (the review stack), e.g. http://100.79.80.98:9500.
+ *                             Read-only: GET <base>/control/smtp-sink/state/emails -> { ok, result: [{ to: string[], html, text, ... }] }
+ *   ACCEPT_E2E_MAILHOG_URL    MailHog API base, e.g. http://127.0.0.1:8025
+ * and:
+ *   ACCEPT_E2E_RECIPIENT      contact (or user) email the requires-acceptance checkout was issued to
+ *   (optional) PLAYWRIGHT_BASE_URL / app base URL as read by resolvePlaywrightBaseUrl(), e.g. http://$(tailscale ip -4):3000
+ *
+ * Fixture: with the `asset-checkout` flag on and the stack's SMTP (EMAIL_HOST) pointing at the sink, create a
+ * checkout through the UI (asset > Check out > holder = that contact > "Requires acceptance"). The spec then
+ * reads the newest email to RECIPIENT, opens its /accept/<token> link and accepts. The spec does not create
+ * the checkout itself: that needs the CheckOutDialog UI and a feature-flagged tenant. Use a fresh checkout per
+ * run; the link is single-use.
+ *
+ * Run (from the repo root):
+ *   ACCEPT_E2E_SMTP_SINK_URL=http://100.79.80.98:9500 ACCEPT_E2E_RECIPIENT=jane@example.com \
+ *     npx playwright test ee/server/src/__tests__/integration/asset-checkout-acceptance-link.playwright.test.ts
+ *
  * The server-side half (email, token handling, decision, receipt document) is covered by
  * server/src/test/integration/assetCheckoutAcceptanceLink.integration.test.ts.
  */
-import { test, expect } from '@playwright/test';
+import { test, expect, type APIRequestContext } from '@playwright/test';
 import { applyPlaywrightAuthEnvDefaults, resolvePlaywrightBaseUrl } from './helpers/playwrightAuthSessionHelper';
 
 applyPlaywrightAuthEnvDefaults();
 
+const SINK = process.env.ACCEPT_E2E_SMTP_SINK_URL;
 const MAILHOG = process.env.ACCEPT_E2E_MAILHOG_URL;
 const RECIPIENT = process.env.ACCEPT_E2E_RECIPIENT;
 
+/** Newest message body addressed to `recipient`, from whichever sink is configured. */
+async function latestMailBody(request: APIRequestContext, recipient: string): Promise<string> {
+  const wanted = recipient.toLowerCase();
+  if (SINK) {
+    const res = await request.get(`${SINK.replace(/\/$/, '')}/control/smtp-sink/state/emails`);
+    expect(res.ok()).toBeTruthy();
+    const emails: Array<{ to?: string[]; html?: string | null; text?: string }> = (await res.json()).result ?? [];
+    const mine = emails.filter((m) => (m.to ?? []).some((a) => a.toLowerCase() === wanted));
+    const last = mine[mine.length - 1]; // oldest first
+    return `${last?.html ?? ''}\n${last?.text ?? ''}`;
+  }
+  const search = await request.get(`${MAILHOG}/api/v2/search`, { params: { kind: 'to', query: recipient, limit: 5 } });
+  expect(search.ok()).toBeTruthy();
+  const { items } = await search.json();
+  return (items?.[0]?.Content?.Body ?? '').replace(/=\r?\n/g, '').replace(/=3D/g, '=');
+}
+
 test.describe('Checkout acceptance link (T017)', () => {
-  test.skip(!MAILHOG || !RECIPIENT, 'needs ACCEPT_E2E_MAILHOG_URL and ACCEPT_E2E_RECIPIENT');
+  test.skip(!(SINK || MAILHOG) || !RECIPIENT, 'needs ACCEPT_E2E_RECIPIENT and ACCEPT_E2E_SMTP_SINK_URL or ACCEPT_E2E_MAILHOG_URL');
 
   test('the emailed link opens /accept/[token] and accepting records the decision', async ({ page, request }) => {
-    const search = await request.get(`${MAILHOG}/api/v2/search`, { params: { kind: 'to', query: RECIPIENT!, limit: 5 } });
-    expect(search.ok()).toBeTruthy();
-    const { items } = await search.json();
-    const body: string = (items?.[0]?.Content?.Body ?? '').replace(/=\r?\n/g, '').replace(/=3D/g, '=');
+    const body = await latestMailBody(request, RECIPIENT!);
     const match = /\/accept\/([A-Za-z0-9_-]{43})/.exec(body);
     expect(match, 'acceptance email contains an /accept/<43 chars> link').toBeTruthy();
 
