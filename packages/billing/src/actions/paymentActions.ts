@@ -257,6 +257,15 @@ async function resolveAlgaPayPaymentLink(
       },
     };
   }
+  if (lookup.status === 'unavailable' && lookup.reason === 'payment_pending') {
+    if (options.throwOnPending) {
+      throw new PaymentLinkError(
+        'algapay_payment_pending',
+        'A payment is already processing for this invoice.',
+      );
+    }
+    return { handled: true, result: null };
+  }
   if (lookup.status === 'pending' && options.throwOnPending) {
     throw new PaymentLinkError(
       'algapay_provisioning_pending',

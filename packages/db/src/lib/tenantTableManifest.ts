@@ -448,7 +448,11 @@ let manifestIndex: Map<string, TenantTableEntry> | undefined;
  * `--place <table>`; never edit a lifecycle list.
  */
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
-  // AlgaPay local persistence (S2): children before the connection, delegations, mappings and inbox they reference.
+  // AlgaPay local persistence (S2 + S11): children before the connection, delegations, mappings and inbox they reference.
+  { table: 'algapay_reconciliation_discrepancies', deletion: 'ordered' },
+  { table: 'algapay_disputes', deletion: 'ordered' },
+  { table: 'algapay_payouts', deletion: 'ordered' },
+  { table: 'algapay_fee_records', deletion: 'ordered' },
   { table: 'algapay_allocation_identities', deletion: 'ordered' },
   { table: 'algapay_transaction_identities', deletion: 'ordered' },
   { table: 'algapay_attempt_reservations', deletion: 'ordered' },

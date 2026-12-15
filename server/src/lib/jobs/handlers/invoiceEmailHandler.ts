@@ -8,6 +8,7 @@ import { getConnection } from 'server/src/lib/db/db';
 import { tenantDb } from '@alga-psa/db';
 import { JobStatus } from 'server/src/types/job';
 import { getInvoiceEmailLinkContext } from '@alga-psa/billing/actions/invoiceEmailLinkContext';
+import { hasAlgaPayPendingPayment } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { fetchTenantParty } from '@alga-psa/billing/lib/adapters/tenantPartyAdapter';
 import logger from '@alga-psa/core/logger';
 import { formatCurrency } from '@alga-psa/core/lib/formatters';
@@ -146,6 +147,17 @@ export class InvoiceEmailHandler {
           }
 
           const knex = await getConnection(tenantId);
+
+          // Pending ACH suppression: never send competing payment reminders while
+          // an AlgaPay collection attempt is already processing settlement.
+          if (await hasAlgaPayPendingPayment(knex, tenantId, invoiceId)) {
+            logger.info('[InvoiceEmailHandler] Suppressing invoice email while AlgaPay payment is pending', {
+              tenantId,
+              invoiceId,
+              invoiceNumber: invoice.invoice_number,
+            });
+            continue;
+          }
 
           // Resolve the billing recipient with the shared precedence used by
           // the direct MSP send action and Stripe customer creation.

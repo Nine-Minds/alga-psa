@@ -23,6 +23,7 @@ export type { TenantScopedQuery } from './lib/tenantScopedQuery';
 export { tenantDb } from './lib/tenantDb';
 export { ALGAPAY_TABLES, algapayTables } from './lib/algapayPersistence';
 export type {
+  AlgapayActiveDisputeJson,
   AlgapayAllocationIdentityRow,
   AlgapayAttemptReservationRow,
   AlgapayCommandOutboxRow,
@@ -35,13 +36,24 @@ export type {
   AlgapayDelegationCoordinationStateJson,
   AlgapayDelegationPendingAction,
   AlgapayDeliveryRecordRow,
+  AlgapayDiscrepancyConflictKind,
+  AlgapayDiscrepancyHistoryEntry,
+  AlgapayDiscrepancyStatus,
+  AlgapayDisputeRow,
+  AlgapayDisputeStatus,
   AlgapayEventCursorRow,
   AlgapayEventInboxRow,
+  AlgapayFeeKind,
+  AlgapayFeeRecordRow,
   AlgapayInvoiceDelegationRow,
   AlgapayMerchantMappingRow,
   AlgapayOnlinePaymentMethod,
   AlgapayOutsideSettlementMismatch,
+  AlgapayPayoutRow,
+  AlgapayPayoutStatus,
+  AlgapayPendingPaymentJson,
   AlgapayPreferencesJson,
+  AlgapayReconciliationDiscrepancyRow,
   AlgapayTransactionIdentityRow,
 } from './lib/algapayPersistence';
 export type { TenantDb, TenantJoinOptions } from './lib/tenantDb';

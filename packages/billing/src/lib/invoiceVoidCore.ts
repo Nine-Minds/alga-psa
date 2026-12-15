@@ -74,7 +74,7 @@ const CREDIT_NOTE_CREDIT_BLOCKER: LocalVoidBlocker = {
 };
 
 function labelForSource(source: PaymentSourceDescriptor): string {
-  if (source.source === 'quickbooks' || source.source === 'xero') {
+  if (source.source === 'quickbooks' || source.source === 'xero' || source.source === 'algapay') {
     const provider = providerLabelForSource(source.source);
     return source.externalReference
       ? `${provider} payment ${source.externalReference}`
@@ -90,8 +90,8 @@ function labelForSource(source: PaymentSourceDescriptor): string {
  * Builds the refusal from the payment sources, so the message says WHERE the
  * money came from and what the operator can do about it: a manual payment can
  * be reversed in AlgaPSA, a synced one belongs to the accounting system, and a
- * gateway payment has to be refunded there. The payment-source read is
- * best-effort — when it yields nothing the historical generic sentence stands.
+ * gateway or AlgaPay payment has to be refunded there. The payment-source read
+ * is best-effort — when it yields nothing the historical generic sentence stands.
  */
 function buildPaymentsBlocker(sources: PaymentSourceDescriptor[]): LocalVoidBlocker {
   if (sources.length === 0) {
@@ -109,14 +109,16 @@ function buildPaymentsBlocker(sources: PaymentSourceDescriptor[]): LocalVoidBloc
     ? 'Mixed'
     : kinds.has('manual')
       ? 'Manual'
-      : kinds.has('gateway')
+      : kinds.has('gateway') || kinds.has('algapay')
         ? 'Gateway'
         : 'Integration';
 
   const message = variant === 'Manual'
     ? `Reverse the payments recorded in AlgaPSA (${list}) before voiding this invoice.`
     : variant === 'Gateway'
-      ? `This invoice has payments taken through a payment provider (${list}). Refund them there before voiding.`
+      ? kinds.has('algapay')
+        ? `This invoice has payments taken through AlgaPay (${list}). Refund them through AlgaPay before voiding.`
+        : `This invoice has payments taken through a payment provider (${list}). Refund them there before voiding.`
       : variant === 'Integration'
         ? `This invoice has payments from your accounting system (${list}). Delete or edit them there and the next sync will reverse them here, or reverse them in AlgaPSA only.`
         : `Unwind the payments on this invoice (${list}) before voiding it.`;

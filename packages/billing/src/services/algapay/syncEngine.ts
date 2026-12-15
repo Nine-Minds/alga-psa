@@ -1,3 +1,4 @@
+import logger from '@alga-psa/core/logger';
 import {
   AlgaPayAuthError,
   AlgaPayConflictError,
@@ -1343,7 +1344,9 @@ export class AlgaPaySyncEngine {
     nextCursor: string;
     anomalies: EventStreamAnomaly[];
   }> {
-    return this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
+    const afterCommitCallbacks: Array<() => Promise<void>> = [];
+
+    const outcome = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
       const conn = await tx.findById(tenant, connectionId);
@@ -1415,6 +1418,11 @@ export class AlgaPaySyncEngine {
             event,
             tx,
             clock: this.clock,
+            rootKnex: this.deps.store.rootKnex,
+            externalReferenceResolver: this.deps.externalReferenceResolver,
+            onAfterCommit: (callback) => {
+              afterCommitCallbacks.push(callback);
+            },
           });
           if (outcome && outcome.status === 'quarantined') {
             await tx.updateEventInboxStatus(tenant, connectionId, event.event_id, 'quarantined', null);
@@ -1548,6 +1556,9 @@ export class AlgaPaySyncEngine {
         anomalies: evaluation.anomalies,
       };
     });
+
+    await this.runAfterCommitCallbacks(afterCommitCallbacks, tenant, connectionId);
+    return outcome;
   }
 
   private async applyGenericDelegationEventUpdate(
@@ -1612,7 +1623,9 @@ export class AlgaPaySyncEngine {
     connectionId: string,
     snapshot: AlgaPayCompleteSnapshot,
   ): Promise<AlgaPaySnapshotRepairResult> {
-    return this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
+    const afterCommitCallbacks: Array<() => Promise<void>> = [];
+
+    const result = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
       const conn = await tx.findById(tenant, connectionId);
@@ -1653,6 +1666,11 @@ export class AlgaPaySyncEngine {
           tx,
           clock: this.clock,
           recordDiscrepancy,
+          rootKnex: this.deps.store.rootKnex,
+          externalReferenceResolver: this.deps.externalReferenceResolver,
+          onAfterCommit: (callback) => {
+            afterCommitCallbacks.push(callback);
+          },
         });
       }
 
@@ -1692,6 +1710,27 @@ export class AlgaPaySyncEngine {
         discrepanciesRecorded: newDiscrepancies.length,
       };
     });
+
+    await this.runAfterCommitCallbacks(afterCommitCallbacks, tenant, connectionId);
+    return result;
+  }
+
+  private async runAfterCommitCallbacks(
+    callbacks: ReadonlyArray<() => Promise<void>>,
+    tenant: string,
+    connectionId: string,
+  ): Promise<void> {
+    for (const callback of callbacks) {
+      try {
+        await callback();
+      } catch (error) {
+        logger.error('[AlgaPaySyncEngine] Post-commit callback failed (ledger write already committed)', {
+          tenant,
+          connectionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
   }
 
   private async reconcileDelegationsFromSnapshot(

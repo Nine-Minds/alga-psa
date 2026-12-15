@@ -52,7 +52,7 @@
   {
     "id": "F011",
     "description": "Apply payment allocations, pending state, corrections, fees and discrepancies using existing receivables and workflow semantics.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F012",

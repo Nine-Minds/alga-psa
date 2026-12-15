@@ -371,6 +371,66 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     expect(emailCtx.paymentLinkPending).toBeUndefined();
   });
 
+  it('suppresses competing checkout across all read seams while ACH/AlgaPay payment is pending', async () => {
+    state.delegation = {
+      delegation_id: 'del-1',
+      connection_id: 'conn-1',
+      state: 'collection_pending',
+      remote_request_id: 'pr_1',
+      hosted_url: HOSTED_URL,
+      authority_expires_at: new Date('2099-12-15T00:00:00Z'),
+      coordination_state: {
+        pending_payment: {
+          payment_id: 'pay_pending_1',
+          transaction_id: 'txn_pending_1',
+          amount_minor: 12500,
+          currency: 'USD',
+          method: 'ach_debit',
+          started_at: '2026-12-14T00:00:00Z',
+        },
+      },
+    };
+
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({
+      status: 'unavailable',
+      reason: 'payment_pending',
+    });
+
+    const emailCtx = await getInvoiceEmailLinkContext(TENANT, state.invoice as any);
+    expect(emailCtx.paymentUrl).toBeUndefined();
+    expect(emailCtx.paymentPending).toBe(true);
+
+    expect(await getInvoicePaymentLinkAction(INVOICE)).toMatchObject({
+      reason: 'algapay-payment-pending',
+    });
+
+    await expect(getOrCreateInvoicePaymentLink(INVOICE)).rejects.toMatchObject({
+      name: 'PaymentLinkError',
+      code: 'algapay_payment_pending',
+    });
+    expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
+    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
+
+    const token = issuePaymentLinkToken(
+      { tenantId: TENANT, invoiceId: INVOICE, lifetimeHours: 168 },
+      NOW,
+    ).token;
+    const getCheckoutUrl = vi.fn(async () => 'https://checkout.stripe.com/c/pay/should_not_run');
+    expect(
+      await resolvePayLink(token, {
+        now: () => NOW,
+        loadInvoice: vi.fn(async () => state.invoice),
+        getCheckoutUrl,
+        buildPortalUrl: vi.fn(async () => null),
+      }),
+    ).toEqual({
+      kind: 'fallback',
+      reason: 'unavailable',
+      portalUrl: null,
+    });
+    expect(getCheckoutUrl).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['paid', { status: 'paid' }],
     ['cancelled', { status: 'cancelled' }],

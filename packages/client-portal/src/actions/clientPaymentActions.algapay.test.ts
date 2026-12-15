@@ -99,4 +99,23 @@ describe('getClientPortalInvoicePaymentLink — AlgaPay hosted link & pending re
       },
     });
   });
+
+  it('refuses competing checkout with non-retryable algapay_payment_pending while ACH is processing', async () => {
+    mocks.getOrCreateInvoicePaymentLinkUrl.mockRejectedValue(
+      new PaymentLinkError(
+        'algapay_payment_pending',
+        'A payment is already processing for this invoice.',
+      ),
+    );
+
+    const result = await getClientPortalInvoicePaymentLink('invoice-algapay-1');
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: 'algapay_payment_pending',
+        message: 'A payment is already processing for this invoice.',
+        retryable: false,
+      },
+    });
+  });
 });

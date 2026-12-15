@@ -461,7 +461,7 @@ function describeListRow(
       ? 'not_reversible'
       : reversed
         ? 'already_reversed'
-        : descriptor.source === 'gateway'
+        : descriptor.source === 'gateway' || descriptor.source === 'algapay'
           ? 'gateway_refund_required'
           : null;
 
@@ -652,6 +652,14 @@ export const reverseInvoicePayment = withAuth(async (
   const mappings = await loadInvoicePaymentMappings(knex, tenant, payment.invoice_id, [payment.payment_id]);
   const mapping = mappings.get(payment.payment_id);
   const descriptor = describePaymentSource(payment, mapping);
+
+  if (descriptor.source === 'algapay') {
+    return actionError(
+      'This payment was taken through AlgaPay. Refund it through AlgaPay instead.',
+      `${REVERSE_KEY_PREFIX}.gatewayRefundRequired`,
+      { method: 'AlgaPay' },
+    );
+  }
 
   if (descriptor.source === 'gateway') {
     return actionError(

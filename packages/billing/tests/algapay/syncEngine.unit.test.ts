@@ -1525,6 +1525,7 @@ describe('getAlgaPaySyncObservability', () => {
       quarantinedEvents: 1,
       parkedCommands: 1,
       snapshotDiscrepancies: 1,
+      openReviewDiscrepancies: 0,
       repairRequired: false,
       unknownFinancialSchemaBlocked: false,
       writerFenced: false,

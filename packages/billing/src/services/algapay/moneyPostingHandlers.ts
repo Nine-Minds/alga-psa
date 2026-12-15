@@ -1,0 +1,3004 @@
+import type { Knex } from 'knex';
+import logger from '@alga-psa/core/logger';
+import {
+  algapayTables,
+  getConnection,
+  tenantDb,
+  type AlgapayAllocationIdentityRow,
+  type AlgapayDiscrepancyConflictKind,
+  type AlgapayDiscrepancyHistoryEntry,
+  type AlgapayDisputeStatus,
+  type AlgapayFeeKind,
+  type AlgapayInvoiceDelegationRow,
+  type AlgapayReconciliationDiscrepancyRow,
+  type AlgapayTransactionIdentityRow,
+} from '@alga-psa/db';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+import {
+  DisputeEventPayloadSchema,
+  PaymentMoneyEventPayloadSchema,
+  PaymentReturnedEventPayloadSchema,
+  PayoutEventPayloadSchema,
+  RefundEventPayloadSchema,
+  type Payment,
+  type SnapshotReversal,
+} from '@alga-psa/shared/lib/algapay';
+import { computeBalanceDue } from '../../lib/balanceDue';
+import {
+  buildExternalPaymentAppliedPayload,
+  buildExternalPaymentFailedPayload,
+  buildExternalPaymentRefundedPayload,
+  buildExternalPaymentReversedPayload,
+} from '../../lib/paymentRecordedEvent';
+import {
+  isNonPayableInvoiceStatus,
+  recordExternalPayment,
+  reverseExternalPayment,
+  runExternalPaymentPostCommitEffects,
+  type ExternalPaymentPostCommitEffects,
+} from '../accountingSync/recordExternalPayment';
+import { normalizeCoordinationState, parseMinorAmount } from './delegationMutationGuard';
+import { sanitizeSyncDetail, sanitizeSyncErrorCode } from './syncPolicy';
+import type {
+  AlgaPayEventHandlerContext,
+  AlgaPayEventHandlerOutcome,
+  AlgaPaySnapshotDiscrepancyInput,
+  AlgaPaySnapshotReconcilerContext,
+  AlgaPaySyncHandlerRegistry,
+  RegisterHandlerOptions,
+} from './syncRegistry';
+import type { AlgaPaySyncTx } from './syncStore';
+import { ALGAPAY_PROVIDER } from './types';
+
+/**
+ * AlgaPay money event handlers & snapshot reconciler (plan pl-9b55ce36, slice S11, feature F011).
+ *
+ * Shared CE + EE code with ZERO `ee/` or `@enterprise/` imports.
+ *
+ * Guarantees:
+ *  - All 10 financial event types + `snapshot.transactions` / `snapshot.reversals` execute
+ *    inside the S5 sync engine's per-connection PostgreSQL transaction alongside inbox & cursor.
+ *  - Gross AR posting & reversal always go through `recordExternalPayment` / `reverseExternalPayment`
+ *    with `provider: 'algapay'` and `skipAlgaPayDelegationGuard: true`.
+ *  - Deduplicates financial effects by `(tenant, connection_id, transaction_id)` AND
+ *    `(tenant, connection_id, allocation_id)` across different `event_id`s, across
+ *    `payment.processing` -> `payment.succeeded`, and across events + snapshot repair.
+ *  - Fees (processing, return, dispute, payout) are recorded separately in `algapay_fee_records`,
+ *    never netted out of gross invoice receivables (`invoice_payments.amount`).
+ *  - Returns, refunds, and lost disputes name `original_transaction_id`, post offsetting reversal
+ *    rows, and never mutate or delete prior `invoice_payments` or `transactions` rows.
+ *  - Dispute semantics: `dispute.opened` records the open dispute and flags operator visibility /
+ *    reconciliation without reversing AR; `dispute.resolved` with `status: 'lost'` posts the
+ *    offsetting reversal and emits `PAYMENT_REVERSED` once; `status: 'won'` closes the dispute
+ *    without reversing AR.
+ *  - Completed external payments on non-payable/settled/overpaid invoices are ALWAYS recorded in AR
+ *    while quarantining a durable discrepancy row with immutable append-only history.
+ *  - Currency and identity conflicts (including missing `original_transaction_id`) are quarantined
+ *    durably without corrupting AR arithmetic or triggering unhandled FK violations.
+ *  - Workflow events (`PAYMENT_RECORDED`, `PAYMENT_APPLIED`, `PAYMENT_FAILED`, `PAYMENT_REFUNDED`,
+ *    `PAYMENT_REVERSED`), accounting sync push, and terminal status notifications execute strictly
+ *    post-commit via `onAfterCommit` (never on rollback or dedupe hits).
+ */
+
+export const ALGAPAY_MONEY_SNAPSHOT_RECONCILER_NAME = 'algapay_money_posting';
+
+const REVERSAL_TRANSACTION_KINDS = ['payment_return', 'refund', 'dispute_lost'] as const;
+
+interface TargetInvoiceRow {
+  invoice_id: string;
+  client_id: string;
+  status: string;
+  total_amount: number | string;
+  credit_applied: number | string | null;
+  currency_code: string | null;
+}
+
+interface MoneyExecutionContext {
+  tenant: string;
+  connectionId: string;
+  tx: AlgaPaySyncTx;
+  trx: Knex.Transaction;
+  rootKnex?: Knex;
+  clock: () => Date;
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
+  onAfterCommit: (callback: () => Promise<void>) => void;
+  recordSnapshotDiscrepancy?: (input: AlgaPaySnapshotDiscrepancyInput) => void;
+  /** Event id when invoked from an event handler; null when invoked from snapshot repair. */
+  eventId: string | null;
+  occurredAt: Date;
+}
+
+export interface RecordDiscrepancyInput {
+  dedupeKey: string;
+  conflictKind: AlgapayDiscrepancyConflictKind;
+  delegationId?: string | null;
+  invoiceId?: string | null;
+  eventId?: string | null;
+  transactionId?: string | null;
+  allocationId?: string | null;
+  originalTransactionId?: string | null;
+  expectedAmountMinor?: number | null;
+  actualAmountMinor?: number | null;
+  expectedCurrency?: string | null;
+  actualCurrency?: string | null;
+  detail: string;
+  historyAction?: string;
+  historyNote?: string;
+  historyMetadata?: Record<string, unknown>;
+}
+
+// ── Durable Discrepancy Queue Helpers ────────────────────────────────────────
+
+function normalizeHistory(raw: unknown): AlgapayDiscrepancyHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (entry): entry is AlgapayDiscrepancyHistoryEntry =>
+      Boolean(entry && typeof entry === 'object' && typeof (entry as { action?: unknown }).action === 'string'),
+  );
+}
+
+/**
+ * Upserts a durable, non-secret, payer-PII-free reconciliation discrepancy row keyed by
+ * `(tenant, connection_id, dedupe_key)` and appends an immutable audit history entry.
+ */
+export async function recordReconciliationDiscrepancyInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  input: RecordDiscrepancyInput,
+  now: Date,
+): Promise<{ row: AlgapayReconciliationDiscrepancyRow; created: boolean }> {
+  const safeDetail = sanitizeSyncDetail(input.detail, 500);
+  const safeDedupeKey = sanitizeSyncDetail(input.dedupeKey, 200);
+  const nowIso = now.toISOString();
+  const entry: AlgapayDiscrepancyHistoryEntry = {
+    action: sanitizeSyncErrorCode(input.historyAction ?? 'detected'),
+    at: nowIso,
+    actor_id: null,
+    note: sanitizeSyncDetail(input.historyNote ?? safeDetail, 500),
+    ...(input.historyMetadata ? { metadata: input.historyMetadata } : {}),
+  };
+
+  const existing = await algapayTables(trx, tenant)
+    .reconciliationDiscrepancies()
+    .where({ connection_id: connectionId, dedupe_key: safeDedupeKey })
+    .forUpdate()
+    .first();
+
+  if (existing) {
+    const prevHistory = normalizeHistory(existing.history);
+    const alreadyHasSameEvent =
+      input.eventId &&
+      prevHistory.some(
+        (h) =>
+          h.action === entry.action &&
+          h.metadata &&
+          typeof h.metadata === 'object' &&
+          h.metadata.event_id === input.eventId,
+      );
+    const nextHistory = alreadyHasSameEvent ? prevHistory : [...prevHistory, entry];
+    const [updated] = await algapayTables(trx, tenant)
+      .reconciliationDiscrepancies()
+      .where({ connection_id: connectionId, discrepancy_id: existing.discrepancy_id })
+      .update({
+        detail: safeDetail,
+        history: JSON.stringify(nextHistory),
+        updated_at: now,
+      } as never)
+      .returning('*');
+    return { row: updated as AlgapayReconciliationDiscrepancyRow, created: false };
+  }
+
+  const [inserted] = await algapayTables(trx, tenant)
+    .reconciliationDiscrepancies()
+    .insert({
+      tenant,
+      connection_id: connectionId,
+      dedupe_key: safeDedupeKey,
+      status: 'open',
+      conflict_kind: input.conflictKind,
+      delegation_id: input.delegationId ?? null,
+      invoice_id: input.invoiceId ?? null,
+      event_id: input.eventId ?? null,
+      transaction_id: input.transactionId ?? null,
+      allocation_id: input.allocationId ?? null,
+      original_transaction_id: input.originalTransactionId ?? null,
+      expected_amount_minor: input.expectedAmountMinor ?? null,
+      actual_amount_minor: input.actualAmountMinor ?? null,
+      expected_currency: input.expectedCurrency ?? null,
+      actual_currency: input.actualCurrency ?? null,
+      detail: safeDetail,
+      history: JSON.stringify([entry]),
+      created_at: now,
+      updated_at: now,
+    } as never)
+    .returning('*');
+
+  return { row: inserted as AlgapayReconciliationDiscrepancyRow, created: true };
+}
+
+/**
+ * Marks an open discrepancy resolved (by dedupe_key) and appends an immutable resolution
+ * history entry without mutating earlier entries.
+ */
+export async function resolveReconciliationDiscrepancyByDedupeKeyInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  dedupeKey: string,
+  resolution: {
+    action: string;
+    note: string;
+    actorId?: string | null;
+    metadata?: Record<string, unknown>;
+  },
+  now: Date,
+): Promise<AlgapayReconciliationDiscrepancyRow | null> {
+  const safeDedupeKey = sanitizeSyncDetail(dedupeKey, 200);
+  const existing = await algapayTables(trx, tenant)
+    .reconciliationDiscrepancies()
+    .where({ connection_id: connectionId, dedupe_key: safeDedupeKey })
+    .forUpdate()
+    .first();
+  if (!existing) return null;
+
+  const prevHistory = normalizeHistory(existing.history);
+  const nextHistory: AlgapayDiscrepancyHistoryEntry[] = [
+    ...prevHistory,
+    {
+      action: sanitizeSyncErrorCode(resolution.action),
+      at: now.toISOString(),
+      actor_id: resolution.actorId ?? null,
+      note: sanitizeSyncDetail(resolution.note, 500),
+      ...(resolution.metadata ? { metadata: resolution.metadata } : {}),
+    },
+  ];
+
+  const [updated] = await algapayTables(trx, tenant)
+    .reconciliationDiscrepancies()
+    .where({ connection_id: connectionId, discrepancy_id: existing.discrepancy_id })
+    .update({
+      status: 'resolved',
+      resolved_at: existing.resolved_at ?? now,
+      resolved_by: existing.resolved_by ?? resolution.actorId ?? null,
+      history: JSON.stringify(nextHistory),
+      updated_at: now,
+    } as never)
+    .returning('*');
+  return (updated as AlgapayReconciliationDiscrepancyRow) ?? null;
+}
+
+// ── Shared Transaction & Delegation Helpers ──────────────────────────────────
+
+async function sumInvoicePaymentsInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+): Promise<number> {
+  const row = await tenantDb(trx, tenant)
+    .table('invoice_payments')
+    .where({ invoice_id: invoiceId })
+    .sum('amount as total')
+    .first();
+  return Number.parseInt(String(row?.total ?? '0'), 10) || 0;
+}
+
+async function loadLockedInvoiceInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  invoiceId: string,
+): Promise<TargetInvoiceRow | null> {
+  const row = await tenantDb(trx, tenant)
+    .table('invoices')
+    .where({ invoice_id: invoiceId })
+    .forUpdate()
+    .first<TargetInvoiceRow | undefined>(
+      'invoice_id',
+      'client_id',
+      'status',
+      'total_amount',
+      'credit_applied',
+      'currency_code',
+    );
+  return row ?? null;
+}
+
+type DelegationResolutionResult =
+  | { ok: true; delegation: AlgapayInvoiceDelegationRow }
+  | { ok: false; code: string; detail: string };
+
+async function resolveDelegationForMoneyEvent(
+  ctx: MoneyExecutionContext,
+  requestId: string | null,
+  externalReference: string | null,
+): Promise<DelegationResolutionResult> {
+  const delegations = await ctx.tx.listDelegationsByConnection(ctx.tenant, ctx.connectionId);
+
+  const expectedRefsFor = (d: AlgapayInvoiceDelegationRow): Set<string> => {
+    const refs = new Set<string>();
+    if (ctx.externalReferenceResolver) {
+      refs.add(ctx.externalReferenceResolver(d));
+    }
+    refs.add(d.invoice_id);
+    refs.add(d.delegation_id);
+    return refs;
+  };
+
+  const byRequestId = requestId
+    ? delegations.filter((d) => d.remote_request_id && d.remote_request_id === requestId)
+    : [];
+  const byExternalRef = externalReference
+    ? delegations.filter((d) => expectedRefsFor(d).has(externalReference))
+    : [];
+
+  if (byRequestId.length > 1 || byExternalRef.length > 1) {
+    return {
+      ok: false,
+      code: 'ambiguous_delegation_identity',
+      detail: 'Multiple local delegations matched the incoming money event identity.',
+    };
+  }
+
+  const reqMatch = byRequestId[0] ?? null;
+  const refMatch = byExternalRef[0] ?? null;
+
+  if (reqMatch && refMatch && reqMatch.delegation_id !== refMatch.delegation_id) {
+    return {
+      ok: false,
+      code: 'delegation_identity_conflict',
+      detail: `request_id "${requestId}" and external_reference "${externalReference}" matched different local delegations.`,
+    };
+  }
+
+  if (reqMatch && externalReference && ctx.externalReferenceResolver) {
+    const expected = expectedRefsFor(reqMatch);
+    if (!expected.has(externalReference)) {
+      return {
+        ok: false,
+        code: 'delegation_external_reference_mismatch',
+        detail: `external_reference "${externalReference}" does not match delegation pinned to request_id "${requestId}".`,
+      };
+    }
+  }
+
+  if (refMatch && requestId && refMatch.remote_request_id && refMatch.remote_request_id !== requestId) {
+    return {
+      ok: false,
+      code: 'delegation_request_id_mismatch',
+      detail: `request_id "${requestId}" disagrees with pinned remote_request_id "${refMatch.remote_request_id}".`,
+    };
+  }
+
+  const matched = reqMatch ?? refMatch;
+  if (!matched) {
+    return {
+      ok: false,
+      code: 'unknown_delegation_identity',
+      detail: `No local delegation matched request_id "${requestId ?? 'none'}" / external_reference "${externalReference ?? 'none'}".`,
+    };
+  }
+
+  return { ok: true, delegation: matched };
+}
+
+async function doesAlgaPayOwnReceiptsInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  delegationId: string,
+): Promise<boolean> {
+  const deliveryRow = await algapayTables(trx, tenant)
+    .deliveryRecords()
+    .where({
+      connection_id: connectionId,
+      delegation_id: delegationId,
+      communication_kind: 'receipt',
+    })
+    .first('owner');
+  if (deliveryRow) {
+    return deliveryRow.owner === 'algapay';
+  }
+
+  const publishCmd = await algapayTables(trx, tenant)
+    .commandOutbox()
+    .where({
+      connection_id: connectionId,
+      delegation_id: delegationId,
+      operation: 'payment_request.publish',
+    })
+    .orderBy('created_at', 'desc')
+    .first('payload');
+  const delivery = (publishCmd?.payload as { delivery?: { receipts?: string } } | null)?.delivery;
+  return delivery?.receipts === 'algapay';
+}
+
+async function insertFeeRecordIdempotentlyInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  input: {
+    transactionId: string;
+    originalTransactionId?: string | null;
+    feeKind: AlgapayFeeKind;
+    invoiceId?: string | null;
+    delegationId?: string | null;
+    amountMinor: number;
+    currencyCode: string;
+    method?: string | null;
+    occurredAt: Date;
+    sourceEventId: string | null;
+    now: Date;
+  },
+): Promise<boolean> {
+  if (!Number.isFinite(input.amountMinor) || input.amountMinor <= 0) {
+    return false;
+  }
+  const [inserted] = await algapayTables(trx, tenant)
+    .feeRecords()
+    .insert({
+      tenant,
+      connection_id: connectionId,
+      transaction_id: input.transactionId,
+      original_transaction_id: input.originalTransactionId ?? null,
+      fee_kind: input.feeKind,
+      invoice_id: input.invoiceId ?? null,
+      delegation_id: input.delegationId ?? null,
+      amount_minor: Math.round(input.amountMinor),
+      currency_code: input.currencyCode.trim().toUpperCase(),
+      method: input.method ?? null,
+      occurred_at: input.occurredAt,
+      source_event_id: input.sourceEventId,
+      created_at: input.now,
+      updated_at: input.now,
+    } as never)
+    .onConflict(['tenant', 'connection_id', 'transaction_id', 'fee_kind'])
+    .ignore()
+    .returning('fee_id');
+  return Boolean(inserted);
+}
+
+async function resolveAttemptReservationInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  delegationId: string,
+  attemptId: string | null | undefined,
+  nextStatus: 'resolved' | 'released',
+  now: Date,
+): Promise<void> {
+  let query = algapayTables(trx, tenant)
+    .attemptReservations()
+    .where({ connection_id: connectionId, delegation_id: delegationId })
+    .whereIn('status', ['reserved', 'confirmed']);
+  if (attemptId) {
+    query = query.where({ attempt_ref: attemptId });
+  }
+  await query.update({
+    status: nextStatus,
+    resolved_at: now,
+    updated_at: now,
+  } as never);
+}
+
+async function findTransactionIdentityInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  transactionId: string,
+): Promise<AlgapayTransactionIdentityRow | null> {
+  const row = await algapayTables(trx, tenant)
+    .transactionIdentities()
+    .where({ connection_id: connectionId, transaction_id: transactionId })
+    .forUpdate()
+    .first();
+  return (row as AlgapayTransactionIdentityRow | undefined) ?? null;
+}
+
+async function findAllocationIdentityInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  allocationId: string,
+): Promise<AlgapayAllocationIdentityRow | null> {
+  const row = await algapayTables(trx, tenant)
+    .allocationIdentities()
+    .where({ connection_id: connectionId, allocation_id: allocationId })
+    .forUpdate()
+    .first();
+  return (row as AlgapayAllocationIdentityRow | undefined) ?? null;
+}
+
+async function sumAppliedReversalsForOriginalInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  originalTransactionId: string,
+): Promise<number> {
+  const row = await algapayTables(trx, tenant)
+    .transactionIdentities()
+    .where({
+      connection_id: connectionId,
+      original_transaction_id: originalTransactionId,
+    })
+    .whereIn('transaction_kind', [...REVERSAL_TRANSACTION_KINDS])
+    .whereNotNull('applied_at')
+    .sum('amount_minor as total')
+    .first<{ total?: string | number | null }>();
+  return Number.parseInt(String(row?.total ?? '0'), 10) || 0;
+}
+
+async function findOriginalAlgaPaymentIdInTx(
+  trx: Knex.Transaction,
+  tenant: string,
+  connectionId: string,
+  originalTransactionId: string,
+): Promise<string | null> {
+  const alloc = await algapayTables(trx, tenant)
+    .allocationIdentities()
+    .where({ connection_id: connectionId, transaction_id: originalTransactionId })
+    .whereNotNull('alga_payment_id')
+    .first('alga_payment_id');
+  return (alloc?.alga_payment_id as string | undefined) ?? null;
+}
+
+async function resolveRootKnex(rootKnex?: Knex): Promise<Knex> {
+  if (rootKnex) return rootKnex;
+  return getConnection();
+}
+
+function recordBothDiscrepancies(
+  ctx: MoneyExecutionContext,
+  input: RecordDiscrepancyInput,
+): Promise<{ row: AlgapayReconciliationDiscrepancyRow; created: boolean }> {
+  if (ctx.recordSnapshotDiscrepancy) {
+    ctx.recordSnapshotDiscrepancy({
+      code: input.conflictKind,
+      entityType: input.delegationId ? 'delegation' : 'snapshot',
+      entityRef: input.transactionId ?? input.delegationId ?? input.dedupeKey,
+      detail: input.detail,
+    });
+  }
+  return recordReconciliationDiscrepancyInTx(ctx.trx, ctx.tenant, ctx.connectionId, input, ctx.clock());
+}
+
+// ── 1. payment.processing ────────────────────────────────────────────────────
+
+async function applyPaymentProcessing(
+  ctx: MoneyExecutionContext,
+  input: {
+    requestId: string | null;
+    externalReference: string | null;
+    paymentId: string;
+    transactionId: string;
+    allocationId: string;
+    attemptId: string | null;
+    method: string;
+    amount: number;
+    feeAmount: number;
+    currency: string;
+  },
+): Promise<AlgaPayEventHandlerOutcome> {
+  const now = ctx.clock();
+  const nowIso = now.toISOString();
+  const currency = input.currency.trim().toUpperCase();
+
+  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference);
+  if (!resolved.ok) {
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `identity:${input.transactionId}`,
+      conflictKind: 'identity',
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail: resolved.detail,
+      historyMetadata: { code: resolved.code, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: resolved.code, detail: resolved.detail };
+  }
+
+  const delegation = resolved.delegation;
+  const existingTxn = await findTransactionIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.transactionId,
+  );
+  const existingAlloc = await findAllocationIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.allocationId,
+  );
+
+  // If the transaction or allocation was already settled/applied or quarantined
+  // (e.g. reordered processing event after succeeded/failed), never regress state.
+  if (
+    existingTxn?.applied_at ||
+    existingAlloc?.applied_at ||
+    existingTxn?.transaction_kind === 'payment_quarantined'
+  ) {
+    return { status: 'applied' };
+  }
+
+  // Upsert pending transaction identity (`applied_at = null` — never settles receivables).
+  if (!existingTxn) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .transactionIdentities()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        transaction_id: input.transactionId,
+        delegation_id: delegation.delegation_id,
+        original_transaction_id: null,
+        transaction_kind: 'payment_processing',
+        amount_minor: input.amount,
+        currency_code: currency,
+        first_event_id: ctx.eventId,
+        applied_at: null,
+        metadata: JSON.stringify({
+          payment_id: input.paymentId,
+          attempt_id: input.attemptId,
+          method: input.method,
+          fee_amount_minor: input.feeAmount,
+          status: 'processing',
+        }),
+        created_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  if (!existingAlloc) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .allocationIdentities()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        allocation_id: input.allocationId,
+        transaction_id: input.transactionId,
+        invoice_id: delegation.invoice_id,
+        amount_minor: input.amount,
+        currency_code: currency,
+        applied_at: null,
+        created_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+  await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
+    state: 'collection_pending',
+    coordination_state: {
+      ...prevCoord,
+      pending_payment: {
+        payment_id: input.paymentId,
+        transaction_id: input.transactionId,
+        allocation_id: input.allocationId,
+        attempt_id: input.attemptId,
+        method: input.method,
+        amount_minor: input.amount,
+        currency,
+        started_at: ctx.occurredAt.toISOString(),
+      },
+      last_reconciled_at: nowIso,
+    },
+  });
+
+  return { status: 'applied' };
+}
+
+// ── 2. payment.succeeded ─────────────────────────────────────────────────────
+
+async function applyPaymentSucceeded(
+  ctx: MoneyExecutionContext,
+  input: {
+    requestId: string | null;
+    externalReference: string | null;
+    paymentId: string;
+    transactionId: string;
+    allocationId: string;
+    attemptId: string | null;
+    method: string;
+    amount: number;
+    feeAmount: number;
+    currency: string;
+  },
+): Promise<AlgaPayEventHandlerOutcome> {
+  const now = ctx.clock();
+  const nowIso = now.toISOString();
+  const currency = input.currency.trim().toUpperCase();
+
+  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference);
+  if (!resolved.ok) {
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `identity:${input.transactionId}`,
+      conflictKind: 'identity',
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail: resolved.detail,
+      historyMetadata: { code: resolved.code, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: resolved.code, detail: resolved.detail };
+  }
+
+  const delegation = resolved.delegation;
+  const existingTxn = await findTransactionIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.transactionId,
+  );
+  const existingAlloc = await findAllocationIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.allocationId,
+  );
+
+  // Detect conflicting identity reuse before deduping.
+  if (existingTxn) {
+    const existingAmt = parseMinorAmount(existingTxn.amount_minor);
+    const existingCurr = String(existingTxn.currency_code ?? '').toUpperCase();
+    if (
+      (existingAmt !== null && existingAmt !== input.amount) ||
+      (existingCurr && existingCurr !== currency) ||
+      (existingTxn.delegation_id && existingTxn.delegation_id !== delegation.delegation_id)
+    ) {
+      const detail = `Duplicate transaction_id "${input.transactionId}" conflicted with previously recorded amount/currency/delegation.`;
+      await recordBothDiscrepancies(ctx, {
+        dedupeKey: `identity_conflict:${input.transactionId}`,
+        conflictKind: 'identity',
+        delegationId: delegation.delegation_id,
+        invoiceId: delegation.invoice_id,
+        eventId: ctx.eventId,
+        transactionId: input.transactionId,
+        allocationId: input.allocationId,
+        expectedAmountMinor: existingAmt,
+        actualAmountMinor: input.amount,
+        expectedCurrency: existingCurr || null,
+        actualCurrency: currency,
+        detail,
+        historyMetadata: { event_id: ctx.eventId },
+      });
+      return { status: 'quarantined', discrepancyCode: 'transaction_identity_conflict', detail };
+    }
+  }
+
+  if (existingAlloc) {
+    const existingAmt = parseMinorAmount(existingAlloc.amount_minor);
+    const existingCurr = String(existingAlloc.currency_code ?? '').toUpperCase();
+    if (
+      (existingAmt !== null && existingAmt !== input.amount) ||
+      (existingCurr && existingCurr !== currency) ||
+      existingAlloc.invoice_id !== delegation.invoice_id ||
+      existingAlloc.transaction_id !== input.transactionId
+    ) {
+      const detail = `Duplicate allocation_id "${input.allocationId}" conflicted with previously recorded invoice/transaction/amount.`;
+      await recordBothDiscrepancies(ctx, {
+        dedupeKey: `allocation_conflict:${input.allocationId}`,
+        conflictKind: 'identity',
+        delegationId: delegation.delegation_id,
+        invoiceId: delegation.invoice_id,
+        eventId: ctx.eventId,
+        transactionId: input.transactionId,
+        allocationId: input.allocationId,
+        expectedAmountMinor: existingAmt,
+        actualAmountMinor: input.amount,
+        expectedCurrency: existingCurr || null,
+        actualCurrency: currency,
+        detail,
+        historyMetadata: { event_id: ctx.eventId },
+      });
+      return { status: 'quarantined', discrepancyCode: 'allocation_identity_conflict', detail };
+    }
+  }
+
+  // Strict cross-event & event+snapshot deduplication: already applied -> clean idempotent no-op.
+  if (existingTxn?.applied_at || existingAlloc?.applied_at) {
+    // Ensure processing fee is recorded idempotently if an earlier path missed it (no-op when present).
+    if (input.feeAmount > 0) {
+      await insertFeeRecordIdempotentlyInTx(ctx.trx, ctx.tenant, ctx.connectionId, {
+        transactionId: input.transactionId,
+        feeKind: 'processing',
+        invoiceId: delegation.invoice_id,
+        delegationId: delegation.delegation_id,
+        amountMinor: input.feeAmount,
+        currencyCode: currency,
+        method: input.method,
+        occurredAt: ctx.occurredAt,
+        sourceEventId: ctx.eventId,
+        now,
+      });
+    }
+    return { status: 'applied' };
+  }
+
+  const invoice = await loadLockedInvoiceInTx(ctx.trx, ctx.tenant, delegation.invoice_id);
+  if (!invoice) {
+    const detail = `Target invoice "${delegation.invoice_id}" for delegation "${delegation.delegation_id}" was not found.`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `missing_invoice:${input.transactionId}`,
+      conflictKind: 'identity',
+      delegationId: delegation.delegation_id,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: 'invoice_not_found', detail };
+  }
+
+  // Validate currency before touching AR (never insert wrong-currency integer money into AR).
+  const invoiceCurrency = (invoice.currency_code || '').trim().toUpperCase();
+  if (!invoiceCurrency || invoiceCurrency !== currency) {
+    if (!existingTxn) {
+      await algapayTables(ctx.trx, ctx.tenant)
+        .transactionIdentities()
+        .insert({
+          tenant: ctx.tenant,
+          connection_id: ctx.connectionId,
+          transaction_id: input.transactionId,
+          delegation_id: delegation.delegation_id,
+          original_transaction_id: null,
+          transaction_kind: 'payment_quarantined',
+          amount_minor: input.amount,
+          currency_code: currency,
+          first_event_id: ctx.eventId,
+          applied_at: null,
+          metadata: JSON.stringify({
+            payment_id: input.paymentId,
+            method: input.method,
+            quarantine_reason: 'currency_mismatch',
+          }),
+          created_at: now,
+          updated_at: now,
+        } as never);
+    }
+    if (!existingAlloc) {
+      await algapayTables(ctx.trx, ctx.tenant)
+        .allocationIdentities()
+        .insert({
+          tenant: ctx.tenant,
+          connection_id: ctx.connectionId,
+          allocation_id: input.allocationId,
+          transaction_id: input.transactionId,
+          invoice_id: delegation.invoice_id,
+          amount_minor: input.amount,
+          currency_code: currency,
+          applied_at: null,
+          created_at: now,
+          updated_at: now,
+        } as never);
+    }
+
+    const detail = `Currency mismatch on payment ${input.paymentId}: invoice expects ${invoiceCurrency || 'unset'}, AlgaPay settled ${currency}.`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `currency:${input.transactionId}`,
+      conflictKind: 'currency',
+      delegationId: delegation.delegation_id,
+      invoiceId: invoice.invoice_id,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      actualAmountMinor: input.amount,
+      expectedCurrency: invoiceCurrency || null,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { event_id: ctx.eventId, payment_id: input.paymentId },
+    });
+
+    const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+    await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
+      coordination_state: {
+        ...prevCoord,
+        pending_payment: null,
+        pending_action: 'reconciliation_required',
+        reconciliation_required: true,
+        blocked_reason: 'currency_mismatch',
+        last_reconciled_at: nowIso,
+      },
+    });
+    return { status: 'quarantined', discrepancyCode: 'currency_mismatch', detail };
+  }
+
+  // Compute live pre-payment balance to detect non-payable, already-settled, or overpayment conflicts.
+  const totalAmount = Number(invoice.total_amount ?? 0);
+  const creditApplied = Number(invoice.credit_applied ?? 0);
+  const paidBefore = await sumInvoicePaymentsInTx(ctx.trx, ctx.tenant, invoice.invoice_id);
+  const balanceDueBefore = computeBalanceDue({
+    totalAmount,
+    creditApplied,
+    totalPaid: paidBefore,
+  });
+
+  const nonPayable = isNonPayableInvoiceStatus(invoice.status);
+  const alreadySettled = !nonPayable && balanceDueBefore <= 0;
+  const isOverpayment = !nonPayable && balanceDueBefore > 0 && input.amount > balanceDueBefore;
+  const hasBalanceConflict = nonPayable || alreadySettled || isOverpayment;
+
+  const algapayOwnsReceipts = await doesAlgaPayOwnReceiptsInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    delegation.delegation_id,
+  );
+
+  // Completed external payments are ALWAYS recorded through the single AR door,
+  // even when they create a conflict (non-payable, already settled, or overpaid).
+  const recorded = await recordExternalPayment(ctx.trx, ctx.tenant, {
+    invoiceId: invoice.invoice_id,
+    amount: input.amount,
+    provider: ALGAPAY_PROVIDER,
+    referenceNumber: input.transactionId,
+    currency,
+    paymentDate: ctx.occurredAt,
+    notes: `AlgaPay ${input.method} payment (${input.paymentId})`,
+    allowNonPayableInvoice: true,
+    skipAlgaPayDelegationGuard: true,
+    deferPostCommitEffects: true,
+    gatewayTransactionId: input.transactionId,
+    // Omit `source` when AlgaPay already owns receipts so PaymentConfirmationSubscriber
+    // does not send a duplicate receipt email; use 'online_payment' otherwise.
+    ...(algapayOwnsReceipts ? {} : { source: 'online_payment' as const }),
+    paymentMetadata: {
+      origin: ALGAPAY_PROVIDER,
+      algapay_connection_id: ctx.connectionId,
+      algapay_delegation_id: delegation.delegation_id,
+      algapay_payment_id: input.paymentId,
+      algapay_transaction_id: input.transactionId,
+      algapay_allocation_id: input.allocationId,
+      algapay_method: input.method,
+      ...(input.attemptId ? { algapay_attempt_id: input.attemptId } : {}),
+    },
+    transactionDescription: `AlgaPay ${input.method} payment - ${input.transactionId}`,
+    transactionMetadata: {
+      origin: ALGAPAY_PROVIDER,
+      algapay_connection_id: ctx.connectionId,
+      algapay_delegation_id: delegation.delegation_id,
+      algapay_payment_id: input.paymentId,
+      algapay_transaction_id: input.transactionId,
+      algapay_allocation_id: input.allocationId,
+      algapay_method: input.method,
+      gross_amount_minor: input.amount,
+      fee_amount_minor: input.feeAmount,
+      ...(input.attemptId ? { algapay_attempt_id: input.attemptId } : {}),
+      ...(hasBalanceConflict ? { conflict_recorded: true, invoice_status_at_posting: invoice.status } : {}),
+    },
+  });
+
+  if (!recorded.success || !recorded.paymentId) {
+    throw new Error(
+      `[AlgaPayMoneyPosting] Failed to record settled payment ${input.transactionId}: ${recorded.error ?? 'unknown error'}`,
+    );
+  }
+
+  // Persist/stamp transaction and allocation identities atomically in the same transaction.
+  const txnMeta = {
+    payment_id: input.paymentId,
+    attempt_id: input.attemptId,
+    method: input.method,
+    fee_amount_minor: input.feeAmount,
+    status: 'succeeded',
+    alga_payment_id: recorded.paymentId,
+  };
+  if (existingTxn) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .transactionIdentities()
+      .where({ connection_id: ctx.connectionId, transaction_id: input.transactionId })
+      .update({
+        transaction_kind: 'payment',
+        applied_at: now,
+        metadata: JSON.stringify(txnMeta),
+        updated_at: now,
+      } as never);
+  } else {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .transactionIdentities()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        transaction_id: input.transactionId,
+        delegation_id: delegation.delegation_id,
+        original_transaction_id: null,
+        transaction_kind: 'payment',
+        amount_minor: input.amount,
+        currency_code: currency,
+        first_event_id: ctx.eventId,
+        applied_at: now,
+        metadata: JSON.stringify(txnMeta),
+        created_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  if (existingAlloc) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .allocationIdentities()
+      .where({ connection_id: ctx.connectionId, allocation_id: input.allocationId })
+      .update({
+        applied_at: now,
+        alga_payment_id: recorded.paymentId,
+        updated_at: now,
+      } as never);
+  } else {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .allocationIdentities()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        allocation_id: input.allocationId,
+        transaction_id: input.transactionId,
+        invoice_id: invoice.invoice_id,
+        amount_minor: input.amount,
+        currency_code: currency,
+        applied_at: now,
+        alga_payment_id: recorded.paymentId,
+        created_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  // Record processing fee separately (never netted from gross invoice_payments.amount).
+  if (input.feeAmount > 0) {
+    await insertFeeRecordIdempotentlyInTx(ctx.trx, ctx.tenant, ctx.connectionId, {
+      transactionId: input.transactionId,
+      feeKind: 'processing',
+      invoiceId: invoice.invoice_id,
+      delegationId: delegation.delegation_id,
+      amountMinor: input.feeAmount,
+      currencyCode: currency,
+      method: input.method,
+      occurredAt: ctx.occurredAt,
+      sourceEventId: ctx.eventId,
+      now,
+    });
+  }
+
+  // Resolve active attempt reservation matching this attempt/delegation.
+  await resolveAttemptReservationInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    delegation.delegation_id,
+    input.attemptId,
+    'resolved',
+    now,
+  );
+
+  // Quarantine conflict discrepancy when settled payment conflicts with local invoice state.
+  let conflictKind: AlgapayDiscrepancyConflictKind | null = null;
+  if (nonPayable) {
+    conflictKind = 'non_payable_invoice';
+  } else if (isOverpayment) {
+    conflictKind = 'overpayment';
+  } else if (alreadySettled) {
+    conflictKind = 'balance';
+  }
+
+  if (conflictKind) {
+    const detail = nonPayable
+      ? `Completed AlgaPay payment ${input.paymentId} (${input.amount} ${currency}) was recorded against non-payable invoice (${invoice.status}); manual review required.`
+      : isOverpayment
+        ? `Completed AlgaPay payment ${input.paymentId} (${input.amount} ${currency}) exceeded invoice balance due (${balanceDueBefore} ${currency}).`
+        : `Completed AlgaPay payment ${input.paymentId} (${input.amount} ${currency}) arrived after invoice was already settled (balance due ${balanceDueBefore} ${currency}).`;
+
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `${conflictKind}:${input.transactionId}`,
+      conflictKind,
+      delegationId: delegation.delegation_id,
+      invoiceId: invoice.invoice_id,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      expectedAmountMinor: Math.max(0, balanceDueBefore),
+      actualAmountMinor: input.amount,
+      expectedCurrency: invoiceCurrency,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: {
+        event_id: ctx.eventId,
+        payment_id: input.paymentId,
+        alga_payment_id: recorded.paymentId,
+        invoice_status: invoice.status,
+        paid_before: paidBefore,
+        balance_due_before: balanceDueBefore,
+      },
+    });
+  }
+
+  // Update delegation state and clear pending ACH state.
+  const totalPaidAfter = recorded.totalPaid ?? paidBefore + input.amount;
+  const balanceAfter = computeBalanceDue({
+    totalAmount,
+    creditApplied,
+    totalPaid: totalPaidAfter,
+  });
+  const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+  const nextReconciliationRequired = Boolean(prevCoord.reconciliation_required) || hasBalanceConflict;
+
+  await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
+    state: balanceAfter <= 0 ? 'paid' : 'partially_paid',
+    effective_amount_minor: Math.max(0, balanceAfter),
+    pending_amount_minor: nextReconciliationRequired
+      ? parseMinorAmount(delegation.pending_amount_minor)
+      : null,
+    coordination_state: {
+      ...prevCoord,
+      pending_payment: null,
+      reconciliation_required: nextReconciliationRequired,
+      pending_action: nextReconciliationRequired ? 'reconciliation_required' : null,
+      blocked_reason: conflictKind ?? (nextReconciliationRequired ? prevCoord.blocked_reason ?? null : null),
+      remote_amount_paid_minor: Math.max(0, totalPaidAfter),
+      remote_amount_remaining_minor: Math.max(0, balanceAfter),
+      last_reconciled_at: nowIso,
+    },
+  });
+
+  // Schedule post-commit side effects (PAYMENT_RECORDED, PAYMENT_APPLIED, QBO/Xero push, terminal link retirement).
+  const postCommitEffects: ExternalPaymentPostCommitEffects | undefined = recorded.postCommitEffects;
+  const recordedPaymentId = recorded.paymentId;
+  const occurredAtIso = ctx.occurredAt.toISOString();
+  ctx.onAfterCommit(async () => {
+    const knex = await resolveRootKnex(ctx.rootKnex);
+    if (postCommitEffects) {
+      await runExternalPaymentPostCommitEffects(knex, ctx.tenant, postCommitEffects);
+    }
+    await publishWorkflowEvent({
+      eventType: 'PAYMENT_APPLIED',
+      payload: buildExternalPaymentAppliedPayload({
+        paymentId: recordedPaymentId,
+        appliedAt: occurredAtIso,
+        applications: [{ invoiceId: invoice.invoice_id, amountApplied: input.amount }],
+      }),
+      ctx: {
+        tenantId: ctx.tenant,
+        occurredAt: occurredAtIso,
+        actor: { actorType: 'SYSTEM' },
+      },
+      idempotencyKey: `payment_applied:${recordedPaymentId}:${invoice.invoice_id}`,
+    });
+  });
+
+  return { status: 'applied' };
+}
+
+// ── 3. payment.failed ────────────────────────────────────────────────────────
+
+async function applyPaymentFailed(
+  ctx: MoneyExecutionContext,
+  input: {
+    requestId: string | null;
+    externalReference: string | null;
+    paymentId: string;
+    transactionId: string;
+    allocationId: string;
+    attemptId: string | null;
+    method: string;
+    amount: number;
+    currency: string;
+    failureCode: string | null;
+    failureMessage: string | null;
+  },
+): Promise<AlgaPayEventHandlerOutcome> {
+  const now = ctx.clock();
+  const nowIso = now.toISOString();
+  const currency = input.currency.trim().toUpperCase();
+
+  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference);
+  if (!resolved.ok) {
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `identity:${input.transactionId}`,
+      conflictKind: 'identity',
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail: resolved.detail,
+      historyMetadata: { code: resolved.code, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: resolved.code, detail: resolved.detail };
+  }
+
+  const delegation = resolved.delegation;
+  const existingTxn = await findTransactionIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.transactionId,
+  );
+  if (existingTxn?.applied_at) {
+    return { status: 'applied' };
+  }
+
+  const safeFailureCode = input.failureCode ? sanitizeSyncErrorCode(input.failureCode) : null;
+  const safeFailureMessage = input.failureMessage ? sanitizeSyncDetail(input.failureMessage, 300) : null;
+
+  const txnMeta = {
+    payment_id: input.paymentId,
+    attempt_id: input.attemptId,
+    method: input.method,
+    status: 'failed',
+    failure_code: safeFailureCode,
+    failure_message: safeFailureMessage,
+  };
+
+  if (existingTxn) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .transactionIdentities()
+      .where({ connection_id: ctx.connectionId, transaction_id: input.transactionId })
+      .update({
+        transaction_kind: 'payment_failed',
+        applied_at: now,
+        metadata: JSON.stringify(txnMeta),
+        updated_at: now,
+      } as never);
+  } else {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .transactionIdentities()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        transaction_id: input.transactionId,
+        delegation_id: delegation.delegation_id,
+        original_transaction_id: null,
+        transaction_kind: 'payment_failed',
+        amount_minor: input.amount,
+        currency_code: currency,
+        first_event_id: ctx.eventId,
+        applied_at: now,
+        metadata: JSON.stringify(txnMeta),
+        created_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  // Release any active attempt reservation so the invoice is unblocked for retry/amend.
+  await resolveAttemptReservationInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    delegation.delegation_id,
+    input.attemptId,
+    'released',
+    now,
+  );
+
+  // Clear pending ACH/collection state on delegation so checkout, reminders, and retries resume.
+  const paid = await sumInvoicePaymentsInTx(ctx.trx, ctx.tenant, delegation.invoice_id);
+  const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+  const nextState =
+    delegation.state === 'collection_pending'
+      ? paid > 0
+        ? 'partially_paid'
+        : 'open'
+      : delegation.state;
+
+  await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
+    state: nextState,
+    coordination_state: {
+      ...prevCoord,
+      pending_payment: null,
+      last_reconciled_at: nowIso,
+    },
+  });
+
+  const invoice = await tenantDb(ctx.trx, ctx.tenant)
+    .table('invoices')
+    .where({ invoice_id: delegation.invoice_id })
+    .first<{ client_id: string } | undefined>('client_id');
+
+  const occurredAtIso = ctx.occurredAt.toISOString();
+  ctx.onAfterCommit(async () => {
+    await publishWorkflowEvent({
+      eventType: 'PAYMENT_FAILED',
+      payload: buildExternalPaymentFailedPayload({
+        invoiceId: delegation.invoice_id,
+        clientId: invoice?.client_id ?? null,
+        failedAt: occurredAtIso,
+        amount: input.amount,
+        currency,
+        method: ALGAPAY_PROVIDER,
+        failureCode: safeFailureCode,
+        failureMessage: safeFailureMessage,
+        retryable: true,
+      }),
+      ctx: {
+        tenantId: ctx.tenant,
+        occurredAt: occurredAtIso,
+        actor: { actorType: 'SYSTEM' },
+      },
+      idempotencyKey: `algapay_payment_failed:${ctx.connectionId}:${input.transactionId}`,
+    });
+  });
+
+  return { status: 'applied' };
+}
+
+// ── Shared Reversal Helper (payment.returned, refund.succeeded, dispute.lost) ─
+
+async function applyReversalCorrection(
+  ctx: MoneyExecutionContext,
+  input: {
+    kind: 'payment_return' | 'refund' | 'dispute_lost';
+    requestId: string | null;
+    externalReference: string | null;
+    paymentId: string;
+    transactionId: string;
+    allocationId: string;
+    originalTransactionId: string;
+    amount: number;
+    currency: string;
+    feeAmount: number;
+    feeKind?: AlgapayFeeKind;
+    method?: string | null;
+    referencePrefix: 'reversal' | 'refund' | 'dispute';
+    reason: string;
+    notes: string;
+    metadata: Record<string, unknown>;
+    flagReconciliationRequired?: boolean;
+  },
+): Promise<AlgaPayEventHandlerOutcome> {
+  const now = ctx.clock();
+  const nowIso = now.toISOString();
+  const currency = input.currency.trim().toUpperCase();
+
+  // Cross-event & event+snapshot deduplication first (with identity conflict detection).
+  const existingTxn = await findTransactionIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.transactionId,
+  );
+  const existingAlloc = await findAllocationIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.allocationId,
+  );
+  if (existingTxn) {
+    const existingAmt = parseMinorAmount(existingTxn.amount_minor);
+    const existingCurr = String(existingTxn.currency_code ?? '').toUpperCase();
+    if (
+      (existingAmt !== null && existingAmt !== input.amount) ||
+      (existingCurr && existingCurr !== currency) ||
+      (existingTxn.original_transaction_id &&
+        existingTxn.original_transaction_id !== input.originalTransactionId)
+    ) {
+      const detail = `Duplicate reversal transaction_id "${input.transactionId}" conflicted with previously recorded amount/currency/original_transaction_id.`;
+      await recordBothDiscrepancies(ctx, {
+        dedupeKey: `reversal_identity_conflict:${input.transactionId}`,
+        conflictKind: 'identity',
+        delegationId: existingTxn.delegation_id,
+        eventId: ctx.eventId,
+        transactionId: input.transactionId,
+        allocationId: input.allocationId,
+        originalTransactionId: input.originalTransactionId,
+        expectedAmountMinor: existingAmt,
+        actualAmountMinor: input.amount,
+        expectedCurrency: existingCurr || null,
+        actualCurrency: currency,
+        detail,
+        historyMetadata: { kind: input.kind, event_id: ctx.eventId },
+      });
+      return { status: 'quarantined', discrepancyCode: 'reversal_identity_conflict', detail };
+    }
+  }
+  if (existingAlloc) {
+    const existingAmt = parseMinorAmount(existingAlloc.amount_minor);
+    const existingCurr = String(existingAlloc.currency_code ?? '').toUpperCase();
+    if (
+      (existingAmt !== null && existingAmt !== input.amount) ||
+      (existingCurr && existingCurr !== currency) ||
+      existingAlloc.transaction_id !== input.transactionId
+    ) {
+      const detail = `Duplicate reversal allocation_id "${input.allocationId}" conflicted with previously recorded transaction/amount/currency.`;
+      await recordBothDiscrepancies(ctx, {
+        dedupeKey: `reversal_allocation_conflict:${input.allocationId}`,
+        conflictKind: 'identity',
+        delegationId: existingTxn?.delegation_id ?? null,
+        invoiceId: existingAlloc.invoice_id,
+        eventId: ctx.eventId,
+        transactionId: input.transactionId,
+        allocationId: input.allocationId,
+        originalTransactionId: input.originalTransactionId,
+        expectedAmountMinor: existingAmt,
+        actualAmountMinor: input.amount,
+        expectedCurrency: existingCurr || null,
+        actualCurrency: currency,
+        detail,
+        historyMetadata: { kind: input.kind, event_id: ctx.eventId },
+      });
+      return { status: 'quarantined', discrepancyCode: 'reversal_allocation_conflict', detail };
+    }
+  }
+  if (existingTxn?.applied_at || existingAlloc?.applied_at) {
+    if (input.feeAmount > 0 && input.feeKind) {
+      await insertFeeRecordIdempotentlyInTx(ctx.trx, ctx.tenant, ctx.connectionId, {
+        transactionId: input.transactionId,
+        originalTransactionId: input.originalTransactionId,
+        feeKind: input.feeKind,
+        invoiceId: existingAlloc?.invoice_id ?? null,
+        delegationId: existingTxn?.delegation_id ?? null,
+        amountMinor: input.feeAmount,
+        currencyCode: currency,
+        method: input.method ?? null,
+        occurredAt: ctx.occurredAt,
+        sourceEventId: ctx.eventId,
+        now,
+      });
+    }
+    return { status: 'applied' };
+  }
+
+  // Verify original_transaction_id exists locally BEFORE any FK insert.
+  const originalTxn = await findTransactionIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.originalTransactionId,
+  );
+  if (!originalTxn) {
+    const detail = `Original transaction "${input.originalTransactionId}" for ${input.kind} "${input.transactionId}" was not found locally.`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `missing_original:${input.transactionId}`,
+      conflictKind: 'identity',
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { kind: input.kind, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: 'original_transaction_not_found', detail };
+  }
+
+  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference);
+  let delegation: AlgapayInvoiceDelegationRow | null = null;
+  if (resolved.ok) {
+    delegation = resolved.delegation;
+  } else if (originalTxn.delegation_id) {
+    delegation = await ctx.tx.findDelegationById(ctx.tenant, originalTxn.delegation_id);
+  }
+
+  if (!delegation) {
+    const detail = resolved.ok
+      ? `Delegation for ${input.kind} "${input.transactionId}" could not be resolved.`
+      : resolved.detail;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `identity:${input.transactionId}`,
+      conflictKind: 'identity',
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { kind: input.kind, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: 'delegation_identity_conflict', detail };
+  }
+
+  if (originalTxn.delegation_id && originalTxn.delegation_id !== delegation.delegation_id) {
+    const detail = `Original transaction "${input.originalTransactionId}" belongs to a different delegation than "${input.transactionId}".`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `identity_mismatch:${input.transactionId}`,
+      conflictKind: 'identity',
+      delegationId: delegation.delegation_id,
+      invoiceId: delegation.invoice_id,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { kind: input.kind, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: 'original_transaction_mismatch', detail };
+  }
+
+  const invoice = await loadLockedInvoiceInTx(ctx.trx, ctx.tenant, delegation.invoice_id);
+  if (!invoice) {
+    const detail = `Target invoice "${delegation.invoice_id}" for ${input.kind} "${input.transactionId}" was not found.`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `missing_invoice:${input.transactionId}`,
+      conflictKind: 'identity',
+      delegationId: delegation.delegation_id,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { kind: input.kind, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: 'invoice_not_found', detail };
+  }
+
+  const invoiceCurrency = (invoice.currency_code || '').trim().toUpperCase();
+  const originalCurrency = String(originalTxn.currency_code ?? '').trim().toUpperCase();
+  if (!invoiceCurrency || invoiceCurrency !== currency || (originalCurrency && originalCurrency !== currency)) {
+    const detail = `Currency mismatch on ${input.kind} ${input.transactionId}: expected ${invoiceCurrency || originalCurrency}, got ${currency}.`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `currency:${input.transactionId}`,
+      conflictKind: 'currency',
+      delegationId: delegation.delegation_id,
+      invoiceId: invoice.invoice_id,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      expectedCurrency: invoiceCurrency || originalCurrency || null,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { kind: input.kind, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: 'currency_mismatch', detail };
+  }
+
+  const originalAmountMinor = parseMinorAmount(originalTxn.amount_minor) ?? 0;
+  const previouslyReversed = await sumAppliedReversalsForOriginalInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.originalTransactionId,
+  );
+  const cumulativeReversed = previouslyReversed + input.amount;
+  const isOverReversal = originalAmountMinor > 0 && cumulativeReversed > originalAmountMinor;
+
+  const originalAlgaPaymentId = await findOriginalAlgaPaymentIdInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.originalTransactionId,
+  );
+
+  // Post offsetting negative invoice_payments row + payment_reversal transaction without
+  // mutating or deleting any prior AR row.
+  const reversal = await reverseExternalPayment(ctx.trx, ctx.tenant, {
+    invoiceId: invoice.invoice_id,
+    amount: input.amount,
+    provider: ALGAPAY_PROVIDER,
+    referenceNumber: `${input.referencePrefix}:${input.transactionId}`,
+    paymentDate: ctx.occurredAt,
+    notes: input.notes,
+    skipAlgaPayDelegationGuard: true,
+    allowMultiplePartialReversals: true,
+    paymentMetadata: {
+      origin: ALGAPAY_PROVIDER,
+      algapay_connection_id: ctx.connectionId,
+      algapay_delegation_id: delegation.delegation_id,
+      algapay_payment_id: input.paymentId,
+      algapay_transaction_id: input.transactionId,
+      algapay_allocation_id: input.allocationId,
+      algapay_original_transaction_id: input.originalTransactionId,
+      ...(originalAlgaPaymentId ? { algapay_original_payment_id: originalAlgaPaymentId } : {}),
+      correction_kind: input.kind,
+      ...input.metadata,
+    },
+    transactionDescription: `${input.notes} (${input.transactionId})`,
+    transactionMetadata: {
+      origin: ALGAPAY_PROVIDER,
+      algapay_connection_id: ctx.connectionId,
+      algapay_delegation_id: delegation.delegation_id,
+      algapay_payment_id: input.paymentId,
+      algapay_transaction_id: input.transactionId,
+      algapay_allocation_id: input.allocationId,
+      algapay_original_transaction_id: input.originalTransactionId,
+      ...(originalAlgaPaymentId ? { algapay_original_payment_id: originalAlgaPaymentId } : {}),
+      correction_kind: input.kind,
+      currency,
+      ...input.metadata,
+    },
+  });
+
+  if (!reversal.success || !reversal.paymentId) {
+    throw new Error(
+      `[AlgaPayMoneyPosting] Failed to record ${input.kind} ${input.transactionId}: ${reversal.error ?? 'unknown error'}`,
+    );
+  }
+
+  // Persist immutable transaction & allocation identities referencing original_transaction_id.
+  const txnMeta = {
+    payment_id: input.paymentId,
+    alga_payment_id: reversal.paymentId,
+    original_alga_payment_id: originalAlgaPaymentId,
+    ...input.metadata,
+  };
+  if (existingTxn) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .transactionIdentities()
+      .where({ connection_id: ctx.connectionId, transaction_id: input.transactionId })
+      .update({
+        transaction_kind: input.kind,
+        applied_at: now,
+        metadata: JSON.stringify(txnMeta),
+        updated_at: now,
+      } as never);
+  } else {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .transactionIdentities()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        transaction_id: input.transactionId,
+        delegation_id: delegation.delegation_id,
+        original_transaction_id: input.originalTransactionId,
+        transaction_kind: input.kind,
+        amount_minor: input.amount,
+        currency_code: currency,
+        first_event_id: ctx.eventId,
+        applied_at: now,
+        metadata: JSON.stringify(txnMeta),
+        created_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  if (existingAlloc) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .allocationIdentities()
+      .where({ connection_id: ctx.connectionId, allocation_id: input.allocationId })
+      .update({
+        applied_at: now,
+        alga_payment_id: reversal.paymentId,
+        updated_at: now,
+      } as never);
+  } else {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .allocationIdentities()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        allocation_id: input.allocationId,
+        transaction_id: input.transactionId,
+        invoice_id: invoice.invoice_id,
+        amount_minor: input.amount,
+        currency_code: currency,
+        applied_at: now,
+        alga_payment_id: reversal.paymentId,
+        created_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  // Separate return/dispute fee recording (never netted out of AR reversal).
+  if (input.feeAmount > 0 && input.feeKind) {
+    await insertFeeRecordIdempotentlyInTx(ctx.trx, ctx.tenant, ctx.connectionId, {
+      transactionId: input.transactionId,
+      originalTransactionId: input.originalTransactionId,
+      feeKind: input.feeKind,
+      invoiceId: invoice.invoice_id,
+      delegationId: delegation.delegation_id,
+      amountMinor: input.feeAmount,
+      currencyCode: currency,
+      method: input.method ?? null,
+      occurredAt: ctx.occurredAt,
+      sourceEventId: ctx.eventId,
+      now,
+    });
+  }
+
+  // Quarantine over-reversal discrepancy if cumulative corrections exceed the original gross amount.
+  if (isOverReversal) {
+    const detail = `Cumulative reversals (${cumulativeReversed} ${currency}) for original transaction ${input.originalTransactionId} exceeded original payment (${originalAmountMinor} ${currency}).`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `reversal_mismatch:${input.transactionId}`,
+      conflictKind: 'reversal_mismatch',
+      delegationId: delegation.delegation_id,
+      invoiceId: invoice.invoice_id,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      expectedAmountMinor: originalAmountMinor,
+      actualAmountMinor: cumulativeReversed,
+      expectedCurrency: currency,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: {
+        kind: input.kind,
+        event_id: ctx.eventId,
+        previously_reversed_minor: previouslyReversed,
+        this_reversal_minor: input.amount,
+        alga_reversal_payment_id: reversal.paymentId,
+      },
+    });
+  }
+
+  // Reopen delegation state/balances cleanly without rewriting history.
+  const totalAmount = Number(invoice.total_amount ?? 0);
+  const creditApplied = Number(invoice.credit_applied ?? 0);
+  const totalPaidAfter = reversal.totalPaid ?? (await sumInvoicePaymentsInTx(ctx.trx, ctx.tenant, invoice.invoice_id));
+  const balanceAfter = computeBalanceDue({
+    totalAmount,
+    creditApplied,
+    totalPaid: totalPaidAfter,
+  });
+  const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+  const needsRecon =
+    Boolean(prevCoord.reconciliation_required) ||
+    Boolean(input.flagReconciliationRequired) ||
+    isOverReversal;
+
+  await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
+    state: balanceAfter <= 0 ? 'paid' : totalPaidAfter > 0 ? 'partially_paid' : 'open',
+    effective_amount_minor: Math.max(0, balanceAfter),
+    coordination_state: {
+      ...prevCoord,
+      pending_payment: null,
+      reconciliation_required: needsRecon,
+      pending_action: needsRecon ? 'reconciliation_required' : prevCoord.pending_action ?? null,
+      blocked_reason: isOverReversal ? 'reversal_mismatch' : prevCoord.blocked_reason ?? null,
+      remote_amount_paid_minor: Math.max(0, totalPaidAfter),
+      remote_amount_remaining_minor: Math.max(0, balanceAfter),
+      last_reconciled_at: nowIso,
+    },
+  });
+
+  // Schedule single-emission post-commit workflow event.
+  const targetPaymentId = originalAlgaPaymentId ?? reversal.paymentId;
+  const occurredAtIso = ctx.occurredAt.toISOString();
+  if (input.kind === 'refund') {
+    ctx.onAfterCommit(async () => {
+      await publishWorkflowEvent({
+        eventType: 'PAYMENT_REFUNDED',
+        payload: buildExternalPaymentRefundedPayload({
+          paymentId: targetPaymentId,
+          refundedAt: occurredAtIso,
+          amount: input.amount,
+          currency,
+          reason: input.reason,
+        }),
+        ctx: {
+          tenantId: ctx.tenant,
+          occurredAt: occurredAtIso,
+          actor: { actorType: 'SYSTEM' },
+        },
+        idempotencyKey: `algapay_payment_refunded:${ctx.connectionId}:${input.transactionId}`,
+      });
+    });
+  } else {
+    const keyPrefix = input.kind === 'dispute_lost' ? 'algapay_dispute_lost' : 'algapay_payment_reversed';
+    ctx.onAfterCommit(async () => {
+      await publishWorkflowEvent({
+        eventType: 'PAYMENT_REVERSED',
+        payload: buildExternalPaymentReversedPayload({
+          paymentId: targetPaymentId,
+          invoiceId: invoice.invoice_id,
+          reversedAt: occurredAtIso,
+          amount: input.amount,
+          currency,
+          reason: input.reason,
+        }),
+        ctx: {
+          tenantId: ctx.tenant,
+          occurredAt: occurredAtIso,
+          actor: { actorType: 'SYSTEM' },
+        },
+        idempotencyKey: `${keyPrefix}:${ctx.connectionId}:${input.transactionId}`,
+      });
+    });
+  }
+
+  return { status: 'applied' };
+}
+
+// ── 4. refund.failed ─────────────────────────────────────────────────────────
+
+async function applyRefundFailed(
+  ctx: MoneyExecutionContext,
+  input: {
+    refundId: string;
+    paymentId: string;
+    transactionId: string;
+    allocationId: string;
+    originalTransactionId: string;
+    amount: number;
+    currency: string;
+    reason: string;
+    failureReason: string | null;
+  },
+): Promise<AlgaPayEventHandlerOutcome> {
+  const now = ctx.clock();
+  const currency = input.currency.trim().toUpperCase();
+
+  const existingTxn = await findTransactionIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.transactionId,
+  );
+  if (existingTxn?.applied_at) {
+    return { status: 'applied' };
+  }
+
+  const originalTxn = await findTransactionIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.originalTransactionId,
+  );
+  if (!originalTxn) {
+    const detail = `Original transaction "${input.originalTransactionId}" for failed refund "${input.refundId}" was not found locally.`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `missing_original:${input.transactionId}`,
+      conflictKind: 'identity',
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { refund_id: input.refundId, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: 'original_transaction_not_found', detail };
+  }
+
+  const txnMeta = {
+    refund_id: input.refundId,
+    payment_id: input.paymentId,
+    status: 'failed',
+    reason: sanitizeSyncDetail(input.reason, 300),
+    failure_reason: input.failureReason ? sanitizeSyncDetail(input.failureReason, 300) : null,
+  };
+
+  if (existingTxn) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .transactionIdentities()
+      .where({ connection_id: ctx.connectionId, transaction_id: input.transactionId })
+      .update({
+        transaction_kind: 'refund_failed',
+        applied_at: now,
+        metadata: JSON.stringify(txnMeta),
+        updated_at: now,
+      } as never);
+  } else {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .transactionIdentities()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        transaction_id: input.transactionId,
+        delegation_id: originalTxn.delegation_id,
+        original_transaction_id: input.originalTransactionId,
+        transaction_kind: 'refund_failed',
+        amount_minor: input.amount,
+        currency_code: currency,
+        first_event_id: ctx.eventId,
+        applied_at: now,
+        metadata: JSON.stringify(txnMeta),
+        created_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  return { status: 'applied' };
+}
+
+// ── 5. dispute.opened & dispute.resolved ─────────────────────────────────────
+
+async function applyDisputeOpened(
+  ctx: MoneyExecutionContext,
+  input: {
+    requestId: string | null;
+    externalReference: string | null;
+    disputeId: string;
+    paymentId: string;
+    transactionId: string;
+    allocationId: string;
+    originalTransactionId: string;
+    amount: number;
+    currency: string;
+    reason: string;
+    evidenceDueBy: string | null;
+  },
+): Promise<AlgaPayEventHandlerOutcome> {
+  const now = ctx.clock();
+  const nowIso = now.toISOString();
+  const currency = input.currency.trim().toUpperCase();
+
+  const originalTxn = await findTransactionIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.originalTransactionId,
+  );
+  if (!originalTxn) {
+    const detail = `Original transaction "${input.originalTransactionId}" for dispute "${input.disputeId}" was not found locally.`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `missing_original:${input.transactionId}`,
+      conflictKind: 'identity',
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { dispute_id: input.disputeId, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: 'original_transaction_not_found', detail };
+  }
+
+  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference);
+  const delegation = resolved.ok
+    ? resolved.delegation
+    : originalTxn.delegation_id
+      ? await ctx.tx.findDelegationById(ctx.tenant, originalTxn.delegation_id)
+      : null;
+
+  const originalCurrency = String(originalTxn.currency_code ?? '').trim().toUpperCase();
+  if (originalCurrency && originalCurrency !== currency) {
+    const detail = `Currency mismatch on dispute ${input.disputeId}: original transaction is ${originalCurrency}, dispute is ${currency}.`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `currency:${input.transactionId}`,
+      conflictKind: 'currency',
+      delegationId: delegation?.delegation_id ?? null,
+      invoiceId: delegation?.invoice_id ?? null,
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      expectedCurrency: originalCurrency,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { dispute_id: input.disputeId, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: 'currency_mismatch', detail };
+  }
+
+  const evidenceDueDate = input.evidenceDueBy ? new Date(input.evidenceDueBy) : null;
+  const existingDispute = await algapayTables(ctx.trx, ctx.tenant)
+    .disputes()
+    .where({ connection_id: ctx.connectionId, dispute_id: input.disputeId })
+    .forUpdate()
+    .first();
+
+  // Never regress a dispute that was already resolved ('won' | 'lost').
+  if (!existingDispute) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .disputes()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        dispute_id: input.disputeId,
+        payment_id: input.paymentId,
+        transaction_id: input.transactionId,
+        allocation_id: input.allocationId,
+        original_transaction_id: input.originalTransactionId,
+        delegation_id: delegation?.delegation_id ?? null,
+        invoice_id: delegation?.invoice_id ?? null,
+        status: 'opened',
+        amount_minor: input.amount,
+        currency_code: currency,
+        reason: sanitizeSyncDetail(input.reason, 300),
+        evidence_due_by: evidenceDueDate,
+        opened_at: ctx.occurredAt,
+        resolved_at: null,
+        last_event_id: ctx.eventId,
+        created_at: now,
+        updated_at: now,
+      } as never);
+  } else if (existingDispute.status === 'opened') {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .disputes()
+      .where({ connection_id: ctx.connectionId, dispute_id: input.disputeId })
+      .update({
+        evidence_due_by: evidenceDueDate,
+        last_event_id: ctx.eventId ?? existingDispute.last_event_id,
+        updated_at: now,
+      } as never);
+  }
+
+  const existingTxn = await findTransactionIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.transactionId,
+  );
+  if (!existingTxn) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .transactionIdentities()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        transaction_id: input.transactionId,
+        delegation_id: delegation?.delegation_id ?? originalTxn.delegation_id,
+        original_transaction_id: input.originalTransactionId,
+        transaction_kind: 'dispute_opened',
+        amount_minor: input.amount,
+        currency_code: currency,
+        first_event_id: ctx.eventId,
+        applied_at: now,
+        metadata: JSON.stringify({
+          dispute_id: input.disputeId,
+          payment_id: input.paymentId,
+          reason: sanitizeSyncDetail(input.reason, 300),
+          evidence_due_by: input.evidenceDueBy,
+          status: 'opened',
+        }),
+        created_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  if (delegation && (!existingDispute || existingDispute.status === 'opened')) {
+    const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+    await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
+      coordination_state: {
+        ...prevCoord,
+        reconciliation_required: true,
+        pending_action: 'reconciliation_required',
+        active_dispute: {
+          dispute_id: input.disputeId,
+          payment_id: input.paymentId,
+          original_transaction_id: input.originalTransactionId,
+          amount_minor: input.amount,
+          currency,
+          reason: sanitizeSyncDetail(input.reason, 300),
+          evidence_due_by: input.evidenceDueBy,
+          opened_at: ctx.occurredAt.toISOString(),
+        },
+        last_reconciled_at: nowIso,
+      },
+    });
+  }
+
+  // Record operator-visible discrepancy without reversing AR yet.
+  await recordBothDiscrepancies(ctx, {
+    dedupeKey: `dispute:${input.disputeId}`,
+    conflictKind: 'dispute_opened',
+    delegationId: delegation?.delegation_id ?? null,
+    invoiceId: delegation?.invoice_id ?? null,
+    eventId: ctx.eventId,
+    transactionId: input.transactionId,
+    allocationId: input.allocationId,
+    originalTransactionId: input.originalTransactionId,
+    actualAmountMinor: input.amount,
+    actualCurrency: currency,
+    detail: `Dispute ${input.disputeId} opened (${sanitizeSyncDetail(input.reason, 200)}) for payment ${input.paymentId}.`,
+    historyAction: 'dispute_opened',
+    historyMetadata: {
+      dispute_id: input.disputeId,
+      evidence_due_by: input.evidenceDueBy,
+      event_id: ctx.eventId,
+    },
+  });
+
+  return { status: 'applied' };
+}
+
+async function applyDisputeResolved(
+  ctx: MoneyExecutionContext,
+  input: {
+    requestId: string | null;
+    externalReference: string | null;
+    disputeId: string;
+    paymentId: string;
+    transactionId: string;
+    allocationId: string;
+    originalTransactionId: string;
+    amount: number;
+    currency: string;
+    reason: string;
+    status: Exclude<AlgapayDisputeStatus, 'opened'>;
+  },
+): Promise<AlgaPayEventHandlerOutcome> {
+  const now = ctx.clock();
+  const nowIso = now.toISOString();
+  const currency = input.currency.trim().toUpperCase();
+
+  const originalTxn = await findTransactionIdentityInTx(
+    ctx.trx,
+    ctx.tenant,
+    ctx.connectionId,
+    input.originalTransactionId,
+  );
+  if (!originalTxn) {
+    const detail = `Original transaction "${input.originalTransactionId}" for dispute resolution "${input.disputeId}" was not found locally.`;
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `missing_original:${input.transactionId}`,
+      conflictKind: 'identity',
+      eventId: ctx.eventId,
+      transactionId: input.transactionId,
+      allocationId: input.allocationId,
+      originalTransactionId: input.originalTransactionId,
+      actualAmountMinor: input.amount,
+      actualCurrency: currency,
+      detail,
+      historyMetadata: { dispute_id: input.disputeId, outcome: input.status, event_id: ctx.eventId },
+    });
+    return { status: 'quarantined', discrepancyCode: 'original_transaction_not_found', detail };
+  }
+
+  const resolved = await resolveDelegationForMoneyEvent(ctx, input.requestId, input.externalReference);
+  const delegation = resolved.ok
+    ? resolved.delegation
+    : originalTxn.delegation_id
+      ? await ctx.tx.findDelegationById(ctx.tenant, originalTxn.delegation_id)
+      : null;
+
+  // Upsert dispute row with resolved outcome.
+  const existingDispute = await algapayTables(ctx.trx, ctx.tenant)
+    .disputes()
+    .where({ connection_id: ctx.connectionId, dispute_id: input.disputeId })
+    .forUpdate()
+    .first();
+
+  if (existingDispute) {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .disputes()
+      .where({ connection_id: ctx.connectionId, dispute_id: input.disputeId })
+      .update({
+        status: input.status,
+        evidence_due_by: null,
+        resolved_at: existingDispute.resolved_at ?? ctx.occurredAt,
+        resolution_transaction_id: input.transactionId,
+        resolution_allocation_id: input.allocationId,
+        last_event_id: ctx.eventId ?? existingDispute.last_event_id,
+        updated_at: now,
+      } as never);
+  } else {
+    await algapayTables(ctx.trx, ctx.tenant)
+      .disputes()
+      .insert({
+        tenant: ctx.tenant,
+        connection_id: ctx.connectionId,
+        dispute_id: input.disputeId,
+        payment_id: input.paymentId,
+        transaction_id: input.transactionId,
+        allocation_id: input.allocationId,
+        original_transaction_id: input.originalTransactionId,
+        delegation_id: delegation?.delegation_id ?? null,
+        invoice_id: delegation?.invoice_id ?? null,
+        status: input.status,
+        amount_minor: input.amount,
+        currency_code: currency,
+        reason: sanitizeSyncDetail(input.reason, 300),
+        evidence_due_by: null,
+        opened_at: null,
+        resolved_at: ctx.occurredAt,
+        resolution_transaction_id: input.transactionId,
+        resolution_allocation_id: input.allocationId,
+        last_event_id: ctx.eventId,
+        created_at: now,
+        updated_at: now,
+      } as never);
+  }
+
+  if (input.status === 'won') {
+    const existingTxn = await findTransactionIdentityInTx(
+      ctx.trx,
+      ctx.tenant,
+      ctx.connectionId,
+      input.transactionId,
+    );
+    if (!existingTxn) {
+      await algapayTables(ctx.trx, ctx.tenant)
+        .transactionIdentities()
+        .insert({
+          tenant: ctx.tenant,
+          connection_id: ctx.connectionId,
+          transaction_id: input.transactionId,
+          delegation_id: delegation?.delegation_id ?? originalTxn.delegation_id,
+          original_transaction_id: input.originalTransactionId,
+          transaction_kind: 'dispute_won',
+          amount_minor: input.amount,
+          currency_code: currency,
+          first_event_id: ctx.eventId,
+          applied_at: now,
+          metadata: JSON.stringify({
+            dispute_id: input.disputeId,
+            payment_id: input.paymentId,
+            reason: sanitizeSyncDetail(input.reason, 300),
+            status: 'won',
+          }),
+          created_at: now,
+          updated_at: now,
+        } as never);
+    }
+
+    if (delegation) {
+      const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+      await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, delegation.delegation_id, {
+        coordination_state: {
+          ...prevCoord,
+          active_dispute: null,
+          last_dispute_outcome: 'won',
+          last_reconciled_at: nowIso,
+        },
+      });
+    }
+
+    await resolveReconciliationDiscrepancyByDedupeKeyInTx(
+      ctx.trx,
+      ctx.tenant,
+      ctx.connectionId,
+      `dispute:${input.disputeId}`,
+      {
+        action: 'dispute_won',
+        note: `Dispute ${input.disputeId} resolved in merchant's favor; original AR settlement stands.`,
+        metadata: { dispute_id: input.disputeId, transaction_id: input.transactionId, event_id: ctx.eventId },
+      },
+      now,
+    );
+
+    return { status: 'applied' };
+  }
+
+  // status === 'lost' -> apply offsetting reversal once & emit PAYMENT_REVERSED once.
+  const reversalOutcome = await applyReversalCorrection(ctx, {
+    kind: 'dispute_lost',
+    requestId: input.requestId,
+    externalReference: input.externalReference,
+    paymentId: input.paymentId,
+    transactionId: input.transactionId,
+    allocationId: input.allocationId,
+    originalTransactionId: input.originalTransactionId,
+    amount: input.amount,
+    currency,
+    feeAmount: 0,
+    referencePrefix: 'dispute',
+    reason: `Dispute lost (${input.reason})`,
+    notes: `AlgaPay dispute lost: ${input.disputeId} (${input.reason})`,
+    metadata: {
+      algapay_dispute_id: input.disputeId,
+      dispute_reason: sanitizeSyncDetail(input.reason, 300),
+      dispute_outcome: 'lost',
+    },
+    flagReconciliationRequired: true,
+  });
+
+  if (delegation) {
+    const refreshed = await ctx.tx.findDelegationById(ctx.tenant, delegation.delegation_id);
+    if (refreshed) {
+      const prevCoord = normalizeCoordinationState(refreshed.coordination_state);
+      await ctx.tx.updateDelegationReconciliation(ctx.tenant, ctx.connectionId, refreshed.delegation_id, {
+        coordination_state: {
+          ...prevCoord,
+          active_dispute: null,
+          last_dispute_outcome: 'lost',
+          last_reconciled_at: nowIso,
+        },
+      });
+    }
+  }
+
+  // Record the loss in the dispute discrepancy's immutable history (leaving it open for operator review).
+  const existingDisc = await algapayTables(ctx.trx, ctx.tenant)
+    .reconciliationDiscrepancies()
+    .where({ connection_id: ctx.connectionId, dedupe_key: `dispute:${input.disputeId}` })
+    .first();
+  if (existingDisc) {
+    await recordReconciliationDiscrepancyInTx(
+      ctx.trx,
+      ctx.tenant,
+      ctx.connectionId,
+      {
+        dedupeKey: `dispute:${input.disputeId}`,
+        conflictKind: 'dispute_opened',
+        delegationId: delegation?.delegation_id ?? null,
+        invoiceId: delegation?.invoice_id ?? null,
+        eventId: ctx.eventId,
+        transactionId: input.transactionId,
+        allocationId: input.allocationId,
+        originalTransactionId: input.originalTransactionId,
+        actualAmountMinor: input.amount,
+        actualCurrency: currency,
+        detail: `Dispute ${input.disputeId} lost (${sanitizeSyncDetail(input.reason, 200)}); offsetting reversal posted.`,
+        historyAction: 'dispute_lost',
+        historyNote: `Dispute ${input.disputeId} resolved as lost; offsetting AR reversal posted.`,
+        historyMetadata: {
+          dispute_id: input.disputeId,
+          transaction_id: input.transactionId,
+          event_id: ctx.eventId,
+        },
+      },
+      now,
+    );
+  }
+
+  return reversalOutcome;
+}
+
+// ── 6. payout.paid & payout.failed ───────────────────────────────────────────
+
+async function applyPayoutEvent(
+  ctx: MoneyExecutionContext,
+  input: {
+    payoutId: string;
+    status: 'paid' | 'failed';
+    currency: string;
+    grossAmount: number;
+    feeAmount: number;
+    netAmount: number;
+    paymentIds: string[];
+    transactionIds: string[];
+    arrivalDate: string;
+    failureReason: string | null;
+  },
+): Promise<AlgaPayEventHandlerOutcome> {
+  const now = ctx.clock();
+  const currency = input.currency.trim().toUpperCase();
+  const safeFailureReason = input.failureReason ? sanitizeSyncDetail(input.failureReason, 500) : null;
+
+  await algapayTables(ctx.trx, ctx.tenant)
+    .payouts()
+    .insert({
+      tenant: ctx.tenant,
+      connection_id: ctx.connectionId,
+      payout_id: input.payoutId,
+      status: input.status,
+      currency_code: currency,
+      gross_amount_minor: input.grossAmount,
+      fee_amount_minor: input.feeAmount,
+      net_amount_minor: input.netAmount,
+      payment_ids: JSON.stringify(input.paymentIds),
+      transaction_ids: JSON.stringify(input.transactionIds),
+      arrival_date: input.arrivalDate,
+      paid_at: input.status === 'paid' ? ctx.occurredAt : null,
+      failure_reason: input.status === 'failed' ? safeFailureReason : null,
+      last_event_id: ctx.eventId,
+      created_at: now,
+      updated_at: now,
+    } as never)
+    .onConflict(['tenant', 'connection_id', 'payout_id'])
+    .merge({
+      status: input.status,
+      currency_code: currency,
+      gross_amount_minor: input.grossAmount,
+      fee_amount_minor: input.feeAmount,
+      net_amount_minor: input.netAmount,
+      payment_ids: JSON.stringify(input.paymentIds),
+      transaction_ids: JSON.stringify(input.transactionIds),
+      arrival_date: input.arrivalDate,
+      paid_at: input.status === 'paid' ? ctx.occurredAt : null,
+      failure_reason: input.status === 'failed' ? safeFailureReason : null,
+      last_event_id: ctx.eventId,
+      updated_at: now,
+    } as never);
+
+  // Payout `fee_amount` often summarizes payment-level processing fees already recorded per
+  // transaction. Record a separate `payout` fee record ONLY for any incremental fee above the
+  // already-recorded processing fees for `transaction_ids` so fees are never double-counted.
+  if (input.feeAmount > 0) {
+    let recordedPaymentFees = 0;
+    if (input.transactionIds.length > 0) {
+      const sumRow = await algapayTables(ctx.trx, ctx.tenant)
+        .feeRecords()
+        .where({ connection_id: ctx.connectionId, fee_kind: 'processing' })
+        .whereIn('transaction_id', input.transactionIds)
+        .sum('amount_minor as total')
+        .first<{ total?: string | number | null }>();
+      recordedPaymentFees = Number.parseInt(String(sumRow?.total ?? '0'), 10) || 0;
+    }
+    const incrementalPayoutFee = input.feeAmount - recordedPaymentFees;
+    if (incrementalPayoutFee > 0) {
+      await insertFeeRecordIdempotentlyInTx(ctx.trx, ctx.tenant, ctx.connectionId, {
+        transactionId: input.payoutId,
+        feeKind: 'payout',
+        invoiceId: null,
+        delegationId: null,
+        amountMinor: incrementalPayoutFee,
+        currencyCode: currency,
+        method: null,
+        occurredAt: ctx.occurredAt,
+        sourceEventId: ctx.eventId,
+        now,
+      });
+    }
+  }
+
+  if (input.status === 'failed') {
+    await recordBothDiscrepancies(ctx, {
+      dedupeKey: `payout_failed:${input.payoutId}`,
+      conflictKind: 'payout_failed',
+      eventId: ctx.eventId,
+      transactionId: input.payoutId,
+      actualAmountMinor: input.netAmount,
+      actualCurrency: currency,
+      detail: `Payout ${input.payoutId} failed: ${safeFailureReason ?? 'settlement failed'}.`,
+      historyAction: 'payout_failed',
+      historyMetadata: {
+        payout_id: input.payoutId,
+        arrival_date: input.arrivalDate,
+        event_id: ctx.eventId,
+      },
+    });
+  } else {
+    await resolveReconciliationDiscrepancyByDedupeKeyInTx(
+      ctx.trx,
+      ctx.tenant,
+      ctx.connectionId,
+      `payout_failed:${input.payoutId}`,
+      {
+        action: 'payout_paid',
+        note: `Payout ${input.payoutId} completed and settled.`,
+        metadata: { payout_id: input.payoutId, arrival_date: input.arrivalDate, event_id: ctx.eventId },
+      },
+      now,
+    );
+  }
+
+  return { status: 'applied' };
+}
+
+// ── Event Context Builder ────────────────────────────────────────────────────
+
+function buildEventExecutionContext(ctx: AlgaPayEventHandlerContext): MoneyExecutionContext | null {
+  if (!ctx.tx.knexTx) {
+    // Pure in-memory unit-test store without Knex cannot touch invoice_payments/transactions.
+    return null;
+  }
+  return {
+    tenant: ctx.tenant,
+    connectionId: ctx.connectionId,
+    tx: ctx.tx,
+    trx: ctx.tx.knexTx,
+    rootKnex: ctx.rootKnex,
+    clock: ctx.clock,
+    externalReferenceResolver: ctx.externalReferenceResolver,
+    onAfterCommit: ctx.onAfterCommit ?? (() => undefined),
+    eventId: ctx.event.event_id,
+    occurredAt: new Date(ctx.event.occurred_at),
+  };
+}
+
+// ── Snapshot Reconciler ──────────────────────────────────────────────────────
+
+async function reconcileSnapshotTransaction(
+  baseCtx: Omit<MoneyExecutionContext, 'occurredAt'>,
+  payment: Payment,
+): Promise<void> {
+  const occurredAt = new Date(payment.settled_at ?? payment.updated_at ?? payment.created_at);
+  const ctx: MoneyExecutionContext = { ...baseCtx, occurredAt };
+
+  if (payment.status === 'processing') {
+    await applyPaymentProcessing(ctx, {
+      requestId: payment.request_id,
+      externalReference: payment.external_reference,
+      paymentId: payment.payment_id,
+      transactionId: payment.transaction_id,
+      allocationId: payment.allocation_id,
+      attemptId: payment.attempt_id,
+      method: payment.method,
+      amount: payment.amount,
+      feeAmount: payment.fee_amount,
+      currency: payment.currency,
+    });
+    return;
+  }
+
+  if (payment.status === 'failed') {
+    await applyPaymentFailed(ctx, {
+      requestId: payment.request_id,
+      externalReference: payment.external_reference,
+      paymentId: payment.payment_id,
+      transactionId: payment.transaction_id,
+      allocationId: payment.allocation_id,
+      attemptId: payment.attempt_id,
+      method: payment.method,
+      amount: payment.amount,
+      currency: payment.currency,
+      failureCode: payment.failure_code,
+      failureMessage: payment.failure_message,
+    });
+    return;
+  }
+
+  // Any settled or post-settlement status ('succeeded', 'returned', 'refunded',
+  // 'partially_refunded', 'disputed') must ensure the original gross payment & processing
+  // fee are applied once BEFORE `snapshot.reversals` processes corrections referencing
+  // `original_transaction_id`.
+  await applyPaymentSucceeded(ctx, {
+    requestId: payment.request_id,
+    externalReference: payment.external_reference,
+    paymentId: payment.payment_id,
+    transactionId: payment.transaction_id,
+    allocationId: payment.allocation_id,
+    attemptId: payment.attempt_id,
+    method: payment.method,
+    amount: payment.amount,
+    feeAmount: payment.fee_amount,
+    currency: payment.currency,
+  });
+}
+
+async function reconcileSnapshotReversal(
+  baseCtx: Omit<MoneyExecutionContext, 'occurredAt'>,
+  reversal: SnapshotReversal,
+): Promise<void> {
+  const occurredAt = new Date(reversal.occurred_at);
+  const ctx: MoneyExecutionContext = { ...baseCtx, occurredAt };
+  const normalizedStatus = reversal.status.trim().toLowerCase();
+
+  if (reversal.kind === 'return') {
+    if (normalizedStatus !== 'returned' && normalizedStatus !== 'succeeded') return;
+    await applyReversalCorrection(ctx, {
+      kind: 'payment_return',
+      requestId: reversal.request_id,
+      externalReference: reversal.external_reference,
+      paymentId: reversal.payment_id,
+      transactionId: reversal.transaction_id,
+      allocationId: reversal.allocation_id,
+      originalTransactionId: reversal.original_transaction_id,
+      amount: reversal.amount,
+      currency: reversal.currency,
+      feeAmount: 0,
+      feeKind: 'return',
+      referencePrefix: 'reversal',
+      reason: reversal.reason,
+      notes: `AlgaPay payment returned: ${reversal.reason}`,
+      metadata: {
+        reversal_id: reversal.reversal_id,
+        return_reason: sanitizeSyncDetail(reversal.reason, 300),
+      },
+      flagReconciliationRequired: true,
+    });
+    return;
+  }
+
+  if (reversal.kind === 'refund') {
+    if (normalizedStatus === 'failed') {
+      await applyRefundFailed(ctx, {
+        refundId: reversal.reversal_id,
+        paymentId: reversal.payment_id,
+        transactionId: reversal.transaction_id,
+        allocationId: reversal.allocation_id,
+        originalTransactionId: reversal.original_transaction_id,
+        amount: reversal.amount,
+        currency: reversal.currency,
+        reason: reversal.reason,
+        failureReason: reversal.reason,
+      });
+      return;
+    }
+    if (normalizedStatus !== 'succeeded') return;
+    await applyReversalCorrection(ctx, {
+      kind: 'refund',
+      requestId: reversal.request_id,
+      externalReference: reversal.external_reference,
+      paymentId: reversal.payment_id,
+      transactionId: reversal.transaction_id,
+      allocationId: reversal.allocation_id,
+      originalTransactionId: reversal.original_transaction_id,
+      amount: reversal.amount,
+      currency: reversal.currency,
+      feeAmount: 0,
+      referencePrefix: 'refund',
+      reason: reversal.reason,
+      notes: `AlgaPay refund: ${reversal.reason}`,
+      metadata: {
+        algapay_refund_id: reversal.reversal_id,
+        refund_reason: sanitizeSyncDetail(reversal.reason, 300),
+      },
+    });
+    return;
+  }
+
+  if (reversal.kind === 'dispute') {
+    if (normalizedStatus === 'opened') {
+      await applyDisputeOpened(ctx, {
+        requestId: reversal.request_id,
+        externalReference: reversal.external_reference,
+        disputeId: reversal.reversal_id,
+        paymentId: reversal.payment_id,
+        transactionId: reversal.transaction_id,
+        allocationId: reversal.allocation_id,
+        originalTransactionId: reversal.original_transaction_id,
+        amount: reversal.amount,
+        currency: reversal.currency,
+        reason: reversal.reason,
+        evidenceDueBy: null,
+      });
+      return;
+    }
+    if (normalizedStatus === 'won' || normalizedStatus === 'lost') {
+      await applyDisputeResolved(ctx, {
+        requestId: reversal.request_id,
+        externalReference: reversal.external_reference,
+        disputeId: reversal.reversal_id,
+        paymentId: reversal.payment_id,
+        transactionId: reversal.transaction_id,
+        allocationId: reversal.allocation_id,
+        originalTransactionId: reversal.original_transaction_id,
+        amount: reversal.amount,
+        currency: reversal.currency,
+        reason: reversal.reason,
+        status: normalizedStatus,
+      });
+    }
+  }
+}
+
+export async function reconcileMoneyFromSnapshot(
+  ctx: AlgaPaySnapshotReconcilerContext,
+): Promise<void> {
+  if (!ctx.tx.knexTx) {
+    return;
+  }
+
+  const baseCtx: Omit<MoneyExecutionContext, 'occurredAt'> = {
+    tenant: ctx.tenant,
+    connectionId: ctx.connectionId,
+    tx: ctx.tx,
+    trx: ctx.tx.knexTx,
+    rootKnex: ctx.rootKnex,
+    clock: ctx.clock,
+    externalReferenceResolver: ctx.externalReferenceResolver,
+    onAfterCommit: ctx.onAfterCommit ?? (() => undefined),
+    recordSnapshotDiscrepancy: ctx.recordDiscrepancy,
+    eventId: null,
+  };
+
+  // Phase 1: Reconcile transactions (payments) first so `original_transaction_id` rows
+  // exist before reversals are applied.
+  for (const payment of ctx.snapshot.transactions) {
+    await reconcileSnapshotTransaction(baseCtx, payment);
+  }
+
+  // Phase 2: Reconcile reversals (returns, refunds, disputes) referencing original transactions.
+  for (const reversal of ctx.snapshot.reversals) {
+    await reconcileSnapshotReversal(baseCtx, reversal);
+  }
+}
+
+// ── Registry Registration ────────────────────────────────────────────────────
+
+/**
+ * Registers all 10 AlgaPay financial event handlers plus the money snapshot reconciler
+ * on an `AlgaPaySyncHandlerRegistry`.
+ */
+export function registerAlgaPayMoneyPostingHandlers(
+  registry: AlgaPaySyncHandlerRegistry,
+  options: RegisterHandlerOptions = {},
+): AlgaPaySyncHandlerRegistry {
+  registry.registerEventHandler(
+    'payment.processing',
+    async (ctx) => {
+      const execCtx = buildEventExecutionContext(ctx);
+      if (!execCtx) return { status: 'ignored' };
+      const parsed = PaymentMoneyEventPayloadSchema.safeParse(ctx.event.payload);
+      if (!parsed.success) {
+        return {
+          status: 'quarantined',
+          discrepancyCode: 'invalid_payment_processing_payload',
+          detail: 'payment.processing payload failed v1 schema validation.',
+        };
+      }
+      const p = parsed.data;
+      return applyPaymentProcessing(execCtx, {
+        requestId: ctx.event.request_id,
+        externalReference: ctx.event.external_reference,
+        paymentId: p.payment_id,
+        transactionId: p.transaction_id,
+        allocationId: p.allocation_id,
+        attemptId: p.attempt_id,
+        method: p.method,
+        amount: p.amount,
+        feeAmount: p.fee_amount,
+        currency: p.currency,
+      });
+    },
+    options,
+  );
+
+  registry.registerEventHandler(
+    'payment.succeeded',
+    async (ctx) => {
+      const execCtx = buildEventExecutionContext(ctx);
+      if (!execCtx) return { status: 'ignored' };
+      const parsed = PaymentMoneyEventPayloadSchema.safeParse(ctx.event.payload);
+      if (!parsed.success) {
+        return {
+          status: 'quarantined',
+          discrepancyCode: 'invalid_payment_succeeded_payload',
+          detail: 'payment.succeeded payload failed v1 schema validation.',
+        };
+      }
+      const p = parsed.data;
+      return applyPaymentSucceeded(execCtx, {
+        requestId: ctx.event.request_id,
+        externalReference: ctx.event.external_reference,
+        paymentId: p.payment_id,
+        transactionId: p.transaction_id,
+        allocationId: p.allocation_id,
+        attemptId: p.attempt_id,
+        method: p.method,
+        amount: p.amount,
+        feeAmount: p.fee_amount,
+        currency: p.currency,
+      });
+    },
+    options,
+  );
+
+  registry.registerEventHandler(
+    'payment.failed',
+    async (ctx) => {
+      const execCtx = buildEventExecutionContext(ctx);
+      if (!execCtx) return { status: 'ignored' };
+      const parsed = PaymentMoneyEventPayloadSchema.safeParse(ctx.event.payload);
+      if (!parsed.success) {
+        return {
+          status: 'quarantined',
+          discrepancyCode: 'invalid_payment_failed_payload',
+          detail: 'payment.failed payload failed v1 schema validation.',
+        };
+      }
+      const p = parsed.data;
+      return applyPaymentFailed(execCtx, {
+        requestId: ctx.event.request_id,
+        externalReference: ctx.event.external_reference,
+        paymentId: p.payment_id,
+        transactionId: p.transaction_id,
+        allocationId: p.allocation_id,
+        attemptId: p.attempt_id,
+        method: p.method,
+        amount: p.amount,
+        currency: p.currency,
+        failureCode: p.failure_code ?? null,
+        failureMessage: p.failure_message ?? null,
+      });
+    },
+    options,
+  );
+
+  registry.registerEventHandler(
+    'payment.returned',
+    async (ctx) => {
+      const execCtx = buildEventExecutionContext(ctx);
+      if (!execCtx) return { status: 'ignored' };
+      const parsed = PaymentReturnedEventPayloadSchema.safeParse(ctx.event.payload);
+      if (!parsed.success) {
+        return {
+          status: 'quarantined',
+          discrepancyCode: 'invalid_payment_returned_payload',
+          detail: 'payment.returned payload failed v1 schema validation.',
+        };
+      }
+      const p = parsed.data;
+      const reason = `${p.return_code}: ${p.return_reason}`;
+      return applyReversalCorrection(execCtx, {
+        kind: 'payment_return',
+        requestId: ctx.event.request_id,
+        externalReference: ctx.event.external_reference,
+        paymentId: p.payment_id,
+        transactionId: p.transaction_id,
+        allocationId: p.allocation_id,
+        originalTransactionId: p.original_transaction_id,
+        amount: p.amount,
+        currency: p.currency,
+        feeAmount: p.fee_amount,
+        feeKind: 'return',
+        method: p.method,
+        referencePrefix: 'reversal',
+        reason,
+        notes: `AlgaPay payment returned (${reason})`,
+        metadata: {
+          return_code: sanitizeSyncDetail(p.return_code, 64),
+          return_reason: sanitizeSyncDetail(p.return_reason, 300),
+          return_fee_minor: p.fee_amount,
+          algapay_method: p.method,
+        },
+        flagReconciliationRequired: true,
+      });
+    },
+    options,
+  );
+
+  registry.registerEventHandler(
+    'refund.succeeded',
+    async (ctx) => {
+      const execCtx = buildEventExecutionContext(ctx);
+      if (!execCtx) return { status: 'ignored' };
+      const parsed = RefundEventPayloadSchema.safeParse(ctx.event.payload);
+      if (!parsed.success) {
+        return {
+          status: 'quarantined',
+          discrepancyCode: 'invalid_refund_succeeded_payload',
+          detail: 'refund.succeeded payload failed v1 schema validation.',
+        };
+      }
+      const p = parsed.data;
+      return applyReversalCorrection(execCtx, {
+        kind: 'refund',
+        requestId: ctx.event.request_id,
+        externalReference: ctx.event.external_reference,
+        paymentId: p.payment_id,
+        transactionId: p.transaction_id,
+        allocationId: p.allocation_id,
+        originalTransactionId: p.original_transaction_id,
+        amount: p.amount,
+        currency: p.currency,
+        feeAmount: 0,
+        referencePrefix: 'refund',
+        reason: p.reason,
+        notes: `AlgaPay refund (${p.refund_id}): ${p.reason}`,
+        metadata: {
+          algapay_refund_id: p.refund_id,
+          refund_reason: sanitizeSyncDetail(p.reason, 300),
+        },
+      });
+    },
+    options,
+  );
+
+  registry.registerEventHandler(
+    'refund.failed',
+    async (ctx) => {
+      const execCtx = buildEventExecutionContext(ctx);
+      if (!execCtx) return { status: 'ignored' };
+      const parsed = RefundEventPayloadSchema.safeParse(ctx.event.payload);
+      if (!parsed.success) {
+        return {
+          status: 'quarantined',
+          discrepancyCode: 'invalid_refund_failed_payload',
+          detail: 'refund.failed payload failed v1 schema validation.',
+        };
+      }
+      const p = parsed.data;
+      return applyRefundFailed(execCtx, {
+        refundId: p.refund_id,
+        paymentId: p.payment_id,
+        transactionId: p.transaction_id,
+        allocationId: p.allocation_id,
+        originalTransactionId: p.original_transaction_id,
+        amount: p.amount,
+        currency: p.currency,
+        reason: p.reason,
+        failureReason: p.failure_reason ?? null,
+      });
+    },
+    options,
+  );
+
+  registry.registerEventHandler(
+    'dispute.opened',
+    async (ctx) => {
+      const execCtx = buildEventExecutionContext(ctx);
+      if (!execCtx) return { status: 'ignored' };
+      const parsed = DisputeEventPayloadSchema.safeParse(ctx.event.payload);
+      if (!parsed.success) {
+        return {
+          status: 'quarantined',
+          discrepancyCode: 'invalid_dispute_opened_payload',
+          detail: 'dispute.opened payload failed v1 schema validation.',
+        };
+      }
+      const p = parsed.data;
+      return applyDisputeOpened(execCtx, {
+        requestId: ctx.event.request_id,
+        externalReference: ctx.event.external_reference,
+        disputeId: p.dispute_id,
+        paymentId: p.payment_id,
+        transactionId: p.transaction_id,
+        allocationId: p.allocation_id,
+        originalTransactionId: p.original_transaction_id,
+        amount: p.amount,
+        currency: p.currency,
+        reason: p.reason,
+        evidenceDueBy: p.evidence_due_by ?? null,
+      });
+    },
+    options,
+  );
+
+  registry.registerEventHandler(
+    'dispute.resolved',
+    async (ctx) => {
+      const execCtx = buildEventExecutionContext(ctx);
+      if (!execCtx) return { status: 'ignored' };
+      const parsed = DisputeEventPayloadSchema.safeParse(ctx.event.payload);
+      if (!parsed.success || (parsed.data.status !== 'won' && parsed.data.status !== 'lost')) {
+        return {
+          status: 'quarantined',
+          discrepancyCode: 'invalid_dispute_resolved_payload',
+          detail: 'dispute.resolved payload failed v1 schema validation or lacked won/lost status.',
+        };
+      }
+      const p = parsed.data;
+      return applyDisputeResolved(execCtx, {
+        requestId: ctx.event.request_id,
+        externalReference: ctx.event.external_reference,
+        disputeId: p.dispute_id,
+        paymentId: p.payment_id,
+        transactionId: p.transaction_id,
+        allocationId: p.allocation_id,
+        originalTransactionId: p.original_transaction_id,
+        amount: p.amount,
+        currency: p.currency,
+        reason: p.reason,
+        status: p.status as 'won' | 'lost',
+      });
+    },
+    options,
+  );
+
+  registry.registerEventHandler(
+    'payout.paid',
+    async (ctx) => {
+      const execCtx = buildEventExecutionContext(ctx);
+      if (!execCtx) return { status: 'ignored' };
+      const parsed = PayoutEventPayloadSchema.safeParse(ctx.event.payload);
+      if (!parsed.success) {
+        return {
+          status: 'quarantined',
+          discrepancyCode: 'invalid_payout_paid_payload',
+          detail: 'payout.paid payload failed v1 schema validation.',
+        };
+      }
+      const p = parsed.data;
+      return applyPayoutEvent(execCtx, {
+        payoutId: p.payout_id,
+        status: 'paid',
+        currency: p.currency,
+        grossAmount: p.gross_amount,
+        feeAmount: p.fee_amount,
+        netAmount: p.net_amount,
+        paymentIds: p.payment_ids,
+        transactionIds: p.transaction_ids,
+        arrivalDate: p.arrival_date,
+        failureReason: null,
+      });
+    },
+    options,
+  );
+
+  registry.registerEventHandler(
+    'payout.failed',
+    async (ctx) => {
+      const execCtx = buildEventExecutionContext(ctx);
+      if (!execCtx) return { status: 'ignored' };
+      const parsed = PayoutEventPayloadSchema.safeParse(ctx.event.payload);
+      if (!parsed.success) {
+        return {
+          status: 'quarantined',
+          discrepancyCode: 'invalid_payout_failed_payload',
+          detail: 'payout.failed payload failed v1 schema validation.',
+        };
+      }
+      const p = parsed.data;
+      return applyPayoutEvent(execCtx, {
+        payoutId: p.payout_id,
+        status: 'failed',
+        currency: p.currency,
+        grossAmount: p.gross_amount,
+        feeAmount: p.fee_amount,
+        netAmount: p.net_amount,
+        paymentIds: p.payment_ids,
+        transactionIds: p.transaction_ids,
+        arrivalDate: p.arrival_date,
+        failureReason: p.failure_reason ?? null,
+      });
+    },
+    options,
+  );
+
+  registry.registerSnapshotReconciler(
+    ALGAPAY_MONEY_SNAPSHOT_RECONCILER_NAME,
+    reconcileMoneyFromSnapshot,
+    options,
+  );
+
+  return registry;
+}
+
+// Keep unused logger reference clean for future diagnostics if needed.
+void logger;

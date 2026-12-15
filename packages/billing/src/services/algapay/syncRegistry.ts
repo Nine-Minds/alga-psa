@@ -1,3 +1,4 @@
+import type { Knex } from 'knex';
 import type {
   AlgaPayClient,
   AlgaPayCompleteSnapshot,
@@ -7,9 +8,10 @@ import type {
   EnabledCapabilities,
   PaymentRequest,
 } from '@alga-psa/shared/lib/algapay';
-import type { AlgapayCommandOutboxRow } from '@alga-psa/db';
+import type { AlgapayCommandOutboxRow, AlgapayInvoiceDelegationRow } from '@alga-psa/db';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import { registerAlgaPayDelegationMutationHandlers } from './delegationMutationHandlers';
+import { registerAlgaPayMoneyPostingHandlers } from './moneyPostingHandlers';
 import { registerAlgaPayPublishHandlers } from './publishHandlers';
 import type { ResolvedAlgaPayRoute } from './routing';
 import type { AlgaPayCommandCategory } from './syncPolicy';
@@ -102,6 +104,16 @@ export interface AlgaPayEventHandlerContext {
   /** Active transaction shared with inbox insertion and cursor advancement. */
   tx: AlgaPaySyncTx;
   clock: () => Date;
+  /** Non-transaction root Knex handle for post-commit callbacks when available. */
+  rootKnex?: Knex;
+  /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
+  /**
+   * Registers a side-effect callback (workflow events, accounting sync push, terminal
+   * notifications) that executes strictly AFTER the enclosing DB transaction commits.
+   * Never invoked if the transaction rolls back.
+   */
+  onAfterCommit?: (callback: () => Promise<void>) => void;
 }
 
 export type AlgaPayEventHandlerOutcome =
@@ -130,6 +142,14 @@ export interface AlgaPaySnapshotReconcilerContext {
   clock: () => Date;
   /** Records a non-secret reconciliation discrepancy without aborting the snapshot transaction. */
   recordDiscrepancy: (input: AlgaPaySnapshotDiscrepancyInput) => void;
+  /** Non-transaction root Knex handle for post-commit callbacks when available. */
+  rootKnex?: Knex;
+  /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
+  /**
+   * Registers a side-effect callback executed strictly AFTER the snapshot transaction commits.
+   */
+  onAfterCommit?: (callback: () => Promise<void>) => void;
 }
 
 export type AlgaPaySnapshotReconciler = (
@@ -287,6 +307,7 @@ export function getAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
     defaultServerRegistryInitialized = true;
     registerAlgaPayPublishHandlers(defaultServerRegistry);
     registerAlgaPayDelegationMutationHandlers(defaultServerRegistry);
+    registerAlgaPayMoneyPostingHandlers(defaultServerRegistry);
   }
   return defaultServerRegistry;
 }

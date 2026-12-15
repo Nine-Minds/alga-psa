@@ -70,7 +70,7 @@
       "F012"
     ],
     "description": "On migrated Pro PostgreSQL replay duplicate payment events and an accounting echo, recover a missing range after restore, then post partial refund and late return. Verify gross balances, fees, single workflow effects and reconciliation history.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T008",

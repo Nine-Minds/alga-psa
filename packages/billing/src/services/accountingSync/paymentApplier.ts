@@ -263,6 +263,94 @@ async function applyAllocations(
   return recorded;
 }
 
+const QBO_PAYMENT_REF_TRUNCATION_LEN = 21;
+
+function allocationsMatchRecorded(
+  incoming: PaymentAllocation[],
+  recorded: RecordedAllocation[],
+): boolean {
+  if (incoming.length === 0 || incoming.length !== recorded.length) return false;
+  const byInvoice = new Map<string, number>();
+  for (const r of recorded) {
+    byInvoice.set(r.invoiceId, (byInvoice.get(r.invoiceId) ?? 0) + r.amountCents);
+  }
+  const incomingByInvoice = new Map<string, number>();
+  for (const a of incoming) {
+    incomingByInvoice.set(a.invoiceId, (incomingByInvoice.get(a.invoiceId) ?? 0) + a.amountCents);
+  }
+  if (byInvoice.size !== incomingByInvoice.size) return false;
+  for (const [invoiceId, cents] of incomingByInvoice.entries()) {
+    if (byInvoice.get(invoiceId) !== cents) return false;
+  }
+  return true;
+}
+
+function referencesMatchAlgaPayPayment(
+  incomingRef: string,
+  row: { reference_number?: string | null; metadata?: Record<string, unknown> | null },
+): boolean {
+  const target = incomingRef.trim();
+  if (!target) return false;
+  const candidates: string[] = [];
+  if (typeof row.reference_number === 'string' && row.reference_number.trim()) {
+    candidates.push(row.reference_number.trim());
+  }
+  const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : null;
+  if (typeof meta?.algapay_transaction_id === 'string' && meta.algapay_transaction_id.trim()) {
+    candidates.push(meta.algapay_transaction_id.trim());
+  }
+  if (typeof meta?.algapay_payment_id === 'string' && meta.algapay_payment_id.trim()) {
+    candidates.push(meta.algapay_payment_id.trim());
+  }
+  for (const candidate of candidates) {
+    if (candidate === target) return true;
+    if (candidate.length > QBO_PAYMENT_REF_TRUNCATION_LEN && candidate.slice(0, QBO_PAYMENT_REF_TRUNCATION_LEN) === target) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Recognizes an unmapped QBO/Xero CDC echo of an already-recorded AlgaPay payment
+ * (including QBO's 21-char `PaymentRefNum` truncation) so we absorb it cleanly
+ * without double-posting AR or triggering a false over-application exception.
+ */
+async function matchExistingAlgaPayAllocations(
+  deps: PaymentApplierDeps,
+  allocations: PaymentAllocation[],
+  incomingRef: string,
+): Promise<RecordedAllocation[] | null> {
+  if (!incomingRef.trim() || allocations.length === 0) return null;
+  try {
+    const matched: RecordedAllocation[] = [];
+    for (const allocation of allocations) {
+      const rows = await tenantDb(deps.knex, deps.tenantId)
+        .table('invoice_payments')
+        .where({ invoice_id: allocation.invoiceId, payment_method: 'algapay' })
+        .select('payment_id', 'amount', 'reference_number', 'status', 'metadata');
+      const hit = (rows ?? []).find(
+        (row: any) =>
+          Number(row?.amount ?? 0) === allocation.amountCents &&
+          row?.status !== 'reversed' &&
+          referencesMatchAlgaPayPayment(incomingRef, row),
+      );
+      if (!hit?.payment_id) {
+        return null;
+      }
+      matched.push({
+        invoiceId: allocation.invoiceId,
+        externalInvoiceId: allocation.externalInvoiceId,
+        amountCents: allocation.amountCents,
+        algaPaymentId: String(hit.payment_id),
+      });
+    }
+    return matched;
+  } catch {
+    return null;
+  }
+}
+
 async function loadTargetInvoices(
   deps: PaymentApplierDeps,
   allocations: PaymentAllocation[]
@@ -406,6 +494,64 @@ export async function applyExternalPaymentChange(
   if (allocations.length === 0) {
     deps.stats.paymentsSkipped += 1;
     return;
+  }
+
+  // AlgaPay-origin pushed payment echo hardening: if QBO/Xero bumps `SyncToken`
+  // (e.g. deposit/reconciliation touch) without changing allocations, absorb the
+  // echo without reversing and re-applying an AlgaPay payment as QBO/Xero AR.
+  if (
+    existing &&
+    !existing.metadata?.deleted &&
+    existing.metadata?.pushed === true &&
+    existing.metadata?.origin === 'algapay'
+  ) {
+    const prevAllocs: RecordedAllocation[] = existing.metadata?.allocations ?? [];
+    if (allocationsMatchRecorded(allocations, prevAllocs)) {
+      await deps.ledger.update(existing.id, {
+        syncStatus: 'synced',
+        metadata: {
+          ...(existing.metadata ?? {}),
+          sync_token: change.syncToken ?? existing.metadata?.sync_token ?? null,
+        },
+        touchSyncedAt: true,
+      });
+      deps.stats.paymentsSkipped += 1;
+      logger.info('[accountingSync] Absorbed SyncToken echo for pushed AlgaPay payment', {
+        tenantId: deps.tenantId,
+        externalPaymentId: change.externalId,
+      });
+      return;
+    }
+  }
+
+  // Unmapped AlgaPay echo hardening: when an echoed QBO/Xero payment carries an
+  // AlgaPay reference (full or 21-char truncated) matching an existing AlgaPay
+  // `invoice_payments` row with the same amount, link the mapping and skip.
+  if (!existing) {
+    const incomingRef = changeReference(change);
+    const matchedAlgaPay = await matchExistingAlgaPayAllocations(deps, allocations, incomingRef);
+    if (matchedAlgaPay && matchedAlgaPay.length > 0) {
+      await deps.ledger.insert({
+        algaEntityType: PAYMENT_MAPPING_ENTITY_TYPE,
+        algaEntityId: matchedAlgaPay[0].algaPaymentId,
+        externalEntityId: change.externalId,
+        targetRealm: deps.targetRealm,
+        syncStatus: 'synced',
+        metadata: {
+          sync_token: change.syncToken ?? null,
+          allocations: matchedAlgaPay,
+          pushed: true,
+          origin: 'algapay',
+          reference: incomingRef,
+        },
+      });
+      deps.stats.paymentsSkipped += 1;
+      logger.info('[accountingSync] Absorbed reference-matched echo for existing AlgaPay payment', {
+        tenantId: deps.tenantId,
+        externalPaymentId: change.externalId,
+      });
+      return;
+    }
   }
 
   const targetInvoices = await loadTargetInvoices(deps, allocations);

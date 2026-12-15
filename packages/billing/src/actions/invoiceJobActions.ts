@@ -17,6 +17,7 @@ import { getClientById } from '@alga-psa/shared/billingClients/clients';
 import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipientService';
 import { ensureInvoiceEmailLinks } from '../services/ensureInvoiceEmailLinks';
 import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
+import { hasAlgaPayPendingPayment } from '../services/algapay/hostedLinkResolver';
 import { buildInvoiceEmailJobPayload } from '../lib/invoiceEmailJobPayload';
 import type { Knex } from 'knex';
 
@@ -337,7 +338,7 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
   return { recipients, errors };
 });
 
-export type SendInvoiceEmailRefusalReason = 'invoice-cancelled';
+export type SendInvoiceEmailRefusalReason = 'invoice-cancelled' | 'algapay-payment-pending';
 
 export interface SendInvoiceEmailResult {
   success: boolean;
@@ -517,6 +518,20 @@ export const sendInvoiceEmailAction = withAuth(async (
           recipientEmail: '',
           error: INVOICE_CANCELLED_REFUSAL,
           messageKey: 'msp/invoicing:sendEmail.invoiceCancelledRefusal',
+        });
+        continue;
+      }
+
+      // Suppress reminder/collection emails while an AlgaPay payment (e.g. ACH) is
+      // actively processing settlement.
+      if (await hasAlgaPayPendingPayment(knex, tenant, invoiceId)) {
+        results.push({
+          success: false,
+          ok: false,
+          reason: 'algapay-payment-pending',
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail: '',
+          error: 'A payment is currently pending settlement in AlgaPay for this invoice, so reminders are suppressed.',
         });
         continue;
       }

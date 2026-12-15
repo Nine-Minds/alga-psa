@@ -15,6 +15,7 @@ import { startInvoiceAutopay, signalInvoiceAutopay, signalProfileAutopayChanged 
 import { getSystemEmailService } from '@alga-psa/email';
 import { resolveInvoiceBillingRecipient } from '@alga-psa/billing/services/invoiceBillingRecipientService';
 import { ownerPermitsDirectAutopay, resolveInvoiceCollectionOwner } from '@alga-psa/billing/services/invoiceCollectionOwner';
+import { hasAlgaPayPendingPayment } from '@alga-psa/billing/services/algapay/hostedLinkResolver';
 import { buildDurablePaymentUrl, buildPortalInvoiceUrl } from '@alga-psa/billing/lib/payments/invoicePaymentUrls';
 
 type Authorization = { userId: string | null; source: 'client_portal' | 'msp'; ip?: string | null; userAgent?: string | null; consentTextVersion: string };
@@ -147,6 +148,9 @@ export class AutopayService {
         processingStartedAt: open.status === 'processing' ? new Date(open.updated_at).toISOString() : undefined };
     }
     if (!invoice || invoice.status !== 'sent' || invoice.invoice_type === 'credit_note') return { status: 'skip', reason: 'invoice_ineligible' };
+    if (await hasAlgaPayPendingPayment(this.knex, this.tenantId, invoiceId)) {
+      return { status: 'skip', reason: 'algapay_payment_pending' };
+    }
     const profileId = invoice.billing_profile_id ?? (await this.table('client_billing_profiles').where({ client_id: invoice.client_id, is_default: true }).first())?.billing_profile_id;
     if (!profileId) return { status: 'skip', reason: 'no_billing_profile' };
     const [config, enrollment, payments] = await Promise.all([
@@ -189,6 +193,10 @@ export class AutopayService {
     const invoice = await this.table('invoices').where({ invoice_id: attempt.invoice_id }).first();
     if (!invoice) throw new Error(`Invoice ${attempt.invoice_id} not found`);
     if (['paid', 'cancelled', 'void'].includes(invoice.status)) { await this.cancelAttempt(attemptId); return { status: 'cancelled', reason: 'invoice_settled' }; }
+    if (await hasAlgaPayPendingPayment(this.knex, this.tenantId, attempt.invoice_id)) {
+      await this.cancelAttempt(attemptId);
+      return { status: 'cancelled', reason: 'invoice_settled' };
+    }
     const config = await this.table('payment_provider_configs').where({ provider_type: 'stripe', is_enabled: true }).first();
     if (!config) throw new Error('Auto-pay is not configured for this tenant');
     const settings = (config?.settings ?? {}) as Record<string, any>;
