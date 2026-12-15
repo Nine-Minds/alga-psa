@@ -12,6 +12,7 @@ import { isOfflinePaymentMethod } from '@alga-psa/shared/billingClients/paymentP
 import type {
   AlgapayConnectionRow,
   AlgapayConnectionStateJson,
+  AlgapayDeliveryMode,
   AlgapayInvoiceDelegationRow,
   AlgapayPreferencesJson,
 } from '@alga-psa/db';
@@ -37,6 +38,9 @@ export const ALGAPAY_DEFAULT_AUTHORITY_HOURS = 24;
 
 const INELIGIBLE_INVOICE_STATUSES = new Set(['draft', 'cancelled', 'void', 'paid']);
 
+export const AlgaPayDeliveryModeSchema = z.enum(['automatic', 'local', 'delegated', 'nonpayment']);
+export type AlgaPayDeliveryMode = z.infer<typeof AlgaPayDeliveryModeSchema>;
+
 export const AlgaPayPreferenceOverrideSchema = z
   .object({
     enabled: z.boolean().nullable().optional(),
@@ -44,6 +48,7 @@ export const AlgaPayPreferenceOverrideSchema = z
     share_contact: z.boolean().nullable().optional(),
     share_description: z.boolean().nullable().optional(),
     share_pdf: z.boolean().nullable().optional(),
+    delivery_mode: AlgaPayDeliveryModeSchema.nullable().optional(),
   })
   .strict();
 
@@ -70,6 +75,7 @@ export interface ResolvedAlgaPayPreferences {
   shareContact: boolean;
   shareDescription: boolean;
   sharePdf: boolean;
+  deliveryMode: AlgapayDeliveryMode;
   effectivePaymentMethod: string | null;
   isOfflineMethod: boolean;
 }
@@ -181,6 +187,7 @@ export function resolveAlgaPayPreferences(
   let shareContact = false;
   let shareDescription = false;
   let sharePdf = false;
+  let deliveryMode: AlgapayDeliveryMode = 'automatic';
 
   const levels: Array<{
     prefs?: AlgapayPreferencesJson | null;
@@ -228,6 +235,12 @@ export function resolveAlgaPayPreferences(
     if (typeof prefs.share_pdf === 'boolean') {
       sharePdf = prefs.share_pdf;
     }
+    if (prefs.delivery_mode !== undefined && prefs.delivery_mode !== null) {
+      const parsedMode = AlgaPayDeliveryModeSchema.safeParse(prefs.delivery_mode);
+      if (parsedMode.success) {
+        deliveryMode = parsedMode.data;
+      }
+    }
   }
 
   // Hard invoice-level snapshot rule: an invoice explicitly stamped with an offline
@@ -242,6 +255,7 @@ export function resolveAlgaPayPreferences(
     shareContact,
     shareDescription,
     sharePdf,
+    deliveryMode,
     effectivePaymentMethod,
     isOfflineMethod,
   };

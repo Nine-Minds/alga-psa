@@ -1250,7 +1250,30 @@
       "scheduleFailed": "Det gick inte att schemalägga fakturamejlet"
     },
     "invoiceCancelledRefusal": "Den här fakturan har annullerats och kan därför inte skickas med e-post.",
-    "paidReceiptNotice": "Den här fakturan är betald – e-postmeddelandet skickas som kvitto."
+    "paidReceiptNotice": "Den här fakturan är betald – e-postmeddelandet skickas som kvitto.",
+    "deliveryMode": {
+      "label": "Leveransmetod",
+      "automatic": "Automatisk (föredra lokal avsändare)",
+      "local": "Lokal e-postavsändare",
+      "delegated": "Delegerad AlgaPay-leverans",
+      "nonpayment": "Lokal e-post utan betalningslänk"
+    },
+    "resend": {
+      "label": "Skicka som avsiktlig omsändning (skapar en ny leverans)",
+      "hint": "Lämna avmarkerat för att försöka igen på ett säkert sätt utan att duplicera en redan skickad faktura.",
+      "previousDelivery": "Tidigare leveransstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Ingen konfigurerad lokal e-postavsändare är tillgänglig för den här organisationen. Konfigurera inställningarna för utgående e-post eller välj delegerad AlgaPay-leverans.",
+      "connectionUnusable": "Delegerad AlgaPay-leverans är inte tillgänglig eftersom AlgaPay-anslutningen inte är aktiv och redo.",
+      "missingDeliveryGrants": "Delegerad AlgaPay-leverans kräver behörigheterna deliveries:write och deliveries:read för AlgaPay-anslutningen.",
+      "delegatedDeliveryUnsupported": "Delegerad AlgaPay-leverans är inte aktiverad för den här handlarens anslutning.",
+      "delegationNotPublished": "Den här fakturan etableras fortfarande i AlgaPay. Vänta tills publiceringen är klar, försök synkronisera igen eller välj lokal leverans eller leverans utan betalningslänk.",
+      "delegationNotFound": "Delegerad AlgaPay-leverans kräver en aktiv AlgaPay-delegering för den här fakturan.",
+      "pdfTransferProhibited": "Delegerad AlgaPay-leverans kan inte bifoga fakturans PDF eftersom samtycke till PDF-delning eller funktionen pdf_transfer är inaktiverad.",
+      "contactSharingProhibited": "Delegerad AlgaPay-leverans kräver samtycke till att dela mottagarens kontaktuppgifter före utskick.",
+      "communicationOwnerConflict": "Den här fakturakommunikationen ägs redan av en annan leveranskanal och kan inte byta ägare."
+    }
   },
   "generateTab": {
     "fields": {
