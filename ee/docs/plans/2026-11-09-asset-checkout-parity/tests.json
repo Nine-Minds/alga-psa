@@ -306,7 +306,7 @@
   {
     "id": "T033",
     "description": "API contract: checkouts REST endpoints check out, patch due date, check in and list with filters; assignments endpoint keeps its response shape from the ledger",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F070",
       "F071"
