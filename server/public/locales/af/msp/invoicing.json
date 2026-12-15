@@ -953,8 +953,10 @@
         "offline-payment-method": "Die betaalmetode vir hierdie faktuur maak nie vir aanlyn betaling voorsiening nie. Daar is dus geen betalingskakel nie.",
         "online-payments-off": "Aanlyn betalings is nie vir hierdie rekening geaktiveer nie. Daar is dus geen betalingskakel nie.",
         "no-public-origin": "Geen openbare webadres is vir die kliënteportaal ingestel nie. ’n Betalingskakel kan dus nie geskep word nie.",
-        "link-unavailable": "Die betalingskakel kon nie nou geskep word nie. Probeer weer."
-      }
+        "link-unavailable": "Die betalingskakel kon nie nou geskep word nie. Probeer weer.",
+        "algapay-provisioning-pending": "Die AlgaPay-betalingskakel word nog voorberei. Probeer oor ’n oomblik weer."
+      },
+      "retry": "Probeer weer"
     }
   },
   "templateEditor": {
@@ -1213,7 +1215,30 @@
       "scheduleFailed": "Die versending van die faktuur per e-pos kon nie geskeduleer word nie."
     },
     "invoiceCancelledRefusal": "Hierdie faktuur is nietig verklaar en kan dus nie per e-pos gestuur word nie.",
-    "paidReceiptNotice": "Hierdie faktuur is betaal. Die e-posboodskap word as ’n betalingsbewys gestuur."
+    "paidReceiptNotice": "Hierdie faktuur is betaal. Die e-posboodskap word as ’n betalingsbewys gestuur.",
+    "deliveryMode": {
+      "label": "Afleweringsmetode",
+      "automatic": "Outomaties (verkies plaaslike afsender)",
+      "local": "Plaaslike e-posafsender",
+      "delegated": "AlgaPay-gedelegeerde aflewering",
+      "nonpayment": "Plaaslike e-pos sonder betalingskakel"
+    },
+    "resend": {
+      "label": "Stuur as opsetlike herversending (skep ’n nuwe aflewering)",
+      "hint": "Laat ongemerk om veilig weer te probeer sonder om ’n reeds gestuurde faktuur te dupliseer.",
+      "previousDelivery": "Vorige afleweringstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Geen opgestelde plaaslike e-posafsender is vir hierdie huurder beskikbaar nie. Stel uitgaande e-posinstellings op of kies AlgaPay-gedelegeerde aflewering.",
+      "connectionUnusable": "AlgaPay-gedelegeerde aflewering is nie beskikbaar nie omdat die AlgaPay-verbinding nie aktief en gereed is nie.",
+      "missingDeliveryGrants": "AlgaPay-gedelegeerde aflewering vereis deliveries:write- en deliveries:read-toekennings op die AlgaPay-verbinding.",
+      "delegatedDeliveryUnsupported": "AlgaPay-gedelegeerde aflewering is nie op hierdie handelaarsverbinding geaktiveer nie.",
+      "delegationNotPublished": "Hierdie faktuur word nog in AlgaPay opgestel. Wag totdat publikasie voltooi is, probeer sinkronisering weer, of kies plaaslike of nie-betalingsaflewering.",
+      "delegationNotFound": "AlgaPay-gedelegeerde aflewering vereis ’n aktiewe AlgaPay-delegasie vir hierdie faktuur.",
+      "pdfTransferProhibited": "AlgaPay-gedelegeerde aflewering kan nie die faktuur-PDF aanheg nie omdat toestemming vir PDF-deling of die pdf_transfer-vermoë gedeaktiveer is.",
+      "contactSharingProhibited": "AlgaPay-gedelegeerde aflewering vereis toestemming om die ontvanger se kontakinligting te deel voordat dit gestuur word.",
+      "communicationOwnerConflict": "Hierdie faktuurkommunikasie behoort reeds aan ’n ander afleweringskanaal en kan nie van eienaar verander nie."
+    }
   },
   "generateTab": {
     "fields": {

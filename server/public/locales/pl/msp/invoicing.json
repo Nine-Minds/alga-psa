@@ -1269,7 +1269,30 @@
       "scheduleFailed": "Nie udało się zaplanować wiadomości e-mail z fakturą"
     },
     "invoiceCancelledRefusal": "Ta faktura została anulowana, więc nie można jej wysłać e-mailem.",
-    "paidReceiptNotice": "Ta faktura jest opłacona – e-mail zostanie wysłany jako potwierdzenie zapłaty."
+    "paidReceiptNotice": "Ta faktura jest opłacona – e-mail zostanie wysłany jako potwierdzenie zapłaty.",
+    "deliveryMode": {
+      "label": "Metoda doręczenia",
+      "automatic": "Automatycznie (preferuj lokalnego nadawcę)",
+      "local": "Lokalny nadawca wiadomości e-mail",
+      "delegated": "Delegowane doręczenie AlgaPay",
+      "nonpayment": "Lokalny e-mail bez linku do płatności"
+    },
+    "resend": {
+      "label": "Wyślij jako celowe ponowne wysłanie (tworzy nowe doręczenie)",
+      "hint": "Pozostaw niezaznaczone, aby bezpiecznie ponowić próbę bez duplikowania już wysłanej faktury.",
+      "previousDelivery": "Poprzedni status doręczenia: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Dla tej organizacji nie jest dostępny żaden skonfigurowany lokalny nadawca wiadomości e-mail. Skonfiguruj ustawienia poczty wychodzącej lub wybierz delegowane doręczenie AlgaPay.",
+      "connectionUnusable": "Delegowane doręczenie AlgaPay jest niedostępne, ponieważ połączenie AlgaPay nie jest aktywne i gotowe.",
+      "missingDeliveryGrants": "Delegowane doręczenie AlgaPay wymaga uprawnień deliveries:write oraz deliveries:read dla połączenia AlgaPay.",
+      "delegatedDeliveryUnsupported": "Delegowane doręczenie AlgaPay nie jest włączone dla tego połączenia sprzedawcy.",
+      "delegationNotPublished": "Ta faktura jest nadal przygotowywana w AlgaPay. Poczekaj na zakończenie publikacji, ponów synchronizację lub wybierz doręczenie lokalne albo bez linku do płatności.",
+      "delegationNotFound": "Delegowane doręczenie AlgaPay wymaga aktywnej delegacji AlgaPay dla tej faktury.",
+      "pdfTransferProhibited": "Delegowane doręczenie AlgaPay nie może załączyć pliku PDF faktury, ponieważ zgoda na udostępnianie PDF lub funkcja pdf_transfer jest wyłączona.",
+      "contactSharingProhibited": "Delegowane doręczenie AlgaPay wymaga zgody na udostępnienie danych kontaktowych odbiorcy przed wysłaniem.",
+      "communicationOwnerConflict": "Ta komunikacja dotycząca faktury należy już do innego kanału doręczenia i nie można zmienić jej właściciela."
+    }
   },
   "generateTab": {
     "fields": {

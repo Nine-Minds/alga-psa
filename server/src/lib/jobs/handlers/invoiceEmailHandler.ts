@@ -17,6 +17,8 @@ import {
   prepareAlgaPayDeliveryRecord,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryMode,
+  type AlgaPayDeliveryRouteDecision,
+  type ResolvedInvoiceDeliveryPlan,
 } from '@alga-psa/billing/services/algapay';
 import logger from '@alga-psa/core/logger';
 import { formatCurrency } from '@alga-psa/core/lib/formatters';
@@ -200,8 +202,17 @@ export class InvoiceEmailHandler {
             },
           });
 
-          if (deliveryPlan.active && !deliveryPlan.decision.ok) {
-            throw new Error(deliveryPlan.decision.message);
+          let activeDeliveryPlan:
+            | (Extract<ResolvedInvoiceDeliveryPlan, { active: true }> & {
+                decision: Extract<AlgaPayDeliveryRouteDecision, { ok: true }>;
+              })
+            | null = null;
+          if (deliveryPlan.active === true) {
+            const decision = deliveryPlan.decision;
+            if (decision.ok === false) {
+              throw new Error(decision.message);
+            }
+            activeDeliveryPlan = { ...deliveryPlan, decision };
           }
 
           // Create initial job detail records for both steps
@@ -322,19 +333,18 @@ export class InvoiceEmailHandler {
           // GET recovery (zero duplicates, zero local fallback) and publish documents ONLY
           // after delegated acknowledgement.
           if (
-            deliveryPlan.active &&
-            deliveryPlan.decision.ok &&
-            deliveryPlan.decision.owner === 'algapay' &&
-            deliveryPlan.delegation
+            activeDeliveryPlan &&
+            activeDeliveryPlan.decision.owner === 'algapay' &&
+            activeDeliveryPlan.delegation
           ) {
             const delegated = await executeDelegatedInvoiceDelivery({
               knex,
               tenant: tenantId,
-              delegation: deliveryPlan.delegation,
-              communicationKind: deliveryPlan.communicationKind,
-              communicationKey: deliveryPlan.communicationKey,
+              delegation: activeDeliveryPlan.delegation,
+              communicationKind: activeDeliveryPlan.communicationKind,
+              communicationKey: activeDeliveryPlan.communicationKey,
               recipientEmail,
-              shareContactWithAlgaPay: deliveryPlan.decision.shareContactWithAlgaPay,
+              shareContactWithAlgaPay: activeDeliveryPlan.decision.shareContactWithAlgaPay,
               locale: amountLocale,
               isResend: data.isResend,
             });
@@ -380,18 +390,17 @@ export class InvoiceEmailHandler {
           // Prepare single-owner local delivery record (if delegated) before sending.
           let localDeliveryRecord: AlgapayDeliveryRecordRow | null = null;
           if (
-            deliveryPlan.active &&
-            deliveryPlan.decision.ok &&
-            deliveryPlan.decision.owner === 'psa' &&
-            deliveryPlan.delegation
+            activeDeliveryPlan &&
+            activeDeliveryPlan.decision.owner === 'psa' &&
+            activeDeliveryPlan.delegation
           ) {
             const syncStore = createKnexAlgaPaySyncStore(knex);
             const prepared = await prepareAlgaPayDeliveryRecord(syncStore, {
               tenant: tenantId,
-              connectionId: deliveryPlan.delegation.connection_id,
-              delegationId: deliveryPlan.delegation.delegation_id,
-              communicationKind: deliveryPlan.communicationKind,
-              communicationKey: deliveryPlan.communicationKey,
+              connectionId: activeDeliveryPlan.delegation.connection_id,
+              delegationId: activeDeliveryPlan.delegation.delegation_id,
+              communicationKind: activeDeliveryPlan.communicationKind,
+              communicationKey: activeDeliveryPlan.communicationKey,
               owner: 'psa',
               isResend: data.isResend,
             });
@@ -451,8 +460,7 @@ export class InvoiceEmailHandler {
               credit_applied: invoice.credit_applied,
               payment_method: invoice.payment_method ?? null,
             });
-            const suppressPaymentLink =
-              deliveryPlan.active && deliveryPlan.decision.ok && deliveryPlan.decision.suppressPaymentLink;
+            const suppressPaymentLink = Boolean(activeDeliveryPlan?.decision.suppressPaymentLink);
             const linkContext = suppressPaymentLink
               ? { ...rawLinkContext, paymentUrl: undefined }
               : rawLinkContext;
@@ -495,19 +503,14 @@ export class InvoiceEmailHandler {
               userId: data.metadata?.user_id,
             });
             if (!sendResult.success || sendResult.queued) {
-              if (
-                localDeliveryRecord &&
-                deliveryPlan.active &&
-                deliveryPlan.decision.ok &&
-                deliveryPlan.delegation
-              ) {
+              if (localDeliveryRecord && activeDeliveryPlan && activeDeliveryPlan.delegation) {
                 await finalizeLocalInvoiceDeliveryOutcome({
                   knex,
                   tenant: tenantId,
                   invoiceId,
                   record: localDeliveryRecord,
-                  delegation: deliveryPlan.delegation,
-                  reportToAlgaPay: deliveryPlan.decision.reportToAlgaPay,
+                  delegation: activeDeliveryPlan.delegation,
+                  reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
                   outcome: sendResult.queued ? 'delayed' : 'failed',
                   providerMessageId: sendResult.providerMessageId ?? sendResult.messageId ?? null,
                   locale: amountLocale,
@@ -523,19 +526,14 @@ export class InvoiceEmailHandler {
               throw new Error(sendResult.error || 'Failed to send invoice email');
             }
 
-            if (
-              localDeliveryRecord &&
-              deliveryPlan.active &&
-              deliveryPlan.decision.ok &&
-              deliveryPlan.delegation
-            ) {
+            if (localDeliveryRecord && activeDeliveryPlan && activeDeliveryPlan.delegation) {
               const finalizedDelivery = await finalizeLocalInvoiceDeliveryOutcome({
                 knex,
                 tenant: tenantId,
                 invoiceId,
                 record: localDeliveryRecord,
-                delegation: deliveryPlan.delegation,
-                reportToAlgaPay: deliveryPlan.decision.reportToAlgaPay,
+                delegation: activeDeliveryPlan.delegation,
+                reportToAlgaPay: activeDeliveryPlan.decision.reportToAlgaPay,
                 outcome: 'acknowledged',
                 providerMessageId: sendResult.providerMessageId ?? sendResult.messageId ?? null,
                 locale: amountLocale,
