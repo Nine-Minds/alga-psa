@@ -32,6 +32,8 @@ const ts = require(resolvePath(REPO_ROOT, 'node_modules/typescript'));
 
 const DEFAULT_SEARCH_ROOTS = [
   'packages', 'server/src', 'shared', 'services', 'ee/server/src', 'ee/temporal-workflows/src', 'ee/packages',
+  // Shared fixtures: the tests that run on Citus build their data through these.
+  'server/test-utils',
 ];
 const rootsFlag = process.argv.find((arg) => arg.startsWith('--roots='));
 const SEARCH_ROOTS = rootsFlag
