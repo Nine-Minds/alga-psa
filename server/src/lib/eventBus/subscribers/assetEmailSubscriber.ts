@@ -8,6 +8,9 @@ import { getAssetCheckoutSettings } from '@alga-psa/shared/models/assetCheckoutS
 import { getConnection } from '../../db/db';
 import { getEventBus } from '../index';
 import { resolveEventEmailLocale, sendEventEmail, type SendEmailParams } from '../../notifications/sendEventEmail';
+import { displayName, formatInstant, isAssetNotificationEnabled } from './assetEmailCommon';
+import { sendCheckoutAcceptanceRequestEmail } from './assetAcceptanceEmail';
+import { registerCheckoutAcceptanceEmailSender } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
 
 /**
  * Checkout / check-in receipts for asset holders (plan 2026-11-09-asset-checkout-parity, F039/F043).
@@ -16,6 +19,9 @@ import { resolveEventEmailLocale, sendEventEmail, type SendEmailParams } from '.
  * (`payload.notifyHolder === true`), the tenant enabled the matching receipt setting, and the
  * tenant's notification settings / `Assets` category / subtype are on. The template lookup
  * (tenant override, else system) is sendEventEmail's; this file never reads templates itself.
+ *
+ * The acceptance-request email (S33 / F040) is separate: it is sent for any pending acceptance and is not
+ * governed by `notifyHolder` or the receipt settings (see assetAcceptanceEmail.ts).
  */
 
 const LOG_PREFIX = '[AssetEmailSubscriber]';
@@ -29,6 +35,8 @@ const RECEIPTS: Record<AssetEmailEventType, { subtype: string; template: string 
 
 interface AssetReceiptPayload {
   tenantId: string;
+  checkoutId?: string;
+  acceptanceState?: string;
   itemKind?: string;
   itemId?: string;
   assetId?: string;
@@ -52,41 +60,6 @@ interface ReceiptRecipient {
   userId?: string;
   contactId?: string;
   clientId?: string;
-}
-
-async function isAssetNotificationEnabled(
-  db: Knex,
-  tenantId: string,
-  subtypeName: string,
-  recipientUserId?: string
-): Promise<{ enabled: boolean; subtypeId?: number }> {
-  const scoped = tenantDb(db, tenantId);
-
-  const settings = await scoped.table('notification_settings').first();
-  if (settings && !settings.is_enabled) return { enabled: false };
-
-  const subtype = await scoped.table('notification_subtypes').where({ name: subtypeName }).first();
-  if (!subtype) {
-    // The migration seeds it; a tenant without it has not been migrated, so send nothing.
-    logger.warn(`${LOG_PREFIX} Notification subtype not found`, { subtypeName, tenantId });
-    return { enabled: false };
-  }
-
-  const subtypeSetting = await scoped.table('tenant_notification_subtype_settings').where({ subtype_id: subtype.id }).first();
-  if (!(subtypeSetting?.is_enabled ?? true)) return { enabled: false };
-
-  const categorySetting = await scoped.table('tenant_notification_category_settings').where({ category_id: subtype.category_id }).first();
-  if (!(categorySetting?.is_enabled ?? true)) return { enabled: false };
-
-  if (recipientUserId) {
-    const preference = await scoped
-      .table('user_notification_preferences')
-      .where({ user_id: recipientUserId, subtype_id: subtype.id })
-      .first();
-    if (preference && !preference.is_enabled) return { enabled: false };
-  }
-
-  return { enabled: true, subtypeId: subtype.id };
 }
 
 async function contactRecipient(db: Knex, tenantId: string, contactId: string): Promise<ReceiptRecipient | null> {
@@ -144,27 +117,6 @@ export async function resolveReceiptRecipient(
   }
 }
 
-function formatInstant(value: string | undefined, locale: string, withTime: boolean): string {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: 'medium',
-      ...(withTime ? { timeStyle: 'short' } : {}),
-      timeZone: 'UTC',
-    }).format(date) + (withTime ? ' UTC' : '');
-  } catch {
-    return value;
-  }
-}
-
-async function displayName(db: Knex, tenantId: string, userId?: string): Promise<string> {
-  if (!userId) return '';
-  const user = await tenantDb(db, tenantId).table('users').where({ user_id: userId }).first('first_name', 'last_name');
-  return [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim();
-}
-
 /** Handles one ASSET_CHECKED_OUT / ASSET_CHECKED_IN event. Never throws. */
 export async function handleAssetEmailEvent(event: BaseEvent): Promise<void> {
   try {
@@ -174,7 +126,21 @@ export async function handleAssetEmailEvent(event: BaseEvent): Promise<void> {
     if (!receipt || !schema) return;
 
     const payload = (schema.parse(event) as { payload: AssetReceiptPayload }).payload;
-    if (payload.itemKind !== 'asset' || payload.notifyHolder !== true) return;
+    if (payload.itemKind !== 'asset') return;
+
+    // F040: a pending acceptance gets its link emailed regardless of the receipt toggles (see
+    // assetAcceptanceEmail.ts). Never throws; the receipt below is independent of it.
+    if (
+      eventType === 'ASSET_CHECKED_OUT'
+      && payload.acceptanceState === 'pending'
+      && (payload.holderKind === 'contact' || payload.holderKind === 'user')
+      && payload.checkoutId
+      && payload.tenantId
+    ) {
+      await sendCheckoutAcceptanceRequestEmail(payload.tenantId, payload.checkoutId, payload.checkedOutByUserId ?? null, { requirePending: true });
+    }
+
+    if (payload.notifyHolder !== true) return;
 
     const tenantId = payload.tenantId;
     const assetId = payload.assetId ?? payload.itemId;
@@ -256,6 +222,8 @@ export async function registerAssetEmailSubscriber(): Promise<void> {
       // @ts-ignore - EventType union
       await getEventBus().subscribe(eventType, handleAssetEmailEvent, { channel });
     }
+    registerCheckoutAcceptanceEmailSender((tenant, checkoutId, actorUserId) =>
+      sendCheckoutAcceptanceRequestEmail(tenant, checkoutId, actorUserId));
     logger.info(`${LOG_PREFIX} Registered`, { channel });
   } catch (error) {
     logger.error('Failed to register asset email subscriber:', error);
@@ -265,6 +233,7 @@ export async function registerAssetEmailSubscriber(): Promise<void> {
 
 export async function unregisterAssetEmailSubscriber(): Promise<void> {
   try {
+    registerCheckoutAcceptanceEmailSender(undefined);
     const channel = getEmailEventChannel();
     for (const eventType of EVENT_TYPES) {
       // @ts-ignore - EventType union

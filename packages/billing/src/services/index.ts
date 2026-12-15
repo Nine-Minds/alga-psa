@@ -246,3 +246,10 @@ export {
   type UpdateContractTemplateLineInput,
   type UpdateContractTemplateLineResult,
 } from '../repositories/contractTemplateLineRepository';
+
+// Stamped receipt for an accepted asset checkout (S33 F036; S39 reuses it for portal acceptance).
+export {
+  storeCheckoutAcceptanceReceipt,
+  buildCheckoutAcceptanceReceiptHtml,
+  type StoreReceiptResult,
+} from './checkoutAcceptanceReceiptService';

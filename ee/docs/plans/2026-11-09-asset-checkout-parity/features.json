@@ -273,7 +273,7 @@
   {
     "id": "F034",
     "description": "Public /accept/[token] page shows the items, agreement text and holder name, and records accept (typed name) or decline (comment)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D3"
     ]
@@ -289,7 +289,7 @@
   {
     "id": "F036",
     "description": "Accepting stores a receipt PDF (items, agreement, signer, time, IP) as a document on the asset and the holder",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D6"
     ]
@@ -322,7 +322,7 @@
   {
     "id": "F040",
     "description": "Asset email subscriber sends the acceptance request email with the signed link",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4",
       "FR-D D2"

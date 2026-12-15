@@ -47,7 +47,8 @@ import {
   type RequestCheckinResult,
 } from '@alga-psa/shared/models/assetCheckoutModel';
 import { isStrictCustodyEnabled } from '@alga-psa/shared/models/assetCheckoutSettingsModel';
-import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { getCheckoutAcceptanceEmailSender } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
 import { assertAssetUpdateAllowed } from '../lib/assetCheckoutAuthorization';
 import { isClientInAssetReadScope } from '../lib/assetClientReadAuthorization';
 import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
@@ -860,12 +861,15 @@ export type ResendAssetCheckoutAcceptanceResult = {
   checkout: Checkout;
   requestId: string;
   linkExpiresAt: string;
+  /** True when the new link was emailed to the holder. */
+  emailed: boolean;
 };
 
 /**
- * Resend the acceptance request for an asset checkout (F035): revokes the live link (`superseded`) and issues a
- * fresh one. Same gate as approve/reject. No email is sent in this slice (S33 hangs the email on
- * `resendCheckoutAcceptance`), so the action returns no token.
+ * Resend the acceptance request for an asset checkout (F035 / F040): revokes the live link (`superseded`),
+ * issues a fresh one and emails it to the holder. Same gate as approve/reject. The server-registered sender
+ * mints the link and emails it in one step, so the action never sees the raw token and returns none. Where no
+ * sender is registered (no server runtime) the link is issued without mail (`emailed: false`).
  */
 export const resendAssetCheckoutAcceptance = withAuth(async (
   user,
@@ -879,13 +883,24 @@ export const resendAssetCheckoutAcceptance = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const id = await assertAcceptanceActionAllowed(trx, tenant, user as AssetAuthUser, checkoutId);
-      const { checkout, requestId, linkExpiresAt } = await resendCheckoutAcceptance(trx, tenant, id, {
+    const id = await withTransaction(knex, (trx: Knex.Transaction) =>
+      assertAcceptanceActionAllowed(trx, tenant, user as AssetAuthUser, checkoutId));
+    const sender = getCheckoutAcceptanceEmailSender();
+    if (!sender) {
+      const { checkout, requestId, linkExpiresAt } = await resendCheckoutAcceptance(knex, tenant, id, {
         actorUserId: user.user_id,
       });
-      return { checkout, requestId, linkExpiresAt };
-    });
+      return { checkout, requestId, linkExpiresAt, emailed: false };
+    }
+    const outcome = await sender(tenant, id, user.user_id);
+    if (outcome.sent) {
+      return { checkout: outcome.checkout, requestId: outcome.requestId, linkExpiresAt: outcome.linkExpiresAt, emailed: true };
+    }
+    if (['checkout_not_found', 'checkout_not_open', 'acceptance_not_required', 'acceptance_already_decided'].includes(outcome.reason)) {
+      const refused = assetActionErrorFrom(new AssetCheckoutError(outcome.reason as any, 'The acceptance request could not be resent'));
+      if (refused) return refused;
+    }
+    return actionError(`The acceptance email was not sent (${outcome.reason.replace(/_/g, ' ')})`);
   } catch (error) {
     const expected = assetActionErrorFrom(error);
     if (expected) return expected;
