@@ -199,6 +199,9 @@ export function ClientWarrantyReport({ id = 'client-warranty-report' }: { id?: s
       {
         title: t('reports.warranty.columns.timeRemaining', { defaultValue: 'Time remaining' }),
         dataIndex: 'bucket',
+        // Not sortable: the stored value is a slug, so sorting it would order the groups
+        // `d30, d60, d90, expired, later…`. The expiry column sorts the same devices correctly.
+        sortable: false,
         render: (value: WarrantyAgingBucket) => bucketLabelFor(value, t),
       },
     ],
