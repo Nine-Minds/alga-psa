@@ -122,6 +122,7 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     }
     for (const state of ['pending', 'applying', 'completed', 'cancelled']) expect(migrationProgressStateLabel(state, t)).toBe(pack.states[state]);
     for (const step of MIGRATION_STEPS) expect(migrationStepLabel(step, t)).toBe(pack.steps[step]);
+    expect(pack.entities.time_entries).not.toBe(pack.entities.time_records);
     for (const entity of AMP_ENTITY_TABLES) expect(migrationEntityLabel(entity, t)).toBe(pack.entities[entity]);
     for (const [target, entity] of Object.entries(MIGRATION_TARGET_ENTITIES)) expect(migrationTargetEntityLabel(target, t)).toBe(pack.entities[entity]);
     for (const target of Object.keys(pack.targetEntities)) expect(migrationTargetEntityLabel(target, t)).toBe(pack.targetEntities[target]);

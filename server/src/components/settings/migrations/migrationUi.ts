@@ -113,9 +113,8 @@ type MigrationTranslate = (
 
 /**
  * How to describe this job's skipped records. Only claims "same package" when
- * the claiming mappings actually came from this package; otherwise names the
- * prior migration (or says the rows matched existing entities). Returns null
- * when there are no skips or provenance is not yet loaded.
+ * the claiming mappings came from this package. Unclaimed rows can include
+ * deferred prices, unmapped time and explicit operator skips.
  */
 export function migrationSkipSentence(
   provenance: MigrationSkipProvenance | null,
@@ -129,14 +128,14 @@ export function migrationSkipSentence(
       defaultValue: 'Skipped records were already migrated by an earlier run of the same package.',
     });
   }
-  const packageNames = provenance.entries
-    .map((entry) => entry.sourceFileName)
-    .filter((name): name is string => Boolean(name));
-  if (packageNames.length === 0) {
-    return translate('importExport.migration.results.skippedExistingEntity', {
-      defaultValue: 'Skipped records were matched to existing entities.',
+  if (!provenance.entries.length || provenance.entries.some(entry =>
+    !entry.migrationJobId || !entry.sourceFileName || entry.samePackage
+  )) {
+    return translate('importExport.migration.results.skippedDetails', {
+      defaultValue: 'Review skipped records in the results table.',
     });
   }
+  const packageNames = provenance.entries.map(entry => entry.sourceFileName);
   return translate('importExport.migration.results.skippedOtherPackage', {
     defaultValue:
       'Skipped records were matched to entities created by an earlier migration of a different package: {{packages}}.',
@@ -181,7 +180,7 @@ export const MIGRATION_ENTITY_LABELS = {
   ticket_comments: 'Ticket comments',
   assets: 'Assets',
   contracts: 'Contracts',
-  time_entries: 'Time entries',
+  time_entries: 'Ticket time entries',
   products: 'Products',
   catalog_prices: 'Catalog prices',
   vendor_products: 'Vendor price list',
@@ -1162,7 +1161,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
   RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.',
   ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',
-  AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not part of AMP 2.0.',
+  AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not a recognized AMP table.',
 };
 
 export const MIGRATION_MATCH_KEY_LABELS: Record<MigrationMatchKey, string> = {
