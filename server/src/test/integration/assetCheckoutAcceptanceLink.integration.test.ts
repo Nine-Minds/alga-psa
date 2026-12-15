@@ -17,6 +17,23 @@ const published = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 const sent = vi.hoisted(() => [] as Array<Record<string, any>>);
 const dbRef = vi.hoisted(() => ({ db: null as unknown }));
 const uploads = vi.hoisted(() => [] as string[]);
+const receipt = vi.hoisted(() => ({ htmls: [] as string[], fail: false }));
+
+// The job handler calls the billing service; run the real service against the test DB with a stub renderer.
+vi.mock('@alga-psa/billing/services', async () => {
+  const real = await import('../../../../packages/billing/src/services/checkoutAcceptanceReceiptService');
+  return {
+    storeCheckoutAcceptanceReceipt: (tenant: string, decisionId: string) =>
+      real.storeCheckoutAcceptanceReceipt(tenant, decisionId, {
+        knex: dbRef.db as any,
+        renderPdf: async (html: string) => {
+          if (receipt.fail) throw new Error('browser pool unavailable');
+          receipt.htmls.push(html);
+          return Buffer.from(`%PDF-fake ${html.length}`);
+        },
+      }),
+  };
+});
 
 vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishEvent: vi.fn().mockResolvedValue(undefined),
@@ -72,6 +89,8 @@ let handleAssetEmailEvent: typeof import('../../lib/eventBus/subscribers/assetEm
 let sendCheckoutAcceptanceRequestEmail: typeof import('../../lib/eventBus/subscribers/assetAcceptanceEmail').sendCheckoutAcceptanceRequestEmail;
 let submitPublicAcceptanceDecision: typeof import('../../lib/acceptance/publicAcceptance').submitPublicAcceptanceDecision;
 let loadPublicAcceptance: typeof import('../../lib/acceptance/publicAcceptance').loadPublicAcceptance;
+let storeCheckoutAcceptanceReceiptHandler: typeof import('../../lib/jobs/handlers/storeCheckoutAcceptanceReceiptHandler').storeCheckoutAcceptanceReceiptHandler;
+let markCheckoutAccepted: typeof import('@alga-psa/shared/models/assetCheckoutModel').markCheckoutAccepted;
 let storeCheckoutAcceptanceReceipt: typeof import('../../../../packages/billing/src/services/checkoutAcceptanceReceiptService').storeCheckoutAcceptanceReceipt;
 
 const cleanupTenants = new Set<string>();
@@ -173,6 +192,7 @@ const liveLinks = async (fx: Fixture, checkoutId: string) => {
 };
 const meta = { ip: '203.0.113.9', userAgent: 'vitest-agent' };
 const receiptDeps = () => ({ knex: db, renderPdf: async (html: string) => Buffer.from(`%PDF-fake ${html.length}`) });
+const jobData = (tenant: string, decisionId: string) => ({ tenantId: tenant, decisionId });
 
 describe('S33 — acceptance email, public /accept page and stamped receipt', () => {
   let fx: Fixture;
@@ -183,7 +203,8 @@ describe('S33 — acceptance email, public /accept page and stamped receipt', ()
     process.env.NEXT_PUBLIC_BASE_URL = 'https://psa.example.test';
     db = await createTestDbConnection({ runSeeds: false });
     dbRef.db = db;
-    ({ checkOut, checkIn } = await import('@alga-psa/shared/models/assetCheckoutModel'));
+    ({ checkOut, checkIn, markCheckoutAccepted } = await import('@alga-psa/shared/models/assetCheckoutModel'));
+    ({ storeCheckoutAcceptanceReceiptHandler } = await import('../../lib/jobs/handlers/storeCheckoutAcceptanceReceiptHandler'));
     ({ updateAssetCheckoutSettings } = await import('@alga-psa/shared/models/assetCheckoutSettingsModel'));
     ({ handleAssetEmailEvent } = await import('../../lib/eventBus/subscribers/assetEmailSubscriber'));
     ({ sendCheckoutAcceptanceRequestEmail } = await import('../../lib/eventBus/subscribers/assetAcceptanceEmail'));
@@ -195,6 +216,8 @@ describe('S33 — acceptance email, public /accept page and stamped receipt', ()
   beforeEach(async () => {
     sent.length = 0;
     uploads.length = 0;
+    receipt.htmls.length = 0;
+    receipt.fail = false;
     published.mockClear();
     resetAcceptanceRateLimiters();
     await table(fx.tenant, 'tenant_email_templates').del();
@@ -317,13 +340,17 @@ describe('S33 — acceptance email, public /accept page and stamped receipt', ()
     expect((await submitPublicAcceptanceDecision(token, { action: 'accept', signerName: '', agreementHash: hashAgreementText(AGREEMENT) }, meta)))
       .toEqual({ status: 'invalid_input', field: 'signerName' });
 
-    const afterAccepted = vi.fn((tenant: string, decisionId: string) => storeCheckoutAcceptanceReceipt(tenant, decisionId, receiptDeps()));
+    const afterCommit = vi.fn(async (_committed: { tenant: string; decisionId: string }) => undefined);
     const outcome = await submitPublicAcceptanceDecision(
-      token, { action: 'accept', signerName: 'Jane Q. Doe', agreementHash: hashAgreementText(AGREEMENT) }, meta, { afterAccepted },
+      token, { action: 'accept', signerName: 'Jane Q. Doe', agreementHash: hashAgreementText(AGREEMENT) }, meta, { afterCommit },
     );
     expect(outcome).toEqual({ status: 'accepted', created: true });
-    await vi.waitFor(() => expect(afterAccepted).toHaveBeenCalledTimes(1));
-    await afterAccepted.mock.results[0].value;
+    // The receipt is queued (durably) after commit; nothing is rendered inside the request.
+    expect(afterCommit).toHaveBeenCalledTimes(1);
+    expect(receipt.htmls).toHaveLength(0);
+    const queued = afterCommit.mock.calls[0][0];
+    expect(queued.tenant).toBe(fx.tenant);
+    await storeCheckoutAcceptanceReceiptHandler(jobData(queued.tenant, queued.decisionId));
 
     const row = await table(fx.tenant, 'checkouts').where({ checkout_id: checkout.checkout_id }).first();
     expect(row).toMatchObject({ acceptance_state: 'accepted', state: 'open' });
@@ -342,7 +369,8 @@ describe('S33 — acceptance email, public /accept page and stamped receipt', ()
     const associations = await table(fx.tenant, 'document_associations').where({ document_id: docs[0].document_id });
     expect(associations.map((a: any) => `${a.entity_type}:${a.entity_id}`).sort()).toEqual([`asset:${assetId}`, `contact:${fx.contactId}`].sort());
 
-    // Retrying the receipt (and the decision) never duplicates anything.
+    // Retrying the job, the receipt and the decision never duplicates anything.
+    await storeCheckoutAcceptanceReceiptHandler(jobData(fx.tenant, decision.decision_id));
     expect(await storeCheckoutAcceptanceReceipt(fx.tenant, decision.decision_id, receiptDeps())).toEqual({ status: 'exists', documentId: docs[0].document_id });
     expect(await table(fx.tenant, 'documents').where({ source_template_id: `checkout-acceptance-receipt:${decision.decision_id}` })).toHaveLength(1);
     expect((await submitPublicAcceptanceDecision(token, { action: 'accept', signerName: 'Jane', agreementHash: hashAgreementText(AGREEMENT) }, meta)).status).toBe('used');
@@ -409,5 +437,39 @@ describe('S33 — acceptance email, public /accept page and stamped receipt', ()
     expect((await loadPublicAcceptance(token, '198.51.100.5')).status).toBe('expired');
     expect((await submitPublicAcceptanceDecision(token, { action: 'accept', signerName: 'Jane', agreementHash: hashAgreementText(AGREEMENT) }, meta)).status).toBe('expired');
     expect((await table(fx.tenant, 'checkouts').where({ checkout_id: checkout.checkout_id }).first()).acceptance_state).toBe('pending');
+  });
+
+  it('F036: an enqueue failure never changes the response; a render failure makes the job throw and a retry files the receipt', async () => {
+    const { event } = await pendingCheckout(fx);
+    await handleAssetEmailEvent(event);
+    const token = tokenFrom(sent[0]);
+    const outcome = await submitPublicAcceptanceDecision(
+      token, { action: 'accept', signerName: 'Jane', agreementHash: hashAgreementText(AGREEMENT) }, meta,
+      { afterCommit: async () => { throw new Error('queue down'); } },
+    );
+    expect(outcome).toEqual({ status: 'accepted', created: true });
+
+    const decision = await table(fx.tenant, 'acceptance_decisions').orderBy('decided_at', 'desc').first();
+    receipt.fail = true;
+    await expect(storeCheckoutAcceptanceReceiptHandler(jobData(fx.tenant, decision.decision_id))).rejects.toThrow(/not filed/);
+    expect(await table(fx.tenant, 'documents').where({ source_template_id: `checkout-acceptance-receipt:${decision.decision_id}` })).toHaveLength(0);
+    receipt.fail = false;
+    await storeCheckoutAcceptanceReceiptHandler(jobData(fx.tenant, decision.decision_id));
+    expect(await table(fx.tenant, 'documents').where({ source_template_id: `checkout-acceptance-receipt:${decision.decision_id}` })).toHaveLength(1);
+  });
+
+  it('D6: an MSP-marked acceptance also gets a receipt (signer is the MSP user, method shown)', async () => {
+    const { assetId, checkout } = await pendingCheckout(fx, 'Marked Laptop');
+    const result = await markCheckoutAccepted(db, fx.tenant, checkout.checkout_id, { actorUserId: fx.userId, note: 'Signed on paper' });
+    expect(result.created).toBe(true);
+    await storeCheckoutAcceptanceReceiptHandler(jobData(fx.tenant, result.decision.decision_id));
+
+    const docs = await table(fx.tenant, 'documents').where({ source_template_id: `checkout-acceptance-receipt:${result.decision.decision_id}` });
+    expect(docs).toHaveLength(1);
+    const associations = await table(fx.tenant, 'document_associations').where({ document_id: docs[0].document_id });
+    expect(associations.map((a: any) => `${a.entity_type}:${a.entity_id}`).sort()).toEqual([`asset:${assetId}`, `contact:${fx.contactId}`].sort());
+    const html = receipt.htmls[receipt.htmls.length - 1];
+    expect(html).toContain('Marked by MSP');
+    expect(html).toContain('Morgan Tech');
   });
 });

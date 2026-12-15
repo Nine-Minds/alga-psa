@@ -60,6 +60,11 @@ import {
   FinalizeLinkAcceptedQuoteJobData,
 } from './handlers/finalizeLinkAcceptedQuoteHandler';
 import {
+  STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+  storeCheckoutAcceptanceReceiptHandler,
+  StoreCheckoutAcceptanceReceiptJobData,
+} from './handlers/storeCheckoutAcceptanceReceiptHandler';
+import {
   QUOTE_DECISION_MSP_NOTIFICATION_JOB,
   quoteDecisionMspNotificationHandler,
   QuoteDecisionMspNotificationJobData,
@@ -465,6 +470,18 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 300000, // PDF render + SMTP
+    },
+    registerOpts
+  );
+
+  JobHandlerRegistry.register<StoreCheckoutAcceptanceReceiptJobData & BaseJobData>(
+    {
+      name: STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+      handler: async (_jobId, data) => {
+        await storeCheckoutAcceptanceReceiptHandler(data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 300000, // PDF render
     },
     registerOpts
   );
@@ -1199,6 +1216,7 @@ export function getAvailableJobHandlers(): string[] {
     'invoice_email',
     ALGAPAY_SYNC_JOB,
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+    STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
     QUOTE_DECISION_MSP_NOTIFICATION_JOB,
     PROJECT_DATE_READINESS_JOB,
     // Credits

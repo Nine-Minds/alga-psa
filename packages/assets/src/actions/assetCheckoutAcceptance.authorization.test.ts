@@ -54,12 +54,12 @@ vi.mock('@alga-psa/shared/models/assetCheckoutModel', async (importOriginal) => 
       linkExpiresAt: '2027-01-01T00:00:00.000Z',
       token: 'raw-secret-token',
     })),
-    markCheckoutAccepted: vi.fn(async () => ({ created: true, decision: {}, checkout: { checkout_id: 'co-1' } })),
+    markCheckoutAccepted: vi.fn(async () => ({ created: true, decision: { decision: 'accepted', decision_id: 'dec-1' }, checkout: { checkout_id: 'co-1' } })),
   };
 });
 
 import { markCheckoutAccepted, resendCheckoutAcceptance } from '@alga-psa/shared/models/assetCheckoutModel';
-import { registerCheckoutAcceptanceEmailSender } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
+import { registerCheckoutAcceptanceEmailSender, registerCheckoutAcceptanceReceiptEnqueuer } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
 import { markAssetCheckoutAccepted, resendAssetCheckoutAcceptance } from './assetCheckoutActions';
 
 beforeEach(() => {
@@ -121,6 +121,19 @@ describe('checkout acceptance actions: authorization (S31 / F035)', () => {
       expect(await resendAssetCheckoutAcceptance('co-1')).toMatchObject({ actionError: expect.stringContaining('notifications disabled') });
     } finally {
       registerCheckoutAcceptanceEmailSender(undefined);
+    }
+  });
+
+  it('queues the receipt after Mark accepted commits, and a queue failure does not fail the action', async () => {
+    const enqueue = vi.fn(async () => undefined);
+    registerCheckoutAcceptanceReceiptEnqueuer(enqueue);
+    try {
+      await markAssetCheckoutAccepted('co-1', 'Signed on paper');
+      expect(enqueue).toHaveBeenCalledWith('tenant-1', 'dec-1');
+      registerCheckoutAcceptanceReceiptEnqueuer(async () => { throw new Error('queue down'); });
+      expect(await markAssetCheckoutAccepted('co-1', 'again')).toMatchObject({ created: true });
+    } finally {
+      registerCheckoutAcceptanceReceiptEnqueuer(undefined);
     }
   });
 

@@ -10,7 +10,8 @@ import { getEventBus } from '../index';
 import { resolveEventEmailLocale, sendEventEmail, type SendEmailParams } from '../../notifications/sendEventEmail';
 import { displayName, formatInstant, isAssetNotificationEnabled } from './assetEmailCommon';
 import { sendCheckoutAcceptanceRequestEmail } from './assetAcceptanceEmail';
-import { registerCheckoutAcceptanceEmailSender } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
+import { enqueueCheckoutAcceptanceReceipt } from '../../jobs/handlers/storeCheckoutAcceptanceReceiptHandler';
+import { registerCheckoutAcceptanceEmailSender, registerCheckoutAcceptanceReceiptEnqueuer } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
 
 /**
  * Checkout / check-in receipts for asset holders (plan 2026-11-09-asset-checkout-parity, F039/F043).
@@ -224,6 +225,7 @@ export async function registerAssetEmailSubscriber(): Promise<void> {
     }
     registerCheckoutAcceptanceEmailSender((tenant, checkoutId, actorUserId) =>
       sendCheckoutAcceptanceRequestEmail(tenant, checkoutId, actorUserId));
+    registerCheckoutAcceptanceReceiptEnqueuer(enqueueCheckoutAcceptanceReceipt);
     logger.info(`${LOG_PREFIX} Registered`, { channel });
   } catch (error) {
     logger.error('Failed to register asset email subscriber:', error);
@@ -234,6 +236,7 @@ export async function registerAssetEmailSubscriber(): Promise<void> {
 export async function unregisterAssetEmailSubscriber(): Promise<void> {
   try {
     registerCheckoutAcceptanceEmailSender(undefined);
+    registerCheckoutAcceptanceReceiptEnqueuer(undefined);
     const channel = getEmailEventChannel();
     for (const eventType of EVENT_TYPES) {
       // @ts-ignore - EventType union

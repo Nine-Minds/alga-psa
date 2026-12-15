@@ -30,3 +30,20 @@ export function registerCheckoutAcceptanceEmailSender(sender?: CheckoutAcceptanc
 export function getCheckoutAcceptanceEmailSender(): CheckoutAcceptanceEmailSender | undefined {
   return registry[key];
 }
+
+/**
+ * Durable receipt enqueue (S33 F036). The MSP "Mark accepted" action lives in a package and cannot import the
+ * server's job runner, so the server registers an enqueuer here; the action calls it after the decision commits.
+ */
+export type CheckoutAcceptanceReceiptEnqueuer = (tenant: string, decisionId: string) => Promise<void>;
+
+const receiptKey = Symbol.for('alga.checkoutAcceptanceReceiptEnqueuer');
+const receiptRegistry = globalThis as unknown as Record<symbol, CheckoutAcceptanceReceiptEnqueuer | undefined>;
+
+export function registerCheckoutAcceptanceReceiptEnqueuer(enqueuer?: CheckoutAcceptanceReceiptEnqueuer): void {
+  receiptRegistry[receiptKey] = enqueuer;
+}
+
+export function getCheckoutAcceptanceReceiptEnqueuer(): CheckoutAcceptanceReceiptEnqueuer | undefined {
+  return receiptRegistry[receiptKey];
+}

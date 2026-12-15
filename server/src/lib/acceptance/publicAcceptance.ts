@@ -77,8 +77,11 @@ const MAX_NAME = 200;
 const MAX_COMMENT = 2000;
 
 export interface SubmitDeps {
-  /** Runs after an accepted decision commits (receipt PDF). Must not throw; default is fire-and-forget. */
-  afterAccepted?: (tenant: string, decisionId: string) => Promise<unknown> | void;
+  /**
+   * Called once after an accepted decision commits (queues the durable receipt job). A failure here is
+   * logged and never changes the response.
+   */
+  afterCommit?: (committed: { tenant: string; decisionId: string }) => Promise<unknown> | void;
 }
 
 export async function submitPublicAcceptanceDecision(
@@ -113,15 +116,12 @@ export async function submitPublicAcceptanceDecision(
       userAgent: meta.userAgent,
       agreementHash,
     });
-    if (result.created && result.decision.decision === 'accepted') {
-      const run = async () => {
-        try {
-          await deps.afterAccepted?.(result.decision.tenant, result.decision.decision_id);
-        } catch (error) {
-          logger.error('[PublicAcceptance] Receipt step failed', { error: error instanceof Error ? error.message : String(error) });
-        }
-      };
-      if (deps.afterAccepted) void run();
+    if (result.created && result.decision.decision === 'accepted' && deps.afterCommit) {
+      try {
+        await deps.afterCommit({ tenant: result.decision.tenant, decisionId: result.decision.decision_id });
+      } catch (error) {
+        logger.error('[PublicAcceptance] Receipt enqueue failed', { error: error instanceof Error ? error.message : String(error) });
+      }
     }
     return { status: result.decision.decision, created: result.created };
   } catch (error) {

@@ -733,14 +733,21 @@ describe('AssetHolderRow acceptance actions (S31 / F035)', () => {
     expect(document.getElementById('asset-holder-acceptance-mark-button')).toBeNull();
   });
 
-  it('resends through the action and refreshes the asset cache', async () => {
-    mockResend.mockResolvedValue({ requestId: 'req-1', linkExpiresAt: '2027-01-01T00:00:00.000Z' });
+  it('resends through the action, refreshes the asset cache and says the link was emailed', async () => {
+    mockResend.mockResolvedValue({ requestId: 'req-1', linkExpiresAt: '2027-01-01T00:00:00.000Z', emailed: true });
     rowWith(pending());
     fireEvent.click(document.getElementById('asset-holder-acceptance-resend-button')!);
     await waitFor(() => expect(mockResend).toHaveBeenCalledWith('co-1'));
     await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
-    // Resend only issues a new link (no email), so the toast must not claim anything was sent.
-    expect(toast.success).toHaveBeenCalledWith('New acceptance link issued');
+    expect(toast.success).toHaveBeenCalledWith('New acceptance link emailed to the holder');
+  });
+
+  it('does not claim an email went out when the link was only issued', async () => {
+    mockResend.mockResolvedValue({ requestId: 'req-1', linkExpiresAt: '2027-01-01T00:00:00.000Z', emailed: false });
+    rowWith(pending());
+    fireEvent.click(document.getElementById('asset-holder-acceptance-resend-button')!);
+    await waitFor(() => expect(mockMutate).toHaveBeenCalledTimes(1));
+    expect(toast.success).toHaveBeenCalledWith('New acceptance link issued, but not emailed');
   });
 
   it('requires a note to mark accepted, then submits it', async () => {

@@ -48,7 +48,7 @@ import {
 } from '@alga-psa/shared/models/assetCheckoutModel';
 import { isStrictCustodyEnabled } from '@alga-psa/shared/models/assetCheckoutSettingsModel';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
-import { getCheckoutAcceptanceEmailSender } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
+import { getCheckoutAcceptanceEmailSender, getCheckoutAcceptanceReceiptEnqueuer } from '@alga-psa/shared/utils/checkoutAcceptanceEmailSeam';
 import { assertAssetUpdateAllowed } from '../lib/assetCheckoutAuthorization';
 import { isClientInAssetReadScope } from '../lib/assetClientReadAuthorization';
 import { assetActionErrorFrom, type AssetActionError } from './assetActionErrors';
@@ -925,10 +925,20 @@ export const markAssetCheckoutAccepted = withAuth(async (
   const { knex } = await createTenantKnex();
 
   try {
-    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
       const id = await assertAcceptanceActionAllowed(trx, tenant, user as AssetAuthUser, checkoutId);
       return markCheckoutAccepted(trx, tenant, id, { actorUserId: user.user_id, note });
     });
+    // PRD D6: a receipt is stored on accept. Queued after commit through the server-registered enqueuer;
+    // a queueing failure never undoes the acceptance.
+    if (result.created && result.decision?.decision === 'accepted') {
+      try {
+        await getCheckoutAcceptanceReceiptEnqueuer()?.(tenant, result.decision.decision_id);
+      } catch (error) {
+        console.error('Failed to queue the acceptance receipt:', error instanceof Error ? error.message : 'unknown');
+      }
+    }
+    return result;
   } catch (error) {
     const expected = assetActionErrorFrom(error);
     if (expected) return expected;

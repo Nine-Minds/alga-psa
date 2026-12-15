@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { storeCheckoutAcceptanceReceipt } from '@alga-psa/billing/services';
+import { enqueueCheckoutAcceptanceReceipt } from '@/lib/jobs/handlers/storeCheckoutAcceptanceReceiptHandler';
 import { submitPublicAcceptanceDecision } from '@/lib/acceptance/publicAcceptance';
 import { clientIpFromHeaders } from '@/lib/quote/publicQuoteOutcome';
 
@@ -8,7 +8,7 @@ import { clientIpFromHeaders } from '@/lib/quote/publicQuoteOutcome';
  *
  * Unauthenticated accept/decline of a checkout by the holder of an emailed link (S33 / F034). All
  * authority lives in recordCheckoutAcceptanceDecision, which re-verifies the token inside the decision
- * transaction. An accepted decision queues the stamped receipt PDF after commit; a receipt failure never
+ * transaction. An accepted decision queues the durable receipt job after commit; a receipt failure never
  * changes the response. The token is never logged.
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       token,
       body ?? {},
       { ip: clientIpFromHeaders(request.headers), userAgent: request.headers.get('user-agent') },
-      { afterAccepted: (tenant, decisionId) => storeCheckoutAcceptanceReceipt(tenant, decisionId) },
+      { afterCommit: ({ tenant, decisionId }) => enqueueCheckoutAcceptanceReceipt(tenant, decisionId) },
     );
     switch (outcome.status) {
       case 'accepted':

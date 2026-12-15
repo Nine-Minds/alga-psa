@@ -2741,7 +2741,8 @@
       "requiresAcceptanceLabel": "Accettazione richiesta",
       "requiresAcceptanceHint": "Al detentore viene chiesto di accettare l'accordo di assegnazione.",
       "resend": "Reinvia",
-      "resendSuccess": "Nuovo link di accettazione emesso",
+      "resendEmailed": "Nuovo link di accettazione inviato via e-mail al titolare",
+      "resendIssuedOnly": "Nuovo link di accettazione emesso, ma non inviato via e-mail",
       "resendFailed": "Impossibile reinviare la richiesta di accettazione.",
       "markAccepted": "Segna come accettato",
       "markAcceptedTitle": "Segna l'assegnazione come accettata",
@@ -2967,6 +2968,58 @@
       "title": "Postazioni licenza",
       "checkedOut": "Assegnata il {{date}}",
       "expectedCheckin": "da riconsegnare il {{date}}"
+    }
+  },
+  "acceptance": {
+    "public": {
+      "title": "Accettazione dell'attrezzatura",
+      "intro": "Verifichi gli elementi qui sotto e l'accordo, quindi accetti o rifiuti.",
+      "heldBy": "Consegnato a",
+      "items": "Elementi",
+      "tag": "Etichetta",
+      "agreement": "Accordo",
+      "version": "Versione",
+      "signerName": "Digiti il suo nome completo per accettare",
+      "accept": "Accetta",
+      "decline": "Rifiuta",
+      "declineComment": "Motivo del rifiuto",
+      "confirmDecline": "Invia rifiuto",
+      "cancel": "Indietro",
+      "nameRequired": "Inserisca il suo nome per accettare.",
+      "commentRequired": "Inserisca un motivo per il rifiuto.",
+      "error": "Qualcosa è andato storto. Riprovi.",
+      "acceptedTitle": "Grazie, accettato",
+      "acceptedBody": "La sua accettazione è stata registrata. Può chiudere questa pagina.",
+      "declinedTitle": "La sua risposta è stata inviata",
+      "declinedBody": "Ha rifiutato. Il mittente è stato avvisato.",
+      "changed": "L'accordo è cambiato. Ricarichi questa pagina.",
+      "outcome": {
+        "invalid": {
+          "title": "Questo link non è disponibile",
+          "body": "Il link potrebbe essere stato digitato male o non essere più attivo."
+        },
+        "expired": {
+          "title": "Questo link è scaduto",
+          "body": "Per sicurezza, i link di accettazione smettono di funzionare dopo un po'. Chieda un nuovo link al mittente."
+        },
+        "revoked": {
+          "title": "Questo link è stato sostituito",
+          "body": "È stato inviato un link più recente. Usi il link nell'ultima e-mail."
+        },
+        "used": {
+          "title": "Questo link è già stato utilizzato",
+          "body": "Per questo link è già stata registrata una risposta."
+        },
+        "decided": {
+          "title": "Risposta già data",
+          "body": "Una risposta è già stata registrata e non può più essere modificata da questo link."
+        },
+        "rate_limited": {
+          "title": "Troppi tentativi",
+          "body": "Attenda qualche minuto e riprovi."
+        },
+        "help": "Serve aiuto? Risponda all'e-mail in cui ha ricevuto questo link."
+      }
     }
   }
 }

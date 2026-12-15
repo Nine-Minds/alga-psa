@@ -2749,7 +2749,8 @@
       "requiresAcceptanceLabel": "Wymagana akceptacja",
       "requiresAcceptanceHint": "Posiadacz zostanie poproszony o akceptację umowy wydania.",
       "resend": "Wyślij ponownie",
-      "resendSuccess": "Wystawiono nowy link akceptacji",
+      "resendEmailed": "Nowy link akceptacji wysłano e-mailem do posiadacza",
+      "resendIssuedOnly": "Wystawiono nowy link akceptacji, ale nie wysłano go e-mailem",
       "resendFailed": "Nie udało się ponownie wysłać prośby o akceptację.",
       "markAccepted": "Oznacz jako zaakceptowane",
       "markAcceptedTitle": "Oznacz wydanie jako zaakceptowane",
@@ -2975,6 +2976,58 @@
       "title": "Stanowiska licencji",
       "checkedOut": "Wydano {{date}}",
       "expectedCheckin": "termin zwrotu: {{date}}"
+    }
+  },
+  "acceptance": {
+    "public": {
+      "title": "Akceptacja sprzętu",
+      "intro": "Sprawdź poniższe pozycje i umowę, a następnie zaakceptuj lub odrzuć.",
+      "heldBy": "Wydano dla",
+      "items": "Pozycje",
+      "tag": "Tag",
+      "agreement": "Umowa",
+      "version": "Wersja",
+      "signerName": "Wpisz swoje pełne imię i nazwisko, aby zaakceptować",
+      "accept": "Zaakceptuj",
+      "decline": "Odrzuć",
+      "declineComment": "Powód odrzucenia",
+      "confirmDecline": "Wyślij odrzucenie",
+      "cancel": "Wstecz",
+      "nameRequired": "Wpisz swoje imię i nazwisko, aby zaakceptować.",
+      "commentRequired": "Wpisz powód odrzucenia.",
+      "error": "Coś poszło nie tak. Spróbuj ponownie.",
+      "acceptedTitle": "Dziękujemy, zaakceptowano",
+      "acceptedBody": "Twoja akceptacja została zapisana. Możesz zamknąć tę stronę.",
+      "declinedTitle": "Twoja odpowiedź została wysłana",
+      "declinedBody": "Odrzucono. Nadawca został powiadomiony.",
+      "changed": "Umowa uległa zmianie. Załaduj tę stronę ponownie.",
+      "outcome": {
+        "invalid": {
+          "title": "Ten link jest niedostępny",
+          "body": "Link mógł zostać źle wpisany lub nie jest już aktywny."
+        },
+        "expired": {
+          "title": "Ten link wygasł",
+          "body": "Ze względów bezpieczeństwa linki akceptacji przestają działać po pewnym czasie. Poproś nadawcę o nowy."
+        },
+        "revoked": {
+          "title": "Ten link został zastąpiony",
+          "body": "Wysłano nowszy link. Użyj linku z najnowszej wiadomości e-mail."
+        },
+        "used": {
+          "title": "Ten link został już użyty",
+          "body": "Dla tego linku zapisano już odpowiedź."
+        },
+        "decided": {
+          "title": "Już udzielono odpowiedzi",
+          "body": "Odpowiedź została już zapisana i nie można jej zmienić za pomocą tego linku."
+        },
+        "rate_limited": {
+          "title": "Zbyt wiele prób",
+          "body": "Poczekaj kilka minut i spróbuj ponownie."
+        },
+        "help": "Potrzebujesz pomocy? Odpowiedz na e-mail, w którym otrzymano ten link."
+      }
     }
   }
 }
