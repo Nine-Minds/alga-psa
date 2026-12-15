@@ -23,6 +23,7 @@ import { listPullers } from '@alga-psa/migration-sources';
 import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
 import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
+import { extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
@@ -301,6 +302,7 @@ export interface MigrationConfigurationOptions {
   packageAssetTypeNames: string[];
   packageAssetStatuses: Array<{ name: string; statusKind: string | null }>;
   packageAssetVendorNames: string[];
+  packageTechnicians: Array<{ key: string; name: string | null }>;
   packageCheckoutUsers: Array<{ key: string; email: string | null; name: string | null }>;
   packageAssetCustomFields: Array<{ assetTypeName: string; fieldName: string; sampleValue: string | null; recordCount: number }>;
   stagedEntityTypes: AmpEntityType[];
@@ -361,6 +363,7 @@ export async function loadMigrationConfigurationOptions(
     stagedAssetStatusRows,
     stagedAssetVendorRows,
     stagedCheckoutUserRows,
+    stagedTechnicians,
   ] = await Promise.all([
     distinctPayloadValues('tickets', 'status_name'),
     distinctPayloadValues('tickets', 'priority_name'),
@@ -386,6 +389,12 @@ export async function loadMigrationConfigurationOptions(
       .whereRaw(`payload ->> 'holder_kind' = 'user'`)
       .whereRaw(`planned_match_key IS DISTINCT FROM 'identity_mapping'`)
       .select('payload'),
+    db.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'time_entries' })
+      .whereRaw(`planned_match_key IS DISTINCT FROM 'identity_mapping'`)
+      .distinct(knex.raw(`payload ->> 'technician_email' AS technician_email`),
+        knex.raw(`payload ->> 'technician_external_identifier' AS technician_external_identifier`),
+        knex.raw(`payload ->> 'technician_name' AS technician_name`)),
   ]);
   const customFieldQuery = await knex.raw(`
     SELECT s.payload->>'asset_type_name' AS "assetTypeName", field.key AS "fieldName",
@@ -410,6 +419,12 @@ export async function loadMigrationConfigurationOptions(
   const packageAssetVendorNames = (stagedAssetVendorRows as Array<{ value: string }>)
     .map((row) => row.value)
     .filter(Boolean);
+
+  const technicians = new Map<string, { key: string; name: string | null }>();
+  for (const row of stagedTechnicians) {
+    const { key, name } = extractTechnicianIdentity(row);
+    if (key) technicians.set(key, { key, name });
+  }
 
   const checkoutUserMap = new Map<string, { key: string; email: string | null; name: string | null }>();
   for (const row of stagedCheckoutUserRows as Array<{ payload: unknown }>) {
@@ -457,6 +472,7 @@ export async function loadMigrationConfigurationOptions(
     packageAssetTypeNames,
     packageAssetStatuses,
     packageAssetVendorNames,
+    packageTechnicians: [...technicians.values()].sort((a, b) => a.key.localeCompare(b.key)),
     packageCheckoutUsers,
     packageAssetCustomFields: (customFieldQuery.rows ?? customFieldQuery).map((row: any) => ({
       assetTypeName: row.assetTypeName,

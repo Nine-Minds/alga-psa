@@ -1,3 +1,4 @@
+import { lookupMappedTechnicianUserId } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { predictHistoryIssues } from './historyPlanning';
@@ -90,6 +91,9 @@ export class MigrationPlanner {
     if ((stagedCounts.checkouts ?? 0) > 0) {
       issues.push(...(await this.checkCheckoutConfiguration(migrationJobId, configuration)));
     }
+    if (stagedCounts.time_entries) {
+      issues.push(...await this.checkTechnicians(migrationJobId, configuration));
+    }
     let serviceMatched = 0;
     if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
       const priceChecks = await this.checkCatalogPriceConfiguration(migrationJobId, configuration, stagedCounts);
@@ -159,6 +163,12 @@ export class MigrationPlanner {
         entry.toSkipIdentityMapped += matchedServices;
       }
       return entry;
+    });
+
+    const drafts = plan.find(entry => entry.entityType === 'contracts')?.toCreate;
+    if (drafts) issues.push({
+      severity: 'warning', code: 'CONTRACTS_IMPORTED_AS_DRAFTS', entityType: 'contracts', recordCount: drafts,
+      message: `${drafts} contract(s) will be imported as inactive drafts requiring manual activation.`,
     });
 
     const blocking = issues.filter((issue) => issue.severity === 'blocking');
@@ -906,6 +916,33 @@ export class MigrationPlanner {
       }
     }
     return { issues, skuMatchedCount };
+  }
+
+  private async checkTechnicians(jobId: string, configuration: MigrationJobConfiguration): Promise<PreflightIssue[]> {
+    const db = tenantDb(this.knex, this.tenant);
+    const active = new Set(await db.table('users').where({ user_type: 'internal', is_inactive: false }).pluck('user_id'));
+    const scope = { migration_job_id: jobId, entity_type: 'time_entries' };
+    const query = db.table('migration_staged_records').where(scope).where({ planned_outcome: 'new' })
+      .select('package_record_id', 'payload');
+    let count = 0;
+    const sample: string[] = [];
+    for await (const rows of stagedRecordBatches(query)) {
+      const skipped = rows.filter(row => {
+        const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+        const id = lookupMappedTechnicianUserId(configuration.technicians?.userMapping, payload);
+        return !id || !active.has(id);
+      }).map(row => row.package_record_id);
+      if (!skipped.length) continue;
+      await db.table('migration_staged_records').where(scope).whereIn('package_record_id', skipped)
+        .update({ planned_outcome: 'skipped' });
+      count += skipped.length;
+      sample.push(...skipped.slice(0, SAMPLE_LIMIT - sample.length));
+    }
+    return count ? [{
+      severity: 'warning', code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', entityType: 'time_entries',
+      recordCount: count, sampleRecordIds: sample,
+      message: `${count} time entries will be skipped. Map their technicians to active MSP users in Configure.`,
+    }] : [];
   }
 
   private async checkCheckoutConfiguration(

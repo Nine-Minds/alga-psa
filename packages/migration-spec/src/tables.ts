@@ -14,6 +14,8 @@ export const AMP_ENTITY_TABLES = [
   'tickets',
   'ticket_comments',
   'assets',
+  'contracts',
+  'time_entries',
   'products',
   'catalog_prices',
   'vendor_products',
@@ -155,6 +157,16 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     // instead of allocating a fresh sequence tag. Legacy `tag` remains accepted
     // and resolves as `asset_tag ?? tag`.
     'asset_tag',
+  ],
+  contracts: [
+    ...AMP_ENTITY_IDENTITY_COLUMNS,
+    'organization_package_record_id', 'name', 'description', 'status',
+    'starts_on', 'ends_on', 'billing_frequency', 'currency',
+  ],
+  time_entries: [
+    ...AMP_ENTITY_IDENTITY_COLUMNS,
+    'ticket_package_record_id', 'technician_email', 'technician_external_identifier',
+    'technician_name', 'starts_at', 'ends_at', 'duration_minutes', 'notes', 'billable',
   ],
   products: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
@@ -316,6 +328,12 @@ export const AMP_ENTITY_REFERENCES: Record<
     { column: 'notes_document_package_record_id', targetTable: 'documents', required: false },
     { column: 'organization_package_record_id', targetTable: 'organizations', required: false },
     { column: 'location_package_record_id', targetTable: 'locations', required: false },
+  ],
+  contracts: [
+    { column: 'organization_package_record_id', targetTable: 'organizations', required: true },
+  ],
+  time_entries: [
+    { column: 'ticket_package_record_id', targetTable: 'tickets', required: true },
   ],
   products: [],
   catalog_prices: [

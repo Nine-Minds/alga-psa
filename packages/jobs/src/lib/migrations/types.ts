@@ -349,6 +349,7 @@ export interface MigrationJobConfiguration {
   tickets?: TicketMigrationConfiguration;
   assets?: AssetMigrationConfiguration;
   checkouts?: CheckoutMigrationConfiguration;
+  technicians?: { userMapping?: Record<string, string> };
   products?: ProductMigrationConfiguration;
   services?: ServiceMigrationConfiguration;
   priceBook?: PriceBookMigrationConfiguration;

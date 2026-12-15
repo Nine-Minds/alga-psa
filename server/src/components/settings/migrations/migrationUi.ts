@@ -180,6 +180,8 @@ export const MIGRATION_ENTITY_LABELS = {
   tickets: 'Tickets',
   ticket_comments: 'Ticket comments',
   assets: 'Assets',
+  contracts: 'Contracts',
+  time_entries: 'Time entries',
   products: 'Products',
   catalog_prices: 'Catalog prices',
   vendor_products: 'Vendor price list',
@@ -981,6 +983,8 @@ export function migrationConnectionSummary(
 
 /** Native target names differ from AMP entity names. Only translate display labels. */
 export const MIGRATION_TARGET_ENTITIES = {
+  contract: 'contracts',
+  time_entry: 'time_entries',
   users: 'people',
   boards: 'work_boards',
   statuses: 'work_statuses',
@@ -1137,6 +1141,8 @@ export function migrationFieldKindLabel(kind: AssetTypeFieldKind, translate: Mig
 }
 
 const MIGRATION_DIAGNOSTIC_COPY = {
+  TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
+  CONTRACTS_IMPORTED_AS_DRAFTS: 'Contracts arrive as inactive drafts and require manual activation.',
   CONFIG_TICKETS_MISSING: 'Tickets are staged but no ticket configuration (board, status and priority mappings, default requester client) has been provided.',
   CONFIG_BOARD_NOT_FOUND: 'The configured target board does not exist in this tenant.',
   CONFIG_DEFAULT_REQUESTER_NOT_FOUND: 'The configured default requester client does not exist in this tenant.',

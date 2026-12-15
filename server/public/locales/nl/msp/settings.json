@@ -3010,6 +3010,11 @@
           "description": "Koppel bronleveranciers optioneel aan bestaande leveranciers. Laat leeg om automatisch te koppelen of aan te maken op naam.",
           "empty": "Geen bronleveranciers gevonden."
         },
+        "technicians": {
+          "title": "Technici voor tijdsvermeldingen",
+          "description": "Koppel elke technicus aan een actieve MSP-gebruiker. Ongekoppelde vermeldingen worden overgeslagen. Geïmporteerde tijd is nooit factureerbaar.",
+          "empty": "Geen technici om te koppelen."
+        },
         "checkouts": {
           "title": "Uitgiftes (MSP-medewerkers)",
           "userMappingTitle": "MSP-gebruikerskoppeling",
@@ -3159,6 +3164,8 @@
         "work_reactions": "Taakreacties",
         "time_periods": "Tijdperioden",
         "time_sheets": "Urenstaten",
+        "contracts": "Contracten",
+        "time_entries": "Tijdsvermeldingen",
         "time_records": "Tijdsvermeldingen",
         "time_comments": "Opmerkingen bij urenstaten",
         "calendar_entries": "Agenda-items",
@@ -3310,6 +3317,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Records zonder organisatie ({{entity}}): {{count}}. Stel hiervoor een standaardklant in.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locaties overgeslagen omdat adresregel, plaats of tweeletterige landcode ontbreekt: {{count}}. De bijbehorende klanten, contactpersonen, tickets en assets worden wel geïmporteerd.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Tijdsvermeldingen zonder gekoppelde actieve MSP-gebruiker worden overgeslagen.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Contracten worden als inactieve concepten geïmporteerd en moeten handmatig worden geactiveerd.",
         "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
         "ASSET_TAG_CONFLICT": "Records met conflicterende asset-tags ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast."

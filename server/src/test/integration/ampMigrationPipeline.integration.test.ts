@@ -165,6 +165,7 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'collaboration_actor_references').del();
   await tenantTable(tenantId, 'external_entity_links').del();
   await tenantTable(tenantId, 'ticket_audit_logs').del();
+  await tenantTable(tenantId, 'time_entries').del();
   await tenantTable(tenantId, 'tickets').del();
   await tenantTable(tenantId, 'next_number').del();
   await tenantTable(tenantId, 'contact_phone_numbers').del();
@@ -678,6 +679,40 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 900_000);
 
+  it('stages draft agreements and operational work on an existing tenant and skips unmapped technicians', async () => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const rows = legacySampleRows();
+    const identity = { external_identifier_namespace: 'support' };
+    rows.contracts = [{ ...identity, package_record_id: 'agreement', source_record_id: 'a1',
+      organization_package_record_id: 'org-acme', name: 'Support', status: 'active', currency: 'EUR' }];
+    rows.time_entries = ['tech', 'unmapped'].map(key => ({
+      ...identity, package_record_id: key, source_record_id: key, technician_external_identifier: key,
+      ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30, billable: 1,
+    }));
+    const job = await stageAndConfigure(fixture, buildPackage('external-support', rows));
+    const planner = new MigrationPlanner(db, tenantId);
+    const first = await planner.preflight(job);
+    expect(first.issues).toContainEqual(expect.objectContaining({ code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', recordCount: 2 }));
+    await configureJob(fixture, job, { ...fullConfiguration(fixture), technicians: { userMapping: { tech: ownerUserId } } });
+    const plan = await planner.preflight(job);
+    expect(plan.state).toBe('ready');
+    expect(plan.plan).toContainEqual(expect.objectContaining({ entityType: 'time_entries', toCreate: 1, toSkipIdentityMapped: 1 }));
+    expect(plan.issues).toContainEqual(expect.objectContaining({ code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', sampleRecordIds: ['unmapped'] }));
+    const applier = new MigrationDomainApplier(db, tenantId);
+    expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 8, skipped: 1 });
+    expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 0, skipped: 9 });
+    expect(await tenantTable(tenantId, 'contracts')).toMatchObject([{
+      owner_client_id: await migratedClientId(tenantId), status: 'draft', is_active: false, currency_code: 'EUR',
+    }]);
+    expect(await tenantTable(tenantId, 'client_contracts')).toHaveLength(0);
+    const ticket = await tenantTable(tenantId, 'tickets').first();
+    const work = await tenantTable(tenantId, 'time_entries');
+    expect(work).toMatchObject([{ user_id: ownerUserId, work_item_id: ticket.ticket_id, work_item_type: 'ticket',
+      billing_mode: 'operational', billable_duration: 0, service_id: null }]);
+    expect(new Date(work[0].end_time).toISOString()).toBe('2026-02-11T10:30:00.000Z');
+  });
+
   it('stages, preflights ready, and applies every entity once', async () => {
     const fixture = await createFixture();
     const packagePath = buildPackage('happy-path');
@@ -700,6 +735,8 @@ describe('AMP migration pipeline integration', () => {
       licenses: 0,
       stock_locations: 0,
       product_stock: 0,
+      contracts: 0,
+      time_entries: 0,
     });
     expect(await stagedCountsByEntity(fixture.tenantId, migrationJobId)).toEqual({
       organizations: 1,

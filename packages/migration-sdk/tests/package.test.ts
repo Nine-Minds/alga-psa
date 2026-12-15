@@ -44,6 +44,26 @@ describe('AMP package round trip', () => {
     }
   });
 
+  it('round trips core contracts and technician time and enforces their references', () => {
+    const rows = sampleEntityRows();
+    const identity = { source_record_id: '12', external_identifier_namespace: 'fixture' };
+    rows.contracts = [{ ...identity, package_record_id: 'agreement', organization_package_record_id: 'org-acme',
+      name: 'Support', starts_on: '2026-01-01', extension_json: '{"rate_minor":1000}' }];
+    rows.time_entries = [{ ...identity, package_record_id: 'work', ticket_package_record_id: 'ticket-1001',
+      technician_email: 'staff@example.org', starts_at: '2026-01-01T10:00:00Z', duration_minutes: 15, billable: 1 }];
+    const path = nextPath();
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    expect(validateAmpPackage(path).diagnostics).toEqual([]);
+    const reader = new AmpSqliteReader(path);
+    try {
+      expect(reader.allRows('contracts')[0]).toMatchObject(rows.contracts[0]);
+      expect(reader.allRows('time_entries')[0]).toMatchObject(rows.time_entries[0]);
+    } finally { reader.close(); }
+    const invalid = nextPath();
+    new AmpPackageBuilder(invalid).write(sampleManifest(), { contracts: rows.contracts, time_entries: rows.time_entries });
+    expect(validateAmpPackage(invalid).diagnostics.map(d => d.table)).toEqual(expect.arrayContaining(['contracts', 'time_entries']));
+  });
+
   it('reads rows back through the reader seam in deterministic batches', () => {
     const path = nextPath();
     buildSamplePackage(path);

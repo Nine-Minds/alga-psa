@@ -60,6 +60,8 @@ export type {
   AmpTicketRecord,
   AmpTicketCommentRecord,
   AmpAssetRecord,
+  AmpContractRecord,
+  AmpTimeEntryRecord,
   AmpProductRecord,
   AmpServiceRecord,
   AmpCatalogPriceRecord,

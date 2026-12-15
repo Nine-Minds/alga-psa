@@ -117,6 +117,31 @@ export interface AmpAssetRecord extends AmpEntityRecordBase {
   purchase_date?: string | null;
 }
 
+/** Source rates and limits travel in extension_json. Contracts always import as drafts. */
+export interface AmpContractRecord extends AmpEntityRecordBase {
+  organization_package_record_id: string;
+  name: string;
+  description?: string | null;
+  status?: string | null;
+  starts_on?: string | null;
+  ends_on?: string | null;
+  billing_frequency?: string | null;
+  currency?: string | null;
+}
+
+export interface AmpTimeEntryRecord extends AmpEntityRecordBase {
+  ticket_package_record_id: string;
+  technician_email?: string | null;
+  technician_external_identifier?: string | null;
+  technician_name?: string | null;
+  starts_at: string;
+  ends_at?: string | null;
+  duration_minutes?: number | null;
+  notes?: string | null;
+  /** Historical source data only. Imported work is always operational. */
+  billable?: number | null;
+}
+
 /** Money is integer minor units + ISO 4217 code; a null currency means "tenant currency at apply time". */
 export interface AmpProductRecord extends AmpEntityRecordBase {
   name: string;
@@ -296,6 +321,8 @@ export type AmpEntityRecordMap = Record<AmpWorkspaceEntity, AmpEntityRecordBase 
   tickets: AmpTicketRecord;
   ticket_comments: AmpTicketCommentRecord;
   assets: AmpAssetRecord;
+  contracts: AmpContractRecord;
+  time_entries: AmpTimeEntryRecord;
   products: AmpProductRecord;
   services: AmpServiceRecord;
   catalog_prices: AmpCatalogPriceRecord;

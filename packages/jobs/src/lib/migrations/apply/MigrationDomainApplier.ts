@@ -1,3 +1,4 @@
+import { TECHNICIAN_WARNING, UnmappedTechnicianError } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { orderedStagedBatches } from './orderedStagedBatches';
 import { assertMigrationActivityActive, isMigrationConnectionInterruption, MigrationApplyInterruptedError } from './interruption';
@@ -551,6 +552,7 @@ export class MigrationDomainApplier {
               migrationStagedRecordId: staged.migration_staged_record_id,
               attempt: context.attempt,
               action: 'skipped',
+              ...(entityType === 'time_entries' && !staged.planned_match_key ? { warnings: [TECHNICIAN_WARNING] } : {}),
               targetEntityType: (staged.planned_target_entity_type as string | null | undefined) ?? null,
               targetEntityId: (staged.planned_target_entity_id as string | null | undefined) ?? null,
             });
@@ -593,6 +595,14 @@ export class MigrationDomainApplier {
             if (applied.matchedExisting) counters.skipped += 1;
             else counters.created += 1;
           } catch (error) {
+            if (error instanceof UnmappedTechnicianError) {
+              await context.ledger.recordOutcome(trx, {
+                migrationJobId, migrationStagedRecordId: staged.migration_staged_record_id,
+                attempt: context.attempt, action: 'skipped', warnings: [error.message],
+              });
+              counters.skipped += 1;
+              return;
+            }
             if (this.signal && (this.signal.aborted || isMigrationConnectionInterruption(error))) throw new MigrationApplyInterruptedError(undefined, { cause: error });
             await context.ledger.recordOutcome(trx, {
               migrationJobId,

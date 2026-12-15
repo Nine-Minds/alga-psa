@@ -3010,6 +3010,11 @@
           "description": "Mappa valfritt källans leverantörer till befintliga leverantörer. Lämna tomt för att automatiskt matcha eller skapa efter namn.",
           "empty": "Inga leverantörer från källan hittades."
         },
+        "technicians": {
+          "title": "Tekniker för tidposter",
+          "description": "Koppla varje tekniker till en aktiv MSP-användare. Poster utan koppling hoppas över. Importerad tid är aldrig fakturerbar.",
+          "empty": "Inga tekniker att koppla."
+        },
         "checkouts": {
           "title": "Utlämningar (MSP-personal)",
           "userMappingTitle": "Mappning av MSP-användare",
@@ -3159,6 +3164,8 @@
         "work_reactions": "Uppgiftsreaktioner",
         "time_periods": "Tidsperioder",
         "time_sheets": "Tidrapporter",
+        "contracts": "Avtal",
+        "time_entries": "Tidposter",
         "time_records": "Tidposter",
         "time_comments": "Tidrapportskommentarer",
         "calendar_entries": "Kalenderposter",
@@ -3310,6 +3317,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Poster utan organisation ({{entity}}): {{count}}. Konfigurera en förvald kund för dem.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Platser som utelämnats eftersom adressrad, ort eller tvåbokstavig landskod saknas: {{count}}. Deras kunder, kontakter, ärenden och tillgångar importeras ändå.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Tillgångsposter som saknar obligatoriska anpassade fält: {{count}}. Fyll i fälten när tillgångarna redigeras.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Tidposter utan koppling till en aktiv MSP-användare hoppas över.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Avtal importeras som inaktiva utkast och måste aktiveras manuellt.",
         "AMP_UNKNOWN_TABLE": "Tabellen ”{{table}}” ingår inte i AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Poster med avstämningskonflikter ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
         "ASSET_TAG_CONFLICT": "Poster med motstridiga tillgångstaggar ({{entity}}): {{count}}. Lös dem nedan innan tillämpning."

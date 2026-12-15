@@ -3010,6 +3010,11 @@
           "description": "Mappa facoltativamente i fornitori sorgente a fornitori esistenti. Lascia vuoto per abbinare o creare automaticamente per nome.",
           "empty": "Nessun fornitore sorgente trovato."
         },
+        "technicians": {
+          "title": "Tecnici per gli inserimenti ore",
+          "description": "Associa ogni tecnico a un utente MSP attivo. Le voci senza associazione vengono ignorate. Il tempo importato non è mai fatturabile.",
+          "empty": "Nessun tecnico da associare."
+        },
         "checkouts": {
           "title": "Assegnazioni (staff MSP)",
           "userMappingTitle": "Mappatura utenti MSP",
@@ -3159,6 +3164,8 @@
         "work_reactions": "Reazioni alle attività",
         "time_periods": "Periodi di tempo",
         "time_sheets": "Fogli ore",
+        "contracts": "Contratti",
+        "time_entries": "Inserimenti ore",
         "time_records": "Inserimenti ore",
         "time_comments": "Commenti dei fogli ore",
         "calendar_entries": "Voci del calendario",
@@ -3310,6 +3317,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Record senza organizzazione ({{entity}}): {{count}}. Configura un cliente predefinito per questi record.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Sedi escluse perché prive di riga dell’indirizzo, città o codice paese di due lettere: {{count}}. I relativi clienti, contatti, ticket e asset vengono comunque importati.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Record degli asset privi dei campi personalizzati obbligatori: {{count}}. Completa questi campi durante la modifica degli asset.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Gli inserimenti ore senza un utente MSP attivo associato verranno ignorati.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "I contratti vengono importati come bozze inattive e richiedono l’attivazione manuale.",
         "AMP_UNKNOWN_TABLE": "La tabella «{{table}}» non fa parte di AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Record con conflitti di riconciliazione ({{entity}}): {{count}}. Risolvili qui sotto prima di applicare.",
         "ASSET_TAG_CONFLICT": "Record con tag asset in conflitto ({{entity}}): {{count}}. Risolvili qui sotto prima di applicare."

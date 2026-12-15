@@ -3010,6 +3010,11 @@
           "description": "Ordnen Sie Quell-Lieferanten optional bestehenden Lieferanten zu. Leer lassen für automatische Zuordnung oder Anlage nach Namen.",
           "empty": "Keine Quell-Lieferanten gefunden."
         },
+        "technicians": {
+          "title": "Techniker für Zeiteinträge",
+          "description": "Ordnen Sie jedem Techniker einen aktiven MSP-Benutzer zu. Einträge ohne Zuordnung werden übersprungen. Importierte Zeit ist nie abrechenbar.",
+          "empty": "Keine Techniker zuzuordnen."
+        },
         "checkouts": {
           "title": "Ausgaben (MSP-Mitarbeiter)",
           "userMappingTitle": "MSP-Benutzerzuordnung",
@@ -3159,6 +3164,8 @@
         "work_reactions": "Aufgabenreaktionen",
         "time_periods": "Zeiträume",
         "time_sheets": "Stundenzettel",
+        "contracts": "Verträge",
+        "time_entries": "Zeiteinträge",
         "time_records": "Zeiteinträge",
         "time_comments": "Stundenzettelkommentare",
         "calendar_entries": "Kalendereinträge",
@@ -3310,6 +3317,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Datensätze ohne Organisation ({{entity}}): {{count}}. Konfigurieren Sie einen Standardkunden dafür.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Ohne Adresszeile, Ort oder zweistelligen Ländercode ausgelassene Standorte: {{count}}. Die zugehörigen Kunden, Kontakte, Tickets und Assets werden trotzdem importiert.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset-Datensätze mit fehlenden benutzerdefinierten Pflichtfeldern: {{count}}. Ergänzen Sie diese Felder beim Bearbeiten der Assets.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Zeiteinträge ohne zugeordneten aktiven MSP-Benutzer werden übersprungen.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Verträge werden als inaktive Entwürfe importiert und müssen manuell aktiviert werden.",
         "AMP_UNKNOWN_TABLE": "Die Tabelle „{{table}}“ ist nicht Teil von AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Datensätze mit Abgleichkonflikten ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",
         "ASSET_TAG_CONFLICT": "Datensätze mit widersprüchlichen Asset-Tags ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung."

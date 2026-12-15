@@ -3026,6 +3026,11 @@
           "description": "Opcjonalnie zmapuj dostawców źródłowych na istniejących dostawców. Pozostaw puste, aby automatycznie dopasować lub utworzyć według nazwy.",
           "empty": "Nie znaleziono dostawców źródłowych."
         },
+        "technicians": {
+          "title": "Technicy we wpisach czasu",
+          "description": "Przypisz każdego technika do aktywnego użytkownika MSP. Nieprzypisane wpisy zostaną pominięte. Importowany czas nigdy nie podlega rozliczeniu.",
+          "empty": "Brak techników do przypisania."
+        },
         "checkouts": {
           "title": "Wydania (personel MSP)",
           "userMappingTitle": "Mapowanie użytkowników MSP",
@@ -3175,6 +3180,8 @@
         "work_reactions": "Reakcje na zadania",
         "time_periods": "Okresy",
         "time_sheets": "Arkusze czasu pracy",
+        "contracts": "Umowy",
+        "time_entries": "Wpisy czasu",
         "time_records": "Wpisy czasu",
         "time_comments": "Komentarze do arkuszy czasu pracy",
         "calendar_entries": "Wpisy kalendarza",
@@ -3326,6 +3333,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekordy bez organizacji ({{entity}}): {{count}}. Skonfiguruj dla nich domyślnego klienta.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Lokalizacje pominięte z powodu braku wiersza adresu, miasta lub dwuliterowego kodu kraju: {{count}}. Ich klienci, kontakty, zgłoszenia i zasoby zostaną mimo to zaimportowane.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Rekordy zasobów bez wymaganych pól niestandardowych: {{count}}. Uzupełnij te pola podczas edycji zasobów.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Wpisy czasu bez przypisanego aktywnego użytkownika MSP zostaną pominięte.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Umowy są importowane jako nieaktywne wersje robocze i wymagają ręcznej aktywacji.",
         "AMP_UNKNOWN_TABLE": "Tabela „{{table}}” nie jest częścią AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
         "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem."

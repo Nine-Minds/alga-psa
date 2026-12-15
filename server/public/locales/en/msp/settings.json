@@ -3010,6 +3010,11 @@
           "description": "Optionally map source suppliers to existing vendors. Leave blank to auto-match or create by supplier name.",
           "empty": "No source suppliers found."
         },
+        "technicians": {
+          "title": "Time entry technicians",
+          "description": "Map each technician to an active MSP user. Unmapped entries are skipped. Imported time is never billable.",
+          "empty": "No technicians to map."
+        },
         "checkouts": {
           "title": "Checkouts (MSP staff holders)",
           "userMappingTitle": "MSP staff user mapping",
@@ -3159,6 +3164,8 @@
         "work_reactions": "Task reactions",
         "time_periods": "Time periods",
         "time_sheets": "Timesheets",
+        "contracts": "Contracts",
+        "time_entries": "Time entries",
         "time_records": "Time entries",
         "time_comments": "Timesheet comments",
         "calendar_entries": "Calendar entries",
@@ -3310,6 +3317,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Records without an organization ({{entity}}): {{count}}. Configure a default client for them.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locations left out because they have no address line, city or two-letter country: {{count}}. Their clients, contacts, tickets and assets are still imported.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Time entries without a mapped active MSP user will be skipped.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Contracts arrive as inactive drafts and require manual activation.",
         "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not part of AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.",
         "ASSET_TAG_CONFLICT": "Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying."

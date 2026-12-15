@@ -10,6 +10,8 @@ import {
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   type AmpAssetRecord,
   type AmpCheckoutRecord,
+  type AmpContractRecord,
+  type AmpTimeEntryRecord,
   type AmpContactRecord,
   type AmpLicenseRecord,
   type AmpProductStockRecord,
@@ -84,6 +86,7 @@ import {
   extractCheckoutUserHolderIdentity,
   lookupMappedCheckoutUserId,
 } from '../checkoutUserMapping';
+import { lookupMappedTechnicianUserId, UnmappedTechnicianError } from '../technicianUserMapping';
 import type { ApplierContext } from './context';
 import {
   asNonEmptyString,
@@ -2759,6 +2762,52 @@ export class ProductStockMigrationApplier implements EntityApplier {
   }
 }
 
+export class ContractMigrationApplier implements EntityApplier {
+  readonly entityType = 'contracts';
+  readonly targetEntityType = 'contract';
+
+  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    const record = payload as unknown as AmpContractRecord;
+    const client = await context.resolveReference(trx, 'organizations', record.organization_package_record_id);
+    if (!client) throw new Error('Contract owner has not been applied.');
+    const id = randomUUID();
+    const currency = record.currency ?? await resolveConfiguredTenantCurrency(trx, context.tenant);
+    // Source activation dates and limits stay in staging. Never create a billing assignment.
+    await tenantDb(trx, context.tenant).table('contracts').insert({
+      tenant: context.tenant, contract_id: id, owner_client_id: client,
+      contract_name: record.name, contract_description: record.description ?? null,
+      billing_frequency: record.billing_frequency || 'monthly',
+      ...(currency ? { currency_code: currency } : {}),
+      is_template: false, status: 'draft', is_active: false,
+    });
+    return { targetEntityType: this.targetEntityType, targetEntityId: id };
+  }
+}
+
+export class TimeEntryMigrationApplier implements EntityApplier {
+  readonly entityType = 'time_entries';
+  readonly targetEntityType = 'time_entry';
+
+  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    const record = payload as unknown as AmpTimeEntryRecord;
+    const db = tenantDb(trx, context.tenant);
+    const userId = lookupMappedTechnicianUserId(context.configuration.technicians?.userMapping, payload);
+    if (!userId || !await db.table('users').where({ user_id: userId, user_type: 'internal', is_inactive: false }).first('user_id')) {
+      throw new UnmappedTechnicianError();
+    }
+    const ticket = await context.resolveReference(trx, 'tickets', record.ticket_package_record_id);
+    if (!ticket) throw new Error('Time entry ticket has not been applied.');
+    const id = randomUUID();
+    const end = record.ends_at ?? new Date(Date.parse(record.starts_at) + (record.duration_minutes ?? 0) * 60000).toISOString();
+    await db.table('time_entries').insert({
+      tenant: context.tenant, entry_id: id, user_id: userId, work_item_type: 'ticket', work_item_id: ticket,
+      start_time: record.starts_at, end_time: end, work_date: record.starts_at.slice(0, 10), work_timezone: 'UTC',
+      notes: record.notes ?? null, billing_mode: 'operational', billable_duration: 0, service_id: null,
+    });
+    return { targetEntityType: this.targetEntityType, targetEntityId: id };
+  }
+}
+
 export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
   ...WORKSPACE_APPLIERS,
   organizations: new OrganizationMigrationApplier(),
@@ -2767,6 +2816,8 @@ export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
   tickets: new TicketMigrationApplier(),
   ticket_comments: new TicketCommentMigrationApplier(),
   assets: new AssetMigrationApplier(),
+  contracts: new ContractMigrationApplier(),
+  time_entries: new TimeEntryMigrationApplier(),
   products: new ProductMigrationApplier(),
   services: new ServiceMigrationApplier(),
   catalog_prices: new CatalogPriceMigrationApplier(),

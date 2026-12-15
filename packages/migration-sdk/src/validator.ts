@@ -56,11 +56,13 @@ const ENTITY_TIMESTAMP_COLUMNS = [
   'closed_at',
   'scheduled_at',
   'published_at',
+  'starts_at',
+  'ends_at',
   'checked_out_at',
   'expected_checkin_at',
   'checked_in_at',
 ];
-const ENTITY_DATE_COLUMNS = ['purchase_date', 'warranty_ends_on', 'expiration_date', 'termination_date'];
+const ENTITY_DATE_COLUMNS = ['starts_on', 'ends_on', 'purchase_date', 'warranty_ends_on', 'expiration_date', 'termination_date'];
 const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
   organizations: ['name'],
@@ -69,6 +71,8 @@ const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   tickets: ['title'],
   ticket_comments: ['ticket_package_record_id', 'body'],
   assets: ['name'],
+  contracts: ['organization_package_record_id', 'name'],
+  time_entries: ['ticket_package_record_id', 'starts_at'],
   products: ['name'],
   services: ['name'],
   catalog_prices: [],
@@ -81,6 +85,7 @@ const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
 
 /** Integer columns: value must be a safe integer within [min, max] (or null). */
 const ENTITY_INTEGER_COLUMNS: Record<string, { min: number; max: number }> = {
+  billable: { min: 0, max: 1 },
   price_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
   unit_cost_minor: { min: 0, max: Number.MAX_SAFE_INTEGER },
@@ -569,6 +574,18 @@ function validateEntityRow(
         recordId,
         field,
       });
+    }
+  }
+
+  if (table === 'time_entries') {
+    const minutes = row.duration_minutes;
+    if (minutes != null && (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes > 2147483647)) {
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'Invalid time entry duration.', table, recordId, field: 'duration_minutes' });
+    }
+    const start = Date.parse(String(row.starts_at));
+    const end = row.ends_at == null ? start : Date.parse(String(row.ends_at));
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'Invalid time entry interval.', table, recordId, field: 'ends_at' });
     }
   }
 

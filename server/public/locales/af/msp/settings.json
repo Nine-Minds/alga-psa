@@ -3010,6 +3010,11 @@
           "description": "U kan verskaffers uit die bron na bestaande verskaffers karteer. Laat die veld leeg om verskaffers outomaties volgens naam te pas of te skep.",
           "empty": "Geen verskaffers in die bron gevind nie."
         },
+        "technicians": {
+          "title": "Tegnici vir tydinskrywings",
+          "description": "Koppel elke tegnikus aan ’n aktiewe MSP-gebruiker. Ongekoppelde inskrywings word oorgeslaan. Ingevoerde tyd is nooit faktureerbaar nie.",
+          "empty": "Geen tegnici om te koppel nie."
+        },
         "checkouts": {
           "title": "Uitreikings aan MSP-personeel",
           "userMappingTitle": "Gebruikerskartering vir MSP-personeel",
@@ -3159,6 +3164,8 @@
         "work_reactions": "Reaksies op take",
         "time_periods": "Tydperke",
         "time_sheets": "Tydstate",
+        "contracts": "Kontrakte",
+        "time_entries": "Tydinskrywings",
         "time_records": "Tydinskrywings",
         "time_comments": "Opmerkings op tydstate",
         "calendar_entries": "Kalenderinskrywings",
@@ -3310,6 +3317,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Rekords sonder ’n organisasie ({{entity}}): {{count}}. Stel ’n verstekkliënt daarvoor op.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Liggings wat weggelaat is omdat ’n adresreël, stad of tweeletterlandkode ontbreek: {{count}}. Hul kliënte, kontakpersone, ondersteuningskaartjies en bates word steeds ingevoer.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Baterekords sonder verpligte pasgemaakte velde: {{count}}. Vul hierdie velde in wanneer u die bates wysig.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Tydinskrywings sonder ’n gekoppelde aktiewe MSP-gebruiker word oorgeslaan.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Kontrakte word as onaktiewe konsepte ingevoer en moet handmatig geaktiveer word.",
         "AMP_UNKNOWN_TABLE": "Tabel “{{table}}” is nie deel van AMP 2.0 nie.",
         "RECONCILIATION_CONFLICT": "Rekords met rekonsiliasiekonflikte ({{entity}}): {{count}}. Los dit hier onder op voordat u die migrasie toepas.",
         "ASSET_TAG_CONFLICT": "Rekords met botsende bate-etikette ({{entity}}): {{count}}. Los dit hier onder op voordat u die migrasie toepas."

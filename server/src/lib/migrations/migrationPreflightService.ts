@@ -169,6 +169,17 @@ function buildStagedRecordSummary(
         subtitle: asNonEmptyString(payload.vendor_sku),
       };
     }
+    case 'contracts':
+      return {
+        label: safeNonUuidLabel(asNonEmptyString(payload.name), fallback),
+        subtitle: joinParts([asNonEmptyString(payload.starts_on), asNonEmptyString(payload.ends_on)]),
+      };
+    case 'time_entries':
+      return {
+        label: safeNonUuidLabel(asNonEmptyString(payload.technician_name) ?? asNonEmptyString(payload.technician_email),
+          asNonEmptyString(payload.starts_at) ?? fallback),
+        subtitle: joinParts([asNonEmptyString(payload.starts_at), asNonEmptyString(payload.notes)]),
+      };
     case 'checkouts': {
       const holderName =
         asNonEmptyString(payload.holder_name) ??
@@ -260,6 +271,10 @@ function normalizeLookupEntityType(entityType: string | null | undefined): strin
     case 'ticket':
     case 'tickets':
       return 'ticket';
+    case 'contracts':
+      return 'contract';
+    case 'time_entries':
+      return 'time_entry';
     case 'checkout':
     case 'checkouts':
       return 'checkout';
@@ -434,6 +449,22 @@ async function hydrateReferences(
         }
       })()
     );
+  }
+
+  if (idsFor('contract').length) {
+    const rows = await db.table('contracts').whereIn('contract_id', idsFor('contract'))
+      .select('contract_id', 'contract_name', 'contract_description');
+    for (const row of rows) byEntityKey.set(`contract:${row.contract_id}`, {
+      displayName: row.contract_name, subtitle: row.contract_description,
+    });
+  }
+
+  if (idsFor('time_entry').length) {
+    const rows = await db.table('time_entries').whereIn('entry_id', idsFor('time_entry'))
+      .select('entry_id', 'start_time', 'notes');
+    for (const row of rows) byEntityKey.set(`time_entry:${row.entry_id}`, {
+      displayName: new Date(row.start_time).toISOString(), subtitle: row.notes,
+    });
   }
 
   if (licenseIds.length > 0) {

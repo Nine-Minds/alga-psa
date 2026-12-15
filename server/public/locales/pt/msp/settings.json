@@ -3010,6 +3010,11 @@
           "description": "Opcionalmente mapeie fornecedores de origem para fornecedores existentes. Deixe em branco para associar ou criar automaticamente pelo nome.",
           "empty": "Nenhum fornecedor de origem encontrado."
         },
+        "technicians": {
+          "title": "Técnicos dos lançamentos de horas",
+          "description": "Associe cada técnico a um usuário ativo do MSP. Lançamentos sem associação serão ignorados. O tempo importado nunca será faturado.",
+          "empty": "Nenhum técnico para associar."
+        },
         "checkouts": {
           "title": "Empréstimos (equipe MSP)",
           "userMappingTitle": "Mapeamento de usuários MSP",
@@ -3159,6 +3164,8 @@
         "work_reactions": "Reações a tarefas",
         "time_periods": "Períodos",
         "time_sheets": "Planilhas de horas",
+        "contracts": "Contratos",
+        "time_entries": "Lançamentos de horas",
         "time_records": "Lançamentos de horas",
         "time_comments": "Comentários de planilhas de horas",
         "calendar_entries": "Entradas do calendário",
@@ -3310,6 +3317,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sem organização ({{entity}}): {{count}}. Configure um cliente padrão para eles.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Locais ignorados por não terem linha de endereço, cidade ou código de país de duas letras: {{count}}. Os clientes, contatos, tickets e ativos deles são importados mesmo assim.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de ativos sem campos personalizados obrigatórios: {{count}}. Preencha esses campos ao editar os ativos.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Lançamentos de horas sem um usuário ativo do MSP associado serão ignorados.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Os contratos são importados como rascunhos inativos e exigem ativação manual.",
         "AMP_UNKNOWN_TABLE": "A tabela “{{table}}” não faz parte do AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Registros com conflitos de reconciliação ({{entity}}): {{count}}. Resolva-os abaixo antes de aplicar.",
         "ASSET_TAG_CONFLICT": "Registros com etiquetas de ativo em conflito ({{entity}}): {{count}}. Resolva-os abaixo antes de aplicar."

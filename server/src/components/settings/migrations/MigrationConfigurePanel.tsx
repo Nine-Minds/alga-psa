@@ -75,6 +75,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
   const [assetTypeMapping, setAssetTypeMapping] = useState<Record<string, string>>({});
   const [assetStatusMapping, setAssetStatusMapping] = useState<Record<string, string>>({});
   const [assetVendorMapping, setAssetVendorMapping] = useState<Record<string, string>>({});
+  const [technicianMapping, setTechnicianMapping] = useState<Record<string, string>>({});
   const [checkoutUserMapping, setCheckoutUserMapping] = useState<Record<string, string>>({});
   const [customFieldMapping, setCustomFieldMapping] = useState<Record<string, Record<string, string>>>({});
   const [defaultClientId, setDefaultClientId] = useState('');
@@ -147,6 +148,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
           }
         }
         setCheckoutUserMapping(seededCheckoutUserMapping);
+        setTechnicianMapping(configuration.technicians?.userMapping ?? {});
         const savedFieldMapping = configuration.assets?.customFieldMapping ?? {};
         setCustomFieldMapping(seedCustomAssetFieldMappings(configuration.assets?.assetTypeMapping ?? {}, savedFieldMapping, loaded.assetTypes, loaded.packageAssetCustomFields));
         setDefaultClientId(configuration.defaultClientId ?? '');
@@ -255,6 +257,9 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
               },
             }
           : {}),
+        ...(options.stagedEntityTypes.includes('time_entries') && Object.keys(technicianMapping).length
+          ? { technicians: { userMapping: technicianMapping } }
+          : {}),
         ...(hasCheckouts && Object.keys(checkoutUserMapping).length > 0
           ? { checkouts: { userMapping: checkoutUserMapping } }
           : {}),
@@ -279,6 +284,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
     assetTypeMapping,
     assetStatusMapping,
     assetVendorMapping,
+    technicianMapping,
     checkoutUserMapping,
     ticketDefaults,
     categoryMapping,
@@ -500,6 +506,26 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
               emptyMessage={t('importExport.migration.configure.assetVendorMapping.empty', { defaultValue: 'No source suppliers found.' })}
             />
           )}
+        </section>
+      )}
+
+      {options.stagedEntityTypes.includes('time_entries') && (
+        <section className="space-y-4 rounded-md border border-border p-4">
+          <MappingGrid
+            title={t('importExport.migration.configure.technicians.title', { defaultValue: 'Time entry technicians' })}
+            description={t('importExport.migration.configure.technicians.description', { defaultValue: 'Map each technician to an active MSP user. Unmapped entries are skipped. Imported time is never billable.' })}
+            idPrefix="amp-config-technician-mapping"
+            sourceNames={(options.packageTechnicians ?? []).map(user => user.key)}
+            targetOptions={userOptions}
+            mapping={technicianMapping}
+            onChange={setTechnicianMapping}
+            allowClear
+            emptyMessage={t('importExport.migration.configure.technicians.empty', { defaultValue: 'No technicians to map.' })}
+            detail={key => {
+              const name = options.packageTechnicians?.find(user => user.key === key)?.name;
+              return name && name !== key ? name : '';
+            }}
+          />
         </section>
       )}
 

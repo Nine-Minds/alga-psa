@@ -3010,6 +3010,11 @@
           "description": "Opcionalmente asigne proveedores de origen a proveedores existentes. Déjelo en blanco para coincidir o crear automáticamente por nombre.",
           "empty": "No se encontraron proveedores de origen."
         },
+        "technicians": {
+          "title": "Técnicos de las entradas de tiempo",
+          "description": "Asigne cada técnico a un usuario activo del MSP. Se omitirán las entradas sin asignar. El tiempo importado nunca se factura.",
+          "empty": "No hay técnicos para asignar."
+        },
         "checkouts": {
           "title": "Asignaciones (personal MSP)",
           "userMappingTitle": "Asignación de usuarios MSP",
@@ -3159,6 +3164,8 @@
         "work_reactions": "Reacciones a tareas",
         "time_periods": "Períodos de tiempo",
         "time_sheets": "Hojas de horas",
+        "contracts": "Contratos",
+        "time_entries": "Entradas de tiempo",
         "time_records": "Entradas de tiempo",
         "time_comments": "Comentarios de hojas de horas",
         "calendar_entries": "Entradas del calendario",
@@ -3310,6 +3317,8 @@
         "ORPHAN_NO_DEFAULT_CLIENT": "Registros sin organización ({{entity}}): {{count}}. Configure un cliente predeterminado para ellos.",
         "LOCATION_REQUIRED_ADDRESS_MISSING": "Ubicaciones omitidas por no tener línea de dirección, ciudad o código de país de dos letras: {{count}}. Sus clientes, contactos, tickets y activos se importan de todos modos.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Registros de activos sin campos personalizados obligatorios: {{count}}. Complete estos campos al editar los activos.",
+        "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Se omitirán las entradas de tiempo sin un usuario activo del MSP asignado.",
+        "CONTRACTS_IMPORTED_AS_DRAFTS": "Los contratos se importan como borradores inactivos. Debe activarlos manualmente.",
         "AMP_UNKNOWN_TABLE": "La tabla «{{table}}» no forma parte de AMP 2.0.",
         "RECONCILIATION_CONFLICT": "Registros con conflictos de conciliación ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar.",
         "ASSET_TAG_CONFLICT": "Registros con etiquetas de activo en conflicto ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar."
