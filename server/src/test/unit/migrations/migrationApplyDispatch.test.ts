@@ -65,6 +65,9 @@ function makeQueryBuilder(tableName: string) {
     whereIn() {
       return builder;
     },
+    async distinct() {
+      return []; // Dispatch fixtures have no staged catalog records.
+    },
     whereRaw(sql: string, bindings: unknown[] = []) {
       whereRecord[`raw:${sql}`] = bindings;
       if (sql.includes('queued_at < now()')) {
