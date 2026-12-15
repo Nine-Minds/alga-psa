@@ -609,6 +609,7 @@
     "clientPortal": "Über das Kundenportal erstellt",
     "inboundEmail": "Über eingehende E-Mail erstellt",
     "api": "Über API erstellt",
+    "import": "Über Import erstellt",
     "other": "Über andere Quelle erstellt",
     "recurring": "Durch wiederkehrenden Zeitplan erstellt"
   },
