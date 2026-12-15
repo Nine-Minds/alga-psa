@@ -28,7 +28,7 @@
       "F008"
     ],
     "description": "Exercise localized single and batch sends with a local sender, authorized remote delivery and disabled PDF sharing. Lose the remote acknowledgement and verify no duplicate, correct recipient and publication, explicit resend and bounce status.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T004",

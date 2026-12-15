@@ -23,6 +23,9 @@ vi.mock('@alga-psa/billing/actions/invoiceJobActions', () => ({
   getInvoiceEmailRecipientAction: mocks.getInvoiceEmailRecipientAction,
   sendInvoiceEmailAction: mocks.sendInvoiceEmailAction,
 }));
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
 vi.mock('@alga-psa/ui/components/Dialog', () => ({
   Dialog: ({ isOpen, children, footer }: any) =>
     isOpen ? (

@@ -9,6 +9,7 @@ import type {
 } from '@alga-psa/shared/lib/algapay';
 import type { AlgapayCommandOutboxRow } from '@alga-psa/db';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
+import { registerAlgaPayDeliveryHandlers } from './deliveryHandlers';
 import { registerAlgaPayPublishHandlers } from './publishHandlers';
 import type { ResolvedAlgaPayRoute } from './routing';
 import type { AlgaPayCommandCategory } from './syncPolicy';
@@ -281,6 +282,7 @@ export function getAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
   if (!defaultServerRegistryInitialized) {
     defaultServerRegistryInitialized = true;
     registerAlgaPayPublishHandlers(defaultServerRegistry);
+    registerAlgaPayDeliveryHandlers(defaultServerRegistry);
   }
   return defaultServerRegistry;
 }

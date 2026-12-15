@@ -1215,7 +1215,25 @@
       "scheduleFailed": "Failed to schedule invoice email"
     },
     "invoiceCancelledRefusal": "This invoice has been voided, so it cannot be emailed.",
-    "paidReceiptNotice": "This invoice is paid — the email will be sent as a paid receipt."
+    "paidReceiptNotice": "This invoice is paid — the email will be sent as a paid receipt.",
+    "deliveryMode": {
+      "label": "Delivery Method",
+      "automatic": "Automatic (prefer local sender)",
+      "local": "Local email sender",
+      "delegated": "AlgaPay delegated delivery",
+      "nonpayment": "Local email without payment link"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "No configured local email sender is available for this tenant. Configure outbound email settings or choose AlgaPay delegated delivery.",
+      "connectionUnusable": "AlgaPay delegated delivery is unavailable because the AlgaPay connection is not active and ready.",
+      "missingDeliveryGrants": "AlgaPay delegated delivery requires deliveries:write and deliveries:read grants on the AlgaPay connection.",
+      "delegatedDeliveryUnsupported": "AlgaPay delegated delivery is not enabled on this merchant connection.",
+      "delegationNotPublished": "This invoice is still provisioning in AlgaPay. Wait for publication to finish, retry sync, or choose local/nonpayment delivery.",
+      "delegationNotFound": "AlgaPay delegated delivery requires an active AlgaPay delegation for this invoice.",
+      "pdfTransferProhibited": "AlgaPay delegated delivery cannot attach the invoice PDF because PDF sharing consent or the pdf_transfer capability is disabled.",
+      "contactSharingProhibited": "AlgaPay delegated delivery requires recipient contact sharing consent before sending.",
+      "communicationOwnerConflict": "This invoice communication is already owned by another delivery channel and cannot switch owners."
+    }
   },
   "generateTab": {
     "fields": {

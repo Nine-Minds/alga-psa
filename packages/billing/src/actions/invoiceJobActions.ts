@@ -18,6 +18,17 @@ import { resolveInvoiceBillingRecipient } from '../services/invoiceBillingRecipi
 import { ensureInvoiceEmailLinks } from '../services/ensureInvoiceEmailLinks';
 import { getInvoiceEmailLinkContext } from './invoiceEmailLinkContext';
 import { buildInvoiceEmailJobPayload } from '../lib/invoiceEmailJobPayload';
+import {
+  AlgaPayDeliveryOwnerConflictError,
+  createKnexAlgaPaySyncStore,
+  executeDelegatedInvoiceDelivery,
+  finalizeLocalInvoiceDeliveryOutcome,
+  prepareAlgaPayDeliveryRecord,
+  resolveInvoiceDeliveryPlan,
+  type AlgaPayDeliveryIncompatibilityCode,
+  type InvoiceDeliveryOptions,
+} from '../services/algapay';
+import type { AlgapayDeliveryRecordRow } from '@alga-psa/db';
 import type { Knex } from 'knex';
 
 interface InitialJobData {
@@ -124,7 +135,8 @@ export const scheduleInvoiceEmailAction = withAuth(async (
   user,
   { tenant },
   invoiceIds: string[],
-  senderId?: string
+  senderId?: string,
+  deliveryOptions?: InvoiceDeliveryOptions
 ): Promise<ScheduleInvoiceJobResult> => {
   if (!await hasPermission(user, INVOICE_SEND_CAPABILITY.resource, INVOICE_SEND_CAPABILITY.action)) {
     return permissionError('Permission denied: invoice send required', 'msp/invoicing:errors.permissions.invoiceSend');
@@ -165,6 +177,8 @@ export const scheduleInvoiceEmailAction = withAuth(async (
     userId: user.user_id,
     invoiceIds,
     senderId,
+    ...(deliveryOptions?.deliveryMode ? { deliveryMode: deliveryOptions.deliveryMode } : {}),
+    ...(deliveryOptions?.isResend ? { isResend: true } : {}),
     labelFor: (invoiceId) => labels.get(invoiceId) ?? `Invoice ${invoiceId}`,
   });
 
@@ -337,7 +351,9 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
   return { recipients, errors };
 });
 
-export type SendInvoiceEmailRefusalReason = 'invoice-cancelled';
+export type SendInvoiceEmailRefusalReason =
+  | 'invoice-cancelled'
+  | AlgaPayDeliveryIncompatibilityCode;
 
 export interface SendInvoiceEmailResult {
   success: boolean;
@@ -348,6 +364,12 @@ export interface SendInvoiceEmailResult {
   /** Set (with `ok: false`) when the server refused to send; `error` is the sentence to show. */
   ok?: false;
   reason?: SendInvoiceEmailRefusalReason;
+  /** Resolved communication owner when AlgaPay delivery routing is active. */
+  deliveryOwner?: 'psa' | 'algapay';
+  /** Stable send_reference recorded on `algapay_delivery_records`, if delegated. */
+  sendReference?: string;
+  /** Delivery status recorded after dispatch/acknowledgement. */
+  deliveryStatus?: string;
 }
 
 const INVOICE_CANCELLED_REFUSAL = 'This invoice has been voided, so it cannot be emailed.';
@@ -467,7 +489,8 @@ export const sendInvoiceEmailAction = withAuth(async (
   { tenant },
   invoiceIds: string[],
   customMessage?: string,
-  senderId?: string
+  senderId?: string,
+  deliveryOptions?: InvoiceDeliveryOptions
 ): Promise<SendInvoiceEmailsResult | InvoiceJobActionError> => {
   if (!await hasPermission(user, INVOICE_SEND_CAPABILITY.resource, INVOICE_SEND_CAPABILITY.action)) {
     return permissionError('Permission denied: invoice send required', 'msp/invoicing:errors.permissions.invoiceSend');
@@ -553,6 +576,139 @@ export const sendInvoiceEmailAction = withAuth(async (
         continue;
       }
 
+      // Resolve shared S8 delivery policy BEFORE PDF generation or mail transport.
+      // When the `alga-pay` flag is OFF (default) or the tenant has no AlgaPay
+      // connection/delegation, `plan.active` is false and today's send path runs unchanged.
+      const deliveryPlan = await resolveInvoiceDeliveryPlan({
+        knex,
+        tenant,
+        userId: user.user_id,
+        invoice: {
+          invoice_id: invoice.invoice_id,
+          invoice_number: invoice.invoice_number,
+          client_id: invoice.client_id,
+          billing_profile_id: invoice.billing_profile_id ?? null,
+          status: invoice.status,
+          payment_method: invoice.payment_method ?? null,
+        },
+        senderId,
+        options: deliveryOptions,
+      });
+
+      if (deliveryPlan.active && !deliveryPlan.decision.ok) {
+        results.push({
+          success: false,
+          ok: false,
+          reason: deliveryPlan.decision.code,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail,
+          error: deliveryPlan.decision.message,
+          messageKey: deliveryPlan.decision.messageKey,
+        });
+        continue;
+      }
+
+      const recipientLocale = await resolveEmailLocale(tenant, {
+        email: recipientEmail,
+        userType: 'client',
+        clientId: client.client_id,
+      });
+
+      // Authorized AlgaPay delegated delivery (`owner: 'algapay'`):
+      // Generate PDF (preserving invoice template assignment), dispatch via AlgaPay with
+      // ambiguous-timeout GET recovery (zero duplicates, zero local fallback), and publish
+      // documents to the client portal ONLY after delegated acknowledgement.
+      if (
+        deliveryPlan.active &&
+        deliveryPlan.decision.ok &&
+        deliveryPlan.decision.owner === 'algapay' &&
+        deliveryPlan.delegation
+      ) {
+        logger.info('[sendInvoiceEmailAction] Generating PDF for delegated AlgaPay delivery', {
+          invoiceId,
+          invoiceNumber: invoice.invoice_number,
+        });
+
+        await pdfService.generateAndStore({
+          invoiceId,
+          invoiceNumber: invoice.invoice_number,
+          version: 1,
+          userId: user.user_id,
+        });
+
+        const delegated = await executeDelegatedInvoiceDelivery({
+          knex,
+          tenant,
+          delegation: deliveryPlan.delegation,
+          communicationKind: deliveryPlan.communicationKind,
+          communicationKey: deliveryPlan.communicationKey,
+          recipientEmail,
+          shareContactWithAlgaPay: deliveryPlan.decision.shareContactWithAlgaPay,
+          locale: recipientLocale,
+          note: customMessage?.trim() || undefined,
+          isResend: deliveryOptions?.isResend,
+          sendReference: deliveryOptions?.sendReference,
+        });
+
+        if (delegated.acknowledged) {
+          await publishGeneratedDocumentsToClient(tenant, 'invoice', invoiceId).catch((error) => {
+            logger.warn('[sendInvoiceEmailAction] Failed to publish invoice document to client', {
+              error,
+              invoiceId,
+            });
+          });
+        }
+
+        results.push({
+          success: true,
+          invoiceNumber: invoice.invoice_number,
+          recipientEmail,
+          deliveryOwner: 'algapay',
+          sendReference: delegated.record.send_reference,
+          deliveryStatus: delegated.record.status,
+        });
+        continue;
+      }
+
+      // Prepare single-owner local delivery record (if this invoice has an AlgaPay delegation)
+      // BEFORE sending so retries reuse the same send_reference and cross-owner switches fail closed.
+      let localDeliveryRecord: AlgapayDeliveryRecordRow | null = null;
+      if (
+        deliveryPlan.active &&
+        deliveryPlan.decision.ok &&
+        deliveryPlan.decision.owner === 'psa' &&
+        deliveryPlan.delegation
+      ) {
+        try {
+          const syncStore = createKnexAlgaPaySyncStore(knex);
+          const prepared = await prepareAlgaPayDeliveryRecord(syncStore, {
+            tenant,
+            connectionId: deliveryPlan.delegation.connection_id,
+            delegationId: deliveryPlan.delegation.delegation_id,
+            communicationKind: deliveryPlan.communicationKind,
+            communicationKey: deliveryPlan.communicationKey,
+            owner: 'psa',
+            isResend: deliveryOptions?.isResend,
+            sendReference: deliveryOptions?.sendReference,
+          });
+          localDeliveryRecord = prepared.record;
+        } catch (prepError) {
+          if (prepError instanceof AlgaPayDeliveryOwnerConflictError) {
+            results.push({
+              success: false,
+              ok: false,
+              reason: prepError.code,
+              invoiceNumber: invoice.invoice_number,
+              recipientEmail,
+              error: prepError.message,
+              messageKey: 'msp/invoicing:sendEmail.deliveryErrors.communicationOwnerConflict',
+            });
+            continue;
+          }
+          throw prepError;
+        }
+      }
+
       logger.info('[sendInvoiceEmailAction] Generating PDF', {
         invoiceId,
         invoiceNumber: invoice.invoice_number,
@@ -571,11 +727,6 @@ export const sendInvoiceEmailAction = withAuth(async (
       // Currency decision: amounts follow the RECIPIENT's locale (as quote emails
       // do), so only separators/symbol placement change. The currency code stays
       // the invoice's, keeping the amount unambiguous. Dates use the same locale.
-      const recipientLocale = await resolveEmailLocale(tenant, {
-        email: recipientEmail,
-        userType: 'client',
-        clientId: client.client_id,
-      });
       const totalAmount = formatCurrency((invoice.total_amount - (invoice.credit_applied ?? 0)) / 100, recipientLocale, currencyCode);
 
       const invoiceDate = invoice.invoice_date
@@ -586,7 +737,7 @@ export const sendInvoiceEmailAction = withAuth(async (
         ? formatLocalizedCalendarDate(invoice.due_date, recipientLocale)
         : 'N/A';
 
-      const linkContext = await getInvoiceEmailLinkContext(tenant, {
+      const rawLinkContext = await getInvoiceEmailLinkContext(tenant, {
         invoice_id: invoice.invoice_id,
         status: invoice.status,
         finalized_at: invoice.finalized_at,
@@ -595,6 +746,12 @@ export const sendInvoiceEmailAction = withAuth(async (
         credit_applied: invoice.credit_applied,
         payment_method: invoice.payment_method ?? null,
       });
+
+      const suppressPaymentLink =
+        deliveryPlan.active && deliveryPlan.decision.ok && deliveryPlan.decision.suppressPaymentLink;
+      const linkContext = suppressPaymentLink
+        ? { ...rawLinkContext, paymentUrl: undefined }
+        : rawLinkContext;
 
       const emailTemplate = await getInvoiceEmailTemplate(
         knex,
@@ -666,7 +823,53 @@ export const sendInvoiceEmailAction = withAuth(async (
         to: recipientEmail,
       });
 
-      if (!result.success || result.queued) throw new Error(result.error || 'Invoice email could not be sent.');
+      if (!result.success || result.queued) {
+        if (
+          localDeliveryRecord &&
+          deliveryPlan.active &&
+          deliveryPlan.decision.ok &&
+          deliveryPlan.delegation
+        ) {
+          await finalizeLocalInvoiceDeliveryOutcome({
+            knex,
+            tenant,
+            invoiceId,
+            record: localDeliveryRecord,
+            delegation: deliveryPlan.delegation,
+            reportToAlgaPay: deliveryPlan.decision.reportToAlgaPay,
+            outcome: result.queued ? 'delayed' : 'failed',
+            providerMessageId: result.providerMessageId ?? result.messageId ?? null,
+            locale: recipientLocale,
+            reason: result.queued ? 'local_rate_limited_queued' : result.error,
+          }).catch((recordErr) => {
+            logger.warn('[sendInvoiceEmailAction] Failed to update AlgaPay local delivery record', {
+              invoiceId,
+              error: recordErr instanceof Error ? recordErr.message : String(recordErr),
+            });
+          });
+        }
+        throw new Error(result.error || 'Invoice email could not be sent.');
+      }
+
+      if (
+        localDeliveryRecord &&
+        deliveryPlan.active &&
+        deliveryPlan.decision.ok &&
+        deliveryPlan.delegation
+      ) {
+        const finalizedDelivery = await finalizeLocalInvoiceDeliveryOutcome({
+          knex,
+          tenant,
+          invoiceId,
+          record: localDeliveryRecord,
+          delegation: deliveryPlan.delegation,
+          reportToAlgaPay: deliveryPlan.decision.reportToAlgaPay,
+          outcome: 'acknowledged',
+          providerMessageId: result.providerMessageId ?? result.messageId ?? null,
+          locale: recipientLocale,
+        });
+        localDeliveryRecord = finalizedDelivery.record;
+      }
 
       // The invoice has now reached the client, so the filed document may be
       // shown in the client portal.
@@ -681,6 +884,13 @@ export const sendInvoiceEmailAction = withAuth(async (
         success: true,
         invoiceNumber: invoice.invoice_number,
         recipientEmail,
+        ...(localDeliveryRecord
+          ? {
+              deliveryOwner: 'psa' as const,
+              sendReference: localDeliveryRecord.send_reference,
+              deliveryStatus: localDeliveryRecord.status,
+            }
+          : {}),
       });
     } catch (error) {
       logger.error('Failed to send invoice email', {

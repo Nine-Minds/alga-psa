@@ -19,6 +19,7 @@ import type {
   AlgapayAttemptReservationRow,
   AlgapayCommandOutboxRow,
   AlgapayConnectionRow,
+  AlgapayDeliveryRecordRow,
   AlgapayEventInboxRow,
 } from '@alga-psa/db';
 import {
@@ -53,6 +54,7 @@ function createMemorySyncStore(now: () => Date) {
   const base = createMemoryStore(now);
   let commands = new Map<string, AlgapayCommandOutboxRow>();
   let inbox = new Map<string, AlgapayEventInboxRow>();
+  let deliveries = new Map<string, AlgapayDeliveryRecordRow>();
   const reservations: AlgapayAttemptReservationRow[] = [];
   let seq = 0;
 
@@ -158,6 +160,57 @@ function createMemorySyncStore(now: () => Date) {
         (r) => r.tenant === tenant && (r.status === 'reserved' || r.status === 'confirmed'),
       );
     },
+    async findDeliveryRecordByCommunication(
+      tenant: string,
+      connectionId: string,
+      delegationId: string,
+      communicationKey: string,
+    ) {
+      for (const d of deliveries.values()) {
+        if (
+          d.tenant === tenant &&
+          d.connection_id === connectionId &&
+          d.delegation_id === delegationId &&
+          d.communication_key === communicationKey
+        ) {
+          return d;
+        }
+      }
+      return null;
+    },
+    async findDeliveryRecordBySendReference(
+      tenant: string,
+      connectionId: string,
+      sendReference: string,
+    ) {
+      for (const d of deliveries.values()) {
+        if (
+          d.tenant === tenant &&
+          d.connection_id === connectionId &&
+          d.send_reference === sendReference
+        ) {
+          return d;
+        }
+      }
+      return null;
+    },
+    async findDeliveryRecordByProviderMessageId(tenant: string, providerMessageId: string) {
+      for (const d of deliveries.values()) {
+        if (d.tenant === tenant && d.provider_message_id === providerMessageId) {
+          return d;
+        }
+      }
+      return null;
+    },
+    async listDeliveryRecordsByDelegation(
+      tenant: string,
+      connectionId: string,
+      delegationId: string,
+    ) {
+      return [...deliveries.values()].filter(
+        (d) => d.tenant === tenant && d.connection_id === connectionId && d.delegation_id === delegationId,
+      );
+    },
   };
 
   const store: AlgaPaySyncStore = {
@@ -167,6 +220,7 @@ function createMemorySyncStore(now: () => Date) {
       return base.store.transaction(tenant, async (baseTx) => {
         const snapCommands = new Map(commands);
         const snapInbox = new Map(inbox);
+        const snapDeliveries = new Map(deliveries);
         const tx: AlgaPaySyncTx = {
           ...baseTx,
           ...reads,
@@ -285,12 +339,57 @@ function createMemorySyncStore(now: () => Date) {
             inbox.set(key, next);
             return next;
           },
+          async insertDeliveryRecord(t, values) {
+            const timestamp = now();
+            const row: AlgapayDeliveryRecordRow = {
+              tenant: t,
+              connection_id: values.connection_id,
+              delivery_id: randomUUID(),
+              delegation_id: values.delegation_id,
+              communication_key: values.communication_key,
+              communication_kind: values.communication_kind,
+              owner: values.owner,
+              send_reference: values.send_reference,
+              resend_count: values.resend_count ?? 0,
+              status: values.status ?? 'pending',
+              acknowledged_at: values.acknowledged_at ?? null,
+              remote_delivery_id: values.remote_delivery_id ?? null,
+              provider_message_id: values.provider_message_id ?? null,
+              bounce_reason: values.bounce_reason ?? null,
+              delay_reason: values.delay_reason ?? null,
+              created_at: timestamp,
+              updated_at: timestamp,
+            };
+            deliveries.set(row.delivery_id, row);
+            return row;
+          },
+          async updateDeliveryRecord(t, connectionId, deliveryId, patch) {
+            const row = deliveries.get(deliveryId);
+            if (!row || row.tenant !== t || row.connection_id !== connectionId) {
+              throw new Error('delivery record not found');
+            }
+            const next: AlgapayDeliveryRecordRow = {
+              ...row,
+              ...(patch.send_reference !== undefined ? { send_reference: patch.send_reference } : {}),
+              ...(patch.resend_count !== undefined ? { resend_count: patch.resend_count } : {}),
+              ...(patch.status !== undefined ? { status: patch.status } : {}),
+              ...(patch.acknowledged_at !== undefined ? { acknowledged_at: patch.acknowledged_at } : {}),
+              ...(patch.remote_delivery_id !== undefined ? { remote_delivery_id: patch.remote_delivery_id } : {}),
+              ...(patch.provider_message_id !== undefined ? { provider_message_id: patch.provider_message_id } : {}),
+              ...(patch.bounce_reason !== undefined ? { bounce_reason: patch.bounce_reason } : {}),
+              ...(patch.delay_reason !== undefined ? { delay_reason: patch.delay_reason } : {}),
+              updated_at: now(),
+            };
+            deliveries.set(deliveryId, next);
+            return next;
+          },
         };
         try {
           return await fn(tx);
         } catch (err) {
           commands = snapCommands;
           inbox = snapInbox;
+          deliveries = snapDeliveries;
           throw err;
         }
       });

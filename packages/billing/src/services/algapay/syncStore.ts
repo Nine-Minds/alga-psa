@@ -1,9 +1,12 @@
 import type { Knex } from 'knex';
 import {
   algapayTables,
+  tenantDb,
   type AlgapayAttemptReservationRow,
   type AlgapayCommandOutboxRow,
   type AlgapayCommandStatus,
+  type AlgapayCommunicationKind,
+  type AlgapayDeliveryRecordRow,
   type AlgapayEventInboxRow,
 } from '@alga-psa/db';
 import {
@@ -60,6 +63,33 @@ export interface AlgapayEventInboxInsert {
   applied_at: Date | null;
 }
 
+export interface AlgapayDeliveryRecordInsert {
+  connection_id: string;
+  delegation_id: string;
+  communication_key: string;
+  communication_kind: AlgapayCommunicationKind;
+  owner: 'psa' | 'algapay';
+  send_reference: string;
+  resend_count?: number;
+  status?: string;
+  acknowledged_at?: Date | null;
+  remote_delivery_id?: string | null;
+  provider_message_id?: string | null;
+  bounce_reason?: string | null;
+  delay_reason?: string | null;
+}
+
+export interface AlgapayDeliveryRecordPatch {
+  send_reference?: string;
+  resend_count?: number;
+  status?: string;
+  acknowledged_at?: Date | null;
+  remote_delivery_id?: string | null;
+  provider_message_id?: string | null;
+  bounce_reason?: string | null;
+  delay_reason?: string | null;
+}
+
 export interface AlgaPaySyncReads extends AlgaPayConnectionReads {
   findCommandById(
     tenant: string,
@@ -108,6 +138,26 @@ export interface AlgaPaySyncReads extends AlgaPayConnectionReads {
     }>
   >;
   listActiveAttemptReservationsByTenant(tenant: string): Promise<AlgapayAttemptReservationRow[]>;
+  findDeliveryRecordByCommunication(
+    tenant: string,
+    connectionId: string,
+    delegationId: string,
+    communicationKey: string,
+  ): Promise<AlgapayDeliveryRecordRow | null>;
+  findDeliveryRecordBySendReference(
+    tenant: string,
+    connectionId: string,
+    sendReference: string,
+  ): Promise<AlgapayDeliveryRecordRow | null>;
+  findDeliveryRecordByProviderMessageId(
+    tenant: string,
+    providerMessageId: string,
+  ): Promise<AlgapayDeliveryRecordRow | null>;
+  listDeliveryRecordsByDelegation(
+    tenant: string,
+    connectionId: string,
+    delegationId: string,
+  ): Promise<AlgapayDeliveryRecordRow[]>;
 }
 
 export interface AlgaPaySyncTx extends AlgaPayConnectionTx, Omit<AlgaPaySyncReads, 'latest'> {
@@ -143,6 +193,17 @@ export interface AlgaPaySyncTx extends AlgaPayConnectionTx, Omit<AlgaPaySyncRead
     status: AlgapayEventInboxRow['status'],
     appliedAt: Date | null,
   ): Promise<AlgapayEventInboxRow>;
+  insertDeliveryRecord(
+    tenant: string,
+    values: AlgapayDeliveryRecordInsert,
+  ): Promise<AlgapayDeliveryRecordRow>;
+  updateDeliveryRecord(
+    tenant: string,
+    connectionId: string,
+    deliveryId: string,
+    patch: AlgapayDeliveryRecordPatch,
+  ): Promise<AlgapayDeliveryRecordRow>;
+  publishInvoiceDocuments?(tenant: string, invoiceId: string): Promise<number>;
 }
 
 export interface AlgaPaySyncStore extends AlgaPayConnectionStore, AlgaPaySyncReads {
@@ -251,6 +312,45 @@ function syncReadsFor(
         .orderBy('created_at', 'asc');
       return rows as AlgapayAttemptReservationRow[];
     },
+    async findDeliveryRecordByCommunication(tenant, connectionId, delegationId, communicationKey) {
+      const row = await algapayTables(conn, tenant)
+        .deliveryRecords()
+        .where({
+          connection_id: connectionId,
+          delegation_id: delegationId,
+          communication_key: communicationKey,
+        })
+        .first();
+      return (row as AlgapayDeliveryRecordRow | undefined) ?? null;
+    },
+    async findDeliveryRecordBySendReference(tenant, connectionId, sendReference) {
+      const row = await algapayTables(conn, tenant)
+        .deliveryRecords()
+        .where({
+          connection_id: connectionId,
+          send_reference: sendReference,
+        })
+        .first();
+      return (row as AlgapayDeliveryRecordRow | undefined) ?? null;
+    },
+    async findDeliveryRecordByProviderMessageId(tenant, providerMessageId) {
+      const row = await algapayTables(conn, tenant)
+        .deliveryRecords()
+        .where({ provider_message_id: providerMessageId })
+        .orderBy('updated_at', 'desc')
+        .first();
+      return (row as AlgapayDeliveryRecordRow | undefined) ?? null;
+    },
+    async listDeliveryRecordsByDelegation(tenant, connectionId, delegationId) {
+      const rows = await algapayTables(conn, tenant)
+        .deliveryRecords()
+        .where({
+          connection_id: connectionId,
+          delegation_id: delegationId,
+        })
+        .orderBy('created_at', 'asc');
+      return rows as AlgapayDeliveryRecordRow[];
+    },
   };
 }
 
@@ -273,6 +373,10 @@ function buildSyncTx(
     listDelegationsByTenant: reads.listDelegationsByTenant,
     listEventCursorsByTenant: reads.listEventCursorsByTenant,
     listActiveAttemptReservationsByTenant: reads.listActiveAttemptReservationsByTenant,
+    findDeliveryRecordByCommunication: reads.findDeliveryRecordByCommunication,
+    findDeliveryRecordBySendReference: reads.findDeliveryRecordBySendReference,
+    findDeliveryRecordByProviderMessageId: reads.findDeliveryRecordByProviderMessageId,
+    listDeliveryRecordsByDelegation: reads.listDeliveryRecordsByDelegation,
 
     async insertCommand(tenant, input) {
       const existing = await reads.findCommandByIdempotencyKey(
@@ -444,6 +548,71 @@ function buildSyncTx(
         throw new Error(`AlgaPay event inbox row ${eventId} not found for connection ${connectionId}.`);
       }
       return row as AlgapayEventInboxRow;
+    },
+
+    async insertDeliveryRecord(tenant, values) {
+      const timestamp = now();
+      const [row] = await algapayTables(trx, tenant)
+        .deliveryRecords()
+        .insert({
+          tenant,
+          connection_id: values.connection_id,
+          delegation_id: values.delegation_id,
+          communication_key: values.communication_key,
+          communication_kind: values.communication_kind,
+          owner: values.owner,
+          send_reference: values.send_reference,
+          resend_count: values.resend_count ?? 0,
+          status: values.status ?? 'pending',
+          acknowledged_at: values.acknowledged_at ?? null,
+          remote_delivery_id: values.remote_delivery_id ?? null,
+          provider_message_id: values.provider_message_id ?? null,
+          bounce_reason: values.bounce_reason ?? null,
+          delay_reason: values.delay_reason ?? null,
+          created_at: timestamp,
+          updated_at: timestamp,
+        } as never)
+        .returning('*');
+      return row as AlgapayDeliveryRecordRow;
+    },
+
+    async updateDeliveryRecord(tenant, connectionId, deliveryId, patch) {
+      const updatePayload: Record<string, unknown> = {
+        updated_at: now(),
+      };
+      if (patch.send_reference !== undefined) updatePayload.send_reference = patch.send_reference;
+      if (patch.resend_count !== undefined) updatePayload.resend_count = patch.resend_count;
+      if (patch.status !== undefined) updatePayload.status = patch.status;
+      if (patch.acknowledged_at !== undefined) updatePayload.acknowledged_at = patch.acknowledged_at;
+      if (patch.remote_delivery_id !== undefined) updatePayload.remote_delivery_id = patch.remote_delivery_id;
+      if (patch.provider_message_id !== undefined) updatePayload.provider_message_id = patch.provider_message_id;
+      if (patch.bounce_reason !== undefined) updatePayload.bounce_reason = patch.bounce_reason;
+      if (patch.delay_reason !== undefined) updatePayload.delay_reason = patch.delay_reason;
+
+      const [row] = await algapayTables(trx, tenant)
+        .deliveryRecords()
+        .where({ connection_id: connectionId, delivery_id: deliveryId })
+        .update(updatePayload as never)
+        .returning('*');
+      if (!row) {
+        throw new Error(`AlgaPay delivery record ${deliveryId} not found for connection ${connectionId}.`);
+      }
+      return row as AlgapayDeliveryRecordRow;
+    },
+
+    async publishInvoiceDocuments(tenant, invoiceId) {
+      const db = tenantDb(trx, tenant);
+      const associations = await db
+        .table('document_associations')
+        .where({ entity_id: invoiceId, entity_type: 'invoice' })
+        .pluck<string[]>('document_id');
+      if (associations.length === 0) {
+        return 0;
+      }
+      return db
+        .table('documents')
+        .whereIn('document_id', associations)
+        .update({ is_client_visible: true });
     },
   };
 }

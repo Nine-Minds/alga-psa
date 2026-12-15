@@ -32,6 +32,7 @@ export type {
   AlgapayConnectionRow,
   AlgapayConnectionStateJson,
   AlgapayConnectionStatus,
+  AlgapayDeliveryMode,
   AlgapayDeliveryRecordRow,
   AlgapayEventCursorRow,
   AlgapayEventInboxRow,
