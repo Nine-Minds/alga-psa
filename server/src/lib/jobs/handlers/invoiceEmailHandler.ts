@@ -13,6 +13,7 @@ import {
   createKnexAlgaPaySyncStore,
   executeDelegatedInvoiceDelivery,
   finalizeLocalInvoiceDeliveryOutcome,
+  isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryMode,
@@ -395,6 +396,44 @@ export class InvoiceEmailHandler {
               isResend: data.isResend,
             });
             localDeliveryRecord = prepared.record;
+
+            // Idempotent retry of an already-acknowledged local send: skip duplicate email.
+            if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
+              await publishGeneratedDocumentsToClient(tenantId, 'invoice', invoiceId).catch((visibilityError) => {
+                logger.warn('[InvoiceEmailHandler] Failed to publish invoice document to client', {
+                  tenantId,
+                  invoiceId,
+                  error: visibilityError instanceof Error ? visibilityError.message : 'Unknown error',
+                });
+              });
+
+              const emailCompleteDetails = {
+                invoiceId,
+                recipientEmail,
+                deliveryOwner: 'psa',
+                sendReference: prepared.record.send_reference,
+                deliveryStatus: prepared.record.status,
+                details: `Invoice #${invoice.invoice_number} was already sent to ${recipientName} at ${client.client_name}`,
+              };
+
+              await jobService.updateJobDetailRecord(
+                emailDetailId,
+                'completed',
+                emailCompleteDetails,
+              );
+
+              await jobService.updateJobStatus(jobServiceId, JobStatus.Processing, {
+                tenantId,
+                pgBossJobId,
+                forwardedExecutionId: data.forwardedExecutionId,
+                stepResult: {
+                  step: emailStep.type,
+                  status: 'completed',
+                  ...emailCompleteDetails,
+                },
+              });
+              continue;
+            }
           }
 
           // Get the PDF content and send email
@@ -490,7 +529,7 @@ export class InvoiceEmailHandler {
               deliveryPlan.decision.ok &&
               deliveryPlan.delegation
             ) {
-              await finalizeLocalInvoiceDeliveryOutcome({
+              const finalizedDelivery = await finalizeLocalInvoiceDeliveryOutcome({
                 knex,
                 tenant: tenantId,
                 invoiceId,
@@ -501,6 +540,7 @@ export class InvoiceEmailHandler {
                 providerMessageId: sendResult.providerMessageId ?? sendResult.messageId ?? null,
                 locale: amountLocale,
               });
+              localDeliveryRecord = finalizedDelivery.record;
             }
 
             // The invoice has reached the client, so the filed document may now
@@ -516,7 +556,14 @@ export class InvoiceEmailHandler {
             const emailCompleteDetails = {
               invoiceId,
               recipientEmail,
-              details: `Successfully sent Invoice #${invoice.invoice_number} to ${recipientName} at ${client.client_name}`
+              ...(localDeliveryRecord
+                ? {
+                    deliveryOwner: 'psa',
+                    sendReference: localDeliveryRecord.send_reference,
+                    deliveryStatus: localDeliveryRecord.status,
+                  }
+                : {}),
+              details: `Successfully sent Invoice #${invoice.invoice_number} to ${recipientName} at ${client.client_name}`,
             };
 
             // Update the existing job detail record for email sending

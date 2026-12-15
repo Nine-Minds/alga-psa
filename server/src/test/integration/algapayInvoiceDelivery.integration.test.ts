@@ -565,6 +565,24 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     });
     expect(singleDeliveryRow.acknowledged_at).toBeTruthy();
 
+    // 1b. Local retry (isResend omitted/false) on an already-acknowledged local send
+    // short-circuits cleanly with ZERO duplicate emails on both interactive and batch paths.
+    const localRetryRes: any = await sendInvoiceEmailAction([single.invoiceId]);
+    expect(localRetryRes.successCount).toBe(1);
+    expect(localRetryRes.results[0]).toMatchObject({
+      success: true,
+      deliveryOwner: 'psa',
+      sendReference: singleDeliveryRow.send_reference,
+      deliveryStatus: 'sent',
+    });
+    expect(testRuntime.sentEmails).toHaveLength(1);
+
+    await InvoiceEmailHandler.handle(
+      'pg-local-retry-1',
+      buildJobData(tenant, userId, [single.invoiceId]),
+    );
+    expect(testRuntime.sentEmails).toHaveLength(1);
+
     // Dispatch outbox -> reports POST /deliveries (owner: 'psa') to simulator
     const engine = makeEngine();
     const outbox1 = await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
@@ -604,6 +622,37 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     ).find((r) => r.request_id === singleDel.remote_request_id);
     expect(finalRemotePr?.delivery_status.original).toBe('delivered');
 
+    // 1c. Intentional local resend (`isResend: true`) DOES send a fresh email, allocates a new
+    // send_reference, increments resend_count to 1, and preserves owner 'psa'.
+    testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+      success: true,
+      queued: false,
+      providerMessageId: 're_local_single_resend_2',
+    });
+    const localResendRes: any = await sendInvoiceEmailAction([single.invoiceId], undefined, undefined, {
+      isResend: true,
+    });
+    expect(localResendRes.successCount).toBe(1);
+    expect(localResendRes.results[0]).toMatchObject({
+      success: true,
+      deliveryOwner: 'psa',
+      deliveryStatus: 'sent',
+    });
+    expect(localResendRes.results[0].sendReference).toBeTruthy();
+    expect(localResendRes.results[0].sendReference).not.toBe(singleDeliveryRow.send_reference);
+    expect(testRuntime.sentEmails).toHaveLength(2);
+
+    const singleAfterResend = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: singleDel.delegation_id, communication_key: 'original' })
+      .first();
+    expect(singleAfterResend).toMatchObject({
+      owner: 'psa',
+      send_reference: localResendRes.results[0].sendReference,
+      provider_message_id: 're_local_single_resend_2',
+      resend_count: 1,
+      status: 'sent',
+    });
+
     // 2. Batch send via InvoiceEmailHandler respects recipient locale ('de') AND prefers local sender
     testRuntime.sendEmailBehavior.mockResolvedValueOnce({
       success: true,
@@ -614,10 +663,37 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
       'pg-batch-1',
       buildJobData(tenant, userId, [batch.invoiceId]),
     );
-    expect(testRuntime.sentEmails).toHaveLength(2);
-    expect(testRuntime.sentEmails[1].templateProcessor.html).toContain('543,21');
-    expect(testRuntime.sentEmails[1].templateProcessor.html).toContain(batchDel.hosted_url);
+    expect(testRuntime.sentEmails).toHaveLength(3);
+    expect(testRuntime.sentEmails[2].templateProcessor.html).toContain('543,21');
+    expect(testRuntime.sentEmails[2].templateProcessor.html).toContain(batchDel.hosted_url);
     expect(await isInvoiceDocumentClientVisible(tenant, batch.invoiceId)).toBe(true);
+
+    const batchRow1 = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: batchDel.delegation_id, communication_key: 'original' })
+      .first();
+    expect(batchRow1).toMatchObject({ owner: 'psa', status: 'sent', resend_count: 0 });
+
+    // Batch intentional resend (`isResend: true`) allocates fresh send_reference and sends once
+    testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+      success: true,
+      queued: false,
+      providerMessageId: 're_local_batch_resend_2',
+    });
+    await InvoiceEmailHandler.handle(
+      'pg-batch-resend-2',
+      buildJobData(tenant, userId, [batch.invoiceId], { isResend: true }),
+    );
+    expect(testRuntime.sentEmails).toHaveLength(4);
+    const batchRow2 = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: batchDel.delegation_id, communication_key: 'original' })
+      .first();
+    expect(batchRow2).toMatchObject({
+      owner: 'psa',
+      status: 'sent',
+      resend_count: 1,
+      provider_message_id: 're_local_batch_resend_2',
+    });
+    expect(batchRow2.send_reference).not.toBe(batchRow1.send_reference);
 
     // 3. Queued/rate-limited local send does NOT publish documents and reports `delayed` to AlgaPay
     const queuedInv = await seedDraftInvoice(tenant, {

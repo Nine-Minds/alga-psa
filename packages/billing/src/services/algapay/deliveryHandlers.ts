@@ -694,7 +694,11 @@ export function createAlgaPayDeliverySnapshotReconciler(
           : null;
 
       if (existing) {
-        if (req.delivery.original !== 'none' && existing.owner !== req.delivery.original) {
+        if (
+          existing.send_reference !== sendRef &&
+          req.delivery.original !== 'none' &&
+          existing.owner !== req.delivery.original
+        ) {
           ctx.recordDiscrepancy({
             code: 'delivery_owner_mismatch',
             entityType: 'delegation',

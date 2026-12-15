@@ -3,6 +3,7 @@ import {
   AlgaPayConflictError,
   type AlgaPayClient,
   type AlgaPayGrant,
+  type AlgaPayRetryConfig,
   type ConnectionCredentials,
   type EnabledCapabilities,
 } from '@alga-psa/shared/lib/algapay';
@@ -100,8 +101,21 @@ export interface AlgaPayPublishGateDeps {
   secrets: AlgaPaySecretStore;
   config: AlgaPayServerConfig;
   clock?: () => Date;
+  /**
+   * When true, forces single-attempt HTTP requests (`retry: { maxAttempts: 1 }`) on the
+   * default `AlgaPayClient` so callers implementing GET-before-retry recovery (e.g. S8
+   * delegated delivery dispatch) catch the very first ambiguous transport/gateway failure.
+   */
+  singleAttempt?: boolean;
+  /** Optional explicit client retry policy forwarded to `createAlgaPayClient` / `clientFactory`. */
+  clientRetry?: AlgaPayRetryConfig;
+  /** Optional fetch implementation forwarded to `createAlgaPayClient` when `clientFactory` is unset. */
+  fetch?: typeof globalThis.fetch;
   /** Override for tests (e.g. point at the S1 simulator). */
-  clientFactory?: (accessToken?: string, options?: { writerGeneration?: number }) => AlgaPayClient;
+  clientFactory?: (
+    accessToken?: string,
+    options?: { writerGeneration?: number; retry?: AlgaPayRetryConfig },
+  ) => AlgaPayClient;
 }
 
 export interface AlgaPayPublishExecutionContext {
@@ -654,12 +668,19 @@ export class AlgaPayPublishGate {
   }
 
   private client(accessToken?: string, writerGeneration?: number): AlgaPayClient {
+    const retry =
+      this.deps.clientRetry ?? (this.deps.singleAttempt ? { maxAttempts: 1 } : undefined);
     return this.deps.clientFactory
-      ? this.deps.clientFactory(accessToken, { writerGeneration })
+      ? this.deps.clientFactory(accessToken, {
+          writerGeneration,
+          ...(retry ? { retry } : {}),
+        })
       : createAlgaPayClient(this.deps.config, {
           accessToken,
           writerGeneration,
           clock: this.clock,
+          ...(this.deps.fetch ? { fetch: this.deps.fetch } : {}),
+          ...(retry ? { retry } : {}),
         });
   }
 

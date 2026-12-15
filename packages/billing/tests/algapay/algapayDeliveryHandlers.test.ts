@@ -16,15 +16,18 @@ import {
   ALGAPAY_OPERATION_DELIVERY_CREATE,
   ALGAPAY_OPERATION_DELIVERY_STATUS_UPDATE,
   AlgaPayDeliveryOwnerConflictError,
+  AlgaPayPublishGate,
   createAlgaPayDeliveryCreateHandler,
   createAlgaPayDeliveryEventHandler,
   createAlgaPayDeliverySnapshotReconciler,
   createAlgaPayDeliveryStatusUpdateHandler,
   createAlgaPaySyncHandlerRegistry,
+  deriveInstallationRef,
   dispatchOrRecoverAlgaPayDelivery,
   getAlgaPaySyncHandlerRegistry,
   prepareAlgaPayDeliveryRecordInTx,
   registerAlgaPayDeliveryHandlers,
+  type AlgaPayConnectionStore,
   type AlgaPaySyncTx,
 } from '../../src/services/algapay';
 
@@ -491,8 +494,11 @@ describe('AlgaPay Slice S8 ambiguous-timeout recovery, retry vs resend, and hand
     });
     expect(fake.publishedInvoices).toEqual([INV_ID]);
 
-    // Conflicting owner in a later snapshot records a discrepancy without mutating owner
+    // Invoice finalized with delivery.original='psa' but later sent explicitly via delegated
+    // mode (existing.owner='algapay'): matching last_send_reference proves the remote delivery
+    // is existing's own send, so reconcile status cleanly with ZERO false mismatch.
     snapshot.open_payment_requests[0].delivery.original = 'psa';
+    snapshot.open_payment_requests[0].delivery_status.original = 'bounced';
     await reconciler({
       tenant: TENANT,
       connectionId: CONN_ID,
@@ -501,8 +507,168 @@ describe('AlgaPay Slice S8 ambiguous-timeout recovery, retry vs resend, and hand
       clock: () => new Date('2027-01-01T13:05:00Z'),
       recordDiscrepancy: (d) => discrepancies.push(d),
     });
+    expect(discrepancies).toHaveLength(0);
+    expect([...fake.rows.values()][0]).toMatchObject({
+      owner: 'algapay',
+      send_reference: 'send_snap_001',
+      status: 'bounced',
+    });
+
+    // Different send_reference with a conflicting owner DOES record delivery_owner_mismatch
+    // without mutating existing.owner.
+    snapshot.open_payment_requests[0].delivery_status.last_send_reference = 'send_other_owner_002';
+    snapshot.open_payment_requests[0].delivery_status.original = 'delivered';
+    await reconciler({
+      tenant: TENANT,
+      connectionId: CONN_ID,
+      snapshot,
+      tx: fake.tx,
+      clock: () => new Date('2027-01-01T13:10:00Z'),
+      recordDiscrepancy: (d) => discrepancies.push(d),
+    });
     expect(discrepancies).toHaveLength(1);
     expect(discrepancies[0]).toMatchObject({ code: 'delivery_owner_mismatch' });
+    expect([...fake.rows.values()][0]).toMatchObject({
+      owner: 'algapay',
+      status: 'bounced',
+    });
+  });
+
+  it('singleAttempt publish gate uses default AlgaPayClient with maxAttempts=1 so GET /deliveries/{send_reference} runs on the very first ambiguous failure', async () => {
+    const committed = sampleRemoteDelivery({ send_reference: 'send_single_attempt_001' });
+    const config = {
+      environment: 'sandbox' as const,
+      baseUrl: 'https://sandbox.algapay.test/v1',
+      installationId: 'inst-single-attempt-test',
+    };
+    const now = new Date('2027-01-01T12:00:00Z');
+    const mappingId = '55555555-5555-4555-8555-555555555555';
+    const connection = {
+      tenant: TENANT,
+      connection_id: CONN_ID,
+      environment: 'sandbox',
+      installation_ref: deriveInstallationRef(config),
+      tenant_ref: 'ten_test',
+      status: 'ready',
+      health: 'healthy',
+      grants: { granted: ['deliveries:write', 'deliveries:read'] },
+      capabilities: { enabled: { delegated_delivery: true, pdf_transfer: true } },
+      connected_at: now,
+      revoked_at: null,
+      created_at: now,
+      updated_at: now,
+    };
+    const mapping = {
+      tenant: TENANT,
+      mapping_id: mappingId,
+      connection_id: CONN_ID,
+      merchant_ref: 'merch_1',
+      provider: 'algapay',
+      is_default: true,
+      status: 'active',
+      writer_generation: 1,
+      created_at: now,
+      updated_at: now,
+    };
+    const delegation = {
+      tenant: TENANT,
+      connection_id: CONN_ID,
+      delegation_id: DEL_ID,
+      invoice_id: INV_ID,
+      mapping_id: mappingId,
+      merchant_ref: 'merch_1',
+      provider: 'algapay',
+      revision: 1,
+      state: 'open',
+      remote_request_id: 'pr_remote_001',
+      hosted_url: 'https://sandbox.pay.algapay.com/r/tok_1',
+      authority_expires_at: new Date('2027-01-02T12:00:00Z'),
+      writer_generation: 1,
+      created_at: now,
+      updated_at: now,
+    };
+
+    const store = {
+      findById: vi.fn(async () => connection),
+      findMappingById: vi.fn(async () => mapping),
+      findDelegationById: vi.fn(async () => delegation),
+    } as unknown as AlgaPayConnectionStore;
+
+    const secrets = {
+      get: vi.fn(async () =>
+        JSON.stringify({
+          access_token: 'tok_test_123',
+          refresh_token: 'ref_test_123',
+          token_type: 'Bearer',
+          expires_at: '2027-01-01T14:00:00Z',
+        }),
+      ),
+      set: vi.fn(async () => undefined),
+      delete: vi.fn(async () => undefined),
+    };
+
+    const calls: Array<{ method: string; url: string }> = [];
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const method = (init?.method ?? 'GET').toUpperCase();
+      calls.push({ method, url });
+
+      if (method === 'POST' && url.endsWith('/payment-requests/pr_remote_001/deliveries')) {
+        // Simulate lost response after server commit on the first attempt.
+        throw new TypeError('terminated');
+      }
+      if (method === 'GET' && url.endsWith('/deliveries/send_single_attempt_001')) {
+        return new Response(JSON.stringify(committed), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error(`Unexpected fetch call: ${method} ${url}`);
+    }) as unknown as typeof globalThis.fetch;
+
+    // Intentionally omit `clientFactory` to test the REAL default `createAlgaPayClient` wiring!
+    const gate = new AlgaPayPublishGate({
+      store,
+      secrets,
+      config,
+      clock: () => now,
+      singleAttempt: true,
+      fetch: fetchMock,
+    });
+
+    const res = await gate.execute(
+      {
+        tenant: TENANT,
+        connectionId: CONN_ID,
+        delegationId: DEL_ID,
+        requiredGrant: ['deliveries:write', 'deliveries:read'],
+        requiredCapability: 'delegated_delivery',
+      },
+      ({ client }) =>
+        dispatchOrRecoverAlgaPayDelivery({
+          client,
+          requestId: 'pr_remote_001',
+          request: {
+            send_reference: 'send_single_attempt_001',
+            communication_type: 'original',
+            owner: 'algapay',
+          },
+          idempotencyKey: 'delivery:create:send_single_attempt_001',
+          retryOnConfirmedNotFound: true,
+        }),
+    );
+
+    expect(res).toEqual({
+      record: committed,
+      recovered: true,
+      postAttempts: 1,
+      getProbes: 1,
+    });
+    // Strictly 1 POST followed immediately by 1 GET (never retried 4x internally by AlgaPayClient).
+    expect(calls).toEqual([
+      { method: 'POST', url: 'https://sandbox.algapay.test/v1/payment-requests/pr_remote_001/deliveries' },
+      { method: 'GET', url: 'https://sandbox.algapay.test/v1/deliveries/send_single_attempt_001' },
+    ]);
   });
 
   it('registers S8 delivery command handlers, event handlers, and snapshot reconciler on the default sync registry', () => {

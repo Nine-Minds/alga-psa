@@ -127,6 +127,7 @@ describe('SendInvoiceEmailDialog alga-pay delivery mode gating', () => {
 
     await screen.findByLabelText('From');
     expect(document.getElementById('invoice-email-delivery-mode-select')).toBeNull();
+    expect(document.getElementById('invoice-email-resend-checkbox')).toBeNull();
 
     fireEvent.click(document.getElementById('send-invoice-email-send')!);
     await waitFor(() =>
@@ -182,6 +183,83 @@ describe('SendInvoiceEmailDialog alga-pay delivery mode gating', () => {
     await waitFor(() =>
       expect(mocks.schedule).toHaveBeenCalledWith(['invoice-1'], undefined, {
         deliveryMode: 'nonpayment',
+      }),
+    );
+  });
+
+  it('flag ON: tolerates missing local outbound email settings so no-local-sender delegated delivery remains usable', async () => {
+    mocks.algaPayEnabled = true;
+    mocks.senders.mockRejectedValueOnce(new Error('Outbound email settings are not configured.'));
+
+    render(<SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={['invoice-1']} />);
+
+    const modeSelect = (await screen.findByLabelText('Delivery Method')) as HTMLSelectElement;
+    expect(modeSelect.value).toBe('automatic');
+    expect(document.getElementById('invoice-email-sender-select')).toBeNull();
+    expect(screen.getByText('ap@example.test', { exact: false })).toBeTruthy();
+
+    fireEvent.click(document.getElementById('send-invoice-email-send')!);
+    await waitFor(() =>
+      expect(mocks.send).toHaveBeenCalledWith(['invoice-1'], undefined, undefined, {
+        deliveryMode: 'automatic',
+      }),
+    );
+  });
+
+  it('flag ON: renders intentional resend checkbox (default false), displays existing delivery status, and passes isResend to send and schedule', async () => {
+    mocks.algaPayEnabled = true;
+    mocks.recipients.mockResolvedValueOnce({
+      recipients: [
+        {
+          invoiceId: 'invoice-1',
+          invoiceNumber: 'INV-1',
+          clientName: 'Example Corp',
+          invoiceStatus: 'sent',
+          recipientEmail: 'ap@example.test',
+          recipientName: 'AP Desk',
+          recipientSource: 'billing_email',
+          totalAmount: '$150.00',
+          currencyCode: 'USD',
+          dueDate: null,
+          invoiceDate: null,
+          billingProfileName: null,
+          clientHasMultipleBillingProfiles: false,
+          companyName: 'MSP Co',
+          fromEmail: 'billing@msp.test',
+          existingDeliveryStatus: 'sent',
+          existingDeliveryOwner: 'psa',
+          existingResendCount: 0,
+        },
+      ],
+      errors: [],
+    });
+
+    render(<SendInvoiceEmailDialog isOpen onClose={vi.fn()} invoiceIds={['invoice-1']} />);
+
+    const resendCheckbox = (await screen.findByLabelText(
+      'Send as intentional resend (issues a new delivery)',
+    )) as HTMLInputElement;
+    expect(resendCheckbox.checked).toBe(false);
+    expect(screen.getByText('Previous delivery status: sent')).toBeTruthy();
+
+    // Check intentional resend and send
+    fireEvent.click(resendCheckbox);
+    expect(resendCheckbox.checked).toBe(true);
+
+    fireEvent.click(document.getElementById('send-invoice-email-send')!);
+    await waitFor(() =>
+      expect(mocks.send).toHaveBeenCalledWith(['invoice-1'], undefined, undefined, {
+        deliveryMode: 'automatic',
+        isResend: true,
+      }),
+    );
+
+    // Schedule also propagates isResend: true
+    fireEvent.click(document.getElementById('schedule-invoice-email')!);
+    await waitFor(() =>
+      expect(mocks.schedule).toHaveBeenCalledWith(['invoice-1'], undefined, {
+        deliveryMode: 'automatic',
+        isResend: true,
       }),
     );
   });

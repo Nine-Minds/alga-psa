@@ -546,6 +546,24 @@ export async function prepareAlgaPayDeliveryRecordInTx(
   return { record: inserted, created: true, resent: false };
 }
 
+/**
+ * Returns true when `prepareAlgaPayDeliveryRecord` returned an existing, already-acknowledged
+ * delivery record for a non-resend retry (`!created && !resent`, status `sent` or `delivered`
+ * with `acknowledged_at`), so both local and delegated senders short-circuit without duplicating.
+ */
+export function isAlreadyAcknowledgedDeliveryRetry(prepared: {
+  record: AlgapayDeliveryRecordRow;
+  created: boolean;
+  resent: boolean;
+}): boolean {
+  return (
+    !prepared.created &&
+    !prepared.resent &&
+    (prepared.record.status === 'sent' || prepared.record.status === 'delivered') &&
+    Boolean(prepared.record.acknowledged_at)
+  );
+}
+
 export async function prepareAlgaPayDeliveryRecord(
   store: AlgaPaySyncStore,
   input: PrepareDeliveryRecordInput,
@@ -736,12 +754,7 @@ export async function executeDelegatedInvoiceDelivery(input: {
   });
 
   // Idempotent retry of an already-acknowledged send: never dispatch a duplicate.
-  if (
-    !prepared.created &&
-    !prepared.resent &&
-    (prepared.record.status === 'sent' || prepared.record.status === 'delivered') &&
-    prepared.record.acknowledged_at
-  ) {
+  if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
     return {
       record: prepared.record,
       remoteRecord: null,
@@ -750,7 +763,9 @@ export async function executeDelegatedInvoiceDelivery(input: {
     };
   }
 
-  const gate = effectiveRuntime?.publishGate ?? (await createServerAlgaPayPublishGate());
+  const gate =
+    effectiveRuntime?.publishGate ??
+    (await createServerAlgaPayPublishGate({ tenant: input.tenant, singleAttempt: true }));
   const now = clock();
 
   const request: CreateDeliveryRequest = {

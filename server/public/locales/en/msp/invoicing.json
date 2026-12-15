@@ -1223,6 +1223,11 @@
       "delegated": "AlgaPay delegated delivery",
       "nonpayment": "Local email without payment link"
     },
+    "resend": {
+      "label": "Send as intentional resend (issues a new delivery)",
+      "hint": "Leave unchecked to safely retry without duplicating an already-sent invoice.",
+      "previousDelivery": "Previous delivery status: {{status}}"
+    },
     "deliveryErrors": {
       "localSenderUnavailable": "No configured local email sender is available for this tenant. Configure outbound email settings or choose AlgaPay delegated delivery.",
       "connectionUnusable": "AlgaPay delegated delivery is unavailable because the AlgaPay connection is not active and ready.",

@@ -23,6 +23,8 @@ import {
   createKnexAlgaPaySyncStore,
   executeDelegatedInvoiceDelivery,
   finalizeLocalInvoiceDeliveryOutcome,
+  isAlgaPayFlagEnabled,
+  isAlreadyAcknowledgedDeliveryRetry,
   prepareAlgaPayDeliveryRecord,
   resolveInvoiceDeliveryPlan,
   type AlgaPayDeliveryIncompatibilityCode,
@@ -239,6 +241,12 @@ export interface InvoiceEmailRecipientInfo {
 
   companyName: string;
   fromEmail: string;
+  /** Existing AlgaPay original-communication delivery status when `alga-pay` is enabled. */
+  existingDeliveryStatus?: string | null;
+  /** Existing AlgaPay original-communication owner when `alga-pay` is enabled. */
+  existingDeliveryOwner?: 'psa' | 'algapay' | null;
+  /** Number of previous intentional resends on the original communication. */
+  existingResendCount?: number;
 }
 
 export interface GetInvoiceEmailRecipientsResult {
@@ -267,6 +275,10 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
 
   const tenantParty = await fetchTenantParty(knex, tenant);
   const companyName = tenantParty?.name || 'Your Company';
+  const algaPayEnabled = await isAlgaPayFlagEnabled({ tenantId: tenant, userId: user.user_id }).catch(
+    () => false,
+  );
+  const algaPaySyncStore = algaPayEnabled ? createKnexAlgaPaySyncStore(knex) : null;
 
   for (const invoiceId of invoiceIds) {
     try {
@@ -317,6 +329,34 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
         ? formatLocalizedCalendarDate(invoice.due_date, recipientLocale)
         : null;
 
+      let existingDelivery: {
+        existingDeliveryStatus?: string | null;
+        existingDeliveryOwner?: 'psa' | 'algapay' | null;
+        existingResendCount?: number;
+      } = {};
+      if (algaPaySyncStore) {
+        try {
+          const delegation = await algaPaySyncStore.findDelegationByInvoiceId(tenant, invoiceId);
+          if (delegation) {
+            const record = await algaPaySyncStore.findDeliveryRecordByCommunication(
+              tenant,
+              delegation.connection_id,
+              delegation.delegation_id,
+              'original',
+            );
+            if (record) {
+              existingDelivery = {
+                existingDeliveryStatus: record.status,
+                existingDeliveryOwner: record.owner,
+                existingResendCount: record.resend_count,
+              };
+            }
+          }
+        } catch {
+          // Non-fatal: recipient preview still loads if AlgaPay lookup fails.
+        }
+      }
+
       recipients.push({
         invoiceId,
         invoiceNumber: invoice.invoice_number,
@@ -333,6 +373,7 @@ export const getInvoiceEmailRecipientAction = withAuth(async (
         clientHasMultipleBillingProfiles: Boolean(invoice.client_has_multiple_billing_profiles),
         companyName,
         fromEmail,
+        ...existingDelivery,
       });
     } catch (error) {
       logger.error('Failed to resolve invoice email recipient', {
@@ -692,6 +733,25 @@ export const sendInvoiceEmailAction = withAuth(async (
             sendReference: deliveryOptions?.sendReference,
           });
           localDeliveryRecord = prepared.record;
+
+          // Idempotent retry of an already-acknowledged local send: do not send a duplicate email.
+          if (isAlreadyAcknowledgedDeliveryRetry(prepared)) {
+            await publishGeneratedDocumentsToClient(tenant, 'invoice', invoiceId).catch((error) => {
+              logger.warn('[sendInvoiceEmailAction] Failed to publish invoice document to client', {
+                error,
+                invoiceId,
+              });
+            });
+            results.push({
+              success: true,
+              invoiceNumber: invoice.invoice_number,
+              recipientEmail,
+              deliveryOwner: 'psa',
+              sendReference: prepared.record.send_reference,
+              deliveryStatus: prepared.record.status,
+            });
+            continue;
+          }
         } catch (prepError) {
           if (prepError instanceof AlgaPayDeliveryOwnerConflictError) {
             results.push({

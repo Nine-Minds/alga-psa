@@ -38,7 +38,9 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
   onSuccess
 }) => {
   const { t } = useTranslation('msp/invoicing');
-  const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
+  const { enabled: algaPayEnabled, loading: algaPayLoading } = useFeatureFlag('alga-pay', {
+    defaultValue: false,
+  });
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [recipients, setRecipients] = useState<InvoiceEmailRecipientInfo[]>([]);
@@ -48,6 +50,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
   const [effectiveSenderAddress, setEffectiveSenderAddress] = useState('');
   const [senderId, setSenderId] = useState(DEFAULT_SENDER_SELECTION);
   const [deliveryMode, setDeliveryMode] = useState<InvoiceEmailDeliveryMode>('automatic');
+  const [isResend, setIsResend] = useState(false);
 
   const getRecipientSourceLabel = (source: InvoiceEmailRecipientInfo['recipientSource']) => {
     switch (source) {
@@ -72,10 +75,10 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
   };
 
   useEffect(() => {
-    if (isOpen && invoiceIds.length > 0) {
+    if (isOpen && invoiceIds.length > 0 && !algaPayLoading) {
       loadRecipientInfo();
     }
-  }, [isOpen, invoiceIds]);
+  }, [isOpen, invoiceIds, algaPayLoading, algaPayEnabled]);
 
   const loadRecipientInfo = async () => {
     setLoading(true);
@@ -88,11 +91,22 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
       }
       setRecipients(result.recipients);
       setErrors(result.errors);
-      const selectable = await listSelectableSenders({ mailClass: 'billing' });
-      setSenders(selectable.senders);
-      setEffectiveSenderAddress(selectable.effectiveSenderAddress);
+      try {
+        const selectable = await listSelectableSenders({ mailClass: 'billing' });
+        setSenders(selectable.senders);
+        setEffectiveSenderAddress(selectable.effectiveSenderAddress);
+      } catch (senderError) {
+        if (!algaPayEnabled) {
+          throw senderError;
+        }
+        // When AlgaPay is enabled, tenants without configured local outbound email
+        // settings can still deliver invoices via AlgaPay delegated delivery.
+        setSenders([]);
+        setEffectiveSenderAddress('');
+      }
       setSenderId(DEFAULT_SENDER_SELECTION);
       setDeliveryMode('automatic');
+      setIsResend(false);
     } catch (error) {
       const fallbackError = t('sendEmail.errors.loadRecipients', { defaultValue: 'Failed to load recipient info' });
       handleError(error, fallbackError);
@@ -124,7 +138,7 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
             validRecipients.map(r => r.invoiceId),
             customMessage.trim() || undefined,
             senderIdForSend(senderId),
-            { deliveryMode },
+            { deliveryMode, ...(isResend ? { isResend: true } : {}) },
           )
         : await sendInvoiceEmailAction(
             validRecipients.map(r => r.invoiceId),
@@ -199,7 +213,10 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
     const toastId = toast.loading(t('sendEmail.actions.scheduling', { defaultValue: 'Scheduling invoice email...' }));
     try {
       const result = algaPayEnabled
-        ? await scheduleInvoiceEmailAction(validInvoiceIds, senderIdForSend(senderId), { deliveryMode })
+        ? await scheduleInvoiceEmailAction(validInvoiceIds, senderIdForSend(senderId), {
+            deliveryMode,
+            ...(isResend ? { isResend: true } : {}),
+          })
         : await scheduleInvoiceEmailAction(validInvoiceIds, senderIdForSend(senderId));
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         toast.error(getErrorMessage(result), { id: toastId });
@@ -308,41 +325,67 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
             </div>
           )}
           {algaPayEnabled && (
-            <div className="space-y-2">
-              <label htmlFor="invoice-email-delivery-mode-select" className="text-sm font-medium">
-                {t('sendEmail.deliveryMode.label', { defaultValue: 'Delivery Method' })}
-              </label>
-              <CustomSelect
-                id="invoice-email-delivery-mode-select"
-                value={deliveryMode}
-                onValueChange={(value) => setDeliveryMode(value as InvoiceEmailDeliveryMode)}
-                options={[
-                  {
-                    value: 'automatic',
-                    label: t('sendEmail.deliveryMode.automatic', {
-                      defaultValue: 'Automatic (prefer local sender)',
-                    }),
-                  },
-                  {
-                    value: 'local',
-                    label: t('sendEmail.deliveryMode.local', {
-                      defaultValue: 'Local email sender',
-                    }),
-                  },
-                  {
-                    value: 'delegated',
-                    label: t('sendEmail.deliveryMode.delegated', {
-                      defaultValue: 'AlgaPay delegated delivery',
-                    }),
-                  },
-                  {
-                    value: 'nonpayment',
-                    label: t('sendEmail.deliveryMode.nonpayment', {
-                      defaultValue: 'Local email without payment link',
-                    }),
-                  },
-                ]}
-              />
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <label htmlFor="invoice-email-delivery-mode-select" className="text-sm font-medium">
+                  {t('sendEmail.deliveryMode.label', { defaultValue: 'Delivery Method' })}
+                </label>
+                <CustomSelect
+                  id="invoice-email-delivery-mode-select"
+                  value={deliveryMode}
+                  onValueChange={(value) => setDeliveryMode(value as InvoiceEmailDeliveryMode)}
+                  options={[
+                    {
+                      value: 'automatic',
+                      label: t('sendEmail.deliveryMode.automatic', {
+                        defaultValue: 'Automatic (prefer local sender)',
+                      }),
+                    },
+                    {
+                      value: 'local',
+                      label: t('sendEmail.deliveryMode.local', {
+                        defaultValue: 'Local email sender',
+                      }),
+                    },
+                    {
+                      value: 'delegated',
+                      label: t('sendEmail.deliveryMode.delegated', {
+                        defaultValue: 'AlgaPay delegated delivery',
+                      }),
+                    },
+                    {
+                      value: 'nonpayment',
+                      label: t('sendEmail.deliveryMode.nonpayment', {
+                        defaultValue: 'Local email without payment link',
+                      }),
+                    },
+                  ]}
+                />
+              </div>
+              <div className="space-y-1">
+                <label
+                  htmlFor="invoice-email-resend-checkbox"
+                  className="flex items-center gap-2 text-sm font-medium cursor-pointer"
+                >
+                  <input
+                    id="invoice-email-resend-checkbox"
+                    type="checkbox"
+                    checked={isResend}
+                    onChange={(event) => setIsResend(event.target.checked)}
+                    className="h-4 w-4 rounded border-[rgb(var(--color-border-300))] text-primary-600 focus:ring-primary-500"
+                  />
+                  <span>
+                    {t('sendEmail.resend.label', {
+                      defaultValue: 'Send as intentional resend (issues a new delivery)',
+                    })}
+                  </span>
+                </label>
+                <p className="text-xs text-muted-foreground pl-6">
+                  {t('sendEmail.resend.hint', {
+                    defaultValue: 'Leave unchecked to safely retry without duplicating an already-sent invoice.',
+                  })}
+                </p>
+              </div>
             </div>
           )}
           {/* Summary */}
@@ -476,6 +519,18 @@ export const SendInvoiceEmailDialog: React.FC<SendInvoiceEmailDialogProps> = ({
                               defaultValue: 'This invoice is paid — the email will be sent as a paid receipt.',
                             })}
                           </span>
+                        </div>
+                      ) : null}
+
+                      {algaPayEnabled && recipient.existingDeliveryStatus ? (
+                        <div
+                          className="text-xs text-muted-foreground mt-1"
+                          data-automation-id={`send-invoice-delivery-status-${recipient.invoiceId}`}
+                        >
+                          {t('sendEmail.resend.previousDelivery', {
+                            status: recipient.existingDeliveryStatus,
+                            defaultValue: `Previous delivery status: ${recipient.existingDeliveryStatus}`,
+                          })}
                         </div>
                       ) : null}
 
