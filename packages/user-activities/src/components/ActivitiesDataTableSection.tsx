@@ -461,10 +461,13 @@ function formatActivityPrintDate(dateString?: string): string {
 
   // useEffect to trigger loadActivities when filters or pagination changes
   useEffect(() => {
+    // Saved filters resolve in stages. Do not query with defaults while the
+    // authoritative preference is still loading; overrides are already ready.
+    if (!filterState.isReady) return;
     const queryChanged = previousActivityQueryKey.current !== activityQueryKey;
     previousActivityQueryKey.current = activityQueryKey;
     if (queryChanged || !scheduleBaseLoaded) loadActivities();
-  }, [loadActivities, activityQueryKey]);
+  }, [loadActivities, activityQueryKey, filterState.isReady, scheduleBaseLoaded]);
 
   useEffect(() => () => { activityRequestGeneration.current++; }, []);
 
