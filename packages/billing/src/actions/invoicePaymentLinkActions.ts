@@ -14,8 +14,12 @@ import {
   isAlgaPayFlagEnabled,
   lookupAlgaPayInvoiceHostedLink,
 } from '../services/algapay/hostedLinkResolver';
-import { ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH } from '../services/algapay/publishHandlers';
+import {
+  ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
+  registerAlgaPayPublishHandlers,
+} from '../services/algapay/publishHandlers';
 import { createServerAlgaPaySyncEngine } from '../services/algapay/serverFactory';
+import { createAlgaPaySyncHandlerRegistry } from '../services/algapay/syncRegistry';
 
 export type InvoicePaymentLinkRefusalReason =
   | 'invoice-not-found'
@@ -214,8 +218,13 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
         })
         .update({ next_attempt_at: now, updated_at: now } as never);
 
-      const engine = await createServerAlgaPaySyncEngine({ tenant });
-      await engine.dispatchOutbox(tenant, initial.connectionId, { limit: 5 });
+      const registry = createAlgaPaySyncHandlerRegistry();
+      registerAlgaPayPublishHandlers(registry);
+      const engine = await createServerAlgaPaySyncEngine({ tenant, registry });
+      await engine.dispatchOutbox(tenant, initial.connectionId, {
+        limit: 5,
+        operations: [ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH],
+      });
     }
 
     const refreshed = await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoice_id, knex);

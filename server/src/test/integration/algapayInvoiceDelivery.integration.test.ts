@@ -132,6 +132,7 @@ vi.mock('@alga-psa/billing/actions/invoiceQueries', async (importOriginal) => {
   };
 });
 
+import { publishGeneratedDocumentsToClientWithDb } from '@alga-psa/billing/services';
 import {
   ALGAPAY_FEATURE_FLAG,
   AlgaPayConnectionService,
@@ -434,7 +435,10 @@ describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, amb
     setEnv('DB_NAME_SERVER', databaseName);
     await destroyTenantConnection();
 
-    syncStore = createKnexAlgaPaySyncStore(db, () => host.clock.now());
+    syncStore = createKnexAlgaPaySyncStore(db, () => host.clock.now(), {
+      publishInvoiceDocuments: (trx, t, invoiceId) =>
+        publishGeneratedDocumentsToClientWithDb(trx, t, 'invoice', invoiceId),
+    });
     connService = new AlgaPayConnectionService({
       store: createKnexAlgaPayConnectionStore(db, () => host.clock.now()),
       secrets: secrets.store,

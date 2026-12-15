@@ -38,7 +38,7 @@ exports.up = async function up(knex) {
   }
 
   await knex.raw(
-    `CREATE INDEX IF NOT EXISTS algapay_delivery_records_provider_msg_idx
+    `CREATE INDEX CONCURRENTLY IF NOT EXISTS algapay_delivery_records_provider_msg_idx
      ON algapay_delivery_records (tenant, provider_message_id)
      WHERE provider_message_id IS NOT NULL`,
   );
@@ -49,7 +49,7 @@ exports.down = async function down(knex) {
     return;
   }
 
-  await knex.raw('DROP INDEX IF EXISTS algapay_delivery_records_provider_msg_idx');
+  await knex.raw('DROP INDEX CONCURRENTLY IF EXISTS algapay_delivery_records_provider_msg_idx');
 
   for (const column of [...COLUMNS].reverse()) {
     if (await knex.schema.hasColumn('algapay_delivery_records', column)) {

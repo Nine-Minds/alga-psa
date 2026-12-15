@@ -1,7 +1,6 @@
 import type { Knex } from 'knex';
 import {
   algapayTables,
-  tenantDb,
   type AlgapayAttemptReservationRow,
   type AlgapayCommandOutboxRow,
   type AlgapayCommandStatus,
@@ -206,6 +205,18 @@ export interface AlgaPaySyncTx extends AlgaPayConnectionTx, Omit<AlgaPaySyncRead
   publishInvoiceDocuments?(tenant: string, invoiceId: string): Promise<number>;
 }
 
+export interface CreateKnexAlgaPaySyncStoreOptions {
+  /**
+   * Optional callback invoked inside a sync transaction to make generated
+   * invoice documents visible in the client portal when delivery is acknowledged.
+   */
+  publishInvoiceDocuments?: (
+    trx: Knex.Transaction,
+    tenant: string,
+    invoiceId: string,
+  ) => Promise<number>;
+}
+
 export interface AlgaPaySyncStore extends AlgaPayConnectionStore, AlgaPaySyncReads {
   /** Serializes sync work for a single `(tenant, connectionId)` inside one DB transaction. */
   connectionTransaction<T>(
@@ -358,6 +369,7 @@ function buildSyncTx(
   trx: Knex.Transaction,
   baseTx: AlgaPayConnectionTx,
   now: () => Date,
+  options?: CreateKnexAlgaPaySyncStoreOptions,
 ): AlgaPaySyncTx {
   const reads = syncReadsFor(trx, { ...baseTx, latest: baseTx.findLatest });
 
@@ -600,20 +612,13 @@ function buildSyncTx(
       return row as AlgapayDeliveryRecordRow;
     },
 
-    async publishInvoiceDocuments(tenant, invoiceId) {
-      const db = tenantDb(trx, tenant);
-      const associations = await db
-        .table('document_associations')
-        .where({ entity_id: invoiceId, entity_type: 'invoice' })
-        .pluck<string[]>('document_id');
-      if (associations.length === 0) {
-        return 0;
-      }
-      return db
-        .table('documents')
-        .whereIn('document_id', associations)
-        .update({ is_client_visible: true });
-    },
+    ...(options?.publishInvoiceDocuments
+      ? {
+          publishInvoiceDocuments(tenant: string, invoiceId: string) {
+            return options.publishInvoiceDocuments!(trx, tenant, invoiceId);
+          },
+        }
+      : {}),
   };
 }
 
@@ -625,6 +630,7 @@ function buildSyncTx(
 export function createKnexAlgaPaySyncTx(
   trx: Knex.Transaction,
   now: () => Date = () => new Date(),
+  options?: CreateKnexAlgaPaySyncStoreOptions,
 ): AlgaPaySyncTx {
   const baseTx: AlgaPayConnectionTx = {
     findLatest: (t) =>
@@ -794,12 +800,13 @@ export function createKnexAlgaPaySyncTx(
       return row as never;
     },
   };
-  return buildSyncTx(trx, baseTx, now);
+  return buildSyncTx(trx, baseTx, now, options);
 }
 
 export function createKnexAlgaPaySyncStore(
   knex: Knex | Knex.Transaction,
   now: () => Date = () => new Date(),
+  options?: CreateKnexAlgaPaySyncStoreOptions,
 ): AlgaPaySyncStore {
   const baseStore = createKnexAlgaPayConnectionStore(knex, now);
   const reads = syncReadsFor(knex, baseStore);
@@ -812,7 +819,7 @@ export function createKnexAlgaPaySyncStore(
         await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [
           `algapay:sync:${tenant}:${connectionId}`,
         ]);
-        return fn(createKnexAlgaPaySyncTx(trx, now));
+        return fn(createKnexAlgaPaySyncTx(trx, now, options));
       });
     },
   };

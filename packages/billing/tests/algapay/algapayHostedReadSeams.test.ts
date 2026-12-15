@@ -211,7 +211,10 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
 
     const retried = await retryAlgaPayInvoicePaymentLinkAction(INVOICE);
     expect(state.outboxUpdateCalled).toBe(true);
-    expect(state.dispatchOutbox).toHaveBeenCalledWith(TENANT, 'conn-1', { limit: 5 });
+    expect(state.dispatchOutbox).toHaveBeenCalledWith(TENANT, 'conn-1', {
+      limit: 5,
+      operations: ['payment_request.publish'],
+    });
     expect(retried).toEqual({ url: HOSTED_URL });
   });
 

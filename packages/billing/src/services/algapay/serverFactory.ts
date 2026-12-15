@@ -1,3 +1,4 @@
+import type { Knex } from 'knex';
 import type { AlgapayInvoiceDelegationRow } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
@@ -75,12 +76,19 @@ export async function createServerAlgaPaySyncEngine(options?: {
   tenant?: string;
   registry?: AlgaPaySyncHandlerRegistry;
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
+  publishInvoiceDocuments?: (
+    trx: Knex.Transaction,
+    tenant: string,
+    invoiceId: string,
+  ) => Promise<number>;
 }): Promise<AlgaPaySyncEngine> {
   const config = loadAlgaPayServerConfig();
   const { knex } = await createTenantKnex(options?.tenant);
   return new AlgaPaySyncEngine({
     config,
-    store: createKnexAlgaPaySyncStore(knex),
+    store: createKnexAlgaPaySyncStore(knex, undefined, {
+      publishInvoiceDocuments: options?.publishInvoiceDocuments,
+    }),
     secrets: await createAlgaPaySecretStore(),
     registry: options?.registry ?? getAlgaPaySyncHandlerRegistry(),
     externalReferenceResolver:

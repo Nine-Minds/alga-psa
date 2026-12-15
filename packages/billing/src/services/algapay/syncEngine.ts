@@ -378,7 +378,7 @@ export class AlgaPaySyncEngine {
   async dispatchOutbox(
     tenant: string,
     connectionId: string,
-    options: { limit?: number } = {},
+    options: { limit?: number; operations?: readonly string[] } = {},
   ): Promise<AlgaPayOutboxDispatchSummary> {
     const batchLimit = clampInt(
       options.limit ?? this.outboxPolicy.defaultBatchLimit,
@@ -412,7 +412,12 @@ export class AlgaPaySyncEngine {
     }
 
     const claimed = await this.deps.store.connectionTransaction(tenant, connectionId, (tx) =>
-      tx.claimDueCommands(tenant, connectionId, { now, limit: batchLimit, leaseCutoff }),
+      tx.claimDueCommands(tenant, connectionId, {
+        now,
+        limit: batchLimit,
+        leaseCutoff,
+        ...(options.operations ? { operations: options.operations } : {}),
+      }),
     );
     if (claimed.length === 0) return summary;
 
@@ -431,7 +436,10 @@ export class AlgaPaySyncEngine {
       firstPass.lastObservedStatus !== 'pending_authorization';
 
     if (canRunFollowUpReadReconcile) {
-      const readReconcileOperations = this.registry.listCommandOperationsByCategory('read_reconcile');
+      const allowedSet = options.operations ? new Set(options.operations) : null;
+      const readReconcileOperations = this.registry
+        .listCommandOperationsByCategory('read_reconcile')
+        .filter((op) => !allowedSet || allowedSet.has(op));
       if (readReconcileOperations.length > 0) {
         const followUpNow = this.clock();
         const followUpLeaseCutoff = new Date(

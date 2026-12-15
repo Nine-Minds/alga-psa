@@ -810,6 +810,79 @@ describe('AlgaPaySyncEngine event poller & outbox unit behavior', () => {
     expect(await mem.store.findEventCursor(tenant, conn.connection_id)).toBeNull();
   });
 
+  it('scopes dispatchOutbox to requested operations without failing unrelated pending commands', async () => {
+    const now = new Date('2026-12-13T12:00:00Z');
+    const mem = createMemorySyncStore(() => now);
+    const secrets = createMemorySecrets();
+    const tenant = randomUUID();
+    const { conn } = await seedReadyConnection(mem, secrets, tenant, now);
+
+    const executed: string[] = [];
+    const publishOnlyRegistry = createAlgaPaySyncHandlerRegistry();
+    publishOnlyRegistry.registerCommandHandler({
+      operation: 'payment_request.publish',
+      execute: async (ctx) => {
+        executed.push(ctx.command.operation);
+      },
+    });
+
+    const deliveryCmdId = randomUUID();
+    const publishCmdId = randomUUID();
+    mem.setCommandRaw({
+      tenant,
+      connection_id: conn.connection_id,
+      command_id: deliveryCmdId,
+      delegation_id: null,
+      operation: 'delivery.create',
+      idempotency_key: 'idem_delivery_1',
+      payload: {},
+      status: 'pending',
+      attempt_count: 0,
+      next_attempt_at: new Date(now.getTime() - 1_000),
+      last_error_code: null,
+      completed_at: null,
+      created_at: now,
+      updated_at: now,
+    });
+    mem.setCommandRaw({
+      tenant,
+      connection_id: conn.connection_id,
+      command_id: publishCmdId,
+      delegation_id: null,
+      operation: 'payment_request.publish',
+      idempotency_key: 'idem_publish_1',
+      payload: {},
+      status: 'pending',
+      attempt_count: 0,
+      next_attempt_at: now,
+      last_error_code: null,
+      completed_at: null,
+      created_at: now,
+      updated_at: now,
+    });
+
+    const engine = new AlgaPaySyncEngine({
+      store: mem.store,
+      secrets: secrets.secrets,
+      config: CONFIG,
+      registry: publishOnlyRegistry,
+      clock: () => now,
+      clientFactory: () => ({}) as AlgaPayClient,
+    });
+
+    const summary = await engine.dispatchOutbox(tenant, conn.connection_id, {
+      limit: 5,
+      operations: ['payment_request.publish'],
+    });
+
+    expect(summary).toMatchObject({ claimed: 1, succeeded: 1, parked: 0, deferred: 0 });
+    expect(executed).toEqual(['payment_request.publish']);
+
+    const untouchedDelivery = await mem.store.findCommandById(tenant, conn.connection_id, deliveryCmdId);
+    expect(untouchedDelivery?.status).toBe('pending');
+    expect(untouchedDelivery?.last_error_code).toBeNull();
+  });
+
   it('quarantines unknown financial schema_version with integer encoding and triggers snapshot repair', async () => {
     const now = new Date('2026-12-13T12:00:00Z');
     const mem = createMemorySyncStore(() => now);
