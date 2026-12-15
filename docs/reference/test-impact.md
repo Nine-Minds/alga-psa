@@ -97,3 +97,33 @@ error can still contribute evidence. Non-Node tools, processes replacing their
 environment, detached or forcibly terminated children, direct file descriptor
 operations and untracked artifacts can escape observation. The first main
 observation with the preload seeds child dependencies for later predictions.
+
+## Integration and browser shadow experiment
+
+On the first attempt of a non-documentation pull request or push, production
+regression publishes `regression-shadow-plan` alongside the existing runners.
+A separate job compares that frozen plan against the same run's PostgreSQL
+integration, workspace database and two Playwright edition reports. Neither
+job is a dependency of inventory or readiness. All existing tests, mandatory
+journeys and retry policies retain their current behavior. Reruns can reuse
+old bundles, so the experiment skips them.
+
+The dependency plan includes transitive imports and the largest budget plan.
+The nested 20%, 15%, 10% and 5% plans use the existing ranker with static
+distance and path terms. Integration uses historical fork durations, browser
+uses per-edition journey weights and workspace DB uses equal file weights.
+Changed files, direct importers, Tier 1, workspace tests in touched packages,
+identity and provider journeys, and browser product mappings can exceed
+those targets. Browser mappings approximate calls across the HTTP boundary.
+The experiment has no runtime traces for these lanes. Unknown comparison
+bases, deleted inputs, migrations and changes outside supported roots retain
+full coverage. Changes to the browser harness retain both browser suites.
+
+Download `regression-shadow-comparison` for the per-lane results. Unmeasured
+lanes include the reason. A partial integration reference cannot establish
+what happened to the omitted files. Vitest file spans and Playwright attempts
+exclude setup, image builds and parallel scheduling. Measure time from workflow
+creation to required readiness separately. Workspace DB has no separate retry
+feed. A retry-only pass, an unchanged full run or a run without failures adds
+no evidence of regression detection. Compare distinct real regressions and
+representative mutations before considering a live change.
