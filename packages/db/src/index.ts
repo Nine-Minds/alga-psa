@@ -34,6 +34,7 @@ export type {
   AlgapayConnectionStatus,
   AlgapayDelegationCoordinationStateJson,
   AlgapayDelegationPendingAction,
+  AlgapayDeliveryMode,
   AlgapayDeliveryRecordRow,
   AlgapayEventCursorRow,
   AlgapayEventInboxRow,

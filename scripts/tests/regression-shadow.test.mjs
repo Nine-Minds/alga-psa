@@ -90,6 +90,16 @@ test('nested budgets keep mandatory tests and report misses separately from retr
   assert.throws(() => compareLane(plan, observed), /Incomplete reference/);
 });
 
+function journal(root, file, revision = candidate.revision) {
+  const relative = path.relative('server', file);
+  return [
+    { event: 'initialized', revision, root: path.join(root, 'server') },
+    { event: 'module-queued', file: relative, timestamp: new Date(1) },
+    { event: 'module-started', file: relative, timestamp: new Date(10) },
+    { event: 'module-finished', file: relative, timestamp: new Date(62) },
+  ].map(event => JSON.stringify({ ...event, runId: 'vitest' })).join('\n');
+}
+
 test('score only complete current references and isolate missing lanes', t => {
   const { root, write } = temporary(t);
   const file = 'packages/test/db.db.test.ts';
@@ -104,12 +114,19 @@ test('score only complete current references and isolate missing lanes', t => {
   write(dir + 'results.json', report);
   write(dir + 'collected.json', collected);
   write(dir + 'collected-tests.json', collectedTests);
+  write(dir + 'progress.jsonl', journal(root, file));
   const plan = { schemaVersion: 1, ...candidate, lanes: { 'workspace-db': { rows: [{ test: file }], plans: { dependency: [file] } } } };
   const score = () => scoreRegression({ plan, input: root, root, candidate });
   const { lanes } = score();
   assert.equal(lanes.integration.status, 'unmeasured');
   assert.deepEqual(lanes['workspace-db'].failed, [file]);
-  assert.equal(lanes['workspace-db'].results.dependency.selectedMs, 40);
+  assert.equal(lanes['workspace-db'].timing, 'vitest-worker');
+  assert.equal(lanes['workspace-db'].results.dependency.selectedMs, 61);
+  write(dir + 'progress.jsonl', journal(root, file, 'stale'));
+  assert.match(score().lanes['workspace-db'].reason, /another candidate/);
+  write(dir + 'progress.jsonl', journal(root, file).split('\n').slice(0, -1).join('\n'));
+  assert.match(score().lanes['workspace-db'].reason, /Incomplete worker timings/);
+  write(dir + 'progress.jsonl', journal(root, file));
   write(dir + 'collected-tests.json', []);
   assert.equal(score().lanes['workspace-db'].status, 'unmeasured');
   plan.runId = 'old';
@@ -152,9 +169,10 @@ test('integration keeps a push retry distinct from an assertion failure and dete
   write(dir + 'results.json', report);
   write(dir + 'collected.json', collected);
   write(dir + 'collected-tests.json', collectedTests);
+  write(dir + 'progress.jsonl', journal(root, file));
   write(dir + 'flaky-tests.json', { ...candidate, suite: 'integration', shard, tests: [{ file: file.slice(7) }] });
   const observe = () => observeLane({ root, input: root, candidate, lane: 'integration' });
-  assert.deepEqual(observe(), { failed: [], retried: [file], durations: { [file]: 40 } });
+  assert.deepEqual(observe(), { failed: [], retried: [file], durations: { [file]: 61 } });
   shard.total = 2;
   write(dir + 'evidence.json', { ...evidence, source, selection: { shard } });
   assert.throws(observe, /shard/);

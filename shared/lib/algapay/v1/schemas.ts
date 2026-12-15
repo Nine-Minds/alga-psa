@@ -396,8 +396,19 @@ export const CreateDeliveryRequestSchema = z.object({
   locale: z.string().min(2).max(32).optional(),
   occurred_at: IsoDateTimeSchema.optional(),
   note: z.string().min(1).max(500).optional(),
+  status: z.enum(['queued', 'sent', 'delivered', 'delayed', 'bounced', 'failed']).optional(),
+  bounce_reason: z.string().min(1).max(500).nullable().optional(),
+  delay_reason: z.string().min(1).max(500).nullable().optional(),
 }).strict();
 export type CreateDeliveryRequest = z.infer<typeof CreateDeliveryRequestSchema>;
+
+export const UpdateDeliveryStatusRequestSchema = z.object({
+  status: z.enum(['sent', 'delivered', 'delayed', 'bounced', 'failed']),
+  occurred_at: IsoDateTimeSchema.optional(),
+  bounce_reason: z.string().min(1).max(500).nullable().optional(),
+  delay_reason: z.string().min(1).max(500).nullable().optional(),
+}).strict();
+export type UpdateDeliveryStatusRequest = z.infer<typeof UpdateDeliveryStatusRequestSchema>;
 
 export const DeliveryRecordSchema = z.object({
   delivery_id: OpaqueReferenceSchema,
@@ -784,6 +795,12 @@ export const AlgaPayKnownEventEnvelopeSchema = z.discriminatedUnion('type', [
     ...BaseEventEnvelopeFields,
     schema_version: z.literal(ALGAPAY_SCHEMA_VERSION),
     type: z.literal('delivery.sent'),
+    payload: DeliveryEventPayloadSchema,
+  }).strict(),
+  z.object({
+    ...BaseEventEnvelopeFields,
+    schema_version: z.literal(ALGAPAY_SCHEMA_VERSION),
+    type: z.literal('delivery.delivered'),
     payload: DeliveryEventPayloadSchema,
   }).strict(),
   z.object({

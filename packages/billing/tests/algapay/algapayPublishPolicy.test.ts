@@ -50,6 +50,7 @@ describe('resolveAlgaPayPreferences — 4-level precedence (MSP -> client -> bil
       shareContact: false,
       shareDescription: false,
       sharePdf: false,
+      deliveryMode: 'automatic',
       effectivePaymentMethod: null,
       isOfflineMethod: false,
     });

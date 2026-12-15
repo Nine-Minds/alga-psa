@@ -1250,7 +1250,30 @@
       "scheduleFailed": "Échec de la programmation de l’e-mail de facture"
     },
     "invoiceCancelledRefusal": "Cette facture a été annulée ; elle ne peut pas être envoyée par e-mail.",
-    "paidReceiptNotice": "Cette facture est payée : l'e-mail sera envoyé comme reçu de paiement."
+    "paidReceiptNotice": "Cette facture est payée : l'e-mail sera envoyé comme reçu de paiement.",
+    "deliveryMode": {
+      "label": "Mode d’envoi",
+      "automatic": "Automatique (privilégier l’expéditeur local)",
+      "local": "Expéditeur d’e-mails local",
+      "delegated": "Envoi délégué AlgaPay",
+      "nonpayment": "E-mail local sans lien de paiement"
+    },
+    "resend": {
+      "label": "Envoyer en tant que renvoi intentionnel (crée un nouvel envoi)",
+      "hint": "Laissez décoché pour réessayer en toute sécurité sans dupliquer une facture déjà envoyée.",
+      "previousDelivery": "Statut de l’envoi précédent : {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Aucun expéditeur d’e-mails local configuré n’est disponible pour ce locataire. Configurez les paramètres d’e-mails sortants ou choisissez l’envoi délégué AlgaPay.",
+      "connectionUnusable": "L’envoi délégué AlgaPay est indisponible car la connexion AlgaPay n’est pas active et prête.",
+      "missingDeliveryGrants": "L’envoi délégué AlgaPay nécessite les autorisations deliveries:write et deliveries:read sur la connexion AlgaPay.",
+      "delegatedDeliveryUnsupported": "L’envoi délégué AlgaPay n’est pas activé sur cette connexion marchand.",
+      "delegationNotPublished": "Cette facture est encore en cours de provisionnement dans AlgaPay. Attendez la fin de la publication, relancez la synchronisation ou choisissez l’envoi local ou sans lien de paiement.",
+      "delegationNotFound": "L’envoi délégué AlgaPay nécessite une délégation AlgaPay active pour cette facture.",
+      "pdfTransferProhibited": "L’envoi délégué AlgaPay ne peut pas joindre le PDF de la facture car le consentement au partage du PDF ou la capacité pdf_transfer est désactivé.",
+      "contactSharingProhibited": "L’envoi délégué AlgaPay nécessite le consentement au partage des coordonnées du destinataire avant l’envoi.",
+      "communicationOwnerConflict": "Cette communication de facture appartient déjà à un autre canal d’envoi et ne peut pas changer de propriétaire."
+    }
   },
   "generateTab": {
     "fields": {

@@ -187,7 +187,7 @@ jobs:
           set -uo pipefail
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
           update_log="$(mktemp)"
-          if ! sudo apt-get update >"$update_log" 2>&1; then
+          if ! { sudo apt-get update; } >"$update_log" 2>&1; then
             cat "$update_log"
             unexpected="$(grep -E '^E:' "$update_log" | grep -vE '403|Some index files failed to download' || true)"
             if [ -n "$unexpected" ] || ! grep -qE '403' "$update_log"; then
@@ -291,6 +291,21 @@ jobs:
           name: flaky-tests-integration-shard-${{ matrix.shard }}
           path: test-results/integration-flaky/
           if-no-files-found: ignore
+          retention-days: 30
+
+      # Both Tier 1 and full runs have shard 1. Use its existing database
+      # environment for the single manual inventory while workspace DB runs.
+      - name: Collect small manual suites without executing test bodies
+        if: always() && matrix.shard == 1
+        run: node scripts/collect-manual-vitest-inventory.mjs
+
+      - name: Preserve manual collection and review metadata
+        if: always() && matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-test-inventory
+          path: test-results/repository-discovery/manual-vitest/
+          if-no-files-found: error
           retention-days: 30
 
   integration-execution-complete:
@@ -635,19 +650,6 @@ jobs:
         env:
           NODE_OPTIONS: '--max-old-space-size=8192'
 
-      - name: Collect small manual suites without executing test bodies
-        if: always()
-        run: node scripts/collect-manual-vitest-inventory.mjs
-
-      - name: Preserve manual collection and review metadata
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: manual-test-inventory
-          path: test-results/repository-discovery/manual-vitest/
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Upload workspace database execution evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -670,7 +672,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
