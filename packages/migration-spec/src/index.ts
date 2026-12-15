@@ -25,6 +25,7 @@ export type { AmpLimits } from './limits';
 
 export {
   AMP_FORMAT_VERSION,
+  AMP_FORMAT_SERIES,
   AMP_COMPATIBILITY,
   AMP_ADDITIVE_COLUMNS,
   parseFormatVersion,

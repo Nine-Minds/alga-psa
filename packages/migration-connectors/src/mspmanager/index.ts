@@ -1,3 +1,4 @@
+import { AMP_FORMAT_SERIES } from '@alga-psa/migration-spec';
 import { parseMoneyToMinorUnits } from '../csv/values';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
 import { AmpConnectorValidationError } from '../validationError';
@@ -96,7 +97,7 @@ async function feedSource(
 export const mspManagerODataDescriptor: AmpConnectorDescriptor = {
   name: 'mspmanager-odata',
   version: CONNECTOR_VERSION,
-  supportedAmpVersions: '2.2.x',
+  supportedAmpVersions: AMP_FORMAT_SERIES,
   sourceSystem: SOURCE_SYSTEM,
   sourceSystemVersions: 'N-able MSP Manager Public API (OData v4), api.mspmanager.com',
   entityCoverage: mspManagerEntityCoverage(),

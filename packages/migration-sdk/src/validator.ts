@@ -196,19 +196,6 @@ export function validateAmpPackage(
   try {
     const presentTables = reader.tableNames();
 
-    for (const table of presentTables) {
-      if (table.startsWith('sqlite_')) {
-        continue;
-      }
-      if (!(AMP_ALLOWLISTED_TABLES as readonly string[]).includes(table)) {
-        diagnostics.push({
-          code: 'AMP_UNKNOWN_TABLE',
-          message: `Table "${table}" is not part of AMP 2.0.`,
-          table,
-        });
-      }
-    }
-
     for (const object of reader.forbiddenObjects()) {
       diagnostics.push({
         code: 'AMP_FORBIDDEN_SQLITE_OBJECT',
@@ -236,14 +223,12 @@ export function validateAmpPackage(
       }
     }
 
-    const schemaBroken = diagnostics.some(
-      (diagnostic) => diagnostic.code === 'AMP_UNKNOWN_TABLE' || diagnostic.code === 'AMP_SCHEMA_MISMATCH'
-    );
-
+    // Check the manifest before reporting unknown tables so a newer minor
+    // version explains why this consumer cannot read an additive table.
     let manifest: AmpManifest | undefined;
     if (!presentTables.includes('amp_manifest')) {
       diagnostics.push({ code: 'AMP_INVALID_MANIFEST', message: 'amp_manifest table is missing.' });
-    } else if (!schemaBroken) {
+    } else if (!diagnostics.some(d => d.code === 'AMP_SCHEMA_MISMATCH' && d.table === 'amp_manifest')) {
       const manifestRows = reader.manifestRows();
       if (manifestRows.length !== 1) {
         diagnostics.push({
@@ -284,6 +269,22 @@ export function validateAmpPackage(
       }
     }
 
+    for (const table of presentTables) {
+      if (table.startsWith('sqlite_')) {
+        continue;
+      }
+      if (!(AMP_ALLOWLISTED_TABLES as readonly string[]).includes(table)) {
+        diagnostics.push({
+          code: 'AMP_UNKNOWN_TABLE',
+          message: `Table "${table}" is not a recognized AMP table.`,
+          table,
+        });
+      }
+    }
+
+    const schemaBroken = diagnostics.some(
+      (diagnostic) => diagnostic.code === 'AMP_UNKNOWN_TABLE' || diagnostic.code === 'AMP_SCHEMA_MISMATCH'
+    );
     if (schemaBroken) {
       return { valid: false, diagnostics, diagnosticCount, manifest, rowCounts };
     }

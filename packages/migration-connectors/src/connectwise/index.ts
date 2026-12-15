@@ -1,7 +1,7 @@
 import { parseMoneyToMinorUnits } from '../csv/values';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_FORMAT_SERIES, type AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
 import { AmpConnectorValidationError } from '../validationError';
 import {
@@ -201,7 +201,7 @@ const transformConnectWiseValue: CsvValueTransform = (target, value, warn) => {
 export const connectwisePsaCsvDescriptor: AmpConnectorDescriptor = {
   name: 'connectwise-psa-csv',
   version: '1.0.0',
-  supportedAmpVersions: '2.2.x',
+  supportedAmpVersions: AMP_FORMAT_SERIES,
   sourceSystem: 'connectwise-psa',
   sourceSystemVersions: 'ConnectWise PSA (Manage) CSV exports, 2023.1 and later',
   entityCoverage: {

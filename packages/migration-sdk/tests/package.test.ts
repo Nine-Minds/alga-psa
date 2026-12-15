@@ -53,7 +53,9 @@ describe('AMP package round trip', () => {
       technician_email: 'staff@example.org', starts_at: '2026-01-01T10:00:00Z', duration_minutes: 15, billable: 1 }];
     const path = nextPath();
     new AmpPackageBuilder(path).write(sampleManifest(), rows);
-    expect(validateAmpPackage(path).diagnostics).toEqual([]);
+    const result = validateAmpPackage(path);
+    expect(result.diagnostics).toEqual([]);
+    expect(result.manifest?.format_version).toBe('2.3.0');
     const reader = new AmpSqliteReader(path);
     try {
       expect(reader.allRows('contracts')[0]).toMatchObject(rows.contracts[0]);
@@ -238,6 +240,26 @@ describe('AMP validator attacks', () => {
   it('reports a missing file', () => {
     const result = validateAmpPackage(join(workDir, 'does-not-exist.amp'));
     expect(result.diagnostics.map((d) => d.code)).toEqual(['AMP_FILE_NOT_FOUND']);
+  });
+
+  it('accepts a 2.2 package without the new core tables', () => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.exec("UPDATE amp_manifest SET format_version = '2.2.0'; DROP TABLE contracts; DROP TABLE time_entries");
+      db.close();
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+
+  it('reports a newer version before the unfamiliar tables it introduces', () => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.exec("UPDATE amp_manifest SET format_version = '2.4.0'; CREATE TABLE future_entity (name TEXT)");
+      db.close();
+    });
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics.map(d => d.code)).toEqual(['AMP_UNSUPPORTED_VERSION', 'AMP_UNKNOWN_TABLE']);
   });
 
   it('rejects a package with an unknown table', () => {

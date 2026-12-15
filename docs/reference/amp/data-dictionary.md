@@ -99,6 +99,27 @@ original order and dates.
 
 Assets also carry an optional human tag (`asset_tag`, preferred, or the legacy `tag`; kept verbatim on apply and used as a match key), warranty end date, typed assignee and notes-document references. Declared inventory attributes use `custom_field_values`; type schemas travel in `asset_kinds.fields`.
 
+## contracts
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `organization_package_record_id` | yes | Owning organization |
+| `name` | yes | Agreement name |
+| `description` / `status` | no | Source details. Imported agreements start as inactive drafts. |
+| `starts_on` / `ends_on` | no | Calendar dates |
+| `billing_frequency` / `currency` | no | Source cadence and ISO currency code. Rates and limits stay in `extension_json`. |
+
+## time_entries
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `ticket_package_record_id` | yes | Owning ticket |
+| `technician_email` / `technician_external_identifier` / `technician_name` | no | Identity for explicit MSP user mapping. Unmapped entries are skipped. |
+| `starts_at` | yes | UTC start timestamp |
+| `ends_at` / `duration_minutes` | no | UTC end timestamp or nonnegative whole minutes from the start |
+| `notes` | no | Technician notes |
+| `billable` | no | Source flag (0 or 1). Imported entries always have zero billable minutes. |
+
 ## products
 
 Money is an integer in minor units (cents for USD, whole yen for JPY) plus an
