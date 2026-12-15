@@ -50,6 +50,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { LoadingReport } from './reportPrimitives';
 import { ReportCsvProvider, type CsvBuilder } from '@alga-psa/ui/lib/reportCsv';
 import { rangeSubtitle, useFormatDay, useFormatMonth } from './modules/reportShared';
+import { serializeReportLinkContext, type ReportLinkContext } from '@alga-psa/reporting/lib/schedulable/reportLinkContext';
 import { reportModuleFor } from './reportModules';
 import { getReportScheduleCapabilities } from '@alga-psa/reporting/actions/reportScheduleActions';
 import { isSchedulableReport } from '@alga-psa/reporting/lib/schedulable/catalog';
@@ -85,6 +86,7 @@ export interface ReportsHubProps {
   initialRangeDays: ReportRangeDays;
   initialRange: { from: string; to: string } | null;
   initialMonth: string | null;
+  initialContext?: ReportLinkContext;
 }
 
 /**
@@ -101,11 +103,18 @@ export default function ReportsHub({
   initialRangeDays,
   initialRange,
   initialMonth,
+  initialContext,
 }: ReportsHubProps) {
   const { t } = useTranslation('msp/reports');
   const formatDay = useFormatDay();
   const formatMonth = useFormatMonth();
 
+  const [contextState, setContextState] = useState({ reportId: selectedReportId, source: initialContext, value: initialContext });
+  const context = contextState.reportId === selectedReportId && contextState.source === initialContext
+    ? contextState.value : initialContext;
+  const setContext = useCallback((value: ReportLinkContext) => {
+    setContextState({ reportId: selectedReportId, source: initialContext, value });
+  }, [selectedReportId, initialContext]);
   const [search, setSearch] = useState('');
   const [rangeDays, setRangeDays] = useState<ReportRangeDays>(initialRangeDays);
   const [customRange, setCustomRange] = useState<DateRange>(
@@ -186,19 +195,24 @@ export default function ReportsHub({
     return query ? `?${query}` : '';
   }, [rangeMode, rangeDays, customPick, month]);
 
-  const hrefFor = useCallback((reportId: string) => `/msp/reports/${reportId}${windowQuery}`, [windowQuery]);
+  const hrefFor = useCallback((reportId: string) => {
+    const query = new URLSearchParams(windowQuery);
+    const serialized = reportId === selectedReportId ? serializeReportLinkContext(context) : undefined;
+    if (serialized) query.set('context', serialized);
+    return `/msp/reports/${reportId}${query.size ? `?${query}` : ''}`;
+  }, [windowQuery, context, selectedReportId]);
 
   // Keep the URL describing what is on screen, so the address bar is always a shareable link to it.
   useEffect(() => {
     if (!selected) return;
-    const next = `/msp/reports/${selected.id}${windowQuery}`;
+    const next = hrefFor(selected.id);
     if (`${window.location.pathname}${window.location.search}` !== next) {
       // history.replaceState rather than router.replace: the window lives in client state, so a soft
       // navigation would re-run the route's access resolution and remount the report to arrive at the
       // same screen. The address bar still carries a shareable link.
       window.history.replaceState(window.history.state, '', next);
     }
-  }, [selected, windowQuery]);
+  }, [selected, hrefFor]);
 
   // A fresh report (or window) has not loaded anything yet, so there is nothing to export.
   useEffect(() => {
@@ -436,6 +450,9 @@ export default function ReportsHub({
                 <ReportCsvProvider register={register}>
                   <Suspense fallback={<LoadingReport />}>
                     <Module
+                      key={`${selected.id}:${serializeReportLinkContext(initialContext) ?? ''}`}
+                      context={context}
+                      onContextChange={setContext}
                       range={selected.rangeMode === 'days' ? range : undefined}
                       month={selected.rangeMode === 'monthly' ? month : undefined}
                       onWindowLoaded={setLoadedWindow}

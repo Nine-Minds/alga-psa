@@ -58,6 +58,8 @@ const isReturnedActionError = (value: unknown) =>
 const loadBillingProfiles = (clientId: string) => getClientBillingProfilesForBilling(clientId);
 
 interface SpendByBillingProfileReportProps extends HostedReportProps {
+  initialCompare?: boolean;
+  onCompareChange?: (compare: boolean) => void;
   clientId: string;
 }
 
@@ -91,7 +93,7 @@ function precedingWindow(range: { start: string; end: string }): { start: string
   };
 }
 
-export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBillingProfileReportProps) {
+export function SpendByBillingProfileReport({ clientId, hostedRange, initialCompare = false, onCompareChange }: SpendByBillingProfileReportProps) {
   const { t } = useTranslation('msp/billing');
   const { formatCurrency, formatCalendarDate } = useFormatters();
   const {
@@ -112,7 +114,7 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
     [hostedRange?.from, hostedRange?.to, ownRange],
   );
   const setRange = setOwnRange;
-  const [compare, setCompare] = useState(false);
+  const [compare, setCompare] = useState(initialCompare);
   const [result, setResult] = useState<SpendByProfileResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -417,9 +419,10 @@ export function SpendByBillingProfileReport({ clientId, hostedRange }: SpendByBi
           </>
           )}
           <SwitchWithLabel
+            id="spend-by-profile-compare"
             label={t('spendByProfile.comparePrevious', { defaultValue: 'Compare to previous period' })}
             checked={compare}
-            onCheckedChange={setCompare}
+            onCheckedChange={(value) => { setCompare(value); onCompareChange?.(value); }}
           />
           <Button id="refresh-spend-by-profile" variant="outline" onClick={() => void load()}>
             <RefreshCw className="mr-1 h-4 w-4" />

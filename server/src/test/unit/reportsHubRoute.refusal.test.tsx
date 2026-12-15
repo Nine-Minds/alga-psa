@@ -143,3 +143,10 @@ describe('/msp/reports/[reportId] refusals', () => {
     expect(String(metadata.title)).not.toContain('Profitability');
   });
 });
+
+it('validates scheduled context before passing it into the live hub', async () => {
+  const context = { clientId: '11111111-1111-4111-8111-111111111111', filters: { compare: true } };
+  const page = (raw: string) => ReportPage({ params: Promise.resolve({ reportId: 'spend-by-billing-profile' }), searchParams: Promise.resolve({ context: raw }) });
+  expect((await page(JSON.stringify(context))).props.initialContext).toEqual(context);
+  expect((await page(JSON.stringify({ ...context, filters: { compare: 'invalid' } }))).props.initialContext).toBeUndefined();
+});

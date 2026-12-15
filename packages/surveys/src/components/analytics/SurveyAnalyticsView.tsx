@@ -33,7 +33,7 @@ import SurveyReportNoAccess from '../SurveyReportNoAccess';
  * row and export buttons — the hub's header carries Print and Export CSV — and reports on the window
  * the hub handed it.
  */
-export default function SurveyAnalyticsView({ hostedRange }: HostedReportProps = {}) {
+export default function SurveyAnalyticsView({ hostedRange, filters }: HostedReportProps & { filters?: SurveyDashboardFilters } = {}) {
   const { t } = useTranslation('msp/surveys');
   const [data, setData] = useState<SurveyDashboardData | null>(null);
   const [noAccess, setNoAccess] = useState<string | null>(null);
@@ -45,10 +45,10 @@ export default function SurveyAnalyticsView({ hostedRange }: HostedReportProps =
   useEffect(() => {
     let active = true;
     setLoading(true);
-    const filters: SurveyDashboardFilters | undefined =
-      hostedFrom && hostedTo ? { startDate: hostedFrom, endDate: hostedTo } : undefined;
+    const reportFilters: SurveyDashboardFilters =
+      hostedFrom && hostedTo ? { ...filters, startDate: hostedFrom, endDate: hostedTo } : { ...filters };
 
-    getSurveyDashboardData(filters)
+    getSurveyDashboardData(reportFilters)
       .then((result) => {
         if (!active) return;
         if (isActionMessageError(result) || isActionPermissionError(result)) {
@@ -73,7 +73,7 @@ export default function SurveyAnalyticsView({ hostedRange }: HostedReportProps =
     return () => {
       active = false;
     };
-  }, [hostedFrom, hostedTo, t]);
+  }, [hostedFrom, hostedTo, filters?.technicianId, filters?.templateId, filters?.clientId, t]);
 
   const chartData = useMemo(
     () =>

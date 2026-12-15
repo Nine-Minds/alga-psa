@@ -38,6 +38,7 @@ import { runWithReportExecutionClock } from '@alga-psa/reporting/lib/reportExecu
 import { monthOfRelativeRange, resolveRelativeRange } from '@alga-psa/reporting/actions/relativeRange';
 import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import { findReportRunner } from '@alga-psa/reporting/lib/schedulable/runtime';
+import { serializeReportLinkContext } from '@alga-psa/reporting/lib/schedulable/reportLinkContext';
 import { reportDocumentHeader } from '@alga-psa/reporting/lib/schedulable/header';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { runWithTenant } from 'server/src/lib/db';
@@ -393,6 +394,8 @@ export async function reportScheduleSendHandler(
         windowQuery.set('from', range.from);
         windowQuery.set('to', range.to);
       }
+      const linkContext = serializeReportLinkContext(parameters);
+      if (linkContext) windowQuery.set('context', linkContext);
       const query = windowQuery.toString();
       const reportLink = row.include_link
         ? `${baseUrl}/msp/reports/${encodeURIComponent(report.reportId)}${query ? `?${query}` : ''}`
@@ -427,6 +430,7 @@ export async function reportScheduleSendHandler(
             tenantId: tenant,
             to: recipient.email,
             mailClass: 'general',
+            rateLimitBehavior: 'fail',
             locale,
             attachments,
             // Attributes the send in `email_sending_logs` to this subtype, the
@@ -453,13 +457,14 @@ export async function reportScheduleSendHandler(
               currentYear: new Date().getFullYear(),
             },
           });
+          const delivered = result.success && !result.queued;
           recipientResults.push({
             kind: recipient.kind,
             id: recipient.id,
             email: recipient.email,
-            status: result.success ? 'sent' : 'failed',
-            reason: result.success ? null : result.error ?? 'The provider rejected the message',
-            ...(result.success ? {} : { reasonCode: 'send_failed' as const }),
+            status: delivered ? 'sent' : 'failed',
+            reason: delivered ? null : result.error ?? 'The provider rejected the message',
+            ...(delivered ? {} : { reasonCode: 'send_failed' as const }),
           });
         } catch (error) {
           recipientResults.push({
@@ -476,7 +481,7 @@ export async function reportScheduleSendHandler(
       const failed = recipientResults.filter((result) => result.status === 'failed');
       return await finish({
         error:
-          failed.length > 0 && !recipientResults.some((result) => result.status === 'sent')
+          failed.length > 0
             ? say('scheduledReports.runError.deliveryFailed', 'Delivery failed: {{reason}}', {
                 reason: say('scheduledReports.recipientRefusal.sendFailed', 'The message could not be delivered.'),
               })

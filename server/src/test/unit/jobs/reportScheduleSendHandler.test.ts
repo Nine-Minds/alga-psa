@@ -17,11 +17,11 @@ const mocks = vi.hoisted(() => ({
   getUserWithRoles: vi.fn(),
   resolveEffectiveTimeZone: vi.fn(async () => 'UTC'),
   localDateForInstant: vi.fn(() => ({ toString: () => '2026-03-11' })),
-  sendEmail: vi.fn(async () => ({ success: true })),
+  sendEmail: vi.fn(async (_options: Record<string, any>) => ({ success: true })),
   getTenantDefaultLocale: vi.fn(async () => 'en'),
   resolveEmailLocale: vi.fn(async () => 'en'),
   resolveTenantAppBase: vi.fn(async () => ({ source: 'canonical', baseUrl: 'https://app.example.test' })),
-  getServerTranslation: vi.fn(async () => ({
+  getServerTranslation: vi.fn(async (_locale: string) => ({
     // Echo the defaultValue so the assertions read as product copy.
     t: (key: string, options?: Record<string, unknown>) =>
       String(options?.defaultValue ?? key).replace(/\{\{(\w+)\}\}/g, (_m, name) => String(options?.[name] ?? '')),
@@ -35,8 +35,8 @@ const mocks = vi.hoisted(() => ({
   setSchedulePaused: vi.fn(async () => undefined),
   findReportRunner: vi.fn(),
   getBrowser: vi.fn(),
-  resolveEmailNotificationGate: vi.fn(async () => ({ subtypeId: 7, blocked: null })),
-  resolveRecipientEmailNotificationBlock: vi.fn(async () => null),
+  resolveEmailNotificationGate: vi.fn(async (..._args: unknown[]) => ({ subtypeId: 7, blocked: null })),
+  resolveRecipientEmailNotificationBlock: vi.fn<(...args: any[]) => Promise<any>>(async () => null),
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -216,6 +216,7 @@ describe('a successful send', () => {
     const sent = mocks.sendEmail.mock.calls[0][0] as Record<string, any>;
     expect(sent.to).toBe('reader@example.test');
     expect(sent.mailClass).toBe('general');
+    expect(sent.rateLimitBehavior).toBe('fail');
     expect(sent.templateProcessor.templateName).toBe('scheduled-report');
     expect(sent.attachments).toHaveLength(1);
     expect(sent.attachments[0].filename).toBe('Weekly-workload-2026-03-11.csv');
@@ -252,7 +253,7 @@ describe('a successful send', () => {
 
   it('renders and attaches a PDF when the schedule asks for one', async () => {
     const page = {
-      setContent: vi.fn(async () => undefined),
+      setContent: vi.fn(async (_html: string) => undefined),
       pdf: vi.fn(async () => Buffer.from('%PDF-1.7 fake')),
       close: vi.fn(async () => undefined),
     };
@@ -701,4 +702,41 @@ it('derives email title and window in the resolved template language, including 
   expect(values.reportTitle).toBe('fr:reportsPage.reportCatalog.deferredRevenue.title:');
   expect(values.reportWindow).toBe('fr:scheduledReports.window.month:2026-02');
   expect(mocks.findReportRunner).toHaveBeenCalledTimes(1);
+});
+
+it('records partial delivery failure and auto-pauses even when another recipient succeeds', async () => {
+  mocks.qualifyRecipients.mockResolvedValue(qualified({ users: [
+    { userId: 'u-1', email: 'one@example.test', name: 'One' },
+    { userId: 'u-2', email: 'two@example.test', name: 'Two' },
+  ] }));
+  mocks.sendEmail.mockResolvedValueOnce({ success: true } as never)
+    .mockResolvedValueOnce({ success: false, error: 'SMTP rejected' } as never);
+  mocks.findScheduleRow.mockResolvedValueOnce(scheduleRow())
+    .mockResolvedValueOnce(scheduleRow({ consecutive_failures: 5 }));
+  const result = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+  expect(result).toMatchObject({ sent: 1, skipped: 1, paused: 'too_many_failures' });
+  expect(mocks.recordRunOutcome).toHaveBeenCalledWith(expect.anything(), TENANT, SCHEDULE_ID,
+    expect.objectContaining({ error: expect.stringContaining('deliveryFailed') }));
+  expect(mocks.recordRun).toHaveBeenCalledWith(expect.anything(), TENANT, expect.objectContaining({
+    status: 'failed', recipientResults: [expect.objectContaining({ status: 'sent' }), expect.objectContaining({ status: 'failed', reasonCode: 'send_failed' })],
+  }));
+});
+
+it('does not mistake a queued response for actual delivery', async () => {
+  mocks.sendEmail.mockResolvedValue({ success: true, queued: true } as never);
+  const result = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+  expect(result.sent).toBe(0);
+  expect(result.error).toBeTruthy();
+});
+
+it.each([
+  ['spend-by-billing-profile', { clientId: '11111111-1111-4111-8111-111111111111', filters: { compare: true } }],
+  ['csat-analytics', { filters: { technicianId: '11111111-1111-4111-8111-111111111111', templateId: '22222222-2222-4222-8222-222222222222' } }],
+  ['inventory-ghost-usage', { filters: { boardIds: ['11111111-1111-4111-8111-111111111111'], categoryIds: ['22222222-2222-4222-8222-222222222222'] } }],
+])('carries the scheduled context into the %s email link', async (reportId, context) => {
+  mocks.findScheduleRow.mockResolvedValue(scheduleRow({ report_id: reportId, parameters: { rangeToken: 'last7Days', ...context } }));
+  await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+  const link = new URL((mocks.sendEmail.mock.calls[0][0] as any).templateData.reportLink);
+  expect(JSON.parse(link.searchParams.get('context')!)).toEqual(context);
+  expect(link.searchParams.get('from')).toBe('2026-03-04');
 });

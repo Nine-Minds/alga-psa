@@ -140,6 +140,7 @@ export async function insertScheduleRow(
   const [inserted] = await tenantDb(knex, tenant)
     .table(REPORT_SCHEDULES_TABLE)
     .insert({
+      tenant,
       report_id: input.reportId,
       name: input.name,
       parameters: JSON.stringify(input.parameters),
@@ -283,6 +284,7 @@ export async function recordRun(
   },
 ): Promise<void> {
   await tenantDb(knex, tenant).table(REPORT_SCHEDULE_RUNS_TABLE).insert({
+    tenant,
     schedule_id: run.scheduleId,
     started_at: run.startedAt,
     finished_at: new Date(),

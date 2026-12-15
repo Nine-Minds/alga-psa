@@ -1,3 +1,4 @@
+import { parseReportLinkContext } from '@alga-psa/reporting/lib/schedulable/reportLinkContext';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import ReportsHub from '@alga-psa/msp-composition/reports/ReportsHub';
@@ -80,6 +81,7 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
       initialRangeDays={parseDays(firstValue(query.days))}
       initialRange={parseRange(firstValue(query.from), firstValue(query.to))}
       initialMonth={parseMonth(firstValue(query.month))}
+      initialContext={parseReportLinkContext(reportId, firstValue(query.context))}
     />
   );
 }

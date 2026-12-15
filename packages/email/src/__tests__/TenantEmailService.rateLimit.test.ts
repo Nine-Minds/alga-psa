@@ -28,6 +28,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
   publishWorkflowEvent: vi.fn(async () => undefined),
 }));
 
+import { DelayedEmailQueue } from '../DelayedEmailQueue';
 import { TenantEmailService } from '../TenantEmailService';
 import { TokenBucketRateLimiter } from '@alga-psa/core/rateLimit';
 import type { TokenBucketRedisClient } from '@alga-psa/core/rateLimit';
@@ -120,4 +121,25 @@ describe('TenantEmailService.checkEmailRateLimit', () => {
     const gate = await TenantEmailService.checkEmailRateLimit('tenant-no-redis', 'user-no-redis');
     expect(gate).toEqual({ allowed: true });
   });
+});
+
+it('never queues ephemeral report attachments when rate limited, even with a ready queue', async () => {
+  const { service, providerSend } = createServiceWithProvider('report-rate-limit');
+  const queue = DelayedEmailQueue.getInstance();
+  const ready = vi.spyOn(queue, 'isReady').mockReturnValue(true);
+  const enqueue = vi.spyOn(queue, 'enqueue').mockResolvedValue(undefined);
+  const limit = vi.spyOn(service as any, 'checkRateLimits').mockResolvedValue({ allowed: false, reason: 'quota' });
+  try {
+    const result = await service.sendEmail({
+      tenantId: 'report-rate-limit', mailClass: 'general', to: 'recipient@example.test',
+      rateLimitBehavior: 'fail', attachments: [{ filename: 'report.csv', content: Buffer.from('private report') }],
+      templateProcessor: { process: async () => ({ subject: 'Report', html: 'Report', text: 'Report' }) },
+    });
+    expect(result).toMatchObject({ success: false, metadata: { definitelyNotSent: true, retryable: false, errorCode: 'RATE_LIMITED' } });
+    expect(result.queued).not.toBe(true);
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(providerSend).not.toHaveBeenCalled();
+  } finally {
+    ready.mockRestore(); enqueue.mockRestore(); limit.mockRestore();
+  }
 });

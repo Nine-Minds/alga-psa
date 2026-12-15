@@ -225,3 +225,21 @@ it('translates deferred revenue qualifications with the document locale', async 
     'fr:scheduledReports.deferredRevenue.spanningPeriods', 'fr:scheduledReports.deferredRevenue.missingLinkage',
   ]);
 });
+
+it('translates email processing and channel status values in both attachment formats', async () => {
+  getEmailChannelHealthReport.mockResolvedValue({
+    summary: {}, byStatus: [{ label: 'failed', count: 2 }],
+    channels: [{ mailbox: 'ops@example.test', status: 'connected' }],
+  });
+  const result = await findReportRunner('email-channel-health')!.run({ ...context,
+    t: (key, options) => ({ 'reportsPage.statusValues.failed': 'Échec', 'reportsPage.statusValues.connected': 'Connecté' }[key] ?? t(key, options)),
+  });
+  expect(result.ok).toBe(true);
+  if (!result.ok) return;
+  const { renderReportCsv, renderReportHtml } = await import('./document');
+  for (const rendered of [renderReportCsv(result.document), renderReportHtml(result.document)]) {
+    expect(rendered).toContain('Échec');
+    expect(rendered).toContain('Connecté');
+    expect(rendered).not.toContain('connected');
+  }
+});

@@ -58,8 +58,8 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => ({
 // The detail pane's modules are lazy and fetch their own data; this test is about the shell, so stand
 // one in that simply reports the props the hub handed it.
 vi.mock('./reportModules', () => ({
-  reportModuleFor: () => (props: { range?: unknown; month?: unknown }) => (
-    <div data-testid="mounted-report">{JSON.stringify({ range: props.range ?? null, month: props.month ?? null })}</div>
+  reportModuleFor: () => (props: { range?: unknown; month?: unknown; context?: unknown }) => (
+    <div data-testid="mounted-report">{JSON.stringify({ range: props.range ?? null, month: props.month ?? null, context: props.context })}</div>
   ),
 }));
 
@@ -348,7 +348,7 @@ describe('ReportsHub scheduling', () => {
   it('opens scheduling beside the export controls and refreshes the list after saving', async () => {
     scheduleMocks.capabilities.mockResolvedValue({ canRead: true, canCreate: true });
     renderHub();
-    const button = await screen.findByRole('button', { name: 'Schedule', exact: true });
+    const button = await screen.findByRole('button', { name: 'Schedule' });
     expect(button.parentElement?.contains(document.getElementById('reports-print'))).toBe(true);
     expect(screen.getByRole('region', { name: 'Scheduled reports' })).toBeTruthy();
     await userEvent.click(button);
@@ -362,11 +362,11 @@ describe('ReportsHub scheduling', () => {
   it('closes the dialog and checks the new report when the selected URL changes', async () => {
     scheduleMocks.capabilities.mockResolvedValue({ canRead: true, canCreate: true });
     const hub = renderHub({ reports: [workload, deferredRevenue] });
-    await userEvent.click(await screen.findByRole('button', { name: 'Schedule', exact: true }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Schedule' }));
     hub.rerender(<ReportsHub reports={[workload, deferredRevenue]} selectedReportId="deferred-revenue"
       initialRangeDays={30} initialRange={null} initialMonth="2026-02" />);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(await screen.findByRole('button', { name: 'Schedule', exact: true }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Schedule' }));
     expect(screen.getByRole('dialog', { name: 'Schedule deferred-revenue' })).toBeTruthy();
     expect(scheduleMocks.capabilities).toHaveBeenLastCalledWith('deferred-revenue');
   });
@@ -375,14 +375,26 @@ describe('ReportsHub scheduling', () => {
     scheduleMocks.capabilities.mockResolvedValue({ canRead: true, canCreate: false });
     renderHub();
     await screen.findByRole('region', { name: 'Scheduled reports' });
-    expect(screen.queryByRole('button', { name: 'Schedule', exact: true })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Schedule' })).toBeNull();
   });
 
   it('offers scheduling for inventory reports from the expanded delivery catalog', async () => {
     scheduleMocks.capabilities.mockResolvedValue({ canRead: true, canCreate: true });
     renderHub({ selectedReportId: 'inventory-margin' });
     await screen.findByRole('region', { name: 'Scheduled reports' });
-    expect(screen.getByRole('button', { name: 'Schedule', exact: true }).id).toBe('reports-schedule-inventory-margin');
+    expect(screen.getByRole('button', { name: 'Schedule' }).id).toBe('reports-schedule-inventory-margin');
     expect(screen.getByTestId('mounted-report')).toBeTruthy();
   });
+});
+
+it('passes validated client/filter context to the module and keeps it in the pop-out and address bar', async () => {
+  const context = { clientId: '11111111-1111-4111-8111-111111111111', filters: { compare: true } };
+  const spend = { ...workload, id: 'spend-by-billing-profile' as const };
+  renderHub({ reports: [spend, workload], selectedReportId: spend.id, initialContext: context });
+  await waitFor(() => expect(JSON.parse(screen.getByTestId('mounted-report').textContent!).context).toEqual(context));
+  expect(JSON.parse(new URL(window.location.href).searchParams.get('context')!)).toEqual(context);
+  const popout = screen.getByRole('link', { name: 'Open in a new window' });
+  expect(JSON.parse(new URL(popout.getAttribute('href')!, window.location.href).searchParams.get('context')!)).toEqual(context);
+  const workloadLink = document.querySelector('a[href="/msp/reports/ticket-workload"]');
+  expect(workloadLink).toBeTruthy();
 });

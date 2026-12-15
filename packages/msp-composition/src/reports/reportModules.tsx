@@ -3,6 +3,7 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { ReportId } from '@alga-psa/reporting/catalog';
 import type { ReportRangeInput } from '@alga-psa/reporting/actions/helpdeskReportActions';
+import type { ReportLinkContext } from '@alga-psa/reporting/lib/schedulable/reportLinkContext';
 import type { OnWindowLoaded } from './modules/reportShared';
 
 /**
@@ -15,6 +16,8 @@ import type { OnWindowLoaded } from './modules/reportShared';
  */
 
 export interface ReportModuleProps {
+  context?: ReportLinkContext;
+  onContextChange?: (context: ReportLinkContext) => void;
   /** The window to load, for a `days`-mode report. */
   range?: ReportRangeInput;
   /** The month to load, for a `monthly`-mode report. */

@@ -86,6 +86,7 @@ describe('schedulable modules the client surfaces import', () => {
     const bare = reachableBareImports([
       'packages/reporting/src/lib/schedulable/catalog.ts',
       'packages/reporting/src/lib/schedulable/types.ts',
+      'packages/reporting/src/lib/schedulable/reportLinkContext.ts',
       'packages/reporting/src/actions/relativeRange.ts',
     ]);
     const offenders = [...bare].filter((specifier) =>
@@ -117,8 +118,8 @@ describe('schedulable modules the client surfaces import', () => {
     for (const specifier of specifiers) {
       expect(
         specifier,
-        `${surface} imports ${specifier}; use .../schedulable/catalog or .../schedulable/types`,
-      ).toMatch(/\/schedulable\/(catalog|types|messages)$/);
+        `${surface} imports ${specifier}; use a client-safe schedulable subpath`,
+      ).toMatch(/\/schedulable\/(catalog|types|messages|reportLinkContext)$/);
     }
   });
 });

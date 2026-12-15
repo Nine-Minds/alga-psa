@@ -129,7 +129,7 @@ export function EmailNotificationPreferences() {
           <div key={category.id} className="space-y-2">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <Label htmlFor={categoryControl}>{category.name === 'Reports' ? reportText('reportsPage.title', { defaultValue: 'Reports' }) : category.name}</Label>
+                <Label htmlFor={categoryControl}>{category.name === 'Reports' ? reportText('page.title', { defaultValue: 'Reports' }) : category.name}</Label>
                 {!category.is_enabled && <p className="text-sm text-[rgb(var(--color-text-500))]">{message('disabledByAdmin')}</p>}
                 {mixed && <p className="text-sm text-[rgb(var(--color-text-500))]">{message('mixed')}</p>}
               </div>

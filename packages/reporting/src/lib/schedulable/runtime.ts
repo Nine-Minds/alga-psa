@@ -221,7 +221,7 @@ const RUNNERS: SchedulableReportRunner[] = [
             { label: t('reportsPage.metrics.failedEmails', { defaultValue: 'Failed emails' }), value: report.summary.failedEmails },
           ],
           tables: [
-            bucketTable(t('reportsPage.sections.emailProcessingStatus', { defaultValue: 'Email processing status' }), report.byStatus, t),
+            bucketTable(t('reportsPage.sections.emailProcessingStatus', { defaultValue: 'Email processing status' }), report.byStatus.map((bucket: any) => ({ ...bucket, label: t(`reportsPage.statusValues.${bucket.label}`, { defaultValue: bucket.label }) })), t),
             {
               title: t('reportsPage.sections.emailChannels', { defaultValue: 'Email channels' }),
               columns: [
@@ -234,7 +234,7 @@ const RUNNERS: SchedulableReportRunner[] = [
               ],
               rows: report.channels.map((channel: any) => [
                 channel.mailbox,
-                channel.status,
+                t(`reportsPage.statusValues.${channel.status}`, { defaultValue: channel.status }),
                 channel.processedEmails,
                 channel.ticketsCreated,
                 channel.failedEmails,

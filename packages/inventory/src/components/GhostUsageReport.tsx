@@ -79,7 +79,11 @@ export function GhostUsageReport({
   setAiEnabled,
   runAiClassification,
   hostedRange,
+  initialFilters,
+  onFiltersChange,
 }: {
+  initialFilters?: Pick<GhostUsageFilters, 'boardIds' | 'categoryIds'>;
+  onFiltersChange?: (filters: { boardIds: string[]; categoryIds: string[] }) => void;
   /**
    * The EE/AI triage lane's server actions, which live in server/src because they read edition,
    * add-on and tenant opt-in. Optional: the reports hub is a package and cannot reach them, so there
@@ -98,8 +102,8 @@ export function GhostUsageReport({
   const [noAccess, setNoAccess] = useState<string | null>(null);
   const [aiStatus, setAiStatus] = useState<GhostUsageAiStatus | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
-  const [boardId, setBoardId] = useState('');
-  const [categoryId, setCategoryId] = useState('');
+  const [boardId, setBoardId] = useState((initialFilters?.boardIds ?? []).join(','));
+  const [categoryId, setCategoryId] = useState((initialFilters?.categoryIds ?? []).join(','));
   const [ownFrom, setOwnFrom] = useState<string>(() => isoDaysAgo(DEFAULT_WINDOW_DAYS));
   const [ownTo, setOwnTo] = useState('');
   // Hosted in the reports hub: the hub owns the window, the heading and the export buttons; the board
@@ -110,11 +114,17 @@ export function GhostUsageReport({
   const [busyRows, setBusyRows] = useState<Set<string>>(() => new Set());
 
   const currentFilters = (): GhostUsageFilters => ({
-    boardIds: boardId ? [boardId] : [],
-    categoryIds: categoryId ? [categoryId] : [],
+    boardIds: boardId ? boardId.split(',') : [],
+    categoryIds: categoryId ? categoryId.split(',') : [],
     closedFrom: from || null,
     closedTo: to || null,
   });
+
+  useEffect(() => {
+    onFiltersChange?.({ boardIds: boardId ? boardId.split(',') : [], categoryIds: categoryId ? categoryId.split(',') : [] });
+    // Notify only when the selected filters change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boardId, categoryId]);
 
   const runReport = async (filters: GhostUsageFilters) => {
     setLoading(true);
@@ -262,6 +272,14 @@ export function GhostUsageReport({
       label: `${c.parent_category ? '— ' : ''}${c.category_name}`,
     })),
   ];
+  // Schedules can select several boards/categories. Preserve that selection in
+  // the existing single picker until the reader chooses a replacement.
+  for (const [selected, options] of [[boardId, boardOptions], [categoryId, categoryOptions]] as const) {
+    if (selected.includes(',')) options.push({
+      value: selected,
+      label: selected.split(',').map((id) => options.find((option) => option.value === id)?.label ?? id).join(', '),
+    });
+  }
 
   const verdictCell = (rec: GhostUsageCandidateRow) => {
     if (!rec.ai_classification) return <span className="text-gray-400">{t('common.emptyValue', '—')}</span>;
