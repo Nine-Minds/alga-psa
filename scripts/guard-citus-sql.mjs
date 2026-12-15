@@ -40,7 +40,8 @@ const SEARCH_ROOTS = rootsFlag
   ? rootsFlag.slice('--roots='.length).split(',').filter(Boolean)
   : DEFAULT_SEARCH_ROOTS;
 
-const SKIPPED = /(\.test\.|\.spec\.|\.d\.ts$|\/__tests__\/|\/test\/|\/tests\/|\/fixtures\/|\/dist\/|\/node_modules\/|\/migrations\/|\/seeds\/)/;
+// No blanket /migrations/ skip: the AMP import code lives under lib/migrations.
+const SKIPPED = /(\.test\.|\.spec\.|\.d\.ts$|\/__tests__\/|\/test\/|\/tests\/|\/fixtures\/|\/dist\/|\/node_modules\/)/;
 
 /** `x.raw(...)`: the query builder's escape hatch into arbitrary SQL. */
 function isRawCall(node) {
