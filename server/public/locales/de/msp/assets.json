@@ -2968,5 +2968,50 @@
       "checkedOut": "Ausgegeben am {{date}}",
       "expectedCheckin": "fällig am {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Verwahrungskette",
+    "empty": "Für dieses Asset wurde noch keine Verwahrungsaktivität erfasst.",
+    "loadError": "Die Verwahrungskette konnte nicht geladen werden.",
+    "showAll": "Alle anzeigen ({{count}})",
+    "showLess": "Weniger anzeigen",
+    "holder": "Inhaber: {{name}}",
+    "location": "Standort: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Von {{name}}",
+    "sources": {
+      "approval": "Genehmigung",
+      "checkout": "Ausgabe",
+      "acceptance": "Annahme",
+      "receiving": "Wareneingang",
+      "custody": "Verwahrung",
+      "delivery": "Lieferung",
+      "staging": "Bereitstellung"
+    },
+    "kinds": {
+      "checkout_requested": "Ausgabe angefragt",
+      "checkout_approved": "Ausgabe genehmigt",
+      "checkout_rejected": "Ausgabe abgelehnt",
+      "checked_out": "Ausgegeben",
+      "checked_in": "Zurückgenommen",
+      "checkin_requested": "Rücknahme angefragt",
+      "acceptance_requested": "Annahme angefragt",
+      "acceptance_accepted": "Annahme bestätigt",
+      "acceptance_declined": "Annahme abgelehnt",
+      "acceptance_cancelled": "Annahmeanfrage storniert",
+      "received": "In Verwahrung genommen",
+      "custody_opened": "Verwahrung eröffnet",
+      "custody_closed": "Verwahrung abgeschlossen",
+      "custody_moved": "Verschoben",
+      "custody_handed_off": "Übergeben",
+      "custody_shipped": "Versendet",
+      "custody_returned": "Zurückgegeben",
+      "delivered": "Geliefert",
+      "deployed": "Bereitgestellt",
+      "staging_reserved": "Für Projektbereitstellung reserviert",
+      "staging_staged": "Bereitgestellt (gestaged)",
+      "staging_installed": "Aus Bereitstellung installiert",
+      "staging_released": "Aus Bereitstellung freigegeben"
+    }
   }
 }

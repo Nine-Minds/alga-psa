@@ -2976,5 +2976,50 @@
       "checkedOut": "Wydano {{date}}",
       "expectedCheckin": "termin zwrotu: {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Łańcuch przechowywania",
+    "empty": "Dla tego zasobu nie zarejestrowano jeszcze żadnej aktywności przechowywania.",
+    "loadError": "Nie można załadować łańcucha przechowywania.",
+    "showAll": "Pokaż wszystko ({{count}})",
+    "showLess": "Pokaż mniej",
+    "holder": "Posiadacz: {{name}}",
+    "location": "Lokalizacja: {{name}}",
+    "ticket": "Zgłoszenie {{number}}",
+    "by": "Przez {{name}}",
+    "sources": {
+      "approval": "Zatwierdzenie",
+      "checkout": "Wydanie",
+      "acceptance": "Akceptacja",
+      "receiving": "Przyjęcie",
+      "custody": "Przechowywanie",
+      "delivery": "Dostawa",
+      "staging": "Przygotowanie"
+    },
+    "kinds": {
+      "checkout_requested": "Zażądano wydania",
+      "checkout_approved": "Wydanie zatwierdzone",
+      "checkout_rejected": "Wydanie odrzucone",
+      "checked_out": "Wydano",
+      "checked_in": "Przyjęto zwrot",
+      "checkin_requested": "Zażądano zwrotu",
+      "acceptance_requested": "Zażądano akceptacji",
+      "acceptance_accepted": "Akceptacja potwierdzona",
+      "acceptance_declined": "Akceptacja odrzucona",
+      "acceptance_cancelled": "Anulowano prośbę o akceptację",
+      "received": "Przyjęto na przechowanie",
+      "custody_opened": "Otwarto przechowywanie",
+      "custody_closed": "Zamknięto przechowywanie",
+      "custody_moved": "Przeniesiono",
+      "custody_handed_off": "Przekazano",
+      "custody_shipped": "Wysłano",
+      "custody_returned": "Zwrócono",
+      "delivered": "Dostarczono",
+      "deployed": "Wdrożono",
+      "staging_reserved": "Zarezerwowano na potrzeby przygotowania projektu",
+      "staging_staged": "Przygotowano",
+      "staging_installed": "Zainstalowano z przygotowania",
+      "staging_released": "Zwolniono z przygotowania"
+    }
   }
 }

@@ -2968,5 +2968,50 @@
       "checkedOut": "Uitgegeven op {{date}}",
       "expectedCheckin": "retour op {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Bewaarketen",
+    "empty": "Er is nog geen bewaaractiviteit voor dit activum vastgelegd.",
+    "loadError": "De bewaarketen kon niet worden geladen.",
+    "showAll": "Alles tonen ({{count}})",
+    "showLess": "Minder tonen",
+    "holder": "Houder: {{name}}",
+    "location": "Locatie: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Door {{name}}",
+    "sources": {
+      "approval": "Goedkeuring",
+      "checkout": "Uitgifte",
+      "acceptance": "Acceptatie",
+      "receiving": "Ontvangst",
+      "custody": "Bewaring",
+      "delivery": "Levering",
+      "staging": "Voorbereiding"
+    },
+    "kinds": {
+      "checkout_requested": "Uitgifte aangevraagd",
+      "checkout_approved": "Uitgifte goedgekeurd",
+      "checkout_rejected": "Uitgifte afgewezen",
+      "checked_out": "Uitgegeven",
+      "checked_in": "Ingenomen",
+      "checkin_requested": "Inname aangevraagd",
+      "acceptance_requested": "Acceptatie aangevraagd",
+      "acceptance_accepted": "Acceptatie bevestigd",
+      "acceptance_declined": "Acceptatie geweigerd",
+      "acceptance_cancelled": "Acceptatieverzoek geannuleerd",
+      "received": "In bewaring ontvangen",
+      "custody_opened": "Bewaring geopend",
+      "custody_closed": "Bewaring afgesloten",
+      "custody_moved": "Verplaatst",
+      "custody_handed_off": "Overgedragen",
+      "custody_shipped": "Verzonden",
+      "custody_returned": "Geretourneerd",
+      "delivered": "Geleverd",
+      "deployed": "Uitgerold",
+      "staging_reserved": "Gereserveerd voor projectvoorbereiding",
+      "staging_staged": "Klaargezet",
+      "staging_installed": "Geïnstalleerd vanuit voorbereiding",
+      "staging_released": "Vrijgegeven uit voorbereiding"
+    }
   }
 }

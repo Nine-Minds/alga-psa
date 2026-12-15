@@ -2968,5 +2968,50 @@
       "checkedOut": "Assegnata il {{date}}",
       "expectedCheckin": "da riconsegnare il {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Catena di custodia",
+    "empty": "Nessuna attività di custodia registrata per questo asset.",
+    "loadError": "Impossibile caricare la catena di custodia.",
+    "showAll": "Mostra tutto ({{count}})",
+    "showLess": "Mostra meno",
+    "holder": "Detentore: {{name}}",
+    "location": "Posizione: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Da {{name}}",
+    "sources": {
+      "approval": "Approvazione",
+      "checkout": "Consegna in uso",
+      "acceptance": "Accettazione",
+      "receiving": "Ricezione",
+      "custody": "Custodia",
+      "delivery": "Consegna",
+      "staging": "Predisposizione"
+    },
+    "kinds": {
+      "checkout_requested": "Uscita richiesta",
+      "checkout_approved": "Uscita approvata",
+      "checkout_rejected": "Uscita rifiutata",
+      "checked_out": "Dato in uso",
+      "checked_in": "Restituito",
+      "checkin_requested": "Restituzione richiesta",
+      "acceptance_requested": "Accettazione richiesta",
+      "acceptance_accepted": "Accettazione confermata",
+      "acceptance_declined": "Accettazione rifiutata",
+      "acceptance_cancelled": "Richiesta di accettazione annullata",
+      "received": "Ricevuto in custodia",
+      "custody_opened": "Custodia aperta",
+      "custody_closed": "Custodia chiusa",
+      "custody_moved": "Spostato",
+      "custody_handed_off": "Passato di mano",
+      "custody_shipped": "Spedito",
+      "custody_returned": "Restituito",
+      "delivered": "Consegnato",
+      "deployed": "Distribuito",
+      "staging_reserved": "Riservato per la predisposizione del progetto",
+      "staging_staged": "Predisposto",
+      "staging_installed": "Installato dalla predisposizione",
+      "staging_released": "Rilasciato dalla predisposizione"
+    }
   }
 }

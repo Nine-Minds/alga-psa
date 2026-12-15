@@ -408,7 +408,7 @@
   {
     "id": "T044",
     "description": "Integration + Playwright: custody-history API orders checkouts, approvals, acceptance, custody events, receiving, delivery and staging for one asset, and the timeline renders them",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F095",
       "F096"
