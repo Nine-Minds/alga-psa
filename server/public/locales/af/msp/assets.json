@@ -2501,7 +2501,8 @@
       "expected": "Verwag",
       "present": "Aanwesig",
       "missing": "Vermis",
-      "unexpected": "Onverwags"
+      "unexpected": "Onverwags",
+      "portalShared": "Gedeel"
     },
     "filters": {
       "client": "Kliënt",
@@ -2584,6 +2585,15 @@
       "createTicket": "Skep ondersteuningskaartjie",
       "ticketTitle": "Vermis tydens vestigingsoudit: {{asset}}",
       "ticketDescription": "Nie gevind tydens die vestigingsoudit wat op {{date}} begin het nie."
+    },
+    "portalShare": {
+      "shared": "Op portaal gedeel",
+      "listShared": "Ja",
+      "share": "Deel met kliënteportaal",
+      "unshare": "Hou op om met kliënt te deel",
+      "label": "Kliënteportaal",
+      "sharedOn": "Gedeel op {{date}}",
+      "notShared": "Nie gedeel nie"
     }
   },
   "scanLookup": {
