@@ -328,6 +328,7 @@
       "chooseClientHint": "Kies ’n kliënt om die besteding per faktureringsprofiel te vergelyk. Die kliënt moet via meer as een profiel gefaktureer word."
     },
     "serviceSummary": {
+      "balanceAsOf": "Huidige saldo’s op {{date}}; nie historiese saldo’s vir die geselekteerde tydperk nie.",
       "printTitle": "Diensopsomming — {{client}}",
       "pickClient": "Kies ’n kliënt",
       "pickClientHint": "Kies ’n kliënt om hul diensopsomming saam te stel.",
