@@ -42,7 +42,7 @@ import {
   normalizeCoordinationState,
   parseMinorAmount,
 } from '../services/algapay/delegationMutationGuard';
-import { createServerAlgaPaySyncEngine } from '../services/algapay/serverFactory';
+import { createServerAlgaPayOutboundSyncEngine } from '../services/algapay/outboundServerFactory';
 import { sanitizeSyncDetail, sanitizeSyncErrorCode } from '../services/algapay/syncPolicy';
 import { createKnexAlgaPaySyncTx } from '../services/algapay/syncStore';
 import { isAlgaPayConnectionUsable } from '../services/algapay/types';
@@ -298,7 +298,7 @@ async function loadDelegationSummary(
 async function bestEffortDispatch(tenant: string, connectionId: string): Promise<void> {
   if (!isAlgaPayConfigured()) return;
   try {
-    const engine = await createServerAlgaPaySyncEngine({ tenant });
+    const engine = await createServerAlgaPayOutboundSyncEngine({ tenant });
     await engine.dispatchOutbox(tenant, connectionId, { limit: 5 });
   } catch {
     // Outbox remains durably queued for the background worker; never fail the action.

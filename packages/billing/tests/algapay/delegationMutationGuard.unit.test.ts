@@ -794,4 +794,75 @@ describe('guardAlgaPayDelegatedInvoiceMutationInTx decision matrix', () => {
       code: 'remote_already_settled',
     });
   });
+
+  it('suppresses overdue transitions (status_change & header_edit) while an ACH/AlgaPay payment is pending', async () => {
+    const pendingState: FakeDbState = {
+      delegations: [
+        makeDelegation({
+          state: 'collection_pending',
+          coordination_state: {
+            pending_payment: {
+              payment_id: 'pay_pending_1',
+              transaction_id: 'txn_pending_1',
+              amount_minor: 10000,
+              currency: 'USD',
+              method: 'ach_debit',
+              started_at: NOW.toISOString(),
+            },
+          },
+        }),
+      ],
+      reservations: [],
+      outbox: [],
+      connections: [makeConnection()],
+    };
+
+    const statusChangeRes = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: createFakeTrx(pendingState),
+      tenant: TENANT,
+      invoiceId: INVOICE_ID,
+      mutationKind: 'status_change',
+      targetStatus: 'overdue',
+      now: NOW,
+    });
+    expect(statusChangeRes).toMatchObject({
+      delegated: true,
+      allowed: false,
+      code: 'payment_pending',
+    });
+
+    const headerEditOverdue = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: createFakeTrx(pendingState),
+      tenant: TENANT,
+      invoiceId: INVOICE_ID,
+      mutationKind: 'header_edit',
+      targetStatus: 'overdue',
+      now: NOW,
+    });
+    expect(headerEditOverdue).toMatchObject({
+      delegated: true,
+      allowed: false,
+      code: 'payment_pending',
+    });
+
+    // Once pending state clears (e.g. payment.failed), overdue transition is allowed again.
+    const clearedState: FakeDbState = {
+      delegations: [makeDelegation({ state: 'open', coordination_state: { pending_payment: null } })],
+      reservations: [],
+      outbox: [],
+      connections: [makeConnection()],
+    };
+    const clearedRes = await guardAlgaPayDelegatedInvoiceMutationInTx({
+      trx: createFakeTrx(clearedState),
+      tenant: TENANT,
+      invoiceId: INVOICE_ID,
+      mutationKind: 'status_change',
+      targetStatus: 'overdue',
+      now: NOW,
+    });
+    expect(clearedRes).toMatchObject({
+      delegated: true,
+      allowed: true,
+    });
+  });
 });

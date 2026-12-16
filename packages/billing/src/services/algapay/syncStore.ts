@@ -225,6 +225,16 @@ export interface AlgaPaySyncReads extends AlgaPayConnectionReads {
     }>
   >;
   listActiveAttemptReservationsByTenant(tenant: string): Promise<AlgapayAttemptReservationRow[]>;
+  listOpenReconciliationDiscrepanciesByTenant?(
+    tenant: string,
+  ): Promise<
+    Array<{
+      connection_id: string;
+      discrepancy_id: string;
+      conflict_kind: string;
+      dedupe_key: string;
+    }>
+  >;
   findAttemptReservationByAttemptRef(
     tenant: string,
     connectionId: string,
@@ -296,6 +306,8 @@ export interface AlgaPaySyncReads extends AlgaPayConnectionReads {
 }
 
 export interface AlgaPaySyncTx extends AlgaPayConnectionTx, Omit<AlgaPaySyncReads, 'latest'> {
+  /** Underlying PostgreSQL transaction when backed by Knex (omitted in pure in-memory unit mocks). */
+  knexTx?: Knex.Transaction;
   insertCommand(
     tenant: string,
     input: AlgapayCommandEnqueueInput,
@@ -376,6 +388,8 @@ export interface CreateKnexAlgaPaySyncStoreOptions {
 }
 
 export interface AlgaPaySyncStore extends AlgaPayConnectionStore, AlgaPaySyncReads {
+  /** Non-transaction root Knex handle for post-commit callbacks when backed by Knex. */
+  rootKnex?: Knex;
   /** Serializes sync work for a single `(tenant, connectionId)` inside one DB transaction. */
   connectionTransaction<T>(
     tenant: string,
@@ -491,6 +505,18 @@ function syncReadsFor(
         .whereIn('status', ['reserved', 'confirmed'])
         .orderBy('created_at', 'asc');
       return rows as AlgapayAttemptReservationRow[];
+    },
+    async listOpenReconciliationDiscrepanciesByTenant(tenant) {
+      const rows = await algapayTables(conn, tenant)
+        .reconciliationDiscrepancies()
+        .where({ status: 'open' })
+        .select('connection_id', 'discrepancy_id', 'conflict_kind', 'dedupe_key');
+      return rows as Array<{
+        connection_id: string;
+        discrepancy_id: string;
+        conflict_kind: string;
+        dedupe_key: string;
+      }>;
     },
     async findAttemptReservationByAttemptRef(tenant, connectionId, attemptRef) {
       const row = await maybeLock(
@@ -711,6 +737,7 @@ function buildSyncTx(
 
   return {
     ...baseTx,
+    knexTx: trx,
     findCommandById: reads.findCommandById,
     findCommandByIdempotencyKey: reads.findCommandByIdempotencyKey,
     listCommandsByConnection: reads.listCommandsByConnection,
@@ -722,6 +749,7 @@ function buildSyncTx(
     findDelegationByRemoteRequestId: reads.findDelegationByRemoteRequestId,
     listEventCursorsByTenant: reads.listEventCursorsByTenant,
     listActiveAttemptReservationsByTenant: reads.listActiveAttemptReservationsByTenant,
+    listOpenReconciliationDiscrepanciesByTenant: reads.listOpenReconciliationDiscrepanciesByTenant,
     findAttemptReservationByAttemptRef: reads.findAttemptReservationByAttemptRef,
     listActiveAttemptReservationsByDelegation: reads.listActiveAttemptReservationsByDelegation,
     listActiveAttemptReservationsByConnection: reads.listActiveAttemptReservationsByConnection,
@@ -1318,10 +1346,12 @@ export function createKnexAlgaPaySyncStore(
 ): AlgaPaySyncStore {
   const baseStore = createKnexAlgaPayConnectionStore(knex, now);
   const reads = syncReadsFor(knex, baseStore, false);
+  const rootKnex = (knex as { isTransaction?: boolean }).isTransaction ? undefined : (knex as Knex);
 
   return {
     ...baseStore,
     ...reads,
+    rootKnex,
     async connectionTransaction(tenant, connectionId, fn) {
       return knex.transaction(async (trx) => {
         await trx.raw('select pg_advisory_xact_lock(hashtextextended(?, 0))', [

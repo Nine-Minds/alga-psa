@@ -999,6 +999,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           tenant: context.tenant,
           invoiceId: id,
           mutationKind: 'header_edit',
+          targetStatus: (data as { status?: string | null }).status ?? null,
           totalAmount: Number(existing.total_amount ?? 0),
           creditApplied: Number(existing.credit_applied ?? 0),
           totalPaid: Number(paidRow?.total ?? 0),

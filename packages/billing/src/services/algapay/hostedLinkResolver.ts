@@ -18,6 +18,7 @@ import { isValidAlgaPayHostedUrl } from './publishPolicy';
  */
 
 export type AlgaPayHostedLinkUnavailableReason =
+  | 'payment_pending'
   | 'authority_expired'
   | 'withdraw_pending'
   | 'reconciliation_required';
@@ -55,6 +56,59 @@ export async function isAlgaPayFlagEnabled(context: {
     tenantId: context.tenantId,
     ...(context.userId ? { userId: context.userId } : {}),
   });
+}
+
+/**
+ * Canonical predicate determining whether an AlgaPay-delegated invoice has an in-flight
+ * collection (e.g. pending ACH settlement) that must suppress reminders, overdue/dunning
+ * escalation, and competing checkout.
+ */
+export function isAlgaPayPaymentPending(
+  delegation:
+    | {
+        state?: string | null;
+        coordination_state?: AlgapayDelegationCoordinationStateJson | null;
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!delegation) return false;
+  const normalizedState =
+    typeof delegation.state === 'string' ? delegation.state.trim().toLowerCase() : '';
+  if (normalizedState === 'collection_pending') {
+    return true;
+  }
+  const coord =
+    delegation.coordination_state && typeof delegation.coordination_state === 'object'
+      ? delegation.coordination_state
+      : null;
+  return Boolean(coord?.pending_payment);
+}
+
+/**
+ * Tenant-scoped DB check for whether an invoice currently has a pending AlgaPay payment
+ * (e.g. pending ACH). Fails soft to `false` when the table is unavailable or unreadable.
+ */
+export async function hasAlgaPayPendingPayment(
+  knex: unknown,
+  tenantId: string,
+  invoiceId: string,
+): Promise<boolean> {
+  try {
+    const conn = (typeof knex === 'function' ? knex : await getConnection()) as
+      | Knex
+      | Knex.Transaction;
+    const row = await algapayTables(conn, tenantId)
+      .invoiceDelegations()
+      .where({ invoice_id: invoiceId })
+      .first<{
+        state?: string | null;
+        coordination_state?: AlgapayDelegationCoordinationStateJson | null;
+      }>('state', 'coordination_state');
+    return isAlgaPayPaymentPending(row);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -114,6 +168,16 @@ export async function lookupAlgaPayInvoiceHostedLink(
     row.coordination_state && typeof row.coordination_state === 'object'
       ? row.coordination_state
       : null;
+
+  if (isAlgaPayPaymentPending(row)) {
+    return {
+      status: 'unavailable',
+      reason: 'payment_pending',
+      delegationId: row.delegation_id,
+      connectionId: row.connection_id,
+      authorityExpiresAt: validExpiry,
+    };
+  }
 
   if (coord?.pending_action === 'withdraw_pending') {
     return {
