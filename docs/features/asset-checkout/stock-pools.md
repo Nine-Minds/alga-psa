@@ -40,6 +40,6 @@ Everything you hand out appears in [Assets → Checkouts](./checkouts.md#the-che
 
 ## Pending requests
 
-When a client contact [requests an accessory or consumable through the portal](./portal-equipment.md#request-equipment), the request shows in a **Pending requests** list with the product, quantity, who asked and when. Someone with the **Asset checkout: approve** permission selects **Approve** to hand the item out, or **Reject** to leave the stock untouched. Nothing leaves the pool until a request is approved.
+When a client contact [requests an accessory or consumable through the portal](./portal-equipment.md#request-equipment), and your team applies the request's answer mapping (see [Set up an equipment request form](./portal-equipment.md#set-up-an-equipment-request-form)), the request shows in a **Pending requests** list with the product, quantity, who asked and when. Someone with the **Asset checkout: approve** permission selects **Approve** to hand the item out, or **Reject** to leave the stock untouched. Nothing leaves the pool until a request is approved.
 
 To let a client ask for a product, turn on **Requestable** in the product's inventory settings. To let them ask for an asset, turn on **Requestable** in the asset form. Both toggles appear only with the `asset-checkout` flag on.
