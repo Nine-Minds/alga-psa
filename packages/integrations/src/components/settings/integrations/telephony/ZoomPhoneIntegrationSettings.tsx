@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { TELEPHONY_CONNECTION_CHANGED } from '@alga-psa/ui/components/CallLink';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
@@ -34,7 +35,7 @@ export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManag
     if (canManage) void load().catch(() => setMessage('requestFailed'));
   }, [load, canManage]);
 
-  async function run(action: () => Promise<{ success: boolean; error?: string }>, notice = '') {
+  async function run(action: () => Promise<{ success: boolean; error?: string }>, notice = '', connectionChange = false) {
     setBusy(true);
     setMessage('');
     try {
@@ -43,12 +44,14 @@ export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManag
         setMessage(['badCredentials', 'missingScopes', 'permission'].includes(result.error ?? '') ? result.error! : 'requestFailed');
       } else if (notice) {
         setMessage(notice);
+        if (connectionChange && result.error === 'requestFailed') await load();
       } else {
         await Promise.all([load(), onChange()]);
       }
     } catch {
       setMessage('requestFailed');
     } finally {
+      if (connectionChange) window.dispatchEvent(new Event(TELEPHONY_CONNECTION_CHANGED));
       setBusy(false);
     }
   }
@@ -72,7 +75,7 @@ export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManag
             const saved = field === 'clientSecret' ? state.hasClientSecret : state.hasWebhookSecret;
             return <Input key={field} id={`zoom-phone-${field}`} label={label(field)} disabled={busy}
               type={secret ? 'password' : 'text'} autoComplete={secret ? 'new-password' : 'off'}
-              value={input[field]} placeholder={secret && saved ? '••••••••' : ''}
+              value={input[field]} placeholder={secret && active && saved ? '••••••••' : ''}
               onChange={e => { setInput({ ...input, [field]: e.target.value }); setMessage(''); }} />;
           })}
         </div>
@@ -90,13 +93,13 @@ export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManag
           </ul>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button id="zoom-phone-save" disabled={busy} onClick={() => void run(() => saveZoomPhoneCredentials(input))}>
+          <Button id="zoom-phone-save" disabled={busy} onClick={() => void run(() => saveZoomPhoneCredentials(input), '', true)}>
             {label(active ? 'save' : 'connect')}
           </Button>
           <Button id="zoom-phone-test" variant="outline" disabled={busy}
             onClick={() => void run(() => testZoomPhoneConnection(input), 'passed')}>{label('test')}</Button>
-          {active && <Button id="zoom-phone-disconnect" variant="outline" disabled={busy}
-            onClick={() => void run(() => setTelephonyProviderEnabled({ provider: 'zoom-phone', enabled: false }))}>
+          {(active || state.hasClientSecret || state.hasWebhookSecret) && <Button id="zoom-phone-disconnect" variant="outline" disabled={busy}
+            onClick={() => void run(() => setTelephonyProviderEnabled({ provider: 'zoom-phone', enabled: false }), '', true)}>
             {label('disconnect')}
           </Button>}
         </div>

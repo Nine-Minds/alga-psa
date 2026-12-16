@@ -93,7 +93,7 @@ export interface TelephonyCallLinkState {
   zoomPhoneConnected?: boolean;
 }
 
-export type TelephonyCallIntentProvider = 'teams-phone' | '3cx';
+export type TelephonyCallIntentProvider = 'teams-phone' | '3cx' | 'zoom-phone';
 
 export interface CreateTelephonyCallIntentResult {
   success: boolean;
@@ -144,6 +144,14 @@ async function readThreecxCallLinkState(tenant: string, userId: string): Promise
   return { connected: true, extension: ee.extensionForUser(loaded.config, userId) };
 }
 
+async function zoomPhoneConnectedForTenant(tenant: string) {
+  const availability = await getTelephonyProviderAvailability('zoom-phone', { tenantId: tenant });
+  if (!availability.enabled) return false;
+  const { knex } = await createTenantKnex(tenant);
+  return Boolean(await tenantDb(knex, tenant).table('telephony_providers')
+    .where({ provider: 'zoom-phone', status: 'active' }).first('provider_id'));
+}
+
 /**
  * Lightweight workspace-wide read used by CallLink. Entitlement alone is not
  * enough: dead Teams links stay hidden until the tenant integration is active,
@@ -174,19 +182,14 @@ export const getTelephonyCallLinkState = withAuth(async (user, { tenant }): Prom
   const [teams, threecx, zoomPhoneConnected] = await Promise.all([
     readTeamsCallLinkState(tenant),
     readThreecxCallLinkState(tenant, (user as any).user_id),
-    getTelephonyProviderAvailability('zoom-phone', { tenantId: tenant }).then(async availability => {
-      if (!availability.enabled) return false;
-      const { knex } = await createTenantKnex(tenant);
-      return Boolean(await tenantDb(knex, tenant).table('telephony_providers')
-        .where({ provider: 'zoom-phone', status: 'active' }).first('provider_id'));
-    }),
+    zoomPhoneConnectedForTenant(tenant),
   ]);
   return { ...teams, threecx, zoomPhoneConnected };
 });
 
 /**
- * Record that a user launched an outbound Teams call from a ticket. This is
- * intentionally not an interaction yet: the later Graph call record consumes
+ * Record that a user launched an outbound call from a ticket. This is
+ * intentionally not an interaction yet: the later call record consumes
  * the intent and creates the completed Call interaction with real timestamps.
  */
 export const createTelephonyCallIntent = withAuth(async (
@@ -214,10 +217,12 @@ export const createTelephonyCallIntent = withAuth(async (
 
   const provider: TelephonyCallIntentProvider = input.provider ?? 'teams-phone';
   // The intent is later matched on provider_user_id: the Microsoft account id
-  // for Teams (what Graph puts in organizer), the Alga user id for 3CX (what
-  // report-call resolves from the agent email).
+  // for Teams (what Graph puts in organizer), the Alga user id for PBX providers.
   let providerUserId: string | null = null;
-  if (provider === '3cx') {
+  if (provider === 'zoom-phone') {
+    if (!await zoomPhoneConnectedForTenant(tenant)) return { success: false, error: 'Zoom Phone is not connected.' };
+    providerUserId = user.user_id;
+  } else if (provider === '3cx') {
     const threecx = await readThreecxCallLinkState(tenant, (user as any).user_id);
     if (!threecx.connected) {
       return { success: false, error: '3CX is not connected.' };
@@ -541,6 +546,7 @@ export const setTelephonyProviderEnabled = withAuth(async (
     await adapter.deactivateProvider(tenant);
     return { success: true };
   } catch (error) {
+    if (gate.entry.id === 'zoom-phone') return { success: false, error: 'requestFailed' };
     return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 });

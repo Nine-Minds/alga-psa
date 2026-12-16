@@ -27,11 +27,13 @@ export type PlaceThreecxCall = (
   input: { phoneNumber: string; ticketId?: string | null },
 ) => void | Promise<void>;
 
+export const TELEPHONY_CONNECTION_CHANGED = 'telephony-connection-changed';
+
 interface CallLinkContextValue {
   teamsCallEnabled: boolean;
   teamsPhoneConnected: boolean;
   zoomPhoneConnected?: boolean;
-  recordCallIntent?: (input: CallIntentTarget & { phoneNumber: string }) => void | Promise<void>;
+  recordCallIntent?: (input: CallIntentTarget & { phoneNumber: string; provider?: 'zoom-phone' }) => void | Promise<void>;
   threecx: ThreecxCallLinkState;
   placeThreecxCall?: PlaceThreecxCall;
 }
@@ -152,6 +154,11 @@ export function CallLink({
             id={`${id}-zoom-phone`}
             href={`zoomphonecall://${telHrefBase.slice(4)}`}
             aria-label={zoomLabel}
+            onClick={() => {
+              if (callIntent) {
+                void recordCallIntent?.({ ...callIntent, provider: 'zoom-phone', phoneNumber: telHrefBase.slice(4) });
+              }
+            }}
             className="text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))]"
           >
             <PhoneOutgoing className="h-3.5 w-3.5" />

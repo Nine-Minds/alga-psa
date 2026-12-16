@@ -1,4 +1,4 @@
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import type { TelephonyProviderRow } from '@alga-psa/telephony/types';
 import { ZoomPhoneClient, type ZoomUser } from './client';
@@ -13,6 +13,7 @@ export interface ZoomSettings extends ZoomCredentials {
 }
 
 interface ZoomConfig {
+  secret_slot?: 'primary' | 'secondary';
   account_id: string;
   client_id: string;
   extensions: Record<string, string>;
@@ -20,6 +21,42 @@ interface ZoomConfig {
 
 async function database(tenant: string) {
   return tenantDb((await createTenantKnex(tenant)).knex, tenant);
+}
+
+function keys(slot: ZoomConfig['secret_slot']) {
+  const suffix = slot === 'secondary' ? '_secondary' : '';
+  return { client: clientKey + suffix, webhook: webhookKey + suffix };
+}
+
+// Serialize writers even on first activation, when there is no provider row.
+async function withCredentialLock(tenant: string, run: (db: TenantDb, active?: ZoomConfig) => Promise<void>) {
+  await withTransaction(tenant, async trx => {
+    await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [provider + ':' + tenant]);
+    const db = tenantDb(trx, tenant);
+    const row = await db.table('telephony_providers').where({ provider, status: 'active' }).first('config');
+    await run(db, row?.config as ZoomConfig | undefined);
+  });
+}
+
+// Read the committed pointer again under the lock. Another save may have
+// finished between the commit (or rollback) and this cleanup.
+async function clearUnusedSecrets(tenant: string) {
+  await withCredentialLock(tenant, async (_db, active) => {
+    const secrets = await getSecretProviderInstance();
+    let failed = false;
+    for (const slot of ['primary', 'secondary'] as const) {
+      if (active && (active.secret_slot ?? 'primary') === slot) continue;
+      // Vault updates the tenant's whole secret map. Delete sequentially.
+      for (const key of Object.values(keys(slot))) {
+        try {
+          await secrets.deleteTenantSecret(tenant, key);
+        } catch {
+          failed = true;
+        }
+      }
+    }
+    if (failed) throw new ZoomError('requestFailed');
+  });
 }
 
 export async function zoomProvider(tenant: string) {
@@ -30,19 +67,26 @@ export async function zoomProvider(tenant: string) {
 }
 
 export async function zoomWebhookSecret(tenant: string) {
-  return (await getSecretProviderInstance()).getTenantSecret(tenant, webhookKey);
+  const loaded = await zoomProvider(tenant);
+  if (loaded?.row.status !== 'active') return undefined;
+  return (await getSecretProviderInstance()).getTenantSecret(tenant, keys(loaded.config.secret_slot).webhook);
 }
 
 export async function getZoomPhoneProviderState(tenant: string) {
   const loaded = await zoomProvider(tenant);
-  const secrets = loaded && await getSecretProviderInstance();
+  const secrets = await getSecretProviderInstance();
+  const active = loaded?.row.status === 'active';
+  const current = keys(loaded?.config.secret_slot);
+  const present = async (key: 'client' | 'webhook') =>
+    Boolean(await secrets.getTenantSecret(tenant, current[key])
+      || (!active && await secrets.getTenantSecret(tenant, keys('secondary')[key])));
   return {
     provider,
     status: loaded?.row.status ?? 'not_configured' as const,
     accountId: loaded?.config.account_id ?? '',
     clientId: loaded?.config.client_id ?? '',
-    hasClientSecret: Boolean(await secrets?.getTenantSecret(tenant, clientKey)),
-    hasWebhookSecret: Boolean(await secrets?.getTenantSecret(tenant, webhookKey)),
+    hasClientSecret: await present('client'),
+    hasWebhookSecret: await present('webhook'),
     autoCreateTickets: loaded?.row.auto_create_tickets ?? false,
     voicemailCreateTickets: loaded?.row.voicemail_create_tickets ?? false,
     subscriptionId: null,
@@ -59,8 +103,9 @@ async function resolveSettings(tenant: string, input?: ZoomSettings): Promise<Zo
   const accountId = (input?.accountId ?? loaded?.config.account_id ?? '').trim();
   const clientId = (input?.clientId ?? loaded?.config.client_id ?? '').trim();
   const same = accountId === loaded?.config.account_id && clientId === loaded?.config.client_id;
-  const clientSecret = input?.clientSecret.trim() || (same && await secrets.getTenantSecret(tenant, clientKey));
-  const webhookSecret = input?.webhookSecret.trim() || (same && await secrets.getTenantSecret(tenant, webhookKey));
+  const current = keys(loaded?.config.secret_slot);
+  const clientSecret = input?.clientSecret.trim() || (same && await secrets.getTenantSecret(tenant, current.client));
+  const webhookSecret = input?.webhookSecret.trim() || (same && await secrets.getTenantSecret(tenant, current.webhook));
   if (!accountId || !clientId || !clientSecret || !webhookSecret) throw new ZoomError('badCredentials');
   return { accountId, clientId, clientSecret, webhookSecret };
 }
@@ -94,12 +139,24 @@ export async function activateZoomPhoneProvider(tenant: string, input?: ZoomSett
   const settings = await resolveSettings(tenant, input);
   const extensions = await loadExtensions(tenant, new ZoomPhoneClient(settings));
   const secrets = await getSecretProviderInstance();
-  await secrets.setTenantSecret(tenant, clientKey, settings.clientSecret);
-  await secrets.setTenantSecret(tenant, webhookKey, settings.webhookSecret);
-  const config: ZoomConfig = { account_id: settings.accountId, client_id: settings.clientId, extensions };
-  const values = { status: 'active', config: JSON.stringify(config), updated_at: new Date() };
-  await (await database(tenant)).table('telephony_providers')
-    .insert({ tenant, provider, ...values }).onConflict(['tenant', 'provider']).merge(values);
+  try {
+    await withCredentialLock(tenant, async (db, active) => {
+      // Write both values off to the side. Only the database commit switches
+      // readers to the new pair, together with the account and extension map.
+      const slot = active && active.secret_slot !== 'secondary' ? 'secondary' : 'primary';
+      const next = keys(slot);
+      await secrets.setTenantSecret(tenant, next.client, settings.clientSecret);
+      await secrets.setTenantSecret(tenant, next.webhook, settings.webhookSecret);
+      const config: ZoomConfig = {
+        account_id: settings.accountId, client_id: settings.clientId, extensions, secret_slot: slot,
+      };
+      const values = { status: 'active', config: JSON.stringify(config), updated_at: new Date() };
+      await db.table('telephony_providers')
+        .insert({ tenant, provider, ...values }).onConflict(['tenant', 'provider']).merge(values);
+    });
+  } finally {
+    await clearUnusedSecrets(tenant);
+  }
 }
 
 export async function refreshZoomExtensions(tenant: string) {
@@ -117,10 +174,11 @@ async function update(tenant: string, values: Partial<TelephonyProviderRow>) {
 }
 
 export async function deactivateZoomPhoneProvider(tenant: string) {
-  await update(tenant, { status: 'disabled', config: {} });
-  const secrets = await getSecretProviderInstance();
-  await secrets.deleteTenantSecret(tenant, clientKey);
-  await secrets.deleteTenantSecret(tenant, webhookKey);
+  await withCredentialLock(tenant, async db => {
+    await db.table('telephony_providers').where({ provider })
+      .update({ status: 'disabled', config: {}, updated_at: new Date() });
+  });
+  await clearUnusedSecrets(tenant);
 }
 
 export const setZoomPhoneAutoCreateTickets = (tenant: string, enabled: boolean) =>

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { CallLinkProvider } from '@alga-psa/ui/components/CallLink';
+import { CallLinkProvider, TELEPHONY_CONNECTION_CHANGED } from '@alga-psa/ui/components/CallLink';
 import {
   createTelephonyCallIntent,
   getTelephonyCallLinkState,
@@ -31,31 +31,25 @@ export function MspCallLinkProvider({
   });
 
   React.useEffect(() => {
-    let cancelled = false;
-    const none = { teamsIntegrationActive: false, teamsPhoneConnected: false, zoomPhoneConnected: false, threecx: { connected: false, extension: null } };
-    if (!isEnterprise) {
-      setState(none);
-      return () => { cancelled = true; };
-    }
-
-    void getTelephonyCallLinkState()
-      .then((result) => {
-        if (!cancelled && result.success) {
-          setState({
-            teamsIntegrationActive: result.teamsIntegrationActive,
-            zoomPhoneConnected: Boolean(result.zoomPhoneConnected),
-            teamsPhoneConnected: result.teamsPhoneConnected,
-            threecx: result.threecx ?? none.threecx,
-          });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setState(none);
-        }
+    if (!isEnterprise) return;
+    let version = 0;
+    const refresh = async () => {
+      const request = ++version;
+      const result = await getTelephonyCallLinkState().catch(() => null);
+      if (version !== request) return;
+      setState({
+        teamsIntegrationActive: Boolean(result?.success && result.teamsIntegrationActive),
+        zoomPhoneConnected: Boolean(result?.success && result.zoomPhoneConnected),
+        teamsPhoneConnected: Boolean(result?.success && result.teamsPhoneConnected),
+        threecx: (result?.success && result.threecx) || { connected: false, extension: null },
       });
-
-    return () => { cancelled = true; };
+    };
+    void refresh();
+    window.addEventListener(TELEPHONY_CONNECTION_CHANGED, refresh);
+    return () => {
+      ++version;
+      window.removeEventListener(TELEPHONY_CONNECTION_CHANGED, refresh);
+    };
   }, []);
 
   const placeThreecxCall = React.useCallback(async (input: { phoneNumber: string; ticketId?: string | null }) => {
@@ -82,13 +76,13 @@ export function MspCallLinkProvider({
     }
   }, [t, toast]);
 
-  const recordCallIntent = React.useCallback(async (input: { ticketId: string; phoneNumber: string }) => {
-    // A failed intent must never prevent the Teams deep link from opening. The
+  const recordCallIntent = React.useCallback(async (input: { ticketId: string; phoneNumber: string; provider?: 'zoom-phone' }) => {
+    // A failed intent must never prevent the dialer from opening. The
     // server action re-checks provider state, permissions, and ticket scope.
     try {
       await createTelephonyCallIntent(input);
     } catch {
-      // The destination already opened in a separate tab; ingestion will use
+      // The dialer already opened. Ingestion will use
       // the normal phone-number matcher if no intent was persisted.
     }
   }, []);

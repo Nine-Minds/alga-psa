@@ -440,6 +440,14 @@ describe('telephony link-to-ticket', () => {
       });
     });
 
+    it('requires an active Zoom provider and binds the intent to the MSP user', async () => {
+      const input = { provider: 'zoom-phone' as const, ticketId: 'ticket-1', phoneNumber: '+12025550100' };
+      expect((await createTelephonyCallIntent(input)).success).toBe(false);
+      telephonyProviders.push({ tenant: 'tenant-1', provider: 'zoom-phone', status: 'active' });
+      expect((await createTelephonyCallIntent(input)).success).toBe(true);
+      expect(callIntents).toMatchObject([{ provider: 'zoom-phone', ticket_id: 'ticket-1', provider_user_id: 'user-1' }]);
+    });
+
     it('does not create an intent when Teams itself is inactive', async () => {
       telephonyProviders.push({ tenant: 'tenant-1', provider: 'teams-phone', status: 'active' });
 

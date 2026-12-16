@@ -21,10 +21,15 @@ describe('T045/T046 click-to-call', () => {
   });
 
   it('offers a normalized Zoom Phone link alongside the default dialer', () => {
-    render(<CallLinkProvider teamsCallEnabled={false} zoomPhoneConnected>
-      <CallLink id="zoom-number" phoneNumber="+1 (202) 555-0100" />
+    const recordCallIntent = vi.fn();
+    render(<CallLinkProvider teamsCallEnabled={false} zoomPhoneConnected recordCallIntent={recordCallIntent}>
+      <CallLink id="zoom-number" callIntent={{ ticketId: 'ticket' }} phoneNumber="+1 (202) 555-0100" />
     </CallLinkProvider>);
     expect(document.getElementById('zoom-number-zoom-phone')?.getAttribute('href')).toBe('zoomphonecall://+12025550100');
+    const link = document.getElementById('zoom-number-zoom-phone')!;
+    link.addEventListener('click', event => event.preventDefault());
+    fireEvent.click(link);
+    expect(recordCallIntent).toHaveBeenCalledWith({ provider: 'zoom-phone', ticketId: 'ticket', phoneNumber: '+12025550100' });
     expect(document.getElementById('zoom-number')?.getAttribute('href')).toBe('tel:+12025550100');
     cleanup();
   });
