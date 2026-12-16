@@ -3135,7 +3135,6 @@
         "emptyRichText": "Le texte enrichi ne contient aucun texte lisible et a été omis.",
         "richText": "Les textes enrichis ont été convertis en texte brut. La mise en forme et les images intégrées ne sont pas conservées.",
         "attachmentUnavailable": "Ticket {{ticket}} — {{name}} ({{size}} octets). Contenu du fichier indisponible.",
-        "noUsers": "L’export obligatoire Users est manquant.",
         "emptyRow": "La ligne vide a été ignorée.",
         "missingRequired": "Champs obligatoires manquants : {{columns}}. La ligne a été ignorée.",
         "duplicate": "Un identifiant source répété a été ignoré.",

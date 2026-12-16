@@ -3135,7 +3135,6 @@
         "emptyRichText": "Die inhoud met rykteks het geen leesbare teks bevat nie en is weggelaat.",
         "richText": "Rykteks is na gewone teks omgeskakel. Formatering en ingebedde beelde word nie oorgedra nie.",
         "attachmentUnavailable": "Kaartjie {{ticket}} — {{name}} ({{size}} grepe). Lêerinhoud is nie beskikbaar nie.",
-        "noUsers": "Die vereiste Users-toevoer ontbreek in hierdie uitvoer.",
         "emptyRow": "Die leë ry is oorgeslaan.",
         "missingRequired": "Verpligte velde ontbreek: {{columns}}. Die ry is oorgeslaan.",
         "duplicate": "’n Herhaalde bronrekord-ID is oorgeslaan.",

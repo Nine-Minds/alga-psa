@@ -3135,7 +3135,6 @@
         "emptyRichText": "De opgemaakte tekst bevat geen leesbare tekst en is weggelaten.",
         "richText": "Opgemaakte tekst is omgezet naar platte tekst. Opmaak en ingesloten afbeeldingen worden niet meegenomen.",
         "attachmentUnavailable": "Ticket {{ticket}} — {{name}} ({{size}} bytes). Bestandsinhoud niet beschikbaar.",
-        "noUsers": "De vereiste Users-export ontbreekt.",
         "emptyRow": "De lege rij is overgeslagen.",
         "missingRequired": "Verplichte velden ontbreken: {{columns}}. De rij is overgeslagen.",
         "duplicate": "Een herhaalde bronrecord-ID is overgeslagen.",

@@ -3135,7 +3135,6 @@
         "emptyRichText": "Den formaterade texten innehåller ingen läsbar text och utelämnades.",
         "richText": "Formaterad text har konverterats till oformaterad text. Formatering och infogade bilder överförs inte.",
         "attachmentUnavailable": "Ärende {{ticket}} — {{name}} ({{size}} byte). Filinnehåll saknas.",
-        "noUsers": "Den obligatoriska Users-exporten saknas.",
         "emptyRow": "Den tomma raden hoppades över.",
         "missingRequired": "Obligatoriska fält saknas: {{columns}}. Raden hoppades över.",
         "duplicate": "Ett upprepat källpost-ID hoppades över.",

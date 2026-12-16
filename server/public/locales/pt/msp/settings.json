@@ -3135,7 +3135,6 @@
         "emptyRichText": "O texto formatado não contém texto legível e foi omitido.",
         "richText": "Os textos formatados foram convertidos em texto simples. A formatação e as imagens incorporadas não são mantidas.",
         "attachmentUnavailable": "Chamado {{ticket}} — {{name}} ({{size}} bytes). Conteúdo do arquivo indisponível.",
-        "noUsers": "Falta a exportação obrigatória de Users.",
         "emptyRow": "A linha vazia foi ignorada.",
         "missingRequired": "Faltam campos obrigatórios: {{columns}}. A linha foi ignorada.",
         "duplicate": "Um ID de registro de origem repetido foi ignorado.",

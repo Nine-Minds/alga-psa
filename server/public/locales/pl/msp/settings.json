@@ -3151,7 +3151,6 @@
         "emptyRichText": "Tekst sformatowany nie zawiera czytelnej treści i został pominięty.",
         "richText": "Tekst sformatowany przekonwertowano na zwykły tekst. Formatowanie i obrazy osadzone nie są przenoszone.",
         "attachmentUnavailable": "Zgłoszenie {{ticket}} — {{name}} ({{size}} B). Zawartość pliku niedostępna.",
-        "noUsers": "Brakuje wymaganego eksportu Users.",
         "emptyRow": "Pusty wiersz został pominięty.",
         "missingRequired": "Brak wymaganych pól: {{columns}}. Wiersz został pominięty.",
         "duplicate": "Powtórzony identyfikator rekordu źródłowego został pominięty.",

@@ -3135,7 +3135,6 @@
         "emptyRichText": "The rich-text body contains no readable text; it was omitted.",
         "richText": "Rich-text bodies were converted to plain text. Formatting and inline images are not carried.",
         "attachmentUnavailable": "Ticket {{ticket}} — {{name}} ({{size}} bytes). File contents unavailable.",
-        "noUsers": "The required Users feed is missing from this export.",
         "emptyRow": "The empty row was skipped.",
         "missingRequired": "Required fields are missing: {{columns}}. The row was skipped.",
         "duplicate": "A repeated source record ID was skipped.",

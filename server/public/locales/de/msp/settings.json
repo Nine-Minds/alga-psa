@@ -3135,7 +3135,6 @@
         "emptyRichText": "Der formatierte Text enthält keinen lesbaren Inhalt und wurde ausgelassen.",
         "richText": "Formatierte Texte wurden in Klartext umgewandelt. Formatierung und eingebettete Bilder werden nicht übernommen.",
         "attachmentUnavailable": "Ticket {{ticket}} — {{name}} ({{size}} Bytes). Dateiinhalt nicht verfügbar.",
-        "noUsers": "Der erforderliche Users-Export fehlt.",
         "emptyRow": "Die leere Zeile wurde übersprungen.",
         "missingRequired": "Pflichtfelder fehlen: {{columns}}. Die Zeile wurde übersprungen.",
         "duplicate": "Eine wiederholte Quelldatensatz-ID wurde übersprungen.",
