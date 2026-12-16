@@ -306,7 +306,8 @@
       "success": "Geslaagd",
       "failed": "Mislukt",
       "partial": "Gedeeltelijk",
-      "processing": "Wordt verwerkt"
+      "processing": "Wordt verwerkt",
+      "skipped": "Overgeslagen"
     },
     "search": {
       "placeholder": "Rapporten zoeken",
@@ -753,7 +754,8 @@
       "rangeNotAccepted": "Dit rapport biedt die periode niet.",
       "clientRequired": "Dit rapport gaat over één klant, dus er moet een klant worden gekozen.",
       "clientNotAllowed": "Dit rapport dekt de hele werkruimte en gebruikt geen klant.",
-      "invalidFields": "Controleer de planningsvelden en probeer het opnieuw."
+      "invalidFields": "Controleer de planningsvelden en probeer het opnieuw.",
+      "actionFailed": "De actie voor de planning is mislukt. Probeer het opnieuw."
     },
     "accessRefusal": {
       "notInternal": "Geplande rapporten zijn alleen voor interne gebruikers.",
@@ -762,7 +764,8 @@
       "productNotIncluded": "Dit rapport hoort niet bij het product van de werkruimte.",
       "tierNotIncluded": "Dit rapport zit niet in het abonnement van de werkruimte.",
       "clientNotInScope": "Die klant valt buiten het klantbereik van die gebruiker.",
-      "clientNarrowedUser": "Dit rapport dekt de hele werkruimte, het klantbereik van die gebruiker niet."
+      "clientNarrowedUser": "Dit rapport dekt de hele werkruimte, het klantbereik van die gebruiker niet.",
+      "profilesRequired": "Dit rapport vereist twee actieve factureringsprofielen."
     },
     "recipientRefusal": {
       "userMissing": "Die gebruiker bestaat niet meer.",
@@ -798,7 +801,8 @@
       "templateId": "Enquêtesjabloon",
       "compare": "Vergelijken met de vorige periode",
       "boardIds": "Borden",
-      "categoryIds": "Categorieën"
+      "categoryIds": "Categorieën",
+      "unavailable": "Niet-beschikbare optie ({{id}})"
     },
     "amountUnits": "Bedragen zijn uitgedrukt in kleine valuta-eenheden (bijvoorbeeld centen).",
     "labels": {
@@ -806,7 +810,17 @@
       "noPriority": "Geen prioriteit",
       "unassigned": "Niet toegewezen",
       "noService": "Geen dienst",
-      "noWorkType": "Geen werktype"
+      "noWorkType": "Geen werktype",
+      "unknownUser": "Onbekende gebruiker"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Projecttaak",
+      "non_billable_category": "Niet-factureerbare categorie",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interactie",
+      "appointment_request": "Afspraakverzoek",
+      "opportunity_step": "Stap in verkoopkans"
     }
   }
 }

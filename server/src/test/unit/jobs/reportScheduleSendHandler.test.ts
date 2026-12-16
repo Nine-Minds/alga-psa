@@ -46,6 +46,7 @@ vi.mock('@alga-psa/auth', () => ({
   runWithApiKeyUser: mocks.runWithApiKeyUser,
 }));
 vi.mock('@alga-psa/db', () => ({
+  tenantDb: () => ({ table: () => ({ first: async () => ({ client_name: 'Northwind' }) }) }),
   getUserWithRoles: mocks.getUserWithRoles,
   localDateForInstant: mocks.localDateForInstant,
   resolveEffectiveTimeZone: mocks.resolveEffectiveTimeZone,
@@ -273,6 +274,19 @@ describe('a successful send', () => {
     expect(sent.attachments[1].filename).toBe('Weekly-workload-2026-03-11.pdf');
   });
 
+  it('uses the resolved canonical host and tenant company in the email', async () => {
+    vi.stubEnv('APP_URL', undefined);
+    mocks.resolveTenantAppBase.mockResolvedValue({ source: 'canonical', baseUrl: 'https://public.example.test' });
+    try {
+      await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+      expect(mocks.sendEmail.mock.calls[0][0].templateData).toMatchObject({
+        companyName: 'Northwind', reportLink: expect.stringMatching(/^https:\/\/public\.example\.test\/msp\/reports\//),
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('prefers the tenant vanity host for the deep link when one is active', async () => {
     mocks.resolveTenantAppBase.mockResolvedValue({
       source: 'vanity',
@@ -322,6 +336,7 @@ describe('the owner check', () => {
     ['missing_permission', 'owner_lost_permission', 'not allowed to read this report'],
     ['tier_not_included', 'tier_not_included', 'not included in the workspace plan'],
     ['product_not_included', 'product_not_included', 'not part of the workspace product'],
+    ['profiles_required', 'owner_lost_client_access', 'requires two active billing profiles'],
     ['client_not_in_scope', 'owner_lost_client_access', 'outside their client scope'],
     ['client_narrowed_user', 'owner_lost_client_access', 'covers the whole workspace'],
   ];
@@ -731,7 +746,7 @@ it('does not mistake a queued response for actual delivery', async () => {
 
 it.each([
   ['spend-by-billing-profile', { clientId: '11111111-1111-4111-8111-111111111111', filters: { compare: true } }],
-  ['csat-analytics', { filters: { technicianId: '11111111-1111-4111-8111-111111111111', templateId: '22222222-2222-4222-8222-222222222222' } }],
+  ['csat-analytics', { filters: { clientId: '33333333-3333-4333-8333-333333333333', technicianId: '11111111-1111-4111-8111-111111111111', templateId: '22222222-2222-4222-8222-222222222222' } }],
   ['inventory-ghost-usage', { filters: { boardIds: ['11111111-1111-4111-8111-111111111111'], categoryIds: ['22222222-2222-4222-8222-222222222222'] } }],
 ])('carries the scheduled context into the %s email link', async (reportId, context) => {
   mocks.findScheduleRow.mockResolvedValue(scheduleRow({ report_id: reportId, parameters: { rangeToken: 'last7Days', ...context } }));

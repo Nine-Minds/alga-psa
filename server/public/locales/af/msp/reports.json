@@ -306,7 +306,8 @@
       "success": "Sukses",
       "failed": "Misluk",
       "partial": "Gedeeltelik",
-      "processing": "Word verwerk"
+      "processing": "Word verwerk",
+      "skipped": "Oorgeslaan"
     },
     "search": {
       "placeholder": "Soek verslae",
@@ -753,7 +754,8 @@
       "rangeNotAccepted": "Hierdie verslag bied nie daardie tydperk nie.",
       "clientRequired": "Hierdie verslag handel oor een kliënt, dus moet ’n kliënt gekies word.",
       "clientNotAllowed": "Hierdie verslag dek die hele werkruimte en aanvaar geen kliënt nie.",
-      "invalidFields": "Gaan die skedulevelde na en probeer weer."
+      "invalidFields": "Gaan die skedulevelde na en probeer weer.",
+      "actionFailed": "Die skedulehandeling het misluk. Probeer asseblief weer."
     },
     "accessRefusal": {
       "notInternal": "Geskeduleerde verslae is slegs vir interne gebruikers.",
@@ -762,7 +764,8 @@
       "productNotIncluded": "Hierdie verslag is nie deel van die werkruimte se produk nie.",
       "tierNotIncluded": "Hierdie verslag is nie by die werkruimte se plan ingesluit nie.",
       "clientNotInScope": "Daardie kliënt val buite hul kliënttoegang.",
-      "clientNarrowedUser": "Hierdie verslag dek die hele werkruimte, maar hul kliënttoegang dek dit nie."
+      "clientNarrowedUser": "Hierdie verslag dek die hele werkruimte, maar hul kliënttoegang dek dit nie.",
+      "profilesRequired": "Hierdie verslag vereis twee aktiewe faktureringprofiele."
     },
     "recipientRefusal": {
       "userMissing": "Daardie gebruiker bestaan nie meer nie.",
@@ -798,7 +801,8 @@
       "templateId": "Opnamesjabloon",
       "compare": "Vergelyk met die vorige tydperk",
       "boardIds": "Borde",
-      "categoryIds": "Kategorieë"
+      "categoryIds": "Kategorieë",
+      "unavailable": "Opsie nie beskikbaar nie ({{id}})"
     },
     "amountUnits": "Bedrae is in die kleinste geldeenhede (byvoorbeeld sent).",
     "labels": {
@@ -806,7 +810,17 @@
       "noPriority": "Geen prioriteit",
       "unassigned": "Ontoegewys",
       "noService": "Geen diens",
-      "noWorkType": "Geen werktipe"
+      "noWorkType": "Geen werktipe",
+      "unknownUser": "Onbekende gebruiker"
+    },
+    "workTypes": {
+      "ticket": "Kaartjie",
+      "project_task": "Projektaak",
+      "non_billable_category": "Nie-faktureerbare kategorie",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interaksie",
+      "appointment_request": "Afspraakversoek",
+      "opportunity_step": "Geleentheidstap"
     }
   }
 }

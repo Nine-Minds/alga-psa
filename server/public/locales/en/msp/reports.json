@@ -306,7 +306,8 @@
       "success": "Success",
       "failed": "Failed",
       "partial": "Partial",
-      "processing": "Processing"
+      "processing": "Processing",
+      "skipped": "Skipped"
     },
     "search": {
       "placeholder": "Search reports",
@@ -753,7 +754,8 @@
       "rangeNotAccepted": "This report does not offer that period.",
       "clientRequired": "This report is about one client, so a client has to be chosen.",
       "clientNotAllowed": "This report covers the whole workspace and takes no client.",
-      "invalidFields": "Check the schedule fields and try again."
+      "invalidFields": "Check the schedule fields and try again.",
+      "actionFailed": "The schedule action failed. Please try again."
     },
     "accessRefusal": {
       "notInternal": "Scheduled reports are for internal users only.",
@@ -762,7 +764,8 @@
       "productNotIncluded": "This report is not part of the workspace product.",
       "tierNotIncluded": "This report is not included in the workspace plan.",
       "clientNotInScope": "That client is outside their client scope.",
-      "clientNarrowedUser": "This report covers the whole workspace, which their client scope does not."
+      "clientNarrowedUser": "This report covers the whole workspace, which their client scope does not.",
+      "profilesRequired": "This report requires two active billing profiles."
     },
     "recipientRefusal": {
       "userMissing": "That user no longer exists.",
@@ -798,7 +801,8 @@
       "templateId": "Survey template",
       "compare": "Compare with the preceding period",
       "boardIds": "Boards",
-      "categoryIds": "Categories"
+      "categoryIds": "Categories",
+      "unavailable": "Unavailable option ({{id}})"
     },
     "amountUnits": "Amounts are in currency minor units (for example, cents).",
     "labels": {
@@ -806,7 +810,17 @@
       "noPriority": "No priority",
       "unassigned": "Unassigned",
       "noService": "No service",
-      "noWorkType": "No work type"
+      "noWorkType": "No work type",
+      "unknownUser": "Unknown user"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Project task",
+      "non_billable_category": "Non-billable category",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interaction",
+      "appointment_request": "Appointment request",
+      "opportunity_step": "Opportunity step"
     }
   }
 }

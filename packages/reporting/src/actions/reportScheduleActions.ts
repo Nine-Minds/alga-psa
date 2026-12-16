@@ -421,17 +421,7 @@ export const setReportSchedulePaused = withAuth(
       const existing = await loadManageable(knex, tenant, user, scheduleId);
       if (!existing.ok) return existing.error;
 
-      if (paused) {
-        await setSchedulePaused(knex, tenant, scheduleId, {
-          isPaused: true,
-          reason: 'manual',
-          updatedBy: user.user_id,
-        });
-        return { success: true as const };
-      }
-
-      // Resuming re-validates everything, so a schedule the system paused for a
-      // real reason cannot be clicked back to life while that reason holds.
+      // Both pause and resume validate the stored inputs against current access.
       const row = existing.row;
       const parameters = typeof row.parameters === 'string' ? JSON.parse(row.parameters) : row.parameters;
       const recurrence = typeof row.recurrence === 'string' ? JSON.parse(row.recurrence) : row.recurrence;
@@ -446,6 +436,15 @@ export const setReportSchedulePaused = withAuth(
         recipients: typeof row.recipients === 'string' ? JSON.parse(row.recipients) : row.recipients,
       }, row.owner_user_id);
       if (!validated.ok) return validated.error;
+
+      if (paused) {
+        await setSchedulePaused(knex, tenant, scheduleId, {
+          isPaused: true,
+          reason: 'manual',
+          updatedBy: user.user_id,
+        });
+        return { success: true as const };
+      }
 
       await setSchedulePaused(knex, tenant, scheduleId, {
         isPaused: false,

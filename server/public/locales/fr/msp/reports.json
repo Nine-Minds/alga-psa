@@ -298,15 +298,16 @@
       "breachedAt": "Manquement le"
     },
     "statusValues": {
-      "connected": "Connecte",
-      "disconnected": "Deconnecte",
+      "connected": "Connecté",
+      "disconnected": "Déconnecté",
       "error": "Erreur",
       "configuring": "Configuration",
       "unknown": "Inconnu",
-      "success": "Reussi",
-      "failed": "Echec",
+      "success": "Réussi",
+      "failed": "Échec",
       "partial": "Partiel",
-      "processing": "En traitement"
+      "processing": "En traitement",
+      "skipped": "Ignoré"
     },
     "search": {
       "placeholder": "Rechercher des rapports",
@@ -753,7 +754,8 @@
       "rangeNotAccepted": "Ce rapport ne propose pas cette période.",
       "clientRequired": "Ce rapport porte sur un seul client ; il faut donc choisir un client.",
       "clientNotAllowed": "Ce rapport couvre tout l’espace de travail et n’utilise aucun client.",
-      "invalidFields": "Vérifiez les champs de la planification et réessayez."
+      "invalidFields": "Vérifiez les champs de la planification et réessayez.",
+      "actionFailed": "L’action sur la planification a échoué. Veuillez réessayer."
     },
     "accessRefusal": {
       "notInternal": "Les rapports planifiés sont réservés aux utilisateurs internes.",
@@ -762,7 +764,8 @@
       "productNotIncluded": "Ce rapport ne fait pas partie du produit de l’espace de travail.",
       "tierNotIncluded": "Ce rapport n’est pas inclus dans le forfait de l’espace de travail.",
       "clientNotInScope": "Ce client est en dehors du périmètre client de cet utilisateur.",
-      "clientNarrowedUser": "Ce rapport couvre tout l’espace de travail, contrairement au périmètre client de cet utilisateur."
+      "clientNarrowedUser": "Ce rapport couvre tout l’espace de travail, contrairement au périmètre client de cet utilisateur.",
+      "profilesRequired": "Ce rapport nécessite deux profils de facturation actifs."
     },
     "recipientRefusal": {
       "userMissing": "Cet utilisateur n’existe plus.",
@@ -798,7 +801,8 @@
       "templateId": "Modèle d’enquête",
       "compare": "Comparer à la période précédente",
       "boardIds": "Tableaux",
-      "categoryIds": "Catégories"
+      "categoryIds": "Catégories",
+      "unavailable": "Option indisponible ({{id}})"
     },
     "amountUnits": "Les montants sont exprimés en unités monétaires mineures (par exemple, en centimes).",
     "labels": {
@@ -806,7 +810,17 @@
       "noPriority": "Aucune priorité",
       "unassigned": "Non attribué",
       "noService": "Aucun service",
-      "noWorkType": "Aucun type de travail"
+      "noWorkType": "Aucun type de travail",
+      "unknownUser": "Utilisateur inconnu"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Tâche de projet",
+      "non_billable_category": "Catégorie non facturable",
+      "ad_hoc": "Ponctuel",
+      "interaction": "Interaction",
+      "appointment_request": "Demande de rendez-vous",
+      "opportunity_step": "Étape de l’opportunité"
     }
   }
 }

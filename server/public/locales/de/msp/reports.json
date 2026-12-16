@@ -306,7 +306,8 @@
       "success": "Erfolg",
       "failed": "Fehlgeschlagen",
       "partial": "Teilweise",
-      "processing": "In Verarbeitung"
+      "processing": "In Verarbeitung",
+      "skipped": "Übersprungen"
     },
     "search": {
       "placeholder": "Berichte suchen",
@@ -753,7 +754,8 @@
       "rangeNotAccepted": "Dieser Bericht bietet diesen Zeitraum nicht an.",
       "clientRequired": "Dieser Bericht betrifft einen einzelnen Kunden, daher muss ein Kunde ausgewählt werden.",
       "clientNotAllowed": "Dieser Bericht umfasst den gesamten Arbeitsbereich und verwendet keinen Kunden.",
-      "invalidFields": "Prüfen Sie die Felder des Zeitplans und versuchen Sie es erneut."
+      "invalidFields": "Prüfen Sie die Felder des Zeitplans und versuchen Sie es erneut.",
+      "actionFailed": "Die Aktion für den Zeitplan ist fehlgeschlagen. Bitte versuchen Sie es erneut."
     },
     "accessRefusal": {
       "notInternal": "Geplante Berichte sind nur für interne Benutzer.",
@@ -762,7 +764,8 @@
       "productNotIncluded": "Dieser Bericht gehört nicht zum Produkt des Arbeitsbereichs.",
       "tierNotIncluded": "Dieser Bericht ist im Tarif des Arbeitsbereichs nicht enthalten.",
       "clientNotInScope": "Dieser Kunde liegt außerhalb des Kundenbereichs dieses Benutzers.",
-      "clientNarrowedUser": "Dieser Bericht umfasst den gesamten Arbeitsbereich, der Kundenbereich dieses Benutzers nicht."
+      "clientNarrowedUser": "Dieser Bericht umfasst den gesamten Arbeitsbereich, der Kundenbereich dieses Benutzers nicht.",
+      "profilesRequired": "Für diesen Bericht sind zwei aktive Abrechnungsprofile erforderlich."
     },
     "recipientRefusal": {
       "userMissing": "Dieser Benutzer existiert nicht mehr.",
@@ -798,7 +801,8 @@
       "templateId": "Umfragevorlage",
       "compare": "Mit dem vorherigen Zeitraum vergleichen",
       "boardIds": "Boards",
-      "categoryIds": "Kategorien"
+      "categoryIds": "Kategorien",
+      "unavailable": "Nicht verfügbare Option ({{id}})"
     },
     "amountUnits": "Beträge sind in Währungsuntereinheiten angegeben (zum Beispiel Cent).",
     "labels": {
@@ -806,7 +810,17 @@
       "noPriority": "Keine Priorität",
       "unassigned": "Nicht zugewiesen",
       "noService": "Kein Service",
-      "noWorkType": "Kein Arbeitstyp"
+      "noWorkType": "Kein Arbeitstyp",
+      "unknownUser": "Unbekannter Benutzer"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Projektaufgabe",
+      "non_billable_category": "Nicht abrechenbare Kategorie",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interaktion",
+      "appointment_request": "Terminanfrage",
+      "opportunity_step": "Verkaufschance – Schritt"
     }
   }
 }

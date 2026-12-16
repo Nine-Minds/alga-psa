@@ -1,7 +1,7 @@
 import { renderScheduledReportPdf } from './reportSchedulePdf';
 import logger from '@alga-psa/core/logger';
 import { runWithApiKeyUser } from '@alga-psa/auth';
-import { getUserWithRoles, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
+import { getUserWithRoles, localDateForInstant, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
 import { TenantEmailService } from '@alga-psa/email';
 import { LanguageAwareTemplateProcessor } from '@alga-psa/email/templateProcessors';
 import { getTenantDefaultLocale, resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -96,6 +96,7 @@ function pausedReasonFor(reason: string): PausedReason {
       return 'product_not_included';
     case 'tier_not_included':
       return 'tier_not_included';
+    case 'profiles_required':
     case 'client_not_in_scope':
     case 'client_narrowed_user':
       return 'owner_lost_client_access';
@@ -260,7 +261,7 @@ export async function reportScheduleSendHandler(
       try {
         run = await runWithApiKeyUser(owner, () =>
           runWithReportExecutionClock({ tenant, timeZone, today }, () =>
-            runner.run({ range, month, clientId, filters: parameters.filters ?? {}, t, locale: documentLocale }),
+            runner.run({ range, month, timeZone, clientId, filters: parameters.filters ?? {}, t, locale: documentLocale }),
           ),
         );
       } catch (error) {
@@ -386,8 +387,8 @@ export async function reportScheduleSendHandler(
 
       // The live-report link is an MSP surface. Client contacts never get one.
       const mspBase = await resolveTenantAppBase(tenant, 'msp', { knex });
-      const canonicalBase = String(process.env.APP_URL ?? process.env.NEXTAUTH_URL ?? '').replace(/\/$/, '');
-      const baseUrl = mspBase.source === 'vanity' ? mspBase.baseUrl : canonicalBase;
+      const baseUrl = mspBase.baseUrl || (process.env.APP_URL ?? '').replace(/\/+$/, '');
+      const company = await tenantDb(knex, tenant).table('tenants').first('client_name');
       const windowQuery = new URLSearchParams();
       if (month) windowQuery.set('month', month);
       else if (range) {
@@ -397,7 +398,7 @@ export async function reportScheduleSendHandler(
       const linkContext = serializeReportLinkContext(parameters);
       if (linkContext) windowQuery.set('context', linkContext);
       const query = windowQuery.toString();
-      const reportLink = row.include_link
+      const reportLink = row.include_link && /^https?:\/\//i.test(baseUrl)
         ? `${baseUrl}/msp/reports/${encodeURIComponent(report.reportId)}${query ? `?${query}` : ''}`
         : '';
 
@@ -454,7 +455,8 @@ export async function reportScheduleSendHandler(
               // An empty string renders the template's link block away, so a
               // contact's mail carries no MSP deep link at all.
               reportLink: recipient.internal ? reportLink : '',
-              currentYear: new Date().getFullYear(),
+              companyName: company?.client_name || 'AlgaPSA',
+              currentYear: Number(today.slice(0, 4)),
             },
           });
           const delivered = result.success && !result.queued;

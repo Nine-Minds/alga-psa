@@ -283,11 +283,11 @@ it('translates deferred revenue qualifications with the document locale', async 
 
 it('translates email processing and channel status values in both attachment formats', async () => {
   getEmailChannelHealthReport.mockResolvedValue({
-    summary: {}, byStatus: [{ label: 'failed', count: 2 }],
+    summary: {}, byStatus: [{ label: 'failed', count: 2 }, { label: 'skipped', count: 1 }],
     channels: [{ mailbox: 'ops@example.test', status: 'connected' }],
   });
   const result = await findReportRunner('email-channel-health')!.run({ ...context,
-    t: (key, options) => ({ 'reportsPage.statusValues.failed': 'Échec', 'reportsPage.statusValues.connected': 'Connecté' }[key] ?? t(key, options)),
+    t: translatedContext('fr').t,
   });
   expect(result.ok).toBe(true);
   if (!result.ok) return;
@@ -295,6 +295,7 @@ it('translates email processing and channel status values in both attachment for
   for (const rendered of [renderReportCsv(result.document), renderReportHtml(result.document)]) {
     expect(rendered).toContain('Échec');
     expect(rendered).toContain('Connecté');
+    expect(rendered).toContain('Ignoré');
     expect(rendered).not.toContain('connected');
   }
 });
@@ -304,12 +305,15 @@ it('translates only marked missing-value labels, preserving identical customer n
     byPriority: [{ label: 'No priority', labelKey: 'scheduledReports.labels.noPriority', count: 1 }, { label: 'No priority', count: 2 }],
     byAssignee: [{ label: 'Unassigned', labelKey: 'scheduledReports.labels.unassigned', count: 3 }],
   });
-  getTimeUtilizationReport.mockResolvedValue({ summary: {}, byUser: [],
+  getTimeUtilizationReport.mockResolvedValue({ summary: {}, byUser: [
+    { name: 'Unknown user', nameKey: 'scheduledReports.labels.unknownUser', totalHours: 2, billableHours: 1, entries: 1 },
+  ],
     byService: [{ label: 'No service', labelKey: 'scheduledReports.labels.noService', count: 4.25 }, { label: 'No service', count: 1 }],
-    byWorkType: [{ label: 'No work type', labelKey: 'scheduledReports.labels.noWorkType', count: 5 }],
+    byWorkType: [{ label: 'project_task', labelKey: 'scheduledReports.workTypes.project_task', count: 2 },
+      { label: 'No work type', labelKey: 'scheduledReports.labels.noWorkType', count: 5 }],
   });
   for (const [id, expected] of [['ticket-workload', ['Keine Priorität', 'Nicht zugewiesen', 'No priority']],
-    ['time-utilization', ['Kein Service', 'Kein Arbeitstyp', 'No service']]] as const) {
+    ['time-utilization', ['Kein Service', 'Kein Arbeitstyp', 'No service', 'Projektaufgabe', 'Unbekannter Benutzer']]] as const) {
     const result = await findReportRunner(id)!.run(translatedContext('de'));
     if (!result.ok) throw new Error(result.reason);
     for (const output of [renderReportCsv(result.document), renderReportHtml(result.document)]) {

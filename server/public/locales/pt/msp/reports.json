@@ -306,7 +306,8 @@
       "success": "Sucesso",
       "failed": "Com falha",
       "partial": "Parcial",
-      "processing": "Processamento"
+      "processing": "Processamento",
+      "skipped": "Ignorado"
     },
     "search": {
       "placeholder": "Pesquisar relatórios",
@@ -753,7 +754,8 @@
       "rangeNotAccepted": "Este relatório não oferece esse período.",
       "clientRequired": "Este relatório trata de um único cliente, então é preciso escolher um cliente.",
       "clientNotAllowed": "Este relatório abrange todo o espaço de trabalho e não usa cliente.",
-      "invalidFields": "Verifique os campos do agendamento e tente novamente."
+      "invalidFields": "Verifique os campos do agendamento e tente novamente.",
+      "actionFailed": "A ação de agendamento falhou. Tente novamente."
     },
     "accessRefusal": {
       "notInternal": "Relatórios agendados são apenas para usuários internos.",
@@ -762,7 +764,8 @@
       "productNotIncluded": "Este relatório não faz parte do produto do espaço de trabalho.",
       "tierNotIncluded": "Este relatório não está incluído no plano do espaço de trabalho.",
       "clientNotInScope": "Esse cliente está fora do escopo de clientes desse usuário.",
-      "clientNarrowedUser": "Este relatório abrange todo o espaço de trabalho, o que o escopo de clientes desse usuário não faz."
+      "clientNarrowedUser": "Este relatório abrange todo o espaço de trabalho, o que o escopo de clientes desse usuário não faz.",
+      "profilesRequired": "Este relatório requer dois perfis de faturamento ativos."
     },
     "recipientRefusal": {
       "userMissing": "Esse usuário não existe mais.",
@@ -798,7 +801,8 @@
       "templateId": "Modelo de inquérito",
       "compare": "Comparar com o período anterior",
       "boardIds": "Quadros",
-      "categoryIds": "Categorias"
+      "categoryIds": "Categorias",
+      "unavailable": "Opção indisponível ({{id}})"
     },
     "amountUnits": "Os montantes são apresentados em unidades monetárias menores (por exemplo, cêntimos).",
     "labels": {
@@ -806,7 +810,17 @@
       "noPriority": "Sem prioridade",
       "unassigned": "Não atribuído",
       "noService": "Sem serviço",
-      "noWorkType": "Sem tipo de trabalho"
+      "noWorkType": "Sem tipo de trabalho",
+      "unknownUser": "Usuário desconhecido"
+    },
+    "workTypes": {
+      "ticket": "Chamado",
+      "project_task": "Tarefa do projeto",
+      "non_billable_category": "Categoria não faturável",
+      "ad_hoc": "Avulso",
+      "interaction": "Interação",
+      "appointment_request": "Solicitação de agendamento",
+      "opportunity_step": "Etapa da oportunidade"
     }
   }
 }

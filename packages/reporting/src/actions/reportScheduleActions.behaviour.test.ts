@@ -20,7 +20,9 @@ vi.mock('@alga-psa/db', () => ({
   // Exercise the actual management rule, including the portal-role MSP flag.
   tenantDb: () => ({
     tenantJoin: () => {},
-    table: () => {
+    table: (table: string) => {
+      if (table === 'clients') return { where: () => ({ first: async () => ({ client_id: 'client' }) }) };
+      if (table === 'client_billing_profiles') return { where: () => ({ limit: () => ({ select: async () => [{}, {}] }) }) };
       let msp = false;
       const query = {
         where: (column: string, value: unknown) => { if (column === 'r.msp') msp = value === true; return query; },
@@ -98,6 +100,14 @@ describe('schedule lifecycle under the hub access policy', () => {
     });
     expect(await deleteReportSchedule('schedule')).toEqual({ success: true });
     expect(state.qualify).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ dataOwnerId: 'owner' }));
+  });
+
+  it('revalidates the owner before a manual pause', async () => {
+    state.user.user_id = 'admin';
+    state.admin = true;
+    state.ownerInactive = true;
+    expect(await setReportSchedulePaused('schedule', true)).toHaveProperty('permissionError');
+    expect(state.pause).not.toHaveBeenCalled();
   });
 
   it.each(['create', 'update', 'delete'] as const)('requires the reports:%s verb', async verb => {

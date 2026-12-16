@@ -112,6 +112,7 @@ export const REPORT_ACCESS_REFUSAL_REASONS = [
   'product_not_included',
   'tier_not_included',
   'client_not_in_scope',
+  'profiles_required',
   'client_narrowed_user',
 ] as const;
 
@@ -141,6 +142,10 @@ export const REPORT_ACCESS_REFUSAL_LABELS: Record<
   tier_not_included: {
     key: 'scheduledReports.accessRefusal.tierNotIncluded',
     defaultValue: 'This report is not included in the workspace plan.',
+  },
+  profiles_required: {
+    key: 'scheduledReports.accessRefusal.profilesRequired',
+    defaultValue: 'This report requires two active billing profiles.',
   },
   client_not_in_scope: {
     key: 'scheduledReports.accessRefusal.clientNotInScope',

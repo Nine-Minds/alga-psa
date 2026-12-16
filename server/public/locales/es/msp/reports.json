@@ -306,7 +306,8 @@
       "success": "Correcto",
       "failed": "Fallido",
       "partial": "Parcial",
-      "processing": "Procesando"
+      "processing": "Procesando",
+      "skipped": "Omitido"
     },
     "search": {
       "placeholder": "Buscar informes",
@@ -753,7 +754,8 @@
       "rangeNotAccepted": "Este informe no ofrece ese período.",
       "clientRequired": "Este informe trata de un solo cliente, así que hay que elegir un cliente.",
       "clientNotAllowed": "Este informe abarca todo el espacio de trabajo y no usa ningún cliente.",
-      "invalidFields": "Revise los campos de la programación e inténtelo de nuevo."
+      "invalidFields": "Revise los campos de la programación e inténtelo de nuevo.",
+      "actionFailed": "No se pudo completar la acción de programación. Inténtelo de nuevo."
     },
     "accessRefusal": {
       "notInternal": "Los informes programados son solo para usuarios internos.",
@@ -762,7 +764,8 @@
       "productNotIncluded": "Este informe no forma parte del producto del espacio de trabajo.",
       "tierNotIncluded": "Este informe no está incluido en el plan del espacio de trabajo.",
       "clientNotInScope": "Ese cliente queda fuera del alcance de clientes de ese usuario.",
-      "clientNarrowedUser": "Este informe abarca todo el espacio de trabajo, y el alcance de clientes de ese usuario no."
+      "clientNarrowedUser": "Este informe abarca todo el espacio de trabajo, y el alcance de clientes de ese usuario no.",
+      "profilesRequired": "Este informe requiere dos perfiles de facturación activos."
     },
     "recipientRefusal": {
       "userMissing": "Ese usuario ya no existe.",
@@ -798,7 +801,8 @@
       "templateId": "Plantilla de encuesta",
       "compare": "Comparar con el período anterior",
       "boardIds": "Tableros",
-      "categoryIds": "Categorías"
+      "categoryIds": "Categorías",
+      "unavailable": "Opción no disponible ({{id}})"
     },
     "amountUnits": "Los importes se expresan en unidades monetarias menores (por ejemplo, céntimos).",
     "labels": {
@@ -806,7 +810,17 @@
       "noPriority": "Sin prioridad",
       "unassigned": "Sin asignar",
       "noService": "Sin servicio",
-      "noWorkType": "Sin tipo de trabajo"
+      "noWorkType": "Sin tipo de trabajo",
+      "unknownUser": "Usuario desconocido"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Tarea del proyecto",
+      "non_billable_category": "Categoría no facturable",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interacción",
+      "appointment_request": "Solicitud de cita",
+      "opportunity_step": "Paso de la oportunidad"
     }
   }
 }

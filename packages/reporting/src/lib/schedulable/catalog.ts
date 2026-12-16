@@ -54,22 +54,22 @@ export interface SchedulableReportMeta {
 
 export interface ScheduleFilterField {
   id: string;
-  type: 'boolean' | 'uuid' | 'uuidList';
+  type: 'boolean' | 'uuid' | 'uuidList' | 'client';
   optionSource?: 'users' | 'survey_templates' | 'boards' | 'categories';
   labelKey: string;
   labelDefault: string;
 }
 
 /** Delivery support is explicit; access and window metadata come from the hub. */
+const CSAT_FILTERS: ScheduleFilterField[] = [
+  { id: 'clientId', type: 'client', labelKey: 'scheduledReports.fields.client', labelDefault: 'Client' },
+  { id: 'technicianId', optionSource: 'users', type: 'uuid', labelKey: 'scheduledReports.filters.technicianId', labelDefault: 'Technician' },
+  { id: 'templateId', optionSource: 'survey_templates', type: 'uuid', labelKey: 'scheduledReports.filters.templateId', labelDefault: 'Survey template' },
+];
+
 const FILTER_FIELDS: Record<string, ScheduleFilterField[]> = {
-  'csat-dashboard': [
-    { id: 'technicianId', optionSource: 'users', type: 'uuid', labelKey: 'scheduledReports.filters.technicianId', labelDefault: 'Technician' },
-    { id: 'templateId', optionSource: 'survey_templates', type: 'uuid', labelKey: 'scheduledReports.filters.templateId', labelDefault: 'Survey template' },
-  ],
-  'csat-analytics': [
-    { id: 'technicianId', optionSource: 'users', type: 'uuid', labelKey: 'scheduledReports.filters.technicianId', labelDefault: 'Technician' },
-    { id: 'templateId', optionSource: 'survey_templates', type: 'uuid', labelKey: 'scheduledReports.filters.templateId', labelDefault: 'Survey template' },
-  ],
+  'csat-dashboard': CSAT_FILTERS,
+  'csat-analytics': CSAT_FILTERS,
   'spend-by-billing-profile': [
     { id: 'compare', type: 'boolean', labelKey: 'scheduledReports.filters.compare', labelDefault: 'Compare with the preceding period' },
   ],

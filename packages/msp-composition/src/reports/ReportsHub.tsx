@@ -486,6 +486,7 @@ export default function ReportsHub({
         {schedulingReportId && schedulingReportId === selected?.id ? (
           <ScheduleReportDialog
             key={schedulingReportId}
+            initialContext={context}
             isOpen
             reportId={schedulingReportId}
             onClose={() => setSchedulingReportId(null)}

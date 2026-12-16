@@ -14,7 +14,7 @@
  * licensing resolver, so the server hands them over at the call site.
  */
 import type { Knex } from 'knex';
-import { getUserWithRoles } from '@alga-psa/db';
+import { getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { getActionErrorMessageKey } from '@alga-psa/ui/lib/errorHandling';
 import { assertReportAccess, resolveRosterScope } from '../../catalog/assertReportAccess';
 import { ClientScopeRefusedError } from '../reports/clientScope/refusal';
@@ -53,10 +53,12 @@ export interface TenantEntitlement {
 export interface ReportAccessCaches {
   /** Shared across calls so the tenant-authorization probe runs once, not per user. */
   authorization?: AuthorizationRequestCache;
+  /** Client existence and active profiles are shared across the recipient picker. */
+  eligibleClients?: Set<string>;
 }
 
 export function createReportAccessCaches(): Required<ReportAccessCaches> {
-  return { authorization: new RequestLocalAuthorizationCache() };
+  return { authorization: new RequestLocalAuthorizationCache(), eligibleClients: new Set() };
 }
 
 export interface CheckScheduledReportAccessInput {
@@ -145,6 +147,22 @@ export async function checkScheduledReportAccess(
     if (!(await scope.permitsClient(knex, tenant, clientId))) {
       return refuse('client_not_in_scope', 'That client is outside the user’s client scope');
     }
+    // Cache only client facts after checking this particular viewer's scope.
+    const key = `${tenant}:${report.reportId}:${clientId}`;
+    if (input.caches?.eligibleClients?.has(key)) return { ok: true };
+    const db = tenantDb(knex, tenant);
+    if (!scope.narrowed && !(await db.table('clients').where({ client_id: clientId }).first('client_id'))) {
+      return refuse('client_not_in_scope', 'That client no longer exists');
+    }
+    if (report.reportId === 'spend-by-billing-profile') {
+      // Match the live comparison without creating a default profile during a permission check.
+      const profiles = await db.table('client_billing_profiles')
+        .where({ client_id: clientId, is_active: true }).limit(2).select('billing_profile_id');
+      if (profiles.length < 2) {
+        return refuse('profiles_required', 'This report requires two active billing profiles.');
+      }
+    }
+    input.caches?.eligibleClients?.add(key);
     return { ok: true };
   }
 

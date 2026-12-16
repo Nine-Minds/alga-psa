@@ -16,7 +16,8 @@ vi.mock('@alga-psa/ui/components/Button', () => ({ Button: ({ children, onClick,
 vi.mock('@alga-psa/ui/components/Card', () => { const Box = ({ children }: any) => <div>{children}</div>; return { Card: Box, CardContent: Box, CardHeader: Box, CardTitle: Box }; });
 vi.mock('@alga-psa/ui/components/LoadingIndicator', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/PrintButton', () => ({ PrintButton: () => null }));
-vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));
+vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: ({ id, selectedClientId, onSelect }: any) =>
+  <input id={id} value={selectedClientId ?? ''} onChange={e => onSelect(e.target.value)} /> }));
 vi.mock('@alga-psa/ui/components/DateRangePicker', () => ({ DateRangePicker: () => <div data-testid="date-picker" /> }));
 vi.mock('@alga-psa/surveys/components/analytics/ResponseAnalyticsChart', () => ({ default: () => null }));
 vi.mock('@alga-psa/surveys/components/analytics/ExportOptions', () => ({ default: () => null }));
@@ -25,6 +26,7 @@ vi.mock('@alga-psa/surveys/components/SurveyReportNoAccess', () => ({ default: (
 import CsatAnalyticsReport from './CsatAnalyticsReport';
 import { parseReportLinkContext, serializeReportLinkContext } from '@alga-psa/reporting/lib/schedulable/reportLinkContext';
 
+const clientId = '22222222-2222-4222-8222-222222222222';
 const technicianId = '11111111-1111-4111-8111-111111111111';
 const range = { from: '2026-11-01', to: '2026-11-30' };
 
@@ -53,12 +55,13 @@ it('round-trips applied and reset CSAT filters through the live report URL', asy
   const refreshed = render(<LinkedReport initialContext={resetContext} />);
   await waitFor(() => expect(technician()?.value).toBe('__ALL__'));
   fireEvent.change(technician(), { target: { value: technicianId } });
+  fireEvent.change(document.getElementById('survey-response-client-picker')!, { target: { value: clientId } });
   fireEvent.click(screen.getByText('Apply'));
   await waitFor(() => expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ technicianId })));
-  expect(parseReportLinkContext('csat-analytics', urlContext())?.filters).toEqual({ technicianId });
+  expect(parseReportLinkContext('csat-analytics', urlContext())?.filters).toEqual({ technicianId, clientId });
   const appliedContext = urlContext();
   refreshed.unmount();
   render(<LinkedReport initialContext={appliedContext} />);
   await waitFor(() => expect(technician()?.value).toBe(technicianId));
-  expect(query).toHaveBeenLastCalledWith({ technicianId, startDate: range.from, endDate: range.to });
+  expect(query).toHaveBeenLastCalledWith({ technicianId, clientId, startDate: range.from, endDate: range.to });
 });

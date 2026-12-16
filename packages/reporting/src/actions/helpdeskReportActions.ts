@@ -125,6 +125,7 @@ export interface TimeUtilizationReport extends ReportRangeEcho, RosterScopeEcho 
   byUser: Array<{
     userId: string;
     name: string;
+    nameKey?: string;
     totalHours: number;
     billableHours: number;
     entries: number;
@@ -144,6 +145,7 @@ export interface TeamPerformanceReport extends ReportRangeEcho, RosterScopeEcho 
   byAssignee: Array<{
     userId: string;
     name: string;
+    nameKey?: string;
     createdTickets: number;
     closedTickets: number;
     openTickets: number;
@@ -351,7 +353,7 @@ export const getTimeUtilizationReport = withAuth(
       withinWorkDays(ownAliasedRows(withUser(scopedDb.table('time_entries as te'))), 'te', reportWindow)
         .select(
           'te.user_id',
-          knex.raw("COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), 'Unknown user') as name"),
+          knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as name"),
           knex.raw('COUNT(*)::int as entries'),
           knex.raw('COALESCE(SUM(EXTRACT(EPOCH FROM (te.end_time - te.start_time)) / 60), 0) as total_minutes'),
           knex.raw('COALESCE(SUM(te.billable_duration), 0) as billable_minutes'),
@@ -391,6 +393,7 @@ export const getTimeUtilizationReport = withAuth(
         byUser: userRows.map((row) => ({
           userId: row.user_id,
           name: row.name || 'Unknown user',
+          ...(!row.name ? { nameKey: 'scheduledReports.labels.unknownUser' } : {}),
           totalHours: minutesToHours(row.total_minutes),
           billableHours: minutesToHours(row.billable_minutes),
           entries: toCount(row.entries),
@@ -402,7 +405,7 @@ export const getTimeUtilizationReport = withAuth(
         })),
         byWorkType: workTypeRows.map((row) => ({
           label: row.label || 'No work type',
-          ...(!row.label ? { labelKey: 'scheduledReports.labels.noWorkType' } : {}),
+          labelKey: row.label ? `scheduledReports.workTypes.${row.label}` : 'scheduledReports.labels.noWorkType',
           count: toCount(row.count),
         })),
       };
@@ -430,7 +433,7 @@ export const getTeamPerformanceReport = withAuth(
         scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
       const withStatus = (query: Knex.QueryBuilder, type: 'inner' | 'left' = 'inner') =>
         scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', type === 'left' ? { type: 'left' } : undefined);
-      const userNameExpression = knex.raw("COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), 'Unassigned') as name");
+      const userNameExpression = knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as name");
       // The summary row counts both windows inside one aggregate, so it needs
       // the window as a fragment rather than a where clause.
       const enteredInRange = rangeConditionSql('t.entered_at', reportWindow, timeZone);
@@ -489,7 +492,8 @@ export const getTeamPerformanceReport = withAuth(
       if (existing) return existing;
       const row = {
         userId,
-        name,
+        name: name || 'Unassigned',
+        ...(!name ? { nameKey: 'scheduledReports.labels.unassigned' } : {}),
         createdTickets: 0,
         closedTickets: 0,
         openTickets: 0,
@@ -528,11 +532,13 @@ export const getTeamPerformanceReport = withAuth(
         },
         byAssignee,
         openByAssignee: openRows.map((row) => ({
-          label: row.name,
+          label: row.name || 'Unassigned',
+          ...(!row.name ? { labelKey: 'scheduledReports.labels.unassigned' } : {}),
           count: toCount(row.count),
         })),
         closedByAssignee: closedRows.map((row) => ({
-          label: row.name,
+          label: row.name || 'Unassigned',
+          ...(!row.name ? { labelKey: 'scheduledReports.labels.unassigned' } : {}),
           count: toCount(row.count),
         })),
       };
@@ -806,7 +812,7 @@ export const getEmployeeUtilizationReport = withAuth(
           .where('is_inactive', false)
           .select(
             'user_id',
-            knex.raw("COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), email, 'Unknown user') as name"),
+            knex.raw("COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), email, '') as name"),
           ),
         timeEntryWindow
           .select(

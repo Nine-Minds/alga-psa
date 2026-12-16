@@ -247,3 +247,13 @@ it('offers delete independently when the owner lacks update permission', async (
   await waitFor(() => expect(document.getElementById('reports-schedule-delete-schedule-1')).toBeTruthy());
   for (const action of ['sendnow', 'pause', 'edit']) expect(document.getElementById(`reports-schedule-${action}-schedule-1`)).toBeNull();
 });
+
+it('shows a localized failure instead of exposing the queue exception', async () => {
+  listReportSchedules.mockResolvedValue([schedule()]);
+  sendReportScheduleNow.mockRejectedValueOnce(new Error('private queue error'));
+  render(<ScheduledReportsList />);
+  await screen.findByText('Weekly workload');
+  await userEvent.click(document.getElementById('reports-schedule-sendnow-schedule-1')!);
+  expect(await screen.findByText('The schedule action failed. Please try again.')).toBeTruthy();
+  expect(screen.queryByText(/private queue/)).toBeNull();
+});

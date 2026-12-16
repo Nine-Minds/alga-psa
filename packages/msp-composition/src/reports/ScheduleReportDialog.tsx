@@ -27,6 +27,7 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 // component may not pull into its bundle.
 import { findSchedulableReport, permitsContactRecipients } from '@alga-psa/reporting/lib/schedulable/catalog';
 import type { ReportSchedule, ScheduleRecurrence } from '@alga-psa/reporting/lib/schedulable/types';
+import type { ReportLinkContext } from '@alga-psa/reporting/lib/schedulable/reportLinkContext';
 import { RELATIVE_RANGE_LABELS, type RelativeRangeToken } from '@alga-psa/reporting/actions/relativeRange';
 import {
   createReportSchedule,
@@ -43,6 +44,7 @@ interface RecipientOption {
 }
 
 interface ScheduleReportDialogProps {
+  initialContext?: ReportLinkContext;
   isOpen: boolean;
   onClose: () => void;
   reportId: string;
@@ -72,6 +74,7 @@ export default function ScheduleReportDialog({
   onClose,
   reportId,
   schedule,
+  initialContext,
   onSaved,
 }: ScheduleReportDialogProps) {
   const { t } = useTranslation('msp/reports');
@@ -96,6 +99,16 @@ export default function ScheduleReportDialog({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  function optionsWithSelection(id: string) {
+    const options = filterOptions[id] ?? [];
+    const value = filters[id];
+    const selected = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+    return [...options, ...selected.filter(item => !options.some(option => option.value === item))
+      .map(item => ({ value: item, label: t('scheduledReports.filters.unavailable', {
+        defaultValue: 'Unavailable option ({{id}})', id: item,
+      }) }))];
+  }
+
   const contactsAllowed = report ? permitsContactRecipients(report) : false;
 
   // Re-seed the form whenever the dialog opens, so an edit never shows the
@@ -116,14 +129,14 @@ export default function ScheduleReportDialog({
     setMonthDay(recurrence?.frequency === 'monthly' ? String(recurrence.day) : '1');
     setSendTime(schedule?.sendTime ?? '07:00');
     setRangeToken((schedule?.parameters.rangeToken ?? report.rangeTokens[0] ?? '') as RelativeRangeToken | '');
-    setClientId(schedule?.parameters.clientId ?? null);
+    setClientId(schedule?.parameters.clientId ?? initialContext?.clientId ?? null);
     setUserIds(schedule?.recipients.userIds ?? []);
     setContactIds(schedule?.recipients.contactIds ?? []);
-    setFilters(schedule?.parameters.filters ?? {});
+    setFilters(schedule?.parameters.filters ?? initialContext?.filters ?? {});
     setPdf(schedule?.formats.pdf ?? true);
     setCsv(schedule?.formats.csv ?? false);
     setIncludeLink(schedule?.includeLink ?? true);
-  }, [isOpen, reportId, schedule, report, t]);
+  }, [isOpen, reportId, schedule, report, initialContext, t]);
 
   useEffect(() => {
     if (!isOpen || !report) return;
@@ -239,12 +252,8 @@ export default function ScheduleReportDialog({
       }
       onSaved();
       onClose();
-    } catch (saveError) {
-      setError(
-        saveError instanceof Error
-          ? saveError.message
-          : t('scheduledReports.errors.saveFailed', { defaultValue: 'The schedule could not be saved.' }),
-      );
+    } catch {
+      setError(t('scheduledReports.errors.saveFailed', { defaultValue: 'The schedule could not be saved.' }));
     } finally {
       setSaving(false);
     }
@@ -372,7 +381,19 @@ export default function ScheduleReportDialog({
           </p>
         )}
 
-        {report.filterFields.map((field) => field.type === 'boolean' ? (
+        {report.filterFields.map((field) => field.type === 'client' ? (
+          <div key={field.id}>
+            <Label>{t(field.labelKey, { defaultValue: field.labelDefault })}</Label>
+            <ClientPicker id={`reports-schedule-filter-${field.id}`}
+              selectedClientId={typeof filters[field.id] === 'string' ? String(filters[field.id]) : null}
+              onSelect={(value) => setFilters((values) => {
+                const next = { ...values };
+                if (value) next[field.id] = value;
+                else delete next[field.id];
+                return next;
+              })} />
+          </div>
+        ) : field.type === 'boolean' ? (
           <Checkbox key={field.id} id={`reports-schedule-filter-${field.id}`}
             label={t(field.labelKey, { defaultValue: field.labelDefault })}
             checked={Boolean(filters[field.id])}
@@ -380,7 +401,7 @@ export default function ScheduleReportDialog({
         ) : (
           <div key={field.id}>
             <Label>{t(field.labelKey, { defaultValue: field.labelDefault })}</Label>
-            {(filterOptions[field.id] ?? []).map((option) => (
+            {optionsWithSelection(field.id).map((option) => (
               <Checkbox key={option.value} id={`reports-schedule-filter-${field.id}-${option.value}`}
                 label={option.label}
                 checked={field.type === 'uuidList' ? (filters[field.id] as string[] ?? []).includes(option.value) : filters[field.id] === option.value}
@@ -402,6 +423,7 @@ export default function ScheduleReportDialog({
               id="reports-schedule-client"
               selectedClientId={clientId}
               onSelect={(value) => {
+                setError(null);
                 setClientId(value);
                 // The recipient sets are per client; keep nobody from the old one.
                 setUserIds([]);

@@ -129,7 +129,7 @@ async function documentFor(id: ReportId, c: ReportRunContext): Promise<HostedRep
       const t = await translator(c, 'features/inventory');
       return buildGhostUsageCsv(payload(await getGhostUsageReport({ ...c.filters, closedFrom: window.from, closedTo: window.to })),
         window, (key, fallback) => t(key, { defaultValue: fallback }),
-        (iso) => iso ? new Intl.DateTimeFormat(c.locale, { timeZone: 'UTC' }).format(new Date(iso)) : '');
+        (iso) => iso ? new Intl.DateTimeFormat(c.locale, { timeZone: c.timeZone ?? 'UTC' }).format(new Date(iso)) : '');
     }
     default: throw new Error(`No delivery adapter for ${id}`);
   }

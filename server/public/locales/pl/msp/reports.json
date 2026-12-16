@@ -306,7 +306,8 @@
       "success": "Sukces",
       "failed": "Niepowodzenie",
       "partial": "Czesciowo",
-      "processing": "Przetwarzanie"
+      "processing": "Przetwarzanie",
+      "skipped": "Pominięto"
     },
     "search": {
       "placeholder": "Szukaj raportów",
@@ -753,7 +754,8 @@
       "rangeNotAccepted": "Ten raport nie oferuje tego okresu.",
       "clientRequired": "Ten raport dotyczy jednego klienta, więc trzeba wybrać klienta.",
       "clientNotAllowed": "Ten raport obejmuje całą przestrzeń roboczą i nie korzysta z klienta.",
-      "invalidFields": "Sprawdź pola harmonogramu i spróbuj ponownie."
+      "invalidFields": "Sprawdź pola harmonogramu i spróbuj ponownie.",
+      "actionFailed": "Operacja na harmonogramie nie powiodła się. Spróbuj ponownie."
     },
     "accessRefusal": {
       "notInternal": "Zaplanowane raporty są tylko dla użytkowników wewnętrznych.",
@@ -762,7 +764,8 @@
       "productNotIncluded": "Ten raport nie należy do produktu tej przestrzeni roboczej.",
       "tierNotIncluded": "Ten raport nie jest objęty planem tej przestrzeni roboczej.",
       "clientNotInScope": "Ten klient jest poza zakresem klientów tego użytkownika.",
-      "clientNarrowedUser": "Ten raport obejmuje całą przestrzeń roboczą, a zakres klientów tego użytkownika nie."
+      "clientNarrowedUser": "Ten raport obejmuje całą przestrzeń roboczą, a zakres klientów tego użytkownika nie.",
+      "profilesRequired": "Ten raport wymaga dwóch aktywnych profili rozliczeniowych."
     },
     "recipientRefusal": {
       "userMissing": "Ten użytkownik już nie istnieje.",
@@ -798,7 +801,8 @@
       "templateId": "Szablon ankiety",
       "compare": "Porównaj z poprzednim okresem",
       "boardIds": "Tablice",
-      "categoryIds": "Kategorie"
+      "categoryIds": "Kategorie",
+      "unavailable": "Niedostępna opcja ({{id}})"
     },
     "amountUnits": "Kwoty są podane w mniejszych jednostkach waluty (na przykład w groszach).",
     "labels": {
@@ -806,7 +810,17 @@
       "noPriority": "Brak priorytetu",
       "unassigned": "Nieprzypisany",
       "noService": "Brak usługi",
-      "noWorkType": "Brak typu pracy"
+      "noWorkType": "Brak typu pracy",
+      "unknownUser": "Nieznany użytkownik"
+    },
+    "workTypes": {
+      "ticket": "Zgłoszenie",
+      "project_task": "Zadanie projektu",
+      "non_billable_category": "Kategoria nierozliczana",
+      "ad_hoc": "Doraźne",
+      "interaction": "Interakcja",
+      "appointment_request": "Prośba o spotkanie",
+      "opportunity_step": "Etap szansy sprzedaży"
     }
   }
 }

@@ -148,12 +148,8 @@ export default function ScheduledReportsList() {
       }
       setError(null);
       setSchedules(result as ReportSchedule[]);
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : t('scheduledReports.errors.loadFailed', { defaultValue: 'Scheduled reports could not be loaded.' }),
-      );
+    } catch {
+      setError(t('scheduledReports.errors.loadFailed', { defaultValue: 'Scheduled reports could not be loaded.' }));
       setSchedules([]);
     }
   }, [t]);
@@ -175,13 +171,13 @@ export default function ScheduledReportsList() {
         setError(null);
         if (successMessage) setNotice(successMessage);
         await load();
-      } catch (actionFailure) {
-        setError(actionFailure instanceof Error ? actionFailure.message : String(actionFailure));
+      } catch {
+        setError(t('scheduledReports.errors.actionFailed', { defaultValue: 'The schedule action failed. Please try again.' }));
       } finally {
         setBusyId(null);
       }
     },
-    [load],
+    [load, t],
   );
 
   const formatInstant = (value: string | null): string =>

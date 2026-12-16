@@ -36,10 +36,9 @@ vi.mock('@alga-psa/ui/components/TimePicker', () => ({
     <input id={id} value={value} readOnly />
   ),
 }));
-// The client picker is async and needs a searcher from context; no current
-// report is per-client, so it never renders in this suite.
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
-  ClientPicker: () => null,
+  ClientPicker: ({ id, selectedClientId, onSelect }: any) =>
+    <input id={id} value={selectedClientId ?? ''} onChange={event => onSelect(event.target.value)} />,
 }));
 
 vi.mock('@alga-psa/reporting/actions/reportScheduleActions', () => ({
@@ -244,4 +243,24 @@ it('loads and saves descriptor filters without clearing the saved values', async
   await waitFor(() => expect(updateReportSchedule).toHaveBeenCalledWith('s-2', expect.objectContaining({
     parameters: { rangeToken: 'previousMonth', clientId: 'client-1', filters: { compare: true } },
   })));
+});
+
+it('keeps the applied CSAT client and lets the user remove a missing technician', async () => {
+  const clientId = '22222222-2222-4222-8222-222222222222';
+  open('csat-analytics', { initialContext: { filters: { clientId, technicianId: 'inactive' } } });
+  expect((document.getElementById('reports-schedule-filter-clientId') as HTMLInputElement).value).toBe(clientId);
+  await userEvent.click(document.getElementById('reports-schedule-filter-technicianId-inactive')!);
+  await userEvent.click(document.getElementById('reports-schedule-user-u-1')!);
+  await userEvent.click(document.getElementById('reports-schedule-save')!);
+  expect(createReportSchedule.mock.calls[0][0].parameters.filters).toEqual({ clientId });
+});
+
+it('hides unexpected errors when saving', async () => {
+  createReportSchedule.mockRejectedValueOnce(new Error('private database detail'));
+  open();
+  await waitFor(() => expect(document.getElementById('reports-schedule-user-u-1')).toBeTruthy());
+  await userEvent.click(document.getElementById('reports-schedule-user-u-1')!);
+  await userEvent.click(document.getElementById('reports-schedule-save')!);
+  expect(await screen.findByText('The schedule could not be saved.')).toBeTruthy();
+  expect(screen.queryByText(/private database/)).toBeNull();
 });

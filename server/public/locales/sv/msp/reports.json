@@ -306,7 +306,8 @@
       "success": "Lyckades",
       "failed": "Misslyckades",
       "partial": "Delvis",
-      "processing": "Bearbetas"
+      "processing": "Bearbetas",
+      "skipped": "Överhoppad"
     },
     "search": {
       "placeholder": "Sök rapporter",
@@ -753,7 +754,8 @@
       "rangeNotAccepted": "Den här rapporten erbjuder inte den perioden.",
       "clientRequired": "Den här rapporten gäller en enda kund, så en kund måste väljas.",
       "clientNotAllowed": "Den här rapporten täcker hela arbetsytan och använder ingen kund.",
-      "invalidFields": "Kontrollera schemats fält och försök igen."
+      "invalidFields": "Kontrollera schemats fält och försök igen.",
+      "actionFailed": "Åtgärden för schemat misslyckades. Försök igen."
     },
     "accessRefusal": {
       "notInternal": "Schemalagda rapporter är bara för interna användare.",
@@ -762,7 +764,8 @@
       "productNotIncluded": "Den här rapporten hör inte till arbetsytans produkt.",
       "tierNotIncluded": "Den här rapporten ingår inte i arbetsytans plan.",
       "clientNotInScope": "Den kunden ligger utanför användarens kundområde.",
-      "clientNarrowedUser": "Den här rapporten täcker hela arbetsytan, vilket användarens kundområde inte gör."
+      "clientNarrowedUser": "Den här rapporten täcker hela arbetsytan, vilket användarens kundområde inte gör.",
+      "profilesRequired": "Rapporten kräver två aktiva faktureringsprofiler."
     },
     "recipientRefusal": {
       "userMissing": "Den användaren finns inte längre.",
@@ -798,7 +801,8 @@
       "templateId": "Enkätmall",
       "compare": "Jämför med föregående period",
       "boardIds": "Tavlor",
-      "categoryIds": "Kategorier"
+      "categoryIds": "Kategorier",
+      "unavailable": "Ej tillgängligt alternativ ({{id}})"
     },
     "amountUnits": "Beloppen anges i valutans mindre enheter (till exempel ören).",
     "labels": {
@@ -806,7 +810,17 @@
       "noPriority": "Ingen prioritet",
       "unassigned": "Ej tilldelad",
       "noService": "Ingen tjänst",
-      "noWorkType": "Ingen arbetstyp"
+      "noWorkType": "Ingen arbetstyp",
+      "unknownUser": "Okänd användare"
+    },
+    "workTypes": {
+      "ticket": "Ärende",
+      "project_task": "Projektuppgift",
+      "non_billable_category": "Ej debiterbar kategori",
+      "ad_hoc": "Tillfälligt",
+      "interaction": "Interaktion",
+      "appointment_request": "Bokningsförfrågan",
+      "opportunity_step": "Steg i affärsmöjlighet"
     }
   }
 }

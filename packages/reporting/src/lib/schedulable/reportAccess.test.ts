@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const tenantDb = vi.fn();
 const hasPermissionMock = vi.fn();
 const resolveReportClientScopeMock = vi.fn();
 const getUserWithRolesMock = vi.fn();
 vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
 vi.mock('@alga-psa/licensing', () => ({ resolveTenantTier: vi.fn() }));
 vi.mock('@shared/services/productPrincipal', () => ({ loadProductPrincipal: vi.fn() }));
-vi.mock('@alga-psa/db', () => ({ getUserWithRoles: getUserWithRolesMock }));
+vi.mock('@alga-psa/db', () => ({ tenantDb, getUserWithRoles: getUserWithRolesMock }));
 
 vi.mock('@alga-psa/auth', () => ({
   hasPermission: (...args: unknown[]) => hasPermissionMock(...args),
@@ -50,6 +51,7 @@ function narrowedTo(allowed: string[]) {
 }
 
 beforeEach(() => {
+  tenantDb.mockReturnValue({});
   hasPermissionMock.mockReset().mockResolvedValue(true);
   resolveReportClientScopeMock.mockReset().mockResolvedValue(unnarrowed());
 });
@@ -206,4 +208,36 @@ it('allows opening a per-client picker but still requires an authorized client t
   expect(await checkScheduledReportAccess(knex, { ...request, selectingClient: true })).toEqual({ ok: true });
   expect(await checkScheduledReportAccess(knex, request)).toMatchObject({ ok: false, reason: 'client_not_in_scope' });
   expect(await checkScheduledReportAccess(knex, { ...request, clientId: 'client-b' })).toMatchObject({ ok: false });
+});
+
+describe('spend comparison prerequisites for owners and recipients', () => {
+  const request = { tenant: TENANT, user: user(), clientId: 'client-a',
+    report: findSchedulableReport('spend-by-billing-profile')!,
+    entitlement: { productCode: 'psa' as const, tier: 'pro' as const } };
+  it('requires billing read even with the report-specific grant', async () => {
+    hasPermissionMock.mockImplementation(async (_user, resource) => resource !== 'billing');
+    expect(await checkScheduledReportAccess(knex, request)).toMatchObject({ ok: false, reason: 'missing_permission' });
+  });
+  it('excludes a financial recipient who lost billing read since the schedule was saved', async () => {
+    const { qualifyRecipients } = await import('./recipients');
+    tenantDb.mockReturnValue({ table: () => ({ whereIn: () => ({
+      select: async () => [{ user_id: 'manager', tenant: TENANT, user_type: 'internal', is_inactive: false, email: 'manager@example.test' }],
+    }) }) });
+    hasPermissionMock.mockImplementation(async (_user, resource) => resource !== 'billing');
+    const result = await qualifyRecipients(knex, {
+      ...request, dataOwnerId: 'owner', userIds: ['manager'], contactIds: [],
+    });
+    expect(result.users).toEqual([]);
+    expect(result.refused).toMatchObject([{ id: 'manager', code: 'missing_permission' }]);
+  });
+  it.each([null, 0, 1, 2])('checks the client and active profile count (%s)', async count => {
+    const query = {
+      where: vi.fn().mockReturnThis(), first: async () => count === null ? undefined : {},
+      limit: vi.fn().mockReturnThis(), select: async () => Array(count ?? 0).fill({}),
+    };
+    tenantDb.mockReturnValue({ table: () => query });
+    expect(await checkScheduledReportAccess(knex, request)).toMatchObject({ ok: count === 2 });
+    expect(tenantDb).toHaveBeenCalledWith(knex, TENANT);
+    if (count !== null) expect(query.where).toHaveBeenCalledWith({ client_id: 'client-a', is_active: true });
+  });
 });

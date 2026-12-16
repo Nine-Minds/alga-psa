@@ -6,8 +6,8 @@ const other = '22222222-2222-4222-8222-222222222222';
 describe('report link context', () => {
   it.each([
     ['spend-by-billing-profile', { clientId: id, filters: { compare: true } }],
-    ['csat-dashboard', { filters: { technicianId: id, templateId: other } }],
-    ['csat-analytics', { filters: { technicianId: id, templateId: other } }],
+    ['csat-dashboard', { filters: { clientId: other, technicianId: id, templateId: other } }],
+    ['csat-analytics', { filters: { clientId: other, technicianId: id, templateId: other } }],
     ['inventory-ghost-usage', { filters: { boardIds: [id, other], categoryIds: [other] } }],
   ])('round trips the complete declared context for %s', (reportId, context) => {
     expect(parseReportLinkContext(reportId, serializeReportLinkContext(context))).toEqual(context);

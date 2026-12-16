@@ -373,8 +373,11 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     icon: 'wallet',
     products: ['psa'],
     minimumTier: 'pro',
-    // Matches the permission the action already enforces.
-    requiredPermissions: [{ resource: 'billing_profile_report', action: 'read' }],
+    // The live pane must also load the client's billing profiles.
+    requiredPermissions: [
+      { resource: 'billing_profile_report', action: 'read' },
+      { resource: 'billing', action: 'read' },
+    ],
     // No `href`: the only other place this report exists is a client's billing view, which is a URL per
     // client rather than one screen, so the hub mounts it with a client picker of its own.
     rangeMode: 'days',

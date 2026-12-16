@@ -306,7 +306,8 @@
       "success": "Riuscito",
       "failed": "Non riuscito",
       "partial": "Parziale",
-      "processing": "In elaborazione"
+      "processing": "In elaborazione",
+      "skipped": "Ignorato"
     },
     "search": {
       "placeholder": "Cerca report",
@@ -753,7 +754,8 @@
       "rangeNotAccepted": "Questo report non offre quel periodo.",
       "clientRequired": "Questo report riguarda un solo cliente, quindi bisogna scegliere un cliente.",
       "clientNotAllowed": "Questo report copre tutta l’area di lavoro e non usa alcun cliente.",
-      "invalidFields": "Controllare i campi della pianificazione e riprovare."
+      "invalidFields": "Controllare i campi della pianificazione e riprovare.",
+      "actionFailed": "Operazione sulla pianificazione non riuscita. Riprova."
     },
     "accessRefusal": {
       "notInternal": "I report pianificati sono solo per utenti interni.",
@@ -762,7 +764,8 @@
       "productNotIncluded": "Questo report non fa parte del prodotto dell’area di lavoro.",
       "tierNotIncluded": "Questo report non è incluso nel piano dell’area di lavoro.",
       "clientNotInScope": "Questo cliente è fuori dall’ambito clienti di questo utente.",
-      "clientNarrowedUser": "Questo report copre tutta l’area di lavoro, mentre l’ambito clienti di questo utente no."
+      "clientNarrowedUser": "Questo report copre tutta l’area di lavoro, mentre l’ambito clienti di questo utente no.",
+      "profilesRequired": "Questo report richiede due profili di fatturazione attivi."
     },
     "recipientRefusal": {
       "userMissing": "Questo utente non esiste più.",
@@ -798,7 +801,8 @@
       "templateId": "Modello di sondaggio",
       "compare": "Confronta con il periodo precedente",
       "boardIds": "Bacheche",
-      "categoryIds": "Categorie"
+      "categoryIds": "Categorie",
+      "unavailable": "Opzione non disponibile ({{id}})"
     },
     "amountUnits": "Gli importi sono espressi in unità monetarie minori (ad esempio, centesimi).",
     "labels": {
@@ -806,7 +810,17 @@
       "noPriority": "Nessuna priorità",
       "unassigned": "Non assegnato",
       "noService": "Nessun servizio",
-      "noWorkType": "Nessun tipo di lavoro"
+      "noWorkType": "Nessun tipo di lavoro",
+      "unknownUser": "Utente sconosciuto"
+    },
+    "workTypes": {
+      "ticket": "Ticket",
+      "project_task": "Attività di progetto",
+      "non_billable_category": "Categoria non fatturabile",
+      "ad_hoc": "Ad hoc",
+      "interaction": "Interazione",
+      "appointment_request": "Richiesta di appuntamento",
+      "opportunity_step": "Fase dell’opportunità"
     }
   }
 }

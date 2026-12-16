@@ -13,6 +13,7 @@
  */
 import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import type { SupportedLocale } from '@alga-psa/core/i18n/config';
+import { reportBucketLabel, reportPersonName } from '../reportLabels';
 import { reportActionRefusal } from './actionRefusal';
 export { reportActionRefusal } from './actionRefusal';
 import {
@@ -49,6 +50,7 @@ export interface ReportRunContext {
    * numbers and money read in it too, rather than in the server's own locale.
    */
   locale: SupportedLocale;
+  timeZone?: string;
 }
 
 /** Why a report would not run, in the form the send handler records and localizes. */
@@ -147,7 +149,7 @@ function bucketTable(
       t('reportsPage.table.label', { defaultValue: 'Label' }),
       t('reportsPage.table.count', { defaultValue: 'Count' }),
     ],
-    rows: buckets.map((bucket) => [bucket.labelKey ? t(bucket.labelKey, { defaultValue: bucket.label }) : bucket.label, bucket.count]),
+    rows: buckets.map((bucket) => [reportBucketLabel(bucket, t), bucket.count]),
     emptyMessage: emptyText(t),
   };
 }
@@ -309,7 +311,7 @@ const RUNNERS: SchedulableReportRunner[] = [
                 t('reportsPage.table.billableHours', { defaultValue: 'Billable hours' }),
                 t('reportsPage.table.entries', { defaultValue: 'Entries' }),
               ],
-              rows: report.byUser.map((row: any) => [row.name, hours(row.totalHours, context.locale), hours(row.billableHours, context.locale), row.entries]),
+              rows: report.byUser.map((row: any) => [reportPersonName(row, t), hours(row.totalHours, context.locale), hours(row.billableHours, context.locale), row.entries]),
               emptyMessage: emptyText(t),
             },
             bucketTable(t('reportsPage.sections.billableHoursByService', { defaultValue: 'Billable hours by service' }), report.byService, t),
@@ -351,7 +353,7 @@ const RUNNERS: SchedulableReportRunner[] = [
                 t('reportsPage.table.avgResolution', { defaultValue: 'Avg. resolution' }),
               ],
               rows: report.byAssignee.map((row: any) => [
-                row.name,
+                reportPersonName(row, t),
                 row.createdTickets,
                 row.closedTickets,
                 row.openTickets,
@@ -396,7 +398,7 @@ const RUNNERS: SchedulableReportRunner[] = [
                 t('reportsPage.table.utilization', { defaultValue: 'Utilization' }),
               ],
               rows: report.byUser.map((row: any) => [
-                row.name,
+                reportPersonName(row, t),
                 hours(row.workedHours, context.locale),
                 hours(row.billableHours, context.locale),
                 row.capacityHours === null ? na : hours(row.capacityHours, context.locale),
