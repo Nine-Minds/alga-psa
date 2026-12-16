@@ -151,23 +151,33 @@ async function persistArtifact(tenantId: string, event: string, element: ZoomEle
   }
   const { knex } = await createTenantKnex(tenantId);
   const telephony = await import('@alga-psa/telephony');
+  if (!element.call_id && !voicemail && transcript) {
+    const db = tenantDb(knex, tenantId);
+    const recordings = db.table('telephony_call_artifacts as a')
+      .where({ 'a.artifact_type': 'recording', 'a.provider_artifact_id': id });
+    db.tenantJoin(recordings, 'telephony_call_records as c', 'a.call_record_id', 'c.call_record_id');
+    const matches = await recordings.where({ 'c.provider': 'zoom-phone' }).limit(2).select('c.provider_call_id');
+    // Retry out-of-order delivery, but never guess between calls.
+    if (matches.length !== 1) throw new Error('Zoom transcript requires a unique recording');
+    element = { ...element, call_id: matches[0].provider_call_id };
+  }
   const record = zoom.mapZoomCall(event, element, extensions);
-  const outcome = await telephony.ingestCanonicalCall({ tenantId, call: record, knex });
-  if (outcome.status !== 'ingested') return;
-  const { callRecordId } = outcome;
-
   const providerArtifactId = voicemail ? `voicemail:${id}` : id;
-  if (voicemail && transcript) {
-    const transcription = element.transcription?.content;
-    if (!transcription?.trim()) return;
-    await telephony.attachProvidedTranscript({ tenantId, callRecordId, transcription, providerArtifactId, preservePendingDownloads: true });
-  } else {
-    const url = transcript ? element.transcript_download_url : element.download_url;
-    if (!url) return;
-    await withTransaction(knex, async trx => {
+  const transcription = voicemail && transcript ? element.transcription?.content : undefined;
+  const url = transcript ? element.transcript_download_url : element.download_url;
+  if (voicemail && transcript ? !transcription?.trim() : !url) return;
+
+  // Keep the attribution check and the receipt under the same call lock.
+  return withTransaction(knex, async trx => {
+    const outcome = await telephony.ingestCanonicalCall({ tenantId, call: record, knex: trx });
+    if (outcome.status !== 'ingested') return;
+    const { callRecordId } = outcome;
+    if (transcription) {
+      await telephony.attachProvidedTranscript({
+        tenantId, callRecordId, transcription, providerArtifactId, preservePendingDownloads: true, knex: trx,
+      });
+    } else {
       const scoped = tenantDb(trx, tenantId);
-      // Match the capture and inline transcript lock order (call, then media).
-      await scoped.table('telephony_call_records').where({ call_record_id: callRecordId }).forUpdate().first('call_record_id');
       const [artifact] = await scoped.table('telephony_call_artifacts').insert({
         tenant: tenantId, call_record_id: callRecordId, provider_artifact_id: providerArtifactId,
         artifact_type: transcript ? 'transcript' : voicemail ? 'voicemail' : 'recording',
@@ -179,7 +189,7 @@ async function persistArtifact(tenantId: string, event: string, element: ZoomEle
         await scoped.table('telephony_call_records').where({ call_record_id: callRecordId })
           .update({ artifact_status: 'pending', last_artifact_fetch_at: null, artifact_fetch_attempts: 0 });
       }
-    });
-  }
-  return callRecordId;
+    }
+    return callRecordId;
+  });
 }

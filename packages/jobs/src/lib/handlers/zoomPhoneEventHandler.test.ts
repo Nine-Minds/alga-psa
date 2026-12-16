@@ -4,7 +4,7 @@ import { processZoomPhoneEvent } from './zoomPhoneEventHandler';
 const { broadcast, match, recipient, allowed } = vi.hoisted(() => ({
   broadcast: vi.fn(), match: vi.fn(), recipient: vi.fn<() => { user_id: string } | undefined>(() => ({ user_id: 'agent' })), allowed: new Set<string>(),
 }));
-const batch = vi.hoisted(() => ({ pointers: [] as string[], capture: vi.fn() }));
+const batch = vi.hoisted(() => ({ pointers: [] as string[], capture: vi.fn(), recordings: vi.fn() }));
 vi.mock('./telephonyCallArtifactHandler', () => ({ captureTelephonyCallArtifacts: batch.capture }));
 const scope = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));
 vi.mock('@alga-psa/authorization/readScope', () => ({ resolveNarrowedReadScope: scope, applyReadScope: vi.fn() }));
@@ -21,7 +21,9 @@ vi.mock('@alga-psa/db', () => ({
   runWithTenant: (_tenant: string, fn: () => Promise<void>) => fn(),
   withTransaction: (_knex: unknown, run: (trx: object) => Promise<void>) => run({}),
   createTenantKnex: async () => ({ knex: {} }), tenantDb: () => ({
+    tenantJoin: vi.fn(),
     table: (name: string) => ({
+      limit() { return this; }, select: batch.recordings,
       where() { return this; }, orderBy() { return this; }, forUpdate() { return this; },
       insert(row: { provider_artifact_id: string }) { batch.pointers.push(row.provider_artifact_id); return this; },
       onConflict() { return this; }, merge() { return this; }, returning() { return [{}]; }, update() {},
@@ -96,4 +98,19 @@ it('queues all pointers before download and attempts other calls after a failure
     } },
   } })).rejects.toThrow('failed download');
   expect(batch.capture.mock.calls.map(([input]) => input.callRecordId)).toEqual(['same', 'other']);
+});
+
+it('recovers a recording transcript by recording ID and refuses ambiguous or missing matches', async () => {
+  const job = { tenantId: 'tenant', event: { event: 'phone.recording_transcript_completed', payload: {
+    account_id: 'account', object: { recordings: [{ id: 'rec', transcript_download_url: 'https://zoom.us/text' }] },
+  } } };
+  const recording = { provider_call_id: 'original' };
+  batch.pointers.length = 0;
+  batch.recordings.mockResolvedValueOnce([]).mockResolvedValueOnce([recording, recording]).mockResolvedValueOnce([recording]);
+  await expect(processZoomPhoneEvent(job)).rejects.toThrow('unique recording');
+  await expect(processZoomPhoneEvent(job)).rejects.toThrow('unique recording');
+  expect(batch.pointers).toHaveLength(0);
+  await processZoomPhoneEvent(job);
+  expect(batch.pointers).toEqual(['rec']);
+  expect(batch.capture).toHaveBeenLastCalledWith({ tenantId: 'tenant', callRecordId: 'original' });
 });

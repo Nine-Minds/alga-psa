@@ -143,12 +143,24 @@ it('stores both a recording and its independently delivered transcript', async (
   const recording = { ...call, id: 'recording' };
   await send('phone.recording_completed', { recordings: [{ ...recording, download_url: 'https://zoom.us/audio' }] });
   await send('phone.recording_transcript_completed', {
-    recordings: [{ ...recording, transcript_download_url: 'https://zoom.us/transcript' }],
+    recordings: [{ id: recording.id, transcript_download_url: 'https://zoom.us/transcript' }],
   });
   const rows = await table('telephony_call_artifacts').where({ provider_artifact_id: recording.id });
   expect(rows).toHaveLength(2);
   expect(rows.find(row => row.artifact_type === 'recording')?.file_id).toBeTruthy();
   expect(rows.find(row => row.artifact_type === 'transcript')?.document_id).toBeTruthy();
+});
+
+it('rejects both voicemail deliveries for another caller sharing a completed call ID', async () => {
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
+  await send('phone.callee_call_element_completed', call);
+  const other = { ...call, caller_number: '+12025550199', id: 'other' };
+  await send('phone.voicemail_transcript_completed', { ...other, transcription: { content: 'Private message' } });
+  await send('phone.voicemail_received', { ...other, download_url: 'https://zoom.us/audio' });
+  const record = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
+  expect(record).toMatchObject({ matched_contact_id: fixture.contactId, ticket_id: null });
+  expect(await table('telephony_call_artifacts').where({ call_record_id: record.call_record_id })).toHaveLength(0);
+  expect(storage.objects.size).toBe(0);
 });
 
 it.each([true, false])('T007/T008 stores voicemail and respects voicemail_create_tickets=%s', async enabled => {

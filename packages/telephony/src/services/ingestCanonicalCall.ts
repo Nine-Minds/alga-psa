@@ -31,7 +31,7 @@ export interface IngestCanonicalCallInput {
 }
 
 export type IngestCanonicalCallOutcome =
-  | { status: 'skipped'; reason: 'invalid_payload' }
+  | { status: 'skipped'; reason: 'invalid_payload' | 'conflicting_media' }
   | {
       status: 'ingested';
       callRecordId: string;
@@ -101,6 +101,7 @@ async function resolvePendingCallIntent(input: {
 
   if (input.providerUserId) {
     const exact = eligible.filter((row) => row.provider_user_id === input.providerUserId);
+    if (requireUser && exact.length > 1) return null;
     if (exact.length > 0) return exact[0];
 
     // A lone intent from a user without a Microsoft account link is still
@@ -226,6 +227,7 @@ export async function ingestCanonicalCall(
     const superseded = multiElement && existing && !wasProvisional && !provisional && (
       (call.raw?.callElementId && priorElements.includes(call.raw.callElementId))
       || isEarlierElement(call, existing)
+      || isSameElement(call, existing)
     );
     const lockedMatch = existing?.match_status === 'resolved' || Boolean(existing?.ticket_id);
     // A technician (or a client merge on an older installation) can have
@@ -240,10 +242,19 @@ export async function ingestCanonicalCall(
     // It cannot replace a different number, a resolved party or leg timing.
     const outbound = existing?.direction === 'outbound';
     const previousNumber = outbound ? existing.callee_number_e164 : existing?.caller_number_e164;
+    const previousParty = previousNumber || (outbound ? existing?.callee_number_raw : existing?.caller_number_raw);
+    const nextParty = counterpartyE164 || (call.direction === 'outbound' ? columns.callee_number_raw : columns.caller_number_raw);
+    const differentParty = nextParty && (outbound !== (call.direction === 'outbound')
+      || (previousParty && previousParty !== nextParty));
+    const differentClient = existing?.matched_client_id && numberMatch.clientId
+      && existing.matched_client_id !== numberMatch.clientId;
+    // A skipped receipt must never give the media worker a call ID. A
+    // transfer can reuse the ID across callers, including before completion.
+    if (existing && provisional && (differentParty || differentClient)) {
+      return { status: 'skipped' as const, reason: 'conflicting_media' as const };
+    }
     const enrichMedia = provisional && !existing?.interaction_id && !lockedMatch
-      && numberMatch.status === 'matched' && (wasProvisional || (
-        outbound === (call.direction === 'outbound') && (!previousNumber || previousNumber === counterpartyE164)
-      ));
+      && numberMatch.status === 'matched' && !previousParty;
     if (existing && !moved && (!multiElement || superseded || (provisional && !enrichMedia))) {
       if (!multiElement) {
         await db.table('telephony_call_records')
@@ -265,7 +276,13 @@ export async function ingestCanonicalCall(
         previous === call.raw?.callElementId ? priorElements : [...priorElements, previous] });
     }
 
-    const mayConsumeIntent = !existing || finalized || !existing.interaction_id;
+    // Once voicemail has arrived (possibly transcript first), another leg
+    // cannot take its documents to a different client or originating ticket.
+    const hasVoicemail = multiElement && existing && !provisional && (await db.table('telephony_call_artifacts')
+      .where({ call_record_id: existing.call_record_id }).select('artifact_type', 'provider_artifact_id'))
+      .some(row => row.artifact_type === 'voicemail' || row.provider_artifact_id?.startsWith('voicemail:'));
+    const protectVoicemail = hasVoicemail && (existing?.matched_client_id || differentParty);
+    const mayConsumeIntent = !hasVoicemail && (!existing || finalized || !existing.interaction_id);
     let callIntent = mayConsumeIntent && !provisional && !lockedMatch && !moved && call.direction === 'outbound'
       ? await resolvePendingCallIntent({
           trx,
@@ -277,7 +294,25 @@ export async function ingestCanonicalCall(
         })
       : null;
 
-    if (callIntent?.client_id && !await isActiveCallClient(trx, input.tenantId, callIntent.client_id)) callIntent = null;
+    if (callIntent) {
+      // The click is a snapshot. Lock the current ticket and check its
+      // party before claiming the intent, in the same transaction as filing.
+      const ticket = await db.table('tickets').where({ ticket_id: callIntent.ticket_id })
+        .forUpdate().first('client_id', 'contact_name_id');
+      if (!callIntent.client_id || ticket?.client_id !== callIntent.client_id
+        || (ticket.contact_name_id ?? null) !== callIntent.contact_id
+        || !await isActiveCallClient(trx, input.tenantId, callIntent.client_id)
+        || (callIntent.contact_id && !await db.table('contacts')
+          .where({ contact_name_id: callIntent.contact_id, client_id: callIntent.client_id })
+          .whereRaw('is_inactive IS NOT TRUE').forUpdate().first('contact_name_id'))) {
+        callIntent = null;
+      } else {
+        const claimed = await db.table('telephony_call_intents')
+          .where({ intent_id: callIntent.intent_id, status: 'pending' })
+          .update({ status: 'matched', matched_at: trx.fn.now(), updated_at: trx.fn.now() });
+        if (claimed !== 1) callIntent = null;
+      }
+    }
 
     const match: CallMatchResult = callIntent
       ? {
@@ -288,7 +323,7 @@ export async function ingestCanonicalCall(
         }
       : numberMatch;
 
-    const keepMatch = existing && (lockedMatch || (existing.interaction_id && !match.clientId));
+    const keepMatch = existing && (lockedMatch || protectVoicemail || (existing.interaction_id && !match.clientId));
     const attribution = moved ? {
       match_status: 'resolved' as const,
       matched_contact_id: current.contact_name_id ?? null,
@@ -339,7 +374,7 @@ export async function ingestCanonicalCall(
     }
 
     let interactionId = existing?.interaction_id ?? null;
-    if (attribution.match_status === 'matched') {
+    if (attribution.match_status === 'matched' || (interactionId && attribution.match_status === 'resolved')) {
       const interaction = {
         trx, tenantId: input.tenantId,
         ...interactionCallFields(existing && preserveElement ? { ...existing, ...patch } : columns),
@@ -370,13 +405,8 @@ export async function ingestCanonicalCall(
 
     if (callIntent) {
       await db.table('telephony_call_intents')
-        .where({ intent_id: callIntent.intent_id, status: 'pending' })
-        .update({
-          status: 'matched',
-          call_record_id: callRecordId,
-          matched_at: trx.fn.now(),
-          updated_at: trx.fn.now(),
-        });
+        .where({ intent_id: callIntent.intent_id })
+        .update({ call_record_id: callRecordId });
     }
 
     return {
@@ -413,6 +443,18 @@ export async function resolveTenantPhoneCountryCode(
 ): Promise<string | null> {
   const country = await resolveTenantDefaultCountry(knex, tenantId);
   return normalizeCountryCode(country?.code) ?? null;
+}
+
+// A retry of the current element must not resolve a reassigned phone number
+// against today's directory. Sparse deliveries may have no element ID.
+function isSameElement(call: CanonicalCallRecord, existing: TelephonyCallRecordRow) {
+  if (call.raw?.callElementId !== existing.raw?.callElementId) return false;
+  if (call.raw?.callElementId && call.raw.eventTimestamp != null && call.raw.eventTimestamp === existing.raw?.eventTimestamp) return true;
+  const time = (value?: string | Date | null) => value ? new Date(value).getTime() : null;
+  return time(call.startedAt) === time(existing.started_at) && time(call.endedAt) === time(existing.ended_at)
+    && (call.durationSeconds ?? null) === existing.duration_seconds && call.direction === existing.direction
+    && (call.callerNumber?.raw ?? null) === existing.caller_number_raw
+    && (call.calleeNumber?.raw ?? null) === existing.callee_number_raw;
 }
 
 // Completion times describe the actual legs even if webhooks were delayed.
@@ -518,7 +560,7 @@ export async function createCallInteraction(input: CreateCallInteractionInput): 
 
   // Cross-vertical dynamic import (see custom-rules/no-feature-to-feature-imports):
   // the telephony core stays free of a static dependency on the clients vertical.
-  const { createInteractionRecord } = await import('@alga-psa/clients/actions/interactionCreateHelper');
+  const { createInteractionRecord, publishInteractionCreatedSideEffects } = await import('@alga-psa/clients/actions/interactionCreateHelper');
   const interaction = await createInteractionRecord({
     tenant: input.tenantId,
     trx: input.trx,
@@ -533,6 +575,11 @@ export async function createCallInteraction(input: CreateCallInteractionInput): 
     } as any,
   });
 
+  if (elementCallProviders.has(input.call.provider)) {
+    registerAfterCommit(input.trx, () => publishInteractionCreatedSideEffects({
+      tenant: input.tenantId, interaction, user: input.user, revalidate: false,
+    }));
+  }
   return interaction.interaction_id;
 }
 

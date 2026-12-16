@@ -127,7 +127,7 @@ const hoisted = vi.hoisted(() => {
     ...payload,
   }));
 
-  return { tables, knexMock, sync: vi.fn(), publish: vi.fn(), createComment: vi.fn(), interactionCreate, createTicketWithRetry, rowsFor };
+  return { tables, knexMock, sync: vi.fn(), created: vi.fn(), publish: vi.fn(), createComment: vi.fn(), interactionCreate, createTicketWithRetry, rowsFor };
 });
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -152,6 +152,7 @@ vi.mock('@alga-psa/db', () => ({
 
 vi.mock('@alga-psa/clients/actions/interactionCreateHelper', () => ({
   createInteractionRecord: hoisted.interactionCreate,
+  publishInteractionCreatedSideEffects: hoisted.created,
   syncInteractionScheduleEntries: hoisted.sync,
   publishInteractionSearchEvent: hoisted.publish,
 }));
@@ -239,6 +240,7 @@ describe('ingestCanonicalCall', () => {
       hoisted.tables[name].length = 0;
     }
     hoisted.interactionCreate.mockClear();
+    hoisted.created.mockClear();
     hoisted.createTicketWithRetry.mockClear();
     seedTenantBasics();
   });
@@ -297,6 +299,48 @@ describe('ingestCanonicalCall', () => {
     expect(hoisted.publish).toHaveBeenCalledTimes(1);
   });
 
+  it('preserves historical attribution when the same element is replayed after a number transfer', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'final', eventTimestamp: 123 } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    table('contact_phone_numbers')[0].client_id = 'client-other';
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    expect(hoisted.created).toHaveBeenCalledTimes(1);
+    expect(hoisted.created).toHaveBeenCalledWith(expect.objectContaining({
+      tenant: TENANT, interaction: expect.objectContaining({ client_id: 'client-oz', contact_name_id: 'contact-dorothy' }),
+      revalidate: false,
+    }));
+    expect(table('interactions')).toMatchObject([{ client_id: 'client-oz' }]);
+    expect(table('telephony_call_records')[0].matched_client_id).toBe('client-oz');
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, raw: { provisional: true } } }))
+      .toEqual({ status: 'skipped', reason: 'conflicting_media' });
+  });
+
+  it.each([true, false])('withholds the call ID from conflicting media (provisional=%s)', async provisional => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { provisional } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });
+    for (const raw of ['+15557654321', 'unknown']) {
+      expect(await ingestCanonicalCall({ tenantId: TENANT, call: {
+        ...call, callerNumber: { raw }, raw: { provisional: true },
+      } })).toEqual({ status: 'skipped', reason: 'conflicting_media' });
+    }
+    expect(table('interactions')).toMatchObject([{ client_id: 'client-oz' }]);
+  });
+
+  it('keeps a voicemail transcript with its original caller when a transfer leg completes', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone' };
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, raw: { provisional: true } } });
+    table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: table('telephony_call_records')[0].call_record_id,
+      artifact_type: 'transcript', provider_artifact_id: 'voicemail:one', document_id: 'doc' });
+    table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, callerNumber: { raw: '+15557654321' } } });
+    expect(table('interactions')).toMatchObject([{ client_id: 'client-oz' }]);
+    expect(table('document_associations').filter(row => row.entity_type === 'client')).toMatchObject([{ entity_id: 'client-oz' }]);
+  });
+
   it.each([true, false])('ignores an unseen older element (with completion times=%s)', async timed => {
     knownContact();
     table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });
@@ -333,13 +377,14 @@ describe('ingestCanonicalCall', () => {
     knownContact();
     const call = { ...inboundCall, provider: 'zoom-phone' };
     const first = await ingestCanonicalCall({ tenantId: TENANT,
-      call: { ...call, callerNumber: undefined, raw: { provisional: true } } });
+      call: { ...call, callerNumber: undefined, durationSeconds: 4, endedAt: null, raw: { provisional: true } } });
     if (first.status !== 'ingested') throw new Error('missing call');
     await resolveCallMatch({ tenantId: TENANT, callRecordId: first.callRecordId, clientId: 'chosen' });
     await ingestCanonicalCall({ tenantId: TENANT, call });
     expect(table('telephony_call_records')[0]).toMatchObject({ match_status: 'resolved', matched_client_id: 'chosen' });
     expect(table('interactions')).toHaveLength(1);
-    expect(table('interactions')[0].client_id).toBe('chosen');
+    expect(table('interactions')[0]).toMatchObject({ client_id: 'chosen', notes: expect.stringContaining('3m 30s') });
+    expect(new Date(table('interactions')[0].end_time).toISOString()).toBe(call.endedAt);
   });
 
   it('T024: a matched inbound call is stored and filed as a Call interaction', async () => {
@@ -578,6 +623,8 @@ describe('ingestCanonicalCall', () => {
   });
 
   it.each(['teams-phone', 'zoom-phone'])('files a %s outbound call on its originating ticket', async provider => {
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket-1', client_id: 'client-oz', contact_name_id: 'contact-scarecrow' });
+    table('contacts').push({ tenant: TENANT, client_id: 'client-oz', contact_name_id: 'contact-scarecrow' });
     const providerUserId = provider === 'zoom-phone' ? 'user-agent' : 'entra-agent-1';
     table('telephony_call_intents').push({
       tenant: TENANT,
@@ -636,6 +683,26 @@ describe('ingestCanonicalCall', () => {
       status: 'matched',
       call_record_id: (outcome as any).callRecordId,
     });
+  });
+
+  it.each(['reassigned', 'changed contact', 'competing call'])('validates and claims a Zoom intent before filing (%s)', async scenario => {
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket', client_id: scenario === 'reassigned' ? 'client-other' : 'client-oz',
+      contact_name_id: scenario === 'changed contact' ? 'new' : null });
+    table('telephony_call_intents').push({
+      tenant: TENANT, provider: 'zoom-phone', user_id: 'agent', provider_user_id: 'agent',
+      ticket_id: 'ticket', client_id: 'client-oz', contact_id: null,
+      phone_number_e164: '+15551234567', status: 'pending', intent_id: 'bound',
+      created_at: '2026-08-22T14:59:30Z', expires_at: '2026-08-22T17:00:00Z',
+    });
+    const dial = (providerCallId: string) => ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...inboundCall, providerCallId, provider: 'zoom-phone', organizerUserId: 'agent', direction: 'outbound',
+      calleeNumber: inboundCall.callerNumber,
+    } });
+    await Promise.all([dial('one'), dial('two')]);
+    const linked = table('telephony_call_records').filter(row => row.ticket_id);
+    expect(linked).toHaveLength(scenario === 'competing call' ? 1 : 0);
+    expect(table('interactions')).toHaveLength(linked.length);
+    if (linked.length) expect(table('telephony_call_intents')[0].call_record_id).toBe(linked[0].call_record_id);
   });
 
   it.each([null, 'other-agent'])('keeps a Zoom intent pending without its mapped user (%s)', async organizerUserId => {
@@ -704,6 +771,7 @@ describe('ingestCanonicalCall preferredContactId', () => {
       hoisted.tables[name].length = 0;
     }
     hoisted.interactionCreate.mockClear();
+    hoisted.created.mockClear();
     seedTenantBasics();
   });
 
@@ -776,6 +844,7 @@ describe('resolveCallMatch', () => {
       hoisted.tables[name].length = 0;
     }
     hoisted.interactionCreate.mockClear();
+    hoisted.created.mockClear();
     seedTenantBasics();
   });
 
@@ -885,6 +954,7 @@ describe('autoCreateTicketForCall', () => {
       hoisted.tables[name].length = 0;
     }
     hoisted.interactionCreate.mockClear();
+    hoisted.created.mockClear();
     hoisted.createTicketWithRetry.mockClear();
     seedTenantBasics();
   });
