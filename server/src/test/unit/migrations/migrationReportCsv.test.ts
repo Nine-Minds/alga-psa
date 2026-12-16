@@ -68,6 +68,26 @@ it('filters the pull download links with the same grants as the CSV', async () =
   expect(await ids()).toEqual(['tickets', 'rates']);
 });
 
+it('protects stored monetary values with the download grants while retaining warning locations', async () => {
+  const codes = ['CSV_MONEY_DROPPED', 'CSV_MISSING_CURRENCY', 'CSV_INVALID_MONEY'];
+  const params = { feed: 'ServiceItemRates', column: 'Rate' };
+  const notes = codes.map(code => ({ code, message: 'Rate "521.37" was dropped', sourceRow: 2, params }));
+  const ordinary = { code: 'CSV_EMPTY_ROW', message: 'Empty row' };
+  fixture.reports.set('conversion', { diagnostics: [...notes, ordinary] });
+  try {
+    for (const denied of ['billing:read', 'import_export:manage']) {
+      await fixture.hasPermission.withImplementation(async (_, resource, action) => `${resource}:${action}` !== denied, async () => {
+        const details = await getMigrationJobDetails('job');
+        expect(JSON.stringify(details)).not.toContain('521.37');
+        expect(details.conversionNotes).toMatchObject([...codes.map(code => ({ code, sourceRow: 2, params })), ordinary]);
+      });
+    }
+    expect((await getMigrationJobDetails('job')).conversionNotes).toEqual([...notes, ordinary]);
+  } finally {
+    fixture.reports.delete('conversion');
+  }
+});
+
 describe('preflight CSV', () => {
   it('checks both permissions before reading deferred PSA rates without a price book', async () => {
     fixture.issues = [{ severity: 'warning', code: 'CATALOG_PRICES_DEFERRED', message: '', recordCount: 1 }];

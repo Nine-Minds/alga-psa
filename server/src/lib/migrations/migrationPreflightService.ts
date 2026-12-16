@@ -197,7 +197,7 @@ function buildStagedRecordSummary(
       };
     case 'time_entries':
       return {
-        // Keep the timestamp separate so both sides can use the viewer's locale.
+        // Keep the timestamp separate for formatting in the viewer's locale.
         label: asNonEmptyString(payload.starts_at) ?? fallback,
         subtitle: joinParts([
           asNonEmptyString(payload.technician_name) ?? asNonEmptyString(payload.technician_email),
@@ -295,10 +295,12 @@ function normalizeLookupEntityType(entityType: string | null | undefined): strin
     case 'ticket':
     case 'tickets':
       return 'ticket';
+    // Import access covers the staged payload only. Live records require separate permissions.
     case 'contracts':
-      return 'contract';
+    case 'contract':
     case 'time_entries':
-      return 'time_entry';
+    case 'time_entry':
+      return null;
     case 'checkout':
     case 'checkouts':
       return 'checkout';
@@ -473,22 +475,6 @@ async function hydrateReferences(
         }
       })()
     );
-  }
-
-  if (idsFor('contract').length) {
-    const rows = await db.table('contracts').whereIn('contract_id', idsFor('contract'))
-      .select('contract_id', 'contract_name', 'contract_description');
-    for (const row of rows) byEntityKey.set(`contract:${row.contract_id}`, {
-      displayName: row.contract_name, subtitle: row.contract_description,
-    });
-  }
-
-  if (idsFor('time_entry').length) {
-    const rows = await db.table('time_entries').whereIn('entry_id', idsFor('time_entry'))
-      .select('entry_id', 'start_time', 'notes');
-    for (const row of rows) byEntityKey.set(`time_entry:${row.entry_id}`, {
-      displayName: new Date(row.start_time).toISOString(), subtitle: row.notes,
-    });
   }
 
   if (licenseIds.length > 0) {

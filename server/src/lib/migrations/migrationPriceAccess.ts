@@ -1,3 +1,4 @@
+import type { MigrationConversionNote } from './types';
 import { hasPermission } from '@alga-psa/auth';
 import type { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { connectWiseFiles, mspManagerFeeds } from '@alga-psa/migration-connectors/recordTypeSelection';
@@ -26,4 +27,20 @@ export function sourceContainsPrices(job: Record<string, unknown>, originalName:
     return !feed || mspManagerFeeds[feed] === 'contracts';
   }
   return false;
+}
+
+// Persisted connector prose can quote the original rate or cost. Keep the
+// location and code for the translated warning, including on older jobs.
+const moneyWarnings = new Set(['CSV_MONEY_DROPPED', 'CSV_MISSING_CURRENCY', 'CSV_INVALID_MONEY']);
+
+export async function visibleConversionNotes(user: Actor, notes: MigrationConversionNote[]) {
+  if (!notes.some(note => moneyWarnings.has(note.code)) || !(await missingPricePermission(user))) return notes;
+  return notes.map(note => {
+    if (!moneyWarnings.has(note.code)) return note;
+    const { code, severity, entityType, sourceRow, params } = note;
+    return {
+      code, severity, entityType, sourceRow, message: code,
+      params: { feed: params?.feed ?? '', column: params?.column ?? '' },
+    };
+  });
 }

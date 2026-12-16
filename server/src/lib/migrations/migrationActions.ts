@@ -2,7 +2,7 @@
 
 import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
-import { missingPricePermission, sourceContainsPrices } from './migrationPriceAccess';
+import { missingPricePermission, sourceContainsPrices, visibleConversionNotes } from './migrationPriceAccess';
 import { hasPermission } from '@alga-psa/auth';
 import { featureFlags } from '@alga-psa/core/server';
 import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
@@ -252,7 +252,7 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
   const puller = getPuller(job.source_type);
   const pullProgress = withReviewGuidance(parsePullProgress(job.pull_progress), puller?.feeds ?? []);
   const notes = Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [];
-  const preview = selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, notes);
+  const preview = selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, await visibleConversionNotes(user, notes));
 
   return {
     ...toSummary(job, entities),
