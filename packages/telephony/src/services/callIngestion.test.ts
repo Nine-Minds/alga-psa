@@ -65,6 +65,10 @@ const hoisted = vi.hoisted(() => {
         ));
         return query;
       },
+      whereRaw() {
+        predicates.push(row => row.is_inactive !== true && row.is_active !== false);
+        return query;
+      },
       whereNotNull(name: string) {
         predicates.push((row) => row[column(name)] != null);
         return query;
@@ -160,6 +164,9 @@ function table(name: string): any[] {
 }
 
 function seedTenantBasics(): void {
+  for (const client_id of ['client-oz', 'client-emerald', 'client-other']) {
+    table('clients').push({ tenant: TENANT, client_id, is_inactive: false });
+  }
   table('system_interaction_types').push({ tenant: TENANT, type_id: 'type-call', type_name: 'Call' });
   table('users').push({
     tenant: TENANT,
@@ -787,6 +794,16 @@ describe('autoCreateTicketForCall', () => {
     hoisted.interactionCreate.mockClear();
     hoisted.createTicketWithRetry.mockClear();
     seedTenantBasics();
+  });
+
+  it('rechecks client status after ingestion before opening a ticket', async () => {
+    knownContact();
+    const result = await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
+    if (result.status !== 'ingested') throw new Error('Expected call');
+    table('clients')[0].is_inactive = true;
+    expect(await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: result.callRecordId, defaults }))
+      .toMatchObject({ status: 'skipped' });
+    expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
   });
 
   it.each([true, false])('posts one internal comment with early transcript=%s', async early => {

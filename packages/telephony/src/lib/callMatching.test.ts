@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface ContactPhoneRow {
-  is_inactive?: boolean;
+  is_inactive?: boolean | null;
+  parentInactive?: boolean;
   tenant: string;
   contact_name_id: string;
   full_name: string;
@@ -11,7 +12,8 @@ interface ContactPhoneRow {
 }
 
 interface LocationRow {
-  is_active?: boolean;
+  is_active?: boolean | null;
+  parentInactive?: boolean;
   tenant: string;
   client_id: string;
   phone: string | null;
@@ -44,6 +46,11 @@ vi.mock('@alga-psa/db', () => {
             : row[key];
           return values.includes(value);
         });
+        return builder;
+      },
+      whereRaw(sql: string) {
+        expect(sql).toContain('parent.is_inactive IS NOT TRUE');
+        working = working.filter(row => !row.parentInactive && row.is_inactive !== true && row.is_active !== false);
         return builder;
       },
       whereNotNull(column: string) {
@@ -135,6 +142,19 @@ describe('matchCallParty', () => {
     expect(await match()).toMatchObject({ status: 'unmatched' });
     fixtures.contactPhones.push({ ...contact, contact_name_id: 'current' });
     expect(await match()).toMatchObject({ status: 'matched', contactId: 'current' });
+  });
+
+  it('excludes archived parents on both paths and accepts NULL legacy flags', async () => {
+    const phone = '+15551234567';
+    const match = () => matchCallParty({ knex, tenantId: 't1', phoneNumber: phone });
+    fixtures.contactPhones.push({ tenant: 't1', contact_name_id: 'c', client_id: 'old', full_name: 'Caller',
+      normalized_phone_number: '15551234567', phone_number: phone, is_inactive: null, parentInactive: true });
+    fixtures.locations.push({ tenant: 't1', client_id: 'old', phone, is_active: null, parentInactive: true });
+    expect(await match()).toMatchObject({ status: 'unmatched' });
+    fixtures.locations[0].parentInactive = false;
+    expect(await match()).toMatchObject({ status: 'matched', contactId: null });
+    fixtures.contactPhones[0].parentInactive = false;
+    expect(await match()).toMatchObject({ status: 'matched', contactId: 'c' });
   });
 
   it('T018: a client location phone match returns a client-only match', async () => {

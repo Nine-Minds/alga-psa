@@ -707,6 +707,7 @@ export async function previewClientMerge(
       ? 0
       : await countRows(trx, tenant, entry.table, { client_id: source.clientId });
   }
+  counts['call record'] = await countRows(trx, tenant, 'telephony_call_records', { matched_client_id: source.clientId });
   counts['billing profile'] = sourceProfiles.length;
   counts['owned contract'] = await countRows(trx, tenant, 'contracts', {
     owner_client_id: source.clientId,
@@ -1116,6 +1117,12 @@ export async function executeClientMerge(
       billingStrategy,
     );
   }
+
+  // The ledger follows its interaction. Its foreign key has a different
+  // name from the client_id used by the standard move matrix.
+  counts['call record'] = await scoped(trx, tenant, 'telephony_call_records')
+    .where({ matched_client_id: source.clientId })
+    .update({ matched_client_id: target.clientId });
 
   const eventOptions = actorUserId ? { actorUserId } : {};
   for (const before of contactsBeforeMove as any[]) {

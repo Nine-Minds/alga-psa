@@ -47,12 +47,15 @@ export async function matchCallParty(input: MatchCallPartyInput): Promise<CallMa
   const contactQuery = db.table('contact_phone_numbers as cpn')
     .whereIn('cpn.normalized_phone_number', candidateKeys);
   db.tenantJoin(contactQuery, 'contacts as c', 'cpn.contact_name_id', 'c.contact_name_id');
+  db.tenantJoin(contactQuery, 'clients as parent', 'c.client_id', 'parent.client_id', { type: 'left' });
   const contactRows: Array<{
     contact_name_id: string;
     full_name: string | null;
     client_id: string | null;
   }> = await contactQuery
-    .where({ 'c.is_inactive': false })
+    // Legacy NULL flags are active. Client-less contacts remain eligible
+    // for manual placement, but a missing or archived parent is not.
+    .whereRaw('c.is_inactive IS NOT TRUE AND (c.client_id IS NULL OR (parent.client_id IS NOT NULL AND parent.is_inactive IS NOT TRUE))')
     .distinct('c.contact_name_id')
     .select('c.full_name', 'c.client_id');
 
@@ -78,8 +81,10 @@ export async function matchCallParty(input: MatchCallPartyInput): Promise<CallMa
   // `client_locations.phone` has no normalized twin, so the digits are derived
   // in SQL (same expression contact_phone_numbers materializes) and compared
   // against the same candidate keys.
-  const locationRows: Array<{ client_id: string }> = await db.table('client_locations as cl')
-    .where({ 'cl.is_active': true })
+  const locations = db.table('client_locations as cl');
+  db.tenantJoin(locations, 'clients as parent', 'cl.client_id', 'parent.client_id');
+  const locationRows: Array<{ client_id: string }> = await locations
+    .whereRaw('cl.is_active IS NOT FALSE AND parent.is_inactive IS NOT TRUE')
     .whereNotNull('cl.phone')
     .whereIn(
       input.knex.raw(`regexp_replace(btrim(cl.phone), '[^0-9]+', '', 'g')`),
@@ -113,6 +118,11 @@ export async function matchCallParty(input: MatchCallPartyInput): Promise<CallMa
   }
 
   return UNMATCHED;
+}
+
+export async function isActiveCallClient(knex: any, tenant: string, clientId: string): Promise<boolean> {
+  const client = await tenantDb(knex, tenant).table('clients').where({ client_id: clientId }).first('is_inactive');
+  return Boolean(client && client.is_inactive !== true);
 }
 
 function contactCandidate(row: {

@@ -708,6 +708,22 @@ describe('client merge into a billing profile (TM010, TM011, TM012, TM016)', () 
     expect(await visibleTicketIds(colleague)).toEqual([profileTicket, otherProfileTicket].sort());
   }, HOOK_TIMEOUT);
 
+  it('moves the call ledger with its client so future elements use the surviving client', async () => {
+    const target = await seedClient('Phone Group');
+    const source = await seedClient('Phone North');
+    await ensureDefaultBillingProfile({ db, tenantId }, target);
+    await ensureDefaultBillingProfile({ db, tenantId }, source);
+    await table('telephony_call_records').insert({
+      tenant: tenantId, provider: 'zoom-phone', provider_call_id: source,
+      direction: 'inbound', match_status: 'matched', matched_client_id: source,
+    });
+    await db.transaction(trx => executeClientMerge(trx, tenantId, userId, {
+      sourceClientId: source, targetClientId: target,
+    }));
+    expect(await table('telephony_call_records').where({ provider_call_id: source }).first())
+      .toMatchObject({ matched_client_id: target });
+  }, HOOK_TIMEOUT);
+
   it('TM016: merges two clients that both have a logo, and the target keeps its own', async () => {
     const target = await seedClient('Logo Group');
     const source = await seedClient('Logo North');

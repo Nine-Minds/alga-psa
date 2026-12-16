@@ -4,7 +4,7 @@ import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
 import type { CanonicalCallRecord, CallMatchResult, TelephonyCallRecordRow } from '../types';
 import { canonicalCallRecordSchema } from '../types';
-import { matchCallParty } from '../lib/callMatching';
+import { isActiveCallClient, matchCallParty } from '../lib/callMatching';
 import { normalizeCountryCode, normalizeToE164 } from '../lib/phoneNumbers';
 import {
   resolveCallJournal,
@@ -116,7 +116,8 @@ async function resolvePreferredContactMatch(
   const contact = await tenantDb(knex, tenantId).table('contacts')
     .where({ contact_name_id: contactId })
     .first('contact_name_id', 'client_id', 'is_inactive');
-  if (!contact || contact.is_inactive === true) {
+  if (!contact || contact.is_inactive === true ||
+      (contact.client_id && !await isActiveCallClient(knex, tenantId, contact.client_id))) {
     logger.info('[Telephony] Preferred contact is missing or inactive; falling back to number matching', {
       tenantId,
       contactId,
@@ -236,7 +237,7 @@ export async function ingestCanonicalCall(
       };
     }
 
-    const callIntent = !provisional && !lockedMatch && call.direction === 'outbound'
+    let callIntent = !provisional && !lockedMatch && call.direction === 'outbound'
       ? await resolvePendingCallIntent({
           trx,
           tenantId: input.tenantId,
@@ -246,6 +247,8 @@ export async function ingestCanonicalCall(
           startedAt: call.startedAt,
         })
       : null;
+
+    if (callIntent?.client_id && !await isActiveCallClient(trx, input.tenantId, callIntent.client_id)) callIntent = null;
 
     const match: CallMatchResult = callIntent
       ? {

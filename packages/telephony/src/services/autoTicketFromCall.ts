@@ -1,3 +1,4 @@
+import { isActiveCallClient } from '../lib/callMatching';
 import { voicemailForTicket } from './voicemail';
 import logger from '@alga-psa/core/logger';
 import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
@@ -61,7 +62,7 @@ export async function autoCreateTicketForCall(
     if (!input.defaults.boardId || !input.defaults.statusId || !input.defaults.priorityId) {
       return { status: 'skipped' as const, reason: 'no_defaults' as const };
     }
-    if (!record.matched_client_id) {
+    if (!record.matched_client_id || !await isActiveCallClient(trx, input.tenantId, record.matched_client_id)) {
       return { status: 'skipped' as const, reason: 'unmatched' as const };
     }
 
