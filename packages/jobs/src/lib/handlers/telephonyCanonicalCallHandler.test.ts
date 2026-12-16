@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   attachTranscript: vi.fn(async () => ({ status: 'attached' })),
   autoTicket: vi.fn(async () => ({ status: 'created', ticketId: 'ticket-1' })),
   activeZoom: vi.fn(),
+  voicemail: vi.fn(),
   threecxState: vi.fn(async () => ({ autoCreateTickets: false })),
   ticketDefaults: vi.fn(async () => ({ boardId: 'board-1', statusId: 'status-open' })),
   priorityForBoard: vi.fn(async () => 'priority-normal'),
@@ -34,7 +35,7 @@ vi.mock('@alga-psa/telephony', () => ({
   autoCreateTicketForCall: mocks.autoTicket,
 }));
 
-vi.mock('./zoomPhoneArtifacts', () => ({ activeZoomProvider: mocks.activeZoom }));
+vi.mock('./zoomPhoneArtifacts', () => ({ activeZoomProvider: mocks.activeZoom, applyZoomVoicemailPolicy: mocks.voicemail }));
 
 vi.mock('@alga-psa/ee-threecx/lib', () => ({
   getThreecxProviderState: mocks.threecxState,
@@ -86,6 +87,18 @@ describe('processTelephonyCanonicalCall', () => {
       created: false, finalized: true });
     await processTelephonyCanonicalCall({ tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } });
     expect(mocks.autoTicket).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['call', 'voicemail'])('retries a failed Zoom %s ticket after ingestion committed', async kind => {
+    const data = { tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } };
+    mocks.activeZoom.mockResolvedValue({ row: { auto_create_tickets: kind === 'call', voicemail_create_tickets: kind === 'voicemail' } });
+    const outcome = { status: 'ingested', callRecordId: 'early', matchStatus: 'matched', created: false };
+    mocks.ingest.mockResolvedValueOnce({ ...outcome, finalized: true }).mockResolvedValueOnce(outcome);
+    const attempt = kind === 'call' ? mocks.autoTicket : mocks.voicemail;
+    attempt.mockRejectedValueOnce(new Error('temporary failure'));
+    await expect(processTelephonyCanonicalCall(data)).rejects.toThrow('temporary failure');
+    await processTelephonyCanonicalCall(data);
+    expect(attempt).toHaveBeenCalledTimes(2);
   });
 
   it('rechecks Zoom availability and uses the Zoom call policy with the tenant defaults', async () => {

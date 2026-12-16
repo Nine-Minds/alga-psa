@@ -18,7 +18,8 @@ it.each([
   const batch = zoomElements({ event, payload: { object: { call_elements: [element, element] } } });
   expect(batch).toHaveLength(2);
   expect(mapZoomCall(event, batch[0], { 101: 'other', 102: 'agent' })).toMatchObject({
-    provider: 'zoom-phone', providerCallId: 'call', direction, organizerUserId, durationSeconds: 25,
+    provider: 'zoom-phone', providerCallId: 'call', direction, organizerUserId, durationSeconds: 35,
+    raw: { talkTimeSeconds: 25 },
     callerNumber: { raw: '+12025550100' }, calleeNumber: { raw: '+12025550101' },
     startedAt: '2026-12-05T10:00:00.000Z', endedAt: '2026-12-05T10:00:35.000Z',
   });

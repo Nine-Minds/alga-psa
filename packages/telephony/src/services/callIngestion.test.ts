@@ -94,6 +94,10 @@ const hoisted = vi.hoisted(() => {
           then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve([row]).then(resolve),
         };
       },
+      async delete() {
+        const matched = filtered();
+        for (const row of matched) rowsFor(expression).splice(rowsFor(expression).indexOf(row), 1);
+      },
       async update(values: Record<string, unknown>) {
         const rows = filtered();
         rows.forEach((row) => Object.assign(row, values));
@@ -123,7 +127,7 @@ const hoisted = vi.hoisted(() => {
     ...payload,
   }));
 
-  return { tables, knexMock, createComment: vi.fn(), interactionCreate, createTicketWithRetry, rowsFor };
+  return { tables, knexMock, sync: vi.fn(), publish: vi.fn(), createComment: vi.fn(), interactionCreate, createTicketWithRetry, rowsFor };
 });
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -131,6 +135,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
+  registerAfterCommit: (_trx: unknown, run: () => void) => run(),
   createTenantKnex: async () => ({ knex: hoisted.knexMock }),
   withTransaction: async (_knex: any, fn: (trx: any) => Promise<unknown>) => fn(hoisted.knexMock),
   tenantDb: (conn: any, tenant: string) => ({
@@ -147,6 +152,8 @@ vi.mock('@alga-psa/db', () => ({
 
 vi.mock('@alga-psa/clients/actions/interactionCreateHelper', () => ({
   createInteractionRecord: hoisted.interactionCreate,
+  syncInteractionScheduleEntries: hoisted.sync,
+  publishInteractionSearchEvent: hoisted.publish,
 }));
 
 vi.mock('@alga-psa/shared/models/ticketModel', () => ({
@@ -261,6 +268,50 @@ describe('ingestCanonicalCall', () => {
     expect(table('interactions')).toHaveLength(1);
     expect(table('interactions')[0].notes).toContain('1m 12s');
     expect(table('telephony_call_records')[0]).toMatchObject({ duration_seconds: 72, direction: 'inbound' });
+  });
+
+  it('fills a missing party, then corrects automatic attribution and transcript links in place', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone' };
+    const deliver = (id: string, raw?: string) => ingestCanonicalCall({ tenantId: TENANT,
+      call: { ...call, raw: { callElementId: id }, callerNumber: { raw } } });
+    await deliver('empty');
+    expect(table('interactions')).toHaveLength(0);
+    const known = await deliver('known', '+15551234567');
+    if (known.status !== 'ingested') throw new Error('Expected call');
+    table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: known.callRecordId,
+      artifact_type: 'transcript', document_id: 'doc' });
+    table('document_associations').push({ tenant: TENANT, document_id: 'doc', entity_type: 'client', entity_id: 'client-oz' });
+    table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });
+    hoisted.sync.mockClear();
+    hoisted.publish.mockClear();
+    await deliver('corrected', '+15557654321');
+    await deliver('known', '+15551234567');
+    await deliver('corrected', '+15557654321');
+    expect(table('interactions')).toHaveLength(1);
+    expect(table('interactions')[0]).toMatchObject({ interaction_id: known.interactionId,
+      client_id: 'client-other', contact_name_id: null });
+    expect(table('telephony_call_records')[0]).toMatchObject({ matched_client_id: 'client-other', matched_contact_id: null });
+    expect(table('document_associations').filter(row => row.entity_type === 'client')).toMatchObject([{ entity_id: 'client-other' }]);
+    expect(hoisted.sync).toHaveBeenCalledTimes(1);
+    expect(hoisted.publish).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the actual time range and preserves a moved interaction and technician edits', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', durationSeconds: 60, endedAt: '2026-08-22T15:03:00.000Z' };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const interaction = table('interactions')[0];
+    expect(interaction.duration).toBe(3);
+    const edits = { title: 'Follow up', notes: 'Reviewed', interaction_date: '2026-08-20T14:00:00Z',
+      start_time: '2026-08-20T14:00:00Z', end_time: '2026-08-20T14:08:00Z', duration: 8 };
+    Object.assign(interaction, edits);
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, endedAt: inboundCall.endedAt } });
+    expect(interaction).toMatchObject(edits);
+    interaction.client_id = 'survivor';
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    expect(interaction.client_id).toBe('survivor');
+    expect(table('telephony_call_records')[0].matched_client_id).toBe('survivor');
   });
 
   it('keeps a manual resolution when the completed element matches another client', async () => {

@@ -86,6 +86,22 @@ it('T006 journals a matched interaction only once and updates it by call ID', as
   expect(await table('system_interaction_types').where({ type_id: interactions[0].type_id }).first()).toMatchObject({ type_name: 'Call' });
 });
 
+it('T006 completes an unknown party on a later element and tickets it once with elapsed duration', async () => {
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ auto_create_tickets: true });
+  await send('phone.callee_call_element_completed', { call_id: call.call_id, call_element_id: 'early' });
+  for (let i = 0; i < 2; i++) {
+    await send('phone.callee_call_element_completed', {
+      ...call, call_element_id: 'final', start_time: '2026-12-05T10:00:00Z', end_time: '2026-12-05T10:03:00Z', talk_time: 60,
+    });
+  }
+  const record = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
+  expect(record).toMatchObject({ duration_seconds: 180, raw: { talkTimeSeconds: 60 }, matched_contact_id: fixture.contactId });
+  expect(record.ticket_id).toBeTruthy();
+  const interactions = await table('interactions').where({ contact_name_id: fixture.contactId });
+  expect(interactions).toMatchObject([{ interaction_id: record.interaction_id, duration: 3, ticket_id: record.ticket_id }]);
+  expect(await table('tickets').where({ source: 'telephony', contact_name_id: fixture.contactId })).toHaveLength(1);
+});
+
 it('stores both a recording and its independently delivered transcript', async () => {
   await send('phone.callee_call_element_completed', { call_elements: [{ ...call, result: 'answered' }] });
   const recording = { ...call, id: 'recording' };

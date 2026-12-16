@@ -44,6 +44,10 @@
       "import": "./dist/models/index.js",
       "require": "./dist/models/index.js"
     },
+    "./lib/durationHelpers": {
+      "types": "./src/lib/durationHelpers.ts",
+      "import": "./src/lib/durationHelpers.ts"
+    },
     "./lib/callArtifactAccess": {
       "types": "./src/lib/callArtifactAccess.ts",
       "import": "./src/lib/callArtifactAccess.ts"

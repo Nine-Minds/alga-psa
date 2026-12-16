@@ -44,7 +44,7 @@ export function mapZoomCall(event: string, element: ZoomElement, extensions: Rec
   const startedAt = date(element.start_time || element.date_time);
   const endedAt = date(element.end_time);
   const elapsed = startedAt && endedAt ? (Date.parse(endedAt) - Date.parse(startedAt)) / 1000 : null;
-  const duration = element.talk_time ?? element.duration ?? elapsed;
+  const duration = elapsed ?? element.duration ?? element.talk_time;
   return {
     provider: 'zoom-phone',
     providerCallId: element.call_id,
@@ -56,7 +56,7 @@ export function mapZoomCall(event: string, element: ZoomElement, extensions: Rec
     durationSeconds: duration == null ? null : Math.max(0, Math.round(duration)),
     modality: 'audio',
     raw: {
-      callElementId: element.call_element_id, result: element.result,
+      callElementId: element.call_element_id, result: element.result, talkTimeSeconds: element.talk_time,
       provisional: !event.endsWith('_call_element_completed'),
     },
   };

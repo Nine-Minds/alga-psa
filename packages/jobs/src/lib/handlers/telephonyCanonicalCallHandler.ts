@@ -68,7 +68,7 @@ export async function processTelephonyCanonicalCall(
     }
 
     // Media may have arrived before the first matchable number.
-    if (zoom?.row.voicemail_create_tickets && outcome.finalized) {
+    if (zoom?.row.voicemail_create_tickets && outcome.matchStatus === 'matched') {
       await (await import('./zoomPhoneArtifacts')).applyZoomVoicemailPolicy(data.tenantId, outcome.callRecordId);
     }
 
@@ -97,6 +97,7 @@ export async function processTelephonyCanonicalCall(
     ]);
 
     await runTelephonyAutoTicketTail(data.tenantId, outcome, {
+      retryMatched: isZoom,
       getAutoCreateTickets: async () =>
         zoom ? zoom.row.auto_create_tickets : (await threecx!.getThreecxProviderState(data.tenantId)).autoCreateTickets,
       getTicketDefaults: () => teamsPsa.getTeamsTicketCreationDefaults({ tenantId: data.tenantId }),
