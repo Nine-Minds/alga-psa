@@ -14,9 +14,9 @@ import { AmpExportService } from '@/lib/migrations/AmpExportService';
 import { exportWorkspaceRecords, WorkspaceExportCancelledError, WorkspaceExportLimitError } from '@/lib/migrations/workspaceExport';
 
 const sources = [
-  ['exportOrganizations', 'organizations', 'clients', 'client_id', 'client_name url properties created_at updated_at default_currency_code is_tax_exempt billing_cycle payment_terms billing_email invoice_delivery_method preferred_payment_method'],
-  ['exportLocations', 'locations', 'client_locations', 'location_id', 'client_id location_name address_line1 address_line2 city state_province postal_code country_code phone created_at updated_at'],
-  ['exportContacts', 'contacts', 'contacts', 'contact_name_id', 'full_name email role client_id created_at updated_at'],
+  ['exportOrganizations', 'organizations', 'clients', 'client_id', 'client_name url properties created_at updated_at default_currency_code is_tax_exempt is_inactive region_code billing_cycle payment_terms billing_email invoice_delivery_method preferred_payment_method'],
+  ['exportLocations', 'locations', 'client_locations', 'location_id', 'client_id location_name region_code address_line1 address_line2 city state_province postal_code country_code phone created_at updated_at'],
+  ['exportContacts', 'contacts', 'contacts', 'contact_name_id', 'full_name email role client_id is_inactive created_at updated_at'],
   ['exportTickets', 'tickets', 'tickets', 'ticket_id', 'ticket_number board_id status_id priority_id category_id assigned_to attributes title client_id contact_name_id location_id entered_at updated_at closed_at'],
   ['exportTicketComments', 'ticket_comments', 'comments', 'comment_id', 'ticket_id note is_internal contact_id thread_id user_id parent_comment_id actor_reference_id actor_display_name actor_organization_name publish_state scheduled_publish_at published_at created_at updated_at deleted_at'],
   ['exportAssets', 'assets', 'assets', 'asset_id', 'asset_tag warranty_end_date notes_document_id name asset_type serial_number client_id location_id status contact_name_id manufacturer model purchase_date attributes created_at updated_at'],
@@ -113,11 +113,11 @@ it('checks cancellation after the database returns and before reporting mapped r
   expect(onProgress).toHaveBeenCalledExactlyOnceWith({ entity: 'organizations', rows: 0 });
 });
 
-it('reports cumulative core progress across entity boundaries', async () => {
+it.each([false, true])('reports cumulative core progress across entity boundaries (includeBilling=%s)', async includeBilling => {
   seed('clients', 'client_id', 1);
   seed('contacts', 'contact_name_id', 2);
   const onProgress = vi.fn();
-  await (service as any).exportSnapshot(tenantDb(fixture.db, 'tenant-a'), 'alga:test', { onProgress });
+  await (service as any).exportSnapshot(tenantDb(fixture.db, 'tenant-a'), 'alga:test', { onProgress }, includeBilling);
   expect(onProgress).toHaveBeenCalledWith({ entity: 'contacts', rows: 1 });
   expect(onProgress).toHaveBeenLastCalledWith({ entity: 'assets', rows: 3 });
   expect(queries).toHaveLength(6);

@@ -1111,3 +1111,18 @@ through the mocked publisher.
   notification, payment and accounting integration checks remain open.
   F060 remains external. The ledger records 82 of 86 features and 63 of
   105 test entries implemented.
+
+## 2026-12-16 — AMP 2.6 regression checks
+
+- All 119 focused unit tests passed across `ampExportCoreLimits.test.ts`
+  (17), `migrationI18n.test.tsx` (78) and `workspaceTransferPreflight.test.ts`
+  (24). The export fixture covers core paging with and without billing.
+  The results view now resolves both client tax targets to localized labels.
+- Four selected `documentUploadSessions.integration.test.ts` checks passed
+  on disposable PostgreSQL 16 using local storage and MinIO. Migration
+  source completion and retry published no workflow events. Ordinary
+  document completion still published `FILE_UPLOADED`. Both disposable
+  containers were removed.
+- These checks leave F081's unsupported pricing and usage variants blocked
+  at preflight. F085 and F086 still require separate Settings walkthroughs
+  on paired installations. Neither runtime was provisioned for this round.

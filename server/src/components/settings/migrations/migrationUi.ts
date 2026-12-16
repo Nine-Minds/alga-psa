@@ -1188,6 +1188,8 @@ export const MIGRATION_TARGET_ENTITIES = {
   tax_regions: 'tax_regions',
   tax_rates: 'tax_rates',
   tax_components: 'tax_rate_components',
+  client_tax_settings: 'client_tax_settings',
+  client_tax_rates: 'client_tax_rates',
   service_prices: 'service_prices',
   invoices: 'invoices',
   invoice_charges: 'invoice_charges',
