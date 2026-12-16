@@ -727,7 +727,13 @@ describe('AMP migration pipeline integration', () => {
         const plan = await preflightMigrationJob(job);
         expect(plan.state).toBe('ready');
         expect(plan.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['CATALOG_PRICES_DEFERRED', 'ATTACHMENT_FILES_EXCLUDED']));
+        await expect(getMigrationReportCsv(job, 'prices')).rejects.toThrow(/billing:read/);
+        permissionGrants.allowed.add('billing:read');
+        permissionGrants.allowed.delete('import_export:manage');
+        await expect(getMigrationReportCsv(job, 'prices')).rejects.toThrow(/import_export:manage/);
+        permissionGrants.allowed.add('import_export:manage');
         expect(await getMigrationReportCsv(job, 'prices')).toContain(product ? 'product,RTR,Router,12.50,EUR' : 'service,,Travel,12.50,EUR');
+        permissionGrants.allowed.delete('billing:read');
         expect(plan.issues.find(issue => issue.code === 'ATTACHMENT_FILES_EXCLUDED')?.recordCount).toBe(fileCount);
         const csv = await getMigrationReportCsv(job, 'exclusions');
         expect(csv.split('\n')).toHaveLength(fileCount + 1);
