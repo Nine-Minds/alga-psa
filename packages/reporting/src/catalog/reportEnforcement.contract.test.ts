@@ -77,7 +77,7 @@ describe('the hosted reports cover the last day of the window they name', () => 
 
   it.each(END_BOUND)('%s compares its end bound exclusively', (relativePath, bound, occurrences) => {
     const source = read(relativePath);
-    const pattern = new RegExp(`'<', exclusiveEndBound\\(${bound.replace('.', '\\.')}\\)`, 'g');
+    const pattern = new RegExp(`'<', reportMidnight\\(tenant(?:Id)?, exclusiveEndBound\\(${bound.replace('.', '\\.')}\\)`, 'g');
     expect(source.match(pattern) ?? [], relativePath).toHaveLength(occurrences);
     // The form that drops the day: a bare inclusive day on the closed side of the comparison.
     expect(source, relativePath).not.toContain(`'<=', ${bound}`);

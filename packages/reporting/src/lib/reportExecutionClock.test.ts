@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { getReportExecutionClock, runWithReportExecutionClock } from './reportExecutionClock';
+import { reportMidnight, getReportExecutionClock, runWithReportExecutionClock } from './reportExecutionClock';
 import { resolveRelativeRange } from '../actions/relativeRange';
 import { clampReportRangeToToday, resolveReportRange } from '../actions/reportRange';
 
@@ -14,4 +14,12 @@ it('pins tenant month boundaries across async actions without leaking to another
     expect(clampReportRangeToToday(resolveReportRange(range), current.today).range).toEqual(range);
   });
   expect(getReportExecutionClock(clock.tenant)).toBeUndefined();
+});
+
+it('pins both sides of a hosted month across the New York DST change', () => {
+  runWithReportExecutionClock({ tenant: 'ny', timeZone: 'America/New_York', today: '2026-04-10' }, () => {
+    expect(reportMidnight('ny', '2026-03-01')).toBe('2026-03-01T05:00:00.000Z');
+    expect(reportMidnight('ny', '2026-04-01')).toBe('2026-04-01T04:00:00.000Z');
+    expect(reportMidnight('other', '2026-04-01')).toBe('2026-04-01');
+  });
 });

@@ -11,7 +11,8 @@ import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { CodedError } from '@alga-psa/ui/lib/errorHandling';
 import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
-import { marginReport } from './inventoryReportingActions';
+import { runWithReportExecutionClock } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { marginReport, writeOffReport } from './inventoryReportingActions';
 
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const withTransactionMock = vi.hoisted(() => vi.fn());
@@ -120,6 +121,31 @@ describe('marginReport currency', () => {
     vi.clearAllMocks();
     vi.mocked(hasPermission).mockResolvedValue(true);
     withTransactionMock.mockImplementation(async (knex, callback) => callback(knex));
+  });
+
+  it('uses tenant midnights for scheduled margin, write-off rows and totals across DST', async () => {
+    const conn = knexLib({ client: 'pg' });
+    const movements: Array<{ sql: string; bindings: unknown[] }> = [];
+    conn.client.runner = (builder: any) => ({ run: async () => {
+      const query = builder.toSQL();
+      if (query.sql.includes('"stock_movements"')) movements.push(query);
+      return query.sql.includes('"default_billing_settings"') ? { default_currency_code: 'USD' } : [];
+    } });
+    createTenantKnexMock.mockResolvedValue({ knex: conn });
+    try {
+      await runWithReportExecutionClock({ tenant: TENANT, today: '2026-04-12', timeZone: 'America/New_York' }, async () => {
+        for (const report of [marginReport, writeOffReport]) {
+          await (report as any)({ user_id: 'reader' }, { tenant: TENANT }, { from: '2026-03-01', to: '2026-03-31' });
+        }
+      });
+      expect(movements).toHaveLength(3);
+      for (const query of movements) {
+        expect(query.sql).toContain('"sm"."created_at" >= ? and "sm"."created_at" < ?');
+        expect(query.bindings).toEqual(expect.arrayContaining(['2026-03-01T05:00:00.000Z', '2026-04-01T04:00:00.000Z']));
+      }
+    } finally {
+      await conn.destroy();
+    }
   });
 
   it('returns the tenant default billing currency', async () => {

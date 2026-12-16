@@ -12,6 +12,8 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import { reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
 
@@ -184,17 +186,16 @@ export interface MarginReport {
   currency_code: string;
 }
 
-function normalizeReportBoundary(value: string | Date | undefined, endExclusive: boolean): string | Date | undefined {
+function normalizeReportBoundary(tenant: string, value: string | Date | undefined, endExclusive: boolean): string | Date | undefined {
   if (!value) return undefined;
   if (value instanceof Date) return value;
   const trimmed = value.trim();
   if (!trimmed) return undefined;
-  if (endExclusive && /^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    const date = new Date(`${trimmed}T00:00:00.000Z`);
-    date.setUTCDate(date.getUTCDate() + 1);
-    return date.toISOString();
-  }
-  return trimmed;
+  const bound = endExclusive ? exclusiveEndBound(trimmed) : trimmed;
+  const instant = reportMidnight(tenant, bound);
+  // Live date pickers historically use UTC for the exclusive upper bound.
+  if (endExclusive && /^\d{4}-\d{2}-\d{2}$/.test(instant)) return new Date(instant).toISOString();
+  return instant;
 }
 
 /**
@@ -210,8 +211,8 @@ export const marginReport = withAuth(
       await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-margin', db);
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
-      const from = normalizeReportBoundary(filter?.from, false);
-      const toExclusive = normalizeReportBoundary(filter?.to, true);
+      const from = normalizeReportBoundary(tenant, filter?.from, false);
+      const toExclusive = normalizeReportBoundary(tenant, filter?.to, true);
       // LATERAL joins are inexpressible through tenantJoin's column-pair API; the raw
       // SQL already carries the tenant distribution-key equality (sol.tenant = sm.tenant).
       const q = scopedDb.table('stock_movements as sm')
@@ -435,9 +436,12 @@ export const writeOffReport = withAuth(
       const scopedDb = tenantDb(trx, tenant);
       const currency_code = await resolveTenantCurrency(trx, tenant);
       const to = opts?.to ? new Date(opts.to) : new Date();
-      const from = opts?.from ? new Date(opts.from) : new Date(to.getTime() - 90 * 86_400_000);
-      // End of the 'to' day, so a date-only input includes that whole day.
-      const toEnd = new Date(to.getTime() + 86_399_999);
+      const from = opts?.from ? new Date(reportMidnight(tenant, opts.from)) : new Date(to.getTime() - 90 * 86_400_000);
+      const nextDay = opts?.to && exclusiveEndBound(opts.to);
+      const toExclusive = nextDay && nextDay !== opts?.to
+        ? new Date(reportMidnight(tenant, nextDay))
+        : new Date(to.getTime() + 86_400_000);
+      const toEnd = new Date(toExclusive.getTime() - 1);
 
       // Signed delta: adjust honors its to/from direction; retire is always stock-out.
       const deltaExpr = `CASE
@@ -453,7 +457,8 @@ export const writeOffReport = withAuth(
         scopedDb.tenantJoin(q, 'product_inventory_settings as pis', 'pis.service_id', 'sm.service_id', { type: 'left' });
         return q
           .whereIn('sm.movement_type', ['adjust', 'retire'])
-          .whereBetween('sm.created_at', [from.toISOString(), toEnd.toISOString()]);
+          .where('sm.created_at', '>=', from.toISOString())
+          .where('sm.created_at', '<', toExclusive.toISOString());
       };
 
       const rowsQuery = base();
