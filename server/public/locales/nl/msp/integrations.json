@@ -4696,9 +4696,9 @@
         "title": "Gesprekken",
         "errors": {
           "chooseClient": "Dit contact is niet aan een klant gekoppeld. Kies in plaats daarvan een klant.",
-          "assignToLink": "Wijs het gesprek toe aan een klant voordat je een ticket koppelt.",
+          "assignToLink": "Wijs het gesprek toe aan een klant voordat u een ticket koppelt.",
           "ticketClient": "Kies een ticket van dezelfde klant als het gesprek.",
-          "actionDenied": "Je hebt geen toestemming voor deze actie.",
+          "actionDenied": "U hebt geen toestemming voor deze actie.",
           "changed": "Dit item is niet meer beschikbaar. Vernieuw de lijst en probeer het opnieuw.",
           "failed": "Het verzoek is mislukt. Probeer het opnieuw.",
           "permission": "U hebt geen toestemming om tickets aan te maken.",
