@@ -737,7 +737,8 @@ describe('autoCreateTicketForCall', () => {
     seedTenantBasics();
   });
 
-  it('requires voicemail policy and audio, then posts a later transcript exactly once', async () => {
+  it.each([true, false])('posts one internal comment with early transcript=%s', async early => {
+    hoisted.createComment.mockClear();
     knownContact();
     const outcome = await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
     if (outcome.status !== 'ingested') throw new Error('Expected call');
@@ -747,11 +748,16 @@ describe('autoCreateTicketForCall', () => {
     table('telephony_providers').push({ tenant: TENANT, provider: inboundCall.provider, voicemail_create_tickets: true });
     expect(await autoCreateTicketForCall(input)).toMatchObject({ reason: 'no_audio' });
     const artifact = { tenant: TENANT, call_record_id: callRecordId, provider_artifact_id: 'vm' };
+    const addTranscript = () => {
+      table('telephony_call_artifacts').push({ ...artifact, artifact_type: 'transcript', document_id: 'text' });
+      table('document_block_content').push({ tenant: TENANT, document_id: 'text', block_data: [{ content: [{ text: 'Please call.' }] }] });
+    };
+    if (early) addTranscript();
     table('telephony_call_artifacts').push({ ...artifact, artifact_type: 'voicemail', document_id: 'audio' });
     expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
     expect(table('document_associations')[0]).toMatchObject({ entity_type: 'ticket', document_id: 'audio' });
-    table('telephony_call_artifacts').push({ ...artifact, artifact_type: 'transcript', document_id: 'text' });
-    table('document_block_content').push({ tenant: TENANT, document_id: 'text', block_data: [{ content: [{ text: 'Please call.' }] }] });
+    expect(hoisted.createTicketWithRetry.mock.calls[0][0].description).not.toContain('Please call.');
+    if (!early) addTranscript();
     await autoCreateTicketForCall(input);
     await autoCreateTicketForCall(input);
     expect(hoisted.createComment).toHaveBeenCalledTimes(1);

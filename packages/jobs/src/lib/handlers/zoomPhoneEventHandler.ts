@@ -37,6 +37,23 @@ export async function processZoomPhoneEvent({ tenantId, event }: ZoomPhoneEventJ
         const telephony = await import('@alga-psa/telephony');
         const defaultCountryCode = live.kind === 'ringing' ? await telephony.resolveTenantPhoneCountryCode(knex, tenantId) : null;
         const lookups = createIncomingCallLookups({ knex, tenantId, defaultCountryCode, matchCallParty: telephony.matchCallParty });
+        if (live.kind === 'ringing') {
+          // Extension mappings are cached. Recheck the account and its current
+          // MSP permissions before even matching the number against the CRM.
+          const recipient = await tenantDb(knex, tenantId).table('users')
+            .where({ user_id: userId, user_type: 'internal', is_inactive: false })
+            .first('tenant', 'user_id', 'user_type');
+          if (!recipient) continue;
+          const { checkMultiplePermissions } = await import('@alga-psa/auth/rbac');
+          const permissions = await checkMultiplePermissions(recipient,
+            ['contact', 'client', 'ticket', 'interaction'].map(resource => ({ resource, action: 'read' })), knex);
+          const canRead = (resource: string) => permissions.some(p => p.resource === resource && p.granted);
+          if (!canRead('contact') || !canRead('client')) {
+            lookups.matchCallParty = async () => ({ status: 'unmatched', contactId: null, clientId: null, candidates: [] });
+          }
+          if (!canRead('ticket')) lookups.loadOpenTickets = async () => [];
+          if (!canRead('interaction')) lookups.loadRecentInteractions = async () => [];
+        }
         const message = await buildIncomingCallPayload(live, lookups, defaultCountryCode);
         await broadcastTelephonyIncomingCall(tenantId, userId, { event: message.event, call: { ...message.call } });
       } else if (event.event.endsWith('_call_element_completed')) {

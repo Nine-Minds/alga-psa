@@ -77,7 +77,7 @@ export async function autoCreateTicketForCall(
     const created = await TicketModel.createTicketWithRetry(
       {
         title: (voicemail ? 'Voicemail · ' : '') + buildCallInteractionTitle(titleInput),
-        description: voicemail?.text || buildCallInteractionNotes({
+        description: buildCallInteractionNotes({
           ...titleInput,
           provider: record.provider,
           durationSeconds: record.duration_seconds,
