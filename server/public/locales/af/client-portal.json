@@ -28,7 +28,7 @@
     "newRequest": "Nuwe versoek",
     "schedule": "Skedule",
     "myDevices": "My toestelle",
-    "checkouts": "Checkouts",
+    "checkouts": "Uitleenings",
     "helpCenter": "Hulpsentrum",
     "organization": "Organisasie",
     "supportCard": {
@@ -94,44 +94,44 @@
     "rowActionsLabel": "Aksies vir hierdie ry"
   },
   "checkouts": {
-    "pageTitle": "Checkouts",
-    "loadError": "Failed to load checkouts",
-    "unknownItem": "Unknown item",
-    "notAvailable": "N/A",
-    "holderProviderStaff": "Provider staff",
+    "pageTitle": "Uitleenings",
+    "loadError": "Kon nie uitleenings laai nie",
+    "unknownItem": "Onbekende item",
+    "notAvailable": "n.v.t.",
+    "holderProviderStaff": "Diensverskaffer se personeel",
     "columns": {
       "item": "Item",
-      "kind": "Type",
-      "quantity": "Qty",
-      "heldBy": "Held by",
-      "checkedOut": "Checked out",
-      "expectedBack": "Expected back",
-      "checkedIn": "Returned",
+      "kind": "Tipe",
+      "quantity": "Aantal",
+      "heldBy": "Uitgeleen aan",
+      "checkedOut": "Uitgeleen op",
+      "expectedBack": "Terugverwag",
+      "checkedIn": "Terugbesorg",
       "status": "Status"
     },
     "filters": {
-      "allStatuses": "All statuses",
-      "allKinds": "All types"
+      "allStatuses": "Alle statusse",
+      "allKinds": "Alle tipes"
     },
     "itemKinds": {
-      "asset": "Asset",
-      "license": "License seat",
-      "product": "Product"
+      "asset": "Toestel",
+      "license": "Lisensiesetel",
+      "product": "Produk"
     },
     "status": {
-      "open": "Open",
-      "overdue": "Overdue",
-      "closed": "Closed"
+      "open": "Oop",
+      "overdue": "Agterstallig",
+      "closed": "Gesluit"
     },
     "acceptance": {
-      "pending": "Acceptance pending",
-      "accepted": "Accepted",
-      "declined": "Declined"
+      "pending": "Aanvaarding hangend",
+      "accepted": "Aanvaar",
+      "declined": "Afgewys"
     },
     "empty": {
-      "title": "No checkouts yet",
-      "filteredTitle": "No checkouts match these filters",
-      "body": "Equipment, licenses and products lent to your organization will appear here."
+      "title": "Nog geen uitleenings nie",
+      "filteredTitle": "Geen uitleenings pas by hierdie filters nie",
+      "body": "Toestelle, lisensies en produkte wat aan u organisasie uitgeleen is, verskyn hier."
     }
   },
   "dashboard": {
