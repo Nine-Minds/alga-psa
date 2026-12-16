@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { connectWiseRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import { expect, it } from 'vitest';
 import { operatorExclusions, pullReviewProgress } from './pullReview';
 
@@ -14,4 +16,23 @@ it('keeps excluded counts visible without charging either conversion limit', () 
     { type: 'assets', atSource: 50 }, { type: 'contracts', atSource: null },
   ]);
   expect(narrowed.limits?.breaches).toEqual([]);
+});
+
+// Check the actual cross-record lookups as well as the AMP schema. A new
+// catalog lookup in either applier must prompt a review of both rosters.
+it.each([
+  { source: 'ConnectWise', roster: connectWiseRecordTypes },
+  { source: 'MSP Manager', roster: mspManagerRecordTypes },
+])('keeps $source requirements aligned with the entity appliers', ({ roster }) => {
+  const classes = readFileSync(new URL('./apply/entityAppliers.ts', import.meta.url), 'utf8').split('export class ');
+  for (const item of roster) {
+    if (item.type === 'attachments') continue; // The converter inventories these against tickets.
+    const body = classes.find(text => text.includes(`readonly entityType = '${item.type}'`));
+    expect(body, item.type).toBeDefined();
+    const lookups = [...body!.matchAll(/resolveReference\(\s*trx,\s*'([^']+)'/g)].map(match => match[1]);
+    // Document references only exist in full workspace packages.
+    const targets = new Set(lookups.filter(type => type !== 'documents'));
+    expect([...targets].sort(), item.type).toEqual([...item.requires].sort());
+    if (item.type === 'time_entries') expect(body).toContain('service_id: null');
+  }
 });

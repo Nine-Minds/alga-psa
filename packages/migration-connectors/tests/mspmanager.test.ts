@@ -487,6 +487,16 @@ describe('mspmanager-odata', () => {
     await workbook.xlsx.writeFile(join(dir, 'mspmanagerdata1.xlsx'));
   }
 
+  it('allows omitted worksheets and ignores present worksheets for excluded types', async () => {
+    const inputDir = join(workDir, 'selected-workbook');
+    await writeWorkbook(inputDir, { omit: ['AssetsView', 'TicketsNotes'] });
+    const result = await mspManagerODataConnector.produce({
+      inputDir, outputPath: join(workDir, 'selected-workbook.amp'), namespace: 'fixture.example',
+      excludeRecordTypes: ['assets', 'ticket_comments'],
+    });
+    expect(result.rowCounts).toEqual({ organizations: 2, contacts: 2, locations: 2, tickets: 2 });
+  });
+
   it('reads all feeds from one workbook whose worksheets are named after them', async () => {
     const dir = join(workDir, 'workbook-named');
     await writeWorkbook(dir, { sheetName: (feed) => feed.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() });

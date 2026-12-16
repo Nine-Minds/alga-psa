@@ -128,7 +128,7 @@ export function pullReviewProgress(
     ...(previous ?? {}),
     phase: 'review',
     feeds: statuses,
-    ...(check.boards ? { boards: check.boards } : {}),
+    boards: check.boards,
     unreadable: check.unreadable,
     ...(check.address ? { addresses: [check.address] } : {}),
     limits: { ...limits, breaches: pullLimitBreaches(statuses, limits, feeds) },

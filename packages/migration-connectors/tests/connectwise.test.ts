@@ -163,6 +163,17 @@ describe('connectwise-psa-csv', () => {
     }
   });
 
+  it('accepts just the core files when the ticket tree and assets are excluded', async () => {
+    const inputDir = join(workDir, 'core');
+    await mkdir(inputDir);
+    for (const name of ['companies.csv', 'contacts.csv', 'sites.csv']) await cp(join(fixturesDir, name), join(inputDir, name));
+    const result = await connectwisePsaCsvConnector.produce({
+      inputDir, outputPath: join(workDir, 'core.amp'), namespace: 'fixture.example',
+      excludeRecordTypes: ['tickets', 'ticket_comments', 'time_entries', 'attachments', 'assets'],
+    });
+    expect(result.rowCounts).toEqual({ organizations: 3, contacts: 5, locations: 4 });
+  });
+
   it('fails fast when a required export file is missing', async () => {
     await expect(
       connectwisePsaCsvConnector.produce({

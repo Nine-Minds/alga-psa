@@ -135,7 +135,10 @@ describe('MSP Manager puller', () => {
   it('writes files the unmodified connector converts, with the expected row counts', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'pull-mspmanager-'));
     temporary.push(directory);
-    const source = createFakeSource({ feeds: account(), pageSize: 2 });
+    const feeds = account();
+    Object.assign(feeds.TicketsView[0], { AssetId: 'ast-1' });
+    Object.assign(feeds.TicketTimeEntriesView[0], { ServiceItemId: 'agreement' });
+    const source = createFakeSource({ feeds, pageSize: 2 });
     const result = await puller(source.request).pull(
       connection(), { since: null, excludeBoards: [] }, new DirectoryPullSink(directory), context(),
     );
@@ -168,6 +171,10 @@ describe('MSP Manager puller', () => {
     const narrowed = await mspManagerODataConnector.produce({
       inputDir: directory, outputPath: join(directory, 'selected.amp'), namespace: 'selected', excludeRecordTypes,
     });
+    expect(narrowed.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED')).toMatchObject([
+      { severity: 'warning', params: { target: 'assets' } },
+      { severity: 'warning', params: { target: 'contracts' } },
+    ]);
     expect(narrowed.rowCounts.time_entries).toBe(produced.rowCounts.time_entries);
     for (const type of [...excludeRecordTypes, 'catalog_prices', 'exclusions']) expect(narrowed.rowCounts[type]).toBeUndefined();
     expect(narrowed.diagnostics?.filter(note => note.code === 'RECORD_TYPE_EXCLUDED')).toHaveLength(excludeRecordTypes.length);

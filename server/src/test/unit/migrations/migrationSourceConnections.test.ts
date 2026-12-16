@@ -328,6 +328,7 @@ describe('creating a job that pulls', () => {
       connection: { baseUrl: 'https://api.mspmanager.com/odata', apiKey: API_KEY },
       sourceAccountKey: 'Northwind',
       pullOptions: { since: '2026-06-01' },
+      excludeRecordTypes: ['assets'],
     }));
 
     expect(response.status).toBe(201);
@@ -340,7 +341,7 @@ describe('creating a job that pulls', () => {
       state: 'connecting',
     });
     expect(job.source_connection_id).toEqual(expect.any(String));
-    expect(JSON.parse(job.pull_options as string)).toEqual({ since: '2026-06-01', excludeBoards: [], excludeRecordTypes: [] });
+    expect(JSON.parse(job.pull_options as string)).toEqual({ since: '2026-06-01', excludeBoards: [], excludeRecordTypes: ['assets'] });
     // No credential in the row, and none in the job payload: Temporal retains
     // workflow input in its history (FR15/FR18).
     expect(JSON.stringify(job)).not.toContain(API_KEY);

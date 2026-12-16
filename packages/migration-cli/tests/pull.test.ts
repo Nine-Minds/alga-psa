@@ -22,7 +22,7 @@ describe('alga-migrate pull', () => {
   it('combines repeated --exclude-type flags before validation', () => {
     const result = spawnSync(process.execPath, [join(__dirname, '../bin/alga-migrate.mjs'),
       'pull', 'mspmanager-odata', '.', '--exclude-type', 'tickets', '--exclude-type', 'ticket_comments'],
-    { encoding: 'utf8', env: { ...process.env, ALGA_PULL_API_KEY: 'key-for-validation' } });
+    { encoding: 'utf8', env: { ...process.env, ALGA_PULL_API_KEY: 'key-for-validation', ALGA_PULL_BASE_URL: 'https://127.0.0.1/odata' } });
     expect(result.stderr).toMatch(/tickets.*time_entries/);
   });
 
