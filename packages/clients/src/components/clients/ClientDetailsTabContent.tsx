@@ -24,7 +24,7 @@ import { clientSinceInputValue } from '../../lib/clientSince';
 import { ClientLanguagePreference } from './ClientLanguagePreference';
 
 const ClientLocations = dynamic(() => import('./ClientLocations'), {
-  loading: () => <div className="h-24 animate-pulse rounded-md bg-gray-100" aria-hidden="true" />,
+  loading: () => <div className="h-24 animate-pulse rounded-md bg-[rgb(var(--color-border-100))]" aria-hidden="true" />,
 });
 const QuickAddContact = dynamic(() => import('../contacts/QuickAddContact'));
 
@@ -49,11 +49,11 @@ const SwitchDetailItem: React.FC<{
   return (
     <div className="flex items-center justify-between py-3" {...automationIdProps}>
       <div>
-        <div className="text-gray-900 font-medium">{statusLabel}</div>
-        <div className="text-sm text-gray-500">{helperLabel}</div>
+        <div className="text-[rgb(var(--color-text-900))] font-medium">{statusLabel}</div>
+        <div className="text-sm text-[rgb(var(--color-text-500))]">{helperLabel}</div>
       </div>
       <div className="flex items-center gap-2">
-        <span className="text-sm text-gray-700">
+        <span className="text-sm text-[rgb(var(--color-text-700))]">
           {value ? activeLabel : inactiveLabel}
         </span>
         <Switch
@@ -116,7 +116,7 @@ const TextDetailItem: React.FC<{
 
   return (
     <div className="space-y-2" {...automationIdProps}>
-      <label className="text-sm text-gray-700 font-medium">{label}</label>
+      <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">{label}</label>
       <Input
         id={automationId ? `${automationId}-input` : undefined}
         type="text"
@@ -131,7 +131,7 @@ const TextDetailItem: React.FC<{
         className={`w-full px-3 py-2 text-sm border rounded-md focus:outline-none focus:ring-2 transition-all duration-200 ${
           error
             ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
-            : 'border-gray-200 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent'
+            : 'border-[rgb(var(--color-border-200))] focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent'
         }`}
       />
       <FieldWarnings warnings={warnings.length > 0 ? warnings : externalWarnings ?? []} />
@@ -257,7 +257,7 @@ export function ClientDetailsTabContent({
   const { t } = useTranslation('msp/clients');
 
   return (
-    <div className="space-y-6 bg-white p-6 rounded-lg shadow-sm">
+    <div className="space-y-6 bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="space-y-6">
           <TextDetailItem
@@ -276,7 +276,7 @@ export function ClientDetailsTabContent({
             helperText="Select the account manager for this client"
             automationId="account-manager-field"
           >
-            <label className="text-sm text-gray-700 font-medium">
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
               {t('clientDetails.accountManager', { defaultValue: 'Account manager' })}
             </label>
             <UserPicker
@@ -299,7 +299,7 @@ export function ClientDetailsTabContent({
             helperText="Used when inbound email sender is not a known contact but matches this client by configured inbound email domain."
             automationId="default-contact-field"
           >
-            <label className="text-sm text-gray-700 font-medium">
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
               {t('clientDetails.defaultContact', { defaultValue: 'Default contact' })}
             </label>
             <ContactPicker
@@ -345,7 +345,7 @@ export function ClientDetailsTabContent({
             })}
             automationId="client-inbound-ticket-destination-field"
           >
-            <label className="text-sm text-gray-700 font-medium">
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
               {t('clientDetails.inboundTicketDestination', { defaultValue: 'Inbound ticket destination' })}
             </label>
             <CustomSelect
@@ -361,7 +361,7 @@ export function ClientDetailsTabContent({
               }
               disabled={isInboundDestinationOptionsLoading}
             />
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-[rgb(var(--color-text-500))]">
               {t('clientDetails.inboundDestinationPrecedence', {
                 defaultValue: "Uses the contact's override first, then the client's, then the provider default.",
               })}
@@ -375,7 +375,7 @@ export function ClientDetailsTabContent({
             helperText={t('clientDetails.inboundDomainAutoCreateHelp')}
             automationId="client-inbound-email-domains-field"
           >
-            <label className="text-sm text-gray-700 font-medium">
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
               {t('clientDetails.inboundEmailDomains', { defaultValue: 'Inbound email domains' })}
             </label>
             <div className="space-y-3">
@@ -407,10 +407,10 @@ export function ClientDetailsTabContent({
               {inboundEmailDomains.length > 0 ? (
                 <div className="space-y-2">
                   {inboundEmailDomains.map((d) => (
-                    <div key={d.id} className="flex items-center justify-between rounded-md border border-gray-200 px-3 py-2">
+                    <div key={d.id} className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
                       <div className="flex flex-col">
-                        <span className="text-sm text-gray-800">{d.domain}</span>
-                        <label className="flex items-center gap-2 text-xs text-gray-600">
+                        <span className="text-sm text-[rgb(var(--color-text-800))]">{d.domain}</span>
+                        <label className="flex items-center gap-2 text-xs text-[rgb(var(--color-text-600))]">
                           <Switch id={`client-inbound-email-domain-auto-create-${d.id}`} checked={d.auto_create_contacts} onCheckedChange={(enabled) => onToggleInboundDomainAutoCreate(d.id, enabled)} />
                           {t('clientDetails.inboundDomainAutoCreateContacts')}
                         </label>
@@ -428,7 +428,7 @@ export function ClientDetailsTabContent({
                   ))}
                 </div>
               ) : (
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-[rgb(var(--color-text-500))]">
                   {t('clientDetails.noInboundDomains', {
                     defaultValue: 'Add a domain to match inbound email to this client.',
                   })}
@@ -444,7 +444,7 @@ export function ClientDetailsTabContent({
             helperText="Alternate names for this client as they appear in third-party emails (e.g. monitoring alert subjects). Used by inbound email rules; aliases must be unique across clients."
             automationId="client-name-aliases-field"
           >
-            <label className="text-sm text-gray-700 font-medium">
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
               {t('clientDetails.nameAliases', { defaultValue: 'Matching aliases' })}
             </label>
             <div className="space-y-3">
@@ -476,8 +476,8 @@ export function ClientDetailsTabContent({
               {clientNameAliases.length > 0 ? (
                 <div className="space-y-2">
                   {clientNameAliases.map((a) => (
-                    <div key={a.id} className="flex items-center justify-between rounded-md border border-gray-200 px-3 py-2">
-                      <span className="text-sm text-gray-800">{a.alias}</span>
+                    <div key={a.id} className="flex items-center justify-between rounded-md border border-[rgb(var(--color-border-200))] px-3 py-2">
+                      <span className="text-sm text-[rgb(var(--color-text-800))]">{a.alias}</span>
                       <Button
                         id={`client-name-alias-remove-${a.id}`}
                         type="button"
@@ -491,7 +491,7 @@ export function ClientDetailsTabContent({
                   ))}
                 </div>
               ) : (
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-[rgb(var(--color-text-500))]">
                   {t('clientDetails.noNameAliases', {
                     defaultValue: 'No aliases configured. The client name itself always matches.',
                   })}
@@ -507,7 +507,7 @@ export function ClientDetailsTabContent({
             helperText="Select the SLA policy for this client"
             automationId="sla-policy-field"
           >
-            <label className="text-sm text-gray-700 font-medium">
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
               {t('clientDetails.slaPolicy', { defaultValue: 'SLA Policy' })}
             </label>
             <CustomSelect
@@ -542,7 +542,7 @@ export function ClientDetailsTabContent({
             })}
             automationId="client-lifecycle-field"
           >
-            <label className="text-sm text-gray-700 font-medium">
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
               {t('clientDetails.lifecycleStatus', { defaultValue: 'Lifecycle' })}
             </label>
             <CustomSelect
@@ -566,7 +566,7 @@ export function ClientDetailsTabContent({
             })}
             automationId="client-since-field"
           >
-            <label className="text-sm text-gray-700 font-medium">
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
               {t('clientDetails.clientSince', { defaultValue: 'Client since' })}
             </label>
             <DatePicker
@@ -578,7 +578,7 @@ export function ClientDetailsTabContent({
               value={dateFromString(clientSinceInputValue(editedClient.client_since))}
               onChange={(date) => onFieldChange('client_since', dateToString(date) || null)}
             />
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-[rgb(var(--color-text-500))]">
               {t('clientDetails.clientSinceHelper', {
                 defaultValue: 'When the relationship started. Leave it empty to use the date this client was added here.',
               })}
@@ -627,7 +627,7 @@ export function ClientDetailsTabContent({
 
           <div className="grid grid-cols-5 gap-4">
             <div className="space-y-2 col-span-2">
-              <label className="text-sm text-gray-700 font-medium">
+              <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
                 {t('clientDetails.clientType', { defaultValue: 'Client Type' })}
               </label>
               <CustomSelect
@@ -658,7 +658,7 @@ export function ClientDetailsTabContent({
           </div>
 
           <div className="space-y-2">
-            <label className="text-sm text-gray-700 font-medium">Tags</label>
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">Tags</label>
             <TagManager
               id={`${id}-tags`}
               entityId={editedClient.client_id}
@@ -672,7 +672,7 @@ export function ClientDetailsTabContent({
 
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <label className="text-sm text-gray-700 font-medium">
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
               {t('clientDetails.clientLocations', { defaultValue: 'Client Locations' })}
             </label>
             <Button

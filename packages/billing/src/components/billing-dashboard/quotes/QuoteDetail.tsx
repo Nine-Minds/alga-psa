@@ -94,7 +94,7 @@ function renderAvailabilityChip(
       ? 'bg-red-100 text-red-800'
       : availability.reorder_point != null && onHand <= availability.reorder_point
         ? 'bg-amber-100 text-amber-800'
-        : 'bg-gray-100 text-gray-700';
+        : 'bg-[rgb(var(--color-border-100))] text-[rgb(var(--color-text-700))]';
   return (
     <div className={`mt-2 inline-flex rounded-full px-2 py-1 text-xs font-medium ${tone}`}>
       {t('quoteDetail.availability.onHand', { defaultValue: 'On hand: {{count}}', count: onHand })}

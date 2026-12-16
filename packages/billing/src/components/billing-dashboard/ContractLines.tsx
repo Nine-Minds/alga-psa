@@ -360,7 +360,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
             onChange={(e) =>
               handleUpdatePlanService(record.service_id, Number(e.target.value), record.custom_rate ?? undefined)
             }
-            className="w-24 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+            className="w-24 px-2 py-1 border border-[rgb(var(--color-border-300))] rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
           />
       ),
     },
@@ -395,7 +395,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
             const newValue = e.target.value === '' ? undefined : Number(e.target.value);
             handleUpdatePlanService(record.service_id, record.quantity || 0, newValue);
           }}
-          className="w-24 px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
+          className="w-24 px-2 py-1 border border-[rgb(var(--color-border-300))] rounded-md focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
       ),
     },

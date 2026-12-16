@@ -81,7 +81,7 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
   return (
     <div className="mt-6">
       <div>
-        <div className="text-base mb-4 font-medium text-gray-900">
+        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
           {t('clientExternalCreditSettings.title', { defaultValue: 'External Credit on File' })}
         </div>
         <div className="space-y-4">

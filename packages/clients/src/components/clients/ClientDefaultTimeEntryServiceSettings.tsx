@@ -102,7 +102,7 @@ const ClientDefaultTimeEntryServiceSettings: React.FC<ClientDefaultTimeEntryServ
 
   return (
     <div className="mt-6">
-      <div className="text-base mb-4 font-medium text-gray-900">
+      <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
         {t('clientDefaultTimeEntryServiceSettings.title', { defaultValue: 'Default time-entry service' })}
       </div>
       {loadState === 'ready' ? (

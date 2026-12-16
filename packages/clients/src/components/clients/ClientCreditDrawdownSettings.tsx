@@ -343,7 +343,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
   if (loadState !== 'ready' || !resolvedPolicy) {
     return (
       <div className="mt-6">
-        <div className="text-base mb-4 font-medium text-gray-900">
+        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
           {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit Draw-Down Settings' })}
         </div>
         <p className="text-sm text-muted-foreground">
@@ -358,7 +358,7 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
   return (
     <div className="mt-6">
       <div>
-        <div className="text-base mb-4 font-medium text-gray-900">
+        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
           {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit Draw-Down Settings' })}
         </div>
         <div className="space-y-4">

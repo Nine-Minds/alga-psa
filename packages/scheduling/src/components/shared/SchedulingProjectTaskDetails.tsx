@@ -26,7 +26,7 @@ export function SchedulingProjectTaskDetails({
 
   const activityCrossFeature = useOptionalActivityCrossFeature();
   return (
-    <div className="h-full bg-white p-6 rounded-lg shadow-sm">
+    <div className="h-full bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
       <div className="flex flex-col gap-4">
         <h2 className="text-2xl font-semibold">{task.task_name || t('projectTaskDetails.title')}</h2>
 
@@ -70,7 +70,7 @@ export function SchedulingProjectTaskDetails({
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.checklist.label')}</span>
           {task.checklist_items.length > 0 ? (
-            <ul className="mt-2 list-disc pl-5 text-sm text-gray-700">
+            <ul className="mt-2 list-disc pl-5 text-sm text-[rgb(var(--color-text-700))]">
               {task.checklist_items.map((item) => (
                 <li key={item.checklist_item_id}>
                   {item.completed ? '[x] ' : '[ ] '}

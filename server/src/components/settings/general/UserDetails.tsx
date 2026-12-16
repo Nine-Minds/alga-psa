@@ -592,7 +592,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
 
         {/* Last Login Info */}
         {user?.last_login_at && (
-          <div className="p-3 rounded-lg border bg-gray-50">
+          <div className="p-3 rounded-lg border bg-[rgb(var(--color-border-50))]">
             <label className="text-sm font-medium block mb-1">
               {t('userDetails.fields.lastLogin')}
             </label>
@@ -652,7 +652,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                 </Button>
               );
               return (
-                <div key={role.role_id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                <div key={role.role_id} className="flex items-center justify-between p-2 bg-[rgb(var(--color-border-50))] rounded">
                   <span className="text-sm">{role.role_name}</span>
                   {isOnlyRole
                     ? <Tooltip content={t('errors.roles.lastRole')}>{removeButton}</Tooltip>
@@ -722,13 +722,13 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
             <button
               type="button"
               onClick={() => setIsAdminPasswordExpanded(!isAdminPasswordExpanded)}
-              className="w-full flex items-center justify-between text-left hover:bg-gray-50 p-2 rounded-md transition-colors"
+              className="w-full flex items-center justify-between text-left hover:bg-[rgb(var(--color-border-50))] p-2 rounded-md transition-colors"
             >
               <span className="text-base font-medium">{t('userDetails.dialog.setPassword.title')}</span>
               {isAdminPasswordExpanded ? (
-                <ChevronUp className="h-5 w-5 text-gray-500" />
+                <ChevronUp className="h-5 w-5 text-[rgb(var(--color-text-500))]" />
               ) : (
-                <ChevronDown className="h-5 w-5 text-gray-500" />
+                <ChevronDown className="h-5 w-5 text-[rgb(var(--color-text-500))]" />
               )}
             </button>
           </div>
@@ -753,9 +753,9 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
                       className="absolute inset-y-0 right-0 pr-3 flex items-center"
                     >
                       {showAdminNewPassword ? (
-                        <Eye className="h-5 w-5 text-gray-400" />
+                        <Eye className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
                       ) : (
-                        <EyeOff className="h-5 w-5 text-gray-400" />
+                        <EyeOff className="h-5 w-5 text-[rgb(var(--color-text-400))]" />
                       )}
                     </button>
                   </div>

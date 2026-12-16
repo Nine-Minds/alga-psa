@@ -122,7 +122,7 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
   return (
     <div className="mt-6">
       <div>
-        <div className="text-base mb-4 font-medium text-gray-900">
+        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
           {t('clientZeroDollarInvoiceSettings.title', { defaultValue: 'Zero-dollar invoice settings' })}
         </div>
         <div className="space-y-4">

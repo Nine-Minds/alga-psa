@@ -53,13 +53,13 @@ const TextDetailItem: React.FC<{
   
   return (
     <div className="space-y-2" {...automationIdProps}>
-      <label className="text-sm text-gray-700 font-medium">{label}</label>
+      <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">{label}</label>
       <Input
         type="text"
         value={localValue}
         onChange={(e) => setLocalValue(e.target.value)}
         onBlur={handleBlur}
-        className="w-full px-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
+        className="w-full px-3 py-2 text-sm border border-[rgb(var(--color-border-200))] rounded-md focus:outline-none focus:ring-2 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent"
       />
     </div>
   );
@@ -207,14 +207,14 @@ export function ClientDetailsSettings() {
   if (!clientDetails) {
     return (
       <div className="animate-pulse">
-        <div className="h-8 bg-gray-200 rounded w-1/4 mb-4"></div>
-        <div className="h-32 bg-gray-200 rounded"></div>
+        <div className="h-8 bg-[rgb(var(--color-border-200))] rounded w-1/4 mb-4"></div>
+        <div className="h-32 bg-[rgb(var(--color-border-200))] rounded"></div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 bg-white p-6 rounded-lg shadow-sm">
+    <div className="space-y-6 bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
       {/* Logo Upload Section */}
       <div className="mb-6">
         <h3 className="text-lg font-medium mb-4">{tProfile('clientSettings.fields.clientLogo')}</h3>
@@ -290,7 +290,7 @@ export function ClientDetailsSettings() {
         {/* Right Column - Client Locations */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <label className="text-sm text-gray-700 font-medium">{tProfile('clientSettings.fields.clientLocations')}</label>
+            <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">{tProfile('clientSettings.fields.clientLocations')}</label>
             <Button
               id="locations-button"
               size="sm"

@@ -171,15 +171,15 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
           {t('contactLocations.locations', { defaultValue: 'Locations' })}
         </label>
         {!clientId ? (
-          <span id={`${id}-no-client-hint`} className="text-xs text-gray-500 block">
+          <span id={`${id}-no-client-hint`} className="text-xs text-[rgb(var(--color-text-500))] block">
             {t('contactLocations.chooseClientFirst', { defaultValue: 'Choose a client first to pick its locations.' })}
           </span>
         ) : isLoading ? (
-          <span className="text-xs text-gray-500 block">
+          <span className="text-xs text-[rgb(var(--color-text-500))] block">
             {t('contactLocations.loading', { defaultValue: 'Loading locations…' })}
           </span>
         ) : allOptions.length === 0 ? (
-          <span id={`${id}-empty`} className="text-xs text-gray-500 block">
+          <span id={`${id}-empty`} className="text-xs text-[rgb(var(--color-text-500))] block">
             {t('contactLocations.noneForClient', { defaultValue: 'This client has no locations yet.' })}
           </span>
         ) : (
@@ -196,7 +196,7 @@ const ContactLocationsEditor: React.FC<ContactLocationsEditorProps> = ({
                     disabled={disabled}
                   />
                   {!option.is_active && (
-                    <span className="text-xs text-gray-500">
+                    <span className="text-xs text-[rgb(var(--color-text-500))]">
                       {t('contactLocations.inactiveMarker', { defaultValue: '(inactive)' })}
                     </span>
                   )}

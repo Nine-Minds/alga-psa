@@ -1547,7 +1547,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   if (loading) {
     return (
         <div id="asset-form-loading" className="flex min-h-[400px] items-center justify-center">
-          <div className="flex items-center gap-2 rounded-lg border border-dashed border-gray-200 px-4 py-2 text-sm text-gray-500">
+          <div className="flex items-center gap-2 rounded-lg border border-dashed border-[rgb(var(--color-border-200))] px-4 py-2 text-sm text-[rgb(var(--color-text-500))]">
             <Spinner size="sm" className="text-primary-500" />
             {t('assetForm.loading.assetDetails', { defaultValue: 'Loading asset details...' })}
           </div>

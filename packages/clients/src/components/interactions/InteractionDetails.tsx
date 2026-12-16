@@ -347,7 +347,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
 
   return (
     <ReflectionContainer id="interaction-details" label={t('interactions.details.title', { defaultValue: 'Interaction Details' })}>
-      <div className="p-6 relative bg-white shadow rounded-lg">
+      <div className="p-6 relative bg-[rgb(var(--color-card))] shadow rounded-lg">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-2xl font-semibold">{t('interactions.details.title', { defaultValue: 'Interaction Details' })}</h2>
         <div className="flex gap-2">
@@ -415,7 +415,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         {onlineMeeting && (
           <div
             id="interaction-online-meeting-section"
-            className="space-y-4 rounded-md border border-gray-200 p-4"
+            className="space-y-4 rounded-md border border-[rgb(var(--color-border-200))] p-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
@@ -425,7 +425,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                     {t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online Meeting' })}
                   </span>
                   {showOnlineMeetingRecordingControls && (
-                    <div className="text-sm text-gray-600">
+                    <div className="text-sm text-[rgb(var(--color-text-600))]">
                       {t(`interactions.onlineMeeting.status.${onlineMeetingStatusKey}`, {
                         defaultValue: getOnlineMeetingStatusFallback(onlineMeeting.status),
                       })}
@@ -485,16 +485,16 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                       >
                         <div className="flex min-w-0 items-center gap-2 text-sm">
                           {artifact.artifact_type === 'transcript' ? (
-                            <FileText className="h-4 w-4 text-gray-500" />
+                            <FileText className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
                           ) : (
-                            <Download className="h-4 w-4 text-gray-500" />
+                            <Download className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
                           )}
                           <span className="font-medium">
                             {artifact.artifact_type === 'transcript'
                               ? t('interactions.onlineMeeting.transcriptArtifact', { defaultValue: 'Transcript' })
                               : t('interactions.onlineMeeting.recordingArtifact', { defaultValue: 'Recording' })}
                           </span>
-                          {createdAt && <span className="text-gray-500">{createdAt}</span>}
+                          {createdAt && <span className="text-[rgb(var(--color-text-500))]">{createdAt}</span>}
                         </div>
                         <Button
                           id={`online-meeting-${artifact.artifact_type}-${artifact.artifact_id}`}
@@ -511,7 +511,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                   })}
                 </div>
               ) : (
-                <span className="text-sm text-gray-600">
+                <span className="text-sm text-[rgb(var(--color-text-600))]">
                   {t('interactions.onlineMeeting.noArtifacts', {
                     defaultValue: 'No recordings or transcripts are available yet.',
                   })}
@@ -524,7 +524,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         {callArtifacts.length > 0 && (
           <div
             id="interaction-call-artifacts-section"
-            className="space-y-2 rounded-md border border-gray-200 p-4"
+            className="space-y-2 rounded-md border border-[rgb(var(--color-border-200))] p-4"
           >
             <span className="text-sm font-bold">
               {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call recording and transcript' })}
@@ -547,16 +547,16 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                 >
                   <div className="flex min-w-0 items-center gap-2 text-sm">
                     {isTranscript ? (
-                      <FileText className="h-4 w-4 text-gray-500" />
+                      <FileText className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
                     ) : (
-                      <Download className="h-4 w-4 text-gray-500" />
+                      <Download className="h-4 w-4 text-[rgb(var(--color-text-500))]" />
                     )}
                     <span className="font-medium">
                       {isTranscript
                         ? t('interactions.onlineMeeting.transcriptArtifact', { defaultValue: 'Transcript' })
                         : t('interactions.onlineMeeting.recordingArtifact', { defaultValue: 'Recording' })}
                     </span>
-                    {createdAt && <span className="text-gray-500">{createdAt}</span>}
+                    {createdAt && <span className="text-[rgb(var(--color-text-500))]">{createdAt}</span>}
                   </div>
                   {transcriptDocumentId ? (
                     <Button

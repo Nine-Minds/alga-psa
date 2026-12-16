@@ -170,7 +170,7 @@ export default function UserRoleAssignment() {
           <div className="flex items-center gap-2">
             <span>{displayName}</span>
             {record.is_inactive && (
-              <span className="text-xs text-gray-500">{t('security.userRoles.inactiveTag')}</span>
+              <span className="text-xs text-[rgb(var(--color-text-500))]">{t('security.userRoles.inactiveTag')}</span>
             )}
           </div>
         );
@@ -276,7 +276,7 @@ export default function UserRoleAssignment() {
       </CardHeader>
       <CardContent>
         <div className="flex flex-col gap-4">
-          <div className="flex items-end gap-3 p-4 bg-gray-50 rounded-lg">
+          <div className="flex items-end gap-3 p-4 bg-[rgb(var(--color-border-50))] rounded-lg">
             <UserPicker
               value={selectedUser}
               onValueChange={setSelectedUser}
@@ -305,7 +305,7 @@ export default function UserRoleAssignment() {
           </div>
 
           {filteredUsers.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">
+            <div className="text-center py-8 text-[rgb(var(--color-text-500))]">
               {t('security.userRoles.emptyState.noUsers', {
                 type: viewMode === 'msp'
                   ? t('security.userRoles.viewSwitcher.msp', { defaultValue: 'MSP' })

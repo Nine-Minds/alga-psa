@@ -133,7 +133,7 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
                     <div className="flex items-center gap-1">
                         <FileText className="w-4 h-4" /> 
                         {template.name} 
-                        <span className="text-gray-500">{t('billingConfigForm.standardTemplateLabel', { defaultValue: '(Standard)' })}</span>
+                        <span className="text-[rgb(var(--color-text-500))]">{t('billingConfigForm.standardTemplateLabel', { defaultValue: '(Standard)' })}</span>
                         {template.isTenantDefault && <span className="text-blue-500">{t('billingConfigForm.defaultTemplateLabel', { defaultValue: '(Default)' })}</span>}
                     </div>
                 ) : (
@@ -170,12 +170,12 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="col-span-2">
-                <div className="text-base mb-4 font-medium text-gray-900">
+                <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
                     {t('billingConfigForm.billingContactInformation', { defaultValue: 'Billing Contact Information' })}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
-                        <label className="block text-sm font-medium mb-1 text-gray-700">
+                        <label className="block text-sm font-medium mb-1 text-[rgb(var(--color-text-700))]">
                             {t('billingConfigForm.billingContact', { defaultValue: 'Billing contact' })}
                         </label>
                         <ContactPicker

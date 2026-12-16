@@ -299,7 +299,7 @@ export default function DocumentSelector({
                     <div className="space-y-4">
                         {/* Description */}
                         {description && (
-                            <p className="text-sm text-gray-600">
+                            <p className="text-sm text-[rgb(var(--color-text-600))]">
                                 {description}
                             </p>
                         )}
@@ -327,8 +327,8 @@ export default function DocumentSelector({
                         {/* Two-pane layout: Folders + Documents */}
                         <div className="flex gap-4">
                             {/* Folder Navigation Sidebar */}
-                            <div className="w-64 flex-shrink-0 border-r border-gray-200 pr-4">
-                                <div className="text-sm font-medium text-gray-700 mb-2">
+                            <div className="w-64 flex-shrink-0 border-r border-[rgb(var(--color-border-200))] pr-4">
+                                <div className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                                     {t('documents.selector.foldersLabel', 'Folders')}
                                 </div>
                                 <FolderTreeView
@@ -362,7 +362,7 @@ export default function DocumentSelector({
                                                         className={`relative cursor-pointer rounded-lg border-2 overflow-hidden transition-all aspect-square ${
                                                             selectedDocuments.has(document.document_id)
                                                                 ? 'border-primary-500 ring-2 ring-primary-500'
-                                                                : 'border-gray-200 hover:border-primary-300'
+                                                                : 'border-[rgb(var(--color-border-200))] hover:border-primary-300'
                                                         }`}
                                                         onClick={() => toggleDocumentSelection(document.document_id)}
                                                     >
@@ -393,15 +393,15 @@ export default function DocumentSelector({
                                                                 </div>
                                                             </div>
                                                         ) : (
-                                                            <div className="w-full h-full flex flex-col items-center justify-center bg-gray-50">
+                                                            <div className="w-full h-full flex flex-col items-center justify-center bg-[rgb(var(--color-border-50))]">
                                                                 {isVideo ? (
-                                                                    <Video className="w-12 h-12 text-gray-400 mb-2" />
+                                                                    <Video className="w-12 h-12 text-[rgb(var(--color-text-400))] mb-2" />
                                                                 ) : isPdf ? (
                                                                     <FileText className="w-12 h-12 text-red-400 mb-2" />
                                                                 ) : (
-                                                                    <File className="w-12 h-12 text-gray-400 mb-2" />
+                                                                    <File className="w-12 h-12 text-[rgb(var(--color-text-400))] mb-2" />
                                                                 )}
-                                                                <p className="text-xs text-gray-500 text-center px-2">
+                                                                <p className="text-xs text-[rgb(var(--color-text-500))] text-center px-2">
                                                                     {document.mime_type?.split('/')[1]?.toUpperCase() || 'FILE'}
                                                                 </p>
                                                             </div>
@@ -425,7 +425,7 @@ export default function DocumentSelector({
                                             })}
                                             {documents.length === 0 && !isLoading && (
                                                 <div className="col-span-full text-center py-8">
-                                                    <File className="w-12 h-12 text-gray-400 mx-auto mb-2" />
+                                                    <File className="w-12 h-12 text-[rgb(var(--color-text-400))] mx-auto mb-2" />
                                                     <div className="text-sm text-muted-foreground">
                                                         {t('documents.empty.default', 'No documents found')}
                                                     </div>

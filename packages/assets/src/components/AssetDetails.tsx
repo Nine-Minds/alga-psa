@@ -118,7 +118,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   const renderBasicInfo = () => (
     <div {...withDataAutomationId({ id: 'basic-info-grid' })} className="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div {...withDataAutomationId({ id: 'asset-status-info' })}>
-        <div className="text-sm font-medium text-gray-700">
+        <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('assetDetails.fields.status', { defaultValue: 'Status' })}
         </div>
         <Badge variant={
@@ -130,7 +130,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         </Badge>
       </div>
       <div {...withDataAutomationId({ id: 'asset-serial-info' })}>
-        <div className="text-sm font-medium text-gray-700">
+        <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('assetDetails.fields.serialNumber', { defaultValue: 'Serial Number' })}
         </div>
         <div className="text-sm">
@@ -138,7 +138,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         </div>
       </div>
       <div {...withDataAutomationId({ id: 'asset-location-info' })}>
-        <div className="text-sm font-medium text-gray-700">
+        <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('assetDetails.fields.location', { defaultValue: 'Location' })}
         </div>
         <div className="text-sm">
@@ -146,7 +146,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         </div>
       </div>
       <div {...withDataAutomationId({ id: 'asset-client-info' })}>
-        <div className="text-sm font-medium text-gray-700">
+        <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
           {t('assetDetails.fields.client', { defaultValue: 'Client' })}
         </div>
         <div className="text-sm">
@@ -155,7 +155,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
       </div>
       {asset.purchase_date && (
         <div {...withDataAutomationId({ id: 'asset-purchase-date-info' })}>
-          <div className="text-sm font-medium text-gray-700">
+          <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetDetails.fields.purchaseDate', { defaultValue: 'Purchase Date' })}
           </div>
           <div className="text-sm">{new Date(asset.purchase_date).toLocaleDateString()}</div>
@@ -163,7 +163,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
       )}
       {asset.warranty_end_date && (
         <div {...withDataAutomationId({ id: 'asset-warranty-info' })}>
-          <div className="text-sm font-medium text-gray-700">
+          <div className="text-sm font-medium text-[rgb(var(--color-text-700))]">
             {t('assetDetails.fields.warrantyEnd', { defaultValue: 'Warranty End' })}
           </div>
           <div className={`text-sm ${new Date(asset.warranty_end_date) < new Date() ? 'text-red-600' : ''}`}>
@@ -663,7 +663,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
           {asset.relationships.map((rel: AssetRelationship): React.JSX.Element => (
             <div {...withDataAutomationId({ id: `related-asset-${rel.parent_asset_id}-${rel.child_asset_id}` })}
                  key={`${rel.parent_asset_id}-${rel.child_asset_id}`}
-                 className="flex justify-between items-center p-2 bg-gray-50 rounded">
+                 className="flex justify-between items-center p-2 bg-[rgb(var(--color-border-50))] rounded">
               <div>
                 <div className="text-sm font-medium">
                   {getRelationshipLabel(rel.relationship_type)}
@@ -735,7 +735,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
   ];
 
   return (
-    <div {...withDataAutomationId({ id: 'asset-details-container' })} className="max-w-4xl mx-auto bg-gray-50 p-6">
+    <div {...withDataAutomationId({ id: 'asset-details-container' })} className="max-w-4xl mx-auto bg-[rgb(var(--color-border-50))] p-6">
       <div {...withDataAutomationId({ id: 'asset-details-header' })} className="flex justify-between items-center mb-6">
         <div {...withDataAutomationId({ id: 'asset-title' })}>
           <h2 className="text-2xl font-semibold">{asset.name}</h2>
@@ -763,7 +763,7 @@ export default function AssetDetails({ asset, maintenanceReport: initialMaintena
         {isLoading && (
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center rounded-lg bg-[rgb(var(--color-card))]/70 backdrop-blur-sm">
             <Spinner size="md" className="text-primary-500" />
-            <p className="text-sm mt-2 text-gray-600">
+            <p className="text-sm mt-2 text-[rgb(var(--color-text-600))]">
               {t('assetDetails.loading.details', { defaultValue: 'Loading details...' })}
             </p>
           </div>

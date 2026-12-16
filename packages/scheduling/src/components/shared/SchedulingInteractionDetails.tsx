@@ -53,7 +53,7 @@ export function SchedulingInteractionDetails({
   const noteContent = renderNotes(interaction.notes);
 
   return (
-    <div className="h-full bg-white p-6 rounded-lg shadow-sm">
+    <div className="h-full bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
       <div className="flex flex-col gap-4">
         <h2 className="text-2xl font-semibold">{t('interactionDetails.title', { defaultValue: 'Interaction Details' })}</h2>
 

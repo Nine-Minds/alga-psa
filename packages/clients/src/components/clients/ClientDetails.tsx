@@ -100,7 +100,7 @@ import { useClientAuditsTab } from './useClientAuditsTab';
 // Code-split everything that does not render on the command-center landing:
 // focus-view tabs and dialogs load on first use instead of in the initial chunk.
 const dynamicFallback = (minHeightClass: string) => () => (
-  <div className={`${minHeightClass} animate-pulse rounded-md bg-gray-100`} aria-hidden="true" />
+  <div className={`${minHeightClass} animate-pulse rounded-md bg-[rgb(var(--color-border-100))]`} aria-hidden="true" />
 );
 const TabFallback = dynamicFallback('h-40');
 const ClientContactsList = dynamic(() => import('../contacts/ClientContactsList'), { loading: TabFallback });
@@ -184,7 +184,7 @@ const TextDetailItem: React.FC<{
   
   return (
     <div className="space-y-2" {...automationIdProps}>
-      <label className="text-sm text-gray-700 font-medium">{label}</label>
+      <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">{label}</label>
       <Input
         id={automationId ? `${automationId}-input` : undefined}
         type="text"
@@ -200,7 +200,7 @@ const TextDetailItem: React.FC<{
         className={`w-full px-3 py-2 text-sm border rounded-md focus:outline-none focus:ring-2 transition-all duration-200 ${
           error
             ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
-            : 'border-gray-200 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent'
+            : 'border-[rgb(var(--color-border-200))] focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent'
         }`}
       />
       {error && (
@@ -1663,7 +1663,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'tickets',
       label: t('clientDetails.tickets', { defaultValue: 'Tickets' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <ClientTicketsTabContent
             hasOptions={ticketFormOptions !== null}
             loadOptions={loadTicketFormOptions}
@@ -1690,7 +1690,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'recurring-tickets',
       label: t('clientDetails.recurringTickets', { defaultValue: 'Recurring tickets' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           {renderClientRecurringTickets({ clientId: client.client_id })}
         </div>
       ),
@@ -1721,7 +1721,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'audits',
       label: t('clientDetails.audits', { defaultValue: 'Audits' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           {renderClientAudits({ clientId: client.client_id })}
         </div>
       ),
@@ -1737,7 +1737,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'opportunities',
       label: t('clientDetails.opportunities', { defaultValue: 'Opportunities' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           {renderClientOpportunities({ clientId: client.client_id, clientName: client.client_name, clientLifecycleStatus: client.lifecycle_status ?? null })}
         </div>
       ),
@@ -1751,7 +1751,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'billing',
       label: t('clientDetails.billing', { defaultValue: 'Billing' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <RequestOnMount onMount={requestContacts} />
           {contactsLoaded ? (
             <BillingConfiguration
@@ -1769,7 +1769,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'billing-dashboard',
       label: t('clientDetails.billingDashboard', { defaultValue: 'Billing Dashboard' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm space-y-6">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm space-y-6">
           <ClientContractLineDashboard clientId={client.client_id} />
           {renderHourBlocksSection?.({
             clientId: client.client_id,
@@ -1782,7 +1782,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'contacts',
       label: t('clientDetails.contacts', { defaultValue: 'Contacts' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <ClientContactsList
             clientId={client.client_id}
             client={client}
@@ -1795,7 +1795,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       label: t('clientDetails.documents', { defaultValue: 'Documents' }),
       content: (
         shouldRenderPsaOnlyClientSurfaces ? (
-          <div className="bg-white p-6 rounded-lg shadow-sm">
+          <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
             <RequestOnMount onMount={requestDocuments} />
             {currentUser && (documentsProp !== undefined || lazyDocuments !== null || !commandCenterMode) ? renderDocuments({
                 id: `${id}-documents`,
@@ -1825,7 +1825,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'tax-settings',
       label: t('clientDetails.taxSettings', { defaultValue: 'Tax Settings' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <Suspense fallback={<div>{t('clientDetails.loadingTaxSettings', { defaultValue: 'Loading tax settings...' })}</div>}>
             <TaxSettingsForm clientId={client.client_id} />
           </Suspense>
@@ -1836,7 +1836,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'additional-info',
       label: t('clientDetails.additionalInfo', { defaultValue: 'Additional Info' }),
       content: (
-        <div className="space-y-6 bg-white p-6 rounded-lg shadow-sm">
+        <div className="space-y-6 bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <div className="grid grid-cols-2 gap-4">
             <FieldContainer
               label={t('clientDetails.lifecycleStatus', { defaultValue: 'Lifecycle' })}
@@ -1847,7 +1847,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               })}
               automationId="client-lifecycle-field"
             >
-              <label className="text-sm text-gray-700 font-medium">
+              <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
                 {t('clientDetails.lifecycleStatus', { defaultValue: 'Lifecycle' })}
               </label>
               <CustomSelect
@@ -1874,7 +1874,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               automationId="payment-terms-field"
             />
             <div className="space-y-2" data-automation-id="parent-client-field">
-              <label className="text-sm text-gray-700 font-medium">
+              <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
                 {t('clientDetails.parentClient', { defaultValue: 'Parent Client' })}
               </label>
               <div className="flex items-center gap-2">
@@ -1918,7 +1918,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </div>
               {/* Legacy free-text value (pre-picker) — shown until a real parent is linked. */}
               {!editedClient.properties?.parent_client_id && editedClient.properties?.parent_client_name && (
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-[rgb(var(--color-text-500))]">
                   {t('clientDetails.parentClientLegacy', {
                     defaultValue: 'Previously entered as text: {{name}}',
                     name: editedClient.properties.parent_client_name,
@@ -1935,7 +1935,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               })}
               automationId="timezone-field"
             >
-              <label className="text-sm text-gray-700 font-medium">
+              <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
                 {t('clientDetails.timezone', { defaultValue: 'Timezone' })}
               </label>
               <TimezonePicker
@@ -1968,7 +1968,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'notes',
       label: t('clientDetails.notes', { defaultValue: 'Notes' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <ClientNotesPanel
             clientId={editedClient.client_id}
             legacyNotes={editedClient.notes}
@@ -1980,7 +1980,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'interactions',
       label: t('clientDetails.interactions', { defaultValue: 'Interactions' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <InteractionsFeed
             entityId={client.client_id}
             entityType="client"
@@ -1999,7 +1999,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'hudu',
       label: t('clientDetails.huduTab', { defaultValue: 'Hudu' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <HuduClientTab clientId={client.client_id} />
         </div>
       )
@@ -2008,7 +2008,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'credentials',
       label: t('clientDetails.huduPasswordsTab', { defaultValue: 'Passwords' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <ClientCredentialsTab clientId={client.client_id} />
         </div>
       )
@@ -2016,7 +2016,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'hudu-passwords',
       label: t('clientDetails.huduPasswordsTab', { defaultValue: 'Passwords' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <HuduClientPasswordsTab clientId={client.client_id} />
         </div>
       )
@@ -2443,10 +2443,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </p>
               {activeContactsToDeactivate.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700 mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                     {t('clientDetails.activeContacts', { defaultValue: 'Active contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {activeContactsToDeactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name}
@@ -2456,7 +2456,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   </ul>
                 </div>
               )}
-              <p className="text-sm text-gray-500 mt-2">
+              <p className="text-sm text-[rgb(var(--color-text-500))] mt-2">
                 {t('clientDetails.deactivatePortalWarning', {
                   defaultValue: 'Deactivated users will not be able to log into the client portal.',
                 })}
@@ -2487,10 +2487,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </p>
               {inactiveContactsToReactivate.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700 mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                     {t('clientDetails.inactiveContacts', { defaultValue: 'Inactive contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {inactiveContactsToReactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name}

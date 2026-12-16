@@ -382,7 +382,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
         name: contact.full_name
       })}
     >
-      <div className="p-6 bg-white shadow rounded-lg">
+      <div className="p-6 bg-[rgb(var(--color-card))] shadow rounded-lg">
         {error && (
           <Alert variant="destructive" className="mb-4">
             <AlertDescription>{error}</AlertDescription>
@@ -478,7 +478,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
                   }
                   disabled={isInboundDestinationOptionsLoading}
                 />
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-[rgb(var(--color-text-500))]">
                   {t('contactDetailsEdit.fields.inboundTicketDestinationHelp', {
                     defaultValue: 'Precedence: Contact override -> Client destination -> Provider default.'
                   })}
@@ -529,7 +529,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
                     </Button>
                   )}
                 </div>
-                <span className="text-xs text-gray-500 mt-1 block">
+                <span className="text-xs text-[rgb(var(--color-text-500))] mt-1 block">
                   {t('contactDetailsEdit.fields.reportsToHelp', {
                     defaultValue: 'Must be someone at the same client. Used for portal "my staff" visibility of tickets, devices and projects.'
                   })}
@@ -562,7 +562,7 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
               <td className="py-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-700">
+                    <span className="text-sm text-[rgb(var(--color-text-700))]">
                       {contact.is_inactive
                         ? t('contactDetailsEdit.status.inactive', { defaultValue: 'Inactive' })
                         : t('contactDetailsEdit.status.active', { defaultValue: 'Active' })}

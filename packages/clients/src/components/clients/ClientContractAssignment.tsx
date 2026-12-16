@@ -458,7 +458,7 @@ const ClientContractAssignment: React.FC<ClientContractAssignmentProps> = ({ cli
           <>
             <div className="mb-4">
               {clientContracts.length === 0 ? (
-                <div className="text-center py-4 text-gray-500">
+                <div className="text-center py-4 text-[rgb(var(--color-text-500))]">
                   {t('clientContractAssignment.empty', { defaultValue: 'No contracts have been assigned to this client yet.' })}
                 </div>
               ) : (
