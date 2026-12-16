@@ -3348,6 +3348,9 @@
         "REFERENCE_UNRESOLVED": "Kein Datensatz in „{{target}}“ entspricht dem Wert „{{value}}“ im Feld „{{field}}“.",
         "REFERENCE_REQUIRED": "Für Datensätze in „{{table}}“ ist „{{field}}“ erforderlich.",
         "TIME_ENTRY_INTERVAL_INVALID": "Der Zeitraum des Zeiteintrags ist ungültig.",
+        "AMP_23_REQUIRED": "Diese Tabelle erfordert AMP 2.3.0 oder höher.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Ordnen Sie jedem Vertrag eine Organisation zu, bevor Sie den Import anwenden.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Ordnen Sie jedem Zeiteintrag ein Ticket zu, bevor Sie den Import anwenden.",
         "AMP_UNKNOWN_TABLE": "AMP erkennt die Tabelle „{{table}}“ nicht.",
         "RECONCILIATION_CONFLICT": "Datensätze mit Abgleichkonflikten ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung.",
         "ASSET_TAG_CONFLICT": "Datensätze mit widersprüchlichen Asset-Tags ({{entity}}): {{count}}. Beheben Sie diese unten vor der Anwendung."

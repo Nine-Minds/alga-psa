@@ -3348,6 +3348,9 @@
         "REFERENCE_UNRESOLVED": "Geen rekord in “{{target}}” stem ooreen met die waarde “{{value}}” in “{{field}}” nie.",
         "REFERENCE_REQUIRED": "Rekords in “{{table}}” vereis “{{field}}”.",
         "TIME_ENTRY_INTERVAL_INVALID": "Die tydinterval van die tydinskrywing is ongeldig.",
+        "AMP_23_REQUIRED": "Hierdie tabel vereis AMP 2.3.0 of later.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Koppel elke kontrak aan ’n organisasie voordat u die invoer toepas.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Koppel elke tydinskrywing aan ’n ondersteuningskaartjie voordat u die invoer toepas.",
         "AMP_UNKNOWN_TABLE": "AMP herken nie die tabel “{{table}}” nie.",
         "RECONCILIATION_CONFLICT": "Rekords met rekonsiliasiekonflikte ({{entity}}): {{count}}. Los dit hier onder op voordat u die migrasie toepas.",
         "ASSET_TAG_CONFLICT": "Rekords met botsende bate-etikette ({{entity}}): {{count}}. Los dit hier onder op voordat u die migrasie toepas."

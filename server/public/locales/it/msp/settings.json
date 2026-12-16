@@ -3348,6 +3348,9 @@
         "REFERENCE_UNRESOLVED": "Nessun record in “{{target}}” corrisponde al valore “{{value}}” nel campo “{{field}}”.",
         "REFERENCE_REQUIRED": "Per i record in “{{table}}” è obbligatorio il campo “{{field}}”.",
         "TIME_ENTRY_INTERVAL_INVALID": "L’intervallo della registrazione del tempo non è valido.",
+        "AMP_23_REQUIRED": "Questa tabella richiede AMP 2.3.0 o una versione successiva.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Associa ogni contratto a un’organizzazione prima di applicare l’importazione.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Associa ogni inserimento ore a un ticket prima di applicare l’importazione.",
         "AMP_UNKNOWN_TABLE": "AMP non riconosce la tabella «{{table}}».",
         "RECONCILIATION_CONFLICT": "Record con conflitti di riconciliazione ({{entity}}): {{count}}. Risolvili qui sotto prima di applicare.",
         "ASSET_TAG_CONFLICT": "Record con tag asset in conflitto ({{entity}}): {{count}}. Risolvili qui sotto prima di applicare."

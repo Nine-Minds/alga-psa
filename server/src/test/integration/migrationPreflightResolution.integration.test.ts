@@ -276,6 +276,42 @@ afterAll(async () => {
 }, HOOK_TIMEOUT);
 
 describe('Migration preflight preview, conflict resolution & importer-wins (S9 / F104)', () => {
+  it('blocks a draft when its organization is skipped, but accepts a match or ledger target', async () => {
+    const fixture = await createFixture('contract');
+    const { tenantId, clientAId } = fixture;
+    await tenantTable(tenantId, 'clients').insert({ tenant: tenantId, client_id: uuidv4(), client_name: 'ACME CORP' });
+    const identity = { external_identifier_namespace: NS };
+    const job = await stageAndConfigure(fixture, {
+      organizations: [{ ...identity, package_record_id: 'org', source_record_id: 'o1', name: 'Acme Corp' }],
+      contracts: [{ ...identity, package_record_id: 'draft', source_record_id: 'c1', name: 'Support',
+        organization_package_record_id: 'org' }],
+    }, { defaultClientId: fixture.clientBId });
+    const planner = new MigrationPlanner(db, tenantId);
+    expect((await planner.preflight(job)).state).toBe('blocked');
+    const page = await loadMigrationPreflightRecords(db, tenantId, job, { outcome: 'conflict' });
+    const id = page.records[0].migrationStagedRecordId;
+    const skipped = await saveMigrationConflictResolution(db, tenantId, job, id, { action: 'skip' });
+    expect(skipped.state).toBe('blocked');
+    expect(skipped.plan).toContainEqual(expect.objectContaining({ entityType: 'contracts', toCreate: 0, blocked: 1 }));
+    expect(skipped.issues).toContainEqual(expect.objectContaining({
+      code: 'CONTRACT_OWNER_UNAVAILABLE', severity: 'blocking', sampleRecordIds: ['draft'],
+    }));
+    expect(skipped.issues.map(issue => issue.code)).not.toContain('CONTRACTS_IMPORTED_AS_DRAFTS');
+
+    const matched = await saveMigrationConflictResolution(db, tenantId, job, id,
+      { action: 'match', targetEntityType: 'client', targetEntityId: clientAId });
+    expect(matched.state).toBe('ready');
+    expect(matched.plan).toContainEqual(expect.objectContaining({ entityType: 'contracts', toCreate: 1 }));
+    await tenantTable(tenantId, 'migration_identity_mappings').insert({
+      tenant: tenantId, namespace: NS, entity_type: 'organizations', source_record_id: 'o1',
+      target_entity_type: 'client', target_entity_id: clientAId, migration_job_id: job,
+    });
+    const replay = await planner.preflight(job);
+    expect(replay.state).toBe('ready');
+    expect(replay.plan).toContainEqual(expect.objectContaining({ entityType: 'organizations', toSkipIdentityMapped: 1 }));
+    expect(replay.plan).toContainEqual(expect.objectContaining({ entityType: 'contracts', toCreate: 1 }));
+  }, HOOK_TIMEOUT);
+
   it('hydrates grouped preview records without raw UUIDs, persists resolutions and importer-wins across re-preflight, and applies cleanly', async () => {
     const fixture = await createFixture('full-flow');
 

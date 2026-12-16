@@ -19,6 +19,7 @@ import {
   AMP_LIMITS,
   AMP_TABLE_COLUMNS,
   isSupportedFormatVersion,
+  tablesRequiringAmp23,
   unsupportedVersionReason,
   type AmpEntityType,
   type AmpErrorCode,
@@ -32,7 +33,7 @@ import { streamingContentSha256 } from './hash';
 export interface AmpDiagnostic {
   code: AmpErrorCode;
   /** Specific reason for a shared validation code, for localized displays. */
-  reason?: 'REFERENCE_REQUIRED' | 'REFERENCE_UNRESOLVED'
+  reason?: 'AMP_23_REQUIRED' | 'REFERENCE_REQUIRED' | 'REFERENCE_UNRESOLVED'
     | 'CONTRACT_DATE_INVALID' | 'CONTRACT_DATES_REVERSED'
     | 'TIME_ENTRY_TIMESTAMP_INVALID' | 'TIME_ENTRY_DURATION_INVALID' | 'TIME_ENTRY_INTERVAL_INVALID';
   targetTable?: string;
@@ -271,6 +272,16 @@ export function validateAmpPackage(
             message: unsupportedVersionReason(manifest.format_version),
             field: 'format_version',
           });
+        } else if (typeof manifest.format_version === 'string') {
+          for (const table of tablesRequiringAmp23(manifest.format_version)) {
+            if (presentTables.includes(table)) diagnostics.push({
+              code: 'AMP_INVALID_MANIFEST',
+              reason: 'AMP_23_REQUIRED',
+              message: `Table "${table}" requires AMP 2.3.0 or later.`,
+              field: 'format_version',
+              table,
+            });
+          }
         }
       }
     }

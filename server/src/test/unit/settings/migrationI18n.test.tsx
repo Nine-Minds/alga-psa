@@ -117,7 +117,8 @@ it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and e
   for (const value of [pack.errors.recordTypeInvalid, pack.errors.recordTypeRequired, pack.pull.feedState.excluded,
     pack.conversion.noUsers, pack.messages.ATTACHMENT_IDS_MISSING,
     pack.conversion.excludedReference, pack.selection.connectWisePullComments,
-    pack.diagnostics.CONTRACT_DATES_REVERSED, pack.diagnostics.TIME_ENTRY_DURATION_INVALID,
+    pack.diagnostics.CONTRACT_OWNER_UNAVAILABLE, pack.diagnostics.TIME_ENTRY_TICKET_UNAVAILABLE,
+    pack.diagnostics.AMP_23_REQUIRED, pack.diagnostics.CONTRACT_DATES_REVERSED, pack.diagnostics.TIME_ENTRY_DURATION_INVALID,
     pack.diagnostics.TIME_ENTRY_INTERVAL_INVALID, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
   expect(pack.messages.SOURCE_ID_COLUMN_MISSING).toContain('{{feed}}');
   expect(pack.messages.SOURCE_ID_MISSING).toContain('{{feed}}');
@@ -343,6 +344,9 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
       code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED', message: '3 new product(s) need a service type; choose one in Configure.',
     }, t)).toBe(pack.diagnostics.CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED.replace('{{count}}', '3'));
     expect(migrationErrorMessage(new Error('Job in state completed cannot be cancelled.'), 'fallback', t)).toBe(t('importExport.migration.errors.cancelState', { state: pack.states.completed }));
+    expect(migrationDiagnosticMessage({
+      code: 'AMP_INVALID_MANIFEST', reason: 'AMP_23_REQUIRED', message: 'server prose',
+    }, t)).toBe(pack.diagnostics.AMP_23_REQUIRED);
     for (const [code, value] of Object.entries(pack.diagnostics)) {
       expect(migrationDiagnosticMessage({ code, message: 'server prose', recordCount: 2, entityType: 'contacts', table: 'source_table' }, t)).toBe(t(`importExport.migration.diagnostics.${code}`, { count: 2, entity: pack.entities.contacts, table: 'source_table' }));
       expect(value).not.toBe('');

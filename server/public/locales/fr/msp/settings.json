@@ -3348,6 +3348,9 @@
         "REFERENCE_UNRESOLVED": "Aucun enregistrement de « {{target}} » ne correspond à la valeur « {{value}} » du champ « {{field}} ».",
         "REFERENCE_REQUIRED": "Le champ « {{field}} » est obligatoire pour les enregistrements de « {{table}} ».",
         "TIME_ENTRY_INTERVAL_INVALID": "La période de la saisie de temps est incorrecte.",
+        "AMP_23_REQUIRED": "Cette table nécessite AMP 2.3.0 ou une version ultérieure.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Associez chaque contrat à une organisation avant d’appliquer l’importation.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Associez chaque entrée de temps à un ticket avant d’appliquer l’importation.",
         "AMP_UNKNOWN_TABLE": "AMP ne reconnaît pas la table « {{table}} ».",
         "RECONCILIATION_CONFLICT": "Enregistrements en conflit de rapprochement ({{entity}}) : {{count}}. Résolvez-les ci-dessous avant d’appliquer.",
         "ASSET_TAG_CONFLICT": "Enregistrements avec étiquettes d’actif en conflit ({{entity}}) : {{count}}. Résolvez-les ci-dessous avant d’appliquer."

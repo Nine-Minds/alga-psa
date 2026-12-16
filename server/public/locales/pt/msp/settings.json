@@ -3348,6 +3348,9 @@
         "REFERENCE_UNRESOLVED": "Nenhum registro em “{{target}}” corresponde ao valor “{{value}}” no campo “{{field}}”.",
         "REFERENCE_REQUIRED": "Os registros em “{{table}}” exigem o campo “{{field}}”.",
         "TIME_ENTRY_INTERVAL_INVALID": "O intervalo do registro de tempo é inválido.",
+        "AMP_23_REQUIRED": "Esta tabela requer AMP 2.3.0 ou posterior.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Associe cada contrato a uma organização antes de aplicar a importação.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Associe cada lançamento de horas a um ticket antes de aplicar a importação.",
         "AMP_UNKNOWN_TABLE": "O AMP não reconhece a tabela “{{table}}”.",
         "RECONCILIATION_CONFLICT": "Registros com conflitos de reconciliação ({{entity}}): {{count}}. Resolva-os abaixo antes de aplicar.",
         "ASSET_TAG_CONFLICT": "Registros com etiquetas de ativo em conflito ({{entity}}): {{count}}. Resolva-os abaixo antes de aplicar."

@@ -3348,6 +3348,9 @@
         "REFERENCE_UNRESOLVED": "Ingen post i ”{{target}}” matchar värdet ”{{value}}” i fältet ”{{field}}”.",
         "REFERENCE_REQUIRED": "Fältet ”{{field}}” är obligatoriskt för poster i ”{{table}}”.",
         "TIME_ENTRY_INTERVAL_INVALID": "Tidsregistreringens intervall är ogiltigt.",
+        "AMP_23_REQUIRED": "Den här tabellen kräver AMP 2.3.0 eller senare.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Koppla varje avtal till en organisation innan du verkställer importen.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Koppla varje tidpost till ett ärende innan du verkställer importen.",
         "AMP_UNKNOWN_TABLE": "AMP känner inte igen tabellen ”{{table}}”.",
         "RECONCILIATION_CONFLICT": "Poster med avstämningskonflikter ({{entity}}): {{count}}. Lös dem nedan innan tillämpning.",
         "ASSET_TAG_CONFLICT": "Poster med motstridiga tillgångstaggar ({{entity}}): {{count}}. Lös dem nedan innan tillämpning."

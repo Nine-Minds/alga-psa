@@ -29,6 +29,7 @@ export {
   AMP_COMPATIBILITY,
   AMP_ADDITIVE_COLUMNS,
   parseFormatVersion,
+  tablesRequiringAmp23,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';

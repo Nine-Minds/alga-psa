@@ -1202,6 +1202,9 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
   RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.',
   ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',
+  AMP_23_REQUIRED: 'This table requires AMP 2.3.0 or later.',
+  CONTRACT_OWNER_UNAVAILABLE: 'Resolve the organization for each contract before applying the import.',
+  TIME_ENTRY_TICKET_UNAVAILABLE: 'Resolve the ticket for each time entry before applying the import.',
   AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not a recognized AMP table.',
 };
 
@@ -1332,6 +1335,11 @@ export function migrationDiagnosticMessage(
   diagnostic: { code: string; reason?: string; field?: string; referenceValue?: string; targetTable?: string; message: string; recordCount?: number; entityType?: string; table?: string },
   translate: MigrationTranslate
 ): string {
+  if (diagnostic.code === 'AMP_INVALID_MANIFEST' && diagnostic.reason === 'AMP_23_REQUIRED') {
+    return translate('importExport.migration.diagnostics.AMP_23_REQUIRED', {
+      defaultValue: MIGRATION_DIAGNOSTIC_COPY.AMP_23_REQUIRED,
+    });
+  }
   if (diagnostic.code === 'AMP_INVALID_REFERENCE') {
     // Old jobs kept the target and value only in the SDK sentence.
     const legacy = /^"(\w+)" value "([\s\S]*)" does not resolve in "(\w+)"\.$/.exec(diagnostic.message);

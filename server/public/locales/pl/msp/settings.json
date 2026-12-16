@@ -3364,6 +3364,9 @@
         "REFERENCE_UNRESOLVED": "Żaden rekord w „{{target}}” nie odpowiada wartości „{{value}}” w polu „{{field}}”.",
         "REFERENCE_REQUIRED": "Rekordy w „{{table}}” wymagają pola „{{field}}”.",
         "TIME_ENTRY_INTERVAL_INVALID": "Nieprawidłowy przedział we wpisie czasu pracy.",
+        "AMP_23_REQUIRED": "Ta tabela wymaga AMP w wersji 2.3.0 lub nowszej.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Przed zastosowaniem importu przypisz każdą umowę do organizacji.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Przed zastosowaniem importu przypisz każdy wpis czasu do zgłoszenia.",
         "AMP_UNKNOWN_TABLE": "AMP nie rozpoznaje tabeli „{{table}}”.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
         "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem."

@@ -3348,6 +3348,9 @@
         "REFERENCE_UNRESOLVED": "No record in \"{{target}}\" matches the value \"{{value}}\" in \"{{field}}\".",
         "REFERENCE_REQUIRED": "Records in \"{{table}}\" require \"{{field}}\".",
         "TIME_ENTRY_INTERVAL_INVALID": "Invalid time entry interval.",
+        "AMP_23_REQUIRED": "This table requires AMP 2.3.0 or later.",
+        "CONTRACT_OWNER_UNAVAILABLE": "Resolve the organization for each contract before applying the import.",
+        "TIME_ENTRY_TICKET_UNAVAILABLE": "Resolve the ticket for each time entry before applying the import.",
         "AMP_UNKNOWN_TABLE": "Table \"{{table}}\" is not a recognized AMP table.",
         "RECONCILIATION_CONFLICT": "Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.",
         "ASSET_TAG_CONFLICT": "Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying."
