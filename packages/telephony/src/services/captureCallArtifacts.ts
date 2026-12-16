@@ -1,3 +1,4 @@
+import { createVoicemailDocument } from './voicemail';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type {
@@ -269,7 +270,7 @@ export async function captureCallArtifacts(
     }
 
     if (
-      artifact.artifactType === 'recording'
+      (artifact.artifactType === 'recording' || artifact.artifactType === 'voicemail')
       && settings.downloadRecordings
       && artifact.contentUrl
       && !fileId
@@ -281,6 +282,12 @@ export async function captureCallArtifacts(
         artifact,
         actorUserId: actorUserId ?? (await resolveCallDocumentOwner(db)) ?? '',
       });
+    }
+
+    if (artifact.artifactType === 'voicemail' && fileId && !documentId) {
+      const owner = actorUserId ?? await resolveCallDocumentOwner(db);
+      if (!owner) throw new Error('No internal user to own voicemail');
+      documentId = await createVoicemailDocument(db, call, fileId, owner);
     }
 
     if (previous) {

@@ -35,7 +35,8 @@ export async function GET(
   }
 
   const artifact = await tenantDb(knex, tenant).table('telephony_call_artifacts')
-    .where({ artifact_id: artifactId, artifact_type: 'recording' })
+    .where({ artifact_id: artifactId })
+    .whereIn('artifact_type', ['recording', 'voicemail'])
     .first('file_id', 'provider_artifact_id');
 
   if (!artifact?.file_id) {

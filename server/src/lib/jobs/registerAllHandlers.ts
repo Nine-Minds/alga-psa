@@ -102,6 +102,9 @@ import {
   TELEPHONY_CALL_ARTIFACT_SWEEP_JOB,
 } from '@alga-psa/jobs/handlers/telephonyCallArtifactHandler';
 import {
+  processZoomPhoneEvent, ZoomPhoneEventJobData, ZOOM_PHONE_EVENT_JOB,
+} from '@alga-psa/jobs/handlers/zoomPhoneEventHandler';
+import {
   processThreecxCallEvent,
   ThreecxCallEventJobData,
   THREECX_CALL_EVENT_JOB,
@@ -791,6 +794,17 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    JobHandlerRegistry.register<ZoomPhoneEventJobData & BaseJobData>(
+      {
+        name: ZOOM_PHONE_EVENT_JOB,
+        handler: async (_jobId, data) => {
+          await processZoomPhoneEvent(data);
+        },
+        retry: { maxAttempts: 3 },
+      },
+      registerOpts
+    );
+
     // 3CX Call Control events (ring/connect/end) forwarded by the Temporal
     // worker's socket consumer; the incoming-call card is the only consumer.
     JobHandlerRegistry.register<ThreecxCallEventJobData & BaseJobData>(
@@ -1094,7 +1108,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB]
+        ? ['renew-teams-meeting-artifact-subscriptions', 'process-teams-meeting-artifact-notification', 'renew-telephony-call-subscriptions', 'process-telephony-call-notification', 'process-telephony-canonical-call', TELEPHONY_CALL_ARTIFACT_SWEEP_JOB, ZOOM_PHONE_EVENT_JOB, THREECX_CALL_EVENT_JOB, THREECX_CHAT_JOB, THREECX_PHONEBOOK_CONTACT_JOB]
         : []
     ),
     // SLA

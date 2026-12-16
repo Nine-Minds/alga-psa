@@ -1,0 +1,101 @@
+import { createHmac, randomUUID } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { tenantDb } from '@alga-psa/db';
+import { handleZoomWebhook } from '@alga-psa/ee-zoom-phone';
+import { TestContext } from '../../../test-utils/testContext';
+import { createCloseRulesFixture, type CloseRulesFixture } from './helpers/closeRulesFixture';
+
+vi.hoisted(() => vi.stubEnv('EDITION', 'ee'));
+vi.mock('@alga-psa/integrations/lib/telephonyAvailability', () => ({
+  getTelephonyProviderAvailability: async () => ({ enabled: true }),
+}));
+vi.mock('@alga-psa/ee-zoom-phone', async importActual => ({
+  ...await importActual<typeof import('@alga-psa/ee-zoom-phone')>(),
+  zoomClient: async () => ({ download: async () => Buffer.from('RIFF') }),
+}));
+vi.mock('@alga-psa/storage/StorageService', () => ({
+  StorageService: {
+    uploadFile: async (tenant: string, bytes: Buffer, name: string) => {
+      const file_id = randomUUID();
+      await table('external_files').insert({
+        tenant, file_id, original_name: name, file_name: name, file_size: bytes.length,
+        storage_path: file_id, mime_type: 'audio/wav', uploaded_by_id: ctx.userId,
+      });
+      return { file_id };
+    },
+  },
+}));
+
+const helpers = TestContext.createHelpers();
+let ctx: TestContext;
+let fixture: CloseRulesFixture;
+const table = (name: string) => tenantDb(ctx.db, ctx.tenantId).table(name);
+const number = '+12025550100';
+const call = { call_id: 'zoom-call', caller_number: number, callee_number: '+12025550111' };
+
+beforeAll(async () => { ctx = await helpers.beforeAll({ cleanupTables: [] }); }, 900000);
+afterAll(async () => { vi.unstubAllEnvs(); await helpers.afterAll(); }, 900000);
+beforeEach(async () => {
+  ctx = await helpers.beforeEach();
+  const tenant = ctx.tenantId;
+  fixture = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
+  await table('contact_phone_numbers').insert({
+    tenant, contact_name_id: fixture.contactId, contact_phone_number_id: randomUUID(),
+    phone_number: number, canonical_type: 'work', is_default: true, display_order: 0,
+  });
+  await table('telephony_providers').insert({
+    tenant, provider: 'zoom-phone', status: 'active', config: { account_id: 'account', extensions: {} },
+  });
+}, 900000);
+afterEach(async () => { await helpers.afterEach(); }, 900000);
+
+async function send(event: string, object: object) {
+  const { processZoomPhoneEvent } = await import('@alga-psa/jobs/handlers/zoomPhoneEventHandler');
+  const ts = String(Math.floor(Date.now() / 1000));
+  const body = JSON.stringify({ event, payload: { account_id: 'account', object } });
+  const request = new Request('https://tenant.test', { method: 'POST', body, headers: {
+    'x-zm-request-timestamp': ts,
+    'x-zm-signature': 'v0=' + createHmac('sha256', 'secret').update(`v0:${ts}:${body}`).digest('hex'),
+  } });
+  const response = await handleZoomWebhook(request, 'tenant', {
+    resolveTenantSlug: async () => ctx.tenantId, checkRateLimit: async () => true,
+    activeAccount: async () => 'account', secret: async () => 'secret',
+    enqueue: (tenantId, event) => processZoomPhoneEvent({ tenantId, event }),
+  });
+  expect(response.status).toBe(200);
+}
+
+it('T006 journals a matched interaction only once and updates it by call ID', async () => {
+  for (const duration of [10, 10, 25]) {
+    await send('phone.callee_call_element_completed', {
+      call_elements: [{ ...call, call_element_id: String(duration), talk_time: duration, result: 'answered' }],
+    });
+  }
+  const rows = await table('telephony_call_records').where({ provider_call_id: call.call_id });
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ duration_seconds: 25, matched_contact_id: fixture.contactId });
+  const interactions = await table('interactions').where({ contact_name_id: fixture.contactId });
+  expect(interactions).toHaveLength(1);
+  expect(interactions[0].interaction_id).toBe(rows[0].interaction_id);
+  expect(await table('system_interaction_types').where({ type_id: interactions[0].type_id }).first()).toMatchObject({ type_name: 'Call' });
+});
+
+it.each([true, false])('T007/T008 stores voicemail and respects voicemail_create_tickets=%s', async enabled => {
+  if (enabled) await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
+  const voicemail = { ...call, id: 'vm', download_url: 'https://zoom.us/audio' };
+  await send('phone.voicemail_received', voicemail);
+  const audio = await table('telephony_call_artifacts').where({ artifact_type: 'voicemail' }).first();
+  expect(await table('documents').where({ document_id: audio.document_id }).first()).toMatchObject({ file_id: audio.file_id });
+  const row = await table('telephony_call_records').where({ call_record_id: audio.call_record_id }).first();
+  if (!enabled) {
+    expect(row.ticket_id).toBeNull();
+    return;
+  }
+  expect(row.ticket_id).toBeTruthy();
+  expect(await table('document_associations').where({
+    document_id: audio.document_id, entity_type: 'ticket', entity_id: row.ticket_id,
+  })).toHaveLength(1);
+  await send('phone.voicemail_transcript_completed', { ...voicemail, transcription: { content: 'Please call back' } });
+  const comment = await table('comments').where({ ticket_id: row.ticket_id, is_internal: true }).first();
+  expect(JSON.stringify(comment)).toContain('Please call back');
+});

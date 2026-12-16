@@ -69,6 +69,7 @@ const hoisted = vi.hoisted(() => {
         predicates.push((row) => row[column(name)] != null);
         return query;
       },
+      forUpdate() { return query; },
       distinct() { return query; },
       select() { return query; },
       orderBy() { return query; },
@@ -116,7 +117,7 @@ const hoisted = vi.hoisted(() => {
     ...payload,
   }));
 
-  return { tables, knexMock, interactionCreate, createTicketWithRetry, rowsFor };
+  return { tables, knexMock, createComment: vi.fn(), interactionCreate, createTicketWithRetry, rowsFor };
 });
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -143,7 +144,7 @@ vi.mock('@alga-psa/clients/actions/interactionCreateHelper', () => ({
 }));
 
 vi.mock('@alga-psa/shared/models/ticketModel', () => ({
-  TicketModel: { createTicketWithRetry: hoisted.createTicketWithRetry },
+  TicketModel: { createComment: hoisted.createComment, createTicketWithRetry: hoisted.createTicketWithRetry },
 }));
 
 import { ingestCanonicalCall } from './ingestCanonicalCall';
@@ -734,6 +735,28 @@ describe('autoCreateTicketForCall', () => {
     hoisted.interactionCreate.mockClear();
     hoisted.createTicketWithRetry.mockClear();
     seedTenantBasics();
+  });
+
+  it('requires voicemail policy and audio, then posts a later transcript exactly once', async () => {
+    knownContact();
+    const outcome = await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
+    if (outcome.status !== 'ingested') throw new Error('Expected call');
+    const callRecordId = outcome.callRecordId;
+    const input = { tenantId: TENANT, callRecordId, defaults, voicemailArtifactId: 'vm' };
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ reason: 'voicemail_disabled' });
+    table('telephony_providers').push({ tenant: TENANT, provider: inboundCall.provider, voicemail_create_tickets: true });
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ reason: 'no_audio' });
+    const artifact = { tenant: TENANT, call_record_id: callRecordId, provider_artifact_id: 'vm' };
+    table('telephony_call_artifacts').push({ ...artifact, artifact_type: 'voicemail', document_id: 'audio' });
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
+    expect(table('document_associations')[0]).toMatchObject({ entity_type: 'ticket', document_id: 'audio' });
+    table('telephony_call_artifacts').push({ ...artifact, artifact_type: 'transcript', document_id: 'text' });
+    table('document_block_content').push({ tenant: TENANT, document_id: 'text', block_data: [{ content: [{ text: 'Please call.' }] }] });
+    await autoCreateTicketForCall(input);
+    await autoCreateTicketForCall(input);
+    expect(hoisted.createComment).toHaveBeenCalledTimes(1);
+    expect(hoisted.createComment.mock.calls[0][0]).toMatchObject({ content: 'Please call.', is_internal: true });
+    expect(hoisted.createTicketWithRetry).toHaveBeenCalledTimes(1);
   });
 
   it('T043: a matched call yields a ticket carrying the call attribution', async () => {

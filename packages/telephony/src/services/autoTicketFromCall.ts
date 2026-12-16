@@ -1,3 +1,4 @@
+import { voicemailForTicket } from './voicemail';
 import logger from '@alga-psa/core/logger';
 import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
 import { contactSuppressedTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
@@ -17,10 +18,11 @@ export interface AutoTicketFromCallInput {
   /** Resolved by the caller so the core stays free of provider/edition imports. */
   defaults: TicketCreationDefaults;
   knex?: any;
+  voicemailArtifactId?: string;
 }
 
 export type AutoTicketFromCallOutcome =
-  | { status: 'skipped'; reason: 'not_found' | 'already_ticketed' | 'unmatched' | 'no_defaults' }
+  | { status: 'skipped'; reason: 'not_found' | 'already_ticketed' | 'unmatched' | 'no_defaults' | 'voicemail_disabled' | 'no_audio' }
   | { status: 'created'; ticketId: string; ticketNumber: string };
 
 /**
@@ -31,23 +33,33 @@ export type AutoTicketFromCallOutcome =
 export async function autoCreateTicketForCall(
   input: AutoTicketFromCallInput,
 ): Promise<AutoTicketFromCallOutcome> {
-  if (!input.defaults.boardId || !input.defaults.statusId || !input.defaults.priorityId) {
-    return { status: 'skipped', reason: 'no_defaults' };
-  }
-
   const knex = input.knex ?? (await createTenantKnex(input.tenantId)).knex;
 
   return withTransaction(knex, async (trx: any) => {
     const db = tenantDb(trx, input.tenantId);
     const record: TelephonyCallRecordRow | undefined = await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
-      .first();
+      .forUpdate().first();
 
     if (!record) {
       return { status: 'skipped' as const, reason: 'not_found' as const };
     }
+    let voicemail;
+    if (input.voicemailArtifactId) {
+      const policy = await db.table('telephony_providers').where({ provider: record.provider })
+        .first('voicemail_create_tickets');
+      if (!policy?.voicemail_create_tickets) {
+        return { status: 'skipped' as const, reason: 'voicemail_disabled' as const };
+      }
+      voicemail = await voicemailForTicket(db, record, input.voicemailArtifactId);
+      if (!voicemail) return { status: 'skipped' as const, reason: 'no_audio' as const };
+    }
     if (record.ticket_id) {
+      await voicemail?.attach(record.ticket_id, trx);
       return { status: 'skipped' as const, reason: 'already_ticketed' as const };
+    }
+    if (!input.defaults.boardId || !input.defaults.statusId || !input.defaults.priorityId) {
+      return { status: 'skipped' as const, reason: 'no_defaults' as const };
     }
     if (!record.matched_client_id) {
       return { status: 'skipped' as const, reason: 'unmatched' as const };
@@ -64,8 +76,8 @@ export async function autoCreateTicketForCall(
     const { TicketModel } = await import('@alga-psa/shared/models/ticketModel');
     const created = await TicketModel.createTicketWithRetry(
       {
-        title: buildCallInteractionTitle(titleInput),
-        description: buildCallInteractionNotes({
+        title: (voicemail ? 'Voicemail · ' : '') + buildCallInteractionTitle(titleInput),
+        description: voicemail?.text || buildCallInteractionNotes({
           ...titleInput,
           provider: record.provider,
           durationSeconds: record.duration_seconds,
@@ -91,6 +103,7 @@ export async function autoCreateTicketForCall(
       3,
     );
 
+    await voicemail?.attach(created.ticket_id, trx);
     if (record.interaction_id) {
       await db.table('interactions')
         .where({ interaction_id: record.interaction_id })

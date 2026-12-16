@@ -284,6 +284,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerForwardedJobHandler('process-threecx-chat');
   registerForwardedJobHandler('process-threecx-call-event');
   registerForwardedJobHandler('sync-threecx-phonebook-contact');
+  registerForwardedJobHandler('process-zoom-phone-event');
   // Invoice bundling/delivery, enqueued from billing UI actions via the shared
   // enqueueImmediateJob seam. The handlers live server-side (StorageService,
   // PDF generation), so the worker forwards them like the jobs above.

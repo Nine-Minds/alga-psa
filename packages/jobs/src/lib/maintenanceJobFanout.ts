@@ -36,6 +36,7 @@ import {
 import { teamsMeetingSweepHandler, TEAMS_MEETING_SWEEP_JOB } from './handlers/teamsMeetingSweepHandler';
 import { reconcileThreecxCallControlHandler, THREECX_CALL_CONTROL_RECONCILE_JOB } from './handlers/threecxCallControlReconcileHandler';
 import { backfillThreecxCdrHandler, THREECX_CDR_BACKFILL_JOB } from './handlers/threecxCdrBackfillHandler';
+import { refreshZoomPhoneExtensions, ZOOM_EXTENSION_REFRESH_JOB } from './handlers/zoomPhoneEventHandler';
 import { reconcileThreecxPhonebookHandler, THREECX_PHONEBOOK_RECONCILE_JOB } from './handlers/threecxPhonebookHandlers';
 import { workflowQuotaResumeScanHandler } from './handlers/workflowQuotaResumeScanHandler';
 import { cleanupAiSessionKeysHandler } from './handlers/cleanupAiSessionKeysHandler';
@@ -138,6 +139,11 @@ const tenantsWithThreecxPhonebookSync: TenantSelector = (db) => db
   .whereRaw("config->'phonebook'->>'enabled' = 'true'")
   .distinct('tenant');
 
+const tenantsWithZoomPhone: TenantSelector = (db) => db
+  .unscoped<{ tenant: string }>('telephony_providers', 'refresh extensions for active Zoom Phone tenants')
+  .where({ provider: 'zoom-phone', status: 'active' })
+  .distinct('tenant');
+
 const tenantsWithPendingCallArtifacts: TenantSelector = (db) => db
   .unscoped<{ tenant: string }>('telephony_call_records', 'maintenance fanout narrows the call artifact sweep to tenants with calls awaiting artifacts')
   .where('artifact_status', 'pending')
@@ -166,6 +172,7 @@ const MAINTENANCE_JOBS: Record<string, MaintenanceJobDef> = {
   [TEAMS_MEETING_SWEEP_JOB]: { scope: 'tenant', run: (tenantId) => teamsMeetingSweepHandler({ tenantId }), tenants: tenantsWithTeamsMaintenance },
   [THREECX_CALL_CONTROL_RECONCILE_JOB]: { scope: 'tenant', run: (tenantId) => reconcileThreecxCallControlHandler({ tenantId }), tenants: tenantsWithActiveThreecx },
   [THREECX_CDR_BACKFILL_JOB]: { scope: 'tenant', run: (tenantId) => backfillThreecxCdrHandler({ tenantId }), tenants: tenantsWithThreecxCdrImport },
+  [ZOOM_EXTENSION_REFRESH_JOB]: { scope: 'tenant', run: refreshZoomPhoneExtensions, tenants: tenantsWithZoomPhone },
   [THREECX_PHONEBOOK_RECONCILE_JOB]: { scope: 'tenant', run: (tenantId) => reconcileThreecxPhonebookHandler({ tenantId }), tenants: tenantsWithThreecxPhonebookSync },
   'workflow-quota-resume-scan': { scope: 'system', run: () => workflowQuotaResumeScanHandler({ tenantId: 'system', batchSize: WORKFLOW_QUOTA_RESUME_BATCH_SIZE }) },
   'cleanup-temporary-workflow-forms': { scope: 'system', run: () => cleanupTemporaryFormsJob() },

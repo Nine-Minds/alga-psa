@@ -6,7 +6,7 @@ import { assertMspPermission } from '../lib/authHelpers';
 
 export interface InteractionCallArtifact {
   artifactId: string;
-  artifactType: 'recording' | 'transcript';
+  artifactType: 'recording' | 'transcript' | 'voicemail';
   documentId: string | null;
   fileId: string | null;
   createdDateTime: string | null;
@@ -39,7 +39,7 @@ export const getInteractionCallArtifacts = withAuth(async (
 
   const rows: Array<{
     artifact_id: string;
-    artifact_type: 'recording' | 'transcript';
+    artifact_type: 'recording' | 'transcript' | 'voicemail';
     document_id: string | null;
     file_id: string | null;
     created_date_time: string | Date | null;

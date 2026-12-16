@@ -45,6 +45,9 @@ export async function processTelephonyCanonicalCall(
   }
 
   await runWithTenant(data.tenantId, async () => {
+    const isZoom = data.record.provider === 'zoom-phone';
+    const zoom = isZoom ? await (await import('./zoomPhoneArtifacts')).activeZoomProvider(data.tenantId) : null;
+    if (isZoom && !zoom) return;
     const telephony = await import('@alga-psa/telephony');
     const raw = data.record.raw ?? {};
     const preferredContactId = preferredContactFromRaw(raw);
@@ -84,13 +87,13 @@ export async function processTelephonyCanonicalCall(
     }
 
     const [threecx, teamsPsa] = await Promise.all([
-      import('@alga-psa/ee-threecx/lib') as Promise<EeThreecxModule>,
+      isZoom ? null : import('@alga-psa/ee-threecx/lib') as Promise<EeThreecxModule>,
       import('@alga-psa/ee-microsoft-teams/lib') as Promise<EeTeamsPsaModule>,
     ]);
 
     await runTelephonyAutoTicketTail(data.tenantId, outcome, {
       getAutoCreateTickets: async () =>
-        (await threecx.getThreecxProviderState(data.tenantId)).autoCreateTickets,
+        zoom ? zoom.row.auto_create_tickets : (await threecx!.getThreecxProviderState(data.tenantId)).autoCreateTickets,
       getTicketDefaults: () => teamsPsa.getTeamsTicketCreationDefaults({ tenantId: data.tenantId }),
       getPriorityForBoard: (boardId) => teamsPsa.resolveDefaultPriorityIdForBoard(data.tenantId, boardId),
     });

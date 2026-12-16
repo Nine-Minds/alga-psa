@@ -1,3 +1,4 @@
+import { fetchZoomArtifacts, downloadZoomAudio, applyZoomVoicemailPolicy } from './zoomPhoneArtifacts';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import type {
@@ -108,7 +109,7 @@ async function loadEeThreecxModule(): Promise<EeThreecxRecordingModule | null> {
  * PBX's authenticated API, so they are always stored.
  */
 async function loadCaptureSettings(tenantId: string, provider: string): Promise<CallArtifactCaptureSettings> {
-  if (provider === THREECX_PROVIDER) {
+  if (provider === THREECX_PROVIDER || provider === 'zoom-phone') {
     return { downloadRecordings: true, exposeRecordingsInPortal: false };
   }
   try {
@@ -166,11 +167,15 @@ export async function buildTelephonyCallArtifactDeps(): Promise<CaptureCallArtif
 
   return {
     fetchArtifacts: (input) => eeModule.fetchTeamsCallArtifacts(input),
-    providerFetchers: threecx ? { [THREECX_PROVIDER]: threecxFetcher(threecx) } : undefined,
+    providerFetchers: {
+      ...(threecx ? { [THREECX_PROVIDER]: threecxFetcher(threecx) } : {}),
+      'zoom-phone': fetchZoomArtifacts,
+    },
     downloadRecording: async ({ tenantId, call, artifact, actorUserId }) => {
       if (!artifact.contentUrl) {
         return null;
       }
+      if (call.provider === 'zoom-phone') return downloadZoomAudio({ tenantId, call, artifact, actorUserId });
       // Imported here rather than at module scope: this module is pulled in by
       // the call notification handler, which must stay loadable without the
       // storage stack.
@@ -283,6 +288,7 @@ export async function telephonyCallArtifactSweepHandler(
           { tenantId: data.tenantId, callRecordId: call.call_record_id },
           deps,
         );
+        if (call.provider === 'zoom-phone') await applyZoomVoicemailPolicy(data.tenantId, call.call_record_id);
       } catch (error) {
         logger.warn('[Telephony] Call artifact capture failed', {
           tenantId: data.tenantId,

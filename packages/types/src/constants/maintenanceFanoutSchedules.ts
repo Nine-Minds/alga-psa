@@ -39,6 +39,7 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'sweep-telephony-call-artifacts', cron: '*/10 * * * *' },
   { jobName: 'reconcile-threecx-call-control', cron: '*/5 * * * *' },
   { jobName: 'backfill-threecx-cdr', cron: '5 * * * *' },
+  { jobName: 'refresh-zoom-phone-extensions', cron: '25 3 * * *' },
   { jobName: 'reconcile-threecx-phonebook', cron: '10 * * * *' },
   { jobName: 'sweep-teams-online-meetings', cron: '*/10 * * * *' },
   { jobName: 'cleanup-ai-session-keys', cron: '*/10 * * * *' },
