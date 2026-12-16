@@ -429,7 +429,10 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     } else if (!hideInternalTab) {
       setIsInternalToggle(activeTab === INTERNAL_TAB_ID || (activeTab === ALL_COMMENTS_TAB_ID && defaultReplyInternal));
     }
-    applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+    // Resolution marking is MSP-only; the portal's Resolution tab is view-only.
+    if (!hideInternalTab) {
+      applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+    }
     setEditorPlacement(placement);
     setShowEditor(true);
   };
@@ -442,11 +445,8 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
     let success = false;
     try {
       if (hideInternalTab) {
-        // Client Portal: Call with false for isInternal and use isResolutionToggle for isResolution
-        success = await onAddNewComment(false, isResolutionToggle);
-        if (success) {
-          setIsResolutionToggle(false);
-        }
+        // Client Portal: never internal, never a resolution (MSP-only).
+        success = await onAddNewComment(false, false);
       } else {
         // Main App: Use toggle states for isInternal and isResolution. The
         // picker carries any status (open or closed); the server tells them
@@ -514,7 +514,7 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
   const handleAddNewComment = async () => {
     if (composeUploadSession.isUploading) return;
     if (hideInternalTab) {
-      await onAddNewComment(false, isResolutionToggle);
+      await onAddNewComment(false, false);
     } else {
       const selectedStatusId = statusAfterPostingSelection !== NO_STATUS_CHANGE ? statusAfterPostingSelection : null;
       await onAddNewComment(
@@ -536,7 +536,10 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
       if (!hideInternalTab && !useAudienceComposer) {
         setIsInternalToggle(activeTab === INTERNAL_TAB_ID || (activeTab === ALL_COMMENTS_TAB_ID && defaultReplyInternal));
       }
-      applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+      // Resolution marking is MSP-only; the portal's Resolution tab is view-only.
+      if (!hideInternalTab) {
+        applyResolutionToggle(activeTab === RESOLUTION_TAB_ID);
+      }
     }
     previousComposerTab.current = activeTab;
   }, [activeTab, showEditor, hideInternalTab, defaultReplyInternal, useAudienceComposer, applyResolutionToggle]);
@@ -982,16 +985,18 @@ const TicketConversation: React.FC<TicketConversationProps> = ({
               </Label>
             </div>
           )}
-          <div className="flex items-center space-x-2">
-            <Switch
-              id={`${compId}-resolution-toggle`}
-              checked={isResolutionToggle}
-              onCheckedChange={applyResolutionToggle}
-            />
-            <Label htmlFor={`${id}-resolution-toggle`}>
-              {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
-            </Label>
-          </div>
+          {!hideInternalTab && (
+            <div className="flex items-center space-x-2">
+              <Switch
+                id={`${compId}-resolution-toggle`}
+                checked={isResolutionToggle}
+                onCheckedChange={applyResolutionToggle}
+              />
+              <Label htmlFor={`${compId}-resolution-toggle`}>
+                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
+              </Label>
+            </div>
+          )}
 
           {/* Absent where the comment writer cannot carry a status (co-managed shared conversation). */}
           {!hideInternalTab && !readOnly && dataSource.capabilities.commentStatusChange && (

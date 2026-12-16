@@ -297,7 +297,7 @@
   {
     "id": "T032",
     "description": "Playwright: Checkouts ledger filters to overdue and exports CSV with display names only",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F068",
       "F069"

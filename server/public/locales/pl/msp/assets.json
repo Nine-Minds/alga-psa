@@ -2101,7 +2101,8 @@
       "updateAssets": "Brak uprawnień: nie można aktualizować zasobów",
       "readUsers": "Odmowa dostępu: brak uprawnień do odczytu użytkowników",
       "readContacts": "Odmowa dostępu: brak uprawnień do odczytu kontaktów",
-      "readClients": "Odmowa dostępu: brak uprawnień do odczytu klientów"
+      "readClients": "Odmowa dostępu: brak uprawnień do odczytu klientów",
+      "readCheckouts": "Odmowa dostępu: nie można odczytać wydań"
     },
     "asset": {
       "tagAlreadyExists": "Ten identyfikator zasobu jest już używany lub zarezerwowany. Zeskanuj go, aby znaleźć istniejący zasób, albo wprowadź inny identyfikator.",
@@ -3053,5 +3054,54 @@
       "staging_installed": "Zainstalowano z przygotowania",
       "staging_released": "Zwolniono z przygotowania"
     }
+  },
+  "checkoutLedger": {
+    "title": "Wydania",
+    "description": "Wszystkie wydania zasobów, licencji i zapasów: kto co posiada, kiedy mija termin zwrotu i czy wydanie zaakceptowano.",
+    "filters": {
+      "itemKind": "Rodzaj pozycji",
+      "holderKind": "Rodzaj posiadacza",
+      "client": "Klient",
+      "status": "Status",
+      "acceptance": "Akceptacja",
+      "from": "Wydano od",
+      "to": "Wydano do",
+      "clear": "Wyczyść filtry",
+      "allItemKinds": "Wszystkie rodzaje pozycji",
+      "allHolderKinds": "Wszystkie rodzaje posiadaczy",
+      "allClients": "Wszyscy klienci",
+      "allStatuses": "Wszystkie statusy",
+      "allAcceptance": "Wszystkie stany akceptacji"
+    },
+    "itemKinds": {
+      "asset": "Zasób",
+      "license": "Licencja",
+      "product": "Produkt"
+    },
+    "statuses": {
+      "open": "Otwarte",
+      "overdue": "Po terminie",
+      "closed": "Zamknięte"
+    },
+    "columns": {
+      "item": "Pozycja",
+      "holder": "Posiadacz",
+      "client": "Klient",
+      "checkedOut": "Wydano",
+      "due": "Termin",
+      "checkedIn": "Zwrócono",
+      "acceptance": "Akceptacja",
+      "source": "Źródło",
+      "note": "Notatka",
+      "quantity": "Ilość",
+      "checkedOutBy": "Wydał(a)"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Nie zarejestrowano jeszcze żadnych wydań.",
+    "emptyFiltered": "Żadne wydania nie spełniają tych filtrów.",
+    "loading": "Ładowanie wydań…",
+    "loadError": "Nie można załadować rejestru wydań.",
+    "exportFailed": "Nie można wyeksportować rejestru wydań.",
+    "exportTruncated": "Wyeksportowano tylko pierwsze {{cap}} z {{total}} wydań. Zawęź filtry, aby wyeksportować resztę."
   }
 }

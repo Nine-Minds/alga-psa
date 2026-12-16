@@ -228,6 +228,9 @@
       "licenses": {
         "title": "Lisensies",
         "detailTitle": "Lisensie"
+      },
+      "checkouts": {
+        "title": "Uitreikings"
       }
     },
     "billing": {

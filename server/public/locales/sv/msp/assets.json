@@ -2099,7 +2099,8 @@
       "updateAssets": "Åtkomst nekad: kan inte uppdatera tillgångar",
       "readUsers": "Åtkomst nekad: Kan inte läsa användare",
       "readContacts": "Åtkomst nekad: Kan inte läsa kontakter",
-      "readClients": "Åtkomst nekad: Kan inte läsa kunder"
+      "readClients": "Åtkomst nekad: Kan inte läsa kunder",
+      "readCheckouts": "Åtkomst nekad: det går inte att läsa utlämningar"
     },
     "asset": {
       "tagAlreadyExists": "Den här tillgångsetiketten används redan eller är reserverad. Skanna den för att hitta den befintliga tillgången eller ange en annan etikett.",
@@ -3045,5 +3046,54 @@
       "staging_installed": "Installerad från förberedelse",
       "staging_released": "Frisläppt från förberedelse"
     }
+  },
+  "checkoutLedger": {
+    "title": "Utlämningar",
+    "description": "Alla utlämningar av tillgångar, licenser och lager: vem som har vad, när det ska lämnas tillbaka och om det har godkänts.",
+    "filters": {
+      "itemKind": "Artikeltyp",
+      "holderKind": "Innehavartyp",
+      "client": "Kund",
+      "status": "Status",
+      "acceptance": "Godkännande",
+      "from": "Utlämnad från",
+      "to": "Utlämnad till",
+      "clear": "Rensa filter",
+      "allItemKinds": "Alla artikeltyper",
+      "allHolderKinds": "Alla innehavartyper",
+      "allClients": "Alla kunder",
+      "allStatuses": "Alla statusar",
+      "allAcceptance": "Alla godkännandestatusar"
+    },
+    "itemKinds": {
+      "asset": "Tillgång",
+      "license": "Licens",
+      "product": "Produkt"
+    },
+    "statuses": {
+      "open": "Öppen",
+      "overdue": "Förfallen",
+      "closed": "Stängd"
+    },
+    "columns": {
+      "item": "Artikel",
+      "holder": "Innehavare",
+      "client": "Kund",
+      "checkedOut": "Utlämnad",
+      "due": "Förfaller",
+      "checkedIn": "Återlämnad",
+      "acceptance": "Godkännande",
+      "source": "Källa",
+      "note": "Anteckning",
+      "quantity": "Antal",
+      "checkedOutBy": "Utlämnad av"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Inga utlämningar har registrerats ännu.",
+    "emptyFiltered": "Inga utlämningar matchar dessa filter.",
+    "loading": "Läser in utlämningar…",
+    "loadError": "Det gick inte att läsa in utlämningsregistret.",
+    "exportFailed": "Det gick inte att exportera utlämningsregistret.",
+    "exportTruncated": "Endast de första {{cap}} av {{total}} utlämningarna exporterades. Begränsa filtren för att exportera resten."
   }
 }
