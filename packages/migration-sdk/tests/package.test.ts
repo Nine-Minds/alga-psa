@@ -67,16 +67,35 @@ describe('AMP package round trip', () => {
   });
 
   it.each([
-    ['2026-02-29', null, 'starts_on'],
-    ['2026-02-28', '2026-01-01', 'ends_on'],
-  ])('rejects unusable draft dates %s to %s before apply', (starts_on, ends_on, field) => {
+    ['2026-02-29', null, 'starts_on', 'CONTRACT_DATE_INVALID'],
+    ['2026-02-28', '2026-02-30', 'ends_on', 'CONTRACT_DATE_INVALID'],
+    ['2026-02-28', '2026-01-01', 'ends_on', 'CONTRACT_DATES_REVERSED'],
+  ])('rejects unusable draft dates %s to %s before apply', (starts_on, ends_on, field, reason) => {
     const path = nextPath();
     const rows = sampleEntityRows();
     rows.contracts = [{ package_record_id: 'agreement', source_record_id: '12', external_identifier_namespace: 'fixture',
       organization_package_record_id: 'org-acme', name: 'Support', starts_on, ends_on }];
     new AmpPackageBuilder(path).write(sampleManifest(), rows);
     expect(validateAmpPackage(path).diagnostics).toContainEqual(expect.objectContaining({
-      code: 'AMP_INVALID_VALUE', table: 'contracts', field,
+      code: 'AMP_INVALID_VALUE', table: 'contracts', field, reason,
+    }));
+  });
+
+  it.each([
+    ['2026-02-30T09:00:00Z', null, 'starts_at'],
+    ['2026-02-28T09:00:00Z', '2026-02-29T09:30:00Z', 'ends_at'],
+    ['0000-01-01T09:00:00Z', null, 'starts_at'],
+    ['2024-02-29T09:00:00.123456Z', '2024-02-29T09:30:00Z', null],
+  ])('validates time entry calendar dates %s to %s before staging', (starts_at, ends_at, field) => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.time_entries = [{ package_record_id: 'work', source_record_id: '12', external_identifier_namespace: 'fixture',
+      ticket_package_record_id: 'ticket-1001', starts_at, ends_at, duration_minutes: 30 }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    const result = validateAmpPackage(path);
+    expect(result.valid).toBe(field === null);
+    if (field) expect(result.diagnostics).toContainEqual(expect.objectContaining({
+      code: 'AMP_INVALID_VALUE', table: 'time_entries', field, reason: 'TIME_ENTRY_TIMESTAMP_INVALID',
     }));
   });
 

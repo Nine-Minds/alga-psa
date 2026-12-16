@@ -118,6 +118,10 @@ it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and e
     pack.conversion.excludedReference, pack.selection.connectWisePullComments,
     pack.diagnostics.CONTRACT_DATES_REVERSED, pack.diagnostics.TIME_ENTRY_DURATION_INVALID,
     pack.diagnostics.TIME_ENTRY_INTERVAL_INVALID, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
+  expect(pack.diagnostics.CONTRACT_DATE_INVALID).toContain('{{field}}');
+  expect(pack.diagnostics.TIME_ENTRY_TIMESTAMP_INVALID).toContain('{{field}}');
+  expect(pack.pull.limit.unknownPackage).toContain('{{selected}}');
+  expect(pack.pull.limit.unknownPackage).toContain('{{limit}}');
   expect(pack.selection.excludedCount).toContain('{{atSource}}');
 });
 
@@ -343,17 +347,24 @@ it('renders a rejected job\'s persisted findings with translated captions and pr
 
 it('localizes invalid contracts and time entries without repeating the English rejection summary', async () => {
   const failureDiagnostics = [
+    { code: 'AMP_INVALID_VALUE', table: 'contracts', message: '"starts_on" must be a YYYY-MM-DD date.' },
+    { code: 'AMP_INVALID_VALUE', table: 'contracts', field: 'ends_on', reason: 'CONTRACT_DATE_INVALID', message: 'Invalid draft date' },
+    { code: 'AMP_INVALID_VALUE', table: 'time_entries', field: 'starts_at', reason: 'TIME_ENTRY_TIMESTAMP_INVALID', message: 'Invalid start' },
     { code: 'AMP_INVALID_VALUE', table: 'contracts', message: 'Contract ends before it starts.' },
     { code: 'AMP_INVALID_VALUE', table: 'time_entries', message: 'Invalid time entry duration.' },
     { code: 'AMP_INVALID_VALUE', table: 'time_entries', message: 'Invalid time entry interval.' },
   ];
   actions.details.mockResolvedValue({
     ...details, state: 'rejected', failureCode: 'package_rejected', failureDiagnostics,
-    error: failureDiagnostics.map(d => `${d.code}: ${d.message}`).join(' | ') + ' (+10 more)',
+    error: failureDiagnostics.slice(0, 5).map(d => `${d.code}: ${d.message}`).join(' | ') + ' (+11 more)',
   });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
   const findings = await screen.findByTestId('amp-job-findings');
   const t = translator();
+  for (const field of ['starts_on', 'ends_on']) {
+    expect(findings).toHaveTextContent(t('importExport.migration.diagnostics.CONTRACT_DATE_INVALID', { field }));
+  }
+  expect(findings).toHaveTextContent(t('importExport.migration.diagnostics.TIME_ENTRY_TIMESTAMP_INVALID', { field: 'starts_at' }));
   for (const reason of ['CONTRACT_DATES_REVERSED', 'TIME_ENTRY_DURATION_INVALID', 'TIME_ENTRY_INTERVAL_INVALID']) {
     expect(findings).toHaveTextContent(copy().diagnostics[reason]);
     expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_VALUE', reason, message: 'SDK fallback' }, t))

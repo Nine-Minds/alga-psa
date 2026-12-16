@@ -3332,6 +3332,8 @@
         "ATTACHMENT_FILES_EXCLUDED": "Os anexos dos chamados não estão disponíveis. Baixe a lista de exclusões para conferir nomes, tamanhos e chamados.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Lançamentos de horas sem um usuário ativo do MSP associado serão ignorados.",
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Os contratos são importados como rascunhos inativos e exigem ativação manual.",
+        "CONTRACT_DATE_INVALID": "O campo {{field}} deve conter uma data válida no formato AAAA-MM-DD.",
+        "TIME_ENTRY_TIMESTAMP_INVALID": "O campo {{field}} deve conter data e hora UTC válidas no formato RFC 3339.",
         "CONTRACT_DATES_REVERSED": "A data de término do contrato é anterior à data de início.",
         "TIME_ENTRY_DURATION_INVALID": "A duração do registro de tempo é inválida.",
         "TIME_ENTRY_INTERVAL_INVALID": "O intervalo do registro de tempo é inválido.",

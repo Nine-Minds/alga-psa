@@ -3332,6 +3332,8 @@
         "ATTACHMENT_FILES_EXCLUDED": "Gli allegati dei ticket non sono disponibili. Scarica l’elenco delle esclusioni per consultare nomi, dimensioni e ticket.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Gli inserimenti ore senza un utente MSP attivo associato verranno ignorati.",
         "CONTRACTS_IMPORTED_AS_DRAFTS": "I contratti vengono importati come bozze inattive e richiedono l’attivazione manuale.",
+        "CONTRACT_DATE_INVALID": "Il campo {{field}} deve contenere una data valida nel formato AAAA-MM-GG.",
+        "TIME_ENTRY_TIMESTAMP_INVALID": "Il campo {{field}} deve contenere una data e un’ora UTC valide nel formato RFC 3339.",
         "CONTRACT_DATES_REVERSED": "La data di fine del contratto precede quella di inizio.",
         "TIME_ENTRY_DURATION_INVALID": "La durata della registrazione del tempo non è valida.",
         "TIME_ENTRY_INTERVAL_INVALID": "L’intervallo della registrazione del tempo non è valido.",

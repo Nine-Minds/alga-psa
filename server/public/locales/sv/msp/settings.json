@@ -3332,6 +3332,8 @@
         "ATTACHMENT_FILES_EXCLUDED": "Ärendebilagor är inte tillgängliga. Hämta undantagslistan för filnamn, storlekar och ärenden.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Tidposter utan koppling till en aktiv MSP-användare hoppas över.",
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Avtal importeras som inaktiva utkast och måste aktiveras manuellt.",
+        "CONTRACT_DATE_INVALID": "{{field}} måste vara ett giltigt kalenderdatum i formatet ÅÅÅÅ-MM-DD.",
+        "TIME_ENTRY_TIMESTAMP_INVALID": "{{field}} måste innehålla ett giltigt datum och klockslag i UTC enligt RFC 3339.",
         "CONTRACT_DATES_REVERSED": "Avtalets slutdatum infaller före startdatumet.",
         "TIME_ENTRY_DURATION_INVALID": "Tidsregistreringens längd är ogiltig.",
         "TIME_ENTRY_INTERVAL_INVALID": "Tidsregistreringens intervall är ogiltigt.",

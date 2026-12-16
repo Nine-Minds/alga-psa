@@ -3332,6 +3332,8 @@
         "ATTACHMENT_FILES_EXCLUDED": "Ticketanhänge sind nicht verfügbar. Laden Sie die Ausschlussliste mit Dateinamen, Größen und Tickets herunter.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Zeiteinträge ohne zugeordneten aktiven MSP-Benutzer werden übersprungen.",
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Verträge werden als inaktive Entwürfe importiert und müssen manuell aktiviert werden.",
+        "CONTRACT_DATE_INVALID": "{{field}} muss ein gültiges Kalenderdatum im Format JJJJ-MM-TT sein.",
+        "TIME_ENTRY_TIMESTAMP_INVALID": "{{field}} muss ein gültiger UTC-Zeitstempel im Format RFC 3339 sein.",
         "CONTRACT_DATES_REVERSED": "Das Vertragsende liegt vor dem Vertragsbeginn.",
         "TIME_ENTRY_DURATION_INVALID": "Die Dauer des Zeiteintrags ist ungültig.",
         "TIME_ENTRY_INTERVAL_INVALID": "Der Zeitraum des Zeiteintrags ist ungültig.",

@@ -3332,6 +3332,8 @@
         "ATTACHMENT_FILES_EXCLUDED": "Kaartjie-aanhegsels is nie beskikbaar nie. Laai die uitsluitingslys af vir lêername, groottes en kaartjies.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Tydinskrywings sonder ’n gekoppelde aktiewe MSP-gebruiker word oorgeslaan.",
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Kontrakte word as onaktiewe konsepte ingevoer en moet handmatig geaktiveer word.",
+        "CONTRACT_DATE_INVALID": "{{field}} moet ’n geldige kalenderdatum in die formaat JJJJ-MM-DD wees.",
+        "TIME_ENTRY_TIMESTAMP_INVALID": "{{field}} moet ’n geldige UTC-datum en -tyd in RFC 3339-formaat wees.",
         "CONTRACT_DATES_REVERSED": "Die kontrak eindig voordat dit begin.",
         "TIME_ENTRY_DURATION_INVALID": "Die duur van die tydinskrywing is ongeldig.",
         "TIME_ENTRY_INTERVAL_INVALID": "Die tydinterval van die tydinskrywing is ongeldig.",

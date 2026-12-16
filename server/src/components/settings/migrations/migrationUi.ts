@@ -1154,6 +1154,8 @@ export function migrationFieldKindLabel(kind: AssetTypeFieldKind, translate: Mig
 }
 
 const INVALID_VALUE_REASONS = {
+  CONTRACT_DATE_INVALID: '{{field}} must be a valid calendar date in YYYY-MM-DD format.',
+  TIME_ENTRY_TIMESTAMP_INVALID: '{{field}} must be a valid UTC date and time in RFC 3339 format.',
   CONTRACT_DATES_REVERSED: 'Contract ends before it starts.',
   TIME_ENTRY_DURATION_INVALID: 'Invalid time entry duration.',
   TIME_ENTRY_INTERVAL_INVALID: 'Invalid time entry interval.',
@@ -1308,17 +1310,20 @@ const COUNTED_DIAGNOSTICS = new Set([
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
 export function migrationDiagnosticMessage(
-  diagnostic: { code: string; reason?: string; message: string; recordCount?: number; entityType?: string; table?: string },
+  diagnostic: { code: string; reason?: string; field?: string; message: string; recordCount?: number; entityType?: string; table?: string },
   translate: MigrationTranslate
 ): string {
   if (diagnostic.code === 'AMP_INVALID_VALUE') {
     // Older jobs have only the fixed SDK text. Other invalid values can
     // include user data and must keep their original explanation.
-    const reason = diagnostic.reason ?? Object.entries(INVALID_VALUE_REASONS)
-      .find(([, message]) => message === diagnostic.message)?.[0];
+    const legacyContractDate = diagnostic.table === 'contracts' &&
+      /^"(starts_on|ends_on)" must be a YYYY-MM-DD date\.$/.exec(diagnostic.message);
+    const reason = diagnostic.reason ?? (legacyContractDate ? 'CONTRACT_DATE_INVALID'
+      : Object.entries(INVALID_VALUE_REASONS).find(([, message]) => message === diagnostic.message)?.[0]);
     if (reason && Object.hasOwn(INVALID_VALUE_REASONS, reason)) {
       return translate(`importExport.migration.diagnostics.${reason}`, {
         defaultValue: INVALID_VALUE_REASONS[reason as keyof typeof INVALID_VALUE_REASONS],
+        field: diagnostic.field ?? (legacyContractDate ? legacyContractDate[1] : diagnostic.table),
       });
     }
   }

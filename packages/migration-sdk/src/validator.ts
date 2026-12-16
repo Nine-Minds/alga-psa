@@ -32,7 +32,8 @@ import { streamingContentSha256 } from './hash';
 export interface AmpDiagnostic {
   code: AmpErrorCode;
   /** Specific reason for a shared validation code, for localized displays. */
-  reason?: 'CONTRACT_DATES_REVERSED' | 'TIME_ENTRY_DURATION_INVALID' | 'TIME_ENTRY_INTERVAL_INVALID';
+  reason?: 'CONTRACT_DATE_INVALID' | 'CONTRACT_DATES_REVERSED'
+    | 'TIME_ENTRY_TIMESTAMP_INVALID' | 'TIME_ENTRY_DURATION_INVALID' | 'TIME_ENTRY_INTERVAL_INVALID';
   message: string;
   table?: string;
   recordId?: string;
@@ -53,9 +54,9 @@ const RFC3339_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 // PostgreSQL rejects impossible dates that JavaScript rolls into the next month.
-function isContractDate(value: string): boolean {
+function hasValidCalendarDate(value: string): boolean {
   const date = new Date(value);
-  return date.getUTCFullYear() > 0 && date.toISOString().slice(0, 10) === value;
+  return date.getUTCFullYear() > 0 && date.toISOString().slice(0, 10) === value.slice(0, 10);
 }
 
 const ENTITY_TIMESTAMP_COLUMNS = [
@@ -518,6 +519,7 @@ function validateEntityRow(
     if (typeof value !== 'string' || value.length === 0) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
+        reason: table === 'time_entries' && field === 'starts_at' ? 'TIME_ENTRY_TIMESTAMP_INVALID' : undefined,
         message: `"${field}" is required on ${table} records.`,
         table,
         recordId,
@@ -541,9 +543,12 @@ function validateEntityRow(
   const timestampColumns = table === 'time_entries' ? TIME_ENTRY_TIMESTAMP_COLUMNS : ENTITY_TIMESTAMP_COLUMNS;
   for (const field of timestampColumns) {
     const value = row[field];
-    if (value !== null && value !== undefined && (typeof value !== 'string' || !RFC3339_UTC.test(value))) {
+    if (value == null) continue;
+    const timeEntry = table === 'time_entries';
+    if (typeof value !== 'string' || !RFC3339_UTC.test(value) || (timeEntry && !hasValidCalendarDate(value))) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
+        reason: timeEntry ? 'TIME_ENTRY_TIMESTAMP_INVALID' : undefined,
         message: `"${field}" must be an RFC 3339 UTC timestamp (e.g. 2026-01-31T12:00:00Z).`,
         table,
         recordId,
@@ -599,7 +604,7 @@ function validateEntityRow(
     }
     const start = Date.parse(String(row.starts_at));
     const end = row.ends_at == null ? start : Date.parse(String(row.ends_at));
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    if (end < start) {
       diagnostics.push({ code: 'AMP_INVALID_VALUE', reason: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.', table, recordId, field: 'ends_at' });
     }
   }
@@ -701,9 +706,10 @@ function validateEntityRow(
     }
     const value = row[field];
     if (value == null) continue;
-    if (typeof value !== 'string' || !DATE_ONLY.test(value) || (table === 'contracts' && !isContractDate(value))) {
+    if (typeof value !== 'string' || !DATE_ONLY.test(value) || (table === 'contracts' && !hasValidCalendarDate(value))) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
+        reason: table === 'contracts' ? 'CONTRACT_DATE_INVALID' : undefined,
         message: `"${field}" must be a YYYY-MM-DD date.`,
         table,
         recordId,
