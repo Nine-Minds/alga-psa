@@ -3,6 +3,7 @@ import { activateZoomPhoneProvider, deactivateZoomPhoneProvider, getZoomPhonePro
 
 const state = vi.hoisted(() => ({
   fail: '',
+  lookup: vi.fn(),
   secrets: new Map<string, string>(),
   row: null as Record<string, unknown> | null,
 }));
@@ -39,11 +40,34 @@ vi.mock('@alga-psa/db', () => ({
 }));
 vi.mock('./client', () => ({
   ZoomPhoneClient: class {
+    constructor(private readonly settings: { clientSecret: string }) {}
     async users() {
+      await state.lookup(this.settings.clientSecret);
       return [{ email: 'agent@example.org', extension_number: 100 }, { email: 'other@example.org', extension_number: 200 }];
     }
   },
 }));
+
+it.each([true, false])('preserves both partial rotations when OAuth finishes last=%s', async oauthLast => {
+  const ids = { accountId: 'a', clientId: 'c' };
+  await activateZoomPhoneProvider('tenant', { ...ids, clientSecret: 'old', webhookSecret: 'original' });
+  state.lookup.mockClear();
+  const oauth = { ...ids, clientSecret: 'new', webhookSecret: '' };
+  const webhook = { ...ids, clientSecret: '', webhookSecret: 'rotated' };
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  const started = new Promise<void>(resolve => {
+    state.lookup.mockImplementationOnce(() => { resolve(); return waiting; });
+  });
+  const slow = activateZoomPhoneProvider('tenant', oauthLast ? oauth : webhook);
+  await started;
+  await activateZoomPhoneProvider('tenant', oauthLast ? webhook : oauth);
+  release();
+  await slow;
+  expect([...state.secrets.values()]).toEqual(['new', 'rotated']);
+  expect(state.lookup.mock.calls.flat()).toEqual(oauthLast ? ['new', 'old'] : ['old', 'new', 'new']);
+  await deactivateZoomPhoneProvider('tenant');
+});
 
 it('maps internal emails, returns only secret presence and clears credentials on disconnect', async () => {
   await activateZoomPhoneProvider('tenant', {

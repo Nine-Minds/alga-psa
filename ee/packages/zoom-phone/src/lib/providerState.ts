@@ -98,12 +98,15 @@ export async function getZoomPhoneProviderState(tenant: string) {
 }
 
 async function resolveSettings(tenant: string, input?: ZoomSettings): Promise<ZoomSettings> {
-  const loaded = await zoomProvider(tenant);
+  return settingsFromConfig(tenant, (await zoomProvider(tenant))?.config, input);
+}
+
+async function settingsFromConfig(tenant: string, config?: ZoomConfig, input?: ZoomSettings): Promise<ZoomSettings> {
   const secrets = await getSecretProviderInstance();
-  const accountId = (input?.accountId ?? loaded?.config.account_id ?? '').trim();
-  const clientId = (input?.clientId ?? loaded?.config.client_id ?? '').trim();
-  const same = accountId === loaded?.config.account_id && clientId === loaded?.config.client_id;
-  const current = keys(loaded?.config.secret_slot);
+  const accountId = (input?.accountId ?? config?.account_id ?? '').trim();
+  const clientId = (input?.clientId ?? config?.client_id ?? '').trim();
+  const same = accountId === config?.account_id && clientId === config?.client_id;
+  const current = keys(config?.secret_slot);
   const clientSecret = input?.clientSecret.trim() || (same && await secrets.getTenantSecret(tenant, current.client));
   const webhookSecret = input?.webhookSecret.trim() || (same && await secrets.getTenantSecret(tenant, current.webhook));
   if (!accountId || !clientId || !clientSecret || !webhookSecret) throw new ZoomError('badCredentials');
@@ -136,26 +139,38 @@ async function loadExtensions(tenant: string, client: ZoomPhoneClient) {
 }
 
 export async function activateZoomPhoneProvider(tenant: string, input?: ZoomSettings) {
-  const settings = await resolveSettings(tenant, input);
-  const extensions = await loadExtensions(tenant, new ZoomPhoneClient(settings));
   const secrets = await getSecretProviderInstance();
-  try {
-    await withCredentialLock(tenant, async (db, active) => {
-      // Write both values off to the side. Only the database commit switches
-      // readers to the new pair, together with the account and extension map.
-      const slot = active && active.secret_slot !== 'secondary' ? 'secondary' : 'primary';
-      const next = keys(slot);
-      await secrets.setTenantSecret(tenant, next.client, settings.clientSecret);
-      await secrets.setTenantSecret(tenant, next.webhook, settings.webhookSecret);
-      const config: ZoomConfig = {
-        account_id: settings.accountId, client_id: settings.clientId, extensions, secret_slot: slot,
-      };
-      const values = { status: 'active', config: JSON.stringify(config), updated_at: new Date() };
-      await db.table('telephony_providers')
-        .insert({ tenant, provider, ...values }).onConflict(['tenant', 'provider']).merge(values);
-    });
-  } finally {
-    await clearUnusedSecrets(tenant);
+  let settings = await resolveSettings(tenant, input);
+  for (;;) {
+    const extensions = await loadExtensions(tenant, new ZoomPhoneClient(settings));
+    let saved = false;
+    try {
+      await withCredentialLock(tenant, async (db, active) => {
+        // Blank fields inherit the latest committed pair. If the OAuth
+        // credentials changed, validate them outside the transaction again.
+        const current = await settingsFromConfig(tenant, active, input);
+        if (current.accountId !== settings.accountId || current.clientId !== settings.clientId
+          || current.clientSecret !== settings.clientSecret) {
+          settings = current;
+          return;
+        }
+        // Only the database commit switches readers to the new pair.
+        const slot = active && active.secret_slot !== 'secondary' ? 'secondary' : 'primary';
+        const next = keys(slot);
+        await secrets.setTenantSecret(tenant, next.client, current.clientSecret);
+        await secrets.setTenantSecret(tenant, next.webhook, current.webhookSecret);
+        const config: ZoomConfig = {
+          account_id: current.accountId, client_id: current.clientId, extensions, secret_slot: slot,
+        };
+        const values = { status: 'active', config: JSON.stringify(config), updated_at: new Date() };
+        await db.table('telephony_providers')
+          .insert({ tenant, provider, ...values }).onConflict(['tenant', 'provider']).merge(values);
+        saved = true;
+      });
+    } finally {
+      await clearUnusedSecrets(tenant);
+    }
+    if (saved) return;
   }
 }
 
