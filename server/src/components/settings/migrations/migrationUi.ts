@@ -459,7 +459,21 @@ export function formatMigrationSince(value: string | null | undefined, locale: s
   return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString(migrationIntlLocale(locale), { timeZone: 'UTC' });
 }
 
+const CATALOG_CREATE_DENIED = {
+  key: 'importExport.migration.errors.catalogCreateDenied',
+  defaultValue: 'You need permission to create catalog items to import new products.',
+};
+
+const PRICE_ACCESS_DENIED = {
+  key: 'importExport.migration.errors.priceAccessDenied',
+  defaultValue: 'To view prices, you need permission to manage imports and view billing.',
+};
+
 const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: string }> = {
+  CATALOG_CREATE_DENIED,
+  'Permission denied: service:create is required for new catalog items.': CATALOG_CREATE_DENIED,
+  'Permission denied: import_export:manage is required for price book imports.': PRICE_ACCESS_DENIED,
+  'Permission denied: billing:read is required for price book imports.': PRICE_ACCESS_DENIED,
   'No authenticated user found': {
     key: 'importExport.migration.errors.notAuthenticated',
     defaultValue: 'No authenticated user found.',
@@ -588,7 +602,7 @@ export interface MigrationUploadErrorCopy {
 const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUploadErrorCopy> = {
   AMP_CW_FILES_INVALID: {
     key: 'importExport.migration.errors.cwFilesInvalid',
-    defaultValue: 'Select all six non-empty ConnectWise CSV files with their documented filenames.',
+    defaultValue: 'Select the ConnectWise CSV files for the selected record types. Use the documented filenames and check that no file is empty.',
   },
   AMP_CW_FEED_MISSING: {
     key: 'importExport.migration.errors.mspFeedMissing',
@@ -608,7 +622,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   AMP_MSP_FILES_INVALID: {
     key: 'importExport.migration.errors.mspFilesInvalid',
-    defaultValue: "Select the eight non-empty feed files with their original filenames.",
+    defaultValue: 'Select non-empty MSP Manager files with their original names for the selected record types, or one XLSX workbook with the required sheets.',
   },
   AMP_MSP_FEED_MISSING: {
     key: 'importExport.migration.errors.mspFeedMissing',
@@ -1174,6 +1188,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   CONFIG_ASSETS_MISSING: 'Assets are staged but no asset type mapping has been provided.',
   CONFIG_ASSET_FIELD_MAPPING_INVALID: 'Custom field mappings must target fields on a custom type that is mapped from at least one source type, without duplicate target keys.',
   CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND: 'The configured product service type does not exist or is inactive in this tenant.',
+  CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED: 'Choose a service type in Configure before importing new products ({{count}}).',
   CONFIG_TENANT_CURRENCY_MISSING: 'Some product amounts have no currency and this tenant has no default billing currency; set one in billing settings or add a currency column.',
   CONFIG_DEFAULT_CLIENT_NOT_FOUND: 'The configured default client does not exist in this tenant.',
   PRODUCT_SKU_MATCHES_EXISTING: 'Products matching an existing SKU: {{count}}. They will be matched and left unchanged, not created.',
@@ -1298,6 +1313,7 @@ export function migrationDiffFieldLabel(field: string, translate: MigrationTrans
   return field;
 }
 const COUNTED_DIAGNOSTICS = new Set([
+  'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
   'PRODUCT_SKU_MATCHES_EXISTING',
   'PRODUCT_INVENTORY_SETTINGS_CHANGE',
   'VENDOR_PRODUCT_UNRESOLVED',
@@ -1327,8 +1343,14 @@ export function migrationDiagnosticMessage(
       });
     }
   }
+  let count = diagnostic.recordCount;
+  if (diagnostic.code === 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED' && count === undefined) {
+    // Older preflights stored the count only in this fixed planner message.
+    const legacy = /^(\d+) new product\(s\) need a service type; choose one in Configure\.$/.exec(diagnostic.message);
+    if (legacy) count = Number(legacy[1]);
+  }
   if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
-      (COUNTED_DIAGNOSTICS.has(diagnostic.code) && diagnostic.recordCount === undefined) ||
+      (COUNTED_DIAGNOSTICS.has(diagnostic.code) && count === undefined) ||
       ((diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' || diagnostic.code === 'RECONCILIATION_CONFLICT' || diagnostic.code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
       (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
     // A diagnostic without copy of its own may still carry a message code of
@@ -1338,7 +1360,7 @@ export function migrationDiagnosticMessage(
   }
   return translate(`importExport.migration.diagnostics.${diagnostic.code}`, {
     defaultValue: MIGRATION_DIAGNOSTIC_COPY[diagnostic.code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
-    count: diagnostic.recordCount,
+    count,
     entity: diagnostic.entityType ? migrationEntityLabel(diagnostic.entityType, translate) : undefined,
     table: diagnostic.table,
   });

@@ -82,6 +82,8 @@ async function requirePriceReadAccess(user: NonNullable<Awaited<ReturnType<typeo
   if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
 }
 
+class CatalogCreatePermissionError extends Error {}
+
 /** Generic AMP entry points can also receive a price book job id directly. */
 async function requirePriceBookJobAccess(tenant: string, migrationJobId: string, applying = false): Promise<void> {
   const dbConn = await createTenantKnex(tenant);
@@ -122,7 +124,7 @@ async function requirePriceBookJobAccess(tenant: string, migrationJobId: string,
     : plannedItemCreates > 0)
     || (plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId);
   if (createsItems) {
-    if (!(await hasPermission(user, 'service', 'create'))) throw new Error('Permission denied: service:create is required for new catalog items.');
+    if (!(await hasPermission(user, 'service', 'create'))) throw new CatalogCreatePermissionError('Permission denied: service:create is required for new catalog items.');
   }
 }
 
@@ -634,6 +636,16 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
 async function databaseTimestampToken(knex: Knex): Promise<string> {
   const result = await knex.raw('select now()::text as token');
   return result.rows[0].token as string;
+}
+
+/** Return expected refusals as data because production masks thrown server action messages. */
+export async function executeMigrationFromPreflight(migrationJobId: string) {
+  try {
+    return await executeMigrationJob(migrationJobId);
+  } catch (error) {
+    if (error instanceof CatalogCreatePermissionError) return { error: 'CATALOG_CREATE_DENIED' as const };
+    throw error;
+  }
 }
 
 export async function executeMigrationJob(migrationJobId: string, reviewedFingerprint?: string): Promise<{ jobId: string }> {

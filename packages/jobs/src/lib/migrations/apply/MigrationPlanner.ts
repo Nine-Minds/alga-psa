@@ -870,7 +870,7 @@ export class MigrationPlanner {
             severity: 'blocking',
             code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
             message: `${toCreate} new product(s) need a service type; choose one in Configure.`,
-            entityType: 'products',
+            entityType: 'products', recordCount: toCreate,
           });
         } else {
           const type = await db.table('service_types').where({ id: serviceTypeId, is_active: true }).first();

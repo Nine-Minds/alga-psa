@@ -49,7 +49,7 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
   resolveMigrationConflict: actions.resolveConflict,
   setMigrationRecordImporterWinsFields: actions.setImporterWins,
   preflightMigrationJob: actions.runPreflight,
-  executeMigrationJob: actions.execute,
+  executeMigrationFromPreflight: actions.execute,
   getMigrationReportCsv: actions.csv,
 }));
 

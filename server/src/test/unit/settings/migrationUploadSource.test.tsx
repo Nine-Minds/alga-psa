@@ -111,7 +111,7 @@ it.each(['connectwise-psa-csv', 'mspmanager-odata'])('keeps %s upload selection 
   fireEvent.click(await screen.findByText('Tickets and time entries only'));
   const connectWise = sourceType === 'connectwise-psa-csv';
   chooseFiles(connectWise ? connectWiseFiles().slice(0, -1) : [new File(['data'], 'export.xlsx')]);
-  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
   await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
   const body = JSON.parse(fetch.mock.calls[0][1].body);
   expect(body.sourceType).toBe(sourceType);

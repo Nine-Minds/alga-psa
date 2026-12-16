@@ -3,6 +3,7 @@ import { ORPHANED_QUEUED_DISPATCH_STALE_MS } from '../../../lib/migrations/queue
 
 interface MockJobRow {
   migration_job_id: string;
+  source_system?: string;
   state: string;
   price_book_id: string | null;
   job_id: string | null;
@@ -66,7 +67,7 @@ function makeQueryBuilder(tableName: string) {
       return builder;
     },
     async distinct() {
-      return []; // Dispatch fixtures have no staged catalog records.
+      return jobRow.source_system === 'connectwise-psa' ? [{ entity_type: 'products' }] : [];
     },
     whereRaw(sql: string, bindings: unknown[] = []) {
       whereRecord[`raw:${sql}`] = bindings;
@@ -126,7 +127,7 @@ vi.mock('@alga-psa/auth', () => ({ hasPermission: mocks.hasPermission }));
 vi.mock('@/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: mocks.initializeJobRunner }));
 vi.mock('@/lib/jobs/JobRunnerFactory', () => ({ getJobRunner: mocks.getJobRunner }));
 
-import { executeMigrationJob } from '../../../lib/migrations/migrationActions';
+import { executeMigrationFromPreflight, executeMigrationJob } from '../../../lib/migrations/migrationActions';
 
 describe('executeMigrationJob dispatch', () => {
   beforeEach(() => {
@@ -158,6 +159,14 @@ describe('executeMigrationJob dispatch', () => {
     mocks.tenantDb.mockReturnValue({ table: (name: string) => makeQueryBuilder(name) });
     mocks.initializeJobRunner.mockResolvedValue(undefined);
     mocks.getJobRunner.mockResolvedValue({ scheduleJob: mocks.scheduleJob });
+  });
+
+  it('returns a localizable refusal before scheduling unpriced products without create access', async () => {
+    jobRow.source_system = 'connectwise-psa';
+    mocks.hasPermission.mockImplementation(async (_, resource, action) => !(resource === 'service' && action === 'create'));
+    await expect(executeMigrationFromPreflight('migration-1')).resolves.toEqual({ error: 'CATALOG_CREATE_DENIED' });
+    expect(mocks.scheduleJob).not.toHaveBeenCalled();
+    expect(jobRow.state).toBe('ready');
   });
 
   it('rejects dispatch when unresolved reconciliation conflicts remain', async () => {

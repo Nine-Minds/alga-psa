@@ -14,7 +14,7 @@ import {
   migrationEntityLabel, migrationErrorMessage, migrationFieldKindLabel,
   migrationFieldOwnershipLabel, migrationFieldResolutionLabel, migrationMatchKeyLabel,
   migrationOutcomeBadge, migrationOutcomeLabel, migrationProgressStateLabel,
-  migrationStateBadge, migrationStepLabel, migrationTargetEntityLabel,
+  migrationStateBadge, migrationStepLabel, migrationTargetEntityLabel, migrationUploadErrorCopy,
 } from '../../../components/settings/migrations/migrationUi';
 
 const locale = vi.hoisted(() => ({ language: 'fr' }));
@@ -41,7 +41,7 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
   getMigrationPreflightRecords: actions.preflightRecords,
   resolveMigrationConflict: actions.resolveConflict,
   setMigrationRecordImporterWinsFields: actions.setImporterWins,
-  saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
+  saveMigrationConfiguration: actions.save, executeMigrationFromPreflight: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
   getMigrationUploadLimit: actions.limit,
   getMigrationPullCapabilities: async () => ({ sources: [], outboundAddresses: [], allowPrivateAddresses: false }),
   listMigrationSourceConnections: async () => [],
@@ -127,6 +127,36 @@ it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and e
   expect(pack.pull.limit.unknownPackage).toContain('{{selected}}');
   expect(pack.pull.limit.unknownPackage).toContain('{{limit}}');
   expect(pack.selection.excludedCount).toContain('{{atSource}}');
+  expect(pack.errors.catalogCreateDenied).toMatch(/\S/);
+  expect(pack.errors.priceAccessDenied).toMatch(/\S/);
+  expect(pack.diagnostics.CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED).toContain('{{count}}');
+  if (language !== 'xx' && language !== 'yy') {
+    expect(pack.errors.cwFilesInvalid).toContain('ConnectWise');
+    expect(pack.errors.mspFilesInvalid).toContain('XLSX');
+  }
+});
+
+it('explains the selected file set and workbook option in English and French', () => {
+  for (const [code, key, en, fr] of [
+    ['AMP_CW_FILES_INVALID', 'cwFilesInvalid', 'selected record types', 'types d’enregistrements choisis'],
+    ['AMP_MSP_FILES_INVALID', 'mspFilesInvalid', 'one XLSX workbook', 'un seul classeur XLSX'],
+  ]) {
+    const upload = migrationUploadErrorCopy(code);
+    expect(upload.defaultValue).toBe(copy('en').errors[key]);
+    expect(upload.defaultValue).toContain(en);
+    expect(translator()(upload.key)).toContain(fr);
+  }
+});
+
+it('localizes a catalog creation refusal returned by the preflight action', async () => {
+  actions.preflight.mockResolvedValue({ plan: [], issues: [] });
+  actions.execute.mockResolvedValue({ error: 'CATALOG_CREATE_DENIED' });
+  const onStateChanged = vi.fn();
+  render(<MigrationPreflightPanel details={{ ...details, state: 'ready' }} onStateChanged={onStateChanged} />);
+  await waitFor(() => expect(element('amp-run-migration-button')).toBeEnabled());
+  fireEvent.click(element('amp-run-migration-button'));
+  expect(await screen.findByRole('alert')).toHaveTextContent(copy().errors.catalogCreateDenied);
+  expect(onStateChanged).not.toHaveBeenCalled();
 });
 
 describe.each(locales)('AMP in %s with English fallback disabled', language => {
@@ -276,6 +306,15 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
   it('translates known errors and structured diagnostics without guessing at dynamic prose', () => {
     const t = translator(), pack = copy();
     expect(migrationErrorMessage(new Error('Permission denied for imports & exports'), 'fallback', t)).toBe(pack.errors.permissionDenied);
+    expect(migrationErrorMessage(new Error('Permission denied: service:create is required for new catalog items.'), 'fallback', t))
+      .toBe(pack.errors.catalogCreateDenied);
+    for (const permission of ['billing:read', 'import_export:manage']) {
+      expect(migrationErrorMessage(new Error(`Permission denied: ${permission} is required for price book imports.`), 'fallback', t))
+        .toBe(pack.errors.priceAccessDenied);
+    }
+    expect(migrationDiagnosticMessage({
+      code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED', message: '3 new product(s) need a service type; choose one in Configure.',
+    }, t)).toBe(pack.diagnostics.CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED.replace('{{count}}', '3'));
     expect(migrationErrorMessage(new Error('Job in state completed cannot be cancelled.'), 'fallback', t)).toBe(t('importExport.migration.errors.cancelState', { state: pack.states.completed }));
     for (const [code, value] of Object.entries(pack.diagnostics)) {
       expect(migrationDiagnosticMessage({ code, message: 'server prose', recordCount: 2, entityType: 'contacts', table: 'source_table' }, t)).toBe(t(`importExport.migration.diagnostics.${code}`, { count: 2, entity: pack.entities.contacts, table: 'source_table' }));

@@ -82,10 +82,12 @@ describe('preflight CSV', () => {
     await i18n.init({ lng: 'fr', resources: { fr: { translation: settings } }, interpolation: { escapeValue: false } });
     const codes = ['CONTRACTS_IMPORTED_AS_DRAFTS', 'ATTACHMENT_FILES_EXCLUDED', 'CATALOG_PRICES_DEFERRED'];
     fixture.issues = codes.map(code => ({ severity: 'warning', code, message: 'English planner fallback', recordCount: 3 }));
+    fixture.issues.push({ severity: 'blocking', code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED', message: 'English planner fallback', recordCount: 2 });
     try {
       await fixture.translate.withImplementation((key, options) => i18n.t(key, options), async () => {
         const csv = await getMigrationReportCsv('job', 'preflight');
         for (const code of codes) expect(csv).toContain(settings.importExport.migration.diagnostics[code]);
+        expect(csv).toContain(settings.importExport.migration.diagnostics.CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED.replace('{{count}}', '2'));
         expect(csv).toContain(settings.importExport.migration.pull.feedState.excluded);
         expect(csv).not.toContain('English planner fallback');
       });

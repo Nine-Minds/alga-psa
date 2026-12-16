@@ -1904,6 +1904,7 @@ describe('AMP migration pipeline integration', () => {
         'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
         'VENDOR_PRODUCT_UNRESOLVED',
       ]);
+      expect(preflight.issues.find(issue => issue.code === 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED')?.recordCount).toBe(2);
     }, HOOK_TIMEOUT);
 
     it('blocks preflight when amounts carry no currency and the tenant has none configured', async () => {
