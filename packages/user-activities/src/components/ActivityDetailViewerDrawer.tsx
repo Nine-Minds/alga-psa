@@ -37,6 +37,9 @@ import { OpportunityActivityPanel } from "./OpportunityActivityPanel";
 interface ActivityDetailViewerDrawerProps {
   activityType: ActivityType;
   activityId: string;
+  /** Stored UUID for virtual recurring occurrences; activityId remains the occurrence identity. */
+  scheduleEntryId?: string;
+  occurrenceStart?: string;
   /** Schedule entries carry a work_item_type; 'ad_hoc' items use a dedicated panel. */
   workItemType?: string;
   /**
@@ -191,6 +194,8 @@ function DocumentViewerEditor({
 export function ActivityDetailViewerDrawer({
   activityType,
   activityId,
+  scheduleEntryId,
+  occurrenceStart,
   workItemType,
   relatedOpportunityId,
   onClose,
@@ -288,10 +293,22 @@ export function ActivityDetailViewerDrawer({
         }
 
         case ActivityType.SCHEDULE: {
+          // Validate occurrence identity before dispatching by work item type.
+          // Recurring ad-hoc schedule occurrences still have a schedulable
+          // occurrence detail; only standalone ad-hoc items use the dateless panel.
+          const hasOccurrenceIdentity = scheduleEntryId !== undefined || occurrenceStart !== undefined;
+          const occurrenceTimestamp = occurrenceStart === undefined ? NaN : Date.parse(occurrenceStart);
+          const isOccurrence = scheduleEntryId !== undefined && occurrenceStart !== undefined;
+          if ((hasOccurrenceIdentity && !isOccurrence) || (activityId.includes('_') && !isOccurrence) ||
+            (isOccurrence && (!Number.isFinite(occurrenceTimestamp) || new Date(occurrenceTimestamp).toISOString() !== occurrenceStart ||
+              activityId !== `${scheduleEntryId}_${occurrenceTimestamp}`))) {
+            throw new Error(t('drawer.scheduleEntryNotFound', { defaultValue: 'Schedule entry not found' }));
+          }
+
           // Ad-hoc items are dateless personal to-dos. They can't be located through
           // the date-ranged schedule fetch below (and have no schedulable time), so
           // they use a dedicated lightweight panel instead of the schedule EntryPopup.
-          if (workItemType === 'ad_hoc') {
+          if (workItemType === 'ad_hoc' && !isOccurrence) {
             setContent(
               <AdHocDetailPanel
                 activityId={activityId}
@@ -328,19 +345,18 @@ export function ActivityDetailViewerDrawer({
             break;
           }
 
-          // For schedule entries, we need to get the entry from the schedule entries
-          // This assumes the schedule entries API can filter by entry_id
-          const now = new Date();
-          const oneMonthAgo = new Date(now);
-          oneMonthAgo.setMonth(now.getMonth() - 1);
-          const oneMonthAhead = new Date(now);
-          oneMonthAhead.setMonth(now.getMonth() + 1);
+          let resolvedScheduleEntry: any;
+          // The stored UUID is the identity for ordinary entries. Calendar pages
+          // are bounded and cannot be used as an identity lookup.
+          resolvedScheduleEntry = await ctx.getScheduleEntryById(
+            isOccurrence ? scheduleEntryId : activityId,
+            isOccurrence ? occurrenceStart : undefined
+          );
+          if (isReturnedActionError(resolvedScheduleEntry)) {
+            throw new Error(getErrorMessage(resolvedScheduleEntry));
+          }
 
-          const scheduleResult = await ctx.getScheduleEntries(oneMonthAgo, oneMonthAhead);
-          const scheduleEntry = scheduleResult.success ?
-            scheduleResult.entries.find((e: any) => e.entry_id === activityId) : null;
-
-          if (!scheduleEntry) {
+          if (!resolvedScheduleEntry) {
             throw new Error(t('drawer.scheduleEntryNotFound', { defaultValue: 'Schedule entry not found' }));
           }
 
@@ -354,17 +370,18 @@ export function ActivityDetailViewerDrawer({
                 users: users || [],
                 currentUserId: currentUser?.user_id || '',
                 event: {
-                  entry_id: scheduleEntry.entry_id,
-                  work_item_id: scheduleEntry.work_item_id || '',
-                  work_item_type: scheduleEntry.work_item_type || '',
-                  title: scheduleEntry.title,
-                  notes: scheduleEntry.notes || '',
-                  scheduled_start: scheduleEntry.scheduled_start,
-                  scheduled_end: scheduleEntry.scheduled_end,
-                  status: scheduleEntry.status,
-                  assigned_user_ids: scheduleEntry.assigned_user_ids || [],
-                  created_at: scheduleEntry.created_at,
-                  updated_at: scheduleEntry.updated_at
+                  entry_id: resolvedScheduleEntry.entry_id,
+                  original_entry_id: resolvedScheduleEntry.original_entry_id,
+                  work_item_id: resolvedScheduleEntry.work_item_id || '',
+                  work_item_type: resolvedScheduleEntry.work_item_type || '',
+                  title: resolvedScheduleEntry.title,
+                  notes: resolvedScheduleEntry.notes || '',
+                  scheduled_start: resolvedScheduleEntry.scheduled_start,
+                  scheduled_end: resolvedScheduleEntry.scheduled_end,
+                  status: resolvedScheduleEntry.status,
+                  assigned_user_ids: resolvedScheduleEntry.assigned_user_ids || [],
+                  created_at: resolvedScheduleEntry.created_at,
+                  updated_at: resolvedScheduleEntry.updated_at
                 },
                 onClose,
                 onSave: async () => {
@@ -373,7 +390,8 @@ export function ActivityDetailViewerDrawer({
                   onActionComplete?.();
                 },
                 isInDrawer: true,
-                canModifySchedule: true,
+                canModifySchedule: !isOccurrence,
+                viewOnly: isOccurrence,
                 focusedTechnicianId: currentUser?.user_id || '',
                 canAssignOthers: true,
               })}
@@ -833,7 +851,7 @@ export function ActivityDetailViewerDrawer({
     } finally {
       setIsLoading(false);
     }
-  }, [activityType, activityId, workItemType, relatedOpportunityId, onActionComplete, onClose, tenant, ctx, invalidateCache, handleTicketSaved, t]);
+  }, [activityType, activityId, scheduleEntryId, occurrenceStart, workItemType, relatedOpportunityId, onActionComplete, onClose, tenant, ctx, invalidateCache, handleTicketSaved, t]);
 
   // Use effect to call loadContent when component mounts or dependencies change
   useEffect(() => {
