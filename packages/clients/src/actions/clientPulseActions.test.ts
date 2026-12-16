@@ -47,6 +47,8 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
+  resolveEffectiveTimeZone: async () => 'UTC',
+  localDateForInstant: (date: Date) => date.toISOString().slice(0, 10),
   withTransaction: async (db: unknown, callback: (trx: unknown) => Promise<unknown>) => callback(db),
   tenantDb: (db: any, tenant: string) => ({ table: (name: string) => db(name).where({ tenant }) }),
 }));
@@ -142,6 +144,20 @@ describe('getClientPulse', () => {
     const clientQuery = findStatement(statements, 'from "clients" as "c"');
     expect(clientQuery).toContain('"c"."client_name"');
     expect(pulse.record.clientName).toBe('Acme Corp');
+  });
+
+  it('separates outstanding invoices by currency before totaling the Money card', async () => {
+    const { knex } = recordingKnex(sql => sql.includes('from "invoices" as "i"') ? [
+      { currency_code: 'USD', total_amount: 2500 },
+      { currency_code: 'EUR', total_amount: 1500 },
+    ] : defaultRespond(sql));
+    createTenantKnexMock.mockResolvedValue({ knex });
+    expect(await getClientPulse(CLIENT_ID)).toMatchObject({
+      money: { byCurrency: [
+        { currencyCode: 'USD', outstandingTotalCents: 2500 },
+        { currencyCode: 'EUR', outstandingTotalCents: 1500 },
+      ] },
+    });
   });
 
   it('joins the completed-payments aggregate on the tenant distribution key', async () => {

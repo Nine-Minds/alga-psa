@@ -1,21 +1,20 @@
 'use server';
 
 import type { Knex } from 'knex';
-import { createTenantKnex, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { actionError, type ActionMessageError } from '@alga-psa/ui/lib/errorHandling';
 import { listClientBillingProfiles } from '@alga-psa/shared/billingClients/billingProfiles';
 import {
-  ageInvoicesByProfile,
+  clientArByCurrency,
   buildProfileStatement,
-  summariseClientAr,
   whereInvoiceIsFinalized,
   whereInvoiceIsReceivable,
-  type ClientArSummary,
+  type CurrencyArSummary,
   type ProfileStatement,
 } from '@alga-psa/shared/billingClients/billingProfileAr';
-import { getAvailableCreditByProfile, getUnattributedCredit } from '../lib/creditBalance';
+import { getProfileCreditsByCurrency } from '../lib/creditBalance';
 
 /**
  * Profile-scoped AR: balances, aging, credit, and statements (F112–F115).
@@ -43,7 +42,7 @@ export const getClientArSummary = withAuth(async (
   user,
   { tenant },
   clientId: string,
-): Promise<ClientArSummary | BillingProfileArError> => {
+): Promise<(CurrencyArSummary & { byCurrency: CurrencyArSummary[] }) | BillingProfileArError> => {
   if (!(await hasPermission(user, 'invoice', 'read'))) {
     return permissionDenied();
   }
@@ -78,6 +77,7 @@ export const getClientArSummary = withAuth(async (
     // the whole test left a client's per-profile balance at 0 while both of
     // those surfaces, on the same invoices, showed the money owed.
     whereInvoiceIsFinalized(query, 'i');
+    const zone = await resolveEffectiveTimeZone(trx, tenant, user.user_id);
     const invoices = await query
       .where('i.client_id', clientId)
       .andWhere(function nonPrepayment(this: Knex.QueryBuilder) {
@@ -85,7 +85,8 @@ export const getClientArSummary = withAuth(async (
       })
       .select(
         'i.billing_profile_id',
-        'i.due_date',
+        'i.currency_code',
+        trx.raw("to_char(i.due_date AT TIME ZONE ?, 'YYYY-MM-DD') as due_date", [zone]),
         'i.total_amount',
         'i.credit_applied',
         'ip.paid_amount',
@@ -94,15 +95,13 @@ export const getClientArSummary = withAuth(async (
     const profiles = await listClientBillingProfiles(trx, tenant, clientId, {
       includeInactive: true,
     });
-    const creditByProfile = await getAvailableCreditByProfile(trx, tenant, clientId);
-    const unattributedCreditCents = await getUnattributedCredit(trx, tenant, clientId);
-
-    return summariseClientAr({
-      profiles,
-      aged: ageInvoicesByProfile(invoices as any[], Date.now()),
-      creditByProfile,
-      unattributedCreditCents,
-    });
+    const credits = await getProfileCreditsByCurrency(trx, tenant, clientId);
+    const client = await db.table('clients').where({ client_id: clientId }).first('default_currency_code');
+    const today = localDateForInstant(new Date(), zone).toString();
+    const byCurrency = clientArByCurrency(
+      profiles, invoices, Date.parse(today), client?.default_currency_code || 'USD', credits,
+    );
+    return { ...byCurrency[0], byCurrency };
   });
 });
 

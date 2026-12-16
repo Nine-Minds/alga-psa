@@ -20,7 +20,8 @@ import type { Knex } from 'knex';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { BaseService, ServiceContext, ListResult, tenantDb } from '@alga-psa/db';
 import { resolveReportClientScope } from '@alga-psa/reporting/lib/reports/clientScope';
-import { withTransaction } from '@alga-psa/db';
+import { localDateForInstant, resolveEffectiveTimeZone, withTransaction } from '@alga-psa/db';
+import { buildArAgingSections, emptyArAgingBucketTotals } from '@alga-psa/shared/billingClients/arAgingReport';
 import { ListOptions } from '../controllers/types';
 import {
   clearDefaultPaymentMethod,
@@ -1395,8 +1396,9 @@ export class FinancialService extends BaseService<ITransaction> {
 
     const { knex, tenant: defaultTenant } = await this.getKnex();
     const tenant = context?.tenant || defaultTenant;
-    const reportDate = new Date().toISOString();
-    const now = new Date();
+    const reportDate = new Date();
+    const timeZone = await resolveEffectiveTimeZone(knex, tenant, context?.user?.user_id ?? context?.userId);
+    const today = localDateForInstant(reportDate, timeZone).toString();
 
     const scopedDb = tenantDb(knex, tenant);
     let query = scopedDb.table('invoices as i');
@@ -1434,87 +1436,59 @@ export class FinancialService extends BaseService<ITransaction> {
     }
 
     const invoices = await query.select(
-      'i.*',
-      'c.client_name'
+      'i.invoice_id', 'i.client_id', 'i.currency_code', 'i.total_amount', 'i.credit_applied',
+      'c.client_name', 'c.default_currency_code',
+      knex.raw("to_char(i.due_date AT TIME ZONE ?, 'YYYY-MM-DD') as due_day", [timeZone]),
     );
-
     const paidByInvoice = await this.netPaymentsByInvoice(
-      knex,
-      tenant,
-      invoices.map((invoice: any) => invoice.invoice_id)
+      knex, tenant, invoices.map(invoice => invoice.invoice_id),
     );
+    const sections = buildArAgingSections(invoices.map(invoice => ({
+      invoiceId: invoice.invoice_id,
+      invoiceNumber: null,
+      clientId: invoice.client_id,
+      clientName: invoice.client_name,
+      currencyCode: invoice.currency_code,
+      dueDate: invoice.due_day,
+      totalAmount: invoice.total_amount,
+      creditApplied: invoice.credit_applied,
+      paidAmount: paidByInvoice.get(invoice.invoice_id) ?? 0,
+    })), Date.parse(`${today}T00:00:00Z`));
 
-    // Group by client and calculate aging buckets
-    const clientAging = new Map<string, {
-      client_id: string;
-      client_name: string;
-      current: number;
-      days_30: number;
-      days_60: number;
-      days_90: number;
-      days_over_90: number;
-      total_outstanding: number;
-    }>();
-
-    for (const invoice of invoices) {
-      const amount =
-        Number(invoice.total_amount ?? 0) -
-        Number(invoice.credit_applied ?? 0) -
-        (paidByInvoice.get(invoice.invoice_id) ?? 0);
-      if (amount <= 0) continue;
-
-      // No due date was never asked for by a date, so it is current.
-      const dueDate = invoice.due_date ? new Date(invoice.due_date) : null;
-      const daysPastDue = dueDate && Number.isFinite(dueDate.getTime())
-        ? Math.floor((now.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24))
-        : 0;
-
-      if (!clientAging.has(invoice.client_id)) {
-        clientAging.set(invoice.client_id, {
-          client_id: invoice.client_id,
-          client_name: invoice.client_name,
-          current: 0,
-          days_30: 0,
-          days_60: 0,
-          days_90: 0,
-          days_over_90: 0,
-          total_outstanding: 0
-        });
-      }
-
-      const aging = clientAging.get(invoice.client_id)!;
-
-      if (daysPastDue <= 0) {
-        aging.current += amount;
-      } else if (daysPastDue <= 30) {
-        aging.days_30 += amount;
-      } else if (daysPastDue <= 60) {
-        aging.days_60 += amount;
-      } else if (daysPastDue <= 90) {
-        aging.days_90 += amount;
-      } else {
-        aging.days_over_90 += amount;
-      }
-
-      aging.total_outstanding += amount;
+    // The original API has one numeric summary and its matching client rows.
+    // Keep that projection in the configured currency when present, otherwise
+    // the first outstanding currency. Never combine sections to populate it.
+    const preferred = (clientId && invoices[0]?.default_currency_code) ||
+      (await scopedDb.table('default_billing_settings').first('default_currency_code'))?.default_currency_code || 'USD';
+    if (!sections.length) {
+      sections.push({ currencyCode: preferred, clients: [], totals: emptyArAgingBucketTotals(), total: 0, invoiceCount: 0 });
     }
-
-    const clients = Array.from(clientAging.values());
-    
-    // Calculate summary totals
-    const summary = {
-      total_current: clients.reduce((sum, c) => sum + c.current, 0),
-      total_30_days: clients.reduce((sum, c) => sum + c.days_30, 0),
-      total_60_days: clients.reduce((sum, c) => sum + c.days_60, 0),
-      total_90_days: clients.reduce((sum, c) => sum + c.days_90, 0),
-      total_over_90_days: clients.reduce((sum, c) => sum + c.days_over_90, 0),
-      grand_total: clients.reduce((sum, c) => sum + c.total_outstanding, 0)
-    };
-
+    const byCurrency = sections.map(({ currencyCode, clients, totals, total }) => ({
+      currency_code: currencyCode,
+      summary: {
+        total_current: totals.current,
+        total_30_days: totals.d1To30,
+        total_60_days: totals.d31To60,
+        total_90_days: totals.d61To90,
+        total_over_90_days: totals.d90Plus,
+        grand_total: total,
+      },
+      clients: clients.map(row => ({
+        currency_code: currencyCode,
+        client_id: row.clientId,
+        client_name: row.clientName,
+        current: row.buckets.current,
+        days_30: row.buckets.d1To30,
+        days_60: row.buckets.d31To60,
+        days_90: row.buckets.d61To90,
+        days_over_90: row.buckets.d90Plus,
+        total_outstanding: row.total,
+      })),
+    }));
     const report: AgingReport = {
-      report_date: reportDate,
-      summary,
-      clients
+      report_date: reportDate.toISOString(),
+      ...(byCurrency.find(section => section.currency_code === preferred) ?? byCurrency[0]),
+      by_currency: byCurrency,
     };
 
     return {

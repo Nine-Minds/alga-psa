@@ -19,6 +19,7 @@ import {
 import type {
   ClientPulseService,
   ClientPulseMoney,
+  ClientPulseCurrencyAr,
   ClientPulseInstallBase,
   ClientPulseNotes,
   ClientPulsePeople,
@@ -218,15 +219,9 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, class
 
 // ── Money ────────────────────────────────────────────────────────────────────
 
-export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpenBillingSetup, onOpenTaxSettings, className, t }: {
-  id: string;
-  data: ClientPulseMoney;
+function CurrencyAging({ data, formatMoney, t }: {
+  data: ClientPulseCurrencyAr;
   formatMoney: (cents: number) => string;
-  onOpen: (() => void) | null;
-  onOpenInvoice: (invoiceId: string) => void;
-  onOpenBillingSetup: (() => void) | null;
-  onOpenTaxSettings: (() => void) | null;
-  className?: string;
   t: TFn;
 }) {
   const buckets = [
@@ -236,7 +231,71 @@ export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpen
     { key: 'd90', label: '60d+', cents: data.aging.d90PlusCents, warn: true },
   ];
   const maxCents = Math.max(...buckets.map((bucket) => bucket.cents), 1);
-  const hasOutstanding = data.outstandingTotalCents > 0;
+  return (
+    <>
+      <div className="flex items-end gap-2 h-16 mt-4 border-b border-[rgb(var(--color-border-200))]">
+        {buckets.map((bucket) => (
+          <div
+            key={bucket.key}
+            className="flex-1 flex flex-col justify-end items-stretch"
+            title={`${bucket.label}: ${formatMoney(bucket.cents)}`}
+          >
+            <div className="text-center text-[10px] text-[rgb(var(--color-text-500))] mb-0.5">
+              {bucket.cents > 0 ? formatMoney(bucket.cents) : ''}
+            </div>
+            {/* A bucket with $0 renders no bar at all — a visibility floor on
+                zero would fake data the honesty rules forbid (D6). */}
+            {bucket.cents > 0 && (
+              <div
+                className={`rounded-t ${bucket.warn ? 'bg-amber-200 dark:bg-amber-500/40' : 'bg-primary-100'}`}
+                style={{ height: `${Math.max(4, Math.round((bucket.cents / maxCents) * 44))}px` }}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2 mb-1">
+        {buckets.map((bucket) => (
+          <div key={bucket.key} className="flex-1 text-center text-[10px] text-[rgb(var(--color-text-400))]">{bucket.label}</div>
+        ))}
+      </div>
+      <p className="text-xs text-[rgb(var(--color-text-400))] mb-2">
+        {t('clientCommandCenter.money.agingNote', {
+          defaultValue: '{{total}} outstanding · recorded payments deducted',
+          total: formatMoney(data.outstandingTotalCents),
+        })}
+      </p>
+      {/* Who inside the client actually owes it (F113). Present only when
+          the client is segmented, and the rows sum to the total above —
+          a collections call needs to name the entity, not the client. */}
+      {data.agingByProfile && data.agingByProfile.length > 0 && (
+        <div className="mb-2 border-t border-[rgb(var(--color-border-100))] pt-1.5">
+          {data.agingByProfile
+            .filter((profile) => profile.outstandingTotalCents > 0)
+            .map((profile) => (
+              <div key={profile.billingProfileId} className="flex justify-between text-[11px] text-[rgb(var(--color-text-500))]">
+                <span className="truncate pr-2">{profile.name}</span>
+                <span className="tabular-nums">{formatMoney(profile.outstandingTotalCents)}</span>
+              </div>
+            ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpenBillingSetup, onOpenTaxSettings, className, t }: {
+  id: string;
+  data: ClientPulseMoney;
+  formatMoney: (cents: number, currency?: string) => string;
+  onOpen: (() => void) | null;
+  onOpenInvoice: (invoiceId: string) => void;
+  onOpenBillingSetup: (() => void) | null;
+  onOpenTaxSettings: (() => void) | null;
+  className?: string;
+  t: TFn;
+}) {
+  const outstanding = (data.byCurrency ?? [data]).filter(section => section.outstandingTotalCents > 0);
 
   return (
     <CardShell
@@ -258,64 +317,19 @@ export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpen
           : null,
       ]}
     >
-      {hasOutstanding ? (
-        <>
-          <div className="flex items-end gap-2 h-16 mt-4 border-b border-[rgb(var(--color-border-200))]">
-            {buckets.map((bucket) => (
-              <div
-                key={bucket.key}
-                className="flex-1 flex flex-col justify-end items-stretch"
-                title={`${bucket.label}: ${formatMoney(bucket.cents)}`}
-              >
-                <div className="text-center text-[10px] text-[rgb(var(--color-text-500))] mb-0.5">
-                  {bucket.cents > 0 ? formatMoney(bucket.cents) : ''}
-                </div>
-                {/* A bucket with $0 renders no bar at all — a visibility floor on
-                    zero would fake data the honesty rules forbid (D6). */}
-                {bucket.cents > 0 && (
-                  <div
-                    className={`rounded-t ${bucket.warn ? 'bg-amber-200 dark:bg-amber-500/40' : 'bg-primary-100'}`}
-                    style={{ height: `${Math.max(4, Math.round((bucket.cents / maxCents) * 44))}px` }}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
-          <div className="flex gap-2 mb-1">
-            {buckets.map((bucket) => (
-              <div key={bucket.key} className="flex-1 text-center text-[10px] text-[rgb(var(--color-text-400))]">{bucket.label}</div>
-            ))}
-          </div>
-          <p className="text-xs text-[rgb(var(--color-text-400))] mb-2">
-            {t('clientCommandCenter.money.agingNote', {
-              defaultValue: '{{total}} outstanding · recorded payments deducted',
-              total: formatMoney(data.outstandingTotalCents),
-            })}
-          </p>
-          {/* Who inside the client actually owes it (F113). Present only when
-              the client is segmented, and the rows sum to the total above —
-              a collections call needs to name the entity, not the client. */}
-          {data.agingByProfile && data.agingByProfile.length > 0 && (
-            <div className="mb-2 border-t border-[rgb(var(--color-border-100))] pt-1.5">
-              {data.agingByProfile
-                .filter((profile) => profile.outstandingTotalCents > 0)
-                .map((profile) => (
-                  <div key={profile.billingProfileId} className="flex justify-between text-[11px] text-[rgb(var(--color-text-500))]">
-                    <span className="truncate pr-2">{profile.name}</span>
-                    <span className="tabular-nums">{formatMoney(profile.outstandingTotalCents)}</span>
-                  </div>
-                ))}
-            </div>
-          )}
-        </>
-      ) : (
+      {outstanding.length ? outstanding.map(section => (
+        <div key={section.currencyCode}>
+          {outstanding.length > 1 && <div className="text-xs font-semibold">{section.currencyCode}</div>}
+          <CurrencyAging data={section} formatMoney={cents => formatMoney(cents, section.currencyCode)} t={t} />
+        </div>
+      )) : (
         <BentoTileEmpty id={`${id}-empty`}>
           {t('clientCommandCenter.money.nothingOutstanding', { defaultValue: 'Nothing outstanding on finalized invoices.' })}
         </BentoTileEmpty>
       )}
       <BentoRowList className="mt-1 border-t border-[rgb(var(--color-border-100))] pt-1.5">
         {data.draftInvoices.map((invoice) => (
-          <BentoRow key={invoice.invoice_id} meta={formatMoney(invoice.totalCents)}>
+          <BentoRow key={invoice.invoice_id} meta={formatMoney(invoice.totalCents, invoice.currencyCode)}>
             <button
               type="button"
               onClick={() => onOpenInvoice(invoice.invoice_id)}

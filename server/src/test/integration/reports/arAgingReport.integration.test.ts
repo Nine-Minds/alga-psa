@@ -127,7 +127,8 @@ describe('AR aging report (real DB)', () => {
   /** A user a published bundle limits to clients A and B. */
   let restrictedUserId: string;
   let getArAgingReport: any;
-  let FinancialService: any;
+  let FinancialService: typeof import('server/src/lib/api/services/FinancialService').FinancialService;
+  let currencyProfile: string;
 
   const invoiceIds: Record<string, string> = {};
 
@@ -248,6 +249,9 @@ describe('AR aging report (real DB)', () => {
     // Client C: a second currency, which must never be added to client A's USD.
     await seedInvoice({ key: 'c-eur', clientId: clientC, daysPastDue: 45, total: 1500, currency: 'EUR' });
     await seedInvoice({ key: 'c-usd', clientId: clientC, daysPastDue: 45, total: 2500, currency: 'USD' });
+
+    currencyProfile = await createBillingProfile({ db, tenantId }, clientC, 'Multi-currency');
+    await scopedDb.table('invoices').where({ client_id: clientC }).update({ billing_profile_id: currencyProfile });
 
     // Client D: finalized invoices that carry NO `finalized_at` stamp. An
     // invoice can leave draft by a path that never stamped the column — an
@@ -596,6 +600,31 @@ describe('AR aging report (real DB)', () => {
     })).toMatchObject({ openingBalanceCents: 0, closingBalanceCents: 0, lines: [] });
   });
 
+  it('separates the same profile’s EUR and USD balances in both AR and Statement', async () => {
+    grantedPermissions.add('invoice.read');
+    const { getClientArSummary, getBillingProfileStatement } =
+      await import('@alga-psa/billing/actions/billingProfileArActions');
+    const summary = await getClientArSummary(clientC);
+    expect(summary).toMatchObject({
+      currencyCode: 'USD', outstandingTotalCents: 2500,
+      byCurrency: [
+        { currencyCode: 'USD', outstandingTotalCents: 2500 },
+        { currencyCode: 'EUR', outstandingTotalCents: 1500 },
+      ],
+    });
+    const statement = await getBillingProfileStatement({
+      clientId: clientC, billingProfileId: currencyProfile,
+      periodStart: '2026-01-01T00:00:00.000Z', periodEnd: '2026-07-01T00:00:00.000Z',
+    });
+    expect(statement).toMatchObject({
+      currencyCode: 'USD', closingBalanceCents: 2500,
+      byCurrency: [
+        { currencyCode: 'EUR', closingBalanceCents: 1500, lines: [{ amountCents: 1500 }] },
+        { currencyCode: 'USD', closingBalanceCents: 2500, lines: [{ amountCents: 2500 }] },
+      ],
+    });
+  });
+
   it('never ages a future as-of date past today', async () => {
     const future = new Date(Date.now() + 30 * DAY_MS).toISOString().slice(0, 10);
     const report = await getArAgingReport({ asOf: future });
@@ -620,6 +649,7 @@ describe('AR aging report (real DB)', () => {
       // finalized in July (7777). The settled, draft and prepayment invoices
       // are not receivables, and neither is the one paid in July — all four
       // used to be counted at their gross total.
+      if (!row) throw new Error('Missing client aging row');
       expect(row.total_outstanding).toBe(7500 + 1000 + 3000 + 1500 + 6000 + 7777);
       const buckets = row.current + row.days_30 + row.days_60 + row.days_90 + row.days_over_90;
       expect(buckets).toBe(row.total_outstanding);
@@ -628,6 +658,7 @@ describe('AR aging report (real DB)', () => {
       const rowA = clientAResponse.data.clients.find((entry: any) => entry.client_id === clientA);
       // Nothing of client A's has been paid or credited, so the endpoint and the
       // screen agree on what is owed even though they age it from different days.
+      if (!rowA) throw new Error('Missing client A');
       expect(rowA.total_outstanding).toBe(28500);
     });
 
@@ -640,6 +671,7 @@ describe('AR aging report (real DB)', () => {
 
       // All four of client D's invoices are unpaid and, today, past due. The
       // endpoint has no as-of date, so the July-dated one counts here too.
+      if (!row) throw new Error('Missing client aging row');
       expect(row.total_outstanding).toBe(5000 + 10000 + 7500 + 4444);
       const buckets = row.current + row.days_30 + row.days_60 + row.days_90 + row.days_over_90;
       expect(buckets).toBe(row.total_outstanding);
@@ -652,7 +684,23 @@ describe('AR aging report (real DB)', () => {
       const response = await runWithTenant(tenantId, () => service.getAgingReport(clientA, context));
       const row = response.data.clients.find((entry: any) => entry.client_id === clientA);
       // Client A's eight live invoices total 28500; the void would add 6666.
+      if (!row) throw new Error('Missing client aging row');
       expect(row.total_outstanding).toBe(28500);
+    });
+
+    it('keeps the numeric REST projection in one currency and exposes both sections', async () => {
+      const service = new FinancialService();
+      const { runWithTenant } = await import('@alga-psa/db');
+      const response = await runWithTenant(tenantId, () =>
+        service.getAgingReport(clientC, { userId, tenant: tenantId, user: currentUser }));
+      expect(response.data).toMatchObject({
+        currency_code: 'USD', summary: { grand_total: 2500 },
+        clients: [{ client_id: clientC, total_outstanding: 2500 }],
+        by_currency: [
+          { currency_code: 'EUR', summary: { grand_total: 1500 }, clients: [{ total_outstanding: 1500 }] },
+          { currency_code: 'USD', summary: { grand_total: 2500 }, clients: [{ total_outstanding: 2500 }] },
+        ],
+      });
     });
 
     it('answers an unrestricted caller for every client', async () => {

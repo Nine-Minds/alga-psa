@@ -89,6 +89,7 @@ export interface ClientPulseAging {
 }
 
 export interface ClientPulseDraftInvoice {
+  currencyCode?: string;
   invoice_id: string;
   invoice_number: string | null;
   totalCents: number;
@@ -124,7 +125,8 @@ export interface ClientPulseProfileAr {
   unpaidInvoiceCount: number;
 }
 
-export interface ClientPulseMoney {
+export interface ClientPulseCurrencyAr {
+  currencyCode: string;
   aging: ClientPulseAging;
   outstandingTotalCents: number;
   unpaidInvoiceCount: number;
@@ -133,11 +135,14 @@ export interface ClientPulseMoney {
    * Absent for an unsegmented client (decision D6).
    */
   agingByProfile?: ClientPulseProfileAr[];
+}
+
+export interface ClientPulseMoney extends ClientPulseCurrencyAr {
+  byCurrency?: ClientPulseCurrencyAr[];
   /** Preview only (newest first, capped at 5) — draftInvoiceCount is the full count. */
   draftInvoices: ClientPulseDraftInvoice[];
   draftInvoiceCount: number;
   activeContractCount: number;
-  currencyCode: string;
   wip?: ClientPulseWip;
 }
 

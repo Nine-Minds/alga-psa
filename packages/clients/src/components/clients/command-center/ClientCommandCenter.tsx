@@ -193,9 +193,9 @@ export default function ClientCommandCenter({
 
   const { money } = useCurrencyFormat();
   const currencyCode = pulse?.money?.currencyCode ?? 'USD';
-  const formatMoney = useCallback((cents: number) => {
+  const formatMoney = useCallback((cents: number, currency = currencyCode) => {
     try {
-      return formatCurrencyWithSymbol(cents / 100, undefined, currencyCode, {
+      return formatCurrencyWithSymbol(cents / 100, undefined, currency, {
         maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
       });
     } catch {

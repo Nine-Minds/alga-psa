@@ -31,6 +31,7 @@ export interface ArAgingBuckets {
 }
 
 export interface ArAgeableInvoice {
+  currency_code?: string | null;
   billing_profile_id: string | null;
   due_date: string | Date | null;
   total_amount: number | string | null;
@@ -111,6 +112,9 @@ export interface AgedInvoices {
  * what makes the rollup a sum rather than a second opinion.
  */
 export function ageInvoicesByProfile(invoices: ArAgeableInvoice[], nowMs: number): AgedInvoices {
+  if (new Set(invoices.map(row => row.currency_code || 'USD')).size > 1) {
+    throw new Error('Age each invoice currency separately');
+  }
   const byProfile = new Map<string, { aging: ArAgingBuckets; outstandingTotalCents: number; unpaidInvoiceCount: number }>();
   const unattributed = { aging: emptyBuckets(), outstandingTotalCents: 0, unpaidInvoiceCount: 0 };
 
@@ -227,6 +231,43 @@ export function invoiceCreditEvents(knex: Knex, tenant: string, invoiceIds: stri
     });
 }
 
+export interface CurrencyArSummary extends ClientArSummary {
+  currencyCode: string;
+}
+
+/** Group before any addition, including credits with no invoice or profile. */
+export function clientArByCurrency(
+  profiles: Parameters<typeof summariseClientAr>[0]['profiles'],
+  invoices: ArAgeableInvoice[],
+  asOfMs: number,
+  preferred: string,
+  credits: Array<{ currency_code: string; billing_profile_id: string | null; total: string | number }> = [],
+): CurrencyArSummary[] {
+  const currencies = new Set(invoices.map(row => row.currency_code || 'USD'));
+  for (const row of credits) currencies.add(row.currency_code || 'USD');
+  if (!currencies.size) currencies.add(preferred);
+  const sections = [...currencies].sort().map(currencyCode => {
+    const creditByProfile = new Map<string, number>();
+    let unattributedCreditCents = 0;
+    for (const row of credits) {
+      if ((row.currency_code || 'USD') !== currencyCode) continue;
+      if (row.billing_profile_id) creditByProfile.set(row.billing_profile_id, toNumber(row.total));
+      else unattributedCreditCents += toNumber(row.total);
+    }
+    const rows = invoices.filter(row => (row.currency_code || 'USD') === currencyCode);
+    return {
+      currencyCode,
+      ...summariseClientAr({
+        profiles, aged: ageInvoicesByProfile(rows, asOfMs), creditByProfile, unattributedCreditCents,
+      }),
+    };
+  });
+  // Keep a single-currency projection for older consumers, preferring an open balance.
+  return sections.sort((a, b) =>
+    Number(b.outstandingTotalCents > 0) - Number(a.outstandingTotalCents > 0) ||
+    Number(b.currencyCode === preferred) - Number(a.currencyCode === preferred));
+}
+
 export interface ProfileStatementLine {
   kind: 'invoice' | 'payment' | 'credit';
   occurredAt: string;
@@ -240,10 +281,14 @@ export interface ProfileStatement {
   billingProfileId: string;
   periodStart: string;
   periodEnd: string;
+  currencyCode: string;
   openingBalanceCents: number;
   closingBalanceCents: number;
   lines: ProfileStatementLine[];
+  byCurrency: StatementCurrency[];
 }
+
+type StatementCurrency = Pick<ProfileStatement, 'currencyCode' | 'openingBalanceCents' | 'closingBalanceCents' | 'lines'>;
 
 /**
  * A statement for one billing profile over one period (F114).
@@ -314,45 +359,50 @@ export async function buildProfileStatement(
   };
   const inPeriod = (iso: string) => iso >= period.start && iso < period.end;
 
-  const all: ProfileStatementLine[] = [
-    ...invoices.map((invoice: any): ProfileStatementLine => ({
-      kind: 'invoice',
-      occurredAt: toIso(invoice.invoice_date ?? invoice.finalized_at),
-      reference: invoice.invoice_number ?? null,
-      description: null,
-      amountCents: toNumber(invoice.total_amount),
-    })),
-    ...payments.map((payment: any): ProfileStatementLine => ({
-      kind: 'payment',
-      occurredAt: toIso(payment.payment_date),
-      reference: payment.reference_number ?? null,
-      description: null,
-      amountCents: -toNumber(payment.amount),
-    })),
-    ...credits.map((credit: any): ProfileStatementLine => ({
-      kind: 'credit',
-      occurredAt: toIso(credit.created_at),
-      reference: null,
-      description: null,
-      amountCents: toNumber(credit.amount),
-    })),
-  ].sort((left, right) => left.occurredAt.localeCompare(right.occurredAt));
+  const currencyByInvoice = new Map<string, string>(invoices.map(row => [row.invoice_id, row.currency_code || 'USD']));
+  const currencies = new Set(currencyByInvoice.values());
+  const preferred = (await db.table('clients').where({ client_id: clientId }).first('default_currency_code'))?.default_currency_code || 'USD';
+  if (!currencies.size) currencies.add(preferred);
+  const byCurrency = [...currencies].sort().map(currencyCode => {
+    const inCurrency = (row: { invoice_id: string }) => currencyByInvoice.get(row.invoice_id) === currencyCode;
+    const all: ProfileStatementLine[] = [
+      ...invoices.filter(inCurrency).map((invoice: any): ProfileStatementLine => ({
+        kind: 'invoice',
+        occurredAt: toIso(invoice.invoice_date ?? invoice.finalized_at),
+        reference: invoice.invoice_number ?? null,
+        description: null,
+        amountCents: toNumber(invoice.total_amount),
+      })),
+      ...payments.filter(inCurrency).map((payment: any): ProfileStatementLine => ({
+        kind: 'payment',
+        occurredAt: toIso(payment.payment_date),
+        reference: payment.reference_number ?? null,
+        description: null,
+        amountCents: -toNumber(payment.amount),
+      })),
+      ...credits.filter(inCurrency).map((credit: any): ProfileStatementLine => ({
+        kind: 'credit',
+        occurredAt: toIso(credit.created_at),
+        reference: null,
+        description: null,
+        amountCents: toNumber(credit.amount),
+      })),
+    ].sort((left, right) => left.occurredAt.localeCompare(right.occurredAt));
 
-  // Opening balance is everything that happened before the period, so the
-  // statement reconciles rather than starting from zero every month.
-  const openingBalanceCents = all
-    .filter((line) => line.occurredAt < period.start)
-    .reduce((sum, line) => sum + line.amountCents, 0);
-  const lines = all.filter((line) => inPeriod(line.occurredAt));
-  const closingBalanceCents = lines.reduce((sum, line) => sum + line.amountCents, openingBalanceCents);
+    // Opening balance is everything that happened before the period, so the
+    // statement reconciles rather than starting from zero every month.
+    const openingBalanceCents = all
+      .filter((line) => line.occurredAt < period.start)
+      .reduce((sum, line) => sum + line.amountCents, 0);
+    const lines = all.filter((line) => inPeriod(line.occurredAt));
+    const closingBalanceCents = lines.reduce((sum, line) => sum + line.amountCents, openingBalanceCents);
 
+    return { currencyCode, openingBalanceCents, closingBalanceCents, lines };
+  });
   return {
-    billingProfileId,
-    periodStart: period.start,
-    periodEnd: period.end,
-    openingBalanceCents,
-    closingBalanceCents,
-    lines,
+    billingProfileId, periodStart: period.start, periodEnd: period.end,
+    ...(byCurrency.find(section => section.currencyCode === preferred) ?? byCurrency[0]),
+    byCurrency,
   };
 }
 

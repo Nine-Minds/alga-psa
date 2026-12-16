@@ -40,8 +40,7 @@ vi.mock('@alga-psa/shared/billingClients/billingProfiles', () => ({
 }));
 
 vi.mock('../lib/creditBalance', () => ({
-  getAvailableCreditByProfile: async () => new Map<string, number>(),
-  getUnattributedCredit: async () => 0,
+  getProfileCreditsByCurrency: async () => [],
 }));
 
 import { getClientArSummary } from './billingProfileArActions';
