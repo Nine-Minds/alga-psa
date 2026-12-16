@@ -48,6 +48,7 @@ import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/p
 const RMM_ALERT_RECONCILIATION_JOB = 'rmm-alert-reconciliation';
 const HUNTRESS_INCIDENT_POLL_JOB = 'huntress-incident-poll';
 const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
+const RMM_INVENTORY_SYNC_JOB = 'rmm-inventory-sync';
 const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
 const MIGRATION_APPLY_JOB = 'migration_apply';
@@ -333,6 +334,10 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // Device sync reaches provider clients under ee/server, so it forwards to the
   // server like the other RMM jobs rather than running in the worker.
   registerForwardedJobHandler(RMM_DEVICE_SYNC_JOB);
+  // On-demand whole-fleet software/patch inventory sync (Fleet Compliance panel).
+  // Same constraint as device sync: forwarded to the server's registered handler.
+  // LEVERAGE: friction forwarded-job-status — forwardJobToServer is fire-and-forget, so on Temporal the `jobs` row reads completed as soon as the event is published, not when the server-side walk ends; progress/stale-running logic cannot trust job status for forwarded jobs.
+  registerForwardedJobHandler(RMM_INVENTORY_SYNC_JOB);
   registerForwardedJobHandler(ACCOUNTING_SYNC_CYCLE_JOB);
   registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
   selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
