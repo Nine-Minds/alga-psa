@@ -3527,6 +3527,7 @@
         "technicians": "Map technicians to import nonbillable time.",
         "attachmentMetadata": "Attachment metadata lists excluded files.",
         "limit": "Leave out record types to reduce the selection, then update the counts.",
+        "connectWisePullComments": "If omitted — No ticket notes, responses or ticket descriptions.",
         "omit": {
           "tickets": "If omitted — No tickets or ticket history.",
           "ticket_comments": "If omitted — No ticket notes or responses.",

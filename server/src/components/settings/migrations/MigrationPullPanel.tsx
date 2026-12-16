@@ -237,7 +237,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
 
       {reviewing && (
         <div className="space-y-4 rounded-md border border-border p-4">
-          <MigrationRecordTypePicker roster={details.recordTypes} excluded={excludeRecordTypes}
+          <MigrationRecordTypePicker roster={details.recordTypes} pullSourceType={details.sourceType} excluded={excludeRecordTypes}
             onChange={setExcludeRecordTypes} disabled={busy !== null} />
           <div className="space-y-1">
             <Label htmlFor="amp-pull-since">

@@ -3543,6 +3543,7 @@
         "technicians": "Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu.",
         "attachmentMetadata": "Metadane załączników wskazują pominięte pliki.",
         "limit": "Wyklucz typy rekordów, aby ograniczyć wybór, a następnie odśwież liczniki.",
+        "connectWisePullComments": "Pominięcie komentarzy wyklucza z importu notatki, odpowiedzi i opisy zgłoszeń.",
         "omit": {
           "tickets": "Po pominięciu — Bez zgłoszeń i ich historii.",
           "ticket_comments": "Po pominięciu — Bez notatek i odpowiedzi na zgłoszenia.",

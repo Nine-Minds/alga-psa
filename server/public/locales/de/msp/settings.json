@@ -3527,6 +3527,7 @@
         "technicians": "Ordnen Sie Techniker zu, um nicht abrechenbare Zeiten zu importieren.",
         "attachmentMetadata": "Die Metadaten der Anhänge listen ausgeschlossene Dateien auf.",
         "limit": "Schließen Sie Datensatztypen aus und aktualisieren Sie dann die Anzahl.",
+        "connectWisePullComments": "Bei Ausschluss fehlen Ticketnotizen, Antworten und Ticketbeschreibungen.",
         "omit": {
           "tickets": "Bei Ausschluss — Keine Tickets oder Ticketverläufe.",
           "ticket_comments": "Bei Ausschluss — Keine Ticketnotizen oder Antworten.",

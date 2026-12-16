@@ -414,6 +414,7 @@ export interface MigrationConversionNote {
 }
 
 export interface MigrationJobDetails extends MigrationJobSummary {
+  sourceType?: MigrationSourceType;
   recordTypes?: readonly MigrationRecordType[];
   excludedRecordTypes?: Array<{ type: string; atSource: number | null }>;
   /** The converter's notes about this job's source, as persisted (bounded). */

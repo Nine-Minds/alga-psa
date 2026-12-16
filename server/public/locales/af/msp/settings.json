@@ -3527,6 +3527,7 @@
         "technicians": "Koppel tegnici om nie-faktureerbare tyd in te voer.",
         "attachmentMetadata": "Aanhegselmetadata lys uitgeslote lêers.",
         "limit": "Laat rekordtipes uit om die keuse te verklein en werk dan die tellings by.",
+        "connectWisePullComments": "Indien weggelaat — Geen kaartjienotas, antwoorde of kaartjiebeskrywings nie.",
         "omit": {
           "tickets": "Indien weggelaat — Geen kaartjies of kaartjiegeskiedenis nie.",
           "ticket_comments": "Indien weggelaat — Geen kaartjienotas of antwoorde nie.",

@@ -3527,6 +3527,7 @@
         "technicians": "Asigne los técnicos para importar tiempo no facturable.",
         "attachmentMetadata": "Los metadatos de los adjuntos indican qué archivos se excluyeron.",
         "limit": "Excluya tipos de registros para reducir la selección y actualice los recuentos.",
+        "connectWisePullComments": "Si omite los comentarios, no se importarán las notas, las respuestas ni las descripciones de los tickets.",
         "omit": {
           "tickets": "Si lo omite — Se omitirán los tickets y su historial.",
           "ticket_comments": "Si lo omite — Se omitirán las notas y respuestas de los tickets.",

@@ -3527,6 +3527,7 @@
         "technicians": "Associez les techniciens pour importer les heures non facturables.",
         "attachmentMetadata": "Les métadonnées des pièces jointes indiquent les fichiers exclus.",
         "limit": "Excluez des types d’enregistrements pour réduire la sélection, puis actualisez les totaux.",
+        "connectWisePullComments": "Si vous excluez les commentaires, les notes, les réponses et les descriptions des tickets ne seront pas importées.",
         "omit": {
           "tickets": "En cas d’exclusion — Aucun ticket ni historique de ticket.",
           "ticket_comments": "En cas d’exclusion — Aucune note ni réponse aux tickets.",

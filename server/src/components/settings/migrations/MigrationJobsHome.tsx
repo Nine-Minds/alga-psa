@@ -727,6 +727,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
           )}
 
           <MigrationRecordTypePicker roster={pullSource?.recordTypes} excluded={excludeRecordTypes}
+            pullSourceType={tab === 'connect' ? pullSource?.sourceType : undefined}
             onChange={setExcludeRecordTypes} disabled={isUploading || isConnecting} />
           {pullSource && (
             <Tabs value={tab} onValueChange={(next) => setTab(next as 'connect' | 'upload')}>

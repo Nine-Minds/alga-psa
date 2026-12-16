@@ -3527,6 +3527,7 @@
         "technicians": "Associa i tecnici per importare le ore non fatturabili.",
         "attachmentMetadata": "I metadati degli allegati elencano i file esclusi.",
         "limit": "Escludi alcuni tipi di record per ridurre la selezione, poi aggiorna i conteggi.",
+        "connectWisePullComments": "Se si escludono i commenti, non verranno importate le note, le risposte e le descrizioni dei ticket.",
         "omit": {
           "tickets": "Se escluso — Nessun ticket né relativa cronologia.",
           "ticket_comments": "Se escluso — Nessuna nota o risposta ai ticket.",

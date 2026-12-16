@@ -216,7 +216,11 @@ describe('the Connect tab', () => {
       recordTypes: sourceType === 'mspmanager-odata' ? mspManagerRecordTypes : connectWiseRecordTypes }] });
     await openDialog();
     fireEvent.change(screen.getByLabelText('Import source'), { target: { value: sourceType } });
+    const help = () => document.getElementById('amp-record-type-ticket_comments-help')!;
+    const omit = en.importExport.migration.selection;
+    expect(help()).toHaveTextContent(sourceType === 'connectwise-psa-csv' ? omit.connectWisePullComments : omit.omit.ticket_comments);
     fireEvent.click(screen.getByRole('tab', { name: 'Upload files' }));
+    expect(help()).toHaveTextContent(omit.omit.ticket_comments);
     expect(screen.getByText(/Contracts arrive as inactive drafts/)).toHaveTextContent('Attachment metadata');
     fireEvent.click(screen.getByText('Tickets and time entries only'));
     expect(screen.queryByText(/Contracts arrive|Attachment metadata/)).toBeNull();
@@ -366,7 +370,8 @@ const renderPanel = async (details: Record<string, unknown>) => {
 
 describe('the review step and the job page', () => {
   it('locks dependencies, restores tickets when needed and submits the preset', async () => {
-    await renderPanel(jobDetails({ recordTypes: connectWiseRecordTypes }));
+    await renderPanel(jobDetails({ recordTypes: connectWiseRecordTypes, sourceType: 'connectwise-psa-csv' }));
+    expect(document.getElementById('amp-record-type-ticket_comments-help')).toHaveTextContent(/ticket descriptions/);
     const box = (type: string) => document.getElementById(`amp-record-type-${type}`)!;
     expect(box('organizations')).toBeDisabled();
     expect(box('tickets')).toBeDisabled();

@@ -3527,6 +3527,7 @@
         "technicians": "Mapeie os técnicos para importar horas não faturáveis.",
         "attachmentMetadata": "Os metadados dos anexos indicam os arquivos excluídos.",
         "limit": "Exclua tipos de registro para reduzir a seleção e atualize as contagens.",
+        "connectWisePullComments": "Se você excluir os comentários, as notas, as respostas e as descrições dos chamados não serão importadas.",
         "omit": {
           "tickets": "Se omitido — Sem tickets nem histórico de tickets.",
           "ticket_comments": "Se omitido — Sem notas ou respostas dos tickets.",

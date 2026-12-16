@@ -3527,6 +3527,7 @@
         "technicians": "Koppla tekniker för att importera ej debiterbar tid.",
         "attachmentMetadata": "Bilagornas metadata visar vilka filer som utelämnas.",
         "limit": "Uteslut posttyper för att minska urvalet och uppdatera sedan antalen.",
+        "connectWisePullComments": "Om du utelämnar kommentarer importeras inga ärendeanteckningar, svar eller ärendebeskrivningar.",
         "omit": {
           "tickets": "Om typen utelämnas — Inga ärenden eller ärendehistorik.",
           "ticket_comments": "Om typen utelämnas — Inga ärendeanteckningar eller svar.",

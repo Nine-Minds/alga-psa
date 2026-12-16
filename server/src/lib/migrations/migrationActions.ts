@@ -40,6 +40,7 @@ import {
 import {
   EXCLUSION_REPORT_PREFIX,
   isMigrationSourceOrigin,
+  isMigrationSourceType,
   migrationTargetPolicies,
   type MigrationConflictResolution,
   type MigrationEntityProgress,
@@ -236,6 +237,7 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
 
   return {
     ...toSummary(job, entities),
+    sourceType: isMigrationSourceType(job.source_type) ? job.source_type : undefined,
     recordTypes: getPuller(job.source_type)?.recordTypes,
     ...selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, notes),
     conversionNoteCount: typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0,

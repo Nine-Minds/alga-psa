@@ -10,12 +10,13 @@ import { exclusionMessage } from './migrationConversionMessages';
 
 interface PickerProps {
   roster?: readonly MigrationRecordType[];
+  pullSourceType?: MigrationJobDetails['sourceType'];
   excluded: string[];
   onChange: (excluded: string[]) => void;
   disabled: boolean;
 }
 
-export function MigrationRecordTypePicker({ roster, excluded, onChange, disabled }: PickerProps) {
+export function MigrationRecordTypePicker({ roster, pullSourceType, excluded, onChange, disabled }: PickerProps) {
   const { t } = useTranslation('msp/settings');
   if (!roster?.length) return null;
 
@@ -53,7 +54,9 @@ export function MigrationRecordTypePicker({ roster, excluded, onChange, disabled
               <p id={`${id}-help`} className="pl-6 text-xs text-muted-foreground">
                 {item.always ? t('importExport.migration.selection.always')
                   : dependent ? t('importExport.migration.selection.requiredBy', { name: recordTypeLabel(dependent, t) })
-                    : t(`importExport.migration.selection.omit.${item.type}`)}
+                    : item.type === 'ticket_comments' && pullSourceType === 'connectwise-psa-csv'
+                      ? t('importExport.migration.selection.connectWisePullComments')
+                      : t(`importExport.migration.selection.omit.${item.type}`)}
               </p>
             </div>
           );
