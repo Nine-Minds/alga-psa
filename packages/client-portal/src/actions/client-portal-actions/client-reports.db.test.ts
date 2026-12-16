@@ -2,6 +2,7 @@ import { insertTestAssets } from '../../../../../shared/test-utils/assetFixtures
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { createWorkspaceTestDbConnection } from '../../../../db/test-utils/workspaceConnection';
 
 /**
@@ -473,24 +474,31 @@ describe('client portal site audit report', () => {
  */
 describe('portal report permissions in a provisioned tenant', () => {
   it('provisions both permissions as client-only and grants them to nobody', async () => {
+    // Other suites can recreate the workspace database without development seeds.
+    // Provision this transaction's tenant with every PSA default grant target.
+    const require = createRequire(import.meta.url);
+    const { getDefaultRoles } = require('../../../../../server/migrations/utils/permissions/roleGrants.cjs');
+    const { syncPermissionCatalog } = require('../../../../../server/migrations/utils/permissions/syncPermissionCatalog.cjs');
+    const roles: Array<{ roleName: string; msp: boolean; client: boolean }> = getDefaultRoles('psa');
+    await trx('roles').insert(roles.map(({ roleName, msp, client }) => ({
+      tenant, role_name: roleName, msp, client,
+    })));
+    await syncPermissionCatalog(trx, tenant, 'psa');
+
     const { rows } = await trx.raw(
-      `SELECT p.tenant, p.resource, p.msp, p.client, COUNT(rp.role_id)::int AS grants
+      `SELECT p.resource, p.action, p.msp, p.client, COUNT(rp.role_id)::int AS grants
          FROM permissions p
          LEFT JOIN role_permissions rp
            ON rp.permission_id = p.permission_id AND rp.tenant = p.tenant
-        WHERE p.resource IN ('warranty_report', 'audit_report')
-        GROUP BY p.tenant, p.resource, p.msp, p.client`,
+        WHERE p.tenant = ? AND p.resource IN ('warranty_report', 'audit_report')
+        GROUP BY p.resource, p.action, p.msp, p.client
+        ORDER BY p.resource`,
+      [tenant],
     );
 
-    // The runner's database is migrated and seeded, so the provisioned tenant
-    // carries both rows.
-    expect(rows.length).toBeGreaterThan(0);
-    for (const row of rows as Array<{ resource: string; msp: boolean; client: boolean; grants: number }>) {
-      expect(row.msp, row.resource).toBe(false);
-      expect(row.client, row.resource).toBe(true);
-      expect(row.grants, `${row.resource} is granted to a role`).toBe(0);
-    }
-    expect(new Set((rows as Array<{ resource: string }>).map((row) => row.resource)))
-      .toEqual(new Set(['warranty_report', 'audit_report']));
+    expect(rows).toEqual([
+      { resource: 'audit_report', action: 'read', msp: false, client: true, grants: 0 },
+      { resource: 'warranty_report', action: 'read', msp: false, client: true, grants: 0 },
+    ]);
   });
 });
