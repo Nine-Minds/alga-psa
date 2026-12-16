@@ -5,7 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { assertHumanWorkAssignee, HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
-import { assertCanActOnBehalf } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
+import { assertCanActOnBehalf } from '@alga-psa/scheduling/lib/timeEntryDelegationCore';
 import { assertTimeEntryCreateInScope } from '@alga-psa/scheduling/lib/timeEntryCreateScope';
 import { assertTimeEntryWorkItemAccess } from '@alga-psa/scheduling/lib/timeEntryAuthorization';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';

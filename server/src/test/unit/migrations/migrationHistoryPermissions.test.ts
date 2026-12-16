@@ -30,7 +30,7 @@ vi.mock('@alga-psa/db', async original => ({
     }),
   }),
 }));
-vi.mock('@alga-psa/scheduling/actions/timeEntryDelegationAuth', () => ({ assertCanActOnBehalf: checks.delegation }));
+vi.mock('@alga-psa/scheduling/lib/timeEntryDelegationCore', () => ({ assertCanActOnBehalf: checks.delegation }));
 vi.mock('@alga-psa/scheduling/lib/timeEntryCreateScope', () => ({ assertTimeEntryCreateInScope: checks.scope }));
 vi.mock('@alga-psa/scheduling/lib/timeEntryAuthorization', () => ({ assertTimeEntryWorkItemAccess: checks.ticket }));
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', async original => ({
