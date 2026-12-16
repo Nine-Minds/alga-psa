@@ -3123,6 +3123,7 @@
         "ATTACHMENT_IDS_MISSING": "Jeder Anhang benötigt eine Datei-ID und eine Ticket-ID.",
         "CONTRACT_OWNER_NOT_APPLIED": "Der Kunde, dem dieser Vertrag gehört, wurde nicht importiert.",
         "AMP_PERMISSION_DENIED": "Sie benötigen die Berechtigung {{permission}}, um diesen Import auszuführen.",
+        "CONTRACT_CLIENT_SCOPE_DENIED": "Sie dürfen diesem Kunden keinen Vertrag zuweisen.",
         "TIME_ENTRY_SCOPE_DENIED": "Sie dürfen für diesen Techniker keine Zeit auf diesem Ticket erfassen.",
         "TIME_ENTRY_TICKET_NOT_APPLIED": "Das Ticket für diesen Zeiteintrag wurde nicht importiert.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Der Zeiteintrag wurde übersprungen, weil dem Techniker kein aktiver MSP-Benutzer zugeordnet ist.",

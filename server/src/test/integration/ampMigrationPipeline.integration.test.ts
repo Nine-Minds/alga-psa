@@ -904,6 +904,8 @@ describe('AMP migration pipeline integration', () => {
       permissionGrants.allowed = new Set(['import_export:manage']);
       await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:billing:create');
       permissionGrants.allowed.add('billing:create');
+      await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:client:create');
+      permissionGrants.allowed.add('client:create');
       await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:time_entry:create');
       expect(await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job })).toHaveLength(0);
       permissionGrants.allowed.add('time_entry:create');

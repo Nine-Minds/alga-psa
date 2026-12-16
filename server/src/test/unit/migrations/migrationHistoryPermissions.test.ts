@@ -4,19 +4,28 @@ import { ApplierContext } from '@alga-psa/jobs/lib/migrations/apply/context';
 
 const checks = vi.hoisted(() => ({
   permission: vi.fn(),
+  userType: 'internal',
+  active: vi.fn(),
+  permits: vi.fn(),
   delegation: vi.fn(),
   assignee: vi.fn(),
   scope: vi.fn(),
   ticket: vi.fn(),
   insert: vi.fn(),
 }));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: checks.permits }),
+}));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: checks.permission }));
 vi.mock('@alga-psa/db', async original => ({
   ...await original<typeof import('@alga-psa/db')>(),
-  getUserWithRoles: async () => ({ user_id: 'operator', tenant: 'tenant', user_type: 'internal' }),
+  getUserWithRoles: async () => ({ user_id: 'operator', tenant: 'tenant', user_type: checks.userType }),
   tenantDb: () => ({
     table: () => ({
-      where: () => ({ first: async () => ({ user_id: 'technician' }) }),
+      where: (criteria: unknown) => ({
+        first: async () => ({ user_id: 'technician' }),
+        forShare: () => ({ first: () => checks.active(criteria) }),
+      }),
       insert: checks.insert,
     }),
   }),
@@ -45,6 +54,8 @@ function context() {
 describe('historical migration writes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    checks.userType = 'internal';
+    checks.active.mockResolvedValue({ user_id: 'operator' });
     checks.permission.mockResolvedValue(true);
   });
 
@@ -55,6 +66,39 @@ describe('historical migration writes', () => {
     checks.permission.mockResolvedValue(false);
     await expect(applier.apply(trx, context(), time)).rejects.toThrow(`AMP_PERMISSION_DENIED:${resource}:create`);
     expect(checks.permission).toHaveBeenCalledWith(expect.objectContaining({ user_id: 'operator' }), resource, 'create', trx);
+    expect(checks.insert).not.toHaveBeenCalled();
+  });
+
+  it('requires an MSP principal and client creation permission before assigning a draft', async () => {
+    const applier = new ContractMigrationApplier();
+    checks.userType = 'client';
+    await expect(applier.apply(trx, context(), {})).rejects.toThrow('AMP_PERMISSION_DENIED:billing:create');
+    checks.userType = 'internal';
+    checks.permission.mockImplementation(async (_, resource) => resource !== 'client');
+    await expect(applier.apply(trx, context(), {})).rejects.toThrow('AMP_PERMISSION_DENIED:client:create');
+    expect(checks.insert).not.toHaveBeenCalled();
+  });
+
+  it('checks scope on the resolved client before creating either row', async () => {
+    const actor = context();
+    vi.mocked(actor.resolveReference).mockResolvedValue('matched-client');
+    checks.permits.mockResolvedValueOnce(false);
+    await expect(new ContractMigrationApplier().apply(trx, actor, {
+      organization_package_record_id: 'source-client',
+    })).rejects.toThrow('CONTRACT_CLIENT_SCOPE_DENIED');
+    expect(checks.permits).toHaveBeenCalledWith('client', 'matched-client');
+    expect(checks.insert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['billing', new ContractMigrationApplier()],
+    ['time_entry', new TimeEntryMigrationApplier()],
+  ] as const)('blocks %s writes after deactivation even when grants remain', async (resource, applier) => {
+    const actor = context();
+    await actor.requirePermission({} as never, 'import_export', 'manage');
+    checks.active.mockResolvedValueOnce(undefined);
+    await expect(applier.apply(trx, actor, time)).rejects.toThrow(`AMP_PERMISSION_DENIED:${resource}:create`);
+    expect(checks.active).toHaveBeenLastCalledWith({ user_id: 'operator', user_type: 'internal', is_inactive: false });
     expect(checks.insert).not.toHaveBeenCalled();
   });
 

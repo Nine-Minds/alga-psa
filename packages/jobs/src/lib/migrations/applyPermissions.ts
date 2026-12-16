@@ -1,7 +1,7 @@
 /** These records can be imported without staging any catalog items. */
 export const MIGRATION_CREATE_RESOURCES = {
-  contracts: 'billing',
-  time_entries: 'time_entry',
+  contracts: ['billing', 'client'],
+  time_entries: ['time_entry'],
 } as const;
 
 export class MigrationPermissionError extends Error {

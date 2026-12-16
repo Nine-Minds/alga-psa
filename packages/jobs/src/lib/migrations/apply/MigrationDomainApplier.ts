@@ -87,7 +87,8 @@ export class MigrationDomainApplier {
     // The apply run is asynchronous, so feature and permission decisions are
     // repeated by the worker, including standalone service-import jobs.
     const createResources = Object.entries(MIGRATION_CREATE_RESOURCES)
-      .filter(([entity]) => stagedTypes.has(entity));
+      .filter(([entity]) => stagedTypes.has(entity))
+      .flatMap(([, resources]) => resources);
     const checkCatalog = !targetPolicies && hasCatalogImports;
     if (checkCatalog || createResources.length) {
       if (checkCatalog && requiresPriceBook && !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
@@ -95,7 +96,7 @@ export class MigrationDomainApplier {
       }
       await withTransaction(this.knex, async (trx) => {
         await context.requirePermission(trx, 'import_export', 'manage');
-        for (const [, resource] of createResources) await context.requirePermission(trx, resource, 'create');
+        for (const resource of createResources) await context.requirePermission(trx, resource, 'create');
         if (!checkCatalog) return;
         if (requiresPriceBook) await context.requirePermission(trx, 'billing', 'read');
         if (requiresPriceBook && (job.price_book_id || stagedTypes.has('catalog_prices'))) {
@@ -172,6 +173,7 @@ export class MigrationDomainApplier {
         .forUpdate()
         .first('cancel_requested_at', 'reviewed_preview_fingerprint', 'reviewed_catalog_snapshot', 'reviewed_impact_snapshot');
       if (latestJob?.cancel_requested_at) return true;
+      await context.requirePermission(trx, 'import_export', 'manage');
 
       const pending = await tx.table('migration_staged_records as s')
         .where({ 's.migration_job_id': migrationJobId, 's.entity_type': 'catalog_prices', 's.validation_state': 'valid' })

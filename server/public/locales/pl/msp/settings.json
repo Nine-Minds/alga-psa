@@ -3139,6 +3139,7 @@
         "ATTACHMENT_IDS_MISSING": "Każdy załącznik musi mieć identyfikator pliku i identyfikator zgłoszenia.",
         "CONTRACT_OWNER_NOT_APPLIED": "Nie zaimportowano klienta, do którego należy ta umowa.",
         "AMP_PERMISSION_DENIED": "Do wykonania tego importu potrzebujesz uprawnienia {{permission}}.",
+        "CONTRACT_CLIENT_SCOPE_DENIED": "Nie możesz przypisać umowy do tego klienta.",
         "TIME_ENTRY_SCOPE_DENIED": "Nie możesz zarejestrować czasu pracy tego technika w tym zgłoszeniu.",
         "TIME_ENTRY_TICKET_NOT_APPLIED": "Nie zaimportowano zgłoszenia powiązanego z tym wpisem czasu.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Pominięto wpis czasu, ponieważ do technika nie przypisano aktywnego użytkownika MSP.",

@@ -3123,6 +3123,7 @@
         "ATTACHMENT_IDS_MISSING": "Varje bilaga måste ha ett fil-ID och ett ärende-ID.",
         "CONTRACT_OWNER_NOT_APPLIED": "Kunden som avtalet tillhör importerades inte.",
         "AMP_PERMISSION_DENIED": "Du behöver behörigheten {{permission}} för att genomföra den här importen.",
+        "CONTRACT_CLIENT_SCOPE_DENIED": "Du kan inte tilldela den här kunden ett avtal.",
         "TIME_ENTRY_SCOPE_DENIED": "Du kan inte registrera tid för den här teknikern på det här ärendet.",
         "TIME_ENTRY_TICKET_NOT_APPLIED": "Ärendet för den här tidposten importerades inte.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Tidposten hoppades över eftersom teknikern inte är kopplad till en aktiv MSP-användare.",

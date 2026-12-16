@@ -149,7 +149,7 @@ describe('executeMigrationJob dispatch', () => {
       error: null,
       updated_at: null,
     };
-    mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1' });
+    mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1', user_type: 'internal' });
     mocks.hasPermission.mockResolvedValue(true);
     mocks.createTenantKnex.mockResolvedValue({
       knex: {
@@ -163,7 +163,7 @@ describe('executeMigrationJob dispatch', () => {
     mocks.getJobRunner.mockResolvedValue({ scheduleJob: mocks.scheduleJob });
   });
 
-  it.each([['contracts', 'billing'], ['time_entries', 'time_entry']])(
+  it.each([['contracts', 'billing'], ['contracts', 'client'], ['time_entries', 'time_entry']])(
     'checks %s creation without catalog rows before reserving the job', async (type, denied) => {
       jobRow.stagedType = type;
       mocks.hasPermission.mockImplementation(async (_, resource, action) => !(resource === denied && action === 'create'));
@@ -172,6 +172,13 @@ describe('executeMigrationJob dispatch', () => {
       expect(jobRow.state).toBe('ready');
     },
   );
+
+  it('refuses a portal principal even with both contract creation grants', async () => {
+    jobRow.stagedType = 'contracts';
+    mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1', user_type: 'client' });
+    await expect(executeMigrationFromPreflight('migration-1')).resolves.toEqual({ error: 'AMP_PERMISSION_DENIED:billing:create' });
+    expect(mocks.scheduleJob).not.toHaveBeenCalled();
+  });
 
   it('returns a localizable refusal before scheduling unpriced products without create access', async () => {
     jobRow.source_system = 'connectwise-psa';

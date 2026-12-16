@@ -4,6 +4,7 @@ import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { assertHumanWorkAssignee, HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { assertCanActOnBehalf } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
 import { assertTimeEntryCreateInScope } from '@alga-psa/scheduling/lib/timeEntryCreateScope';
 import { assertTimeEntryWorkItemAccess } from '@alga-psa/scheduling/lib/timeEntryAuthorization';
@@ -2775,9 +2776,12 @@ export class ContractMigrationApplier implements EntityApplier {
 
   async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
     await context.requirePermission(trx, 'billing', 'create');
+    const actor = await context.requirePermission(trx, 'client', 'create');
     const record = payload as unknown as AmpContractRecord;
     const client = await context.resolveReference(trx, 'organizations', record.organization_package_record_id);
     if (!client) throw new Error('CONTRACT_OWNER_NOT_APPLIED');
+    const scope = await createClientScopeContext(trx, context.tenant, actor);
+    if (!await scope.permits('client', client)) throw new Error('CONTRACT_CLIENT_SCOPE_DENIED');
     const id = randomUUID();
     const currency = record.currency ?? await resolveConfiguredTenantCurrency(trx, context.tenant);
     // The wizard resumes drafts through their inactive client assignment. It

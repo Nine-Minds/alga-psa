@@ -19,7 +19,7 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import type { AssetTypeField } from '@alga-psa/types';
-import { isLicensedUserType } from '@alga-psa/types';
+import { isLicensedUserType, isMspPrincipalUserType } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { listSourceConnections } from './sourceConnections';
@@ -96,9 +96,13 @@ async function requireMigrationJobAccess(tenant: string, migrationJobId: string,
     .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices', 'products', ...Object.keys(MIGRATION_CREATE_RESOURCES)])
     .distinct('entity_type')).map(row => String(row.entity_type)));
   if (applyActor) {
-    for (const [entity, resource] of Object.entries(MIGRATION_CREATE_RESOURCES)) {
-      if (stagedTypes.has(entity) && !(await hasPermission(applyActor, resource, 'create'))) {
-        throw new MigrationPermissionError(resource, 'create');
+    for (const [entity, resources] of Object.entries(MIGRATION_CREATE_RESOURCES)) {
+      if (!stagedTypes.has(entity)) continue;
+      if (entity === 'contracts' && !isMspPrincipalUserType(applyActor.user_type)) {
+        throw new MigrationPermissionError('billing', 'create');
+      }
+      for (const resource of resources) {
+        if (!(await hasPermission(applyActor, resource, 'create'))) throw new MigrationPermissionError(resource, 'create');
       }
     }
   }

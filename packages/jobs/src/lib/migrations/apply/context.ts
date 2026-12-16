@@ -6,7 +6,7 @@ import { MigrationPermissionError } from '../applyPermissions';
 import { MigrationLedger } from './MigrationLedger';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { MigrationJobConfiguration, MigrationTargetPolicies, TicketMigrationConfiguration } from '../types';
-import type { AssetTypeField } from '@alga-psa/types';
+import { isMspPrincipalUserType, type AssetTypeField } from '@alga-psa/types';
 import type { ContactCreateActor } from '@alga-psa/shared/models/contactCreateCommand';
 
 /**
@@ -48,10 +48,20 @@ export class ApplierContext {
     if (this.actor === undefined) {
       this.actor = await getUserWithRoles(this.actorUserId, this.tenant);
     }
-    if (!this.actor || this.actor.is_inactive || !(await hasPermission(this.actor, resource, action, trx))) {
+    // Grants survive deactivation. Verify the cached principal against the
+    // live tenant row and hold it stable through this transaction's writes.
+    const actor = this.actor;
+    if (!actor || actor.tenant !== this.tenant || actor.is_inactive ||
+        (resource === 'billing' && action === 'create' && !isMspPrincipalUserType(actor.user_type))) {
       throw new MigrationPermissionError(resource, action);
     }
-    return this.actor;
+    const active = await tenantDb(trx, this.tenant).table('users')
+      .where({ user_id: this.actorUserId, user_type: actor.user_type, is_inactive: false })
+      .forShare().first('user_id');
+    if (!active || !await hasPermission(actor, resource, action, trx)) {
+      throw new MigrationPermissionError(resource, action);
+    }
+    return actor;
   }
 
   /**

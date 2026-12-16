@@ -5,6 +5,7 @@ const messages: Record<string, string> = {
   "ATTACHMENT_IDS_MISSING": "Each attachment must have a file ID and a ticket ID.",
   "CONTRACT_OWNER_NOT_APPLIED": "The client that owns this contract was not imported.",
   "AMP_PERMISSION_DENIED": "You need the {{permission}} permission to apply this import.",
+  "CONTRACT_CLIENT_SCOPE_DENIED": "You cannot assign a contract to this client.",
   "TIME_ENTRY_SCOPE_DENIED": "You cannot log time for this technician on this ticket.",
   "TIME_ENTRY_TICKET_NOT_APPLIED": "The ticket for this time entry was not imported.",
   "TIME_ENTRY_TECHNICIAN_UNMAPPED": "The time entry was skipped because the technician has no active MSP user mapping.",
