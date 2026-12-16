@@ -97,6 +97,8 @@ type DbCharge = {
   tax_region?: string | null;
   is_discount?: boolean | null;
   is_taxable?: boolean | null;
+  tax_treatment?: 'taxable' | 'non_taxable' | null;
+  external_tax_code?: string | null;
   adjustment_source_kind?: string | null;
   applies_to_item_id?: string | null;
   applies_to_service_id?: string | null;
@@ -108,6 +110,7 @@ type DbClient = {
   client_id: string;
   client_name: string;
   billing_email?: string | null;
+  region_code?: string | null;
 };
 
 type MappingRowRaw = {
@@ -524,13 +527,22 @@ export class XeroAdapter implements AccountingExportAdapter {
 
         // Handle tax based on delegation mode
         const shouldExcludeTax = context.excludeTaxFromExport || context.taxDelegationMode === 'delegate';
+        const xeroComputesTax = shouldExcludeTax;
 
-        // Resolve tax mapping - needed for both delegation and non-delegation
-        const taxMapping = charge.tax_region
+        // Resolve the tax region from the line. Only a delegated export falls
+        // back to the client's configured region: a delegated line with no
+        // internal rate still has a client region whose realm-scoped mapping
+        // tells Xero which tax to apply. A non-delegated export resolves from
+        // the line alone, exactly as before delegation existed.
+        const chargeTaxRegion = xeroComputesTax
+          ? (charge.tax_region ?? clientRow.region_code ?? null)
+          : (charge.tax_region ?? null);
+
+        const taxMapping = chargeTaxRegion
           ? await resolver.resolveTaxCodeMapping({
               tenantId: context.batch.tenant,
               adapterType: this.type,
-              taxRegionId: charge.tax_region,
+              taxRegionId: chargeTaxRegion,
               targetRealm: context.batch.target_realm
             })
           : null;
@@ -539,14 +551,74 @@ export class XeroAdapter implements AccountingExportAdapter {
         let taxComponents: XeroTaxComponentPayload[] | undefined = undefined;
         let taxAmountCents: number | null = null;
 
-        // Always resolve tax type (needed so external system knows which tax to apply)
+        // A line whose tax Xero already calculated (and Alga imported) is
+        // re-exported with the tax type Xero last confirmed for it, which a Xero
+        // user may have changed and the tax-only refresh imported. Re-resolving
+        // the region mapping here would switch it back, so Xero would
+        // recalculate a tax Alga does not hold while the mapping reads synced.
+        const confirmedExternalTaxType = xeroComputesTax
+          ? undefined
+          : safeString(charge.external_tax_code);
+
+        // Precedence: Xero-confirmed type (already-imported tax only) > explicit
+        // line resolution > realm-scoped region mapping > service metadata. The
+        // service setting is intentionally last so a region mapping wins for a
+        // delegated line.
         taxType =
+          confirmedExternalTaxType ??
           safeString(lineResolution.taxType) ??
           safeString(taxMapping?.external_entity_id) ??
           safeString(serviceMetadata.taxType);
 
-        if (!shouldExcludeTax) {
-          // Include pre-calculated tax amounts and components
+        const explicitNonTaxable = charge.tax_treatment === 'non_taxable';
+        const explicitTaxable = charge.tax_treatment === 'taxable';
+
+        // A legacy line (no persisted intent) recorded as non-taxable keeps its
+        // historical exemption on ordinary export, even when the client region
+        // now maps to a tax type. It becomes taxable only through the explicit
+        // per-invoice remediation action that persists tax_treatment='taxable'.
+        const legacyExempt =
+          !explicitTaxable && !explicitNonTaxable && !charge.is_discount && charge.is_taxable === false;
+
+        if (xeroComputesTax) {
+          if (explicitNonTaxable || legacyExempt) {
+            // Deliberate (or historical) exemption: never let Xero tax it.
+            taxType = 'NONE';
+          } else if (taxType && taxType !== 'NONE') {
+            // A resolved external tax type lets Xero calculate the tax.
+          } else if (charge.is_discount) {
+            // Discount lines inherit the donor line's tax type below.
+            taxType = undefined;
+          } else {
+            const lineLabel = charge.description?.trim() || charge.item_id;
+            let serviceLabel: string | null = null;
+            if (charge.service_id) {
+              const serviceRow = await tenantDb(knex, tenantId).table('service_catalog')
+                .where({ service_id: charge.service_id })
+                .first('service_name');
+              serviceLabel = (serviceRow?.service_name as string | undefined)?.trim() || null;
+            }
+            throw new AppError(
+              'XERO_TAX_TYPE_UNRESOLVED',
+              `Invoice ${invoice.invoice_number ?? invoiceId} line "${lineLabel}"` +
+                (serviceLabel ? ` (service "${serviceLabel}")` : '') +
+                ` cannot be taxed by Xero: no tax type is configured` +
+                (chargeTaxRegion ? ` for tax region ${chargeTaxRegion}` : '') +
+                `. Map the region to a Xero tax type, or mark the line explicitly non-taxable.`,
+              {
+                invoiceId,
+                lineId: line.line_id,
+                itemId: charge.item_id,
+                serviceId: charge.service_id ?? null,
+                taxRegion: chargeTaxRegion,
+                taxTreatment: charge.tax_treatment ?? null
+              }
+            );
+          }
+          // Xero is the tax authority: send the TaxType and let it compute the
+          // amount. Omitting Alga's tax amount prevents a zero/tax mismatch.
+        } else {
+          // Alga is the authority: include pre-calculated tax amounts and components.
           taxComponents = normalizeTaxComponents(
             lineResolution.taxComponents ??
               serviceMetadata.taxComponents ??
@@ -556,8 +628,6 @@ export class XeroAdapter implements AccountingExportAdapter {
 
           taxAmountCents = coerceChargeCents(charge.tax_amount);
         }
-        // When shouldExcludeTax is true, taxComponents and taxAmountCents remain undefined/null
-        // This allows the external system to calculate tax based on the taxType
 
         const tracking = mergeTrackingOptions(
           normalizeTrackingOptions(lineResolution.tracking),
@@ -861,6 +931,27 @@ export class XeroAdapter implements AccountingExportAdapter {
         const exportedTotal = Number.isFinite(rawTotal)
           ? rawTotal
           : fromMinorUnits(payload.invoice.amountCents, 'en-US', payload.invoice.currency ?? 'USD');
+        // Export baseline for later inbound classification. Net amounts, line
+        // identities, account/item codes, contact and status let a later
+        // tax-only Xero edit be told apart from a material change.
+        const baselineCurrency = payload.invoice.currency ?? 'USD';
+        const lineBaseline = payload.chargeIds.map((chargeId, index) => {
+          const rawLine = xeroLines[index] ?? {};
+          return {
+            chargeId,
+            lineItemId: rawLine.LineItemID != null ? String(rawLine.LineItemID) : null,
+            netAmountCents: Number.isFinite(Number(rawLine.LineAmount))
+              ? toMinorUnits(Number(rawLine.LineAmount), 'en-US', baselineCurrency)
+              : null,
+            taxAmountCents: Number.isFinite(Number(rawLine.TaxAmount))
+              ? toMinorUnits(Number(rawLine.TaxAmount), 'en-US', baselineCurrency)
+              : null,
+            taxType: typeof rawLine.TaxType === 'string' ? rawLine.TaxType : null,
+            accountCode: typeof rawLine.AccountCode === 'string' ? rawLine.AccountCode : null,
+            itemCode: typeof rawLine.ItemCode === 'string' ? rawLine.ItemCode : null,
+          };
+        });
+
         const metadata = {
           last_exported_at: new Date().toISOString(),
           invoiceNumber: result.invoiceNumber ?? rawInvoice?.InvoiceNumber ?? null,
@@ -870,7 +961,10 @@ export class XeroAdapter implements AccountingExportAdapter {
           doc_number: result.invoiceNumber ?? rawInvoice?.InvoiceNumber ?? null,
           sync_token: rawInvoice?.UpdatedDateUTC != null ? String(rawInvoice.UpdatedDateUTC) : null,
           exported_total: exportedTotal,
+          exported_status: typeof rawInvoice?.Status === 'string' ? rawInvoice.Status : null,
+          contact_id: payload.invoice.contactId ?? null,
           external_entity_type: 'Invoice',
+          line_baseline: lineBaseline,
           chargeLineMappings // Store mapping for tax import
         };
 
@@ -954,6 +1048,8 @@ export class XeroAdapter implements AccountingExportAdapter {
         'tax_region',
         'is_discount',
         'is_taxable',
+        'tax_treatment',
+        'external_tax_code',
         'adjustment_source_kind',
         'applies_to_item_id',
         'applies_to_service_id',
@@ -989,7 +1085,7 @@ export class XeroAdapter implements AccountingExportAdapter {
     }
 
     const clients = await tenantDb(knex, tenantId).table<DbClient>('clients')
-      .select('client_id', 'client_name', 'billing_email')
+      .select('client_id', 'client_name', 'billing_email', 'region_code')
       .whereIn('client_id', Array.from(clientIds));
 
     // The contact's email is the address the client's invoices are emailed to
@@ -1601,7 +1697,9 @@ function defaultLineAmountType(lines: XeroInvoiceLinePayload[]): LineAmountType 
   // Xero knows which rate to apply. Those TaxType codes are only valid on
   // Exclusive/Inclusive invoices — on a NoTax invoice Xero overrides TaxType to
   // NONE and charges no tax, which silently breaks writeback.
-  if (lines.some((line) => Boolean(line.taxType))) {
+  // NONE is an explicit exemption, not a rate to apply. Only a real tax type
+  // requires the Exclusive/Inclusive invoice mode.
+  if (lines.some((line) => Boolean(line.taxType) && line.taxType !== 'NONE')) {
     return 'Exclusive';
   }
   return 'NoTax';
