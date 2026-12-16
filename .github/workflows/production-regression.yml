@@ -30,6 +30,9 @@ jobs:
       should_run: ${{ steps.select.outputs.should_run }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -65,6 +68,7 @@ jobs:
     # archive artifacts. Granted here, not workflow-wide, so the other lanes
     # never hold a package-writing token.
     permissions:
+      actions: read # Same-run builder progress and late image records
       contents: read
       packages: write
     secrets: inherit
@@ -206,96 +210,21 @@ jobs:
           # Only the candidate and diff base are needed. readChangedFiles
           # fetches the exact base when a multi-commit push goes further back.
           fetch-depth: 2
+          # Git retains the complete tracked inventory in the index.
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Download server-unit-aggregate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: server-unit-aggregate
-          path: test-results/readiness-input/server-unit-aggregate
-      - name: Download node-workflow-gate-${{ github.sha }}
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: node-workflow-gate-${{ github.sha }}
-          path: test-results/readiness-input/node-workflow-gate-${{ github.sha }}
-      - name: Download workspace-execution-gate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: workspace-execution-gate
-          path: test-results/readiness-input/workspace-execution-gate
-      - name: Download integration-execution-gate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: integration-execution-gate
-          path: test-results/readiness-input/integration-execution-gate
-      - name: Download infrastructure-execution-evidence
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: infrastructure-execution-evidence
-          path: test-results/readiness-input/infrastructure-execution-evidence
-      - name: Download workspace-db-aggregate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: workspace-db-aggregate
-          path: test-results/readiness-input/workspace-db-aggregate
-      - name: Download fresh-install-execution-gate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: fresh-install-execution-gate
-          path: test-results/readiness-input/fresh-install-execution-gate
-      - name: Download temporal-execution-gate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: temporal-execution-gate
-          path: test-results/readiness-input/temporal-execution-gate
-      - name: Download citus-aggregate
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: citus-aggregate
-          path: test-results/readiness-input/citus-aggregate
-      - name: Download supported-upgrade execution
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: supported-upgrade-execution
-          path: test-results/readiness-input/supported-upgrade-execution
-      - name: Download supported Citus upgrade execution
+      # Fetch verdicts in parallel. Keep each under its exact artifact
+      # name so the verifier can reject any missing or stale evidence.
+      - name: Download execution verdicts
         if: always()
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: supported-citus-upgrade-execution
-          path: test-results/readiness-input/supported-citus-upgrade-execution
-      - name: Download Teams development execution
-        if: always()
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: teams-development-execution
-          path: test-results/readiness-input/teams-development-execution
-      - name: Download Microsoft callback execution
-        if: always()
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: microsoft-callback-execution
-          path: test-results/readiness-input/microsoft-callback-execution
-      - name: Download repository inventory
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: repository-inventory
-          path: test-results/readiness-input/repository-inventory
+          pattern: "{server-unit-aggregate,node-workflow-gate-${{ github.sha }},workspace-execution-gate,integration-execution-gate,infrastructure-execution-evidence,workspace-db-aggregate,fresh-install-execution-gate,temporal-execution-gate,citus-aggregate,supported-upgrade-execution,supported-citus-upgrade-execution,teams-development-execution,microsoft-callback-execution,repository-inventory}"
+          path: test-results/readiness-input
+          merge-multiple: false
       - name: Require every mandatory workflow and execution verdict
         if: always()
         run: node scripts/verify-production-readiness.mjs
