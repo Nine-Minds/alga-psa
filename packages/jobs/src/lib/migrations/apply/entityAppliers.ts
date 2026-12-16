@@ -1683,8 +1683,7 @@ export class ProductMigrationApplier implements EntityApplier {
       }
     }
 
-    // A price book import creates items on behalf of the operator: re-check the permission here.
-    if (context.configuration.priceBook) await context.requirePermission(trx, 'service', 'create');
+    await context.requirePermission(trx, 'service', 'create');
 
     const serviceTypeId = context.configuration.products?.serviceTypeId;
     if (!serviceTypeId) {

@@ -84,11 +84,11 @@ async function requirePriceBookJobAccess(tenant: string, migrationJobId: string,
     .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices', 'products'])
     .distinct('entity_type')).map(row => String(row.entity_type)));
   await configurationForPriceBookJob(dbConn.knex, tenant, job);
-  const { hasCatalogImports, deferPrices } = catalogImportPolicy(job, stagedTypes);
-  if (!hasCatalogImports || (deferPrices && !applying)) return;
+  const { hasCatalogImports, requiresPriceBookAccess } = catalogImportPolicy(job, stagedTypes);
+  if (!hasCatalogImports || (!requiresPriceBookAccess && !applying)) return;
   const user = await getCurrentUser();
   if (!user) throw new Error('No authenticated user found');
-  if (!deferPrices) {
+  if (requiresPriceBookAccess) {
     if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
       throw new Error('Price books are not enabled for this account.');
     }
@@ -99,10 +99,10 @@ async function requirePriceBookJobAccess(tenant: string, migrationJobId: string,
       throw new Error('Permission denied: service:update is required for price book imports.');
     }
   }
-  // A deferred price never updates a rate, but its product may still be new.
+  // Products can be new even when no rates will be written.
   const reports = new MigrationReportService(dbConn.knex, tenant);
   const [plan, preflight] = await Promise.all([
-    !deferPrices
+    requiresPriceBookAccess
       ? reports.getCatalogPricePlan(migrationJobId)
       : Promise.resolve(null),
     reports.getPreflightReport(migrationJobId),

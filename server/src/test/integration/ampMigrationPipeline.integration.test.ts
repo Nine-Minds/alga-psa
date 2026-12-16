@@ -690,7 +690,11 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 900_000);
 
-  it.each(['nable-msp-manager', 'connectwise-psa'])('defers %s prices without Price Books and reports attachment exclusions', async source => {
+  it.each([
+    ['nable-msp-manager', true],
+    ['connectwise-psa', true],
+    ['connectwise-psa', false],
+  ] as const)('checks %s catalog access without Price Books and reports exclusions (prices present: %s)', async (source, hasPrices) => {
     const fixture = await createFixture();
     const { tenantId, ownerUserId } = fixture;
     const product = source === 'connectwise-psa';
@@ -706,9 +710,9 @@ describe('AMP migration pipeline integration', () => {
     buildSamplePackage(packagePath, { source_system: source }, {
       ...legacySampleRows(),
       products: product ? [{ ...ns, package_record_id: 'router', source_record_id: '1', name: 'Router', sku: 'RTR', cost_currency: 'EUR' }] : [],
-      catalog_prices: [{ ...ns, package_record_id: 'price', source_record_id: '1', rate_minor: 1250, currency: 'EUR',
+      catalog_prices: hasPrices ? [{ ...ns, package_record_id: 'price', source_record_id: '1', rate_minor: 1250, currency: 'EUR',
         ...(product ? { name: 'Router', item_kind: 'product' as const, product_package_record_id: 'router', sku: 'RTR' }
-          : { name: 'Travel', item_kind: 'service' as const }) }],
+          : { name: 'Travel', item_kind: 'service' as const }) }] : [],
       exclusions: Array.from({ length: fileCount }, (_, index) => ({
         package_record_id: `attachment-${index + 1}`, entity_type: 'tickets' as const, entity_package_record_id: 'ticket-1001',
         reason: 'attachment_unreadable' as const, detail: `Ticket 1001 — report-${index + 1}.txt (100 bytes)`,
@@ -726,8 +730,8 @@ describe('AMP migration pipeline integration', () => {
         await saveMigrationConfiguration(job, configuration);
         const plan = await preflightMigrationJob(job);
         expect(plan.state).toBe('ready');
-        expect(plan.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['CATALOG_PRICES_DEFERRED', 'ATTACHMENT_FILES_EXCLUDED']));
-        expect(await getMigrationReportCsv(job, 'prices')).toContain(product ? 'product,RTR,Router,12.50,EUR' : 'service,,Travel,12.50,EUR');
+        expect(plan.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')).toBe(hasPrices);
+        if (hasPrices) expect(await getMigrationReportCsv(job, 'prices')).toContain(product ? 'product,RTR,Router,12.50,EUR' : 'service,,Travel,12.50,EUR');
         expect(plan.issues.find(issue => issue.code === 'ATTACHMENT_FILES_EXCLUDED')?.recordCount).toBe(fileCount);
         const csv = await getMigrationReportCsv(job, 'exclusions');
         expect(csv.split('\n')).toHaveLength(fileCount + 1);
@@ -745,8 +749,9 @@ describe('AMP migration pipeline integration', () => {
         // Exercise execute authorization without scheduling a runner.
         await tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: job }).update({ state: 'applying' });
         await expect(executeMigrationJob(job)).rejects.toThrow(/Only a ready job/);
-        expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ created: product ? 7 : 6, skipped: 1, failed: 0 });
+        expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ created: product ? 7 : 6, skipped: hasPrices ? 1 : 0, failed: 0 });
         expect(await tenantTable(tenantId, 'service_prices').where({ rate: 1250 })).toHaveLength(0);
+        if (!hasPrices) return;
         const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped' }).first();
         expect(JSON.stringify(skipped.warnings)).toContain('CATALOG_PRICES_DEFERRED');
       });

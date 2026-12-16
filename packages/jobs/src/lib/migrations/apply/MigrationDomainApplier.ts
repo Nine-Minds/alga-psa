@@ -82,17 +82,17 @@ export class MigrationDomainApplier {
 
     const stagedTypes = new Set<string>((await db.table('migration_staged_records')
       .where({ migration_job_id: migrationJobId }).distinct('entity_type')).map((row: any) => String(row.entity_type)));
-    const { hasCatalogImports, deferPrices } = catalogImportPolicy(job, stagedTypes);
+    const { hasCatalogImports, requiresPriceBookAccess, deferPrices } = catalogImportPolicy(job, stagedTypes);
     // The apply run is asynchronous, so feature and permission decisions are
     // repeated by the worker, including standalone service-import jobs.
     if (!targetPolicies && hasCatalogImports) {
-      if (!deferPrices && !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
+      if (requiresPriceBookAccess && !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
         throw new Error('Price books are not enabled for this account.');
       }
       await withTransaction(this.knex, async (trx) => {
         await context.requirePermission(trx, 'import_export', 'manage');
-        if (!deferPrices) await context.requirePermission(trx, 'billing', 'read');
-        if (!deferPrices && (job.price_book_id || stagedTypes.has('catalog_prices'))) {
+        if (requiresPriceBookAccess) await context.requirePermission(trx, 'billing', 'read');
+        if (requiresPriceBookAccess && (job.price_book_id || stagedTypes.has('catalog_prices'))) {
           await context.requirePermission(trx, 'service', 'update');
         }
         const reports = new MigrationReportService(trx, this.tenant);
