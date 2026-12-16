@@ -29,6 +29,7 @@
     "schedule": "Schema",
     "myDevices": "Mina enheter",
     "checkouts": "Utlåningar",
+    "myEquipment": "Min utrustning",
     "helpCenter": "Hjälpcenter",
     "organization": "Organisation",
     "supportCard": {
@@ -132,6 +133,75 @@
       "title": "Inga utlåningar ännu",
       "filteredTitle": "Inga utlåningar matchar filtren",
       "body": "Enheter, licenser och produkter som lånats ut till din organisation visas här."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Min utrustning",
+    "loading": "Läser in utrustning…",
+    "loadFailed": "Det gick inte att läsa in din utrustning. Försök igen om en stund.",
+    "retry": "Försök igen",
+    "empty": {
+      "title": "Ingen utrustning ännu",
+      "body": "Utrustning, licensplatser och tillbehör som lämnats ut till dig visas här."
+    },
+    "pending": {
+      "title": "Väntar på ditt svar",
+      "subtitle": "Granska och godkänn utrustningen som lämnats ut till dig.",
+      "accept": "Godkänn",
+      "decline": "Avböj",
+      "dueBy": "Åter senast {{date}}"
+    },
+    "sections": {
+      "assets": "Tillgångar",
+      "licenseSeats": "Licensplatser",
+      "accessories": "Tillbehör"
+    },
+    "columns": {
+      "name": "Namn",
+      "heldBy": "Innehas av",
+      "dueDate": "Åter senast",
+      "acceptance": "Godkännande",
+      "quantity": "Antal"
+    },
+    "heldBy": {
+      "you": "Du",
+      "via": "Via {{name}}"
+    },
+    "noDueDate": "Inget återlämningsdatum",
+    "overdue": "Försenad",
+    "loaner": "Lån",
+    "acceptanceStates": {
+      "not_required": "Krävs inte",
+      "pending": "Väntar på dig",
+      "pendingOther": "Väntar på godkännande",
+      "accepted": "Godkänd",
+      "declined": "Avböjd"
+    },
+    "dialog": {
+      "acceptTitle": "Godkänn {{item}}",
+      "declineTitle": "Avböj {{item}}",
+      "agreementLabel": "Avtal",
+      "signerLabel": "Skriv ditt fullständiga namn för att signera",
+      "signerPlaceholder": "Ditt fullständiga namn",
+      "commentLabel": "Kommentar",
+      "commentPlaceholder": "Berätta för din IT-leverantör varför du avböjer (valfritt)",
+      "confirmAccept": "Godkänn utrustning",
+      "confirmDecline": "Avböj utrustning",
+      "cancel": "Avbryt",
+      "saving": "Sparar…"
+    },
+    "toast": {
+      "accepted": "Tack, du har godkänt den här utrustningen.",
+      "declined": "Du har avböjt den här utrustningen. Din IT-leverantör har informerats."
+    },
+    "errors": {
+      "portalOnly": "Endast användare av kundportalen kan se sin utrustning.",
+      "permissionDenied": "Du har inte behörighet att visa eller svara på utrustning.",
+      "notFound": "Begäran hittades inte.",
+      "agreementChanged": "Avtalet har ändrats. Läs in sidan igen och granska det på nytt.",
+      "noLongerPending": "Den här begäran väntar inte längre på ett beslut.",
+      "invalidInput": "Kontrollera det du angav och försök igen.",
+      "decisionFailed": "Det gick inte att spara ditt svar. Försök igen."
     }
   },
   "dashboard": {

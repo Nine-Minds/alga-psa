@@ -133,6 +133,9 @@
     "devices": {
       "title": "My devices"
     },
+    "equipment": {
+      "title": "My equipment"
+    },
     "documents": {
       "title": "Documents"
     },
@@ -231,6 +234,9 @@
       "licenses": {
         "title": "Licenses",
         "detailTitle": "License"
+      },
+      "checkouts": {
+        "title": "Checkouts"
       }
     },
     "billing": {

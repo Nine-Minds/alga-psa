@@ -29,6 +29,7 @@
     "schedule": "Harmonogram",
     "myDevices": "Moje urządzenia",
     "checkouts": "Wypożyczenia",
+    "myEquipment": "Mój sprzęt",
     "helpCenter": "Centrum pomocy",
     "organization": "Organizacja",
     "supportCard": {
@@ -132,6 +133,75 @@
       "title": "Brak wypożyczeń",
       "filteredTitle": "Żadne wypożyczenia nie pasują do filtrów",
       "body": "Sprzęt, licencje i produkty wypożyczone Twojej organizacji pojawią się tutaj."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Mój sprzęt",
+    "loading": "Ładowanie sprzętu…",
+    "loadFailed": "Nie udało się wczytać Twojego sprzętu. Spróbuj ponownie za chwilę.",
+    "retry": "Spróbuj ponownie",
+    "empty": {
+      "title": "Brak sprzętu",
+      "body": "Tutaj pojawi się sprzęt, stanowiska licencyjne i akcesoria wydane Tobie."
+    },
+    "pending": {
+      "title": "Czeka na Twoją odpowiedź",
+      "subtitle": "Sprawdź i zaakceptuj wydany Ci sprzęt.",
+      "accept": "Akceptuj",
+      "decline": "Odrzuć",
+      "dueBy": "Zwrot do {{date}}"
+    },
+    "sections": {
+      "assets": "Zasoby",
+      "licenseSeats": "Stanowiska licencyjne",
+      "accessories": "Akcesoria"
+    },
+    "columns": {
+      "name": "Nazwa",
+      "heldBy": "Posiadacz",
+      "dueDate": "Termin zwrotu",
+      "acceptance": "Akceptacja",
+      "quantity": "Ilość"
+    },
+    "heldBy": {
+      "you": "Ty",
+      "via": "Przez {{name}}"
+    },
+    "noDueDate": "Brak terminu zwrotu",
+    "overdue": "Po terminie",
+    "loaner": "Wypożyczenie",
+    "acceptanceStates": {
+      "not_required": "Niewymagana",
+      "pending": "Czeka na Ciebie",
+      "pendingOther": "Oczekuje na akceptację",
+      "accepted": "Zaakceptowano",
+      "declined": "Odrzucono"
+    },
+    "dialog": {
+      "acceptTitle": "Akceptuj: {{item}}",
+      "declineTitle": "Odrzuć: {{item}}",
+      "agreementLabel": "Umowa",
+      "signerLabel": "Wpisz swoje imię i nazwisko, aby podpisać",
+      "signerPlaceholder": "Twoje imię i nazwisko",
+      "commentLabel": "Komentarz",
+      "commentPlaceholder": "Napisz dostawcy, dlaczego odrzucasz (opcjonalnie)",
+      "confirmAccept": "Akceptuj sprzęt",
+      "confirmDecline": "Odrzuć sprzęt",
+      "cancel": "Anuluj",
+      "saving": "Zapisywanie…"
+    },
+    "toast": {
+      "accepted": "Dziękujemy, zaakceptowano ten sprzęt.",
+      "declined": "Odrzucono ten sprzęt. Dostawca został powiadomiony."
+    },
+    "errors": {
+      "portalOnly": "Tylko użytkownicy portalu klienta mogą przeglądać swój sprzęt.",
+      "permissionDenied": "Nie masz uprawnień do wyświetlania sprzętu ani odpowiadania na jego temat.",
+      "notFound": "Nie znaleziono tego żądania.",
+      "agreementChanged": "Umowa się zmieniła. Odśwież stronę i przejrzyj ją ponownie.",
+      "noLongerPending": "To żądanie nie czeka już na decyzję.",
+      "invalidInput": "Sprawdź wprowadzone dane i spróbuj ponownie.",
+      "decisionFailed": "Nie udało się zapisać odpowiedzi. Spróbuj ponownie."
     }
   },
   "dashboard": {

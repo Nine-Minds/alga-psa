@@ -2099,7 +2099,8 @@
       "updateAssets": "Toegang geweigerd: assets kunnen niet worden bijgewerkt",
       "readUsers": "Toegang geweigerd: kan gebruikers niet lezen",
       "readContacts": "Toegang geweigerd: kan contactpersonen niet lezen",
-      "readClients": "Toegang geweigerd: kan klanten niet lezen"
+      "readClients": "Toegang geweigerd: kan klanten niet lezen",
+      "readCheckouts": "Toegang geweigerd: uitgiften kunnen niet worden gelezen"
     },
     "asset": {
       "tagAlreadyExists": "Deze assettag is al in gebruik of gereserveerd. Scan de tag om de bestaande asset te vinden of voer een andere tag in.",
@@ -3045,5 +3046,54 @@
       "staging_installed": "Geïnstalleerd vanuit voorbereiding",
       "staging_released": "Vrijgegeven uit voorbereiding"
     }
+  },
+  "checkoutLedger": {
+    "title": "Uitgiften",
+    "description": "Alle uitgiften van assets, licenties en voorraad: wie wat heeft, wanneer het terug moet en of het is geaccepteerd.",
+    "filters": {
+      "itemKind": "Artikelsoort",
+      "holderKind": "Ontvangersoort",
+      "client": "Klant",
+      "status": "Status",
+      "acceptance": "Acceptatie",
+      "from": "Uitgegeven vanaf",
+      "to": "Uitgegeven tot",
+      "clear": "Filters wissen",
+      "allItemKinds": "Alle artikelsoorten",
+      "allHolderKinds": "Alle ontvangersoorten",
+      "allClients": "Alle klanten",
+      "allStatuses": "Alle statussen",
+      "allAcceptance": "Alle acceptatiestatussen"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "Licentie",
+      "product": "Product"
+    },
+    "statuses": {
+      "open": "Open",
+      "overdue": "Verlopen",
+      "closed": "Gesloten"
+    },
+    "columns": {
+      "item": "Artikel",
+      "holder": "Ontvanger",
+      "client": "Klant",
+      "checkedOut": "Uitgegeven",
+      "due": "Vervaldatum",
+      "checkedIn": "Ingenomen",
+      "acceptance": "Acceptatie",
+      "source": "Bron",
+      "note": "Notitie",
+      "quantity": "Aantal",
+      "checkedOutBy": "Uitgegeven door"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Er zijn nog geen uitgiften geregistreerd.",
+    "emptyFiltered": "Geen uitgiften komen overeen met deze filters.",
+    "loading": "Uitgiften laden…",
+    "loadError": "Het uitgiftegrootboek kan niet worden geladen.",
+    "exportFailed": "Het uitgiftegrootboek kan niet worden geëxporteerd.",
+    "exportTruncated": "Alleen de eerste {{cap}} van {{total}} uitgiften zijn geëxporteerd. Beperk de filters om de rest te exporteren."
   }
 }

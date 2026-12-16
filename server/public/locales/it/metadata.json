@@ -39,6 +39,9 @@
     "devices": {
       "title": "I miei dispositivi"
     },
+    "equipment": {
+      "title": "La mia attrezzatura"
+    },
     "documents": {
       "title": "Documenti"
     },
@@ -395,6 +398,9 @@
       "licenses": {
         "title": "Licenze",
         "detailTitle": "Licenza"
+      },
+      "checkouts": {
+        "title": "Assegnazioni"
       }
     },
     "chat": {

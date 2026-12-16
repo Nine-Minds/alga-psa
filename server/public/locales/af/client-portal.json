@@ -29,6 +29,7 @@
     "schedule": "Skedule",
     "myDevices": "My toestelle",
     "checkouts": "Uitleenings",
+    "myEquipment": "My toerusting",
     "helpCenter": "Hulpsentrum",
     "organization": "Organisasie",
     "supportCard": {
@@ -132,6 +133,75 @@
       "title": "Nog geen uitleenings nie",
       "filteredTitle": "Geen uitleenings pas by hierdie filters nie",
       "body": "Toestelle, lisensies en produkte wat aan u organisasie uitgeleen is, verskyn hier."
+    }
+  },
+  "equipment": {
+    "pageTitle": "My toerusting",
+    "loading": "Toerusting word gelaai…",
+    "loadFailed": "Ons kon nie u toerusting laai nie. Probeer weer oor 'n oomblik.",
+    "retry": "Probeer weer",
+    "empty": {
+      "title": "Nog geen toerusting nie",
+      "body": "Toerusting, lisensieplekke en bykomstighede wat aan u uitgereik is, verskyn hier."
+    },
+    "pending": {
+      "title": "Wag op u antwoord",
+      "subtitle": "Gaan die toerusting na wat aan u uitgereik is en aanvaar dit.",
+      "accept": "Aanvaar",
+      "decline": "Weier",
+      "dueBy": "Terug teen {{date}}"
+    },
+    "sections": {
+      "assets": "Bates",
+      "licenseSeats": "Lisensieplekke",
+      "accessories": "Bykomstighede"
+    },
+    "columns": {
+      "name": "Naam",
+      "heldBy": "Gehou deur",
+      "dueDate": "Terug teen",
+      "acceptance": "Aanvaarding",
+      "quantity": "Hoeveelheid"
+    },
+    "heldBy": {
+      "you": "U",
+      "via": "Deur {{name}}"
+    },
+    "noDueDate": "Geen terugbesorgdatum nie",
+    "overdue": "Agterstallig",
+    "loaner": "Leentoestel",
+    "acceptanceStates": {
+      "not_required": "Nie nodig nie",
+      "pending": "Wag op u",
+      "pendingOther": "Wag op aanvaarding",
+      "accepted": "Aanvaar",
+      "declined": "Geweier"
+    },
+    "dialog": {
+      "acceptTitle": "Aanvaar {{item}}",
+      "declineTitle": "Weier {{item}}",
+      "agreementLabel": "Ooreenkoms",
+      "signerLabel": "Tik u volle naam om te teken",
+      "signerPlaceholder": "U volle naam",
+      "commentLabel": "Opmerking",
+      "commentPlaceholder": "Sê vir u verskaffer waarom u weier (opsioneel)",
+      "confirmAccept": "Aanvaar toerusting",
+      "confirmDecline": "Weier toerusting",
+      "cancel": "Kanselleer",
+      "saving": "Stoor tans…"
+    },
+    "toast": {
+      "accepted": "Dankie, u het hierdie toerusting aanvaar.",
+      "declined": "U het hierdie toerusting geweier. U verskaffer is in kennis gestel."
+    },
+    "errors": {
+      "portalOnly": "Slegs kliëntportaalgebruikers kan hul toerusting sien.",
+      "permissionDenied": "U het nie toestemming om toerusting te sien of daarop te reageer nie.",
+      "notFound": "Hierdie versoek kon nie gevind word nie.",
+      "agreementChanged": "Die ooreenkoms het verander. Herlaai die bladsy en gaan dit weer na.",
+      "noLongerPending": "Hierdie versoek wag nie meer op 'n besluit nie.",
+      "invalidInput": "Gaan na wat u ingevoer het en probeer weer.",
+      "decisionFailed": "Ons kon nie u antwoord stoor nie. Probeer weer."
     }
   },
   "dashboard": {

@@ -29,6 +29,7 @@
     "schedule": "Pianificazione",
     "myDevices": "I miei dispositivi",
     "checkouts": "Prestiti",
+    "myEquipment": "La mia attrezzatura",
     "helpCenter": "Centro assistenza",
     "organization": "Organizzazione",
     "supportCard": {
@@ -132,6 +133,75 @@
       "title": "Ancora nessun prestito",
       "filteredTitle": "Nessun prestito corrisponde a questi filtri",
       "body": "Qui compariranno le apparecchiature, le licenze e i prodotti prestati alla tua organizzazione."
+    }
+  },
+  "equipment": {
+    "pageTitle": "La mia attrezzatura",
+    "loading": "Caricamento dell'attrezzatura…",
+    "loadFailed": "Impossibile caricare la tua attrezzatura. Riprova tra un momento.",
+    "retry": "Riprova",
+    "empty": {
+      "title": "Nessuna attrezzatura",
+      "body": "Qui appariranno le attrezzature, le postazioni di licenza e gli accessori assegnati a te."
+    },
+    "pending": {
+      "title": "In attesa della tua risposta",
+      "subtitle": "Controlla e accetta l'attrezzatura assegnata a te.",
+      "accept": "Accetta",
+      "decline": "Rifiuta",
+      "dueBy": "Da restituire entro il {{date}}"
+    },
+    "sections": {
+      "assets": "Asset",
+      "licenseSeats": "Postazioni di licenza",
+      "accessories": "Accessori"
+    },
+    "columns": {
+      "name": "Nome",
+      "heldBy": "Assegnato a",
+      "dueDate": "Restituzione",
+      "acceptance": "Accettazione",
+      "quantity": "Quantità"
+    },
+    "heldBy": {
+      "you": "Tu",
+      "via": "Tramite {{name}}"
+    },
+    "noDueDate": "Nessuna data di restituzione",
+    "overdue": "In ritardo",
+    "loaner": "In prestito",
+    "acceptanceStates": {
+      "not_required": "Non richiesta",
+      "pending": "In attesa di te",
+      "pendingOther": "In attesa di accettazione",
+      "accepted": "Accettata",
+      "declined": "Rifiutata"
+    },
+    "dialog": {
+      "acceptTitle": "Accetta {{item}}",
+      "declineTitle": "Rifiuta {{item}}",
+      "agreementLabel": "Accordo",
+      "signerLabel": "Digita il tuo nome completo per firmare",
+      "signerPlaceholder": "Il tuo nome completo",
+      "commentLabel": "Commento",
+      "commentPlaceholder": "Spiega al tuo fornitore perché rifiuti (facoltativo)",
+      "confirmAccept": "Accetta attrezzatura",
+      "confirmDecline": "Rifiuta attrezzatura",
+      "cancel": "Annulla",
+      "saving": "Salvataggio…"
+    },
+    "toast": {
+      "accepted": "Grazie, hai accettato questa attrezzatura.",
+      "declined": "Hai rifiutato questa attrezzatura. Il tuo fornitore è stato avvisato."
+    },
+    "errors": {
+      "portalOnly": "Solo gli utenti del portale clienti possono vedere la propria attrezzatura.",
+      "permissionDenied": "Non hai l'autorizzazione per visualizzare o rispondere alle attrezzature.",
+      "notFound": "Impossibile trovare questa richiesta.",
+      "agreementChanged": "L'accordo è cambiato. Ricarica la pagina e rileggilo.",
+      "noLongerPending": "Questa richiesta non è più in attesa di una decisione.",
+      "invalidInput": "Controlla i dati inseriti e riprova.",
+      "decisionFailed": "Impossibile salvare la tua risposta. Riprova."
     }
   },
   "dashboard": {
