@@ -10,8 +10,9 @@ interface Allowance {
   allow_rollover: boolean;
 }
 
-export function remainingBucketMinutes(base: number, rollover: number, used: number): number {
-  return Math.max(0, Number(base) + Number(rollover) - used);
+// Billing cards use a signed balance to distinguish overage from exhaustion.
+export function remainingBucketMinutes(base: number | string, rollover: number | string, used: number): number {
+  return Number(base) + Number(rollover) - used;
 }
 
 /** Resolve a lazy ledger window without creating usage on a report or card read. */

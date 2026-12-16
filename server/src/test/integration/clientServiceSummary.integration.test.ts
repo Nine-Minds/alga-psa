@@ -1055,6 +1055,27 @@ describe('client service summary (real DB)', () => {
       });
     });
 
+    it('keeps ticket details and status totals complete beyond the old limits', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        const ticket = await tables.table('tickets').where('client_id', clientA).first();
+        const statuses = Array.from({ length: 11 }, (_, index) => ({
+          tenant: tenantId, status_id: randomUUID(), board_id: ticket.board_id, name: `Queue ${index}`,
+          is_closed: false, status_type: 'ticket', order_number: index + 2,
+        }));
+        await tables.table('statuses').insert(statuses);
+        await tables.table('tickets').insert(Array.from({ length: 201 }, (_, index) => ({
+          tenant: tenantId, client_id: clientA, ticket_id: randomUUID(), ticket_number: `DETAIL-${index}`,
+          title: 'Service request', status_id: statuses[index % statuses.length].status_id,
+          priority_id: ticket.priority_id, board_id: ticket.board_id, entered_at: daysAgo(4),
+        })));
+        const { tickets } = await report();
+        expect(tickets.openedInPeriod).toBe(204);
+        expect(tickets.rows).toHaveLength(tickets.openedInPeriod);
+        expect(tickets.byStatus.reduce((sum: number, row: { count: number }) => sum + row.count, 0)).toBe(tickets.openedInPeriod);
+      });
+    });
+
     it('never reuses a shared pool ledger belonging to a different client', async () => {
       await withReportTransaction(async (trx, report) => {
         const tables = tenantDb(trx, tenantId);
@@ -1284,6 +1305,31 @@ describe('client service summary (real DB)', () => {
       expect(report.projects.rows.every((row: any) => row.actualHours === null)).toBe(true);
       expect(report.hours.totalHours).toBe(5);
       expect(report.buckets[0].remainingHours).toBe(8);
+    });
+
+    it('omits all billing figures for a portal user limited to a billing profile', async () => {
+      await setServiceSummaryEnabled(true);
+      await asPortalUser();
+      const profile = randomUUID();
+      const otherProfile = randomUUID();
+      await scoped().table('client_billing_profiles').insert([
+        { tenant: tenantId, billing_profile_id: otherProfile, client_id: clientA, name: 'Head office', is_default: true },
+        { tenant: tenantId, billing_profile_id: profile, client_id: clientA, name: 'North site', is_default: false },
+      ]);
+      try {
+        await scoped().table('client_portal_user_billing_profiles').insert({
+          tenant: tenantId, user_id: portalUserId, billing_profile_id: profile,
+        });
+        const report = await getClientPortalServiceSummary(RANGE);
+        expect(report.hours).toBeNull();
+        expect(report.buckets).toBeNull();
+        expect(report.omittedSections).toEqual(expect.arrayContaining([
+          { section: 'hours', reason: 'scope' }, { section: 'buckets', reason: 'scope' },
+        ]));
+      } finally {
+        await scoped().table('client_portal_user_billing_profiles').where('billing_profile_id', profile).delete();
+        await scoped().table('client_billing_profiles').whereIn('billing_profile_id', [profile, otherProfile]).delete();
+      }
     });
 
     it('leaves out the boards the portal does not expose', async () => {

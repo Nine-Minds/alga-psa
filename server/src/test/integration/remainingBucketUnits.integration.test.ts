@@ -110,6 +110,15 @@ it('agrees with the portal on earned rollover before the first draw', async () =
   expect(await db('bucket_usage').where({ tenant: f.tenant })).toHaveLength(1);
 });
 
+it('preserves signed overage for the billing meters', async () => {
+  const f = await fixture();
+  await usage(f, { minutes_used: 720 });
+  const { queryClientBucketUsage } = await import('@alga-psa/reporting/lib/clientMetrics/clientBucketUsage');
+  expect(await read(f)).toEqual([expect.objectContaining({ remaining_minutes: -60 })]);
+  expect(await queryClientBucketUsage(db, f.tenant, f.clientId, '2026-03-15'))
+    .toEqual([expect.objectContaining({ remaining_minutes: -60, hours_remaining: -1 })]);
+});
+
 it('uses the template contract when assigned and excludes inactive or future assignments', async () => {
   const f = await fixture();
   const instanceId = randomUUID();

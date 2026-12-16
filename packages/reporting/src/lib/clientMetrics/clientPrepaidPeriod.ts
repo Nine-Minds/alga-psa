@@ -82,7 +82,7 @@ export async function queryClientPrepaidPeriod(
       bucketKey: `pool:${pool.usage_id}`, label: pool.bucket_name || pool.contract_line_name || '', serviceName: '',
       purchasedHours: hours(Number(pool.total_minutes)), usedHours: hours(used),
       rolloverHours: hours(Number(pool.rolled_over_minutes)),
-      remainingHours: hours(remainingBucketMinutes(pool.total_minutes, pool.rolled_over_minutes, usedBefore + used)),
+      remainingHours: hours(Math.max(0, remainingBucketMinutes(pool.total_minutes, pool.rolled_over_minutes, usedBefore + used))),
       periodStart: day(pool.period_start), periodEnd: day(pool.period_end),
     });
   }
