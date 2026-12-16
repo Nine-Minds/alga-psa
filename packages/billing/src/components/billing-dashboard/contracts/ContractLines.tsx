@@ -551,7 +551,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
       const isTemplate = contract.is_template;
       const services = isTemplate
         ? await getTemplateLineServicesWithConfigurations(contractLineId)
-        : await getContractLineServicesWithConfigurations(contractLineId);
+        : await getContractLineServicesWithConfigurations(contractLineId, 'live');
       if (isReturnedActionError(services)) {
         setError(getErrorMessage(services));
         return [];

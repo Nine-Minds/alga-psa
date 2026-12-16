@@ -511,7 +511,8 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
 export const getContractLineServicesWithConfigurations = withAuth(async (
   user,
   { tenant },
-  contractLineId: string
+  contractLineId: string,
+  mode: 'auto' | 'live' = 'auto',
 ): Promise<ContractLineServiceWithConfiguration[] | ContractLineServiceActionError> => {
   try {
     if (!await hasPermission(user, 'billing', 'read')) {
@@ -522,7 +523,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
       throw new Error('tenant context not found');
     }
     return withTransaction(db, async (trx: Knex.Transaction) => {
-    const templateLine = await findTemplateLine(trx, tenant, contractLineId);
+    const templateLine = mode === 'auto' && await findTemplateLine(trx, tenant, contractLineId);
     if (templateLine) {
       const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
         .where({

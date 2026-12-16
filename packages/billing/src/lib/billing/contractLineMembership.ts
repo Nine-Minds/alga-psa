@@ -265,7 +265,7 @@ async function addServiceToLiveContractLine(
   }
 
   const configurationService = new ContractLineServiceConfigurationService(trx, tenant);
-  const existingConfig = await configurationService.getConfigurationForService(contractLineId, serviceId);
+  const existingConfig = await configurationService.getConfigurationForService(contractLineId, serviceId, 'live');
   if (existingConfig) {
     if (existingConfig.configuration_type !== configurationType) {
       return configurationService.rebindConfiguration(user as IUserWithRoles, existingConfig.config_id, {

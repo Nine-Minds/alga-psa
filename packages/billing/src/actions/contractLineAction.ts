@@ -1,5 +1,6 @@
 // server/src/lib/actions/contractLineActions.ts
 'use server'
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import ContractLine from '../models/contractLine';
 import { DeletionValidationResult, IContractLine, IContractLineFixedConfig } from '@alga-psa/types'; // Added IContractLineFixedConfig
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -312,6 +313,7 @@ export const upsertContractLineTerms = withAuth(async (
                 throw new ContractLineTimingNotAllowedError();
             }
 
+            await lockTenantBilling(trx, tenant);
             await tenantDb(trx, tenant).table('contract_lines')
                 .where({ contract_line_id: contractLineId })
                 .update({
@@ -390,6 +392,7 @@ export const deleteContractLine = withAuth(async (
         }
 
         const result = await deleteEntityWithValidation('contract_line', planId, knex, tenant, async (trx) => {
+            await lockTenantBilling(trx, tenant);
             await ContractLine.delete(trx, planId);
         });
 
@@ -455,7 +458,7 @@ export const getCombinedFixedPlanConfiguration = withAuth(async (
             // We no longer need service-level config to get the base rate for the combined view.
             // We might still need the config_id if the caller uses it.
             const configService = new ContractLineServiceConfigurationService(trx, tenant);
-            const serviceBaseConfig = await configService.getConfigurationForService(planId, serviceId);
+            const serviceBaseConfig = await configService.getConfigurationForService(planId, serviceId, 'live');
             const config_id: string | undefined = serviceBaseConfig?.config_id;
 
             // Base rate now comes from planConfig fetched above
@@ -572,6 +575,7 @@ export const updateContractLineFixedConfig = withAuth(async (
                 tenant: tenant,
             };
 
+            await lockTenantBilling(trx, tenant);
             return await model.upsert(upsertData);
         });
 

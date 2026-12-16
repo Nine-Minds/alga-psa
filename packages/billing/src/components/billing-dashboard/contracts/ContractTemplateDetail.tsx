@@ -453,7 +453,7 @@ const ContractTemplateDetail: React.FC = () => {
       try {
         const servicesWithConfig = isTemplateContext
           ? await getTemplateLineServicesWithConfigurations(contractLineId)
-          : await getContractLineServicesWithConfigurations(contractLineId);
+          : await getContractLineServicesWithConfigurations(contractLineId, 'live');
         if (isReturnedActionError(servicesWithConfig)) {
           throw new Error(getErrorMessage(servicesWithConfig));
         }

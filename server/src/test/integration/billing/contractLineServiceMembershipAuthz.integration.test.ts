@@ -14,7 +14,7 @@ import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 
-import { tenantDb } from '@alga-psa/db';
+import { runWithTenant, tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../../test-utils/testMocks';
 
@@ -197,7 +197,8 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     process.env.APP_ENV = process.env.APP_ENV || 'test';
     process.env.E2E_AUTH_BYPASS = 'true';
 
-    db = await createTestDbConnection();
+    // This suite creates its own tenants. Avoid truncating every shard for unrelated dev seeds.
+    db = await createTestDbConnection({ runSeeds: false });
     tenantId = await ensureTenant(db, 'Membership Authz Tenant');
     otherTenantId = await ensureTenant(db, 'Membership Authz Other Tenant');
     const { createUser } = await import('../../../../test-utils/testDataFactory');
@@ -373,6 +374,89 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
       trx, tenantId, asUser(CREATE_ONLY) as any, lineId, serviceId, 5, 500,
     ))).rejects.toThrow(/billing:update/);
     expect(Number((await templateConfig(lineId, serviceId)).quantity)).toBe(2);
+  }, 60_000);
+
+  it('loads and saves the live line when a committed snapshot already contains the service', async () => {
+    const { getContractLineServicesWithConfigurations } = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const { getContractLineEditVersion, saveContractLineEdit } = await import('@alga-psa/billing/actions/contractLineSaveAction');
+    const lineId = await insertLiveLine();
+    const { serviceId } = await insertService('Snapshot member');
+    await insertTemplateLine(lineId);
+    authRef.user = asUser(BOTH);
+    const snapshotId = await addServiceToContractLine(lineId, serviceId, 2, 1000);
+    expect(typeof snapshotId).toBe('string');
+    const snapshot = () => t('contract_template_lines').where({ template_line_id: lineId }).first();
+    const before = await snapshot();
+    const beforeConfig = await templateConfig(lineId, serviceId);
+    expect(await getContractLineServicesWithConfigurations(lineId, 'live')).toEqual([]);
+
+    const version = await getContractLineEditVersion(lineId);
+    if (typeof version !== 'string') throw new Error('Missing live edit version');
+    const saved = await runWithTenant(tenantId, () => saveContractLineEdit(lineId, {
+      expected_version: version,
+      line: { invoice_line_description: 'Live invoice text' },
+      members: [{ service_id: serviceId, configuration_type: 'Fixed', quantity: 3, custom_rate: 900 }],
+      added_service_ids: [serviceId], removed_service_ids: [], removed_config_ids: [], bucket_overlays: [],
+    }));
+    expect(saved).toMatchObject({ status: 'saved', line: { invoice_line_description: 'Live invoice text' } });
+    const live = await liveConfig(lineId, serviceId);
+    expect(live.config_id).not.toBe(snapshotId);
+    expect(await getContractLineServicesWithConfigurations(lineId, 'live')).toMatchObject([
+      { configuration: { config_id: live.config_id, quantity: 3 } },
+    ]);
+    expect(await snapshot()).toEqual(before);
+    expect(await templateConfig(lineId, serviceId)).toEqual(beforeConfig);
+  }, 60_000);
+
+  it('deletes only the snapshot when it copied live line and configuration IDs', async () => {
+    const { default: templates } = await import('@alga-psa/billing/models/contractTemplate');
+    const lineId = await insertLiveLine();
+    const { serviceId } = await insertService('Copied member');
+    const configId = await asFullUser(() => addServiceToContractLine(lineId, serviceId, 4, 1200));
+    if (typeof configId !== 'string') throw new Error('Missing source configuration');
+    const member = { tenant: tenantId, service_id: serviceId };
+    await t('contract_line_service_defaults').insert({ ...member, contract_line_id: lineId });
+    await insertTemplateLine(lineId);
+    const line = { template_line_id: lineId };
+    const { template_id } = await t('contract_template_lines').where(line).first();
+    await t('contract_template_line_services').insert({ ...member, ...line });
+    await t('contract_template_line_service_configuration').insert({
+      ...member, ...line, config_id: configId, configuration_type: 'Fixed',
+    });
+    await t('contract_template_line_service_fixed_config').insert({ tenant: tenantId, config_id: configId, base_rate: 1200 });
+    const source = () => Promise.all([
+      t('contract_lines').where({ contract_line_id: lineId }).first(),
+      liveMembership(lineId, serviceId), liveConfig(lineId, serviceId),
+      t('contract_line_service_fixed_config').where({ config_id: configId }).first(),
+      t('contract_line_service_defaults').where({ contract_line_id: lineId }).first(),
+    ]);
+    const original = await source();
+    for (const row of original) expect(row).toBeDefined();
+    await templates.delete(template_id, tenantId);
+    expect(await t('contract_templates').where({ template_id }).first()).toBeUndefined();
+    expect(await t('contract_template_lines').where(line).first()).toBeUndefined();
+    expect(await templateConfig(lineId, serviceId)).toBeUndefined();
+    expect(await source()).toEqual(original);
+  }, 60_000);
+
+  it('takes the billing lock before the live line lock for ordinary edits and associations', async () => {
+    const { updateContractLineInTransaction } = await import('@alga-psa/billing/lib/billing/contractLineUpdate');
+    const { assertContractLineMutationAuthorized } = await import('@alga-psa/billing/lib/billing/contractAuthorization');
+    const lineId = await insertLiveLine();
+    const { contract_id } = await t('contract_lines').where({ contract_line_id: lineId }).first();
+    for (const edit of [
+      (trx: Knex.Transaction) => updateContractLineInTransaction(trx, tenantId, lineId, { invoice_line_description: 'Edit' }),
+      (trx: Knex.Transaction) => assertContractLineMutationAuthorized(trx, asUser(BOTH) as any, tenantId, contract_id, lineId),
+    ]) {
+      const sql: string[] = [];
+      await runWithTenant(tenantId, () => db.transaction(async trx => {
+        trx.on('query', query => sql.push(query.sql));
+        await edit(trx);
+      }));
+      const billing = sql.findIndex(statement => statement.includes('pg_advisory_xact_lock'));
+      expect(billing).toBeGreaterThanOrEqual(0);
+      expect(sql.findIndex(statement => /contract_lines.*for update/i.test(statement))).toBeGreaterThan(billing);
+    }
   }, 60_000);
 
   it('7. template line: a create-only user cannot rewrite an existing template configuration', async () => {

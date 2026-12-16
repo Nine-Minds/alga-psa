@@ -14,6 +14,7 @@ import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib
 import { ContractLineTimingNotAllowedError } from '@shared/billingClients/contractLineTimingRule';
 import { isClientCadenceFrequencyNotAllowedError } from '@shared/billingClients/clientCadenceFrequencyRule';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
+import { lockTenantBilling } from './billingMutationLock';
 import ContractLine from '../../models/contractLine';
 import { updateContractTemplateLineInTransaction } from '../../repositories/contractTemplateLineRepository';
 import { validateContractLineWindow, normalizeContractLineDate } from './contractLineWindow';
@@ -193,11 +194,12 @@ export async function updateContractLineInTransaction(
     tenant: string,
     planId: string,
     updateData: Partial<IContractLine>,
+    mode: 'auto' | 'live' = 'auto',
 ): Promise<ContractLineUpdateOutcome> {
     // Template lines live in contract_template_lines, not contract_lines. Without this
     // branch the live lookup below reports the template line as not found and any
     // line-level edit (timing, cadence, rounding) is lost.
-    const existingTemplateLine = await tenantDb(trx, tenant).table('contract_template_lines')
+    const existingTemplateLine = mode === 'auto' && await tenantDb(trx, tenant).table('contract_template_lines')
         .where({ template_line_id: planId })
         .first('template_id', 'template_line_id');
     if (existingTemplateLine) {
@@ -247,7 +249,8 @@ export async function updateContractLineInTransaction(
         return { line: templateLine, updatedFields: result.updatedFields, isTemplate: true, presentationOnly: false };
     }
 
-    // Fetch the existing plan to check its type
+    // Match membership writes before taking a tuple lock or firing the PostgreSQL trigger.
+    await lockTenantBilling(trx, tenant);
     await tenantDb(trx, tenant).table('contract_lines')
         .where('contract_line_id', planId).forUpdate().first('contract_line_id');
     const existingPlan = await ContractLine.findById(trx, planId);

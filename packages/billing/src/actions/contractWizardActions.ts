@@ -3364,7 +3364,7 @@ export const getDraftContractForResume = withAuth(async (
   const usageServiceIds: string[] = [];
 
   for (const line of detailedLines) {
-    const servicesWithConfig = await getContractLineServicesWithConfigurations(line.contract_line_id);
+    const servicesWithConfig = await getContractLineServicesWithConfigurations(line.contract_line_id, 'live');
     servicesByLineId.set(line.contract_line_id, servicesWithConfig);
 
     if (line.contract_line_type === 'Hourly') {

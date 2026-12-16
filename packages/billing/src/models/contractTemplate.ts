@@ -153,6 +153,7 @@ const ContractTemplateModel = {
         .where('template_id', templateId)
         .forUpdate().select('template_line_id');
 
+      // Snapshots can reuse live line and configuration IDs. Only template rows belong to this delete.
       const lineIds = lineRows.map((row) => row.template_line_id);
 
       if (lineIds.length > 0) {
@@ -182,36 +183,6 @@ const ContractTemplateModel = {
           await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
             .whereIn('config_id', configIds)
             .delete();
-
-          await tenantScopedTable(trx, tenant, 'contract_line_service_bucket_config')
-            .whereIn('config_id', configIds)
-            .delete();
-
-          await tenantScopedTable(trx, tenant, 'contract_line_service_hourly_config')
-            .whereIn('config_id', configIds)
-            .delete();
-
-          await tenantScopedTable(trx, tenant, 'contract_line_service_hourly_configs')
-            .whereIn('config_id', configIds)
-            .delete();
-
-          await tenantScopedTable(trx, tenant, 'contract_line_service_rate_tiers')
-            .whereIn('config_id', configIds)
-            .delete();
-
-          await tenantScopedTable(trx, tenant, 'contract_line_service_usage_config')
-            .whereIn('config_id', configIds)
-            .delete();
-
-          // Child tables reference contract_line_service_configuration via (tenant, config_id).
-          // Citus disallows cascading actions on distributed foreign keys; handle deletes explicitly.
-          await tenantScopedTable(trx, tenant, 'contract_line_service_fixed_config')
-            .whereIn('config_id', configIds)
-            .delete();
-
-          await tenantScopedTable(trx, tenant, 'contract_line_service_configuration')
-            .whereIn('config_id', configIds)
-            .delete();
         }
 
         await tenantScopedTable(trx, tenant, 'contract_template_line_services')
@@ -233,18 +204,6 @@ const ContractTemplateModel = {
         await deleteTemplateLineDependents(trx, tenant, lineIds);
         await tenantScopedTable(trx, tenant, 'contract_template_lines')
           .whereIn('template_line_id', lineIds)
-          .delete();
-
-        await tenantScopedTable(trx, tenant, 'contract_line_services')
-          .whereIn('contract_line_id', lineIds)
-          .delete();
-
-        await tenantScopedTable(trx, tenant, 'contract_line_service_defaults')
-          .whereIn('contract_line_id', lineIds)
-          .delete();
-
-        await tenantScopedTable(trx, tenant, 'contract_lines')
-          .whereIn('contract_line_id', lineIds)
           .delete();
       }
 

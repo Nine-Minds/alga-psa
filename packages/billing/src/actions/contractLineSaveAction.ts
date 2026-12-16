@@ -332,7 +332,7 @@ export const saveContractLineEdit = withAuth(async (
       let updatedLine: IContractLine = lineRow as IContractLine;
       let updatedFields: string[] = [];
       if (Object.keys(linePatch).length > 0) {
-        const res = await updateContractLineInTransaction(trx, tenant, contractLineId, linePatch);
+        const res = await updateContractLineInTransaction(trx, tenant, contractLineId, linePatch, 'live');
         updatedLine = res.line;
         updatedFields = res.updatedFields;
       }
