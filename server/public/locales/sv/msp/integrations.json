@@ -4693,7 +4693,14 @@
         "resolved": "Löst"
       },
       "callsPanel": {
-        "title": "Samtal"
+        "title": "Samtal",
+        "errors": {
+          "failed": "Begäran misslyckades. Försök igen.",
+          "permission": "Du har inte behörighet att skapa ärenden.",
+          "assign": "Koppla samtalet till en kund innan du skapar ett ärende.",
+          "board": "Ange en standardtavla och en öppen status för ärenden.",
+          "priority": "Ange en standardprioritet för standardtavlan."
+        }
       },
       "recentCalls": {
         "title": "Senaste samtal",

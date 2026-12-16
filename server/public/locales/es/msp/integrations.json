@@ -4693,7 +4693,14 @@
         "resolved": "Resuelta"
       },
       "callsPanel": {
-        "title": "Llamadas"
+        "title": "Llamadas",
+        "errors": {
+          "failed": "La solicitud falló. Inténtelo de nuevo.",
+          "permission": "No tiene permiso para crear tickets.",
+          "assign": "Asigne la llamada a un cliente antes de crear un ticket.",
+          "board": "Configure un tablero predeterminado y un estado abierto para los tickets.",
+          "priority": "Configure una prioridad predeterminada para el tablero predeterminado."
+        }
       },
       "recentCalls": {
         "title": "Llamadas recientes",

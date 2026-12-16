@@ -190,7 +190,7 @@ export async function buildIncomingCallPayload(
     call: {
       ...identity,
       directControl,
-      number: formatCallNumber(numberE164, raw),
+      number: numberE164 || raw?.trim() ? formatCallNumber(numberE164, raw) : undefined,
       numberE164,
       callerName: contact?.name || event.partyCallerName || null,
       matchStatus: match.status,

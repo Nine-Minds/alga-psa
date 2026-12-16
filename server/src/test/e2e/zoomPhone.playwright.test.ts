@@ -72,7 +72,7 @@ test('T010 connects Zoom Phone and shows the interaction and voicemail ticket', 
     const ticket = page.locator(`#telephony-call-ticket-link-${row.call_record_id}`);
     await expect(ticket).toHaveAttribute('href', `/msp/tickets/${row.ticket_id}`);
     await ticket.click();
-    await expect(page.getByText(/Voicemail · Missed call/).first()).toBeVisible();
+    await expect(page.getByText('Voicemail from +1 (202) 555-0100').first()).toBeVisible();
   } finally {
     await db.destroy();
   }

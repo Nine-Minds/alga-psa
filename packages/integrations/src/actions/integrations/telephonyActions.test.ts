@@ -627,7 +627,7 @@ describe('telephony link-to-ticket', () => {
       const result = await createTicketFromTelephonyCall({ callRecordId: 'call-1' });
 
       expect(result.success).toBe(false);
-      expect(result.error).toMatch(/Cannot create ticket/);
+      expect(result.error).toBe('permission');
       expect(createTicketMock).not.toHaveBeenCalled();
       expect(calls[0].ticket_id).toBeNull();
     });
@@ -638,7 +638,7 @@ describe('telephony link-to-ticket', () => {
       const result = await createTicketFromTelephonyCall({ callRecordId: 'call-1' });
 
       expect(result.success).toBe(false);
-      expect(result.error).toMatch(/Resolve this call/);
+      expect(result.error).toBe('assign');
       expect(createTicketMock).not.toHaveBeenCalled();
     });
 
@@ -649,7 +649,7 @@ describe('telephony link-to-ticket', () => {
       const result = await createTicketFromTelephonyCall({ callRecordId: 'call-1' });
 
       expect(result.success).toBe(false);
-      expect(result.error).toMatch(/default board/);
+      expect(result.error).toBe('board');
       expect(createTicketMock).not.toHaveBeenCalled();
     });
 
@@ -660,7 +660,7 @@ describe('telephony link-to-ticket', () => {
       const result = await createTicketFromTelephonyCall({ callRecordId: 'call-1' });
 
       expect(result.success).toBe(false);
-      expect(result.error).toMatch(/default priority/);
+      expect(result.error).toBe('priority');
       expect(createTicketMock).not.toHaveBeenCalled();
     });
   });

@@ -4693,7 +4693,14 @@
         "resolved": "Resolvida"
       },
       "callsPanel": {
-        "title": "Chamadas"
+        "title": "Chamadas",
+        "errors": {
+          "failed": "A solicitação falhou. Tente novamente.",
+          "permission": "Você não tem permissão para criar chamados.",
+          "assign": "Atribua a chamada a um cliente antes de criar um chamado.",
+          "board": "Defina um quadro padrão e um status aberto para os chamados.",
+          "priority": "Defina uma prioridade padrão para o quadro padrão."
+        }
       },
       "recentCalls": {
         "title": "Chamadas recentes",

@@ -4693,7 +4693,14 @@
         "resolved": "Résolu"
       },
       "callsPanel": {
-        "title": "Appels"
+        "title": "Appels",
+        "errors": {
+          "failed": "La demande a échoué. Réessayez.",
+          "permission": "Vous n’avez pas l’autorisation de créer des tickets.",
+          "assign": "Attribuez l’appel à un client avant de créer un ticket.",
+          "board": "Définissez un tableau par défaut et un statut ouvert pour les tickets.",
+          "priority": "Définissez une priorité par défaut pour le tableau par défaut."
+        }
       },
       "recentCalls": {
         "title": "Appels récents",

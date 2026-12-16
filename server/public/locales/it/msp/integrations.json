@@ -4693,7 +4693,14 @@
         "resolved": "Risolta"
       },
       "callsPanel": {
-        "title": "Chiamate"
+        "title": "Chiamate",
+        "errors": {
+          "failed": "La richiesta non è riuscita. Riprova.",
+          "permission": "Non hai i permessi per creare ticket.",
+          "assign": "Assegna la chiamata a un cliente prima di creare un ticket.",
+          "board": "Configura una bacheca predefinita e uno stato aperto per i ticket.",
+          "priority": "Imposta una priorità predefinita per la bacheca predefinita."
+        }
       },
       "recentCalls": {
         "title": "Chiamate recenti",

@@ -7,7 +7,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { MessageSquare, PhoneMissed, PhoneIncoming, PhoneOutgoing } from 'lucide-react';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   createTicketFromTelephonyCall,
   getTelephonyOverview,
@@ -46,6 +46,7 @@ export function TelephonyCallsPanel({
   showHeading = true,
 }: TelephonyCallsPanelProps) {
   const { t } = useTranslation('msp/integrations');
+  const { locale } = useFormatters();
   const [overview, setOverview] = useState<TelephonyOverview | null>(initialOverview);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,8 +65,8 @@ export function TelephonyCallsPanel({
     try {
       const [next] = await Promise.all([getTelephonyOverview(), loadChats()]);
       setOverview(next);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : String(loadError));
+    } catch {
+      setError('failed');
     }
   }, [loadChats]);
 
@@ -86,9 +87,11 @@ export function TelephonyCallsPanel({
     try {
       const result = await createTicketFromTelephonyCall({ callRecordId: call.callRecordId });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError(result.error ?? 'failed');
       }
       await load();
+    } catch {
+      setError('failed');
     } finally {
       setBusy(false);
     }
@@ -100,11 +103,13 @@ export function TelephonyCallsPanel({
     try {
       const result = await listTelephonyLinkableTickets({ callRecordId: call.callRecordId });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError('failed');
         return;
       }
       setLinkableTickets(result.tickets);
       setLinkingCallId(call.callRecordId);
+    } catch {
+      setError('failed');
     } finally {
       setBusy(false);
     }
@@ -116,12 +121,14 @@ export function TelephonyCallsPanel({
     try {
       const result = await linkTelephonyCallToTicket({ callRecordId: call.callRecordId, ticketId });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError('failed');
         return;
       }
       setLinkingCallId(null);
       setLinkableTickets([]);
       await load();
+    } catch {
+      setError('failed');
     } finally {
       setBusy(false);
     }
@@ -133,9 +140,11 @@ export function TelephonyCallsPanel({
     try {
       const result = await resolveTelephonyCall({ callRecordId: call.callRecordId, contactId, clientId });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError('failed');
       }
       await load();
+    } catch {
+      setError('failed');
     } finally {
       setBusy(false);
     }
@@ -147,9 +156,11 @@ export function TelephonyCallsPanel({
     try {
       const result = await resolveTelephonyChat({ chatRecordId: chat.chatRecordId, contactId, clientId });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError('failed');
       }
       await load();
+    } catch {
+      setError('failed');
     } finally {
       setBusy(false);
     }
@@ -171,7 +182,7 @@ export function TelephonyCallsPanel({
 
       {error && (
         <p className="text-sm text-[rgb(var(--color-accent-600))]" id="telephony-calls-error-message">
-          {error}
+          {t(`integrations.telephony.callsPanel.errors.${error}`)}
         </p>
       )}
 
@@ -283,7 +294,7 @@ export function TelephonyCallsPanel({
                       {t(`integrations.telephony.matchStatus.${call.matchStatus}`, { defaultValue: call.matchStatus })}
                     </Badge>
                     <span className="ml-auto text-xs text-muted-foreground">
-                      {call.startedAt ? new Date(call.startedAt).toLocaleString() : '—'}
+                      {call.startedAt ? new Date(call.startedAt).toLocaleString(locale) : '—'}
                     </span>
                   </div>
                   {call.candidates.length > 0 && (
@@ -330,7 +341,7 @@ export function TelephonyCallsPanel({
                       {t(`integrations.telephony.matchStatus.${chat.matchStatus}`, { defaultValue: chat.matchStatus })}
                     </Badge>
                     <span className="ml-auto text-xs text-muted-foreground">
-                      {chat.startedAt ? new Date(chat.startedAt).toLocaleString() : '—'}
+                      {chat.startedAt ? new Date(chat.startedAt).toLocaleString(locale) : '—'}
                     </span>
                   </div>
                   <p className="truncate text-xs text-muted-foreground" id={`telephony-unmatched-chat-preview-${chat.chatRecordId}`}>{chat.preview}</p>

@@ -4713,7 +4713,14 @@
         "resolved": "Rozstrzygnięta"
       },
       "callsPanel": {
-        "title": "Rozmowy"
+        "title": "Rozmowy",
+        "errors": {
+          "failed": "Żądanie nie powiodło się. Spróbuj ponownie.",
+          "permission": "Nie masz uprawnień do tworzenia zgłoszeń.",
+          "assign": "Przed utworzeniem zgłoszenia przypisz połączenie do klienta.",
+          "board": "Ustaw domyślną tablicę i status otwarty dla zgłoszeń.",
+          "priority": "Ustaw domyślny priorytet dla domyślnej tablicy."
+        }
       },
       "recentCalls": {
         "title": "Ostatnie rozmowy",

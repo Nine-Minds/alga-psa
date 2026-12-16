@@ -115,6 +115,14 @@ describe('TelephonyCallsPanel', () => {
     expect(screen.getByRole('button', { name: 'Assign to Toto' })).toBeTruthy();
   });
 
+  it('translates the ticket error code without displaying server text', async () => {
+    mocks.getOverview.mockResolvedValue(operatorOverview());
+    mocks.createTicket.mockResolvedValueOnce({ success: false, error: 'priority' } as any);
+    render(<TelephonyCallsPanel />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Create ticket' }));
+    expect(await screen.findByText('integrations.telephony.callsPanel.errors.priority')).toBeTruthy();
+  });
+
   it('uses a server-loaded overview without fetching it a second time', () => {
     render(
       <TelephonyCallsPanel

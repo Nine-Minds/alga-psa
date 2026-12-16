@@ -143,6 +143,12 @@ describe('buildIncomingCallPayload', () => {
     expect(lookups.matchCallParty).toHaveBeenCalledWith('+15551234567');
   });
 
+  it('leaves missing caller ID to the translated incoming call card', async () => {
+    const message = await handler.buildIncomingCallPayload({ ...ringing, partyCallerId: ' ' }, fakeLookups(), 'US');
+    expect(message.call.number).toBeUndefined();
+    expect(message.call.numberE164).toBeNull();
+  });
+
   it('T047: ringing with an unknown number publishes an unmatched call carrying the number', async () => {
     const message = await handler.buildIncomingCallPayload(ringing, fakeLookups(), 'US');
 

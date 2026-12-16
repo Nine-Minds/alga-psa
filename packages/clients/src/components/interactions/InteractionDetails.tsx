@@ -31,7 +31,7 @@ import {
 import { findUserByIdAsync, getCurrentUserAsync } from '../../lib/usersHelpers';
 import { buildInteractionTimeEntryContext } from '../../lib/timeEntryContext';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface InteractionDetailsProps {
   interaction: IInteraction;
@@ -97,6 +97,7 @@ export const onlineMeetingArtifactsEnabled = (edition = process.env.NEXT_PUBLIC_
 const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: initialInteraction, onInteractionDeleted, onInteractionUpdated, isInDrawer = false }) => {
   const [interaction, setInteraction] = useState<IInteraction>(initialInteraction);
   const { t } = useTranslation('msp/clients');
+  const { locale } = useFormatters();
   const { openDrawer, goBack, closeDrawer } = useDrawer();
   const clientDrawer = useClientDrawer();
   const { launchTimeEntry, renderAgentSchedule } = useSchedulingCallbacks();
@@ -191,7 +192,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
   console.log('Current interaction state:', interaction);
 
   const formatDate = (date: Date) => {
-    return new Date(date).toLocaleString('en-US', {
+    return new Date(date).toLocaleString(locale, {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -468,7 +469,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                 <div className="space-y-2">
                   {onlineMeeting.artifacts.map((artifact) => {
                     const createdAt = artifact.created_date_time
-                      ? new Date(artifact.created_date_time).toLocaleString()
+                      ? new Date(artifact.created_date_time).toLocaleString(locale)
                       : null;
                     const artifactLabel = artifact.artifact_type === 'transcript'
                       ? t('interactions.onlineMeeting.viewTranscript', { defaultValue: 'View transcript' })
@@ -532,7 +533,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
             </Text>
             {callArtifacts.map((artifact) => {
               const createdAt = artifact.createdDateTime
-                ? new Date(artifact.createdDateTime).toLocaleString()
+                ? new Date(artifact.createdDateTime).toLocaleString(locale)
                 : null;
               const isVoicemail = artifact.artifactType === 'voicemail';
               const isTranscript = artifact.artifactType === 'transcript';

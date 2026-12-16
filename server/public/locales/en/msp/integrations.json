@@ -4693,7 +4693,14 @@
         "resolved": "Resolved"
       },
       "callsPanel": {
-        "title": "Calls"
+        "title": "Calls",
+        "errors": {
+          "failed": "The request failed. Try again.",
+          "permission": "You do not have permission to create tickets.",
+          "assign": "Assign the call to a client before creating a ticket.",
+          "board": "Set a default board and an open status for tickets.",
+          "priority": "Set a default priority for the default board."
+        }
       },
       "recentCalls": {
         "title": "Recent calls",

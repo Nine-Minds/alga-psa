@@ -4693,7 +4693,14 @@
         "resolved": "Opgelost"
       },
       "callsPanel": {
-        "title": "Gesprekken"
+        "title": "Gesprekken",
+        "errors": {
+          "failed": "Het verzoek is mislukt. Probeer het opnieuw.",
+          "permission": "U hebt geen toestemming om tickets aan te maken.",
+          "assign": "Wijs de oproep aan een klant toe voordat u een ticket aanmaakt.",
+          "board": "Stel een standaardbord en een open status voor tickets in.",
+          "priority": "Stel een standaardprioriteit voor het standaardbord in."
+        }
       },
       "recentCalls": {
         "title": "Recente gesprekken",

@@ -1210,35 +1210,35 @@ export const createTicketFromTelephonyCall = withAuth(async (
   user,
   { tenant },
   input: { callRecordId: string; title?: string },
-): Promise<{ success: boolean; error?: string; ticketId?: string; ticketNumber?: string }> => {
+): Promise<{ success: boolean; error?: 'failed' | 'permission' | 'assign' | 'board' | 'priority'; ticketId?: string; ticketNumber?: string }> => {
   const availability = await getTelephonyAvailability({ tenantId: tenant });
   if (availability.enabled === false) {
-    return { success: false, error: availability.message };
+    return { success: false, error: 'failed' };
   }
 
   const { knex } = await createTenantKnex(tenant);
   if (!(await hasPermission(user as any, 'ticket', 'create', knex))) {
-    return { success: false, error: 'Permission denied: Cannot create ticket' };
+    return { success: false, error: 'permission' };
   }
 
   const access = await callAccess(knex, tenant, user);
   const record = await access.call(input.callRecordId);
 
   if (!record) {
-    return { success: false, error: 'Call not found.' };
+    return { success: false, error: 'failed' };
   }
   if (!record.matched_client_id) {
-    return { success: false, error: 'Resolve this call to a client before creating a ticket.' };
+    return { success: false, error: 'assign' };
   }
 
   const ee = await loadEeTelephony();
   const defaults = await ee.getTeamsTicketCreationDefaults({ tenantId: tenant });
   if (!defaults.boardId || !defaults.statusId) {
-    return { success: false, error: 'No default board and open status are configured for tickets.' };
+    return { success: false, error: 'board' };
   }
   const priorityId = await ee.resolveDefaultPriorityIdForBoard(tenant, defaults.boardId);
   if (!priorityId) {
-    return { success: false, error: 'No default priority is configured for the default board.' };
+    return { success: false, error: 'priority' };
   }
 
   const { resolveCallJournal, buildCallInteractionNotes, buildCallInteractionTitle } = await import('@alga-psa/telephony');
@@ -1290,7 +1290,8 @@ export const createTicketFromTelephonyCall = withAuth(async (
       return { success: true, ticketId: created.ticket_id, ticketNumber: created.ticket_number };
     });
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : String(error) };
+    logger.error('[Telephony] Failed to create ticket from call', { tenant, callRecordId: input.callRecordId, error });
+    return { success: false, error: 'failed' };
   }
 });
 

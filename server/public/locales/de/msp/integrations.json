@@ -4693,7 +4693,14 @@
         "resolved": "Geklärt"
       },
       "callsPanel": {
-        "title": "Anrufe"
+        "title": "Anrufe",
+        "errors": {
+          "failed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
+          "permission": "Sie haben keine Berechtigung zum Erstellen von Tickets.",
+          "assign": "Ordnen Sie den Anruf einem Kunden zu, bevor Sie ein Ticket erstellen.",
+          "board": "Legen Sie ein Standardboard und einen offenen Status für Tickets fest.",
+          "priority": "Legen Sie eine Standardpriorität für das Standardboard fest."
+        }
       },
       "recentCalls": {
         "title": "Letzte Anrufe",
