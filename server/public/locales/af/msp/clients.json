@@ -1704,12 +1704,14 @@
       "statusesLoadFailed": "Die interaksiestatusse kon nie gelaai word nie. Probeer weer."
     },
     "callArtifacts": {
-      "sectionTitle": "Opname en transkripsie van oproep",
+      "sectionTitle": "Oproepklank en transkripsies",
       "viewTranscript": "Bekyk transkripsie",
       "downloadRecording": "Laai opname af",
       "transcriptTitle": "Transkripsie van oproep",
       "loading": "Laai tans transkripsie…",
-      "loadFailed": "Die transkripsie kon nie gelaai word nie."
+      "loadFailed": "Die transkripsie kon nie gelaai word nie.",
+      "voicemail": "Stemboodskap",
+      "downloadVoicemail": "Laai stemboodskap af"
     },
     "details": {
       "title": "Interaksiebesonderhede",
@@ -1755,6 +1757,16 @@
           "helper": "Voeg ’n tydinskrywing vir hierdie interaksie by"
         }
       }
+    },
+    "callJournal": {
+      "unknownNumber": "Onbekende nommer",
+      "inbound": "Inkomende oproep van {{number}}",
+      "outbound": "Uitgaande oproep na {{number}}",
+      "missed": "Gemiste oproep van {{number}}",
+      "voicemailTitle": "Stemboodskap van {{number}}",
+      "from": "Van",
+      "to": "Aan",
+      "duration": "Duur"
     }
   },
   "clientDrawer": {
@@ -2199,7 +2211,8 @@
     "primaryLocation": "Primêr",
     "targetAlsoHas": "{{client}} het ook “{{location}}”",
     "useIt": "Gebruik dié ligging",
-    "contactLocationSummary": "Skakels tussen kontakpersone en liggings: {{count}}. Daarvan herlei: {{repointed}}."
+    "contactLocationSummary": "Skakels tussen kontakpersone en liggings: {{count}}. Daarvan herlei: {{repointed}}.",
+    "callRecords": "Oproeprekords"
   },
   "billingProfileContacts": {
     "title": "Profiel se kontakpersone",
