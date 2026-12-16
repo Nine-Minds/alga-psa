@@ -183,7 +183,7 @@ it('waits for the originating leg before filing numberless voicemail', async () 
 
   await send('phone.callee_call_element_completed', { ...call, call_element_id: 'origin' });
   const tickets = await table('tickets').where({ source: 'telephony' });
-  expect(tickets).toMatchObject([{ client_id: fixture.clientId, description: expect.stringContaining('Private message') }]);
+  expect(tickets).toMatchObject([{ client_id: fixture.clientId, attributes: { description: expect.stringContaining('Private message') } }]);
 });
 
 it('withholds voicemail after its interaction is moved to another client', async () => {
@@ -281,6 +281,44 @@ it.each([true, false])('T007/T008 stores voicemail and respects voicemail_create
   await send('phone.voicemail_transcript_completed', { ...voicemail, transcription: { content: 'Please call back' } });
   const comment = await table('comments').where({ ticket_id: row.ticket_id, is_internal: true }).first();
   expect(JSON.stringify(comment)).toContain('Please call back');
+  const links = () => table('document_associations').where({ entity_type: 'ticket', entity_id: row.ticket_id });
+  expect(await links()).toHaveLength(2);
+  await links().delete();
+  await send('phone.callee_call_element_completed', call);
+  await send('phone.voicemail_transcript_completed', { ...voicemail, transcription: { content: 'Please call back' } });
+  expect(await links()).toHaveLength(0);
+  expect(await table('comments').where({ ticket_id: row.ticket_id, is_internal: true })).toHaveLength(1);
+});
+
+it('retries a failed sweep ticket without re-downloading settled voicemail', async () => {
+  const { telephonyCallArtifactSweepHandler } = await import('@alga-psa/jobs/handlers/telephonyCallArtifactHandler');
+  const { TicketModel } = await import('@alga-psa/shared/models/ticketModel');
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
+  await expect(send('phone.voicemail_received', { ...call, id: 'vm', download_url: 'https://zoom.us/failed' }))
+    .rejects.toThrow('Download failed');
+  const records = () => table('telephony_call_records').where({ provider_call_id: call.call_id });
+  await records().update({ last_artifact_fetch_at: null });
+  await table('telephony_call_artifacts').where({ provider_artifact_id: 'voicemail:vm' })
+    .update({ content_url: 'https://zoom.us/audio' });
+  const create = vi.spyOn(TicketModel, 'createTicketWithRetry').mockRejectedValueOnce(new Error('Temporary ticket failure'));
+  const sweep = () => telephonyCallArtifactSweepHandler({ tenantId: ctx.tenantId });
+  try {
+    await sweep();
+    expect(create).toHaveBeenCalledOnce();
+    expect(await records().first()).toMatchObject({
+      artifact_status: 'ready', ticket_id: null, voicemail_ticket_due_at: expect.anything(),
+    });
+    await sweep();
+    await sweep();
+    const record = await records().first();
+    expect(record.ticket_id).toBeTruthy();
+    expect(record.voicemail_ticket_due_at).toBeNull();
+    expect(await table('document_associations').where({ entity_type: 'ticket', entity_id: record.ticket_id })).toHaveLength(1);
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(storage.objects.size).toBe(1);
+  } finally {
+    create.mockRestore();
+  }
 });
 
 it('recovers failed voicemail uploads without publishing or leaking a file, then retries', async () => {

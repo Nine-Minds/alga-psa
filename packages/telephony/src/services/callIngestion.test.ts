@@ -996,7 +996,10 @@ describe('autoCreateTicketForCall', () => {
     table('tickets').push({ tenant: TENANT, ticket_id: 'ticket-created-1', client_id: 'client-oz' });
     if (!early) addTranscript();
     await autoCreateTicketForCall(input);
+    expect(table('document_associations')).toHaveLength(2);
+    table('document_associations').length = 0;
     await autoCreateTicketForCall(input);
+    expect(table('document_associations')).toHaveLength(0);
     expect(hoisted.createComment).toHaveBeenCalledTimes(early ? 0 : 1);
     if (!early) expect(hoisted.createComment.mock.calls[0][0]).toMatchObject({ content: 'Please call.', is_internal: true });
     expect(hoisted.createTicketWithRetry).toHaveBeenCalledTimes(1);
@@ -1013,6 +1016,27 @@ describe('autoCreateTicketForCall', () => {
       block_data: [{ content: [{ text: 'Private voicemail' }] }] });
     return { tenantId: TENANT, callRecordId: record.call_record_id, defaults, voicemailArtifactId: 'vm' };
   }
+
+  it('tracks filing separately for each voicemail and destination ticket', async () => {
+    knownContact();
+    hoisted.createComment.mockClear();
+    await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
+    const input = seedVoicemail();
+    const media = table('telephony_call_artifacts');
+    media.push(...media.map(row => ({ ...row, provider_artifact_id: 'second', document_id: row.document_id + '-2' })));
+    table('document_block_content').push({ tenant: TENANT, document_id: 'transcript-2',
+      block_data: [{ content: [{ text: 'Another message' }] }] });
+    table('document_associations').push({ tenant: TENANT, document_id: 'transcript', entity_type: 'ticket', entity_id: 'one' });
+    for (const ticket_id of ['one', 'two']) table('tickets').push({ tenant: TENANT, ticket_id, client_id: 'client-oz' });
+    for (const ticket_id of ['one', 'two', 'one']) {
+      table('interactions')[0].ticket_id = table('telephony_call_records')[0].ticket_id = ticket_id;
+      for (const voicemailArtifactId of ['vm', 'second']) await autoCreateTicketForCall({ ...input, voicemailArtifactId });
+      table('document_associations').length = 0;
+    }
+    expect(hoisted.createComment.mock.calls.map(([comment]) => [comment.ticket_id, comment.content])).toEqual([
+      ['one', 'Private voicemail'], ['one', 'Another message'], ['two', 'Private voicemail'], ['two', 'Another message'],
+    ]);
+  });
 
   it.each(['leg-a', undefined])('defers numberless media until its origin is proven (leg=%s)', async callElementId => {
     knownContact();

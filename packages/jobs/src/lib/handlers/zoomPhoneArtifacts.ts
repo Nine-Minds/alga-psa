@@ -1,4 +1,5 @@
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { CallArtifactProviderFetcher, CaptureCallArtifactsDependencies } from '@alga-psa/telephony';
 
 export async function activeZoomProvider(tenantId: string) {
@@ -43,20 +44,62 @@ export const downloadZoomAudio: NonNullable<CaptureCallArtifactsDependencies['do
     return file.file_id;
   };
 
-export async function applyZoomVoicemailPolicy(tenantId: string, callRecordId: string) {
-  const provider = await activeZoomProvider(tenantId);
-  if (!provider?.row.voicemail_create_tickets) return;
+const retryDelayMs = 5 * 60 * 1000;
+
+// Ticket work survives download settlement and has its own batch limit.
+// Advance each attempt before filing so a failing call cannot starve others.
+export async function retryZoomVoicemailTickets(tenantId: string) {
   const { knex } = await createTenantKnex(tenantId);
-  const audio = await tenantDb(knex, tenantId).table('telephony_call_artifacts')
-    .where({ call_record_id: callRecordId, artifact_type: 'voicemail' }).whereNotNull('document_id');
-  if (!audio.length) return;
-  const teams = await import('@alga-psa/ee-microsoft-teams/lib');
-  const defaults = await teams.getTeamsTicketCreationDefaults({ tenantId });
-  const priorityId = defaults.boardId ? await teams.resolveDefaultPriorityIdForBoard(tenantId, defaults.boardId) : null;
-  const { autoCreateTicketForCall } = await import('@alga-psa/telephony');
-  for (const row of audio) {
-    await autoCreateTicketForCall({
-      tenantId, callRecordId, defaults: { ...defaults, priorityId }, voicemailArtifactId: row.provider_artifact_id,
-    });
+  const records = () => tenantDb(knex, tenantId).table('telephony_call_records')
+    .where({ provider: 'zoom-phone' }).where('voicemail_ticket_due_at', '<=', new Date());
+  const pending = await records().orderBy('voicemail_ticket_due_at').limit(50).select('call_record_id');
+  for (const { call_record_id } of pending) {
+    try {
+      const claimed = await records().where({ call_record_id })
+        .update({ voicemail_ticket_due_at: new Date(Date.now() + retryDelayMs) });
+      if (!claimed) continue;
+      await applyZoomVoicemailPolicy(tenantId, call_record_id, true);
+    } catch (error) {
+      logger.warn('[Telephony] Voicemail ticket filing failed', {
+        tenantId, callRecordId: call_record_id, error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
+}
+
+export async function applyZoomVoicemailPolicy(tenantId: string, callRecordId: string, retry = false) {
+  const provider = await activeZoomProvider(tenantId);
+  const enabled = provider?.row.voicemail_create_tickets;
+  if (!enabled && !retry) return;
+  const { knex } = await createTenantKnex(tenantId);
+  const key = { call_record_id: callRecordId };
+  const audioKey = { ...key, artifact_type: 'voicemail' };
+  if (!retry && !await tenantDb(knex, tenantId).table('telephony_call_artifacts')
+    .where(audioKey).whereNotNull('document_id').first('artifact_id')) return;
+
+  const teams = await import('@alga-psa/ee-microsoft-teams/lib');
+  const defaults = enabled ? await teams.getTeamsTicketCreationDefaults({ tenantId }) : null;
+  const priorityId = defaults?.boardId ? await teams.resolveDefaultPriorityIdForBoard(tenantId, defaults.boardId) : null;
+  const { autoCreateTicketForCall } = await import('@alga-psa/telephony');
+
+  // Serialize clearing the due time with new audio/transcript deliveries.
+  await withTransaction(knex, async trx => {
+    const db = tenantDb(trx, tenantId);
+    const call = await db.table('telephony_call_records').where(key).forUpdate().first('voicemail_ticket_due_at');
+    if (!call || (retry && !call.voicemail_ticket_due_at)) return;
+    let needsDefaults = false;
+    if (defaults) {
+      const audio = await db.table('telephony_call_artifacts').where(audioKey).whereNotNull('document_id');
+      for (const row of audio) {
+        const outcome = await autoCreateTicketForCall({
+          tenantId, callRecordId, knex: trx, defaults: { ...defaults, priorityId }, voicemailArtifactId: row.provider_artifact_id,
+        });
+        if (outcome.status === 'skipped' && outcome.reason === 'no_defaults') needsDefaults = true;
+      }
+    }
+    if (call.voicemail_ticket_due_at) {
+      await db.table('telephony_call_records').where(key)
+        .update({ voicemail_ticket_due_at: needsDefaults ? new Date(Date.now() + retryDelayMs) : null });
+    }
+  });
 }

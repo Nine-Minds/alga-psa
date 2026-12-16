@@ -1,4 +1,4 @@
-import { fetchZoomArtifacts, downloadZoomAudio, applyZoomVoicemailPolicy } from './zoomPhoneArtifacts';
+import { fetchZoomArtifacts, downloadZoomAudio, applyZoomVoicemailPolicy, retryZoomVoicemailTickets } from './zoomPhoneArtifacts';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
 import type {
@@ -279,6 +279,7 @@ export async function telephonyCallArtifactSweepHandler(
     const { captureCallArtifacts, isCallArtifactFetchDue, listCallsAwaitingArtifacts } =
       await import('@alga-psa/telephony');
 
+    await retryZoomVoicemailTickets(data.tenantId);
     const now = new Date();
     const pending = await listCallsAwaitingArtifacts({ tenantId: data.tenantId });
     const due = pending.filter((call) => isCallArtifactFetchDue(call, now));

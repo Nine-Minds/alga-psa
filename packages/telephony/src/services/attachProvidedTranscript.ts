@@ -1,3 +1,4 @@
+import { queueVoicemailTicket } from './voicemail';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { TelephonyCallArtifactRow, TelephonyCallRecordRow } from '../types';
@@ -132,6 +133,12 @@ export async function attachProvidedTranscript(
         } as any)
         .returning('artifact_id');
       artifactId = (inserted as any).artifact_id as string;
+    }
+
+    if (!existing?.document_id && input.preservePendingDownloads && await db.table('telephony_call_artifacts')
+      .where({ call_record_id: call.call_record_id, artifact_type: 'voicemail', provider_artifact_id: providerArtifactId })
+      .whereNotNull('document_id').first('artifact_id')) {
+      await queueVoicemailTicket(db, call);
     }
 
     const summaryAppended = await appendCallSummaryToInteraction({

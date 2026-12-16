@@ -22,36 +22,52 @@ export async function createVoicemailDocument(db: TenantDb, call: TelephonyCallR
   return documentId;
 }
 
-// Audio and transcript have independent deliveries. Use the ticket association
-// as a receipt so retries never post the same transcript twice.
+// Persist filing work with the media. Even a crash between upload commit
+// and the ticket job must leave something for the next sweep to find.
+export async function queueVoicemailTicket(db: TenantDb, call: TelephonyCallRecordRow) {
+  if (!call.matched_client_id) return;
+  const policy = await db.table('telephony_providers').where({ provider: call.provider, status: 'active' })
+    .first('voicemail_create_tickets');
+  if (policy?.voicemail_create_tickets) {
+    await db.table('telephony_call_records').where({ call_record_id: call.call_record_id })
+      .update({ voicemail_ticket_due_at: new Date() });
+  }
+}
+
+// The caller holds the call lock. Commit each artifact's receipt in the
+// transaction that creates the ticket, attachment and optional comment.
 export async function voicemailForTicket(db: TenantDb, call: TelephonyCallRecordRow, providerArtifactId: string) {
-  const findDocument = async (type: string) => (await db.table('telephony_call_artifacts')
-    .where({ call_record_id: call.call_record_id, artifact_type: type, provider_artifact_id: providerArtifactId })
-    .first('document_id'))?.document_id;
-  const audio = await findDocument('voicemail');
-  if (!audio) return null;
-  const transcript = await findDocument('transcript');
-  const block = transcript && await db.table('document_block_content')
-    .where({ document_id: transcript }).first('block_data');
+  const key = { call_record_id: call.call_record_id, provider_artifact_id: providerArtifactId };
+  const findArtifact = (artifact_type: string) => db.table('telephony_call_artifacts')
+    .where({ ...key, artifact_type }).first('artifact_type', 'document_id', 'filed_ticket_ids');
+  const audio = await findArtifact('voicemail');
+  if (!audio?.document_id) return null;
+  const transcript = await findArtifact('transcript');
+  const block = transcript?.document_id && await db.table('document_block_content')
+    .where({ document_id: transcript.document_id }).first('block_data');
   const blocks = typeof block?.block_data === 'string' ? JSON.parse(block.block_data) : block?.block_data;
   const text: string = blocks?.[0]?.content?.[0]?.text ?? '';
   return {
     text,
     async attach(ticketId: string, trx: any, includedInDescription = false) {
-      for (const documentId of [audio, transcript]) {
-        if (!documentId) continue;
-        const association = { document_id: documentId, entity_type: 'ticket', entity_id: ticketId };
-        if (await db.table('document_associations').where(association).first()) continue;
-        await db.table('document_associations').insert({
-          tenant: call.tenant, association_id: randomUUID(), ...association, created_at: new Date(),
-        });
-        if (documentId === transcript && text && !includedInDescription) {
+      for (const artifact of [audio, transcript]) {
+        if (!artifact?.document_id || artifact.filed_ticket_ids?.includes(ticketId)) continue;
+        const association = { document_id: artifact.document_id, entity_type: 'ticket', entity_id: ticketId };
+        const linked = await db.table('document_associations').where(association).first();
+        if (!linked) {
+          await db.table('document_associations').insert({
+            tenant: call.tenant, association_id: randomUUID(), ...association, created_at: new Date(),
+          });
+        }
+        if (artifact === transcript && text && !includedInDescription) {
           const { TicketModel } = await import('@alga-psa/shared/models/ticketModel');
           await TicketModel.createComment({
             ticket_id: ticketId, content: text, author_type: 'system', is_internal: true,
             metadata: { source: 'voicemail', call_record_id: call.call_record_id, provider_artifact_id: providerArtifactId },
           }, call.tenant, trx);
         }
+        await db.table('telephony_call_artifacts').where({ ...key, artifact_type: artifact.artifact_type })
+          .update({ filed_ticket_ids: [...(artifact.filed_ticket_ids ?? []), ticketId] });
       }
     },
   };

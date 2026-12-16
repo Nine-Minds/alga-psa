@@ -1,4 +1,4 @@
-import { createVoicemailDocument } from './voicemail';
+import { createVoicemailDocument, queueVoicemailTicket } from './voicemail';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type {
@@ -348,6 +348,7 @@ async function capturePendingArtifacts(
       const owner = actorUserId ?? await resolveCallDocumentOwner(db);
       if (!owner) throw new Error('No internal user to own voicemail');
       documentId = await createVoicemailDocument(db, call, fileId, owner);
+      await queueVoicemailTicket(db, call);
     }
 
     if (previous) {

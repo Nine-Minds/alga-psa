@@ -1,3 +1,4 @@
+import { queueVoicemailTicket } from './voicemail';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
@@ -413,6 +414,7 @@ export async function ingestCanonicalCall(
     // Defer direct transcript links until the party is definitive and attach
     // any earlier documents to a newly created interaction.
     if (existing && (finalized || changedParty || interactionId !== existing.interaction_id)) {
+      if (hasVoicemail) await queueVoicemailTicket(db, { ...existing, matched_client_id: attribution.matched_client_id });
       await syncCallDocuments(db, existing, {
         interactionId, clientId: attribution.matched_client_id, contactId: attribution.matched_contact_id,
         provisional: provisional && wasProvisional && attribution.match_status !== 'resolved',

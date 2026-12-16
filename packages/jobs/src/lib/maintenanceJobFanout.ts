@@ -147,7 +147,7 @@ const tenantsWithZoomPhone: TenantSelector = (db) => db
 
 const tenantsWithPendingCallArtifacts: TenantSelector = (db) => db
   .unscoped<{ tenant: string }>('telephony_call_records', 'maintenance fanout narrows the call artifact sweep to tenants with calls awaiting artifacts')
-  .where('artifact_status', 'pending')
+  .whereRaw("artifact_status = 'pending' OR voicemail_ticket_due_at <= now()")
   .distinct('tenant');
 
 // The per-tenant handlers are the same functions the CE pg-boss runner invokes
