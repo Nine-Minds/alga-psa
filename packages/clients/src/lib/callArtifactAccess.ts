@@ -14,8 +14,21 @@ export async function readableCallArtifacts(
   const query = db.table('telephony_call_artifacts as artifact');
   db.tenantJoin(query, 'telephony_call_records as call', 'artifact.call_record_id', 'call.call_record_id');
   db.tenantJoin(query, 'interactions as i', 'call.interaction_id', 'i.interaction_id');
-  // An interaction edit alone cannot transfer ownership of call media.
-  query.whereRaw('call.matched_client_id = i.client_id');
+  // Legacy merges moved interactions without updating the call ledger.
+  // Follow only same-tenant tombstones to their active terminal client.
+  // UNION deduplicates visited nodes so a cycle fails closed.
+  query.whereRaw(`(call.matched_client_id = i.client_id OR EXISTS (
+    WITH RECURSIVE owners AS (
+      SELECT client_id, merged_into_client_id, is_inactive
+      FROM clients WHERE tenant = call.tenant AND client_id = call.matched_client_id
+      UNION
+      SELECT c.client_id, c.merged_into_client_id, c.is_inactive
+      FROM owners o JOIN clients c ON c.tenant = call.tenant AND c.client_id = o.merged_into_client_id
+      WHERE o.is_inactive IS TRUE
+    )
+    SELECT 1 FROM owners
+    WHERE client_id = i.client_id AND merged_into_client_id IS NULL AND is_inactive IS NOT TRUE
+  ))`);
   if (scope) {
     if (scope.bundleRules.some(rule => rule.redactedFields?.length || rule.constraintKey === 'hide_sensitive_fields')) return [];
     const { createInteractionRelationshipSqlAdapter } = await import('@alga-psa/authorization/clientScopeSqlAdapters');
