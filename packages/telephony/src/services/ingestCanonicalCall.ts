@@ -248,9 +248,27 @@ export async function ingestCanonicalCall(
       || (previousParty && previousParty !== nextParty));
     const differentClient = existing?.matched_client_id && numberMatch.clientId
       && existing.matched_client_id !== numberMatch.clientId;
-    // A skipped receipt must never give the media worker a call ID. A
-    // transfer can reuse the ID across callers, including before completion.
-    if (existing && provisional && (differentParty || differentClient)) {
+    // A call ID can span clients. A pending download already owns its
+    // attribution, just like a completed document. Never let an interaction
+    // edit change that owner (an explicit client merge moves both rows).
+    const media = multiElement && existing ? await db.table('telephony_call_artifacts')
+      .where({ call_record_id: existing.call_record_id }).select('artifact_type', 'provider_artifact_id') : [];
+    const hasMedia = media.length > 0;
+    const hasVoicemail = media.some(row => row.artifact_type === 'voicemail'
+      || row.provider_artifact_id?.startsWith('voicemail:'));
+    const sameMedia = provisional && call.raw?.mediaArtifactId &&
+      media.some(row => row.provider_artifact_id === call.raw?.mediaArtifactId);
+    const leg = existing?.raw?.callElementId;
+    const sameLeg = leg && leg === call.raw?.callElementId;
+    // Without a party, keep the original leg intact until that leg (or
+    // another delivery of the same media) supplies the missing number.
+    // An unrelated completion must not supersede even a timestamp-less leg.
+    const conflictingLeg = leg && call.raw?.callElementId && !sameLeg;
+    const missingProof = !sameLeg && !sameMedia && (!nextParty || (hasMedia && !previousParty));
+    if (existing && multiElement && (
+      (existing.interaction_id && current?.client_id !== existing.matched_client_id)
+      || ((provisional || hasMedia) && (conflictingLeg || missingProof || differentParty || differentClient))
+    )) {
       return { status: 'skipped' as const, reason: 'conflicting_media' as const };
     }
     // Remember even an unmatched caller on a sparse leg. Otherwise later
@@ -271,19 +289,14 @@ export async function ingestCanonicalCall(
     }
 
     const preserveElement = existing && (superseded || (provisional && (!wasProvisional || moved)));
-    if (existing && !preserveElement && !wasProvisional && existing.raw?.callElementId) {
+    if (existing && !preserveElement && (!wasProvisional || hasMedia) && existing.raw?.callElementId) {
       const previous = existing.raw.callElementId;
-      columns.raw = JSON.stringify({ ...call.raw, previousElementIds:
-        previous === call.raw?.callElementId ? priorElements : [...priorElements, previous] });
+      const element = hasMedia && !call.raw?.callElementId ? previous : call.raw?.callElementId;
+      columns.raw = JSON.stringify({ ...call.raw, callElementId: element, previousElementIds:
+        previous === element ? priorElements : [...priorElements, previous] });
     }
 
-    // Once voicemail has arrived (possibly transcript first), another leg
-    // cannot take its documents to a different client or originating ticket.
-    const hasVoicemail = multiElement && existing && !provisional && (await db.table('telephony_call_artifacts')
-      .where({ call_record_id: existing.call_record_id }).select('artifact_type', 'provider_artifact_id'))
-      .some(row => row.artifact_type === 'voicemail' || row.provider_artifact_id?.startsWith('voicemail:'));
-    const protectVoicemail = hasVoicemail && (existing?.matched_client_id || differentParty
-      || (previousParty && !nextParty));
+    const protectMedia = hasMedia && (existing?.matched_client_id || (previousParty && !nextParty));
     const mayConsumeIntent = !hasVoicemail && (!existing || finalized || !existing.interaction_id);
     let callIntent = mayConsumeIntent && !provisional && !lockedMatch && !moved && call.direction === 'outbound'
       ? await resolvePendingCallIntent({
@@ -302,6 +315,7 @@ export async function ingestCanonicalCall(
       const ticket = await db.table('tickets').where({ ticket_id: callIntent.ticket_id })
         .forUpdate().first('client_id', 'contact_name_id');
       if (!callIntent.client_id || ticket?.client_id !== callIntent.client_id
+        || (hasMedia && existing?.matched_client_id && existing.matched_client_id !== callIntent.client_id)
         || (ticket.contact_name_id ?? null) !== callIntent.contact_id
         || !await isActiveCallClient(trx, input.tenantId, callIntent.client_id)
         || (callIntent.contact_id && !await db.table('contacts')
@@ -325,7 +339,7 @@ export async function ingestCanonicalCall(
         }
       : numberMatch;
 
-    const keepMatch = existing && (lockedMatch || protectVoicemail || (existing.interaction_id && !match.clientId));
+    const keepMatch = existing && (lockedMatch || (protectMedia && !callIntent) || (existing.interaction_id && !match.clientId));
     const attribution = moved ? {
       match_status: 'resolved' as const,
       matched_contact_id: current.contact_name_id ?? null,

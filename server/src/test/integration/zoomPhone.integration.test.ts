@@ -168,6 +168,43 @@ it('stores both a recording and its independently delivered transcript', async (
   expect(rows.find(row => row.artifact_type === 'transcript')?.document_id).toBeTruthy();
 });
 
+it('waits for the originating leg before filing numberless voicemail', async () => {
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
+  const message = { call_id: call.call_id, call_element_id: 'origin', id: 'message' };
+  await send('phone.voicemail_transcript_completed', { ...message, transcription: { content: 'Private message' } });
+  await send('phone.voicemail_received', { ...message, download_url: 'https://zoom.us/audio' });
+  await send('phone.callee_call_element_completed', { ...call, call_element_id: 'transfer' });
+  const record = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
+  expect(record).toMatchObject({ matched_client_id: null, interaction_id: null, ticket_id: null,
+    raw: { callElementId: 'origin', provisional: true } });
+  const media = await table('telephony_call_artifacts').where({ call_record_id: record.call_record_id });
+  expect(media).toHaveLength(2);
+  expect(await table('document_associations').whereIn('document_id', media.map(item => item.document_id))).toHaveLength(0);
+
+  await send('phone.callee_call_element_completed', { ...call, call_element_id: 'origin' });
+  const tickets = await table('tickets').where({ source: 'telephony' });
+  expect(tickets).toMatchObject([{ client_id: fixture.clientId, description: expect.stringContaining('Private message') }]);
+});
+
+it('withholds voicemail after its interaction is moved to another client', async () => {
+  const other = await createCloseRulesFixture(ctx.db, ctx.tenantId, ctx.userId);
+  const message = { ...call, id: 'message', download_url: 'https://zoom.us/audio' };
+  await send('phone.voicemail_received', message);
+  const record = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
+  await table('interactions').where({ interaction_id: record.interaction_id })
+    .update({ client_id: other.clientId, contact_name_id: other.contactId });
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
+  await send('phone.voicemail_transcript_completed', { ...message, transcription: { content: 'Private message' } });
+  await send('phone.callee_call_element_completed', call);
+  expect(await table('telephony_call_records').where({ call_record_id: record.call_record_id }).first())
+    .toMatchObject({ matched_client_id: fixture.clientId, ticket_id: null });
+  expect(await table('telephony_call_artifacts').where({ call_record_id: record.call_record_id }))
+    .toMatchObject([{ artifact_type: 'voicemail' }]);
+  const { readableCallArtifacts } = await import('@alga-psa/clients/lib/callArtifactAccess');
+  expect(await ctx.db.transaction(trx =>
+    readableCallArtifacts(trx, ctx.tenantId, ctx.user, { interactionId: record.interaction_id }))).toEqual([]);
+});
+
 it('retains an unknown voicemail caller across sparse legs and rejects another client’s transcript', async () => {
   await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
   const sparse = { call_id: call.call_id };

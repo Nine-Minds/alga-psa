@@ -154,6 +154,13 @@ export async function captureCallArtifacts(
           if (!pointer && (item || remaining.length)) {
             return { value: { status: 'skipped', reason: 'settled' }, fileIds };
           }
+          // A deferred upload can finish after a technician moved the
+          // interaction. Keep the file on the ledger without linking it there.
+          if (pointer && locked.interaction_id) {
+            const interaction = await scoped.table('interactions')
+              .where({ interaction_id: locked.interaction_id }).forUpdate().first('client_id');
+            if (interaction?.client_id !== locked.matched_client_id) locked.interaction_id = null;
+          }
           const value = await capturePendingArtifacts(input, dependencies, trx, locked, fileIds, pointer);
           return { value, fileIds };
         });

@@ -272,7 +272,7 @@ describe('ingestCanonicalCall', () => {
     expect(table('telephony_call_records')[0]).toMatchObject({ duration_seconds: 72, direction: 'inbound' });
   });
 
-  it('fills a missing party, then corrects automatic attribution and transcript links in place', async () => {
+  it('fills a missing party and keeps the original transcript owner across transfers', async () => {
     knownContact();
     const call = { ...inboundCall, provider: 'zoom-phone' };
     const deliver = (id: string, raw?: string) => ingestCanonicalCall({ tenantId: TENANT,
@@ -292,11 +292,11 @@ describe('ingestCanonicalCall', () => {
     await deliver('corrected', '+15557654321');
     expect(table('interactions')).toHaveLength(1);
     expect(table('interactions')[0]).toMatchObject({ interaction_id: known.interactionId,
-      client_id: 'client-other', contact_name_id: null });
-    expect(table('telephony_call_records')[0]).toMatchObject({ matched_client_id: 'client-other', matched_contact_id: null });
-    expect(table('document_associations').filter(row => row.entity_type === 'client')).toMatchObject([{ entity_id: 'client-other' }]);
-    expect(hoisted.sync).toHaveBeenCalledTimes(1);
-    expect(hoisted.publish).toHaveBeenCalledTimes(1);
+      client_id: 'client-oz', contact_name_id: 'contact-dorothy' });
+    expect(table('telephony_call_records')[0]).toMatchObject({ matched_client_id: 'client-oz', matched_contact_id: 'contact-dorothy' });
+    expect(table('document_associations').filter(row => row.entity_type === 'client')).toMatchObject([{ entity_id: 'client-oz' }]);
+    expect(hoisted.sync).not.toHaveBeenCalled();
+    expect(hoisted.publish).not.toHaveBeenCalled();
   });
 
   it('preserves historical attribution when the same element is replayed after a number transfer', async () => {
@@ -336,7 +336,10 @@ describe('ingestCanonicalCall', () => {
     table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: table('telephony_call_records')[0].call_record_id,
       artifact_type: 'transcript', provider_artifact_id: 'voicemail:one', document_id: 'doc' });
     table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });
-    await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, callerNumber: { raw: '+15557654321' } } });
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, callerNumber: { raw: '+15557654321' } } }))
+      .toMatchObject({ reason: 'conflicting_media' });
+    expect(table('document_associations')).toHaveLength(0);
+    await ingestCanonicalCall({ tenantId: TENANT, call });
     expect(table('interactions')).toMatchObject([{ client_id: 'client-oz' }]);
     expect(table('document_associations').filter(row => row.entity_type === 'client')).toMatchObject([{ entity_id: 'client-oz' }]);
   });
@@ -370,7 +373,7 @@ describe('ingestCanonicalCall', () => {
     interaction.client_id = 'survivor';
     await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, endedAt: '2026-08-22T15:04:00.000Z' } });
     expect(interaction.client_id).toBe('survivor');
-    expect(table('telephony_call_records')[0].matched_client_id).toBe('survivor');
+    expect(table('telephony_call_records')[0].matched_client_id).toBe('client-oz');
   });
 
   it('keeps a manual resolution when the completed element matches another client', async () => {
@@ -645,6 +648,7 @@ describe('ingestCanonicalCall', () => {
       knownContact();
       const early = await ingestCanonicalCall({ tenantId: TENANT, call: {
         ...inboundCall, provider, providerCallId: 'call-intent', raw: { provisional: true },
+        direction: 'outbound', calleeNumber: { raw: '+15557654321' },
       } });
       if (early.status !== 'ingested') throw new Error('Expected a call');
       table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: early.callRecordId,
@@ -1010,6 +1014,43 @@ describe('autoCreateTicketForCall', () => {
     return { tenantId: TENANT, callRecordId: record.call_record_id, defaults, voicemailArtifactId: 'vm' };
   }
 
+  it.each(['leg-a', undefined])('defers numberless media until its origin is proven (leg=%s)', async callElementId => {
+    knownContact();
+    table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });
+    const call = { ...inboundCall, provider: 'zoom-phone' };
+    const raw = { provisional: true, callElementId, mediaArtifactId: 'vm' };
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, raw, callerNumber: undefined } });
+    const input = seedVoicemail();
+    for (const provisional of [false, true]) {
+      expect(await ingestCanonicalCall({ tenantId: TENANT, call: {
+        ...call, raw: { callElementId: 'leg-b', provisional, mediaArtifactId: 'another' },
+        callerNumber: { raw: '+15557654321' },
+      } })).toMatchObject({ reason: 'conflicting_media' });
+    }
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ reason: 'unmatched' });
+    expect(table('interactions')).toHaveLength(0);
+    expect(table('document_associations')).toHaveLength(0);
+    const origin = await ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...call, raw: callElementId ? { callElementId } : raw,
+    } });
+    expect(origin).toMatchObject({ matchStatus: 'matched' });
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
+    expect(hoisted.createTicketWithRetry.mock.calls[0][0]).toMatchObject({
+      client_id: 'client-oz', description: expect.stringContaining('Private voicemail'),
+    });
+  });
+
+  it('rejects numberless media without proof of the matched leg', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'leg-b' } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    for (const callElementId of ['leg-a', undefined]) {
+      expect(await ingestCanonicalCall({ tenantId: TENANT, call: {
+        ...call, callerNumber: undefined, raw: { provisional: true, callElementId },
+      } })).toMatchObject({ reason: 'conflicting_media' });
+    }
+  });
+
   it.each([true, false])('links media and applies voicemail policy on manual assignment (enabled=%s)', async enabled => {
     const call = { ...inboundCall, provider: 'zoom-phone', raw: { provisional: true } };
     await ingestCanonicalCall({ tenantId: TENANT, call });
@@ -1047,10 +1088,10 @@ describe('autoCreateTicketForCall', () => {
     knownContact();
     const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'final' } };
     await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, callerNumber: undefined } });
-    const input = seedVoicemail();
     const media = { ...call, raw: { provisional: true }, direction: 'missed' as const,
       startedAt: '2026-08-22T14:59:00Z', durationSeconds: 4 };
     await ingestCanonicalCall({ tenantId: TENANT, call: media });
+    const input = seedVoicemail();
     await ingestCanonicalCall({ tenantId: TENANT, call: media });
     expect(table('telephony_call_records')).toMatchObject([{ matched_client_id: 'client-oz',
       duration_seconds: 210, direction: 'inbound', caller_number_e164: '+15551234567', raw: JSON.stringify(call.raw) }]);
@@ -1078,20 +1119,20 @@ describe('autoCreateTicketForCall', () => {
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
     await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, durationSeconds: 4, raw: { provisional: true } } });
     await autoCreateTicketForCall(input);
-    expect(table('telephony_call_records')[0]).toMatchObject({ matched_client_id: interaction.client_id,
-      match_status: 'resolved', duration_seconds: 210, ticket_id: interaction.ticket_id });
+    expect(table('telephony_call_records')[0]).toMatchObject({ matched_client_id: 'client-oz', duration_seconds: 210 });
     if (edit === 'ticket') {
+      expect(table('telephony_call_records')[0]).toMatchObject({ match_status: 'resolved', ticket_id: 'manual' });
       expect(interaction.ticket_id).toBe('manual');
       expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
       expect(hoisted.createComment).toHaveBeenCalledWith(expect.objectContaining({
         ticket_id: 'manual', content: 'Private voicemail', is_internal: true,
       }), TENANT, expect.anything());
     } else {
-      expect(hoisted.createTicketWithRetry.mock.calls[0][0]).toMatchObject({
-        client_id: 'client-other', description: expect.stringContaining('Private voicemail'),
-      });
-      expect(table('document_associations').filter(row => row.entity_type === 'client'))
-        .toMatchObject([{ entity_id: 'client-other' }]);
+      expect(await ingestCanonicalCall({ tenantId: TENANT, call })).toMatchObject({ reason: 'conflicting_media' });
+      expect(await autoCreateTicketForCall(input)).toMatchObject({ reason: 'unmatched' });
+      expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+      expect(hoisted.createComment).not.toHaveBeenCalled();
+      expect(table('document_associations')).toMatchObject([{ entity_type: 'client', entity_id: 'client-oz' }]);
     }
   });
 

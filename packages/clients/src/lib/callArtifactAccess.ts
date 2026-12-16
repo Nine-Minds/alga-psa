@@ -14,6 +14,8 @@ export async function readableCallArtifacts(
   const query = db.table('telephony_call_artifacts as artifact');
   db.tenantJoin(query, 'telephony_call_records as call', 'artifact.call_record_id', 'call.call_record_id');
   db.tenantJoin(query, 'interactions as i', 'call.interaction_id', 'i.interaction_id');
+  // An interaction edit alone cannot transfer ownership of call media.
+  query.whereRaw('call.matched_client_id = i.client_id');
   if (scope) {
     if (scope.bundleRules.some(rule => rule.redactedFields?.length || rule.constraintKey === 'hide_sensitive_fields')) return [];
     const { createInteractionRelationshipSqlAdapter } = await import('@alga-psa/authorization/clientScopeSqlAdapters');

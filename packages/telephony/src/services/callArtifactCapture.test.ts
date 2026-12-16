@@ -184,8 +184,9 @@ describe('captureCallArtifacts', () => {
     seedUser();
   });
 
-  it('stores one private voicemail file when webhook and sweep capture the same pointer', async () => {
+  it.each([true, false])('stores one private voicemail under concurrent capture (interaction moved=%s)', async moved => {
     const callRecordId = seedCall({ provider: 'zoom-phone' });
+    table('interactions').push({ tenant: TENANT, interaction_id: 'interaction-1', client_id: moved ? 'other' : 'client-oz' });
     table('telephony_call_artifacts').push({
       tenant: TENANT, artifact_id: 'pending', call_record_id: callRecordId, artifact_type: 'voicemail',
       provider_artifact_id: recording.providerArtifactId, content_url: recording.contentUrl,
@@ -213,13 +214,13 @@ describe('captureCallArtifacts', () => {
     expect(downloadRecording).toHaveBeenCalledTimes(1);
     expect(retained).toEqual(['file']);
     expect(table('documents')).toHaveLength(1);
-    expect(table('document_associations')).toHaveLength(1);
+    expect(table('document_associations')).toHaveLength(moved ? 0 : 1);
     const [document] = table('documents');
     expect(document).toMatchObject({ file_id: 'file', is_client_visible: false, mime_type: 'audio/wav' });
     expect(table('telephony_call_artifacts')[0]).toMatchObject({
       artifact_type: 'voicemail', file_id: 'file', document_id: document.document_id,
     });
-    expect(table('document_associations')[0]).toMatchObject({ entity_type: 'interaction', entity_id: 'interaction-1' });
+    if (!moved) expect(table('document_associations')[0]).toMatchObject({ entity_type: 'interaction', entity_id: 'interaction-1' });
   });
 
   it('commits healthy Zoom pointers independently and never invokes Teams annotation', async () => {
