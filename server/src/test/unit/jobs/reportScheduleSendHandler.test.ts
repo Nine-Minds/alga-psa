@@ -332,6 +332,7 @@ describe('the owner check', () => {
    * English detail: `last_error` is read on a translated screen.
    */
   const cases: Array<[string, string, string]> = [
+    ['not_internal', 'owner_lost_permission', 'internal users only'],
     ['inactive', 'owner_inactive', 'That user is deactivated.'],
     ['missing_permission', 'owner_lost_permission', 'not allowed to read this report'],
     ['tier_not_included', 'tier_not_included', 'not included in the workspace plan'],
@@ -466,6 +467,20 @@ describe('recipients re-validated at send time', () => {
         ]),
       }),
     );
+  });
+
+  it('checks the original contact address and records a replacement as a skip', async () => {
+    const recipients = { userIds: [], contactIds: ['c-1'], contactEmails: { 'c-1': 'alice@client-a.test' } };
+    mocks.findScheduleRow.mockResolvedValue(scheduleRow({ recipients: JSON.stringify(recipients) }));
+    mocks.qualifyRecipients.mockResolvedValue(qualified({
+      users: [], refused: [{ kind: 'contact', id: 'c-1', code: 'contact_email_changed', reason: 'Address changed' }],
+    }));
+    await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
+    expect(mocks.qualifyRecipients).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(recipients));
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+    expect(mocks.recordRun).toHaveBeenCalledWith(expect.anything(), TENANT, expect.objectContaining({
+      recipientResults: [expect.objectContaining({ status: 'skipped', reasonCode: 'contact_email_changed' })],
+    }));
   });
 
   it('records a contact moved to another client as a skip', async () => {

@@ -29,6 +29,7 @@ import {
   type PausedReason,
   type RecipientRefusalCode,
   type RecipientResult,
+  type ReportAccessRefusalReason,
   type ReportDocument,
   type ScheduleFormats,
   type ScheduleParameters,
@@ -87,10 +88,11 @@ function parseJson<T>(value: unknown, fallback: T): T {
 }
 
 /** The access refusal reasons, mapped onto the reason a schedule pauses with. */
-function pausedReasonFor(reason: string): PausedReason {
+function pausedReasonFor(reason: ReportAccessRefusalReason): PausedReason {
   switch (reason) {
     case 'inactive':
       return 'owner_inactive';
+    case 'not_internal':
     case 'missing_permission':
       return 'owner_lost_permission';
     case 'product_not_included':
@@ -101,8 +103,6 @@ function pausedReasonFor(reason: string): PausedReason {
     case 'client_not_in_scope':
     case 'client_narrowed_user':
       return 'owner_lost_client_access';
-    default:
-      return 'owner_missing';
   }
 }
 
