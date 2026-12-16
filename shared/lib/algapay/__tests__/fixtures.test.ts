@@ -129,6 +129,7 @@ describe('AlgaPay v1 frozen fixtures and schemas', () => {
       'collection.confirmation_requested',
       'collection.confirmation_resolved',
       'delivery.sent',
+      'delivery.delivered',
       'delivery.bounced',
       'delivery.delayed',
       'authorization.created',

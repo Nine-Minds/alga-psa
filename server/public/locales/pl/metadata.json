@@ -3,6 +3,9 @@
     "devices": {
       "title": "Moje urządzenia"
     },
+    "equipment": {
+      "title": "Mój sprzęt"
+    },
     "documents": {
       "title": "Dokumenty"
     },
@@ -382,6 +385,9 @@
       "licenses": {
         "title": "Licencje",
         "detailTitle": "Licencja"
+      },
+      "checkouts": {
+        "title": "Wydania"
       }
     },
     "createContact": {

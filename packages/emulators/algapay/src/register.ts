@@ -231,12 +231,12 @@ export function register(reg: ControlRegistry, core: AlgaPayEmulatorCore): void 
 
   reg.action({
     name: 'emit-delivery-feedback',
-    description: 'Emit delivery.bounced or delivery.delayed for a recorded send_reference',
+    description: 'Emit delivery.delivered, delivery.bounced, or delivery.delayed for a recorded send_reference',
     params: z.object({
       connectionId: z.string().min(1),
       sendReference: z.string().min(1),
-      status: z.enum(['bounced', 'delayed']),
-      reason: z.string().min(1),
+      status: z.enum(['delivered', 'bounced', 'delayed']),
+      reason: z.string().min(1).optional(),
     }),
     run: (input) => control(() => ({ delivery: core.emitDeliveryFeedback(input as EmitDeliveryFeedbackInput) })),
   });

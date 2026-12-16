@@ -536,7 +536,8 @@
       "dueDate": "Förfallodatum",
       "status": "Status",
       "actions": "Åtgärder",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Fastställ",
@@ -608,6 +609,7 @@
       "status": "Status",
       "actions": "Åtgärder",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Automatisk betalning"
     },
     "actions": {
@@ -865,13 +867,14 @@
       "unfinalize": "Återställ till utkast",
       "viewSourceQuote": "Visa ursprunglig offert",
       "applyCredit": "Avräkna tillgodohavande",
-      "driftAccept": "Godta QuickBooks-versionen",
-      "driftReexport": "Exportera till QuickBooks igen",
-      "syncNow": "Synkronisera med QuickBooks",
+      "driftAccept": "Godta {{provider}}-versionen",
+      "driftReexport": "Exportera till {{provider}} igen",
+      "syncNow": "Synkronisera med {{provider}}",
       "viewInQbo": "Visa i QuickBooks",
       "voidInvoice": "Makulera faktura",
       "delegateTax": "Använd skatt från bokföringssystemet",
-      "viewInXero": "Visa i Xero"
+      "viewInXero": "Visa i Xero",
+      "driftAcceptTax": "Godkänn skatt från {{provider}}"
     },
     "loading": "Läser in förhandsgranskning…",
     "empty": "Välj en faktura att förhandsgranska",
@@ -918,10 +921,13 @@
       "ops": {
         "invoice_finalized": "Slutförd",
         "invoice_unfinalized": "Återöppnad",
-        "invoice_deleted": "Borttagen"
+        "invoice_deleted": "Borttagen",
+        "invoice_tax_refreshed_external": "Skatt uppdaterad"
       },
       "change": "{{from}} → {{to}}",
-      "none": "ingen"
+      "none": "ingen",
+      "taxUpdated": "Skatt uppdaterad från {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "bokföringssystem"
     },
     "syncFeedback": {
       "synced": "Fakturan har synkroniserats med {{provider}}.",
@@ -938,7 +944,14 @@
       "refusedPaid": "Betalda fakturor synkroniseras inte med {{provider}}.",
       "refusedCancelled": "Makulerade eller annullerade fakturor synkroniseras inte med {{provider}}.",
       "cycleFailed": "Synkroniseringen med {{provider}} misslyckades: {{reason}} Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering.",
-      "cycleFailedNoReason": "Synkroniseringen med {{provider}} misslyckades. Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering."
+      "cycleFailedNoReason": "Synkroniseringen med {{provider}} misslyckades. Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering.",
+      "driftReexportQueued": "Ny export till {{provider}} köad.",
+      "driftAccepted": "{{provider}}-versionen godtogs.",
+      "acceptTaxApplied": "Skatt från {{provider}} tillämpad på den här fakturan.",
+      "acceptTaxRefused": "Skatten ändrades inte. Kontrollera fakturan i {{provider}} och försök igen.",
+      "acceptTaxRefusedPayments": "Skatten ändrades inte: en betalning är registrerad på den här fakturan.",
+      "acceptTaxRefusedCredit": "Skatten ändrades inte: kredit har tillämpats på den här fakturan.",
+      "acceptTaxRefusedExport": "Skatten ändrades inte: en bokföringsexport av den här fakturan pågår. Försök igen när den är klar."
     },
     "paymentLink": {
       "copy": "Kopiera betalningslänk",
@@ -992,6 +1005,11 @@
       "reconcileNoteLabel": "Lösningsanteckning",
       "reconcileNotePlaceholder": "t.ex. Checkbetalning verifierad mot AlgaPay-reskontran",
       "confirmReconcile": "Bekräfta avstämning"
+    },
+    "acceptTaxDialog": {
+      "title": "Godkänn skatt från {{provider}}",
+      "message": "{{provider}} har beräknat {{tax}} i skatt för den här fakturan. Kunden har redan fått fakturan, så om skatten tillämpas ändras fakturans totalbelopp. Ändringen registreras i fakturans historik.",
+      "confirm": "Tillämpa skatt från {{provider}}"
     }
   },
   "templateEditor": {
@@ -1250,7 +1268,30 @@
       "scheduleFailed": "Det gick inte att schemalägga fakturamejlet"
     },
     "invoiceCancelledRefusal": "Den här fakturan har annullerats och kan därför inte skickas med e-post.",
-    "paidReceiptNotice": "Den här fakturan är betald – e-postmeddelandet skickas som kvitto."
+    "paidReceiptNotice": "Den här fakturan är betald – e-postmeddelandet skickas som kvitto.",
+    "deliveryMode": {
+      "label": "Leveransmetod",
+      "automatic": "Automatisk (föredra lokal avsändare)",
+      "local": "Lokal e-postavsändare",
+      "delegated": "Delegerad AlgaPay-leverans",
+      "nonpayment": "Lokal e-post utan betalningslänk"
+    },
+    "resend": {
+      "label": "Skicka som avsiktlig omsändning (skapar en ny leverans)",
+      "hint": "Lämna avmarkerat för att försöka igen på ett säkert sätt utan att duplicera en redan skickad faktura.",
+      "previousDelivery": "Tidigare leveransstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Ingen konfigurerad lokal e-postavsändare är tillgänglig för den här organisationen. Konfigurera inställningarna för utgående e-post eller välj delegerad AlgaPay-leverans.",
+      "connectionUnusable": "Delegerad AlgaPay-leverans är inte tillgänglig eftersom AlgaPay-anslutningen inte är aktiv och redo.",
+      "missingDeliveryGrants": "Delegerad AlgaPay-leverans kräver behörigheterna deliveries:write och deliveries:read för AlgaPay-anslutningen.",
+      "delegatedDeliveryUnsupported": "Delegerad AlgaPay-leverans är inte aktiverad för den här handlarens anslutning.",
+      "delegationNotPublished": "Den här fakturan etableras fortfarande i AlgaPay. Vänta tills publiceringen är klar, försök synkronisera igen eller välj lokal leverans eller leverans utan betalningslänk.",
+      "delegationNotFound": "Delegerad AlgaPay-leverans kräver en aktiv AlgaPay-delegering för den här fakturan.",
+      "pdfTransferProhibited": "Delegerad AlgaPay-leverans kan inte bifoga fakturans PDF eftersom samtycke till PDF-delning eller funktionen pdf_transfer är inaktiverad.",
+      "contactSharingProhibited": "Delegerad AlgaPay-leverans kräver samtycke till att dela mottagarens kontaktuppgifter före utskick.",
+      "communicationOwnerConflict": "Den här fakturakommunikationen ägs redan av en annan leveranskanal och kan inte byta ägare."
+    }
   },
   "generateTab": {
     "fields": {

@@ -2,9 +2,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 import logger from '@alga-psa/core/logger';
 import { publishWorkflowEvent } from 'server/src/lib/eventBus/publishers';
 import { reconcileOnWireMessageId } from '@alga-psa/email/reconcileOnWireMessageId';
+import { reportLocalInvoiceDeliveryStatus } from '@alga-psa/billing/services/algapay';
 import { getConnection } from '@alga-psa/db';
 import {
   type ResendWorkflowEventToPublish,
+  extractResendDeliveryFeedback,
   extractResendOnWireMessageIdUpdate,
   logResendWebhookMappingOutcome,
   mapResendWebhookToWorkflowEvents,
@@ -100,6 +102,37 @@ export async function POST(request: NextRequest) {
   }
 
   const svixId = request.headers.get('svix-id');
+
+  // Communicate local delivered / bounced / delayed outcomes to AlgaPay so dunning
+  // never precedes invoice delivery (Slice S8, gated internally by `alga-pay`).
+  const deliveryFeedback = extractResendDeliveryFeedback(webhook);
+  if (deliveryFeedback) {
+    try {
+      const knex = await getConnection(deliveryFeedback.tenantId);
+      const parsedOccurredAt = deliveryFeedback.occurredAt
+        ? new Date(deliveryFeedback.occurredAt)
+        : undefined;
+      await reportLocalInvoiceDeliveryStatus({
+        knex,
+        tenant: deliveryFeedback.tenantId,
+        providerMessageId: deliveryFeedback.providerMessageId,
+        status: deliveryFeedback.status,
+        reason: deliveryFeedback.reason,
+        occurredAt:
+          parsedOccurredAt && Number.isFinite(parsedOccurredAt.getTime())
+            ? parsedOccurredAt
+            : undefined,
+        eventRef: svixId ?? undefined,
+      });
+    } catch (error) {
+      logger.warn('[ResendWebhook] failed to report AlgaPay invoice delivery feedback', {
+        type: webhook?.type,
+        tenantId: deliveryFeedback.tenantId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   const events = mapResendWebhookToWorkflowEvents({ webhook, svixId });
   logResendWebhookMappingOutcome({ webhookType: webhook?.type, events });
 

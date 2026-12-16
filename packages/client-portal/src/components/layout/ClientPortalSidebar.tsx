@@ -18,12 +18,14 @@ import {
   Settings,
   User,
   KeyRound,
+  Package,
 } from 'lucide-react';
 import type { ProductCode } from '@alga-psa/types';
 import { useBranding } from '@alga-psa/tenancy/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useSurfaceIsLight } from '@alga-psa/ui/hooks/useSurfaceIsLight';
 import { pickLogoForSurface } from '@alga-psa/ui/lib/surfaceColor';
 import {
@@ -133,6 +135,8 @@ export function ClientPortalSidebar({
   const narrowViewport = useNarrowViewport();
   const sidebarOpen = !collapsed && !narrowViewport;
   const isAlgaDeskPortal = productCode === 'algadesk';
+  // S39: My equipment exists only while `asset-checkout` is on; off, the nav is exactly as before.
+  const equipmentEnabled = useFeatureFlag('asset-checkout', { defaultValue: false }).enabled;
 
   const workspaceItems: NavItem[] = isAlgaDeskPortal
     ? [
@@ -152,6 +156,9 @@ export function ClientPortalSidebar({
           ? [{ key: 'appointments', href: '/client-portal/appointments', label: t('nav.appointments', 'Appointments'), icon: Calendar }]
           : []),
         { key: 'devices', href: '/client-portal/devices', label: t('nav.myDevices', 'My devices'), icon: Monitor },
+        ...(equipmentEnabled
+          ? [{ key: 'equipment', href: '/client-portal/equipment', label: t('nav.myEquipment', 'My equipment'), icon: Package }]
+          : []),
       ];
 
   const resourcesItems: NavItem[] = isAlgaDeskPortal

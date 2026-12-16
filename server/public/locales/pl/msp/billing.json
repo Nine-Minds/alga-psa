@@ -254,6 +254,7 @@
       "creditUnit": "Kredyt na jednostkę ({{currencySymbol}})",
       "taxTreatment": "Traktowanie podatkowe",
       "nonTaxable": "Niepodlegające opodatkowaniu",
+      "accountingSystemTax": "Ustalane przez system księgowy",
       "location": "Lokalizacja",
       "clientDefaultLocation": "Domyślny klienta",
       "billingProfile": "Profil rozliczeniowy",

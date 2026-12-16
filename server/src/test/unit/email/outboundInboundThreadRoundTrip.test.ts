@@ -91,6 +91,7 @@ vi.mock('@alga-psa/shared/workflow/actions/emailWorkflowActions', () => ({
 }));
 
 vi.mock('@alga-psa/shared/services/email/processInboundEmailArtifacts', () => ({
+  canArchiveOriginalEmail: async () => false,
   processInboundEmailArtifactsBestEffort: (...args: unknown[]) =>
     mocks.processInboundEmailArtifactsBestEffort(...args),
 }));

@@ -198,6 +198,7 @@ export function TicketDetails({
     inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email'),
     api: t('origin.api', 'Created via API'),
     recurring: t('origin.recurring', 'Created by Recurring Schedule'),
+    imported: t('origin.import', 'Created via Import'),
     other: t('origin.other', 'Created via Other'),
   }), [t]);
 
@@ -332,7 +333,8 @@ export function TicketDetails({
         ticketId,
         JSON.stringify(newCommentContent),
         isInternal,
-        isResolution
+        // Resolution marking is MSP-only; never forward the caller's value.
+        false
       );
       if (isReturnedActionError(commentResult)) {
         handleReturnedActionError(commentResult);
