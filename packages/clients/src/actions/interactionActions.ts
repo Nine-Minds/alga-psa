@@ -2,6 +2,7 @@
 
 'use server'
 
+import { deleteInteractionRow } from '@alga-psa/shared/lib/interactions/deleteInteractionRow';
 import { interactionSeam, resolveInteractionBrowserActor, publishInteractionEvent, isInteractionCommandError, isInteractionForbidden } from '../lib/coManagedInteractionReader';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import { Knex } from 'knex';
@@ -484,12 +485,7 @@ export const deleteInteraction = withAuth(async (user, { tenant }, interactionId
       // ...and the calendar block the interaction put on the assignees' schedule.
       await deleteInteractionScheduleEntries(trx, tenant, interactionId);
 
-      // Delete the interaction
-      const deletedCount = await db.table('interactions')
-        .where({
-          interaction_id: interactionId,
-        })
-        .del();
+      const deletedCount = await deleteInteractionRow(trx, tenant, interactionId);
 
       if (deletedCount === 0) {
         throw new Error('Interaction not found or could not be deleted');

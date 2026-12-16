@@ -1,3 +1,4 @@
+import { deleteTemplateLineDependents } from '../lib/billing/templateLineDeletion';
 import { Knex } from 'knex';
 import { withUnitCode } from '@alga-psa/core/unitOfMeasure';
 import { v4 as uuidv4 } from 'uuid';
@@ -1964,9 +1965,25 @@ export async function removeContractLine(
   const template = await isTemplateContract(knex, tenant, contractId);
 
   if (template) {
-    await tenantScopedTable(knex, tenant, 'contract_template_lines')
-      .where({ template_id: contractId, template_line_id: contractLineId })
-      .delete();
+    await knex.transaction(async (trx) => {
+      const key = { template_id: contractId, template_line_id: contractLineId };
+      const line = await tenantScopedTable(trx, tenant, 'contract_template_lines')
+        .where(key).forUpdate().first('template_line_id');
+      if (!line) return;
+
+      // Individual deletion must respect the NO ACTION keys. Whole-template
+      // deletion explicitly removes these configurations before the lines.
+      for (const table of [
+        'contract_template_line_defaults', 'contract_template_line_fixed_config',
+        'contract_template_line_services', 'contract_template_line_terms',
+      ]) {
+        if (await tenantScopedTable(trx, tenant, table).where({ template_line_id: contractLineId }).first('template_line_id')) {
+          throw Object.assign(new Error(`Template line is referenced by ${table}`), { code: '23503' });
+        }
+      }
+      await deleteTemplateLineDependents(trx, tenant, [contractLineId]);
+      await tenantScopedTable(trx, tenant, 'contract_template_lines').where(key).delete();
+    });
     return;
   }
 

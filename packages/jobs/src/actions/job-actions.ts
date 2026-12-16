@@ -1,5 +1,6 @@
 'use server';
 
+import { checkImportJobReferences } from '@alga-psa/shared/lib/importJobReferences';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import type { Knex } from 'knex';
 // Import from the concrete modules rather than the '@alga-psa/jobs' barrel: this
@@ -226,8 +227,9 @@ export const clearJobHistoryAction = withAuth(async (
       .whereIn('job_id', applyFilters(tenantScopedTable(trx, 'jobs', tenant).select('job_id')))
       .delete();
 
-    const deletedJobs = await applyFilters(tenantScopedTable(trx, 'jobs', tenant)).delete();
+    const deleted = await applyFilters(tenantScopedTable(trx, 'jobs', tenant)).delete().returning('job_id');
+    await checkImportJobReferences(trx, tenant, 'job_id', deleted.map(row => row.job_id));
 
-    return { deletedJobs };
+    return { deletedJobs: deleted.length };
   });
 });

@@ -1,3 +1,4 @@
+import { deleteTemplateLineDependents } from '../lib/billing/templateLineDeletion';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { CadenceOwner, IContractTemplate, IContractTemplateWithLines } from '@alga-psa/types';
 import { normalizeTemplateRecurringStorage, type RecurringBillingTiming } from '@shared/billingClients/recurrenceStorageModel';
@@ -140,13 +141,17 @@ const ContractTemplateModel = {
     }
 
     await knex.transaction(async (trx) => {
+      const template = await tenantScopedTable(trx, tenant, 'contract_templates')
+        .where({ template_id: templateId }).forUpdate().first('template_id');
+      if (!template) return;
+
       await tenantScopedTable(trx, tenant, 'contract_template_pricing_schedules')
         .where('template_id', templateId)
         .delete();
 
       const lineRows: TemplateLineIdRow[] = await tenantScopedTable(trx, tenant, 'contract_template_lines')
         .where('template_id', templateId)
-        .select('template_line_id');
+        .forUpdate().select('template_line_id');
 
       const lineIds = lineRows.map((row) => row.template_line_id);
 
@@ -225,6 +230,7 @@ const ContractTemplateModel = {
           .whereIn('template_line_id', lineIds)
           .delete();
 
+        await deleteTemplateLineDependents(trx, tenant, lineIds);
         await tenantScopedTable(trx, tenant, 'contract_template_lines')
           .whereIn('template_line_id', lineIds)
           .delete();
@@ -242,6 +248,9 @@ const ContractTemplateModel = {
           .delete();
       }
 
+      // Price sets can exist even when the template has no lines.
+      await tenantScopedTable(trx, tenant, 'contract_template_prices').where({ template_id: templateId }).delete();
+      await tenantScopedTable(trx, tenant, 'contract_template_price_sets').where({ template_id: templateId }).delete();
       await tenantScopedTable(trx, tenant, 'contract_templates')
         .where('template_id', templateId)
         .delete();

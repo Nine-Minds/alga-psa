@@ -122,6 +122,15 @@ exports.config = { transaction: false };
 
 **Solution**: Run Citus's supported cleanup, `truncate_local_data_after_distributing_table('x')`, after distributing the table. It empties only the coordinator-local parent heap of distributed tables — never shard data. If a **non-distributed** table holds an FK referencing `x`, the function refuses to run (it will not implicitly TRUNCATE-cascade a local table). The correct fix is to make that referrer a proper distributed table co-located with `x` (not to drop/recreate the FK, and never to mutate `pg_dist_*` catalogs). See `server/migrations/20260513100800_distribute_email_reply_tokens.cjs`.
 
+The December 2026 alignment migrations have a narrow exception for the
+manifest's local import, template and marketing tables. They detach named
+keys during heap cleanup and restore their definitions in the same
+transaction. A restored coordinator key cannot enforce a shard-side
+delete. The application must enforce the original delete rules in the
+transaction that deletes the parent. Test both deletion and refusal after
+conversion, as in `citusShape.integration.test.ts`. Direct SQL deletes
+bypass those application checks.
+
 **The rule**: any migration that runs `create_distributed_table()` on a table that may already contain rows MUST immediately follow with `truncate_local_data_after_distributing_table()` on that table. Skipping it is invisible until the first parent-heap-scanning DDL (like `SET NOT NULL`) runs — possibly many migrations later.
 
 ### Issue 5: Upserts Fail With "must be marked IMMUTABLE"

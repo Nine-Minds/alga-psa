@@ -1,5 +1,6 @@
 'use server'
 
+import { checkImportJobReferences } from '@alga-psa/shared/lib/importJobReferences';
 import {
   applyAssociationTargetSearchScope,
   assertAuthorizedAssociationTarget,
@@ -782,7 +783,7 @@ export const deleteDocument = withAuth(async (
 
       const document = await tenantScopedTable(trx, 'documents', tenantId)
         .where({ document_id: documentId })
-        .first();
+        .forUpdate().first();
       if (!document) {
         throw new Error('Document not found');
       }
@@ -819,6 +820,8 @@ export const deleteDocument = withAuth(async (
       }));
 
       await DocumentAssociation.deleteByDocument(trx, document.document_id);
+      await checkImportJobReferences(trx, tenantId, 'source_document_association_id',
+        detachedAssociations.map(row => row.associationId));
       // Inline images point back at the document they were pasted into, so
       // deleting an article has to take those links with it or they outlive
       // the row they reference.
@@ -2535,6 +2538,11 @@ export const removeDocumentAssociations = withAuth(async (
         if (associationIds.length > 0) {
           await tenantScopedTable(trx, 'document_associations', tenant).whereIn('association_id', associationIds).delete();
         }
+      } else if (entity_type === 'client') {
+        // Only detach the client links locked and authorized above.
+        const ids = rows.map((row: { association_id: string }) => row.association_id);
+        await query.whereIn('association_id', ids).delete();
+        await checkImportJobReferences(trx, tenant, 'source_document_association_id', ids);
       } else {
         await query.delete();
       }

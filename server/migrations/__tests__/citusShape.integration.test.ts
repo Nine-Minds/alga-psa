@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -6,6 +6,12 @@ import os from 'node:os';
 import path from 'node:path';
 import type { Knex } from 'knex';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../test-utils/dbConfig';
+
+// Run the template model's real transaction against this suite's isolated database.
+vi.mock('@alga-psa/db', async (original) => ({
+  ...await original<typeof import('@alga-psa/db')>(),
+  createTenantKnex: async (tenant: string) => ({ knex: db, tenant }),
+}));
 
 const require = createRequire(import.meta.url);
 const chain = process.env.TEST_MIGRATIONS_DIR || path.resolve(__dirname, '..');
@@ -141,6 +147,17 @@ if (citus) {
       tenant, service_id: templateService, service_name: 'Shape', billing_method: 'fixed', custom_service_type_id: id,
     });
     await db('contract_template_line_services').insert({ tenant, template_line_id, service_id: templateService });
+    await db('contract_template_price_sets').insert({ tenant, template_id, currency_code: 'EUR' });
+    const addPoolAndPrice = async (lineId: string) => {
+      const bucket_id = randomUUID();
+      const line = { tenant, template_line_id: lineId };
+      await db('contract_template_line_buckets').insert({ ...line, bucket_id, total_minutes: 60 });
+      await db('contract_template_line_bucket_services').insert({ ...line, bucket_id, service_id: templateService });
+      await db('contract_template_prices').insert({
+        ...line, template_id, currency_code: 'EUR', slot_key: lineId, slot_kind: 'line_base_rate', rate: 100,
+      });
+    };
+    await addPoolAndPrice(template_line_id);
     await db('time_periods').insert({ tenant, period_id, start_date: '2026-12-14', end_date: '2026-12-21' });
     await db('time_sheets').insert({ tenant, user_id, period_id, id: time_sheet_id });
     await db('quote_document_templates').insert({ tenant, template_id, name: 'Shape', version: 1, templateAst: {} });
@@ -219,6 +236,41 @@ if (citus) {
     const keys = await db.raw(`SELECT conname FROM pg_constraint WHERE confdeltype = 'n'
       AND conname IN ('service_types_standard_service_type_id_foreign', 'interaction_types_system_type_id_foreign')`);
     expect(keys.rows).toHaveLength(2);
+
+    const { checkImportJobReferences } = await import('@alga-psa/shared/lib/importJobReferences');
+    for (const [table, key, id, column] of [
+      ['jobs', 'job_id', job_id, 'job_id'],
+      ['document_associations', 'association_id', association_id, 'source_document_association_id'],
+    ] as const) {
+      await expect(db.transaction(async trx => {
+        await trx(table).where({ tenant, [key]: id }).del();
+        await checkImportJobReferences(trx, tenant, column, [id]);
+      })).rejects.toMatchObject({ code: '23503' });
+      expect(await db(table).where({ tenant }).pluck(key)).toEqual([id]);
+    }
+
+    const { deleteInteractionRow } = await import('@alga-psa/shared/lib/interactions/deleteInteractionRow');
+    expect(await db.transaction(trx => deleteInteractionRow(trx, tenant, interaction_id))).toBe(1);
+    expect(await db('marketing_engagements').where({ tenant, interaction_id })).toHaveLength(0);
+
+    const { removeContractLine } = await import('@alga-psa/billing/repositories/contractLineRepository');
+    const { default: templates } = await import('@alga-psa/billing/models/contractTemplate');
+    const localChildren = ['contract_template_line_buckets', 'contract_template_line_bucket_services', 'contract_template_prices'];
+    // The service FK is NO ACTION. Cleanup must not run for a refused deletion.
+    await expect(removeContractLine(db, tenant, template_id, template_line_id)).rejects.toMatchObject({ code: '23503' });
+    const secondLine = randomUUID();
+    await db('contract_template_lines').insert({ tenant, template_id, template_line_id: secondLine, template_line_name: 'Second' });
+    await addPoolAndPrice(secondLine);
+    await removeContractLine(db, tenant, template_id, secondLine);
+    for (const table of [...localChildren, 'contract_template_lines']) {
+      expect(await db(table).where({ tenant }).pluck('template_line_id'), table).toEqual([template_line_id]);
+    }
+    expect(await db('contract_template_price_sets').where({ tenant, template_id })).toHaveLength(1);
+    await templates.delete(template_id, tenant);
+    for (const table of [...localChildren, 'contract_template_line_services', 'contract_template_price_sets',
+      'contract_template_lines', 'contract_templates']) {
+      expect(await db(table).where({ tenant }), table).toHaveLength(0);
+    }
 
     // T006: the billing lock migration must still skip every distributed table.
     await require('../20260904130000_billing_semantics_lock.cjs').up(db);

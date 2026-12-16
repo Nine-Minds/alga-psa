@@ -316,3 +316,35 @@ Both invoice detail FKs now use their parents' tenant-leading PKs.
   The manifest reconstruction and inferred FK differences cannot establish
   unrecorded production drift. No production queries were run. F024 and
   T008 still depend on the hosted job duration.
+
+## December 16 review follow-up
+
+- Reproduced the missing cascade on disposable single-node Citus 12.1.6.
+  After distributing a parent, cleaning its heap and restoring a local
+  child's cascading key, a routed parent delete left the child in place.
+  The manifest keeps those children local. Application deletes now handle
+  their lifecycle in the same transaction. Direct SQL bypasses this work.
+- Before the upgrade, both import-job keys had NO ACTION on Citus. The
+  association key has SET NULL on PostgreSQL. The application checks for
+  surviving references after deletion so the native PostgreSQL action
+  runs first. The seeded Citus upgrade verified rollback for both keys.
+  It also verified refusal for a line with a service, removal of one
+  line's pool, members and prices while keeping the other line, whole
+  template and price-set cleanup, and removal of an interaction's
+  engagement. All 98 coordinator heaps were empty after conversion.
+- On Citus and PostgreSQL, two transactions held a live editor line and
+  its same-ID template concurrently. They saved different quantities.
+  After live membership removal a create-only user still could not edit
+  the existing template membership. All nine membership tests passed.
+- The AMP retry stored INTERACTION_TYPE_MISSING on Citus and PostgreSQL.
+  The message test verified German rendering and all twelve catalogs.
+  A targeted TypeScript check found the same five diagnostics in the AMP
+  test as at a1620323ab, outside the changed assertion.
+- The combined Citus chain applied 1,544 migrations. The checker reported
+  zero differences across 714 tables before and after replay, with all
+  2,250 shard IDs unchanged and tenant_payment_terms distributed.
+  PostgreSQL 16 and PostgreSQL 15 with pgvector 0.8.7 both retained the
+  six triggers and four unique indexes.
+- F001, F008 and F020 still lack the production snapshot and key inventory.
+  The production pre-merge query remains an operator action. F024 and T008
+  await hosted CI timing. No production or hosted CI access was used.

@@ -56,6 +56,7 @@ vi.mock('@alga-psa/db', () => {
         }
         return query;
       },
+      forUpdate() { return query; },
       async first() {
         return state.documents.find((row) => predicates.every((p) => p(row)));
       },
