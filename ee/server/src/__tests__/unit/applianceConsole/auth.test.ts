@@ -4,6 +4,11 @@ const mocks = vi.hoisted(() => ({
   validateApiKeyAnyTenant: vi.fn(),
   getCurrentUser: vi.fn(),
   hasPermission: vi.fn(),
+  findUserByIdForApi: vi.fn(),
+}));
+
+vi.mock('@alga-psa/users/actions', () => ({
+  findUserByIdForApi: mocks.findUserByIdForApi,
 }));
 
 vi.mock('@/lib/services/apiKeyServiceForApi', () => ({
@@ -45,6 +50,7 @@ describe('assertMasterTenantAccess', () => {
     vi.clearAllMocks();
     vi.stubEnv('MASTER_BILLING_TENANT_ID', MASTER);
     mocks.hasPermission.mockResolvedValue(true);
+    mocks.findUserByIdForApi.mockImplementation(async (user_id: string) => ({ user_id, user_type: 'internal' }));
   });
 
   it('throws when MASTER_BILLING_TENANT_ID is not configured', async () => {
@@ -118,6 +124,37 @@ describe('assertMasterTenantAccess', () => {
         userId: 'key-owner',
         userEmail: undefined,
       });
+    });
+  });
+
+  describe('API key owner permission', () => {
+    const keyRequest = () => requestWithHeaders({ 'x-api-key': 'valid', 'x-user-id': 'master-user' });
+
+    it("checks the key owner's permission, not the x-user-id header's", async () => {
+      mocks.validateApiKeyAnyTenant.mockResolvedValue({ tenant: MASTER, user_id: 'technician' });
+      mocks.hasPermission.mockResolvedValue(false);
+      const { assertMasterTenantAccess, TENANT_MANAGEMENT_PERMISSION } = await loadGate();
+
+      await expect(assertMasterTenantAccess(keyRequest())).rejects.toThrow(
+        'Access denied: tenant management permission required',
+      );
+      expect(mocks.findUserByIdForApi).toHaveBeenCalledWith('technician', MASTER);
+      expect(mocks.hasPermission).toHaveBeenCalledWith(
+        { user_id: 'technician', user_type: 'internal', tenant: MASTER },
+        TENANT_MANAGEMENT_PERMISSION.resource,
+        TENANT_MANAGEMENT_PERMISSION.action,
+      );
+    });
+
+    it('rejects a key whose owner is missing or inactive', async () => {
+      mocks.validateApiKeyAnyTenant.mockResolvedValue({ tenant: MASTER, user_id: 'gone' });
+      mocks.findUserByIdForApi.mockResolvedValue(null);
+      const { assertMasterTenantAccess } = await loadGate();
+
+      await expect(assertMasterTenantAccess(keyRequest())).rejects.toThrow(
+        'Access denied: tenant management permission required',
+      );
+      expect(mocks.hasPermission).not.toHaveBeenCalled();
     });
   });
 

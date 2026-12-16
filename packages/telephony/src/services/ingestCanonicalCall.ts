@@ -6,6 +6,7 @@ import type { CanonicalCallRecord, CallMatchResult, TelephonyCallRecordRow } fro
 import { canonicalCallRecordSchema } from '../types';
 import { syncCallDocuments } from '../lib/callArtifactDocuments';
 import { isActiveCallClient, isCurrentCallContact, matchCallParty } from '../lib/callMatching';
+import { matchCallTicketClaim } from './callTicketClaims';
 import { normalizeCountryCode, normalizeToE164 } from '../lib/phoneNumbers';
 import {
   elementCallProviders,
@@ -366,6 +367,21 @@ export async function ingestCanonicalCall(
       }
     }
 
+    // A ticket the technician started from the card (or the softphone link)
+    // while the call was up: its party wins over number matching, and its
+    // ticket is stamped on the ledger row so the auto-ticket tail sees the
+    // call as already ticketed.
+    const claim = callIntent || existing
+      ? null
+      : await matchCallTicketClaim({
+          trx,
+          tenantId: input.tenantId,
+          provider: call.provider,
+          providerCallId: call.providerCallId,
+          phoneNumberE164: counterpartyE164,
+          startedAt: call.startedAt ?? null,
+        });
+
     const match: CallMatchResult = callIntent
       ? {
           status: 'matched',
@@ -373,7 +389,14 @@ export async function ingestCanonicalCall(
           clientId: callIntent.client_id,
           candidates: [],
         }
-      : numberMatch;
+      : claim && (claim.contact_id || claim.client_id)
+        ? {
+            status: 'matched',
+            contactId: claim.contact_id,
+            clientId: claim.client_id,
+            candidates: [],
+          }
+        : numberMatch;
 
     const keepMatch = existing && (lockedMatch || (protectMedia && !callIntent) || (existing.interaction_id && !match.clientId));
     const attribution = moved ? {
@@ -394,7 +417,8 @@ export async function ingestCanonicalCall(
       matched_contact_id: match.contactId,
       matched_client_id: match.clientId,
       match_candidates: JSON.stringify(match.candidates),
-      ticket_id: callIntent?.ticket_id ?? null,
+      ticket_id: callIntent?.ticket_id ?? claim?.ticket_id ?? null,
+      ...(!existing && { auto_ticket_state: claim && !claim.ticket_id ? 'deferred' : null }),
     };
     if (multiElement && attribution.matched_contact_id && attribution.matched_contact_id !== current?.contact_name_id
       && !await isCurrentCallContact(db, attribution.matched_contact_id, attribution.matched_client_id)) {
@@ -439,7 +463,7 @@ export async function ingestCanonicalCall(
         trx, tenantId: input.tenantId,
         ...interactionCallFields(existing && preserveElement ? { ...existing, ...patch } : columns),
         contactId: attribution.matched_contact_id, clientId: attribution.matched_client_id,
-        actingUserId: callIntent?.user_id ?? null, ticketId: attribution.ticket_id,
+        actingUserId: callIntent?.user_id ?? claim?.user_id ?? null, ticketId: attribution.ticket_id,
       };
       if (existing && interactionId) {
         if (current) await refreshCallInteraction(interaction, existing, current);
@@ -590,6 +614,21 @@ export async function resolveInteractionClientId(
   return contact?.client_id ?? null;
 }
 
+/**
+ * Minutes to journal for a call, or undefined for no duration at all.
+ *
+ * The 1-minute floor exists so a 20-second answered call is not recorded as
+ * zero; it must not apply to a call that never connected.
+ */
+export function callDurationMinutes(
+  direction: string | null | undefined,
+  durationSeconds: number | null | undefined,
+): number | undefined {
+  if (typeof durationSeconds !== 'number') return undefined;
+  if (direction === 'missed' || durationSeconds <= 0) return undefined;
+  return Math.max(1, Math.round(durationSeconds / 60));
+}
+
 export async function createCallInteraction(input: CreateCallInteractionInput): Promise<string | null> {
   // `createInteractionRecord` throws when no client can be resolved, and this
   // runs inside the ingestion transaction — letting it throw rolls the ledger
@@ -656,8 +695,7 @@ async function callInteractionDetails(input: CreateCallInteractionInput, journal
 
   const start = input.call.startedAt ? new Date(input.call.startedAt) : null;
   let end = input.call.endedAt ? new Date(input.call.endedAt) : null;
-  let duration = typeof input.call.durationSeconds === 'number'
-    ? Math.max(1, Math.round(input.call.durationSeconds / 60)) : undefined;
+  let duration = callDurationMinutes(input.call.direction, input.call.durationSeconds);
   if (elementCallProviders.has(input.call.provider)) {
     const { reconcileInteractionDuration } = await import('@alga-psa/clients/lib/durationHelpers');
     const window = { start_time: start, end_time: end, duration: (input.call.durationSeconds ?? 0) / 60 };

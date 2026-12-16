@@ -21,6 +21,15 @@ vi.hoisted(() => { process.env.EDITION = 'enterprise'; });
 
 const auth = vi.hoisted(() => ({ user: null as any, denied: new Set<string>() }));
 const jobs = vi.hoisted(() => ({ scheduleJob: vi.fn(async () => ({ jobId: 'job-1' })) }));
+const events = vi.hoisted(() => ({ workflow: vi.fn(async () => undefined) }));
+
+// Document events are tenant-facing: a workflow can be attached to "Document
+// Uploaded". The fixture records them so a non-document upload can prove it
+// publishes none.
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/event-bus/publishers')>()),
+  publishWorkflowEvent: events.workflow,
+}));
 
 vi.mock('@alga-psa/core/jobRunnerAccessor', () => ({ getJobRunner: async () => ({ scheduleJob: jobs.scheduleJob }) }));
 vi.mock('@alga-psa/auth', async (importOriginal) => {
@@ -162,6 +171,7 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
     asUploader();
     auth.denied.clear();
     jobs.scheduleJob.mockClear();
+    events.workflow.mockClear();
     await configureProvider(providerType, localDir);
   });
 
@@ -401,6 +411,123 @@ describe.each<Provider>(['s3', 'local'])('resumable document uploads (%s storage
     expect(await row(allowed.json.sessionId)).toMatchObject({ status: 'active', entity_id: fx.ticket });
     expect((await abort(allowed.json.sessionId)).status).toBe(204);
   });
+
+  /** A migration-source session: no target entity, and a purpose the body states. */
+  const createMigrationSource = async (size: number, fileName = 'companies.csv') => {
+    const response = await createUploadHandler(request('POST', '/api/documents/uploads', {
+      json: { fileName, mimeType: 'application/x-not-believed', size, purpose: 'migration-source' },
+    }));
+    return { response, json: await response.clone().json() };
+  };
+
+  it('completes a migration source into a system-artifact file with no document', async () => {
+    // The tenant's document-type allowlist has no CSV in it; a migration source
+    // is not a document and does not consult it.
+    process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES = 'image/*,application/pdf';
+    process.env.STORAGE_S3_ALLOWED_MIME_TYPES = 'image/*,application/pdf';
+    clearCachedStorageConfig();
+    try {
+      const { response, json } = await createMigrationSource(64);
+      expect(response.status).toBe(201);
+      const session = await row(json.sessionId);
+      // The purpose is stored, the target is empty, and the type came from the
+      // extension rather than the request's own claim.
+      expect(session).toMatchObject({
+        purpose: 'migration-source', entity_type: null, entity_id: null,
+        mime_type: 'text/csv', document_id: null, file_id: null,
+      });
+
+      expect((await put(json.sessionId, 0, 64, 64)).status).toBe(200);
+      const completed = await complete(json.sessionId);
+      expect(completed.status).toBe(200);
+      const body = await completed.json();
+      expect(body.purpose).toBe('migration-source');
+      expect(body.document).toBeUndefined();
+      expect(body.file).toMatchObject({ file_name: 'companies.csv', mime_type: 'text/csv', file_size: 64 });
+
+      const stored = await row(json.sessionId);
+      expect(stored).toMatchObject({ status: 'completed', document_id: null, file_id: body.file.file_id });
+      const file = await tenantDb(db, fx.tenant).table('external_files').where({ file_id: body.file.file_id }).first();
+      expect(Number(file.file_size)).toBe(64);
+      // Nothing was filed as a document, and no preview job was queued for one.
+      expect(await tenantDb(db, fx.tenant).table('documents').where({ file_id: body.file.file_id })).toHaveLength(0);
+      expect(jobs.scheduleJob).not.toHaveBeenCalled();
+      // And nothing told the tenant's workflows a document had arrived: the
+      // file is announced as a file, which is what it is.
+      const published = events.workflow.mock.calls.map(([event]: any) => event.eventType);
+      expect(published).not.toContain('DOCUMENT_UPLOADED');
+      expect(published).toContain('FILE_UPLOADED');
+
+      // Completing again returns the same file instead of storing the bytes twice.
+      const again = await complete(json.sessionId);
+      expect(again.status).toBe(200);
+      const againBody = await again.json();
+      expect(againBody.alreadyCompleted).toBe(true);
+      expect(againBody.file.file_id).toBe(body.file.file_id);
+      expect(await tenantDb(db, fx.tenant).table('external_files').where({ original_name: 'companies.csv' })).toHaveLength(1);
+    } finally {
+      delete process.env.STORAGE_LOCAL_ALLOWED_MIME_TYPES;
+      delete process.env.STORAGE_S3_ALLOWED_MIME_TYPES;
+      clearCachedStorageConfig();
+    }
+  }, HOOK_TIMEOUT);
+
+  it('accepts every migration source format, refuses anything else, and keeps the storage size limit', async () => {
+    for (const name of ['companies.csv', 'Customers.xlsx', 'TicketsView.json', 'export.amp']) {
+      const { response, json } = await createMigrationSource(32, name);
+      expect(response.status, name).toBe(201);
+      expect((await abort(json.sessionId)).status).toBe(204);
+    }
+    const script = await createMigrationSource(32, 'payload.sh');
+    expect(script.response.status).toBe(415);
+    expect(script.json.error.code).toBe('UPLOAD_TYPE_NOT_ALLOWED');
+
+    // The same single storage limit documents get, not a second ceiling.
+    const policy = await getUploadPolicy();
+    const tooBig = await createMigrationSource(policy.maxFileSize + 1);
+    expect(tooBig.response.status).toBe(413);
+    expect(tooBig.json.error.code).toBe('UPLOAD_TOO_LARGE');
+    expect(tooBig.json.error.maxFileSize).toBe(policy.maxFileSize);
+
+    // A misspelled purpose is refused rather than quietly treated as a document
+    // upload, which would apply document authorization and the type allowlist.
+    for (const purpose of ['migration_source', 'migration-sources', '', 7]) {
+      const refused = await createUploadHandler(request('POST', '/api/documents/uploads', {
+        json: { fileName: 'companies.csv', mimeType: 'text/csv', size: 32, purpose },
+      }));
+      expect(refused.status, String(purpose)).toBe(400);
+      expect((await refused.json()).error.code).toBe('INVALID_REQUEST');
+    }
+
+    // A migration source has nothing to attach to; asking for a target is a 400.
+    const targeted = await createUploadHandler(request('POST', '/api/documents/uploads', {
+      json: { fileName: 'companies.csv', mimeType: 'text/csv', size: 32, purpose: 'migration-source', entityType: 'ticket', entityId: fx.ticket },
+    }));
+    expect(targeted.status).toBe(400);
+  }, HOOK_TIMEOUT);
+
+  it('refuses a migration-source session without import_export:manage', async () => {
+    auth.denied.add('import_export:manage');
+    const refused = await createMigrationSource(32);
+    expect(refused.response.status).toBe(403);
+
+    // The document path is unaffected by the import permission.
+    const document = await create(10);
+    expect(document.response.status).toBe(201);
+    expect((await abort(document.json.sessionId)).status).toBe(204);
+  });
+
+  it('records a document upload with the document purpose and still produces a document', async () => {
+    const { json } = await create(10);
+    expect(await row(json.sessionId)).toMatchObject({ purpose: 'document' });
+    expect((await put(json.sessionId, 0, 10, 10)).status).toBe(200);
+    const completed = await complete(json.sessionId);
+    expect(completed.status).toBe(200);
+    const body = await completed.json();
+    expect(body.purpose).toBe('document');
+    expect(body.file).toBeUndefined();
+    expect(await storedDocument(body.document.document_id)).toMatchObject({ tenant: fx.tenant });
+  }, HOOK_TIMEOUT);
 
   it('completes into a ticket document with its association, queuing previews once', async () => {
     const { json } = await create(13 * MiB);

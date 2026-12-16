@@ -47,9 +47,19 @@ export interface ForwardedHeaderBlock {
   from?: ParsedEmailAddress;
   date?: string;
   subject?: string;
+  /** Index of the first line after the envelope (where the forwarded body may begin). */
+  endIndex: number;
 }
 
-const ADDRESS_SCAN = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+type ForwardedEnvelopeFields = Partial<Record<ForwardedHeaderField, string>>;
+
+function isCompleteEnvelope(
+  fields: ForwardedEnvelopeFields
+): fields is ForwardedEnvelopeFields & Record<'from' | 'sent' | 'to' | 'subject', string> {
+  return fields.from !== undefined && fields.sent !== undefined && fields.to !== undefined && fields.subject !== undefined;
+}
+
+const ADDRESS_SCAN =/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 
 /**
  * Parse a coherent plain-text forward/quoted envelope that starts at `startIndex`
@@ -64,8 +74,10 @@ export function parseForwardedHeaderBlock(lines: string[], startIndex = 0): Forw
   const fields: Partial<Record<ForwardedHeaderField, string>> = {};
   let current: ForwardedHeaderField | null = null;
   const endIndex = Math.min(lines.length, startIndex + 10);
+  // One past the last envelope line read; a `break` leaves it on the line that ended the envelope.
+  let consumedEnd = startIndex;
 
-  for (let i = startIndex; i < endIndex; i += 1) {
+  for (let i = startIndex; i < endIndex; i += 1, consumedEnd = i) {
     const rawLine = lines[i];
     const line = rawLine.trim();
     if (!line) break;
@@ -85,12 +97,16 @@ export function parseForwardedHeaderBlock(lines: string[], startIndex = 0): Forw
       if (current) fields[current] = `${fields[current] ?? ''} ${line}`.trim();
       continue;
     }
+    // Gmail hard-wraps a long value without indenting the remainder. Until the envelope is
+    // complete, an unindented line directly after a field is that field's continuation.
+    if (current && !isCompleteEnvelope(fields)) {
+      fields[current] = `${fields[current] ?? ''} ${line}`.trim();
+      continue;
+    }
     break;
   }
 
-  if (fields.from === undefined || fields.sent === undefined || fields.to === undefined || fields.subject === undefined) {
-    return null;
-  }
+  if (!isCompleteEnvelope(fields)) return null;
 
   const found = new Set<string>();
   for (const match of fields.from.match(ADDRESS_SCAN) ?? []) found.add(match.toLowerCase());
@@ -102,7 +118,7 @@ export function parseForwardedHeaderBlock(lines: string[], startIndex = 0): Forw
     from = { email: fromAddresses[0], ...(parsedName ? { name: parsedName } : {}) };
   }
 
-  return { fields, fromAddresses, from, date: fields.sent, subject: fields.subject };
+  return { fields, fromAddresses, from, date: fields.sent, subject: fields.subject, endIndex: consumedEnd };
 }
 
 export interface ForwardedAttachmentInput {
@@ -125,7 +141,7 @@ export type ForwardedSenderAnalysis =
   | { status: 'attributed'; sender: ParsedEmailAddress; source: 'nested-message' | 'text-block' }
   | { status: 'not-applied'; reason: 'no-text-part' | 'ambiguous' };
 
-const FORWARD_MARKER = /^(?:-{2,}\s*forwarded message\s*-{2,}|begin forwarded message:?|-{2,}\s*original message\s*-{2,})$/i;
+export const FORWARD_MARKER = /^(?:-{2,}\s*forwarded message\s*-{2,}|begin forwarded message:?|-{2,}\s*original message\s*-{2,})$/i;
 const HTML_FORWARD_HINT = /forwarded message|begin forwarded message|original message|<b>\s*from:\s*<\/b>/i;
 
 async function senderFromNestedMessages(

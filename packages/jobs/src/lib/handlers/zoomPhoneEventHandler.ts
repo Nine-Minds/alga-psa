@@ -1,7 +1,7 @@
 import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
-import { broadcastTelephonyIncomingCall } from '@alga-psa/notifications/realtime/internalNotificationBroadcaster';
+import { broadcastIncomingCallForUser } from './incomingCallBroadcast';
 import type { ZoomElement, ZoomEvent } from '@alga-psa/ee-zoom-phone';
-import { buildIncomingCallPayload, createIncomingCallLookups } from './threecxCallEventHandler';
+import { createIncomingCallLookups } from '@alga-psa/telephony/services/incomingCallPayload';
 import { processTelephonyCanonicalCall } from './telephonyCanonicalCallHandler';
 import { captureTelephonyCallArtifacts } from './telephonyCallArtifactHandler';
 import { activeZoomProvider, applyZoomVoicemailPolicy } from './zoomPhoneArtifacts';
@@ -63,14 +63,9 @@ export async function processZoomPhoneEvent({ tenantId, event }: ZoomPhoneEventJ
         const userId = extensions[live.dn];
         if (!userId) continue;
         const { knex } = await createTenantKnex(tenantId);
-        const telephony = await import('@alga-psa/telephony');
-        const defaultCountryCode = live.kind === 'ringing' ? await telephony.resolveTenantPhoneCountryCode(knex, tenantId) : null;
-        const params = { knex, tenantId, defaultCountryCode, matchCallParty: telephony.matchCallParty };
-        const lookups = live.kind === 'ringing'
-          ? await recipientLookups(params, userId) : createIncomingCallLookups(params);
-        if (!lookups) continue;
-        const message = await buildIncomingCallPayload(live, lookups, defaultCountryCode);
-        await broadcastTelephonyIncomingCall(tenantId, userId, { event: message.event, call: { ...message.call } });
+        await broadcastIncomingCallForUser({
+          knex, tenantId, userId, event: { ...live, provider: 'zoom-phone' }, recipientLookups,
+        });
       } else if (event.event.endsWith('_call_element_completed')) {
         const detail = !element.call_id && element.call_element_id
           ? await (await zoom.zoomClient(tenantId)).callElement(element.call_element_id) : element;

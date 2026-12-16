@@ -139,7 +139,8 @@
     "more": "Altro",
     "closeDialog": "Chiudi finestra di dialogo",
     "insertField": "Inserisci campo",
-    "clearSearch": "Cancella ricerca"
+    "clearSearch": "Cancella ricerca",
+    "exportCsv": "Esporta CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -1795,6 +1796,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notifiche ({{unread}} non lette)",
+    "toastOpen": "Apri",
+    "unreadDot": "Notifiche non lette",
+    "reconnecting": "Riconnessione...",
+    "unreadCount_one": "{{count}} notifica non letta",
+    "unreadCount_other": "{{count}} notifiche non lette",
+    "unreadCount_few": "{{count}} notifiche non lette",
+    "unreadCount_many": "{{count}} notifiche non lette",
     "needsAttention": "Richiede attenzione ({{count}})",
     "lowPriority": "Priorità bassa ({{count}})",
     "detail": {
@@ -1947,7 +1956,11 @@
     "zoomPhoneCall": "Chiama tramite Zoom Phone",
     "threecxCall": "Chiama tramite 3CX",
     "threecxDialing": "Chiamata in corso dal tuo interno 3CX",
-    "threecxFailed": "Il centralino non è riuscito a effettuare la chiamata"
+    "threecxFailed": "Il centralino non è riuscito a effettuare la chiamata",
+    "yeastarCall": "Chiama tramite Yeastar",
+    "yeastarDialing": "Chiamata in corso dal tuo interno Yeastar",
+    "yeastarFailed": "Il centralino non è riuscito a effettuare la chiamata",
+    "callMenu": "Chiama questo numero"
   },
   "unsavedChangesGuard": {
     "title": "Annullare le modifiche non salvate?",

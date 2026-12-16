@@ -331,7 +331,8 @@
       "retry": "Réessayer"
     },
     "audits": "Audits",
-    "submitServiceRequest": "Soumettre une demande de service"
+    "submitServiceRequest": "Soumettre une demande de service",
+    "editDetails": "Modifier les détails"
   },
   "clientCommandCenter": {
     "cards": {
@@ -449,6 +450,7 @@
     "record": {
       "accountManager": "Chargé de compte",
       "additionalInfo": "Informations complémentaires",
+      "clientName": "Nom du client",
       "clientSince": "Client depuis",
       "defaultContact": "Contact par défaut",
       "edit": "Modifier",
@@ -1043,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Client introuvable",
     "loadError": "Échec du chargement des détails du client",
+    "contactsLoadError": "Échec du chargement des contacts du client",
     "unknownError": "Quelque chose s'est mal passé"
   },
   "clientServiceOverlapMatrix": {
@@ -1370,7 +1373,8 @@
         "unnamed": "Emplacement sans nom",
         "contactCount_one": "1 contact",
         "contactCount_other": "{{count}} contacts",
-        "contactPrimary": "Principal"
+        "contactPrimary": "Principal",
+        "equipment": "Équipement"
       },
       "dialog": {
         "addTitle": "Ajouter un nouvel emplacement",
@@ -1758,7 +1762,8 @@
         "agent": "Agent",
         "patching": "Correctifs",
         "coverage": "Couverture",
-        "assignedTo": "Attribué à"
+        "assignedTo": "Attribué à",
+        "heldBy": "Détenu par"
       },
       "details": {
         "local": "Local",
@@ -2099,6 +2104,7 @@
       "otherClient": "Ce profil de facturation appartient à un autre client.",
       "archived": "Ce profil de facturation est archivé.",
       "selectionNotThisClient": "L’un des profils de facturation sélectionnés n’appartient pas à ce client.",
+      "ignoredPaymentTerm": "La condition de paiement inconnue « {{value}} » a été ignorée.",
       "invalidPaymentTerms": "Choisissez l’une des conditions de paiement proposées.",
       "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés."
     },
@@ -2240,5 +2246,52 @@
     "loadError": "Impossible de charger l'inventaire des logiciels.",
     "moreAssets": "et {{count}} de plus (les {{limit}} premiers par nom)",
     "searchPlaceholder": "Rechercher un logiciel..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Le préavis doit être compris entre 0 et 30 jours.",
+    "linkCopied": "Lien de configuration hébergé AlgaPay copié",
+    "policySaved": "Politique de prélèvement automatique AlgaPay enregistrée",
+    "revoked": "Consentement au prélèvement automatique AlgaPay révoqué",
+    "title": "Moyens enregistrés et prélèvement automatique AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Copier le lien de configuration hébergé",
+      "revokeConsent": "Révoquer le consentement",
+      "savePolicy": "Enregistrer la politique"
+    },
+    "controls": {
+      "cap": "Plafond d’approbation (facultatif)",
+      "noticeDays": "Préavis (jours)",
+      "timing": "Moment du prélèvement"
+    },
+    "fields": {
+      "cap": "Plafond d’approbation",
+      "method": "Moyen enregistré",
+      "nextAttempt": "Prochaine tentative",
+      "noAttempt": "Aucune prévue",
+      "noCap": "Aucun plafond",
+      "noMethod": "Aucun enregistré",
+      "schedule": "Échéancier et préavis"
+    },
+    "revokeDialog": {
+      "body": "La révocation du consentement au prélèvement automatique pour {{profile}} arrête immédiatement les futurs débits automatiques.",
+      "title": "Révoquer le consentement au prélèvement automatique AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Partagez ce lien hébergé AlgaPay révocable afin que votre client puisse gérer ses moyens enregistrés et autoriser le prélèvement automatique.",
+      "open": "Ouvrir le lien",
+      "title": "Lien de configuration hébergé AlgaPay"
+    },
+    "status": {
+      "active": "Actif",
+      "none": "Non inscrit",
+      "pending": "Autorisation en attente",
+      "revoked": "Révoqué"
+    },
+    "timing": {
+      "dueDate": "À la date d’échéance",
+      "dueDateSummary": "À la date d’échéance (préavis de {{days}} j)",
+      "finalization": "À la finalisation",
+      "finalizationSummary": "À la finalisation (préavis de {{days}} j)"
+    }
   }
 }

@@ -30,6 +30,7 @@ beforeEach(() => {
       let values = [...(rows[table] ?? [])];
       const query: any = {
         where(filter: Record<string, unknown> | Function) { if (typeof filter === 'function') { values = values.filter((row) => !row.is_from_itil_standard); return query; } values = values.filter((row) => Object.entries(filter).every(([key, value]) => row[key] === value)); return query; },
+        whereIn(column: string, allowed: unknown[]) { values = values.filter((row) => allowed.includes(row[column])); return query; },
         whereRaw(sql: string) { if (/coalesce/i.test(sql)) values = values.filter((row) => !row.is_from_itil_standard); return query; },
         select() { return query; }, orderBy() { return query; },
         first() { return Promise.resolve(values[0]); }, update: mock.update,

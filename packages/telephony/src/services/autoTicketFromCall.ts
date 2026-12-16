@@ -6,6 +6,7 @@ import { contactSuppressedTicketCreation } from '@alga-psa/shared/lib/tickets/ti
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { TelephonyCallRecordRow } from '../types';
 import { resolveCallJournal, buildCallInteractionNotes, buildCallInteractionTitle } from '../lib/callInteractions';
+import { matchCallTicketClaim } from './callTicketClaims';
 
 export interface TicketCreationDefaults {
   boardId: string | null;
@@ -23,7 +24,7 @@ export interface AutoTicketFromCallInput {
 }
 
 export type AutoTicketFromCallOutcome =
-  | { status: 'skipped'; reason: 'not_found' | 'already_ticketed' | 'unmatched' | 'no_defaults' | 'voicemail_disabled' | 'no_audio' }
+  | { status: 'skipped'; reason: 'not_found' | 'already_ticketed' | 'unmatched' | 'no_defaults' | 'voicemail_disabled' | 'no_audio' | 'claimed' }
   | { status: 'created'; ticketId: string; ticketNumber: string };
 
 /**
@@ -38,6 +39,8 @@ export async function autoCreateTicketForCall(
 
   return withTransaction(knex, async (trx: any) => {
     const db = tenantDb(trx, input.tenantId);
+    // Locked, not just read: the technician's Save and this tail can run at the
+    // same instant, and only one of them may mint the ticket.
     const record: TelephonyCallRecordRow | undefined = await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
       .forUpdate().first();
@@ -101,6 +104,43 @@ export async function autoCreateTicketForCall(
       return { status: 'skipped' as const, reason: 'unmatched' as const };
     }
 
+    // The agent is mid-form for this call. Defer rather than skip: if they
+    // abandon the form, the re-check owes this call its automatic ticket.
+    const claim = await matchCallTicketClaim({
+      trx,
+      tenantId: input.tenantId,
+      provider: record.provider,
+      providerCallId: record.provider_call_id,
+      phoneNumberE164: record.direction === 'outbound' ? record.callee_number_e164 : record.caller_number_e164,
+      startedAt: toIsoString(record.started_at),
+    });
+    if (claim && claim.status === 'pending' && !claim.ticket_id) {
+      await db.table('telephony_call_records')
+        .where({ call_record_id: input.callRecordId })
+        .update({ auto_ticket_state: 'deferred', updated_at: trx.fn.now() });
+      logger.info('[Telephony] Automatic ticket deferred: a technician is writing one for this call', {
+        tenantId: input.tenantId,
+        callRecordId: input.callRecordId,
+        claimId: claim.claim_id,
+      });
+      return { status: 'skipped' as const, reason: 'claimed' as const };
+    }
+    if (claim?.ticket_id) {
+      await db.table('telephony_call_records')
+        .where({ call_record_id: input.callRecordId })
+        .whereNull('ticket_id')
+        .update({ ticket_id: claim.ticket_id, auto_ticket_state: 'skipped', updated_at: trx.fn.now() });
+      // The call's interaction belongs on the technician's ticket too, or the
+      // call never shows on the ticket it was written for.
+      if (record.interaction_id) {
+        await db.table('interactions')
+          .where({ interaction_id: record.interaction_id })
+          .whereNull('ticket_id')
+          .update({ ticket_id: claim.ticket_id });
+      }
+      return { status: 'skipped' as const, reason: 'already_ticketed' as const };
+    }
+
     const titleInput = {
       journal: await resolveCallJournal(trx, input.tenantId, record.provider),
       voicemail: Boolean(voicemail),
@@ -149,7 +189,8 @@ export async function autoCreateTicketForCall(
     }
     await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
-      .update({ ticket_id: created.ticket_id, updated_at: trx.fn.now() });
+      .whereNull('ticket_id')
+      .update({ ticket_id: created.ticket_id, auto_ticket_state: 'done', updated_at: trx.fn.now() });
 
     logger.info('[Telephony] Auto-created a ticket from a matched call', {
       tenantId: input.tenantId,
@@ -159,4 +200,9 @@ export async function autoCreateTicketForCall(
 
     return { status: 'created' as const, ticketId: created.ticket_id, ticketNumber: created.ticket_number };
   });
+}
+
+function toIsoString(value: string | Date | null | undefined): string | null {
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }

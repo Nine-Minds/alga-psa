@@ -114,6 +114,7 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
 }));
 
 vi.mock('../processInboundEmailArtifacts', () => ({
+  canArchiveOriginalEmail: async () => false,
   processInboundEmailArtifactsBestEffort: (...args: any[]) =>
     processInboundEmailArtifactsBestEffortMock(...args),
 }));

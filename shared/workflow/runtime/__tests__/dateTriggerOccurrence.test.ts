@@ -82,3 +82,23 @@ describe('date trigger occurrence', () => {
       .toEqual({ offsetDays: -60 });
   });
 });
+
+describe('asset.checkin_due occurrence rule', () => {
+  it('builds the due-phase test payload from an open checkout date and validates against the source schema', () => {
+    const rule = DATE_TRIGGER_OCCURRENCE_RULES['asset.checkin_due'];
+    expect(rule.recordKind).toBe('asset');
+    expect(rule.fromRecord({ expected_checkin_at: '2026-12-20T00:00:00.000Z' }, '2026-12-01')).toEqual({
+      occursOn: '2026-12-20',
+      payload: { dueDate: '2026-12-20', phase: 'due', daysUntilDue: 0 },
+    });
+    expect(rule.fromRecord({}, '2026-12-01')).toBeNull();
+
+    const timing = deriveDateTriggerTiming({ source: 'asset.checkin_due', offsetDays: -3, payload: {}, record: { expected_checkin_at: '2026-12-20' }, today: '2026-12-01' });
+    expect(timing).toMatchObject({ occursOn: '2026-12-20', fireDate: '2026-12-17', offsetDays: -3, phase: 'due' });
+
+    const schema = (dateTriggerPayloadSchemas as Record<string, any>)[dateTriggerPayloadSchemaRefs['asset.checkin_due' as keyof typeof dateTriggerPayloadSchemaRefs] as string];
+    expect(schema.safeParse({ ...timing, checkoutId: 'co-1' }).success).toBe(true);
+    expect(schema.safeParse({ ...timing, checkoutId: 'co-1', phase: 'overdue' }).success).toBe(true);
+    expect(schema.safeParse({ ...timing, checkoutId: 'co-1', phase: 'late' }).success).toBe(false);
+  });
+});

@@ -52,7 +52,8 @@
       "serviceTypes": "Tipos de serviço",
       "serviceCategories": "Categorias de serviço",
       "serviceCatalog": "Serviços",
-      "products": "Produtos"
+      "products": "Produtos",
+      "payments": "Pagamentos"
     }
   },
   "overview": {
@@ -253,6 +254,7 @@
       "creditUnit": "Crédito por unidade ({{currencySymbol}})",
       "taxTreatment": "Tratamento fiscal",
       "nonTaxable": "Não tributável",
+      "accountingSystemTax": "Definido pelo sistema contábil",
       "location": "Local",
       "clientDefaultLocation": "Padrão do cliente",
       "billingProfile": "Perfil de faturamento",
@@ -591,6 +593,9 @@
     "comparePrevious": "Comparar com o período anterior",
     "defaultBadge": "Predefinido",
     "empty": "Sem encargos finalizados para este cliente no período selecionado.",
+    "singleProfile": "Todos os encargos deste cliente são faturados através do seu único perfil, {{profile}}, pelo que não há nada a comparar. Escolha um cliente faturado através de mais de um perfil.",
+    "noProfiles": "Este cliente ainda não tem qualquer perfil de faturação, pelo que não há despesa para detalhar.",
+    "profilesFailed": "Não foi possível carregar os perfis de faturação deste cliente, pelo que ainda não há nada a comparar.",
     "drillDownTitle": "Encargos por trás deste número",
     "drillDownEmpty": "Nenhum encargo encontrado.",
     "priorPeriod": "era {{amount}}",
@@ -823,5 +828,223 @@
     "row": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, fatura a cada período {{cycle}}",
     "rowDormant": "{{client}} — {{contract}} / {{line}}: definida como {{frequency}}, faturaria a cada período {{cycle}}",
     "more": "e mais {{count}}"
+  },
+  "payments": {
+    "header": {
+      "title": "Pagamentos AlgaPay",
+      "description": "Gerencie sua conexão de comerciante AlgaPay, revise recursos e taxas de processamento e selecione o comerciante padrão para obrigações futuras."
+    },
+    "states": {
+      "accessDeniedTitle": "Acesso negado",
+      "accessDeniedDescription": "Você não tem permissão para gerenciar conexões de pagamento AlgaPay."
+    },
+    "status": {
+      "ready": "Pronto",
+      "pendingAuthorization": "Autorização pendente",
+      "pendingRequirements": "Requisitos pendentes",
+      "restricted": "Restrito",
+      "offline": "Fora do ar",
+      "disconnected": "Desconectado"
+    },
+    "verificationState": {
+      "unverified": "Não verificado",
+      "pending": "Verificação pendente",
+      "verified": "Verificado",
+      "restricted": "Restrito",
+      "rejected": "Rejeitado"
+    },
+    "badges": {
+      "stale": "Desatualizado"
+    },
+    "meta": {
+      "lastSync": "Última sincronização em {{date}}",
+      "neverSynced": "Ainda não sincronizado",
+      "revokedAt": "Desconectado em {{date}}",
+      "supportedCurrencies": "Moedas: {{currencies}}"
+    },
+    "actions": {
+      "startOnboarding": "Iniciar integração hospedada",
+      "connectAlgaPay": "Conectar AlgaPay",
+      "starting": "Iniciando integração...",
+      "checkStatus": "Verificar status",
+      "checkTransferStatus": "Verificar status da transferência",
+      "restartOnboarding": "Reiniciar integração",
+      "startNewOnboardingLink": "Gerar novo link de aprovação",
+      "refreshStatus": "Atualizar status",
+      "openMerchantConsole": "Abrir console do comerciante",
+      "disconnect": "Desconectar",
+      "resumeVerification": "Retomar verificação",
+      "resolveRequirements": "Reautorizar e resolver requisitos",
+      "reauthorize": "Reautorizar conexão",
+      "startWriterRotation": "Iniciar transferência / rotação de gravador",
+      "restartTransfer": "Reiniciar transferência",
+      "reconcileTransfer": "Conciliar transferência",
+      "reconciling": "Conciliando..."
+    },
+    "onboarding": {
+      "title": "Conectar AlgaPay",
+      "reconnectTitle": "Conectar AlgaPay",
+      "subtitle": "Revise o escopo, o compartilhamento de dados e os métodos de pagamento antes de iniciar a integração hospedada com o AlgaPay.",
+      "terms": {
+        "title": "Termos e escopo",
+        "body": "O AlgaPay cuida da cobrança pós-faturamento enquanto o AlgaPSA permanece como único emissor das faturas. Não são necessárias chaves de processador nem URL pública do appliance. A adesão é opcional e sem publicação retroativa de faturas."
+      },
+      "dataSharing": {
+        "title": "Compartilhamento de dados",
+        "body": "Por padrão, apenas o resumo mínimo da fatura é compartilhado. Dados de contato e descrições são configurados separadamente, a transferência de PDF exige consentimento explícito e itens estruturados nunca são compartilhados."
+      },
+      "methods": {
+        "title": "Métodos de pagamento e taxas",
+        "body": "Suporta débito ACH on-line e cobranças por cartão. As taxas específicas do comerciante e as moedas suportadas são carregadas do AlgaPay assim que sua conexão for aprovada."
+      }
+    },
+    "approval": {
+      "onboardingTitle": "Conclua a integração hospedada no AlgaPay",
+      "reauthorizeTitle": "Conclua a autorização no AlgaPay",
+      "transferTitle": "Aprove a transferência da instalação no AlgaPay",
+      "description": "Abra o link de aprovação de uso único do AlgaPay em uma nova guia para aprovar esta conexão. Esta tela verifica atualizações automaticamente.",
+      "expiresAt": "O link expira em {{date}}",
+      "openLink": "Abrir aprovação do AlgaPay"
+    },
+    "pendingAuthorization": {
+      "title": "Integração AlgaPay",
+      "awaitingTitle": "Aguardando aprovação do comerciante",
+      "awaitingBody": "Conclua a aprovação da conexão no AlgaPay e selecione Verificar status para finalizar a configuração.",
+      "expiredTitle": "Link de integração expirado",
+      "expiredBody": "O link de aprovação anterior do AlgaPay expirou antes da conclusão da autorização. Reinicie a integração para gerar um novo link de uso único.",
+      "abandonedTitle": "A integração foi cancelada",
+      "abandonedBody": "A sessão de integração anterior foi abandonada antes da aprovação. Reinicie a integração quando estiver pronto para conectar."
+    },
+    "pendingRequirements": {
+      "title": "Verificação adicional necessária",
+      "description": "Conclua os requisitos de verificação restantes no AlgaPay antes que a cobrança em produção possa começar."
+    },
+    "restricted": {
+      "title": "Conta de comerciante restrita",
+      "description": "Novas tentativas de cobrança ficam pausadas enquanto esta conexão de comerciante estiver restrita."
+    },
+    "offline": {
+      "title": "A conexão AlgaPay está fora do ar",
+      "description": "Esta instalação não consegue acessar o AlgaPay no momento ou as credenciais precisam ser reautorizadas. Os recursos e taxas exibidos estão desatualizados.",
+      "writerFencedTitle": "Instalação substituída por um gravador mais recente",
+      "writerFencedBody": "Esta instalação foi isolada porque há um gravador autorizado mais recente ativo para este comerciante. Inicie a rotação de gravador e concilie as referências existentes antes de publicar novas solicitações."
+    },
+    "transfer": {
+      "awaitingApprovalTitle": "Transferência de instalação aguardando aprovação",
+      "awaitingApprovalBody": "Aprove a transferência da instalação no AlgaPay e verifique o status da transferência para prosseguir com a conciliação.",
+      "reconciliationPendingTitle": "Conciliação de transferência necessária",
+      "reconciliationPendingBody": "A aprovação da transferência da instalação foi concluída. Concilie as solicitações de pagamento existentes do AlgaPay antes de liberar gravações de saída."
+    },
+    "disconnected": {
+      "title": "Conexão AlgaPay",
+      "historyPreserved": "Novas tentativas de cobrança pelo AlgaPay estão bloqueadas. O histórico financeiro, as faturas e as alocações existentes são preservados."
+    },
+    "remoteRevoke": {
+      "pendingTitle": "Desconexão remota aguardando confirmação",
+      "pendingBody": "O acesso local está bloqueado enquanto se aguarda a confirmação da revogação pelo AlgaPay. A reconexão fica bloqueada até a conclusão da desconexão.",
+      "reconciliationTitle": "A desconexão remota requer conciliação",
+      "reconciliationBody": "O acesso local está bloqueado, mas a revogação remota no AlgaPay não foi confirmada. A reconexão fica bloqueada até que a desconexão seja conciliada.",
+      "reconciliationGuidance": "Verifique o status da conexão no console do comerciante AlgaPay como administrador autorizado e tente verificar novamente.",
+      "cleanupTitle": "Desconexão confirmada — limpeza de credenciais pendente",
+      "cleanupBody": "O AlgaPay confirmou que esta conexão foi revogada. Conclua a remoção das credenciais locais antes de reconectar.",
+      "retryDisconnect": "Tentar desconectar novamente",
+      "retryVerification": "Tentar verificar novamente",
+      "finishCleanup": "Concluir limpeza"
+    },
+    "revokeDetails": {
+      "remote_not_found": "O AlgaPay não reconheceu o identificador da conexão durante a verificação de desconexão.",
+      "remote_refused_connection_revoked": "O AlgaPay recusou o acesso porque a conexão parece revogada, mas não retornou uma confirmação assinada.",
+      "credentials_missing": "As credenciais locais estão ausentes, portanto esta instalação não consegue verificar a revogação remota automaticamente.",
+      "refresh_failed": "Não foi possível renovar as credenciais armazenadas para confirmar a desconexão com o AlgaPay.",
+      "transport_failure": "Não foi possível contatar o AlgaPay ao confirmar a desconexão.",
+      "malformed_response": "O AlgaPay retornou uma resposta inesperada ao verificar a desconexão.",
+      "identity_mismatch": "A resposta remota de desconexão não corresponde a esta instalação e à identidade da conta.",
+      "not_revoked": "O AlgaPay não confirmou um estado revogado com um carimbo de data/hora de revogação válido.",
+      "remote_rejected": "O AlgaPay rejeitou a solicitação de confirmação de desconexão.",
+      "unknown": "Não foi possível confirmar a desconexão remota automaticamente. Concilie diretamente no console do comerciante antes de tentar novamente."
+    },
+    "degradedReasons": {
+      "stale_writer_generation": "Esta instalação foi substituída por um gravador autorizado mais recente.",
+      "credentials_rejected": "O AlgaPay rejeitou as credenciais armazenadas. Reautorize a conexão.",
+      "connection_revoked": "Esta conexão foi revogada no AlgaPay.",
+      "verification_required": "É necessária uma verificação adicional do comerciante.",
+      "account_restricted": "A conta do comerciante está atualmente restrita.",
+      "compliance_hold": "A conta do comerciante está em análise de conformidade.",
+      "service_unavailable": "O AlgaPay está temporariamente indisponível.",
+      "network_error": "Não foi possível alcançar o AlgaPay pela rede."
+    },
+    "requirements": {
+      "bank_account": "Conectar uma conta bancária de liquidação",
+      "business_verification": "Concluir a verificação empresarial",
+      "tax_id": "Verificar os dados de identificação fiscal",
+      "beneficial_owners": "Confirmar os beneficiários finais",
+      "identity_document": "Fornecer verificação de identidade",
+      "terms_acceptance": "Aceitar os termos de comerciante atualizados"
+    },
+    "capabilities": {
+      "title": "Recursos habilitados e termos",
+      "achDebit": "Débito ACH on-line",
+      "card": "Pagamentos com cartão",
+      "autopay": "Pagamento automático",
+      "delegatedDelivery": "Entrega delegada de faturas",
+      "pdfTransfer": "Transferência de PDF da fatura",
+      "refunds": "Reembolsos",
+      "enabled": "Habilitado",
+      "disabled": "Desabilitado"
+    },
+    "terms": {
+      "version": "Termos {{version}}",
+      "acceptedAt": "Aceito em {{date}}"
+    },
+    "fees": {
+      "title": "Tabela de taxas",
+      "unavailable": "Taxas indisponíveis. Os valores aparecerão assim que o AlgaPay publicar uma tabela de taxas ativa.",
+      "staleNotice": "Exibindo a última tabela de taxas sincronizada. Atualize quando a conexão voltar a ficar ativa.",
+      "cardLabel": "Processamento de cartão",
+      "cardRateFormat": "{{percentage}} + {{fixed}}",
+      "achDebitLabel": "Débito ACH",
+      "returnFeeLabel": "Taxa de devolução",
+      "disputeFeeLabel": "Taxa de contestação",
+      "zeroFeeFormatted": "{{amount}} (sem taxa)",
+      "version": "Tabela {{version}}",
+      "effectiveAt": "Vigente em {{date}}"
+    },
+    "merchants": {
+      "title": "Comerciante padrão",
+      "futureOnlyNote": "Alterar o comerciante padrão aplica-se somente a obrigações futuras. As faturas delegadas existentes permanecem vinculadas ao comerciante e à conexão originais.",
+      "unnamedMerchant": "Comerciante conectado",
+      "defaultBadge": "Padrão",
+      "selectorAriaLabel": "Selecionar comerciante AlgaPay padrão",
+      "saveDefault": "Definir como comerciante padrão",
+      "status": {
+        "active": "Ativo",
+        "transferring": "Em transferência",
+        "retired": "Desativado",
+        "unavailable": "Indisponível"
+      }
+    },
+    "console": {
+      "independentNote": "O console independente do comerciante utiliza seu próprio acesso e verificações de permissão."
+    },
+    "disconnectDialog": {
+      "title": "Desconectar AlgaPay?",
+      "description": "Desconectar bloqueia imediatamente novas tentativas de cobrança pelo AlgaPay a partir desta instalação.",
+      "descriptionNamed": "Desconectar {{merchant}} bloqueia imediatamente novas tentativas de cobrança pelo AlgaPay a partir desta instalação.",
+      "historyPreserved": "O histórico financeiro, os dados de faturas e as alocações existentes são preservados. Pagamentos em andamento continuam disponíveis para conciliação.",
+      "cancel": "Cancelar",
+      "confirm": "Desconectar AlgaPay",
+      "disconnecting": "Desconectando..."
+    },
+    "notices": {
+      "refreshed": "Status da conexão atualizado.",
+      "staleSnapshot": "A última atualização falhou. Os últimos recursos e a tabela de taxas sincronizados estão marcados como desatualizados.",
+      "transferReconciled": "Transferência de instalação conciliada. A cobrança de saída foi desbloqueada.",
+      "disconnectCompleted": "Desconexão confirmada e credenciais locais removidas.",
+      "defaultMerchantUpdated": "Comerciante padrão atualizado para obrigações futuras."
+    },
+    "errors": {
+      "title": "Não foi possível concluir a ação",
+      "generic": "Não foi possível concluir a ação do AlgaPay. Tente novamente."
+    }
   }
 }

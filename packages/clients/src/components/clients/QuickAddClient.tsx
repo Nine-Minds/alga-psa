@@ -513,6 +513,7 @@ const QuickAddClient: React.FC<QuickAddClientProps> = ({
             additionalEmailAddresses: sanitizedContactEmails.additional_email_addresses,
             phoneNumbers: compactContactPhoneNumbers(contactData.phone_numbers),
             jobTitle: contactData.role ?? undefined,
+            setAsClientDefault: true,
           });
         } catch (contactError) {
           handleError(contactError, t('quickAddClient.clientCreatedContactFailed', { defaultValue: 'Client created but failed to add contact.' }));

@@ -14,7 +14,7 @@
 
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import TicketDetails from '../TicketDetails';
 import { entryLayoutBootstrap } from './entryLayoutBootstrap';
 
@@ -423,6 +423,8 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     expect(createCommentMock).not.toHaveBeenCalled();
   });
 
+  // The composer's own resolve-and-close: one write, so the close event can name the resolution
+  // it was written with and the Ticket Closed email carries that comment's files and copies.
   it.each([false, true])('preserves close pairing and suppression without custom save handlers (internal=%s)', async (isInternal) => {
     const suppression = { suppressContactNotifications: true, suppressInternalNotifications: true };
     checkTicketClosureMock.mockResolvedValue({ wouldClose: true, allowed: true, failures: [], canOverride: false });
@@ -437,11 +439,99 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     expect(call[2]).toBe(isInternal);
     expect(call[3]).toBe(true); // isResolution
     expect(call[4]).toBe(true); // closesTicket: the close email carries the resolution
-    expect(call[9]).toBeUndefined(); // retain the existing separate close flow
-    expect(checkTicketClosureMock).toHaveBeenCalledWith('ticket-1', 'status-closed');
-    expect(updateTicketMock).toHaveBeenCalledExactlyOnceWith('ticket-1', { status_id: 'status-closed' }, suppression);
+    // The close rides on this same write, carrying the suppression the checkboxes chose: the
+    // comment email is the suppressed one here, so the close email is what they govern.
+    expect(call[9]).toEqual({
+      statusId: 'status-closed',
+      suppressContactNotifications: true,
+      suppressInternalNotifications: true,
+      propagateToChildren: undefined,
+    });
+    // The gate is told the resolution rides along, or a board that requires one would block it.
+    expect(checkTicketClosureMock).toHaveBeenCalledWith('ticket-1', 'status-closed', null, { resolutionComment: true });
+    expect(updateTicketMock).not.toHaveBeenCalled();
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
     expect(createCommentMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves the agent notification alone when only the customer is silenced', async () => {
+    checkTicketClosureMock.mockResolvedValue({ wouldClose: true, allowed: true, failures: [], canOverride: false });
+    await act(async () => { renderAsDrawerHost(); });
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    await act(async () => {
+      await conversationProps.onAddNewComment(false, true, 'status-closed', {
+        suppressContactNotifications: true,
+        suppressInternalNotifications: false,
+      });
+    });
+
+    expect(addTicketCommentForCurrentUserMock.mock.calls[0][9]).toMatchObject({
+      suppressContactNotifications: true,
+      suppressInternalNotifications: false,
+    });
+  });
+
+  // Blocked close rules: nothing is written, so no resolution is left behind that nobody was
+  // sent, and the draft stays in the composer for the override to publish.
+  it('writes nothing and keeps the draft when close rules block the composer close', async () => {
+    checkTicketClosureMock.mockResolvedValue({
+      wouldClose: true,
+      allowed: false,
+      failures: [{ rule: 'checklist_incomplete', message: 'Checklist incomplete' }],
+      canOverride: true,
+    });
+    await act(async () => { renderAsDrawerHost(); });
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    await act(async () => {
+      expect(await conversationProps.onAddNewComment(false, true, 'status-closed')).toBe(false);
+    });
+
+    expect(addTicketCommentForCurrentUserMock).not.toHaveBeenCalled();
+    expect(updateTicketMock).not.toHaveBeenCalled();
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
+    // The override is offered instead (the mocked Dialog drops its id, so the button stands in).
+    await waitFor(() => {
+      expect(document.getElementById('ticket-details-close-blocked-close-anyway')).not.toBeNull();
+    });
+  });
+
+  // "Close anyway" re-submits the resolution with the close, so the override still produces one
+  // write whose event names the comment the close email carries.
+  it('publishes the composer resolution with the close when the rules are overridden', async () => {
+    checkTicketClosureMock.mockResolvedValue({
+      wouldClose: true,
+      allowed: false,
+      failures: [{ rule: 'checklist_incomplete', message: 'Checklist incomplete' }],
+      canOverride: true,
+    });
+    await act(async () => { renderAsDrawerHost(); });
+    await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+    await act(async () => {
+      await conversationProps.onAddNewComment(false, true, 'status-closed', {
+        suppressContactNotifications: true,
+        suppressInternalNotifications: true,
+      });
+    });
+
+    const closeAnyway = await waitFor(() => {
+      const button = document.getElementById('ticket-details-close-blocked-close-anyway');
+      if (!button) throw new Error('close override not rendered');
+      return button;
+    });
+    addTicketCommentWithCacheMock.mockResolvedValue({ comment_id: 'comment-2', note: '[]' });
+    await act(async () => { fireEvent.click(closeAnyway); });
+
+    expect(addTicketCommentWithCacheMock).toHaveBeenCalledTimes(1);
+    const call = addTicketCommentWithCacheMock.mock.calls[0];
+    expect(call[3]).toBe(true); // isResolution
+    expect(call[4]).toBe(true); // closesTicket
+    expect(call[9]).toMatchObject({
+      statusId: 'status-closed',
+      overrideCloseRules: true,
+      suppressContactNotifications: true,
+      suppressInternalNotifications: true,
+    });
+    expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
   });
 
   it.each([true, false])('refreshes canonical closure and bundle state after a drawer reopen (propagate=%s)', async (propagate) => {

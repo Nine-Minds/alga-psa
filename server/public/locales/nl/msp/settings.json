@@ -52,7 +52,7 @@
       },
       "defaultTimezone": {
         "label": "Standaard tijdzone",
-        "help": "Wordt gebruikt voor e-mails en meldingen wanneer een gebruiker geen eigen tijdzone heeft ingesteld."
+        "help": "Wordt gebruikt voor e-mails, meldingen en de tijden en datums van tijdregistraties wanneer een gebruiker geen eigen tijdzone heeft ingesteld."
       }
     },
     "actions": {
@@ -923,8 +923,8 @@
           "notificationsDefaultWatchers": "Standaardvolgers",
           "notificationsDefaultWatchersPlaceholder": "Selecteer gebruikers...",
           "notificationsDefaultWatchersHelp": "Toegevoegd aan de volgerslijst van elk nieuw ticket op dit bord en op de hoogte gebracht van elke latere update.",
-          "notificationsTriggerRequired": "Elke meldingsregel heeft minstens één trigger nodig: het aanmaken van een ticket, een reactie van een klant op een niet-toegewezen ticket of een status.",
-          "notificationsRecipientRequired": "Elke meldingsregel heeft minstens één gebruiker, team of e-mailadres nodig om te informeren.",
+          "notificationsTriggerRequired": "Elke meldingsregel heeft minstens één trigger nodig: het aanmaken van een ticket, een klantreactie, een reactie van een klant op een niet-toegewezen ticket, een status of escalatie voor niet-toegewezen tickets.",
+          "notificationsRecipientRequired": "Elke meldingsregel heeft minstens één gebruiker, team, e-mailadres of chatkanaal nodig om te informeren.",
           "notificationsFetchFailed": "Meldingsinstellingen laden mislukt",
           "notificationsStatusRemapFailed": "Het bord is aangemaakt, maar de status van een meldingsregel kon niet aan het nieuwe bord worden gekoppeld. Voeg de meldingsregels opnieuw toe.",
           "inbound": "E-mail & inkomende antwoorden",
@@ -936,7 +936,51 @@
           "statuses": "Prioriteiten & statussen",
           "statusesHelp": "Standaardprioriteit en de ticketstatussen voor dit bord",
           "display": "Weergave & gedrag",
-          "displayHelp": "Stopwatch en bordtype"
+          "displayHelp": "Stopwatch en bordtype",
+          "notificationsTriggersLabel": "Triggers",
+          "notificationsOnCustomerReply": "Klant reageert op een ticket",
+          "notificationsEscalationLabel": "Escalatie voor niet-toegewezen tickets",
+          "notificationsEscalationHelp": "Het toewijzen van een ticket bevestigt het en stopt herinneringen voor niet-toegewezen tickets.",
+          "notificationsEscalationThresholdLabel": "Drempelwaarde (minuten)",
+          "notificationsEscalationRepeatLabel": "Herhalen elke (minuten)",
+          "notificationsEscalationRepeatPlaceholder": "Eenmalig verzenden",
+          "notificationsEscalationMaxRemindersLabel": "Max. herinneringen",
+          "notificationsFiltersLabel": "Filters",
+          "notificationsFilterOnlyUnassigned": "Alleen wanneer niet toegewezen",
+          "notificationsFilterOnlyUnassignedPill": "Alleen niet toegewezen",
+          "notificationsFilterExcludeAutomated": "Geautomatiseerde / RMM-meldingen uitsluiten",
+          "notificationsFilterExcludeAutomatedHelp": "Sla tickets over uit RMM-tools, monitoringmeldingen, terugkerende schema's of geautomatiseerde e-mails.",
+          "notificationsFilterExcludeAutomatedPill": "Geautomatiseerde meldingen uitsluiten",
+          "notificationsFilterPrioritiesLabel": "Prioriteiten",
+          "notificationsFilterNoPriorities": "Er zijn geen ticketprioriteiten beschikbaar voor dit bord.",
+          "notificationsFilterCategoriesLabel": "Categorieën",
+          "notificationsFilterNoCategoriesUnsaved": "Categorieën kunnen worden geselecteerd zodra het bord is opgeslagen.",
+          "notificationsFilterNoCategories": "Er zijn geen categorieën geconfigureerd voor dit bord.",
+          "notificationsFilterOriginsLabel": "Ticketoorsprong",
+          "notificationsDeliveryChannelsLabel": "Afleverkanalen",
+          "notificationsDeliverEmail": "E-mail verzenden",
+          "notificationsDeliverInApp": "In-app en mobiele push verzenden",
+          "notificationsDeliveryChannelsHelp": "Als u E-mail uitschakelt terwijl In-app en mobiele push ingeschakeld blijft, worden directe Alga Mobile-pushmeldingen afgeleverd zonder overvolle inbox.",
+          "notificationsEscalationThresholdInvalid": "De escalatiedrempel voor niet-toegewezen tickets moet een geheel getal tussen 5 en 10080 minuten zijn.",
+          "notificationsEscalationRepeatInvalid": "Het herhalingsinterval voor escalatie moet leeg zijn of een geheel getal tussen 5 en 10080 minuten.",
+          "notificationsEscalationMaxRemindersInvalid": "Het maximumaantal escalatieherinneringen moet een geheel getal tussen 1 en 20 zijn.",
+          "notificationsDeliveryPathRequired": "Elke meldingsregel heeft een actief afleverkanaal voor zijn ontvangers nodig (schakel E-mail of In-app en mobiele push in, of voeg een chatkanaal toe).",
+          "notificationsChatChannelsLabel": "Chatkanalen",
+          "notificationsChatChannelsPlaceholder": "Chatkanaal toevoegen...",
+          "notificationsChatChannelsSearchPlaceholder": "Kanalen zoeken...",
+          "notificationsChatChannelsLimitPlaceholder": "Kanaallimiet bereikt",
+          "notificationsChatChannelsLimitHelp": "Een regel kan maximaal {{max}} chatkanalen informeren.",
+          "notificationsChatChannelsAllSelected": "Alle beschikbare kanalen zijn toegevoegd.",
+          "notificationsChatChannelsNoMatches": "Geen overeenkomende kanalen gevonden.",
+          "notificationsChatChannelUnnamed": "Naamloos kanaal",
+          "notificationsChatChannelUnavailable": "Niet-beschikbaar kanaal",
+          "notificationsChatChannelUnavailableBadge": "Niet beschikbaar",
+          "notificationsChatChannelSetupRequired": "Configuratie vereist",
+          "notificationsChatChannelSetupRequiredHint": "Configuratie is vereist voordat kaarten naar dit kanaal kunnen worden bezorgd.",
+          "notificationsChatChannelRemove": "{{channel}} verwijderen",
+          "notificationsChatChannelMissingPermissions": "Ontbrekende machtigingen:",
+          "notificationsChatChannelOpenIntegrationSettings": "Instellingen → Integraties → Communicatie",
+          "notificationsChatChannelsPrivacyNote": "Kanaalmeldingen plaatsen een samenvatting van het ticket in een gedeeld kanaal waarvan het lidmaatschap wordt beheerd op het chatplatform."
         },
         "saveChanges": "Wijzigingen opslaan",
         "unsaved": "Niet opgeslagen",
@@ -1492,6 +1536,7 @@
         "secondaryColor": "Secundaire kleur",
         "supportEmail": "Support-e-mail",
         "supportPhone": "Support-telefoonnummer",
+        "supportContactDisplay": "Weergeven in het klantenportaal",
         "heroGradient": "Verloop van dashboardkop",
         "sidebarStyle": "Kleur van zijpaneel",
         "sidebarColor": "Eigen kleur zijpaneel",
@@ -1507,13 +1552,19 @@
         "companyLogoWideDark": "Optioneel. Wordt gebruikt zolang de achtergrond van het zijpaneel donker is. Valt terug op het brede logo.",
         "primaryColor": "Wordt gebruikt voor knoppen, links en accenten",
         "secondaryColor": "Wordt gebruikt voor accenten en secundaire acties",
-        "supportEmail": "Wordt aan klanten getoond in afspraakbevestigingen en andere uitgaande e-mails als contactadres voor hulp.",
-        "supportPhone": "Optioneel. Wordt naast het support-e-mailadres weergegeven in e-mails aan klanten.",
+        "supportEmail": "Wordt gebruikt in uitgaande e-mails zoals afspraakbevestigingen en getoond in het paneel ‘Hulp nodig?’ van het klantenportaal zodra u dit ernaast selecteert. Als dit leeg blijft, gebruikt het portaal het e-mailadres van de locatie van uw eigen bedrijf.",
+        "supportPhone": "Optioneel. Wordt gebruikt in e-mails aan klanten en getoond in het paneel ‘Hulp nodig?’ van het klantenportaal zodra u dit ernaast selecteert. Als dit leeg blijft, gebruikt het portaal het telefoonnummer van de locatie van uw eigen bedrijf.",
+        "supportContactDisplay": "Kies wat het paneel ‘Hulp nodig?’ van het klantenportaal aan uw klanten toont. Er wordt niets getoond zolang u geen regel selecteert. Het adres komt altijd van de locatie van uw eigen bedrijf.",
         "heroGradient": "Bepaalt het verloop van de welkomstbanner op het klantendashboard.",
         "sidebarStyle": "Geeft het zijpaneel van het klantenportaal uw primaire of secundaire kleur.",
         "sidebarColor": "Elke kleur die u wilt. Het paneel gebruikt een donkerdere tint zodat de lichte tekst in het zijpaneel leesbaar blijft.",
         "followTheme": "Als dit aanstaat, gebruikt het klantenportaal het thema dat is gekozen bij Instellingen → Weergave. Staat het uit, dan overschrijven de kleuren hieronder dat thema.",
         "followThemeActive": "De kleuren hieronder blijven bewaard maar worden niet toegepast zolang het portaal het organisatiethema volgt."
+      },
+      "supportContactDisplay": {
+        "phone": "Telefoonnummer",
+        "email": "E-mailadres",
+        "address": "Adres"
       },
       "cropHelp": "Sleep en zoom om het deel te kiezen dat in het zijpaneel van het portaal en in elke ronde omlijsting wordt getoond. Uw brede logo verandert niet.",
       "cropHelpFromSquare": "Sleep en zoom om het deel te kiezen dat in het zijpaneel van het portaal en in elke ronde omlijsting wordt getoond. Alleen het merkteken wordt gewijzigd, dus u kunt het later opnieuw aanpassen.",
@@ -1570,6 +1621,7 @@
       "navProjects": "Projecten",
       "navServiceRequests": "Serviceverzoeken",
       "navTickets": "Tickets",
+      "needHelp": "Hulp nodig?",
       "serviceRequests": "Serviceverzoeken",
       "upcomingShort": "Aankomend",
       "upcomingVisits": "Aankomende bezoeken",
@@ -2606,7 +2658,8 @@
         "invalidSpreadsheet": "Dat spreadsheet kon niet worden gelezen. Controleer of het een geldig CSV- of XLSX-bestand is en probeer het opnieuw.",
         "notAmpPackage": "Dat bestand is geen AMP-pakket. Upload een .amp-bestand.",
         "unsupportedAmpFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
-        "tooLarge": "Deze upload is groter dan de maximaal toegestane grootte.",
+        "tooLarge": "Migratiepakketten mogen niet groter zijn dan {{megabytes}} MB.",
+        "packageRejected": "Het pakket is afgewezen en er zijn geen records klaargezet. Los deze problemen in het bronpakket op en upload het opnieuw:",
         "sizeMismatch": "De upload is niet voltooid. Probeer het opnieuw.",
         "noRecognizedHeaders": "Geen van de kolommen in dat spreadsheet werd herkend. Controleer de kopregel en probeer het opnieuw.",
         "storageRejected": "De server heeft deze upload geweigerd. Vraag uw beheerder de bestandstypeconfiguratie van de opslag te controleren.",
@@ -2615,13 +2668,18 @@
         "unknown": "De upload is mislukt. Probeer het opnieuw.",
         "loadJobs": "Migratieachtergrondtaken konden niet worden geladen.",
         "loadJob": "De migratieachtergrondtaak kon niet worden geladen.",
+        "serverNoDetails": "De server kon het verzoek niet voltooien en gaf geen details terug. Probeer het zo meteen opnieuw.",
+        "serverNoDetailsReference": "De server kon het verzoek niet voltooien en gaf geen details terug. Probeer het zo meteen opnieuw. Blijft het probleem bestaan, geef dan referentie {{reference}} door aan support.",
         "jobNotFound": "Migratieachtergrondtaak niet gevonden.",
+        "priceBookInvalid": "De prijslijst kon niet worden aangemaakt. Controleer de naam, of de ingangsdatum vandaag of later is, en of de naam niet al met een andere datum wordt gebruikt.",
+        "priceBookPermissionDenied": "U hebt toestemming nodig om facturatie te bekijken om een prijslijst te importeren.",
         "cwFilesInvalid": "Selecteer alle zes niet-lege ConnectWise CSV-bestanden met de gedocumenteerde bestandsnamen.",
         "cwFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de zes vermelde ConnectWise CSV-bestandsnamen.",
         "mspFilesInvalid": "Selecteer de acht niet-lege bestanden met hun originele namen.",
         "mspFeedMissing": "Ontbrekende feeds: {{files}}. Voeg deze bestanden toe en selecteer de volledige set opnieuw.",
         "mspFeedDuplicate": "Dubbele feeds: {{files}}. Selecteer slechts één bestand per feed, ook als de formaten verschillen.",
         "mspFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de acht vermelde feeds met hun originele namen.",
+        "sourceFilesUnknown": "Sommige geüploade bestanden zijn niet meer beschikbaar: {{files}}. Selecteer de bestanden opnieuw en upload ze nog een keer.",
         "mspAccountInvalid": "Gebruik 1–80 letters, cijfers, punten, underscores of koppeltekens, beginnend met een letter of cijfer.",
         "notAuthenticated": "Geen geauthenticeerde gebruiker gevonden.",
         "noTenant": "Geen tenant gevonden.",
@@ -2629,7 +2687,34 @@
         "preflightState": "Voorafgaande controle is niet mogelijk voor een taak met de status ‘{{state}}’.",
         "cancelState": "Een taak met de status ‘{{state}}’ kan niet worden geannuleerd.",
         "cleanPreflightRequired": "Alleen een taak met een geslaagde voorafgaande controle kan worden uitgevoerd. Voer eerst de controle uit.",
-        "schedulingFailed": "Het inplannen van de migratietaak is voltooid, maar er is geen taak-ID teruggegeven."
+        "schedulingFailed": "Het inplannen van de migratietaak is voltooid, maar er is geen taak-ID teruggegeven.",
+        "sourceTypeNotAllowed": "Dit bestandstype kan niet als migratiebron worden gebruikt. Upload CSV-, XLSX-, OData-JSON- of .amp-bestanden.",
+        "uploadInterrupted": "De upload is voor het einde onderbroken. Selecteer de bestanden opnieuw en probeer het nog eens.",
+        "unresolvedConflicts": "Alle afstemmingsconflicten moeten worden opgelost voordat de migratie kan worden gestart.",
+        "stagedRecordNotFound": "Klaargezet migratierecord niet gevonden.",
+        "invalidConflictResolution": "Ongeldige conflictoplossing.",
+        "conflictResolutionState": "Conflictoplossingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft.",
+        "fieldOverrideState": "Veldoverschrijvingen kunnen niet worden gewijzigd terwijl de taak de status {{state}} heeft.",
+        "pullSourceUnsupported": "Met deze bron kan nog geen verbinding worden gemaakt. Exporteer de gegevens en upload de bestanden.",
+        "pullConnectionInvalid": "Controleer de verbindingsgegevens: er ontbreekt iets of de vorm is niet wat deze bron verwacht.",
+        "pullConnectionWithFiles": "Een import begint met geüploade bestanden of met een verbinding, niet met beide.",
+        "pullConnectionUnknown": "Die opgeslagen verbinding bestaat niet meer. Sla de verbinding opnieuw op.",
+        "pullConnectionInUse": "Deze verbinding wordt gebruikt door een import die nog bezig is. Wacht tot die klaar is of annuleer deze, en verwijder daarna de verbinding.",
+        "pullConnectionLimit": "Dit account bewaart al het maximale aantal opgeslagen verbindingen. Verwijder er een die niet meer nodig is.",
+        "pullOptionUnsupported": "Deze bron kan de gegevens niet op die manier beperken. Kies andere opties.",
+        "pullStateInvalid": "Deze import is verder gegaan, dus die actie geldt niet meer. Vernieuw de pagina.",
+        "pullOverLimit": "De selectie is groter dan één import kan converteren. Beperk deze met een latere datum of door borden weg te laten.",
+        "pullAlreadyRunning": "Een andere import van dit account haalt al gegevens op. Deze start zodra die klaar is.",
+        "snipeItFilesInvalid": "Selecteer niet-lege Snipe-IT JSON-exportbestanden (inclusief hardware.json).",
+        "snipeItFeedMissing": "Ontbrekende vereiste Snipe-IT-feeds: {{files}}.",
+        "snipeItFeedDuplicate": "Dubbele Snipe-IT-feeds: {{files}}. Selecteer slechts één bestand per feed.",
+        "snipeItFeedUnknown": "Niet-herkende Snipe-IT-bestanden: {{files}}. Gebruik alleen de gedocumenteerde Snipe-IT JSON-bestandsnamen.",
+        "snipeItUrlInvalid": "Voer een geldige Snipe-IT http:// of https:// basis-URL in zonder ingesloten inloggegevens.",
+        "snipeItUrlUnsafe": "Deze Snipe-IT-URL is niet publiek bereikbaar of probeerde door te verwijzen. Gebruik de canonieke publieke Snipe-IT-URL.",
+        "snipeItTokenMissing": "Voer een Snipe-IT API-token in om gegevens op te halen.",
+        "snipeItAuthFailed": "Snipe-IT heeft het API-token geweigerd. Controleer het token en de leesrechten.",
+        "snipeItRateLimited": "Snipe-IT heeft het verzoek beperkt vanwege de snelheidslimiet. Wacht even en probeer het opnieuw.",
+        "snipeItPullFailed": "Kon geen gegevens ophalen uit Snipe-IT. Controleer de basis-URL, verbinding en het API-token."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -2648,7 +2733,10 @@
           "runFailed": "De voorcontrole kon niet worden uitgevoerd.",
           "startMigration": "De migratie kon niet worden gestart.",
           "downloadCsv": "Het CSV-bestand van de voorcontrole kon niet worden gedownload.",
-          "downloadJson": "Het JSON-bestand van de voorcontrole kon niet worden gedownload."
+          "downloadJson": "Het JSON-bestand van de voorcontrole kon niet worden gedownload.",
+          "loadRecords": "Kan klaargezette afstemmingsrecords niet laden.",
+          "resolveConflict": "Kan conflictoplossing niet opslaan.",
+          "updateImporterWins": "Kan veldoverschrijving niet bijwerken."
         },
         "running": "Voorcontrole wordt uitgevoerd…",
         "runAgain": "Voorcontrole opnieuw uitvoeren",
@@ -2662,7 +2750,9 @@
           "entity": "Entiteit",
           "staged": "Klaargezet",
           "toCreate": "Aan te maken",
+          "matched": "Gekoppeld",
           "toSkip": "Over te slaan (al gemigreerd)",
+          "conflicts": "Conflicten",
           "blocked": "Geblokkeerd"
         },
         "noStagedRecords": "Het pakket heeft geen records klaargezet.",
@@ -2676,7 +2766,101 @@
         "runMigration": "Migratie uitvoeren",
         "recordsAffected_one": "{{count}} betrokken record",
         "recordsAffected_other": "{{count}} betrokken records",
-        "sampleRecords": "Voorbeeldrecords:"
+        "sampleRecords": "Voorbeeldrecords:",
+        "blockedWithConflicts_one": "De migratie kan niet worden uitgevoerd: {{count}} onopgelost conflict moet eerst worden opgelost.",
+        "blockedWithConflicts_other": "De migratie kan niet worden uitgevoerd: {{count}} onopgeloste conflicten moeten eerst worden opgelost.",
+        "outcomes": {
+          "conflict": "Conflicten",
+          "matched": "Gekoppeld",
+          "new": "Nieuw",
+          "skipped": "Overgeslagen"
+        },
+        "matchKeys": {
+          "identity_mapping": "Al gemigreerd",
+          "serial": "Serienummer",
+          "mac": "MAC-adres",
+          "asset_tag": "Asset-tag",
+          "hostname_or_name": "Hostnaam / naam",
+          "email": "E-mail",
+          "name": "Naam",
+          "name_and_address": "Naam & adres",
+          "sku": "SKU"
+        },
+        "fieldOwnership": {
+          "rmm_owned": "RMM-beheerd",
+          "importer_owned": "Import-beheerd",
+          "fill_empty": "Leeg aanvullen"
+        },
+        "fieldResolution": {
+          "keep_existing": "Bestaande behouden",
+          "apply_incoming": "Inkomende gebruiken"
+        },
+        "fields": {
+          "name": "Naam",
+          "serial_number": "Serienummer",
+          "manufacturer": "Fabrikant",
+          "model": "Model",
+          "asset_tag": "Asset-tag",
+          "purchase_date": "Aankoopdatum",
+          "warranty_end_date": "Einddatum garantie",
+          "purchase_cost": "Aankoopprijs",
+          "purchase_cost_currency": "Aankoopvaluta",
+          "order_number": "Bestelnummer",
+          "vendor_id": "Leverancier",
+          "notes_document_id": "Notitiedocument",
+          "location_id": "Locatie",
+          "contact_name_id": "Toegewezen contactpersoon",
+          "status": "Status",
+          "url": "Website",
+          "phone": "Telefoon",
+          "client_since": "Klant sinds",
+          "address_line2": "Adresregel 2",
+          "state_province": "Provincie / Regio",
+          "postal_code": "Postcode",
+          "role": "Functie / Rol",
+          "work_phone": "Werktelefoon",
+          "mobile_phone": "Mobiele telefoon",
+          "customAttribute": "Aangepast veld: {{name}}"
+        },
+        "records": {
+          "title": "Afstemmingsvoorbeeld",
+          "description": "Bekijk elk klaargezet record per geplande uitkomst, los conflicten op en kies veldoverschrijvingen voordat u de migratie start.",
+          "allEntities": "Alle entiteiten",
+          "noConflicts": "Geen onopgeloste conflicten.",
+          "emptyGroup": "Geen klaargezette records in deze groep.",
+          "columns": {
+            "record": "Record",
+            "matchKey": "Koppelsleutel",
+            "target": "Doelrecord",
+            "competingTargets": "Concurrerende records",
+            "actions": "Acties"
+          },
+          "stagedRecordBadge": "Klaargezet record",
+          "tagClaimBadge": "Tag-claim",
+          "chooseTargetPlaceholder": "Kies doel…",
+          "useTarget": "Doel gebruiken",
+          "createNew": "Nieuw aanmaken",
+          "skipRecord": "Overslaan",
+          "resetResolution": "Oplossing herstellen",
+          "resolvedMatched": "Opgelost: doel gekoppeld",
+          "resolvedCreateNew": "Opgelost: nieuw aanmaken",
+          "resolvedSkipped": "Opgelost: overgeslagen",
+          "fieldDifferencesCount_one": "{{count}} veldverschil",
+          "fieldDifferencesCount_other": "{{count}} veldverschillen",
+          "diffColumns": {
+            "field": "Veld",
+            "existing": "Bestaand",
+            "incoming": "Inkomend",
+            "ownership": "Eigenaarschap",
+            "resolution": "Toepassing",
+            "override": "Overschrijving"
+          },
+          "emptyValue": "Leeg",
+          "importerWins": "Import wint",
+          "showingCount": "{{shown}} van {{total}} weergegeven",
+          "loadMore": "Meer laden",
+          "loadingMore": "Laden…"
+        }
       },
       "run": {
         "queued": "Migratie in wachtrij",
@@ -2814,7 +2998,24 @@
         },
         "saved": "Configuratie opgeslagen. Voer de voorcontrole uit om deze te controleren aan de hand van de klaargezette records.",
         "saving": "Opslaan…",
-        "save": "Configuratie opslaan"
+        "save": "Configuratie opslaan",
+        "assetStatusMapping": {
+          "title": "Asset-statuskoppeling",
+          "description": "Bevestig hoe bronstatuslabels worden gekoppeld aan assetstatussen in deze tenant (vooraf gekoppeld op label en type).",
+          "empty": "Geen bronstatuslabels gevonden.",
+          "kind": "Type: {{kind}}"
+        },
+        "assetVendorMapping": {
+          "title": "Leverancierskoppeling",
+          "description": "Koppel bronleveranciers optioneel aan bestaande leveranciers. Laat leeg om automatisch te koppelen of aan te maken op naam.",
+          "empty": "Geen bronleveranciers gevonden."
+        },
+        "checkouts": {
+          "title": "Uitgiftes (MSP-medewerkers)",
+          "userMappingTitle": "MSP-gebruikerskoppeling",
+          "userMappingDescription": "Bevestig welke actieve MSP-gebruiker elke medewerkersuitgifte heeft (indien mogelijk automatisch gekoppeld op e-mail).",
+          "userMappingEmpty": "Geen MSP-medewerkers in de klaargezette uitgiftes."
+        }
       },
       "home": {
         "title": "Migraties",
@@ -2839,29 +3040,34 @@
       },
       "upload": {
         "title": "Migratiepakket uploaden",
-        "tooLarge": "Migratiepakketten mogen niet groter zijn dan {{megabytes}} MB.",
         "fileLabel": "Pakket of spreadsheet",
-        "fileHint": "AMP (.amp) of CSV/XLSX, maximaal {{megabytes}} MB. Spreadsheets worden omgezet in een AMP-pakket voordat de records worden klaargezet; er wordt niets geïmporteerd totdat u de migratie uitvoert.",
+        "fileHint": "AMP (.amp) of CSV/XLSX, tot {{megabytes}} MB per bestand. Spreadsheets en bronexports worden op de achtergrond geconverteerd; er wordt niets geïmporteerd totdat u de migratie uitvoert.",
         "entityLabel": "Type records in het spreadsheet",
-        "rejected": "Het pakket is afgewezen en er zijn geen records klaargezet. Los deze problemen in het bronpakket op en upload het opnieuw:",
-        "stagedWithDiagnostics": "De records uit het pakket zijn klaargezet, maar sommige brongegevens vereisen uw aandacht voordat u de import uitvoert:",
-        "continueToConfigure": "Doorgaan naar configuratie",
         "uploading": "Uploaden…",
         "submit": "Uploaden",
         "tableCaption": "(tabel: {{table}})",
-        "recordCaption": "(gegevensrecord: {{recordId}})"
+        "recordCaption": "(gegevensrecord: {{recordId}})",
+        "fileHintNoLimit": "AMP (.amp) of CSV/XLSX. Spreadsheets en bronexports worden op de achtergrond geconverteerd; er wordt niets geïmporteerd totdat u de migratie uitvoert.",
+        "progressOverall": "{{uploaded}} van {{total}} MB geüpload"
       },
       "detail": {
         "source": "Bron: {{system}}",
         "sourceNotDeclared": "Bronsysteem niet opgegeven",
         "producer": "Producent: {{producer}}",
         "uploaded": "Geüpload op {{timestamp}}",
+        "started": "Gestart op {{timestamp}}",
         "lifecycleAria": "Migratielevenscyclus",
         "inspecting": "Het pakket wordt geïnspecteerd en de records worden klaargezet",
         "packageSuffix": "(pakket {{packageId}})",
         "inspectingRefresh": ". Deze weergave wordt automatisch vernieuwd.",
         "rejectedBody": "Dit pakket is tijdens de inspectie afgewezen; er zijn geen records klaargezet en er wordt niets uit geïmporteerd. Corrigeer het pakket in het bronsysteem en upload een nieuw pakket.",
-        "rejectionDetails": "Details van de afwijzing"
+        "rejectionDetails": "Details van de afwijzing",
+        "converting": "De geüploade bestanden worden op de achtergrond geconverteerd en gevalideerd",
+        "convertingPulled": "De gekopieerde records worden op de achtergrond geconverteerd en gevalideerd",
+        "findings": "Wat de validatie heeft gevonden",
+        "failureDetails": "Details van de fout",
+        "conversionNotes": "Wat de conversie heeft overgeslagen of gewijzigd",
+        "conversionNotesMore": "{{notes}} andere worden niet weergegeven."
       },
       "connectWise": {
         "instructions": "Selecteer alle zes ConnectWise CSV-exports tegelijk: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik de gedocumenteerde kolomkoppen. Ticketdatums, oorspronkelijke nummers, reactiedatums, contactverwijzingen en zichtbaarheid blijven behouden.",
@@ -2872,6 +3078,7 @@
         "source": "Importbron",
         "generic": "AMP-pakket of algemene CSV/XLSX",
         "instructions": "Selecteer alle acht MSP Manager-bestanden samen: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses en Users. Behoud de originele namen met .csv, .xlsx of .json. Datums, ticketnummers, auteurs en zichtbaarheid van opmerkingen blijven behouden.",
+        "workbook": "Eén Excel-werkmap die ze als afzonderlijke werkbladen bevat, kan ook worden geselecteerd. Werkbladen worden herkend aan hun naam of, bij algemene namen, aan hun kolommen.",
         "omissions": "Users levert alleen auteursnamen; er worden geen Alga-gebruikers aangemaakt. Tijdregistraties, bijlagen, kennisbankitems (inclusief inloggegevens), diensten, facturen, projecten, wachtrijen en technicustoewijzingen worden niet geïmporteerd.",
         "accountLabel": "Sleutel van bronaccount",
         "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde MSP Manager-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
@@ -2922,6 +3129,9 @@
         "duplicate": "Een herhaalde bronrecord-ID is overgeslagen.",
         "unmapped": "Kolom {{column}} is behouden als aangepaste veldwaarde.",
         "unresolved": "Verwijzing {{column}} komt niet overeen met een geëxporteerd record. Los dit op vóór het importeren.",
+        "referenceCleared": "Verwijzing {{column}} wijst naar een overgeslagen record. De verwijzing is verwijderd.",
+        "referencedRowSkipped": "Verwijzing {{column}} wijst naar een overgeslagen record. De rij is overgeslagen.",
+        "textTruncated": "De tekst in {{column}} was langer dan de import toestaat en is ingekort.",
         "rowIds": "Bron-ID’s ontbraken voor {{count}} rijen. Rijnummers zijn gebruikt; laat de export ongewijzigd.",
         "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten."
       },
@@ -2933,6 +3143,7 @@
         "ticket_comments": "Ticketopmerkingen",
         "assets": "Assets",
         "products": "Producten",
+        "catalog_prices": "Catalogusprijzen",
         "vendor_products": "Leveranciersprijslijst",
         "people": "Personen",
         "work_boards": "Borden",
@@ -3038,10 +3249,16 @@
         "service_policy_settings": "Instellingen voor servicebeleid",
         "service_policy_alerts": "Waarschuwingen voor servicebeleid",
         "service_categories": "Servicecategorieën",
-        "document_folder_rules": "Documentmapregels"
+        "document_folder_rules": "Documentmapregels",
+        "knowledge_article_clients": "Klantbeperkingen van kennisbankartikelen",
+        "checkouts": "Uitgiftes",
+        "licenses": "Licenties",
+        "stock_locations": "Voorraadlocaties",
+        "product_stock": "Productvoorraad"
       },
       "states": {
         "uploaded": "Geüpload",
+        "converting": "Converteren",
         "inspecting": "Wordt geïnspecteerd",
         "needs_configuration": "Configuratie vereist",
         "rejected": "Afgewezen",
@@ -3054,7 +3271,10 @@
         "completed_with_errors": "Voltooid met fouten",
         "failed": "Mislukt",
         "cancelled": "Geannuleerd",
-        "pending": "In afwachting"
+        "pending": "In afwachting",
+        "connecting": "Verbinding maken",
+        "pull_review": "Klaar om op te halen",
+        "pulling": "Ophalen bezig"
       },
       "steps": {
         "inspect": "Inspecteren",
@@ -3085,11 +3305,190 @@
         "CONFIG_TENANT_CURRENCY_MISSING": "Sommige productbedragen hebben geen valuta en deze tenant heeft geen standaardvaluta voor facturatie. Stel er een in bij de facturatie-instellingen of voeg een valutakolom toe.",
         "CONFIG_DEFAULT_CLIENT_NOT_FOUND": "De ingestelde standaardklant bestaat niet in deze tenant.",
         "PRODUCT_SKU_MATCHES_EXISTING": "Producten met een bestaande SKU: {{count}}. Ze worden gekoppeld en blijven ongewijzigd; ze worden niet opnieuw aangemaakt.",
+        "PRODUCT_INVENTORY_SETTINGS_CHANGE": "Bestaande producten die voorraadgevolgd worden met de Snipe-IT-rol: {{count}}. Hun voorraad op de gekoppelde locatie wordt op de Snipe-IT-hoeveelheid gezet.",
         "VENDOR_PRODUCT_UNRESOLVED": "Rijen in de leveranciersprijslijst zonder bestaand of klaargezet product met overeenkomende SKU: {{count}}.",
         "ORPHAN_NO_DEFAULT_CLIENT": "Records zonder organisatie ({{entity}}): {{count}}. Stel hiervoor een standaardklant in.",
-        "LOCATION_REQUIRED_ADDRESS_MISSING": "Locatierecords zonder verplichte adresvelden: {{count}}.",
+        "LOCATION_REQUIRED_ADDRESS_MISSING": "Locaties overgeslagen omdat adresregel, plaats of tweeletterige landcode ontbreekt: {{count}}. De bijbehorende klanten, contactpersonen, tickets en assets worden wel geïmporteerd.",
         "ASSET_CUSTOM_FIELD_REQUIRED_MISSING": "Assetrecords zonder verplichte aangepaste velden: {{count}}. Vul deze velden in bij het bewerken van de assets.",
-        "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0."
+        "AMP_UNKNOWN_TABLE": "Tabel ‘{{table}}’ maakt geen deel uit van AMP 2.0.",
+        "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
+        "ASSET_TAG_CONFLICT": "Records met conflicterende asset-tags ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast."
+      },
+      "failures": {
+        "memoryLimit": "Deze import had meer geheugen nodig dan één conversie mag gebruiken. Splits de export in kleinere bestanden en probeer het opnieuw.",
+        "conversionTimeout": "Het converteren van deze import duurde te lang en is gestopt. Splits de export in kleinere bestanden en probeer het opnieuw.",
+        "conversionFailed": "Deze import kon niet worden geconverteerd. Controleer de exportbestanden en probeer het opnieuw.",
+        "workerUnavailable": "Deze installatie kan migratieconversie niet uitvoeren. Vraag uw beheerder de achtergrondworker te controleren.",
+        "schedulingFailed": "De voorbereiding kon niet worden gestart. Upload de bestanden opnieuw en vraag uw beheerder de achtergrondworker te controleren.",
+        "preparationAbandoned": "De voorbereiding van deze import is gestopt voordat die klaar was, meestal doordat de achtergrondworker opnieuw is gestart. Upload de bestanden opnieuw.",
+        "packageRejected": "Het geconverteerde pakket is niet door de validatie gekomen. Er is niets voorbereid.",
+        "packageTooLarge": "Het geconverteerde pakket is groter dan deze installatie accepteert. Splits de export in kleinere imports.",
+        "sourceUnreadable": "Een van de geüploade bestanden kon niet worden gelezen. Exporteer het opnieuw en probeer het nog eens.",
+        "sourceMissing": "De geüploade bestanden zijn niet meer beschikbaar. Upload ze opnieuw.",
+        "spreadsheetUnrecognized": "Geen van de kolommen in dat spreadsheet is herkend. Controleer de koprij en upload het opnieuw.",
+        "unsupportedFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
+        "noImportableRecords": "Deze import bevatte geen records die konden worden voorbereid.",
+        "checksumMismatch": "Het opgeslagen pakket is na de validatie gewijzigd, dus er is niets voorbereid. Upload het opnieuw.",
+        "stagingFailed": "Het gevalideerde pakket kon niet worden voorbereid. Probeer het opnieuw.",
+        "unknown": "Deze import kon niet worden voorbereid.",
+        "sourceAuthFailed": "Het bronsysteem heeft deze inloggegevens geweigerd. Controleer ze in de bron en sla de verbinding opnieuw op.",
+        "sourcePermissionMissing": "De bron heeft de inloggegevens aanvaard maar geeft geen gegevens terug. Geef dat account het recht om de gegevens via de API te lezen en probeer het opnieuw.",
+        "sourceUnreachable": "Het bronsysteem heeft niet geantwoord. Controleer het adres en of verbindingen vanaf deze installatie worden aanvaard, en probeer het opnieuw.",
+        "sourceAddressRefused": "Een migratie mag geen verbinding maken met dat adres. Een ophaalactie bereikt alleen openbare adressen; voor een bron op een privénetwerk moet uw beheer dit toestaan.",
+        "sourceTlsFailed": "De versleutelde verbinding met de bron kon niet tot stand komen. Controleer het certificaat of sta een niet-gecontroleerd certificaat toe op de verbinding.",
+        "sourceFeedMissing": "Een deel van de gegevens die deze import nodig heeft, is niet beschikbaar in de bron. Het ophaaloverzicht laat zien wat niet gelezen kon worden.",
+        "sourceConnectionRemoved": "De opgeslagen verbinding van deze import is verwijderd. Sla deze opnieuw op om door te gaan.",
+        "sourcePullStalled": "De bron stuurde geen gegevens meer, dus is het ophalen gestopt. Probeer het opnieuw: het gaat verder waar het gebleven was.",
+        "sourcePullFailed": "Het ophalen kon niet worden afgerond. Probeer het opnieuw: het gaat verder waar het gebleven was.",
+        "sourcePullIncomplete": "Een deel van de gekopieerde gegevens was niet meer te vinden en is daarom niet geïmporteerd. Probeer het opnieuw om alles vanaf het begin te kopiëren.",
+        "pullProxyUnavailable": "Deze installatie stuurt migratieverkeer via een proxy die niet bereikbaar was. Vraag uw beheer om deze te controleren; het bronsysteem is niet de oorzaak.",
+        "pullProxyRefused": "De uitgaande proxy van deze installatie heeft de verbinding geweigerd. Vraag uw beheer om de inloggegevens en toegestane bestemmingen te controleren; de inloggegevens van de bron zijn niet geweigerd."
+      },
+      "pull": {
+        "dialogTitle": "Een migratie starten",
+        "tabs": {
+          "connect": "Verbinden",
+          "upload": "Bestanden uploaden"
+        },
+        "connect": {
+          "description": "Alga maakt zelf verbinding met het bronsysteem en haalt de gegevens op. Voordat er iets wordt gekopieerd, ziet u wat de bron bevat en wat uw keuzes daarvan selecteren.",
+          "savedLabel": "Een opgeslagen verbinding gebruiken",
+          "savedNew": "Een nieuwe verbinding",
+          "nameLabel": "Naam voor deze verbinding",
+          "nameHelp": "Zichtbaar in uw lijst met opgeslagen verbindingen.",
+          "whatYouNeed": "Wat u nodig hebt",
+          "permission": {
+            "generic": "Een account op de bron dat de gegevens via de API mag lezen.",
+            "mspmanager-odata": "Een MSP Manager-account met een rol die de rechten „Read data via Public API” heeft.",
+            "connectwise-psa-csv": "Een SQL Server-aanmelding die de ConnectWise-database mag lezen, en een firewallregel die deze installatie erbij laat."
+          },
+          "addresses": "De bron moet verbindingen vanaf deze adressen aanvaarden:",
+          "addressesNote": "Dit zijn de adressen waarvan imports op dit moment vertrekken. Ze kunnen veranderen nadat deze installatie is bijgewerkt; wordt een kopie geweigerd, sta dan het adres toe dat in de melding staat en probeer het opnieuw.",
+          "addressesUnknown": "Deze installatie heeft geen adres gemeld waarvan haar imports vertrekken. Vraag het bij uw beheer op voordat u verbindingen op de bron toestaat.",
+          "privateAllowed": "Deze installatie is zo ingesteld dat ze bronsystemen op privénetwerken net zo goed bereikt als openbare.",
+          "credentialNotice": "De ingevoerde inloggegevens worden versleuteld opgeslagen in de geheimenkluis van dit account en alleen gelezen door de import die ze gebruikt. Ze blijven bewaard tot u de verbinding verwijdert, wat hieronder bij „Opgeslagen verbindingen” kan.",
+          "readOnlyAdvice": "Gebruik op de bron een account dat alleen mag lezen, en trek het daar in wanneer u wilt.",
+          "optional": "(optioneel)",
+          "submit": "Verbinden en doorgaan",
+          "connecting": "Verbinding maken…"
+        },
+        "fields": {
+          "mspmanager": {
+            "baseUrl": "API-adres",
+            "baseUrlHelp": "Laat dit staan, tenzij N-able u een ander OData-adres heeft gegeven.",
+            "apiKey": "API-sleutel",
+            "apiKeyHelp": "Van een MSP Manager-gebruiker met een rol die via de openbare API gegevens mag lezen. Vul deze sleutel in, of een gebruikersnaam en wachtwoord.",
+            "username": "Gebruikersnaam",
+            "password": "Wachtwoord"
+          },
+          "connectwise": {
+            "host": "Serveradres",
+            "hostHelp": "De hostnaam van de SQL Server-instantie waarop de ConnectWise-database staat.",
+            "port": "Poort",
+            "database": "Databasenaam",
+            "databaseHelp": "De ConnectWise Manage-database, meestal cwwebapp_<bedrijf>.",
+            "username": "Aanmeldnaam",
+            "password": "Wachtwoord",
+            "encryption": "Versleuteling",
+            "encryptionHelp": "Instanties in de cloud vereisen „Strikt”; kies „Onderhandeld” alleen als strikt wordt geweigerd.",
+            "encryptionStrict": "Strikt (TDS 8.0)",
+            "encryptionMandatory": "Onderhandeld",
+            "trustServerCertificate": "Een certificaat aanvaarden dat deze server niet kan aantonen",
+            "trustServerCertificateHelp": "Laat dit uit, tenzij de database een certificaat gebruikt dat geen autoriteit heeft ondertekend. De verbinding blijft in beide gevallen versleuteld, maar een niet-gecontroleerd certificaat toont niet aan welke server antwoordde."
+          }
+        },
+        "section": {
+          "title": "Kopiëren vanaf {{source}}",
+          "connecting": "Verbinding maken met de bron en tellen wat erin zit. Dit overzicht ververst zichzelf.",
+          "pulling": "Records kopiëren vanaf de bron. Dit overzicht ververst zichzelf en het kopiëren gaat door als u deze pagina sluit.",
+          "reviewBody": "Kies wat moet worden overgehaald en start daarna het kopiëren. Tot dat moment wordt er niets van de bron gekopieerd.",
+          "recordBody": "Wat deze import van de bron heeft gekopieerd.",
+          "finishedAt": "Klaar {{timestamp}}"
+        },
+        "columns": {
+          "feed": "Gegevens",
+          "atSource": "Bij de bron",
+          "selected": "Geselecteerd",
+          "received": "Ontvangen",
+          "state": "Status",
+          "unknown": "—"
+        },
+        "feedState": {
+          "pending": "Wacht",
+          "pulling": "Kopiëren",
+          "stored": "Gekopieerd",
+          "failed": "Mislukt"
+        },
+        "options": {
+          "sinceLabel": "Alleen records die zijn gewijzigd op of na",
+          "sinceHelp": "Laat dit leeg om alles over te halen. Klanten, locaties, contacten en assets komen altijd volledig mee, zodat geen ticket zonder hen aankomt.",
+          "boardsLabel": "Borden die wegblijven",
+          "boardOption": "{{board}}: {{count}} tickets",
+          "changed": "De aantallen hierboven horen bij de vorige keuze. Werk ze bij om te zien wat deze keuze zou overhalen.",
+          "since": "Records gewijzigd op of na {{date}}",
+          "sinceNone": "Alles wat de bron bevat",
+          "excluded": "Weggelaten borden: {{count}}"
+        },
+        "limit": {
+          "entity": "{{feed}}: {{selected}} records geselecteerd, en één import kan er {{limit}} converteren.",
+          "package": "{{selected}} records in totaal geselecteerd, en één import kan er {{limit}} converteren.",
+          "advice": "Kies een latere datum of laat meer borden weg, zodat de keuze onder de grens blijft.",
+          "adviceSince": "Kies een latere datum, zodat de keuze onder de grens blijft.",
+          "adviceBoards": "Laat meer borden weg, zodat de keuze onder de grens blijft.",
+          "adviceFixed": "Deze records komen altijd volledig over, dus geen enkele optie hier kan ze kleiner maken. Deze bron kan nog niet in één keer worden geïmporteerd: annuleer deze import en vraag de Alga-support hoe u die in etappes overbrengt.",
+          "unknown": "{{feed}}: de bron bevat in totaal {{selected}} records, en één import kan er {{limit}} converteren. Hoeveel daarvan deze opties kiezen, blijkt pas wanneer de kopie loopt.",
+          "unknownPackage": "De bron bevat in totaal {{selected}} records, en één import kan er {{limit}} converteren. Hoeveel daarvan deze opties kiezen, blijkt pas wanneer de kopie loopt.",
+          "unknownAdvice": "U kunt de kopie starten. Komen er meer records dan de grens aan, dan weigert de conversie ze en wordt er niets geïmporteerd; een krappere keuze is daarom veiliger."
+        },
+        "unreadable": "Dit kon met deze verbinding niet worden gelezen: {{feeds}}",
+        "failedFrom": "De poging vertrok vanaf {{address}}. Sta dat adres toe op de bron en probeer het opnieuw.",
+        "actions": {
+          "start": "Kopiëren starten",
+          "starting": "Starten…",
+          "recount": "Aantallen bijwerken",
+          "recounting": "Tellen…",
+          "cancel": "Deze import annuleren",
+          "retry": "Opnieuw proberen",
+          "retrying": "Starten…",
+          "pullAgain": "Opnieuw ophalen",
+          "remove": "Verwijderen"
+        },
+        "files": {
+          "title": "Bestanden die deze import leest",
+          "download": "Downloaden",
+          "size": "{{kilobytes}} kB"
+        },
+        "connections": {
+          "title": "Opgeslagen verbindingen",
+          "description": "Verbindingen met bronsystemen waaruit u opnieuw kunt importeren. De inloggegevens blijven versleuteld in de geheimenkluis van dit account tot u de verbinding hier verwijdert.",
+          "columns": {
+            "name": "Naam",
+            "source": "Bron",
+            "details": "Verbinding",
+            "createdBy": "Toegevoegd door",
+            "lastUsed": "Laatst gebruikt",
+            "actions": "Acties"
+          },
+          "never": "Nooit",
+          "creatorUnknown": "Niet langer een gebruiker",
+          "on": "Aan",
+          "off": "Uit",
+          "inUse": "Een import gebruikt deze verbinding."
+        },
+        "trustedCertificate": "Deze verbinding aanvaardt een certificaat waarvan de bron niet kan aantonen dat het haar eigen is. De gegevens blijven versleuteld onderweg, maar niets bevestigt welke server antwoordde."
+      },
+      "snipeIt": {
+        "instructions": "Maak alleen-lezen verbinding met de Snipe-IT API om bedrijven, locaties, gebruikers, categorieën, fabrikanten, modellen, statuslabels, leveranciers, hardware met aangepaste velden, open uitgiftes, activiteitengeschiedenis, licenties met plaatsen, accessoires, verbruiksartikelen en componenten op te halen — of upload JSON-bestanden opgeslagen met alga-migrate snipeit pull.",
+        "modeLabel": "Importmethode",
+        "modeApi": "Verbinden met Snipe-IT API (alleen-lezen)",
+        "modeFiles": "Opgehaalde Snipe-IT JSON-bestanden uploaden",
+        "baseUrlLabel": "Snipe-IT basis-URL",
+        "apiTokenLabel": "API-token",
+        "tokenSecurityHint": "Wordt eenmalig gebruikt voor alleen-lezen GET-verzoeken tijdens dit ophalen. Wordt nooit opgeslagen, gelogd of opgenomen in het migratiepakket.",
+        "accountHelp": "Gebruik dezelfde sleutel bij herimports van deze Snipe-IT-instantie zodat gekoppelde assets hun bronidentiteit behouden.",
+        "omissions": "Hardware wordt eerst vergeleken met bestaande RMM-gesynchroniseerde apparaten voordat er iets wordt weggeschreven. Licenties worden geïmporteerd met de houders van hun plaatsen; accessoires, verbruiksartikelen en componenten worden als voorraad geïmporteerd op één voorraadlocatie per Snipe-IT-locatie. Productsleutels worden nooit opgehaald.",
+        "pulling": "Ophalen uit Snipe-IT…",
+        "connectSubmit": "Ophalen en import starten"
       }
     },
     "jobDetails": {
@@ -3214,7 +3613,6 @@
       "entityFallback": "deze rol"
     },
     "adminDeleteDisabled": "Beheerdersrollen kunnen niet worden verwijderd omdat het systeemrollen zijn",
-    "seatRoleLocked": "De rol Seat Technician wordt beheerd via co-managed seats en kan niet worden gewijzigd.",
     "errors": {
       "createFailed": "Kan de rol niet maken",
       "updateFailed": "Kan de rol niet bijwerken",
@@ -3666,7 +4064,6 @@
   "permissions": {
     "messages": {
       "adminLocked": "Machtigingen van de beheerdersrol kunnen niet worden gewijzigd",
-      "seatRoleLocked": "De rol Seat Technician wordt beheerd via co-managed seats en kan niet worden gewijzigd.",
       "permissionsUpdated": "Machtigingen succesvol bijgewerkt"
     },
     "title": "Machtigingen beheren",
@@ -4487,10 +4884,10 @@
       "missingFieldNamed": "Er ontbreekt een verplicht veld van de gebruikersrol: {{field}}.",
       "nameRequired": "Rolnaam is verplicht.",
       "builtInRename": "Ingebouwde rollen kunnen niet worden hernoemd.",
-      "seatRoleLocked": "De rol Seat Technician wordt beheerd via co-managed seats en kan niet worden gewijzigd.",
       "duplicateName": "Er bestaat al een rol met de naam \"{{name}}\" voor dit portaal.",
       "lastMspAdmin": "Een tenant moet ten minste één actieve MSP-Admin-gebruiker houden.",
-      "lastRole": "Een gebruiker moet ten minste één rol houden. Wijs eerst een andere rol toe en verwijder daarna deze."
+      "lastRole": "Een gebruiker moet ten minste één rol houden. Wijs eerst een andere rol toe en verwijder daarna deze.",
+      "managedRole": "Deze rol wordt beheerd door Co-managed IT en kan hier niet worden gewijzigd."
     },
     "secrets": {
       "tenantContextMissing": "De tenantcontext ontbreekt. Vernieuw de pagina en probeer het opnieuw.",
@@ -4988,6 +5385,52 @@
       "noPrefixes": "Nog geen klantprefixen.",
       "openMenu": "Menu openen",
       "inactive": "Inactief"
+    },
+    "checkout": {
+      "title": "Uitleeninstellingen",
+      "description": "Configureer standaard uitleenperiodes, meldingen voor houders en de geversioneerde acceptatieovereenkomst voor asset-uitleningen.",
+      "loadFailed": "Kan de uitleeninstellingen voor assets niet laden.",
+      "saveFailed": "Kan de uitleeninstellingen voor assets niet opslaan.",
+      "saved": "Uitleeninstellingen opgeslagen",
+      "readOnly": "U kunt uitleeninstellingen bekijken. Voor wijzigingen is machtiging vereist om systeeminstellingen bij te werken.",
+      "defaultPeriodLabel": "Standaard uitleenperiode (dagen)",
+      "defaultPeriodPlaceholder": "Onbepaalde tijd",
+      "defaultPeriodHelp": "Laat leeg voor uitleningen zonder standaard retourdatum.",
+      "reminderLeadLabel": "Herinneringstermijn (dagen vóór vervaldatum)",
+      "reminderLeadPlaceholder": "Uitgeschakeld",
+      "reminderLeadHelp": "Stuur inleverherinneringen dit aantal dagen vóór de verwachte retourdatum. Laat leeg om herinneringen uit te schakelen.",
+      "defaultRequiresAcceptanceLabel": "Standaard \"Acceptatie vereist\"",
+      "defaultRequiresAcceptanceHelp": "Indien ingeschakeld vereisen nieuwe uitleningen standaard dat de houder de overeenkomst accepteert.",
+      "emailOnCheckoutLabel": "Houders e-mailen bij uitlenen",
+      "emailOnCheckoutHelp": "Stuur een bevestigingsmail naar contactpersonen en medewerkers wanneer een item wordt uitgeleend.",
+      "emailOnCheckinLabel": "Houders e-mailen bij inleveren",
+      "emailOnCheckinHelp": "Stuur een bevestigingsmail naar contactpersonen en medewerkers wanneer een item wordt ingeleverd.",
+      "notifyEffectiveHolderLabel": "Effectieve houder waarschuwen",
+      "notifyEffectiveHolderHelp": "Geldt voor items die aan een asset of locatie zijn toegewezen: waarschuw ook de uiteindelijke contactpersoon indien aanwezig.",
+      "agreementTextLabel": "Tekst van acceptatieovereenkomst",
+      "agreementVersion": "v{{version}}",
+      "agreementUpdatedAt": "Bijgewerkt op {{date}}",
+      "agreementTextPlaceholder": "Voer de tekst van de overeenkomst in die aan houders wordt getoond wanneer acceptatie vereist is...",
+      "agreementTextHelp": "Het wijzigen van de overeenkomsttekst verhoogt de versie. Elk acceptatieverzoek legt de exacte getoonde versie en tekst vast.",
+      "validation": {
+        "defaultPeriodRange": "De standaard uitleenperiode moet een geheel getal tussen 1 en 3650 dagen zijn, of leeg worden gelaten.",
+        "reminderLeadRange": "De herinneringstermijn moet een geheel getal tussen 1 en 365 dagen zijn, of leeg worden gelaten.",
+        "agreementTooLong": "De tekst van de acceptatieovereenkomst mag niet langer zijn dan 50.000 tekens."
+      },
+      "errors": {
+        "readDenied": "Toegang geweigerd: kan uitleeninstellingen voor assets niet bekijken",
+        "updateDenied": "Toegang geweigerd: kan uitleeninstellingen voor assets niet bijwerken"
+      }
     }
+  },
+  "managedRole": {
+    "badge": "Beheerd door Co-managed IT",
+    "readOnlyNotice": "Alga beheert deze rol. De naam, rechten en leden kunnen hier niet worden gewijzigd.",
+    "scopeHint": "Om te wijzigen tot welke borden en projecten een technicus toegang heeft, bewerkt u de co-managed overeenkomst van de klant.",
+    "openArrangement": "Co-managed IT openen",
+    "permissionsLocked": "De rechten van {{role}} worden beheerd door Co-managed IT en kunnen hier niet worden gewijzigd.",
+    "viewDetails": "Rechten bekijken",
+    "detailsTitle": "{{role}} (alleen-lezen)",
+    "assignedHint": "Toegewezen via een co-managed plek. Toegangswijzigingen doet u in de overeenkomst van de klant."
   }
 }

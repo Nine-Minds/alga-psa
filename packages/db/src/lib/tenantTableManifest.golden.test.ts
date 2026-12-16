@@ -5,6 +5,7 @@ import {
   TENANT_TABLE_MANIFEST,
   TenantManifestCycleError,
   computeTenantDeletionOrder,
+  deletionEdges,
   placeTenantTable,
   tenantDeletionOrder,
   type TenantTableEntry,
@@ -21,6 +22,10 @@ function parseActivityLiteral(): string[] {
 }
 
 describe('tenant table manifest golden order', () => {
+  it('includes description upload sessions in tenant erasure', () => {
+    expect(TENANT_TABLE_MANIFEST.find(entry => entry.table === 'project_task_description_upload_sessions')).toMatchObject({ deletion: 'ordered' });
+    expect(tenantDeletionOrder()).toContain('project_task_description_upload_sessions');
+  });
   it('shared manifest order matches shared entries in the activity literal', () => {
     const literal = parseActivityLiteral();
     const computed = computeTenantDeletionOrder();
@@ -31,11 +36,36 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder()).toEqual(computed.order);
   });
 
-  it('has 641 unique ordered names, including comment attachment drafts', () => {
+  it('orders Stripe customer mappings before the bindings their ownership FK restricts', () => {
+    const ownerFk = deletionEdges().filter(fk => fk.name === 'stripe_customers_binding_owner_fk');
+    expect(ownerFk).toEqual([expect.objectContaining({ child: 'stripe_customers', parent: 'stripe_customer_bindings' })]);
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(641);
-    expect(new Set(order).size).toBe(641);
+    expect(order.indexOf('stripe_customers')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
+  });
+
+  it('has 678 unique ordered names, including catalog price books, call ticket claims, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
+    const order = tenantDeletionOrder();
+    expect(order).toHaveLength(678);
+    expect(new Set(order).size).toBe(678);
+    expect(order).toContain('algapay_fee_records');
+    expect(order).toContain('algapay_payouts');
+    expect(order).toContain('algapay_disputes');
+    expect(order).toContain('algapay_reconciliation_discrepancies');
+    expect(order).toContain('algapay_billing_profile_authorizations');
+    expect(order).toContain('algapay_invoice_cap_approvals');
+    expect(order).toContain('project_task_description_upload_sessions');
+    expect(order).toContain('project_template_task_images');
+    expect(order).toContain('tenant_payment_terms');
+    expect(order).toContain('catalog_price_books');
+    expect(order).toContain('telephony_call_ticket_claims');
+    expect(order).toContain('catalog_price_book_staged_prices');
     expect(order).toContain('comment_attachment_drafts');
+    expect(order).toContain('board_notification_rule_escalations');
+    expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+    // A restricted article's client rows go before the article they belong to.
+    expect(order).toContain('kb_article_clients');
+    expect(order.indexOf('kb_article_clients')).toBeLessThan(order.indexOf('kb_articles'));
   });
 
   it('deletes client-keyed fixed-fee entries before their ordered foreign-key parents', () => {

@@ -18,12 +18,15 @@ import {
   Settings,
   User,
   KeyRound,
+  ClipboardList,
+  Package,
 } from 'lucide-react';
 import type { ProductCode } from '@alga-psa/types';
 import { useBranding } from '@alga-psa/tenancy/components';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { useSurfaceIsLight } from '@alga-psa/ui/hooks/useSurfaceIsLight';
 import { pickLogoForSurface } from '@alga-psa/ui/lib/surfaceColor';
 import {
@@ -32,6 +35,7 @@ import {
 } from '@alga-psa/ui/lib/cookies';
 import { resolveClientPortalSettingsSurfaces } from '../../lib/clientPortalSettingsSurfaces';
 import { ClientPortalExtensionsNav } from './ClientPortalExtensionsNav';
+import { ClientPortalSupportContact } from './ClientPortalSupportContact';
 
 const SIDEBAR_COOKIE_KEY = 'client_portal_sidebar_collapsed';
 /** Below this the 16rem panel would eat a phone screen, so the rail wins. */
@@ -62,6 +66,8 @@ interface SidebarPermissions {
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
   isLicenseDistributor: boolean;
+  /** Effective asset scope is `client` (S40); resolved server-side by checkClientPortalPermissions. */
+  hasClientAssetScope?: boolean;
 }
 
 interface SidebarProps {
@@ -95,6 +101,9 @@ export function ClientPortalSidebar({
   const pathname = usePathname();
   const { t } = useTranslation('client-portal');
   const { branding } = useBranding();
+  // S40: the checkout ledger link needs the flag and client asset scope; flag off leaves the nav untouched.
+  const checkoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const showCheckoutLedger = checkoutFlag.enabled === true && permissions.hasClientAssetScope === true;
 
   const panelRef = useRef<HTMLElement | null>(null);
   const [failedWideLogoUrl, setFailedWideLogoUrl] = useState<string | null>(null);
@@ -132,6 +141,8 @@ export function ClientPortalSidebar({
   const narrowViewport = useNarrowViewport();
   const sidebarOpen = !collapsed && !narrowViewport;
   const isAlgaDeskPortal = productCode === 'algadesk';
+  // S39: My equipment exists only while `asset-checkout` is on; off, the nav is exactly as before.
+  const equipmentEnabled = useFeatureFlag('asset-checkout', { defaultValue: false }).enabled;
 
   const workspaceItems: NavItem[] = isAlgaDeskPortal
     ? [
@@ -151,6 +162,12 @@ export function ClientPortalSidebar({
           ? [{ key: 'appointments', href: '/client-portal/appointments', label: t('nav.appointments', 'Appointments'), icon: Calendar }]
           : []),
         { key: 'devices', href: '/client-portal/devices', label: t('nav.myDevices', 'My devices'), icon: Monitor },
+        ...(showCheckoutLedger
+          ? [{ key: 'checkouts', href: '/client-portal/checkouts', label: t('nav.checkouts', 'Checkouts'), icon: ClipboardList }]
+          : []),
+        ...(equipmentEnabled
+          ? [{ key: 'equipment', href: '/client-portal/equipment', label: t('nav.myEquipment', 'My equipment'), icon: Package }]
+          : []),
       ];
 
   const resourcesItems: NavItem[] = isAlgaDeskPortal
@@ -428,6 +445,9 @@ export function ClientPortalSidebar({
 
           {!isAlgaDeskPortal && <ClientPortalExtensionsNav sidebarOpen={sidebarOpen} />}
         </nav>
+
+        {/* How to reach the MSP — renders nothing when no contact is configured. */}
+        <ClientPortalSupportContact sidebarOpen={sidebarOpen} />
 
         {/* Collapse toggle — withheld on a phone, where only the rail fits anyway. */}
         {narrowViewport ? null : (

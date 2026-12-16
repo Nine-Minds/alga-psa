@@ -399,7 +399,7 @@ async function buildSavedTimeEntryResult(
   const tenantScopedDb = tenantDb(db, tenant) as any;
   const entry = persisted.entry;
   const entry_id = validatedTimeEntry.entry_id;
-  const { notes, service_id, tax_region, contract_line_id, approval_status } = validatedTimeEntry;
+  const { notes, service_id, tax_region, contract_line_id } = validatedTimeEntry;
   const finalBillableDuration = persisted.finalBillableDuration;
 
   // Fetch work item details based on the saved entry
@@ -513,7 +513,7 @@ async function buildSavedTimeEntryResult(
     has_service: !!service_id,
     has_tax_region: !!tax_region,
     has_contract_line: !!contract_line_id,
-    approval_status: approval_status || 'pending',
+    approval_status: entry.approval_status || 'pending',
     // Track if this was a duration adjustment
     duration_changed: isUpdate ? (entry.billable_duration !== finalBillableDuration) : false,
     duration_delta: isUpdate ? (finalBillableDuration - entry.billable_duration) : finalBillableDuration,

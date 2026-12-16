@@ -77,6 +77,7 @@ function providerSummary(row?: TelephonyProviderRow) {
     provider,
     status: row?.status ?? 'not_configured' as const,
     autoCreateTickets: row?.auto_create_tickets ?? false,
+    autoTicketDirections: row?.auto_ticket_directions ?? null,
     subscriptionId: null,
     subscriptionExpiresAt: null,
     lastError: null,
@@ -209,6 +210,11 @@ export async function deactivateZoomPhoneProvider(tenant: string) {
 
 export const setZoomPhoneAutoCreateTickets = (tenant: string, enabled: boolean) =>
   update(tenant, { auto_create_tickets: enabled });
+
+export async function setZoomPhoneAutoTicketDirections(tenant: string, directions: string[] | null) {
+  await (await database(tenant)).table('telephony_providers').where({ provider })
+    .update({ auto_ticket_directions: directions === null ? null : JSON.stringify(directions), updated_at: new Date() });
+}
 
 export const setZoomVoicemailPolicy = (tenant: string, enabled: boolean) =>
   update(tenant, { voicemail_create_tickets: enabled });

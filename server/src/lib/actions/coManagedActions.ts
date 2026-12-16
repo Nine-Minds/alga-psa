@@ -58,7 +58,7 @@ export interface CoManagedPurchaseAvailability {
  * Pool state plus purchase availability for the account surface.
  *
  * Deliberately not behind `admits`: eligibility is an entitlement row and a purchase is how the first
- * row comes to exist. The surface gate is the kill switch, the release flag and a configured price;
+ * row comes to exist. The surface gate is the kill switch and a configured price;
  * when it is closed this returns null before reading anything, and the screen renders nothing.
  */
 export const getCoManagedPurchaseState = withAuth(async (user, { tenant }) => {

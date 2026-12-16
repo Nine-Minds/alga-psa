@@ -80,6 +80,19 @@ describe('ClientPortalSidebar persistence + skeleton contract', () => {
     expect(sidebarSource).toContain('aria-label={sidebarOpen ? undefined : item.label}');
   });
 
+  it('closes the panel with the support contact footer, on every portal variant', () => {
+    // Between the nav and the collapse toggle, so it sits at the foot of the
+    // panel instead of scrolling away with the links — and outside the
+    // AlgaDesk gate, because every portal needs the MSP's number.
+    const navEnd = sidebarSource.indexOf('</nav>');
+    const footer = sidebarSource.indexOf('<ClientPortalSupportContact sidebarOpen={sidebarOpen} />');
+    const toggle = sidebarSource.indexOf('<CollapseToggleButton');
+    expect(navEnd).toBeGreaterThan(-1);
+    expect(footer).toBeGreaterThan(navEnd);
+    expect(footer).toBeLessThan(toggle);
+    expect(sidebarSource).not.toMatch(/isAlgaDeskPortal[^\n]*ClientPortalSupportContact/);
+  });
+
   it('contains explicit AlgaDesk portal navigation gating', () => {
     expect(sidebarSource).toContain('const isAlgaDeskPortal = productCode === \'algadesk\'');
     expect(sidebarSource).toContain('/client-portal/knowledge-base');

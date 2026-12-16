@@ -82,7 +82,7 @@ describe('processTelephonyCanonicalCall', () => {
   });
 
   it('runs the normal ticket policy when a completed element finalizes an earlier media row', async () => {
-    mocks.activeZoom.mockResolvedValueOnce({ row: { auto_create_tickets: true } });
+    mocks.activeZoom.mockResolvedValue({ row: { auto_create_tickets: true } });
     mocks.ingest.mockResolvedValueOnce({ status: 'ingested', callRecordId: 'early', matchStatus: 'matched',
       created: false, finalized: true });
     await processTelephonyCanonicalCall({ tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } });
@@ -114,7 +114,7 @@ describe('processTelephonyCanonicalCall', () => {
     mocks.activeZoom.mockResolvedValueOnce(null);
     await processTelephonyCanonicalCall(data);
     expect(mocks.ingest).not.toHaveBeenCalled();
-    mocks.activeZoom.mockResolvedValueOnce({ row: { auto_create_tickets: true } });
+    mocks.activeZoom.mockResolvedValue({ row: { auto_create_tickets: true } });
     await processTelephonyCanonicalCall(data);
     expect(mocks.threecxState).not.toHaveBeenCalled();
     expect(mocks.autoTicket).toHaveBeenCalledWith({

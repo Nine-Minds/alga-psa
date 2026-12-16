@@ -1,0 +1,3309 @@
+{
+  "automaticInvoices": {
+    "monthEndClose": {
+      "action": "Genereer maandeindfaktuur",
+      "title": "Sluit {{servicePeriod}} aan die einde van die maand af?",
+      "warning": "Hiermee faktureer u {{servicePeriod}} op die laaste kalenderdag van dié tydperk. Tyd- of verbruiksinskrywings wat ná afsluiting aangeteken word, word nie ingesluit nie. Sluit die tydperk dus eers af wanneer alle werk aangeteken is.",
+      "confirm": "Genereer aan die einde van die maand",
+      "omissionWarning": "Tyd- of verbruiksinskrywings wat ná afsluiting aangeteken word, word NIE op die faktuur ingesluit NIE.",
+      "generationFailed": "Die maandeindfaktuur kon nie gegenereer word nie. Probeer weer."
+    },
+    "ready": {
+      "title": "Gereed vir fakturering",
+      "description": "Gaan herhalende werk na wat nou gefaktureer kan word en genereer konsepfakture vir die gekose tydperke.",
+      "selectAllExplanation": "Kies hoofgroepe of individuele rye om te bepaal watter fakture gegenereer word.",
+      "filterPlaceholder": "Filtreer volgens kliënt",
+      "dateRange": "Faktureringsvenster",
+      "search": "Pas toe",
+      "groupedPreviewUnavailable": "U kan ’n voorskou van gegroepeerde keuses sien. “Genereer uit voorskou” werk slegs vir een keuse op ’n slag.",
+      "selectionHintCombined": "1 faktuur as die hoofgroep gekies is",
+      "selectionHintSeparate": "Kies items afsonderlik",
+      "needsApproval": {
+        "title": "Goedkeuring nodig",
+        "description": "Hierdie herhalende faktureringsvensters bevat faktureerbare tyd wat nog nie goedgekeur is nie. Elke betrokke venster bly in sy geheel geblokkeer totdat alle goedkeurings afgehandel is.",
+        "labels": {
+          "servicePeriod": "Dienstydperk",
+          "invoiceWindow": "Faktureringsvenster"
+        },
+        "unapprovedEntries": "{{count}} inskrywing wat nog nie goedgekeur is nie",
+        "unapprovedEntries_one": "{{count}} inskrywing wat nog nie goedgekeur is nie",
+        "unapprovedEntries_other": "{{count}} inskrywings wat nog nie goedgekeur is nie",
+        "actions": {
+          "reviewApprovals": "Gaan goedkeurings na"
+        }
+      },
+      "columns": {
+        "group": "Kliënt / groep",
+        "servicePeriod": "Dienstydperk",
+        "invoiceWindow": "Faktureringsvenster",
+        "included": "Ingesluit",
+        "charge": "Heffing",
+        "status": "Status",
+        "amount": "Bedrag"
+      },
+      "pageScopeNote": "Groepe op hierdie bladsy: {{count}}"
+    },
+    "groups": {
+      "item": "{{count}} reëlitem",
+      "item_one": "{{count}} reëlitem",
+      "item_other": "{{count}} reëlitems",
+      "contract": "{{count}} kontrak",
+      "contract_one": "{{count}} kontrak",
+      "contract_other": "{{count}} kontrakte",
+      "line": "{{count}} reël",
+      "line_one": "{{count}} reël",
+      "line_other": "{{count}} reëls",
+      "includedCount": "{{count}} reëlitem ingesluit",
+      "includedCount_one": "{{count}} reëlitem ingesluit",
+      "includedCount_other": "{{count}} reëlitems ingesluit",
+      "attributionMetadataMissing": "Metadata oor die betrokke toewysing ontbreek ({{count}} reëlitem)",
+      "attributionMetadataMissing_one": "Metadata oor die betrokke toewysing ontbreek ({{count}} reëlitem)",
+      "attributionMetadataMissing_other": "Metadata oor die betrokke toewysing ontbreek ({{count}} reëlitems)",
+      "actions": {
+        "expand": "Vou uit",
+        "collapse": "Vou in"
+      },
+      "ready": "Gereed vir fakturering",
+      "canCombine": "Kan op 1 faktuur saamgevoeg word",
+      "separate": "Moet afsonderlik gefaktureer word",
+      "blocked": "Bevat geblokkeerde items",
+      "notReady": "Nog nie gereed vir fakturering nie",
+      "upcoming": "Nog nie faktureerbaar nie",
+      "upcomingDetail": "Word agterna gefaktureer. Beskikbaar sodra die dienstydperk eindig.",
+      "upcomingDetailWithDate": "Hierdie tydperk word agterna gefaktureer. U kan dit dus vanaf {{date}} faktureer, nadat die dienstydperk geëindig het."
+    },
+    "incompatibilityReasons": {
+      "invoiceWindowDiffers": "Faktureringsvenster verskil",
+      "clientDiffers": "Kliënt verskil",
+      "poScopeDiffers": "Omvang van aankoopbestelling verskil",
+      "currencyDiffers": "Geldeenheid verskil",
+      "taxTreatmentDiffers": "Belastinghantering verskil",
+      "exportShapeDiffers": "Uitvoerstruktuur verskil",
+      "billingProfileDiffers": "Faktuurprofiel verskil"
+    },
+    "executionRows": {
+      "labels": {
+        "cadence": "Frekwensie",
+        "billingTiming": "Faktureringstydstip",
+        "servicePeriod": "Dienstydperk"
+      },
+      "pendingAmount": "Hangende bedrag",
+      "billableOn": "Faktureerbaar op {{date}}",
+      "attributionWarning": "Metadata oor die betrokke toewysing ontbreek",
+      "blockedUntilApproval": "Geblokkeer totdat {{count}} inskrywing goedgekeur is.",
+      "blockedUntilApproval_one": "Geblokkeer totdat {{count}} inskrywing goedgekeur is.",
+      "blockedUntilApproval_other": "Geblokkeer totdat {{count}} inskrywings goedgekeur is.",
+      "assignmentContext": {
+        "unresolvedTimeEntry": "Tydinskrywing sonder duidelike toewysing",
+        "unresolvedUsageRecord": "Verbruiksrekord sonder duidelike toewysing",
+        "assignedContractLine": "Toegewysde kontrakreël",
+        "assignedWorkItem": "Toegewysde werkitem",
+        "unresolvedWork": "Werk sonder duidelike toewysing"
+      },
+      "prepaidBlock": {
+        "due": "{{trigger}} · faktureerbaar op {{date}}",
+        "trigger": {
+          "contract_start": "Vooruitbetaalde blok: kontrakbegin",
+          "exhaustion": "Vooruitbetaalde blok: opgebruik",
+          "threshold": "Vooruitbetaalde blok: verbruiksdrempel",
+          "expiry": "Vooruitbetaalde blok: vervaldatum",
+          "renewal": "Vooruitbetaalde blok: hernuwing",
+          "manual": "Vooruitbetaalde blok: handmatig uitgereik"
+        },
+        "stalePendingWarning": "{{count}} hangende vooruitbetaalde blokke wag al langer as 14 dae op finalisering en hou tydinskrywings terug. Finaliseer of skrap die betrokke konsepfakture sodat die teruggehoue tyd gefaktureer kan word.",
+        "stalePendingWarning_one": "{{count}} hangende vooruitbetaalde blok wag al langer as 14 dae op finalisering en hou tydinskrywings terug. Finaliseer of skrap die betrokke konsepfaktuur sodat die teruggehoue tyd gefaktureer kan word.",
+        "stalePendingWarning_other": "{{count}} hangende vooruitbetaalde blokke wag al langer as 14 dae op finalisering en hou tydinskrywings terug. Finaliseer of skrap die betrokke konsepfakture sodat die teruggehoue tyd gefaktureer kan word."
+      }
+    },
+    "actions": {
+      "previewSelected": "Bekyk voorskou van seleksie",
+      "generateSelected": "Genereer fakture ({{count}})",
+      "generateSelected_one": "Genereer faktuur ({{count}})",
+      "generateSelected_other": "Genereer fakture ({{count}})",
+      "reverseInvoice": "Keer faktuur om",
+      "deleteInvoice": "Skrap faktuur",
+      "closePreview": "Sluit voorskou",
+      "generateInvoice": "Genereer faktuur",
+      "recordUsage": "Teken verbruik aan"
+    },
+    "dialogs": {
+      "reverse": {
+        "title": "Keer herhalende faktuur om",
+        "warning": "As u hierdie faktuur omkeer, word die gegenereerde konsep en die verwante keuses vir herhalende fakturering verwyder.",
+        "warningTitle": "Waarskuwing: Keer herhalende faktuur om",
+        "description": "U is op die punt om die volgende herhalende faktuur om te keer:",
+        "impactTitle": "Hierdie aksie het die volgende gevolge:",
+        "cannotUndo": "Hierdie aksie kan nie ongedaan gemaak word nie!",
+        "confirm": "Ja, keer faktuur om",
+        "reversing": "Word omgekeer…",
+        "error": "Die herhalende faktuur kon nie omgekeer word nie.",
+        "labels": {
+          "client": "Kliënt",
+          "cadenceSource": "Bron van frekwensie",
+          "servicePeriod": "Dienstydperk"
+        },
+        "effects": {
+          "deleteDraft": "Die gegenereerde konsep van die herhalende faktuur word geskrap.",
+          "reissueCredits": "Alle krediete wat op dié faktuur toegepas is, word weer uitgereik.",
+          "unmarkRecords": "Gekoppelde tydinskrywings en verbruiksrekords word nie meer as “Gefaktureer” gemerk nie.",
+          "retireBridge": "Die skakelrekord vir die kliënt se faktureringsfrekwensie word buite gebruik gestel en die gekoppelde herhalende dienstydperke word heropen.",
+          "reopenPeriods": "Die gekoppelde herhalende dienstydperke word heropen sonder dat metadata oor die skakel met die kliëntsiklus nodig is."
+        }
+      },
+      "delete": {
+        "title": "Skrap herhalende faktuur permanent?",
+        "message": "Hierdie aksie kan nie ongedaan gemaak word nie. Die volgende herhalende faktuur word permanent geskrap:\nKliënt: {{client}}\nBron van frekwensie: {{cadenceSource}}\nDienstydperk: {{servicePeriod}}\n{{bridgeEffect}}",
+        "bridgeDeleted": "Die skakelrekord vir die kliënt se faktureringsfrekwensie word ook geskrap.",
+        "bridgeReopened": "Gekoppelde herhalende dienstydperke word heropen sonder dat metadata oor die skakel met die kliëntsiklus nodig is.",
+        "confirm": "Ja, skrap permanent",
+        "deleting": "Word geskrap…",
+        "error": "Die herhalende faktuur kon nie geskrap word nie."
+      },
+      "preview": {
+        "title": "Faktuurvoorskou",
+        "description": "So sal die faktuur lyk wanneer dit gefinaliseer is.",
+        "noBillingEmailWarning": "{{clientName}} het geen e-posadres vir fakturering nie. U kan die faktuur genereer, maar dit kan nie per e-pos gestuur of aanlyn betaal word voordat u ’n kontakpersoon vir rekeningadministrasie, die kliënt se e-posadres vir fakturering of ’n e-posadres vir die fakturerings- of verstekligging ingestel het nie.",
+        "summary_one": "{{count}} faktuur gekies",
+        "summary_other": "{{count}} fakture gekies",
+        "summaryCombined": "Hierdie keuse lewer een saamgevoegde faktuur op.",
+        "summarySeparate": "Hierdie keuse lewer {{count}} afsonderlike fakture op.",
+        "invoiceTitle": "Faktuur {{index}}",
+        "sections": {
+          "clientDetails": "Kliëntbesonderhede",
+          "invoiceDetails": "Faktuurbesonderhede",
+          "lineItems": "Reëlitems"
+        },
+        "fields": {
+          "date": "Datum"
+        },
+        "columns": {
+          "description": "Beskrywing",
+          "quantity": "Hoeveelheid",
+          "rate": "Tarief",
+          "amount": "Bedrag"
+        },
+        "totals": {
+          "subtotal": "Subtotaal",
+          "tax": "Belasting",
+          "total": "Totaal"
+        },
+        "generating": "Word gegenereer…",
+        "generateError": "Die faktuur kon nie uit die voorskou gegenereer word nie.",
+        "missingUsageHeading": "Geen verbruik vir hierdie tydperk aangeteken nie",
+        "missingUsageService": "{{service}}: geen verbruiksrekords vir {{periodStart}} tot {{periodEnd}} nie",
+        "usageAttributionExcluded": "{{service}}: verbruik wat vir {{periodStart}} tot {{periodEnd}} aangeteken is, word uitgesluit totdat dit aan die regte kontrakreël toegewys is. Stel die toewysing reg in plaas daarvan om meer verbruik aan te teken.",
+        "usageCalculationError": "{{service}}: die prys vir die aangetekende verbruik van {{periodStart}} tot {{periodEnd}} kon nie bereken word nie. Stel die dienspryse reg in plaas daarvan om meer verbruik aan te teken.",
+        "recordScopedUsage": "Teken verbruik aan: {{service}} — {{line}}",
+        "calculationContext": "{{service}}: {{periodStart}} tot {{periodEnd}} — die prys vir die aangetekende verbruik kon nie bereken word nie. Gaan die prysinstellings vir hierdie diens na.",
+        "reportedPeriodTotalsHeading": "Gerapporteerde hoeveelhede vir die tydperk"
+      },
+      "poOverage": {
+        "title": "Oorskryding van aankoopbestellingslimiete",
+        "description": "Die gekose faktuurtotaal oorskry die limiet met {{amount}}.",
+        "batchDescription": "Een of meer fakture sal die gemagtigde bedrag van ’n aankoopbestelling oorskry. Wat wil u doen?",
+        "batchItem": "{{clientName}}: {{amount}} bo die limiet",
+        "poNumber": "Aankoopbestelling {{number}}",
+        "allowOverages": "Laat oorskrydings toe (genereer alle fakture)",
+        "skipInvoices": "Slaan fakture oor wat die limiet van hul aankoopbestelling sal oorskry",
+        "continue": "Gaan voort",
+        "singleDescription": "Hierdie faktuur sal die gemagtigde bedrag van die aankoopbestelling met {{amount}} oorskry.",
+        "proceedAnyway": "Wil u steeds voortgaan?",
+        "proceedConfirm": "Gaan steeds voort",
+        "skippedError": "Oorgeslaan omdat die aankoopbestellingslimiet ({{poLabel}}) met {{amount}} oorskry word."
+      },
+      "unreportedUsage": {
+        "title": "Geen verbruik vir hierdie tydperk gerapporteer nie",
+        "description": "Geen verbruik is vir hierdie verbruiksgebaseerde dienste in die faktureringsvenster gerapporteer nie. As u die faktuur nou genereer, word dié dienste weggelaat. U kan hulle steeds faktureer sodra die verbruik gerapporteer is.",
+        "omittedItem": "{{services}}: geen verbruik vir {{periodStart}} tot {{periodEnd}} gerapporteer nie",
+        "question": "Genereer sonder hierdie dienste?",
+        "confirm": "Genereer sonder ongerapporteerde verbruik"
+      }
+    },
+    "history": {
+      "title": "Geskiedenis van herhalende fakture",
+      "filterPlaceholder": "Filtreer kliënte…",
+      "columns": {
+        "client": "Kliënt",
+        "assignmentScope": "Omvang van toewysing",
+        "cadenceSource": "Bron van frekwensie",
+        "servicePeriod": "Dienstydperk",
+        "invoiceWindow": "Faktureringsvenster",
+        "invoice": "Faktuur",
+        "actions": "Aksies"
+      },
+      "badges": {
+        "contractAnniversary": "Volgens die kontrak se begindatum",
+        "clientSchedule": "Kliëntskedule",
+        "unknownCadenceSource": "Onbekende bron van frekwensie ({{source}})",
+        "multiContractInvoice": "Faktuur vir verskeie kontrakte",
+        "servicePeriodBacked": "Op dienstydperke gegrond"
+      }
+    },
+    "materializationGap": {
+      "title": "Hierdie faktureringskedules moet herbou word",
+      "description": "Die faktureringskedule vir hierdie kliënte het verander. Hul komende heffings is dus verouderd en kan nog nie gefaktureer word nie. Wanneer u die skedule herbou, word die heffings by die huidige skedule aangepas. Heffings wat reeds gefaktureer is, bly onveranderd.",
+      "labels": {
+        "servicePeriod": "Dienstydperk",
+        "invoiceWindow": "Faktureringsvenster",
+        "scheduleKey": "Skedulesleutel"
+      },
+      "reviewLink": "Gaan dienstydperke na",
+      "helpText": "Herstel die hoofrekords vir die dienstydperke in plaas daarvan om ’n faktuurry vir versoenbaarheid te genereer.",
+      "fixAll": "Herstel alles",
+      "fixAllBusy": "Word herbou…",
+      "fixAllResult": "Skedules herbou: {{schedules}}. Kliënte betrokke: {{clients}}.",
+      "fixAllNoop": "Alle faktureringskedules is reeds op datum. Gaan elke item wat nog hieronder verskyn, afsonderlik na.",
+      "fixAllError": "Die dienstydperke kon nie herbou word nie. Probeer weer.",
+      "fixAllDenied": "U het nie toestemming om dienstydperke te herbou nie.",
+      "fixAllManualReview": "Tydperke vir uur- of verbruiksgebaseerde fakturering wat afsonderlik nagegaan moet word: {{count}}."
+    },
+    "errors": {
+      "title": "Foute het voorgekom tydens die finalisering van fakture:",
+      "titleFinalize": "Foute het voorgekom tydens die finalisering van fakture:",
+      "titleDelete": "Foute het voorgekom tydens die skrapping van fakture:",
+      "titleReverse": "Foute het voorgekom tydens die omkering van fakture:",
+      "loadReady": "Die faktureringstydperke kon nie gelaai word nie. Probeer weer.",
+      "loadHistory": "Die geskiedenis van herhalende fakture kon nie gelaai word nie. Probeer weer.",
+      "noInvoicesCreated": "Geen faktuur is geskep nie. Verfris die lys en kyk of hierdie tydperk reeds gefaktureer is of niks bevat om te faktureer nie."
+    },
+    "loading": {
+      "billingData": "Data vir rekeningadministrasie word gelaai",
+      "candidates": "Moontlike fakture word gelaai."
+    },
+    "views": {
+      "all": "Alles",
+      "ready": "Gereed",
+      "combinable": "Kan saamgevoeg word",
+      "attention": "Verg aandag",
+      "notYetDue": "Nog nie faktureerbaar nie"
+    },
+    "status": {
+      "ready": "Gereed",
+      "combine": "Voeg saam",
+      "separate": "Afsonderlik",
+      "notYetDue": "Nog nie faktureerbaar nie",
+      "approval": "Goedkeuring",
+      "blocked": "Geblokkeer"
+    },
+    "chargeTags": {
+      "fixed": "VAS",
+      "hourly": "T&M",
+      "usage": "VERBR.",
+      "bucket": "UREPOEL",
+      "prepaidBlock": "VOORAF"
+    },
+    "summary": {
+      "selected": "{{count}} gekies",
+      "breakdown": "Fakture: {{invoices}} · {{combine}} saamgevoeg · {{separate}} afsonderlik",
+      "knownNow": "reeds bekend",
+      "knownPlusAtGeneration": "reeds bekend · {{count}} word by generering bereken",
+      "atGenerationLines": "Reëlitems: {{count}}",
+      "empty": "Kies groepe of reëlitems om ’n voorskou te sien of fakture te genereer.",
+      "pageScope": "Groepe: {{groups}} · Reëlitems: {{obligations}}"
+    },
+    "amount": {
+      "atGeneration": "Word by generering bereken",
+      "plusAtGeneration": "+ {{count}} by generering"
+    },
+    "window": {
+      "open": "Oop",
+      "opensOn": "Open op {{date}}",
+      "notOpen": "Nog nie oop nie"
+    },
+    "legend": {
+      "confirmed": "Bedrag reeds bekend",
+      "atGeneration": "Word by generering bereken",
+      "combine": "Voeg op een faktuur saam",
+      "separate": "Moet afsonderlik gefaktureer word",
+      "notYetDue": "Nog nie faktureerbaar nie"
+    },
+    "filters": {
+      "title": "Filters",
+      "windowOpen": "Venster oop",
+      "charge": "Heffing",
+      "currency": "Geldeenheid",
+      "any": "Enige",
+      "clear": "Vee uit",
+      "countSummary": "Groepe: {{groups}} · Reëlitems: {{obligations}}"
+    },
+    "lateTime": {
+      "title": "Ure wat laat goedgekeur is",
+      "description": "Hierdie tyd is goedgekeur nadat die faktuur vir die betrokke dienstydperk uitgereik is. Inskrywings wat nog gefaktureer moet word, word een keer op die volgende faktuur ingesluit en as laat inskrywings gemerk. Inskrywings buite die terugbliktydperk word nie gefaktureer nie.",
+      "columns": {
+        "client": "Kliënt",
+        "technician": "Tegnikus",
+        "service": "Diens",
+        "workDate": "Werkdatum",
+        "hours": "Ure",
+        "closedPeriod": "Afgeslote dienstydperk",
+        "status": "Status"
+      },
+      "nextInvoice": "Word op die volgende faktuur ingesluit",
+      "outsideLookback": "Buite die terugbliktydperk — nie gefaktureer nie"
+    },
+    "billingProfile": {
+      "label": "Faktureringsprofiel — {{client}}, faktuur {{index}}",
+      "automatic": "Gebruik die profiel wat aan die gekose werk toegewys is"
+    }
+  },
+  "manualInvoices": {
+    "title": "Genereer handmatige faktuur",
+    "detailsTitle": "Faktuurbesonderhede",
+    "detailsDescription": "Handmatige wysigings het by verstek geen tydperk nie. Herhalende reëls behou die dienstydperke wat in hul onderliggende detailrekords vasgelê is.",
+    "description": "Skep ’n handmatige faktuur en sluit outomatiese herhalende items in as u wil.",
+    "fields": {
+      "client": "Kliënt",
+      "invoiceNumber": "Faktuurnommer",
+      "invoiceNumberOptional": "Faktuurnommer (opsioneel)",
+      "sourceSalesOrder": "Oorspronklike verkoopsbestelling (opsioneel)",
+      "billingProfile": "Faktureringsprofiel"
+    },
+    "placeholders": {
+      "selectClient": "Kies kliënt",
+      "invoiceNumberOptional": "Laat leeg om outomaties te genereer",
+      "sourceSalesOrder": "Kies ’n verkoopsbestelling wat uitgevoer is of handmatig gefaktureer kan word",
+      "searchSalesOrders": "Soek verkoopsbestellings…",
+      "noInvoiceableSalesOrders": "Geen faktureerbare verkoopsbestellings gevind nie.",
+      "selectBillingProfile": "Kies ’n faktureringsprofiel"
+    },
+    "automatedItems": {
+      "title": "Outomatiese reëlitems",
+      "service": "Diens",
+      "total": "Totaal",
+      "unknownService": "Onbekende diens",
+      "period": "Tydperk"
+    },
+    "lineItems": {
+      "manual": "Handmatige reëlitems",
+      "all": "Reëlitems"
+    },
+    "actions": {
+      "addCharge": "Voeg heffing by",
+      "addDiscount": "Voeg afslag by",
+      "generate": "Genereer faktuur",
+      "saveChanges": "Stoor wysigings",
+      "processing": "Word verwerk…",
+      "generateSalesOrderInvoice": "Genereer faktuur vir verkoopsbestelling",
+      "clearSalesOrderSource": "Maak seleksie skoon",
+      "addPartialPeriodCharge": "Voeg heffing vir ’n deel van die tydperk by",
+      "reauthenticate": "Meld weer aan",
+      "retrySave": "Probeer weer stoor"
+    },
+    "labels": {
+      "total": "Totaal",
+      "defaultBillingProfile": "{{name}} (verstek)"
+    },
+    "prepayment": {
+      "label": "Dit is ’n vooruitbetalingsfaktuur (skep krediet)",
+      "description": "Merk dit slegs as die handmatige faktuur krediet vir latere gebruik moet skep en nie ’n herhalende dienstydperk moet dek nie."
+    },
+    "creditExpiration": {
+      "label": "Vervaldatum van krediet",
+      "helpText": "Laat leeg as die krediet nie moet verval nie of om die verstekvervaltydperk te gebruik"
+    },
+    "errors": {
+      "CLIENT_CONTRACT_NOT_FOUND": "Die gekose kontrak behoort nie aan die kliënt op hierdie faktuur nie.",
+      "selectClient": "Kies asseblief ’n kliënt.",
+      "invoiceNumberUnique": "Hierdie faktuurnommer is reeds in gebruik.",
+      "noTaxRateConfigured": "Geen belastingtarief is vir die streek ingestel nie.",
+      "serviceNotFound": "Die gekose diens is nie gevind nie.",
+      "cannotModify": "Die faktuur kan nie gewysig word nie (betaal of gekanselleer).",
+      "loadItems": "Die faktuuritems kon nie gelaai word nie.",
+      "refresh": "’n Fout het voorgekom tydens die verfrissing van die faktuurdata.",
+      "updateFailed": "Die faktuur kon nie bygewerk word nie.",
+      "generateFailed": "Die faktuur kon nie gegenereer word nie.",
+      "NO_BILLING_EMAIL": "{{clientName}} het geen e-posadres vir fakturering nie. Stel ’n kontakpersoon vir rekeningadministrasie, die kliënt se e-posadres vir fakturering of ’n e-posadres vir die fakturerings- of verstekligging in en probeer weer.",
+      "USAGE_RECORDS_MISSING": "Geen toepaslike verbruiksrekords is vir {{services}} in die dienstydperk van {{periodStart}} tot {{periodEnd}} gevind nie. Teken die verbruik vir hierdie tydperk aan (of voer nulverbruik in) om dié dienste te faktureer.",
+      "CLIENT_NOT_FOUND": "Die gekose kliënt kon nie gevind word nie. Verfris en probeer weer.",
+      "SERVICE_NOT_FOUND": "Diens {{serviceId}} kon nie gevind word nie. Verfris en probeer weer.",
+      "INVALID_QUANTITY": "Die hoeveelheid moet groter as nul wees.",
+      "NO_TAX_RATE": "Geen aktiewe belastingtarief is vir {{region}} op {{date}} gevind nie.",
+      "DISCOUNT_TARGET_NOT_FOUND": "Diens {{serviceId}} kon nie vir hierdie afslag gevind word nie.",
+      "INVALID_PAYMENT_TERM": "Hierdie betalingsvoorwaarde is nie beskikbaar nie. Verfris die bladsy en kies ’n aktiewe voorwaarde.",
+      "INVOICE_NUMBER_CONFLICT": "Hierdie faktuurnommer is reeds in gebruik.",
+      "PERMISSION_DENIED": "U het nie toestemming om hierdie faktuur te skep of by te werk nie.",
+      "UNEXPECTED": "Iets het verkeerd geloop toe die faktuur gegenereer is. Meld verwysing {{ref}} wanneer u ondersteuning kontak.",
+      "salesOrderGenerateFailed": "Die faktuur vir die verkoopsbestelling kon nie gegenereer word nie.",
+      "salesOrderNothingToInvoice": "Daar is niks meer om vir hierdie verkoopsbestelling te faktureer nie.",
+      "salesOrderNotInvoiceable": "Dié verkoopsbestelling kan nie meer gefaktureer word nie.",
+      "USAGE_RECORDS_MISSING_ACK_REQUIRED": "Hierdie faktureringsvenster bevat faktureerbare heffings, maar geen verbruik is vir {{services}} in die dienstydperk van {{periodStart}} tot {{periodEnd}} gerapporteer nie. Teken eers die verbruik aan of bevestig uitdruklik dat u die faktuur daarsonder wil genereer. U kan die dienste met ongerapporteerde verbruik steeds later faktureer.",
+      "USAGE_PERIOD_TOTAL_STALE": "Die voorskou is verouderd: {{details}}. Laai die voorskou weer om die huidige syfers te sien en genereer dan weer die faktuur.",
+      "RECURRING_PRICING_STALE": "Die voorskou is verouderd: {{details}}. Laai die voorskou weer om die huidige syfers te sien en genereer dan weer die faktuur.",
+      "USAGE_CALCULATION_ERROR": "Die verbruik vir {{services}} in die dienstydperk van {{periodStart}} tot {{periodEnd}} is aangeteken, maar die prys kon nie bereken word nie. Stel die dienspryse reg (katalogusprys in die kontrakgeldeenheid, ’n pasgemaakte tarief of tariefvlakke) en probeer weer. Moenie die verbruik opnuut aanteken nie.",
+      "RECURRING_PERIODS_NOT_MATERIALIZED": "Dienstydperke is nog nie vir hierdie faktureringsvenster gegenereer nie. Gebruik “Herstel alles” op die bladsy “Outomatiese fakture” of genereer die tydperke weer onder “Rekeningadministrasie > Dienstydperke”. Bekyk dan weer die voorskou.",
+      "NO_ACTIVE_CONTRACT_LINES": "Geen kontrakreël is vir hierdie faktureringstydperk aktief nie. Gaan die kontrak se begin- en einddatum na en maak seker dat die kontrak aktief is.",
+      "NOTHING_TO_BILL": "Niks is gereed vir fakturering in hierdie venster nie. Reëls wat agterna gefaktureer word, kan eers ná die einde van hul dienstydperk gefaktureer word. Gaan die faktureringstydstip en die datums na.",
+      "FIXED_LINE_RATE_UNRESOLVED": "Die reël vir ’n vaste fooi ({{lines}}) het geen tarief nie. Stel ’n tarief vir die kontrakreël in (of ’n prys vir die dienste in die kontrakgeldeenheid) en probeer weer.",
+      "FIXED_LINE_NO_SERVICES": "Die reël vir ’n vaste fooi ({{lines}}) het ’n tarief, maar geen diens waarop dit gehef kan word nie. Voeg ’n diens by die kontrakreël en probeer weer.",
+      "SOURCE_ALREADY_BILLED": "Sommige gekose items kan nie meer gefaktureer word nie (reeds gefaktureer, nie goedgekeur nie of verwyder). Verfris en probeer weer.",
+      "SOURCE_CHANGED": "’n Produk of diens teen ’n vaste tarief het verander of is reeds gefaktureer. Verfris die heffings en probeer weer.",
+      "SOURCE_NOT_ELIGIBLE": "’n Gekose item is nie een van hierdie ondersteuningskaartjie se faktureerbare items nie of kom nie meer in aanmerking nie. Verfris en probeer weer.",
+      "SOURCE_CURRENCY_MISMATCH": "Sommige gekose produkte se pryse is in ’n ander geldeenheid as dié waarin hierdie kliënt gefaktureer word. U kan hulle dus nie byvoeg nie. Faktureer hulle afsonderlik in hul eie geldeenheid.",
+      "SERVICE_REQUIRED": "Wys ’n diens aan hierdie heffing toe voordat u stoor.",
+      "BILLING_PROFILE_MISMATCH": "Die gekose faktureringsprofiel sal heffings uitsluit (aantal: {{count}}). Kies die faktureringsprofiel wat aan hierdie werk toegewys is of kies elke profiel se reëls afsonderlik.",
+      "BILLING_PROFILE_NOT_FOUND": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie. Verfris en probeer weer.",
+      "sessionExpired": "U sessie het verval voordat u wysigings gestoor kon word. Die wysigings is nog in hierdie redigeerder, maar is nie gestoor nie. Meld weer op ’n nuwe oortjie aan en probeer dan weer hier stoor.",
+      "saveRefreshFailed": "U wysigings is gestoor, maar die faktuurbladsy kon nie heeltemal verfris word nie. Herlaai die bladsy om die gestoorde faktuur te sien."
+    },
+    "warnings": {
+      "noBillingEmail": "Hierdie kliënt het geen e-posadres vir fakturering nie. U kan die faktuur genereer, maar dit kan nie per e-pos gestuur of aanlyn betaal word voordat u ’n kontakpersoon vir rekeningadministrasie, die kliënt se e-posadres vir fakturering of ’n e-posadres vir die fakturerings- of verstekligging ingestel het nie."
+    },
+    "errorFallback": {
+      "title": "Iets het verkeerd geloop",
+      "retry": "Probeer weer"
+    },
+    "salesOrderContext": {
+      "summary": "Items gereed vir fakturering: {{quantity}}. Betrokke reëls op die verkoopsbestelling: {{lineCount}}. Hierdie konsep word aan die verkoopsbestelling gekoppel."
+    },
+    "draftAdjustments": {
+      "title": "Faktuuraanpassings",
+      "description": "Voeg eenmalige heffings, afslag of krediete by. Gegenereerde kontrakheffings is leesalleen. Stel die oorspronklike kontrak reg of voeg ’n aanpassing by."
+    },
+    "partialPeriod": {
+      "title": "Heffing vir ’n deel van die tydperk",
+      "help": "Kies ’n gefaktureerde diens. Die tarief, dienstydperk, belastinghantering en kontraktoewysing daarvan word gebruik om ’n eenmalige aanpassing te bereken.",
+      "direction": "Rigting",
+      "increase": "Verhoging",
+      "decrease": "Vermindering (krediet)",
+      "units": "Eenhede",
+      "source": "Kies gefaktureerde diens",
+      "effectiveDate": "Ingangsdatum",
+      "sourceRate": "Tarief {{rate}}",
+      "unitPrice": "Eenheidsprys",
+      "coveredDays": "Dae gedek",
+      "fullPeriodDays": "Dae in die volle tydperk",
+      "description": "Beskrywing (opsioneel)",
+      "reason": "Rede (opsioneel)",
+      "previewUnavailable": "Voer ’n geldige berekening in.",
+      "resolvedAmount": "Berekende bedrag: {{amount}}",
+      "addCharge": "Voeg heffing by",
+      "creditDescription": "Krediet: {{proration}}",
+      "errors": {
+        "source": "Kies ’n gefaktureerde diens met ’n duidelik afgebakende dienstydperk.",
+        "units": "Die aantal eenhede moet groter as nul wees.",
+        "unitPrice": "Die eenheidsprys moet ’n getal wees.",
+        "invalid": "Voer ’n geldige deel van die tydperk in."
+      },
+      "permanentChangeNudge": "Is dit ’n permanente wysiging? Teken dit liewer op die kontrak aan.",
+      "overlapConfirm": "’n Outomatiese aanpassing weens ’n kontrakwysiging oorvleuel reeds met hierdie tydperk. Voeg tog hierdie afsonderlike handmatige aanpassing by?",
+      "invoiceDescription": {
+        "increase": "{{description}} — {{units}} bykomende {{unitLabel}}, {{period}} — {{calculation}}",
+        "decrease": "{{description}} — krediet vir {{units}} minder {{unitLabel}}, {{period}} — {{calculation}}"
+      },
+      "sourceDescriptionFallback": "Diensaanpassing"
+    },
+    "exportWarnings": {
+      "discount": "{{adapter}}: stel die afslagkartering op voordat u {{description}} uitvoer.",
+      "service": "{{adapter}}: wys ’n gekarteerde diens aan {{description}} toe voordat u uitvoer.",
+      "unavailable": "Daar kon nie vasgestel word of die data gereed is vir die rekeningkundige stelsel nie. Gaan die karterings na voordat u uitvoer."
+    },
+    "hints": {
+      "billingProfile": "Die faktuur en die reëlitems daarop word teen hierdie profiel geboek."
+    }
+  },
+  "quickInvoice": {
+    "fixedFeeServices": "Dienste",
+    "excludedFixedFees_one": "{{count}} inskrywing vir ’n diens teen ’n vaste tarief is uitgesluit omdat die geldeenheid van dié van die faktuur verskil.",
+    "excludedFixedFees_other": "{{count}} inskrywings vir dienste teen ’n vaste tarief is uitgesluit omdat hul geldeenheid van dié van die faktuur verskil.",
+    "currencyExcluded": "Produkte uitgesluit omdat hul geldeenheid van {{currency}} verskil: {{count}}.",
+    "action": "Vinnige faktuur",
+    "title": "Vinnige faktuur vir hierdie ondersteuningskaartjie",
+    "loading": "Faktureerbare items word gelaai…",
+    "empty": "Daar is geen ongefaktureerde items op hierdie ondersteuningskaartjie nie.",
+    "billableTime": "Faktureerbare tyd",
+    "products": "Produkte",
+    "selectedTotal": "Totaal van seleksie",
+    "create": "Skep faktuur",
+    "creating": "Word geskep…",
+    "done": "Klaar",
+    "viewInvoice": "Bekyk faktuur",
+    "created": "Faktuur geskep",
+    "createdDetail": "Die faktuur is geskep en aan hierdie ondersteuningskaartjie gekoppel.",
+    "existingInvoices": "Fakture vir hierdie ondersteuningskaartjie",
+    "unknownService": "Faktureerbare item",
+    "errors": {
+      "ticketNotFound": "Dié ondersteuningskaartjie bestaan nie meer nie."
+    }
+  },
+  "draftsTab": {
+    "title": "Konsepfakture",
+    "searchPlaceholder": "Soek fakture…",
+    "columns": {
+      "invoiceNumber": "Faktuurnommer",
+      "client": "Kliënt",
+      "amount": "Bedrag",
+      "invoiceDate": "Faktuurdatum",
+      "dueDate": "Uiterste betaaldatum",
+      "status": "Status",
+      "actions": "Aksies",
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
+    },
+    "actions": {
+      "finalize": "Finaliseer",
+      "finalizeSelected": "Finaliseer gekose fakture",
+      "downloadPdf": "Laai PDF af",
+      "reverseDraft": "Keer konsep om",
+      "reverseSelected": "Keer gekose fakture om",
+      "generateInvoices": "Genereer fakture"
+    },
+    "status": {
+      "draft": "Konsep"
+    },
+    "empty": {
+      "title": "Geen konsepfakture nie",
+      "description": "Fakture wat u geskep het, verskyn hier totdat u dit finaliseer."
+    },
+    "loading": "Konsepfakture word gelaai…",
+    "errors": {
+      "loadFailed": "Die konsepfakture kon nie gelaai word nie. Probeer weer.",
+      "finalizeFailed": "Die faktuur kon nie gefinaliseer word nie. Probeer weer.",
+      "bulkFinalizeFailed": "Die gekose fakture kon nie gefinaliseer word nie. Probeer weer.",
+      "pdfFailed": "Die PDF kon nie gegenereer word nie. Probeer weer.",
+      "reverseFailed": "Die gekose konsepfakture kon nie omgekeer word nie. Probeer weer.",
+      "bulkFinalizePendingTax_one": "{{count}} faktuur is oorgeslaan omdat die eksterne belasting nog ingevoer moet word. Voer die belasting uit u rekeningkundige stelsel in of skakel die faktuur oor na interne belasting. Finaliseer dit dan afsonderlik.",
+      "bulkFinalizePendingTax_other": "{{count}} fakture is oorgeslaan omdat die eksterne belasting nog ingevoer moet word. Voer die belasting uit u rekeningkundige stelsel in of skakel die fakture oor na interne belasting. Finaliseer hulle dan afsonderlik.",
+      "bulkFinalizeSkipped_one": "{{count}} faktuur kon nie gefinaliseer word nie en is oorgeslaan.",
+      "bulkFinalizeSkipped_other": "{{count}} fakture kon nie gefinaliseer word nie en is oorgeslaan."
+    },
+    "reverseDialog": {
+      "title_other": "Keer konsepfakture om",
+      "message_one": "As u hierdie konsepfaktuur omkeer, word dit geskrap en alle gekoppelde tydinskrywings of verbruiksrekords vrygestel. Hierdie aksie kan nie ongedaan gemaak word nie.",
+      "message_other": "As u {{count}} konsepfakture omkeer, word hulle geskrap en alle gekoppelde tydinskrywings of verbruiksrekords vrygestel. Hierdie aksie kan nie ongedaan gemaak word nie.",
+      "confirm": "Keer konsep om",
+      "cancel": "Kanselleer",
+      "title_one": "Keer konsepfaktuur om"
+    },
+    "pendingTaxDialog": {
+      "title": "Faktuur wag op eksterne belasting",
+      "message": "Hierdie faktuur gebruik belasting wat ’n eksterne rekeningkundige stelsel bereken. Die belasting is nog nie ingevoer nie en die faktuur kan dus nie gefinaliseer word nie. Om met eksterne belasting te finaliseer, voer die faktuur na u rekeningkundige stelsel (QuickBooks, Xero) uit en voer die belasting weer in. U kan ook nou na interne belasting oorskakel sodat Alga die belasting bereken. Finaliseer dan die faktuur.",
+      "confirm": "Skakel oor na interne belasting en finaliseer",
+      "cancel": "Kanselleer"
+    },
+    "bulk": {
+      "actionBar": {
+        "selectedCount": "{{count}} gekies",
+        "clear": "Maak seleksie skoon"
+      }
+    },
+    "warnings": {
+      "finalizedWithWarnings": "Die faktuur is gefinaliseer, maar ’n opvolgstap is nie voltooi nie: {{steps}}. U kan dié stap weer probeer. Die faktuur bly gefinaliseer.",
+      "steps": {
+        "credit_auto_apply": "outomatiese toepassing van krediet",
+        "project_deposit_credits": "krediete vir projekdeposito’s",
+        "workflow_events": "werkvloeigebeurtenisse",
+        "accounting_export": "uitvoer na die rekeningkundige stelsel",
+        "replenishment_status": "status van aanvulling van vooruitbetaalde blokke",
+        "autopay": "outomatiese betaling"
+      }
+    }
+  },
+  "finalizedTab": {
+    "title": "Gefinaliseerde fakture",
+    "searchPlaceholder": "Soek fakture…",
+    "columns": {
+      "invoiceNumber": "Faktuurnommer",
+      "client": "Kliënt",
+      "amount": "Bedrag",
+      "finalizedDate": "Finaliseringsdatum",
+      "status": "Status",
+      "actions": "Aksies",
+      "quickbooks": "QuickBooks",
+      "xero": "Xero",
+      "autopay": "Outomatiese betaling"
+    },
+    "actions": {
+      "downloadPdfs": "Laai PDF’s af",
+      "sendEmails": "Stuur e-posboodskappe",
+      "unfinalizeSelected": "Heropen gekose fakture",
+      "downloadPdf": "Laai PDF af",
+      "sendEmail": "Stuur e-pos",
+      "unfinalize": "Heropen",
+      "recordPayment": "Teken betaling aan",
+      "viewPayments": "Betalings"
+    },
+    "status": {
+      "finalized": "Gefinaliseer"
+    },
+    "empty": {
+      "title": "Geen gefinaliseerde fakture nie",
+      "description": "Finaliseer konsepfakture om hulle hier te sien.",
+      "viewDrafts": "Bekyk konsepte"
+    },
+    "loading": "Fakture word gelaai…",
+    "errors": {
+      "loadFailed": "Die fakture kon nie gelaai word nie. Probeer weer.",
+      "pdfFailed": "Die PDF kon nie gegenereer word nie. Probeer weer.",
+      "bulkPdfFailed": "Die PDF’s kon nie gegenereer word nie. Probeer weer.",
+      "unfinalizeFailed": "Die faktuur kon nie heropen word nie. Probeer weer.",
+      "bulkUnfinalizeFailed": "Die fakture kon nie heropen word nie. Probeer weer.",
+      "bulkUnfinalizeInvoiceFailed": "{{invoiceNumber}} kon nie heropen word nie: {{reason}}",
+      "explainThis": "Verduidelik dit",
+      "usedHourBlockExplanation": "Toe hierdie faktuur gefinaliseer is, het die vooruitbetaalde ure vir tydinskrywings beskikbaar geword. Tyd is sedertdien aan die blok toegewys. As u die faktuur heropen, verval die blok terwyl dié toewysings en latere heffings steeds daarvan kan afhang. Om fakturering konsekwent te hou, kan fakture vir blokke wat al gebruik is, nie heropen word nie, selfs al is die tyd later omgekeer. Oorweeg ’n afsonderlike aanpassing of kredietnota om die faktuur reg te stel."
+    },
+    "bulk": {
+      "actionBar": {
+        "selectedCount": "{{count}} gekies",
+        "clear": "Maak seleksie skoon"
+      }
+    },
+    "autopay": {
+      "scheduled": "Outomatiese betaling: {{status}}"
+    }
+  },
+  "recurringServicePeriods": {
+    "title": "Herhalende dienstydperke",
+    "description": "Gaan die tydperke na wat herhalende fakture vir ’n kliëntkontrakreël dek. Bepaal waarom werk nou gefaktureer kan word of nog moet wag, en ondersoek die faktureringsgeskiedenis wat aan die faktuur se detailrye gekoppel is.",
+    "fields": {
+      "scheduleSelect": "Kies ’n skedule",
+      "scheduleSelectPlaceholder": "Kies ’n onlangse herhalende skedule",
+      "scheduleKey": "Skedulesleutel",
+      "scheduleKeyPlaceholder": "Plak ’n skedulesleutel (opsioneel as u reeds hierbo gekies het)",
+      "client": "Kliënt",
+      "cadenceSource": "Bron van frekwensie",
+      "billingTiming": "Faktureringstydstip",
+      "chargeFamily": "Heffingsgroep",
+      "scheduleKeyLabel": "Skedulesleutel"
+    },
+    "actions": {
+      "loadingSchedule": "Word gelaai…",
+      "openSchedule": "Maak skedule oop",
+      "repairMissing": "Herstel ontbrekende dienstydperke",
+      "repairing": "Word herstel…",
+      "previewRegeneration": "Bekyk voorskou van hergenerering",
+      "previewing": "Voorskou word voorberei…"
+    },
+    "errors": {
+      "enterScheduleKey": "Voer ’n skedulesleutel in om herhalende dienstydperke na te gaan.",
+      "loadFailed": "Die herhalende dienstydperke kon nie gelaai word nie.",
+      "candidateRecordsArray": "Die JSON vir kandidaatrekords moet ’n skikking wees.",
+      "previewFailed": "Die voorskou van die hergenerering van herhalende dienstydperke kon nie vertoon word nie.",
+      "repairFailed": "Die skep van rekords vir herhalende dienstydperke kon nie herstel word nie."
+    },
+    "labels": {
+      "recurringObligation": "Herhalende verpligting",
+      "generated": "Gegenereer",
+      "edited": "Gewysig",
+      "billed": "Gefaktureer",
+      "exceptions": "Uitsonderings",
+      "repairCompleted": "Herstel voltooi",
+      "candidateRecordsJson": "Kandidaatrekords in JSON",
+      "conflicts": "Konflikte"
+    },
+    "values": {
+      "notLinked": "Nie gekoppel nie",
+      "contractAnniversary": "Volgens die kontrak se begindatum",
+      "clientSchedule": "Kliëntskedule",
+      "advance": "Vooruit",
+      "arrears": "Agterna",
+      "unknownClient": "Onbekende kliënt",
+      "range": "{{start}} tot {{end}}",
+      "scheduleOptionLabel": "{{client}} · {{entity}} · {{cadence}} · {{timing}}",
+      "generatedFromSourceCadence": "Volgens die bron se frekwensie gegenereer",
+      "noConflicts": "Geen konflikte is by hergenerering vir die verskafte kandidate gevind nie."
+    },
+    "displayStates": {
+      "generated": {
+        "label": "Gegenereer",
+        "detail": "Stem met die huidige frekwensiereëls ooreen en wag op fakturering of hersiening."
+      },
+      "edited": {
+        "label": "Gewysig",
+        "detail": "’n Latere hersiening het die gegenereerde skedule verander en is steeds aktief."
+      },
+      "skipped": {
+        "label": "Oorgeslaan",
+        "detail": "Hierdie toekomstige tydperk word doelbewus van die keuse vir fakturering uitgesluit totdat dit weer gewysig word."
+      },
+      "locked": {
+        "label": "Gesluit vir wysigings",
+        "detail": "Gewone wysigings aan hierdie tydperk is geblokkeer terwyl dit op fakturering of regstelling wag."
+      },
+      "billed": {
+        "label": "Gefaktureer",
+        "detailLinked": "Gekoppel aan detailry {{invoiceChargeDetailId}} op die faktuur.",
+        "detailUnlinked": "Gekoppel aan die faktureringsgeskiedenis."
+      },
+      "superseded": {
+        "label": "Vervang",
+        "detail": "’n Nuwer hersiening het hierdie tydperk vervang. Die ry word vir ouditdoeleindes behou."
+      },
+      "archived": {
+        "label": "Geargiveer",
+        "detail": "Hierdie historiese ry word slegs vir oudit en rekonsiliasie behou."
+      }
+    },
+    "provenanceReasons": {
+      "boundary_adjustment": "Grens aangepas",
+      "invoice_window_adjustment": "Faktureringsvenster aangepas",
+      "activity_window_adjustment": "Aktiwiteitsvenster aangepas",
+      "skip": "Deur personeel in rekeningadministrasie oorgeslaan",
+      "defer": "Na ’n latere faktureringsvenster uitgestel",
+      "source_rule_changed": "Weer gegenereer ná ’n wysiging aan die bronreël",
+      "billing_schedule_changed": "Weer gegenereer ná ’n wysiging aan die faktureringskedule",
+      "cadence_owner_changed": "Weer gegenereer nadat die eienaar van die frekwensie verander het",
+      "activity_window_changed": "Weer gegenereer ná ’n wysiging aan die aktiwiteitsvenster",
+      "backfill_realignment": "Herbelyn toe ontbrekende rekords aangevul is",
+      "integrity_repair": "Herstel om data-integriteit te verseker",
+      "invoice_linkage_repair": "Herstel nadat die faktuurkoppeling reggestel is",
+      "admin_correction": "Administratief reggestel",
+      "initial_materialization": "Volgens die bron se frekwensie gegenereer",
+      "backfill_materialization": "Gegenereer toe ontbrekende rekords aangevul is"
+    },
+    "governanceActions": {
+      "view": "bekyk",
+      "edit_boundaries": "wysig grense",
+      "skip": "slaan oor",
+      "defer": "stel uit",
+      "regenerate": "genereer weer",
+      "invoice_linkage_repair": "herstel faktuurkoppeling",
+      "archive": "argiveer"
+    },
+    "table": {
+      "columns": {
+        "state": "Toestand",
+        "servicePeriod": "Dienstydperk",
+        "invoiceWindow": "Faktureringsvenster",
+        "revision": "Hersiening",
+        "reason": "Rede",
+        "allowedActions": "Toegelate aksies"
+      }
+    },
+    "repairPanel": {
+      "title": "Gestoorde dienstydperke ontbreek",
+      "description": "Hierdie herhalende skedule kom in die aktiewe metadata vir rekeningadministrasie voor, maar het geen gestoorde rye vir dienstydperke nie. Die herstelproses skep slegs toekomstige rye, behou die grense van reeds gefaktureerde tydperke en merk die nuwe rekords as aanvullings.",
+      "result": "Rye aangevul: {{backfilled}}. Herbelyn: {{realigned}}. Historiese kandidate oorgeslaan: {{skipped}}. Aktiewe rye oor op hierdie skedule: {{active}}."
+    },
+    "regenerationPreview": {
+      "title": "Voorskou van hergenerering",
+      "description": "Plak die kandidaatrekords in JSON-formaat om die voorskou vir hierdie skedule te sien. Dit wys waar die nuut gegenereerde kandidate vir toekomstige tydperke bots met gewysigde of gefaktureerde rye wat behou word."
+    },
+    "conflicts": {
+      "kinds": {
+        "missing_candidate": "kandidaat ontbreek",
+        "service_period_mismatch": "dienstydperk stem nie ooreen nie",
+        "invoice_window_mismatch": "faktureringsvenster stem nie ooreen nie",
+        "activity_window_mismatch": "aktiwiteitsvenster stem nie ooreen nie"
+      },
+      "reasons": {
+        "missing_candidate": "Geen nuut gegenereerde kandidaat bly vir hierdie behoue pasgemaakte tydgleuf oor nie.",
+        "service_period_mismatch": "Die nuut gegenereerde kandidaat stem nie meer met die behoue pasgemaakte grens van die dienstydperk ooreen nie.",
+        "invoice_window_mismatch": "Die nuut gegenereerde kandidaat stem nie meer met die behoue pasgemaakte faktureringsvenster ooreen nie.",
+        "activity_window_mismatch": "Die nuut gegenereerde kandidaat stem nie meer met die behoue pasgemaakte aktiwiteitsvenster ooreen nie."
+      }
+    }
+  },
+  "billingCycles": {
+    "title": "Faktureringsiklusse",
+    "tooltip": "Stel elke kliënt se faktureringskedule op. Bekyk dan die faktureringsvensters vir herhalende dienste wat dié skedule volg.",
+    "description": "Die kliënt se faktureringskedule bepaal die faktureringsvensters vir herhalende reëls wat volgens dié skedule gefaktureer word. Reëls wat die kontrak se begindatum volg, kan hul eie frekwensie hê en verskyn nie in hierdie voorskou nie.",
+    "searchPlaceholder": "Soek kliënte…",
+    "dateRange": "Datumreeks van faktureringsiklus",
+    "search": "Soek",
+    "loading": "Faktureringsiklusse word gelaai",
+    "errors": {
+      "loadFailed": "Die data kon nie verkry word nie. Probeer later weer."
+    },
+    "columns": {
+      "client": "Kliënt",
+      "contract": "Kontrak",
+      "currentBillingCycle": "Huidige faktureringsiklus",
+      "anchor": "Ankerpunt",
+      "actions": "Aksies"
+    },
+    "actions": {
+      "viewClientBilling": "Bekyk kliënt se rekeningadministrasie"
+    },
+    "values": {
+      "noActiveAssignments": "Geen aktiewe toewysings nie",
+      "unknown": "Onbekend",
+      "assignmentId": "Toewysing {{id}}",
+      "notSet": "Nie ingestel nie",
+      "rolling": "Deurlopend",
+      "weekday": "Weekdag {{day}}",
+      "starts": "Begin op {{date}}",
+      "day": "Dag {{day}}",
+      "monthDay": "{{day}} {{month}}",
+      "dash": "—"
+    },
+    "cycles": {
+      "weekly": "Weekliks",
+      "bi-weekly": "Elke twee weke",
+      "monthly": "Maandeliks",
+      "quarterly": "Kwartaalliks",
+      "semi-annually": "Halfjaarliks",
+      "annually": "Jaarliks"
+    },
+    "months": {
+      "january": "Januarie",
+      "february": "Februarie",
+      "march": "Maart",
+      "april": "April",
+      "may": "Mei",
+      "june": "Junie",
+      "july": "Julie",
+      "august": "Augustus",
+      "september": "September",
+      "october": "Oktober",
+      "november": "November",
+      "december": "Desember"
+    }
+  },
+  "invoicePreview": {
+    "sessionExpired": "U sessie het verval terwyl hierdie faktuur gelaai is. Meld weer aan en probeer dan weer die voorskou laai.",
+    "title": "Faktuurvoorskou",
+    "templatePlaceholder": "Kies faktuursjabloon…",
+    "labels": {
+      "standard": " (Standaard)",
+      "billingProfile": "Faktureringsprofiel: {{name}}",
+      "billingProfileDefault": "die kliënt se verstekprofiel"
+    },
+    "actions": {
+      "finalizeInvoice": "Finaliseer faktuur",
+      "editItems": "Wysig items",
+      "downloadPdf": "Laai PDF af",
+      "reverseDraft": "Keer konsep om",
+      "sendEmail": "Stuur e-pos",
+      "unfinalize": "Heropen",
+      "viewSourceQuote": "Bekyk oorspronklike kwotasie",
+      "applyCredit": "Pas krediet toe",
+      "driftAccept": "Aanvaar {{provider}}-weergawe",
+      "driftReexport": "Voer weer na {{provider}} uit",
+      "syncNow": "Sinchroniseer met {{provider}}",
+      "viewInQbo": "Bekyk in QuickBooks",
+      "voidInvoice": "Verklaar faktuur nietig",
+      "delegateTax": "Gebruik die rekeningkundige stelsel se belasting",
+      "viewInXero": "Bekyk in Xero",
+      "driftAcceptTax": "Aanvaar {{provider}}-belasting"
+    },
+    "loading": "Voorskou word gelaai…",
+    "empty": "Kies ’n faktuur om ’n voorskou te sien",
+    "error": "Voorskou kon nie vertoon word nie",
+    "errorDescription": "Die voorskou kon nie vertoon word nie. Daar ontbreek dalk data.",
+    "errors": {
+      "notFound": "Faktuur nie gevind nie.",
+      "noTemplates": "Geen faktuursjablone is beskikbaar nie.",
+      "loadFailed": "Die voorskou kon nie gelaai word nie: {{message}}",
+      "actionFailed": "Die aksie “{{action}}” het misluk. Probeer weer.",
+      "actionLabels": {
+        "finalizeInvoice": "finaliseer faktuur",
+        "downloadPdf": "laai PDF af",
+        "reverseDraft": "keer konsep om",
+        "sendEmail": "stuur e-pos",
+        "unfinalize": "heropen faktuur"
+      }
+    },
+    "applyCreditDialog": {
+      "title": "Pas krediet toe"
+    },
+    "delegateTaxDialog": {
+      "title": "Gebruik die rekeningkundige stelsel se belasting",
+      "description": "Die rekeningkundige stelsel sal die belasting vir hierdie faktuur bereken wanneer dit weer uitgevoer word. AlgaPSA sal dan die belasting en totaal met die resultaat vervang. Nommers, reëls, pryse en aangetekende betalings bly onveranderd.",
+      "cancel": "Kanselleer",
+      "confirm": "Skakel oor na die rekeningkundige stelsel se belasting",
+      "switching": "Word oorgeskakel…"
+    },
+    "voidDialog": {
+      "title": "Verklaar faktuur nietig",
+      "description": "Hierdie faktuur sal permanent nietig verklaar word. Gee asseblief ’n rede.",
+      "reasonPlaceholder": "Rede vir nietigverklaring…",
+      "cancel": "Kanselleer",
+      "confirm": "Verklaar faktuur nietig",
+      "voiding": "Word nietig verklaar…",
+      "algaOnly": "Verklaar slegs in AlgaPSA nietig (ontkoppel van {{provider}})",
+      "algaOnlyWarning": "Die dokument in {{provider}} bly onveranderd en hierdie faktuur word daarvan ontkoppel. Die besonderhede in AlgaPSA en {{provider}} sal dus verskil."
+    },
+    "history": {
+      "title": "Geskiedenis",
+      "empty": "Geen geskiedenis van die lewensiklus is aangeteken nie.",
+      "loadFailed": "Die faktuurgeskiedenis kon nie gelaai word nie.",
+      "system": "Stelsel",
+      "ops": {
+        "invoice_finalized": "Gefinaliseer",
+        "invoice_unfinalized": "Heropen",
+        "invoice_deleted": "Geskrap",
+        "invoice_tax_refreshed_external": "Belasting bygewerk"
+      },
+      "change": "{{from}} → {{to}}",
+      "none": "geen",
+      "taxUpdated": "Belasting bygewerk vanaf {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "rekeningkundige stelsel"
+    },
+    "syncFeedback": {
+      "synced": "Die faktuur is met {{provider}} gesinchroniseer.",
+      "failed": "Sinchronisasie met {{provider}} het misluk: {{reason}}",
+      "failedNoReason": "Sinchronisasie met {{provider}} het misluk. Gaan die lys “Mislukte bewerkings” op die bladsy vir rekeningkundige integrasie na.",
+      "skipped": "Die faktuur is oorgeslaan en nie na {{provider}} gestuur nie: {{reason}}",
+      "skippedNoReason": "Die faktuur is oorgeslaan en nie na {{provider}} gestuur nie.",
+      "pending": "Die faktuur is in die tou vir sinchronisasie met {{provider}} en is nog nie verwerk nie.",
+      "unknown": "Daar kon nie vasgestel word of die faktuur met {{provider}} gesinchroniseer is nie.",
+      "notRun": "Sinchronisasie met {{provider}} is nie uitgevoer nie: {{reason}}",
+      "notRunNoReason": "Sinchronisasie met {{provider}} is nie uitgevoer nie.",
+      "error": "Sinchronisasie het misluk: {{error}}",
+      "refusedNotFound": "Faktuur nie gevind nie.",
+      "refusedPaid": "Betaalde fakture word nie met {{provider}} gesinchroniseer nie.",
+      "refusedCancelled": "Fakture wat nietig verklaar of gekanselleer is, word nie met {{provider}} gesinchroniseer nie.",
+      "cycleFailed": "Sinchronisasie met {{provider}} het misluk: {{reason}} Die faktuur is nie gestuur nie. Dit bly in die tou vir ’n nuwe poging met die volgende sinchronisasie.",
+      "cycleFailedNoReason": "Sinchronisasie met {{provider}} het misluk. Die faktuur is nie gestuur nie. Dit bly in die tou vir ’n nuwe poging met die volgende sinchronisasie.",
+      "driftReexportQueued": "Heruitvoer na {{provider}} is in die tou geplaas.",
+      "driftAccepted": "{{provider}}-weergawe aanvaar.",
+      "acceptTaxApplied": "{{provider}}-belasting is op hierdie faktuur toegepas.",
+      "acceptTaxRefused": "Belasting is nie verander nie. Gaan die faktuur in {{provider}} na en probeer weer.",
+      "acceptTaxRefusedPayments": "Belasting is nie verander nie: ’n betaling is op hierdie faktuur aangeteken.",
+      "acceptTaxRefusedCredit": "Belasting is nie verander nie: krediet is op hierdie faktuur toegepas.",
+      "acceptTaxRefusedExport": "Belasting is nie verander nie: ’n rekeningkundige uitvoer van hierdie faktuur is aan die gang. Probeer weer wanneer dit klaar is."
+    },
+    "paymentLink": {
+      "copy": "Kopieer betalingskakel",
+      "copied": "Betalingskakel gekopieer",
+      "manualCopy": "U blaaier het kopiëring geblokkeer. Kopieer die betalingskakel hier:",
+      "reasons": {
+        "invoice-not-found": "Hierdie faktuur kon nie gevind word nie.",
+        "invoice-voided": "Hierdie faktuur is nietig verklaar en het dus geen betalingskakel nie.",
+        "invoice-paid": "Hierdie faktuur is reeds betaal en het dus geen betalingskakel nie.",
+        "invoice-not-finalized": "Hierdie faktuur is nog nie gefinaliseer nie en het dus geen betalingskakel nie.",
+        "credit-note": "Geen bedrag is op ’n kredietnota betaalbaar nie. Dit het dus geen betalingskakel nie.",
+        "nothing-due": "Hierdie faktuur het geen uitstaande saldo nie en dus ook geen betalingskakel nie.",
+        "offline-payment-method": "Die betaalmetode vir hierdie faktuur maak nie vir aanlyn betaling voorsiening nie. Daar is dus geen betalingskakel nie.",
+        "online-payments-off": "Aanlyn betalings is nie vir hierdie rekening geaktiveer nie. Daar is dus geen betalingskakel nie.",
+        "no-public-origin": "Geen openbare webadres is vir die kliënteportaal ingestel nie. ’n Betalingskakel kan dus nie geskep word nie.",
+        "link-unavailable": "Die betalingskakel kon nie nou geskep word nie. Probeer weer.",
+        "algapay-provisioning-pending": "Die AlgaPay-betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer."
+      },
+      "retry": "Probeer weer"
+    },
+    "algapay": {
+      "title": "AlgaPay-invordering",
+      "effectiveBalance": "Effektiewe balans (AlgaPay):",
+      "pendingBalance": "Hangende balans (AlgaPSA):",
+      "awaitingConfirmation": "Wag op bevestiging",
+      "activeReservation": "'n AlgaPay-invorderingspoging is aan die gang. Krediete, nietigverklarings, wysigings en onttrekkings word geblokkeer totdat die poging voltooi en gerekonsilieer is. Eksterne betalings kan steeds aangeteken word en sal vir hersiening gemerk word.",
+      "reconciliationRequired": "Rekonsiliasie word vereis voordat invorderingsmagtiging hernu kan word.",
+      "authorityExpired": "AlgaPay-invorderingsmagtiging het verval. Nuwe invorderings en balanswysigings is gepauseer; slegs statustoetse en lopende voltooiings word toegelaat totdat dit gerekonsilieer en hernu is.",
+      "withdrawPending": "Onttrekking van AlgaPay wag op bevestiging. Plaaslike aksies wat voltooide herroeping vereis bly gepauseer totdat AlgaPay bevestig.",
+      "amendPending": "'n Balansopdatering is in die tou om met AlgaPay te sinchroniseer. Die effektiewe balans wys wat AlgaPay tans hou totdat sinchronisasie voltooi.",
+      "authorityUpdatePending": "Plaaslike balans het verander terwyl invorderingsmagtiging verval of onbeskikbaar was. Onttrek of herbelyn invordering voordat magtiging hernu word.",
+      "refreshStatus": "Verfris status",
+      "refreshing": "Verfris tans...",
+      "statusRefreshed": "AlgaPay-statusverfrissing is in die tou geplaas.",
+      "markReconciled": "Merk as gerekonsilieer",
+      "reconciling": "Stoor tans...",
+      "reconciled": "AlgaPay-verskil is as gerekonsilieer gemerk.",
+      "renewAuthority": "Hernu magtiging",
+      "renewing": "Hernu tans...",
+      "renewQueued": "Hernuwing van AlgaPay-invorderingsmagtiging is in die tou geplaas.",
+      "withdraw": "Onttrek van AlgaPay",
+      "withdrawing": "Onttrek tans...",
+      "withdrawQueued": "AlgaPay-onttrekking is in die tou geplaas.",
+      "withdrawDialogTitle": "Onttrek faktuur van AlgaPay",
+      "withdrawDialogBody": "Onttrekking stop AlgaPay-invordering vir hierdie faktuur. Die faktuur bly in AlgaPSA vir handmatige of alternatiewe invordering.",
+      "withdrawReasonLabel": "Rede",
+      "withdrawReasonPlaceholder": "bv. Kliënt betaal per bankoorplasing",
+      "confirmWithdraw": "Bevestig onttrekking",
+      "reconcileDialogTitle": "Merk AlgaPay-verskil as gerekonsilieer",
+      "reconcileDialogBody": "Bevestig dat eksterne betalings en AlgaPay-rekords nagegaan en gerekonsilieer is. Dit verwyder die hernuwingsblokkering sonder outomatiese terugbetalings of afskrywings.",
+      "reconcileNoteLabel": "Oplossingsnota",
+      "reconcileNotePlaceholder": "bv. Tjekbetaling teen AlgaPay-grootboek geverifieer",
+      "confirmReconcile": "Bevestig rekonsiliasie"
+    },
+    "acceptTaxDialog": {
+      "title": "Aanvaar {{provider}}-belasting",
+      "message": "{{provider}} het {{tax}} belasting vir hierdie faktuur bereken. Die kliënt het dit reeds ontvang, dus verander die toepassing van hierdie belasting die faktuurtotaal. Die verandering word in die faktuurgeskiedenis aangeteken.",
+      "confirm": "Pas {{provider}}-belasting toe"
+    }
+  },
+  "templateEditor": {
+    "actions": {
+      "back": "Terug na faktuuruitlegte",
+      "cancel": "Kanselleer",
+      "save": "Stoor sjabloon",
+      "saving": "Word gestoor…",
+      "close": "Sluit"
+    },
+    "titles": {
+      "create": "Skep nuwe faktuuruitleg",
+      "edit": "Wysig uitleg: {{name}}"
+    },
+    "fields": {
+      "templateName": "Sjabloonnaam",
+      "templateAst": "Sjabloon se AST (JSON)",
+      "created": "Geskep",
+      "lastUpdated": "Laas bygewerk",
+      "savedAt": "Gestoor {{time}}",
+      "notSaved": "Nog nie gestoor nie"
+    },
+    "tabs": {
+      "visual": "Visueel",
+      "code": "Kode"
+    },
+    "alerts": {
+      "codeReadonly": "Die kodeaansig word uit die visuele werkruimte gegenereer en is leesalleen."
+    },
+    "errors": {
+      "loadFailed": "Die sjabloondata kon nie gelaai word nie.",
+      "saveFailed": "Die sjabloon kon nie gestoor word nie.",
+      "unexpectedSave": "’n Onverwagte fout het voorgekom tydens die stoorproses.",
+      "templateNameRequired": "’n Sjabloonnaam word vereis.",
+      "astExportFailed": "Die sjabloon se AST kon nie uit die visuele werkruimte uitgevoer word nie: {{message}}",
+      "unknownAstExport": "Onbekende fout met AST-uitvoer"
+    },
+    "toast": {
+      "saved": "Uitleg “{{name}}” is gestoor."
+    }
+  },
+  "templates": {
+    "title": "Faktuuruitlegte",
+    "columns": {
+      "templateName": "Sjabloonnaam",
+      "type": "Tipe",
+      "default": "Verstek",
+      "actions": "Aksies"
+    },
+    "types": {
+      "standard": "Standaard",
+      "custom": "Pasgemaak"
+    },
+    "actions": {
+      "edit": "Wysig",
+      "editAsCopy": "Wysig as kopie",
+      "clone": "Kloon",
+      "setDefault": "Stel as verstek in",
+      "delete": "Skrap",
+      "openMenu": "Maak kieslys oop",
+      "create": "Skep nuwe uitleg"
+    },
+    "loading": "Faktuuruitlegte word gelaai",
+    "values": {
+      "thisTemplate": "hierdie sjabloon",
+      "copySuffix": " (Kopie)",
+      "copyOfName": "Kopie van {{name}}",
+      "standardSuffix": " (Standaard)"
+    },
+    "errors": {
+      "cloneFailed": "Die sjabloon kon nie gekloon word nie.",
+      "cloneEditFailed": "’n Wysigbare kopie kon nie geskep word nie.",
+      "setDefaultFailed": "Die sjabloon kon nie as verstek ingestel word nie.",
+      "fetchFailed": "Die sjablone kon nie verkry word nie.",
+      "deleteValidationFailed": "Die skrapping kon nie gevalideer word nie. Probeer weer.",
+      "deleteUnexpected": "’n Onverwagte fout het voorgekom toe die sjabloon geskrap is."
+    }
+  },
+  "externalTax": {
+    "title": "Invoer van eksterne belasting",
+    "description": "Gaan fakture na wat op eksterne belastingberekening wag en voer die berekende bedrae in.",
+    "columns": {
+      "invoice": "Faktuur",
+      "client": "Kliënt",
+      "amount": "Bedrag",
+      "system": "Stelsel",
+      "created": "Geskep",
+      "actions": "Aksies"
+    },
+    "actions": {
+      "import": "Voer in",
+      "importing": "Word ingevoer…",
+      "refresh": "Verfris",
+      "importAll": "Voer alles in",
+      "showHistory": "Wys geskiedenis",
+      "hideHistory": "Versteek geskiedenis",
+      "importFromAdapter": "Voer belasting van {{adapter}} in"
+    },
+    "summary": {
+      "pending_one": "{{count}} faktuur wag op belastinginvoer",
+      "pending_other": "{{count}} fakture wag op belastinginvoer",
+      "successful_one": "{{count}} suksesvol",
+      "successful_other": "{{count}} suksesvol",
+      "failed_one": "{{count}} misluk",
+      "failed_other": "{{count}} misluk"
+    },
+    "progress": {
+      "importing": "Belastings word ingevoer…",
+      "importingCount": "{{current}}/{{total}} word ingevoer…"
+    },
+    "empty": {
+      "allUpToDate": "Alle fakture is op datum",
+      "nonePending": "Geen fakture wag op die invoer van eksterne belasting nie.",
+      "history": "Geen invoergeskiedenis beskikbaar nie."
+    },
+    "helpText": "Fakture verskyn hier as eksterne belastingberekening tydens uitvoer geaktiveer is. Voer die belasting in sodra u rekeningkundige stelsel die belastingbedrae bereken het.",
+    "alerts": {
+      "pendingTitle": "Belasting wag op invoer",
+      "pendingDescription": "Hierdie faktuur is sonder belastingbedrae na {{adapter}} uitgevoer. Voer die berekende belasting in sodra die faktuur verwerk is.",
+      "importedTitle": "Belasting van {{adapter}} ingevoer",
+      "significantDifference": "Verskil is groter as 1%",
+      "significantDifferenceTitle": "Beduidende belastingverskil",
+      "significantDifferenceDescription": "Die eksterne belasting verskil met meer as 1% van die interne berekening. Gaan die heffings na om seker te maak dat dit korrek is."
+    },
+    "reconciliation": {
+      "internal": "Intern",
+      "external": "Ekstern",
+      "difference": "Verskil",
+      "history": "Invoergeskiedenis"
+    },
+    "reconciliationView": {
+      "title": "Belastingrekonsiliasie",
+      "description": "Vergelyk interne en eksterne belastingberekenings.",
+      "tooltips": {
+        "significantDifference": "Verskil is groter as 1%",
+        "amountsMatch": "Belastingbedrae stem binne aanvaarbare perke ooreen"
+      },
+      "summary": {
+        "internal": "Intern (AlgaPSA)",
+        "external": "Ekstern (rekeningkundige stelsel)"
+      },
+      "alerts": {
+        "significantDifferenceTitle": "Beduidende belastingverskil gevind",
+        "significantDifferenceDescription": "Die verskil tussen die interne en eksterne belastingberekenings is groter as 1%. Gaan die uiteensetting hieronder reël vir reël na om afwykings op te spoor."
+      },
+      "sections": {
+        "lineByLineBreakdown": "Uiteensetting per reël"
+      },
+      "columns": {
+        "description": "Beskrywing",
+        "internalTax": "Interne belasting",
+        "externalTax": "Eksterne belasting",
+        "difference": "Verskil"
+      },
+      "labels": {
+        "total": "Totaal",
+        "line": "Reël {{index}}"
+      },
+      "states": {
+        "loading": "Rekonsiliasiedata word gelaai…",
+        "noData": "Geen rekonsiliasiedata beskikbaar nie."
+      },
+      "helpText": "Verskille kan ontstaan weens afronding, verskillende belastingreëls of verskille in die tydstip waarop die stelsels berekenings doen."
+    },
+    "states": {
+      "loadingHistory": "Geskiedenis word gelaai…",
+      "emptyHistory": "Geen vorige belastinginvoere gevind nie."
+    },
+    "tooltips": {
+      "externalRef": "Eksterne verwysing: {{reference}}"
+    },
+    "values": {
+      "unknownSystem": "Onbekend",
+      "externalSystem": "Eksterne stelsel",
+      "notAvailable": "N.v.t."
+    },
+    "toasts": {
+      "noPendingInvoices": "Geen fakture wag op belastinginvoer nie",
+      "batchImportedSuccess_one": "Belasting vir {{count}} faktuur is suksesvol ingevoer.",
+      "batchImportedSuccess_other": "Belasting vir {{count}} fakture is suksesvol ingevoer.",
+      "batchImportedPartial": "Fakture ingevoer: {{successCount}}. Misluk: {{failureCount}}.",
+      "batchImportedFailed_one": "Belasting vir {{count}} faktuur kon nie ingevoer word nie.",
+      "batchImportedFailed_other": "Belasting vir {{count}} fakture kon nie ingevoer word nie.",
+      "taxImportedSuccessfully": "Belasting is suksesvol ingevoer.",
+      "taxImportedFromAdapter": "Belasting is suksesvol van {{adapter}} ingevoer.",
+      "taxImportFailed": "Die belasting kon nie ingevoer word nie."
+    },
+    "errors": {
+      "loadPendingInvoices": "Die hangende fakture kon nie gelaai word nie.",
+      "batchImportFailed": "Bondelinvoer het misluk.",
+      "importFailed": "Invoer het misluk.",
+      "importTaxFailed": "Die belasting kon nie ingevoer word nie."
+    },
+    "adapterNames": {
+      "quickbooks": "QuickBooks Online",
+      "xero": "Xero",
+      "sage": "Sage"
+    }
+  },
+  "sendEmail": {
+    "title": "Stuur faktuur per e-pos",
+    "loading": "Ontvangerbesonderhede word gelaai…",
+    "summary": {
+      "invoices_one": "{{count}} faktuur",
+      "invoices_other": "{{count}} fakture",
+      "readyToSend_one": "{{count}} gereed om te stuur",
+      "readyToSend_other": "{{count}} gereed om te stuur",
+      "missingEmail_one": "{{count}} sonder e-posadres",
+      "missingEmail_other": "{{count}} sonder e-posadres"
+    },
+    "recipients": {
+      "title": "Ontvangers",
+      "billingContact": "Kontakpersoon vir rekeningadministrasie",
+      "billingEmail": "E-posadres vir rekeningadministrasie",
+      "clientEmail": "Kliënt se e-posadres",
+      "noEmailFound": "Geen e-posadres gevind nie",
+      "notConfigured": "Geen e-posadres is vir hierdie kliënt ingestel nie.",
+      "billingProfile": "Faktureringsprofiel",
+      "billingProfileNamed": "Faktureringsprofiel: {{name}}",
+      "billingProfileDefault": "die kliënt se verstekprofiel"
+    },
+    "fields": {
+      "due": "Uiterste betaaldatum",
+      "additionalMessage": "Bykomende boodskap",
+      "additionalMessagePlaceholder": "Voeg ’n persoonlike nota by die e-posboodskap…",
+      "from": "Van",
+      "useDefault": "Gebruik verstekafsender"
+    },
+    "preview": "E-posboodskappe word namens {{companyName}} vanaf {{fromEmail}} gestuur. Elke faktuur word as ’n PDF aangeheg.",
+    "values": {
+      "defaultFromEmail": "noreply@example.com",
+      "defaultCompanyName": "U onderneming"
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "sendFallback": "Stuur e-pos",
+      "send_one": "Stuur {{count}} e-posboodskap",
+      "send_other": "Stuur {{count}} e-posboodskappe",
+      "sending_one": "{{count}} faktuur word gestuur…",
+      "sending_other": "{{count}} fakture word gestuur…",
+      "schedule": "Skeduleer",
+      "scheduling": "Word geskeduleer…"
+    },
+    "toasts": {
+      "noValidRecipients": "Geen geldige ontvangers gevind nie.",
+      "sentSuccess_one": "{{count}} faktuur is suksesvol gestuur.",
+      "sentSuccess_other": "{{count}} fakture is suksesvol gestuur.",
+      "sentFailure_one": "{{count}} faktuur kon nie gestuur word nie.",
+      "sentFailure_other": "{{count}} fakture kon nie gestuur word nie.",
+      "sentPartial": "{{successCount}} gestuur, {{failureCount}} misluk",
+      "scheduled": "Versending van faktuur per e-pos geskeduleer"
+    },
+    "errors": {
+      "loadRecipients": "Die ontvangerbesonderhede kon nie gelaai word nie.",
+      "sendFailed": "Die e-posboodskappe kon nie gestuur word nie.",
+      "scheduleFailed": "Die versending van die faktuur per e-pos kon nie geskeduleer word nie."
+    },
+    "invoiceCancelledRefusal": "Hierdie faktuur is nietig verklaar en kan dus nie per e-pos gestuur word nie.",
+    "paidReceiptNotice": "Hierdie faktuur is betaal. Die e-posboodskap word as ’n betalingsbewys gestuur.",
+    "deliveryMode": {
+      "label": "Afleweringsmetode",
+      "automatic": "Outomaties (verkies plaaslike afsender)",
+      "local": "Plaaslike e-posafsender",
+      "delegated": "AlgaPay-gedelegeerde aflewering",
+      "nonpayment": "Plaaslike e-pos sonder betalingskakel"
+    },
+    "resend": {
+      "label": "Stuur as opsetlike herversending (skep ’n nuwe aflewering)",
+      "hint": "Laat ongemerk om veilig weer te probeer sonder om ’n reeds gestuurde faktuur te dupliseer.",
+      "previousDelivery": "Vorige afleweringstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Geen opgestelde plaaslike e-posafsender is vir hierdie huurder beskikbaar nie. Stel uitgaande e-posinstellings op of kies AlgaPay-gedelegeerde aflewering.",
+      "connectionUnusable": "AlgaPay-gedelegeerde aflewering is nie beskikbaar nie omdat die AlgaPay-verbinding nie aktief en gereed is nie.",
+      "missingDeliveryGrants": "AlgaPay-gedelegeerde aflewering vereis deliveries:write- en deliveries:read-toekennings op die AlgaPay-verbinding.",
+      "delegatedDeliveryUnsupported": "AlgaPay-gedelegeerde aflewering is nie op hierdie handelaarsverbinding geaktiveer nie.",
+      "delegationNotPublished": "Hierdie faktuur word nog in AlgaPay opgestel. Wag totdat publikasie voltooi is, probeer sinkronisering weer, of kies plaaslike of nie-betalingsaflewering.",
+      "delegationNotFound": "AlgaPay-gedelegeerde aflewering vereis ’n aktiewe AlgaPay-delegasie vir hierdie faktuur.",
+      "pdfTransferProhibited": "AlgaPay-gedelegeerde aflewering kan nie die faktuur-PDF aanheg nie omdat toestemming vir PDF-deling of die pdf_transfer-vermoë gedeaktiveer is.",
+      "contactSharingProhibited": "AlgaPay-gedelegeerde aflewering vereis toestemming om die ontvanger se kontakinligting te deel voordat dit gestuur word.",
+      "communicationOwnerConflict": "Hierdie faktuurkommunikasie behoort reeds aan ’n ander afleweringskanaal en kan nie van eienaar verander nie."
+    }
+  },
+  "generateTab": {
+    "fields": {
+      "invoiceType": "Faktuurtipe"
+    },
+    "types": {
+      "automatic": "Outomatiese fakture",
+      "manual": "Handmatige faktuur",
+      "prepayment": "Vooruitbetaling"
+    },
+    "descriptions": {
+      "automatic": "Genereer fakture vir die herhalende dienstydperke wat nou gefaktureer kan word.",
+      "manual": "Gebruik handmatige fakture vir eenmalige reëls of aanpassings. Dit verander nie die herhalende dienstydperke nie.",
+      "prepayment": "Gebruik vooruitbetalings en krediete vir bedrae wat afsonderlik van die dekking van herhalende dienstydperke moet bly."
+    },
+    "messages": {
+      "success": "Faktuur suksesvol gegenereer!",
+      "loadFailed": "Die data kon nie gelaai word nie.",
+      "salesOrderSourcesUnavailable": "Die oorspronklike verkoopsbestellings kon nie gelaai word nie. U kan steeds faktuuritems handmatig invoer."
+    }
+  },
+  "prepayment": {
+    "titles": {
+      "prepayment": "Genereer vooruitbetalingsfaktuur"
+    },
+    "descriptions": {
+      "prepayment": "Vooruitbetalingsfakture skep krediet wat die kliënt later kan gebruik. Dit skep geen herhalende dienstydperke nie. Latere herhalende fakture dek steeds hul eie dienstydperke."
+    },
+    "fields": {
+      "client": "Kliënt",
+      "amount": "Bedrag",
+      "descriptionOptional": "Beskrywing (opsioneel)"
+    },
+    "placeholders": {
+      "amount": "Voer bedrag in",
+      "prepaymentDescription": "Vooruitbetaling vir toekomstige dienste"
+    },
+    "errors": {
+      "allFieldsRequired": "Vul asseblief alle velde in.",
+      "validAmount": "Voer asseblief ’n geldige bedrag in.",
+      "generateFailed": "Die faktuur kon nie gegenereer word nie."
+    },
+    "actions": {
+      "generating": "Word gegenereer…",
+      "generatePrepayment": "Genereer vooruitbetalingsfaktuur"
+    }
+  },
+  "contractItems": {
+    "columns": {
+      "description": "Beskrywing",
+      "quantity": "Hoeveelheid",
+      "rate": "Tarief",
+      "amount": "Bedrag",
+      "salesOrder": "Verkoopsbestelling",
+      "cogsMargin": "COGS / marge"
+    },
+    "labels": {
+      "contractSubtotal": "Kontraksubtotaal:",
+      "otherItemsSubtotal": "Subtotaal van ander items:",
+      "otherItems": "Ander items",
+      "product": "Produk"
+    }
+  },
+  "hub": {
+    "title": "Fakturering",
+    "tabs": {
+      "generate": "Genereer",
+      "drafts": "Konsepte",
+      "finalized": "Gefinaliseer",
+      "projectBilling": "Projekfakturering"
+    }
+  },
+  "invoiceSyncBadge": {
+    "states": {
+      "notSynced": "Nie gesinchroniseer nie",
+      "queued": "In die tou",
+      "synced": "Gesinchroniseer",
+      "drift": "Afwyking",
+      "error": "Sinchronisasiefout",
+      "voided": "Nietig verklaar"
+    },
+    "tooltip": {
+      "qboNumberPrefix": "QBO-nr.",
+      "lastSynced": "Laas gesinchroniseer:",
+      "viewInQuickBooks": "Bekyk in QuickBooks",
+      "viewInXero": "Bekyk in Xero",
+      "xeroNumberPrefix": "Xero-nr."
+    }
+  },
+  "templateManager": {
+    "title": "Faktuursjabloonbestuurder",
+    "sampleInvoices": "Voorbeeldfakture",
+    "templatePreview": "Sjabloonvoorskou",
+    "invoiceNumber": "Faktuur #{{number}}"
+  },
+  "taxBadge": {
+    "labels": {
+      "internal": "Belasting: intern",
+      "external": "Belasting: ekstern",
+      "pending": "Belasting: hangende"
+    },
+    "tooltips": {
+      "internal": "Belasting deur AlgaPSA volgens die ingestelde belastingtariewe bereken",
+      "external": "Belasting deur eksterne rekeningkundige stelsel bereken",
+      "pending": "Belasting wag op invoer uit die eksterne rekeningkundige stelsel",
+      "externalAdapter": "Belasting deur {{adapter}} bereken",
+      "externalAdapterImportedAt": "Belasting op {{date}} deur {{adapter}} bereken",
+      "pendingAdapter": "Wag op belastingberekening deur {{adapter}}"
+    },
+    "adapterNames": {
+      "quickbooks": "QuickBooks Online",
+      "xero": "Xero",
+      "sage": "Sage"
+    }
+  },
+  "annotations": {
+    "title": "Faktuuraantekeninge",
+    "labels": {
+      "internal": "Intern",
+      "external": "Ekstern"
+    },
+    "placeholder": "Voeg ’n nuwe aantekening by",
+    "actions": {
+      "add": "Voeg aantekening by"
+    }
+  },
+  "purchaseOrder": {
+    "labels": {
+      "short": "Aankoopbestelling",
+      "number": "Aankoopbestelnommer",
+      "authorized": "Gemagtigde bedrag op aankoopbestelling",
+      "consumed": "Bedrag van aankoopbestelling gebruik (gefinaliseer)",
+      "remaining": "Oorblywende bedrag op aankoopbestelling"
+    }
+  },
+  "common": {
+    "actions": {
+      "cancel": "Kanselleer",
+      "close": "Sluit",
+      "delete": "Skrap",
+      "edit": "Wysig",
+      "loading": "Word gelaai…",
+      "openMenu": "Maak kieslys oop",
+      "refresh": "Verfris",
+      "retry": "Probeer weer",
+      "save": "Stoor",
+      "search": "Soek"
+    },
+    "labels": {
+      "actions": "Aksies",
+      "amount": "Bedrag",
+      "client": "Kliënt",
+      "created": "Geskep",
+      "description": "Beskrywing",
+      "difference": "Verskil",
+      "dueDate": "Uiterste betaaldatum",
+      "invoice": "Faktuur",
+      "invoiceNumber": "Faktuurnommer",
+      "unknownClient": "Onbekende kliënt",
+      "status": "Status",
+      "system": "Stelsel",
+      "total": "Totaal",
+      "invoiceDate": "Faktuurdatum"
+    },
+    "states": {
+      "empty": "Geen data beskikbaar nie",
+      "loading": "Word gelaai…",
+      "notAvailable": "—"
+    }
+  },
+  "designer": {
+    "toolbar": {
+      "undo": "Maak ongedaan",
+      "redo": "Herdoen",
+      "snap": "Lyn outomaties uit",
+      "guides": "Hulplyne",
+      "rulers": "Liniale",
+      "zoom": "Zoem",
+      "metrics": {
+        "drags": "Sleepaksies: {{count}}",
+        "success": "Suksesvol: {{count}}",
+        "invalid": "Ongeldig: {{count}}"
+      },
+      "zoomOut": "Zoem uit",
+      "zoomIn": "Zoem in",
+      "zoomFit": "Pas in"
+    },
+    "palette": {
+      "tabs": {
+        "blocks": "BLOKKE",
+        "presets": "VOORINSTELLINGS",
+        "fields": "VELDE",
+        "outline": "STRUKTUUR"
+      },
+      "search": {
+        "blocks": "Soek blokke…",
+        "presets": "Soek voorinstellings…",
+        "fields": "Soek velde…"
+      },
+      "dragHint": "Sleep of tik op `+` om in te voeg.",
+      "addAriaLabel": "Voeg {{label}} by",
+      "noBlocksMatch": "Geen blokke pas by hierdie soektog nie.",
+      "presets": {
+        "sectionTitle": "Makrosjablone",
+        "sectionDescription": "Bundels voorinstellings vir algemene faktuurafdelings."
+      },
+      "noPresetsMatch": "Geen voorinstellings pas by hierdie soektog nie.",
+      "fields": {
+        "insertHint": "Klik op ’n veld om dit in die aktiewe teksinvoerveld in te voeg.",
+        "categories": {
+          "client": "Kliënt",
+          "contact": "Kontakpersoon",
+          "line-item": "Reëlitem",
+          "quote": "Kwotasie",
+          "quote-totals": "Kwotasietotale",
+          "invoice": "Faktuur",
+          "customer": "Klant",
+          "tenant": "Huurder",
+          "work-tag": "Werketiket",
+          "asset": "Bate"
+        }
+      },
+      "noFieldsMatch": "Geen velde pas by hierdie soektog nie.",
+      "categories": {
+        "structure": "Struktuur",
+        "content": "Inhoud",
+        "media": "Media",
+        "dynamic": "Dinamies"
+      },
+      "insertTarget": {
+        "page": "Nuwe blokke kom aan die einde van die bladsy.",
+        "inside": "Nuwe blokke kom binne {{name}}.",
+        "after": "Nuwe blokke kom direk ná {{name}}.",
+        "label": "Waar nuwe blokke kom",
+        "insideOption": "Binne die blok",
+        "afterOption": "Ná die blok",
+        "shiftHint": "Hou Shift in en klik op + om dit eerder ná die blok by te voeg."
+      }
+    },
+    "inspector": {
+      "layoutControls": "Uitlegkontroles",
+      "sizingMode": "Groottemodus",
+      "flexItem": "Flex-item",
+      "displayFormat": "Vertoonformaat",
+      "attachments": "Aanhegsels",
+      "media": "Media",
+      "title": "Inspekteur",
+      "layerName": "Laagnaam",
+      "typeLabel": "Tipe",
+      "fieldTypeLabel": "Veldtipe",
+      "noBindingKey": "Geen bindingsleutel ingestel nie",
+      "layoutPreset": "Uitlegvoorinstelling",
+      "clear": "Vee uit",
+      "fitSectionToContents": "Pas afdeling by inhoud aan",
+      "sectionNoChildContent": "Die afdeling bevat geen items waarby die grootte aangepas kan word nie.",
+      "apply": "Pas toe",
+      "emptyHelp": "Kies ’n komponent om die eienskappe daarvan te wysig.",
+      "size": "Grootte",
+      "width": "Breedte",
+      "widthValue": "Breedtewaarde",
+      "minWidth": "Minimum breedte",
+      "maxWidth": "Maksimum breedte",
+      "height": "Hoogte",
+      "heightValue": "Hoogtewaarde",
+      "minHeight": "Minimum hoogte",
+      "maxHeight": "Maksimum hoogte",
+      "mediaSource": "Beeldbron",
+      "mediaSourceLogo": "Ondernemingslogo",
+      "mediaSourceCustom": "Pasgemaakte beeld",
+      "mediaSourceLogoHint": "Wys die logo uit u eie onderneming se kliëntrekord op elke dokument.",
+      "mediaSourceUrl": "Bron-URL",
+      "renameInner": "Hernoem ook die binnelae ({{count}}) — {{from}} → {{to}}…?",
+      "renameInnerApply": "Hernoem",
+      "renameInnerDismiss": "Nee",
+      "tabsLabel": "Inspekteurafdelings",
+      "insertDataField": "+ Voeg dataveld in…",
+      "searchDataFields": "Soek datavelde…",
+      "dataFields": "Datavelde",
+      "bindingPathHint": "Tik enige bindingspad in as die veld wat u nodig het nie gelys is nie.",
+      "useFieldPicker": "Gebruik veldkieser",
+      "currentField": "Huidig",
+      "unbound": "Ongebonde",
+      "useCustomPath": "Gebruik pasgemaakte pad",
+      "box": {
+        "top": "Bo",
+        "right": "Regs",
+        "bottom": "Onder",
+        "left": "Links",
+        "all": "Alle kante",
+        "sameOnAllSides": "Dieselfde aan alle kante",
+        "unit": "Eenheid",
+        "customValue": "Die pasgemaakte CSS-waarde bly behoue totdat u ’n kant wysig: {{value}}"
+      },
+      "examplePlaceholder": "bv. {{value}}",
+      "setCount": "{{count}} ingestel",
+      "overrides": {
+        "none": "Gebruik slegs verstekwaardes.",
+        "jump": "Wysig op die oortjie “{{tab}}”",
+        "title": "Op hierdie blok ingestel ({{count}}):"
+      },
+      "tabs": {
+        "content": "Inhoud",
+        "style": "Styl",
+        "layout": "Uitleg en grootte"
+      },
+      "sizeModes": {
+        "auto": {
+          "label": "Outomaties",
+          "widthTooltip": "Die houer bepaal die breedte. In ’n vertikale stapel rek die item.",
+          "heightTooltip": "Groei saam met die inhoud"
+        },
+        "fill": {
+          "label": "Vul",
+          "widthTooltip": "Vul die volle breedte van die houer"
+        },
+        "fit": {
+          "label": "Pas in",
+          "widthTooltip": "Krimp om by die inhoud te pas"
+        },
+        "fixed": {
+          "label": "Vas",
+          "widthTooltip": "Gebruik presies die breedte wat hieronder ingevoer is",
+          "heightTooltip": "Gebruik presies die hoogte wat hieronder ingevoer is"
+        }
+      },
+      "barcode": "Strepieskode",
+      "barcodeSymbology": "Tipe",
+      "barcodeQr": "QR-kode",
+      "barcodeCode128": "Code 128",
+      "barcodeValue": "Waarde",
+      "barcodeHintWorkTag": "Teks of ’n veld soos {{example}} (die skakel na die rekord). Hou die kode minstens sowat 20 mm breed sodat dit geskandeer kan word.",
+      "barcodeHint": "Die teks wat geënkodeer moet word. Hou die kode minstens sowat 20 mm breed sodat dit geskandeer kan word.",
+      "binding": {
+        "noFieldSelected": "Geen veld gekies nie",
+        "customHint": "Tik enige bindingspad in as die veld wat u nodig het nie gelys is nie.",
+        "useFieldPicker": "Gebruik veldkieser",
+        "current": "Huidig",
+        "unbound": "Ongebonde",
+        "searchFields": "Soek velde…",
+        "noMatches": "Geen ooreenstemmende velde nie.",
+        "useCustomPath": "Gebruik pasgemaakte pad"
+      },
+      "customCssPreserved": "Pasgemaakte CSS-waarde word behou totdat dit gewysig word:",
+      "pickField": "Kies {{field}}"
+    },
+    "shell": {
+      "selectedLabel": "Gekies:",
+      "selectedNone": "Geen",
+      "clickBlockHint": "Klik op ’n blok op die doek",
+      "orUse": "of gebruik",
+      "plusInLeftPanelHint": "+ in die linkerpaneel",
+      "sectionAlreadyFitted": "Die afdeling pas reeds by die inhoud.",
+      "unbound": "Ongebonde",
+      "layoutMode": {
+        "flex": {
+          "label": "Stapel",
+          "tooltip": "Stapel (Flex)"
+        },
+        "grid": {
+          "label": "Rooster",
+          "tooltip": "Roosteruitleg"
+        }
+      },
+      "direction": {
+        "column": {
+          "label": "Vertikaal",
+          "tooltip": "Vertikale vloei"
+        },
+        "row": {
+          "label": "Horisontaal",
+          "tooltip": "Horisontale vloei"
+        }
+      },
+      "alignItems": {
+        "stretch": {
+          "label": "Rek",
+          "tooltip": "Rek onderliggende items"
+        },
+        "start": {
+          "label": "Begin",
+          "tooltip": "Lyn aan die begin uit"
+        },
+        "center": {
+          "label": "Middel",
+          "tooltip": "Lyn in die middel uit"
+        },
+        "end": {
+          "label": "Einde",
+          "tooltip": "Lyn aan die einde uit"
+        }
+      },
+      "justify": {
+        "start": {
+          "label": "Begin",
+          "tooltip": "Groepeer aan die begin"
+        },
+        "center": {
+          "label": "Middel",
+          "tooltip": "Groepeer in die middel"
+        },
+        "end": {
+          "label": "Einde",
+          "tooltip": "Groepeer aan die einde"
+        },
+        "between": {
+          "label": "Tussenin",
+          "tooltip": "Versprei met ruimte tussen items"
+        },
+        "around": {
+          "label": "Rondom",
+          "tooltip": "Versprei met ruimte rondom items"
+        },
+        "evenly": {
+          "label": "Eweredig",
+          "tooltip": "Versprei met gelyke spasies"
+        }
+      },
+      "mediaHorizontal": {
+        "left": {
+          "label": "Links",
+          "tooltip": "Lyn beeld links uit"
+        },
+        "center": {
+          "label": "Middel",
+          "tooltip": "Sentreer beeld horisontaal"
+        },
+        "right": {
+          "label": "Regs",
+          "tooltip": "Lyn beeld regs uit"
+        }
+      },
+      "mediaVertical": {
+        "top": {
+          "label": "Bo",
+          "tooltip": "Lyn beeld bo uit"
+        },
+        "center": {
+          "label": "Middel",
+          "tooltip": "Sentreer beeld vertikaal"
+        },
+        "bottom": {
+          "label": "Onder",
+          "tooltip": "Lyn beeld onder uit"
+        }
+      },
+      "objectFit": {
+        "contain": {
+          "label": "Pas binne",
+          "tooltip": "Skaal om binne die raam te pas"
+        },
+        "cover": {
+          "label": "Bedek",
+          "tooltip": "Vul die raam en sny die oorhangende dele af"
+        },
+        "fill": {
+          "label": "Vul",
+          "tooltip": "Rek om die raam te vul"
+        },
+        "none": {
+          "label": "Geen",
+          "tooltip": "Behou die beeld se oorspronklike grootte"
+        },
+        "scaleDown": {
+          "label": "Verklein",
+          "tooltip": "Gebruik die oorspronklike grootte tensy die beeld verklein moet word"
+        }
+      },
+      "widthMode": {
+        "auto": {
+          "label": "Outomaties",
+          "tooltip": "Die houer bepaal die breedte. In ’n vertikale stapel rek die item."
+        },
+        "fill": {
+          "label": "Vul",
+          "tooltip": "Vul die volle breedte van die houer"
+        },
+        "fit": {
+          "label": "Pas in",
+          "tooltip": "Krimp om by die inhoud te pas"
+        },
+        "fixed": {
+          "label": "Vas",
+          "tooltip": "Gebruik presies die breedte wat hieronder ingevoer is"
+        }
+      },
+      "heightMode": {
+        "auto": {
+          "label": "Outomaties",
+          "tooltip": "Groei saam met die inhoud"
+        },
+        "fixed": {
+          "label": "Vas",
+          "tooltip": "Gebruik presies die hoogte wat hieronder ingevoer is"
+        }
+      },
+      "flexPreset": {
+        "natural": {
+          "label": "Natuurlik",
+          "description": "Gebruik die grootte van die item se inhoud, maar laat dit krimp as die ruimte beperk is."
+        },
+        "fill": {
+          "label": "Vul",
+          "description": "Gebruik die oorblywende ruimte om die item te vergroot, met die voorkeurgrootte as basis."
+        },
+        "share": {
+          "label": "Deel",
+          "description": "Verdeel die beskikbare ruimte gelykop tussen die items wat dit deel."
+        },
+        "fixed": {
+          "label": "Vas",
+          "description": "Behou die item se grootte en keer dat Flexbox dit laat krimp."
+        }
+      },
+      "groups": {
+        "layout": "Uitleg",
+        "direction": "Rigting",
+        "alignItems": "Lyn items uit",
+        "justifyContent": "Versprei inhoud",
+        "objectFit": "Passing van voorwerp",
+        "horizontalAlign": "Horisontale belyning",
+        "verticalAlign": "Vertikale belyning",
+        "columns": "Kolomme"
+      },
+      "columnsAria": "Kolomme: {{preset}}",
+      "axis": {
+        "width": "Breedte",
+        "height": "Hoogte",
+        "widthLower": "breedte",
+        "heightLower": "hoogte"
+      },
+      "flexItemHint": "Hierdie instellings bepaal hoe die item die beskikbare {{axis}} met ander items in die stapel deel (rigting: {{direction}}).",
+      "flexBehavior": "Gedrag vir {{axis}}",
+      "flexBehaviorAria": "Gedrag vir {{axis}}: {{preset}}",
+      "flexCustomNotice": "Hierdie item het pasgemaakte Flex-waardes. Kies ’n voorinstelling om dit te vereenvoudig of pas die gevorderde waardes hieronder aan.",
+      "advancedFlexValues": "Gevorderde Flex-waardes",
+      "flexGrow": "Gebruik ekstra ruimte",
+      "flexShrink": "Laat krimp toe",
+      "flexBasis": "Voorkeurgrootte vir {{axis}}",
+      "displayFormat": {
+        "singleLine": {
+          "label": "Een reël",
+          "description": "Plaas die hele adres op een reël."
+        },
+        "multiline": {
+          "label": "Meer as een reël",
+          "description": "Verdeel die adres oor verskeie reëls."
+        },
+        "raw": {
+          "label": "Onverwerk",
+          "description": "Gebruik die gestoorde waarde onveranderd."
+        },
+        "onlyDataField": "Dit geld slegs vir dataveldnodusse.",
+        "aria": "Vertoonformaat: {{format}}"
+      },
+      "attachments": {
+        "defaultLabel": "Aanhegsel",
+        "title": "Titel",
+        "items": "Items",
+        "add": "Voeg by",
+        "empty": "Geen aanhegsels gedefinieer nie."
+      },
+      "media": {
+        "altText": "Alternatiewe teks",
+        "aspectRatio": "Aspekverhouding",
+        "fitParentSection": "Pas oorkoepelende afdeling by media aan",
+        "reflowsPrefix": "Herrangskik",
+        "reflowsSuffix": "om oortollige witruimte te verwyder.",
+        "notInSection": "Hierdie mediablok is nie binne ’n afdeling nie."
+      }
+    },
+    "pageSetup": {
+      "title": "Bladsyopstelling",
+      "description": "Kies ’n papiervoorinstelling en ’n bladsykantlyn sonder om die versteekte bladsynodus te kies.",
+      "paperPreset": "Papiervoorinstelling",
+      "marginMm": "Kantlyn (mm)",
+      "customSize": "Pasgemaakte grootte…",
+      "customWidth": "Breedte",
+      "customHeight": "Hoogte",
+      "customUnit": "Eenheid"
+    },
+    "breadcrumbs": {
+      "emptyHelp": "Kies ’n komponent op die doek om die hiërargie daarvan te sien.",
+      "hierarchy": "Hiërargie"
+    },
+    "workspace": {
+      "preview": {
+        "source": {
+          "sample": "Voorbeeld",
+          "existing": "Bestaande"
+        },
+        "sampleScenario": "Voorbeeldscenario",
+        "selectScenarioPlaceholder": "Kies scenario…",
+        "searchInvoices": "Soek fakture…",
+        "searchInvoicesHint": "Soek volgens nommer of kliënt…",
+        "noInvoicesFound": "Geen fakture gevind nie.",
+        "selectInvoice": "Kies faktuur",
+        "loadingDetails": "Faktuurbesonderhede word gelaai…",
+        "selectInvoiceHint": "Kies ’n faktuur om ’n voorskou van die datagebonde uitvoer te sien.",
+        "shape": "Datavorming",
+        "render": "Vertoning",
+        "rerun": "Voer weer uit",
+        "emptyState": "Kies voorbeelddata of data van ’n bestaande faktuur om ’n akkurate voorskou te genereer.",
+        "loadingPreview": "Voorskoudata word voorberei en vertoon…",
+        "templateError": "Die voorskousjabloon kon nie uit die huidige werkruimte gegenereer word nie.",
+        "renderError": "Die voorskou kon nie vertoon word nie.",
+        "searchQuotes": "Soek kwotasies…",
+        "noQuotesFound": "Geen kwotasies gevind nie.",
+        "selectQuote": "Kies kwotasie",
+        "loadingQuoteDetails": "Kwotasiebesonderhede word gelaai…",
+        "loadingDocumentDetails": "Dokumentbesonderhede word gelaai…",
+        "zoom": {
+          "fit": "Pas in",
+          "actual": "100%",
+          "label": "Zoemvlak van voorskou",
+          "fitWithScale": "Pas in ({{percent}}%)"
+        },
+        "pageCaption": "Bladsy {{page}} van {{total}}",
+        "frameTitle": "Faktuurvoorskou"
+      },
+      "tabs": {
+        "design": "Ontwerp",
+        "transforms": "Transformasies",
+        "preview": "Voorskou"
+      }
+    },
+    "blocks": {
+      "document": {
+        "label": "Dokument",
+        "description": "Wortelnodus van die faktuurdokument."
+      },
+      "page": {
+        "label": "Bladsy",
+        "description": "’n Enkele faktuurbladsy."
+      },
+      "section": {
+        "label": "Afdeling",
+        "description": "Logiese groepering met gedeelde uitlegreëls."
+      },
+      "column": {
+        "label": "Kolom",
+        "description": "Kolomhouer uit ’n vorige weergawe."
+      },
+      "text": {
+        "label": "Teksblok",
+        "description": "Statiese of datagebonde teksinhoud."
+      },
+      "totals": {
+        "label": "Totale",
+        "description": "Opsomming van subtotaal, belasting en eindtotaal."
+      },
+      "table": {
+        "label": "Tabel met reëlitems",
+        "description": "Herhalende rye vir faktuurreëlitems."
+      },
+      "dynamic-table": {
+        "label": "Dinamiese tabel",
+        "description": "Gevorderde datatabel met kolombindings."
+      },
+      "field": {
+        "label": "Dataveld",
+        "description": "Vertoon ’n gebonde waarde (faktuurnommer, datums, totale)."
+      },
+      "label": {
+        "label": "Veldetiket",
+        "description": "Statiese etiket wat met datavelde gepaar word."
+      },
+      "subtotal": {
+        "label": "Subtotaalry",
+        "description": "Vertoon die subtotaal voor belasting."
+      },
+      "tax": {
+        "label": "Belastingry",
+        "description": "Vertoon die berekende belastingbedrag."
+      },
+      "discount": {
+        "label": "Afslagry",
+        "description": "Vertoon die afslagbedrag."
+      },
+      "custom-total": {
+        "label": "Pasgemaakte totaalry",
+        "description": "Opstelbare ry met ’n berekende waarde (fooie, krediete, ens.)."
+      },
+      "image": {
+        "label": "Beeld",
+        "description": "Inlynbeeldelement."
+      },
+      "logo": {
+        "label": "Logo",
+        "description": "Grafiese element van die huurder se handelsmerk."
+      },
+      "qr": {
+        "label": "QR-kode",
+        "description": "Outomaties gegenereerde QR-kode vir betalingskakels."
+      },
+      "signature": {
+        "label": "Handtekeningblok",
+        "description": "Ondertekenaar se naam en ’n handtekeninglyn of -beeld."
+      },
+      "action-button": {
+        "label": "Aksieknoppie",
+        "description": "Knoppie wat tot aksie aanspoor (bv. “Betaal nou”)."
+      },
+      "attachment-list": {
+        "label": "Aanhegselslys",
+        "description": "Vertoon stawende dokumente of skakels."
+      },
+      "divider": {
+        "label": "Skeidslyn",
+        "description": "Horisontale skeidslyn."
+      },
+      "spacer": {
+        "label": "Spasieerder",
+        "description": "Leë ruimte om die uitleg aan te pas."
+      },
+      "page-break": {
+        "label": "Bladsybreuk",
+        "description": "Begin die volgende blok op ’n nuwe bladsy."
+      },
+      "container": {
+        "label": "Kassie",
+        "description": "Houer met stilering om inhoud te groepeer (rande, agtergronde)."
+      }
+    },
+    "presets": {
+      "header-logo-address": {
+        "label": "Bladsykop: logo en adres",
+        "description": "Bladsykop met twee kolomme, ’n vaste aspekverhouding vir die logo en adresreëls onder mekaar."
+      },
+      "line-items-table": {
+        "label": "Tabel met reëlitems",
+        "description": "Itemtabel oor die volle breedte met herhalende rye."
+      },
+      "totals-stack": {
+        "label": "Totale onder mekaar",
+        "description": "Opsomming van totale met ’n notablok."
+      },
+      "two-column-summary": {
+        "label": "Opsomming in twee kolomme",
+        "description": "Ewe breë kolomme vir die opsomming en kontakbesonderhede."
+      },
+      "notes-totals-row": {
+        "label": "Ry met notas en totale",
+        "description": "Breë notakolom langs ’n smal kolom vir totale in ’n CSS-rooster."
+      },
+      "two-equal-columns-grid": {
+        "label": "Twee ewe breë kolomme",
+        "description": "Gebalanseerde hoofafdeling met twee kolomme in ’n CSS-rooster."
+      },
+      "three-info-columns": {
+        "label": "Drie inligtingskolomme",
+        "description": "Ry inligtingskaarte in drie kolomme in ’n CSS-rooster."
+      },
+      "recurring-onetime-tables": {
+        "label": "Tabelle vir herhalende en eenmalige items",
+        "description": "Dinamiese tabelle onder mekaar vir herhalende en eenmalige items op kwotasies."
+      },
+      "header-with-qr": {
+        "label": "Verdeelde bladsykop met QR-kode",
+        "description": "Logo en adres onder mekaar met ’n QR-kodeblok vir betaling."
+      },
+      "modern-invoice-complete": {
+        "label": "Moderne faktuursjabloon",
+        "description": "Volledige uitleg met ’n bladsykop, faktureringsbesonderhede, ’n itemtabel en ’n bladsyvoet."
+      },
+      "billed-time-entries": {
+        "label": "Besonderhede van gefaktureerde tydinskrywings",
+        "description": "Voeg ’n inligtingstabel by met datums, werkitems, ure, tariewe en bedrae vir inskrywings."
+      },
+      "billed-time-by-ticket": {
+        "label": "Gefaktureerde tyd per ondersteuningskaartjie",
+        "description": "Herhaal die werkitemopskrif en die tabel met toepaslike inskrywings vir elke ondersteuningskaartjie of taak."
+      }
+    },
+    "schema": {
+      "panels": {
+        "layout": {
+          "title": "Uitleg",
+          "fields": {
+            "gap": {
+              "label": "Tussenruimte"
+            },
+            "padding": {
+              "label": "Binneruimte"
+            },
+            "flexDirection": {
+              "label": "Rigting",
+              "options": {
+                "column": "Vertikaal",
+                "row": "Horisontaal"
+              }
+            },
+            "alignItems": {
+              "label": "Lyn items uit",
+              "options": {
+                "stretch": "Rek",
+                "flex-start": "Begin",
+                "center": "Middel",
+                "flex-end": "Einde"
+              }
+            },
+            "justifyContent": {
+              "label": "Versprei inhoud",
+              "options": {
+                "flex-start": "Begin",
+                "center": "Middel",
+                "flex-end": "Einde",
+                "space-between": "Ruimte tussen items",
+                "space-around": "Ruimte rondom items",
+                "space-evenly": "Eweredige spasiëring"
+              }
+            },
+            "gridAutoFlow": {
+              "label": "Outomatiese vloei",
+              "options": {
+                "row": "ry",
+                "column": "kolom",
+                "dense": "dig",
+                "row dense": "dig per ry",
+                "column dense": "dig per kolom"
+              }
+            },
+            "gridTemplateColumns": {
+              "label": "Sjabloonkolomme"
+            },
+            "gridTemplateRows": {
+              "label": "Sjabloonrye"
+            },
+            "display": {
+              "options": {
+                "flex": "Stapel (Flex)",
+                "grid": "Rooster"
+              }
+            }
+          }
+        },
+        "sizing-css": {
+          "title": "Groottebepaling (CSS)",
+          "fields": {
+            "height": {
+              "label": "hoogte"
+            },
+            "minWidth": {
+              "label": "min-width"
+            },
+            "minHeight": {
+              "label": "min-height"
+            },
+            "maxWidth": {
+              "label": "max-width"
+            },
+            "maxHeight": {
+              "label": "max-height"
+            }
+          }
+        },
+        "appearance": {
+          "title": "Voorkoms",
+          "fields": {
+            "color": {
+              "label": "Tekskleur"
+            },
+            "border": {
+              "label": "Rand"
+            },
+            "borderRadius": {
+              "label": "Hoekradius"
+            },
+            "margin": {
+              "label": "Kantlyn"
+            },
+            "padding": {
+              "label": "Binneruimte"
+            },
+            "containerPadding": {
+              "label": "Binneruimte"
+            }
+          }
+        },
+        "section-border": {
+          "title": "Afdelingsrand",
+          "fields": {
+            "sectionBorderStyle": {
+              "options": {
+                "light": "Lig",
+                "strong": "Sterk",
+                "none": "Geen"
+              }
+            }
+          }
+        },
+        "field-binding": {
+          "title": "Veldbinding",
+          "fields": {
+            "format": {
+              "options": {
+                "text": "Teks",
+                "number": "Getal",
+                "currency": "Geldeenheid",
+                "date": "Datum"
+              }
+            },
+            "fieldBorderStyle": {
+              "options": {
+                "underline": "Onderstreep",
+                "box": "Kassie",
+                "none": "Geen"
+              }
+            }
+          }
+        },
+        "field-layout": {
+          "title": "Velduitleg"
+        },
+        "text-content": {
+          "title": "Teksinhoud"
+        },
+        "label-style": {
+          "title": "Etiketteks",
+          "fields": {
+            "fontWeight": {
+              "options": {
+                "semibold": "Halfvet",
+                "bold": "Vet",
+                "medium": "Middelslag",
+                "normal": "Normaal"
+              }
+            }
+          }
+        },
+        "totals-row": {
+          "title": "Ry met totale"
+        },
+        "action-button": {
+          "title": "Knoppie",
+          "fields": {
+            "actionType": {
+              "options": {
+                "url": "URL",
+                "mailto": "E-pos"
+              }
+            }
+          }
+        },
+        "signature": {
+          "title": "Handtekeningblok"
+        },
+        "table": {
+          "title": "Tabel"
+        },
+        "table-header-style": {
+          "title": "Kopstyl",
+          "fields": {
+            "headerColor": {
+              "label": "Tekskleur"
+            },
+            "att-1": {
+              "label": "Contract.pdf"
+            }
+          }
+        },
+        "totals-rows": {
+          "title": "Rye met totale"
+        },
+        "typography": {
+          "title": "Tipografie",
+          "fields": {
+            "fontSize": {
+              "label": "Grootte"
+            },
+            "fontWeight": {
+              "label": "Skrifgewig",
+              "options": {
+                "400": "Normaal (400)",
+                "500": "Middelslag (500)",
+                "600": "Halfvet (600)",
+                "700": "Vet (700)"
+              }
+            },
+            "lineHeight": {
+              "label": "Reëlhoogte"
+            },
+            "textAlign": {
+              "label": "Lyn uit",
+              "options": {
+                "left": "Links",
+                "center": "Middel",
+                "right": "Regs",
+                "justify": "Lyn weerskante uit"
+              }
+            },
+            "fontStyle": {
+              "label": "Styl",
+              "options": {
+                "normal": "Normaal",
+                "italic": "Kursief"
+              }
+            },
+            "color": {
+              "label": "Kleur"
+            }
+          }
+        },
+        "value-typography": {
+          "title": "Waardeteks",
+          "fields": {
+            "fontSize": {
+              "label": "Grootte"
+            },
+            "fontWeight": {
+              "label": "Skrifgewig",
+              "options": {
+                "400": "Normaal (400)",
+                "500": "Middelslag (500)",
+                "600": "Halfvet (600)",
+                "700": "Vet (700)"
+              }
+            },
+            "lineHeight": {
+              "label": "Reëlhoogte"
+            },
+            "textAlign": {
+              "label": "Lyn uit",
+              "options": {
+                "left": "Links",
+                "center": "Middel",
+                "right": "Regs",
+                "justify": "Lyn weerskante uit"
+              }
+            },
+            "fontStyle": {
+              "label": "Styl",
+              "options": {
+                "normal": "Normaal",
+                "italic": "Kursief"
+              }
+            },
+            "color": {
+              "label": "Kleur"
+            }
+          }
+        },
+        "pagination": {
+          "title": "Bladsy-indeling",
+          "fields": {
+            "breakBefore": {
+              "label": "Begin op ’n nuwe bladsy"
+            },
+            "breakInside": {
+              "label": "Hou op een bladsy bymekaar"
+            }
+          }
+        }
+      }
+    },
+    "fields": {
+      "invoice_number": {
+        "label": "Faktuurnommer",
+        "description": "Die faktuurnommer wat die klant sien."
+      },
+      "invoice_invoiceNumber": {
+        "label": "Faktuurnommer",
+        "description": "Die faktuurnommer wat die klant sien."
+      },
+      "invoice_issueDate": {
+        "label": "Uitreikingsdatum",
+        "description": "Die datum waarop die faktuur uitgereik is."
+      },
+      "invoice_dueDate": {
+        "label": "Uiterste betaaldatum",
+        "description": "Die uiterste datum vir betaling."
+      },
+      "invoice_poNumber": {
+        "label": "Aankoopbestelnommer",
+        "description": "Die aankoopbestellingsverwysing vir hierdie faktuur."
+      },
+      "invoice_subtotal": {
+        "label": "Subtotaal",
+        "description": "Die faktuursubtotaal ná afslag en krediete, voor belasting."
+      },
+      "invoice_grossSubtotal": {
+        "label": "Subtotaal voor afslag",
+        "description": "Die faktuursubtotaal voor afslag, krediete en belasting."
+      },
+      "invoice_discountTotal": {
+        "label": "Afslag",
+        "description": "Die totaal van die afslag- en kredietreëls, as ’n positiewe bedrag getoon."
+      },
+      "invoice_tax": {
+        "label": "Belasting",
+        "description": "Die belastingbedrag vir die faktuur."
+      },
+      "invoice_total": {
+        "label": "Totaal",
+        "description": "Die totale bedrag wat op die faktuur verskuldig is."
+      },
+      "invoice_currencyCode": {
+        "label": "Geldeenheidkode",
+        "description": "Die ISO-geldeenheidkode vir hierdie faktuur."
+      },
+      "invoice_recurringServicePeriodStart": {
+        "label": "Begin van herhalende dienstydperk",
+        "description": "Die aangetekende begindatum van die herhalende faktuur se dienstydperk, indien beskikbaar."
+      },
+      "invoice_recurringServicePeriodEnd": {
+        "label": "Einde van herhalende dienstydperk",
+        "description": "Die aangetekende einddatum van die herhalende faktuur se dienstydperk, indien beskikbaar."
+      },
+      "invoice_recurringServicePeriodLabel": {
+        "label": "Herhalende dienstydperk",
+        "description": "’n Geformateerde etiket vir die herhalende faktuur se aangetekende dienstydperk, indien beskikbaar."
+      },
+      "customer_name": {
+        "label": "Klantnaam",
+        "description": "Die klantnaam wat op die faktuur verskyn."
+      },
+      "customer_address": {
+        "label": "Klantadres",
+        "description": "Die klant se faktuuradres."
+      },
+      "client_name": {
+        "label": "Kliëntnaam",
+        "description": "Die kliëntnaam wat in kwotasiesjablone verskyn."
+      },
+      "client_address": {
+        "label": "Kliëntadres",
+        "description": "Die kliënt se adres."
+      },
+      "contact_name": {
+        "label": "Kontakpersoon se naam",
+        "description": "Die kontakpersoon se naam wat in kwotasiesjablone verskyn."
+      },
+      "contact_address": {
+        "label": "Kontakpersoon se adres",
+        "description": "Die kontakpersoon se adres."
+      },
+      "tenant_name": {
+        "label": "Huurdernaam",
+        "description": "U onderneming se naam."
+      },
+      "tenant_address": {
+        "label": "Huurderadres",
+        "description": "U onderneming se adres."
+      },
+      "tenantClient_name": {
+        "label": "Huurdernaam",
+        "description": "U onderneming se naam."
+      },
+      "tenantClient_address": {
+        "label": "Huurderadres",
+        "description": "U onderneming se adres."
+      },
+      "label_recordUrl": {
+        "label": "Skakel na rekord",
+        "description": "Datapad: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identifiseerder",
+        "description": "Datapad: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Strepieskodewaarde",
+        "description": "Datapad: {{path}}"
+      },
+      "label_title": {
+        "label": "Titel",
+        "description": "Datapad: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Kliëntnaam",
+        "description": "Datapad: {{path}}"
+      },
+      "label_detail": {
+        "label": "Besonderhede / rede",
+        "description": "Datapad: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Sekondêre identifiseerder",
+        "description": "Datapad: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Laaste deel van reeksnommer",
+        "description": "Datapad: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Bate se volledige reeksnommer",
+        "description": "Die gekose bate se volledige reeksnommer, beskikbaar op volbladwerkvelle vir kliënte."
+      },
+      "label_ticketDescription": {
+        "label": "Beskrywing van ondersteuningskaartjie",
+        "description": "Die beskrywing van die ondersteuningskaartjie as gewone teks, beskikbaar op volbladwerkvelle vir kliënte."
+      },
+      "label_contactName": {
+        "label": "Kontakpersoon se naam",
+        "description": "Naam van die kontakpersoon wat aan die ondersteuningskaartjie toegewys is."
+      },
+      "label_contactPhone": {
+        "label": "Kontakpersoon se telefoonnommer",
+        "description": "Primêre telefoonnommer van die kontakpersoon wat aan die ondersteuningskaartjie toegewys is."
+      },
+      "label_contactEmail": {
+        "label": "Kontakpersoon se e-posadres",
+        "description": "E-posadres van die kontakpersoon wat aan die ondersteuningskaartjie toegewys is."
+      },
+      "label_custodyLocation": {
+        "label": "Bewaarplek",
+        "description": "Datapad: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Volgende aksie",
+        "description": "Datapad: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Batenaam",
+        "description": "Datapad: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Bate se fabrikaat",
+        "description": "Datapad: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Bate se model",
+        "description": "Datapad: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Bate se bedryfstelsel",
+        "description": "Datapad: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "Bate se CPU",
+        "description": "Datapad: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "Bate se RAM",
+        "description": "Datapad: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Bate se berging",
+        "description": "Datapad: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Ondernemingsnaam sonder logo",
+        "description": "Datapad: {{path}}"
+      }
+    },
+    "canvas": {
+      "templateBoundary": "Sjabloongrens",
+      "translatableHint": "Word outomaties in die ontvanger se taal vertaal. Wysig dit om eerder u eie vaste teks te gebruik.",
+      "noLineItems": "Geen reëlitems nie",
+      "moreRows": "Bykomende rye: +{{count}}",
+      "subtotal": "Subtotaal",
+      "tax": "Belasting",
+      "total": "Totaal",
+      "buttonLabel": "Knoppie",
+      "signatureLabel": "Handtekening",
+      "attachmentsLabel": "Aanhegsels",
+      "spacerLabel": "Spasieerder",
+      "pageBreakLabel": "Bladsybreuk",
+      "pageBreakBefore": "Begin op ’n nuwe bladsy",
+      "companyLogo": "Ondernemingslogo",
+      "insertionMarker": "Die volgende blok wat u byvoeg, kom hier",
+      "emptyContainer": "Leeg — kies dit en voeg blokke uit die linkerpaneel by",
+      "localeChip": "Vertaalde etikette word in {{language}} gewys (voorskoutaal)",
+      "badgeDragHint": "Sleep om hierdie blok te skuif"
+    },
+    "dragOverlay": {
+      "component": "Komponent"
+    },
+    "arrange": {
+      "up": "Op",
+      "upHint": "Skuif na ’n vroeër posisie in die houer (↑)",
+      "down": "Af",
+      "downHint": "Skuif na ’n later posisie in die houer (↓)",
+      "out": "Uit",
+      "outHint": "Skuif die blok uit sy houer tot net ná die houer (Alt+←)",
+      "into": "Na binne",
+      "intoHint": "Skuif die blok tot binne die houer wat dit direk voorafgaan (Alt+→)",
+      "copy": "Kopieer",
+      "copyHint": "Kopieer (Ctrl/⌘+C). Kies waar dit moet kom en plak met Ctrl/⌘+V.",
+      "paste": "Plak",
+      "pasteHint": "Plak binne die gekose houer of ná die gekose blok (Ctrl/⌘+V)",
+      "duplicate": "Dupliseer",
+      "duplicateHint": "Plaas ’n duplikaat direk ná die oorspronklike (Ctrl/⌘+D)",
+      "copyStyle": "Kopieer styl",
+      "copyStyleHint": "Kopieer kleure, rande, spasiëring en teksstyl (Ctrl/⌘+Alt+C)",
+      "pasteStyle": "Plak styl",
+      "pasteStyleHint": "Pas die gekopieerde styl op hierdie blok toe (Ctrl/⌘+Alt+V)",
+      "delete": "Skrap",
+      "deleteHint": "Skrap (Delete-sleutel)",
+      "title": "Rangskik"
+    },
+    "feedback": {
+      "cannotInsert": "{{block}} kan nie hier bygevoeg word nie.",
+      "insertedOnPage": "{{block}} is by die bladsy gevoeg.",
+      "insertedInto": "{{block}} is by {{parent}} gevoeg.",
+      "fieldRebound": "{{name}} wys nou {{path}}.",
+      "dropIncompatibleComponent": "Hierdie komponent kan nie hier neergesit word nie.",
+      "dropIncompatible": "U kan dit nie hier neersit nie.",
+      "dropIncompatiblePreset": "Hierdie voorinstelling kan nie hier neergesit word nie.",
+      "dropOnCanvas": "Laat los op die doek om hierdie komponent by te voeg.",
+      "addComponentFailed": "Die komponent kan nie in die huidige konteks bygevoeg word nie.",
+      "presetUnavailable": "Die definisie van die voorinstelling is nie beskikbaar nie.",
+      "presetPlacementUnresolved": "Daar kon nie bepaal word waar om hierdie voorinstelling te plaas nie.",
+      "addPresetFailed": "Die voorinstelling kan nie in die huidige konteks bygevoeg word nie.",
+      "inserted": "{{value}} is ingevoeg.",
+      "insertedWithDiagnostic": "{{value}} is ingevoeg. {{diagnostic}}",
+      "selectTextBlock": "Kies ’n teksblok en plaas dan die wyser in ’n teksveld om veranderlikes in te voeg.",
+      "focusTextField": "Plaas die wyser in ’n teksveld in die inspekteur om hierdie veranderlike in te voeg.",
+      "selectSectionToFit": "Kies ’n afdeling om by die inhoud aan te pas.",
+      "sectionNoChildren": "Die afdeling bevat geen items waarby die grootte aangepas kan word nie.",
+      "sectionFitted": "Die afdeling is by die inhoud aangepas.",
+      "sectionFittedFixed": "Die afdeling is na ’n vaste grootte oorgeskakel en by die inhoud aangepas."
+    },
+    "translation": {
+      "translatedAs": "Standaardetiket “{{name}}”, vertaal vir elke ontvanger",
+      "useFixedText": "Gebruik vaste teks",
+      "pickStandardLabel": "Vaste teks. Vertaal outomaties…",
+      "searchStandardLabels": "Soek standaardetikette…",
+      "standardLabels": "Standaardetikette",
+      "noMatches": "Geen standaardetiket stem ooreen nie.",
+      "cancel": "Kanselleer"
+    },
+    "outline": {
+      "collapse": "Vou {{name}} in",
+      "expand": "Vou {{name}} uit",
+      "title": "Struktuur"
+    },
+    "dragPreview": {
+      "noTarget": "Buite die bladsy — laat los om te kanselleer",
+      "noChange": "Bly waar dit is",
+      "before": "Voor {{block}}",
+      "after": "Ná {{block}}",
+      "inside": "Binne {{container}}",
+      "dropOnPage": "Laat los op die bladsy om hierdie blok by te voeg.",
+      "cancelled": "Nie geskuif nie — laat die blok oor die bladsy of die paneel “Struktuur” los om dit daar te plaas."
+    },
+    "resize": {
+      "handleHint": "Sleep om die grootte te verander · dubbelklik om by die inhoud aan te pas",
+      "autoValue": "Outomaties ({{value}})"
+    },
+    "bundleRows": {
+      "off": "Af",
+      "quantities": "Slegs hoeveelhede",
+      "quantitiesAndPrices": "Hoeveelhede en pryse",
+      "custom": "Pasgemaak",
+      "showChange": "Wys die verandering sedert die vorige tydperk (+N / −N)",
+      "pricesNote": "Hierdie sjabloon se faktuurdata sluit komponentpryse in, ook vir kliënte.",
+      "quantitiesNote": "Hierdie sjabloon wys nie komponentpryse aan kliënte nie.",
+      "blankOnBundle": "Leeg op die bundelry",
+      "componentCells": "Selle in komponentrye",
+      "cellClear": "— Leeg —",
+      "field": {
+        "name": "Diensnaam",
+        "quantity": "Hoeveelheid",
+        "period": "Dienstydperk",
+        "pricingBasis": "Prysbasis",
+        "unitPrice": "Eenheidsprys",
+        "total": "Bedrag"
+      }
+    }
+  },
+  "projectBilling": {
+    "subtitle": "Hier verskyn alle projekte se mylpale en deposito’s wat gereed is en op goedkeuring wag.",
+    "loading": "Die tou vir projekfakturering word gelaai…",
+    "empty": "Niks wag op hersiening nie. Mylpale en deposito’s verskyn hier sodra dit gereed is.",
+    "columns": {
+      "project": "Projek",
+      "client": "Kliënt",
+      "description": "Beskrywing",
+      "amount": "Bedrag",
+      "trigger": "Sneller",
+      "daysWaiting": "Dae in die tou",
+      "actions": "Aksies"
+    },
+    "trigger": {
+      "phase": "Fase {{phase}} op {{date}} voltooi",
+      "date": "Datum bereik",
+      "manual": "Handmatig"
+    },
+    "actions": {
+      "approve": "Keur goed",
+      "approveInvoiceNow": "Keur goed en faktureer nou",
+      "hold": "Hou terug",
+      "cancel": "Kanselleer",
+      "approveSelected": "Keur gekose inskrywings goed",
+      "holdSelected": "Hou gekose inskrywings terug"
+    },
+    "toasts": {
+      "approved": "Inskrywing goedgekeur.",
+      "approvedWithWarning": "Inskrywing goedgekeur. {{warning}}",
+      "invoiced": "Inskrywing goedgekeur en gefaktureer.",
+      "bulkApproved": "Inskrywings goedgekeur: {{count}}.",
+      "bulkApproveFailed": "Inskrywings wat nie goedgekeur kon word nie: {{count}} (bv. {{reason}}).",
+      "held": "Inskrywing teruggehou.",
+      "bulkHeld": "Inskrywings teruggehou: {{count}}.",
+      "bulkHoldFailed": "Inskrywings wat nie teruggehou kon word nie: {{count}} (bv. {{reason}}).",
+      "canceled": "Inskrywing gekanselleer."
+    },
+    "errors": {
+      "loadFailed": "Die lys vir hersiening van projekfakturering kon nie gelaai word nie. Probeer weer.",
+      "approveFailed": "Die inskrywing kon nie goedgekeur word nie.",
+      "invoiceFailed": "Die inskrywing kon nie goedgekeur en gefaktureer word nie.",
+      "holdFailed": "Die inskrywing kon nie teruggehou word nie.",
+      "cancelFailed": "Die inskrywing kon nie gekanselleer word nie."
+    },
+    "holdDialog": {
+      "title": "Hou inskrywing terug",
+      "titlePlural": "Hou inskrywings terug ({{count}})",
+      "description": "As u die inskrywing terughou, verander die status terug na “Hangende” totdat dit weer as gereed gemerk word. ’n Rede word vereis.",
+      "reasonPlaceholder": "Rede vir terughouding…",
+      "cancel": "Kanselleer",
+      "confirm": "Hou terug"
+    },
+    "cancelDialog": {
+      "title": "Kanselleer inskrywing",
+      "message": "As u hierdie skedule-inskrywing kanselleer, word dit van fakturering uitgesluit. Dit kan nie ongedaan gemaak word nie.",
+      "confirm": "Kanselleer inskrywing",
+      "dismiss": "Behou inskrywing"
+    },
+    "bulk": {
+      "actionBar": {
+        "selectedCount": "{{count}} gekies",
+        "clear": "Maak seleksie skoon"
+      }
+    },
+    "emptyTimeHint": "Goedgekeurde tyd en materiaal verskyn nooit in hierdie tou nie. Dit word tydens die gewone faktureringsproses of met die projek se knoppie “Genereer projekfaktuur” gefaktureer."
+  },
+  "invoiceDesigner": {
+    "transforms": {
+      "rowCount": "Rye: {{count}}",
+      "operators": {
+        "eq": "Gelyk aan",
+        "neq": "Nie gelyk aan nie",
+        "gt": "Groter as",
+        "gte": "Groter as of gelyk aan",
+        "lt": "Kleiner as",
+        "lte": "Kleiner as of gelyk aan",
+        "in": "In lys"
+      },
+      "sortDirections": {
+        "asc": "Stygend",
+        "desc": "Dalend"
+      },
+      "aggregations": {
+        "sum": "Som",
+        "count": "Aantal",
+        "avg": "Gemiddeld",
+        "min": "Minimum",
+        "max": "Maksimum"
+      },
+      "operations": {
+        "advancedPredicate": "Gevorderde voorwaarde",
+        "groupBy": "Groepeer volgens {{field}}",
+        "readOnly": "As leesalleen in V1 behou"
+      },
+      "source": {
+        "title": "Brondata",
+        "description": "Kies voorskoudata en die versamelingsbinding wat u wil verwerk.",
+        "sampleScenario": "Voorbeeldscenario",
+        "selectInvoice": "Kies faktuur",
+        "collection": "Bronversameling",
+        "outputBindingId": "ID van uitvoerbinding"
+      },
+      "metadata": {
+        "title": "Bronmetadata",
+        "binding": "Databinding:",
+        "bindingNone": "Geen",
+        "resolvedPath": "Bepaalde pad:",
+        "pathNotResolved": "Nog nie bepaal nie",
+        "noFields": "Kies voorskoudata en ’n versamelingsbinding om beskikbare velde te vind."
+      },
+      "pipeline": {
+        "title": "Transformasiepyplyn",
+        "description": "Bewerkings word van bo na onder uitgevoer.",
+        "addFilter": "+ Filtreer",
+        "addSort": "+ Sorteer",
+        "addGroup": "+ Groepeer",
+        "addAggregate": "+ Aggregeer",
+        "empty": "Voeg bewerkings by om die transformasiepyplyn te bou.",
+        "moveUp": "Skuif {{operation}} op",
+        "moveDown": "Skuif {{operation}} af",
+        "duplicate": "Dupliseer {{operation}}",
+        "delete": "Skrap {{operation}}"
+      },
+      "inspector": {
+        "description": "Wysig die gekose transformasiebewerking.",
+        "empty": "Kies ’n transformasiekaart om die instellings daarvan te wysig.",
+        "advancedPredicateNotice": "Hierdie filter gebruik ’n gevorderde voorwaarde. As u dit hier wysig, word dit na ’n eenvoudige vergelyking omgeskakel.",
+        "unsupportedOperation": "Hierdie tipe bewerking bly in die werkruimte behoue, maar in die V1-ontwerper kan u slegs filter-, sorteer-, groeperings- en aggregasiebewerkings wysig.",
+        "field": "Veld",
+        "operator": "Vergelykingsoperateur",
+        "value": "Waarde",
+        "valueList": "Waardes (deur kommas geskei)",
+        "sortKey": "Sorteersleutel {{index}}",
+        "remove": "Verwyder",
+        "direction": "Rigting",
+        "addSortKey": "+ Sorteersleutel",
+        "groupField": "Groeperingsveld",
+        "groupLabel": "Etiket (opsioneel)",
+        "aggregation": "Aggregasie {{index}}",
+        "outputId": "Uitvoer-ID",
+        "operation": "Bewerking",
+        "addAggregation": "+ Aggregasie"
+      },
+      "output": {
+        "title": "Uitvoervoorskou",
+        "description": "Bekyk ’n voorskou van die rye wat die huidige transformasiepyplyn genereer.",
+        "rowPaths": "Beskikbare datapaaie per ry",
+        "groupedRows": "Gegroepeerde rye: {{count}}",
+        "binding": "Databinding: {{binding}}",
+        "bindingNotSet": "Nie ingestel nie",
+        "groupKey": "sleutel: {{value}}",
+        "groupItems": "Items: {{count}}",
+        "emptyConfigure": "Stel die bron, uitvoerbinding en bewerkings op om ’n voorskou van die getransformeerde rye te sien.",
+        "emptyNoData": "Kies voorskoudata om die getransformeerde uitvoer na te gaan.",
+        "previewFailed": "Die voorskou van transformasies kon nie vertoon word nie."
+      }
+    },
+    "tableEditor": {
+      "bindings": {
+        "lineItems": "Alle reëlitems",
+        "phases": "Fases",
+        "recurringItems": "Herhalende items",
+        "onetimeItems": "Eenmalige items",
+        "serviceItems": "Diensitems",
+        "productItems": "Produkitems",
+        "items": "Items",
+        "transformsSource": "{{binding}} (bron vir transformasies)",
+        "transformsOutput": "{{binding}} (uitvoer van transformasies)",
+        "ticketGroups": "Gefaktureerde tyd per ondersteuningskaartjie",
+        "timeEntries": "Gefaktureerde tydinskrywings",
+        "ticketPresentationRows": "Heffings per ondersteuningskaartjie"
+      },
+      "presets": {
+        "description": {
+          "label": "Beskrywing",
+          "hint": "Beskrywing van reëlitem"
+        },
+        "quantity": {
+          "label": "Hoev.",
+          "hint": "Hoeveelheid"
+        },
+        "unitPrice": {
+          "label": "Tarief",
+          "hint": "Eenheidsprys"
+        },
+        "amount": {
+          "label": "Bedrag",
+          "hint": "Reëltotaal"
+        },
+        "ticket": {
+          "label": "Ondersteuningskaartjie",
+          "hint": "Nommer en titel van ondersteuningskaartjie"
+        },
+        "ticketDescription": {
+          "hint": "Beskrywing van die ondersteuningskaartjie wat die kliënt kan sien"
+        },
+        "hours": {
+          "label": "Ure"
+        },
+        "ticketHours": {
+          "hint": "Totale ure wat vir die ondersteuningskaartjie gefaktureer is"
+        },
+        "ticketRate": {
+          "hint": "Uurtarief (“Verskillende tariewe” as inskrywings verskil)"
+        },
+        "ticketAmount": {
+          "hint": "Totale bedrag wat vir die ondersteuningskaartjie gefaktureer is"
+        },
+        "date": {
+          "label": "Datum"
+        },
+        "entryDate": {
+          "hint": "Datum waarop die werk gedoen is"
+        },
+        "entryTicket": {
+          "hint": "Nommer van die oorspronklike ondersteuningskaartjie"
+        },
+        "entryTitle": {
+          "hint": "Titel van ondersteuningskaartjie of taaknaam"
+        },
+        "entryHours": {
+          "hint": "Gefaktureerde ure vir die inskrywing"
+        },
+        "entryRate": {
+          "hint": "Uurtarief vir die inskrywing"
+        },
+        "entryAmount": {
+          "hint": "Gefaktureerde bedrag vir die inskrywing"
+        }
+      },
+      "sourceBinding": {
+        "title": "Bronbinding",
+        "description": "Bind hierdie tabel aan ’n onverwerkte versameling of die uitvoer van die transformasies wat u opgestel het."
+      },
+      "columns": {
+        "title": "Tabelkolomme",
+        "add": "+ Kolom",
+        "quickAdd": "Voeg vinnig by:",
+        "newColumnHeader": "Nuwe kolom",
+        "empty": "Geen kolomme is gedefinieer nie. Voeg minstens een kolom by.",
+        "itemLabel": "Kolom",
+        "moveUp": "Skuif {{column}} op",
+        "moveDown": "Skuif {{column}} af",
+        "remove": "Verwyder {{column}}",
+        "header": "Kolomkop",
+        "headerPlaceholder": "Kolomkopetiket",
+        "bindingKey": "Bindingsleutel",
+        "type": "Tipe",
+        "width": "Breedte",
+        "stackedLines": "Reëls onder mekaar",
+        "addLine": "+ Reël",
+        "clearLines": "Een reël",
+        "stackedLinesHint": "Elke reël met inhoud verskyn in sy eie ry. As al die reëls leeg is, word die kolom se bindingsleutel hierbo vertoon.",
+        "removeLine": "Verwyder reël {{index}}",
+        "valueLabels": "Bewoording van waardes",
+        "addKnownValues": "+ Bekende waardes",
+        "addValueLabel": "+ Waarde",
+        "valueLabelsHint": "Kies die woorde wat vir ’n waarde gedruk word, byvoorbeeld true → Ingesluit. As die etiket leeg is, word niks gedruk nie.",
+        "valueLabelKey": "Waarde",
+        "valueLabelKeyPlaceholder": "true",
+        "valueLabelText": "Gedrukte bewoording",
+        "valueLabelTextPlaceholder": "Leeg",
+        "removeValueLabel": "Verwyder bewoording",
+        "align": "Lyn uit",
+        "widthPlaceholder": "auto | 50% | 120px"
+      },
+      "columnTypes": {
+        "text": "Teks",
+        "number": "Getal",
+        "currency": "Geldeenheid",
+        "date": "Datum"
+      },
+      "style": {
+        "title": "Tabelstyl",
+        "borderPreset": "Randvoorinstelling",
+        "headerWeight": "Skrifgewig van kolomkop",
+        "borderOuter": "Buitekant",
+        "borderRows": "Rye",
+        "borderColumns": "Kolomme"
+      },
+      "borderPresets": {
+        "list": "Lys",
+        "boxed": "Omraam",
+        "grid": "Rooster",
+        "none": "Geen",
+        "custom": "Pasgemaak"
+      },
+      "headerWeights": {
+        "normal": "Normaal",
+        "medium": "Middelslag",
+        "semibold": "Halfvet",
+        "bold": "Vet"
+      },
+      "reference": {
+        "title": "Verwysing na veldsleutel",
+        "transformAggregate": "Transformasie-aggregaat",
+        "groupedRowKey": "Sleutel van gegroepeerde ry",
+        "groupedRowItems": "Items in gegroepeerde ry",
+        "availableBinding": "Beskikbare binding"
+      },
+      "columnAlign": {
+        "default": "Verstek",
+        "left": "Links",
+        "center": "Middel",
+        "right": "Regs"
+      }
+    },
+    "imagePicker": {
+      "browse": "Blaai deur dokumente",
+      "hiddenFromClients": "{{document}} is vir kliënte versteek. Hulle kan dit dus nie in die kliënteportaal oopmaak nie. Dit verskyn steeds op fakture en kwotasie-PDF’s wat dit gebruik.",
+      "updating": "Word bygewerk…",
+      "markVisible": "Merk as sigbaar vir kliënte",
+      "visibleInPortal": "Sigbaar in kliënteportaal",
+      "dialogTitle": "Kies beeld",
+      "dialogDescription": "Kies ’n beeld uit u dokumente om in hierdie sjabloon te gebruik."
+    },
+    "totalsRowsEditor": {
+      "rowBackground": "Ryagtergrond",
+      "rowTextColor": "Tekskleur",
+      "resetColors": "Stel kleure terug",
+      "clearRowBackground": "Vee ry se agtergrondkleur uit",
+      "clearRowTextColor": "Vee ry se tekskleur uit",
+      "labelColorOverrideNote": "Hierdie etiket behou sy eie gestoorde kleur en neem nie die ry se tekskleur hierbo oor nie. Die bedrag gebruik steeds die ry se tekskleur.",
+      "noRows": "Hierdie totaalblok het nog geen gestoorde rye nie. Stoor die sjabloon en maak dit weer oop om die rykleure te wysig.",
+      "addRow": "Voeg ry by:",
+      "empty": "Nog geen rye nie. Voeg hieronder ’n ry by.",
+      "moveUp": "Skuif {{row}} op",
+      "moveDown": "Skuif {{row}} af",
+      "remove": "Verwyder {{row}}",
+      "label": "Etiket",
+      "emphasize": "Beklemtoon (eindtotaalstyl)",
+      "hideWhenZero": "Versteek as die waarde nul is"
+    }
+  },
+  "draftInvoiceDetails": {
+    "sessionExpired": "U sessie het verval terwyl die faktuurbesonderhede gelaai is. Meld weer aan en probeer dit dan weer laai.",
+    "title": "Faktuurbesonderhede",
+    "description": "Wysig die konsepfaktuur se metadata voordat u dit finaliseer.",
+    "actions": {
+      "saving": "Word gestoor…"
+    },
+    "errors": {
+      "invoiceNumberRequired": "’n Faktuurnommer word vereis.",
+      "invoiceDateRequired": "’n Faktuurdatum word vereis."
+    },
+    "labels": {
+      "billingProfile": "Faktureringsprofiel",
+      "billingProfileDefault": "Die kliënt se verstekprofiel"
+    },
+    "hints": {
+      "billingProfile": "Die faktuur, die reëls daarop en die kopie wat per e-pos gestuur word, volg hierdie profiel."
+    }
+  },
+  "documentTemplates": {
+    "defaultTypeLabel": "Dokument",
+    "title": "Uitlegte vir {{type}}",
+    "description": "Ontwerp die uitlegte vir PDF’s en voorskoue van die tipe {{type}}.",
+    "availableLayouts": "Beskikbare uitlegte",
+    "actions": {
+      "newLayout": "Nuwe uitleg",
+      "setDefaultForClass": "Stel in as verstek vir {{class}}"
+    },
+    "columns": {
+      "name": "Naam",
+      "source": "Bron",
+      "labelClass": "Klas"
+    },
+    "values": {
+      "nameWithStandardSuffix": "{{name}} (standaard)",
+      "copyName": "{{name}} (kopie)"
+    },
+    "toasts": {
+      "cloned": "Sjabloon gekloon",
+      "defaultUpdated": "Versteksjabloon bygewerk",
+      "deleted": "Sjabloon geskrap"
+    },
+    "errors": {
+      "loadFailed": "Die sjablone vir {{type}} kon nie gelaai word nie.",
+      "cloneFailed": "Die sjabloon kon nie gekloon word nie.",
+      "setDefaultFailed": "Die versteksjabloon kon nie ingestel word nie.",
+      "deleteFailed": "Die sjabloon kon nie geskrap word nie."
+    },
+    "deleteDialog": {
+      "title": "Skrap uitleg vir {{type}}",
+      "message": "Is u seker u wil “{{name}}” skrap?"
+    },
+    "editor": {
+      "titles": {
+        "create": "Nuwe uitleg vir {{type}}",
+        "edit": "Wysig uitleg: {{name}}"
+      },
+      "fields": {
+        "created": "Geskep {{time}}",
+        "labelClass": "Etiketklas",
+        "labelFields": "Velde op die etiket",
+        "labelFieldsHint": "Die skakel na die rekord (QR-kode) en die identifiseerder word altyd gewys.",
+        "worksheetPageHint": "Op papier van minstens 210 mm breed in portretformaat (A4, Letter, Legal of geskikte pasgemaakte papier) word ’n werketiket vir ’n ondersteuningskaartjie as ’n volbladwerkvel vir die kliënt gedruk. Dit sluit velde vir die bate se volledige reeksnommer en die beskrywing van die ondersteuningskaartjie in. Kleiner bladsye word as etikette gedruk.",
+        "worksheetFieldsHint": "As u die laaste deel van die reeksnommer versteek, word die volledige reeksnommer ook versteek. As u die besonderhede versteek, word die beskrywing van die ondersteuningskaartjie ook versteek.",
+        "notSaved": "Nog nie gestoor nie",
+        "savedAt": "Gestoor {{time}}",
+        "version": "Weergawe"
+      },
+      "placeholders": {
+        "templateName": "Sjabloon vir {{type}}"
+      },
+      "actions": {
+        "back": "Terug na uitlegte vir {{type}}",
+        "labelSettings": "Etiketinstellings",
+        "save": "Stoor uitleg"
+      },
+      "preview": {
+        "sampleNote": "Vertoon met verteenwoordigende voorbeelddata vir {{type}}.",
+        "frameTitle": "Voorskou van {{type}}",
+        "empty": "Maak hierdie oortjie oop om ’n akkurate voorskou te genereer.",
+        "existingNote": "Vertoon met die gekose verkoopsbestelling.",
+        "searchDocuments": "Soek verkoopsbestellings…",
+        "searchDocumentsHint": "Soek volgens nommer of kliënt…",
+        "noDocumentsFound": "Geen verkoopsbestellings gevind nie.",
+        "selectDocument": "Kies verkoopsbestelling",
+        "selectDocumentHint": "Kies ’n verkoopsbestelling om ’n voorskou van die datagebonde uitvoer te sien."
+      },
+      "errors": {
+        "nameRequired": "’n Sjabloonnaam word vereis.",
+        "astExportFailed": "Die sjabloon kon nie uit die visuele werkruimte uitgevoer word nie: {{message}}",
+        "saveFailed": "Die uitleg vir {{type}} kon nie gestoor word nie.",
+        "previewFailed": "Die voorskou kon nie gegenereer word nie."
+      },
+      "toasts": {
+        "saved": "Uitleg vir {{type}} gestoor"
+      }
+    },
+    "types": {
+      "salesOrder": "Verkoopsbestelling",
+      "packingSlip": "Pakstrokie",
+      "pickList": "Versamellys",
+      "workTag": "Werketiket / etiket",
+      "stagingManifest": "Pakmanifes",
+      "rmaReturnSlip": "RMA-terugsendingsbewys"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Werketiket vir ondersteuningskaartjie",
+      "asset-identity": "Bate-etiket",
+      "stock-unit-identity": "Etiket vir voorraadeenheid",
+      "staging-container": "Etiket vir voorbereidingshouer",
+      "rma-work-tag": "RMA-etiket",
+      "product-identity": "Produketiket"
+    },
+    "labelFields": {
+      "clientName": "Kliëntnaam",
+      "title": "Titel",
+      "detail": "Besonderhede / rede",
+      "secondaryIdentifier": "Sekondêre identifiseerder",
+      "serialSuffix": "Laaste deel van reeksnommer",
+      "assetSerialNumber": "Bate se volledige reeksnommer",
+      "ticketDescription": "Beskrywing van ondersteuningskaartjie",
+      "custodyLocation": "Bewaarplek",
+      "nextAction": "Volgende aksie",
+      "tenantLogo": "Ondernemingslogo",
+      "tenantName": "Ondernemingsnaam",
+      "productPrice": "Prys",
+      "productStorageLocation": "Bergingsligging",
+      "productForLine": "Vir (kliënt / bestelling)",
+      "productManufacturerBarcode": "Vervaardiger se strepieskode",
+      "productVendor": "Verskaffer",
+      "productCategory": "Produkkategorie",
+      "productUnitOfMeasure": "Maateenheid"
+    }
+  },
+  "errors": {
+    "permissions": {
+      "invoiceUpdate": "Toegang geweier. U het toestemming nodig om fakture by te werk.",
+      "invoiceFinalize": "Toegang geweier. U het toestemming nodig om fakture te finaliseer.",
+      "invoiceDelete": "Toegang geweier. U het toestemming nodig om fakture te skrap.",
+      "invoiceAccess": "Toegang tot die faktuur is geweier.",
+      "otherClientInvoices": "Toegang geweier. U kan nie ’n ander kliënt se fakture bekyk nie.",
+      "invoiceRead": "Toegang geweier. U het toestemming nodig om fakture te lees.",
+      "invoiceSend": "Toegang geweier. U het toestemming nodig om fakture te stuur."
+    },
+    "invoice": {
+      "notFound": "Faktuur nie gevind nie",
+      "notFoundRefresh": "Die faktuur is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris en probeer weer.",
+      "notFoundNumbered": "Faktuur {{invoiceId}} is nie gevind nie.",
+      "clientNotFoundForInvoice": "Geen kliënt is vir faktuur {{invoiceNumber}} gevind nie.",
+      "numberRequired": "’n Faktuurnommer word vereis.",
+      "dateRequired": "’n Faktuurdatum word vereis.",
+      "dateInvalid": "Die faktuurdatum is ongeldig.",
+      "dueDateInvalid": "Die uiterste betaaldatum is ongeldig.",
+      "onlyDraftEditable": "Slegs konsepfakture kan gewysig word.",
+      "numberExists": "Die faktuurnommer bestaan reeds. Kies ’n ander nommer.",
+      "notFinalized": "Die faktuur is nie gefinaliseer nie.",
+      "usedHourBlockUnfinalize": "Hierdie faktuur kan nie heropen word nie omdat die betrokke ureblok {{blockId}} reeds gebruik is ({{usedHours}} van {{totalHours}} uur). Oorweeg ’n afsonderlike aanpassing of kredietnota om die faktuur reg te stel.",
+      "unfinalizeFailed": "Die faktuur kon weens ’n onverwagte datafout nie heropen word nie. Verfris en probeer weer.",
+      "paidOrCancelled": "’n Betaalde of gekanselleerde faktuur kan nie gewysig word nie.",
+      "syncedVoidInstead": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer. Verklaar dit nietig in plaas daarvan om dit te skrap.",
+      "invalidValue": "Een van die gekose faktuurwaardes is ongeldig. Verfris en probeer weer.",
+      "referenceMissing": "Die gekose faktuur, kliënt, kontrak of faktureringsrekord bestaan nie meer nie. Verfris en probeer weer.",
+      "duplicate": "Daar bestaan reeds ’n faktuur wat hiermee bots. Verfris en probeer weer.",
+      "missingField": "’n Verpligte faktuurveld ontbreek.",
+      "missingFieldNamed": "’n Verpligte faktuurveld ontbreek: {{field}}.",
+      "billingProfileUnavailable": "Die gekose faktureringsprofiel is nie vir hierdie kliënt beskikbaar nie.",
+      "deleteNotDraft": "Slegs konsepfakture kan geskrap word. Verklaar die faktuur eerder nietig.",
+      "deleteHasPayments": "Fakture met aangetekende betalings kan nie geskrap word nie."
+    },
+    "billingCycle": {
+      "notFoundRefresh": "Die faktureringsiklus is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris en probeer weer.",
+      "invalidDates": "Die faktureringsiklus bevat ongeldige datums. Gaan die siklus na en probeer weer."
+    },
+    "jobs": {
+      "selectInvoicesPdf": "Kies minstens een faktuur om PDF’s te genereer.",
+      "selectInvoicesEmail": "Kies minstens een faktuur om per e-pos te stuur.",
+      "selectInvoices": "Kies minstens een faktuur.",
+      "emailNotConfigured": "E-pos is nie opgestel nie. Stel e-pos onder “Instellings” op voordat u fakture stuur.",
+      "schedulePdfFailed": "Die generering van fakture in PDF-formaat kon nie begin nie. Probeer weer.",
+      "scheduleEmailFailed": "Die versending van fakture per e-pos kon nie begin nie. Probeer weer.",
+      "recipientFailed": "Die ontvangerbesonderhede vir hierdie faktuur kon nie gelaai word nie.",
+      "sendFailed": "Die faktuur kon nie per e-pos gestuur word nie. Probeer weer."
+    },
+    "template": {
+      "selectStandard": "Kies ’n standaardfaktuursjabloon voordat u stoor.",
+      "selectBeforePreview": "Kies ’n faktuursjabloon voordat u die voorskou bekyk.",
+      "notFoundRefresh": "Die faktuursjabloon is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris en probeer weer.",
+      "missingDesign": "Die faktuursjabloon se ontwerpdatalading ontbreek. Kies ’n ander sjabloon.",
+      "invalidValue": "Een van die gekose waardes vir die faktuursjabloon is ongeldig. Verfris en probeer weer.",
+      "referenceMissing": "Die gekose faktuursjabloon of kliënt bestaan nie meer nie. Verfris en probeer weer.",
+      "duplicate": "’n Faktuursjabloon met dié instellings bestaan reeds.",
+      "missingField": "’n Verpligte veld van die faktuursjabloon ontbreek.",
+      "missingFieldNamed": "’n Verpligte veld van die faktuursjabloon ontbreek: {{field}}.",
+      "evaluationFailed": "Databinding vir die sjabloon het misluk: {{details}}"
+    },
+    "recordPayment": {
+      "permissionDenied": "Toegang geweier. U het toestemming vir faktuurbetalings nodig om betalings aan te teken.",
+      "invoiceNotFound": "Die faktuur is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris en probeer weer.",
+      "amountPositive": "Voer ’n betalingsbedrag groter as nul in.",
+      "methodRequired": "Kies ’n betaalmetode.",
+      "invalidDate": "Voer ’n geldige betalingsdatum in.",
+      "noBalanceDue": "Hierdie faktuur het geen uitstaande saldo nie.",
+      "statusNotPayable": "U kan nie ’n betaling aanteken vir ’n faktuur met die status “{{status}}” nie.",
+      "overpaymentNotConfirmed": "Die betaling oorskry die uitstaande saldo. Bevestig dat u die volle betaling wil aanteken.",
+      "recordFailed": "Die betaling kon nie aangeteken word nie. Probeer weer."
+    },
+    "void": {
+      "paymentsRecorded": "Keer die betalings om voordat u die faktuur nietig verklaar.",
+      "paymentsRecordedManual": "Keer die betalings wat in AlgaPSA aangeteken is ({{sources}}) om voordat u hierdie faktuur nietig verklaar.",
+      "paymentsRecordedIntegration": "Daar is betalings uit u rekeningkundige stelsel ({{sources}}) op hierdie faktuur. Skrap of wysig dié betalings daar. Hulle word dan met die volgende sinchronisasie hier omgekeer. U kan die betalings ook slegs in AlgaPSA omkeer.",
+      "paymentsRecordedGateway": "Betalings vir hierdie faktuur is deur ’n betalingsverskaffer ({{sources}}) ontvang. Betaal die bedrae daar terug voordat u die faktuur nietig verklaar.",
+      "paymentsRecordedMixed": "Keer die betalings op hierdie faktuur ({{sources}}) om voordat u dit nietig verklaar.",
+      "creditNoteCreditApplied": "Krediet uit hierdie kredietnota is reeds toegepas. Maak die toepassing van die krediet ongedaan voordat u die kredietnota nietig verklaar."
+    },
+    "reversePayment": {
+      "permissionDenied": "Toegang geweier. U het toestemming vir faktuurbetalings nodig om betalings om te keer.",
+      "reasonRequired": "’n Rede word vereis om ’n betaling om te keer.",
+      "paymentNotFound": "Die betaling is nie gevind nie. Dit is dalk bygewerk of geskrap. Verfris en probeer weer.",
+      "notReversible": "Hierdie betaling kan nie omgekeer word nie.",
+      "alreadyReversed": "Hierdie betaling is reeds omgekeer.",
+      "gatewayRefundRequired": "Hierdie betaling is deur ’n betalingsverskaffer ({{method}}) ontvang. Betaal die bedrag eerder daar terug.",
+      "integrationOwned": "Hierdie betaling is uit {{provider}} ingevoer (verwysing {{reference}}). Skrap of wysig die betaling in {{provider}}. Met die volgende sinchronisasie word dit hier omgekeer.",
+      "remoteMutateRequired": "Toegang geweier. Om ’n gesinchroniseerde betaling slegs in AlgaPSA om te keer, het u toestemming nodig om rekeningkundige data op afstand te wysig (remote-mutate).",
+      "reverseFailed": "Die betaling kon nie omgekeer word nie. Probeer weer."
+    }
+  },
+  "periodTotal": {
+    "missingContext": "Die kliënt- of diensinstellings vir hierdie verslag ontbreek.",
+    "invalidQuantity": "Voer ’n heelgetal van 0 of meer in vir die aantal eenhede in die tydperk.",
+    "saveError": "Die aantal eenhede vir die tydperk kon nie gestoor word nie.",
+    "retryError": "Die aantal eenhede vir die tydperk kon nie gestoor word nie. Dien dit weer in.",
+    "correct": "Stel die gerapporteerde hoeveelheid van {{quantity}} vir {{service}} reg ({{periodStart}} tot {{periodEnd}})",
+    "report": "Rapporteer die hoeveelheid vir {{service}} ({{periodStart}} tot {{periodEnd}})",
+    "quantityLabel": "Hoeveelheid vir {{service}} in die tydperk",
+    "saving": "Word gestoor…",
+    "saveCorrection": "Stoor regstelling",
+    "save": "Stoor"
+  },
+  "draftInvoiceAdjustments": {
+    "sessionExpired": "U sessie het verval terwyl die faktuuraanpassings gelaai is. Meld weer aan en probeer dan weer hierdie faktuur laai.",
+    "signIn": "Meld aan",
+    "retry": "Probeer weer laai",
+    "blockedTitle": "Faktuuraanpassings nie beskikbaar nie",
+    "blocked": {
+      "exported": "Hierdie faktuur is met ’n rekeningkundige stelsel gesinchroniseer. Verklaar die faktuur nietig of reik ’n afsonderlike krediet uit in plaas daarvan om die reëls te wysig.",
+      "exporting": "Hierdie faktuur word vir uitvoer na die rekeningkundige stelsel voorberei. Wag totdat die proses voltooi is voordat u die faktuur wysig."
+    }
+  },
+  "recordPayment": {
+    "title": "Teken betaling aan",
+    "titleForInvoice": "Teken betaling aan — {{invoiceNumber}}",
+    "loading": "Faktuursaldo word gelaai…",
+    "summary": {
+      "balanceDue": "Saldo verskuldig",
+      "alreadyPaid": "Reeds betaal"
+    },
+    "fields": {
+      "amount": "Bedrag",
+      "paymentDate": "Betaaldatum",
+      "method": "Betaalmetode",
+      "reference": "Verwysing",
+      "notes": "Notas"
+    },
+    "placeholders": {
+      "reference": "Tjek- of transaksienommer"
+    },
+    "methods": {
+      "manual": "Handmatig",
+      "check": "Tjek",
+      "bank_transfer": "Bankoorplasing",
+      "cash": "Kontant",
+      "other": "Ander"
+    },
+    "overpayment": {
+      "warning": "Hierdie betaling is {{excess}} meer as die uitstaande saldo van {{balanceDue}}.",
+      "confirm": "Teken die betaling aan, al oorskry dit die saldo"
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "record": "Teken betaling aan"
+    },
+    "toasts": {
+      "recorded": "Betaling aangeteken"
+    }
+  },
+  "invoicePayments": {
+    "title": "Betalings",
+    "titleForInvoice": "Betalings — {{invoiceNumber}}",
+    "loading": "Betalings word gelaai…",
+    "empty": "Geen betalings is vir hierdie faktuur aangeteken nie.",
+    "sources": {
+      "manual": "In AlgaPSA aangeteken",
+      "quickbooks": "QuickBooks",
+      "xero": "Xero",
+      "gateway": "Betalingsverskaffer"
+    },
+    "fields": {
+      "reason": "Rede"
+    },
+    "actions": {
+      "reverse": "Keer betaling om",
+      "confirmReverse": "Keer betaling om",
+      "algaOnly": "Keer slegs in AlgaPSA om",
+      "cancel": "Kanselleer",
+      "close": "Sluit"
+    },
+    "notes": {
+      "gatewayRefund": "Deur ’n betalingsverskaffer ({{method}}) ontvang. Betaal die bedrag eerder daar terug.",
+      "alreadyReversed": "Reeds omgekeer.",
+      "providerOwned": "Hierdie betaling is uit {{provider}} ingevoer (verwysing {{reference}}). Skrap of wysig die betaling daar. Met die volgende sinchronisasie word dit hier omgekeer.",
+      "algaOnlyWarning": "AlgaPSA en {{provider}} se rekords van hierdie betaling sal verskil. Die rekord in {{provider}} bly onveranderd en die betaling word hier ontkoppel."
+    },
+    "toasts": {
+      "reversed": "Betaling omgekeer"
+    }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Betalings van altesaam {{amount}} is teen hierdie faktuur aangeteken.",
+    "overpaidWarning": "Die totaal op die konsepfaktuur is laer as die bedrag wat reeds betaal is ({{paid}}). As u die faktuur nou finaliseer, sal die kliënt te veel betaal het."
+  }
+}

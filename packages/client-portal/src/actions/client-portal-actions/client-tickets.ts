@@ -544,8 +544,9 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
       scopedDb.tenantJoin(conversationsQuery, 'ticket_bundle_mirrors as bm', 'comments.comment_id', 'bm.child_comment_id', { type: 'left' });
       conversationsQuery
         .select('comments.*',
-          // Keep microseconds when the conversation reorders historical comments.
-          trx.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['comments.created_at', 'created_at']),
+          // Keep microseconds when the conversation reorders historical comments;
+          // a distinct alias avoids duplicating `created_at` alongside `comments.*` under Citus.
+          trx.raw(`to_char(?? AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ??`, ['comments.created_at', 'created_at_iso']),
           'bm.source_comment_id as bundle_mirror_source_comment_id')
         .where({
           'comments.ticket_id': ticketId,
@@ -704,7 +705,10 @@ export const getClientTicketDetails = withAuth(async (user, { tenant }, ticketId
     const rawConversations = result.conversations as Array<Record<string, any>>;
     const servedIds = new Set(rawConversations.map((c) => c.comment_id));
     const conversationsWithProvenance = rawConversations.map((comment) => {
-      const { bundle_mirror_source_comment_id, ...commentRow } = comment;
+      const { bundle_mirror_source_comment_id, created_at_iso, ...commentRow } = comment;
+      if (created_at_iso !== undefined) {
+        commentRow.created_at = created_at_iso;
+      }
       const projected: Record<string, any> = commentRow.deleted_at
         ? tombstoneCommentForClient(commentRow as any)
         : redactCommentForClient(commentRow as any);
@@ -770,6 +774,8 @@ export const addClientTicketComment = withAuth(async (
   // flag server-side — the portal UI always passes false, but server actions
   // are directly invocable and the caller-supplied value must not be trusted.
   isInternal = false;
+  // Marking a resolution is MSP-only; portal callers can never set it.
+  isResolution = false;
   try {
     const userId = clientPortalUserIdOrError(user);
     if (typeof userId !== 'string') {

@@ -120,6 +120,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "⟦Ƈħḗƈķȯŭŧş⟧"
+    },
     "clientSettings": {
       "description": "⟦Ḿȧƞȧɠḗ ẏȯŭř ƈȯḿƥȧƞẏ şḗŧŧīƞɠş ȧƞḓ ƈȯƞƒīɠŭřȧŧīȯƞş⟧",
       "title": "⟦Ƈȯḿƥȧƞẏ Şḗŧŧīƞɠş⟧"
@@ -129,6 +132,9 @@
     },
     "devices": {
       "title": "⟦Ḿẏ ḓḗṽīƈḗş⟧"
+    },
+    "equipment": {
+      "title": "⟦Ḿẏ ḗʠŭīƥḿḗƞŧ⟧"
     },
     "documents": {
       "title": "⟦Ḓȯƈŭḿḗƞŧş⟧"
@@ -224,6 +230,13 @@
       "audits": {
         "title": "⟦Şīŧḗ ȧŭḓīŧş⟧",
         "detailTitle": "⟦Şīŧḗ ȧŭḓīŧ⟧"
+      },
+      "licenses": {
+        "title": "⟦Ŀīƈḗƞşḗş⟧",
+        "detailTitle": "⟦Ŀīƈḗƞşḗ⟧"
+      },
+      "checkouts": {
+        "title": "⟦Ƈħḗƈķȯŭŧş⟧"
       }
     },
     "billing": {
@@ -513,7 +526,10 @@
       "settings": {
         "title": "⟦Şŭřṽḗẏ Şḗŧŧīƞɠş⟧"
       },
-      "title": "⟦Şŭřṽḗẏş⟧"
+      "title": "⟦Şŭřṽḗẏş⟧",
+      "formBuilder": {
+        "title": "⟦Şŭřṽḗẏ řḗşƥȯƞşḗ ƒȯřḿ⟧"
+      }
     },
     "technicianDispatch": {
       "title": "⟦Ŧḗƈħƞīƈīȧƞ Ḓīşƥȧŧƈħ⟧"

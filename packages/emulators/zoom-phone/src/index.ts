@@ -6,7 +6,7 @@ import { wire } from './serve';
 export const emulator: EmulatorPackage<ZoomPhoneCore> = {
   id: 'zoom-phone',
   displayName: 'Zoom Phone',
-  defaultPort: 4110,
+  defaultPort: 4140,
   createCore: env => new ZoomPhoneCore(env),
   register,
   wire,

@@ -2670,7 +2670,11 @@
       "invalidReplayRange": "Zakres odtwarzania jest nieprawidłowy. Wybierz zakres, który kończy się po swoim początku i obejmuje nie więcej niż 120 okresów rozliczeniowych.",
       "scenarioInvalid": "Tego scenariusza nie można zasymulować, ponieważ jego konfiguracja jest niekompletna. Odśwież stronę i spróbuj ponownie.",
       "scenarioReferenceInvalid": "Ten scenariusz odwołuje się do czegoś, co jest już niedostępne, na przykład pozycji umowy, usługi, stawki podatku lub lokalizacji klienta. Odśwież stronę, aby zacząć od bieżącej umowy.",
-      "unexpected": "Symulator nie mógł się uruchomić z powodu nieoczekiwanego błędu. Spróbuj ponownie; jeśli problem się powtarza, skontaktuj się z pomocą techniczną."
+      "horizonTooLong": "Symulacja może obejmować najwyżej {{maxPeriods}} pełnych okresów rozliczeniowych. Wybierz krótszy horyzont.",
+      "unexpected": "Symulator nie mógł się uruchomić z powodu nieoczekiwanego błędu. Spróbuj ponownie; jeśli problem się powtarza, skontaktuj się z pomocą techniczną.",
+      "permissionDenied": "Nie masz dostępu do symulatora umów. Jeśli go potrzebujesz, poproś administratora.",
+      "tierRequired": "Symulator umów nie jest dostępny w Twoim obecnym planie.",
+      "genericFailure": "Symulator nie mógł zrealizować tego żądania. Spróbuj ponownie; jeśli problem się powtarza, skontaktuj się z pomocą techniczną."
     },
     "explanation": {
       "amount": "Kwota",

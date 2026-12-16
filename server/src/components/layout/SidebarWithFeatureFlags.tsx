@@ -11,6 +11,7 @@ import Sidebar from './Sidebar';
 import {
   bottomMenuItems,
   billingNavigationSections,
+  collectRequiredPermissionKeys,
   extensionsNavigationSections,
   inventoryNavigationSections,
   menuItems as legacyMenuItems,
@@ -20,6 +21,7 @@ import {
   type MenuEdition,
   type NavigationSection,
 } from '@/config/menuConfig';
+export { collectRequiredPermissionKeys };
 import { resolveCurrentUserGrants } from '@/lib/auth/currentUserGrants';
 import { useTier } from '@/context/TierContext';
 import { TIER_FEATURES } from '@alga-psa/types';
@@ -31,6 +33,8 @@ import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
 const CO_MANAGED_ROOT_HREF = '/msp/co-managed';
 const CO_MANAGED_ADMINISTRATION_HREF = '/msp/co-management/administration';
+const ALGA_PAY_BILLING_HREF = '/msp/billing?tab=payments';
+const ASSET_CHECKOUTS_HREF = '/msp/assets/checkouts';
 /** Menu rows that exist only while the co-managed capability is served. */
 export const CO_MANAGED_GATED_HREFS: ReadonlySet<string> = new Set([CO_MANAGED_ADMINISTRATION_HREF, '/msp/tickets/customer']);
 
@@ -142,20 +146,6 @@ export function filterMenuItemsByPermission(
   }, []);
 }
 
-/** Every `requiredPermission` key in the menu tree (plus `extra`), de-duplicated and sorted. */
-export function collectRequiredPermissionKeys(
-  sections: readonly NavigationSection[],
-  extra: readonly string[] = [],
-): string[] {
-  const keys = new Set<string>(extra);
-  const visit = (items: readonly MenuItem[]) => items.forEach((item) => {
-    if (item.requiredPermission !== undefined) [item.requiredPermission].flat().forEach((key) => keys.add(key));
-    if (item.subItems) visit(item.subItems);
-  });
-  sections.forEach((section) => visit(section.items));
-  return [...keys].sort();
-}
-
 export function filterNavigationSectionsByPermission(
   sections: readonly NavigationSection[],
   permissions: readonly string[],
@@ -189,9 +179,13 @@ export function mergeCoManagedPurchaseSection(
   }));
 }
 
-type SidebarWithFeatureFlagsProps = React.ComponentProps<typeof Sidebar>;
+import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
 
-export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsProps) {
+type SidebarWithFeatureFlagsProps = React.ComponentProps<typeof Sidebar> & {
+  directoryShell?: DirectoryShellSeed;
+};
+
+export default function SidebarWithFeatureFlags({ directoryShell, ...props }: SidebarWithFeatureFlagsProps) {
   const { t } = useTranslation('msp/core');
   const navigationFlag = useFeatureFlag('ui-navigation-v2', { defaultValue: true });
   const useNavigationSections =
@@ -200,10 +194,16 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
   const { enabled: coManagedServed } = useCapability('co-managed');
   const servedCapabilities = useServedCapabilities();
   // Server-authoritative commercial eligibility (EE only; the community stub is always null).
-  const purchaseNavigation = useCoManagedPurchaseNavigation();
+  const purchaseNavigation = useCoManagedPurchaseNavigation(directoryShell?.coManagedPurchase);
   const marketingFlag = useFeatureFlag('marketing-module', { defaultValue: false });
   const marketingEnabled =
     typeof marketingFlag === 'boolean' ? marketingFlag : marketingFlag?.enabled ?? false;
+  const algaPayFlag = useFeatureFlag('alga-pay', { defaultValue: false });
+  const algaPayEnabled =
+    typeof algaPayFlag === 'boolean' ? algaPayFlag : algaPayFlag?.enabled ?? false;
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled =
+    typeof assetCheckoutFlag === 'boolean' ? assetCheckoutFlag : assetCheckoutFlag?.enabled ?? false;
   const [userPermissions, setUserPermissions] = useState<string[]>([]);
   const [selfHostMode, setSelfHostMode] = useState(false);
   const { hasFeature } = useTier();
@@ -214,15 +214,13 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
 
   useEffect(() => {
     let isMounted = true;
-    getLicenseStatus()
-      .then((result) => {
-        if (isMounted && !isActionPermissionError(result)) {
-          setSelfHostMode(result.selfHostMode);
-        }
-      })
-      .catch(() => {});
+    const mode = directoryShell?.selfHostMode ?? getLicenseStatus()
+      .then((status) => !isActionPermissionError(status) && status.selfHostMode);
+    void Promise.resolve(mode).then((selfHost) => {
+      if (isMounted) setSelfHostMode(selfHost);
+    }).catch(() => {});
     return () => { isMounted = false; };
-  }, []);
+  }, [directoryShell]);
 
   useEffect(() => {
     if (!useNavigationSections) return;
@@ -253,8 +251,13 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
 
   useEffect(() => {
     let isMounted = true;
-    const loadPermissions = () => {
-      resolveCurrentUserGrants(requiredPermissionKeys.split('|'))
+    const requiredKeys = requiredPermissionKeys.split('|').filter(Boolean);
+    const loadPermissions = (initialSeed?: { keys: readonly string[]; granted: PromiseLike<string[]> }) => {
+      const seedCoversKeys = initialSeed && requiredKeys.every((key) => initialSeed.keys.includes(key));
+      const request = seedCoversKeys
+        ? Promise.resolve(initialSeed.granted)
+        : resolveCurrentUserGrants(requiredKeys);
+      request
         .then((granted) => {
           if (isMounted) setUserPermissions(granted);
         })
@@ -264,14 +267,15 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
         });
     };
 
-    loadPermissions();
+    loadPermissions(directoryShell?.permissions);
+    const refreshPermissions = () => { loadPermissions(); };
     // A verified purchase can change the permissions the server derives; re-read them, never infer them.
-    window.addEventListener(CO_MANAGED_ACCESS_CHANGED, loadPermissions);
+    window.addEventListener(CO_MANAGED_ACCESS_CHANGED, refreshPermissions);
     return () => {
       isMounted = false;
-      window.removeEventListener(CO_MANAGED_ACCESS_CHANGED, loadPermissions);
+      window.removeEventListener(CO_MANAGED_ACCESS_CHANGED, refreshPermissions);
     };
-  }, [requiredPermissionKeys]);
+  }, [directoryShell, requiredPermissionKeys]);
 
   const canWorkflowAdmin = userPermissions.includes('workflow:admin');
 
@@ -289,6 +293,10 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
         .filter((item) => coManagedServed || !item.href || !CO_MANAGED_GATED_HREFS.has(item.href))
         .map((item) => (!coManagedServed && item.subItems?.some((sub) => sub.href && CO_MANAGED_GATED_HREFS.has(sub.href))
           ? { ...item, subItems: item.subItems.filter((sub) => !sub.href || !CO_MANAGED_GATED_HREFS.has(sub.href)) }
+          : item))
+        // Assets → Checkouts (S38) is hidden unless `asset-checkout` is on; with the flag off the menu is unchanged.
+        .map((item) => (!assetCheckoutEnabled && item.subItems?.some((sub) => sub.href === ASSET_CHECKOUTS_HREF)
+          ? { ...item, subItems: item.subItems.filter((sub) => sub.href !== ASSET_CHECKOUTS_HREF) }
           : item))
         .filter((item) => item.name !== 'Marketing' || marketingEnabled)
         .filter((item) => item.name !== 'Passwords' || credentialsVaultEnabled)
@@ -326,7 +334,7 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
           : subItem)
         : [item]),
     }));
-  }, [canWorkflowAdmin, userPermissions, useNavigationSections, hasFeature, productCode, surfaceKind, edition, marketingEnabled, credentialsVaultEnabled, coManagedServed, contributedSections, purchaseNavigation]);
+  }, [canWorkflowAdmin, userPermissions, useNavigationSections, hasFeature, productCode, surfaceKind, edition, marketingEnabled, assetCheckoutEnabled, credentialsVaultEnabled, coManagedServed, contributedSections, purchaseNavigation]);
 
   const settingsSections = useMemo<NavigationSection[]>(() => {
     const editionSections = filterNavigationSectionsByEdition(settingsNavigationSections, edition);
@@ -346,11 +354,21 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
   );
 
   const billingSections = useMemo(
-    () => filterNavigationSectionsByPermission(
-      filterNavigationSectionsByEdition(billingNavigationSections, edition),
-      userPermissions,
-    ),
-    [edition, userPermissions],
+    () => {
+      const flagFiltered = algaPayEnabled
+        ? billingNavigationSections
+        : billingNavigationSections
+            .map((section) => ({
+              ...section,
+              items: section.items.filter((item) => item.href !== ALGA_PAY_BILLING_HREF),
+            }))
+            .filter((section) => section.items.length > 0);
+      return filterNavigationSectionsByPermission(
+        filterNavigationSectionsByEdition(flagFiltered, edition),
+        userPermissions,
+      );
+    },
+    [algaPayEnabled, edition, userPermissions],
   );
   const extensionsSections = useMemo(
     () => filterNavigationSectionsByEdition(extensionsNavigationSections, edition),

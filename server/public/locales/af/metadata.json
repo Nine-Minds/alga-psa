@@ -1,0 +1,710 @@
+{
+  "app": {
+    "description": "Toepassing vir verskaffers van bestuurde dienste",
+    "keywords": "MSP, verskaffer van bestuurde dienste, IT-dienste, netwerkbestuur, wolkdienste"
+  },
+  "auth": {
+    "checkEmail": {
+      "layout": {
+        "title": "Gaan u e-pos na"
+      }
+    },
+    "clientPortal": {
+      "forgotPassword": {
+        "layout": {
+          "title": "Wagwoord vergeet?"
+        }
+      },
+      "handoff": {
+        "title": "U word aangemeld"
+      },
+      "signin": {
+        "title": "Meld by die kliënteportaal aan"
+      }
+    },
+    "msp": {
+      "forgotPassword": {
+        "layout": {
+          "title": "Wagwoord vergeet?"
+        }
+      },
+      "signin": {
+        "title": "Meld by die MSP-portaal aan"
+      }
+    },
+    "passwordReset": {
+      "confirmation": {
+        "layout": {
+          "title": "Wagwoord teruggestel"
+        }
+      },
+      "setNewPassword": {
+        "layout": {
+          "title": "Stel ’n nuwe wagwoord in"
+        }
+      }
+    },
+    "portal": {
+      "setup": {
+        "layout": {
+          "title": "Stel portaaltoegang op"
+        }
+      }
+    },
+    "register": {
+      "layout": {
+        "title": "Registreer"
+      }
+    },
+    "signin": {
+      "title": "Meld aan"
+    },
+    "team": {
+      "setup": {
+        "layout": {
+          "title": "Stel u rekening as spanlid op"
+        }
+      }
+    },
+    "verify": {
+      "layout": {
+        "description": "Verifieer u e-posadres om registrasie te voltooi.",
+        "title": "Verifieer u e-posadres"
+      }
+    },
+    "verifyEmail": {
+      "layout": {
+        "title": "Verifieer u e-posadres"
+      }
+    },
+    "layout": {
+      "defaultTitle": "Meld aan | AlgaPSA"
+    }
+  },
+  "clientPortal": {
+    "account": {
+      "layout": {
+        "title": "Rekening"
+      }
+    },
+    "appointments": {
+      "detail": {
+        "layout": {
+          "title": "Afspraakbesonderhede"
+        }
+      },
+      "layout": {
+        "title": "Afsprake"
+      }
+    },
+    "billing": {
+      "invoices": {
+        "detail": {
+          "pay": {
+            "title": "Betaal faktuur"
+          },
+          "paymentSuccess": {
+            "title": "Betaling suksesvol"
+          }
+        }
+      },
+      "quotes": {
+        "detail": {
+          "title": "Kwotasiebesonderhede"
+        }
+      },
+      "title": "Rekeningadministrasie",
+      "paymentMethods": {
+        "setupComplete": {
+          "title": "Stel betaalkaart op"
+        }
+      }
+    },
+    "checkouts": {
+      "title": "Uitleenings"
+    },
+    "clientSettings": {
+      "description": "Bestuur u maatskappy se instellings en konfigurasies.",
+      "title": "Maatskappyinstellings"
+    },
+    "dashboard": {
+      "title": "Kontrolepaneel"
+    },
+    "devices": {
+      "title": "My toestelle"
+    },
+    "equipment": {
+      "title": "My toerusting"
+    },
+    "documents": {
+      "title": "Dokumente"
+    },
+    "extensions": {
+      "detail": {
+        "title": "Uitbreiding"
+      }
+    },
+    "knowledgeBase": {
+      "layout": {
+        "title": "Kennisbasis"
+      }
+    },
+    "licenses": {
+      "title": "Lisensies"
+    },
+    "profile": {
+      "layout": {
+        "title": "Profiel"
+      }
+    },
+    "projects": {
+      "detail": {
+        "fallbackTitle": "Projekbesonderhede"
+      },
+      "title": "Projekte"
+    },
+    "requestServices": {
+      "detail": {
+        "title": "Diensversoek"
+      },
+      "myRequests": {
+        "detail": {
+          "title": "Versoekbesonderhede"
+        },
+        "title": "My versoeke"
+      },
+      "title": "Vra dienste aan"
+    },
+    "tickets": {
+      "detail": {
+        "fallbackTitle": "Besonderhede van die ondersteuningskaartjie",
+        "title": "Ondersteuningskaartjie #{{ticketNumber}} - {{ticketTitle}}"
+      },
+      "layout": {
+        "title": "Ondersteuningskaartjies"
+      }
+    },
+    "layout": {
+      "titleTemplate": "%s | Kliënteportaal",
+      "defaultTitle": "Kontrolepaneel | Kliënteportaal"
+    }
+  },
+  "msp": {
+    "account": {
+      "layout": {
+        "title": "Rekening"
+      }
+    },
+    "addOns": {
+      "layout": {
+        "title": "Byvoegings"
+      }
+    },
+    "assets": {
+      "automation": {
+        "title": "Outomatisering van batebestuur"
+      },
+      "detail": {
+        "edit": {
+          "description": "Wysig batebesonderhede.",
+          "title": "Wysig bate"
+        },
+        "fallbackTitle": "Batebesonderhede"
+      },
+      "imports": {
+        "title": "Bate-invoer"
+      },
+      "integrations": {
+        "title": "Bate-integrasies"
+      },
+      "maintenance": {
+        "title": "Bateonderhoud"
+      },
+      "policies": {
+        "title": "Beleide vir bates"
+      },
+      "title": "Bates",
+      "custody": {
+        "title": "Toerusting in bewaring"
+      },
+      "audits": {
+        "title": "Vestigingsoudits",
+        "detailTitle": "Vestigingsoudit"
+      },
+      "licenses": {
+        "title": "Lisensies",
+        "detailTitle": "Lisensie"
+      },
+      "checkouts": {
+        "title": "Uitreikings"
+      }
+    },
+    "billing": {
+      "title": "Rekeningadministrasie",
+      "credits": {
+        "title": "Krediete"
+      }
+    },
+    "chat": {
+      "title": "Klets"
+    },
+    "clients": {
+      "detail": {
+        "fallbackTitle": "Kliëntbesonderhede"
+      },
+      "title": "Kliënte"
+    },
+    "contacts": {
+      "title": "Kontakpersone",
+      "detail": {
+        "fallbackTitle": "Kontakpersoon se besonderhede",
+        "activity": {
+          "title": "{{contactName}} - Aktiwiteit",
+          "fallbackTitle": "Aktiwiteit van die kontakpersoon"
+        }
+      }
+    },
+    "createAsset": {
+      "title": "Skep bate"
+    },
+    "createClient": {
+      "title": "Skep kliënt"
+    },
+    "createContact": {
+      "title": "Skep kontakpersoon"
+    },
+    "createOpportunity": {
+      "title": "Skep verkoopsgeleentheid"
+    },
+    "createProduct": {
+      "title": "Skep produk"
+    },
+    "createProject": {
+      "title": "Skep projek"
+    },
+    "createService": {
+      "title": "Skep diens"
+    },
+    "createTicket": {
+      "title": "Skep ondersteuningskaartjie"
+    },
+    "dashboard": {
+      "title": "Kontrolepaneel"
+    },
+    "documentTemplates": {
+      "detail": {
+        "fallbackTitle": "Dokumentuitlegte",
+        "title": "Uitlegte vir {{documentType}}"
+      }
+    },
+    "documents": {
+      "title": "Dokumente"
+    },
+    "emailLogs": {
+      "title": "E-poslogboeke"
+    },
+    "extensions": {
+      "detail": {
+        "debug": {
+          "layout": {
+            "title": "Foutopsporing vir die uitbreiding"
+          }
+        }
+      },
+      "layout": {
+        "title": "Uitbreidings"
+      }
+    },
+    "inventory": {
+      "counts": {
+        "title": "Sikliese voorraadtellings"
+      },
+      "ghostUsage": {
+        "title": "Onderdele moontlik nie aangeteken nie"
+      },
+      "kits": {
+        "title": "Voorraadstelle"
+      },
+      "loaners": {
+        "title": "Leeneenhede"
+      },
+      "locations": {
+        "title": "Voorraadliggings"
+      },
+      "margin": {
+        "title": "Margeverslag"
+      },
+      "purchaseOrders": {
+        "title": "Aankoopbestellings"
+      },
+      "rma": {
+        "title": "RMA"
+      },
+      "salesOrders": {
+        "title": "Verkoopsbestellings"
+      },
+      "stock": {
+        "title": "Voorraad"
+      },
+      "title": "Voorraadbestuur",
+      "transfers": {
+        "title": "Oorplasings"
+      },
+      "units": {
+        "title": "Voorraadeenhede"
+      },
+      "vendorBills": {
+        "title": "Verskaffersfakture"
+      },
+      "vendors": {
+        "title": "Verskaffers"
+      },
+      "writeOffs": {
+        "title": "Afskrywings"
+      }
+    },
+    "invoices": {
+      "detail": {
+        "title": "Faktuur"
+      }
+    },
+    "jobs": {
+      "title": "Agtergrondtake"
+    },
+    "knowledgeBase": {
+      "review": {
+        "title": "Hersien kennisbasisartikels"
+      },
+      "title": "Kennisbasis"
+    },
+    "marketing": {
+      "calendar": {
+        "title": "Bemarkingskalender"
+      },
+      "campaigns": {
+        "title": "Bemarkingsveldtogte"
+      },
+      "channels": {
+        "title": "Bemarkingskanale"
+      },
+      "content": {
+        "title": "Bemarkingsinhoud"
+      },
+      "forms": {
+        "title": "Bemarkingsvorms"
+      },
+      "posts": {
+        "title": "Bemarkingsplasings"
+      },
+      "sequences": {
+        "title": "E-posreekse vir bemarking"
+      },
+      "title": "Bemarking"
+    },
+    "onboarding": {
+      "layout": {
+        "title": "Aanboordneming"
+      }
+    },
+    "platformUpdates": {
+      "detail": {
+        "title": "Platformopdatering"
+      }
+    },
+    "profile": {
+      "layout": {
+        "title": "Profiel"
+      }
+    },
+    "projects": {
+      "detail": {
+        "fallbackTitle": "Projekbesonderhede",
+        "tasks": {
+          "detail": {
+            "title": "Projektaak"
+          }
+        },
+        "staging": {
+          "title": "Maak projektoerusting gereed"
+        }
+      },
+      "templates": {
+        "detail": {
+          "layout": {
+            "title": "Sjabloonbesonderhede"
+          }
+        },
+        "layout": {
+          "title": "Projeksjablone"
+        }
+      },
+      "title": "Projekte"
+    },
+    "quoteApprovals": {
+      "title": "Kwotasiegoedkeurings"
+    },
+    "quoteDocumentTemplates": {
+      "title": "Kwotasie-uitlegte"
+    },
+    "reports": {
+      "title": "Verslae",
+      "deferredRevenue": {
+        "title": "Uitgestelde inkomste"
+      }
+    },
+    "schedule": {
+      "title": "Skedule"
+    },
+    "search": {
+      "title": "Soek"
+    },
+    "securitySettings": {
+      "title": "Sekuriteitsinstellings"
+    },
+    "serviceRequests": {
+      "detail": {
+        "fallbackTitle": "Diensversoek"
+      },
+      "title": "Diensversoeke",
+      "formBuilder": {
+        "title": "Vormbouer"
+      },
+      "submit": {
+        "title": "Dien diensversoek in"
+      }
+    },
+    "settings": {
+      "extensions": {
+        "description": "Bestuur uitbreidings.",
+        "detail": {
+          "description": "Bekyk uitbreidingsbesonderhede.",
+          "layout": {
+            "title": "Uitbreidingsinstellings"
+          },
+          "settings": {
+            "description": "Pas die uitbreidingsinstellings aan.",
+            "layout": {
+              "title": "Uitbreidingskonfigurasie"
+            },
+            "title": "Uitbreidingsinstellings"
+          },
+          "title": "Uitbreidingsbesonderhede"
+        },
+        "layout": {
+          "title": "Uitbreidingsinstellings"
+        },
+        "title": "Uitbreidings"
+      },
+      "notifications": {
+        "layout": {
+          "title": "Kennisgewinginstellings"
+        }
+      },
+      "sla": {
+        "layout": {
+          "title": "SLA-instellings"
+        }
+      },
+      "title": "Instellings"
+    },
+    "shareDocument": {
+      "title": "Deel dokument"
+    },
+    "surveys": {
+      "analytics": {
+        "title": "Ontleding van opnameresultate"
+      },
+      "dashboard": {
+        "title": "Opnamekontrolepaneel"
+      },
+      "responses": {
+        "detail": {
+          "title": "Antwoordbesonderhede"
+        },
+        "title": "Antwoorde op opnames"
+      },
+      "settings": {
+        "title": "Opname-instellings"
+      },
+      "title": "Opnames",
+      "formBuilder": {
+        "title": "Antwoordvorm vir die opname"
+      }
+    },
+    "technicianDispatch": {
+      "title": "Tegnikusbeplanning"
+    },
+    "test": {
+      "collab": {
+        "title": "Samewerkingstoets"
+      },
+      "layout": {
+        "title": "Toets"
+      },
+      "onboarding": {
+        "layout": {
+          "title": "Aanboordnemingstoets"
+        }
+      },
+      "uiKit": {
+        "layout": {
+          "title": "UI-komponentstel"
+        }
+      }
+    },
+    "tickets": {
+      "bulkAssign": {
+        "title": "Wys ondersteuningskaartjies toe"
+      },
+      "bulkDueDate": {
+        "title": "Stel sperdatum in"
+      },
+      "bulkPriority": {
+        "title": "Stel prioriteit in"
+      },
+      "bulkStatus": {
+        "title": "Stel status in"
+      },
+      "bulkTags": {
+        "title": "Stel etikette in"
+      },
+      "export": {
+        "title": "Voer ondersteuningskaartjies uit"
+      },
+      "import": {
+        "title": "Voer ondersteuningskaartjies in"
+      },
+      "title": "Ondersteuningskaartjies",
+      "detail": {
+        "title": "Ondersteuningskaartjie #{{ticketNumber}} - {{ticketTitle}}",
+        "fallbackTitle": "Besonderhede van die ondersteuningskaartjie"
+      },
+      "recurring": {
+        "title": "Herhalende ondersteuningskaartjies"
+      },
+      "templates": {
+        "title": "Sjablone vir ondersteuningskaartjies"
+      },
+      "cannedResponses": {
+        "title": "Standaardantwoorde"
+      }
+    },
+    "timeEntry": {
+      "timesheet": {
+        "detail": {
+          "title": "Tydstaat"
+        }
+      },
+      "title": "Tydinskrywing"
+    },
+    "timeSheetApprovals": {
+      "title": "Goedkeuring van tydstate"
+    },
+    "userActivities": {
+      "title": "Gebruikersaktiwiteite"
+    },
+    "workflowControl": {
+      "title": "Werkvloeibeheer"
+    },
+    "workflowEditor": {
+      "detail": {
+        "title": "Wysig werkvloei"
+      },
+      "new": {
+        "title": "Nuwe werkvloei"
+      },
+      "title": "Werkvloeiredigeerder"
+    },
+    "workflows": {
+      "runs": {
+        "detail": {
+          "layout": {
+            "title": "Werkvloei-uitvoering"
+          }
+        }
+      },
+      "title": "Werkvloeie"
+    },
+    "layout": {
+      "defaultTitle": "Kontrolepaneel | AlgaPSA"
+    },
+    "coManaged": {
+      "title": "Gesamentlike IT-bestuur",
+      "archive": {
+        "title": "Argief vir gesamentlike IT-bestuur"
+      }
+    },
+    "coManagement": {
+      "title": "Toegang vir gesamentlike IT-bestuur",
+      "administration": {
+        "title": "Administrasie vir gesamentlike IT-bestuur"
+      },
+      "customerTickets": {
+        "title": "Kliënte se ondersteuningskaartjies"
+      },
+      "sharedTicket": {
+        "title": "Gedeelde ondersteuningskaartjie"
+      },
+      "providers": {
+        "title": "E-pos- en identiteitsverskaffers"
+      },
+      "sharedTasks": {
+        "title": "Gedeelde take",
+        "taskTitle": "Gedeelde taak",
+        "projectTitle": "Gedeelde projek"
+      },
+      "departure": {
+        "title": "Beëindig gesamentlike IT-bestuur"
+      },
+      "sla": {
+        "title": "Karterings van SLA-prioriteite"
+      },
+      "export": {
+        "title": "Voer werkruimte uit"
+      },
+      "upgrade": {
+        "title": "Gradeer op na AlgaPSA"
+      }
+    }
+  },
+  "share": {
+    "detail": {
+      "layout": {
+        "title": "Gedeelde dokument"
+      }
+    }
+  },
+  "static": {
+    "layout": {
+      "title": "AlgaPSA"
+    },
+    "masterTerms": {
+      "layout": {
+        "title": "Hoofvoorwaardes"
+      }
+    },
+    "privacyPolicy": {
+      "layout": {
+        "title": "Privaatheidsbeleid"
+      }
+    }
+  },
+  "teams": {
+    "auth": {
+      "popupComplete": {
+        "title": "Teams-stawing"
+      }
+    },
+    "tab": {
+      "title": "Teams"
+    }
+  },
+  "paymentMethods": {
+    "setupComplete": {
+      "title": "Stel betaalkaart op"
+    }
+  },
+  "pay": {
+    "title": "Betaal faktuur"
+  }
+}

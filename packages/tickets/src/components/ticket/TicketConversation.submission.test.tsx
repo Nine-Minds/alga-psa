@@ -338,4 +338,53 @@ describe('TicketConversation comment submission', () => {
     await waitFor(() => expect(submit()).toBeNull());
     expect(onAddNewComment).toHaveBeenCalledTimes(2);
   });
+  describe('resolution marking is MSP-only', () => {
+    const open = (container: HTMLElement) =>
+      fireEvent.click(container.querySelector('#ticket-conversation-show-comment-editor-btn')!);
+    const submit = (container: HTMLElement) =>
+      fireEvent.click(container.querySelector('#ticket-conversation-add-comment-btn')!);
+
+    it('renders no resolution switch in the portal', () => {
+      const { container } = renderConversation({ hideInternalTab: true });
+      open(container);
+      expect(container.querySelector('#ticket-conversation-resolution-toggle')).toBeNull();
+    });
+
+    it('still renders the resolution switch for MSP users', () => {
+      const { container } = renderConversation();
+      open(container);
+      expect(container.querySelector('#ticket-conversation-resolution-toggle')).not.toBeNull();
+    });
+
+    it('opening the composer from the Resolution tab in the portal submits (false, false)', async () => {
+      const onAddNewComment = vi.fn().mockResolvedValue(true);
+      const { container } = renderConversation({ hideInternalTab: true, activeTab: 'resolution', onAddNewComment });
+      open(container);
+      submit(container);
+      await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+      expect(onAddNewComment).toHaveBeenCalledWith(false, false);
+    });
+
+    it('switching to the Resolution tab with the portal composer open submits (false, false)', async () => {
+      const onAddNewComment = vi.fn().mockResolvedValue(true);
+      const { container, rerender } = renderConversation({ hideInternalTab: true, onAddNewComment });
+      open(container);
+      rerender(
+        <TicketConversation {...defaultProps} hideInternalTab activeTab="resolution" onAddNewComment={onAddNewComment} />
+      );
+      submit(container);
+      await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+      expect(onAddNewComment).toHaveBeenCalledWith(false, false);
+    });
+
+    it('MSP: opening the composer from the Resolution tab still marks it as a resolution', async () => {
+      const onAddNewComment = vi.fn().mockResolvedValue(true);
+      const { container } = renderConversation({ activeTab: 'resolution', onAddNewComment });
+      open(container);
+      expect(container.querySelector<HTMLInputElement>('#ticket-conversation-resolution-toggle')!.checked).toBe(true);
+      submit(container);
+      await waitFor(() => expect(onAddNewComment).toHaveBeenCalledTimes(1));
+      expect(onAddNewComment.mock.calls[0][1]).toBe(true);
+    });
+  });
 });

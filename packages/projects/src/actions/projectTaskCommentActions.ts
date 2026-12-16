@@ -32,6 +32,9 @@ type ProjectTaskCommentActionError = ActionMessageError | ActionPermissionError;
 function projectTaskCommentActionErrorFrom(error: unknown): ProjectTaskCommentActionError | null {
   if (error instanceof Error) {
     const message = error.message;
+    if (message.includes('Permission denied') && message.toLowerCase().includes('description image')) {
+      return permissionError(message, 'projects:errors.permissions.descriptionImages');
+    }
     if (message.includes('Permission denied')) {
       return permissionError(message);
     }
@@ -196,7 +199,7 @@ export const getTaskCommentCount = withAuth(async (
 });
 
 /**
- * Co-managed workspaces count through L3c's keyset-bounded reader admission. Anything else (flag off, no
+ * Co-managed workspaces count through L3c's keyset-bounded reader admission. Anything else (no
  * participation, kill switch, PSA tenant) returns null before a single statement is issued, so the native
  * count below is byte-for-byte what it was. The module is imported lazily for the same reason.
  */

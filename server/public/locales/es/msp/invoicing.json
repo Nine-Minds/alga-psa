@@ -456,6 +456,7 @@
       "INVALID_QUANTITY": "La cantidad debe ser mayor que cero.",
       "NO_TAX_RATE": "No se encontró una tasa impositiva activa para {{region}} el {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "No se encontró el servicio {{serviceId}} para este descuento.",
+      "INVALID_PAYMENT_TERM": "Esta condición de pago no está disponible. Actualice la página y elija una condición activa.",
       "INVOICE_NUMBER_CONFLICT": "Este número de factura ya está en uso.",
       "PERMISSION_DENIED": "No tiene permiso para crear o actualizar esta factura.",
       "UNEXPECTED": "Se produjo un error al generar la factura. Indique la referencia {{ref}} al contactar con soporte.",
@@ -572,7 +573,8 @@
       "dueDate": "Fecha de vencimiento",
       "status": "Estado",
       "actions": "Acciones",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finalizar",
@@ -644,6 +646,7 @@
       "status": "Estado",
       "actions": "Acciones",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Pago automático"
     },
     "actions": {
@@ -899,7 +902,14 @@
       "notRunNoReason": "La sincronización con {{provider}} no se ejecutó.",
       "error": "Error en la sincronización: {{error}}",
       "cycleFailed": "Error en la sincronización con {{provider}}: {{reason}} La factura no se envió; sigue en cola y se reintentará en la próxima sincronización.",
-      "cycleFailedNoReason": "Error en la sincronización con {{provider}}. La factura no se envió; sigue en cola y se reintentará en la próxima sincronización."
+      "cycleFailedNoReason": "Error en la sincronización con {{provider}}. La factura no se envió; sigue en cola y se reintentará en la próxima sincronización.",
+      "driftReexportQueued": "Reexportación a {{provider}} en cola.",
+      "driftAccepted": "Versión de {{provider}} aceptada.",
+      "acceptTaxApplied": "Impuesto de {{provider}} aplicado a esta factura.",
+      "acceptTaxRefused": "No se cambió el impuesto. Revise la factura en {{provider}} y vuelva a intentarlo.",
+      "acceptTaxRefusedPayments": "No se cambió el impuesto: hay un pago registrado en esta factura.",
+      "acceptTaxRefusedCredit": "No se cambió el impuesto: se aplicó crédito a esta factura.",
+      "acceptTaxRefusedExport": "No se cambió el impuesto: hay una exportación contable de esta factura en curso. Vuelva a intentarlo cuando termine."
     },
     "sessionExpired": "La sesión expiró mientras se cargaba esta factura. Inicie sesión de nuevo y vuelva a cargar la vista previa.",
     "title": "Vista previa de factura",
@@ -918,13 +928,19 @@
       "unfinalize": "Desfinalizar",
       "viewSourceQuote": "Ver cotización fuente",
       "applyCredit": "Aplicar crédito",
-      "driftAccept": "Aceptar la versión de QuickBooks",
-      "driftReexport": "Reexportar a QuickBooks",
-      "syncNow": "Sincronizar con QuickBooks",
+      "driftAccept": "Aceptar la versión de {{provider}}",
+      "driftReexport": "Reexportar a {{provider}}",
+      "syncNow": "Sincronizar con {{provider}}",
       "viewInQbo": "Ver en QuickBooks",
       "voidInvoice": "Anular factura",
       "delegateTax": "Usar el impuesto del sistema contable",
-      "viewInXero": "Ver en Xero"
+      "viewInXero": "Ver en Xero",
+      "driftAcceptTax": "Aceptar impuesto de {{provider}}"
+    },
+    "acceptTaxDialog": {
+      "title": "Aceptar impuesto de {{provider}}",
+      "message": "{{provider}} calculó {{tax}} de impuesto para esta factura. El cliente ya la recibió, por lo que aplicar este impuesto cambia el total de la factura. El cambio queda registrado en el historial de la factura.",
+      "confirm": "Aplicar impuesto de {{provider}}"
     },
     "loading": "Cargando vista previa...",
     "empty": "Seleccione una factura para obtener una vista previa",
@@ -971,15 +987,19 @@
       "ops": {
         "invoice_finalized": "Finalizada",
         "invoice_unfinalized": "Reabierta",
-        "invoice_deleted": "Eliminada"
+        "invoice_deleted": "Eliminada",
+        "invoice_tax_refreshed_external": "Impuesto actualizado"
       },
       "change": "{{from}} → {{to}}",
-      "none": "ninguno"
+      "none": "ninguno",
+      "taxUpdated": "Impuesto actualizado desde {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "sistema contable"
     },
     "paymentLink": {
       "copy": "Copiar enlace de pago",
       "copied": "Enlace de pago copiado",
       "manualCopy": "Su navegador bloqueó la copia. Copie el enlace de pago desde aquí:",
+      "retry": "Reintentar",
       "reasons": {
         "invoice-not-found": "No se encontró esta factura.",
         "invoice-voided": "Esta factura ha sido anulada, por lo que no tiene enlace de pago.",
@@ -990,8 +1010,43 @@
         "offline-payment-method": "Esta factura se cobra con un método que no se paga en línea, por lo que no tiene enlace de pago.",
         "online-payments-off": "Los pagos en línea no están habilitados para esta cuenta, por lo que no hay enlace de pago.",
         "no-public-origin": "No hay una dirección web pública configurada para el portal del cliente, por lo que no se puede crear un enlace de pago.",
-        "link-unavailable": "No se pudo crear el enlace de pago en este momento. Inténtelo de nuevo."
+        "link-unavailable": "No se pudo crear el enlace de pago en este momento. Inténtelo de nuevo.",
+        "algapay-provisioning-pending": "El enlace de pago de AlgaPay aún se está preparando. Vuelve a intentarlo en un momento."
       }
+    },
+    "algapay": {
+      "title": "Cobro con AlgaPay",
+      "effectiveBalance": "Saldo efectivo (AlgaPay):",
+      "pendingBalance": "Saldo pendiente (AlgaPSA):",
+      "awaitingConfirmation": "Esperando confirmación",
+      "activeReservation": "Hay un intento de cobro de AlgaPay en curso. Los créditos, anulaciones, ediciones y retiros están bloqueados hasta que el intento finalice y se concilie. Los pagos externos aún pueden registrarse y quedarán marcados para revisión.",
+      "reconciliationRequired": "Se requiere conciliación antes de poder renovar la autorización de cobro.",
+      "authorityExpired": "La autorización de cobro de AlgaPay ha vencido. Los nuevos cobros y modificaciones de saldo están pausados; solo se permiten consultas de estado y operaciones en curso hasta conciliar y renovar.",
+      "withdrawPending": "El retiro de AlgaPay está pendiente de confirmación. Las acciones locales que requieren revocación completada permanecen pausadas hasta que AlgaPay confirme.",
+      "amendPending": "Hay una actualización de saldo en cola para sincronizar con AlgaPay. El saldo efectivo refleja lo que AlgaPay mantiene actualmente hasta que finalice la sincronización.",
+      "authorityUpdatePending": "El saldo local cambió mientras la autorización de cobro estaba vencida o no disponible. Retira o realinea el cobro antes de renovar la autorización.",
+      "refreshStatus": "Actualizar estado",
+      "refreshing": "Actualizando...",
+      "statusRefreshed": "Actualización de estado de AlgaPay en cola.",
+      "markReconciled": "Marcar como conciliado",
+      "reconciling": "Guardando...",
+      "reconciled": "Discrepancia de AlgaPay marcada como conciliada.",
+      "renewAuthority": "Renovar autorización",
+      "renewing": "Renovando...",
+      "renewQueued": "Se ha puesto en cola la renovación de la autorización de cobro de AlgaPay.",
+      "withdraw": "Retirar de AlgaPay",
+      "withdrawing": "Retirando...",
+      "withdrawQueued": "Se ha puesto en cola el retiro de AlgaPay.",
+      "withdrawDialogTitle": "Retirar factura de AlgaPay",
+      "withdrawDialogBody": "El retiro detiene el cobro de AlgaPay para esta factura. La factura permanece en AlgaPSA para cobro manual o alternativo.",
+      "withdrawReasonLabel": "Motivo",
+      "withdrawReasonPlaceholder": "p. ej., El cliente paga mediante transferencia bancaria",
+      "confirmWithdraw": "Confirmar retiro",
+      "reconcileDialogTitle": "Marcar discrepancia de AlgaPay como conciliada",
+      "reconcileDialogBody": "Confirma que los pagos externos y los registros de AlgaPay fueron revisados y conciliados. Esto levanta el bloqueo de renovación sin emitir reembolsos ni cancelaciones automáticas.",
+      "reconcileNoteLabel": "Nota de resolución",
+      "reconcileNotePlaceholder": "p. ej., Pago con cheque verificado contra el libro mayor de AlgaPay",
+      "confirmReconcile": "Confirmar conciliación"
     }
   },
   "templateEditor": {
@@ -1250,7 +1305,30 @@
       "scheduleFailed": "No se pudo programar el correo de la factura"
     },
     "invoiceCancelledRefusal": "Esta factura ha sido anulada, por lo que no se puede enviar por correo electrónico.",
-    "paidReceiptNotice": "Esta factura está pagada: el correo se enviará como recibo de pago."
+    "paidReceiptNotice": "Esta factura está pagada: el correo se enviará como recibo de pago.",
+    "deliveryMode": {
+      "label": "Método de entrega",
+      "automatic": "Automático (preferir remitente local)",
+      "local": "Remitente de correo electrónico local",
+      "delegated": "Entrega delegada de AlgaPay",
+      "nonpayment": "Correo electrónico local sin enlace de pago"
+    },
+    "resend": {
+      "label": "Enviar como reenvío intencional (genera una nueva entrega)",
+      "hint": "Déjelo sin marcar para reintentar de forma segura sin duplicar una factura ya enviada.",
+      "previousDelivery": "Estado de entrega anterior: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "No hay ningún remitente de correo electrónico local configurado disponible para este inquilino. Configure los ajustes de correo saliente o elija la entrega delegada de AlgaPay.",
+      "connectionUnusable": "La entrega delegada de AlgaPay no está disponible porque la conexión de AlgaPay no está activa ni lista.",
+      "missingDeliveryGrants": "La entrega delegada de AlgaPay requiere los permisos deliveries:write y deliveries:read en la conexión de AlgaPay.",
+      "delegatedDeliveryUnsupported": "La entrega delegada de AlgaPay no está habilitada en esta conexión de comercio.",
+      "delegationNotPublished": "Esta factura aún se está aprovisionando en AlgaPay. Espere a que finalice la publicación, reintente la sincronización o elija entrega local o sin pago.",
+      "delegationNotFound": "La entrega delegada de AlgaPay requiere una delegación activa de AlgaPay para esta factura.",
+      "pdfTransferProhibited": "La entrega delegada de AlgaPay no puede adjuntar el PDF de la factura porque el consentimiento para compartir el PDF o la capacidad pdf_transfer están deshabilitados.",
+      "contactSharingProhibited": "La entrega delegada de AlgaPay requiere el consentimiento para compartir los datos de contacto del destinatario antes del envío.",
+      "communicationOwnerConflict": "Esta comunicación de factura ya pertenece a otro canal de entrega y no puede cambiar de propietario."
+    }
   },
   "generateTab": {
     "fields": {

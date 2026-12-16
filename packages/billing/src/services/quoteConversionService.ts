@@ -19,6 +19,7 @@ import { isPendingOptional, isQuoteItemIncluded } from '../lib/quoteItemInclusio
 import { getEffectiveTaxSourceForClient } from '@alga-psa/shared/billingClients/taxSettings';
 import { resolveConvertedRecurringLineCadence } from '@alga-psa/shared/billingClients/convertedRecurringLineCadence';
 import { getClientBillingCycle } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceBillingTerms } from '../lib/billing/invoiceDueDate';
 import {
   allocatedOneTimeAmountFor,
@@ -879,7 +880,7 @@ async function convertQuoteToDraftInvoiceRecords(
     client_id: quote.client_id,
     po_number: quote.po_number ?? null,
     invoice_date: invoiceDate,
-    due_date: billingTerms.dueDate,
+    ...invoiceTermSnapshot(billingTerms),
     payment_method: billingTerms.paymentMethod,
     billing_profile_id: billingTerms.billingProfileId,
     subtotal: 0,

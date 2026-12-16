@@ -304,3 +304,112 @@ portal deep links `buildPortalUrl` writes into tickets and the connect toast.
 `ee/server/src/__tests__/integration/huntressEmulatorApiClient.integration.test.ts`
 asserts the documented wrapped body and names the client fix; that assertion
 flips when the client unwraps it.
+
+## Action1
+
+Modeled 2026-12-04 from Action1's public OpenAPI v3 document — embedded in the
+Swagger UI bundle at [app.action1.com/apidocs](https://app.action1.com/apidocs/),
+there is no standalone JSON or YAML URL — cross-read against the
+[API documentation](https://www.action1.com/api-documentation/how-action1-api-works/),
+the [product documentation](https://www.action1.com/documentation/remote-desktop/)
+and Action1's own open-source HaloPSA connector
+([Action1Corp/Integrations](https://github.com/Action1Corp/Integrations)).
+No live Action1 account, credential or request was used; only the public
+documents above. The investigation notes, including how the spec was extracted,
+are in `ee/docs/plans/2026-12-04-action1-rmm-integration/SCRATCHPAD.md`.
+
+Documented and modeled:
+
+- `POST /api/3.0/oauth2/token` with `client_id` + `client_secret` returning
+  `access_token`, `refresh_token`, `token_type: Bearer` and `expires_in` 3600.
+  There are no OAuth scopes; access comes from the role on the API credential.
+- The five regional origins, all under `/api/3.0`.
+- `GET /organizations` → `id`, `type`, `self`, `name`, `description`, and
+  nothing else.
+- `GET /endpoints/managed/{orgId}` with `orgId` possibly `all`, and
+  `GET …/{endpointId}`. Every documented field Alga's mapper reads, plus
+  `online_status`, `update_status`, `subscription_status`, `AD_*` and
+  `custom[]`.
+- `missing_updates` and `vulnerabilities` only when `fields=*` or the named
+  field is requested — the spec warns they "take a lot more time to calculate
+  (sometimes 10-20x longer)".
+- Offset paging: `from`/`limit` in; `items`, `total_items`, `limit`,
+  `next_page`, `prev_page` out.
+- `YYYY-MM-DD_HH-mm-ss` timestamps and `Yes`/`No` string booleans.
+- `GET /installed-software/{orgId}/data/{endpointId}` returning rows keyed by
+  display names with spaces (`Name`, `Vendor`, `Version`, `Install Type`,
+  `Platform`, `Update Status`, `Install Location`, `Installed For`,
+  `Install Date`).
+- `POST /endpoints/managed/{orgId}/{endpointId}/remote-sessions` with
+  `connection_type: "assistance"`, then polling
+  `GET …/remote-sessions/{sessionId}` "until 'connected' = 'yes'", and the
+  `remote_session` URL in the spec's documented
+  `https://remote.action1.com/remote?id=<enterprise>~<endpoint>~<session>` form.
+  Windows only: "Mac and Linux endpoints are currently not supported".
+- `POST /automations/instances/{orgId}` and Endpoint Takeover Prevention
+  refusing an unsigned body.
+- The recommendation to stay "below 30 requests per minute per Action1
+  Enterprise … counted across all API endpoints", answered with 429 carrying
+  `details.retry_after`.
+- That the API has **no** alert resource, no alert history and no webhooks:
+  the word "webhook" does not occur in the spec, the API documentation or the
+  2023–November 2026 release notes.
+
+Emulator choices, not confirmed against Action1:
+
+- The JSON body of an error. The emulator answers `{ message, code?, details? }`;
+  only the 429's `details.retry_after` is documented.
+- Accepting both form and JSON encodings on the token grant. The
+  authentication page shows form encoding, the spec declares JSON, and
+  PSAction1 posts JSON; which a live tenant takes is unverified, so the
+  emulator takes either and Alga tries form then JSON.
+- Token opacity and lifetime handling. Real tokens are JWTs; the emulator's are
+  opaque strings, and `tokenTtlSeconds` is an emulator control with no vendor
+  counterpart — it exists so a consumer's refresh-before-expiry margin can be
+  exercised without moving the clock.
+- `expires_in` recomputed from the virtual clock rather than fixed at 3600.
+- The maximum `limit`: 200, with an out-of-range value answered 400. Action1
+  documents neither the maximum nor a rejection; PSAction1 caps at 200 and
+  Action1's Halo connector asks for 100. Because the real cap is unknown, the
+  `maxPageSize` control serves a page shorter than the requested `limit`, and
+  the envelope's `limit` then reports the size actually served — what a real
+  response echoes in that case is undocumented too.
+- `prev_page` presence rules, and the exact `next_page` URL shape. The envelope
+  is documented; the link contents are the emulator's.
+- `online_status` thresholds applied as `SUCCESS` ≤ 7 days, `WARNING` 8–30,
+  `ERROR` > 30 against `last_seen`. The thresholds are documented; deriving the
+  field from `last_seen` is the emulator's model.
+- The timezone of `YYYY-MM-DD_HH-mm-ss`. Not stated anywhere; the emulator
+  emits UTC, which is also what Alga parses.
+- Two polls before a remote session reports `connected: yes`, and a 404 for an
+  unknown session id. The poll-until-connected loop is documented; the number
+  of polls is not.
+- `409`/`400` semantics around remote sessions on a Mac or Linux endpoint. The
+  product documentation says they are unsupported; the status is the
+  emulator's.
+- The ETP refusal shape (`403` with `code: ETP_SIGNATURE_REQUIRED`). ETP is
+  documented as blocking unsigned automation, script, data-source and
+  package-version writes; the response body is not.
+- Removing an organization also removing its endpoints, and a removed endpoint
+  simply vanishing from the listing. Both are the "customer left" and "agent
+  uninstalled" paths a consumer must survive, not observed Action1 behaviour.
+- `501 EmulatorUnsupportedOperation` for the 90-odd documented v3 paths that
+  are not modeled (updates, vulnerabilities, groups, reports, audit events,
+  endpoint PATCH/DELETE, and the whole `/api/4.0` surface). That is an emulator
+  diagnostic, not an Action1 response.
+
+Unverified / open:
+
+- Whether `GET /endpoints/managed/all` really returns every organization's
+  endpoints with `organization_id` populated. The emulator says yes; Alga
+  falls back to one walk per organization when a real response does not.
+- Where 429 actually starts, and whether the limit is enforced per credential
+  or per enterprise. The emulator's ceiling is a configurable control.
+- Whether the `remote_session` URL opens for a technician who is not signed in
+  to the Action1 console, and whether ETP demands a signature for a session.
+  Both are why Alga ships a console deep-link fallback.
+- `current_ip` in the remote-session request: documented as a field, undocumented
+  as a meaning. The emulator stores and echoes whatever it is sent.
+- The disagreement between the docs page (`missing_critical_updates`,
+  `missing_other_updates`) and the spec (`missing_updates.{critical,other}`).
+  The emulator follows the spec, which is what Alga parses.

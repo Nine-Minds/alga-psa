@@ -365,6 +365,7 @@
     "updatedAtBy": "Mis à jour {{time}} par {{name}}",
     "byName": "par {{name}}",
     "openInNewTab": "Ouvrir dans un nouvel onglet",
+    "openFullTicketInNewTab": "Ouvrir le ticket complet dans un nouvel onglet",
     "actions": "Actions",
     "linkedAssets": "Actifs liés",
     "assetName": "Nom",
@@ -651,6 +652,7 @@
     "clientPortal": "Créé via le Portail Client",
     "inboundEmail": "Créé via un e-mail entrant",
     "api": "Créé via l'API",
+    "import": "Créé via l'import",
     "other": "Créé via une autre source",
     "recurring": "Créé par une planification récurrente"
   },
@@ -2433,7 +2435,9 @@
       "projectTasks": "Tâches de projet",
       "timeAndBilling": "Temps et facturation",
       "useContactLocation": "Utiliser le site du contact",
-      "remote": "À distance"
+      "remote": "À distance",
+      "contactPhone": "Téléphone du contact",
+      "clientPhone": "Téléphone du client"
     },
     "timeline": {
       "subtitle": "Réponses, temps et changements système au même endroit",
@@ -2694,6 +2698,7 @@
       "definitionNotFound": "Ticket récurrent introuvable",
       "unknownTitleTokens": "Jeton(s) de titre inconnu(s) {{tokens}}. Jetons disponibles : {{available}}",
       "subcategoryNeedsCategory": "Une sous-catégorie nécessite une catégorie",
+      "skipNeedsAssetRule": "Ignorer lorsqu'aucun appareil ne correspond nécessite une règle d'actifs ; sans elle, chaque occurrence serait ignorée.",
       "definitionArchived": "Les tickets récurrents archivés sont en lecture seule",
       "clientAlreadyAdded": "Ce client fait déjà partie de ce ticket récurrent",
       "invalidReferences": "{{problems}}"
@@ -2730,7 +2735,8 @@
       "schedule": "Planification",
       "behaviour": "Comportement",
       "overrides": "Remplacements pour cette planification",
-      "dispatch": "Répartition"
+      "dispatch": "Répartition",
+      "assets": "Actifs"
     },
     "fields": {
       "board": "Tableau",
@@ -2764,7 +2770,9 @@
       "empty": "Rien n'a encore été généré.",
       "reasons": {
         "clientInactive": "Le client était inactif",
-        "previousOpen": "Le ticket {{number}} de l'occurrence précédente est toujours ouvert"
+        "previousOpen": "Le ticket {{number}} de l'occurrence précédente est toujours ouvert",
+        "noMatchingAssets": "Aucun appareil ne correspondait à la règle d'actifs de ce client",
+        "invalidAssetRule": "La règle d'actifs n'a pas pu être lue ; modifiez les actifs du planning : {{detail}}"
       },
       "status": {
         "created": "Créé",
@@ -2953,6 +2961,61 @@
     },
     "overridesSection": {
       "intro": "Laissez un groupe désactivé pour utiliser le modèle. Chaque client peut les remplacer à nouveau."
+    },
+    "assetRule": {
+      "intro": "La liste d'actifs propre à chaque client est toujours liée. Une règle ajoute les appareils qui y correspondent, déterminés pour ce client au moment de la création du ticket — par exemple les appareils ayant des mises à jour en attente, pour un ticket mensuel de revue des correctifs. Les appareils inactifs ou retirés ne correspondent jamais.",
+      "enable": "Lier les actifs par règle",
+      "enableHelp": "Sans aucune condition activée, chaque appareil en service du client est lié (jusqu'à 500).",
+      "allMustHold": "Chaque condition que vous activez doit être remplie pour qu'un appareil soit lié. Un appareil qui ne remonte rien pour une condition ne la remplit jamais.",
+      "skipWhenNone": "Ignorer l'occurrence lorsque aucun appareil ne correspond",
+      "skipWhenNoneHelp": "L'occurrence est enregistrée comme ignorée, avec le motif, au lieu de créer un ticket. C'est la règle qui décide : une occurrence est ignorée lorsque la règle ne correspond à rien, même pour un client dont la liste d'actifs n'est pas vide.",
+      "antivirusHelp": "La correspondance ne tient pas compte de la casse. AlgaPSA enregistre {{known}}, mais un fournisseur qui remonte son propre terme le voit enregistré tel quel.",
+      "conditions": {
+        "pendingPatches": "Correctifs en attente, au moins",
+        "notSeenForDays": "Non vu par le RMM depuis plus de (jours)",
+        "lastRebootOlderThanDays": "Dernier redémarrage antérieur à (jours)",
+        "warrantyEndsWithinDays": "La garantie se termine dans (jours)",
+        "diskUtilization": "Utilisation du disque, au moins (%)",
+        "failedPatches": "Correctifs en échec",
+        "agentStatus": "Statut de l'agent RMM",
+        "antivirusStatus": "Le statut de l'antivirus est",
+        "assetTypes": "Seulement ces types d'actif",
+        "rmmManaged": "Seulement les appareils avec un agent RMM"
+      },
+      "failedPatches": {
+        "some": "Remonte des correctifs en échec",
+        "none": "Remonte zéro correctif en échec"
+      },
+      "rmmManaged": {
+        "managed": "Seulement les appareils gérés par le RMM",
+        "unmanaged": "Seulement les appareils sans agent RMM"
+      },
+      "preview": {
+        "heading": "Appareils correspondant actuellement à la règle d'actifs",
+        "note": "Recalculé pour chaque client au moment de la création de son ticket ; ce qui sera lié alors peut donc différer. Vous ne voyez que les appareils que vous avez le droit de consulter.",
+        "loading": "Comptage des appareils correspondants…",
+        "count": "Appareils correspondants actuellement : {{total}}",
+        "countTruncated": "Appareils correspondants actuellement : au moins {{total}}, et davantage correspondent que ce que cet aperçu répertorie",
+        "everyClientNote": "Compté sur l'ensemble des clients, et pas seulement sur les clients de ce planning. La section Clients donne le nombre pour chaque client auquel le planning s'applique.",
+        "none": "Aucun appareil ne correspond actuellement"
+      },
+      "summary": {
+        "pendingPatches": "correctifs en attente : {{value}}",
+        "failedPatches": "correctifs en échec : {{value}}",
+        "agentStatus": "agent : {{status}}",
+        "lastSeen": "vu pour la dernière fois : {{date}}",
+        "lastReboot": "dernier redémarrage : {{date}}",
+        "warrantyEnds": "fin de garantie : {{date}}",
+        "diskUse": "utilisation du disque : {{percent}} %",
+        "antivirusStatus": "antivirus : {{status}}"
+      },
+      "comment": {
+        "heading": "Appareils retenus par la règle d'actifs de ce planning : {{total}}",
+        "moreLines": "et {{total}} autres liés à ce ticket",
+        "notLinked": "Correspondants mais non liés, car la liste d'actifs propre au client occupe déjà les {{cap}} liens de ce ticket : {{total}}",
+        "moreNotLinked": "et {{total}} autres non liés",
+        "truncated": "Plus d'appareils correspondaient qu'un ticket ne peut en lier ({{cap}}) ; restreignez la règle si les autres demandent aussi du travail."
+      }
     }
   },
   "stopwatch": {
@@ -3596,5 +3659,22 @@
     "loading": "Chargement des catégories...",
     "loadError": "Impossible de charger les catégories. Réessayez.",
     "retry": "Réessayer"
+  },
+  "attachmentEmail": {
+    "attachedFiles": "Pièces jointes :",
+    "providerLimit": "Certains fichiers n’ont pas pu être joints en raison des limites du fournisseur d’e-mail. Téléchargez-les dans l’heure en vérifiant l’adresse e-mail qui a reçu ce message. Aucun compte sur le portail client n’est nécessaire.",
+    "downloadPreamble": "Téléchargez les pièces jointes dans l’heure (vérifiez l’adresse e-mail du destinataire ; aucun compte sur le portail client n’est nécessaire) :",
+    "download": {
+      "title": "Télécharger la pièce jointe",
+      "verifyIntro": "Vérifiez votre adresse e-mail pour télécharger cette pièce jointe. Aucun compte sur le portail client n’est nécessaire.",
+      "codeIntro": "Saisissez le code à six chiffres envoyé à l’adresse e-mail qui a reçu le lien de la pièce jointe. Si aucun code n’arrive dans la minute, ouvrez à nouveau le lien depuis votre e-mail pour en demander un autre.",
+      "emailLabel": "Adresse e-mail",
+      "codeLabel": "Code reçu par e-mail",
+      "sendCode": "Envoyer le code de vérification",
+      "submit": "Télécharger",
+      "unavailable": "Le lien de la pièce jointe est invalide, expiré ou n’est plus disponible.",
+      "codeEmailSubject": "Votre code de téléchargement de la pièce jointe",
+      "codeEmailBody": "Votre code de téléchargement de la pièce jointe est {{code}}. Il expire dans dix minutes. Si vous ne l’avez pas demandé, ignorez cet e-mail."
+    }
   }
 }

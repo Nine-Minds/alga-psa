@@ -120,6 +120,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Checkouts"
+    },
     "clientSettings": {
       "description": "Manage your company settings and configurations",
       "title": "Company Settings"
@@ -129,6 +132,9 @@
     },
     "devices": {
       "title": "My devices"
+    },
+    "equipment": {
+      "title": "My equipment"
     },
     "documents": {
       "title": "Documents"
@@ -224,6 +230,13 @@
       "audits": {
         "title": "Site audits",
         "detailTitle": "Site audit"
+      },
+      "licenses": {
+        "title": "Licenses",
+        "detailTitle": "License"
+      },
+      "checkouts": {
+        "title": "Checkouts"
       }
     },
     "billing": {
@@ -513,7 +526,10 @@
       "settings": {
         "title": "Survey Settings"
       },
-      "title": "Surveys"
+      "title": "Surveys",
+      "formBuilder": {
+        "title": "Survey response form"
+      }
     },
     "technicianDispatch": {
       "title": "Technician Dispatch"

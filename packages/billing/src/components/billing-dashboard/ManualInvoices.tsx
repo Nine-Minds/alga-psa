@@ -15,6 +15,7 @@ import {
 import { getInvoiceAdjustmentSnapshot, getInvoiceLineItems } from '@alga-psa/billing/actions/invoiceQueries';
 import { getActiveClientLocationsForBillingRecoverable } from '@alga-psa/billing/actions/billingClientLocationActions';
 import { getTaxRates } from '@alga-psa/billing/actions/taxRateActions';
+import { getDelegatedLineTaxContext } from '@alga-psa/billing/actions/taxSourceActions';
 import type { ManualInvoiceUpdate } from '@alga-psa/billing/actions/invoiceActions'; // Import the specific type
 import type { ManualInvoiceItem as ManualInvoiceItemForAction } from '@alga-psa/billing/actions/manualInvoiceActions'; // Import and alias
 import type {
@@ -35,6 +36,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import SearchableSelect from '@alga-psa/ui/components/SearchableSelect';
 import { useBillingClient } from '../../hooks/useBillingClient';
 import { useClientBillingProfiles } from '@alga-psa/ui/hooks/useClientBillingProfiles';
+import { InvoiceTermPicker } from './invoicing/InvoiceTermPicker';
 import { getClientBillingProfilesForBilling } from '@alga-psa/billing/actions/billingProfileActions';
 import type { IClient } from '@alga-psa/types';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -93,6 +95,8 @@ interface ManualInvoicesProps {
    * read-only above the operator's manual additions.
    */
   variant?: 'standard' | 'draftAdjustments';
+  /** Incremented by the host after external draft updates so line profiles re-fetch in place. */
+  refreshKey?: number;
   /** Called after a successful save so the host can refresh authoritative data. */
   onSaved?: () => void | Promise<void>;
 }
@@ -154,18 +158,37 @@ const isBlankManualItem = (item: EditableInvoiceItem, defaultServiceId?: string)
   && !(item.description ?? '').trim()
   && (item.rate ?? 0) === 0;
 
+// Under tax delegation a new service line with no tax choice (undefined) is
+// taxed by the accounting system. Record it as taxable so re-resolving the row
+// does not turn the absent choice into an explicit Non-taxable, which the
+// server would honour and export as untaxed.
+const markDelegatedServiceLineTaxable = (
+  merged: EditableInvoiceItem,
+  edited: LineItemEditableItem,
+  delegatesTax: boolean,
+): EditableInvoiceItem => (
+  delegatesTax
+    && !merged.isExisting
+    && !merged.is_discount
+    && merged.service_id
+    && edited.tax_rate_id === undefined
+    ? { ...merged, is_taxable: true }
+    : merged
+);
+
 /** Merge editable fields from a LineItem draft while keeping row identity and
  * lifecycle under the parent editor's ownership. */
 const mergeLineItemDraft = (
   item: EditableInvoiceItem,
   draft: LineItemEditableItem,
-): EditableInvoiceItem => ({
+  delegatesTax: boolean,
+): EditableInvoiceItem => markDelegatedServiceLineTaxable({
   ...item,
   ...draft,
   item_id: item.item_id,
   isExisting: item.isExisting,
   isRemoved: item.isRemoved,
-});
+}, draft, delegatesTax);
 
 // Base structure for a default item, ensuring required fields for EditableInvoiceItem are present
 const baseDefaultItem: Omit<EditableInvoiceItem, 'invoice_id'> = {
@@ -295,6 +318,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   invoiceableSalesOrders = [],
   sourceSalesOrderId,
   variant = 'standard',
+  refreshKey,
   onSaved,
 }) => {
   const defaultManualServiceId = services.find(service => service.tenant && service.service_id === uuidv5(`${service.tenant}:manual-charge-service`, uuidv5.DNS))?.service_id;
@@ -314,6 +338,38 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   // Currency, region and name of the client this invoice is for: the host-provided client when
   // it matches, otherwise a by-id lookup (the picker no longer carries a tenant client list).
   const activeClientId = currentInvoiceData?.client_id || invoice?.client_id || selectedClient;
+  // Whether a null-rate service line is taxed by the connected accounting
+  // system. Only an adapter that opts in (Xero) does so; for QuickBooks, CSV or
+  // no connection such a line keeps the "Non-Taxable" label, matching the
+  // charge the server persists.
+  const [lineTaxContext, setLineTaxContext] = useState({
+    clientDelegatesTax: false,
+    accountingSystemTaxesUnratedLines: false,
+  });
+  useEffect(() => {
+    let cancelled = false;
+    const reset = { clientDelegatesTax: false, accountingSystemTaxesUnratedLines: false };
+    if (!activeClientId) {
+      setLineTaxContext(reset);
+      return () => { cancelled = true; };
+    }
+    getDelegatedLineTaxContext(activeClientId)
+      .then((result) => {
+        if (!cancelled) {
+          setLineTaxContext(result && 'accountingSystemTaxesUnratedLines' in result ? result : reset);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLineTaxContext(reset);
+      });
+    return () => { cancelled = true; };
+  }, [activeClientId]);
+  const invoiceDelegatesTax =
+    lineTaxContext.accountingSystemTaxesUnratedLines && (
+      lineTaxContext.clientDelegatesTax ||
+      (currentInvoiceData as { taxSource?: string } | undefined)?.taxSource === 'pending_external' ||
+      (currentInvoiceData as { taxSource?: string } | undefined)?.taxSource === 'external'
+    );
   const providedMatches = Boolean(providedClient && providedClient.client_id === activeClientId);
   const { client: lookedUpClient, prime: primeLookedUpClient } = useBillingClient(
     providedMatches ? null : activeClientId,
@@ -345,6 +401,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   const [attributionAuthenticationExpired, setAttributionAuthenticationExpired] = useState(false);
   const [readRetry, setReadRetry] = useState(0);
   const initialInvoiceReadRetryRef = useRef(0);
+  const lastRefreshKeyRef = useRef(refreshKey);
   const lastInvoiceReadIdRef = useRef<string | null>(null);
   // A list row is a provisional baseline until the authoritative editor read
   // succeeds. Once established, recovery reads must not rebase concurrent edits.
@@ -381,6 +438,9 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
   // single profile never sees the control (D6) and stays NULL — the write path
   // already resolves an unattributed invoice to the client default, so the
   // unsegmented path is byte-identical to before rather than newly stamped.
+  const [termId, setTermId] = useState<string | null>(null);
+  const [manualDueDate, setManualDueDate] = useState('');
+  useEffect(() => { setTermId(null); setManualDueDate(''); }, [selectedClient]);
   const [selectedBillingProfileId, setSelectedBillingProfileId] = useState<string | null>(null);
   const {
     profiles: billingProfiles,
@@ -515,6 +575,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
           lastInvoiceReadIdRef.current = invoiceIdToFetch;
           invoiceReadBaselineEstablishedRef.current = false;
           initialInvoiceReadRetryRef.current = readRetry;
+          lastRefreshKeyRef.current = refreshKey;
           setReadAuthenticationExpired(false);
           // Switch the editor identity immediately, before any asynchronous
           // fetch can finish. This prevents a late response from the previous
@@ -523,6 +584,9 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
           pendingLineItemDraftsRef.current.clear();
           setExpandedItems(new Set());
           setItems([{ ...baseDefaultItem, service_id: defaultManualServiceId, item_id: uuidv4(), invoice_id: invoiceIdToFetch }]);
+        } else if (refreshKey !== lastRefreshKeyRef.current) {
+          lastRefreshKeyRef.current = refreshKey;
+          initialInvoiceReadRetryRef.current = readRetry;
         }
         // Recovery requests check access, not the operator's draft. Keep this
         // decision independent of which concurrent read succeeds or fails first.
@@ -594,6 +658,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
               parent_item_id: item.parent_item_id,
               is_manual: true,
               is_taxable: item.is_taxable,
+              tax_treatment: item.tax_treatment ?? null,
               tax_region: item.tax_region ?? undefined,
               manual_line_metadata: (item as IInvoiceCharge).manual_line_metadata ?? null,
               location_id: item.location_id ?? null,
@@ -651,8 +716,10 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
 
     fetchItems();
     return () => { active = false; };
-    // Keep unsaved row state when the parent refreshes the same invoice object.
-  }, [invoice?.invoice_id, readRetry]);
+    // Keep unsaved row state when the parent refreshes the same invoice object,
+    // while allowing an explicit refreshKey bump (e.g. header profile save) to
+    // re-fetch updated line profiles in place.
+  }, [invoice?.invoice_id, readRetry, refreshKey]);
 
   // Attribution options for the draft-adjustment editor. Loaded only for an
   // existing contract draft, where the client is fixed and the operator needs
@@ -892,7 +959,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
     const newItems = [...items];
     if (newItems[index].isExisting) {
       const draft = pendingLineItemDraftsRef.current.get(index);
-      const nextItem = draft ? mergeLineItemDraft(newItems[index], draft) : newItems[index];
+      const nextItem = draft ? mergeLineItemDraft(newItems[index], draft, invoiceDelegatesTax) : newItems[index];
       nextItem.isRemoved = !newItems[index].isRemoved;
       newItems[index] = nextItem;
       if (draft) {
@@ -978,7 +1045,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
     }
     const itemsForSubmit = items.map((item, index) => {
       const draft = pendingLineItemDraftsRef.current.get(index);
-      return draft ? mergeLineItemDraft(item, draft) : item;
+      return draft ? mergeLineItemDraft(item, draft, invoiceDelegatesTax) : item;
     });
     const invalidQuantityItem = itemsForSubmit.find((item) =>
       !item.isRemoved
@@ -1335,6 +1402,8 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
         const result = await generateManualInvoice({
           clientId: selectedClient || '',
           billingProfileId: selectedBillingProfileId,
+          paymentTermId: termId,
+          dueDate: manualDueDate || undefined,
           invoiceNumber: newInvoiceNumber,
           isPrepayment,
           expirationDate: isPrepayment && expirationDate ? expirationDate : undefined,
@@ -1492,6 +1561,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       explicitTaxRateId: item.tax_rate_id,
       metadataTaxRateId: item.manual_line_metadata?.tax_rate_id,
       isTaxable: item.is_taxable,
+      taxTreatment: item.tax_treatment ?? null,
       taxRegion: item.tax_region ?? null,
       serviceId: item.service_id ?? null,
       serviceTaxRateId: services.find((service) => service.service_id === item.service_id)?.tax_rate_id ?? null,
@@ -1508,6 +1578,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       description: item.description,
       rate: item.rate, // Pass rate in cents
       tax_rate_id: resolveInitialTaxRateId(item),
+      tax_treatment: item.tax_treatment ?? null,
       isExisting: item.isExisting,
       isRemoved: item.isRemoved,
       is_discount: item.is_discount,
@@ -1525,10 +1596,13 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
       const newItems = [...items];
       if (index >= 0 && index < newItems.length) {
           // Merge updated fields back into the full EditableInvoiceItem structure
-          newItems[index] = {
-              ...newItems[index], // Keep existing fields like invoice_id, is_manual etc.
-              ...updatedLineItem, // Overwrite with changes from LineItem
-          };
+          // (keep existing fields like invoice_id, is_manual etc.).
+          const merged = markDelegatedServiceLineTaxable(
+              { ...newItems[index], ...updatedLineItem },
+              updatedLineItem,
+              invoiceDelegatesTax,
+          );
+          newItems[index] = merged;
           setItems(newItems);
       }
   };
@@ -1791,6 +1865,12 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                 </div>
               )}
 
+              {!invoice && !currentInvoiceData && !hasSalesOrderSource && selectedClient && (
+                <InvoiceTermPicker clientId={selectedClient} profileId={selectedBillingProfileId}
+                  selection={termId} onChange={setTermId} manualDate={manualDueDate}
+                  onManualDate={setManualDueDate} onRestore={() => setManualDueDate('')} />
+              )}
+
               {!invoice && !currentInvoiceData && !hasSalesOrderSource && hasSelectedClientBillingEmail === false && (
                 <Alert id="manual-invoice-no-billing-email-warning" variant="warning">
                   <AlertDescription>
@@ -1930,6 +2010,7 @@ const ManualInvoicesContent: React.FC<ManualInvoicesProps> = ({
                       locationOptions={isDraftAdjustments ? locationOptions : undefined}
                       billingProfileOptions={isDraftAdjustments ? billingProfileOptions : undefined}
                       taxRateOptions={isDraftAdjustments ? taxRateOptions : undefined}
+                      delegatesTax={invoiceDelegatesTax}
                     />
                   ))}
                 </div>

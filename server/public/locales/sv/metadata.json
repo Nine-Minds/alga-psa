@@ -120,6 +120,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Utlåningar"
+    },
     "clientSettings": {
       "description": "Hantera företagets inställningar och konfigurationer",
       "title": "Företagsinställningar"
@@ -129,6 +132,9 @@
     },
     "devices": {
       "title": "Mina enheter"
+    },
+    "equipment": {
+      "title": "Min utrustning"
     },
     "documents": {
       "title": "Dokument"
@@ -224,6 +230,13 @@
       "audits": {
         "title": "Platsgranskningar",
         "detailTitle": "Platsgranskning"
+      },
+      "licenses": {
+        "title": "Licenser",
+        "detailTitle": "Licens"
+      },
+      "checkouts": {
+        "title": "Utlämningar"
       }
     },
     "billing": {
@@ -513,7 +526,10 @@
       "settings": {
         "title": "Enkätinställningar"
       },
-      "title": "Enkäter"
+      "title": "Enkäter",
+      "formBuilder": {
+        "title": "Enkätens svarsformulär"
+      }
     },
     "technicianDispatch": {
       "title": "Resursplanering"

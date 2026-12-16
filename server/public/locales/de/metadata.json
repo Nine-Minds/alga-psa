@@ -13,6 +13,9 @@
     "devices": {
       "title": "Meine Geräte"
     },
+    "equipment": {
+      "title": "Meine Ausrüstung"
+    },
     "licenses": {
       "title": "Lizenzen"
     },
@@ -44,6 +47,9 @@
           "title": "Karteneinrichtung"
         }
       }
+    },
+    "checkouts": {
+      "title": "Ausleihen"
     },
     "clientSettings": {
       "description": "Verwalten Sie Ihre Unternehmenseinstellungen und -konfigurationen",
@@ -263,7 +269,10 @@
       "settings": {
         "title": "Umfrageeinstellungen"
       },
-      "title": "Umfragen"
+      "title": "Umfragen",
+      "formBuilder": {
+        "title": "Umfrage-Antwortformular"
+      }
     },
     "tickets": {
       "export": {
@@ -384,6 +393,13 @@
       "audits": {
         "title": "Standort-Audits",
         "detailTitle": "Standort-Audit"
+      },
+      "licenses": {
+        "title": "Lizenzen",
+        "detailTitle": "Lizenz"
+      },
+      "checkouts": {
+        "title": "Ausgaben"
       }
     },
     "chat": {

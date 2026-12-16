@@ -94,7 +94,7 @@ export async function applyZoomVoicemailPolicy(tenantId: string, callRecordId: s
         const outcome = await autoCreateTicketForCall({
           tenantId, callRecordId, knex: trx, defaults: { ...defaults, priorityId }, voicemailArtifactId: row.provider_artifact_id,
         });
-        if (outcome.status === 'skipped' && outcome.reason === 'no_defaults') needsDefaults = true;
+        if (outcome.status === 'skipped' && (outcome.reason === 'no_defaults' || outcome.reason === 'claimed')) needsDefaults = true;
       }
     }
     if (call.voicemail_ticket_due_at) {

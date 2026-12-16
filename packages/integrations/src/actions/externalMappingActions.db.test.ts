@@ -15,6 +15,7 @@ const xeroListTaxRatesMock = vi.hoisted(() => vi.fn());
 const xeroListAccountsMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@alga-psa/auth', () => ({
+  localizeActionError: async (error: unknown) => error,
   withAuth: (fn: (...args: any[]) => any) => async (...args: any[]) => fn(...args),
 }));
 
@@ -270,6 +271,58 @@ async function lastAccountingAudit(tenantId: string, operation: string) {
 }
 
 describe('createExternalEntityMapping — the generic surface is constrained', () => {
+  it('creates and re-saves an archived term mapping without allowing new client assignments', async () => {
+    const { createClientWithDefaults } = await import('@alga-psa/shared/models/clientCreation');
+    const id = uuidv4();
+    await db('tenant_payment_terms').insert({
+      tenant: tenantA, payment_term_id: id, name: 'Archived twenty', kind: 'days', days: 20, is_active: false,
+    });
+    const input = {
+      integration_type: 'quickbooks_online', alga_entity_type: 'payment_term', alga_entity_id: id,
+      external_entity_id: '20', external_realm_id: realmA,
+    };
+    try {
+      qboReadMock.mockResolvedValue({ Id: '20', Type: 'STANDARD', DueDays: 20 });
+      const saved = await (createExternalEntityMapping as any)({ user_id: 'u' }, { tenant: tenantA }, input);
+      expect(saved).toMatchObject(input);
+      const updated = await (updateExternalEntityMapping as any)(
+        { user_id: 'u' }, { tenant: tenantA }, saved.id, { alga_entity_id: id, external_entity_id: '20' },
+      );
+      expect(updated).toMatchObject({ id: saved.id, metadata: { paymentTermRule: { kind: 'days', days: 20 } } });
+      await expect(db.transaction(trx => createClientWithDefaults(trx, tenantA, {
+        client_name: 'New client', payment_terms: id,
+      }))).rejects.toThrow('Choose one of the listed payment terms.');
+    } finally {
+      await db('tenant_payment_terms').where({ tenant: tenantA, payment_term_id: id }).delete();
+    }
+  });
+
+  it('checks tenant ownership and the live rule on create and after a term edit', async () => {
+    const id = uuidv4();
+    const term = { tenant: tenantA, payment_term_id: id, name: 'Twenty', kind: 'days', days: 20 };
+    await db('tenant_payment_terms').insert(term);
+    const input = {
+      integration_type: 'quickbooks_online', alga_entity_type: 'payment_term', alga_entity_id: id,
+      external_entity_id: '20', external_realm_id: realmA,
+    };
+    const save = (data: typeof input) =>
+      (createExternalEntityMapping as any)({ user_id: 'u' }, { tenant: tenantA }, data);
+    try {
+      expect(await save({ ...input, alga_entity_id: uuidv4() })).toHaveProperty('actionError');
+      expect(qboReadMock).not.toHaveBeenCalled();
+      qboReadMock.mockResolvedValue({ Id: '20', Type: 'STANDARD', DueDays: 20 });
+      const result = await save(input);
+      expect(result.metadata.paymentTermRule).toEqual({ kind: 'days', days: 20 });
+      await db('tenant_payment_terms').where({ tenant: tenantA, payment_term_id: id }).update({ days: 30 });
+      const changed = await (updateExternalEntityMapping as any)(
+        { user_id: 'u' }, { tenant: tenantA }, result.id, { external_entity_id: '20' },
+      );
+      expect(changed).toHaveProperty('messageKey', 'features/billing:namedTerms.incompatible');
+    } finally {
+      await db('tenant_payment_terms').where({ tenant: tenantA, payment_term_id: id }).delete();
+    }
+  });
+
   it('routes invoice mappings through the shared invoice guard and rejects unsupported payment/credit types', async () => {
     const missingInvoiceResult = await (createExternalEntityMapping as any)(
       { user_id: 'u' },

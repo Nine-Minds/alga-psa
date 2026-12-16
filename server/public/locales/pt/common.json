@@ -139,7 +139,8 @@
     "more": "Mais",
     "closeDialog": "Fechar caixa de diálogo",
     "insertField": "Inserir campo",
-    "clearSearch": "Limpar busca"
+    "clearSearch": "Limpar busca",
+    "exportCsv": "Exportar CSV"
   },
   "upgradePrompt": {
     "editionLabel": "Pro",
@@ -1795,6 +1796,14 @@
     }
   },
   "notifications": {
+    "bellUnreadAria": "Notificações ({{unread}} não lidas)",
+    "toastOpen": "Abrir",
+    "unreadDot": "Notificações não lidas",
+    "reconnecting": "Reconectando...",
+    "unreadCount_one": "{{count}} notificação não lida",
+    "unreadCount_other": "{{count}} notificações não lidas",
+    "unreadCount_few": "{{count}} notificações não lidas",
+    "unreadCount_many": "{{count}} notificações não lidas",
     "needsAttention": "Requer atenção ({{count}})",
     "lowPriority": "Prioridade baixa ({{count}})",
     "detail": {
@@ -1947,7 +1956,11 @@
     "zoomPhoneCall": "Ligar via Zoom Phone",
     "threecxCall": "Ligar via 3CX",
     "threecxDialing": "Discando a partir do seu ramal 3CX",
-    "threecxFailed": "O PBX não conseguiu fazer a chamada"
+    "threecxFailed": "O PBX não conseguiu fazer a chamada",
+    "yeastarCall": "Ligar via Yeastar",
+    "yeastarDialing": "Discando a partir do seu ramal Yeastar",
+    "yeastarFailed": "O PBX não conseguiu fazer a chamada",
+    "callMenu": "Ligar para este número"
   },
   "unsavedChangesGuard": {
     "title": "Descartar alterações não guardadas?",

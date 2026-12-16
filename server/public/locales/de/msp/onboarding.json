@@ -921,7 +921,7 @@
     "supportEmail": {
       "label": "Support-E-Mail",
       "placeholder": "support@ihrunternehmen.de",
-      "help": "Wird als Ihre Support-Kontaktadresse gespeichert – Kunden sehen sie im Portal und sie wird in Termin-E-Mails verwendet. Um eingehende E-Mails automatisch in Tickets umzuwandeln, verbinden Sie später unter Einstellungen > E-Mail ein Postfach."
+      "help": "Wird als Ihre Support-Kontaktadresse gespeichert – wird in Termin-E-Mails verwendet und im Bereich „Benötigen Sie Hilfe?“ des Kundenportals angezeigt, sobald Sie sie unter Einstellungen > Kundenportal > Branding auswählen. Um eingehende E-Mails automatisch in Tickets umzuwandeln, verbinden Sie später unter Einstellungen > E-Mail ein Postfach."
     },
     "finalRequirement": {
       "label": "Erforderlich:",

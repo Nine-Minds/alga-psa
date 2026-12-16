@@ -33,7 +33,13 @@ vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({ t: stubT }),
-  useFormatters: () => ({ formatCurrency: stubFormatCurrency, formatDate: stubFormatDate, formatNumber: stubFormatNumber }),
+  // formatCalendarDate: the month select names its months through it.
+  useFormatters: () => ({
+    formatCurrency: stubFormatCurrency,
+    formatDate: stubFormatDate,
+    formatNumber: stubFormatNumber,
+    formatCalendarDate: (day: string) => day,
+  }),
 }));
 
 vi.mock('@alga-psa/reporting/actions/report-actions/getDeferredRevenueReport', () => ({

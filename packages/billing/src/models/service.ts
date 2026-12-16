@@ -5,6 +5,9 @@ import { z } from 'zod';
 import { validateData } from '@alga-psa/core';
 import { Knex } from 'knex';
 import { resolveCatalogUnitForCreate, resolveCatalogUnitForUpdate } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
+import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
+import { writeServiceCatalogPricing } from '../lib/catalog/serviceCatalogPricing';
+import { calendarDateFromSqlDate } from '../lib/billing/dateOnly';
 
 // Use a constant for environment check
 const IS_DEVELOPMENT = typeof window !== 'undefined' &&
@@ -46,12 +49,6 @@ type DefaultBillingSettingsCurrencyRow = {
   default_currency_code: string | null;
 };
 
-type ServicePriceAvailabilityRow = {
-  service_id: string;
-  service_name: string;
-  price_id: string | null;
-};
-
 // Schema for service prices
 const servicePriceSchema = z.object({
   price_id: z.string().guid(),
@@ -63,7 +60,7 @@ const servicePriceSchema = z.object({
   ),
   display_order: z.number().int().optional(),
   effective_date: z.union([z.string(), z.date()]).transform(val =>
-    val instanceof Date ? val.toISOString().slice(0, 10) : String(val).slice(0, 10)
+    calendarDateFromSqlDate(val)
   ).nullable().optional(),
   created_at: z.union([z.string(), z.date()]).transform(val =>
     val instanceof Date ? val.toISOString() : val
@@ -155,7 +152,7 @@ const UNREPRESENTABLE_BILLING_METHOD = 'per_unit';
 
 function calendarDateOf(value: string | Date | null | undefined): string {
   if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? '1970-01-01' : value.toISOString().slice(0, 10);
+    return Number.isNaN(value.getTime()) ? '1970-01-01' : calendarDateFromSqlDate(value);
   }
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value ?? ''));
   return match ? match[1] : '1970-01-01';
@@ -192,8 +189,10 @@ export function splitServicePricesByEffectiveDate(
 
   for (const price of prices) {
     const effective = calendarDateOf(price.effective_date);
+    // Retirement rows remain persisted as historical ownership markers, but
+    // are not choices in the ordinary catalog editor/API price list.
     if (effective > asOf) {
-      scheduled.push(price);
+      if (!price.is_retired) scheduled.push(price);
       continue;
     }
     if (!currentByCurrency.has(price.currency_code)) {
@@ -215,6 +214,7 @@ export function splitServicePricesByEffectiveDate(
   return {
     current: currencyOrder
       .map((currency) => currentByCurrency.get(currency)!)
+      .filter((price) => !price.is_retired)
       .sort(comparePriceDisplayOrder),
     scheduled
   };
@@ -340,7 +340,7 @@ const Service = {
       // Fetch all prices for these services
       const serviceIds = servicesData.map(s => s.service_id);
       const allPrices = serviceIds.length > 0
-        ? await tenantScopedTable<IServicePrice>(knexOrTrx, tenant, 'service_prices')
+        ? await publishedServicePriceRows(knexOrTrx, tenant)
             .whereIn('service_id', serviceIds)
             .select('*')
             .orderBy([{ column: 'display_order' }, { column: 'currency_code' }])
@@ -410,7 +410,7 @@ const Service = {
       }
 
       // Fetch prices for this service
-      const prices = await tenantScopedTable<IServicePrice>(knexOrTrx, tenant, 'service_prices')
+      const prices = await publishedServicePriceRows(knexOrTrx, tenant)
         .where({ service_id })
         .select('*')
         .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);
@@ -699,7 +699,7 @@ const Service = {
       }
 
       // Fetch prices for this service
-      const prices = await tenantScopedTable<IServicePrice>(knexOrTrx, tenant, 'service_prices')
+      const prices = await publishedServicePriceRows(knexOrTrx, tenant)
         .where({ service_id })
         .select('*')
         .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);
@@ -898,7 +898,7 @@ const Service = {
       // Fetch all prices for these services
       const serviceIds = servicesData.map(s => s.service_id);
       const allPrices = serviceIds.length > 0
-        ? await tenantScopedTable<IServicePrice>(knexOrTrx, tenant, 'service_prices')
+        ? await publishedServicePriceRows(knexOrTrx, tenant)
             .whereIn('service_id', serviceIds)
             .select('*')
             .orderBy([{ column: 'display_order' }, { column: 'currency_code' }])
@@ -928,12 +928,12 @@ const Service = {
   getPrices: async (knexOrTrx: Knex | Knex.Transaction, service_id: string): Promise<IServicePrice[]> => {
     const tenant = await requireTenantId(knexOrTrx);
 
-    const prices = await tenantScopedTable<IServicePrice>(knexOrTrx, tenant, 'service_prices')
+    const prices = await publishedServicePriceRows(knexOrTrx, tenant)
       .where({ service_id })
       .select('*')
       .orderBy([{ column: 'display_order' }, { column: 'currency_code' }]);
 
-    return prices;
+    return splitServicePricesByEffectiveDate(prices).current;
   },
 
   /**
@@ -946,40 +946,25 @@ const Service = {
   ): Promise<IServicePrice | null> => {
     const tenant = await requireTenantId(knexOrTrx);
 
-    const price = await tenantScopedTable<IServicePrice>(knexOrTrx, tenant, 'service_prices')
+    const price = await publishedServicePriceRows(knexOrTrx, tenant)
       .where({ service_id, currency_code })
+      .where('effective_date', '<=', todayCalendarDate())
+      .orderBy('effective_date', 'desc')
       .first();
-
-    return price || null;
+    return price && !price.is_retired ? price : null;
   },
 
   // Catalog price writes live in one place: `writeServiceCatalogPricing`
   // (lib/catalog/serviceCatalogPricing.ts). There is deliberately no setPrice /
   // setPrices on this model.
 
-  /**
-   * Remove a currency's price for a service.
-   *
-   * Deliberately deletes every effective-dated row for the currency, including
-   * any scheduled future row: this is a full currency removal, not an as-of-now
-   * price edit. The only caller is the `removeServicePrice` action, which has no
-   * in-repo references; left as-is rather than scoped, because a scoped delete
-   * would leave a scheduled row for a currency the operator asked to remove.
-   */
-  removePrice: async (
-    knexOrTrx: Knex | Knex.Transaction,
-    service_id: string,
-    currency_code: string
-  ): Promise<boolean> => {
-    const tenant = await requireTenantId(knexOrTrx);
-
-    // LEVERAGE: friction catalog-price-writer — per-currency delete across all windows is the one write not expressible through writeServiceCatalogPricing (no caller in-repo).
-    const deletedCount = await tenantScopedTable(knexOrTrx, tenant, 'service_prices')
-      .where({ service_id, currency_code })
-      .del();
-
-    log.info(`[Service.removePrice] Removed price for service ${service_id} in ${currency_code}. Affected: ${deletedCount}`);
-    return deletedCount > 0;
+  removePrice: async (trx: Knex.Transaction, service_id: string, currency_code: string): Promise<boolean> => {
+    const tenant = await requireTenantId(trx);
+    const result = await writeServiceCatalogPricing(trx, tenant, service_id, { current: { removeCurrency: currency_code } });
+    if (result.removedCount && result.servicePatch.default_rate !== undefined) {
+      await tenantScopedTable(trx, tenant, 'service_catalog').where({ service_id }).update(result.servicePatch);
+    }
+    return result.removedCount > 0;
   },
 
   /**
@@ -997,27 +982,15 @@ const Service = {
       return { valid: true, missingServices: [] };
     }
 
-    // Get all services with their prices for the required currency
-    const query = tenantScopedTable(knexOrTrx, tenant, 'service_catalog as sc')
-      .whereIn('sc.service_id', service_ids);
-    tenantDb(knexOrTrx, tenant).tenantJoin(query, 'service_prices as sp', 'sc.service_id', 'sp.service_id', {
-      type: 'left',
-      on(join) {
-        join.andOn('sp.currency_code', '=', knexOrTrx.raw('?', [required_currency]));
-      }
-    });
-
-    const servicesWithPrices = await query
-      .select<ServicePriceAvailabilityRow[]>(
-        'sc.service_id as service_id',
-        'sc.service_name as service_name',
-        'sp.price_id as price_id'
-      );
-
-    // Find services that don't have a price in the required currency
-    const missingServices = servicesWithPrices
-      .filter(s => !s.price_id)
-      .map(s => ({ service_id: s.service_id, service_name: s.service_name }));
+    const services = await tenantScopedTable<{ service_id: string; service_name: string }>(knexOrTrx, tenant, 'service_catalog')
+      .whereIn('service_id', service_ids).select('service_id', 'service_name');
+    const latest = await publishedServicePriceRows(knexOrTrx, tenant)
+      .whereIn('service_id', service_ids).where({ currency_code: required_currency })
+      .where('effective_date', '<=', todayCalendarDate())
+      .distinctOn('service_id').orderBy('service_id').orderBy('effective_date', 'desc')
+      .select('service_id', 'is_retired');
+    const available = new Set(latest.filter(row => !row.is_retired).map(row => row.service_id));
+    const missingServices = services.filter(service => !available.has(service.service_id));
 
     return {
       valid: missingServices.length === 0,

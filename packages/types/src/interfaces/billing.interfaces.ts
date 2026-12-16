@@ -234,6 +234,13 @@ export interface IBillingCharge extends TenantEntity {
   tax_rate: number;
   tax_region?: string;
   is_taxable?: boolean;
+  /**
+   * True when the engine deliberately treats this charge as non-taxable by
+   * configuration (e.g. a project milestone marked non-taxable), as opposed to
+   * a service that merely has no internal tax rate. Delegated-tax invoices keep
+   * such lines non-taxable.
+   */
+  non_taxable_explicit?: boolean;
   client_contract_id?: string; // Reference to the client contract assignment
   contract_name?: string; // Contract name
   location_id?: string | null;
@@ -632,6 +639,12 @@ export interface IServicePrice extends TenantEntity {
   effective_date?: string | null;
   /** Explicit primary order within the price's window; 0 is the primary price. */
   display_order?: number;
+  /** The price book this row belongs to; null for a one-off catalog price change. */
+  price_book_id?: string | null;
+  /** A dated stop marker; prior effective prices remain available to started periods. */
+  is_retired?: boolean;
+  /** The user who wrote the row, when known. */
+  created_by?: string | null;
   created_at?: ISO8601String;
   updated_at?: ISO8601String;
 }

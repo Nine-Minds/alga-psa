@@ -220,7 +220,8 @@ export interface QboTerm {
   Active?: boolean;
   Type?: 'STANDARD' | 'DATE_DRIVEN';
   DueDays?: number; // For STANDARD type
-  // Add fields for DATE_DRIVEN if needed
+  DayOfMonthDue?: number;
+  DueNextMonthDays?: number;
 }
 
 /**

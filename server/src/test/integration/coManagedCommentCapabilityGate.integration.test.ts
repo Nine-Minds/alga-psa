@@ -2,15 +2,13 @@
  * A customer workspace with a co-managed relationship can post on its own shared ticket
  * without an entitlement. FORCE_CAPABILITIES=co-managed:off blocks the action before SQL.
  *
- * The capability gate uses tenant targeting for the rollout flag and reads participation over the
- * admin connection. Authentication, shared-work admission, session expiry, lifecycle and event
- * delivery use test stand-ins.
+ * The capability gate reads participation over the admin connection. Authentication, shared-work
+ * admission, session expiry, lifecycle and event delivery use test stand-ins.
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { admits } from '@alga-psa/core/capability';
-import { flagTargetingEnvName } from '@alga-psa/core/features';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../test-utils/testDataFactory';
 
@@ -52,9 +50,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db?.destroy(); });
 
-const rolloutTargetingEnv = flagTargetingEnvName('release-v2-0-feature');
 beforeEach(() => {
-  vi.stubEnv(rolloutTargetingEnv, tenant);
   vi.stubEnv('FORCE_CAPABILITIES', undefined);
 });
 afterEach(() => { vi.unstubAllEnvs(); });
@@ -109,7 +105,6 @@ describe('shared comment action gate (unmocked capability)', () => {
   it('refuses a tenant that neither has an entitlement nor participates', async () => {
     const stranger = await createTenant(db, 'Plain PSA');
     const strangerUser = await createUser(db, stranger, {});
-    vi.stubEnv(rolloutTargetingEnv, stranger);
     const previous = mocks.actor;
     mocks.actor = { kind: 'session', tenant: stranger, userId: strangerUser, sessionId: uuidv4() };
     try {

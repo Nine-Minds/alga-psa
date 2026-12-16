@@ -336,12 +336,31 @@ async function capturePendingArtifacts(
       && !fileId
       && dependencies.downloadRecording
     ) {
-      fileId = await dependencies.downloadRecording({
-        tenantId: input.tenantId,
-        call,
-        artifact,
-        actorUserId: actorUserId ?? (await resolveCallDocumentOwner(db)) ?? '',
-      });
+      try {
+        fileId = await dependencies.downloadRecording({
+          tenantId: input.tenantId,
+          call,
+          artifact,
+          actorUserId: actorUserId ?? (await resolveCallDocumentOwner(db)) ?? '',
+        });
+      } catch (error) {
+        // For a PBX provider the blob download is the first (and only) network
+        // hop, so an unreachable PBX arrives here rather than in the fetcher.
+        // Count the attempt so the 2m→1h backoff applies instead of retrying on
+        // every sweep, and once the window has closed settle the call without
+        // the recording rather than chasing it forever.
+        if (fileIds || !hasCallArtifactWindowElapsed(call, now())) {
+          await recordFailedAttempt();
+          throw error;
+        }
+        logger.warn('[Telephony] Giving up on a call recording download after the artifact window', {
+          tenantId: input.tenantId,
+          callRecordId: call.call_record_id,
+          providerArtifactId: artifact.providerArtifactId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        continue;
+      }
       if (fileId) fileIds?.push(fileId);
     }
 

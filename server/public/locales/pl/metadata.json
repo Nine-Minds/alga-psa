@@ -3,6 +3,9 @@
     "devices": {
       "title": "Moje urządzenia"
     },
+    "equipment": {
+      "title": "Mój sprzęt"
+    },
     "documents": {
       "title": "Dokumenty"
     },
@@ -47,6 +50,9 @@
           "title": "Konfiguracja karty"
         }
       }
+    },
+    "checkouts": {
+      "title": "Wypożyczenia"
     },
     "clientSettings": {
       "description": "Zarządzaj ustawieniami i konfiguracją swojej firmy",
@@ -254,7 +260,10 @@
       "settings": {
         "title": "Ustawienia ankiet"
       },
-      "title": "Ankiety"
+      "title": "Ankiety",
+      "formBuilder": {
+        "title": "Formularz odpowiedzi ankiety"
+      }
     },
     "technicianDispatch": {
       "title": "Dyspozycja techników"
@@ -375,6 +384,13 @@
       "audits": {
         "title": "Audyty lokalizacji",
         "detailTitle": "Audyt lokalizacji"
+      },
+      "licenses": {
+        "title": "Licencje",
+        "detailTitle": "Licencja"
+      },
+      "checkouts": {
+        "title": "Wydania"
       }
     },
     "createContact": {

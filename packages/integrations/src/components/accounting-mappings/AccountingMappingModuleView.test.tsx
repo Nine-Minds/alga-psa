@@ -47,6 +47,15 @@ function buildModule(overrides: Partial<AccountingMappingModule> = {}): Accounti
 
 const context = { realmId: 'realm-123', connectionId: 'conn-1' };
 
+beforeAll(() => {
+  // Both the add and edit dialogs scroll the selected option into view.
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    value: vi.fn(),
+    configurable: true,
+    writable: true,
+  });
+});
+
 describe('AccountingMappingModuleView external label rendering', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -54,6 +63,55 @@ describe('AccountingMappingModuleView external label rendering', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it.each(['quickbooks_csv', 'quickbooks_desktop'])('accepts a legacy %s mapping without rule metadata', async adapterType => {
+    loadMock.mockResolvedValue({
+      mappings: [{ id: 'map', alga_entity_id: 'net_30', external_entity_id: '30 Days' }],
+      algaEntities: [{ id: 'net_30', name: 'Net 30', rule: { kind: 'days', days: 30 } }],
+      externalEntities: [],
+    });
+    render(<AccountingMappingModuleView module={buildModule({ adapterType, algaEntityType: 'payment_term' })} context={context} />);
+    expect(await screen.findByText('30 Days')).toBeInTheDocument();
+    expect(screen.queryByText(/different or unknown rule/)).not.toBeInTheDocument();
+  });
+
+  it('marks archived terms in the mapping table and keeps them available for mapping', async () => {
+    const rule = { kind: 'days', days: 20 };
+    loadMock.mockResolvedValue({
+      mappings: [{ id: 'map', alga_entity_id: 'old', external_entity_id: '20' }],
+      algaEntities: [
+        { id: 'old', name: 'Old terms', active: false, rule },
+        { id: 'other', name: 'Other terms', active: false, rule },
+      ],
+      externalEntities: [{ id: '20', name: 'Net 20', rule }],
+    });
+    render(<AccountingMappingModuleView module={buildModule({ algaEntityType: 'payment_term' })} context={context} />);
+    expect(await screen.findByText('Old terms (Archived)')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Tax Code Mapping' }));
+    fireEvent.click(await screen.findByText('Select Alga Tax Region...'));
+    expect(await screen.findByText('Other terms (Archived)')).toBeInTheDocument();
+  });
+
+  it('explains conditional term export for matching days of the following and current month', async () => {
+    loadMock.mockResolvedValue({
+      mappings: [{ id: 'map', alga_entity_id: 'first', external_entity_id: '1' }],
+      algaEntities: [{ id: 'first', name: 'First of next month', rule: { kind: 'next_month_day', days: 1 } }],
+      externalEntities: [{ id: '1', name: 'First', rule: { kind: 'month_day', days: 1 } }],
+    });
+    render(<AccountingMappingModuleView module={buildModule({ algaEntityType: 'payment_term' })} context={context} />);
+    expect(await screen.findByText(/both rules give the same due date/)).toBeInTheDocument();
+    expect(screen.queryByText(/different or unknown rule/)).not.toBeInTheDocument();
+  });
+
+  it('warns when a named term was edited after mapping to QuickBooks', async () => {
+    loadMock.mockResolvedValue({
+      mappings: [{ id: 'map', alga_entity_id: 'first', external_entity_id: '1' }],
+      algaEntities: [{ id: 'first', name: 'First', rule: { kind: 'next_month_day', days: 1 } }],
+      externalEntities: [{ id: '1', name: 'Net 30', rule: { kind: 'days', days: 30 } }],
+    });
+    render(<AccountingMappingModuleView module={buildModule({ algaEntityType: 'payment_term' })} context={context} />);
+    expect(await screen.findByText(/Only the due date will be exported/)).toBeInTheDocument();
   });
 
   it('renders the live catalog label when the external id is present in the catalog', async () => {
@@ -233,7 +291,6 @@ describe('AccountingMappingModuleView metadata handling on save', () => {
     for (const [name, impl] of [
       ['hasPointerCapture', vi.fn(() => false)],
       ['releasePointerCapture', vi.fn()],
-      ['scrollIntoView', vi.fn()],
     ] as const) {
       Object.defineProperty(HTMLElement.prototype, name, {
         value: impl,

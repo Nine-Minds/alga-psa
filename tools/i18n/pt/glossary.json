@@ -2591,6 +2591,8 @@
   "identicalAllowlist": {
     "exact": [
       "true",
+      ".",
+      ", ",
       "· {{count}} item",
       "Markdown",
       "Offline",
@@ -2637,6 +2639,7 @@
       "QuickBooks Online",
       "Stripe",
       "NinjaOne",
+      "NinjaOne Remote",
       "Tanium",
       "Datto",
       "Huntress",
@@ -2726,6 +2729,7 @@
       "{{count}} h",
       "{{hours}} h {{minutes}} min",
       "3CX",
+      "Yeastar",
       "Teams Phone",
       "TeamViewer",
       "Gigabyte",
@@ -2756,7 +2760,9 @@
       "Lenovo ThinkPad T14",
       "Xcitium",
       "{{devices}}; {{contacts}}.",
-      "Online"
+      "Online",
+      "Action1",
+      "{{kilobytes}} KB"
     ],
     "caseInsensitive": [
       "api",
@@ -2792,7 +2798,7 @@
       "^[A-Z]{2,8}$",
       "^#[0-9A-Fa-f]{3,8}$",
       "^\\{\\{[^{}]+\\}\\}$",
-      "^[\\s()\\[\\]{},.:;#/+\\-–—·|×=]*\\{\\{[^{}]+\\}\\}(?:[\\s()\\[\\]{},.:;#/+\\-–—·|×=]*\\{\\{[^{}]+\\}\\})*[\\s()\\[\\]{},.:;#/+\\-–—·|×=]*$",
+      "^[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*\\{\\{[^{}]+\\}\\}(?:[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*\\{\\{[^{}]+\\}\\})*[\\s()\\[\\]{},.:;#/+\\-–—·|×=→]*$",
       "^v\\{\\{[^{}]+\\}\\}$",
       "^Item \\{\\{[^{}]+\\}\\}$",
       "^Tickets?:?$",

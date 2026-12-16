@@ -5,6 +5,7 @@ import { TIER_FEATURES } from '@alga-psa/types';
 import { MSP_SUBMIT_PERMISSION_KEYS } from '../lib/service-requests/mspSubmitPermissions';
 import {
   Activity,
+  ArrowRightLeft,
   AtSign,
   Bell,
   BookOpen,
@@ -32,6 +33,7 @@ import {
   HelpCircle,
   Home,
   KeyRound,
+  FileKey,
   Layers3,
   LayoutTemplate,
   MessageSquareText,
@@ -217,6 +219,9 @@ export const navigationSections: NavigationSection[] = [
           { name: 'All Assets', translationKey: 'nav.assetsAll', icon: HardDrive, href: '/msp/assets' },
           { name: 'Maintenance', translationKey: 'nav.assetsMaintenance', icon: Wrench, href: '/msp/assets/maintenance' },
           { name: 'Equipment in custody', translationKey: 'nav.assetsCustody', icon: PackageOpen, href: '/msp/assets/custody' },
+          { name: 'Licenses', translationKey: 'nav.assetsLicenses', icon: FileKey, href: '/msp/assets/licenses' },
+          // Hidden in SidebarWithFeatureFlags unless `asset-checkout` is on.
+          { name: 'Checkouts', translationKey: 'nav.assetsCheckouts', icon: ArrowRightLeft, href: '/msp/assets/checkouts' },
           { name: 'Site audits', translationKey: 'nav.assetsAudits', icon: ClipboardCheck, href: '/msp/assets/audits' }
         ]
       },
@@ -506,6 +511,13 @@ export const billingNavigationSections: NavigationSection[] = [
       { name: 'Billing Cycles', translationKey: 'nav.billing.billingCycles', icon: CalendarClock, href: '/msp/billing?tab=billing-cycles' },
       { name: 'Service Periods', translationKey: 'nav.billing.servicePeriods', icon: CalendarClock, href: '/msp/billing?tab=service-periods' },
       { name: 'Credits', translationKey: 'nav.billing.credits', icon: Coins, href: '/msp/billing/credits' },
+      {
+        name: 'Payments',
+        translationKey: 'nav.billing.payments',
+        icon: CreditCard,
+        href: '/msp/billing?tab=payments',
+        requiredPermission: 'algapay:manage_connection',
+      },
     ]
   },
   {
@@ -544,3 +556,17 @@ export const billingNavigationSections: NavigationSection[] = [
     ]
   }
 ];
+
+/** Every `requiredPermission` key in the menu tree (plus `extra`), de-duplicated and sorted. */
+export function collectRequiredPermissionKeys(
+  sections: readonly NavigationSection[],
+  extra: readonly string[] = [],
+): string[] {
+  const keys = new Set<string>(extra);
+  const visit = (items: readonly MenuItem[]) => items.forEach((item) => {
+    if (item.requiredPermission !== undefined) [item.requiredPermission].flat().forEach((key) => keys.add(key));
+    if (item.subItems) visit(item.subItems);
+  });
+  sections.forEach((section) => visit(section.items));
+  return [...keys].sort();
+}
