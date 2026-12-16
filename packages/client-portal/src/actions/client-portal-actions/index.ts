@@ -15,5 +15,6 @@ export * from './visibilityGroupActions';
 export * from './dashboard';
 export * from './notificationActivities';
 export * from './client-assets';
+export * from './client-checkout-ledger';
 export * from './clientPortalFeatureSettingsActions';
 export * from './client-equipment';

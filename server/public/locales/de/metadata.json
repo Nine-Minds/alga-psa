@@ -48,6 +48,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Ausleihen"
+    },
     "clientSettings": {
       "description": "Verwalten Sie Ihre Unternehmenseinstellungen und -konfigurationen",
       "title": "Unternehmenseinstellungen"

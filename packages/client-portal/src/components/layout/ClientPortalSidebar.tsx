@@ -18,6 +18,7 @@ import {
   Settings,
   User,
   KeyRound,
+  ClipboardList,
   Package,
 } from 'lucide-react';
 import type { ProductCode } from '@alga-psa/types';
@@ -65,6 +66,8 @@ interface SidebarPermissions {
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
   isLicenseDistributor: boolean;
+  /** Effective asset scope is `client` (S40); resolved server-side by checkClientPortalPermissions. */
+  hasClientAssetScope?: boolean;
 }
 
 interface SidebarProps {
@@ -98,6 +101,9 @@ export function ClientPortalSidebar({
   const pathname = usePathname();
   const { t } = useTranslation('client-portal');
   const { branding } = useBranding();
+  // S40: the checkout ledger link needs the flag and client asset scope; flag off leaves the nav untouched.
+  const checkoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const showCheckoutLedger = checkoutFlag.enabled === true && permissions.hasClientAssetScope === true;
 
   const panelRef = useRef<HTMLElement | null>(null);
   const [failedWideLogoUrl, setFailedWideLogoUrl] = useState<string | null>(null);
@@ -156,6 +162,9 @@ export function ClientPortalSidebar({
           ? [{ key: 'appointments', href: '/client-portal/appointments', label: t('nav.appointments', 'Appointments'), icon: Calendar }]
           : []),
         { key: 'devices', href: '/client-portal/devices', label: t('nav.myDevices', 'My devices'), icon: Monitor },
+        ...(showCheckoutLedger
+          ? [{ key: 'checkouts', href: '/client-portal/checkouts', label: t('nav.checkouts', 'Checkouts'), icon: ClipboardList }]
+          : []),
         ...(equipmentEnabled
           ? [{ key: 'equipment', href: '/client-portal/equipment', label: t('nav.myEquipment', 'My equipment'), icon: Package }]
           : []),

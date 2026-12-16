@@ -37,6 +37,7 @@
     "newRequest": "⟦Ƞḗẇ řḗʠŭḗşŧ⟧",
     "schedule": "⟦Şƈħḗḓŭŀḗ⟧",
     "myDevices": "⟦Ḿẏ ḓḗṽīƈḗş⟧",
+    "checkouts": "⟦Ƈħḗƈķȯŭŧş⟧",
     "myEquipment": "⟦Ḿẏ ḗʠŭīƥḿḗƞŧ⟧",
     "helpCenter": "⟦Ħḗŀƥ ƈḗƞŧḗř⟧",
     "organization": "⟦Ȯřɠȧƞīẑȧŧīȯƞ⟧",
@@ -170,6 +171,47 @@
     "createTicket": "⟦Ƈřḗȧŧḗ ŧīƈķḗŧ⟧",
     "createTicketForDevice": "⟦Ƈřḗȧŧḗ ȧ ŧīƈķḗŧ ƒȯř ŧħīş ḓḗṽīƈḗ⟧",
     "rowActionsLabel": "⟦Řȯẇ ȧƈŧīȯƞş⟧"
+  },
+  "checkouts": {
+    "pageTitle": "⟦Ƈħḗƈķȯŭŧş⟧",
+    "loadError": "⟦Ƒȧīŀḗḓ ŧȯ ŀȯȧḓ ƈħḗƈķȯŭŧş⟧",
+    "unknownItem": "⟦Ŭƞķƞȯẇƞ īŧḗḿ⟧",
+    "notAvailable": "⟦Ƞ/Ȧ⟧",
+    "holderProviderStaff": "⟦Ƥřȯṽīḓḗř şŧȧƒƒ⟧",
+    "columns": {
+      "item": "⟦Īŧḗḿ⟧",
+      "kind": "⟦Ŧẏƥḗ⟧",
+      "quantity": "⟦Ɋŧẏ⟧",
+      "heldBy": "⟦Ħḗŀḓ ƀẏ⟧",
+      "checkedOut": "⟦Ƈħḗƈķḗḓ ȯŭŧ⟧",
+      "expectedBack": "⟦Ḗẋƥḗƈŧḗḓ ƀȧƈķ⟧",
+      "checkedIn": "⟦Řḗŧŭřƞḗḓ⟧",
+      "status": "⟦Şŧȧŧŭş⟧"
+    },
+    "filters": {
+      "allStatuses": "⟦Ȧŀŀ şŧȧŧŭşḗş⟧",
+      "allKinds": "⟦Ȧŀŀ ŧẏƥḗş⟧"
+    },
+    "itemKinds": {
+      "asset": "⟦Ȧşşḗŧ⟧",
+      "license": "⟦Ŀīƈḗƞşḗ şḗȧŧ⟧",
+      "product": "⟦Ƥřȯḓŭƈŧ⟧"
+    },
+    "status": {
+      "open": "⟦Ȯƥḗƞ⟧",
+      "overdue": "⟦Ȯṽḗřḓŭḗ⟧",
+      "closed": "⟦Ƈŀȯşḗḓ⟧"
+    },
+    "acceptance": {
+      "pending": "⟦Ȧƈƈḗƥŧȧƞƈḗ ƥḗƞḓīƞɠ⟧",
+      "accepted": "⟦Ȧƈƈḗƥŧḗḓ⟧",
+      "declined": "⟦Ḓḗƈŀīƞḗḓ⟧"
+    },
+    "empty": {
+      "title": "⟦Ƞȯ ƈħḗƈķȯŭŧş ẏḗŧ⟧",
+      "filteredTitle": "⟦Ƞȯ ƈħḗƈķȯŭŧş ḿȧŧƈħ ŧħḗşḗ ƒīŀŧḗřş⟧",
+      "body": "⟦Ḗʠŭīƥḿḗƞŧ, ŀīƈḗƞşḗş ȧƞḓ ƥřȯḓŭƈŧş ŀḗƞŧ ŧȯ ẏȯŭř ȯřɠȧƞīẑȧŧīȯƞ ẇīŀŀ ȧƥƥḗȧř ħḗřḗ.⟧"
+    }
   },
   "dashboard": {
     "title": "⟦Ḓȧşħƀȯȧřḓ⟧",

@@ -33,6 +33,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Prêts"
+    },
     "dashboard": {
       "title": "Tableau de bord"
     },
