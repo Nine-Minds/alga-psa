@@ -386,6 +386,16 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const hasOpenedAddContact = useHasOpened(isAddContactOpen);
   const hasOpenedLocationsDialog = useHasOpened(isLocationsDialogOpen);
   const hasOpenedQuickAddTicket = useHasOpened(isQuickAddTicketOpen);
+  const quickAddKnownClients = useMemo(
+    () => [{
+      client_id: client.client_id,
+      client_name: client.client_name,
+      client_type: client.client_type,
+      is_inactive: client.is_inactive,
+      logoUrl: client.logoUrl,
+    }],
+    [client.client_id, client.client_name, client.client_type, client.is_inactive, client.logoUrl],
+  );
   const [locationsRefreshKey, setLocationsRefreshKey] = useState(0);
   const [tags, setTags] = useState<ITag[]>([]);
   const [defaultContactOptions, setDefaultContactOptions] = useState<IContact[]>(contacts);
@@ -2388,6 +2398,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             setPulseRefreshNonce((nonce) => nonce + 1);
           }}
           selectedClientId={client.client_id}
+          knownClients={quickAddKnownClients}
         />
         )}
 
