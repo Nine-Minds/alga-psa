@@ -2673,6 +2673,7 @@
         "jobNotFound": "Migreringsjobbet hittades inte.",
         "priceBookInvalid": "Prislistan kunde inte skapas. Kontrollera namnet, att ikraftträdandedatumet är idag eller senare och att namnet inte redan används med ett annat datum.",
         "priceBookPermissionDenied": "Du behöver behörighet att visa fakturering för att importera en prislista.",
+        "catalogCreatePermissionDenied": "Du behöver behörighet att skapa katalogposter för att kunna köra importen.",
         "cwFilesInvalid": "Välj alla sex icke-tomma CSV-filer från ConnectWise med de dokumenterade filnamnen.",
         "cwFeedUnknown": "Okända filer: {{files}}. Använd endast de angivna CSV-filnamnen för ConnectWise.",
         "mspFilesInvalid": "Välj de åtta icke-tomma filerna med deras originalnamn.",

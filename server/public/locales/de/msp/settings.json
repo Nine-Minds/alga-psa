@@ -2673,6 +2673,7 @@
         "jobNotFound": "Migrationsjob nicht gefunden.",
         "priceBookInvalid": "Die Preisliste konnte nicht erstellt werden. Prüfen Sie den Namen, dass das Gültigkeitsdatum heute oder später liegt und dass der Name nicht bereits mit einem anderen Datum verwendet wird.",
         "priceBookPermissionDenied": "Zum Import einer Preisliste benötigen Sie die Berechtigung, Abrechnungsdaten einzusehen.",
+        "catalogCreatePermissionDenied": "Für diesen Import benötigen Sie die Berechtigung, Katalogeinträge zu erstellen.",
         "cwFilesInvalid": "Wählen Sie alle sechs nicht leeren ConnectWise-CSV-Dateien mit den dokumentierten Dateinamen aus.",
         "cwFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die aufgeführten ConnectWise-CSV-Dateinamen.",
         "mspFilesInvalid": "Wählen Sie die acht nicht leeren Dateien mit ihren Originalnamen aus.",

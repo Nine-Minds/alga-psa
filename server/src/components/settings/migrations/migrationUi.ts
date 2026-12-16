@@ -462,6 +462,14 @@ const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: strin
     key: 'importExport.migration.errors.permissionDenied',
     defaultValue: 'You do not have permission to import or export data.',
   },
+  'Permission denied: service:create is required for new catalog items.': {
+    key: 'importExport.migration.errors.catalogCreatePermissionDenied',
+    defaultValue: 'You need permission to create catalog items to run this import.',
+  },
+  'Missing attachment exclusion report page.': {
+    key: 'importExport.migration.preflight.errors.downloadExclusions',
+    defaultValue: 'Failed to download the excluded files CSV.',
+  },
   'No tenant found': {
     key: 'importExport.migration.errors.noTenant',
     defaultValue: 'No tenant found.',
@@ -501,7 +509,10 @@ export interface MigrationDisplayError {
 }
 
 export function migrationDisplayErrorMessage(error: MigrationDisplayError, translate: MigrationTranslate): string {
-  return migrationErrorMessage(error.error, translate(error.key, { defaultValue: error.defaultValue, ...error.values }), translate);
+  const fallback = translate(error.key, { defaultValue: error.defaultValue, ...error.values });
+  const reportDownload = error.key === 'importExport.migration.preflight.errors.downloadPrices'
+    || error.key === 'importExport.migration.preflight.errors.downloadExclusions';
+  return migrationErrorMessage(error.error, fallback, translate, !reportDownload);
 }
 
 const MASKED_SERVER_ERROR = /^(Minified React error #\d+|An error occurred in the Server Components render)/;
@@ -516,8 +527,8 @@ function maskedServerErrorReference(error: Error): string | null | undefined {
   return MASKED_SERVER_ERROR.test(error.message) ? null : undefined;
 }
 
-/** Known action failures are localized; unknown server diagnostics stay intact. */
-export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate): string {
+/** Preserve unknown diagnostics by default. Report downloads can surface raw parser errors. */
+export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate, showUnknown = true): string {
   if (!(error instanceof Error) || !error.message) return fallback;
   const reference = maskedServerErrorReference(error);
   if (reference !== undefined) {
@@ -546,7 +557,7 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
       return translate(`importExport.migration.errors.${entry.key}`, { defaultValue: entry.defaultValue, state: migrationStateBadge(match[1] as MigrationJobState, translate).label });
     }
   }
-  return error.message;
+  return showUnknown ? error.message : fallback;
 }
 
 const BUILTIN_ASSET_TYPE_NAMES: Record<string, string> = {

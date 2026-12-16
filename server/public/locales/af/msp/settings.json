@@ -2658,6 +2658,7 @@
         "invalidSpreadsheet": "Die sigblad kon nie gelees word nie. Maak seker dat dit ’n geldige CSV- of XLSX-lêer is en probeer weer.",
         "priceBookInvalid": "Die prysboek kon nie geskep word nie. Gaan die naam na. Maak seker dat die ingangsdatum vandag of later is en dat die naam nie reeds met ’n ander datum gebruik word nie.",
         "priceBookPermissionDenied": "U het toestemming nodig om rekeningadministrasie te bekyk voordat u ’n prysboek kan invoer.",
+        "catalogCreatePermissionDenied": "U het toestemming nodig om katalogusitems te skep om hierdie invoer uit te voer.",
         "notAmpPackage": "Dit is nie ’n AMP-pakket nie. Laai ’n .amp-lêer op.",
         "unsupportedAmpFormat": "Hierdie pakket gebruik ’n ouer AMP-formaat (’n losstaande SQLite-lêer, AMP 1.x) wat nie meer ondersteun word nie. Voer dit weer as ’n AMP 2-pakket uit.",
         "tooLarge": "Migrasiepakkette mag nie groter as {{megabytes}} MB wees nie.",

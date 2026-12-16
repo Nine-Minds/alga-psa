@@ -2673,6 +2673,7 @@
         "jobNotFound": "No se encontró el trabajo de migración.",
         "priceBookInvalid": "No se pudo crear la lista de precios. Compruebe el nombre, que la fecha de vigencia sea hoy o posterior y que el nombre no se use ya con otra fecha.",
         "priceBookPermissionDenied": "Necesita permiso para ver la facturación para importar una lista de precios.",
+        "catalogCreatePermissionDenied": "Para realizar esta importación, necesita permiso para crear elementos del catálogo.",
         "cwFilesInvalid": "Seleccione los seis archivos CSV de ConnectWise no vacíos con los nombres documentados.",
         "cwFeedUnknown": "Archivos no reconocidos: {{files}}. Use solo los nombres de archivo CSV de ConnectWise indicados.",
         "mspFilesInvalid": "Seleccione los ocho archivos no vacíos con sus nombres originales.",

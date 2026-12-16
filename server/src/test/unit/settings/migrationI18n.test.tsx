@@ -257,6 +257,10 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
   it('translates known errors and structured diagnostics without guessing at dynamic prose', () => {
     const t = translator(), pack = copy();
     expect(migrationErrorMessage(new Error('Permission denied for imports & exports'), 'fallback', t)).toBe(pack.errors.permissionDenied);
+    expect(migrationErrorMessage(new Error('Permission denied: service:create is required for new catalog items.'), 'fallback', t))
+      .toBe(pack.errors.catalogCreatePermissionDenied);
+    expect(migrationErrorMessage(new Error('Missing attachment exclusion report page.'), 'fallback', t))
+      .toBe(pack.preflight.errors.downloadExclusions);
     expect(migrationErrorMessage(new Error('Job in state completed cannot be cancelled.'), 'fallback', t)).toBe(t('importExport.migration.errors.cancelState', { state: pack.states.completed }));
     for (const [code, value] of Object.entries(pack.diagnostics)) {
       expect(migrationDiagnosticMessage({ code, message: 'server prose', recordCount: 2, entityType: 'contacts', table: 'source_table' }, t)).toBe(t(`importExport.migration.diagnostics.${code}`, { count: 2, entity: pack.entities.contacts, table: 'source_table' }));

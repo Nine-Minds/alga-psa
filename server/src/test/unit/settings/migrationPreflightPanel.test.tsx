@@ -408,9 +408,12 @@ describe('MigrationPreflightPanel external import reports', () => {
     ['prices', 'downloadPrices', 'Failed to download the price book CSV.'],
     ['exclusions', 'downloadExclusions', 'Failed to download the excluded files CSV.'],
   ])('displays the %s error when the download fails', async (kind, key, message) => {
-    const download = await renderReports([prices, exclusions]);
+    const download = await renderReports([prices, exclusions], {
+      inspection: { exclusionPages: 1, attachmentExclusionCount: 1 },
+    });
     const displayError = vi.spyOn(migrationUi, 'migrationDisplayErrorMessage');
-    actions.csv.mockRejectedValueOnce(new Error());
+    // Let the real exclusions action encounter the missing report page.
+    if (kind === 'prices') actions.csv.mockRejectedValueOnce(new SyntaxError('Unexpected token in price data'));
     fireEvent.click(document.getElementById(`amp-download-${kind}`)!);
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(displayError).toHaveBeenCalledWith(
