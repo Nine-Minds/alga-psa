@@ -44,10 +44,16 @@ describe('tenant table manifest golden order', () => {
     expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
   });
 
-  it('has 674 unique ordered names, including catalog price books, call ticket claims, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
+  it('has 678 unique ordered names, including catalog price books, call ticket claims, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(674);
-    expect(new Set(order).size).toBe(674);
+    expect(order).toHaveLength(678);
+    expect(new Set(order).size).toBe(678);
+    expect(order).toContain('algapay_fee_records');
+    expect(order).toContain('algapay_payouts');
+    expect(order).toContain('algapay_disputes');
+    expect(order).toContain('algapay_reconciliation_discrepancies');
+    expect(order).toContain('algapay_billing_profile_authorizations');
+    expect(order).toContain('algapay_invoice_cap_approvals');
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
     expect(order).toContain('tenant_payment_terms');
