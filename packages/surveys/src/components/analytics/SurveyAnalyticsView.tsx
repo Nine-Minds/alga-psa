@@ -35,7 +35,10 @@ import SurveyReportNoAccess from '../SurveyReportNoAccess';
  * row and export buttons — the hub's header carries Print and Export CSV — and reports on the window
  * the hub handed it.
  */
-export default function SurveyAnalyticsView({ hostedRange, filters }: HostedReportProps & { filters?: SurveyDashboardFilters } = {}) {
+export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersChange }: HostedReportProps & {
+  filters?: SurveyDashboardFilters;
+  onFiltersChange?: (filters: SurveyDashboardFilters) => void;
+} = {}) {
   const { t } = useTranslation('msp/surveys');
   const [data, setData] = useState<SurveyDashboardData | null>(null);
   const [noAccess, setNoAccess] = useState<string | null>(null);
@@ -45,6 +48,10 @@ export default function SurveyAnalyticsView({ hostedRange, filters }: HostedRepo
   const hostedTo = hostedRange?.to;
 
   const [appliedFilters, setAppliedFilters] = useState<SurveyDashboardFilters>(filters ?? {});
+  const applyFilters = (nextFilters: SurveyDashboardFilters) => {
+    setAppliedFilters(nextFilters);
+    onFiltersChange?.(nextFilters);
+  };
   const [filterOptions, setFilterOptions] = useState<SurveyFilterOptions>({ templates: [], technicians: [] });
   useEffect(() => { setAppliedFilters(filters ?? {}); }, [filters?.technicianId, filters?.templateId, filters?.clientId, filters?.startDate, filters?.endDate]);
   useEffect(() => {
@@ -136,12 +143,12 @@ export default function SurveyAnalyticsView({ hostedRange, filters }: HostedRepo
             options={filterOptions}
             initialFilters={initialFilters}
             hideDateRange={hosted}
-            onApply={({ templateId, technicianId, clientId, dateRange }) => setAppliedFilters({
+            onApply={({ templateId, technicianId, clientId, dateRange }) => applyFilters({
               templateId, technicianId, clientId,
               startDate: dateRange?.from ? format(dateRange.from, 'yyyy-MM-dd') : undefined,
               endDate: dateRange?.to ? format(dateRange.to, 'yyyy-MM-dd') : undefined,
             })}
-            onReset={() => setAppliedFilters({})}
+            onReset={() => applyFilters({})}
           />
         </CardContent>
       </Card>

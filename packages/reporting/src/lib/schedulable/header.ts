@@ -24,7 +24,7 @@ export function describeWindow(context: ReportRunContext, report: SchedulableRep
   });
 }
 
-export function reportDocumentHeader(reportId: string, context: ReportRunContext): { title: string; subtitle: string } {
+export function reportDocumentHeader(reportId: string, context: ReportRunContext): { title: string; subtitle: string; locale: string } {
   const report = findSchedulableReport(reportId)!;
-  return { title: titleOf(report, context.t), subtitle: describeWindow(context, report) };
+  return { title: titleOf(report, context.t), subtitle: describeWindow(context, report), locale: context.locale };
 }

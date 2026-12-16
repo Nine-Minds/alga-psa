@@ -204,11 +204,15 @@ describe('a runner that gets its report', () => {
     getTimeUtilizationReport.mockResolvedValue({
       summary: { totalHours: 1234.5, billableHours: 123.5, nonBillableHours: 1111, billablePercent: 12.5, entries: 2 },
       byUser: [{ name: 'Customer-provided name', totalHours: 1234.5, billableHours: 123.5, entries: 2 }],
-      byService: [], byWorkType: [],
+      byService: [{ label: 'Consulting', count: 1234.5 }], byWorkType: [],
     });
     const result = await findReportRunner('time-utilization')!.run(translatedContext(locale));
     expect(result.ok).toBe(true);
     if (!result.ok) return;
+    expect(result.document.locale).toBe(locale);
+    expect(renderReportHtml(result.document)).toContain(`<td>${new Intl.NumberFormat(locale).format(1234.5)}</td>`);
+    expect(renderReportHtml(result.document)).not.toContain('<td>1,234.5</td>');
+    expect(renderReportCsv(result.document)).toContain('1234.5');
     const expectedHours = new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'short' }).format(1234.5);
     const expectedPercent = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(0.125);
     for (const output of [renderReportCsv(result.document), renderReportHtml(result.document)]) {

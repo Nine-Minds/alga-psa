@@ -25,8 +25,9 @@ vi.mock('../SurveyReportNoAccess', () => ({ default: () => null }));
 import SurveyAnalyticsView from './SurveyAnalyticsView';
 afterEach(() => { cleanup(); query.mockClear(); });
 it('displays scheduled filters and applies/resets the actual query without overriding the hub window', async () => {
+  const onFiltersChange = vi.fn();
   const range = { from: '2026-11-01', to: '2026-11-30' };
-  const { rerender } = render(<SurveyAnalyticsView hostedRange={range} filters={{ templateId: 'template-1', technicianId: 'tech-1' }} />);
+  const { rerender } = render(<SurveyAnalyticsView hostedRange={range} onFiltersChange={onFiltersChange} filters={{ templateId: 'template-1', technicianId: 'tech-1' }} />);
   const template = () => document.getElementById('survey-response-template-filter') as HTMLSelectElement;
   const technician = () => document.getElementById('survey-response-technician-filter') as HTMLSelectElement;
   await waitFor(() => expect(template()?.value).toBe('template-1'));
@@ -36,11 +37,13 @@ it('displays scheduled filters and applies/resets the actual query without overr
   fireEvent.change(template(), { target: { value: '__ALL__' } });
   fireEvent.click(screen.getByText('Apply'));
   await waitFor(() => expect(query).toHaveBeenLastCalledWith(expect.objectContaining({ templateId: undefined, technicianId: 'tech-1' })));
+  expect(onFiltersChange).toHaveBeenLastCalledWith(expect.objectContaining({ templateId: undefined, technicianId: 'tech-1' }));
   fireEvent.click(screen.getByText('Reset'));
   await waitFor(() => expect(query).toHaveBeenLastCalledWith({ startDate: range.from, endDate: range.to }));
+  expect(onFiltersChange).toHaveBeenLastCalledWith({});
   expect(template().value).toBe('__ALL__');
   expect(technician().value).toBe('__ALL__');
-  rerender(<SurveyAnalyticsView hostedRange={range} filters={{ templateId: 'template-1' }} />);
+  rerender(<SurveyAnalyticsView hostedRange={range} onFiltersChange={onFiltersChange} filters={{ templateId: 'template-1' }} />);
   await waitFor(() => expect(template().value).toBe('template-1'));
   await waitFor(() => expect(query).toHaveBeenLastCalledWith({ templateId: 'template-1', startDate: range.from, endDate: range.to }));
 });
