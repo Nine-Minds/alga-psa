@@ -81,6 +81,18 @@ describe('mspmanager-odata', () => {
     } finally { reader.close(); }
   });
 
+  it('skips an impossible offset start date instead of importing work in March', async () => {
+    const inputDir = join(workDir, 'invalid-start');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'TicketTimeEntriesView.json'), JSON.stringify({ value: [{
+      TicketTimeEntryId: 'work', TicketId: 'e1111111-1111-4111-8111-111111111111',
+      StartTime: '2026-02-30T09:00:00-05:00', TimeActualHrs: 1,
+    }] }));
+    const result = await produce(inputDir, 'invalid-start');
+    expect(result.rowCounts.time_entries ?? 0).toBe(0);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'MSPM_INVALID_TIMESTAMP' }));
+  });
+
   it('uses the Users lookup and preserves customer agreements, rates and attachment omissions', async () => {
     const inputDir = join(workDir, 'expanded');
     await cp(fixturesDir, inputDir, { recursive: true });

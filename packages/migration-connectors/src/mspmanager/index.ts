@@ -402,8 +402,9 @@ function deriveRow(
   if (feed.entityType === 'catalog_prices') return { __kind: 'service' };
   if (feed.entityType === 'time_entries') {
     const user = context.users.get(row.UserId?.trim().toLowerCase());
+    const timestamp = (raw: string) => Date.parse(normalizeTimestamp(raw ?? '') ?? '');
     const minutes = row.TimeActualHrs?.trim() ? Number(row.TimeActualHrs) * 60
-      : row.TimeActual?.trim() ? Number(row.TimeActual) : (Date.parse(row.EndTime) - Date.parse(row.StartTime)) / 60000;
+      : row.TimeActual?.trim() ? Number(row.TimeActual) : (timestamp(row.EndTime) - timestamp(row.StartTime)) / 60000;
     return {
       __email: user?.email || row.UserEmailAddress || '',
       __name: user?.name || [row.UserFirstName, row.UserLastName].filter(Boolean).join(' '),
