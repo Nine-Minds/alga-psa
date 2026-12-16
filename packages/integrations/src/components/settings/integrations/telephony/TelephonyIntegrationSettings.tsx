@@ -45,15 +45,15 @@ export function TelephonyIntegrationSettings() {
   const searchParams = useSearchParams();
   const [overview, setOverview] = useState<TelephonyOverview | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const next = await getTelephonyOverview();
       setOverview(next);
-      setError(false);
+      setError(null);
     } catch {
-      setError(true);
+      setError('requestFailed');
     }
   }, []);
 
@@ -117,16 +117,16 @@ export function TelephonyIntegrationSettings() {
 
   const toggleProvider = async (provider: string, enabled: boolean) => {
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
       const result = await setTelephonyProviderEnabled({ provider, enabled });
       if (!result.success) {
-        setError(true);
+        setError(result.error || 'requestFailed');
         return;
       }
       await load();
     } catch {
-      setError(true);
+      setError('requestFailed');
     } finally {
       setBusy(false);
     }
@@ -134,15 +134,16 @@ export function TelephonyIntegrationSettings() {
 
   const toggleAutoTicket = async (provider: string, autoCreateTickets: boolean) => {
     setBusy(true);
+    setError(null);
     try {
       const result = await setTelephonyAutoTicketPolicy({ provider, autoCreateTickets });
       if (!result.success) {
-        setError(true);
+        setError(result.error || 'requestFailed');
         return;
       }
       await load();
     } catch {
-      setError(true);
+      setError('requestFailed');
     } finally {
       setBusy(false);
     }
@@ -285,7 +286,11 @@ export function TelephonyIntegrationSettings() {
 
       {error && (
         <p className="text-sm text-[rgb(var(--color-accent-600))]" id="telephony-error-message">
-          {t('integrations.telephony.callsPanel.errors.failed', { defaultValue: 'The request failed. Try again.' })}
+          {error === 'requestFailed'
+            ? t('integrations.telephony.callsPanel.errors.failed', { defaultValue: 'The request failed. Try again.' })
+            : error === 'Forbidden' || error.startsWith('Permission denied')
+              ? t('integrations.telephony.callsPanel.errors.actionDenied', { defaultValue: 'You do not have permission to perform this action.' })
+              : error}
         </p>
       )}
     </div>
