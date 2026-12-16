@@ -50,7 +50,8 @@ async function main() {
     const vector = await client.query("SELECT 1 FROM pg_available_extensions WHERE name = 'vector'");
     const differences = compareShape(manifest, actual, vector.rowCount > 0);
     for (const difference of differences) console.error(difference);
-    console.log(`Checked ${Object.keys(actual).length} public tables, ${differences.length} differences`);
+    const label = differences.length === 1 ? 'difference' : 'differences';
+    console.log(`Checked ${Object.keys(actual).length} public tables, ${differences.length} ${label}`);
     if (differences.length) process.exitCode = 1;
   } finally {
     await client.end();

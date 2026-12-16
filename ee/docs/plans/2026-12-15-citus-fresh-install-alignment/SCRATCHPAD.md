@@ -173,3 +173,49 @@ during the deploy.
 Citus job on the CI runner: about 22 minutes with 14 test files, about 31 with
 five AMP files added and Node 22, limit 45. The pipeline file ran about 3
 minutes.
+
+## Local implementation checks
+
+The repository contains the 2026-12-15 comparison and its deltas. The raw
+production export was unavailable. Applying those deltas to the combined
+1,540-migration baseline gives the recorded 553 distributed, 28 reference
+and 134 local tables (132 plain plus two managed). The current baseline
+already distributes `tenant_payment_terms` via 20261214160000. Only `vectors`
+is absent without pgvector. The three reverse cases remain explicit in the
+manifest. No production connection was used. Production FK absence is
+inferred from the recorded table types and Citus restrictions. A direct FK
+inventory and the pre-merge pending-table check remain unverified.
+
+On Citus 12.1 both SET NULL keys pulled their local referrers into the FK
+graph and failed on distributed parents. The two reference tables with
+outgoing keys had three incompatible FKs in total. The remaining unique
+index on `tax_components` backed a key from tenantless
+`composite_tax_mappings`. Dropping the billing trigger exposed a second
+blocker on `usage_tracking`, the single-column unique key on `usage_id`.
+Both invoice detail FKs now use their parents' tenant-leading PKs.
+
+- Fresh combined chain, 1,543 migrations and four shards per tenant table.
+  The checker reported zero differences across 714 tables, including 555
+  distributed and 28 reference tables. Deleting the three new migration
+  records and rerunning kept the same 2,250 shard IDs. Omitting
+  `workstation_assets` in a disposable migration copy produced one
+  difference and exit 1.
+- The seeded upgrade preserved the three rows and a linked local marketing
+  engagement, cleared the missing service reference and emptied the three
+  parent heaps. The trigger replay and local-referrer guard passed. The
+  pinned PostgreSQL/pgvector image retained all six triggers and the
+  single-column unique indexes on both CE and combined chains.
+- Runtime fixture change: the invoice ownership test must allow either
+  tenant-scoped FK to reject the row and expect a shard suffix. All 86
+  tests in the previous 14 files passed across local runs. To reduce
+  emulation time, repeated full-chain setups used copies of the disposable
+  pre-alignment database, then applied the new migrations. PDF rendering
+  used a network-isolated headless Chromium container.
+- Application SQL change: Citus refused CURRENT_TIMESTAMP in both staged
+  price upserts on a distributed table. Using EXCLUDED.created_at preserves
+  the insert default. AMP also needs a direct DB endpoint for the advisory
+  lock and Node 22 for node:sqlite. The full AMP file passed 113 tests in
+  245.30 seconds locally, including its fresh combined database build.
+- T008 is wired into the runtime inventory. The hosted result and duration
+  belong to the CI stage and were not observed here. Prior timings above
+  leave room under 45 minutes, so the job remains unsplit.

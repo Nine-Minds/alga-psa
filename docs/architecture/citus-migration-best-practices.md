@@ -17,6 +17,22 @@ CitusDB distributes tables across multiple worker nodes (shards). This creates u
 
 Citus distribution — including the "must run outside a transaction" requirement — belongs **inline in the same CE migration that creates the table** (or a later CE migration touching that table), guarded so it's a no-op on plain PostgreSQL and on already-distributed tables. Use the shared helper `server/migrations/utils/citusDistribution.cjs` (`ensureTenantDistribution`) and set `exports.config = { transaction: false }` on that migration. See `server/migrations/20260626100100_create_inventory_stock.cjs` or `server/migrations/20260719100000_create_marketing_tables.cjs` for the pattern, and the four `20260715090000`-`20260715090003_create_project_billing_*.cjs` migrations for a recent example. Never propose a "companion" or "parity" migration living in a separate EE-only directory — if it isn't in the one chain that `knex migrate:latest` actually runs (`server/migrations` + top-level `ee/server/migrations`), it will never run.
 
+## Declare the shape of each public table
+
+When adding, renaming, dropping or redistributing a public table, update
+`scripts/lib/citus-shape-manifest.json` in the same change. Declare its type
+as `distributed`, `reference` or `local`. Local includes ordinary PostgreSQL
+tables and Citus-managed local tables. Record intentional fresh-install
+exceptions separately in `differences`. The three reverse cases specify
+their fresh type there, and `vectors` is absent only without pgvector.
+
+The smoke job runs `node scripts/check-citus-shape.mjs` after the combined
+CE+EE chain. Use the migration connection variables (`DB_HOST`, `DB_PORT`,
+`DB_USER_ADMIN`, `DB_PASSWORD_ADMIN`, `DB_NAME_SERVER`) to run it locally on
+a disposable Citus database. Every unexpected, missing or mistyped table
+fails the check. Investigate mismatches against the intended schema before
+changing the manifest.
+
 ## Common Issues
 
 ### Issue 1: ALTER TABLE NOT NULL Fails Despite No NULL Values

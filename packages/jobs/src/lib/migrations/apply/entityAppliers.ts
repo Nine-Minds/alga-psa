@@ -2004,6 +2004,8 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
     if (atDate && atDate.price_book_id === book.price_book_id && Number(atDate.rate) !== rate && effective <= today) {
       throw new Error(`${CATALOG_PRICE_ALREADY_EFFECTIVE}: This price book row is already in effect; use a new price book with a later date.`);
     }
+    // Use the proposed row's default created_at. Citus rejects CURRENT_TIMESTAMP in DO UPDATE.
+    const stagedPriceUpdates = ['price_id', 'rate', 'effective_date', 'primary_currency_code', 'created_by', 'created_at'];
     if (atDate && atDate.price_book_id === book.price_book_id && Number(atDate.rate) !== rate) {
       await db.table('catalog_price_book_staged_prices').insert({
         tenant: context.tenant,
@@ -2016,10 +2018,7 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
         effective_date: effective,
         primary_currency_code: jobCurrency,
         created_by: context.actorUserId,
-      }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge({
-        price_id: atDate.price_id, rate, effective_date: effective, primary_currency_code: jobCurrency,
-        created_by: context.actorUserId, created_at: trx.fn.now(),
-      });
+      }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge(stagedPriceUpdates);
       return {
         targetEntityType: this.targetEntityType,
         targetEntityId: atDate.price_id,
@@ -2040,10 +2039,7 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
         effective_date: effective,
         primary_currency_code: jobCurrency,
         created_by: context.actorUserId,
-      }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge({
-        price_id: priceId, rate, effective_date: effective, primary_currency_code: jobCurrency,
-        created_by: context.actorUserId, created_at: trx.fn.now(),
-      });
+      }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge(stagedPriceUpdates);
     }
     const outcome = already || oldRate === rate ? 'unchanged' : oldRate === null ? 'created' : 'updated';
     return {

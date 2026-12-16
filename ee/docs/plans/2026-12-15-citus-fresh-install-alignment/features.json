@@ -7,7 +7,7 @@
     "prdRefs": [
       "Recorded shape and the CI check"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F002",
@@ -18,7 +18,7 @@
       "Non-goals",
       "Recorded shape and the CI check"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F003",
@@ -28,7 +28,7 @@
     "prdRefs": [
       "Recorded shape and the CI check"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F004",
@@ -38,7 +38,7 @@
     "prdRefs": [
       "Recorded shape and the CI check"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F005",
@@ -48,7 +48,7 @@
     "prdRefs": [
       "Approach"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F006",
@@ -58,7 +58,7 @@
     "prdRefs": [
       "Risks"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F007",
@@ -68,7 +68,7 @@
     "prdRefs": [
       "Reference tables"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",
@@ -78,7 +78,7 @@
     "prdRefs": [
       "Reference tables"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F009",
@@ -89,7 +89,7 @@
       "Tables that convert unchanged",
       "Order"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F010",
@@ -99,7 +99,7 @@
     "prdRefs": [
       "Approach"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F011",
@@ -110,7 +110,7 @@
       "Tables that need a change first",
       "Triggers"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F012",
@@ -121,7 +121,7 @@
       "Tables that need a change first",
       "Triggers"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F013",
@@ -131,7 +131,7 @@
     "prdRefs": [
       "Triggers"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F014",
@@ -141,7 +141,7 @@
     "prdRefs": [
       "Triggers"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F015",
@@ -151,7 +151,7 @@
     "prdRefs": [
       "Tables that need a change first"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F016",
@@ -161,7 +161,7 @@
     "prdRefs": [
       "Tables that need a change first"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F017",
@@ -171,7 +171,7 @@
     "prdRefs": [
       "Tables that need a change first"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F018",
@@ -181,7 +181,7 @@
     "prdRefs": [
       "Tables that need a change first"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F019",
@@ -192,7 +192,7 @@
       "Tables that need a change first",
       "Order"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F020",
@@ -202,7 +202,7 @@
     "prdRefs": [
       "Acceptance"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F021",
@@ -212,7 +212,7 @@
     "prdRefs": [
       "Recorded shape and the CI check"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F022",
@@ -222,7 +222,7 @@
     "prdRefs": [
       "The AMP pipeline test"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F023",
@@ -232,7 +232,7 @@
     "prdRefs": [
       "Risks"
     ],
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F024",
@@ -242,6 +242,6 @@
     "prdRefs": [
       "The AMP pipeline test"
     ],
-    "implemented": false
+    "implemented": true
   }
 ]
