@@ -74,6 +74,12 @@ export default function SurveyDashboardView({
           setQuestions([]);
           return;
         }
+        if (isActionMessageError(questionResult) || isActionPermissionError(questionResult)) {
+          setNoAccess(getErrorMessage(questionResult));
+          setData(null);
+          setQuestions([]);
+          return;
+        }
         setNoAccess(null);
         setData(result);
         setQuestions(questionResult);
