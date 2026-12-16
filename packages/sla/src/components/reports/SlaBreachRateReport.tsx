@@ -41,14 +41,8 @@ const DEFAULT_RANGE_DAYS = 30;
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-function useRateFormatter() {
-  const { formatNumber } = useFormatters();
-  return useCallback((rate: number) =>
-    formatNumber(rate, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), [formatNumber]);
-}
-
 function RateCell({ outcome, t }: { outcome: SlaBreachOutcome; t: Translate }) {
-  const formatRate = useRateFormatter();
+  const { formatNumber } = useFormatters();
   if (outcome.breachRate === null) {
     return (
       <span className="text-[rgb(var(--color-text-500))]">
@@ -58,7 +52,10 @@ function RateCell({ outcome, t }: { outcome: SlaBreachOutcome; t: Translate }) {
   }
   return (
     <span className="tabular-nums">
-      {t('slaBreach.ratePercent', { defaultValue: '{{rate}}%', rate: formatRate(outcome.breachRate) })}
+      {t('slaBreach.ratePercent', {
+        defaultValue: '{{rate}}%',
+        rate: formatNumber(outcome.breachRate, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+      })}
       <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
         {t('slaBreach.ofTickets', {
           defaultValue: '({{breached}} of {{total}})',
@@ -176,7 +173,6 @@ function BreachDrill({
 }
 
 export default function SlaBreachRateReport({ hostedRange }: HostedReportProps = {}) {
-  const formatRate = useRateFormatter();
   const { t } = useTranslation('msp/reports');
   const [dimension, setDimension] = useState<SlaBreachDimension>('technician');
   const [report, setReport] = useState<SlaBreachRateReportPayload | null>(null);
@@ -269,22 +265,16 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
         key: 'response',
         header: csvLabels.responseRate,
         className: 'text-right',
-        render: (row) =>
-          row.response.breachRate === null
-            ? csvLabels.notMeasured
-            : `${formatRate(row.response.breachRate)}% (${row.response.breached}/${row.response.total})`,
+        render: (row) => <RateCell outcome={row.response} t={t} />,
       },
       {
         key: 'resolution',
         header: csvLabels.resolutionRate,
         className: 'text-right',
-        render: (row) =>
-          row.resolution.breachRate === null
-            ? csvLabels.notMeasured
-            : `${formatRate(row.resolution.breachRate)}% (${row.resolution.breached}/${row.resolution.total})`,
+        render: (row) => <RateCell outcome={row.resolution} t={t} />,
       },
     ],
-    [csvLabels, unnamedRow, formatRate],
+    [csvLabels, unnamedRow, t],
   );
 
   const emptyMessage = t('slaBreach.empty.noRows', { defaultValue: 'No SLA outcomes recorded in this window.' });

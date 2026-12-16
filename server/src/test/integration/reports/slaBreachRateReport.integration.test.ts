@@ -124,6 +124,7 @@ describe('SLA breach rate report (real DB)', () => {
     assignedTo: string | null;
     clientId: string;
     enteredDaysAgo: number;
+    enteredAt?: string;
     responseMet: boolean | null;
     resolutionMet: boolean | null;
     boardId?: string;
@@ -139,7 +140,7 @@ describe('SLA breach rate report (real DB)', () => {
       status_id: statusId,
       board_id: options.boardId ?? boardId,
       entered_by: readerId,
-      entered_at: daysAgo(options.enteredDaysAgo),
+      entered_at: options.enteredAt ?? daysAgo(options.enteredDaysAgo),
       updated_at: daysAgo(options.enteredDaysAgo),
       assigned_to: options.assignedTo,
       sla_policy_id: policyId,
@@ -366,6 +367,20 @@ describe('SLA breach rate report (real DB)', () => {
     expect(row(week, techOne).ticketCount).toBe(5);
     expect(row(quarter, techOne).ticketCount).toBe(6);
     expect(quarter.rangeDays).toBe(90);
+  });
+
+  it('includes the last instant of a custom day but excludes next midnight in both reads', async () => {
+    const options = {
+      assignedTo: techOne, clientId: clientOne, enteredDaysAgo: 400,
+      responseMet: false, resolutionMet: null,
+    };
+    const before = await seedTicket({ ...options, enteredAt: '2024-02-29T23:59:59.999Z' });
+    await seedTicket({ ...options, enteredAt: '2024-03-01T00:00:00Z' });
+    const input = { dimension: 'technician', range: { from: '2024-02-29', to: '2024-02-29' } };
+    const report = await getSlaBreachRateReport(input);
+    expect(report.totals.response).toEqual({ total: 1, met: 0, breached: 1, breachRate: 100 });
+    const drill = await getSlaBreachedTickets({ ...input, dimensionId: techOne });
+    expect(drill.rows).toMatchObject([{ ticketId: before }]);
   });
 
   it('shows no rate rather than 0% when nothing was measured', async () => {
