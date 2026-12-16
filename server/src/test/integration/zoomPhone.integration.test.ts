@@ -156,8 +156,10 @@ it('persists every batched pointer and captures healthy siblings across calls', 
 });
 
 it('stores both a recording and its independently delivered transcript', async () => {
-  await send('phone.callee_call_element_completed', { call_elements: [{ ...call, result: 'answered' }] });
-  const recording = { ...call, id: 'recording' };
+  for (const call_element_id of ['first', 'second']) {
+    await send('phone.callee_call_element_completed', { call_elements: [{ ...call, call_element_id, result: 'answered' }] });
+  }
+  const recording = { ...call, call_element_id: 'first', id: 'recording' };
   await send('phone.recording_completed', { recordings: [{ ...recording, download_url: 'https://zoom.us/audio' }] });
   await send('phone.recording_transcript_completed', {
     recordings: [{ id: recording.id, transcript_download_url: 'https://zoom.us/transcript' }],

@@ -263,10 +263,16 @@ export async function ingestCanonicalCall(
       || row.provider_artifact_id?.startsWith('voicemail:'));
     const sameMedia = provisional && call.raw?.mediaArtifactId &&
       media.some(row => row.provider_artifact_id === call.raw?.mediaArtifactId);
-    // The latest completed element drives the timeline. Once media exists,
-    // only its originating element can vouch for a numberless delivery.
+    // The timeline advances independently of recording delivery. Only
+    // remember completed legs proven to share this number and client.
+    // previousElementIds alone also includes transfers between clients.
     const leg = existing?.raw?.mediaCallElementId ?? existing?.raw?.callElementId;
-    const sameLeg = leg && leg === call.raw?.callElementId;
+    const elementId = call.raw?.callElementId;
+    const partyLegs = new Set(Array.isArray(existing?.raw?.samePartyElementIds) ? existing.raw.samePartyElementIds : []);
+    const recording = typeof call.raw?.mediaArtifactId === 'string' && !call.raw.mediaArtifactId.startsWith('voicemail:');
+    const provenMediaLeg = provisional && elementId && partyLegs.has(elementId)
+      && (nextParty ? numberMatch.clientId === existing?.matched_client_id : recording);
+    const sameLeg = (leg && leg === elementId) || provenMediaLeg;
     // Without a party, keep the original leg intact until that leg (or
     // another delivery of the same media) supplies the missing number.
     // An unrelated completion must not supersede even a timestamp-less leg.
@@ -281,6 +287,11 @@ export async function ingestCanonicalCall(
       && (conflictingLeg || missingProof || differentParty || differentClient)) {
       return { status: 'skipped' as const, reason: 'conflicting_media' as const };
     }
+    const verifiedTransfer = sameCallerCompletion && existing?.matched_client_id
+      && existing.matched_client_id === numberMatch.clientId && !wasProvisional;
+    if (verifiedTransfer && existing?.raw.callElementId) partyLegs.add(existing.raw.callElementId);
+    if (verifiedTransfer && elementId && !priorElements.includes(elementId)) partyLegs.add(elementId);
+
     // Remember even an unmatched caller on a sparse leg. Otherwise later
     // media from a different number could claim the first caller's audio.
     const enrichMedia = provisional && !existing?.interaction_id && !lockedMatch && nextParty && !previousParty;
@@ -288,6 +299,13 @@ export async function ingestCanonicalCall(
       if (!multiElement) {
         await db.table('telephony_call_records')
           .where({ call_record_id: existing.call_record_id }).update(columns);
+      } else if (superseded && verifiedTransfer && elementId && elementId !== existing.raw.callElementId
+        && !priorElements.includes(elementId)) {
+        // An earlier completion can arrive last. Record its proof without
+        // rewinding the timeline or changing the interaction.
+        await db.table('telephony_call_records').where({ call_record_id: existing.call_record_id })
+          .update({ raw: JSON.stringify({ ...existing.raw, samePartyElementIds: [...partyLegs],
+            previousElementIds: [...priorElements, elementId] }), updated_at: columns.updated_at });
       } else if (sameMedia && !leg && call.raw?.callElementId) {
         // The transcript and audio can carry different subsets of fields.
         // Remember a newly proven leg even if both omit the caller.
@@ -310,6 +328,7 @@ export async function ingestCanonicalCall(
       columns.raw = JSON.stringify({
         ...call.raw, callElementId: element,
         ...(hasMedia && leg !== element && { mediaCallElementId: leg }),
+        ...(verifiedTransfer && { samePartyElementIds: [...partyLegs] }),
         previousElementIds: previous === element ? priorElements : [...priorElements, previous],
       });
     }

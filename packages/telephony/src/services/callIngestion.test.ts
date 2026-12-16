@@ -1188,6 +1188,39 @@ describe('autoCreateTicketForCall', () => {
     } })).toEqual({ status: 'skipped', reason: 'conflicting_media' });
   });
 
+  it.each([true, false])('accepts earlier-leg recordings for the same caller (ordered=%s)', async ordered => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone' };
+    const first = { ...call, raw: { callElementId: 'first' }, endedAt: '2026-08-22T15:00:30Z' };
+    const last = { ...call, raw: { callElementId: 'last' } };
+    for (const leg of ordered ? [first, last] : [last, first]) {
+      await ingestCanonicalCall({ tenantId: TENANT, call: leg });
+    }
+    const raw = { provisional: true, callElementId: 'first', mediaArtifactId: 'recording' };
+    for (const callerNumber of [call.callerNumber, undefined]) {
+      expect(await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, callerNumber, raw } }))
+        .toMatchObject({ status: 'ingested', created: false });
+    }
+    expect(JSON.parse(table('telephony_call_records')[0].raw).callElementId).toBe('last');
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...call, raw, callerNumber: { raw: '+15557654321' },
+    } })).toMatchObject({ reason: 'conflicting_media' });
+  });
+
+  it('forgets prior leg evidence after a client transfer', async () => {
+    knownContact();
+    table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });
+    const call = { ...inboundCall, provider: 'zoom-phone' };
+    for (const callElementId of ['one', 'two', 'three']) {
+      const callerNumber = callElementId === 'three' ? { raw: '+15557654321' } : call.callerNumber;
+      await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, callerNumber, raw: { callElementId } } });
+    }
+    expect(table('telephony_call_records')[0].matched_client_id).toBe('client-other');
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, callerNumber: undefined,
+      raw: { provisional: true, callElementId: 'one', mediaArtifactId: 'recording' },
+    } })).toMatchObject({ reason: 'conflicting_media' });
+  });
+
   it('updates same-caller history after voicemail without changing the media leg', async () => {
     knownContact();
     const call = { ...inboundCall, provider: 'zoom-phone', durationSeconds: 8,
