@@ -218,10 +218,10 @@ interface ClientDetailsProps {
   contacts?: IContact[];
   isInDrawer?: boolean;
   quickView?: boolean;
-  surveySummary?: SurveyClientSatisfactionSummary | null;
+  surveySummary?: SurveyClientSatisfactionSummary | null | PromiseLike<SurveyClientSatisfactionSummary | null>;
   isAlgaDeskMode?: boolean;
   /** Prebuilt "submit a service request for this client" route; the page only passes it when the user may read services. */
-  submitServiceRequestHref?: string;
+  submitServiceRequestHref?: string | PromiseLike<string | undefined>;
   /**
    * Optional server-prefetched, landing-critical data (full-page route). When a
    * prop is provided (not undefined) the matching client probe is skipped.
@@ -230,11 +230,12 @@ interface ClientDetailsProps {
    * loads lazily when the relevant focus view opens. In drawer / quick view
    * those still load on mount as before. Values must stay serializable.
    */
-  initialCanManageEntraSync?: boolean;
-  initialHasInventoryRead?: boolean;
-  initialHasClientAuditsAccess?: boolean;
-  initialHuduContext?: { connected: boolean; mapped: boolean };
-  initialCredentialsTierOk?: boolean;
+  initialCanManageEntraSync?: boolean | PromiseLike<boolean | undefined>;
+  initialHasInventoryRead?: boolean | PromiseLike<boolean | undefined>;
+  initialHasClientAuditsAccess?: boolean | PromiseLike<boolean | undefined>;
+  initialHuduContext?: { connected: boolean; mapped: boolean } | PromiseLike<{ connected: boolean; mapped: boolean } | undefined>;
+  initialCredentialsTierOk?: boolean | PromiseLike<boolean | undefined>;
+  initialCanUpdateClient?: boolean | PromiseLike<boolean | undefined>;
   /** Server-started command-center tile data (un-awaited promises); full-page route only. */
   initialPulse?: Promise<any>;
   initialTimeline?: Promise<any>;
@@ -289,14 +290,15 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   contacts: contactsProp,
   isInDrawer = false,
   quickView = false,
-  surveySummary = null,
+  surveySummary: surveySummaryProp = null,
   isAlgaDeskMode = false,
-  submitServiceRequestHref,
+  submitServiceRequestHref: submitServiceRequestHrefProp,
   initialCanManageEntraSync,
   initialHasInventoryRead,
   initialHasClientAuditsAccess,
   initialHuduContext,
   initialCredentialsTierOk,
+  initialCanUpdateClient,
   initialPulse,
   initialTimeline,
   initialSoftware,
@@ -401,8 +403,40 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     defaultValue: false,
   });
   const entraSyncPermission = useEntraSyncPermission(initialCanManageEntraSync);
-  const clientUpdatePermission = useClientUpdatePermission();
+  const clientUpdatePermission = useClientUpdatePermission(initialCanUpdateClient);
   const canUpdateClient = clientUpdatePermission.canUpdate;
+
+  const isSurveyPromise = typeof surveySummaryProp === 'object' && surveySummaryProp !== null && 'then' in surveySummaryProp;
+  const [surveySummary, setSurveySummary] = useState<SurveyClientSatisfactionSummary | null>(
+    isSurveyPromise ? null : (surveySummaryProp as SurveyClientSatisfactionSummary | null)
+  );
+  useEffect(() => {
+    if (!isSurveyPromise) {
+      setSurveySummary(surveySummaryProp as SurveyClientSatisfactionSummary | null);
+      return;
+    }
+    let cancelled = false;
+    void Promise.resolve(surveySummaryProp)
+      .then((value) => { if (!cancelled) setSurveySummary(value ?? null); })
+      .catch(() => { if (!cancelled) setSurveySummary(null); });
+    return () => { cancelled = true; };
+  }, [surveySummaryProp, isSurveyPromise]);
+
+  const isSubmitHrefPromise = typeof submitServiceRequestHrefProp === 'object' && submitServiceRequestHrefProp !== null && 'then' in submitServiceRequestHrefProp;
+  const [submitServiceRequestHref, setSubmitServiceRequestHref] = useState<string | undefined>(
+    isSubmitHrefPromise ? undefined : (submitServiceRequestHrefProp as string | undefined)
+  );
+  useEffect(() => {
+    if (!isSubmitHrefPromise) {
+      setSubmitServiceRequestHref(submitServiceRequestHrefProp as string | undefined);
+      return;
+    }
+    let cancelled = false;
+    void Promise.resolve(submitServiceRequestHrefProp)
+      .then((value) => { if (!cancelled) setSubmitServiceRequestHref(typeof value === 'string' ? value : undefined); })
+      .catch(() => { if (!cancelled) setSubmitServiceRequestHref(undefined); });
+    return () => { cancelled = true; };
+  }, [submitServiceRequestHrefProp, isSubmitHrefPromise]);
   const showEntraSyncAction = shouldShowEntraSyncAction(
     isEEAvailable ? 'enterprise' : process.env.NEXT_PUBLIC_EDITION,
     entraClientSyncFlag.enabled,

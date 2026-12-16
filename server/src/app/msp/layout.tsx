@@ -64,6 +64,7 @@ const loadMspWhiteLabel = cache(async (tenantId: string) => {
 // The default includes the suffix because defaults bypass their own template
 // (i.e. 'Dashboard | AlgaPSA' is rendered literally, not wrapped by the template).
 export async function generateMetadata(): Promise<Metadata> {
+  const metaT0 = performance.now();
   // The favicon read needs no translations, so it starts with them. Branding (and so a custom favicon)
   // exists only on Enterprise; Community never looks up the session for it.
   const faviconRequest = isEnterprise
@@ -76,6 +77,7 @@ export async function generateMetadata(): Promise<Metadata> {
       })()
     : Promise.resolve(null);
   const [{ t }, faviconUrl] = await Promise.all([getServerTranslation(undefined, 'metadata'), faviconRequest]);
+  if (SERVER_TIMING) console.log(`[server-timing] msp-layout generateMetadata: ${(performance.now() - metaT0).toFixed(1)}ms`);
 
   const metadata: Metadata = {
     title: {
@@ -195,6 +197,13 @@ export default async function MspLayout({
     preloadedLocaleResources: await preloadLocaleResources(locale).catch(() => undefined),
   }));
   const tenantId = session.user.tenant;
+  // Seeds every "Don't notify the customer" checkbox in the MSP portal. Streamed
+  // without blocking first byte since no SSR-painted landing element reads it.
+  const dontNotifyCustomerDefaultPromise = timed(
+    'dontNotifyDefault',
+    getDontNotifyCustomerDefaultAction().catch(() => false),
+    layoutT0,
+  );
   const [
     workspaceNotice,
     canRunOnboardingResolved,
@@ -206,9 +215,6 @@ export default async function MspLayout({
     currencyCode,
     // Digit order / separator / clock follow the tenant's country, never the language.
     dateFormat,
-    // Seeds every "Don't notify the customer" checkbox in the MSP portal. A
-    // failed read falls back to the unticked default rather than blocking the shell.
-    dontNotifyCustomerDefault,
     { mspWhiteLabel, tenantBranding },
   ] = await Promise.all([
     timed('workspaceNotice', workspaceNoticeRequest, layoutT0),
@@ -218,7 +224,6 @@ export default async function MspLayout({
     timed('selfHostLicensing', selfHostRequest, layoutT0),
     timed('currency', getTenantDefaultCurrencyCode().catch(() => 'USD'), layoutT0),
     dateFormatRequest,
-    timed('dontNotifyDefault', getDontNotifyCustomerDefaultAction().catch(() => false), layoutT0),
     timed('whiteLabel', tenantId
       ? loadMspWhiteLabel(tenantId)
       : Promise.resolve({ mspWhiteLabel: false, tenantBranding: null }), layoutT0),
@@ -238,7 +243,7 @@ export default async function MspLayout({
       directoryShell={directoryShell}
       currencyCode={currencyCode}
       dateFormat={dateFormat}
-      dontNotifyCustomerDefault={dontNotifyCustomerDefault}
+      dontNotifyCustomerDefault={dontNotifyCustomerDefaultPromise}
       productCode={productCode}
       surfaceKind={principal.surfaceKind ?? null}
       workspaceNotice={workspaceNotice}

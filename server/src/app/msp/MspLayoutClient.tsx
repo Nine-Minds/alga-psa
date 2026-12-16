@@ -57,7 +57,7 @@ interface Props {
   /** Date shape resolved from the tenant's country, for DateFormatProvider. */
   dateFormat?: CountryDateFormat | null;
   /** notification_settings.default_dont_notify_customer, seeding ticket notification checkboxes. */
-  dontNotifyCustomerDefault?: boolean;
+  dontNotifyCustomerDefault?: boolean | PromiseLike<boolean>;
   productCode: ProductCode;
   /** The user's principal kind (a seat technician's surface); null for an ordinary MSP user. */
   surfaceKind?: string | null;

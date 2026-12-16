@@ -17,10 +17,17 @@ export interface ClientAuditsTabGate {
  * The probe arrives as a callback because it belongs to @alga-psa/assets, which
  * this package may not import — the same seam as `renderClientAudits`.
  */
-export function useClientAuditsTab(probe?: () => Promise<boolean>, initialAllowed?: boolean): ClientAuditsTabGate {
+function isPromiseLike<T>(value: unknown): value is PromiseLike<T> {
+  return typeof value === 'object' && value !== null && typeof (value as PromiseLike<unknown>).then === 'function';
+}
+
+export function useClientAuditsTab(
+  probe?: () => Promise<boolean>,
+  initialAllowed?: boolean | PromiseLike<boolean | undefined>,
+): ClientAuditsTabGate {
   const hasInitial = typeof initialAllowed === 'boolean';
   const [visible, setVisible] = useState(hasInitial ? initialAllowed === true : false);
-  const [loading, setLoading] = useState(hasInitial ? false : Boolean(probe));
+  const [loading, setLoading] = useState(hasInitial ? false : Boolean(probe || initialAllowed));
 
   useEffect(() => {
     if (typeof initialAllowed === 'boolean') {
@@ -29,7 +36,7 @@ export function useClientAuditsTab(probe?: () => Promise<boolean>, initialAllowe
       setLoading(false);
       return;
     }
-    if (!probe) {
+    if (!probe && !isPromiseLike<boolean | undefined>(initialAllowed)) {
       setVisible(false);
       setLoading(false);
       return;
@@ -38,7 +45,15 @@ export function useClientAuditsTab(probe?: () => Promise<boolean>, initialAllowe
     setLoading(true);
     (async () => {
       try {
-        const allowed = await probe();
+        let resolved: boolean | undefined;
+        if (isPromiseLike<boolean | undefined>(initialAllowed)) {
+          resolved = await Promise.resolve(initialAllowed).catch(() => undefined);
+        }
+        const allowed = typeof resolved === 'boolean'
+          ? resolved
+          : probe
+            ? await probe()
+            : false;
         if (!cancelled) setVisible(allowed === true);
       } catch {
         if (!cancelled) setVisible(false);

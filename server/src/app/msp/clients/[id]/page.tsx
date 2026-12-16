@@ -1,5 +1,6 @@
 import { cache } from 'react';
 import { getClientById, canManageEntraSync } from '@alga-psa/clients/actions';
+import { checkCurrentUserPermission } from '@alga-psa/auth/actions/permissionActions';
 import { getClientPulse } from '@alga-psa/clients/actions/clientPulseActions';
 import { listClientTimeline } from '@alga-psa/clients/actions/clientTimelineActions';
 import { getClientSoftwareSummary } from '@alga-psa/assets/actions/softwareActions';
@@ -51,16 +52,19 @@ const timed = <T,>(label: string, t0: number, promise: Promise<T>): Promise<T> =
 const getCachedClient = cache((id: string) => getClientById(id));
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const metaT0 = performance.now();
   try {
     const { id } = await params;
     const client = await getCachedClient(id);
     if (client && 'client_name' in client) {
+      if (SERVER_TIMING) console.log(`[server-timing] client-page generateMetadata: ${(performance.now() - metaT0).toFixed(1)}ms`);
       return { title: client.client_name };
     }
   } catch (error) {
     console.error('[generateMetadata] Failed to fetch client title:', error);
   }
   const { t } = await getServerTranslation(undefined, 'metadata');
+  if (SERVER_TIMING) console.log(`[server-timing] client-page generateMetadata: ${(performance.now() - metaT0).toFixed(1)}ms`);
   return { title: t('msp.clients.detail.fallbackTitle', { defaultValue: 'Client Details' }) };
 }
 
@@ -70,7 +74,7 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
   // Product and client row are independent: start both together. The principal is request-cached
   // (msp/layout.tsx already resolved it), so this adds no query; productCode is the same value
   // getCurrentTenantProduct() returned.
-  const productPromise = getCurrentProductPrincipal().then((principal) => principal.productCode);
+  const productPromise = timed('product', pageT0, getCurrentProductPrincipal().then((principal) => principal.productCode));
   const clientPromise = timed('client', pageT0, getCachedClient(id));
   // Avoid an unhandled rejection if the other await throws first.
   productPromise.catch(() => undefined);
@@ -93,34 +97,61 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
     : Promise.resolve(getClientSoftwareSummary({ clientId: id, page: 1, sortBy: 'assets', sortDir: 'desc' }))
         .catch(tileFailure('Could not load software inventory.'));
 
-  // Landing-critical data in parallel: survey card + rail-entry visibility probes.
+  // Landing probes & header permissions: started immediately, NOT awaited before render so first byte
+  // only waits for `productPromise` + `clientPromise`. Every promise catches its own errors so stream
+  // rejections never crash SSR; `undefined` lets the matching client hook fall back.
   const eeProbes = isEnterprise && !isAlgaDesk;
-  const probesPromise = timed('probes', pageT0, Promise.all([
-    (isAlgaDesk ? Promise.resolve(null) : getSurveyClientSummary(id)).catch((error) => {
-      console.error('[ClientPage] Failed to load survey summary', error);
-      return null;
-    }),
-    optionalValue<boolean>(canManageEntraSync(), 'entra sync permission', isBoolean),
-    optionalValue<boolean>(hasInventoryReadAccess(), 'inventory access', isBoolean),
-    isAlgaDesk
-      ? Promise.resolve(undefined)
-      : optionalValue<boolean>(hasAssetAuditReadAccess(), 'audits access', isBoolean),
-    eeProbes
-      ? optionalValue<{ connected: boolean; mapped: boolean }>(
-          getHuduClientContext(id),
-          'hudu client context',
-          (v): v is { connected: boolean; mapped: boolean } =>
-            isPlainObject(v) && typeof v.connected === 'boolean' && typeof v.mapped === 'boolean'
-        )
-      : Promise.resolve(undefined),
-    eeProbes
-      ? optionalValue<boolean>(
-          getCredentialsContext().then((ctx: any) => (ctx && typeof ctx.tierOk === 'boolean' ? ctx.tierOk : undefined)),
-          'credentials context',
-          isBoolean
-        )
-      : Promise.resolve(undefined),
-  ]));
+  const surveySummaryPromise = (isAlgaDesk ? Promise.resolve(null) : getSurveyClientSummary(id)).catch((error) => {
+    console.error('[ClientPage] Failed to load survey summary', error);
+    return null;
+  });
+  const canManageEntraPromise = optionalValue<boolean>(canManageEntraSync(), 'entra sync permission', isBoolean);
+  const hasInventoryReadPromise = optionalValue<boolean>(hasInventoryReadAccess(), 'inventory access', isBoolean);
+  const hasAuditsAccessPromise = isAlgaDesk
+    ? Promise.resolve(undefined)
+    : optionalValue<boolean>(hasAssetAuditReadAccess(), 'audits access', isBoolean);
+  const huduContextPromise = eeProbes
+    ? optionalValue<{ connected: boolean; mapped: boolean }>(
+        getHuduClientContext(id),
+        'hudu client context',
+        (v): v is { connected: boolean; mapped: boolean } =>
+          isPlainObject(v) && typeof v.connected === 'boolean' && typeof v.mapped === 'boolean'
+      )
+    : Promise.resolve(undefined);
+  const credentialsTierOkPromise = eeProbes
+    ? optionalValue<boolean>(
+        getCredentialsContext().then((ctx: any) => (ctx && typeof ctx.tierOk === 'boolean' ? ctx.tierOk : undefined)),
+        'credentials context',
+        isBoolean
+      )
+    : Promise.resolve(undefined);
+  const canUpdateClientPromise = optionalValue<boolean>(
+    checkCurrentUserPermission('client', 'update'),
+    'client update permission',
+    isBoolean,
+  );
+  const submitServiceRequestHrefPromise = timed(
+    'canSubmitServiceRequest',
+    pageT0,
+    currentUserCanSubmitOnBehalf()
+      .then((allowed) => (allowed ? buildMspSubmitServiceRequestHref({ clientId: id }) : undefined))
+      .catch(() => undefined),
+  );
+  if (SERVER_TIMING) {
+    void timed(
+      'probes',
+      pageT0,
+      Promise.all([
+        surveySummaryPromise,
+        canManageEntraPromise,
+        hasInventoryReadPromise,
+        hasAuditsAccessPromise,
+        huduContextPromise,
+        credentialsTierOkPromise,
+        canUpdateClientPromise,
+      ]),
+    ).catch(() => undefined);
+  }
 
   try {
     // First check if client exists (uses React.cache — deduped with generateMetadata)
@@ -130,10 +161,7 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
       return notFound();
     }
 
-    const [[surveySummary, canManageEntra, hasInventoryRead, hasAuditsAccess, huduContext, credentialsTierOk], canSubmitServiceRequest] = await Promise.all([
-      probesPromise,
-      currentUserCanSubmitOnBehalf(),
-    ]);
+    if (SERVER_TIMING) console.log(`[server-timing] client-page total-before-render: ${(performance.now() - pageT0).toFixed(1)}ms`);
 
     return (
       <AIChatContextBoundary
@@ -153,16 +181,15 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
           <ClientDetails
             client={client}
             isInDrawer={false}
-            surveySummary={surveySummary}
+            surveySummary={surveySummaryPromise}
             isAlgaDeskMode={isAlgaDesk}
-            submitServiceRequestHref={
-              canSubmitServiceRequest ? buildMspSubmitServiceRequestHref({ clientId: id }) : undefined
-            }
-            initialCanManageEntraSync={canManageEntra}
-            initialHasInventoryRead={hasInventoryRead}
-            initialHasClientAuditsAccess={hasAuditsAccess}
-            initialHuduContext={huduContext}
-            initialCredentialsTierOk={credentialsTierOk}
+            submitServiceRequestHref={submitServiceRequestHrefPromise}
+            initialCanManageEntraSync={canManageEntraPromise}
+            initialHasInventoryRead={hasInventoryReadPromise}
+            initialHasClientAuditsAccess={hasAuditsAccessPromise}
+            initialHuduContext={huduContextPromise}
+            initialCredentialsTierOk={credentialsTierOkPromise}
+            initialCanUpdateClient={canUpdateClientPromise}
             initialPulse={initialPulse}
             initialTimeline={initialTimeline}
             initialSoftware={initialSoftware}

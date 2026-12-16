@@ -71,6 +71,13 @@ const jetbrainsMono = localFont({
 export const dynamic = 'force-dynamic';
 //export const revalidate = false;
 
+// Opt-in diagnostics (ALGA_SERVER_TIMING=1). Off by default.
+const SERVER_TIMING = process.env.ALGA_SERVER_TIMING === '1';
+function timed<T>(label: string, promise: Promise<T>, t0: number): Promise<T> {
+  if (!SERVER_TIMING) return promise;
+  return promise.finally(() => console.log(`[server-timing] root-layout ${label}: ${(performance.now() - t0).toFixed(1)}ms`));
+}
+
 // instrumentation.ts registers this too, but it is compiled into a different
 // webpack layer than server rendering, so the module-level singleton it sets is
 // invisible to `getServerLocale()`. Registering here puts the resolver in the
@@ -84,6 +91,7 @@ registerPublicQuoteRouteLocale();
 registerSurveyRespondRouteLocale();
 
 export async function generateMetadata(): Promise<Metadata> {
+  const metaT0 = performance.now();
   const headersList = await headers();
   const request = { headers: headersList };
   const caps = resolveDeploymentCapabilities();
@@ -93,6 +101,7 @@ export async function generateMetadata(): Promise<Metadata> {
     fallbackProto: host.includes('localhost') ? 'http' : 'https',
   });
   const { t } = await getServerTranslation(undefined, 'metadata');
+  if (SERVER_TIMING) console.log(`[server-timing] root-layout generateMetadata: ${(performance.now() - metaT0).toFixed(1)}ms`);
 
   return {
     metadataBase,
@@ -149,6 +158,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const rootT0 = performance.now();
   // Check if this is a client portal route and inject branding styles
   const headersList = await headers();
   const host = headersList.get('host') || '';
@@ -165,9 +175,9 @@ export default async function RootLayout({
 
   // The locale needs only the request, so it starts with the tenant lookup instead of after the portal
   // branding and theme reads.
-  const localeRequest = getServerLocale();
+  const localeRequest = timed('locale', getServerLocale(), rootT0);
   localeRequest.catch(() => undefined); // surfaced where it is awaited below
-  const tenant = await getCurrentTenant();
+  const tenant = await timed('getCurrentTenant', getCurrentTenant(), rootT0);
 
   let brandingStyles = '';
   let anonymousPortalTheme = DEFAULT_TENANT_THEME;
@@ -187,11 +197,15 @@ export default async function RootLayout({
   // The theme pair is tenant-wide, so it has to resolve on every surface: from
   // the session when someone is signed in, from the request host otherwise
   // (same vanity-domain lookup portal branding already uses).
-  const themeRequest = isEnterprise
-    ? tenant
-      ? getRenderTenantTheme(tenant)
-      : Promise.resolve(isClientPortal ? anonymousPortalTheme : DEFAULT_TENANT_THEME)
-    : Promise.resolve(DEFAULT_TENANT_THEME);
+  const themeRequest = timed(
+    'theme',
+    isEnterprise
+      ? tenant
+        ? getRenderTenantTheme(tenant)
+        : Promise.resolve(isClientPortal ? anonymousPortalTheme : DEFAULT_TENANT_THEME)
+      : Promise.resolve(DEFAULT_TENANT_THEME),
+    rootT0,
+  );
   // Drives screen-reader pronunciation, browser translation prompts and CSS
   // `:lang()` — it has to follow the resolved locale, not a hardcoded 'en'.
   // Server-evaluated capability decisions, so gated UI renders on first paint and
@@ -200,8 +214,9 @@ export default async function RootLayout({
   const [theme, locale, initialFeatureFlags] = await Promise.all([
     themeRequest,
     localeRequest,
-    resolveRootFeatureFlagBootstrap(tenant ?? null),
+    timed('featureFlags', resolveRootFeatureFlagBootstrap(tenant ?? null), rootT0),
   ]);
+  if (SERVER_TIMING) console.log(`[server-timing] root-layout total-before-render: ${(performance.now() - rootT0).toFixed(1)}ms`);
 
   // Always derived from the stored tokens, never from the CSS cached beside them:
   // a tenant who saved a custom pair before a generator fix would otherwise keep

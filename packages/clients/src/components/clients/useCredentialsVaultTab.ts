@@ -15,7 +15,13 @@ export interface CredentialsVaultTabGate {
  * hidden. Gate closed ⇒ the legacy Hudu-only Passwords tab keeps its current
  * registration.
  */
-export function useCredentialsVaultTab(initialTierOk?: boolean): CredentialsVaultTabGate {
+function isPromiseLike<T>(value: unknown): value is PromiseLike<T> {
+  return typeof value === 'object' && value !== null && typeof (value as PromiseLike<unknown>).then === 'function';
+}
+
+export function useCredentialsVaultTab(
+  initialTierOk?: boolean | PromiseLike<boolean | undefined>,
+): CredentialsVaultTabGate {
   const enabled = isEnterprise;
   const hasInitial = typeof initialTierOk === 'boolean';
 
@@ -25,6 +31,7 @@ export function useCredentialsVaultTab(initialTierOk?: boolean): CredentialsVaul
   useEffect(() => {
     if (!enabled) {
       setTierOk(false);
+      setChecking(false);
       return;
     }
     if (typeof initialTierOk === 'boolean') {
@@ -37,6 +44,14 @@ export function useCredentialsVaultTab(initialTierOk?: boolean): CredentialsVaul
     setChecking(true);
     (async () => {
       try {
+        let resolved: boolean | undefined;
+        if (isPromiseLike<boolean | undefined>(initialTierOk)) {
+          resolved = await Promise.resolve(initialTierOk).catch(() => undefined);
+        }
+        if (typeof resolved === 'boolean') {
+          if (!cancelled) setTierOk(resolved);
+          return;
+        }
         const { getCredentialsContext } = await import(
           '@enterprise/lib/actions/credentials/credentialActions'
         );
