@@ -1238,8 +1238,9 @@ export const createTicketFromTelephonyCall = withAuth(async (
     return { success: false, error: 'No default priority is configured for the default board.' };
   }
 
-  const { buildCallInteractionNotes, buildCallInteractionTitle } = await import('@alga-psa/telephony');
+  const { resolveCallJournal, buildCallInteractionNotes, buildCallInteractionTitle } = await import('@alga-psa/telephony');
   const titleInput = {
+    journal: await resolveCallJournal(knex, tenant, record.provider),
     direction: record.direction,
     callerNumberE164: record.caller_number_e164,
     callerNumberRaw: record.caller_number_raw,

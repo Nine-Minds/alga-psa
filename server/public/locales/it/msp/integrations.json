@@ -1751,7 +1751,7 @@
         "sync": {
           "title": "Sincronizzazione e automazione",
           "description": "Importa contemporaneamente gli asset di tutti i clienti associati e mantienili aggiornati automaticamente. Associare un’azienda o un layout configura solo l’integrazione: gli asset compaiono solo dopo un’importazione.",
-          "summary": "{{created}} creati · {{updated}} aggiornati · {{skipped}} saltati · {{failed}} non riusciti",
+          "summary": "{{created}} create · {{updated}} aggiornate · {{skipped}} ignorate · {{failed}} non riuscite",
           "toastErrorTitle": "Errore di sincronizzazione Hudu",
           "importDoneTitle": "Importazione Hudu completata",
           "syncDoneTitle": "Sincronizzazione Hudu completata",
@@ -1763,7 +1763,7 @@
           "autoSyncLabel": "Sincronizzazione automatica giornaliera",
           "autoSyncHint": "Importa automaticamente i nuovi asset e aggiorna quelli esistenti una volta al giorno per ogni cliente associato.",
           "neverRun": "Nessuna esecuzione a livello di tenant per ora.",
-          "lastRun": "Ultima esecuzione {{at}}: {{created}} creati · {{updated}} aggiornati · {{skipped}} saltati · {{failed}} non riusciti",
+          "lastRun": "Ultima esecuzione {{at}}: {{created}} create · {{updated}} aggiornate · {{skipped}} ignorate · {{failed}} non riuscite",
           "status": {
             "syncing": "In corso…",
             "completed": "Completata",
@@ -4591,7 +4591,8 @@
           "badCredentials": "Verifica l'ID account, l'ID client e i segreti.",
           "missingScopes": "Concedi gli scope Zoom Phone richiesti.",
           "requestFailed": "Richiesta non riuscita. Riprova.",
-          "permission": "È necessario il permesso di gestire le impostazioni di sistema."
+          "permission": "È necessario il permesso di gestire le impostazioni di sistema.",
+          "heading": "Zoom Phone · OAuth da server a server"
         },
         "threecx": {
           "label": "3CX",
@@ -4696,7 +4697,7 @@
       },
       "recentCalls": {
         "title": "Chiamate recenti",
-        "description": "Acquisite al termine di ogni chiamata: Microsoft Graph pubblica i record dopo la chiamata, quindi questa è una cronologia e non un flusso in tempo reale.",
+        "description": "Le chiamate vengono visualizzate qui al termine della conversazione.",
         "empty": "Nessuna chiamata acquisita finora.",
         "createTicket": "Crea ticket",
         "openTicket": "Apri ticket",

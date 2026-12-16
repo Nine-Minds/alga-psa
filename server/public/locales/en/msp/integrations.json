@@ -4591,7 +4591,8 @@
           "badCredentials": "Check the account ID, client ID and secrets.",
           "missingScopes": "Grant the required Zoom Phone scopes.",
           "requestFailed": "The request failed. Try again.",
-          "permission": "You need permission to manage system settings."
+          "permission": "You need permission to manage system settings.",
+          "heading": "Zoom Phone · Server-to-Server OAuth"
         },
         "threecx": {
           "label": "3CX",
@@ -4696,7 +4697,7 @@
       },
       "recentCalls": {
         "title": "Recent calls",
-        "description": "Captured after each call ends — Microsoft Graph publishes call records post-call, so this is history rather than a live feed.",
+        "description": "Calls appear here after they end.",
         "empty": "No calls captured yet.",
         "createTicket": "Create ticket",
         "openTicket": "Open ticket",

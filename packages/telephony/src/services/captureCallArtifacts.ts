@@ -7,7 +7,7 @@ import type {
   TelephonyCallArtifactRow,
   TelephonyCallRecordRow,
 } from '../types';
-import { buildCallInteractionTitle } from '../lib/callInteractions';
+import { resolveCallJournal, buildCallInteractionTitle } from '../lib/callInteractions';
 import { hasCallArtifactWindowElapsed, isCallArtifactFetchDue } from '../lib/callArtifactBackoff';
 import {
   appendCallSummaryToInteraction,
@@ -229,7 +229,10 @@ async function capturePendingArtifacts(
 
   const settings = await loadSettings(input.tenantId, call.provider);
   const actorUserId = input.actorUserId ?? null;
+  const journal = fetched.some(artifact => artifact.artifactType === 'transcript')
+    ? await resolveCallJournal(knex, input.tenantId, call.provider) : undefined;
   const title = buildCallInteractionTitle({
+    journal,
     direction: call.direction,
     callerNumberE164: call.caller_number_e164,
     callerNumberRaw: call.caller_number_raw,
@@ -251,6 +254,7 @@ async function capturePendingArtifacts(
       const owner = actorUserId ?? await resolveCallDocumentOwner(db);
       if (owner) {
         documentId = await persistTranscript({
+          transcriptLabel: journal?.('callArtifacts.transcriptTitle', 'Call transcript'),
           tenantId: input.tenantId,
           knex,
           callRecordId: call.call_record_id,

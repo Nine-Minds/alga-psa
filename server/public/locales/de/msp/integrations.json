@@ -1130,7 +1130,7 @@
             "description": "Alga spricht über Ihre Partnerbeziehung mit Microsoft Graph.",
             "label": "Direkter Microsoft-Partner",
             "prerequisites": {
-              "appRegistration": "Eine Microsoft-App-Registrierung, die Sie unten auswählen – die Direktverbindung nutzt immer die App Ihrer eigenen Organisation.",
+              "appRegistration": "Eine unten ausgewählte Microsoft-App-Registrierung – die Direktverbindung nutzt immer die App Ihrer eigenen Organisation.",
               "globalAdmin": "Einen globalen Administrator, der die Berechtigungen genehmigen kann.",
               "partnerRelationship": "Eine Partnerbeziehung (GDAP) mit den verwalteten Mandanten.",
               "lighthouse": "Microsoft 365 Lighthouse ist in Ihrem Partner-Mandanten eingerichtet."
@@ -1761,7 +1761,7 @@
           "syncing2": "Wird synchronisiert…",
           "syncAll": "Alle synchronisieren",
           "autoSyncLabel": "Tägliche automatische Synchronisierung",
-          "autoSyncHint": "Importiert für jeden zugeordneten Kunden einmal täglich automatisch neue Assets und aktualisiert bestehende Assets.",
+          "autoSyncHint": "Importiert täglich automatisch neue Assets und aktualisiert bestehende für jeden zugeordneten Kunden.",
           "neverRun": "Noch kein mandantenweiter Lauf.",
           "lastRun": "Letzter Lauf {{at}}: {{created}} erstellt · {{updated}} aktualisiert · {{skipped}} übersprungen · {{failed}} fehlgeschlagen",
           "status": {
@@ -3787,7 +3787,7 @@
             "label": "Aktivitätsbenachrichtigungen"
           },
           "channelBot": {
-            "description": "Dem Bot erlauben, auf @-Erwähnungen in Teamkanälen zu antworten. Bot-Antworten (einschließlich Ticketdetails) sind für alle Kanalmitglieder sichtbar.",
+            "description": "Dem Bot erlauben, zu antworten, wenn er in Teamkanälen mit @ erwähnt wird. Bot-Antworten (einschließlich Ticketdetails) sind für alle Kanalmitglieder sichtbar.",
             "label": "Kanal-Bot"
           },
           "groupChatBot": {
@@ -4591,7 +4591,8 @@
           "badCredentials": "Überprüfen Sie die Konto-ID, die Client-ID und die Geheimnisse.",
           "missingScopes": "Erteilen Sie die erforderlichen Zoom-Phone-Berechtigungen.",
           "requestFailed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
-          "permission": "Sie benötigen die Berechtigung zum Verwalten der Systemeinstellungen."
+          "permission": "Sie benötigen die Berechtigung zum Verwalten der Systemeinstellungen.",
+          "heading": "Zoom Phone · Server-zu-Server-OAuth"
         },
         "threecx": {
           "label": "3CX",
@@ -4696,7 +4697,7 @@
       },
       "recentCalls": {
         "title": "Letzte Anrufe",
-        "description": "Wird nach Gesprächsende erfasst — Microsoft Graph veröffentlicht Anrufdatensätze erst danach, dies ist also ein Verlauf und kein Live-Feed.",
+        "description": "Anrufe werden hier nach Gesprächsende angezeigt.",
         "empty": "Noch keine Anrufe erfasst.",
         "createTicket": "Ticket erstellen",
         "openTicket": "Ticket öffnen",

@@ -528,12 +528,13 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
             className="space-y-2 rounded-md border border-gray-200 p-4"
           >
             <Text size="2" weight="bold">
-              {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call recording and transcript' })}
+              {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call audio and transcripts' })}
             </Text>
             {callArtifacts.map((artifact) => {
               const createdAt = artifact.createdDateTime
                 ? new Date(artifact.createdDateTime).toLocaleString()
                 : null;
+              const isVoicemail = artifact.artifactType === 'voicemail';
               const isTranscript = artifact.artifactType === 'transcript';
               const transcriptDocumentId = isTranscript ? artifact.documentId : null;
               const recordingUrl = !isTranscript && artifact.fileId
@@ -555,7 +556,9 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                     <span className="font-medium">
                       {isTranscript
                         ? t('interactions.onlineMeeting.transcriptArtifact', { defaultValue: 'Transcript' })
-                        : t('interactions.onlineMeeting.recordingArtifact', { defaultValue: 'Recording' })}
+                        : isVoicemail
+                          ? t('interactions.callArtifacts.voicemail', { defaultValue: 'Voicemail' })
+                          : t('interactions.onlineMeeting.recordingArtifact', { defaultValue: 'Recording' })}
                     </span>
                     {createdAt && <span className="text-gray-500">{createdAt}</span>}
                   </div>
@@ -576,7 +579,9 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                       size="sm"
                     >
                       <a href={recordingUrl!} target="_blank" rel="noopener noreferrer">
-                        {t('interactions.callArtifacts.downloadRecording', { defaultValue: 'Download recording' })}
+                        {isVoicemail
+                          ? t('interactions.callArtifacts.downloadVoicemail', { defaultValue: 'Download voicemail' })
+                          : t('interactions.callArtifacts.downloadRecording', { defaultValue: 'Download recording' })}
                       </a>
                     </Button>
                   )}

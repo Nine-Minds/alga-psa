@@ -41,7 +41,7 @@ Keep the endpoint reachable for automatic revalidation. Validation failures usua
 
 ## 4. Choose ticket policies and verify
 
-- The call and voicemail ticket switches are independent and off by default. Set a default board, an open ticket status and a priority. A matched voicemail can create a ticket with the audio attached. A later transcript appears as an internal comment. Calls without a confident match remain in **Interactions → Calls** for manual attribution.
+- The call and voicemail ticket switches are independent and off by default. Set a default board, an open ticket status and a priority. A matched voicemail can create a ticket with the audio attached. The audio document is private. Transcripts appear as internal comments even when the transcript arrives before the audio. Calls without a confident match remain in **Interactions → Calls** for manual attribution.
 - Alga matches Zoom user emails to active internal users on connection and daily. An unmapped extension still logs completed calls. Install the Zoom desktop client to use the Zoom Phone link beside a phone number. The number itself opens the default dialer.
 - With a known contact, check a call and a voicemail in **Interactions → Calls**. Verify playback from the ticket and check for a transcript if enabled in Zoom. A successful Test alone does not verify event delivery or media permissions.
 

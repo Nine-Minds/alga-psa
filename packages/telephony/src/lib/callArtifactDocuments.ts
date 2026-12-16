@@ -8,6 +8,7 @@ export interface CreateCallTranscriptDocumentInput {
   callRecordId: string;
   /** Interaction title of the call ("Inbound call from +1 (555) 123-4567"). */
   title: string;
+  transcriptLabel?: string;
   artifact: CallArtifactPayload;
   actorUserId: string;
   clientId: string | null;
@@ -44,7 +45,7 @@ export async function createCallTranscriptDocument(
 
     await db.table('documents').insert({
       document_id: documentId,
-      document_name: `Call transcript - ${input.title}`,
+      document_name: `${input.transcriptLabel ?? 'Call transcript'} - ${input.title}`,
       user_id: input.actorUserId,
       created_by: input.actorUserId,
       tenant: input.tenantId,

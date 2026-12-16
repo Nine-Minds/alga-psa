@@ -182,7 +182,7 @@ export function TelephonyCallsPanel({
           </CardTitle>
           <CardDescription>
             {t('integrations.telephony.recentCalls.description', {
-              defaultValue: 'Captured after each call ends — Microsoft Graph publishes call records post-call, so this is history rather than a live feed.',
+              defaultValue: 'Calls appear here after they end.',
             })}
           </CardDescription>
         </CardHeader>

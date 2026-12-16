@@ -7,7 +7,23 @@ export const CALL_INTERACTION_TYPE_NAME = 'Call';
 /** The system interaction type every journaled live chat is filed under. */
 export const CHAT_INTERACTION_TYPE_NAME = 'Chat';
 
+// Jobs have no request locale. Persist system-generated copy in the MSP's
+// language so tickets and interactions agree regardless of the delivery order.
+export async function resolveCallJournal(knex: any, tenant: string, provider: string) {
+  if (provider !== 'zoom-phone') return undefined;
+  const row = await tenantDb(knex, tenant).table('tenant_settings').first('settings');
+  const { normalizeLocale } = await import('@alga-psa/core/i18n/config');
+  const locale = normalizeLocale(row?.settings?.defaultLocale)
+    ?? normalizeLocale(row?.settings?.mspPortal?.defaultLocale) ?? 'en';
+  const { getServerTranslation } = await import('@alga-psa/ui/lib/i18n/serverOnly');
+  const { t } = await getServerTranslation(locale, 'msp/clients');
+  return (key: string, defaultValue: string, number?: string) =>
+    t(`interactions.${key}`, { defaultValue, number, interpolation: { escapeValue: false } });
+}
+
 export interface CallTitleInput {
+  journal?: Awaited<ReturnType<typeof resolveCallJournal>>;
+  voicemail?: boolean;
   direction: CallDirection;
   callerNumberE164?: string | null;
   callerNumberRaw?: string | null;
@@ -21,19 +37,38 @@ export function buildCallInteractionTitle(input: CallTitleInput): string {
     ? formatCallNumber(input.calleeNumberE164, input.calleeNumberRaw)
     : formatCallNumber(input.callerNumberE164, input.callerNumberRaw);
 
+  const number = counterparty === 'Unknown number' && input.journal
+    ? input.journal('callJournal.unknownNumber', counterparty) : counterparty;
   const prefix = input.direction === 'outbound'
     ? 'Outbound call to'
     : input.direction === 'missed'
       ? 'Missed call from'
       : 'Inbound call from';
 
-  return `${prefix} ${counterparty}`;
+  const key = input.voicemail ? 'voicemailTitle' : input.direction;
+  const fallback = input.voicemail ? 'Voicemail from' : prefix;
+  return input.journal?.(`callJournal.${key}`, `${fallback} {{number}}`, number)
+    ?? `${fallback} ${counterparty}`;
 }
 
 export function buildCallInteractionNotes(input: CallTitleInput & {
   provider: string;
   durationSeconds?: number | null;
 }): string {
+  if (input.journal) {
+    const label = input.journal;
+    const number = (e164?: string | null, raw?: string | null) =>
+      e164 || raw?.trim() ? formatCallNumber(e164, raw) : label('callJournal.unknownNumber', 'Unknown number');
+    const lines = [
+      `Zoom Phone · ${buildCallInteractionTitle(input)}`,
+      `${label('callJournal.from', 'From')}: ${number(input.callerNumberE164, input.callerNumberRaw)}`,
+      `${label('callJournal.to', 'To')}: ${number(input.calleeNumberE164, input.calleeNumberRaw)}`,
+    ];
+    if (typeof input.durationSeconds === 'number') {
+      lines.push(`${label('callJournal.duration', 'Duration')}: ${formatDuration(input.durationSeconds)}`);
+    }
+    return lines.join('\n');
+  }
   const lines = [
     `Provider: ${input.provider}`,
     `Direction: ${input.direction}`,

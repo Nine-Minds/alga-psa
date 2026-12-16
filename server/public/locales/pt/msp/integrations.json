@@ -1840,7 +1840,7 @@
           "displayName": "Nome de exibição do perfil",
           "microsoftTenant": "ID do tenant da Microsoft ou domínio verificado",
           "tenantId": "ID do tenant da Microsoft",
-          "redirectUri": "URI de redirecionamento a adicionar no Entra"
+          "redirectUri": "URI de redirecionamento a ser adicionada no Entra"
         },
         "manual": {
           "description": "Use um aplicativo Entra existente gerenciado pela sua organização.",
@@ -4591,7 +4591,8 @@
           "badCredentials": "Verifique o ID da conta, o ID do cliente e os segredos.",
           "missingScopes": "Conceda os escopos necessários do Zoom Phone.",
           "requestFailed": "A solicitação falhou. Tente novamente.",
-          "permission": "Você precisa de permissão para gerenciar as configurações do sistema."
+          "permission": "Você precisa de permissão para gerenciar as configurações do sistema.",
+          "heading": "Zoom Phone · OAuth de servidor para servidor"
         },
         "threecx": {
           "label": "3CX",
@@ -4696,7 +4697,7 @@
       },
       "recentCalls": {
         "title": "Chamadas recentes",
-        "description": "Capturadas após o fim de cada chamada: o Microsoft Graph publica os registros depois da chamada, portanto isto é histórico e não um fluxo ao vivo.",
+        "description": "As chamadas aparecem aqui após o término.",
         "empty": "Nenhuma chamada capturada ainda.",
         "createTicket": "Criar chamado",
         "openTicket": "Abrir chamado",

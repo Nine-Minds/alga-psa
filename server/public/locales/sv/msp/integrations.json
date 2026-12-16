@@ -4591,7 +4591,8 @@
           "badCredentials": "Kontrollera konto-ID, klient-ID och hemligheter.",
           "missingScopes": "Bevilja de behörighetsomfång som krävs för Zoom Phone.",
           "requestFailed": "Begäran misslyckades. Försök igen.",
-          "permission": "Du behöver behörighet att hantera systeminställningar."
+          "permission": "Du behöver behörighet att hantera systeminställningar.",
+          "heading": "Zoom Phone · OAuth mellan servrar"
         },
         "threecx": {
           "label": "3CX",
@@ -4696,7 +4697,7 @@
       },
       "recentCalls": {
         "title": "Senaste samtal",
-        "description": "Registreras efter varje avslutat samtal – Microsoft Graph publicerar samtalsposter i efterhand, så detta är historik och inte ett realtidsflöde.",
+        "description": "Samtal visas här när de har avslutats.",
         "empty": "Inga samtal har registrerats ännu.",
         "createTicket": "Skapa ärende",
         "openTicket": "Öppna ärende",

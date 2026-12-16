@@ -1672,13 +1672,25 @@
       "title": "Interações recentes",
       "statusesLoadFailed": "Não foi possível carregar os status de interação. Tente novamente."
     },
+    "callJournal": {
+      "unknownNumber": "Número desconhecido",
+      "inbound": "Chamada recebida de {{number}}",
+      "outbound": "Chamada efetuada para {{number}}",
+      "missed": "Chamada perdida de {{number}}",
+      "voicemailTitle": "Mensagem de voz de {{number}}",
+      "from": "De",
+      "to": "Para",
+      "duration": "Duração"
+    },
     "callArtifacts": {
-      "sectionTitle": "Gravação e transcrição da chamada",
+      "sectionTitle": "Áudio e transcrições das chamadas",
       "viewTranscript": "Ver transcrição",
       "downloadRecording": "Baixar gravação",
       "transcriptTitle": "Transcrição da chamada",
       "loading": "Carregando a transcrição…",
-      "loadFailed": "Não foi possível carregar a transcrição."
+      "loadFailed": "Não foi possível carregar a transcrição.",
+      "voicemail": "Mensagem de voz",
+      "downloadVoicemail": "Baixar mensagem de voz"
     },
     "details": {
       "title": "Detalhes da interação",

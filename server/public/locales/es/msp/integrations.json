@@ -1130,7 +1130,7 @@
             "description": "Alga habla con Microsoft Graph mediante su relación de partner.",
             "label": "Partner directo de Microsoft",
             "prerequisites": {
-              "appRegistration": "Un registro de aplicación de Microsoft que elija a continuación: Directo siempre se conecta con la aplicación propia de su organización.",
+              "appRegistration": "Un registro de aplicación de Microsoft elegido abajo: la conexión directa siempre usa la aplicación de su propia organización.",
               "globalAdmin": "Un administrador global que pueda aprobar los permisos.",
               "partnerRelationship": "Una relación de partner (GDAP) con los inquilinos que gestiona.",
               "lighthouse": "Microsoft 365 Lighthouse incorporado en su inquilino de partner."
@@ -1751,7 +1751,7 @@
         "sync": {
           "title": "Sincronización y automatización",
           "description": "Importe activos de todos los clientes asignados a la vez y manténgalos actualizados automáticamente. Asignar una empresa o un diseño solo configura la integración: los activos aparecen únicamente tras una importación.",
-          "summary": "{{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} fallidos",
+          "summary": "{{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} con error",
           "toastErrorTitle": "Error de sincronización de Hudu",
           "importDoneTitle": "Importación de Hudu finalizada",
           "syncDoneTitle": "Sincronización de Hudu finalizada",
@@ -1761,9 +1761,9 @@
           "syncing2": "Sincronizando…",
           "syncAll": "Sincronizar todo",
           "autoSyncLabel": "Sincronización automática diaria",
-          "autoSyncHint": "Importa automáticamente los activos nuevos y actualiza los existentes una vez al día para cada cliente asignado.",
+          "autoSyncHint": "Importe automáticamente activos nuevos y actualice los existentes una vez al día para cada cliente asignado.",
           "neverRun": "Aún no hay ninguna ejecución para todo el inquilino.",
-          "lastRun": "Última ejecución {{at}}: {{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} fallidos",
+          "lastRun": "Última ejecución {{at}}: {{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} con error",
           "status": {
             "syncing": "En ejecución…",
             "completed": "Completada",
@@ -1840,7 +1840,7 @@
           "tenantId": "Tenant ID de Microsoft",
           "clientSecret": "Secreto de cliente",
           "microsoftTenant": "Tenant ID de Microsoft o dominio verificado",
-          "redirectUri": "URI de redirección para agregar en Entra"
+          "redirectUri": "URI de redirección que se agregará en Entra"
         },
         "manual": {
           "description": "Use una aplicación existente de Entra administrada por su organización.",
@@ -4591,7 +4591,8 @@
           "badCredentials": "Compruebe el ID de cuenta, el ID de cliente y los secretos.",
           "missingScopes": "Conceda los permisos necesarios de Zoom Phone.",
           "requestFailed": "La solicitud falló. Inténtelo de nuevo.",
-          "permission": "Necesita permiso para administrar la configuración del sistema."
+          "permission": "Necesita permiso para administrar la configuración del sistema.",
+          "heading": "Zoom Phone · OAuth de servidor a servidor"
         },
         "threecx": {
           "label": "3CX",
@@ -4696,7 +4697,7 @@
       },
       "recentCalls": {
         "title": "Llamadas recientes",
-        "description": "Se capturan al terminar cada llamada: Microsoft Graph publica los registros después de la llamada, por lo que esto es un historial y no un flujo en vivo.",
+        "description": "Las llamadas aparecen aquí cuando finalizan.",
         "empty": "Todavía no se ha capturado ninguna llamada.",
         "createTicket": "Crear ticket",
         "openTicket": "Abrir ticket",

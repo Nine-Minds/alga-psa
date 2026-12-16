@@ -802,6 +802,21 @@ describe('autoCreateTicketForCall', () => {
     expect(hoisted.createTicketWithRetry).toHaveBeenCalledTimes(1);
   });
 
+  it('uses the tenant language for Zoom interactions and voicemail tickets', async () => {
+    knownContact();
+    table('tenant_settings').push({ tenant: TENANT, settings: { defaultLocale: 'de' } });
+    const call = { ...inboundCall, provider: 'zoom-phone', direction: 'missed' as const };
+    const result = await ingestCanonicalCall({ tenantId: TENANT, call });
+    if (result.status !== 'ingested') throw new Error('Expected a call');
+    expect(table('interactions')[0].title).toContain('Verpasster Anruf von');
+    expect(table('interactions')[0].notes).toContain('Dauer');
+    table('telephony_providers').push({ tenant: TENANT, provider: call.provider, voicemail_create_tickets: true });
+    table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: result.callRecordId,
+      artifact_type: 'voicemail', provider_artifact_id: 'vm', document_id: 'audio' });
+    await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: result.callRecordId, defaults, voicemailArtifactId: 'vm' });
+    expect(hoisted.createTicketWithRetry.mock.calls[0][0].title).toContain('Sprachnachricht von');
+  });
+
   it('T043: a matched call yields a ticket carrying the call attribution', async () => {
     knownContact();
     const outcome = await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
@@ -826,6 +841,21 @@ describe('autoCreateTicketForCall', () => {
     expect(table('interactions')[0].ticket_id).toBe('ticket-created-1');
   });
 
+  it('uses the tenant language for Zoom interactions and voicemail tickets', async () => {
+    knownContact();
+    table('tenant_settings').push({ tenant: TENANT, settings: { defaultLocale: 'de' } });
+    const call = { ...inboundCall, provider: 'zoom-phone', direction: 'missed' as const };
+    const result = await ingestCanonicalCall({ tenantId: TENANT, call });
+    if (result.status !== 'ingested') throw new Error('Expected a call');
+    expect(table('interactions')[0].title).toContain('Verpasster Anruf von');
+    expect(table('interactions')[0].notes).toContain('Dauer');
+    table('telephony_providers').push({ tenant: TENANT, provider: call.provider, voicemail_create_tickets: true });
+    table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: result.callRecordId,
+      artifact_type: 'voicemail', provider_artifact_id: 'vm', document_id: 'audio' });
+    await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: result.callRecordId, defaults, voicemailArtifactId: 'vm' });
+    expect(hoisted.createTicketWithRetry.mock.calls[0][0].title).toContain('Sprachnachricht von');
+  });
+
   it('T043: an unmatched call never auto-creates a ticket', async () => {
     const outcome = await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
 
@@ -837,6 +867,21 @@ describe('autoCreateTicketForCall', () => {
 
     expect(result).toEqual({ status: 'skipped', reason: 'unmatched' });
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+  });
+
+  it('uses the tenant language for Zoom interactions and voicemail tickets', async () => {
+    knownContact();
+    table('tenant_settings').push({ tenant: TENANT, settings: { defaultLocale: 'de' } });
+    const call = { ...inboundCall, provider: 'zoom-phone', direction: 'missed' as const };
+    const result = await ingestCanonicalCall({ tenantId: TENANT, call });
+    if (result.status !== 'ingested') throw new Error('Expected a call');
+    expect(table('interactions')[0].title).toContain('Verpasster Anruf von');
+    expect(table('interactions')[0].notes).toContain('Dauer');
+    table('telephony_providers').push({ tenant: TENANT, provider: call.provider, voicemail_create_tickets: true });
+    table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: result.callRecordId,
+      artifact_type: 'voicemail', provider_artifact_id: 'vm', document_id: 'audio' });
+    await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: result.callRecordId, defaults, voicemailArtifactId: 'vm' });
+    expect(hoisted.createTicketWithRetry.mock.calls[0][0].title).toContain('Sprachnachricht von');
   });
 
   it('T043: a call that already has a ticket is left alone', async () => {
@@ -852,6 +897,21 @@ describe('autoCreateTicketForCall', () => {
 
     expect(result).toEqual({ status: 'skipped', reason: 'already_ticketed' });
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+  });
+
+  it('uses the tenant language for Zoom interactions and voicemail tickets', async () => {
+    knownContact();
+    table('tenant_settings').push({ tenant: TENANT, settings: { defaultLocale: 'de' } });
+    const call = { ...inboundCall, provider: 'zoom-phone', direction: 'missed' as const };
+    const result = await ingestCanonicalCall({ tenantId: TENANT, call });
+    if (result.status !== 'ingested') throw new Error('Expected a call');
+    expect(table('interactions')[0].title).toContain('Verpasster Anruf von');
+    expect(table('interactions')[0].notes).toContain('Dauer');
+    table('telephony_providers').push({ tenant: TENANT, provider: call.provider, voicemail_create_tickets: true });
+    table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: result.callRecordId,
+      artifact_type: 'voicemail', provider_artifact_id: 'vm', document_id: 'audio' });
+    await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: result.callRecordId, defaults, voicemailArtifactId: 'vm' });
+    expect(hoisted.createTicketWithRetry.mock.calls[0][0].title).toContain('Sprachnachricht von');
   });
 
   it('T043: missing board/status/priority defaults stop the ticket, not the call', async () => {

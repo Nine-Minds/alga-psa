@@ -1,7 +1,7 @@
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { TelephonyCallArtifactRow, TelephonyCallRecordRow } from '../types';
-import { buildCallInteractionTitle } from '../lib/callInteractions';
+import { resolveCallJournal, buildCallInteractionTitle } from '../lib/callInteractions';
 import {
   appendCallSummaryToInteraction,
   createCallTranscriptDocument,
@@ -82,11 +82,14 @@ export async function attachProvidedTranscript(
         return { status: 'skipped' as const, reason: 'no_owner' as const };
       }
 
+      const journal = await resolveCallJournal(trx, input.tenantId, call.provider);
       documentId = await createCallTranscriptDocument({
+        transcriptLabel: journal?.('callArtifacts.transcriptTitle', 'Call transcript'),
         tenantId: input.tenantId,
         knex: trx,
         callRecordId: call.call_record_id,
         title: buildCallInteractionTitle({
+          journal,
           direction: call.direction,
           callerNumberE164: call.caller_number_e164,
           callerNumberRaw: call.caller_number_raw,

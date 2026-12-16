@@ -1840,7 +1840,7 @@
           "tenantId": "Microsoft-tenant-id",
           "clientSecret": "Clientgeheim",
           "microsoftTenant": "Microsoft-tenant-id of geverifieerd domein",
-          "redirectUri": "Redirect-URI om in Entra toe te voegen"
+          "redirectUri": "Redirect-URI om toe te voegen in Entra"
         },
         "manual": {
           "description": "Gebruik een bestaande Entra-app die door uw organisatie wordt beheerd.",
@@ -3787,7 +3787,7 @@
             "label": "Activiteitenmeldingen"
           },
           "channelBot": {
-            "description": "Sta de bot toe om te reageren wanneer deze in teamkanalen met @ wordt vermeld. Bot-antwoorden (inclusief ticketgegevens) zijn zichtbaar voor elk lid van het kanaal.",
+            "description": "Sta de bot toe om te reageren wanneer deze met @ wordt genoemd in teamkanalen. Bot-antwoorden (inclusief ticketgegevens) zijn zichtbaar voor elk lid van het kanaal.",
             "label": "Kanaal-bot"
           },
           "groupChatBot": {
@@ -4591,7 +4591,8 @@
           "badCredentials": "Controleer de account-ID, de client-ID en de geheimen.",
           "missingScopes": "Verleen de vereiste Zoom Phone-scopes.",
           "requestFailed": "Het verzoek is mislukt. Probeer het opnieuw.",
-          "permission": "U hebt toestemming nodig om systeeminstellingen te beheren."
+          "permission": "U hebt toestemming nodig om systeeminstellingen te beheren.",
+          "heading": "Zoom Phone · OAuth tussen servers"
         },
         "threecx": {
           "label": "3CX",
@@ -4696,7 +4697,7 @@
       },
       "recentCalls": {
         "title": "Recente gesprekken",
-        "description": "Vastgelegd na afloop van elk gesprek: Microsoft Graph publiceert gespreksrecords pas daarna, dus dit is geschiedenis en geen live overzicht.",
+        "description": "Gesprekken verschijnen hier zodra ze zijn beëindigd.",
         "empty": "Nog geen gesprekken vastgelegd.",
         "createTicket": "Ticket aanmaken",
         "openTicket": "Ticket openen",

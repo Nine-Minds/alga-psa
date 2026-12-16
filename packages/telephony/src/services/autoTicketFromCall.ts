@@ -4,7 +4,7 @@ import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workf
 import { contactSuppressedTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { TelephonyCallRecordRow } from '../types';
-import { buildCallInteractionNotes, buildCallInteractionTitle } from '../lib/callInteractions';
+import { resolveCallJournal, buildCallInteractionNotes, buildCallInteractionTitle } from '../lib/callInteractions';
 
 export interface TicketCreationDefaults {
   boardId: string | null;
@@ -66,6 +66,8 @@ export async function autoCreateTicketForCall(
     }
 
     const titleInput = {
+      journal: await resolveCallJournal(trx, input.tenantId, record.provider),
+      voicemail: Boolean(voicemail),
       direction: record.direction,
       callerNumberE164: record.caller_number_e164,
       callerNumberRaw: record.caller_number_raw,
@@ -76,7 +78,7 @@ export async function autoCreateTicketForCall(
     const { TicketModel } = await import('@alga-psa/shared/models/ticketModel');
     const created = await TicketModel.createTicketWithRetry(
       {
-        title: (voicemail ? 'Voicemail · ' : '') + buildCallInteractionTitle(titleInput),
+        title: buildCallInteractionTitle(titleInput),
         description: buildCallInteractionNotes({
           ...titleInput,
           provider: record.provider,

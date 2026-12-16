@@ -1732,13 +1732,25 @@
       "title": "Ostatnie interakcje",
       "statusesLoadFailed": "Nie udało się wczytać statusów interakcji. Spróbuj ponownie."
     },
+    "callJournal": {
+      "unknownNumber": "Nieznany numer",
+      "inbound": "Połączenie przychodzące z numeru {{number}}",
+      "outbound": "Połączenie wychodzące na numer {{number}}",
+      "missed": "Nieodebrane połączenie z numeru {{number}}",
+      "voicemailTitle": "Wiadomość głosowa z numeru {{number}}",
+      "from": "Od",
+      "to": "Do",
+      "duration": "Czas trwania"
+    },
     "callArtifacts": {
-      "sectionTitle": "Nagranie i transkrypcja rozmowy",
+      "sectionTitle": "Nagrania i transkrypcje połączeń",
       "viewTranscript": "Zobacz transkrypcję",
       "downloadRecording": "Pobierz nagranie",
       "transcriptTitle": "Transkrypcja rozmowy",
       "loading": "Ładowanie transkrypcji…",
-      "loadFailed": "Nie udało się załadować transkrypcji."
+      "loadFailed": "Nie udało się załadować transkrypcji.",
+      "voicemail": "Wiadomość głosowa",
+      "downloadVoicemail": "Pobierz wiadomość głosową"
     },
     "details": {
       "title": "Szczegóły interakcji",

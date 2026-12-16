@@ -7,6 +7,7 @@ import { canonicalCallRecordSchema } from '../types';
 import { matchCallParty } from '../lib/callMatching';
 import { normalizeCountryCode, normalizeToE164 } from '../lib/phoneNumbers';
 import {
+  resolveCallJournal,
   buildCallInteractionNotes,
   buildCallInteractionTitle,
   resolveCallInteractionTypeId,
@@ -438,15 +439,16 @@ export async function createCallInteraction(input: CreateCallInteractionInput): 
       client_id: clientId,
       contact_name_id: input.contactId ?? undefined,
       ticket_id: input.ticketId ?? null,
-      ...callInteractionDetails(input),
+      ...callInteractionDetails(input, await resolveCallJournal(input.trx, input.tenantId, input.call.provider)),
     } as any,
   });
 
   return interaction.interaction_id;
 }
 
-function callInteractionDetails(input: CreateCallInteractionInput) {
+function callInteractionDetails(input: CreateCallInteractionInput, journal: Awaited<ReturnType<typeof resolveCallJournal>>) {
   const titleInput = {
+    journal,
     direction: input.call.direction,
     callerNumberE164: input.callerE164,
     callerNumberRaw: input.call.callerNumber?.raw ?? null,
@@ -476,7 +478,8 @@ function callInteractionDetails(input: CreateCallInteractionInput) {
 
 async function refreshCallInteraction(input: CreateCallInteractionInput, previous: TelephonyCallRecordRow) {
   const db = tenantDb(input.trx, input.tenantId);
-  const details = callInteractionDetails(input);
+  const journal = await resolveCallJournal(input.trx, input.tenantId, input.call.provider);
+  const details = callInteractionDetails(input, journal);
   const current = await db.table('interactions').where({ interaction_id: previous.interaction_id }).first('title', 'notes');
   if (!current) return;
   // Preserve any technician edits to the generated text.
@@ -486,7 +489,7 @@ async function refreshCallInteraction(input: CreateCallInteractionInput, previou
       provider: previous.provider, direction: previous.direction, durationSeconds: previous.duration_seconds,
       callerNumber: { raw: previous.caller_number_raw }, calleeNumber: { raw: previous.callee_number_raw },
     },
-  });
+  }, journal);
   await db.table('interactions').where({ interaction_id: previous.interaction_id }).update({
     ...details,
     title: current.title === old.title ? details.title : current.title,

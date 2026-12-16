@@ -1750,7 +1750,7 @@
         },
         "sync": {
           "title": "Synchronisation et automatisation",
-          "description": "Importez les actifs de tous les clients associés en une seule fois et maintenez-les à jour automatiquement. Associer une entreprise ou un modèle d'actif configure uniquement l'intégration — les actifs n'apparaissent qu'après un import.",
+          "description": "Importez les actifs de tous les clients associés en une seule fois et maintenez-les à jour automatiquement. Associer une entreprise ou une mise en page configure uniquement l'intégration — les actifs n'apparaissent qu'après un import.",
           "summary": "{{created}} créés · {{updated}} mis à jour · {{skipped}} ignorés · {{failed}} en échec",
           "toastErrorTitle": "Erreur de synchronisation Hudu",
           "importDoneTitle": "Import Hudu terminé",
@@ -4591,7 +4591,8 @@
           "badCredentials": "Vérifiez l'ID de compte, l'ID client et les secrets.",
           "missingScopes": "Accordez les étendues Zoom Phone requises.",
           "requestFailed": "Échec de la requête. Réessayez.",
-          "permission": "Vous avez besoin de l'autorisation de gérer les paramètres système."
+          "permission": "Vous avez besoin de l'autorisation de gérer les paramètres système.",
+          "heading": "Zoom Phone · OAuth de serveur à serveur"
         },
         "threecx": {
           "label": "3CX",
@@ -4696,7 +4697,7 @@
       },
       "recentCalls": {
         "title": "Appels récents",
-        "description": "Capturés après la fin de chaque appel : Microsoft Graph publie les enregistrements après coup, il s'agit donc d'un historique et non d'un flux en direct.",
+        "description": "Les appels apparaissent ici une fois terminés.",
         "empty": "Aucun appel capturé pour l'instant.",
         "createTicket": "Créer un ticket",
         "openTicket": "Ouvrir le ticket",
@@ -4913,7 +4914,7 @@
     "incomingCall": {
       "title": "Appel entrant",
       "unknownCaller": "Appelant inconnu",
-      "noNumber": "Aucun numéro d'appelant",
+      "noNumber": "Pas d'identifiant d'appelant",
       "extension": "L'extension {{dn}} sonne",
       "openTickets": "Tickets ouverts",
       "recentInteractions": "Interactions récentes",

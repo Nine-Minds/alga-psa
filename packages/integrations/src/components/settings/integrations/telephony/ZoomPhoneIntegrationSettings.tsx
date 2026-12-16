@@ -64,7 +64,7 @@ export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManag
     <Card id="zoom-phone-settings">
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle>Zoom Phone · Server-to-Server OAuth</CardTitle>
+          <CardTitle>{label('heading')}</CardTitle>
           <TelephonyStatusBadge status={state.status} />
         </div>
       </CardHeader>
