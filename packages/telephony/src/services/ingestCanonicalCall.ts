@@ -231,13 +231,20 @@ export async function ingestCanonicalCall(
       || isSameElement(call, existing)
     );
     const lockedMatch = existing?.match_status === 'resolved' || Boolean(existing?.ticket_id);
-    // A technician (or a client merge on an older installation) can have
-    // moved the interaction independently of the provider ledger.
+    // A technician can edit the interaction independently. Only adopt
+    // edits within the ledger client. A client merge updates both rows.
     const current = multiElement && existing?.interaction_id ? await db.table('interactions')
       .where({ interaction_id: existing.interaction_id }).forUpdate().first() : null;
-    const moved = current && existing && (current.client_id !== existing.matched_client_id
-      || (current.contact_name_id ?? null) !== existing.matched_contact_id
-      || (current.ticket_id ?? null) !== (existing.ticket_id ?? null));
+    if (multiElement && existing?.interaction_id && current?.client_id !== existing.matched_client_id) {
+      return { status: 'skipped' as const, reason: 'conflicting_media' as const };
+    }
+    const changedContact = current && existing && (current.contact_name_id ?? null) !== existing.matched_contact_id;
+    if (changedContact && current.contact_name_id && !await db.table('contacts')
+      .where({ contact_name_id: current.contact_name_id, client_id: current.client_id })
+      .whereRaw('is_inactive IS NOT TRUE').forUpdate().first('contact_name_id')) {
+      return { status: 'skipped' as const, reason: 'conflicting_media' as const };
+    }
+    const moved = current && existing && (changedContact || (current.ticket_id ?? null) !== (existing.ticket_id ?? null));
 
     // A media event can identify a missing party even after completion.
     // It cannot replace a different number, a resolved party or leg timing.
@@ -250,8 +257,7 @@ export async function ingestCanonicalCall(
     const differentClient = existing?.matched_client_id && numberMatch.clientId
       && existing.matched_client_id !== numberMatch.clientId;
     // A call ID can span clients. A pending download already owns its
-    // attribution, just like a completed document. Never let an interaction
-    // edit change that owner (an explicit client merge moves both rows).
+    // attribution, just like a completed document.
     const media = multiElement && existing ? await db.table('telephony_call_artifacts')
       .where({ call_record_id: existing.call_record_id }).select('artifact_type', 'provider_artifact_id') : [];
     const hasMedia = media.length > 0;
@@ -266,10 +272,7 @@ export async function ingestCanonicalCall(
     // An unrelated completion must not supersede even a timestamp-less leg.
     const conflictingLeg = leg && call.raw?.callElementId && !sameLeg;
     const missingProof = !sameLeg && !sameMedia && (!nextParty || (hasMedia && !previousParty));
-    if (existing && multiElement && (
-      (existing.interaction_id && current?.client_id !== existing.matched_client_id)
-      || ((provisional || hasMedia) && (conflictingLeg || missingProof || differentParty || differentClient))
-    )) {
+    if (existing && (provisional || hasMedia) && (conflictingLeg || missingProof || differentParty || differentClient)) {
       return { status: 'skipped' as const, reason: 'conflicting_media' as const };
     }
     // Remember even an unmatched caller on a sparse leg. Otherwise later
@@ -279,6 +282,11 @@ export async function ingestCanonicalCall(
       if (!multiElement) {
         await db.table('telephony_call_records')
           .where({ call_record_id: existing.call_record_id }).update(columns);
+      } else if (sameMedia && !leg && call.raw?.callElementId) {
+        // The transcript and audio can carry different subsets of fields.
+        // Remember a newly proven leg even if both omit the caller.
+        await db.table('telephony_call_records').where({ call_record_id: existing.call_record_id })
+          .update({ raw: JSON.stringify({ ...existing.raw, callElementId: call.raw.callElementId }), updated_at: columns.updated_at });
       }
       return {
         status: 'ingested' as const,

@@ -1064,6 +1064,32 @@ describe('autoCreateTicketForCall', () => {
     });
   });
 
+  it('remembers a leg supplied only by the second half of a numberless voicemail', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone' };
+    const media = { ...call, callerNumber: undefined, raw: { provisional: true, mediaArtifactId: 'vm' } };
+    await ingestCanonicalCall({ tenantId: TENANT, call: media });
+    const input = seedVoicemail();
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...media, raw: { ...media.raw, callElementId: 'a' } } });
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, raw: { callElementId: 'b' } } }))
+      .toMatchObject({ reason: 'conflicting_media' });
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, raw: { callElementId: 'a' } } }))
+      .toMatchObject({ matchStatus: 'matched' });
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
+  });
+
+  it('does not redirect a transcript via an edited contact from another client', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone' };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const input = seedVoicemail();
+    table('contacts').push({ tenant: TENANT, client_id: 'client-other', contact_name_id: 'other' });
+    table('interactions')[0].contact_name_id = 'other';
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call })).toMatchObject({ reason: 'conflicting_media' });
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ reason: 'unmatched' });
+    expect(table('document_associations')).toHaveLength(0);
+  });
+
   it('rejects numberless media without proof of the matched leg', async () => {
     knownContact();
     const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'leg-b' } };
