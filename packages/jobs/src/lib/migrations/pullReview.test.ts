@@ -36,6 +36,17 @@ it.each([{ old: undefined }, { old: [] }, { old: ['since' as const] }])('refresh
 
 const limits = { rowsPerEntity: 5, rowsPerPackage: 8 };
 
+it('only suggests controls for feeds contributing to the reviewed package breach', () => {
+  const feeds = CONNECTWISE_PULL_FEEDS;
+  const review = pullReviewProgress(feeds, { feeds: feeds.map(feed => ({
+    ...feed, reachable: true, atSource: 7_000_000,
+    selected: !feed.excludable ? 7_000_000 : feed.filteredBySince ? 0 : null,
+  })) }, null, { rowsPerEntity: 10_000_000, rowsPerPackage: 20_000_000 });
+  expect(review.limits?.breaches).toMatchObject([{ scope: 'package', basis: 'selected', narrowedBy: [] }]);
+  review.limits!.breaches[0].narrowedBy = ['since', 'excludeBoards', 'excludeRecordTypes'];
+  expect(withReviewGuidance(review, feeds)?.limits?.breaches[0].narrowedBy).toEqual([]);
+});
+
 it('charges neither attachment inventories nor author lookups to AMP row limits', () => {
   for (const source of [CONNECTWISE_PULL_FEEDS, MSPMANAGER_PULL_FEEDS]) {
     const feeds = source.filter(feed => feed.recordType === 'attachments' || feed.feed === 'Users');

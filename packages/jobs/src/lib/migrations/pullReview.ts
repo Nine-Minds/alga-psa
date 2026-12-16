@@ -49,13 +49,13 @@ export function matchesReviewedFeeds(progress: MigrationPullProgress | null, des
 export function withReviewGuidance(progress: MigrationPullProgress | null, descriptors: readonly PullFeedDescriptor[]) {
   const limits = progress?.limits;
   if (!progress || !limits?.breaches.length || !descriptors.length) return progress;
+  // Use the same contributing rows as the check. Empty and estimated
+  // feeds cannot reduce a breach based on confirmed selections.
+  const current = pullLimitBreaches(progress.feeds, limits, descriptors);
   const breaches = limits.breaches.map(breach => {
-    const relevant = descriptors.filter(descriptor => breach.scope === 'entity'
-      ? descriptor.feed === breach.feed
-      : descriptor.ampEntities?.length !== 0
-        && progress.feeds.some(feed => feed.feed === descriptor.feed && feed.state !== 'excluded'));
-    if (!relevant.length) return breach;
-    return { ...breach, narrowedBy: [...new Set(relevant.flatMap(narrowingFor))] };
+    const match = current.find(item => item.scope === breach.scope && item.feed === breach.feed
+      && item.basis === (breach.basis ?? 'selected'));
+    return match ? { ...breach, narrowedBy: match.narrowedBy } : breach;
   });
   return { ...progress, limits: { ...limits, breaches } };
 }
