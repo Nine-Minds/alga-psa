@@ -43,14 +43,15 @@ describe('contract template model tenant-scoped query contract', () => {
   });
 
   it('checks live dependencies in the tenant before deleting unused wizard lines', () => {
-    const source = readModel();
-
-    expect(source).toContain('deleteWizardBackingLines(trx, tenant, lineIds, template.created_at)');
+    expect(readModel()).toContain('deleteWizardBackingLines(trx, tenant, lineIds, template.created_at)');
+    const source = fs.readFileSync(
+      path.join(repoRoot, 'packages/billing/src/lib/billing/templateLineDeletion.ts'), 'utf8',
+    );
     expect(source).toContain('const db = tenantDb(trx, tenant)');
     expect(source).toContain("db.table('contract_template_line_services')");
-    expect(source).toMatch(/db\.table\('contract_lines'\)\s*\.whereIn\('contract_line_id', wizardIds\)/);
+    expect(source).toMatch(/db\.table\('contract_lines'\)\s*\.whereIn\('contract_line_id', lineIds\)/);
 
-    const dependencies = source.match(/for \(const table of \[([^\]]+)\]\)/)?.[1];
+    const dependencies = source.match(/for \(const table of \[(\s*'contract_line_services'[^\]]+)\]\)/)?.[1];
     for (const table of [
       'contract_line_services',
       'contract_line_service_configuration',

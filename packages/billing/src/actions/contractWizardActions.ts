@@ -920,6 +920,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         enable_after_hours_rate: null,
         after_hours_multiplier: null,
         is_template: true,
+        created_at: nowIso, // Matches the template header; deletion uses it to prove ownership.
       } as any);
       const planId = createdFixedLine.contract_line_id!;
       createdContractLineIds.push(planId);
@@ -1016,6 +1017,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Fixed',
         is_template: true,
+        created_at: nowIso,
         minimum_billable_time: null,
         round_up_to_nearest: null,
       } as any);
@@ -1073,6 +1075,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Hourly',
         is_template: true,
+        created_at: nowIso,
         minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
         round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       } as any);
@@ -1167,6 +1170,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Hourly',
         is_template: true,
+        created_at: nowIso,
         minimum_billable_time: submission.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES,
         round_up_to_nearest: submission.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES,
       } as any);
@@ -1235,6 +1239,7 @@ export const createContractTemplateFromWizard = withAuth(async (
         service_category: null as any,
         contract_line_type: 'Usage',
         is_template: true,
+        created_at: nowIso,
       } as any);
       const usagePlanId = createdUsageLine.contract_line_id!;
       createdContractLineIds.push(usagePlanId);

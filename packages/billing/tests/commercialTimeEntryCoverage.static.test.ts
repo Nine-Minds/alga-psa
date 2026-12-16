@@ -36,7 +36,7 @@ const EXEMPT: Record<string, string> = {
   'packages/billing/src/actions/contractReportActions.ts': 'comment only: usage reports read the ledger, never raw time_entries',
   'packages/billing/src/actions/contractWizardActions.ts': 'clears contract_line_id on a line being removed; not a read of billable time',
   'packages/billing/src/models/contract.ts': 'clears contract_line_id before deleting a line; not a read of billable time',
-  'packages/billing/src/models/contractTemplate.ts': 'any time entry, including operational time, blocks deletion of a wizard backing line',
+  'packages/billing/src/lib/billing/templateLineDeletion.ts': 'any time entry, including operational time, blocks deletion of a wizard backing line',
   'packages/billing/src/actions/hourBlockActions.ts': 'display of already-recorded block allocations (rows exist only for commercial draws)',
   'packages/billing/src/actions/invoiceModification.ts': 'writes by entry id for entries already on the invoice being edited',
   'packages/billing/src/actions/invoiceQueries.ts': 'reads time already invoiced (invoice_time_entries join)',

@@ -1,5 +1,5 @@
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
-import { deleteTemplateLineDependents } from '../lib/billing/templateLineDeletion';
+import { deleteTemplateLineDependents, deleteWizardBackingLines } from '../lib/billing/templateLineDeletion';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { CadenceOwner, IContractTemplate, IContractTemplateWithLines } from '@alga-psa/types';
 import { normalizeTemplateRecurringStorage, type RecurringBillingTiming } from '@shared/billingClients/recurrenceStorageModel';
@@ -27,44 +27,6 @@ type TemplateLineIdRow = {
 type ServiceConfigurationIdRow = {
   config_id: string;
 };
-
-// ensureTemplateLineSnapshot can reuse an ordinary line's ID. Even detached
-// lines default to is_template=true. The wizard creates custom backing rows
-// with no live services and stamps the header and its members with one nowIso.
-// Leave ambiguous snapshots alone, including ones with independent live data.
-async function deleteWizardBackingLines(
-  trx: Knex.Transaction,
-  tenant: string,
-  lineIds: string[],
-  templateCreatedAt: Date,
-) {
-  const db = tenantDb(trx, tenant);
-  const wizardIds: string[] = await db.table('contract_template_line_services')
-    .whereIn('template_line_id', lineIds)
-    .where('created_at', templateCreatedAt)
-    .distinct().pluck('template_line_id');
-  if (!wizardIds.length) return;
-
-  const candidates: string[] = await db.table('contract_lines')
-    .whereIn('contract_line_id', wizardIds)
-    .where({ is_template: true, is_custom: true })
-    .whereNull('contract_id')
-    .forUpdate().pluck('contract_line_id');
-  if (!candidates.length) return;
-
-  const unused = new Set(candidates);
-  for (const table of [
-    'contract_line_services', 'contract_line_service_configuration', 'contract_line_service_defaults',
-    'contract_line_buckets', 'contract_line_bucket_services', 'contract_line_prepaid_blocks',
-    'contract_pricing_schedules', 'contract_template_services', 'contract_line_discounts',
-    'time_entries', 'usage_tracking', 'bucket_usage', 'hour_blocks',
-  ]) {
-    const used = await db.table(table).whereIn('contract_line_id', [...unused]).distinct().pluck('contract_line_id');
-    for (const id of used) unused.delete(id);
-    if (!unused.size) return;
-  }
-  await db.table('contract_lines').whereIn('contract_line_id', [...unused]).delete();
-}
 
 const ContractTemplateModel = {
   async getAll(tenantId: string): Promise<IContractTemplate[]> {

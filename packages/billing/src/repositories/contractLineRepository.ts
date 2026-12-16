@@ -1,5 +1,5 @@
 import { lockTenantBilling } from '../lib/billing/billingMutationLock';
-import { deleteTemplateLineDependents } from '../lib/billing/templateLineDeletion';
+import { deleteTemplateLineDependents, deleteWizardBackingLines } from '../lib/billing/templateLineDeletion';
 import { Knex } from 'knex';
 import { withUnitCode } from '@alga-psa/core/unitOfMeasure';
 import { v4 as uuidv4 } from 'uuid';
@@ -1967,6 +1967,7 @@ export async function removeContractLine(
 
   if (template) {
     await knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, tenant);
       const key = { template_id: contractId, template_line_id: contractLineId };
       const line = await tenantScopedTable(trx, tenant, 'contract_template_lines')
         .where(key).forUpdate().first('template_line_id');
@@ -1982,6 +1983,10 @@ export async function removeContractLine(
           throw Object.assign(new Error(`Template line is referenced by ${table}`), { code: '23503' });
         }
       }
+      const header = await tenantScopedTable(trx, tenant, 'contract_templates')
+        .where({ template_id: contractId }).first('created_at');
+      // Otherwise the row behind a wizard line would surface as a live line.
+      if (header) await deleteWizardBackingLines(trx, tenant, [contractLineId], header.created_at);
       await deleteTemplateLineDependents(trx, tenant, [contractLineId]);
       await tenantScopedTable(trx, tenant, 'contract_template_lines').where(key).delete();
     });
