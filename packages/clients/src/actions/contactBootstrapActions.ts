@@ -46,11 +46,12 @@ export const getQuickAddContactBootstrap = withAuth(async (): Promise<QuickAddCo
     guard('phoneTypeSuggestions', () => listContactPhoneTypeSuggestions(), [] as string[]),
     guard('tenantDefaultCountry', () => getTenantDefaultCountry(), null as ICountry | null),
     guard('tags', async () => {
-      const result = await getAllTags();
+      const result: unknown = await getAllTags();
       if (isTagActionError(result)) {
-        throw new Error(result.permissionError ?? result.message ?? 'Failed to load tags');
+        const err = result as { permissionError?: string; message?: string };
+        throw new Error(err.permissionError ?? err.message ?? 'Failed to load tags');
       }
-      return result;
+      return Array.isArray(result) ? (result as ITag[]) : [];
     }, [] as ITag[]),
     guard('formContext', () => getContactFormContext(), null as ContactFormContext | null),
   ]);

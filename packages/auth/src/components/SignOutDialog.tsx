@@ -26,7 +26,7 @@ export default function SignOutDialog({ isOpen, onClose }: SignOutDialogProps) {
         user_type: (session.user as any).user_type || 'unknown',
       });
       // Reset PostHog to clear user identification
-      posthog.reset();
+      posthog.reset?.();
     }
     
     // Redirect to the general signin page which will redirect appropriately

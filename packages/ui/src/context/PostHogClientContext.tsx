@@ -15,6 +15,7 @@ export interface PostHogClientLike {
   isFeatureEnabled: (key: string) => boolean | undefined;
   getFeatureFlag: (key: string) => boolean | string | undefined;
   getFeatureFlags?: () => string[];
+  featureFlags?: Record<string, any>;
   onFeatureFlags: (callback: () => void) => () => void;
   get_distinct_id?: () => string;
   get_property?: (key: string) => any;
