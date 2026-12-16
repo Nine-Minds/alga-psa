@@ -70,18 +70,36 @@ conversion warnings require the same grants as rate downloads to reveal
 raw values, including on existing jobs. Outcome CSV errors and warnings
 use the same translations as the results screen.
 
+## Assignment, disclosure and reporting fixes
+
+The expansion added draft assignments. Contract imports now require an MSP
+principal with both `billing:create` and `client:create`. Before creating a
+draft, the worker checks access to the resolved client. The actor cache
+predates the expansion, so privileged writes now check and lock the active
+user row in the transaction, including during price book finalization.
+
+The existing download and JSON report routes could expose unclassified AMP
+uploads. Whole packages require price access even before staging or after
+rejection. Reports with restricted files hide the unfiltered file IDs.
+The MSP Manager parser previously repeated input excerpts in errors.
+New failures identify the feed without its contents. Job details and JSON
+reports also sanitize previously stored parser failures.
+
+Two existing readers needed updates. Record CSV exports now translate
+validation failures alongside exclusions. Mobile project tasks now use
+the same elapsed minutes as tickets for each row and the total.
+
 ## Verification
 
-The latest review round passed 348 focused tests, including all 12
-migration locales, both source rosters, ticket filter preservation,
-permissions, preflight parent resolution and mobile time display.
-The SDK typecheck passed. Changed files had no new TypeScript diagnostics
-against `da24923646`. Three existing calls in
-`timeEntryWorkDateResponse.integration.test.ts` omit schema defaults.
+This review round passed 373 focused tests covering authorization, source
+access, reporting, all 12 migration locales, mobile time, record selection
+and ticket filters. The connector typecheck passed. A focused TypeScript
+comparison found no new diagnostics against `ec52e69140`. Existing test
+diagnostics remained in `ampMigrationPipeline.integration.test.ts` and
+`migrationI18n.test.tsx`. The added worker permission assertion awaits
+the database pipeline.
 
-The previous pipeline ran all 119 PostgreSQL migration tests successfully.
+A previous pipeline ran all 119 PostgreSQL migration tests successfully.
 Citus passed 74, including exclusions and duplicate-free reimport. The
 45 price-book failures also reproduced at the main merge base
-`2af4ffc725`. The new PostgreSQL integration cases for time reporting
-and skipped parents await the pipeline. No browser, shared database or
-live source was used in this review round.
+`2af4ffc725`. This review round used no browser, database or live source.
