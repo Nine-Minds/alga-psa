@@ -8,7 +8,7 @@ import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
-import { currencyFractionDigits } from '@alga-psa/core';
+import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import toast from 'react-hot-toast';
 import {
   getErrorMessage,

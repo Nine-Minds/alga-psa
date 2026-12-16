@@ -74,3 +74,7 @@ export const LazyDocumentViewer = dynamic(
   () => import('@alga-psa/documents/components/DocumentViewer').then((m) => m.DocumentViewer),
   { loading: InlineFallback }
 );
+export const LazyCustodyEventPhotos = dynamic(
+  () => import('./assets/CustodyEventPhotos').then((m) => m.CustodyEventPhotos),
+  { ssr: false }
+);

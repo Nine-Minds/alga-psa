@@ -2,7 +2,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import type { ITag } from '@alga-psa/types';
-import { getAllTags, isTagActionError } from '@alga-psa/tags/actions/tagActions';
+import { getAllTags, isTagActionError } from '@alga-psa/tags/actions';
 import { getAllCountries, getTenantDefaultCountry, type ICountry } from './countryActions';
 import { listContactPhoneTypeSuggestions } from './contact-actions/contactActions';
 import { getContactFormContext, type ContactFormContext } from './contactFormContextActions';

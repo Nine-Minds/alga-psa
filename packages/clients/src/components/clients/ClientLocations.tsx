@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { displayAddressField, displayCountry } from '@alga-psa/core';
+import { displayAddressField, displayCountry } from '@alga-psa/core/formatters';
 import type { IClientLocation } from '@alga-psa/types';
 import { 
   getClientLocations, 

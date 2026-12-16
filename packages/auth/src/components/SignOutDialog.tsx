@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { signOut, useSession } from 'next-auth/react';
 import { Dialog, DialogDescription, DialogFooter, Button } from '@alga-psa/ui/components';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 interface SignOutDialogProps {
@@ -14,7 +14,7 @@ interface SignOutDialogProps {
 export default function SignOutDialog({ isOpen, onClose }: SignOutDialogProps) {
   const [isLoading, setIsLoading] = useState(false);
   const { data: session } = useSession();
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const { t } = useTranslation('common');
 
   const handleSignOut = async () => {

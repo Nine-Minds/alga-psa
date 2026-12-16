@@ -59,7 +59,7 @@ const inter = localFont({
 // next/font only exposes the hashed family via style.fontFamily, e.g.
 // "'__Inter_abc123', '__Inter_Fallback_abc123'". Reuse the first name so the
 // italic @font-face joins the upright family (no preload link is emitted).
-const interFamily = inter.style.fontFamily.split(',')[0].trim();
+const interFamily = (inter.style?.fontFamily ?? "'Inter'").split(',')[0].trim();
 const interItalicFace = `@font-face{font-family:${interFamily};font-style:italic;font-weight:100 900;font-display:swap;src:url('/fonts/InterVariable-Italic.woff2') format('woff2')}`;
 // Self-hosted JetBrains Mono (variable) for tabular/number figures.
 const jetbrainsMono = localFont({

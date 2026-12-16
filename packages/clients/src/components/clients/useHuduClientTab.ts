@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { isEnterprise } from '@alga-psa/core';
+import { isEnterprise } from '@alga-psa/core/features';
 
 export interface HuduClientTabGate {
   visible: boolean;
