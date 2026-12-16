@@ -7,6 +7,7 @@ import { canonicalCallRecordSchema } from '../types';
 import { isActiveCallClient, matchCallParty } from '../lib/callMatching';
 import { normalizeCountryCode, normalizeToE164 } from '../lib/phoneNumbers';
 import {
+  elementCallProviders,
   resolveCallJournal,
   buildCallInteractionNotes,
   buildCallInteractionTitle,
@@ -184,11 +185,11 @@ export async function ingestCanonicalCall(
 
   return withTransaction(knex, async (trx: any) => {
     const db = tenantDb(trx, input.tenantId);
-    const zoom = call.provider === 'zoom-phone';
-    if (zoom) {
+    const multiElement = elementCallProviders.has(call.provider);
+    if (multiElement) {
       // Two first deliveries can race before a row exists to lock.
       await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-        [input.tenantId + ':zoom-phone:' + call.providerCallId]);
+        [`${input.tenantId}:${call.provider}:${call.providerCallId}`]);
     }
     const existing: TelephonyCallRecordRow | undefined = await db.table('telephony_call_records')
       .where({ provider: call.provider, provider_call_id: call.providerCallId })
@@ -211,20 +212,20 @@ export async function ingestCanonicalCall(
       updated_at: trx.fn.now(),
     };
 
-    const provisional = zoom && call.raw?.provisional === true;
-    const wasProvisional = zoom && existing?.raw?.provisional === true;
+    const provisional = multiElement && call.raw?.provisional === true;
+    const wasProvisional = multiElement && existing?.raw?.provisional === true;
     const finalized = wasProvisional && !provisional;
     // An older element may be retried after its successor. Never let it
     // reverse attribution, but still allow a retry of the ticket policy.
     const priorElements = Array.isArray(existing?.raw?.previousElementIds) ? existing.raw.previousElementIds : [];
-    const superseded = zoom && call.raw?.callElementId && priorElements.includes(call.raw.callElementId);
+    const superseded = multiElement && call.raw?.callElementId && priorElements.includes(call.raw.callElementId);
     const lockedMatch = existing?.match_status === 'resolved' || Boolean(existing?.ticket_id);
     // Never let a late recording replace a completed call. An audio delivery
     // can still supply the number missing from an early inline transcript.
     const enrichMedia = wasProvisional && provisional && !existing?.interaction_id
       && numberMatch.status === 'matched' && !lockedMatch;
-    if (existing && (!zoom || superseded || (provisional && !enrichMedia))) {
-      if (!zoom) {
+    if (existing && (!multiElement || superseded || (provisional && !enrichMedia))) {
+      if (!multiElement) {
         await db.table('telephony_call_records')
           .where({ call_record_id: existing.call_record_id }).update(columns);
       }
@@ -520,7 +521,7 @@ async function callInteractionDetails(input: CreateCallInteractionInput, journal
   let end = input.call.endedAt ? new Date(input.call.endedAt) : null;
   let duration = typeof input.call.durationSeconds === 'number'
     ? Math.max(1, Math.round(input.call.durationSeconds / 60)) : undefined;
-  if (input.call.provider === 'zoom-phone') {
+  if (elementCallProviders.has(input.call.provider)) {
     const { reconcileInteractionDuration } = await import('@alga-psa/clients/lib/durationHelpers');
     const window = { start_time: start, end_time: end, duration: (input.call.durationSeconds ?? 0) / 60 };
     const result = reconcileInteractionDuration(window);

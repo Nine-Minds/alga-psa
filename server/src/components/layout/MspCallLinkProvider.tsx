@@ -26,31 +26,48 @@ export function MspCallLinkProvider({
   const { t } = useTranslation('common');
   const [state, setState] = React.useState({
     teamsIntegrationActive: false,
-    teamsPhoneConnected: false, zoomPhoneConnected: false,
+    teamsPhoneConnected: false,
+    zoomPhoneConnected: false,
     threecx: { connected: false, extension: null as string | null },
   });
 
+  const [connectionVersion, refresh] = React.useReducer(version => version + 1, 0);
   React.useEffect(() => {
     if (!isEnterprise) return;
-    let version = 0;
-    const refresh = async () => {
-      const request = ++version;
-      const result = await getTelephonyCallLinkState().catch(() => null);
-      if (version !== request) return;
-      setState({
-        teamsIntegrationActive: Boolean(result?.success && result.teamsIntegrationActive),
-        zoomPhoneConnected: Boolean(result?.success && result.zoomPhoneConnected),
-        teamsPhoneConnected: Boolean(result?.success && result.teamsPhoneConnected),
-        threecx: (result?.success && result.threecx) || { connected: false, extension: null },
-      });
-    };
-    void refresh();
     window.addEventListener(TELEPHONY_CONNECTION_CHANGED, refresh);
-    return () => {
-      ++version;
-      window.removeEventListener(TELEPHONY_CONNECTION_CHANGED, refresh);
-    };
+    return () => window.removeEventListener(TELEPHONY_CONNECTION_CHANGED, refresh);
   }, []);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const none = { teamsIntegrationActive: false, teamsPhoneConnected: false, zoomPhoneConnected: false, threecx: { connected: false, extension: null } };
+    if (!isEnterprise) {
+      setState(none);
+      return () => { cancelled = true; };
+    }
+
+    void getTelephonyCallLinkState()
+      .then((result) => {
+        if (cancelled) return;
+        if (result.success) {
+          setState({
+            teamsIntegrationActive: result.teamsIntegrationActive,
+            teamsPhoneConnected: result.teamsPhoneConnected,
+            zoomPhoneConnected: Boolean(result.zoomPhoneConnected),
+            threecx: result.threecx ?? none.threecx,
+          });
+        } else {
+          setState(none);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setState(none);
+        }
+      });
+
+    return () => { cancelled = true; };
+  }, [connectionVersion]);
 
   const placeThreecxCall = React.useCallback(async (input: { phoneNumber: string; ticketId?: string | null }) => {
     try {

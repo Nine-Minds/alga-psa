@@ -7,10 +7,16 @@ export const CALL_INTERACTION_TYPE_NAME = 'Call';
 /** The system interaction type every journaled live chat is filed under. */
 export const CHAT_INTERACTION_TYPE_NAME = 'Chat';
 
+// Providers that journal multiple elements per call opt into reconciliation.
+// Keep providers that only deliver a single CDR on their existing path.
+export const elementCallProviders = new Map([
+  ['zoom-phone', 'Zoom Phone'],
+]);
+
 // Jobs have no request locale. Persist system-generated copy in the MSP's
 // language so tickets and interactions agree regardless of the delivery order.
 export async function resolveCallJournal(knex: any, tenant: string, provider: string) {
-  if (provider !== 'zoom-phone') return undefined;
+  if (!elementCallProviders.has(provider)) return undefined;
   const row = await tenantDb(knex, tenant).table('tenant_settings').first('settings');
   const { normalizeLocale } = await import('@alga-psa/core/i18n/config');
   const locale = normalizeLocale(row?.settings?.defaultLocale)
@@ -60,7 +66,7 @@ export function buildCallInteractionNotes(input: CallTitleInput & {
     const number = (e164?: string | null, raw?: string | null) =>
       e164 || raw?.trim() ? formatCallNumber(e164, raw) : label('callJournal.unknownNumber', 'Unknown number');
     const lines = [
-      `Zoom Phone · ${buildCallInteractionTitle(input)}`,
+      `${elementCallProviders.get(input.provider) ?? input.provider} · ${buildCallInteractionTitle(input)}`,
       `${label('callJournal.from', 'From')}: ${number(input.callerNumberE164, input.callerNumberRaw)}`,
       `${label('callJournal.to', 'To')}: ${number(input.calleeNumberE164, input.calleeNumberRaw)}`,
     ];
