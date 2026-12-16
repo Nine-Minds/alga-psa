@@ -244,7 +244,10 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
               : selected,
           });
         } catch (error) {
-          if (error instanceof PullError && (error.code === 'source_auth_failed' || (error.code === 'source_permission_missing' && !optionalFeeds.has(feed.feed)))) {
+          // Keep review reachable for saved connections. A denied feed can
+          // be excluded there, but still fails the pull if left selected.
+          if (error instanceof PullError && (error.code === 'source_auth_failed' ||
+            (error.code === 'source_permission_missing' && !feed.excludable))) {
             throw error;
           }
           const message = error instanceof Error ? error.message : String(error);

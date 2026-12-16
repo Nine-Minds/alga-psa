@@ -10,12 +10,17 @@ it('keeps excluded counts visible without charging either conversion limit', () 
   const limits = { rowsPerEntity: 5, rowsPerPackage: 10 };
   const review = pullReviewProgress([descriptor], { feeds: [feed] }, null, limits);
   expect(review.limits?.breaches.map(breach => breach.narrowedBy)).toEqual([['excludeRecordTypes'], ['excludeRecordTypes']]);
-  const narrowed = pullReviewProgress([descriptor], { feeds: [{ ...feed, excluded: true, selected: null }] }, review, limits);
+  const excluded = { ...feed, excluded: true, selected: null, atSource: null, reachable: false };
+  const narrowed = pullReviewProgress([descriptor], { feeds: [excluded] }, review, limits);
   expect(narrowed.feeds[0]).toMatchObject({ state: 'excluded', atSource: 50, selected: null });
   expect(operatorExclusions(['assets', 'contracts'], narrowed)).toEqual([
     { type: 'assets', atSource: 50 }, { type: 'contracts', atSource: null },
   ]);
   expect(narrowed.limits?.breaches).toEqual([]);
+  const refreshed = pullReviewProgress([descriptor], { feeds: [{ ...excluded, atSource: 0 }] }, narrowed);
+  expect(refreshed.feeds[0].atSource).toBe(0);
+  const restored = pullReviewProgress([descriptor], { feeds: [{ ...excluded, excluded: false }] }, narrowed);
+  expect(restored.feeds[0].atSource).toBeNull();
 });
 
 // Check the actual cross-record lookups as well as the AMP schema. A new

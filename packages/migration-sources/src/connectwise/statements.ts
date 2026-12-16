@@ -98,6 +98,8 @@ export interface ConnectWiseStatementOptions {
   since?: string | null;
   /** Board ids to leave out, as integers. */
   excludeBoards?: readonly number[];
+  /** The problem description comes from the ticket comments table. */
+  excludeComments?: boolean;
 }
 
 /** `@board0, @board1, …` — one bound parameter per excluded board. */
@@ -190,7 +192,7 @@ export function serviceTicketsStatement(options: ConnectWiseStatementOptions): P
         s.Company_RecID AS Company_RecID,
         NULLIF(s.Contact_RecID, 0) AS Contact_RecID,
         s.Summary AS Summary,
-        problem.Detail_Notes AS Detail_Description,
+        ${options.excludeComments ? 'NULL' : 'problem.Detail_Notes'} AS Detail_Description,
         st.Description AS Status_Description,
         ur.Description AS Urgency,
         b.Board_Name AS SR_Board_Name,
@@ -201,12 +203,12 @@ export function serviceTicketsStatement(options: ConnectWiseStatementOptions): P
       LEFT JOIN SR_Status AS st ON st.SR_Status_RecID = s.Status_RecID
       LEFT JOIN SR_Urgency AS ur ON ur.SR_Urgency_RecID = s.Urgency_RecID
       LEFT JOIN SR_Board AS b ON b.SR_Board_RecID = s.Board_RecID
-      OUTER APPLY (
+      ${options.excludeComments ? '' : `OUTER APPLY (
         SELECT TOP (1) d.Detail_Notes
         FROM SR_Detail AS d
         WHERE d.SR_Service_RecID = s.SR_Service_RecID AND d.Problem_Flag = 1
         ORDER BY d.SR_Detail_RecID
-      ) AS problem
+      ) AS problem`}
       WHERE s.SR_Service_RecID > @lastKey
         ${options.since ? 'AND (s.Date_Entered_UTC >= @since OR s.Last_Update_UTC >= @since)' : ''}
         ${boards.parameters.length > 0 ? `AND (s.Board_RecID IS NULL OR s.Board_RecID NOT IN (${boards.list}))` : ''}

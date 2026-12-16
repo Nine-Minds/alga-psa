@@ -94,6 +94,33 @@ const account = () => ({
 });
 
 describe('MSP Manager puller', () => {
+  it('allows review and exclusion of denied assets and comments without skipping them silently', async () => {
+    const source = createFakeSource({ feeds: account() });
+    const denied = createFakeSource({ feeds: {}, scripted: Array(8).fill({ status: 403 }) });
+    const client = puller(request => /\/(AssetsView|TicketsNotes|TicketsResponses)\b/.test(request.url.toString())
+      ? denied.request(request) : source.request(request));
+    const initial = await client.check(connection(), {}, context());
+    expect(initial.unreadable).toEqual(['AssetsView', 'TicketsNotes', 'TicketsResponses']);
+    await expect(client.pull(connection(), {}, new MemoryPullSink(), context()))
+      .rejects.toMatchObject({ code: 'source_permission_missing' });
+
+    const options = { excludeRecordTypes: ['assets', 'ticket_comments'] };
+    denied.requests.length = 0;
+    const check = await client.check(connection(), options, context());
+    expect(check.unreadable).toEqual([]);
+    expect(check.feeds.filter(feed => feed.excluded).map(feed => feed.feed)).toEqual(initial.unreadable);
+    await client.pull(connection(), options, new MemoryPullSink(), context());
+    expect(denied.requests.map(request => new URL(request.url).pathname)).toEqual([
+      '/odata/AssetsView/$count', '/odata/TicketsNotes/$count', '/odata/TicketsResponses/$count',
+    ]);
+  });
+
+  it('still rejects denied access to required customers', async () => {
+    const source = createFakeSource({ feeds: account(), scripted: [{ status: 403 }] });
+    await expect(puller(source.request).check(connection(), {}, context()))
+      .rejects.toMatchObject({ code: 'source_permission_missing' });
+  });
+
   it('counts exclusions without downloading excluded feeds or expanding rates', async () => {
     const options = { excludeRecordTypes: ['assets', 'contracts', 'attachments', 'ticket_comments'] };
     const source = createFakeSource({ feeds: account() });

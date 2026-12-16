@@ -218,7 +218,9 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
           const readable = total === null
             ? false
             : await session
-              .stream(CONNECTWISE_STATEMENTS[feed.feed as ConnectWiseFeedName]({ lastKey: 0, batchSize: 1 }), () => undefined)
+              .stream(CONNECTWISE_STATEMENTS[feed.feed]({
+                lastKey: 0, batchSize: 1, excludeComments: excluded.includes('ticket_comments'),
+              }), () => undefined)
               .then(() => true)
               .catch((error: unknown) => {
                 context.logger.warn('[pull:connectwise] table could not be read', {
@@ -297,6 +299,7 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
               batchSize: size,
               since: options.since,
               excludeBoards: boardIds(options),
+              excludeComments: options.excludeRecordTypes?.includes('ticket_comments'),
             }),
             onBatch: async (rows, lastKey) => {
               const result = await writer.write(rows as PullSqlRow[] as Record<string, unknown>[]);

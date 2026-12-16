@@ -105,7 +105,9 @@ export function pullFeedStatuses(
       feed: feed.feed,
       recordType: feed.recordType,
       fileName: feed.fileName,
-      atSource: found?.atSource ?? null,
+      // An excluded feed may only support inline counts, which would fetch a
+      // row. Keep the last known total without reusing it for a live selection.
+      atSource: found?.atSource ?? (found?.excluded ? earlier?.atSource : null) ?? null,
       selected: found?.selected ?? null,
       // A recount never forgets what a pull already received.
       received: earlier?.received ?? 0,

@@ -329,6 +329,21 @@ describe('the ConnectWise statements', () => {
 });
 
 describe('the ConnectWise puller', () => {
+  it('checks and copies tickets without reading the problem note when comments are excluded', async () => {
+    const options = { excludeRecordTypes: ['ticket_comments'], since: '2026-06-01', excludeBoards: ['2'] };
+    const session = fakeDatabase({ unreadable: ['SR_Detail'] });
+    const source = puller(session);
+    const check = await source.check(connection(), options, context());
+    expect(check.feeds.find(feed => feed.feed === 'SR_Service')).toMatchObject({ reachable: true, selected: 1 });
+    expect(check.feeds.find(feed => feed.feed === 'SR_Detail')).toMatchObject({ excluded: true });
+    const result = await source.pull(connection(), options, new MemoryPullSink(), context());
+    expect(result.feeds.find(feed => feed.feed === 'SR_Service')?.records).toBe(1);
+    expect(result.feeds.some(feed => feed.feed === 'SR_Detail')).toBe(false);
+    const reads = session.statements.filter(stmt => !stmt.sql.includes('COUNT_BIG'));
+    expect(reads.some(stmt => stmt.sql.includes('SR_Detail'))).toBe(false);
+    expect(reads.find(stmt => stmt.sql.includes('FROM SR_Service AS s'))?.sql).toContain('NULL AS Detail_Description');
+  });
+
   it('counts exclusions but never reads their rows or opens their sinks', async () => {
     const options = { excludeRecordTypes: ['assets', 'contracts', 'products', 'attachments'] };
     const check = await puller(fakeDatabase()).check(connection(), options, context());
