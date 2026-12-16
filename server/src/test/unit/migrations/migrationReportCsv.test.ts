@@ -5,6 +5,8 @@ import { createInstance } from 'i18next';
 import { GET } from '@/app/api/migrations/[jobId]/report/route';
 
 const fixture = vi.hoisted(() => ({
+  hasPermission: vi.fn(async (_user: unknown, _resource: string, _action: string) => true),
+  prices: vi.fn(async () => [{ payload: { item_kind: 'product', sku: 'A1', name: 'Cable', rate_minor: 1250, currency: 'USD' } }]),
   reports: new Map<string, unknown>(),
   issues: [] as { severity: string; code: string; message: string; recordCount: number }[],
   translate: vi.fn((key: string, options: { defaultValue: string }) => options.defaultValue),
@@ -15,7 +17,7 @@ vi.mock('@/lib/jobs/JobRunnerFactory', () => ({ getJobRunner: vi.fn() }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: async () => ({ tenant: 'tenant-1', user_id: 'user-1' }),
 }));
-vi.mock('@alga-psa/auth', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/auth', () => ({ hasPermission: fixture.hasPermission }));
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   getServerTranslation: async () => ({ t: fixture.translate }),
 }));
@@ -30,11 +32,15 @@ vi.mock('@alga-psa/db', async importOriginal => ({
         return this;
       },
       whereIn() { return this; },
-      distinct: async () => [],
-      select: async () => [{ entity_type: 'tickets', package_record_id: 't1', source_record_id: '42',
+      whereNull() { return this; },
+      whereRaw() { return this; },
+      orderBy() { return this; },
+      distinct: async () => fixture.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')
+        ? [{ entity_type: 'catalog_prices' }] : [],
+      select: async (column: string) => column === 'payload' ? fixture.prices() : [{ entity_type: 'tickets', package_record_id: 't1', source_record_id: '42',
         validation_state: 'valid', validation_errors: [] }],
       async first() {
-        if (name !== 'migration_reports') return { migration_job_id: 'job', price_book_id: null };
+        if (name !== 'migration_reports') return { migration_job_id: 'job', price_book_id: null, source_system: 'connectwise-psa' };
         return { summary: fixture.reports.get(this.reportType) ?? { issues: fixture.issues, excludedRecordTypes: [
           { type: 'assets', atSource: 12 }, { type: 'contracts', atSource: null }, { type: 'products', atSource: 0 },
         ] } };
@@ -44,6 +50,23 @@ vi.mock('@alga-psa/db', async importOriginal => ({
 }));
 
 describe('preflight CSV', () => {
+  it('checks both permissions before reading deferred PSA rates without a price book', async () => {
+    fixture.issues = [{ severity: 'warning', code: 'CATALOG_PRICES_DEFERRED', message: '', recordCount: 1 }];
+    try {
+      for (const denied of ['billing:read', 'import_export:manage']) {
+        fixture.hasPermission.mockImplementation(async (_, resource, action) => `${resource}:${action}` !== denied);
+        await expect(getMigrationReportCsv('job', 'prices')).rejects.toThrow(denied);
+        expect(fixture.prices).not.toHaveBeenCalled();
+        await expect(getMigrationReportCsv('job', 'preflight')).resolves.toContain('CATALOG_PRICES_DEFERRED');
+      }
+      fixture.hasPermission.mockResolvedValue(true);
+      await expect(getMigrationReportCsv('job', 'prices')).resolves.toContain('product,A1,Cable,12.50,USD');
+    } finally {
+      fixture.hasPermission.mockReset();
+      fixture.issues = [];
+    }
+  });
+
   it('lists exclusions even with no issues and keeps unknown counts distinct from zero', async () => {
     expect((await getMigrationReportCsv('job', 'preflight')).split('\n')).toEqual([
       'severity,code,entity_type,record_count,message',

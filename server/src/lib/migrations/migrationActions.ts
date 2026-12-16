@@ -62,7 +62,7 @@ import {
   type SetMigrationImporterWinsResult,
 } from './types';
 
-async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: string; userId: string }> {
+async function requirePermission(action: 'read' | 'manage') {
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     throw new Error('No authenticated user found');
@@ -74,7 +74,12 @@ async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: s
   if (!currentUser.tenant) {
     throw new Error('No tenant found');
   }
-  return { tenant: currentUser.tenant, userId: currentUser.user_id };
+  return { tenant: currentUser.tenant, userId: currentUser.user_id, user: currentUser };
+}
+
+async function requirePriceReadAccess(user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>) {
+  if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
+  if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
 }
 
 /** Generic AMP entry points can also receive a price book job id directly. */
@@ -95,8 +100,7 @@ async function requirePriceBookJobAccess(tenant: string, migrationJobId: string,
     if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
       throw new Error('Price books are not enabled for this account.');
     }
-    if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
-    if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
+    await requirePriceReadAccess(user);
     if (!applying) return;
     if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
       throw new Error('Permission denied: service:update is required for price book imports.');
@@ -926,7 +930,9 @@ export async function getMigrationReportCsv(
   migrationJobId: string,
   reportType: 'preflight' | 'outcome' | 'prices' | 'exclusions'
 ): Promise<string> {
-  const { tenant } = await requirePermission('read');
+  const { tenant, user } = await requirePermission('read');
+  // Deferred PSA prices have no price book, but the CSV still discloses rates.
+  if (reportType === 'prices') await requirePriceReadAccess(user);
   await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const reports = new MigrationReportService(knex, tenant);
