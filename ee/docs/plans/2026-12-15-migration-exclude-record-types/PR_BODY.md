@@ -52,18 +52,36 @@ Partial selection edits preserve saved ticket filters. Recounts keep the
 certificate warning even if the new check fails or is cancelled. Uploads
 use the shared connector rosters when pull discovery is unavailable.
 
+## Stacked branch review
+
+The expansion at `be14dba361` introduced live contract and time lookups in
+repeat previews, missing parent checks, optional feed counts that could
+block a pull, and AMP tables incompatible with older readers. It also
+exposed existing duration calculations that treated nonbillable work as
+zero. This branch incorporates the relevant parent fixes. Repeat previews
+use staged summaries. Preflight accepts previously linked parents and
+blocks new children of skipped parents without a target. Unreadable
+optional feeds keep their source counts but contribute no selected rows.
+The SDK enforces AMP 2.3 for contract and time tables, even when empty.
+REST and mobile show elapsed work while billing still uses billable minutes.
+
+Two additional disclosure and reporting gaps are fixed here. Monetary
+conversion warnings require the same grants as rate downloads to reveal
+raw values, including on existing jobs. Outcome CSV errors and warnings
+use the same translations as the results screen.
+
 ## Verification
 
-Focused tests cover both connectors, selection validation, permission
-checks for products without prices, deferred CSV permissions, concurrent
-recounts, upload discovery failures and localized validation messages.
+The latest review round passed 348 focused tests, including all 12
+migration locales, both source rosters, ticket filter preservation,
+permissions, preflight parent resolution and mobile time display.
+The SDK typecheck passed. Changed files had no new TypeScript diagnostics
+against `da24923646`. Three existing calls in
+`timeEntryWorkDateResponse.integration.test.ts` omit schema defaults.
 
-The latest review fixes passed 273 focused tests and the SDK typecheck.
-The changed files have no new TypeScript diagnostics compared with
-`0aa1ee790c`. Five existing errors remain in the pipeline integration test.
-
-The earlier Citus run passed the exclusion and duplicate-free reimport
-scenario. Its 45 price-book failures also reproduced at the main merge base
-`2af4ffc725`. The updated integration assertions for price access, product
-counts and worker permissions await the pipeline. No browser or live source
-was used in this review round.
+The previous pipeline ran all 119 PostgreSQL migration tests successfully.
+Citus passed 74, including exclusions and duplicate-free reimport. The
+45 price-book failures also reproduced at the main merge base
+`2af4ffc725`. The new PostgreSQL integration cases for time reporting
+and skipped parents await the pipeline. No browser, shared database or
+live source was used in this review round.
