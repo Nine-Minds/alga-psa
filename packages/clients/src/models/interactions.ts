@@ -43,6 +43,17 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
   return tenantDb(db, tenant).table<Row>(table);
 }
 
+// Citus cannot run validate_interaction_type_trigger on distributed interactions.
+async function assertInteractionType(db: DbOrTransaction, tenant: string, typeId: string) {
+  if (typeId) {
+    for (const table of ['system_interaction_types', 'interaction_types']) {
+      const type = await tenantScopedTable(db, tenant, table).where({ type_id: typeId }).first('type_id');
+      if (type) return;
+    }
+  }
+  throw Object.assign(new Error('Invalid interaction type'), { code: 'INVALID_INTERACTION_TYPE' });
+}
+
 class InteractionModel {
   private static async withOnlineMeeting(
     interaction: IInteraction,
@@ -358,6 +369,7 @@ class InteractionModel {
     const { db, tenant } = await resolveDb(tenantId, trx);
 
     try {
+      await assertInteractionType(db, tenant, interactionData.type_id);
       const [newInteraction] = await tenantScopedTable(db, tenant, 'interactions')
         .insert({
           ...interactionData,
@@ -402,6 +414,15 @@ class InteractionModel {
 
     try {
       const { tenant: _ignoreTenant, interaction_id: _ignoreId, ...safeUpdateData } = updateData as any;
+
+      let typeId = safeUpdateData.type_id;
+      if (typeId === undefined) {
+        const current = await tenantScopedTable(db, tenant, 'interactions')
+          .where({ interaction_id: interactionId }).first('type_id');
+        if (!current) throw new Error('Interaction not found');
+        typeId = current.type_id;
+      }
+      await assertInteractionType(db, tenant, typeId);
 
       const [updatedInteraction] = await tenantScopedTable(db, tenant, 'interactions')
         .where({

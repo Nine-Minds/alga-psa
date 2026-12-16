@@ -243,6 +243,11 @@ export class InteractionService extends BaseService<InteractionApiRow> {
         trx,
         user: context.user,
         interactionData,
+      }).catch(error => {
+        if (error?.code === 'INVALID_INTERACTION_TYPE') {
+          throw new ValidationError('type_id is not a valid interaction type for this tenant');
+        }
+        throw error;
       });
       publishSideEffects = result.publishSideEffects;
       // The shared helper writes the row itself, so BaseService's create-time via

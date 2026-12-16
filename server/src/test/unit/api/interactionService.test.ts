@@ -118,6 +118,13 @@ describe('InteractionService', () => {
     expect(mocks.createInteractionScheduleEntry).not.toHaveBeenCalled();
   });
 
+  it('returns a validation error before scheduling an interaction with an unknown type', async () => {
+    mocks.createInteractionWithSideEffects.mockRejectedValue({ code: 'INVALID_INTERACTION_TYPE' });
+    await expect(new InteractionService().create(scheduleInput, context))
+      .rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('type_id') });
+    expect(mocks.createInteractionScheduleEntry).not.toHaveBeenCalled();
+  });
+
   it('rejects booking without a start time before any write', async () => {
     await expect(new InteractionService().create({ ...scheduleInput, start_time: undefined }, context))
       .rejects.toMatchObject({ statusCode: 400 });

@@ -105,7 +105,7 @@ function interactionActionErrorFrom(error: unknown): InteractionActionError | nu
         )
       : actionError('Missing required interaction field.', 'msp/clients:errors.interaction.missingField');
   }
-  if (dbError?.code === '23503') {
+  if (dbError?.code === '23503' || dbError?.code === 'INVALID_INTERACTION_TYPE') {
     return actionError('The selected interaction, client, contact, user, status, or type no longer exists. Please refresh and try again.', 'msp/clients:errors.interaction.referenceMissing');
   }
   if (dbError?.code === '23505') {

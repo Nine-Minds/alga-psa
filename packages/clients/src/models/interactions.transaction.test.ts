@@ -7,7 +7,7 @@ const hoisted = vi.hoisted(() => ({
   publishInteractionSearchEventMock: vi.fn(),
   revalidatePathMock: vi.fn(),
   tenantDbMock: vi.fn((conn: any, tenant: string) => ({
-    table: (table: string) => conn(table).where({ tenant }),
+    table: (table: string) => table === 'system_interaction_types' ? conn(table) : conn(table).where({ tenant }),
     tenantJoin: (query: any) => query,
   })),
 }));
@@ -132,6 +132,15 @@ class FakeInteractionQuery {
 
 function createFakeDb(rows: Row[]) {
   const db = ((tableName: string) => {
+    if (tableName === 'system_interaction_types') {
+      return new FakeInteractionQuery([{ type_id: 'type-online-meeting' }]);
+    }
+    if (tableName === 'interaction_types') {
+      return new FakeInteractionQuery([
+        { tenant: 'tenant-1', type_id: 'custom' },
+        { tenant: 'tenant-2', type_id: 'foreign' },
+      ]);
+    }
     if (tableName !== 'interactions') {
       throw new Error(`Unexpected table ${tableName}`);
     }
@@ -168,6 +177,39 @@ describe('InteractionModel transaction support', () => {
     hoisted.createTenantKnexMock.mockReset();
     hoisted.withTransactionMock.mockReset();
     hoisted.syncInteractionScheduleEntriesMock.mockReset();
+  });
+
+  it('allows tenant types and system types on the same interaction', async () => {
+    const trx = createFakeDb([]);
+    const created = await InteractionModel.addInteraction(interactionInput({ type_id: 'custom' }), 'tenant-1', trx);
+    const updated = await InteractionModel.updateInteraction(
+      created.interaction_id, { type_id: 'type-online-meeting' }, 'tenant-1', trx,
+    );
+    expect(updated.type_id).toBe('type-online-meeting');
+  });
+
+  it.each(['missing', 'foreign', null])('rejects type %s before inserting or updating', async type_id => {
+    const rows = [interactionInput({ tenant: 'tenant-1', interaction_id: 'existing' })];
+    const trx = createFakeDb(rows);
+    const error = { code: 'INVALID_INTERACTION_TYPE' };
+    await expect(InteractionModel.addInteraction(interactionInput({ type_id }), 'tenant-1', trx))
+      .rejects.toMatchObject(error);
+    await expect(InteractionModel.updateInteraction('existing', { type_id: type_id! }, 'tenant-1', trx))
+      .rejects.toMatchObject(error);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].type_id).toBe('type-online-meeting');
+  });
+
+  it('rejects a stale stored type on a partial update before publishing', async () => {
+    const rows = [interactionInput({ tenant: 'tenant-1', interaction_id: 'existing', type_id: 'missing' })];
+    const db = createFakeDb(rows);
+    hoisted.createTenantKnexMock.mockResolvedValue({ knex: db, tenant: 'tenant-1' });
+    hoisted.withTransactionMock.mockImplementation(async (_db, callback) => callback(db));
+    await expect(updateInteraction('existing', { title: 'New title' }))
+      .resolves.toMatchObject({ messageKey: 'msp/clients:errors.interaction.referenceMissing' });
+    expect(rows[0].title).toBe('Support meeting');
+    expect(hoisted.syncInteractionScheduleEntriesMock).not.toHaveBeenCalled();
+    expect(hoisted.publishInteractionSearchEventMock).not.toHaveBeenCalled();
   });
 
   it('writes addInteraction through the passed transaction so rollback leaves the base store unchanged', async () => {
