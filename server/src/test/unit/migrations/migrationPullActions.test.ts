@@ -9,7 +9,7 @@
  * whose checkpoint and parts are both there, while one missing either of them
  * starts again from the check.
  */
-import { MSPMANAGER_PULL_FEEDS } from '@alga-psa/migration-sources';
+import { MSPMANAGER_PULL_FEEDS, requirePuller } from '@alga-psa/migration-sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
@@ -210,6 +210,39 @@ describe('the job page\'s pull actions', () => {
     expect(hoisted.job.state).toBe('connecting');
     expect(JSON.parse(String(hoisted.job.pull_options)))
       .toEqual({ since: '2026-01-01', excludeBoards: [], excludeRecordTypes: [] });
+  });
+
+  it.each(['start', 'recount'])('keeps ticket filters on an exclusions-only %s and preserves the certificate warning', async action => {
+    const filters = { since: '2026-06-01T12:30:00Z', excludeBoards: ['17'] };
+    hoisted.job.source_type = 'connectwise-psa-csv';
+    hoisted.job.pull_options = filters;
+    hoisted.job.pull_progress = reviewProgress({
+      feeds: requirePuller('connectwise-psa-csv').feeds,
+      trustServerCertificate: true, attemptId: 'old-check',
+    });
+    const excludeRecordTypes = ['assets'];
+    const request = action === 'start' ? { action, excludeRecordTypes } : { action, pullOptions: { excludeRecordTypes } };
+    expect(await (await post(request)).json()).toEqual({ state: 'connecting' });
+    expect(JSON.parse(String(hoisted.job.pull_options))).toEqual({ ...filters, excludeRecordTypes });
+    expect(await (await post({ action: 'cancel' })).json()).toEqual({ state: 'cancelled' });
+    expect(JSON.parse(String(hoisted.job.pull_progress))).toMatchObject({ trustServerCertificate: true, attemptId: null });
+  });
+
+  it('allows explicit ticket filter resets without removing saved record exclusions', async () => {
+    hoisted.job.source_type = 'connectwise-psa-csv';
+    hoisted.job.pull_options = { since: '2026-06-01', excludeBoards: ['17'], excludeRecordTypes: ['assets'] };
+    const response = await post({ action: 'recount', pullOptions: { since: null, excludeBoards: [] } });
+    expect(response.status).toBe(200);
+    expect(JSON.parse(String(hoisted.job.pull_options))).toEqual({ since: null, excludeBoards: [], excludeRecordTypes: ['assets'] });
+  });
+
+  it('does not overwrite a concurrent filter edit during recount', async () => {
+    hoisted.beforeUpdate.mockImplementationOnce(() => {
+      hoisted.job.pull_options = { since: '2026-08-01' };
+    });
+    const response = await post({ action: 'recount', excludeRecordTypes: ['assets'] });
+    expect((await response.json()).error).toBe('AMP_PULL_STATE_INVALID');
+    expect(hoisted.scheduled).toEqual([]);
   });
 
   it('recounts a changed type selection and rejects broken dependencies', async () => {

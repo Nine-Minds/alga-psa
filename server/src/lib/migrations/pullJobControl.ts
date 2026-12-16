@@ -66,11 +66,18 @@ function parseProgress(raw: unknown): MigrationPullProgress | null {
 }
 
 /** The options as a request may carry them, checked against the puller. */
-export function requestedPullOptions(sourceType: string, raw: unknown): MigrationPullOptionsRecord {
+export function requestedPullOptions(
+  sourceType: string,
+  raw: unknown,
+  stored?: MigrationPullOptionsRecord | null,
+): MigrationPullOptionsRecord {
   const puller = requirePuller(sourceType);
-  const asked = raw && typeof raw === 'object' && !Array.isArray(raw)
-    ? raw as { since?: unknown; excludeBoards?: unknown; excludeRecordTypes?: unknown }
-    : {};
+  // Partial edits retain the reviewed selection. Explicit null dates and
+  // empty lists still clear filters, as sent by the review form.
+  const asked: { since?: unknown; excludeBoards?: unknown; excludeRecordTypes?: unknown } = {
+    ...stored,
+    ...(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}),
+  };
   if (asked.since !== undefined && asked.since !== null && typeof asked.since !== 'string') {
     throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED');
   }
@@ -128,9 +135,10 @@ export async function recountPull(
   if (job.state !== 'pull_review' && job.state !== 'connecting') {
     throw new MspManagerUploadError('AMP_PULL_STATE_INVALID');
   }
-  const requested = requestedPullOptions(String(job.source_type), options);
+  const requested = requestedPullOptions(String(job.source_type), options, parsePullOptionsRecord(job.pull_options));
+  const progress = parseProgress(job.pull_progress);
   const updated = await tenantDb(knex, tenant).table('migration_jobs')
-    .where({ migration_job_id: migrationJobId })
+    .where({ migration_job_id: migrationJobId, pull_options: job.pull_options })
     .whereIn('state', ['pull_review', 'connecting'])
     .update({
       state: 'connecting',
@@ -138,7 +146,8 @@ export async function recountPull(
       // Revoke the running check before scheduling its replacement. Preserve
       // the last known source counts for feeds that cannot be counted alone.
       pull_progress: JSON.stringify({
-        phase: 'connecting', feeds: parseProgress(job.pull_progress)?.feeds ?? [], attemptId: null,
+        phase: 'connecting', feeds: progress?.feeds ?? [], attemptId: null,
+        trustServerCertificate: progress?.trustServerCertificate,
       }),
       failure_code: null,
       error: null,
@@ -168,12 +177,12 @@ export async function startPull(
   // counts on screen are not the counts for this selection, so it is recounted
   // rather than started against stale numbers.
   const stored = parsePullOptionsRecord(job.pull_options) ?? { since: null, excludeBoards: [], excludeRecordTypes: [] };
-  const requested = options === undefined ? stored : requestedPullOptions(String(job.source_type), options);
+  const requested = options === undefined ? stored : requestedPullOptions(String(job.source_type), options, stored);
   if (!matchesReviewedFeeds(progress, requirePuller(String(job.source_type)).feeds)
     || requested.since !== stored.since
     || requested.excludeRecordTypes.join(',') !== stored.excludeRecordTypes.join(',')
     || requested.excludeBoards.join(',') !== stored.excludeBoards.join(',')) {
-    return recountPull(knex, tenant, userId, migrationJobId, requested);
+    return recountPull(knex, tenant, userId, migrationJobId, options);
   }
   if (isPullOverLimit(progress)) throw new MspManagerUploadError('AMP_PULL_OVER_LIMIT');
 
