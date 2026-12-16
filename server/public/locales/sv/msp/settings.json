@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exporter",
-        "description": "Exportera denna klients poster och filer som ett AMP-paket, en CSV-ZIP eller båda. Nedladdningarna upphör efter sju dagar. Hemligheter undantas. Denna version stöder inte fullständig återställning av klienten, inklusive fakturering.",
+        "description": "Exportera denna klients poster och filer som ett AMP-paket, en CSV-ZIP eller båda. Nedladdningarna upphör efter sju dagar. Hemligheter undantas. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP 2.5 och undantag före överföringen.",
         "activeExplanation": "En export körs i taget. Vänta tills den pågående är klar, eller avbryt den.",
         "progress": "{{entity}} · {{rows}} poster · {{files}} filer",
         "empty": {
           "title": "Inga exporter än",
-          "amp": "AMP är ett validerat arkiv med poster och filer. Import av en arbetsyta kräver en installationsoperatör och en ny destination; paket med faktureringsdata kan inte återställas.",
+          "amp": "AMP är ett validerat arkiv med poster och filer. Import av en arbetsyta kräver en installationsoperatör och en ny destination. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP 2.5 och undantag före överföringen.",
           "csv": "Ett CSV-paket är en ZIP med ett kalkylblad per posttyp, för att läsa samma data utanför Alga.",
           "docsLink": "Läs referensen för AMP-paketet"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exportera bara poster och exporten får plats. Filerna listas som ett undantag så att inget försvinner tyst.",
         "formatLabel": "Format",
         "formatBoth": "AMP-paket och CSV-paket",
-        "formatHelp": "Import av en AMP-arbetsyta kräver en installationsoperatör och en ny destination. Denna version kan inte återställa fakturering eller en fullständig klient. CSV innehåller ett kalkylblad per posttyp.",
+        "formatHelp": "Import av en AMP-arbetsyta kräver en installationsoperatör och en ny destination. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP 2.5 och undantag före överföringen. CSV innehåller ett kalkylblad per posttyp.",
         "includeFilesLabel": "Ta med filer",
         "includeFilesHelp": "Innehållet i dokument och bilagor följer med posterna. Stäng av det här för en export med bara poster.",
         "start": "Starta export",
@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "En konversationsbilaga vars meddelande inte finns i den här exporten utelämnades.",
         "CONVERSATION_FILE_UNREADABLE": "En konversationsbilaga kunde inte läsas eller överskred en storleksgräns.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: den här installationen har inte den posttypen.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Detaljerad faktureringskonfiguration, transaktionsmetadata och leverantörsstatus ingår inte fullständigt. Den finansiella historiken följer med som referens; denna importör kan inte återställa klientorganisationens saldon.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Prisuppgifter som inte stöds förhindrar en fullständig överföring. Granska undantagen i paketet.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: den här installationen har inte fälten {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} kommersiella tidposter utelämnades.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Ett inventarieattribut utan deklarerat fält utelämnades.",
@@ -3493,6 +3493,7 @@
         "unsupportedFormat": "Det här paketet använder ett äldre AMP-format (en ren SQLite-fil, AMP 1.x) som inte längre stöds. Exportera det igen som ett AMP 2-paket.",
         "noImportableRecords": "Den här importen innehöll inga poster som kunde mellanlagras.",
         "checksumMismatch": "Det lagrade paketet ändrades efter valideringen, så ingenting mellanlagrades. Ladda upp det igen.",
+        "transferHandoff": "Det här paketet kräver ett nytt mål. Ge installationsansvarig importjobbets ID och paketets SHA-256. Den här klienten är oförändrad.",
         "stagingFailed": "Det validerade paketet kunde inte mellanlagras. Försök igen.",
         "unknown": "Den här importen kunde inte förberedas.",
         "sourceAuthFailed": "Källsystemet avvisade dessa inloggningsuppgifter. Kontrollera dem i källan och spara anslutningen igen.",

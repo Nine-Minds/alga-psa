@@ -388,10 +388,10 @@ worker and browser checks must remain explicit gaps; unit tests do not prove the
 
 ### Current capability statements (review correction, 2026-12-15)
 
-Until FR29–FR35 are implemented, the export history, empty state and format selector
-must explicitly state that this release cannot restore a complete tenant or billing.
-Supported partial workspace restoration requires an installation operator and a fresh
-destination. This limitation is not acceptance of the amended transfer requirement.
+Export history and format selection must explain the files requirement, operator
+handoff and compatibility check. Ordinary partial imports retain a carried-billing
+warning. Only a fresh target that passes financial reconciliation can complete
+a transfer. Directional acceptance requires independent deployment evidence.
 File sizes, including failure diagnostics, use localized numbers and units in every
 export view. CSV attachment-byte projections must never replace native business paths
 on document folders, folder rules or software installations.
@@ -425,3 +425,26 @@ transfer. Preflight must distinguish package readability from restore capability
 The current operator permits at most one quick headless screen load. Full
 directional browser acceptance belongs to the pipeline; database tests in this
 round cannot be recorded as either directional Settings acceptance.
+
+## Transfer acceptance update for AMP 2.5 (2026-12-16)
+
+This update supersedes earlier implementation status notes. Keep FR29–FR35.
+AMP 2.4 carries financial history. AMP 2.5 adds the configuration, currency
+defaults, ownership and historical links needed by the transfer worker.
+The server must distinguish a validated receiving upload from the separately
+provisioned target. Permit only the admitted attempt to run through review
+suspension. Refuse a second package, a populated target, incomplete source
+coverage or destination schema, and any transfer with unresolved ledger
+identities. An operator must confirm the original source digest independently.
+
+Compare source amounts and links against the restored rows, including credit
+provenance, completed payments, charge tax, debtor and tenant currency defaults,
+service pricing, invoice/time links and attachment hashes. A retry must verify
+previously committed identities. Activation requires new authorization, operator
+attestation of review and reconnection, and a second reconciliation. Users,
+auto-invoicing and workflows remain disabled for separate review.
+
+The local worker and operator evidence in SCRATCHPAD.md covers supported
+configuration. Unsupported pricing and other business exclusions block the
+transfer. FR35 still requires two separate Settings runs on disposable hosted
+and self-hosted installations, including the applicable production-style runners.

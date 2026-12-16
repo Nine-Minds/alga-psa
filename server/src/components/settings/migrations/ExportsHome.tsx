@@ -120,7 +120,7 @@ const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: Exp
           <div>
             <CardTitle>{t('importExport.export.home.title', { defaultValue: 'Exports' })}</CardTitle>
             <CardDescription>
-              {t('importExport.export.home.description', { defaultValue: 'Export this tenant’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. Full tenant restoration, including billing, is not supported by this release.' })}
+              {t('importExport.export.home.description', { defaultValue: 'Export this tenant’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. For billing restoration, include files and have the operator check AMP 2.5 compatibility and exclusions before transfer.' })}
             </CardDescription>
           </div>
           {canManage && (
@@ -291,7 +291,7 @@ const ExportsEmptyState = (): React.JSX.Element => {
         {t('importExport.export.home.empty.title', { defaultValue: 'No exports yet' })}
       </h3>
       <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-        {t('importExport.export.home.empty.amp', { defaultValue: 'AMP is a validated archive of records and files. Workspace import requires an installation operator and a fresh destination; packages containing billing cannot be restored.' })}
+        {t('importExport.export.home.empty.amp', { defaultValue: 'AMP is a validated archive of records and files. Workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP 2.5 compatibility and exclusions before transfer.' })}
       </p>
       <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
         {t('importExport.export.home.empty.csv', { defaultValue: 'A CSV bundle is a ZIP with one spreadsheet per record type, for reading the same data outside Alga.' })}

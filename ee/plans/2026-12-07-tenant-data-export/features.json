@@ -676,7 +676,7 @@
   },
   {
     "id": "F076",
-    "description": "Carried billing outcomes never count as a complete transfer; fresh workspace billing admission is blocked pending restoration, while ordinary partial imports retain their existing scope",
+    "description": "Ordinary partial imports retain carried billing outcomes. Full transfers require native billing restoration and reconciliation.",
     "implemented": true,
     "commitGroup": "billing-surface",
     "prdRefs": [
@@ -704,7 +704,7 @@
   {
     "id": "F079",
     "description": "Authorize a fresh isolated destination with server-owned package/target provenance and an operator handoff; ordinary tenants with co-management off",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "transfer-admission",
     "prdRefs": [
       "FR29\u2013FR35"
@@ -712,8 +712,8 @@
   },
   {
     "id": "F080",
-    "description": "Distinguish AMP 2.4 financial history, 2.3 extended exports and both legacy 2.2 variants; preflight versions, capabilities, limits, exclusions and unsupported entities before writes",
-    "implemented": false,
+    "description": "Distinguish AMP 2.5 transfer configuration, 2.4 financial history, 2.3 extended exports and both legacy 2.2 variants; preflight versions, capabilities, limits, exclusions and unsupported entities before writes",
+    "implemented": true,
     "commitGroup": "transfer-compatibility",
     "prdRefs": [
       "FR29\u2013FR35"
@@ -731,7 +731,7 @@
   {
     "id": "F082",
     "description": "Restore every billing entity in full transfers using the existing worker, ledger and deferred references; retain partial-import behavior",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "transfer-billing-apply",
     "prdRefs": [
       "FR29\u2013FR35"
@@ -740,7 +740,7 @@
   {
     "id": "F083",
     "description": "Block completion on skipped billing, broken references or financial/count/hash discrepancies",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "transfer-reconciliation",
     "prdRefs": [
       "FR29\u2013FR35"
@@ -749,7 +749,7 @@
   {
     "id": "F084",
     "description": "Keep imported identities inactive and suppress billing generation, delivery, workflows, payments and accounting dispatch until authorized activation",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "transfer-safety",
     "prdRefs": [
       "FR29\u2013FR35"

@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exportaciones",
-        "description": "Exporte los registros y archivos de este inquilino como paquete AMP, ZIP de CSV o ambos. Las descargas vencen después de siete días. Se excluyen los secretos. Esta versión no admite la restauración completa del inquilino, incluida la facturación.",
+        "description": "Exporte los registros y archivos de este inquilino como paquete AMP, ZIP de CSV o ambos. Las descargas vencen después de siete días. Se excluyen los secretos. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.5 y las exclusiones antes de la transferencia.",
         "activeExplanation": "Solo se ejecuta una exportación a la vez. Espere a que termine la actual o cancélela.",
         "progress": "{{entity}} · {{rows}} registros · {{files}} archivos",
         "empty": {
           "title": "Aún no hay exportaciones",
-          "amp": "AMP es un archivo validado de registros y archivos. La importación del espacio de trabajo requiere un operador de la instalación y un destino nuevo; los paquetes con datos de facturación no pueden restaurarse.",
+          "amp": "AMP es un archivo validado de registros y archivos. La importación del espacio de trabajo requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.5 y las exclusiones antes de la transferencia.",
           "csv": "Un paquete CSV es un ZIP con una hoja de cálculo por tipo de registro, para leer los mismos datos fuera de Alga.",
           "docsLink": "Leer la referencia del paquete AMP"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exporte solo registros y la exportación cabrá. Los archivos se enumeran como exclusión para que nada se pierda en silencio.",
         "formatLabel": "Formato",
         "formatBoth": "Paquete AMP y paquete CSV",
-        "formatHelp": "La importación de un espacio de trabajo AMP requiere un operador de la instalación y un destino nuevo. Esta versión no puede restaurar la facturación ni un inquilino completo. CSV incluye una hoja de cálculo por tipo de registro.",
+        "formatHelp": "La importación de un espacio de trabajo AMP requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.5 y las exclusiones antes de la transferencia. CSV incluye una hoja de cálculo por tipo de registro.",
         "includeFilesLabel": "Incluir archivos",
         "includeFilesHelp": "El contenido de los documentos y adjuntos viaja con los registros. Desactive esta opción para exportar solo registros.",
         "start": "Iniciar exportación",
@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Se omitió un adjunto de conversación cuyo mensaje no está en esta exportación.",
         "CONVERSATION_FILE_UNREADABLE": "No se pudo leer un adjunto de conversación o superaba un límite de tamaño.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: esta instalación no dispone de este tipo de registro.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "La configuración detallada de facturación, los metadatos de transacciones y el estado del proveedor no se incluyen por completo. El historial financiero se incluye como referencia; este importador no puede restaurar los saldos de la organización.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Hay datos de precios incompatibles que impiden la transferencia completa. Revise las exclusiones del paquete.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: esta instalación no dispone de los campos {{fields}}.",
         "COMMERCIAL_TIME": "Se omitieron {{count}} entradas de tiempo comerciales.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Se omitió un atributo de inventario sin un campo declarado.",
@@ -3493,6 +3493,7 @@
         "unsupportedFormat": "Este paquete usa un formato AMP antiguo (un archivo SQLite simple, AMP 1.x) que ya no es compatible. Expórtelo de nuevo como paquete AMP 2.",
         "noImportableRecords": "Esta importación no contenía registros que se pudieran preparar.",
         "checksumMismatch": "El paquete almacenado cambió después de validarse, por lo que no se preparó nada. Vuelva a subirlo.",
+        "transferHandoff": "Este paquete requiere un destino nuevo. Proporcione al responsable de la instalación el ID del trabajo de importación y el SHA-256 del paquete. Este inquilino no se ha modificado.",
         "stagingFailed": "No se pudo preparar el paquete validado. Inténtelo de nuevo.",
         "unknown": "No se pudo preparar esta importación.",
         "sourceAuthFailed": "El sistema de origen rechazó estas credenciales. Verifíquelas en el origen y vuelva a guardar la conexión.",

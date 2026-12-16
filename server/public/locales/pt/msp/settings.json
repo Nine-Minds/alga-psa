@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exportações",
-        "description": "Exporte os registros e arquivos deste locatário como pacote AMP, ZIP de CSV ou ambos. Os downloads expiram após sete dias. Os segredos são excluídos. Esta versão não oferece restauração completa do locatário, incluindo o faturamento.",
+        "description": "Exporte os registros e arquivos deste locatário como pacote AMP, ZIP de CSV ou ambos. Os downloads expiram após sete dias. Os segredos são excluídos. Para restaurar o faturamento, inclua os arquivos e peça ao operador que verifique a compatibilidade com AMP 2.5 e as exclusões antes da transferência.",
         "activeExplanation": "Apenas uma exportação roda por vez. Aguarde a atual terminar ou cancele-a.",
         "progress": "{{entity}} · {{rows}} registros · {{files}} arquivos",
         "empty": {
           "title": "Nenhuma exportação ainda",
-          "amp": "AMP é um arquivo validado de registros e arquivos. A importação do espaço de trabalho exige um operador da instalação e um novo destino; pacotes com dados de faturamento não podem ser restaurados.",
+          "amp": "AMP é um arquivo validado de registros e arquivos. A importação do espaço de trabalho exige um operador da instalação e um novo destino. Para restaurar o faturamento, inclua os arquivos e peça ao operador que verifique a compatibilidade com AMP 2.5 e as exclusões antes da transferência.",
           "csv": "Um pacote CSV é um ZIP com uma planilha por tipo de registro, para ler os mesmos dados fora do Alga.",
           "docsLink": "Leia a referência do pacote AMP"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exporte apenas registros e a exportação caberá. Os arquivos são listados como exclusão para que nada se perca em silêncio.",
         "formatLabel": "Formato",
         "formatBoth": "Pacote AMP e pacote CSV",
-        "formatHelp": "A importação de um espaço de trabalho AMP exige um operador da instalação e um novo destino. Esta versão não pode restaurar o faturamento nem um locatário completo. CSV fornece uma planilha por tipo de registro.",
+        "formatHelp": "A importação de um espaço de trabalho AMP exige um operador da instalação e um novo destino. Para restaurar o faturamento, inclua os arquivos e peça ao operador que verifique a compatibilidade com AMP 2.5 e as exclusões antes da transferência. CSV fornece uma planilha por tipo de registro.",
         "includeFilesLabel": "Incluir arquivos",
         "includeFilesHelp": "O conteúdo dos documentos e anexos viaja com os registros. Desligue esta opção para exportar apenas registros.",
         "start": "Iniciar exportação",
@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Um anexo de conversa cuja mensagem não está nesta exportação foi deixado de fora.",
         "CONVERSATION_FILE_UNREADABLE": "Não foi possível ler um anexo de conversa ou ele excedia um limite de tamanho.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: esta instalação não tem este tipo de registro.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "A configuração detalhada de faturação, os metadados das transações e o estado do fornecedor não estão totalmente incluídos. O histórico financeiro é incluído como referência; este importador não pode restaurar os saldos do inquilino.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Dados de preços não suportados impedem a transferência completa. Verifique as exclusões do pacote.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: esta instalação não tem os campos {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} lançamentos de horas comerciais foram deixados de fora.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Um atributo de inventário sem campo declarado foi deixado de fora.",
@@ -3493,6 +3493,7 @@
         "unsupportedFormat": "Este pacote usa um formato AMP mais antigo (um arquivo SQLite simples, AMP 1.x) que não é mais compatível. Exporte-o novamente como pacote AMP 2.",
         "noImportableRecords": "Esta importação não continha registros que pudessem ser preparados.",
         "checksumMismatch": "O pacote armazenado foi alterado depois de ser validado, por isso nada foi preparado. Envie-o novamente.",
+        "transferHandoff": "Este pacote requer um novo destino. Forneça ao operador da instalação o ID da tarefa de importação e o SHA-256 do pacote. Este locatário não foi alterado.",
         "stagingFailed": "Não foi possível preparar o pacote validado. Tente novamente.",
         "unknown": "Não foi possível preparar esta importação.",
         "sourceAuthFailed": "O sistema de origem recusou estas credenciais. Verifique-as na origem e salve a conexão novamente.",

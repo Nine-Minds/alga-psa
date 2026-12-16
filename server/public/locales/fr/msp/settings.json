@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exportations",
-        "description": "Exportez les enregistrements et fichiers de ce locataire sous forme de paquet AMP, de ZIP CSV ou des deux. Les téléchargements expirent après sept jours. Les secrets sont exclus. Cette version ne permet pas la restauration complète du locataire, facturation comprise.",
+        "description": "Exportez les enregistrements et fichiers de ce locataire sous forme de paquet AMP, de ZIP CSV ou des deux. Les téléchargements expirent après sept jours. Les secrets sont exclus. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP 2.5 et les exclusions avant le transfert.",
         "activeExplanation": "Une seule exportation s’exécute à la fois. Attendez la fin de l’actuelle ou annulez-la.",
         "progress": "{{entity}} · {{rows}} enregistrements · {{files}} fichiers",
         "empty": {
           "title": "Aucune exportation pour le moment",
-          "amp": "AMP est une archive validée des enregistrements et fichiers. L’import d’un espace de travail nécessite un opérateur de l’installation et une nouvelle destination ; les paquets contenant des données de facturation ne peuvent pas être restaurés.",
+          "amp": "AMP est une archive validée des enregistrements et fichiers. L’import d’un espace de travail nécessite un opérateur de l’installation et une nouvelle destination. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP 2.5 et les exclusions avant le transfert.",
           "csv": "Un paquet CSV est un ZIP contenant un tableur par type d’enregistrement, pour lire les mêmes données hors d’Alga.",
           "docsLink": "Lire la référence du paquet AMP"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exportez uniquement les enregistrements et l’exportation tiendra. Les fichiers sont énumérés comme exclusion afin que rien ne soit perdu en silence.",
         "formatLabel": "Format",
         "formatBoth": "Paquet AMP et paquet CSV",
-        "formatHelp": "L’import d’un espace de travail AMP nécessite un opérateur de l’installation et une nouvelle destination. Cette version ne peut restaurer ni la facturation ni un locataire complet. CSV fournit un tableur par type d’enregistrement.",
+        "formatHelp": "L’import d’un espace de travail AMP nécessite un opérateur de l’installation et une nouvelle destination. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP 2.5 et les exclusions avant le transfert. CSV fournit un tableur par type d’enregistrement.",
         "includeFilesLabel": "Inclure les fichiers",
         "includeFilesHelp": "Le contenu des documents et des pièces jointes accompagne les enregistrements. Désactivez cette option pour une exportation limitée aux enregistrements.",
         "start": "Lancer l’exportation",
@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Une pièce jointe de conversation dont le message ne figure pas dans cet export a été laissée de côté.",
         "CONVERSATION_FILE_UNREADABLE": "Une pièce jointe de conversation était illisible ou dépassait une limite de taille.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}} : cette installation ne dispose pas de ce type d’enregistrement.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "La configuration détaillée de facturation, les métadonnées des transactions et l’état du fournisseur ne sont pas entièrement inclus. L’historique financier est fourni à titre de référence ; cet importateur ne peut pas restaurer les soldes du locataire.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Des données tarifaires non prises en charge empêchent le transfert complet. Vérifiez les exclusions du paquet.",
         "FIELDS_NOT_PROVISIONED": "{{entity}} : cette installation ne dispose pas des champs {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} entrées de temps commerciales ont été laissées de côté.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Un attribut d’inventaire sans champ déclaré a été laissé de côté.",
@@ -3493,6 +3493,7 @@
         "unsupportedFormat": "Ce paquet utilise un ancien format AMP (un simple fichier SQLite, AMP 1.x) qui n’est plus pris en charge. Exportez-le à nouveau au format AMP 2.",
         "noImportableRecords": "Cet import ne contenait aucun enregistrement exploitable.",
         "checksumMismatch": "Le paquet stocké a changé après sa validation ; rien n’a été préparé. Renvoyez-le.",
+        "transferHandoff": "Ce paquet nécessite une nouvelle destination. Transmettez à l’opérateur de l’installation l’identifiant de la tâche d’importation et le SHA-256 du paquet. Ce locataire reste inchangé.",
         "stagingFailed": "Le paquet validé n’a pas pu être préparé. Veuillez réessayer.",
         "unknown": "Cet import n’a pas pu être préparé.",
         "sourceAuthFailed": "Le système source a refusé ces identifiants. Vérifiez-les dans la source, puis enregistrez à nouveau la connexion.",

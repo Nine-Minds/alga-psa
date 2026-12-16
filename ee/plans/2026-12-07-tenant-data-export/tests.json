@@ -723,7 +723,7 @@
   },
   {
     "id": "T080",
-    "description": "Extended 2.3 writer accepts both legacy 2.2 schemas and rejects a future version; older 2.2 reader refuses extended packages before writes",
+    "description": "AMP 2.5 reader preserves legacy shapes and refuses future packages. Exercise older readers against extended packages before writes.",
     "implemented": false,
     "featureIds": [
       "F080"
@@ -733,7 +733,7 @@
   {
     "id": "T081",
     "description": "Normal upload cannot set server-owned target provenance; unauthorized/nonempty-target/wrong-package resume refused",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F079"
     ],
@@ -742,7 +742,7 @@
   {
     "id": "T082",
     "description": "Full-transfer preflight blocks missing capabilities, exclusions, unsupported billing and incomplete financial history before tenant data writes",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F080"
     ],
@@ -751,7 +751,7 @@
   {
     "id": "T083",
     "description": "Restore contracts, configuration, tax, quotes, invoices, payments, credits, transactions and billable time with all links and source balances",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F081",
       "F082",
@@ -762,7 +762,7 @@
   {
     "id": "T084",
     "description": "Interrupted full transfer resumes without duplicates and cannot complete with carried billing or unresolved references",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F083"
     ],
@@ -838,7 +838,7 @@
   },
   {
     "id": "T092",
-    "description": "Export empty state and format-selection copy state that full tenant and billing restoration are unavailable, with current installation-operator admission requirements",
+    "description": "Export and format selection explain operator admission, including files and checking AMP 2.5 compatibility and exclusions.",
     "implemented": true,
     "featureIds": [
       "F047",
@@ -952,5 +952,36 @@
       "F080"
     ],
     "commitGroup": "transfer-compatibility"
+  },
+  {
+    "id": "T103",
+    "description": "On PostgreSQL, download the stored tenant export through the audited route and submit those bytes to a different receiving tenant via the chunked migration source session. Reject unauthorized upload and stop at the validated operator handoff without staging in the receiver.",
+    "implemented": true,
+    "featureIds": [
+      "F079",
+      "F080"
+    ],
+    "commitGroup": "transfer-admission"
+  },
+  {
+    "id": "T104",
+    "description": "Compare 20 populated AMP billing entities, hourly configuration, transaction credit references, invoice and time links, currency defaults, ticket history and stored attachments. Recheck tax and digest before activation and leave identities disabled.",
+    "implemented": true,
+    "featureIds": [
+      "F081",
+      "F082",
+      "F083",
+      "F084"
+    ],
+    "commitGroup": "transfer-reconciliation"
+  },
+  {
+    "id": "T105",
+    "description": "Exercise the blocked suspension gate and admit only the matching transfer attempt, including Temporal forwarding unit coverage.",
+    "implemented": true,
+    "featureIds": [
+      "F084"
+    ],
+    "commitGroup": "transfer-safety"
   }
 ]

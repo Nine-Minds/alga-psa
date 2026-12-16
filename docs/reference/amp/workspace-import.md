@@ -12,7 +12,7 @@ node packages/migration-cli/bin/alga-migrate.mjs inspect workspace.amp
 On the target installation, run from `server` with the installation database-owner configuration:
 
 ```bash
-npm exec -- tsx --tsconfig ../ee/server/tsconfig.json scripts/import-amp-workspace.ts \
+npm exec -- tsx --tsconfig tsconfig.json scripts/import-amp-workspace.ts \
   --package /absolute/workspace.amp \
   --tenant <fresh-UUID> --name 'Restored workspace' --email owner@example.com
 ```
@@ -65,7 +65,7 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.4.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.5.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
 | `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.0 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
@@ -89,15 +89,14 @@ Any tenant admin with `import_export:manage` can export the tenant's own data fr
 `tenant_export` job on the edition-aware runner (pg-boss on Community, forwarded from Temporal on
 Enterprise), so it survives the admin leaving the page.
 
-**Billing data.** The tenant-owner profile carries the billing domain AMP 2.3/2.4
+**Billing data.** The tenant-owner profile carries the billing domain AMP 2.5
 publishes — contracts, contract lines with their service configuration, invoices
 with charges, quotes with items, the tax and service-price catalogs, and
-commercial time records with their billing fields. The co-managed
+commercial time records, payments, credits and transaction history. The co-managed
 customer-admin export reads none of it and declares no exclusion for it: its
 record content and its declared exclusions stay exactly what they were.
 Ordinary partial imports report supported billing payloads as carried, not
-applied; this is not a complete tenant transfer. Installation workspace import
-refuses billing payloads before creating a tenant. In partial imports, a deferred edge into the billing domain
+applied; this is not a complete tenant transfer. Use the authorized transfer procedure below to restore billing. In partial imports, a deferred edge into the billing domain
 (`time_records.contract_line_package_record_id`,
 `time_records.tax_rate_package_record_id`) is left empty rather than failing the
 import.
@@ -273,7 +272,7 @@ node packages/migration-cli/bin/alga-migrate.mjs validate /tmp/amp-workspace-cli
 node packages/migration-cli/bin/alga-migrate.mjs inspect /tmp/amp-workspace-cli.amp
 (
   cd server
-  npm exec -- tsx --tsconfig ../ee/server/tsconfig.json scripts/import-amp-workspace.ts --help
+  npm exec -- tsx --tsconfig tsconfig.json scripts/import-amp-workspace.ts --help
 )
 ```
 
@@ -295,7 +294,7 @@ export AMP_STORAGE=/tmp/amp-workspace-cli-storage
   NODE_ENV=development DB_HOST="$DB_HOST" DB_PORT="$DB_PORT" DB_USER_ADMIN="$DB_USER_ADMIN" \
   DB_PASSWORD_ADMIN="$(cat ../secrets/postgres_password)" DB_NAME_SERVER="$AMP_TEST_DB" \
   STORAGE_DEFAULT_PROVIDER=local STORAGE_LOCAL_BASE_PATH="$AMP_STORAGE" \
-  npm exec -- tsx --tsconfig ../ee/server/tsconfig.json scripts/import-amp-workspace.ts \
+  npm exec -- tsx --tsconfig tsconfig.json scripts/import-amp-workspace.ts \
     --package /tmp/amp-workspace-cli.amp --tenant "$AMP_TARGET_TENANT" \
     --name 'AMP CLI verification' --email amp-cli@example.invalid
 )
@@ -337,116 +336,113 @@ been confirmed absent from the PostgreSQL instance; never use a database with te
 Fresh import targets use the native tenant dispatch suspension (`suspended_at`, reason
 `amp_workspace_review`) from creation onward. Job dispatch and tenant maintenance exclude them;
 storage recovery/retention remains enabled as housekeeping. Completion does not release this gate.
-After reviewing records, users, workflows and new connections, an installation operator can release
-this specific suspension through the existing `resumeTenant` mechanism. No import command activates
-users or clears another suspension reason.
+Only the admitted transfer apply attempt can bypass the dispatch gate.
+Use the reviewed activation command below for transfers.
 
+## Transfer an Alga tenant with billing
 
-## Full tenant transfer status and operator handoff
+The two installations can use different editions. Hosting describes who
+operates the destination. The deployed reader, schema, private storage and job
+runner determine compatibility. Tenant-owner export and authorized admission
+work with co-management disabled. Keep the source available and prevent
+additional source writes during final cutover. The package is a snapshot and
+does not carry subsequent changes.
 
-**Full Alga-to-Alga tenant transfer is not yet supported by this release.** A
-valid downloaded AMP file is not proof that the destination can restore its
-financial state. The tenant-owner package now declares a financial-history
-exclusion: detailed billing configuration, transaction metadata and provider
-state are not fully included. AMP 2.4 carries payment, credit, allocation and
-transaction records, but that transport does not implement restoration. Workspace admission refuses populated billing tables
-before tenant creation, and preflight and worker apply repeat the check. Ordinary
-partial imports retain their carried outcomes; these are not transfer success.
+1. On the source, a user with `import_export:manage` opens **Settings >
+   Import/Export > Exports**. Request **AMP** with **Include files**, wait for
+   completion and download before expiry. Keep the export job ID, SHA-256,
+   package ID, snapshot window, counts and exclusions. CSV and records-only
+   archives cannot restore a tenant.
+2. For **self-hosted → hosted**, arrange a migration with the hosted operator.
+   For **hosted → self-hosted**, the receiving installation administrator
+   performs the same checks locally. Confirm authorization for the source and
+   the destination organization through an independent channel. Supply the
+   original download securely and confirm its digest against the source.
+   The package contains private business data. Avoid public links.
+3. Where a receiving account exists, use **Settings > Import/Export > Imports**
+   to upload the AMP through the chunked uploader. Background preparation
+   validates the stored file. The receiving job stops with `transfer_handoff`
+   in the failed state. Give the operator the receiving tenant UUID, import job
+   UUID and original digest. The account is only a holding location. No domain
+   records are applied there. Without an account, use the secure file handoff.
+4. The installation database owner selects a new, unused tenant UUID. Configure
+   the destination database, provider and job runner on the server. Confirm
+   that the migration worker uses the same database and storage. Never put
+   installation credentials in the UI, a ticket, or the package.
 
-Deployment model (self-hosted or hosted) is independent of Community/Enterprise
-edition and of co-management. Settings export and its permissions work for ordinary
-tenants in either model. The current browser upload prepares a partial import in
-its existing tenant; it cannot authorize a fresh tenant or manufacture provenance.
-Do not put database-owner credentials in a browser or edit uploaded policy flags.
+Run from `server` with the destination installation's configuration. Set
+`AMP_FILE`, `TARGET`, `SHA256`, `NAME` and `EMAIL` to the reviewed values.
+For the uploaded source replace `--package "$AMP_FILE"` in both commands
+with `--upload-tenant "$RECEIVING_TENANT" --upload-job "$UPLOAD_JOB"`.
 
-For a supported **partial workspace** migration, the source administrator downloads
-and retains the actual Settings AMP artifact and its SHA-256, then securely hands
-it to an authorized destination installation operator. On hosted installations the
-hosting operator performs this handoff; on self-hosted installations the installation
-administrator does so. Verify the file hash, validate/inspect using the CLI above,
-review exclusions, select an unused tenant UUID, and run the installation command
-with server-side database-owner configuration and access to destination storage.
-The job creates a suspended tenant and stores its digest-bound provenance. Do not
-point it at an existing unrelated tenant. Credentials never travel with the package.
+```bash
+npm exec -- tsx --tsconfig tsconfig.json scripts/import-amp-workspace.ts \
+  --check-transfer --tenant "$TARGET" --package "$AMP_FILE"
 
-Retain the original package and target UUID for recovery; repeat those exact inputs
-after repairing storage or worker availability. A different package must use a fresh
-target. For a version refusal, upgrade the destination reader; never change the
-manifest version. For a billing refusal, keep the source intact and wait for a
-release implementing financial restoration and balance reconciliation. Removing
-billing rows to pass validation cannot produce a complete tenant transfer.
-
-No direction has been proved in this card's current environment: no disposable
-runtime, real storage or job runners were provisioned, and no browser flow was run.
-The database suite uses mocked attachment storage and is not a substitute for those
-proofs. Full-transfer admission through uploaded-source preparation, worker billing
-appliers, balance reconciliation and reviewed activation remain outstanding.
-
-Before enabling transfer, independently record self-hosted → hosted and hosted →
-self-hosted versions, package hash/ID, export and import job IDs, source/destination
-counts and relationships, attachment hashes, all financial totals and balances,
-exclusions, interruption/resume outcomes and the authorized activation review. Include
-co-management off, unauthorized user, nonempty target, wrong-package resume and
-cross-tenant isolation. The pipeline owns the full browser walkthrough; this card
-permits at most one headless screen load and forbids localhost:3000.
-
-## Read-only transfer preflight (AMP 2.4)
-
-An installation operator can inspect the actual downloaded package before
-provisioning a destination. From the server's normal TypeScript script runner,
-invoke `server/scripts/import-amp-workspace.ts` with:
-
-```text
---check-transfer --package /path/to/downloaded.amp --tenant <fresh UUID>
+npm exec -- tsx --tsconfig tsconfig.json scripts/import-amp-workspace.ts \
+  --transfer --tenant "$TARGET" --package "$AMP_FILE" --sha256 "$SHA256" \
+  --name "$NAME" --email "$EMAIL"
 ```
 
-Use the destination's existing server-side database configuration. Do not send
-owner credentials to a browser. On hosted installations, hand the downloaded
-package and its SHA-256 to the authorized installation operator; tenant-admin
-permission alone does not authorize database-owner provisioning. The same
-operator check applies on self-hosted installations; CE/EE is product edition,
-not proof of either deployment model or of transfer capability.
+Review the first report before running the second command. Exit 2 means
+blocked. Check the version pair, limits, package counts, staged counts
+(including direct attachment files and associations), exclusions and domain
+diagnostics. Only the Alga tenant-owner AMP 2.5.x profile from
+`alga-export` 1.0.0 with files and complete financial tables is eligible.
+Package claims grant no authority. Versions 2.0–2.4 remain readable for
+compatible legacy operations. Upgrade an older destination or re-export from
+a compatible source. Never edit the manifest, strip records or remove exclusions.
 
-This command only reads package/schema/target state. Its JSON report contains
-the package SHA-256, producer/format version, row counts, reader version range,
-limits, exclusion count/sample, unavailable native fields/domains, unsupported
-billing entities and recovery instructions. Exit 2 means blocked. Uploaded
-capability flags are informational and cannot enable a server capability.
-An existing target is only recognized as a resume when the server-owned job
-policies and original package digest match. Preparation and staging now reject
-a different package before overwriting that digest or deleting prior staging.
+Only the credential vault, provider state and cross-tenant store exclusions
+are expected. Sessions, secrets, payment provider tokens and accounting
+bindings must be re-established independently. Business data exclusions block
+transfer. Examples include product catalogs, unsupported commercial documents,
+contract line buckets, prepaid blocks, discounts, pricing revisions, block
+issuances and service defaults. Use a release that supports the missing data.
+For missing references or file bytes, repair the source and export again.
+For a limit failure, use a compatible installation with sufficient capacity.
 
-**This is not a transfer execution or activation command.** Full billing apply,
-financial/count/relationship/hash reconciliation and authorized activation are
-not implemented. The report consequently blocks full transfer even when the
-package has no billing rows; an empty or older package does not prove zero
-balances. Keep the source and downloaded package, upgrade to a release that
-implements the missing capabilities, and re-run preflight. Do not remove
-financial rows/exclusions, forge target policies, relabel the format version or
-reuse an unrelated tenant to bypass a refusal.
+### Monitor, resume and activate
 
-### Evidence from the 2026-12-16 implementation round
+Record the target migration job and runner IDs. The second command provisions a
+suspended tenant and queues `migration_apply`. Check `migration_jobs`,
+`migration_record_outcomes` and `migration_reports` scoped to that target and
+migration job. A queued job needs an available worker. Check pg-boss or
+Temporal delivery and storage access before retrying. For a failed attempt,
+repair the reported cause and repeat the transfer command with the **same**
+file, digest and UUID. Existing identities are reused. Do not modify the
+ledger, force a completion or lift suspension. A replacement package requires
+a fresh UUID. Keep any failed target isolated for operator cleanup.
 
-The focused database tests used a fresh `pgvector/pgvector:pg16` container
-`amp-transfer-pg-mc4` and database `amp_transfer_mc4_test`, with all CE migrations.
-Synthetic source data covered one billing profile, invoice, payment,
-transaction, credit, allocation and invoice/time link. It asserted invoice
-total 10500, applied credit 1000, completed payment 3500 and outstanding 6000
-USD minor units; remaining credit was 1500. It checked tenant isolation,
-co-managed exclusion, omitted provider metadata and refusal of fractional
-minor units. This is source-to-package proof with a stub file provider, not
-source-to-destination restoration. Local test reports are under
-`test-results/amp-transfer-mc4/`.
+Require a completed job and a `transfer` report. Compare its identity counts
+and per-currency minor-unit totals with the original source. Review contract
+assignments, invoice charges, credit allocations and billable time. The
+worker compares mapped native records, references and stored file hashes.
+Outstanding is invoice total less applied credit and completed payments.
+Treat any discrepancy, unsupported financial configuration or missing history
+as a stop condition. Imported users remain inactive, assignments are held,
+workflows stay paused and provider execution state is excluded.
 
-Self-hosted → hosted: **unverified**. Hosted → self-hosted: **unverified**.
-There are no directional Settings downloads, export/import job IDs, restored
-counts, destination attachment hashes or financial reconciliation receipts.
-No app runtime, actual storage/job-runner transfer or browser walkthrough was
-run. These gaps remain F079–F086 acceptance requirements.
+The authorized operator must review access, establish fresh connections
+without dispatch, arrange destination administrative access and confirm
+the cutover. Use the **target migration job ID**, distinct from the upload job.
+The flag records the operator's attestation. The CLI cannot verify external
+provider setup.
 
-The full workspace DB suite passed 17 tests after isolating two tests that
-shared mutable package/target fixtures. It also exposed an unresolved dispatch
-gap: the legacy asset assignment path attempted `ASSET_CHECKED_OUT` and
-`ASSET_ASSIGNED` publication. The test publisher rejected those calls, while
-after-commit handling swallowed the errors. This is additional evidence that
-inactive users and tenant suspension do not yet prove F084's no-dispatch gate.
+```bash
+npm exec -- tsx --tsconfig tsconfig.json scripts/import-amp-workspace.ts \
+  --activate-job "$TARGET_JOB" --tenant "$TARGET" --sha256 "$SHA256" \
+  --reviewed-and-reconnected
+```
+
+Activation repeats reconciliation, restores active assignments and lifts only
+the matching review suspension in a transaction. It records the authorizing
+database role and digest. Provision logins and enable reviewed workflows
+separately. Subscription provisioning is external. Do not replay historical
+payments or resend invoices. For a failed activation retain the suspension,
+investigate the reported mismatch and repeat only after review.
+
+Local PostgreSQL, filesystem and pg-boss verification is recorded in the
+[transfer scratchpad](../../../ee/plans/2026-12-07-tenant-data-export/SCRATCHPAD.md).
+Neither directional Settings walkthrough nor a live Temporal deployment has
+been verified. Run both on disposable installations before relying on cutover.

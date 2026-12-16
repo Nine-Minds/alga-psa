@@ -921,3 +921,100 @@ automatic volume name did not contain mc4; no such resource remains. Verified
 that neither container nor volume exists. No other external resource was
 created, and all test scratch files are inside this worktree. No agents,
 scheduled follow-ups, production/shared databases or browser sessions ran.
+
+## 2026-12-16 — AMP 2.5 transfer implementation and local evidence
+
+This entry supersedes the 2.4 refusal status above. The local origin/main
+reference at `687f6d61f9` is already an ancestor via `9849083b4f`. The
+implementation keeps the shared upload, conversion worker, stager, planner,
+apply lock, identity ledger, file transactions and recovery. Ordinary partial
+imports retain carried billing outcomes. The operator workflow and recovery
+commands are in [workspace-import.md](../../../docs/reference/amp/workspace-import.md#transfer-an-alga-tenant-with-billing).
+
+### Download → receiving upload → operator → worker
+
+Synthetic data only. Node 25.8.1, PostgreSQL 16.16, 1,464 CE migrations,
+local filesystem provider, pg-boss and `FORCE_CAPABILITIES=co-managed:off`.
+The disposable `amp-pg-mc4` container and `amp_mc4_test` database were
+removed. Local logs under `test-results/mc4-fix/` are ignored by Git.
+The export handler and audited GET ran directly in Vitest with stubbed session
+and permission decisions. The upload service used the real migration-source
+session protocol with one final chunk, stored bytes, a fixture-created job and
+the real preparation handler and validator. The receiving tenant had no
+co-management relationship. The source fixture also exercised private
+conversation attachments from an existing relationship.
+
+| Evidence | Recorded value |
+| --- | --- |
+| Source | `9f4be269-9bdf-4032-8165-da910d89554d` |
+| Completed export | `64287df8-3c8e-4c10-8d23-238ecbd54ba5` |
+| AMP 2.5.0, alga-export 1.0.0 | `b1c941ad-1e8c-4f0e-b3b0-03959609c4a2`, 1,274,738 bytes |
+| SHA-256 verified at download, upload and preflight | `6e438ef6bc96bd0b05313b6a2e1eb1548e3162a526778535ce5afb37d8ae3d73` |
+| Receiving account | `178fb11b-01e6-4a76-bf7a-863ef36c6d72` |
+| Upload job stopped at transfer_handoff | `da959981-2f01-4147-ba82-71323ac37193` |
+| Fresh target | `13353824-692e-48a7-802e-bec3472140ea` |
+| Completed migration | `b82139cc-56b4-46b8-a002-e2f0a5c5014c` |
+| Runner job | `c8b96f48-46e7-49ca-9bbf-b893aef21133` |
+| pg-boss delivery | `a5ff2bd0-77cd-4e14-83e3-af0250a64d45` |
+
+The installation CLI read the uploaded artifact using both receiving IDs.
+Preflight returned zero issues. The three exclusions were
+`credential-vault-excluded`, `cross-tenant-stores-excluded` and
+`provider-state-excluded`. A separate pg-boss worker ran migration_apply.
+A separate activation command rechecked the target and recorded activation.
+See newcheck.log, newapply.log, newworker.log and newactivate.log.
+
+The reconciled ledger matched 1 organization, 1 contact, 2 tickets, 3 comments,
+1 conversation thread, 1 ticket history event, 1 asset, 1 project, 1 phase,
+1 work item, 1 document, 3 hashed files including 2 direct attachment links,
+1 service and 1 invoiced 60-minute entry. Each of the 20 billing entity types
+had one row, including charge detail, profile, payment, credit, allocation,
+transaction and invoice/time link. The hourly configuration retained its
+15-minute minimum. USD minor units were 10,500 total, 500 tax, 3,500 paid,
+1,000 applied credit and 6,000 outstanding. Credit remaining was 1,500.
+Tenant currency EUR and client currency CAD survived independently. A native
+query after activation found zero active users, auto-invoicing off and the
+active assignment restored.
+
+### Recovery and negative cases
+
+- An earlier pg-boss attempt exposed a calendar-date shift on client contract
+  start dates. After fixing date handling, job
+  `fd636c4e-fc7d-4927-8e47-bba25f5f0936` resumed under runner
+  `e69ff063-48cd-4580-b6e4-7c3580abf04d`.
+- The final 17-test PostgreSQL run injected a damaged provider read after
+  invoices committed. Job `4d440b36-e7d7-47ef-a637-cb0e9d1f77dd` failed
+  without a transfer report, stayed suspended and resumed on the original
+  package with one row per billing table. Generic suspension release, an
+  unrelated existing tenant, another package, unauthorized download/upload,
+  a different actor, wrong digest, fractional credit and an altered tax
+  amount were refused. The fixture checked tenant isolation, absence of
+  provider tokens and no workflow publication. CLI validation of that run's
+  download `2811186c-9ea9-4904-8647-c37463099b7a` returned zero diagnostics.
+- The archived 2.4 reader from `3752a92cca` rejected the 2.5 upload with
+  AMP_SCHEMA_MISMATCH. Preserve the package and upgrade the reader.
+- Focused runs passed 216 server tests, 65 SDK tests, 12 Temporal forwarding
+  tests, 6 suspension tests and 10 locale checks. Overlapping final reruns
+  passed 61 and 103 tests, including T079, recovery and dispatch. Translation
+  validation, locale audit, targeted TypeScript diagnostics using the server
+  configuration, and git diff checks passed. These counts overlap.
+
+### Open scope
+
+F081 remains incomplete for unsupported commercial data and pricing variants.
+The exporter reports exclusions for populated contract line buckets, prepaid
+blocks, discounts, unit pricing revisions, issuances and service defaults.
+Only allowlisted pricing and credit metadata transfer. Provider connections,
+execution state and auto-invoicing require separate review. Reconnection is
+an operator attestation. External delivery and accounting systems were not
+connected to this fixture. The review gate and quiet paths were exercised
+locally. A process kill, live Temporal execution, Citus rollback and complete
+outbound integration checks remain unverified.
+
+F085 self-hosted → hosted and F086 hosted → self-hosted remain unverified.
+No paired installation runtimes or browser session were provisioned. A local
+handler invocation with stubbed authentication is insufficient for either
+Settings proof. No browser, production transfer or customer data was used.
+F060's external website guide remains deferred. The repository OpenAPI
+inventories already include the download route. Ledger after this round
+contains 82 of 86 implemented features and 60 of 105 implemented test entries.

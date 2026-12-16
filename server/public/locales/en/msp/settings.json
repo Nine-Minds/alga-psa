@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exports",
-        "description": "Export this tenant’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. Full tenant restoration, including billing, is not supported by this release.",
+        "description": "Export this tenant’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. For billing restoration, include files and have the operator check AMP 2.5 compatibility and exclusions before transfer.",
         "activeExplanation": "One export runs at a time. Wait for the current one to finish, or cancel it.",
         "progress": "{{entity}} · {{rows}} records · {{files}} files",
         "empty": {
           "title": "No exports yet",
-          "amp": "AMP is a validated archive of records and files. Workspace import requires an installation operator and a fresh destination; packages containing billing cannot be restored.",
+          "amp": "AMP is a validated archive of records and files. Workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP 2.5 compatibility and exclusions before transfer.",
           "csv": "A CSV bundle is a ZIP with one spreadsheet per record type, for reading the same data outside Alga.",
           "docsLink": "Read the AMP package reference"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Export records only and the export will fit. The files are listed as an exclusion so nothing is lost silently.",
         "formatLabel": "Format",
         "formatBoth": "AMP package and CSV bundle",
-        "formatHelp": "AMP workspace import requires an installation operator and a fresh destination. This release cannot restore billing or a complete tenant. CSV provides one spreadsheet per record type.",
+        "formatHelp": "AMP workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP 2.5 compatibility and exclusions before transfer. CSV provides one spreadsheet per record type.",
         "includeFilesLabel": "Include files",
         "includeFilesHelp": "Document and attachment bytes travel with the records. Turn this off for a records-only export.",
         "start": "Start export",
@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "A conversation attachment whose message is not in this export was left out.",
         "CONVERSATION_FILE_UNREADABLE": "A conversation attachment could not be read or was over a size limit.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: this installation does not have this record type.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Detailed billing configuration, transaction metadata and provider state are not fully included. Financial history is carried for reference; this importer cannot restore tenant balances.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Unsupported pricing records prevent a complete transfer. Review the package exclusions.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: this installation does not have the fields {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} commercial time record(s) were left out.",
         "ASSET_ATTRIBUTE_UNDECLARED": "An inventory attribute with no declared field was left out.",
@@ -3493,6 +3493,7 @@
         "unsupportedFormat": "This package uses an older AMP format (a bare SQLite file, AMP 1.x), which is no longer supported. Export it again as an AMP 2 package.",
         "noImportableRecords": "This import contained no records that could be staged.",
         "checksumMismatch": "The stored package changed after it was validated, so nothing was staged. Upload it again.",
+        "transferHandoff": "This package needs a fresh destination. Give the import job ID and package SHA-256 to your installation operator. This tenant was left unchanged.",
         "stagingFailed": "The validated package could not be staged. Please try again.",
         "unknown": "This import could not be prepared.",
         "sourceAuthFailed": "The source system refused these credentials. Check them in the source, then save the connection again.",

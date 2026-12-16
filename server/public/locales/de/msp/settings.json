@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exporte",
-        "description": "Exportieren Sie die Datensätze und Dateien dieses Mandanten als AMP-Paket, CSV-ZIP oder beides. Downloads laufen nach sieben Tagen ab. Geheimnisse sind ausgeschlossen. Diese Version unterstützt keine vollständige Mandantenwiederherstellung einschließlich Abrechnung.",
+        "description": "Exportieren Sie die Datensätze und Dateien dieses Mandanten als AMP-Paket, CSV-ZIP oder beides. Downloads laufen nach sieben Tagen ab. Geheimnisse sind ausgeschlossen. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-2.5-Kompatibilität und Ausschlüsse prüfen.",
         "activeExplanation": "Es läuft immer nur ein Export. Warten Sie, bis der aktuelle fertig ist, oder brechen Sie ihn ab.",
         "progress": "{{entity}} · {{rows}} Datensätze · {{files}} Dateien",
         "empty": {
           "title": "Noch keine Exporte",
-          "amp": "AMP ist ein validiertes Archiv von Datensätzen und Dateien. Der Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel; Pakete mit Abrechnungsdaten können nicht wiederhergestellt werden.",
+          "amp": "AMP ist ein validiertes Archiv von Datensätzen und Dateien. Der Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-2.5-Kompatibilität und Ausschlüsse prüfen.",
           "csv": "Ein CSV-Paket ist ein ZIP mit einer Tabelle pro Datensatzart, um dieselben Daten außerhalb von Alga zu lesen.",
           "docsLink": "AMP-Paketreferenz lesen"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exportieren Sie nur Datensätze, dann passt der Export. Die Dateien werden als Ausschluss aufgeführt, damit nichts stillschweigend verloren geht.",
         "formatLabel": "Format",
         "formatBoth": "AMP-Paket und CSV-Paket",
-        "formatHelp": "Der AMP-Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel. Diese Version kann weder Abrechnungsdaten noch einen vollständigen Mandanten wiederherstellen. CSV enthält eine Tabelle pro Datensatzart.",
+        "formatHelp": "Der AMP-Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-2.5-Kompatibilität und Ausschlüsse prüfen. CSV enthält eine Tabelle pro Datensatzart.",
         "includeFilesLabel": "Dateien einschließen",
         "includeFilesHelp": "Dokument- und Anhangsinhalte reisen mit den Datensätzen. Schalten Sie dies aus, um nur Datensätze zu exportieren.",
         "start": "Export starten",
@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Ein Konversationsanhang, dessen Nachricht nicht in diesem Export enthalten ist, wurde ausgelassen.",
         "CONVERSATION_FILE_UNREADABLE": "Ein Konversationsanhang war nicht lesbar oder überschritt eine Größengrenze.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: Diese Installation verfügt nicht über diesen Datensatztyp.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Detaillierte Abrechnungskonfiguration, Transaktionsmetadaten und Anbieterstatus sind nicht vollständig enthalten. Der Finanzverlauf wird zur Referenz mitgeführt; dieser Import kann Mandantensalden nicht wiederherstellen.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Nicht unterstützte Preisdaten verhindern eine vollständige Übertragung. Prüfen Sie die Ausschlüsse im Paket.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: Diese Installation verfügt nicht über die Felder {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} kommerzielle Zeiteinträge wurden ausgelassen.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Ein Inventarattribut ohne deklariertes Feld wurde ausgelassen.",
@@ -3493,6 +3493,7 @@
         "unsupportedFormat": "Dieses Paket verwendet ein älteres AMP-Format (eine reine SQLite-Datei, AMP 1.x), das nicht mehr unterstützt wird. Exportieren Sie es erneut als AMP-2-Paket.",
         "noImportableRecords": "Dieser Import enthielt keine Datensätze, die bereitgestellt werden konnten.",
         "checksumMismatch": "Das gespeicherte Paket hat sich nach der Prüfung verändert, daher wurde nichts bereitgestellt. Laden Sie es erneut hoch.",
+        "transferHandoff": "Dieses Paket benötigt ein neues Ziel. Geben Sie die Importauftrags-ID und den SHA-256-Wert des Pakets an den Betreiber der Installation weiter. Dieser Mandant blieb unverändert.",
         "stagingFailed": "Das geprüfte Paket konnte nicht bereitgestellt werden. Bitte versuchen Sie es erneut.",
         "unknown": "Dieser Import konnte nicht vorbereitet werden.",
         "sourceAuthFailed": "Das Quellsystem hat diese Anmeldedaten abgelehnt. Prüfen Sie sie im Quellsystem und speichern Sie die Verbindung erneut.",

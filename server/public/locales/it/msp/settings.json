@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Esportazioni",
-        "description": "Esporti i record e i file di questo tenant come pacchetto AMP, ZIP CSV o entrambi. I download scadono dopo sette giorni. I segreti sono esclusi. Questa versione non supporta il ripristino completo del tenant, inclusa la fatturazione.",
+        "description": "Esporti i record e i file di questo tenant come pacchetto AMP, ZIP CSV o entrambi. I download scadono dopo sette giorni. I segreti sono esclusi. Per ripristinare la fatturazione, includa i file e chieda all’operatore di verificare la compatibilità con AMP 2.5 e le esclusioni prima del trasferimento.",
         "activeExplanation": "Viene eseguita una sola esportazione alla volta. Attenda il termine di quella in corso oppure la annulli.",
         "progress": "{{entity}} · {{rows}} record · {{files}} file",
         "empty": {
           "title": "Nessuna esportazione finora",
-          "amp": "AMP è un archivio convalidato di record e file. L’importazione dello spazio di lavoro richiede un operatore dell’installazione e una nuova destinazione; i pacchetti contenenti dati di fatturazione non possono essere ripristinati.",
+          "amp": "AMP è un archivio convalidato di record e file. L’importazione dello spazio di lavoro richiede un operatore dell’installazione e una nuova destinazione. Per ripristinare la fatturazione, includa i file e chieda all’operatore di verificare la compatibilità con AMP 2.5 e le esclusioni prima del trasferimento.",
           "csv": "Un pacchetto CSV è uno ZIP con un foglio di calcolo per tipo di record, per leggere gli stessi dati fuori da Alga.",
           "docsLink": "Leggi il riferimento del pacchetto AMP"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Esporti solo i record e l’esportazione rientrerà nei limiti. I file vengono elencati come esclusione, così nulla va perso in silenzio.",
         "formatLabel": "Formato",
         "formatBoth": "Pacchetto AMP e pacchetto CSV",
-        "formatHelp": "L’importazione di uno spazio di lavoro AMP richiede un operatore dell’installazione e una nuova destinazione. Questa versione non può ripristinare la fatturazione o un tenant completo. CSV fornisce un foglio di calcolo per tipo di record.",
+        "formatHelp": "L’importazione di uno spazio di lavoro AMP richiede un operatore dell’installazione e una nuova destinazione. Per ripristinare la fatturazione, includa i file e chieda all’operatore di verificare la compatibilità con AMP 2.5 e le esclusioni prima del trasferimento. CSV fornisce un foglio di calcolo per tipo di record.",
         "includeFilesLabel": "Includi i file",
         "includeFilesHelp": "Il contenuto di documenti e allegati viaggia con i record. Disattivi questa opzione per esportare solo i record.",
         "start": "Avvia esportazione",
@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Un allegato di conversazione il cui messaggio non è in questa esportazione è stato escluso.",
         "CONVERSATION_FILE_UNREADABLE": "Un allegato di conversazione non era leggibile o superava un limite di dimensione.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: questa installazione non dispone di questo tipo di record.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "La configurazione dettagliata della fatturazione, i metadati delle transazioni e lo stato del fornitore non sono inclusi integralmente. Lo storico finanziario è incluso come riferimento; questo importatore non può ripristinare i saldi del tenant.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "I dati sui prezzi non supportati impediscono il trasferimento completo. Verificare le esclusioni del pacchetto.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: questa installazione non dispone dei campi {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} inserimenti ore commerciali sono stati esclusi.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Un attributo di inventario senza un campo dichiarato è stato escluso.",
@@ -3493,6 +3493,7 @@
         "unsupportedFormat": "Questo pacchetto usa un formato AMP precedente (un semplice file SQLite, AMP 1.x) che non è più supportato. Esportarlo di nuovo come pacchetto AMP 2.",
         "noImportableRecords": "Questa importazione non conteneva record che potessero essere preparati.",
         "checksumMismatch": "Il pacchetto archiviato è cambiato dopo la validazione, quindi non è stato preparato nulla. Caricarlo di nuovo.",
+        "transferHandoff": "Questo pacchetto richiede una nuova destinazione. Fornisca al gestore dell’installazione l’ID del processo di importazione e il valore SHA-256 del pacchetto. Il tenant è rimasto invariato.",
         "stagingFailed": "Non è stato possibile preparare il pacchetto validato. Riprovare.",
         "unknown": "Non è stato possibile preparare questa importazione.",
         "sourceAuthFailed": "Il sistema di origine ha rifiutato queste credenziali. Verificarle nell’origine e salvare di nuovo la connessione.",

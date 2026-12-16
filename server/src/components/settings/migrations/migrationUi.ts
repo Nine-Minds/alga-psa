@@ -931,6 +931,10 @@ const MIGRATION_FAILURE_COPY: Record<MigrationFailureCode, MigrationUploadErrorC
     key: 'importExport.migration.failures.checksumMismatch',
     defaultValue: 'The stored package changed after it was validated, so nothing was staged. Upload it again.',
   },
+  transfer_handoff: {
+    key: 'importExport.migration.failures.transferHandoff',
+    defaultValue: 'This package needs a fresh destination. Give the import job ID and package SHA-256 to your installation operator. This tenant was left unchanged.',
+  },
   staging_failed: {
     key: 'importExport.migration.failures.stagingFailed',
     defaultValue: 'The validated package could not be staged. Please try again.',
@@ -1512,7 +1516,7 @@ export const EXPORT_EXCLUSION_COPY = {
   CONVERSATION_FILE_UNLINKED: 'A conversation attachment whose message is not in this export was left out.',
   CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
   DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
-  FINANCIAL_HISTORY_UNSUPPORTED: 'Detailed billing configuration, transaction metadata and provider state are not fully included. Financial history is carried for reference; this importer cannot restore tenant balances.',
+  FINANCIAL_HISTORY_UNSUPPORTED: 'Unsupported pricing records prevent a complete transfer. Review the package exclusions.',
   FIELDS_NOT_PROVISIONED: '{{entity}}: this installation does not have the fields {{fields}}.',
   COMMERCIAL_TIME: '{{count}} commercial time record(s) were left out.',
   ASSET_ATTRIBUTE_UNDECLARED: 'An inventory attribute with no declared field was left out.',

@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exports",
-        "description": "Exporteer de records en bestanden van deze tenant als AMP-pakket, CSV-ZIP of beide. Downloads verlopen na zeven dagen. Geheimen worden uitgesloten. Deze versie ondersteunt geen volledig herstel van een tenant, inclusief facturering.",
+        "description": "Exporteer de records en bestanden van deze tenant als AMP-pakket, CSV-ZIP of beide. Downloads verlopen na zeven dagen. Geheimen worden uitgesloten. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP 2.5 en de uitsluitingen controleren.",
         "activeExplanation": "Er loopt één export tegelijk. Wacht tot de huidige klaar is of annuleer die.",
         "progress": "{{entity}} · {{rows}} records · {{files}} bestanden",
         "empty": {
           "title": "Nog geen exports",
-          "amp": "AMP is een gevalideerd archief van records en bestanden. Het importeren van een werkruimte vereist een installatiebeheerder en een nieuwe bestemming; pakketten met factureringsgegevens kunnen niet worden hersteld.",
+          "amp": "AMP is een gevalideerd archief van records en bestanden. Het importeren van een werkruimte vereist een installatiebeheerder en een nieuwe bestemming. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP 2.5 en de uitsluitingen controleren.",
           "csv": "Een CSV-pakket is een ZIP met één spreadsheet per recordtype, om dezelfde gegevens buiten Alga te lezen.",
           "docsLink": "Lees de AMP-pakketreferentie"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exporteer alleen records en de export past. De bestanden worden als uitsluiting vermeld, zodat niets stil verdwijnt.",
         "formatLabel": "Formaat",
         "formatBoth": "AMP-pakket en CSV-pakket",
-        "formatHelp": "Het importeren van een AMP-werkruimte vereist een installatiebeheerder en een nieuwe bestemming. Deze versie kan geen facturering of volledige tenant herstellen. CSV bevat één spreadsheet per recordtype.",
+        "formatHelp": "Het importeren van een AMP-werkruimte vereist een installatiebeheerder en een nieuwe bestemming. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP 2.5 en de uitsluitingen controleren. CSV bevat één spreadsheet per recordtype.",
         "includeFilesLabel": "Bestanden meenemen",
         "includeFilesHelp": "De inhoud van documenten en bijlagen reist mee met de records. Zet dit uit voor een export met alleen records.",
         "start": "Export starten",
@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Een gespreksbijlage waarvan het bericht niet in deze export zit, is weggelaten.",
         "CONVERSATION_FILE_UNREADABLE": "Een gespreksbijlage kon niet worden gelezen of overschreed een groottelimiet.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: deze installatie heeft dit recordtype niet.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Gedetailleerde factureringsinstellingen, transactiemetagegevens en providerstatus zijn niet volledig opgenomen. De financiële geschiedenis dient als referentie; deze importfunctie kan tenantsaldi niet herstellen.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Niet-ondersteunde prijsgegevens verhinderen een volledige overdracht. Controleer de uitsluitingen in het pakket.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: deze installatie heeft de velden {{fields}} niet.",
         "COMMERCIAL_TIME": "{{count}} commerciële tijdregistraties zijn weggelaten.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Een inventariskenmerk zonder gedeclareerd veld is weggelaten.",
@@ -3493,6 +3493,7 @@
         "unsupportedFormat": "Dit pakket gebruikt een ouder AMP-formaat (een los SQLite-bestand, AMP 1.x) dat niet meer wordt ondersteund. Exporteer het opnieuw als AMP 2-pakket.",
         "noImportableRecords": "Deze import bevatte geen records die konden worden voorbereid.",
         "checksumMismatch": "Het opgeslagen pakket is na de validatie gewijzigd, dus er is niets voorbereid. Upload het opnieuw.",
+        "transferHandoff": "Dit pakket vereist een nieuwe bestemming. Geef de ID van de importtaak en de SHA-256 van het pakket aan de installatiebeheerder. Deze tenant is ongewijzigd.",
         "stagingFailed": "Het gevalideerde pakket kon niet worden voorbereid. Probeer het opnieuw.",
         "unknown": "Deze import kon niet worden voorbereid.",
         "sourceAuthFailed": "Het bronsysteem heeft deze inloggegevens geweigerd. Controleer ze in de bron en sla de verbinding opnieuw op.",

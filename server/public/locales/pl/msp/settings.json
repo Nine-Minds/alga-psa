@@ -2630,12 +2630,12 @@
     "export": {
       "home": {
         "title": "Eksporty",
-        "description": "Wyeksportuj rekordy i pliki tej organizacji jako pakiet AMP, ZIP z plikami CSV lub oba formaty. Pobieranie wygasa po siedmiu dniach. Sekrety są wykluczone. Ta wersja nie obsługuje pełnego odtworzenia organizacji, w tym rozliczeń.",
+        "description": "Wyeksportuj rekordy i pliki tej organizacji jako pakiet AMP, ZIP z plikami CSV lub oba formaty. Pobieranie wygasa po siedmiu dniach. Sekrety są wykluczone. Aby odtworzyć rozliczenia, dołącz pliki i poproś operatora o sprawdzenie zgodności z AMP 2.5 oraz wykluczeń przed przeniesieniem.",
         "activeExplanation": "Jednocześnie działa jeden eksport. Poczekaj, aż obecny się zakończy, albo go anuluj.",
         "progress": "{{entity}} · {{rows}} rekordów · {{files}} plików",
         "empty": {
           "title": "Brak eksportów",
-          "amp": "AMP to zweryfikowane archiwum rekordów i plików. Import obszaru roboczego wymaga operatora instalacji i nowego miejsca docelowego; pakietów zawierających dane rozliczeniowe nie można odtworzyć.",
+          "amp": "AMP to zweryfikowane archiwum rekordów i plików. Import obszaru roboczego wymaga operatora instalacji i nowego miejsca docelowego. Aby odtworzyć rozliczenia, dołącz pliki i poproś operatora o sprawdzenie zgodności z AMP 2.5 oraz wykluczeń przed przeniesieniem.",
           "csv": "Pakiet CSV to archiwum ZIP z jednym arkuszem kalkulacyjnym na typ rekordu, do czytania tych samych danych poza Algą.",
           "docsLink": "Przeczytaj dokumentację pakietu AMP"
         }
@@ -2680,7 +2680,7 @@
         "recordsOnlyOffer": "Wyeksportuj tylko rekordy i eksport zmieści się w limitach. Pliki zostaną wymienione jako wykluczenie, aby nic nie przepadło bez śladu.",
         "formatLabel": "Format",
         "formatBoth": "Pakiet AMP i pakiet CSV",
-        "formatHelp": "Import obszaru roboczego AMP wymaga operatora instalacji i nowego miejsca docelowego. Ta wersja nie umożliwia odtworzenia rozliczeń ani całej organizacji. CSV zawiera jeden arkusz kalkulacyjny na typ rekordu.",
+        "formatHelp": "Import obszaru roboczego AMP wymaga operatora instalacji i nowego miejsca docelowego. Aby odtworzyć rozliczenia, dołącz pliki i poproś operatora o sprawdzenie zgodności z AMP 2.5 oraz wykluczeń przed przeniesieniem. CSV zawiera jeden arkusz kalkulacyjny na typ rekordu.",
         "includeFilesLabel": "Dołącz pliki",
         "includeFilesHelp": "Treść dokumentów i załączników wędruje razem z rekordami. Wyłącz tę opcję, aby wyeksportować tylko rekordy.",
         "start": "Rozpocznij eksport",
@@ -2719,7 +2719,7 @@
         "CONVERSATION_FILE_UNLINKED": "Pominięto załącznik rozmowy, którego wiadomości nie ma w tym eksporcie.",
         "CONVERSATION_FILE_UNREADABLE": "Nie udało się odczytać załącznika rozmowy albo przekroczył on limit rozmiaru.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma tego typu rekordu.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Szczegółowa konfiguracja rozliczeń, metadane transakcji i stan dostawcy nie są w pełni uwzględnione. Historia finansowa służy jako odniesienie; ten importer nie może przywrócić sald organizacji.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Nieobsługiwane dane cenowe uniemożliwiają pełne przeniesienie. Sprawdź wykluczenia w pakiecie.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma pól {{fields}}.",
         "COMMERCIAL_TIME": "Pominięto {{count}} komercyjnych wpisów czasu.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Pominięto atrybut inwentarza bez zadeklarowanego pola.",
@@ -3509,6 +3509,7 @@
         "unsupportedFormat": "Ten pakiet używa starszego formatu AMP (zwykłego pliku SQLite, AMP 1.x), który nie jest już obsługiwany. Wyeksportuj go ponownie jako pakiet AMP 2.",
         "noImportableRecords": "Ten import nie zawierał rekordów, które można przygotować.",
         "checksumMismatch": "Zapisany pakiet zmienił się po walidacji, więc nic nie zostało przygotowane. Prześlij go ponownie.",
+        "transferHandoff": "Ten pakiet wymaga nowego miejsca docelowego. Przekaż operatorowi instalacji identyfikator zadania importu i sumę SHA-256 pakietu. Dane organizacji pozostały bez zmian.",
         "stagingFailed": "Nie udało się przygotować zwalidowanego pakietu. Spróbuj ponownie.",
         "unknown": "Nie udało się przygotować tego importu.",
         "sourceAuthFailed": "System źródłowy odrzucił te dane uwierzytelniające. Sprawdź je w źródle i zapisz połączenie ponownie.",
