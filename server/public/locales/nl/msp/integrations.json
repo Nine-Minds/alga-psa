@@ -1840,7 +1840,7 @@
           "tenantId": "Microsoft-tenant-id",
           "clientSecret": "Clientgeheim",
           "microsoftTenant": "Microsoft-tenant-id of geverifieerd domein",
-          "redirectUri": "Redirect-URI om toe te voegen in Entra"
+          "redirectUri": "Redirect-URI om in Entra toe te voegen"
         },
         "manual": {
           "description": "Gebruik een bestaande Entra-app die door uw organisatie wordt beheerd.",
@@ -3787,7 +3787,7 @@
             "label": "Activiteitenmeldingen"
           },
           "channelBot": {
-            "description": "Sta de bot toe om te reageren wanneer deze met @ wordt genoemd in teamkanalen. Bot-antwoorden (inclusief ticketgegevens) zijn zichtbaar voor elk lid van het kanaal.",
+            "description": "Sta de bot toe om te reageren wanneer deze in teamkanalen met @ wordt vermeld. Bot-antwoorden (inclusief ticketgegevens) zijn zichtbaar voor elk lid van het kanaal.",
             "label": "Kanaal-bot"
           },
           "groupChatBot": {
@@ -4573,7 +4573,7 @@
         },
         "zoomPhone": {
           "label": "Zoom Phone",
-          "description": "Registreer Zoom Phone-gesprekken, herken bellers en maak tickets van voicemailberichten.",
+          "description": "Legt Zoom Phone-gesprekken vast, herkent inkomende bellers en maakt tickets aan op basis van voicemailberichten.",
           "accountId": "Account-ID",
           "clientId": "Client-ID",
           "clientSecret": "Clientgeheim",
@@ -4581,15 +4581,15 @@
           "eventUrl": "URL voor gebeurtenismeldingen",
           "copy": "Kopiëren",
           "copied": "URL gekopieerd",
-          "scopes": "Vereiste machtigingen",
+          "scopes": "Vereiste scopes",
           "test": "Testen",
           "connect": "Verbinden",
           "save": "Opslaan",
           "disconnect": "Verbinding verbreken",
           "passed": "Verbinding met Zoom Phone geslaagd.",
-          "voicemail": "Tickets maken voor gekoppelde voicemailberichten",
+          "voicemail": "Tickets aanmaken voor herkende voicemailberichten",
           "badCredentials": "Controleer de account-ID, de client-ID en de geheimen.",
-          "missingScopes": "Verleen de vereiste Zoom Phone-machtigingen.",
+          "missingScopes": "Verleen de vereiste Zoom Phone-scopes.",
           "requestFailed": "Het verzoek is mislukt. Probeer het opnieuw.",
           "permission": "U hebt toestemming nodig om systeeminstellingen te beheren."
         },
