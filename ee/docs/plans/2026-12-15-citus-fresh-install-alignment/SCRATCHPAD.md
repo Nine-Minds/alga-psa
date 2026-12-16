@@ -290,3 +290,29 @@ Both invoice detail FKs now use their parents' tenant-leading PKs.
   both missing together. An empty search retains all three rows.
 - F024 and T008 remain pending until the hosted run measures the 22 suites
   against the 45-minute limit.
+
+## Review of local keys, retries and default companies
+
+- The combined Citus 12.1 chain reached 1,544 migrations. All 714 tables
+  matched the manifest, including distributed `tenant_payment_terms`.
+  Replaying the three migrations preserved all 2,250 shard IDs.
+- The seeded upgrade now exercises local import jobs and template services.
+  Twelve local foreign keys block cleanup of the job, association, contract
+  template, template line and interaction heaps. The migration restores
+  their catalog definitions before commit. The test compared the definitions,
+  checked the local and routed rows, and found all 98 distributed heaps empty.
+  The plain PostgreSQL chain retained all six triggers and four indexes.
+- Migration lint against origin/main reported zero violations, unresolved
+  statements or stale annotations. The checker tests and Citus SQL guard passed.
+- The AMP retry test passed on Citus and PostgreSQL. A deleted interaction
+  kind produced a failed outcome without creating an interaction or mapping.
+  Workflow Run Studio translates the invalid type reason in all 12 locales.
+- A two-connection Citus check exercised both orders of assignment and
+  deletion. The waiting delete saw the committed default and refused it.
+  When deletion held the lock, assignment timed out and the delete removed
+  the soft-deleted membership. The client was absent after commit.
+- F001, F008 and F020 remain open for evidence. The repository has the
+  comparison deltas but lacks the production export and FK inventory.
+  The manifest reconstruction and inferred FK differences cannot establish
+  unrecorded production drift. No production queries were run. F024 and
+  T008 still depend on the hosted job duration.

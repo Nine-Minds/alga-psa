@@ -7,7 +7,7 @@
     "prdRefs": [
       "Recorded shape and the CI check"
     ],
-    "implemented": true
+    "implemented": false
   },
   {
     "id": "F002",
@@ -78,7 +78,7 @@
     "prdRefs": [
       "Reference tables"
     ],
-    "implemented": true
+    "implemented": false
   },
   {
     "id": "F009",
@@ -202,7 +202,7 @@
     "prdRefs": [
       "Acceptance"
     ],
-    "implemented": true
+    "implemented": false
   },
   {
     "id": "F021",
