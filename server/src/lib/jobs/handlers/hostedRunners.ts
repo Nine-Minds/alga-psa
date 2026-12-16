@@ -81,7 +81,9 @@ async function documentFor(id: HostedReportId, c: ReportRunContext): Promise<Hos
       }
       return { ...buildProfitabilityCsv(data, range, c.t), notes,
         currencyCode: data.summary.currencyCode ?? 'USD',
-        monetaryColumns: [[1, 2, 3, 4], [1, 2, 3, 4], [2, 3, 4, 5]],
+        // Summary, per-client, per-agreement, per-ticket — the metric block
+        // starts one column later once a row names both a client and a scope.
+        monetaryColumns: [[1, 2, 3, 4], [1, 2, 3, 4], [2, 3, 4, 5], [2, 3, 4, 5]],
       };
     }
     case 'spend-by-billing-profile': {

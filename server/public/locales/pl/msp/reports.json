@@ -410,7 +410,10 @@
       "neverExpires": "Nigdy",
       "adhocBlock": "Doraźny",
       "remainingValue": "Pozostała wartość",
-      "validFrom": "Obowiązuje od"
+      "validFrom": "Obowiązuje od",
+      "billingBasis": "Podstawa rozliczenia",
+      "fixedOnly": "Stałe",
+      "fixedPlusVariableUsage": "Stałe + zmienne użycie"
     },
     "statusValues": {
       "active": "Aktywny",
@@ -512,7 +515,12 @@
         "ticketsDescription": "Koszty pracy i materiałów, przypisany przychód oraz marża na poziomie zgłoszeń."
       },
       "fallbacks": {
-        "untitledTicket": "Zgłoszenie bez tytułu"
+        "untitledTicket": "Zgłoszenie bez tytułu",
+        "noClient": "Brak klienta",
+        "unknownClient": "Nieznany klient",
+        "adHocAgreement": "Ad hoc / ręcznie",
+        "unattributedAgreement": "Nieprzypisane",
+        "unknownAgreement": "Nieznana umowa"
       },
       "print": {
         "dateRange": "{{start}} do {{end}}",
@@ -822,7 +830,8 @@
       "ad_hoc": "Doraźne",
       "interaction": "Interakcja",
       "appointment_request": "Prośba o spotkanie",
-      "opportunity_step": "Etap szansy sprzedaży"
+      "opportunity_step": "Etap szansy sprzedaży",
+      "co_managed": "Co-managed"
     }
   }
 }

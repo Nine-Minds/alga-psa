@@ -410,7 +410,10 @@
       "neverExpires": "Nooit",
       "adhocBlock": "Ad-hoc",
       "remainingValue": "Resterende waarde",
-      "validFrom": "Geldig vanaf"
+      "validFrom": "Geldig vanaf",
+      "billingBasis": "Facturatiegrondslag",
+      "fixedOnly": "Vast",
+      "fixedPlusVariableUsage": "Vast + variabel verbruik"
     },
     "statusValues": {
       "active": "Actief",
@@ -520,7 +523,12 @@
         "ticketsDescription": "Arbeid, materiaalkosten, toegerekende omzet en marge op ticketniveau."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket zonder titel"
+        "untitledTicket": "Ticket zonder titel",
+        "noClient": "Geen klant",
+        "unknownClient": "Onbekende klant",
+        "adHocAgreement": "Ad hoc / handmatig",
+        "unattributedAgreement": "Niet toegewezen",
+        "unknownAgreement": "Onbekende overeenkomst"
       }
     },
     "columnsMenu": {
@@ -822,7 +830,8 @@
       "ad_hoc": "Ad hoc",
       "interaction": "Interactie",
       "appointment_request": "Afspraakverzoek",
-      "opportunity_step": "Stap in verkoopkans"
+      "opportunity_step": "Stap in verkoopkans",
+      "co_managed": "Co-managed"
     }
   }
 }

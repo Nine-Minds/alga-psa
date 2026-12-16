@@ -410,7 +410,10 @@
       "neverExpires": "Nunca",
       "adhocBlock": "Avulso",
       "remainingValue": "Valor restante",
-      "validFrom": "Válido a partir de"
+      "validFrom": "Válido a partir de",
+      "billingBasis": "Base de faturamento",
+      "fixedOnly": "Fixo",
+      "fixedPlusVariableUsage": "Fixo + utilização variável"
     },
     "statusValues": {
       "active": "Ativo",
@@ -520,7 +523,12 @@
         "ticketsDescription": "Mão de obra, custo de material, receita atribuída e margem no nível de ticket."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket sem título"
+        "untitledTicket": "Ticket sem título",
+        "noClient": "Sem cliente",
+        "unknownClient": "Cliente desconhecido",
+        "adHocAgreement": "Ad hoc / manual",
+        "unattributedAgreement": "Não atribuído",
+        "unknownAgreement": "Contrato desconhecido"
       }
     },
     "columnsMenu": {
@@ -822,7 +830,8 @@
       "ad_hoc": "Avulso",
       "interaction": "Interação",
       "appointment_request": "Solicitação de agendamento",
-      "opportunity_step": "Etapa da oportunidade"
+      "opportunity_step": "Etapa da oportunidade",
+      "co_managed": "Co-managed"
     }
   }
 }

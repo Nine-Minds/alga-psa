@@ -275,6 +275,27 @@ describe('a runner that gets its report', () => {
     if (!english.ok) return;
     expect(String(english.document.tables[0].rows[0][1])).toContain('1,234.56');
   });
+
+  /**
+   * The screen divided by a hardcoded hundred while the attachment used the
+   * currency's exponent, so the two disagreed by a factor of a hundred on JPY
+   * and by ten on KWD. Both read the minor units through the same seam now.
+   */
+  it.each([['JPY', '10,000'], ['KWD', '10.000'], ['USD', '100.00']] as const)(
+    'scales deferred revenue in %s by the currency exponent', async (currencyCode, expected) => {
+      const movement = { opening: 0, issued: 0, applied: 0, expired: 0, adjustments: 0, closing: 10000 };
+      getDeferredRevenueReport.mockResolvedValue({
+        sections: [{ currencyCode, clients: [{ clientName: 'Acme', total: movement }], totals: { total: movement } }],
+        notes: [],
+      });
+
+      const result = await findReportRunner('deferred-revenue')!.run({ ...context, month: '2026-11', locale: 'en' });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(String(result.document.tables[0].rows[0][6])).toContain(expected);
+      expect(String(result.document.metrics[0].value)).toContain(expected);
+    });
 });
 
 it('translates deferred revenue qualifications with the document locale', async () => {

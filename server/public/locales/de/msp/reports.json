@@ -410,7 +410,10 @@
       "neverExpires": "Nie",
       "adhocBlock": "Ad hoc",
       "remainingValue": "Restwert",
-      "validFrom": "Gültig ab"
+      "validFrom": "Gültig ab",
+      "billingBasis": "Abrechnungsgrundlage",
+      "fixedOnly": "Fest",
+      "fixedPlusVariableUsage": "Fest + variabler Verbrauch"
     },
     "statusValues": {
       "active": "Aktiv",
@@ -512,7 +515,12 @@
         "ticketsDescription": "Arbeits- und Materialkosten, zugeordneter Umsatz und Marge auf Ticketebene."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket ohne Titel"
+        "untitledTicket": "Ticket ohne Titel",
+        "noClient": "Kein Kunde",
+        "unknownClient": "Unbekannter Kunde",
+        "adHocAgreement": "Ad hoc / manuell",
+        "unattributedAgreement": "Nicht zugeordnet",
+        "unknownAgreement": "Unbekannte Vereinbarung"
       },
       "print": {
         "dateRange": "{{start}} bis {{end}}",
@@ -822,7 +830,8 @@
       "ad_hoc": "Ad hoc",
       "interaction": "Interaktion",
       "appointment_request": "Terminanfrage",
-      "opportunity_step": "Verkaufschance – Schritt"
+      "opportunity_step": "Verkaufschance – Schritt",
+      "co_managed": "Co-managed"
     }
   }
 }

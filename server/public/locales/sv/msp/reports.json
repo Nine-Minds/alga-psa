@@ -410,7 +410,10 @@
       "neverExpires": "Aldrig",
       "adhocBlock": "Ad hoc",
       "remainingValue": "Återstående värde",
-      "validFrom": "Giltig från"
+      "validFrom": "Giltig från",
+      "billingBasis": "Faktureringsgrund",
+      "fixedOnly": "Fast",
+      "fixedPlusVariableUsage": "Fast + rörlig förbrukning"
     },
     "statusValues": {
       "active": "Aktivt",
@@ -520,7 +523,12 @@
         "ticketsDescription": "Arbete, materialkostnad, hänförda intäkter och marginal per ärende."
       },
       "fallbacks": {
-        "untitledTicket": "Ärende utan titel"
+        "untitledTicket": "Ärende utan titel",
+        "noClient": "Ingen kund",
+        "unknownClient": "Okänd kund",
+        "adHocAgreement": "Ad hoc / manuell",
+        "unattributedAgreement": "Ej attribuerad",
+        "unknownAgreement": "Okänt avtal"
       }
     },
     "columnsMenu": {
@@ -822,7 +830,8 @@
       "ad_hoc": "Tillfälligt",
       "interaction": "Interaktion",
       "appointment_request": "Bokningsförfrågan",
-      "opportunity_step": "Steg i affärsmöjlighet"
+      "opportunity_step": "Steg i affärsmöjlighet",
+      "co_managed": "Co-managed"
     }
   }
 }

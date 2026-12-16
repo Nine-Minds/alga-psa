@@ -1,6 +1,7 @@
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import type { WriteOffReportData, WriteOffRow } from '../actions';
-const dateInputValue = (iso: string): string => iso.slice(0, 10);
+/** Calendar dates from the payload; slicing the UTC instants shifts the end day. */
+const windowDate = (date: string | undefined, instant: string): string => date ?? instant.slice(0, 10);
 type InventoryTranslator = (key: string, fallback: string) => string;
 
 /** The period's write-offs as CSV: the three totals, the per-user split, then every event. */
@@ -13,7 +14,7 @@ export function buildWriteOffsCsv(data: WriteOffReportData, t: InventoryTranslat
         : t('writeOffs.badges.adjustment', 'Adjustment');
 
   return {
-    filename: csvFilename(['write-offs', dateInputValue(data.from), dateInputValue(data.to)]),
+    filename: csvFilename(['write-offs', windowDate(data.from_date, data.from), windowDate(data.to_date, data.to)]),
     sections: [
       {
         title: t('writeOffs.title', 'Write-offs & adjustments'),

@@ -151,11 +151,49 @@ it('translates contract statuses in both attachments without translating custome
   const csv = renderReportCsv(result.document);
   const html = renderReportHtml(result.document);
   for (const [status, translated] of [['active', 'Aktiv'], ['upcoming', 'Bevorstehend'], ['expired', 'Abgelaufen']]) {
-    expect(csv).toContain(`${status},active,EUR,1,2,${translated}`);
+    expect(csv).toContain(`${status},active,EUR,1,Fest,2,${translated}`);
     expect(html).toContain(`<td>${translated}</td>`);
     expect(html).toContain(`<td>${status}</td>`);
   }
   expect(html).toContain('Aktive Verträge');
+});
+
+/**
+ * A usage-billed contract's fixed recurring is zero; printing the amount alone
+ * says the contract earns nothing. The screen labels it, so the attachment does.
+ */
+it('labels variable usage billing and repeats the MRR caveat in both attachments', async () => {
+  action.mockResolvedValueOnce([
+    { contract_name: 'usage', client_name: 'active', currency_code: 'EUR', monthly_recurring: 0,
+      total_billed_ytd: 200, status: 'active', has_variable_usage: true },
+    { contract_name: 'mixed', client_name: 'active', currency_code: 'EUR', monthly_recurring: 100,
+      total_billed_ytd: 200, status: 'active', has_variable_usage: true },
+  ]).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([])
+    .mockResolvedValueOnce({ activeContractCount: 2, atRiskDecisionCount: 0, fixedMrrByCurrency: [],
+      ytdRevenueByCurrency: [], variableUsageContractCount: 2 });
+  const result = await runHostedReport('contract-reports', { ...context, locale: 'de', t: await translation('de', 'msp/reports') });
+  if (!result.ok) throw new Error(result.reason);
+  for (const attachment of [renderReportCsv(result.document), renderReportHtml(result.document)]) {
+    expect(attachment).toContain('Variabler Verbrauch');
+    expect(attachment).toContain('Fest + variabler Verbrauch');
+    expect(attachment).toContain('2 aktive Verträge rechnen zusätzlich variablen Verbrauch ab');
+  }
+});
+
+/** The ticket section the screen and the print view end on, money scaled like the rest. */
+it('exports profitability tickets with their money scaled and attribution translated', async () => {
+  const values = { ...zero, revenue: 123456, laborCost: 23456, materialCost: 10000, margin: -12345, marginPct: -10,
+    totalMinutes: 90, currencyCode: 'EUR', costRatesConfigured: true };
+  action.mockResolvedValueOnce(values).mockResolvedValueOnce([]).mockResolvedValueOnce([])
+    .mockResolvedValueOnce([{ ...values, ticketId: 't1', ticketNumber: '1042', title: 'Mail flow',
+      clientName: 'Active Client', attribution: 'allocated', billableMinutes: 90, uncosted: true }]);
+  const result = await runHostedReport('profitability', { ...context, locale: 'de', t: await translation('de', 'msp/reports') });
+  if (!result.ok) throw new Error(result.reason);
+  const csv = renderReportCsv(result.document);
+  expect(csv).toContain('#1042 Mail flow,Active Client,1234.56,234.56,100,-123.45,-10,1.5');
+  expect(renderReportHtml(result.document)).toContain(
+    `<td>${new Intl.NumberFormat('de', { style: 'currency', currency: 'EUR' }).format(1234.56)}</td>`,
+  );
 });
 
 it.each([['JPY', 10000], ['KWD', 10], ['USD', 100]] as const)('scales all pipeline monetary columns for %s in both attachments', async (currency, amount) => {

@@ -410,7 +410,10 @@
       "neverExpires": "Nooit",
       "adhocBlock": "Ad hoc",
       "remainingValue": "Oorblywende waarde",
-      "validFrom": "Geldig vanaf"
+      "validFrom": "Geldig vanaf",
+      "billingBasis": "Billing basis",
+      "fixedOnly": "Vas",
+      "fixedPlusVariableUsage": "Vas + wisselende verbruik"
     },
     "statusValues": {
       "active": "Aktief",
@@ -520,7 +523,12 @@
         "ticketsDescription": "Arbeidskoste, materiaalkoste, toegerekende inkomste en marge per ondersteuningskaartjie."
       },
       "fallbacks": {
-        "untitledTicket": "Ondersteuningskaartjie sonder titel"
+        "untitledTicket": "Ondersteuningskaartjie sonder titel",
+        "noClient": "No client",
+        "unknownClient": "Unknown client",
+        "adHocAgreement": "Ad-hoc / manual",
+        "unattributedAgreement": "Unattributed",
+        "unknownAgreement": "Unknown agreement"
       }
     },
     "columnsMenu": {
@@ -822,7 +830,8 @@
       "ad_hoc": "Ad hoc",
       "interaction": "Interaksie",
       "appointment_request": "Afspraakversoek",
-      "opportunity_step": "Stap in ’n verkoopsgeleentheid"
+      "opportunity_step": "Stap in ’n verkoopsgeleentheid",
+      "co_managed": "Co-managed"
     }
   }
 }

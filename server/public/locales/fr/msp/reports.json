@@ -410,7 +410,10 @@
       "neverExpires": "Jamais",
       "adhocBlock": "Ponctuel",
       "remainingValue": "Valeur restante",
-      "validFrom": "Valide à partir du"
+      "validFrom": "Valide à partir du",
+      "billingBasis": "Base de facturation",
+      "fixedOnly": "Fixe",
+      "fixedPlusVariableUsage": "Fixe + utilisation variable"
     },
     "statusValues": {
       "active": "Actif",
@@ -512,7 +515,12 @@
         "ticketsDescription": "Main-d'œuvre, coût des matériaux, chiffre d'affaires attribué et marge au niveau des tickets."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket sans titre"
+        "untitledTicket": "Ticket sans titre",
+        "noClient": "Aucun client",
+        "unknownClient": "Client inconnu",
+        "adHocAgreement": "Ponctuel / manuel",
+        "unattributedAgreement": "Non attribué",
+        "unknownAgreement": "Contrat inconnu"
       },
       "print": {
         "dateRange": "Du {{start}} au {{end}}",
@@ -822,7 +830,8 @@
       "ad_hoc": "Ponctuel",
       "interaction": "Interaction",
       "appointment_request": "Demande de rendez-vous",
-      "opportunity_step": "Étape de l’opportunité"
+      "opportunity_step": "Étape de l’opportunité",
+      "co_managed": "Cogéré"
     }
   }
 }

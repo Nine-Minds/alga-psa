@@ -31,7 +31,14 @@ import InventoryReportNoAccess from './InventoryReportNoAccess';
  * person who HOLDS the approve button. Signs follow stock: negative = written down.
  */
 
-const dateInputValue = (iso: string): string => iso.slice(0, 10);
+/**
+ * The window as the tenant's own calendar dates. The instants in `from`/`to`
+ * are tenant-local boundaries expressed in UTC, so slicing their ISO text
+ * reports a New York November 30 as December 1; the payload carries the
+ * calendar dates for exactly that reason.
+ */
+const windowDates = (data: WriteOffReportData): { from: string; to: string } =>
+  ({ from: data.from_date ?? data.from.slice(0, 10), to: data.to_date ?? data.to.slice(0, 10) });
 
 
 export function WriteOffsReport({
@@ -52,8 +59,8 @@ export function WriteOffsReport({
   const { money } = useCurrencyFormat();
   const [data, setData] = useState<WriteOffReportData | null>(initialData);
   const [noAccess, setNoAccess] = useState<string | null>(initialNoAccess ?? null);
-  const [ownFrom, setOwnFrom] = useState(initialData ? dateInputValue(initialData.from) : '');
-  const [ownTo, setOwnTo] = useState(initialData ? dateInputValue(initialData.to) : '');
+  const [ownFrom, setOwnFrom] = useState(initialData ? windowDates(initialData).from : '');
+  const [ownTo, setOwnTo] = useState(initialData ? windowDates(initialData).to : '');
   const [loading, setLoading] = useState(false);
   // Hosted in the reports hub: the window, the heading and the export buttons are the hub's.
   const hosted = hostedRange !== undefined;
@@ -276,8 +283,8 @@ export function WriteOffsReport({
               title={t('writeOffs.title', 'Write-offs & adjustments')}
               subtitle={t('writeOffs.subtitle', 'Every stock write-down, retirement, and count correction — with the name that signed it. Ledger-backed; nothing here can be edited after the fact.')}
               fields={[
-                { label: t('common.from', 'From'), value: dateInputValue(data.from) },
-                { label: t('common.to', 'To'), value: dateInputValue(data.to) },
+                { label: t('common.from', 'From'), value: windowDates(data).from },
+                { label: t('common.to', 'To'), value: windowDates(data).to },
               ]}
             />
             <PrintableSummary

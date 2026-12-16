@@ -410,7 +410,10 @@
       "neverExpires": "〖Ƞḗṽḗř ··〗",
       "adhocBlock": "〖Ȧḓ-ħȯƈ ···〗",
       "remainingValue": "〖Řḗḿȧīƞīƞɠ ṽȧŀŭḗ ······〗",
-      "validFrom": "〖Ṽȧŀīḓ ƒřȯḿ ····〗"
+      "validFrom": "〖Ṽȧŀīḓ ƒřȯḿ ····〗",
+      "billingBasis": "〖Ɓīŀŀīƞɠ ƀȧşīş ······〗",
+      "fixedOnly": "〖Ƒīẋḗḓ ··〗",
+      "fixedPlusVariableUsage": "〖Ƒīẋḗḓ + ṽȧřīȧƀŀḗ ŭşȧɠḗ ·········〗"
     },
     "statusValues": {
       "active": "〖Ȧƈŧīṽḗ ···〗",
@@ -520,7 +523,12 @@
         "ticketsDescription": "〖Ŧīƈķḗŧ-ŀḗṽḗŀ ŀȧƀȯř, ḿȧŧḗřīȧŀ ƈȯşŧ, ȧŧŧřīƀŭŧḗḓ řḗṽḗƞŭḗ, ȧƞḓ ḿȧřɠīƞ. ···························〗"
       },
       "fallbacks": {
-        "untitledTicket": "〖Ŭƞŧīŧŀḗḓ ŧīƈķḗŧ ······〗"
+        "untitledTicket": "〖Ŭƞŧīŧŀḗḓ ŧīƈķḗŧ ······〗",
+        "noClient": "〖Ƞȯ ƈŀīḗƞŧ ····〗",
+        "unknownClient": "〖Ŭƞķƞȯẇƞ ƈŀīḗƞŧ ······〗",
+        "adHocAgreement": "〖Ȧḓ-ħȯƈ / ḿȧƞŭȧŀ ······〗",
+        "unattributedAgreement": "〖Ŭƞȧŧŧřīƀŭŧḗḓ ·····〗",
+        "unknownAgreement": "〖Ŭƞķƞȯẇƞ ȧɠřḗḗḿḗƞŧ ·······〗"
       }
     },
     "columnsMenu": {
@@ -822,7 +830,8 @@
       "ad_hoc": "〖Ȧḓ ħȯƈ ···〗",
       "interaction": "〖Īƞŧḗřȧƈŧīȯƞ ·····〗",
       "appointment_request": "〖Ȧƥƥȯīƞŧḿḗƞŧ řḗʠŭḗşŧ ········〗",
-      "opportunity_step": "〖Ȯƥƥȯřŧŭƞīŧẏ şŧḗƥ ·······〗"
+      "opportunity_step": "〖Ȯƥƥȯřŧŭƞīŧẏ şŧḗƥ ·······〗",
+      "co_managed": "〖Ƈȯ-ḿȧƞȧɠḗḓ ····〗"
     }
   }
 }

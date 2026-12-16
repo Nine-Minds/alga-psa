@@ -1,7 +1,7 @@
 'use server';
 
 import { Knex } from 'knex';
-import { withTransaction, createTenantKnex, tenantDb } from '@alga-psa/db';
+import { withTransaction, createTenantKnex, tenantDb, localDateForInstant } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { assertReportAccess } from '@alga-psa/reporting/catalog/assertReportAccess';
@@ -12,7 +12,7 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { reportMidnight, reportTimeZone } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
@@ -403,6 +403,14 @@ export interface WriteOffByUser {
 export interface WriteOffReportData {
   from: string;
   to: string;
+  /**
+   * The window as the tenant's own calendar dates. `from`/`to` are UTC instants
+   * of tenant-local boundaries, so slicing their ISO text rolls a New York
+   * November 30 into December 1 — readers that print or name the window use
+   * these instead.
+   */
+  from_date: string;
+  to_date: string;
   currency_code: string;
   rows: WriteOffRow[];
   /** True when more events exist than the row cap; totals below still cover the FULL range. */
@@ -533,9 +541,15 @@ export const writeOffReport = withAuth(
 
       const total_losses_cents = by_user.reduce((s, u) => s + u.losses_cents, 0);
       const total_gains_cents = by_user.reduce((s, u) => s + u.gains_cents, 0);
+      const reportZone = reportTimeZone(tenant, opts?.timeZone);
+      const calendarDate = (instant: Date) => (reportZone
+        ? localDateForInstant(instant, reportZone).toString()
+        : instant.toISOString().slice(0, 10));
       return {
         from: from.toISOString(),
         to: toEnd.toISOString(),
+        from_date: opts?.from && /^\d{4}-\d{2}-\d{2}$/.test(opts.from) ? opts.from : calendarDate(from),
+        to_date: opts?.to && /^\d{4}-\d{2}-\d{2}$/.test(opts.to) ? opts.to : calendarDate(toEnd),
         currency_code,
         rows,
         truncated,

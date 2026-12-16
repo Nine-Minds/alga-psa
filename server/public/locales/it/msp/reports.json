@@ -410,7 +410,10 @@
       "neverExpires": "Mai",
       "adhocBlock": "Ad hoc",
       "remainingValue": "Valore residuo",
-      "validFrom": "Valido dal"
+      "validFrom": "Valido dal",
+      "billingBasis": "Base di fatturazione",
+      "fixedOnly": "Fisso",
+      "fixedPlusVariableUsage": "Fisso + utilizzo variabile"
     },
     "statusValues": {
       "active": "Attivo",
@@ -512,7 +515,12 @@
         "ticketsDescription": "Costo del lavoro e dei materiali, ricavi attribuiti e margine a livello di ticket."
       },
       "fallbacks": {
-        "untitledTicket": "Ticket senza titolo"
+        "untitledTicket": "Ticket senza titolo",
+        "noClient": "Nessun cliente",
+        "unknownClient": "Cliente sconosciuto",
+        "adHocAgreement": "Ad hoc / manuale",
+        "unattributedAgreement": "Non attribuito",
+        "unknownAgreement": "Contratto sconosciuto"
       },
       "print": {
         "dateRange": "Dal {{start}} al {{end}}",
@@ -822,7 +830,8 @@
       "ad_hoc": "Ad hoc",
       "interaction": "Interazione",
       "appointment_request": "Richiesta di appuntamento",
-      "opportunity_step": "Fase dell’opportunità"
+      "opportunity_step": "Fase dell’opportunità",
+      "co_managed": "Co-managed"
     }
   }
 }

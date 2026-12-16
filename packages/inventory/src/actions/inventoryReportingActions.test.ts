@@ -183,6 +183,34 @@ describe('marginReport currency', () => {
     });
   });
 
+  /**
+   * `from`/`to` are tenant midnights expressed as UTC instants, so a New York
+   * November window ends at 2026-12-01T04:59:59.999Z. Readers that print or
+   * name the window need the calendar dates, not a slice of that instant.
+   */
+  it('reports the write-off window as tenant calendar dates', async () => {
+    const conn = knexLib({ client: 'pg' });
+    conn.client.runner = (builder: any) => ({ run: async () => (
+      builder.toSQL().sql.includes('"default_billing_settings"') ? { default_currency_code: 'USD' } : []
+    ) });
+    createTenantKnexMock.mockResolvedValue({ knex: conn });
+    try {
+      const report = await runWithReportExecutionClock(
+        { tenant: TENANT, today: '2026-12-05', timeZone: 'America/New_York' },
+        () => (writeOffReport as any)(
+          { user_id: 'user-1', user_type: 'internal' },
+          { tenant: TENANT },
+          { from: '2026-11-01', to: '2026-11-30' },
+        ),
+      );
+
+      expect(report.to).toBe('2026-12-01T04:59:59.999Z');
+      expect(report).toMatchObject({ from_date: '2026-11-01', to_date: '2026-11-30' });
+    } finally {
+      await conn.destroy();
+    }
+  });
+
   it('falls back to USD when billing settings do not exist', async () => {
     const trx = makeReportTransaction({ currencyCode: null });
     createTenantKnexMock.mockResolvedValue({ knex: trx });

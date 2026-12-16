@@ -410,7 +410,10 @@
       "neverExpires": "Never",
       "adhocBlock": "Ad-hoc",
       "remainingValue": "Remaining value",
-      "validFrom": "Valid from"
+      "validFrom": "Valid from",
+      "billingBasis": "Billing basis",
+      "fixedOnly": "Fixed",
+      "fixedPlusVariableUsage": "Fixed + variable usage"
     },
     "statusValues": {
       "active": "Active",
@@ -520,7 +523,12 @@
         "ticketsDescription": "Ticket-level labor, material cost, attributed revenue, and margin."
       },
       "fallbacks": {
-        "untitledTicket": "Untitled ticket"
+        "untitledTicket": "Untitled ticket",
+        "noClient": "No client",
+        "unknownClient": "Unknown client",
+        "adHocAgreement": "Ad-hoc / manual",
+        "unattributedAgreement": "Unattributed",
+        "unknownAgreement": "Unknown agreement"
       }
     },
     "columnsMenu": {
@@ -822,7 +830,8 @@
       "ad_hoc": "Ad hoc",
       "interaction": "Interaction",
       "appointment_request": "Appointment request",
-      "opportunity_step": "Opportunity step"
+      "opportunity_step": "Opportunity step",
+      "co_managed": "Co-managed"
     }
   }
 }
