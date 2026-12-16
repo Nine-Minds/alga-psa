@@ -674,12 +674,13 @@ export const addContractLine = withAuth(async (
         };
       }
 
+      // The wizard can change the owner while this waits, so lock before any check.
+      await lockTenantBilling(trx, tenant);
       await assertContractIsAuthorable(trx, tenant, contractId);
       // Attaching resolves the copied frequency against the destination
       // client's cycle, so authorize that client before the cycle is read.
       await assertContractClientScope(trx, tenant, user, contractId);
 
-      await lockTenantBilling(trx, tenant);
       return normalizeContractLineMapping(
         await ContractLineMapping.addContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution),
       );
@@ -722,9 +723,8 @@ export const removeContractLine = withAuth(async (user, { tenant }, contractId: 
         return;
       }
 
-      await assertContractIsAuthorable(trx, tenant, contractId);
-
       await lockTenantBilling(trx, tenant);
+      await assertContractIsAuthorable(trx, tenant, contractId);
       await ContractLineMapping.removeContractLine(trx, tenant, contractId, contractLineId);
     });
   } catch (error) {

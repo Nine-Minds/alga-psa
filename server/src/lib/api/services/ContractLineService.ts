@@ -1908,6 +1908,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     trx: Knex.Transaction,
     divergentFrequencyResolution?: DivergentFrequencyResolution
   ): Promise<IContractLineMapping> {
+    await lockTenantBilling(trx, context.tenant);
     await this.validateContractExists(contractId, context, trx);
     await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), contractId);
 
@@ -1947,6 +1948,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       // Check if this contract is assigned to any clients via client_contracts
       // If so, we shouldn't allow removing contract lines
       const clientAssignments = await tenantDb(trx, context.tenant).table('client_contracts as cc')

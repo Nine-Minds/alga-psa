@@ -172,6 +172,7 @@ export const createContractLine = withAuth(async (
             // Remove tenant field if present in planData to prevent override
             const { tenant: _, ...safePlanData } = planData;
             if (safePlanData.contract_id) {
+                await lockTenantBilling(trx, tenant);
                 await assertContractClientScope(trx, tenant, user, safePlanData.contract_id);
             }
             assertNonNegativeContractLineRate(safePlanData.custom_rate);

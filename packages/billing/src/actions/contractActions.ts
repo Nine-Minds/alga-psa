@@ -2,6 +2,7 @@
 'use server'
 
 import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { resolveEffectiveBillingTiming } from '@alga-psa/shared/billingClients/contractLineTimingRule';
 import { randomUUID } from 'node:crypto';
 
@@ -439,6 +440,7 @@ export const addContractLine = withAuth(async (
     await assertBillingPermission(user, tenant, 'create', 'modify contract lines');
 
     return await knex.transaction(async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       await assertContractClientScope(trx, tenant, user, contractId);
       return repoAddContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution).then(async (mapping) => {
         // LEVERAGE: pattern line-obligation-sync — prepaid block issuances follow the same line-obligation changes as recurring service periods

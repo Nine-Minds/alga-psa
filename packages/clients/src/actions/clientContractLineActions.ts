@@ -18,6 +18,7 @@ import {
   type DivergentFrequencyResolution,
 } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { assertContractClientScope } from '@alga-psa/shared/billingClients/contractClientScope';
 import {
   legacyCloneAmountReader,
@@ -324,6 +325,8 @@ async function readOwnerCycleInScope(
   contractId: string | null | undefined,
 ): Promise<string | null> {
   if (!contractId) return null;
+  // The contract wizard can change the owner, so hold its lock across both reads.
+  await lockTenantBilling(trx, tenant);
   await assertContractClientScope(trx, tenant, user, contractId);
   return getOwnerClientBillingCycleForContract(trx, tenant, contractId);
 }

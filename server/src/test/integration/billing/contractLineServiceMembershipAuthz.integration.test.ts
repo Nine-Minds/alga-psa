@@ -90,6 +90,12 @@ vi.mock('@alga-psa/auth/withAuth', () => ({
   },
 }));
 
+// Deletion publishes after commit; these tests cover the transaction only.
+vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishNonCatalogWorkflowEvent: vi.fn(async () => undefined),
+}));
+
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
   return {
@@ -185,6 +191,41 @@ const liveMembership = (lineId: string, serviceId: string) =>
   t('contract_line_services').where({ contract_line_id: lineId, service_id: serviceId }).first();
 const templateConfig = (lineId: string, serviceId: string) =>
   t('contract_template_line_service_configuration').where({ template_line_id: lineId, service_id: serviceId }).first();
+
+/** Start `operation` while another transaction holds the billing lock, then release that transaction once it waits. */
+async function runBehindBillingLock<T>(
+  change: (holder: Knex.Transaction) => Promise<unknown>,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const { lockTenantBilling } = await import('@alga-psa/billing/lib/billing/billingMutationLock');
+  const holder = await db.transaction();
+  let reachedLock!: () => void;
+  const waiting = new Promise<void>(resolve => { reachedLock = resolve; });
+  const onQuery = ({ sql }: { sql: string }) => {
+    if (sql.includes('pg_advisory_xact_lock')) reachedLock();
+  };
+  let pending: Promise<T> | undefined;
+  try {
+    await holder.raw("SET LOCAL lock_timeout = '2s'");
+    await lockTenantBilling(holder, tenantId);
+    db.on('query', onQuery);
+    pending = operation();
+    await Promise.race([waiting, pending.then(() => { throw new Error('Operation bypassed the billing lock'); })]);
+    await change(holder);
+    await holder.commit();
+    return await pending;
+  } finally {
+    db.removeListener('query', onQuery);
+    if (!holder.isCompleted()) await holder.rollback();
+    await pending?.catch(() => undefined);
+  }
+}
+
+async function insertClient(): Promise<string> {
+  const clientId = uuidv4();
+  await t('clients').insert({ tenant: tenantId, client_id: clientId, client_name: `Portfolio ${clientId}` });
+  return clientId;
+}
 
 async function asFullUser<T>(fn: () => Promise<T>): Promise<T> {
   const previous = authRef.user;
@@ -391,6 +432,54 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
       }
     } finally {
       if (!attachment.isCompleted()) await attachment.rollback();
+    }
+  }, 60_000);
+
+  it.each(['mapping', 'contract'] as const)('rechecks the destination client when the %s attachment waits for an owner change', async (path) => {
+    const actions = path === 'mapping'
+      ? await import('@alga-psa/billing/actions/contractLineMappingActions')
+      : await import('@alga-psa/billing/actions/contractActions');
+    const destination = await t('contract_lines').where({ contract_line_id: await insertLiveLine() }).first();
+    let sourceId: string;
+    if (path === 'mapping') {
+      sourceId = await insertLiveLine();
+      await t('contract_lines').where({ contract_line_id: sourceId }).update({ contract_id: null });
+    } else {
+      sourceId = await insertTemplateLine();
+    }
+    const clientId = await insertClient();
+
+    const result = await runBehindBillingLock(
+      holder => tenantDb(holder, tenantId).table('contracts')
+        .where({ contract_id: destination.contract_id }).update({ owner_client_id: clientId }),
+      () => asFullUser(() => actions.addContractLine(destination.contract_id, sourceId)),
+    );
+
+    expect(permissionDenied(result)).toContain('outside your client scope');
+    expect(result).not.toHaveProperty('clientBillingCycle');
+    expect(await t('contract_lines').where({ contract_id: destination.contract_id }).pluck('contract_line_id'))
+      .toEqual([destination.contract_line_id]);
+  }, 60_000);
+
+  it('lets a draft save finish before a waiting contract deletion touches its assignment', async () => {
+    const { deleteContractWithEvents } = await import('@alga-psa/billing/lib/contractDeletion');
+    const { contract_id } = await t('contract_lines').where({ contract_line_id: await insertLiveLine() }).first();
+    const clientId = await insertClient();
+    const assignment = { tenant: tenantId, contract_id, client_id: clientId, start_date: '2026-12-01', is_active: false };
+    await t('client_contracts').insert({ ...assignment, client_contract_id: uuidv4() });
+
+    // The holder repeats the wizard's order: billing lock, then replace the assignment.
+    // Its lock_timeout fails the test if deletion already holds that row.
+    await runBehindBillingLock(
+      async holder => {
+        const scoped = tenantDb(holder, tenantId);
+        await scoped.table('client_contracts').where({ contract_id }).delete();
+        await scoped.table('client_contracts').insert({ ...assignment, client_contract_id: uuidv4() });
+      },
+      () => runWithTenant(tenantId, () => deleteContractWithEvents(db, tenantId, contract_id, authRef.user!.user_id)),
+    );
+    for (const table of ['client_contracts', 'contract_lines', 'contracts']) {
+      expect(await t(table).where({ contract_id })).toHaveLength(0);
     }
   }, 60_000);
 

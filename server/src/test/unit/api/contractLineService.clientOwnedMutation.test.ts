@@ -97,7 +97,7 @@ vi.mock('server/src/lib/repositories/contractLineRepository', () => ({
 }));
 
 function attachmentTransaction(liveContractLineId?: string) {
-  return (table: string) => ({
+  return Object.assign((table: string) => ({
     where: (column: string, id: string) => ({
       select: async () => [],
       async first() {
@@ -110,7 +110,7 @@ function attachmentTransaction(liveContractLineId?: string) {
         return undefined;
       },
     }),
-  });
+  }), { raw: vi.fn() });
 }
 
 describe('ContractLineService client-owned mutation paths', () => {
@@ -150,6 +150,19 @@ describe('ContractLineService client-owned mutation paths', () => {
       expect(trx).not.toHaveBeenCalled();
     },
   );
+
+  it('waits for the billing lock before attaching or detaching a line', async () => {
+    const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+    const service = new ContractLineService();
+    const context = { tenant: 'tenant-1', userId: 'user-1' } as any;
+    const trx = Object.assign(vi.fn(), { raw: vi.fn().mockRejectedValue(new Error('billing lock timeout')) });
+    withTransaction.mockImplementation(async (_db, callback) => callback(trx));
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
+
+    await expect(service.addContractLine('contract-1', 'line-1', undefined, context)).rejects.toThrow('billing lock timeout');
+    await expect(service.removeContractLine('contract-1', 'line-1', context)).rejects.toThrow('billing lock timeout');
+    expect(trx).not.toHaveBeenCalled();
+  });
 
   it('T044: attaches a template-only line to a client-owned contract and returns the cloned line', async () => {
     const knex = { scope: 'root-knex' };
