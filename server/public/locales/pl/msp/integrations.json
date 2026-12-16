@@ -1758,8 +1758,8 @@
         },
         "sync": {
           "title": "Synchronizacja i automatyzacja",
-          "description": "Importuj zasoby dla wszystkich powiązanych klientów naraz i automatycznie utrzymuj je w aktualności. Powiązanie firmy lub układu konfiguruje tylko integrację — zasoby pojawiają się dopiero po imporcie.",
-          "summary": "{{created}} utworzono · {{updated}} zaktualizowano · {{skipped}} pominięto · {{failed}} nieudanych",
+          "description": "Importuj zasoby dla wszystkich powiązanych klientów naraz i automatycznie dbaj o ich aktualność. Powiązanie firmy lub układu konfiguruje tylko integrację — zasoby pojawiają się dopiero po imporcie.",
+          "summary": "{{created}} utworzone · {{updated}} zaktualizowane · {{skipped}} pominięte · {{failed}} nieudane",
           "toastErrorTitle": "Błąd synchronizacji Hudu",
           "importDoneTitle": "Zakończono import Hudu",
           "syncDoneTitle": "Zakończono synchronizację Hudu",
@@ -1771,7 +1771,7 @@
           "autoSyncLabel": "Codzienna automatyczna synchronizacja",
           "autoSyncHint": "Automatycznie importuje nowe zasoby i odświeża istniejące raz dziennie dla każdego powiązanego klienta.",
           "neverRun": "Brak dotychczasowego uruchomienia obejmującego całą organizację.",
-          "lastRun": "Ostatnie uruchomienie {{at}}: {{created}} utworzono · {{updated}} zaktualizowano · {{skipped}} pominięto · {{failed}} nieudanych",
+          "lastRun": "Ostatnie uruchomienie {{at}}: {{created}} utworzone · {{updated}} zaktualizowane · {{skipped}} pominięte · {{failed}} nieudane",
           "status": {
             "syncing": "W toku…",
             "completed": "Zakończono",
@@ -3807,7 +3807,7 @@
             "label": "Powiadomienia o aktywności"
           },
           "channelBot": {
-            "description": "Zezwalaj botowi na odpowiadanie, gdy zostanie wspomniany przez @ w kanałach zespołu. Odpowiedzi bota (w tym szczegóły zgłoszenia) są widoczne dla wszystkich członków kanału.",
+            "description": "Zezwalaj botowi na odpowiadanie, gdy zostanie oznaczony @wzmianką w kanałach zespołu. Odpowiedzi bota (w tym szczegóły zgłoszenia) są widoczne dla wszystkich członków kanału.",
             "label": "Bot w kanale"
           },
           "groupChatBot": {
@@ -4593,7 +4593,7 @@
         },
         "zoomPhone": {
           "label": "Zoom Phone",
-          "description": "Rejestruj połączenia Zoom Phone, rozpoznawaj rozmówców i twórz zgłoszenia z wiadomości głosowych.",
+          "description": "Rejestruje połączenia Zoom Phone, rozpoznaje dzwoniących i tworzy zgłoszenia z wiadomości głosowych.",
           "accountId": "Identyfikator konta",
           "clientId": "Identyfikator klienta",
           "clientSecret": "Klucz tajny klienta",
@@ -4601,7 +4601,7 @@
           "eventUrl": "Adres URL powiadomień o zdarzeniach",
           "copy": "Kopiuj",
           "copied": "Skopiowano adres URL",
-          "scopes": "Wymagane uprawnienia",
+          "scopes": "Wymagane zakresy",
           "test": "Testuj",
           "connect": "Połącz",
           "save": "Zapisz",
@@ -4609,7 +4609,7 @@
           "passed": "Połączono z Zoom Phone.",
           "voicemail": "Twórz zgłoszenia dla dopasowanych wiadomości głosowych",
           "badCredentials": "Sprawdź identyfikatory konta i klienta oraz tajne klucze.",
-          "missingScopes": "Przyznaj wymagane uprawnienia Zoom Phone.",
+          "missingScopes": "Przyznaj wymagane zakresy Zoom Phone.",
           "requestFailed": "Żądanie nie powiodło się. Spróbuj ponownie.",
           "permission": "Potrzebujesz uprawnień do zarządzania ustawieniami systemu."
         },
