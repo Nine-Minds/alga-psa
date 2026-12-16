@@ -22,6 +22,7 @@ const h = vi.hoisted(() => ({
   syncSoftware: vi.fn(),
   syncPatches: vi.fn(),
   summaryCounts: {} as Record<string, unknown>,
+  jobRunnerModuleLoads: 0,
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -56,16 +57,41 @@ vi.mock('@alga-psa/core/logger', () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('server/src/lib/jobs/initializeJobRunner', () => ({
-  getJobRunnerInstance: () => ({ scheduleJob: h.scheduleJob }),
-  initializeJobRunner: async () => ({ scheduleJob: h.scheduleJob }),
-}));
+// The factory runs when the module is first evaluated, so the counter records
+// whether importing the action module drags in the job-runner graph.
+vi.mock('server/src/lib/jobs/initializeJobRunner', () => {
+  h.jobRunnerModuleLoads += 1;
+  return {
+    getJobRunnerInstance: () => ({ scheduleJob: h.scheduleJob }),
+    initializeJobRunner: async () => ({ scheduleJob: h.scheduleJob }),
+  };
+});
 // If the action ever pulls these in again, the "not called" assertions catch it.
 vi.mock('@ee/lib/integrations/ninjaone/sync/softwareSync', () => ({ syncSoftwareInventory: h.syncSoftware }));
 vi.mock('@ee/lib/integrations/ninjaone/sync/patchSync', () => ({ syncPatchStatus: h.syncPatches }));
 
 const actions = await import('@ee/lib/actions/integrations/ninjaoneActions');
 const { triggerSoftwareInventorySync, triggerPatchStatusSync, getRmmComplianceSummary, getRmmInventorySyncStatus } = actions;
+const jobRunnerLoadsAtImport = h.jobRunnerModuleLoads;
+
+// initializeJobRunner registers every job handler; loading it at import time made
+// this action module (and the NinjaOne settings page) depend on every handler's
+// imports, and an unrelated handler's unresolvable import broke it.
+describe('job runner loading', () => {
+  it('importing the actions module does not load the job runner', () => {
+    expect(jobRunnerLoadsAtImport).toBe(0);
+  });
+
+  it('a trigger loads the job runner on demand to schedule the sync', async () => {
+    h.hasPermission.mockResolvedValue(true);
+    h.scheduleJob.mockResolvedValue({ jobId: 'job-new', externalId: 'ext' });
+    h.integration = { integration_id: 'int-1', settings: {} };
+    h.jobRow = null;
+    await triggerSoftwareInventorySync();
+    expect(h.jobRunnerModuleLoads).toBe(1);
+    expect(h.scheduleJob).toHaveBeenCalled();
+  });
+});
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 // Fresh by heartbeat; the heartbeat is the source of liveness, not jobs.status.

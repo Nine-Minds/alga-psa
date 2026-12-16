@@ -44,7 +44,6 @@ import {
   NinjaOneOAuthCredentials,
 } from '../../../interfaces/ninjaone.interfaces';
 import { buildIntegrationDisconnectedPayload } from '@alga-psa/workflow-streams';
-import { getJobRunnerInstance, initializeJobRunner } from 'server/src/lib/jobs/initializeJobRunner';
 import {
   RMM_INVENTORY_SYNC_JOB,
   annotateInventorySyncLiveness,
@@ -1332,6 +1331,12 @@ async function scheduleInventorySync(
       });
     }
 
+    // Loaded lazily: the runner module registers every job handler, and importing
+    // that whole graph at module load would make this action module (and every
+    // page/test importing it) depend on all of them.
+    const { getJobRunnerInstance, initializeJobRunner } = await import(
+      'server/src/lib/jobs/initializeJobRunner'
+    );
     const runner = getJobRunnerInstance() ?? (await initializeJobRunner());
     const { jobId } = await runner.scheduleJob(
       RMM_INVENTORY_SYNC_JOB,
