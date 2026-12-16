@@ -140,6 +140,13 @@ describe('attachProvidedTranscript', () => {
     }
   });
 
+  it('defers direct customer associations while voicemail attribution is provisional', async () => {
+    seedCall({ provider: 'zoom-phone', raw: { provisional: true } });
+    seedUser();
+    await attachProvidedTranscript({ tenantId: TENANT, callRecordId: 'call-record-1', transcription: 'Hello' });
+    expect(table('document_associations')).toMatchObject([{ entity_type: 'interaction', entity_id: 'interaction-1' }]);
+  });
+
   it('keeps an outstanding voicemail download eligible for the sweep', async () => {
     seedCall();
     seedUser();

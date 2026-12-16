@@ -297,16 +297,29 @@ export async function ingestCanonicalCall(
           await db.table('telephony_call_records')
             .where({ call_record_id: callRecordId })
             .update({ interaction_id: interactionId, updated_at: trx.fn.now() });
-          if (existing) {
-            const media = await db.table('telephony_call_artifacts').where({ call_record_id: callRecordId })
-              .whereNotNull('document_id').select('document_id');
-            for (const row of media) {
-              await db.table('document_associations').insert({
-                tenant: input.tenantId, association_id: randomUUID(), document_id: row.document_id,
-                entity_type: 'interaction', entity_id: interactionId, created_at: trx.fn.now(),
-              });
-            }
-          }
+        }
+      }
+    }
+
+    // A media-only event can precede the number or the originating ticket.
+    // Defer direct transcript links until the party is definitive and attach
+    // any earlier documents to a newly created interaction.
+    if (existing && (finalized || interactionId !== existing.interaction_id)) {
+      const media = await db.table('telephony_call_artifacts').where({ call_record_id: callRecordId })
+        .whereNotNull('document_id').select('document_id', 'artifact_type');
+      for (const row of media) {
+        const link = async (entity_type: string, entity_id: string | null) => {
+          if (!entity_id) return;
+          const association = { document_id: row.document_id, entity_type, entity_id };
+          if (await db.table('document_associations').where(association).first('association_id')) return;
+          await db.table('document_associations').insert({
+            tenant: input.tenantId, association_id: randomUUID(), ...association, created_at: trx.fn.now(),
+          });
+        };
+        await link('interaction', interactionId);
+        if (finalized && row.artifact_type === 'transcript') {
+          await link('client', attribution.matched_client_id);
+          await link('contact', attribution.matched_contact_id);
         }
       }
     }

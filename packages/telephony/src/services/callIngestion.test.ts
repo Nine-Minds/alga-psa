@@ -523,9 +523,12 @@ describe('ingestCanonicalCall', () => {
 
     if (provider === 'zoom-phone') {
       knownContact();
-      await ingestCanonicalCall({ tenantId: TENANT, call: {
+      const early = await ingestCanonicalCall({ tenantId: TENANT, call: {
         ...inboundCall, provider, providerCallId: 'call-intent', raw: { provisional: true },
       } });
+      if (early.status !== 'ingested') throw new Error('Expected a call');
+      table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: early.callRecordId,
+        artifact_type: 'transcript', document_id: 'early-transcript' });
     }
     const outcome = await ingestCanonicalCall({
       tenantId: TENANT,
@@ -551,6 +554,11 @@ describe('ingestCanonicalCall', () => {
       client_id: 'client-oz',
       ticket_id: 'ticket-1',
     });
+    if (provider === 'zoom-phone') {
+      expect(table('document_associations').filter(row => row.entity_type === 'contact')).toMatchObject([
+        { document_id: 'early-transcript', entity_id: 'contact-scarecrow' },
+      ]);
+    }
     expect(table('telephony_call_intents')[0]).toMatchObject({
       status: 'matched',
       call_record_id: (outcome as any).callRecordId,

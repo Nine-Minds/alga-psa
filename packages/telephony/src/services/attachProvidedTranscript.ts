@@ -104,8 +104,8 @@ export async function attachProvidedTranscript(
           transcriptContent: transcription,
         },
         actorUserId: owner,
-        clientId: call.matched_client_id,
-        contactNameId: call.matched_contact_id,
+        clientId: call.provider === 'zoom-phone' && call.raw?.provisional ? null : call.matched_client_id,
+        contactNameId: call.provider === 'zoom-phone' && call.raw?.provisional ? null : call.matched_contact_id,
         interactionId: call.interaction_id,
         isClientVisible: input.isClientVisible ?? false,
       });
