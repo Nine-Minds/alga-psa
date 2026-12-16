@@ -234,6 +234,14 @@ export const API_RULES: readonly ApiRule[] = [
     visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
   },
   {
+    // Bearer-link asset checkout acceptance (emailed /accept/<token>, S33). Assets are PSA-only; same decision as the
+    // unmatched default, made explicit. Outside the public v1 API.
+    group: 'api_public_checkout_acceptance',
+    staticPrefixes: ['/api/accept'],
+    behaviorByProduct: { psa: 'allowed', algadesk: 'denied', co_managed: 'denied' },
+    visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
+  },
+  {
     // Session-authenticated workspace export download (POST streams the archive). Not part of the public v1
     // metadata surface; the co-managed capability gate in the route decides admission, so algadesk is denied.
     group: 'api_co_management_export',

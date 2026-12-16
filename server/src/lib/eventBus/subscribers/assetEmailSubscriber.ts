@@ -143,27 +143,6 @@ export async function resolveReceiptRecipient(
   }
 }
 
-function formatInstant(value: string | undefined, locale: string, withTime: boolean): string {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: 'medium',
-      ...(withTime ? { timeStyle: 'short' } : {}),
-      timeZone: 'UTC',
-    }).format(date) + (withTime ? ' UTC' : '');
-  } catch {
-    return value;
-  }
-}
-
-async function displayName(db: Knex, tenantId: string, userId?: string): Promise<string> {
-  if (!userId) return '';
-  const user = await tenantDb(db, tenantId).table('users').where({ user_id: userId }).first('first_name', 'last_name');
-  return [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim();
-}
-
 /** Whole tenant-local days from the due date to today, at least 1 (the overdue phase only fires once past due). */
 function overdueDays(expectedCheckinAt: string, timezone: string, now: Date = new Date()): number {
   const due = checkoutDueDate(expectedCheckinAt, timezone);

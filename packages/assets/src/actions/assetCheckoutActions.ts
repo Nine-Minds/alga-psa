@@ -1043,14 +1043,16 @@ export const resendAssetCheckoutAcceptance = withAuth(async (
       return { checkout, requestId, linkExpiresAt, emailed: false };
     }
     const outcome = await sender(tenant, id, user.user_id);
-    if (outcome.sent) {
+    // `in` narrows the union under every tsconfig (EE builds without strictNullChecks cannot narrow on `sent`).
+    if (!('reason' in outcome)) {
       return { checkout: outcome.checkout, requestId: outcome.requestId, linkExpiresAt: outcome.linkExpiresAt, emailed: true };
     }
-    if (['checkout_not_found', 'checkout_not_open', 'acceptance_not_required', 'acceptance_already_decided'].includes(outcome.reason)) {
-      const refused = assetActionErrorFrom(new AssetCheckoutError(outcome.reason as any, 'The acceptance request could not be resent'));
+    const { reason } = outcome;
+    if (['checkout_not_found', 'checkout_not_open', 'acceptance_not_required', 'acceptance_already_decided'].includes(reason)) {
+      const refused = assetActionErrorFrom(new AssetCheckoutError(reason as any, 'The acceptance request could not be resent'));
       if (refused) return refused;
     }
-    return actionError(`The acceptance email was not sent (${outcome.reason.replace(/_/g, ' ')})`);
+    return actionError(`The acceptance email was not sent (${reason.replace(/_/g, ' ')})`);
   } catch (error) {
     const expected = assetActionErrorFrom(error);
     if (expected) return expected;
