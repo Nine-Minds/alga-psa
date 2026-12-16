@@ -2322,8 +2322,19 @@
           "sla": "SLA",
           "surveys": "Enquêtes",
           "tickets": "Tickets",
-          "time": "Temps"
+          "time": "Temps",
+          "reports": "Rapports"
         }
+      },
+      "scheduledReport": {
+        "title": "Rapport planifié",
+        "recipientName": "Nom du destinataire",
+        "scheduleName": "Nom de la planification",
+        "reportTitle": "Titre du rapport",
+        "reportWindow": "Période du rapport",
+        "reportLink": "Lien vers le rapport en direct pour les destinataires internes",
+        "companyName": "Nom de l’entreprise",
+        "currentYear": "Année en cours"
       }
     }
   },

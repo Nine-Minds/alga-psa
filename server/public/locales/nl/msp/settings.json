@@ -2322,8 +2322,19 @@
           "sla": "SLA",
           "surveys": "Enquêtes",
           "tickets": "Tickets",
-          "time": "Tijd"
+          "time": "Tijd",
+          "reports": "Rapporten"
         }
+      },
+      "scheduledReport": {
+        "title": "Gepland rapport",
+        "recipientName": "Naam van de ontvanger",
+        "scheduleName": "Naam van de planning",
+        "reportTitle": "Rapporttitel",
+        "reportWindow": "Rapportperiode",
+        "reportLink": "Link naar het actuele rapport voor interne ontvangers",
+        "companyName": "Bedrijfsnaam",
+        "currentYear": "Huidig jaar"
       }
     }
   },

@@ -2322,8 +2322,19 @@
           "sla": "SLA",
           "surveys": "Opnames",
           "tickets": "Ondersteuningskaartjies",
-          "time": "Tyd"
+          "time": "Tyd",
+          "reports": "Verslae"
         }
+      },
+      "scheduledReport": {
+        "title": "Geskeduleerde verslag",
+        "recipientName": "Ontvanger se naam",
+        "scheduleName": "Skedulenaam",
+        "reportTitle": "Verslagtitel",
+        "reportWindow": "Verslagtydperk",
+        "reportLink": "Skakel na die huidige verslag vir interne ontvangers",
+        "companyName": "Maatskappynaam",
+        "currentYear": "Huidige jaar"
       }
     }
   },

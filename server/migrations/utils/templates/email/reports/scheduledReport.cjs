@@ -48,7 +48,7 @@ const COPY = {
     scheduleLabel: 'Planification',
     attachmentNote: 'Le rapport est joint à ce message.',
     cta: 'Ouvrir le rapport en direct',
-    footer: '&copy; {{currentYear}} {{companyName}} &middot; Powered by AlgaPSA',
+    footer: '&copy; {{currentYear}} {{companyName}} &middot; Propulsé par AlgaPSA',
     textOpen: 'Ouvrir le rapport en direct',
   },
   es: {
@@ -60,7 +60,7 @@ const COPY = {
     scheduleLabel: 'Programación',
     attachmentNote: 'El informe se adjunta a este mensaje.',
     cta: 'Abra el informe en vivo',
-    footer: '&copy; {{currentYear}} {{companyName}} &middot; Powered by AlgaPSA',
+    footer: '&copy; {{currentYear}} {{companyName}} &middot; Con tecnología de AlgaPSA',
     textOpen: 'Abra el informe en vivo',
   },
   de: {
@@ -72,7 +72,7 @@ const COPY = {
     scheduleLabel: 'Zeitplan',
     attachmentNote: 'Der Bericht ist dieser Nachricht beigefügt.',
     cta: 'Öffnen Sie den Live-Bericht',
-    footer: '&copy; {{currentYear}} {{companyName}} &middot; Powered by AlgaPSA',
+    footer: '&copy; {{currentYear}} {{companyName}} &middot; Bereitgestellt von AlgaPSA',
     textOpen: 'Öffnen Sie den Live-Bericht',
   },
   nl: {
@@ -84,7 +84,7 @@ const COPY = {
     scheduleLabel: 'Planning',
     attachmentNote: 'Het rapport is bij dit bericht gevoegd.',
     cta: 'Open het live rapport',
-    footer: '&copy; {{currentYear}} {{companyName}} &middot; Powered by AlgaPSA',
+    footer: '&copy; {{currentYear}} {{companyName}} &middot; Mogelijk gemaakt door AlgaPSA',
     textOpen: 'Open het live rapport',
   },
   it: {
@@ -96,7 +96,7 @@ const COPY = {
     scheduleLabel: 'Pianificazione',
     attachmentNote: 'Il report è allegato a questo messaggio.',
     cta: 'Apri il report dal vivo',
-    footer: '&copy; {{currentYear}} {{companyName}} &middot; Powered by AlgaPSA',
+    footer: '&copy; {{currentYear}} {{companyName}} &middot; Con tecnologia AlgaPSA',
     textOpen: 'Apri il report dal vivo',
   },
   pl: {
@@ -108,7 +108,7 @@ const COPY = {
     scheduleLabel: 'Harmonogram',
     attachmentNote: 'Raport jest załączony do tej wiadomości.',
     cta: 'Otwórz raport na żywo',
-    footer: '&copy; {{currentYear}} {{companyName}} &middot; Powered by AlgaPSA',
+    footer: '&copy; {{currentYear}} {{companyName}} &middot; Obsługiwane przez AlgaPSA',
     textOpen: 'Otwórz raport na żywo',
   },
   pt: {
@@ -120,7 +120,7 @@ const COPY = {
     scheduleLabel: 'Agendamento',
     attachmentNote: 'O relatório está anexado a esta mensagem.',
     cta: 'Abra o relatório ao vivo',
-    footer: '&copy; {{currentYear}} {{companyName}} &middot; Powered by AlgaPSA',
+    footer: '&copy; {{currentYear}} {{companyName}} &middot; Com tecnologia AlgaPSA',
     textOpen: 'Abra o relatório ao vivo',
   },
   sv: {
