@@ -1,4 +1,4 @@
-import { tenantDb } from '@alga-psa/db';
+import { tenantDb, type TenantDb } from '@alga-psa/db';
 import type { CallMatchCandidate, CallMatchResult } from '../types';
 import { normalizeToE164, phoneMatchCandidates } from './phoneNumbers';
 
@@ -118,6 +118,14 @@ export async function matchCallParty(input: MatchCallPartyInput): Promise<CallMa
   }
 
   return UNMATCHED;
+}
+
+// A contact can change clients without changing its ID. Hold the row
+// through the transaction that creates a ticket or document association.
+export async function isCurrentCallContact(db: TenantDb, contactId: string, clientId: string | null) {
+  const contact = await db.table('contacts').where({ contact_name_id: contactId, client_id: clientId })
+    .forUpdate().first('is_inactive');
+  return Boolean(contact && contact.is_inactive !== true);
 }
 
 export async function isActiveCallClient(knex: any, tenant: string, clientId: string): Promise<boolean> {

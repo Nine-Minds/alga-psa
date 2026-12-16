@@ -210,6 +210,7 @@ function setTenantCountry(countryCode: string): void {
 }
 
 function knownContact(): void {
+  table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-dorothy', client_id: 'client-oz' });
   table('contact_phone_numbers').push({
     tenant: TENANT,
     contact_name_id: 'contact-dorothy',
@@ -1108,6 +1109,20 @@ describe('autoCreateTicketForCall', () => {
     expect(await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, raw: { callElementId: 'a' } } }))
       .toMatchObject({ matchStatus: 'matched' });
     expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
+  });
+
+  it('rejects late media and filing when the same contact has moved to a different client', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'leg' } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const input = seedVoicemail();
+    table('contacts')[0].client_id = 'client-other';
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...call, callerNumber: undefined, raw: { ...call.raw, provisional: true, mediaArtifactId: 'vm' },
+    } })).toMatchObject({ reason: 'conflicting_media' });
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ reason: 'unmatched' });
+    expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+    expect(table('document_associations')).toHaveLength(0);
   });
 
   it('does not redirect a transcript via an edited contact from another client', async () => {

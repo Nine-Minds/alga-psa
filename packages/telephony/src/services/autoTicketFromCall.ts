@@ -1,4 +1,4 @@
-import { isActiveCallClient } from '../lib/callMatching';
+import { isActiveCallClient, isCurrentCallContact } from '../lib/callMatching';
 import { voicemailForTicket } from './voicemail';
 import logger from '@alga-psa/core/logger';
 import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
@@ -66,6 +66,10 @@ export async function autoCreateTicketForCall(
         || (interaction.ticket_id ?? null) !== (record.ticket_id ?? null)) {
         return { status: 'skipped' as const, reason: 'unmatched' as const };
       }
+    }
+    if (record.provider === 'zoom-phone' && record.matched_contact_id
+      && !await isCurrentCallContact(db, record.matched_contact_id, record.matched_client_id)) {
+      return { status: 'skipped' as const, reason: 'unmatched' as const };
     }
     if (record.ticket_id) {
       // A ticket may have changed clients since the call was linked.

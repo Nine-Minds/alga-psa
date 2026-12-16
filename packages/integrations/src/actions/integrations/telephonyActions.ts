@@ -1278,6 +1278,12 @@ export const createTicketFromTelephonyCall = withAuth(async (
           return { success: false, error: 'failed' as const };
         }
       }
+      if (record.provider === 'zoom-phone' && record.matched_contact_id) {
+        const { isCurrentCallContact } = await import('@alga-psa/telephony/lib/callMatching');
+        if (!await isCurrentCallContact(db, record.matched_contact_id, record.matched_client_id)) {
+          return { success: false, error: 'failed' as const };
+        }
+      }
       const { assertTicketCreateAllowed } = await import('@alga-psa/tickets/lib/ticketCreateAuthorization');
       await assertTicketCreateAllowed(trx, tenant, user, {
         client_id: record.matched_client_id, contact_name_id: record.matched_contact_id,

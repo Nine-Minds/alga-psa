@@ -5,7 +5,7 @@ import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefault
 import type { CanonicalCallRecord, CallMatchResult, TelephonyCallRecordRow } from '../types';
 import { canonicalCallRecordSchema } from '../types';
 import { syncCallDocuments } from '../lib/callArtifactDocuments';
-import { isActiveCallClient, matchCallParty } from '../lib/callMatching';
+import { isActiveCallClient, isCurrentCallContact, matchCallParty } from '../lib/callMatching';
 import { normalizeCountryCode, normalizeToE164 } from '../lib/phoneNumbers';
 import {
   elementCallProviders,
@@ -239,9 +239,7 @@ export async function ingestCanonicalCall(
       return { status: 'skipped' as const, reason: 'conflicting_media' as const };
     }
     const changedContact = current && existing && (current.contact_name_id ?? null) !== existing.matched_contact_id;
-    if (changedContact && current.contact_name_id && !await db.table('contacts')
-      .where({ contact_name_id: current.contact_name_id, client_id: current.client_id })
-      .whereRaw('is_inactive IS NOT TRUE').forUpdate().first('contact_name_id')) {
+    if (current?.contact_name_id && !await isCurrentCallContact(db, current.contact_name_id, current.client_id)) {
       return { status: 'skipped' as const, reason: 'conflicting_media' as const };
     }
     const moved = current && existing && (changedContact || (current.ticket_id ?? null) !== (existing.ticket_id ?? null));
@@ -338,9 +336,7 @@ export async function ingestCanonicalCall(
         || (hasMedia && existing?.matched_client_id && existing.matched_client_id !== callIntent.client_id)
         || (ticket.contact_name_id ?? null) !== callIntent.contact_id
         || !await isActiveCallClient(trx, input.tenantId, callIntent.client_id)
-        || (callIntent.contact_id && !await db.table('contacts')
-          .where({ contact_name_id: callIntent.contact_id, client_id: callIntent.client_id })
-          .whereRaw('is_inactive IS NOT TRUE').forUpdate().first('contact_name_id'))) {
+        || (callIntent.contact_id && !await isCurrentCallContact(db, callIntent.contact_id, callIntent.client_id))) {
         callIntent = null;
       } else {
         const claimed = await db.table('telephony_call_intents')
@@ -379,6 +375,10 @@ export async function ingestCanonicalCall(
       match_candidates: JSON.stringify(match.candidates),
       ticket_id: callIntent?.ticket_id ?? null,
     };
+    if (multiElement && attribution.matched_contact_id && attribution.matched_contact_id !== current?.contact_name_id
+      && !await isCurrentCallContact(db, attribution.matched_contact_id, attribution.matched_client_id)) {
+      return { status: 'skipped' as const, reason: 'conflicting_media' as const };
+    }
     const changedParty = existing && (attribution.matched_client_id !== existing.matched_client_id
       || attribution.matched_contact_id !== existing.matched_contact_id);
     // A transfer leg or partial element must not put a different party's

@@ -106,6 +106,7 @@ export async function attachProvidedTranscript(
         },
         actorUserId: owner,
         clientId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_client_id,
+        provider: call.provider,
         contactNameId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_contact_id,
         interactionId: call.interaction_id,
         isClientVisible: input.isClientVisible ?? false,

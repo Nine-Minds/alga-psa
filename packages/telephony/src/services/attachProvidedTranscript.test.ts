@@ -140,6 +140,17 @@ describe('attachProvidedTranscript', () => {
     }
   });
 
+  it('omits the contact link if a contact moved before a delayed Zoom transcript was stored', async () => {
+    seedCall({ provider: 'zoom-phone' });
+    seedUser();
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-dorothy', client_id: 'client-other' });
+    await attachProvidedTranscript({ tenantId: TENANT, callRecordId: 'call-record-1', transcription: 'Hello' });
+    expect(table('document_associations')).toMatchObject([
+      { entity_type: 'client', entity_id: 'client-oz' },
+      { entity_type: 'interaction', entity_id: 'interaction-1' },
+    ]);
+  });
+
   it('defers direct customer associations while voicemail attribution is provisional', async () => {
     seedCall({ provider: 'zoom-phone', raw: { provisional: true } });
     seedUser();

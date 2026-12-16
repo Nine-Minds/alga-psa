@@ -5,17 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   resolveBundleRules: async (..._args: any[]) => [] as any[],
   loadCalls: 0,
+  rows: {} as Record<string, unknown[]>,
   failingTable: null as string | null,
 }));
 
 vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
+    tenantJoin: () => {},
     table: (table: string) => {
+      let entityType: string | undefined;
       const rows = () => (table === state.failingTable
         ? Promise.reject(new Error(`${table} lookup failed`))
-        : Promise.resolve([]));
+        : Promise.resolve((state.rows[table] ?? []).filter((row: any) => !entityType || row.entity_type === entityType)));
       const query: any = {
-        where: () => query,
+        where: (filter: any) => { entityType = filter?.entity_type; return query; },
         whereIn: () => query,
         orderBy: () => query,
         modify: () => query,
@@ -54,6 +57,7 @@ let errorLog: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   state.resolveBundleRules = async () => [];
   state.loadCalls = 0;
+  state.rows = {};
   state.failingTable = null;
   errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -81,4 +85,23 @@ describe('document reads when the subject cannot be resolved', () => {
     await expect(authorizeAndRedactDocuments(trx, 't1', userWithoutLoadedRoles, documents)).rejects.toThrow(`${table} lookup failed`);
     expect(state.loadCalls).toBe(0);
   });
+});
+
+it('keeps a Zoom transcript in its original scope when a linked contact moves', async () => {
+  state.rows = {
+    contacts: [{ contact_name_id: 'contact', client_id: 'new' }],
+    'telephony_call_artifacts as a': [{ document_id: 'd1', matched_client_id: 'original' }],
+    document_associations: documents.flatMap(({ document_id }) => [
+      { document_id, entity_type: 'client', entity_id: 'original' },
+      { document_id, entity_type: 'contact', entity_id: 'contact' },
+    ]),
+  };
+  const read = (client: string) => {
+    state.resolveBundleRules = async () => [
+      { id: 'scope', resource: 'document', action: 'read', templateKey: 'selected_clients', selectedClientIds: [client] },
+    ];
+    return authorizeAndRedactDocuments(trx, 't1', user, documents);
+  };
+  expect(await read('new')).toEqual([documents[1]]);
+  expect(await read('original')).toEqual(documents);
 });

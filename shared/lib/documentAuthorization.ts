@@ -236,6 +236,17 @@ async function resolveDocumentAuthorizationRecords(
       : Promise.resolve([]),
   ]);
 
+  // A contact or ticket can move after a call was filed. Neither the
+  // existing contact nor the ticket may expand the call's client scope.
+  const callClients = new Map<string, string | null>();
+  if (!associationOverrides && (contactIds.size || ticketIds.size)) {
+    const media = scopedDb.table('telephony_call_artifacts as a').whereIn('a.document_id', documentIds);
+    scopedDb.tenantJoin(media, 'telephony_call_records as c', 'a.call_record_id', 'c.call_record_id');
+    for (const row of await media.where('c.provider', 'zoom-phone').select('a.document_id', 'c.matched_client_id')) {
+      callClients.set(row.document_id, row.matched_client_id);
+    }
+  }
+
   const contactClientById = new Map<string, string | null>();
   for (const row of contactClientRows) {
     contactClientById.set(row.contact_name_id, row.client_id ?? null);
@@ -278,7 +289,9 @@ async function resolveDocumentAuthorizationRecords(
     const directClientAssociations = documentAssociations.filter((association) => association.entity_type === 'client');
     const userAssociations = documentAssociations.filter((association) => association.entity_type === 'user');
     const teamAssociations = documentAssociations.filter((association) => association.entity_type === 'team');
-    const contactAssociations = documentAssociations.filter((association) => association.entity_type === 'contact');
+    const callClient = callClients.get(document.document_id);
+    const contactAssociations = documentAssociations.filter((association) => association.entity_type === 'contact'
+      && (callClient === undefined || (callClient && contactClientById.get(association.entity_id) === callClient)));
     const ticketAssociations = documentAssociations.filter((association) => association.entity_type === 'ticket');
     const projectTaskAssociations = documentAssociations.filter((association) => association.entity_type === 'project_task');
     const contractAssociations = documentAssociations.filter((association) => association.entity_type === 'contract');
@@ -333,6 +346,10 @@ async function resolveDocumentAuthorizationRecords(
       if (clientId) candidateClientIds.add(clientId);
     }
 
+    if (callClient !== undefined) {
+      for (const id of candidateClientIds) if (id !== callClient) candidateClientIds.delete(id);
+    }
+
     const clientId = user.clientId && candidateClientIds.has(user.clientId)
       ? user.clientId
       : (candidateClientIds.values().next().value ?? null);
@@ -352,9 +369,14 @@ async function resolveDocumentAuthorizationRecords(
       ),
       // The tickets the document is attached to, for the seat resolver's record guards. A ticket that no longer
       // exists is not listed, as the SQL facet (`applyAttachedTickets`) joins to tickets.
-      attachedTickets: ticketAssociations.flatMap((association) => ticketClientById.has(association.entity_id)
-        ? [{ clientId: ticketClientById.get(association.entity_id) ?? null, boardId: ticketBoardById.get(association.entity_id) ?? null }]
-        : []),
+      attachedTickets: ticketAssociations.flatMap(({ entity_id }) => {
+        const ticketClient = ticketClientById.get(entity_id);
+        if (ticketClient === undefined) return [];
+        return [{
+          clientId: callClient === undefined || ticketClient === callClient ? ticketClient : null,
+          boardId: ticketBoardById.get(entity_id) ?? null,
+        }];
+      }),
     });
   }
 
@@ -618,6 +640,21 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
         .whereIn(`${alias}.entity_id`, entityIds);
       pinTenant(this, alias);
     });
+  // SQL counterpart of the call-client check above, including lists and
+  // counts computed before per-document authorization.
+  const excludeForeignCalls = (builder: Knex.QueryBuilder, clientIds: string[] | Knex.QueryBuilder) =>
+    builder.whereNotExists(function foreignCall(this: Knex.QueryBuilder) {
+      this.select(this.client.raw('1')).from('telephony_call_artifacts as scope_media')
+        .join('telephony_call_records as scope_call', function callJoin(this: Knex.JoinClause) {
+          this.on('scope_call.tenant', 'scope_media.tenant').andOn('scope_call.call_record_id', 'scope_media.call_record_id');
+        })
+        .whereRaw('?? = ??', ['scope_media.tenant', `${d}.tenant`])
+        .whereRaw('?? = ??', ['scope_media.document_id', `${d}.document_id`])
+        .where('scope_call.provider', 'zoom-phone')
+        .where(q => q.whereNull('scope_call.matched_client_id').orWhereNotIn('scope_call.matched_client_id', clientIds));
+      pinTenant(this, 'scope_media', 'scope_call');
+    });
+
   const denyUnless = (builder: Knex.QueryBuilder, ids: string[], apply: (nonEmpty: string[]) => void) => {
     const nonEmpty = Array.from(new Set(ids.filter((id) => typeof id === 'string' && id.length > 0)));
     if (nonEmpty.length === 0) builder.whereRaw('1 = 0');
@@ -643,6 +680,7 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
             .where('scope_dt.entity_type', 'ticket')
             .whereRaw(negate ? `not ${inScope}` : inScope, params);
           pinTenant(this, 'scope_dt', 't');
+          if (!negate) excludeForeignCalls(this, scope.clientIds);
         };
         if (negate) this_.whereNotExists(attached);
         else this_.whereExists(attached);
@@ -666,10 +704,13 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
         pinTenant(this, 'scope_parent', 'scope_kb');
       });
     },
-    applyClients: parentVisibleViaChildClients(
-      { table: 'document_associations', parentKeyColumn: 'document_id', alias: 'scope_da' },
-      { tenantRef: `${d}.tenant`, keyRef: `${d}.document_id`, tenant }
-    ),
+    applyClients(builder, clientIds) {
+      parentVisibleViaChildClients(
+        { table: 'document_associations', parentKeyColumn: 'document_id', alias: 'scope_da' },
+        { tenantRef: `${d}.tenant`, keyRef: `${d}.document_id`, tenant }
+      )(builder, clientIds);
+      excludeForeignCalls(builder, clientIds);
+    },
     applyAssignedUsers(builder, userIds) {
       denyUnless(builder, userIds, (ids) => associationOfType(builder, 'user', ids, 'scope_assigned'));
     },
@@ -700,6 +741,11 @@ export function createDocumentRelationshipSqlAdapter(options: DocumentSqlAdapter
                     .where('scope_contact.entity_type', 'contact')
                     .where('scope_contact.entity_id', options.contactId as string);
                   pinTenant(this, 'scope_contact');
+                  const client = this.client.queryBuilder().from('contacts as owner_contact').select('client_id')
+                    .whereRaw('owner_contact.tenant = scope_contact.tenant')
+                    .whereRaw('owner_contact.contact_name_id = scope_contact.entity_id').whereNotNull('client_id');
+                  pinTenant(client, 'owner_contact');
+                  excludeForeignCalls(this, client);
                 }).orWhereIn(`${d}.created_by`, ids);
               } else {
                 this.whereIn(`${d}.created_by`, ids);

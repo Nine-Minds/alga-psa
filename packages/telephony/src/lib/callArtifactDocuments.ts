@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type TenantDb, tenantDb, withTransaction } from '@alga-psa/db';
+import { isCurrentCallContact } from './callMatching';
 import type { CallArtifactPayload, TelephonyCallRecordRow } from '../types';
 
 export interface CreateCallTranscriptDocumentInput {
@@ -13,6 +14,7 @@ export interface CreateCallTranscriptDocumentInput {
   actorUserId: string;
   clientId: string | null;
   contactNameId: string | null;
+  provider?: string;
   interactionId?: string | null;
   isClientVisible: boolean;
 }
@@ -65,9 +67,11 @@ export async function createCallTranscriptDocument(
       updated_at: new Date(),
     });
 
+    const contactId = input.provider === 'zoom-phone' && input.contactNameId
+      && !await isCurrentCallContact(db, input.contactNameId, input.clientId) ? null : input.contactNameId;
     const associations: Array<[string, string | null | undefined]> = [
       ['client', input.clientId],
-      ['contact', input.contactNameId],
+      ['contact', contactId],
       ['interaction', input.interactionId],
     ];
     for (const [entityType, entityId] of associations) {
