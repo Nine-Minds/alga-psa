@@ -8891,6 +8891,13 @@
             ],
             "format": "uuid"
           },
+          "holder_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "List only: display name of the holder (null when unreadable)."
+          },
           "is_overdue": {
             "type": "boolean",
             "description": "Derived: open, not checked in, and past the expected check-in in the tenant timezone."
@@ -37194,6 +37201,10 @@
                     "type": "boolean",
                     "description": "Site audits on mobile (asset:read AND asset:update; PSA product only)."
                   },
+                  "assetsUpdate": {
+                    "type": "boolean",
+                    "description": "Check an asset in by scan on mobile (asset:read AND asset:update; PSA product only; never for operational-only sessions)."
+                  },
                   "clientsCreate": {
                     "type": "boolean"
                   },
@@ -37218,6 +37229,7 @@
                   "projects",
                   "assets",
                   "assetAudit",
+                  "assetsUpdate",
                   "clientsCreate",
                   "clientsUpdate",
                   "contactsCreate",

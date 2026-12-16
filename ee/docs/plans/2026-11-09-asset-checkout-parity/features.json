@@ -593,7 +593,7 @@
   {
     "id": "F073",
     "description": "Mobile asset detail shows holder, due date and acceptance state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I4"
     ]
@@ -601,7 +601,7 @@
   {
     "id": "F074",
     "description": "Mobile technicians can check in an asset by scanning it",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I4"
     ]

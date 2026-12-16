@@ -74252,6 +74252,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "type": "boolean",
                   "description": "Site audits on mobile (asset:read AND asset:update; PSA product only)."
                 },
+                "assetsUpdate": {
+                  "type": "boolean",
+                  "description": "Check an asset in by scan on mobile (asset:read AND asset:update; PSA product only; never for operational-only sessions)."
+                },
                 "clientsCreate": {
                   "type": "boolean"
                 },
@@ -74276,6 +74280,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "projects",
                 "assets",
                 "assetAudit",
+                "assetsUpdate",
                 "clientsCreate",
                 "clientsUpdate",
                 "contactsCreate",
