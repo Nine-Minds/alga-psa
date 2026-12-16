@@ -444,9 +444,11 @@ describe('captureCallArtifacts', () => {
       complete: true,
     }));
 
+    const annotate = vi.fn();
+    const dependencies = { providerFetchers: { '3cx': fetcher }, annotateTicketFromTranscript: annotate, now: () => NOW };
     const outcome = await captureCallArtifacts(
       { tenantId: TENANT, callRecordId: 'call-record-1' },
-      { providerFetchers: { '3cx': fetcher }, now: () => NOW },
+      dependencies,
     );
 
     expect(fetcher).toHaveBeenCalledWith({ tenantId: TENANT, call: expect.objectContaining({ call_record_id: 'call-record-1' }) });
@@ -458,9 +460,13 @@ describe('captureCallArtifacts', () => {
     // A re-poll never appends the summary twice.
     table('telephony_call_records')[0].artifact_status = 'pending';
     table('telephony_call_records')[0].last_artifact_fetch_at = null;
-    await captureCallArtifacts({ tenantId: TENANT, callRecordId: 'call-record-1' }, { providerFetchers: { '3cx': fetcher }, now: () => NOW });
+    await captureCallArtifacts({ tenantId: TENANT, callRecordId: 'call-record-1' }, dependencies);
     expect(table('interactions')[0].notes).toBe('Provider: 3cx\n\nSummary: Laptop will not boot; replacement arranged.');
     expect(table('documents')).toHaveLength(1);
+    expect(annotate).toHaveBeenCalledTimes(1);
+    expect(annotate).toHaveBeenCalledWith(expect.objectContaining({
+      ticketId: 'ticket-7', transcriptVtt: VTT, providerArtifactId: '42',
+    }));
   });
 
   it('T169/T170: an untranscribed recording is stored but keeps the call pending inside the window', async () => {

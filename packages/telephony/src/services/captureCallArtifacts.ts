@@ -360,9 +360,9 @@ async function capturePendingArtifacts(
       captured += 1;
     }
 
-    // Only Teams has opted into the Teams AI workflow. A durable receipt
-    // gates this best-effort side effect and suppresses replay.
-    if (call.provider === 'teams-phone' && artifact.artifactType === 'transcript'
+    // Preserve the existing Teams and 3CX annotation workflow. New
+    // providers must opt in before sending transcripts for summarization.
+    if ((call.provider === 'teams-phone' || call.provider === '3cx') && artifact.artifactType === 'transcript'
       && documentId && !previous?.document_id && artifact.transcriptContent && dependencies.annotateTicketFromTranscript) {
       try {
         await dependencies.annotateTicketFromTranscript({
