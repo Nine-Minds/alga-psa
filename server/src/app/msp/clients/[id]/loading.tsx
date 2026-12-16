@@ -1,22 +1,12 @@
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
+import { BentoTileSkeleton } from '@alga-psa/ui/components/bento';
 
-const CARD_CLASS = 'bg-white p-6 rounded-lg shadow-sm';
-
-function DetailCardSkeleton({ rows }: { rows: number }) {
-  return (
-    <div className={CARD_CLASS}>
-      <Skeleton className="h-6 w-40 mb-4" />
-      <div className="space-y-4">
-        {Array.from({ length: rows }).map((_, i) => (
-          <div key={i} className="space-y-2">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
+// Same 6-column bento canvas and spans as ClientCommandCenter, so tiles don't
+// jump when the real data streams in.
+const SPAN_FULL = 'sm:col-span-2 md:col-span-4 lg:col-span-6';
+const SPAN_HERO = 'sm:col-span-2 md:col-span-4 lg:col-span-4';
+const SPAN_HALF = 'sm:col-span-1 md:col-span-2 lg:col-span-3';
+const SPAN_THIRD = 'sm:col-span-1 md:col-span-2 lg:col-span-2';
 
 export default function ClientDetailsLoading() {
   return (
@@ -35,18 +25,35 @@ export default function ClientDetailsLoading() {
         </div>
       </div>
 
-      {/* Tab bar */}
-      <div className="flex items-center gap-6 border-b border-gray-200 mb-6 pb-3">
-        {Array.from({ length: 7 }).map((_, i) => (
-          <Skeleton key={i} className="h-5 w-20" />
+      {/* Identity line + quick-link pills */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 mb-3">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-4 w-24" />
+      </div>
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <Skeleton key={i} className="h-7 w-20 rounded-full" />
         ))}
       </div>
 
-      {/* Details tab cards */}
-      <div className="space-y-6">
-        <DetailCardSkeleton rows={4} />
-        <DetailCardSkeleton rows={3} />
-        <DetailCardSkeleton rows={2} />
+      {/* Bento mosaic + timeline rail */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          <BentoTileSkeleton id="skeleton-concerns" className={SPAN_FULL} />
+          <BentoTileSkeleton id="skeleton-service" lines={3} className={SPAN_HERO} />
+          <BentoTileSkeleton id="skeleton-record" lines={3} className={SPAN_THIRD} />
+          <BentoTileSkeleton id="skeleton-money" lines={2} className={SPAN_HALF} />
+          <BentoTileSkeleton id="skeleton-install" lines={2} className={SPAN_HALF} />
+          <BentoTileSkeleton id="skeleton-software" lines={2} className={SPAN_HALF} />
+          <BentoTileSkeleton id="skeleton-people" lines={2} className={SPAN_HALF} />
+          <BentoTileSkeleton id="skeleton-locations" className={SPAN_HALF} />
+          <BentoTileSkeleton id="skeleton-documents" className={SPAN_THIRD} />
+          <BentoTileSkeleton id="skeleton-notes" className={SPAN_THIRD} />
+        </div>
+        <div className="lg:col-span-1 min-w-0">
+          <BentoTileSkeleton id="skeleton-timeline" lines={6} />
+        </div>
       </div>
     </div>
   );
