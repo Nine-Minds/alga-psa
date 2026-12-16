@@ -29,7 +29,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringPolicy';
 import { ClientContractError, createClientContractAssignment, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { RenewalAssignmentActivationRequiredError } from '@alga-psa/shared/billingClients/clientContracts';
-import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
+import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
 import {
   listTemplateCurrencies,
   resolveTemplateAmounts,
@@ -1835,35 +1835,15 @@ async function runClientContractWizardSave(
       );
 
       if (serviceIdsNeedingCurrencyCheck.length > 0) {
-        // Get services that have prices in the required currency
-        const servicesWithPricesQuery = tenantDb(trx, tenant).table('service_catalog as sc')
-          .whereIn('sc.service_id', serviceIdsNeedingCurrencyCheck)
-          .select(
-            'sc.service_id',
-            'sc.service_name',
-            'sp.price_id'
-          );
-        tenantDb(trx, tenant).tenantJoin(
-          servicesWithPricesQuery,
-          'service_prices as sp',
-          'sc.service_id',
-          'sp.service_id',
-          {
-            type: 'left',
-            on(join) {
-              join.andOn('sp.currency_code', '=', trx.raw('?', [contractCurrency]));
-            },
-          },
-        );
-        onlyPublishedPriceBookRows(servicesWithPricesQuery, 'sp');
-        const servicesWithPrices = (await servicesWithPricesQuery) as unknown as Array<{
-          service_id: string;
-          service_name: string;
-          price_id: string | null;
-        }>;
-
-        // Find services that don't have a price in the required currency AND don't have custom rates
-        const missingPriceServices = servicesWithPrices.filter(s => !s.price_id);
+        // Citus cannot route the published-book subquery through the nullable
+        // side of a catalog LEFT JOIN. We already have the tenant's catalog rows.
+        const pricedIds = new Set(await publishedServicePriceRows(trx, tenant)
+          .where('currency_code', contractCurrency)
+          .whereIn('service_id', serviceIdsNeedingCurrencyCheck)
+          .pluck('service_id'));
+        const missingPriceServices = [...new Set(serviceIdsNeedingCurrencyCheck)]
+          .filter(id => !pricedIds.has(id) && serviceCatalogById.has(id))
+          .map(id => serviceCatalogById.get(id));
         if (missingPriceServices.length > 0) {
           throw currencyPricingMissingError(
             contractCurrency,
