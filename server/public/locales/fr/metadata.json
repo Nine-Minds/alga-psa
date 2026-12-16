@@ -33,11 +33,17 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Prêts"
+    },
     "dashboard": {
       "title": "Tableau de bord"
     },
     "devices": {
       "title": "Mes appareils"
+    },
+    "equipment": {
+      "title": "Mon équipement"
     },
     "licenses": {
       "title": "Licences"
@@ -214,6 +220,12 @@
       "title": "Demandes de service",
       "detail": {
         "fallbackTitle": "Demande de service"
+      },
+      "formBuilder": {
+        "title": "Éditeur de formulaire"
+      },
+      "submit": {
+        "title": "Soumettre une demande de service"
       }
     },
     "surveys": {
@@ -232,7 +244,10 @@
       "settings": {
         "title": "Paramètres des enquêtes"
       },
-      "title": "Enquêtes"
+      "title": "Enquêtes",
+      "formBuilder": {
+        "title": "Formulaire de réponse à l'enquête"
+      }
     },
     "technicianDispatch": {
       "title": "Répartition des techniciens"
@@ -349,6 +364,17 @@
       "title": "Actifs",
       "custody": {
         "title": "Matériel sous garde"
+      },
+      "audits": {
+        "title": "Audits de site",
+        "detailTitle": "Audit de site"
+      },
+      "licenses": {
+        "title": "Licences",
+        "detailTitle": "Licence"
+      },
+      "checkouts": {
+        "title": "Attributions"
       }
     },
     "chat": {
@@ -521,7 +547,10 @@
       "defaultTitle": "Tableau de bord | AlgaPSA"
     },
     "coManaged": {
-      "title": "Informatique cogérée"
+      "title": "Informatique cogérée",
+      "archive": {
+        "title": "Archive de la gestion informatique partagée"
+      }
     },
     "coManagement": {
       "title": "Accès cogéré",
@@ -541,6 +570,18 @@
         "title": "Tâches partagées",
         "taskTitle": "Tâche partagée",
         "projectTitle": "Projet partagé"
+      },
+      "departure": {
+        "title": "Mettre fin à la gestion informatique partagée"
+      },
+      "sla": {
+        "title": "Priorités SLA cogérées"
+      },
+      "export": {
+        "title": "Exporter l'espace de travail"
+      },
+      "upgrade": {
+        "title": "Passer à AlgaPSA"
       }
     }
   },

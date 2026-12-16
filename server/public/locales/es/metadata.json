@@ -33,8 +33,14 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Préstamos"
+    },
     "devices": {
       "title": "Mis dispositivos"
+    },
+    "equipment": {
+      "title": "Mi equipo"
     },
     "documents": {
       "title": "Documentos"
@@ -239,6 +245,12 @@
       "title": "Solicitudes de servicio",
       "detail": {
         "fallbackTitle": "Solicitud de servicio"
+      },
+      "formBuilder": {
+        "title": "Editor de formularios"
+      },
+      "submit": {
+        "title": "Enviar solicitud de servicio"
       }
     },
     "surveys": {
@@ -257,7 +269,10 @@
       "settings": {
         "title": "Configuración de encuestas"
       },
-      "title": "Encuestas"
+      "title": "Encuestas",
+      "formBuilder": {
+        "title": "Formulario de respuesta de la encuesta"
+      }
     },
     "technicianDispatch": {
       "title": "Despacho de técnicos"
@@ -374,6 +389,17 @@
       "title": "Activos",
       "custody": {
         "title": "Equipos en custodia"
+      },
+      "audits": {
+        "title": "Auditorías de sitios",
+        "detailTitle": "Auditoría de sitio"
+      },
+      "licenses": {
+        "title": "Licencias",
+        "detailTitle": "Licencia"
+      },
+      "checkouts": {
+        "title": "Entregas"
       }
     },
     "chat": {
@@ -521,7 +547,10 @@
       "defaultTitle": "Panel | AlgaPSA"
     },
     "coManaged": {
-      "title": "TI cogestionada"
+      "title": "TI cogestionada",
+      "archive": {
+        "title": "Archivo de TI cogestionada"
+      }
     },
     "coManagement": {
       "title": "Acceso cogestionado",
@@ -541,6 +570,18 @@
         "title": "Tareas compartidas",
         "taskTitle": "Tarea compartida",
         "projectTitle": "Proyecto compartido"
+      },
+      "departure": {
+        "title": "Finalizar TI cogestionada"
+      },
+      "sla": {
+        "title": "Prioridades de SLA cogestionado"
+      },
+      "export": {
+        "title": "Exportar espacio de trabajo"
+      },
+      "upgrade": {
+        "title": "Cambiar a AlgaPSA"
       }
     }
   },

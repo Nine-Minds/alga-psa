@@ -3,6 +3,9 @@
     "devices": {
       "title": "Moje urządzenia"
     },
+    "equipment": {
+      "title": "Mój sprzęt"
+    },
     "documents": {
       "title": "Dokumenty"
     },
@@ -47,6 +50,9 @@
           "title": "Konfiguracja karty"
         }
       }
+    },
+    "checkouts": {
+      "title": "Wypożyczenia"
     },
     "clientSettings": {
       "description": "Zarządzaj ustawieniami i konfiguracją swojej firmy",
@@ -254,7 +260,10 @@
       "settings": {
         "title": "Ustawienia ankiet"
       },
-      "title": "Ankiety"
+      "title": "Ankiety",
+      "formBuilder": {
+        "title": "Formularz odpowiedzi ankiety"
+      }
     },
     "technicianDispatch": {
       "title": "Dyspozycja techników"
@@ -371,6 +380,17 @@
       "title": "Zasoby",
       "custody": {
         "title": "Sprzęt w przechowaniu"
+      },
+      "audits": {
+        "title": "Audyty lokalizacji",
+        "detailTitle": "Audyt lokalizacji"
+      },
+      "licenses": {
+        "title": "Licencje",
+        "detailTitle": "Licencja"
+      },
+      "checkouts": {
+        "title": "Wydania"
       }
     },
     "createContact": {
@@ -440,6 +460,12 @@
       "title": "Zgłoszenia serwisowe",
       "detail": {
         "fallbackTitle": "Zgłoszenie serwisowe"
+      },
+      "formBuilder": {
+        "title": "Kreator formularza"
+      },
+      "submit": {
+        "title": "Prześlij zgłoszenie usługi"
       }
     },
     "timeEntry": {
@@ -521,7 +547,10 @@
       "defaultTitle": "Pulpit | AlgaPSA"
     },
     "coManaged": {
-      "title": "Współzarządzane IT"
+      "title": "Współzarządzane IT",
+      "archive": {
+        "title": "Archiwum współzarządzanej IT"
+      }
     },
     "coManagement": {
       "title": "Dostęp do współzarządzania",
@@ -541,6 +570,18 @@
         "title": "Udostępnione zadania",
         "taskTitle": "Udostępnione zadanie",
         "projectTitle": "Udostępniony projekt"
+      },
+      "departure": {
+        "title": "Zakończ współzarządzanie IT"
+      },
+      "sla": {
+        "title": "Priorytety SLA współzarządzania"
+      },
+      "export": {
+        "title": "Eksportuj obszar roboczy"
+      },
+      "upgrade": {
+        "title": "Przejdź na AlgaPSA"
       }
     }
   },

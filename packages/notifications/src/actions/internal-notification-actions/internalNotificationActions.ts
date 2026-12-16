@@ -1,8 +1,10 @@
 "use server"
 
+import { claimDelivery, finishDelivery, type DeliveryLedger, type DeliveryKey } from '@alga-psa/shared/lib/deliveryLedger';
 import type { WorkflowCatalogEventType } from '@alga-psa/event-schemas';
 import { tenantDb, withTransaction, registerAfterCommit } from '@alga-psa/db';
 import { Knex } from 'knex';
+import { serves } from '@alga-psa/core/capability';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermissionAsync } from '../../lib/authHelpers';
 import {
@@ -91,7 +93,19 @@ function safePublishNotificationWorkflowEvent<T extends WorkflowCatalogEventType
  */
 export async function createNotificationFromTemplateInternal(
   knex: Knex,
-  request: CreateInternalNotificationRequest
+  request: CreateInternalNotificationRequest,
+  options?: {
+    /**
+     * Exactly-once delivery (co-managed): claim the ledger row, create the notification and mark the
+     * row `sent` in THIS transaction, so a crash leaves neither a row nor a claim, and a replay finds the
+     * `sent` row and creates nothing. Native callers never pass it.
+     */
+    delivery?: {
+      ledger: DeliveryLedger; key: DeliveryKey; extra?: Record<string, unknown>;
+      /** Tenant owning the ledger row when it differs from the notification's tenant (a sponsor user's inbox). */
+      ledgerTenant?: string;
+    };
+  }
 ): Promise<InternalNotification | null> {
   // This helper lives in a "use server" module, so it is registered as a server
   // action and is client-reachable. Refuse anything that is not a real
@@ -103,12 +117,19 @@ export async function createNotificationFromTemplateInternal(
     throw new Error('createNotificationFromTemplateInternal requires a server-side database connection');
   }
   return await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const delivery = options?.delivery;
+    if (delivery && !await claimDelivery(trx, delivery.ledger, delivery.ledgerTenant ?? request.tenant, delivery.key, delivery.extra)) {
+      return null;
+    }
     const notification = await createNotificationRowFromTemplate(
       trx,
       request.tenant,
       request.user_id,
       request
     );
+
+    // A recipient who disabled this notification type is a completed delivery (nothing to retry).
+    if (delivery) await finishDelivery(trx, delivery.ledger, delivery.ledgerTenant ?? request.tenant, delivery.key, 'sent');
 
     if (!notification) {
       return null;
@@ -295,34 +316,66 @@ export const getNotificationsAction = withAuth(async (
       query = query.where({ category: request.category });
     }
 
-    // Get total count
-    const [{ count: totalCount }] = await query.clone().count('* as count');
-
-    // Get notifications
+    // The page rows are read first. An unfiltered first page that is not full holds every visible row, so its
+    // total and both badges come from the rows and the aggregate is skipped; a full page, a later page or a
+    // filtered request asks one aggregate for the filtered total, the unread badge and the unread-high badge
+    // (the latter so the bell can render high-only without another round trip). The badges ignore the
+    // request filters; only the total honours them.
+    // `toast_on_arrival` comes from the notification's subtype (template name ->
+    // template -> subtype). Templates and subtypes are global catalogs, so the
+    // scalar subselect needs no tenant predicate; it runs inside this one page-sized
+    // query rather than as a lookup per row. Templates for one name share a subtype
+    // across languages, so LIMIT 1 is safe.
     const notifications = await query
+      .select(
+        'internal_notifications.*',
+        trx.raw(
+          `COALESCE((
+            SELECT ins.toast_on_arrival
+            FROM internal_notification_templates int_tpl
+            JOIN internal_notification_subtypes ins
+              ON ins.internal_notification_subtype_id = int_tpl.subtype_id
+            WHERE int_tpl.name = internal_notifications.template_name
+            LIMIT 1
+          ), false) AS toast_on_arrival`
+        )
+      )
       .orderBy('created_at', 'desc')
       .limit(limit)
       .offset(offset);
 
-    // Get unread count
-    const [{ count: unreadCount }] = await tenantScopedTable(trx, 'internal_notifications', tenant)
-      .where({
-        user_id: userId,
-        is_read: false
-      })
-      .whereNull('deleted_at')
-      .count('* as count');
-
-    // Unread high-priority count so the bell badge can render high-only
-    // (task 29.8.46) without a second round-trip.
-    const [{ count: unreadHighCount }] = await tenantScopedTable(trx, 'internal_notifications', tenant)
-      .where({
-        user_id: userId,
-        is_read: false,
-        priority: 'high'
-      })
-      .whereNull('deleted_at')
-      .count('* as count');
+    let totalCount: number | string;
+    let unreadCount: number | string;
+    let unreadHighCount: number | string;
+    const unfiltered = request.is_read === undefined && !request.category;
+    if (unfiltered && offset === 0 && notifications.length < limit) {
+      totalCount = notifications.length;
+      unreadCount = notifications.filter((row: { is_read: boolean | null }) => row.is_read === false).length;
+      unreadHighCount = notifications.filter((row: { is_read: boolean | null; priority: string }) =>
+        row.is_read === false && row.priority === 'high').length;
+    } else {
+      const totalFilter: string[] = [];
+      const totalBindings: unknown[] = [];
+      if (request.is_read !== undefined) {
+        totalFilter.push('is_read = ?');
+        totalBindings.push(request.is_read);
+      }
+      if (request.category) {
+        totalFilter.push('category = ?');
+        totalBindings.push(request.category);
+      }
+      const [counts] = await tenantScopedTable(trx, 'internal_notifications', tenant)
+        .where({ user_id: userId })
+        .whereNull('deleted_at')
+        .select(
+          trx.raw(`count(*) filter (where ${totalFilter.length ? totalFilter.join(' and ') : 'true'}) as total_count`, totalBindings as any),
+          trx.raw('count(*) filter (where is_read = false) as unread_count'),
+          trx.raw("count(*) filter (where is_read = false and priority = 'high') as unread_high_count"),
+        );
+      totalCount = counts?.total_count ?? 0;
+      unreadCount = counts?.unread_count ?? 0;
+      unreadHighCount = counts?.unread_high_count ?? 0;
+    }
 
     return {
       notifications,
@@ -620,6 +673,12 @@ export const getInternalNotificationCategoriesAction = withAuth(async (
       query = query.where({ 'inc.available_for_client_portal': true });
     }
 
+    // The co-managed catalog rows are global; only a served tenant sees them, so an unserved
+    // tenant's settings listing is identical to what it was before the rows were seeded.
+    if (!(await serves('co-managed', tenant)).served) {
+      query = query.whereNot('inc.name', 'co-managed');
+    }
+
     return await query;
   });
 });
@@ -679,6 +738,10 @@ export const getSubtypesAction = withAuth(async (
 
     if (forClientPortal === true) {
       query = query.where({ 'ins.available_for_client_portal': true });
+    }
+
+    if (!(await serves('co-managed', tenant)).served) {
+      query = query.where('ins.name', 'not like', 'co-managed-%');
     }
 
     return await query.orderBy('ins.name');

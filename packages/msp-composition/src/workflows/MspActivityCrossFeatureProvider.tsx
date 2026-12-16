@@ -1,5 +1,7 @@
 'use client';
 
+import { MspProjectDataSourceProvider } from '../projects/MspProjectDataSourceProvider';
+
 import React, { useMemo, useCallback, useRef, type ReactNode } from 'react';
 import {
   ActivityCrossFeatureProvider,
@@ -22,7 +24,7 @@ import { renderQuickAddAssetPicker } from '../tickets/renderQuickAddAssetPicker'
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 
 // Client imports
-import { getAllClients, getAllContacts } from '@alga-psa/clients/actions/queryActions';
+import { getAllContacts } from '@alga-psa/clients/actions/queryActions';
 
 // Project imports
 import TaskEdit from '@alga-psa/projects/components/TaskEdit';
@@ -77,7 +79,6 @@ export function MspActivityCrossFeatureProvider({ children }: { children: ReactN
         boardOptions={d.options.board}
         priorityOptions={d.options.priority}
         initialCategories={d.categories}
-        initialClients={d.clients}
         initialLocations={d.locations}
         initialAgentSchedules={d.agentSchedules}
         currentUser={props.currentUser}
@@ -90,14 +91,16 @@ export function MspActivityCrossFeatureProvider({ children }: { children: ReactN
   };
 
   renderTaskEditRef.current = (props: ActivityTaskEditRenderProps) => (
-    <TaskEdit
-      inDrawer={props.inDrawer}
-      users={props.users}
-      phase={props.phase}
-      task={props.task}
-      onClose={props.onClose}
-      onTaskUpdated={props.onTaskUpdated}
-    />
+    <MspProjectDataSourceProvider>
+      <TaskEdit
+        inDrawer={props.inDrawer}
+        users={props.users}
+        phase={props.phase}
+        task={props.task}
+        onClose={props.onClose}
+        onTaskUpdated={props.onTaskUpdated}
+      />
+    </MspProjectDataSourceProvider>
   );
 
   renderEntryPopupRef.current = (props: ActivityEntryPopupRenderProps) => (
@@ -149,14 +152,16 @@ export function MspActivityCrossFeatureProvider({ children }: { children: ReactN
   );
 
   renderConvertAdHocToProjectTaskRef.current = (props: ActivityConvertAdHocRenderProps) => (
-    <ConvertAdHocToProjectTaskDialog
-      isOpen
-      onClose={props.onClose}
-      title={props.title}
-      description={props.description}
-      assignedTo={props.assignedTo}
-      onConverted={props.onConverted}
-    />
+    <MspProjectDataSourceProvider>
+      <ConvertAdHocToProjectTaskDialog
+        isOpen
+        onClose={props.onClose}
+        title={props.title}
+        description={props.description}
+        assignedTo={props.assignedTo}
+        onConverted={props.onConverted}
+      />
+    </MspProjectDataSourceProvider>
   );
 
   const renderTicketDetails = useCallback(
@@ -210,7 +215,6 @@ export function MspActivityCrossFeatureProvider({ children }: { children: ReactN
       updateBlockContent,
       getProjects,
       getProjectsWithPhases,
-      getAllClients,
       getAllContacts,
       ...workflowTaskMembers,
     }),

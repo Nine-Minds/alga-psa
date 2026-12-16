@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CoManagedProjectTaskQueue from '../../../components/co-managed/CoManagedProjectTaskQueue';
 import CoManagedProjectTaskQueueLink from '../../../components/co-managed/CoManagedProjectTaskQueueLink';
-import CoManagedProjectTasks from '../../../components/co-managed/CoManagedProjectTasks';
+import CoManagedProjectTaskAssignment from '../../../components/co-managed/CoManagedProjectTaskAssignment';
 
 const mocks = vi.hoisted(() => ({ tasks: vi.fn(), projects: vi.fn(), projectTasks: vi.fn(), search: vi.fn(), capability: vi.fn() }));
 vi.mock('../../../lib/actions/coManagedProjectTaskActions', () => ({ listCoManagedAssignedTasksAction: mocks.tasks, listCoManagedSharedProjectsAction: mocks.projects,
@@ -38,7 +38,7 @@ describe('co-managed shared project task list', () => {
       { taskId: 'task-hidden', taskName: 'Hidden assignee', dueDate: null, reference: { revision: 1, isAssigned: true, assigneeName: null, assignedToMe: null } },
       { taskId: 'task-unassigned', taskName: 'Unassigned', dueDate: null, reference: { revision: 1, isAssigned: false, assigneeName: null, assignedToMe: null } },
     ], nextAfterTaskId: null });
-    render(<CoManagedProjectTasks customerTenant="cust" relationshipId="rel" projectId="project" />);
+    render(<>{[true, false].map((isAssigned, i) => <CoManagedProjectTaskAssignment key={i} customerTenant="cust" relationshipId="rel" taskId={String(i)} userId="user" revision={1} assigneeName={null} isAssigned={isAssigned} canAssign={false} />)}</>);
     await screen.findByText('Assigned (name hidden)');
     expect(screen.getByText('Not assigned')).toBeTruthy();
   });

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { Knex } from 'knex';
+import type { IUser } from '@alga-psa/types';
+import { associateCopiedTaskDescriptionImages } from '../../../../lib/taskDescriptionUploadSession';
 import { v4 as uuidv4 } from 'uuid';
 import { generateKeyBetween } from 'fractional-indexing';
 import { getDeletionConfig, validateDeletion } from '@alga-psa/core/server';
@@ -1078,6 +1080,7 @@ async function resolveActorAuthorizationSubject(tx: TenantTxContext): Promise<Au
   const clientId = parseNullableUuid(actor?.client_id ?? actor?.clientId);
   const userType = actor?.user_type === 'internal' || actor?.user_type === 'client' || actor?.user_type === 'service' ? actor.user_type : 'internal';
   return {
+    // LEVERAGE: pattern authorization-subject-resolution — workflow project actions hand-build a subject (under a transaction lock); the shared resolver (packages/authorization/src/subject) already builds this subject, and S2 left this site to its own slice.
     tenant: tx.tenantId,
     userId: tx.actorUserId,
     userType,
@@ -1094,13 +1097,7 @@ async function createProjectReadAuthorizer(tx: TenantTxContext): Promise<(projec
   const authorizationKernel = createAuthorizationKernel({
     builtinProvider: new BuiltinAuthorizationKernelProvider(),
     bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => {
-        try {
-          return await resolveBundleNarrowingRulesForEvaluation(tx.trx, input);
-        } catch {
-          return [];
-        }
-      },
+      resolveRules: (input) => resolveBundleNarrowingRulesForEvaluation(tx.trx, input),
     }),
     rbacEvaluator: async () => true,
   });
@@ -1260,7 +1257,7 @@ export function registerProjectActions(): void {
         const user = await tenantScopedTable(tx, 'users').where('user_id', assignedTo).first();
         if (!user) throwActionError(ctx, { category: 'ActionError', code: 'NOT_FOUND', message: 'Assignee user not found' });
         // Human-work guard (R5.3): task assignees (incl. a team manager) must be active internal users.
-        await assertHumanWorkAssignee(tx.trx, tx.tenantId, [assignedTo]);
+        await assertHumanWorkAssignee(tx.trx, tx.tenantId, [assignedTo], { kind: 'project_phase', phaseId });
       }
 
       const taskColumns = await getTableColumns(tx, 'project_tasks');
@@ -1321,6 +1318,10 @@ export function registerProjectActions(): void {
       if (taskColumns.has('priority_id')) taskPayload.priority_id = input.priority_id ?? null;
 
       await tenantScopedTable(tx, 'project_tasks').insert(taskPayload);
+      const descriptionActor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
+      await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, descriptionActor, taskId, {
+        description: input.description,
+      });
 
       if (input.link_ticket_id) {
         await tenantScopedTable(tx, 'project_ticket_links').insert({
@@ -2083,7 +2084,21 @@ export function registerProjectActions(): void {
 
         const patch: Record<string, unknown> = {};
         if (input.patch.task_name !== undefined && taskColumns.has('task_name')) patch.task_name = input.patch.task_name;
-        if (input.patch.description !== undefined && taskColumns.has('description')) patch.description = input.patch.description;
+        if (input.patch.description !== undefined && taskColumns.has('description')) {
+          patch.description = input.patch.description;
+          // An unchanged projection must retain image placement and editor props.
+          if (taskColumns.has('description_rich_text') && input.patch.description !== task.description) {
+            patch.description_rich_text = null;
+          }
+        }
+
+        if (input.patch.description !== undefined) {
+          const actor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
+          await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, actor, input.task_id, {
+            description: input.patch.description,
+            description_rich_text: patch.description_rich_text === null ? null : task.description_rich_text as string | null | undefined,
+          }, 'task', task as { description?: string | null; description_rich_text?: string | null });
+        }
 
         const changedFields = Object.keys(patch).filter((key) => String(task[key] ?? null) !== String(patch[key] ?? null));
         const nowIso = new Date().toISOString();
@@ -2438,7 +2453,7 @@ export function registerProjectActions(): void {
           ? parseNullableUuid(sourceTaskRow.assigned_to)
           : null;
         // Human-work guard (R5.3): a copied primary assignee must still be an active internal user.
-        await assertHumanWorkAssignee(tx.trx, tx.tenantId, [assignedTo]);
+        await assertHumanWorkAssignee(tx.trx, tx.tenantId, [assignedTo], { kind: 'project_phase', phaseId: input.target_phase_id });
         const copiedTaskRow: Record<string, unknown> = {
           ...sourceTaskRow,
           task_id: copiedTaskId,
@@ -2457,6 +2472,11 @@ export function registerProjectActions(): void {
         if (taskColumns.has('order_key') && orderKey) copiedTaskRow.order_key = orderKey;
 
         await tenantScopedTable(tx, 'project_tasks').insert(copiedTaskRow);
+        const actor = await tenantScopedTable(tx, 'users').where('user_id', tx.actorUserId).first<IUser>();
+        await associateCopiedTaskDescriptionImages(tx.trx, tx.tenantId, actor, copiedTaskId, {
+          description: sourceTaskRow.description,
+          description_rich_text: sourceTaskRow.description_rich_text,
+        });
 
         let copiedChecklistCount = 0;
         if (input.copy_checklist) {
@@ -2495,7 +2515,8 @@ export function registerProjectActions(): void {
               await assertHumanWorkAssignee(
                 tx.trx,
                 tx.tenantId,
-                sourceResources.map((row: Record<string, unknown>) => String(row.additional_user_id))
+                sourceResources.map((row: Record<string, unknown>) => String(row.additional_user_id)),
+                { kind: 'project_task', taskId: copiedTaskId }
               );
               const resourceColumns = await getTableColumns(tx, 'task_resources');
               const inserts = sourceResources.map((row: Record<string, unknown>) => ({

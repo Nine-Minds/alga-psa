@@ -1,13 +1,19 @@
 'use server';
 
+import { projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import {
   createClientWithDefaults,
   type CreateClientWithDefaultsData,
 } from '@alga-psa/shared/models/clientCreation';
-import { queueContactCreated } from '@alga-psa/shared/lib/contacts/contactEvents';
+import {
+  findOrCreateContactAs,
+  isContactEmailInUseError,
+  type ContactCreateActor,
+} from '@alga-psa/shared/models/contactCreateCommand';
 import {
   buildClientCreatedPayload,
 } from '@alga-psa/workflow-streams';
@@ -67,13 +73,13 @@ async function getClientNameById(
 }
 
 export const getIntegrationClients = withAuth(async (
-  _user,
+  user,
   { tenant },
   includeInactive: boolean = true
 ): Promise<IClient[]> => {
   const { knex } = await createTenantKnex();
 
-  return withTransaction(knex, async (trx: Knex.Transaction) => {
+  const clients = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const query = tenantDb(trx, tenant).table('clients')
       .select('*')
       .orderBy('client_name', 'asc');
@@ -84,6 +90,7 @@ export const getIntegrationClients = withAuth(async (
 
     return query;
   }) as unknown as IClient[];
+  return projectClientsForSubject(user, clients);
 });
 
 export const getIntegrationContacts = withAuth(async (
@@ -109,16 +116,26 @@ export const getIntegrationContacts = withAuth(async (
 });
 
 export const findIntegrationContactByEmailAddress = withAuth(async (
-  _user,
+  user,
   { tenant },
   email: string
 ): Promise<(IContact & { client_name?: string | null }) | null> => {
+  if (!(await hasPermission(user as any, 'contact', 'read'))) {
+    throw new Error('Permission denied: Cannot read contacts');
+  }
+
   const { knex } = await createTenantKnex();
 
   const contact = await withTransaction(knex, async (trx: Knex.Transaction) => {
     const baseContact = await ContactModel.getContactByEmail(email, tenant, trx);
 
     if (!baseContact) {
+      return null;
+    }
+
+    // LEVERAGE: pattern scoped-email-lookup — find by email, then return null unless the contact is in the caller's read scope.
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!(await scope.permits('contact', baseContact.contact_name_id))) {
       return null;
     }
 
@@ -144,61 +161,70 @@ export const createOrFindIntegrationContactByEmail = withAuth(async (
 ): Promise<{ contact: IContact & { client_name: string }; isNew: boolean } | ActionMessageError> => {
   const { knex } = await createTenantKnex();
 
-  return withTransaction(knex, async (trx: Knex.Transaction) => {
-    const existingBaseContact = await ContactModel.getContactByEmail(input.email, tenant, trx);
-
-    if (existingBaseContact) {
-      const existingClientName = await getClientNameById(trx, tenant, existingBaseContact.client_id);
-
-      if (existingBaseContact.client_id !== input.clientId) {
-        if (!existingBaseContact.client_id) {
-          return actionError('A contact with this email address already exists in the system without a client assignment', 'msp/integrations:errors.clientLookup.contactWithoutClient');
-        }
-        return existingClientName
-          ? actionError(
-              `This email is already associated with ${existingClientName}`,
-              'msp/integrations:errors.clientLookup.emailOnAnotherClientNamed',
-              { clientName: existingClientName },
-            )
-          : actionError(
-              'This email is already associated with another client',
-              'msp/integrations:errors.clientLookup.emailOnAnotherClient',
-            );
-      }
-
-      return {
-        contact: {
-          ...(existingBaseContact as IContact),
-          client_name: existingClientName,
-        },
-        isNew: false,
-      };
-    }
-
-    const newContact = await ContactModel.createContact({
-      full_name: input.name || extractNameFromEmail(input.email),
-      email: input.email.toLowerCase(),
-      client_id: input.clientId,
-      phone_numbers: buildDefaultPhoneNumbers(input.phone),
-      role: input.title,
-      is_inactive: false,
-    }, tenant, trx);
-    queueContactCreated(trx, tenant, newContact as any, { actorUserId: user?.user_id });
-
-    const client = await tenantDb(trx, tenant).table('clients')
-      .select('client_name')
-      .where({ client_id: input.clientId })
-      .first();
-
-    return {
-      contact: {
-        ...(newContact as IContact),
-        client_name: client?.client_name || '',
+  try {
+    // RBAC `contact:create`, client scope, the scope-projected duplicate check and the contact-created event
+    // all live in the shared create command; this path adds no gate of its own.
+    return await withTransaction(knex, (trx: Knex.Transaction) => findOrCreateContactAs(trx, {
+      tenant,
+      actor: user as ContactCreateActor,
+      input: {
+        full_name: input.name || extractNameFromEmail(input.email),
+        email: input.email.toLowerCase(),
+        client_id: input.clientId,
+        phone_numbers: buildDefaultPhoneNumbers(input.phone),
+        role: input.title,
+        is_inactive: false,
       },
-      isNew: true,
-    };
-  });
+    }));
+  } catch (error) {
+    const refusal = mapContactCreateRefusal(error);
+    if (refusal) return refusal;
+    throw error;
+  }
 });
+
+/** Maps the create command's refusals to the action's user-safe error. Returns null for anything else. */
+function mapContactCreateRefusal(error: unknown): ActionMessageError | null {
+  if (isContactEmailInUseError(error)) {
+    return actionError(
+      'This email is already associated with another client',
+      'msp/integrations:errors.clientLookup.emailOnAnotherClient',
+    );
+  }
+  const message = error instanceof Error ? error.message : '';
+  // RBAC and record-create (client scope) refusals both read "Permission denied: Cannot ...".
+  if (message.startsWith('Permission denied')) return permissionDeniedError();
+  if (message.includes('without a client assignment')) {
+    return actionError(
+      'A contact with this email address already exists in the system without a client assignment',
+      'msp/integrations:errors.clientLookup.contactWithoutClient',
+    );
+  }
+  const named = /^EMAIL_EXISTS: This email is already associated with (.+)$/.exec(message);
+  if (named) {
+    const clientName = named[1];
+    // The command only reaches this branch for a holder the caller may read. It has no client name to give
+    // when the client row is missing and says "another client" instead.
+    return clientName === 'another client'
+      ? actionError(
+          'This email is already associated with another client',
+          'msp/integrations:errors.clientLookup.emailOnAnotherClient',
+        )
+      : actionError(
+          `This email is already associated with ${clientName}`,
+          'msp/integrations:errors.clientLookup.emailOnAnotherClientNamed',
+          { clientName },
+        );
+  }
+  return null;
+}
+
+function permissionDeniedError(): ActionMessageError {
+  return actionError(
+    'You do not have permission to create contacts for this client',
+    'msp/integrations:errors.clientLookup.permissionDenied',
+  );
+}
 
 export const createIntegrationClient = withAuth(async (
   user,

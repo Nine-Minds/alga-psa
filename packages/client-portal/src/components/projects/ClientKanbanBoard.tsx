@@ -1,5 +1,7 @@
 'use client';
 
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+
 import React from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useTruncationDetection } from '@alga-psa/ui/hooks';
@@ -9,6 +11,7 @@ import { IClientPortalConfig } from '@alga-psa/types';
 import { Calendar, Clock, CheckSquare, Ban, GitBranch } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import TaskDocumentUpload from './TaskDocumentUpload';
+import { RequesterTaskConversation } from './RequesterTaskConversation';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import TeamAvatar from '@alga-psa/ui/components/TeamAvatar';
@@ -71,6 +74,7 @@ interface Task {
 }
 
 interface ClientKanbanBoardProps {
+  projectId: string;
   phases: Phase[];
   statuses: Status[];
   tasks: Task[];
@@ -102,11 +106,13 @@ function lightenColor(hex: string, amount: number): string {
 
 // Task card component
 function TaskCard({
+  projectId,
   task,
   config,
   dateLocale,
   dependencies
 }: {
+  projectId: string;
   task: Task;
   config: IClientPortalConfig;
   dateLocale: Locale;
@@ -114,7 +120,7 @@ function TaskCard({
 }) {
   const { t } = useTranslation('features/projects');
   const [isDescriptionExpanded, setIsDescriptionExpanded] = React.useState(false);
-  const { ref: descriptionRef, isTruncated: isDescriptionTruncated } = useTruncationDetection<HTMLParagraphElement>();
+  const { ref: descriptionRef, isTruncated: isDescriptionTruncated } = useTruncationDetection<HTMLDivElement>();
   const visibleFields = config.visible_task_fields ?? ['task_name', 'due_date', 'status'];
   const allowUploads = visibleFields.includes('document_uploads');
   const showDependencies = visibleFields.includes('dependencies');
@@ -148,15 +154,17 @@ function TaskCard({
         </div>
       )}
 
+      <RequesterTaskConversation projectId={projectId} taskId={task.task_id} />
+
       {/* Task Description - Expandable */}
       {visibleFields.includes('description') && task.description && (
         <div className="mb-2">
-          <p
+          <div
             ref={descriptionRef}
             className={`text-sm text-[rgb(var(--color-text-600))] ${!isDescriptionExpanded ? 'line-clamp-2' : ''}`}
           >
-            {task.description}
-          </p>
+            <RichTextViewer content={task.description} />
+          </div>
           {(isDescriptionTruncated || isDescriptionExpanded) && (
             <button
               onClick={(e) => {
@@ -415,6 +423,7 @@ function PhaseCard({
 }
 
 export default function ClientKanbanBoard({
+  projectId,
   phases,
   statuses,
   tasks,
@@ -542,6 +551,7 @@ export default function ClientKanbanBoard({
                 ) : (
                   statusTasks.map((task) => (
                     <TaskCard
+                      projectId={projectId}
                       key={task.task_id}
                       task={task}
                       config={config}

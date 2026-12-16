@@ -22,6 +22,8 @@
     "newRequest": "Nova solicitação",
     "schedule": "Agendar",
     "myDevices": "Meus dispositivos",
+    "checkouts": "Empréstimos",
+    "myEquipment": "Meus equipamentos",
     "helpCenter": "Central de ajuda",
     "organization": "Organização",
     "supportCard": {
@@ -40,7 +42,11 @@
     "goToDashboard": "Vá para o painel",
     "logoAlt": "Logotipo do Portal do Cliente",
     "expandSidebar": "Expandir barra lateral",
-    "collapseSidebar": "Recolher barra lateral"
+    "collapseSidebar": "Recolher barra lateral",
+    "needHelp": {
+      "title": "Precisa de ajuda?",
+      "trigger": "Mostrar contato de suporte"
+    }
   },
   "devices": {
     "pageTitle": "Meus dispositivos",
@@ -81,6 +87,116 @@
     "createTicket": "Criar ticket",
     "createTicketForDevice": "Crie um ticket para este dispositivo",
     "rowActionsLabel": "Ações de linha"
+  },
+  "checkouts": {
+    "pageTitle": "Empréstimos",
+    "loadError": "Não foi possível carregar os empréstimos",
+    "unknownItem": "Item desconhecido",
+    "notAvailable": "N/D",
+    "holderProviderStaff": "Equipe do fornecedor",
+    "columns": {
+      "item": "Item",
+      "kind": "Tipo",
+      "quantity": "Qtd.",
+      "heldBy": "Em posse de",
+      "checkedOut": "Entregue",
+      "expectedBack": "Devolução prevista",
+      "checkedIn": "Devolvido",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Todos os status",
+      "allKinds": "Todos os tipos"
+    },
+    "itemKinds": {
+      "asset": "Equipamento",
+      "license": "Posto de licença",
+      "product": "Produto"
+    },
+    "status": {
+      "open": "Aberto",
+      "overdue": "Atrasado",
+      "closed": "Encerrado"
+    },
+    "acceptance": {
+      "pending": "Aceite pendente",
+      "accepted": "Aceito",
+      "declined": "Recusado"
+    },
+    "empty": {
+      "title": "Nenhum empréstimo ainda",
+      "filteredTitle": "Nenhum empréstimo corresponde a estes filtros",
+      "body": "Equipamentos, licenças e produtos emprestados à sua organização aparecerão aqui."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Meus equipamentos",
+    "loading": "Carregando seus equipamentos…",
+    "loadFailed": "Não foi possível carregar seus equipamentos. Tente novamente em instantes.",
+    "retry": "Tentar novamente",
+    "empty": {
+      "title": "Nenhum equipamento ainda",
+      "body": "Equipamentos, licenças e acessórios entregues a você aparecerão aqui."
+    },
+    "pending": {
+      "title": "Aguardando sua resposta",
+      "subtitle": "Revise e aceite os equipamentos entregues a você.",
+      "accept": "Aceitar",
+      "decline": "Recusar",
+      "dueBy": "Devolver até {{date}}"
+    },
+    "sections": {
+      "assets": "Ativos",
+      "licenseSeats": "Licenças atribuídas",
+      "accessories": "Acessórios"
+    },
+    "columns": {
+      "name": "Nome",
+      "heldBy": "Com",
+      "dueDate": "Devolução",
+      "acceptance": "Aceite",
+      "quantity": "Quantidade"
+    },
+    "heldBy": {
+      "you": "Você",
+      "via": "Por meio de {{name}}"
+    },
+    "noDueDate": "Sem data de devolução",
+    "overdue": "Atrasado",
+    "loaner": "Empréstimo",
+    "acceptanceStates": {
+      "not_required": "Não exigido",
+      "pending": "Aguardando você",
+      "pendingOther": "Aceite pendente",
+      "accepted": "Aceito",
+      "declined": "Recusado"
+    },
+    "dialog": {
+      "acceptTitle": "Aceitar {{item}}",
+      "declineTitle": "Recusar {{item}}",
+      "agreementLabel": "Termo",
+      "signerLabel": "Digite seu nome completo para assinar",
+      "signerPlaceholder": "Seu nome completo",
+      "commentLabel": "Comentário",
+      "commentPlaceholder": "Diga ao seu provedor por que está recusando (opcional)",
+      "confirmAccept": "Aceitar equipamento",
+      "confirmDecline": "Recusar equipamento",
+      "cancel": "Cancelar",
+      "saving": "Salvando…"
+    },
+    "toast": {
+      "accepted": "Obrigado, você aceitou este equipamento.",
+      "declined": "Você recusou este equipamento. Seu provedor foi avisado."
+    },
+    "errors": {
+      "portalOnly": "Somente usuários do portal do cliente podem ver seus equipamentos.",
+      "permissionDenied": "Você não tem permissão para ver ou responder a equipamentos.",
+      "notFound": "Não foi possível encontrar esta solicitação.",
+      "agreementChanged": "O termo mudou. Recarregue a página e revise-o novamente.",
+      "noLongerPending": "Esta solicitação não está mais aguardando uma decisão.",
+      "invalidInput": "Verifique o que você digitou e tente novamente.",
+      "decisionFailed": "Não foi possível salvar sua resposta. Tente novamente."
+    }
   },
   "dashboard": {
     "title": "Painel",
@@ -149,7 +265,8 @@
           "_default": "Solicitação de serviço: {{name}}",
           "pending": "Solicitação de serviço enviada: {{name}}",
           "succeeded": "Solicitação de serviço atendida: {{name}}",
-          "failed": "Falha na solicitação de serviço: {{name}}"
+          "failed": "Falha na solicitação de serviço: {{name}}",
+          "cancelled": "Solicitação de serviço cancelada: {{name}}"
         },
         "appointment": {
           "_default": "Nomeação: {{name}}",
@@ -157,6 +274,11 @@
           "approved": "Nomeação confirmada: {{name}}",
           "declined": "Nomeação recusada: {{name}}",
           "cancelled": "Consulta cancelada: {{name}}"
+        }
+      },
+      "descriptions": {
+        "service_request": {
+          "failed": "Não foi possível processar esta solicitação. Entre em contato com o seu provedor de serviços para obter ajuda."
         }
       },
       "algadeskEmptyHint": "Quando os tickets forem atualizados, você os verá aqui."
@@ -214,7 +336,9 @@
       "emailPlaceholder": "Digite seu e-mail",
       "sendResetButton": "Enviar link de redefinição",
       "backToLogin": "← Voltar para fazer login",
-      "resetLinkSent": "Se existir uma conta com este e-mail, um link de redefinição de senha foi enviado."
+      "resetLinkSent": "Se existir uma conta com este e-mail, um link de redefinição de senha foi enviado.",
+      "rateLimited_one": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minuto e tente novamente.",
+      "rateLimited_other": "Muitas solicitações de redefinição para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minutos e tente novamente."
     },
     "resetPassword": "Redefinir senha",
     "backToSignIn": "Voltar para fazer login",
@@ -286,14 +410,19 @@
         "contactNotFound": "Contato não encontrado.",
         "contactMissingEmail": "O contato não possui um endereço de e-mail.",
         "contactInvalidEmail": "O contato tem um endereço de e-mail inválido.",
+        "contactInactive": "Este contato não está mais ativo. Entre em contato com seu provedor de serviços.",
         "userExistsForContact": "Já existe uma conta de usuário para este contato.",
-        "portalUserAlreadyExists": "Já existe um usuário do portal para este contato.",
+        "portalUserAlreadyExists": "Já existe uma conta para este endereço de e-mail. Faça login ou redefina sua senha na página de login.",
         "noDefaultClient": "Nenhum cliente padrão está configurado para este locatário.",
         "noDefaultLocation": "O cliente padrão não possui nenhum local padrão configurado.",
         "noLocationEmail": "A localização do cliente não possui email de contato configurado.",
         "baseUrlNotConfigured": "A URL base do aplicativo não está configurada.",
         "invitationNotFound": "Convite não encontrado.",
-        "revokeFailed": "Falha ao revogar o convite. Por favor, tente novamente."
+        "revokeFailed": "Falha ao revogar o convite. Por favor, tente novamente.",
+        "batchLimitExceeded": "Contatos demais em uma única solicitação. Convide menos contatos por vez.",
+        "noTargetsSelected": "Selecione pelo menos um contato para convidar.",
+        "invitationStateMismatch": "Este convite não é mais válido. Solicite um novo ao seu provedor de serviços.",
+        "rateLimited": "Muitas tentativas. Aguarde alguns minutos e tente novamente."
       }
     },
     "features": {
@@ -338,6 +467,8 @@
       "submitting": "Enviando...",
       "invalidEmail": "Digite um endereço de e-mail válido",
       "linksSent": "Verifique seu e-mail para ver os links de login",
+      "rateLimited_one": "Muitas solicitações para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minuto e tente novamente.",
+      "rateLimited_other": "Muitas solicitações para este endereço. Nada foi enviado desta vez. Aguarde {{count}} minutos e tente novamente.",
       "sent": {
         "title": "Verifique seu e-mail",
         "description": "Se existir uma conta com esse e-mail, enviamos links de login para cada organização à qual você tem acesso.",
@@ -534,6 +665,63 @@
         "unavailable": "Não foi possível abrir a página de pagamento neste momento. Tente novamente dentro de alguns minutos.",
         "viewInPortal": "Ver a fatura no portal do cliente",
         "contactProvider": "Contacte o seu fornecedor de faturação para obter um novo link."
+      },
+      "algapay": {
+        "cardTitle": "Métodos salvos e pagamento automático · {{profile}}",
+        "hostedNotice": "Os dados de pagamento são inseridos e armazenados exclusivamente na página hospedada segura do AlgaPay.",
+        "invalidNoticeDays": "O aviso prévio deve ser entre 0 e 30 dias.",
+        "loading": "Carregando configurações de pagamento do AlgaPay…",
+        "policyError": "Não foi possível atualizar as preferências de pagamento automático.",
+        "policySaved": "Preferências de pagamento automático atualizadas para {{profile}}.",
+        "revokedSuccess": "Consentimento de pagamento automático revogado para {{profile}}.",
+        "revokeError": "Não foi possível revogar o consentimento de pagamento automático.",
+        "sessionError": "Não foi possível abrir o gerenciamento hospedado de métodos de pagamento. Tente novamente.",
+        "actions": {
+          "manageHosted": "Gerenciar método salvo no AlgaPay",
+          "revokeConsent": "Revogar consentimento",
+          "savePolicy": "Salvar configurações de pagamento automático",
+          "setupHosted": "Configurar método salvo e pagamento automático"
+        },
+        "controls": {
+          "advanceNotice": "Aviso prévio (dias)",
+          "approvalCap": "Limite de aprovação (opcional)",
+          "approvalCapHelp": "Faturas acima deste valor exigem aprovação explícita do pagador.",
+          "scheduleTiming": "Momento da cobrança"
+        },
+        "fields": {
+          "approvalCap": "Limite de aprovação",
+          "nextAttempt": "Próxima tentativa agendada",
+          "noCap": "Sem limite",
+          "noMethod": "Nenhum salvo",
+          "noScheduledAttempt": "Nenhuma agendada",
+          "savedMethod": "Método salvo",
+          "schedule": "Agendamento e aviso"
+        },
+        "hostedDialog": {
+          "body": "Continue na página hospedada do AlgaPay para gerenciar métodos de pagamento salvos e a autorização de pagamento automático para {{profile}}.",
+          "open": "Abrir página hospedada",
+          "title": "Link hospedado de configuração do AlgaPay"
+        },
+        "method": {
+          "achDebit": "Débito bancário ACH",
+          "card": "Cartão"
+        },
+        "revokeDialog": {
+          "body": "Revogar o consentimento de pagamento automático para {{profile}} interrompe imediatamente os débitos automáticos futuros. Você ainda pode pagar faturas manualmente pelo link hospedado de pagamento.",
+          "title": "Revogar consentimento de pagamento automático"
+        },
+        "status": {
+          "active": "Ativo",
+          "none": "Não inscrito",
+          "pending": "Aguardando autorização",
+          "revoked": "Revogado"
+        },
+        "timing": {
+          "dueDate": "Na data de vencimento da fatura",
+          "dueDateSummary": "No vencimento (aviso de {{days}} d)",
+          "finalization": "Na finalização",
+          "finalizationSummary": "Na finalização (aviso de {{days}} d)"
+        }
       }
     }
   },
@@ -689,7 +877,9 @@
       "cropFromWide": "Recortar do logotipo largo",
       "recropSuccess": "Marca atualizada.",
       "recropError": "Não foi possível atualizar a marca.",
-      "fileNameLabel": "Arquivo armazenado"
+      "fileNameLabel": "Arquivo armazenado",
+      "changeLogo": "Alterar logotipo",
+      "changeAvatar": "Alterar avatar"
     },
     "validation": {
       "clientNameRequired": "O nome do cliente é obrigatório",
@@ -772,7 +962,43 @@
       "deleteError": "Falha ao excluir usuário",
       "reportsTo": "Reporta a",
       "noManager": "Sem gestor",
-      "reportsToHelp": "Um gestor pode ver os tickets, dispositivos e projetos das pessoas que se reportam a ele, quando o grupo de visibilidade dele está limitado aos próprios registros."
+      "reportsToHelp": "Um gestor pode ver os tickets, dispositivos e projetos das pessoas que se reportam a ele, quando o grupo de visibilidade dele está limitado aos próprios registros.",
+      "locations": "Localizações",
+      "primaryLocation": "Principal",
+      "remote": "Remoto",
+      "thisUser": "este usuário",
+      "deactivate": {
+        "title": "Desativar usuário e definir o destino do trabalho em aberto",
+        "confirm": "Desativar usuário",
+        "deactivating": "Desativando…",
+        "thisUserCapitalized": "Este usuário",
+        "openWorkPrompt": "tem trabalho em aberto. Escolha o que deve acontecer antes de desativar o usuário.",
+        "reassignTo": "Reatribuir o trabalho em aberto para",
+        "selectAssignee": "Selecione um usuário interno ativo",
+        "noAssignee": "Nenhum usuário interno ativo está disponível para reatribuição.",
+        "selectedUser": "o usuário selecionado",
+        "buckets": {
+          "tickets": "Tickets",
+          "tasks": "Tarefas de projeto"
+        },
+        "openCount": "{{count}} {{label}} em aberto",
+        "actions": {
+          "reassign": "Reatribuir",
+          "unassign": "Remover atribuição",
+          "archive": "Arquivar"
+        },
+        "labels": {
+          "ticket": "ticket",
+          "tickets": "tickets",
+          "projectTask": "tarefa de projeto",
+          "projectTasks": "tarefas de projeto"
+        },
+        "summary": {
+          "archived": "{{count}} {{label}}: arquivar",
+          "unassigned": "{{count}} {{label}}: remover atribuição",
+          "reassigned": "{{count}} {{label}}: reatribuir para {{name}}"
+        }
+      }
     },
     "messages": {
       "saveChanges": "Salvar alterações",
@@ -853,6 +1079,7 @@
     "bellUnreadAria": "Notificações ({{unread}} não lidas)",
     "unreadDot": "Notificações não lidas",
     "reconnecting": "Reconectando...",
+    "toastOpen": "Abrir",
     "markAsRead": "Marcar como lido",
     "markAllAsRead": "Marcar tudo como lido",
     "noNotifications": "Nenhuma nova notificação",
@@ -912,7 +1139,12 @@
       "noMessage": "Nenhuma mensagem"
     },
     "unreadCount_few": "{{count}} notificações não lidas",
-    "unreadCount_many": "{{count}} notificações não lidas"
+    "unreadCount_many": "{{count}} notificações não lidas",
+    "reconnectingToServer": "Reconectando ao servidor...",
+    "refresh": "Atualizar",
+    "markAllRead": "Marcar todas como lidas",
+    "emptyTitle": "Nenhuma notificação",
+    "emptyDescription": "Você está em dia!"
   },
   "billing": {
     "columns": {
@@ -925,6 +1157,13 @@
       "endDate": "Data final",
       "apply": "Aplicar filtro"
     },
+    "export": {
+      "csv": "Exportar CSV",
+      "client": "Cliente",
+      "dateRange": "Intervalo de datas",
+      "period": "Período",
+      "rangeValue": "{{start}} a {{end}}"
+    },
     "usageMetrics": {
       "title": "Métricas de uso",
       "bucketHistoryTitle": "Histórico de uso do banco de horas",
@@ -935,9 +1174,19 @@
       "empty": {
         "title": "Nenhuma métrica de uso disponível",
         "description": "Não há métricas de uso registradas para o intervalo de datas selecionado."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Início do período",
+          "periodEnd": "Fim do período",
+          "hoursUsed": "Horas usadas",
+          "hoursTotal": "Total de horas",
+          "percentUsed": "% usado"
+        }
       }
     },
     "hoursByService": {
+      "title": "Horas por serviço",
       "columns": {
         "serviceType": "Tipo de serviço",
         "hours": "Horas"
@@ -1020,13 +1269,24 @@
       }
     },
     "segments": {
+      "title": "Faturamento por segmento",
       "allSegments": "Toda a organização",
       "organizationTotalLabel": "Total da sua organização",
       "periodLabel": "{{start}} a {{end}}",
       "selectorLabel": "Mostrar",
       "empty": "Sem encargos faturados neste período.",
       "chargesTitle": "Encargos deste segmento",
-      "noCharges": "Sem encargos neste período."
+      "noCharges": "Sem encargos neste período.",
+      "columns": {
+        "segment": "Segmento",
+        "total": "Total",
+        "share": "Participação %",
+        "currency": "Moeda",
+        "description": "Descrição",
+        "invoiceNumber": "Número da fatura",
+        "invoiceDate": "Data da fatura",
+        "amount": "Valor"
+      }
     }
   },
   "assets": {
@@ -1042,7 +1302,34 @@
     },
     "unassigned": "Não atribuído",
     "sharedWorkspace": "Espaço compartilhado: {{name}}",
-    "sharedWorkspaceLabel": "Espaço compartilhado"
+    "sharedWorkspaceLabel": "Espaço compartilhado",
+    "details": {
+      "notProvided": "Não informado",
+      "notAvailable": "N/D",
+      "cpuWithModel": "{{model}} ({{count}} núcleos)",
+      "cpuCores": "{{count}} núcleos",
+      "workstationTitle": "Detalhes da estação de trabalho",
+      "networkDeviceTitle": "Detalhes do dispositivo de rede",
+      "serverTitle": "Detalhes do servidor",
+      "basicInformation": "Informações básicas",
+      "os": "SO",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Armazenamento",
+      "deviceType": "Tipo de dispositivo",
+      "ipAddress": "Endereço IP",
+      "ports": "Portas",
+      "firmware": "Firmware",
+      "type": "Tipo",
+      "virtual": "Virtual",
+      "physical": "Físico",
+      "assetTag": "Etiqueta do ativo",
+      "serialNumber": "Número de série",
+      "status": "Status",
+      "location": "Local",
+      "purchaseDate": "Data de compra",
+      "warrantyEndDate": "Data de término da garantia"
+    }
   },
   "errors": {
     "account": {
@@ -1095,12 +1382,25 @@
       "recordInvalid": "Um dos registros de grupo de visibilidade selecionados não é mais válido. Atualize a página e tente novamente.",
       "duplicate": "Já existe um grupo de visibilidade com estes dados para este cliente.",
       "invalidData": "Dados do grupo de visibilidade inválidos. Verifique os dados do grupo e os quadros selecionados."
+    },
+    "roles": {
+      "lastMspAdmin": "Um tenant deve manter pelo menos um usuário MSP Admin ativo.",
+      "lastRole": "Um usuário deve manter pelo menos uma função. Atribua outra função primeiro e depois remova esta."
     }
   },
   "tabs": {
     "paymentMethods": "Métodos de pagamento e pagamento automático"
   },
   "invoice": {
-    "autopayWillCharge": "Será cobrado em {{date}} no {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Será cobrado em {{date}} no {{brand}} •••• {{last4}}",
+    "algapayApproved": "Pagamento automático aprovado para esta fatura.",
+    "algapayApproveFailed": "Não foi possível aprovar o pagamento automático. Tente novamente.",
+    "algapayCapApprovalNeeded": "Excede o limite de pagamento automático ({{cap}}) — aprovação do pagador necessária",
+    "algapayScheduledNotice": "Pagamento automático agendado para {{date}} via {{method}}",
+    "approvalRequiredBadge": "Aprovação necessária",
+    "approvedBadge": "Pagamento automático aprovado",
+    "approveAutopayAction": "Aprovar pagamento automático",
+    "algapayAboveCapDetail": "Esta fatura excede o seu limite de pagamento automático de {{cap}} ({{method}}). Aprove o pagamento automático para esta fatura ou pague agora pelo link hospedado.",
+    "algapayScheduledDetail": "Agendada para pagamento automático em {{date}} usando {{method}}."
   }
 }

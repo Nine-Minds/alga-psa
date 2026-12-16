@@ -122,7 +122,10 @@ export class CalendarProviderService {
 
   private static encryptionKeyPromise: Promise<Buffer> | null = null;
 
+  constructor(private readonly db?: Knex) {}
+
   private async getDb() {
+    if (this.db) return this.db;
     const { knex } = await createTenantKnex();
     return knex;
   }

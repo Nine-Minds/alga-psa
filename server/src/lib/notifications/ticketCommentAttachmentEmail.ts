@@ -5,8 +5,13 @@ import { hasPermission } from '@/lib/auth/rbac';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
 import { formatBlockNoteContent } from '@alga-psa/formatting/blocknoteUtils';
+import { claimDelivery, finishDelivery, COMMENT_EMAIL_LEDGER } from '@shared/lib/deliveryLedger';
 import { signAttachmentLink } from '@shared/lib/ticketCommentAttachmentToken';
-import { listPublishedCommentAttachments, canAccessAttachmentTicket, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
+import { listAudienceCommentAttachments, canAccessAttachmentTicket, isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
+import { providerAttachmentBudget } from './providerAttachmentBudget';
+import { resolveCommentEmailAudience, type CommentEmailAudienceDecision } from './ticketCommentEmailAudience';
+import { attachmentEmailProse } from './ticketCommentAttachmentProse';
+import type { SupportedLocale } from '@alga-psa/core/i18n/config';
 import type { EmailAttachment } from '../../types/email.types';
 
 export async function attachmentSigningSecret(): Promise<string> {
@@ -17,8 +22,26 @@ export async function attachmentSigningSecret(): Promise<string> {
 }
 const escape = (s: string) => s.replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]!));
 
-/** The caller has resolved the notification audience. Recheck client membership on retry. */
-export async function recipientCanReceiveCommentFiles(db: Knex, tenant: string, ticketId: string, recipient: string): Promise<boolean> {
+/**
+ * The caller has resolved the notification audience. Recheck client membership on retry.
+ *
+ * With a `commentId`, the audience of the message that quotes that comment is the other way in:
+ * whoever is sent the comment is sent its files, so an active watcher, a one-off Cc/Bcc, an agent
+ * or a bundle child requester is granted even where client membership alone refuses them. Callers
+ * that decide something other than a comment's files (the bundle destination recheck) pass none.
+ */
+export async function recipientCanReceiveCommentFiles(
+  db: Knex, tenant: string, ticketId: string, recipient: string,
+  commentId?: string, audience?: CommentEmailAudienceDecision,
+): Promise<boolean> {
+  if (audience?.admitted) return true;
+  if (await recipientMeetsClientFilePolicy(db, tenant, ticketId, recipient)) return true;
+  return Boolean(commentId && !audience
+    && (await resolveCommentEmailAudience(db, tenant, ticketId, commentId, recipient)).admitted);
+}
+
+/** Client membership as the portal decides it, with no reference to any one message's audience. */
+async function recipientMeetsClientFilePolicy(db: Knex, tenant: string, ticketId: string, recipient: string): Promise<boolean> {
   const scoped = tenantDb(db, tenant);
   const ticket = await scoped.table('tickets').where({ ticket_id: ticketId }).first();
   if (!ticket) return false;
@@ -43,12 +66,17 @@ export async function recipientCanReceiveCommentFiles(db: Knex, tenant: string, 
 }
 
 /** Mailbox recipients receive the same current document policy as a portal principal. */
-export async function authorizedRecipientCommentDocument(db: Knex, tenant: string, ticketId: string, commentId: string, documentId: string, recipient: string) {
+export async function authorizedRecipientCommentDocument(db: Knex, tenant: string, ticketId: string, commentId: string, documentId: string, recipient: string, audience?: CommentEmailAudienceDecision) {
   return withTransaction(db, async trx => {
     const scoped = tenantDb(trx, tenant);
     const row = await scoped.table('ticket_comment_attachments').where({ ticket_id: ticketId, comment_id: commentId, document_id: documentId, state: 'attached' }).first();
-    if (!row || !await isPublicAttachmentComment(trx, tenant, commentId, ticketId) ||
-      !await recipientCanReceiveCommentFiles(trx, tenant, ticketId, recipient)) return null;
+    if (!row) return null;
+    const decision = audience ?? await resolveCommentEmailAudience(trx, tenant, ticketId, commentId, recipient);
+    const published = await isPublicAttachmentComment(trx, tenant, commentId, ticketId);
+    // An internal note's files are an internal reader's alone; a public comment's follow its audience.
+    if (published
+      ? !await recipientCanReceiveCommentFiles(trx, tenant, ticketId, recipient, commentId, decision)
+      : !decision.internalReader) return null;
     const document = await scoped.table('documents').where({ document_id: documentId }).first();
     if (!document) return null;
     const ticket = await scoped.table('tickets').where({ ticket_id: ticketId }).first();
@@ -61,7 +89,10 @@ export async function authorizedRecipientCommentDocument(db: Knex, tenant: strin
       const [allowed] = await authorizeAndRedactDocuments(trx, tenant, { ...user, clientId: user.user_type === 'client' ? ticket.client_id : undefined }, [document]);
       if (allowed) return allowed;
     }
-    if (users.length || !document.is_client_visible) return null;
+    // The mailbox grant: an address with no account, or one whose account cannot open the ticket
+    // while this message's audience admits it anyway. Never for an internal note, and never for a
+    // document the client side may not see.
+    if (!published || (users.length && !decision.admitted) || !document.is_client_visible) return null;
     const contact = await scoped.table('contacts').where({ client_id: ticket.client_id }).whereRaw('lower(email) = ?', [recipient.trim().toLowerCase()]).first();
     // The verified mailbox is an explicit recipient grant, not an impersonated account.
     const principal = { tenant, user_id: contact?.contact_name_id || ticket.client_id, user_type: 'client',
@@ -76,12 +107,16 @@ export async function prepareCommentAttachmentEmail(input: {
   maxAttachmentBytes: number; supportsAttachments: boolean; baseUrl: string; blockedAttachmentExtensions?: string[];
   download?: (fileId: string) => Promise<{ buffer: Buffer }>;
   signingSecret?: string;
+  /** The locale the carrying template renders in, so this prose is in the same language. */
+  locale?: SupportedLocale;
 }) {
   const { db, tenant, ticketId, commentId } = input;
-  const documents = await listPublishedCommentAttachments(db, tenant, ticketId, commentId);
+  // One audience decision for this message, reused by every document below.
+  const audience = await resolveCommentEmailAudience(db, tenant, ticketId, commentId, input.recipient);
+  const documents = await listAudienceCommentAttachments(db, tenant, ticketId, commentId, { internalReader: audience.internalReader });
   const comment = await tenantDb(db, tenant).table('comments').where({ ticket_id: ticketId, comment_id: commentId }).first();
   const allowedDocuments = (await Promise.all(documents.map(async document =>
-    await authorizedRecipientCommentDocument(db, tenant, ticketId, commentId, document.document_id, input.recipient) ? document : null
+    await authorizedRecipientCommentDocument(db, tenant, ticketId, commentId, document.document_id, input.recipient, audience) ? document : null
   ))).filter((document): document is NonNullable<typeof document> => document !== null);
   const deniedFiles = new Set(documents.filter(document => !allowedDocuments.includes(document)).map(document => document.file_id));
   let note = comment?.note || '';
@@ -98,18 +133,20 @@ export async function prepareCommentAttachmentEmail(input: {
     } catch { note = ''; } // Legacy content that cannot be safely filtered is not emailed.
   }
   const formatted = formatBlockNoteContent(note);
-  let html = formatted.html;
+  // `resolveCloseEmailResolutions` prints the text of a note that renders no HTML, so a body this
+  // path rebuilds keeps that rendering instead of blanking it.
+  let html = formatted.html || (formatted.text ? `<p>${escape(formatted.text)}</p>` : '');
   const attachments: EmailAttachment[] = [];
   const links: string[] = [];
   const attachedNames: string[] = [];
   const plainLinks: string[] = [];
   const managed = Boolean(await tenantDb(db, tenant).table('ticket_comment_attachments').where({ comment_id: commentId }).first());
   if (!documents.length) return { html, text: formatted.text, attachments, managed, downloadLinks: [] as string[] };
-  if (!await recipientCanReceiveCommentFiles(db, tenant, ticketId, input.recipient)) {
+  if (!audience.internalReader && !await recipientCanReceiveCommentFiles(db, tenant, ticketId, input.recipient, commentId, audience)) {
     return { html, text: formatted.text, attachments, managed: true, downloadLinks: [] as string[] };
   }
   // Reserve room for MIME/base64 expansion, headers and the rendered template.
-  const budget = Math.max(0, Math.floor(input.maxAttachmentBytes * 0.70) - 64 * 1024);
+  const budget = providerAttachmentBudget(input.maxAttachmentBytes);
   let used = 0;
   for (const document of allowedDocuments) {
     const name = document.document_name || 'Attachment';
@@ -139,21 +176,18 @@ export async function prepareCommentAttachmentEmail(input: {
       html = html.replace(new RegExp(`<img\\b[^>]*${document.file_id}[^>]*>`, 'gi'), `<a href="${escape(url)}">${escape(name)}</a>`);
     }
   }
-  const explanation = 'Some files could not be attached because of email provider limits. Download them within one hour by verifying the email address that received this message. A portal account is not required.';
-  if (attachedNames.length) html += `<p>Attached files:</p><ul>${attachedNames.map(name => `<li>${escape(name)}</li>`).join('')}</ul>`;
+  const prose = await attachmentEmailProse(input.locale);
+  const explanation = prose.providerLimit;
+  if (attachedNames.length) html += `<p>${escape(prose.attachedFiles)}</p><ul>${attachedNames.map(name => `<li>${escape(name)}</li>`).join('')}</ul>`;
   if (links.length) html += `<p>${explanation}</p><ul>${links.join('')}</ul>`;
   return { html, text: formatted.text + (links.length ? `\n${explanation}\n${plainLinks.join('\n')}` : ''), attachments, managed: true, downloadLinks: plainLinks };
 }
 
-/** sending is deliberately not leased: an unknown provider outcome requires operator reconciliation, not duplicate delivery. */
+/** sending is deliberately not leased: an unknown provider outcome requires operator reconciliation, not duplicate delivery.
+ * The protocol lives in shared/lib/deliveryLedger.ts; this keeps base's ledger and its signature. */
 export async function claimCommentEmailDelivery(db: Knex, tenant: string, commentId: string, recipient: string): Promise<boolean> {
-  const table = () => tenantDb(db, tenant).table('ticket_comment_email_deliveries');
-  const key = { tenant, comment_id: commentId, recipient: recipient.trim().toLowerCase() };
-  const inserted = await table().insert({ ...key, state: 'sending' }).onConflict(['tenant', 'comment_id', 'recipient']).ignore().returning('comment_id');
-  if (inserted.length) return true;
-  const retried = await table().where(key).where({ state: 'failed' }).update({ state: 'sending', updated_at: new Date(), attempts: db.raw('attempts + 1'), last_error: null, error_code: null, requires_reconciliation: false });
-  return retried > 0;
+  return claimDelivery(db, COMMENT_EMAIL_LEDGER, tenant, { comment_id: commentId, recipient });
 }
 export async function finishCommentEmailDelivery(db: Knex, tenant: string, commentId: string, recipient: string, state: 'sent' | 'failed' | 'sending', outcome?: { error?: string; errorCode?: string }) {
-  await tenantDb(db, tenant).table('ticket_comment_email_deliveries').where({ comment_id: commentId, recipient: recipient.trim().toLowerCase(), state: 'sending' }).update({ state, updated_at: new Date(), last_error: outcome?.error || null, error_code: outcome?.errorCode || null, requires_reconciliation: state === 'sending' });
+  await finishDelivery(db, COMMENT_EMAIL_LEDGER, tenant, { comment_id: commentId, recipient }, state, outcome);
 }

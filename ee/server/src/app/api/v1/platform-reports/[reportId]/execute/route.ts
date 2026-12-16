@@ -12,7 +12,7 @@ import {
   PlatformReportAuditService,
   extractClientInfo,
 } from '@ee/lib/platformReports';
-import { ReportParameters } from 'server/src/lib/reports/core/types';
+import { ReportParameters } from '@alga-psa/reporting/lib/reports/core/types';
 import { assertMasterTenantAccess } from '@ee/lib/auth/masterTenantAccess';
 
 export const runtime = 'nodejs';

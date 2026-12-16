@@ -52,7 +52,8 @@
       "serviceTypes": "Types de service",
       "serviceCategories": "Catégories de service",
       "serviceCatalog": "Services",
-      "products": "Produits"
+      "products": "Produits",
+      "payments": "Paiements"
     }
   },
   "overview": {
@@ -253,6 +254,7 @@
       "creditUnit": "Crédit par unité ({{currencySymbol}})",
       "taxTreatment": "Traitement fiscal",
       "nonTaxable": "Non imposable",
+      "accountingSystemTax": "Défini par le système comptable",
       "location": "Emplacement",
       "clientDefaultLocation": "Par défaut du client",
       "billingProfile": "Profil de facturation",
@@ -526,7 +528,8 @@
   "templateRenderer": {
     "loading": "Chargement de l'aperçu du modèle...",
     "errorPrefix": "Erreur:",
-    "empty": "Veuillez sélectionner une facture et un modèle à prévisualiser."
+    "empty": "Veuillez sélectionner une facture et un modèle à prévisualiser.",
+    "frameTitle": "Aperçu de la facture"
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -590,6 +593,9 @@
     "comparePrevious": "Comparer à la période précédente",
     "defaultBadge": "Par défaut",
     "empty": "Aucune charge finalisée pour ce client sur la période sélectionnée.",
+    "singleProfile": "Toutes les charges de ce client sont facturées via son unique profil, {{profile}} : il n'y a donc rien à comparer. Choisissez un client facturé via plus d'un profil.",
+    "noProfiles": "Ce client n'a encore aucun profil de facturation, il n'y a donc aucune dépense à détailler.",
+    "profilesFailed": "Les profils de facturation de ce client n'ont pas pu être chargés, il n'y a donc rien à comparer pour l'instant.",
     "drillDownTitle": "Charges derrière ce chiffre",
     "drillDownEmpty": "Aucune charge trouvée.",
     "priorPeriod": "était {{amount}}",
@@ -685,7 +691,8 @@
       "duplicate": "Cette affectation de contrat du client existe déjà.",
       "missingField": "Un champ obligatoire du contrat client est manquant.",
       "missingFieldNamed": "Un champ obligatoire du contrat client est manquant : {{field}}.",
-      "alreadyActiveScheduled": "Ce contrat est déjà actif et commence le {{startDate}} ; il n’y a rien à activer."
+      "alreadyActiveScheduled": "Ce contrat est déjà actif et commence le {{startDate}} ; il n’y a rien à activer.",
+      "clientScopeDenied": "Accès refusé : vous ne pouvez pas modifier les affectations de contrat de ce client"
     },
     "cycle": {
       "cannotCreateNext": "Impossible de créer le prochain cycle de facturation pour le moment"
@@ -717,6 +724,7 @@
     "usage": {
       "notFoundRefresh": "Enregistrement de consommation introuvable. Il a peut-être été supprimé. Veuillez actualiser la page et réessayer.",
       "bucketUpdateFailed": "Impossible de mettre à jour la consommation du forfait d’heures pour cet enregistrement. Veuillez actualiser la page et réessayer.",
+      "bucketPeriodConflict": "La période du forfait d’heures chevauche une consommation déjà enregistrée. Vérifiez les périodes de consommation précédentes de ce forfait avant d’enregistrer une nouvelle consommation.",
       "invalidValue": "L’enregistrement de consommation, le client, le service ou la ligne de contrat sélectionné n’est pas valide. Veuillez actualiser la page et réessayer.",
       "referenceMissing": "Le client, le service ou la ligne de contrat sélectionné n’est plus valide. Veuillez actualiser la page et réessayer.",
       "duplicate": "Un enregistrement de consommation en conflit existe déjà. Veuillez actualiser la page et réessayer.",
@@ -794,7 +802,9 @@
         "preview": "Autorisation refusée : impossible de prévisualiser les modèles de document",
         "readSalesOrders": "Autorisation refusée : impossible de lire les commandes client"
       },
-      "existingNotFound": "Document introuvable."
+      "existingNotFound": "Document introuvable.",
+      "labelQrContent": "Un code QR d'étiquette ne peut contenir que le lien de l'enregistrement ; « {{node}} » contient autre chose.",
+      "labelQrContentProduct": "Un code QR d'étiquette de produit ne peut contenir que le lien de l'enregistrement ou le SKU du produit ; « {{node}} » contient autre chose."
     },
     "billingProfile": {
       "periodOrder": "Choisissez une période dont le début est antérieur ou égal à la fin.",
@@ -805,6 +815,236 @@
       "itemNotFound": "Cet élément n’existe plus.",
       "alreadyInvoiced": "Cet élément a déjà été facturé.",
       "contractLineNotFound": "Cette ligne de contrat n’existe plus."
+    }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} par période {{cycle}} ; valeur mensuelle {{billedMonthly}} (fréquence saisie : {{authoredMonthly}}/mois).",
+    "amountDormant": "Aucune facturation aujourd’hui : la ligne de contrat, son contrat ou son affectation client est inactive, ou ses dates ne couvrent pas aujourd’hui. Dès qu’elle est active, le tarif est facturé une fois par période de facturation client.",
+    "amountUnavailable": "Montant par période indisponible ; ouvrez la ligne du contrat pour consulter les tarifs.",
+    "loadError": "Impossible de charger davantage de lignes de contrat. Veuillez réessayer.",
+    "initialLoadError": "Impossible de charger le contrôle de la fréquence de facturation des lignes de contrat. Veuillez réessayer.",
+    "title": "Lignes de contrat facturées à une fréquence différente de celle saisie",
+    "description": "{{count}} ligne(s) de contrat sont facturées selon le calendrier de facturation client mais indiquent une autre fréquence de facturation. Chacune facture son tarif complet une fois par période de facturation client lorsqu’elle est active. Ouvrez la ligne de contrat et facturez-la selon le calendrier propre au contrat, ou confirmez le tarif par période client.",
+    "row": "{{client}} — {{contract}} / {{line}} : saisie en {{frequency}}, facture à chaque période {{cycle}}",
+    "rowDormant": "{{client}} — {{contract}} / {{line}} : saisie en {{frequency}}, facturerait à chaque période {{cycle}}",
+    "more": "et {{count}} de plus"
+  },
+  "payments": {
+    "header": {
+      "title": "Paiements AlgaPay",
+      "description": "Gérez votre connexion marchand AlgaPay, consultez les capacités et frais de traitement et choisissez le marchand par défaut pour les obligations futures."
+    },
+    "states": {
+      "accessDeniedTitle": "Accès refusé",
+      "accessDeniedDescription": "Vous ne disposez pas de l'autorisation nécessaire pour gérer les connexions de paiement AlgaPay."
+    },
+    "status": {
+      "ready": "Prêt",
+      "pendingAuthorization": "Autorisation en attente",
+      "pendingRequirements": "Exigences en attente",
+      "restricted": "Restreint",
+      "offline": "Hors ligne",
+      "disconnected": "Déconnecté"
+    },
+    "verificationState": {
+      "unverified": "Non vérifié",
+      "pending": "Vérification en attente",
+      "verified": "Vérifié",
+      "restricted": "Restreint",
+      "rejected": "Rejeté"
+    },
+    "badges": {
+      "stale": "Obsolète"
+    },
+    "meta": {
+      "lastSync": "Dernière synchronisation : {{date}}",
+      "neverSynced": "Pas encore synchronisé",
+      "revokedAt": "Déconnecté le {{date}}",
+      "supportedCurrencies": "Devises : {{currencies}}"
+    },
+    "actions": {
+      "startOnboarding": "Démarrer l'intégration hébergée",
+      "connectAlgaPay": "Connecter AlgaPay",
+      "starting": "Démarrage de l'intégration...",
+      "checkStatus": "Vérifier l'état",
+      "checkTransferStatus": "Vérifier l'état du transfert",
+      "restartOnboarding": "Relancer l'intégration",
+      "startNewOnboardingLink": "Générer un nouveau lien d'approbation",
+      "refreshStatus": "Actualiser l'état",
+      "openMerchantConsole": "Ouvrir la console marchand",
+      "disconnect": "Déconnecter",
+      "resumeVerification": "Reprendre la vérification",
+      "resolveRequirements": "Réautoriser et résoudre les exigences",
+      "reauthorize": "Réautoriser la connexion",
+      "startWriterRotation": "Démarrer le transfert / rotation d'écriture",
+      "restartTransfer": "Relancer le transfert",
+      "reconcileTransfer": "Rapprocher le transfert",
+      "reconciling": "Rapprochement en cours..."
+    },
+    "onboarding": {
+      "title": "Connecter AlgaPay",
+      "reconnectTitle": "Connecter AlgaPay",
+      "subtitle": "Examinez le périmètre, le partage des données et les moyens de paiement avant de lancer l'intégration hébergée avec AlgaPay.",
+      "terms": {
+        "title": "Conditions et périmètre",
+        "body": "AlgaPay gère l'encaissement après facturation tandis qu'AlgaPSA reste l'unique auteur des factures. Aucune clé de processeur ni URL publique d'appliance n'est requise. L'activation est volontaire et sans publication rétroactive des factures."
+      },
+      "dataSharing": {
+        "title": "Partage des données",
+        "body": "Seul le résumé minimal de la facture est partagé par défaut. Les coordonnées et descriptions de facture sont configurées séparément, le transfert de PDF nécessite un consentement explicite et les lignes structurées ne sont jamais partagées."
+      },
+      "methods": {
+        "title": "Moyens de paiement et frais",
+        "body": "Prend en charge le prélèvement ACH en ligne et les paiements par carte. Les tarifs propres au marchand et les devises prises en charge sont chargés depuis AlgaPay dès l'approbation de la connexion."
+      }
+    },
+    "approval": {
+      "onboardingTitle": "Finaliser l'intégration hébergée dans AlgaPay",
+      "reauthorizeTitle": "Finaliser l'autorisation dans AlgaPay",
+      "transferTitle": "Approuver le transfert d'installation dans AlgaPay",
+      "description": "Ouvrez le lien d'approbation AlgaPay à usage unique dans un nouvel onglet pour approuver cette connexion. Cet écran vérifie automatiquement les mises à jour.",
+      "expiresAt": "Le lien expire le {{date}}",
+      "openLink": "Ouvrir l'approbation AlgaPay"
+    },
+    "pendingAuthorization": {
+      "title": "Intégration AlgaPay",
+      "awaitingTitle": "En attente d'approbation du marchand",
+      "awaitingBody": "Terminez l'approbation de la connexion dans AlgaPay, puis sélectionnez Vérifier l'état pour achever la configuration.",
+      "expiredTitle": "Lien d'intégration expiré",
+      "expiredBody": "Le lien d'approbation AlgaPay précédent a expiré avant la fin de l'autorisation. Relancez l'intégration pour générer un nouveau lien à usage unique.",
+      "abandonedTitle": "L'intégration a été annulée",
+      "abandonedBody": "La session d'intégration précédente a été abandonnée avant approbation. Relancez l'intégration dès que vous êtes prêt à vous connecter."
+    },
+    "pendingRequirements": {
+      "title": "Vérification supplémentaire requise",
+      "description": "Complétez les exigences de vérification restantes dans AlgaPay avant le démarrage des encaissements réels."
+    },
+    "restricted": {
+      "title": "Compte marchand restreint",
+      "description": "Les nouvelles tentatives d'encaissement sont suspendues tant que cette connexion marchand reste restreinte."
+    },
+    "offline": {
+      "title": "La connexion AlgaPay est hors ligne",
+      "description": "Cette installation ne peut pas joindre AlgaPay actuellement ou ses identifiants doivent être réautorisés. Les capacités et frais affichés sont obsolètes.",
+      "writerFencedTitle": "Installation remplacée par une instance d'écriture plus récente",
+      "writerFencedBody": "Cette installation a été isolée car une instance d'écriture autorisée plus récente est active pour ce marchand. Lancez la rotation d'écriture et rapprochez les références existantes avant de publier de nouvelles demandes."
+    },
+    "transfer": {
+      "awaitingApprovalTitle": "Transfert d'installation en attente d'approbation",
+      "awaitingApprovalBody": "Approuvez le transfert d'installation dans AlgaPay, puis vérifiez l'état du transfert pour passer au rapprochement.",
+      "reconciliationPendingTitle": "Rapprochement du transfert requis",
+      "reconciliationPendingBody": "L'approbation du transfert d'installation est terminée. Rapprochez les demandes de paiement existantes depuis AlgaPay avant d'autoriser les écritures sortantes."
+    },
+    "disconnected": {
+      "title": "Connexion AlgaPay",
+      "historyPreserved": "Les nouvelles tentatives d'encaissement AlgaPay sont bloquées. L'historique financier, les factures et les imputations existants sont conservés."
+    },
+    "remoteRevoke": {
+      "pendingTitle": "Déconnexion distante en attente de confirmation",
+      "pendingBody": "L'accès local est bloqué en attendant qu'AlgaPay confirme la révocation. La reconnexion reste bloquée jusqu'à la fin de la déconnexion.",
+      "reconciliationTitle": "La déconnexion distante nécessite un rapprochement",
+      "reconciliationBody": "L'accès local est bloqué, mais la révocation distante sur AlgaPay n'est pas confirmée. La reconnexion reste bloquée jusqu'au rapprochement de la déconnexion.",
+      "reconciliationGuidance": "Vérifiez l'état de la connexion dans la console marchand AlgaPay en tant qu'administrateur autorisé, puis relancez la vérification.",
+      "cleanupTitle": "Déconnexion confirmée — nettoyage des identifiants en attente",
+      "cleanupBody": "AlgaPay a confirmé la révocation de cette connexion. Terminez la suppression des identifiants locaux avant de vous reconnecter.",
+      "retryDisconnect": "Réessayer la déconnexion",
+      "retryVerification": "Réessayer la vérification",
+      "finishCleanup": "Terminer le nettoyage"
+    },
+    "revokeDetails": {
+      "remote_not_found": "AlgaPay n'a pas reconnu l'identifiant de connexion lors de la vérification de déconnexion.",
+      "remote_refused_connection_revoked": "AlgaPay a refusé l'accès car la connexion semble révoquée, mais n'a pas renvoyé de confirmation signée.",
+      "credentials_missing": "Les identifiants locaux sont manquants ; cette installation ne peut donc pas vérifier automatiquement la révocation distante.",
+      "refresh_failed": "Impossible d'actualiser les identifiants enregistrés pour confirmer la déconnexion auprès d'AlgaPay.",
+      "transport_failure": "Impossible de joindre AlgaPay lors de la confirmation de la déconnexion.",
+      "malformed_response": "AlgaPay a renvoyé une réponse inattendue lors de la vérification de la déconnexion.",
+      "identity_mismatch": "La réponse distante de déconnexion ne correspondait pas à cette installation et à l'identité du compte.",
+      "not_revoked": "AlgaPay n'a pas confirmé un état révoqué avec un horodatage de révocation valide.",
+      "remote_rejected": "AlgaPay a rejeté la demande de confirmation de déconnexion.",
+      "unknown": "La déconnexion distante n'a pas pu être confirmée automatiquement. Effectuez le rapprochement directement dans la console marchand avant de réessayer."
+    },
+    "degradedReasons": {
+      "stale_writer_generation": "Cette installation a été remplacée par une instance d'écriture autorisée plus récente.",
+      "credentials_rejected": "AlgaPay a rejeté les identifiants enregistrés. Réautorisez la connexion.",
+      "connection_revoked": "Cette connexion a été révoquée sur AlgaPay.",
+      "verification_required": "Une vérification marchand supplémentaire est requise.",
+      "account_restricted": "Le compte marchand est actuellement restreint.",
+      "compliance_hold": "Le compte marchand fait l'objet d'un contrôle de conformité.",
+      "service_unavailable": "AlgaPay est temporairement indisponible.",
+      "network_error": "Impossible de joindre AlgaPay via le réseau."
+    },
+    "requirements": {
+      "bank_account": "Connecter un compte bancaire de règlement",
+      "business_verification": "Compléter la vérification de l'entreprise",
+      "tax_id": "Vérifier les informations d'identification fiscale",
+      "beneficial_owners": "Confirmer les bénéficiaires effectifs",
+      "identity_document": "Fournir une pièce d'identité",
+      "terms_acceptance": "Accepter les conditions marchand mises à jour"
+    },
+    "capabilities": {
+      "title": "Capacités activées et conditions",
+      "achDebit": "Prélèvement ACH en ligne",
+      "card": "Paiements par carte",
+      "autopay": "Paiement automatique",
+      "delegatedDelivery": "Envoi délégué de factures",
+      "pdfTransfer": "Transfert du PDF de facture",
+      "refunds": "Remboursements",
+      "enabled": "Activé",
+      "disabled": "Désactivé"
+    },
+    "terms": {
+      "version": "Conditions {{version}}",
+      "acceptedAt": "Acceptées le {{date}}"
+    },
+    "fees": {
+      "title": "Grille tarifaire",
+      "unavailable": "Frais indisponibles. Les tarifs apparaîtront dès qu'AlgaPay publiera une grille tarifaire active.",
+      "staleNotice": "Affichage de la dernière grille tarifaire synchronisée. Actualisez lorsque la connexion sera rétablie.",
+      "cardLabel": "Traitement par carte",
+      "cardRateFormat": "{{percentage}} + {{fixed}}",
+      "achDebitLabel": "Prélèvement ACH",
+      "returnFeeLabel": "Frais de rejet",
+      "disputeFeeLabel": "Frais de litige",
+      "zeroFeeFormatted": "{{amount}} (sans frais)",
+      "version": "Barème {{version}}",
+      "effectiveAt": "En vigueur le {{date}}"
+    },
+    "merchants": {
+      "title": "Marchand par défaut",
+      "futureOnlyNote": "La modification du marchand par défaut s'applique uniquement aux obligations futures. Les factures déléguées existantes restent liées à leur marchand et à leur connexion d'origine.",
+      "unnamedMerchant": "Marchand connecté",
+      "defaultBadge": "Par défaut",
+      "selectorAriaLabel": "Sélectionner le marchand AlgaPay par défaut",
+      "saveDefault": "Définir comme marchand par défaut",
+      "status": {
+        "active": "Actif",
+        "transferring": "En transfert",
+        "retired": "Retiré",
+        "unavailable": "Indisponible"
+      }
+    },
+    "console": {
+      "independentNote": "La console marchand indépendante dispose de sa propre connexion et de ses propres contrôles d'accès."
+    },
+    "disconnectDialog": {
+      "title": "Déconnecter AlgaPay ?",
+      "description": "La déconnexion bloque immédiatement toute nouvelle tentative d'encaissement AlgaPay depuis cette installation.",
+      "descriptionNamed": "La déconnexion de {{merchant}} bloque immédiatement toute nouvelle tentative d'encaissement AlgaPay depuis cette installation.",
+      "historyPreserved": "L'historique financier, les factures et les imputations existants sont conservés. Les paiements en cours restent disponibles pour le rapprochement.",
+      "cancel": "Annuler",
+      "confirm": "Déconnecter AlgaPay",
+      "disconnecting": "Déconnexion en cours..."
+    },
+    "notices": {
+      "refreshed": "État de la connexion actualisé.",
+      "staleSnapshot": "La dernière actualisation a échoué. Les dernières capacités et la grille tarifaire synchronisées sont affichées comme obsolètes.",
+      "transferReconciled": "Transfert d'installation rapproché. Les encaissements sortants sont débloqués.",
+      "disconnectCompleted": "Déconnexion confirmée et identifiants locaux supprimés.",
+      "defaultMerchantUpdated": "Marchand par défaut mis à jour pour les obligations futures."
+    },
+    "errors": {
+      "title": "Impossible de terminer l'action",
+      "generic": "L'action AlgaPay n'a pas pu être terminée. Veuillez réessayer."
     }
   }
 }

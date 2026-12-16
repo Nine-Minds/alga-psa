@@ -3,6 +3,7 @@ import { resolveIsManager } from './resolveIsManager';
 import TimeTrackingClient from '@alga-psa/scheduling/components/time-management/time-entry/TimeTrackingClient';
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { resolveServerProductRouteBehavior } from '@/lib/serverProductRouteGuard';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getServerTranslation(undefined, 'metadata');
@@ -14,9 +15,18 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function TimeTrackingPage() {
   const currentUser = await getCurrentUser();
-  const isManager = await resolveIsManager(currentUser?.user_id);
+  const [isManager, settingsRoute] = await Promise.all([
+    resolveIsManager(currentUser?.user_id),
+    resolveServerProductRouteBehavior({ pathname: '/msp/settings' }),
+  ]);
 
-  return <TimeTrackingClient initialUser={currentUser} initialIsManager={isManager} />;
+  return (
+    <TimeTrackingClient
+      initialUser={currentUser}
+      initialIsManager={isManager}
+      showTimeSettingsLink={settingsRoute.behavior === 'allowed'}
+    />
+  );
 }
 
 export const dynamic = "force-dynamic";

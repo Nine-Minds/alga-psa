@@ -1,0 +1,28 @@
+From: Dana Client <dana@client.example>
+Sent: Monday, December 1, 2025 9:00 AM
+To: Support <help@msp.example>
+Subject: FW: Printer down
+
+The printer on floor 2 is offline.
+
+Thanks,
+Dana
+--
+Dana Client | Acme
+
+________________________________
+From: Lee Boss <lee@client.example>
+Sent: Sunday, November 30, 2025 5:00 PM
+To: Dana Client <dana@client.example>
+Subject: Printer down
+
+Second level body.
+
+________________________________
+From: Sam Deep <sam@client.example>
+Sent: Saturday, November 29, 2025 5:00 PM
+To: Lee Boss <lee@client.example>
+Subject: Printer down
+
+Third level body.
+Deep Signature Line

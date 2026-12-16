@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hasPermissionMock = vi.hoisted(() => vi.fn());
 const authorizeResourceMock = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
+const authorizeMutationMock = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const withTransactionMock = vi.hoisted(() => vi.fn());
 const getAllUsersBasicMock = vi.hoisted(() => vi.fn(async () => []));
@@ -88,7 +89,10 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
     constructor(_options: unknown) {}
   },
   RequestLocalAuthorizationCache: class {},
-  createAuthorizationKernel: () => ({ authorizeResource: authorizeResourceMock }),
+  createAuthorizationKernel: () => ({
+    authorizeResource: authorizeResourceMock,
+    authorizeMutation: authorizeMutationMock,
+  }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
   resolveBundleNarrowingRulesForEvaluation: async () => [],
@@ -101,6 +105,7 @@ beforeEach(() => {
   createTenantKnexMock.mockResolvedValue({ knex: stubQuery(), tenant: 'tenant-1' });
   withTransactionMock.mockImplementation(async (_db: unknown, cb: any) => cb(stubQuery()));
   authorizeResourceMock.mockResolvedValue({ allowed: true });
+  authorizeMutationMock.mockResolvedValue({ allowed: true });
   getAllUsersBasicMock.mockResolvedValue([]);
   getAllPrioritiesMock.mockResolvedValue([]);
   getServicesMock.mockResolvedValue({ services: [] } as any);
@@ -150,15 +155,21 @@ describe('importPhasesAndTasks authorization', () => {
     expect(getProjectStatusMappingsMock).not.toHaveBeenCalled();
   });
 
-  it('imports into a project the caller may read', async () => {
+  it('imports into a project the caller may read and update', async () => {
     hasPermissionMock.mockResolvedValue(true);
     authorizeResourceMock.mockResolvedValue({ allowed: true });
 
-    await importPhasesAndTasks('project-1', []).catch(() => undefined);
+    const result = await importPhasesAndTasks('project-1', []);
 
+    expect(result.success).toBe(true);
     expect(authorizeResourceMock).toHaveBeenCalledWith(
       expect.objectContaining({
         resource: expect.objectContaining({ type: 'project', action: 'read', id: 'project-1' }),
+      }),
+    );
+    expect(authorizeMutationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        resource: expect.objectContaining({ type: 'project', action: 'update', id: 'project-1' }),
       }),
     );
     expect(getProjectStatusMappingsMock).toHaveBeenCalled();

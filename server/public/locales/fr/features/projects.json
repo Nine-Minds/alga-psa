@@ -405,6 +405,7 @@
     "editChecklistItem": "Modifier l’élément",
     "removeChecklistItem": "Supprimer l’élément",
     "tagsTitle": "Étiquettes",
+    "noTagsAvailable": "Aucune étiquette de tâche de projet disponible",
     "checklistTitle": "Liste de contrôle",
     "createFromTicket": "Créer depuis un ticket",
     "deletingTitle": "Supprimer la tâche",
@@ -2274,5 +2275,6 @@
         "inventoryStock": "Vous avez besoin d'un accès à l'inventaire pour voir les niveaux de stock."
       }
     }
-  }
+  },
+  "backToSharedTasks": "← Retour aux tâches partagées"
 }

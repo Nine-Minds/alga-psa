@@ -22,6 +22,8 @@ function makeQueryBuilder(firstResult: unknown) {
   const builder: any = {
     select: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn().mockReturnThis(),
     whereNotNull: vi.fn().mockReturnThis(),
     andWhereRaw: vi.fn().mockReturnThis(),
     andWhere: vi.fn((arg: unknown) => {
@@ -87,6 +89,13 @@ vi.mock('@alga-psa/db', () => ({
   }),
 }));
 
+// The sender-organization lookup is a database read of its own (covered against the real schema by
+// the seat technician journey test). Here every internal sender is ordinary MSP staff.
+vi.mock('../../../lib/notificationAudience', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../lib/notificationAudience')>()),
+  resolveInboundReplyAudience: vi.fn(async () => ({ seat: false })),
+}));
+
 vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   parseEmailReplyBody: (...args: any[]) => parseEmailReplyBodyMock(...args),
   findTicketByReplyToken: (...args: any[]) => findTicketByReplyTokenMock(...args),
@@ -105,6 +114,7 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
 }));
 
 vi.mock('../processInboundEmailArtifacts', () => ({
+  canArchiveOriginalEmail: async () => false,
   processInboundEmailArtifactsBestEffort: (...args: any[]) =>
     processInboundEmailArtifactsBestEffortMock(...args),
 }));

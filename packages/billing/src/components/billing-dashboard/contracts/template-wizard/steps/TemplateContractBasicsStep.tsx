@@ -111,6 +111,19 @@ export function TemplateContractBasicsStep({
               'Sets the default cadence when the template is applied. It can still be adjusted per client.',
           })}
         </p>
+        {/* A template has no client, so no cycle can be named here. Under the
+            default (client schedule) the engine bills one client period at a
+            time and ignores this value, so say when it applies. */}
+        <p className="text-xs text-[rgb(var(--color-text-400))]">
+          {(data.cadence_owner ?? 'client') === 'client'
+            ? t('templateBasics.help.billingFrequencyFollowsClient', {
+                defaultValue:
+                  "Lines that invoice on the client's billing schedule follow that client's billing cycle instead; their rate is charged once per client billing period.",
+              })
+            : t('templateBasics.help.billingFrequencyContractCadence', {
+                defaultValue: "Applies when lines bill on the contract's own cadence.",
+              })}
+        </p>
       </div>
 
       <div className="space-y-2">

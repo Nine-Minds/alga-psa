@@ -3,7 +3,16 @@
     "paymentMethods": "Payment methods & auto-pay"
   },
   "invoice": {
-    "autopayWillCharge": "Will be charged on {{date}} to {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Will be charged on {{date}} to {{brand}} •••• {{last4}}",
+    "algapayApproved": "Automatic payment approved for this invoice.",
+    "algapayApproveFailed": "Could not approve automatic payment. Please try again.",
+    "algapayCapApprovalNeeded": "Exceeds auto-pay cap ({{cap}}) — payer approval required",
+    "algapayScheduledNotice": "Auto-pay scheduled for {{date}} via {{method}}",
+    "approvalRequiredBadge": "Approval required",
+    "approvedBadge": "Auto-pay approved",
+    "approveAutopayAction": "Approve automatic payment",
+    "algapayAboveCapDetail": "This invoice exceeds your auto-pay cap of {{cap}} ({{method}}). Approve automatic payment for this invoice or pay now via the hosted link.",
+    "algapayScheduledDetail": "Scheduled for automatic payment on {{date}} using {{method}}."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -28,6 +37,8 @@
     "newRequest": "New request",
     "schedule": "Schedule",
     "myDevices": "My devices",
+    "checkouts": "Checkouts",
+    "myEquipment": "My equipment",
     "helpCenter": "Help center",
     "organization": "Organization",
     "supportCard": {
@@ -46,7 +57,80 @@
     "goToDashboard": "Go to dashboard",
     "logoAlt": "Client Portal Logo",
     "expandSidebar": "Expand sidebar",
-    "collapseSidebar": "Collapse sidebar"
+    "collapseSidebar": "Collapse sidebar",
+    "needHelp": {
+      "title": "Need help?",
+      "trigger": "Show support contact"
+    }
+  },
+  "equipment": {
+    "pageTitle": "My equipment",
+    "loading": "Loading your equipment…",
+    "loadFailed": "We couldn't load your equipment. Try again in a moment.",
+    "retry": "Try again",
+    "empty": {
+      "title": "No equipment yet",
+      "body": "Equipment, license seats and accessories checked out to you will appear here."
+    },
+    "pending": {
+      "title": "Waiting for your response",
+      "subtitle": "Review and accept the equipment checked out to you.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "dueBy": "Due back {{date}}"
+    },
+    "sections": {
+      "assets": "Assets",
+      "licenseSeats": "License seats",
+      "accessories": "Accessories"
+    },
+    "columns": {
+      "name": "Name",
+      "heldBy": "Held by",
+      "dueDate": "Due back",
+      "acceptance": "Acceptance",
+      "quantity": "Quantity"
+    },
+    "heldBy": {
+      "you": "You",
+      "via": "Through {{name}}"
+    },
+    "noDueDate": "No due date",
+    "overdue": "Overdue",
+    "loaner": "Loaner",
+    "acceptanceStates": {
+      "not_required": "Not required",
+      "pending": "Waiting for you",
+      "pendingOther": "Awaiting acceptance",
+      "accepted": "Accepted",
+      "declined": "Declined"
+    },
+    "dialog": {
+      "acceptTitle": "Accept {{item}}",
+      "declineTitle": "Decline {{item}}",
+      "agreementLabel": "Agreement",
+      "signerLabel": "Type your full name to sign",
+      "signerPlaceholder": "Your full name",
+      "commentLabel": "Comment",
+      "commentPlaceholder": "Tell your provider why you are declining (optional)",
+      "confirmAccept": "Accept equipment",
+      "confirmDecline": "Decline equipment",
+      "cancel": "Cancel",
+      "saving": "Saving…"
+    },
+    "toast": {
+      "accepted": "Thanks, you have accepted this equipment.",
+      "declined": "You have declined this equipment. Your provider has been told."
+    },
+    "errors": {
+      "portalOnly": "Only client portal users can view their equipment.",
+      "permissionDenied": "You don't have permission to view or respond to equipment.",
+      "notFound": "This request could not be found.",
+      "agreementChanged": "The agreement has changed. Reload the page and review it again.",
+      "noLongerPending": "This request is no longer awaiting a decision.",
+      "invalidInput": "Check what you entered and try again.",
+      "decisionFailed": "We couldn't save your response. Try again."
+    }
   },
   "devices": {
     "pageTitle": "My devices",
@@ -87,6 +171,47 @@
     "createTicket": "Create ticket",
     "createTicketForDevice": "Create a ticket for this device",
     "rowActionsLabel": "Row actions"
+  },
+  "checkouts": {
+    "pageTitle": "Checkouts",
+    "loadError": "Failed to load checkouts",
+    "unknownItem": "Unknown item",
+    "notAvailable": "N/A",
+    "holderProviderStaff": "Provider staff",
+    "columns": {
+      "item": "Item",
+      "kind": "Type",
+      "quantity": "Qty",
+      "heldBy": "Held by",
+      "checkedOut": "Checked out",
+      "expectedBack": "Expected back",
+      "checkedIn": "Returned",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "All statuses",
+      "allKinds": "All types"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "License seat",
+      "product": "Product"
+    },
+    "status": {
+      "open": "Open",
+      "overdue": "Overdue",
+      "closed": "Closed"
+    },
+    "acceptance": {
+      "pending": "Acceptance pending",
+      "accepted": "Accepted",
+      "declined": "Declined"
+    },
+    "empty": {
+      "title": "No checkouts yet",
+      "filteredTitle": "No checkouts match these filters",
+      "body": "Equipment, licenses and products lent to your organization will appear here."
+    }
   },
   "dashboard": {
     "title": "Dashboard",
@@ -155,7 +280,8 @@
           "_default": "Service request: {{name}}",
           "pending": "Service request submitted: {{name}}",
           "succeeded": "Service request fulfilled: {{name}}",
-          "failed": "Service request failed: {{name}}"
+          "failed": "Service request failed: {{name}}",
+          "cancelled": "Service request cancelled: {{name}}"
         },
         "appointment": {
           "_default": "Appointment: {{name}}",
@@ -163,6 +289,11 @@
           "approved": "Appointment confirmed: {{name}}",
           "declined": "Appointment declined: {{name}}",
           "cancelled": "Appointment cancelled: {{name}}"
+        }
+      },
+      "descriptions": {
+        "service_request": {
+          "failed": "This request couldn't be processed. Contact your service provider for help."
         }
       },
       "algadeskEmptyHint": "When tickets are updated, you will see them here."
@@ -220,7 +351,9 @@
       "emailPlaceholder": "Enter your email",
       "sendResetButton": "Send Reset Link",
       "backToLogin": "← Back to log in",
-      "resetLinkSent": "If an account exists with this email, a password reset link has been sent."
+      "resetLinkSent": "If an account exists with this email, a password reset link has been sent.",
+      "rateLimited_one": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
+      "rateLimited_other": "Too many reset requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again."
     },
     "resetPassword": "Reset Password",
     "backToSignIn": "Back to sign in",
@@ -292,14 +425,19 @@
         "contactNotFound": "Contact not found.",
         "contactMissingEmail": "The contact doesn't have an email address.",
         "contactInvalidEmail": "The contact has an invalid email address.",
+        "contactInactive": "This contact is no longer active. Please contact your service provider.",
         "userExistsForContact": "A user account already exists for this contact.",
-        "portalUserAlreadyExists": "A portal user already exists for this contact.",
+        "portalUserAlreadyExists": "An account already exists for this email address. Please sign in, or reset your password from the sign-in page.",
         "noDefaultClient": "No default client is configured for this tenant.",
         "noDefaultLocation": "The default client has no default location configured.",
         "noLocationEmail": "The client location has no contact email configured.",
         "baseUrlNotConfigured": "The application base URL is not configured.",
         "invitationNotFound": "Invitation not found.",
-        "revokeFailed": "Failed to revoke the invitation. Please try again."
+        "revokeFailed": "Failed to revoke the invitation. Please try again.",
+        "batchLimitExceeded": "Too many contacts in one request. Please invite fewer contacts at a time.",
+        "noTargetsSelected": "Select at least one contact to invite.",
+        "invitationStateMismatch": "This invitation is no longer valid. Please ask your service provider for a new one.",
+        "rateLimited": "Too many attempts. Please wait a few minutes and try again."
       }
     },
     "features": {
@@ -344,6 +482,8 @@
       "submitting": "Sending...",
       "invalidEmail": "Please enter a valid email address",
       "linksSent": "Check your email for login links",
+      "rateLimited_one": "Too many requests for this address. Nothing was sent this time. Please wait {{count}} minute and try again.",
+      "rateLimited_other": "Too many requests for this address. Nothing was sent this time. Please wait {{count}} minutes and try again.",
       "sent": {
         "title": "Check Your Email",
         "description": "If an account exists with that email address, we've sent you login links for each organization you have access to.",
@@ -540,6 +680,63 @@
         "expMonth": "Please enter a valid month (01-12)",
         "expYear": "Please enter a valid year (2024-2099)",
         "cvv": "Please enter a valid CVV"
+      },
+      "algapay": {
+        "cardTitle": "Saved methods & auto-pay · {{profile}}",
+        "hostedNotice": "Payment details are entered and stored exclusively on AlgaPay’s secure hosted surface.",
+        "invalidNoticeDays": "Advance notice must be between 0 and 30 days.",
+        "loading": "Loading AlgaPay payment settings…",
+        "policyError": "Could not update auto-pay preferences.",
+        "policySaved": "Auto-pay preferences updated for {{profile}}.",
+        "revokedSuccess": "Auto-pay consent revoked for {{profile}}.",
+        "revokeError": "Could not revoke auto-pay consent.",
+        "sessionError": "Could not open hosted payment method management. Please try again.",
+        "actions": {
+          "manageHosted": "Manage saved method on AlgaPay",
+          "revokeConsent": "Revoke consent",
+          "savePolicy": "Save auto-pay settings",
+          "setupHosted": "Set up saved method & auto-pay"
+        },
+        "controls": {
+          "advanceNotice": "Advance notice (days)",
+          "approvalCap": "Approval cap (optional)",
+          "approvalCapHelp": "Invoices above this amount require explicit payer approval.",
+          "scheduleTiming": "Charge timing"
+        },
+        "fields": {
+          "approvalCap": "Approval cap",
+          "nextAttempt": "Next scheduled attempt",
+          "noCap": "No cap",
+          "noMethod": "None saved",
+          "noScheduledAttempt": "None scheduled",
+          "savedMethod": "Saved method",
+          "schedule": "Schedule & notice"
+        },
+        "hostedDialog": {
+          "body": "Continue on AlgaPay’s hosted surface to manage saved payment methods and auto-pay authorization for {{profile}}.",
+          "open": "Open hosted page",
+          "title": "AlgaPay hosted setup link"
+        },
+        "method": {
+          "achDebit": "ACH bank debit",
+          "card": "Card"
+        },
+        "revokeDialog": {
+          "body": "Revoking auto-pay consent for {{profile}} stops future automatic debits immediately. You can still pay invoices manually through the hosted payment link.",
+          "title": "Revoke auto-pay consent"
+        },
+        "status": {
+          "active": "Active",
+          "none": "Not enrolled",
+          "pending": "Pending authorization",
+          "revoked": "Revoked"
+        },
+        "timing": {
+          "dueDate": "On invoice due date",
+          "dueDateSummary": "On due date ({{days}}d notice)",
+          "finalization": "Upon finalization",
+          "finalizationSummary": "On finalization ({{days}}d notice)"
+        }
       }
     }
   },
@@ -695,7 +892,9 @@
       "cropFromWide": "Crop from wide logo",
       "recropSuccess": "Mark updated.",
       "recropError": "Failed to update the mark.",
-      "fileNameLabel": "Stored file"
+      "fileNameLabel": "Stored file",
+      "changeLogo": "Change logo",
+      "changeAvatar": "Change avatar"
     },
     "validation": {
       "clientNameRequired": "Client name is required",
@@ -778,7 +977,43 @@
       "deleteError": "Failed to delete user",
       "reportsTo": "Reports to",
       "noManager": "No manager",
-      "reportsToHelp": "A manager can see the tickets, devices and projects of the people who report to them, when their visibility group is limited to their own records."
+      "reportsToHelp": "A manager can see the tickets, devices and projects of the people who report to them, when their visibility group is limited to their own records.",
+      "locations": "Locations",
+      "primaryLocation": "Primary",
+      "remote": "Remote",
+      "thisUser": "this user",
+      "deactivate": {
+        "title": "Deactivate user and dispose of open work",
+        "confirm": "Deactivate user",
+        "deactivating": "Deactivating…",
+        "thisUserCapitalized": "This user",
+        "openWorkPrompt": "has open work. Choose what should happen before they are deactivated.",
+        "reassignTo": "Reassign open work to",
+        "selectAssignee": "Select an active internal user",
+        "noAssignee": "No active internal user is available for reassignment.",
+        "selectedUser": "the selected user",
+        "buckets": {
+          "tickets": "Tickets",
+          "tasks": "Project tasks"
+        },
+        "openCount": "{{count}} open {{label}}",
+        "actions": {
+          "reassign": "Reassign",
+          "unassign": "Unassign",
+          "archive": "Archive"
+        },
+        "labels": {
+          "ticket": "ticket",
+          "tickets": "tickets",
+          "projectTask": "project task",
+          "projectTasks": "project tasks"
+        },
+        "summary": {
+          "archived": "{{count}} {{label}} will be archived",
+          "unassigned": "{{count}} {{label}} will be unassigned",
+          "reassigned": "{{count}} {{label}} will be reassigned to {{name}}"
+        }
+      }
     },
     "messages": {
       "saveChanges": "Save Changes",
@@ -859,6 +1094,7 @@
     "bellUnreadAria": "Notifications ({{unread}} unread)",
     "unreadDot": "Unread notifications",
     "reconnecting": "Reconnecting...",
+    "toastOpen": "Open",
     "markAsRead": "Mark as read",
     "markAllAsRead": "Mark all as read",
     "noNotifications": "No new notifications",
@@ -918,7 +1154,12 @@
       "noMessage": "No message"
     },
     "unreadCount_few": "{{count}} unread notifications",
-    "unreadCount_many": "{{count}} unread notifications"
+    "unreadCount_many": "{{count}} unread notifications",
+    "reconnectingToServer": "Reconnecting to server...",
+    "refresh": "Refresh",
+    "markAllRead": "Mark all read",
+    "emptyTitle": "No notifications",
+    "emptyDescription": "You're all caught up!"
   },
   "billing": {
     "columns": {
@@ -931,6 +1172,13 @@
       "endDate": "End Date",
       "apply": "Apply Filter"
     },
+    "export": {
+      "csv": "Export CSV",
+      "client": "Client",
+      "dateRange": "Date Range",
+      "period": "Period",
+      "rangeValue": "{{start}} to {{end}}"
+    },
     "usageMetrics": {
       "title": "Usage Metrics",
       "bucketHistoryTitle": "Bucket Hours Usage History",
@@ -941,9 +1189,19 @@
       "empty": {
         "title": "No usage metrics available",
         "description": "There are no usage metrics recorded for the selected date range."
+      },
+      "history": {
+        "columns": {
+          "periodStart": "Period start",
+          "periodEnd": "Period end",
+          "hoursUsed": "Hours used",
+          "hoursTotal": "Hours total",
+          "percentUsed": "% used"
+        }
       }
     },
     "hoursByService": {
+      "title": "Hours by Service",
       "columns": {
         "serviceType": "Service Type",
         "hours": "Hours"
@@ -1026,13 +1284,24 @@
       }
     },
     "segments": {
+      "title": "Billing by segment",
       "allSegments": "Whole organisation",
       "organizationTotalLabel": "Total across your organisation",
       "periodLabel": "{{start}} to {{end}}",
       "selectorLabel": "Show",
       "empty": "No billed charges in this period.",
       "chargesTitle": "Charges in this segment",
-      "noCharges": "No charges in this period."
+      "noCharges": "No charges in this period.",
+      "columns": {
+        "segment": "Segment",
+        "total": "Total",
+        "share": "Share %",
+        "currency": "Currency",
+        "description": "Description",
+        "invoiceNumber": "Invoice number",
+        "invoiceDate": "Invoice date",
+        "amount": "Amount"
+      }
     }
   },
   "assets": {
@@ -1048,7 +1317,34 @@
     },
     "unassigned": "Unassigned",
     "sharedWorkspace": "Shared workspace: {{name}}",
-    "sharedWorkspaceLabel": "Shared workspace"
+    "sharedWorkspaceLabel": "Shared workspace",
+    "details": {
+      "notProvided": "Not provided",
+      "notAvailable": "N/A",
+      "cpuWithModel": "{{model}} ({{count}} cores)",
+      "cpuCores": "{{count}} cores",
+      "workstationTitle": "Workstation Details",
+      "networkDeviceTitle": "Network Device Details",
+      "serverTitle": "Server Details",
+      "basicInformation": "Basic Information",
+      "os": "OS",
+      "cpu": "CPU",
+      "ram": "RAM",
+      "storage": "Storage",
+      "deviceType": "Device Type",
+      "ipAddress": "IP Address",
+      "ports": "Ports",
+      "firmware": "Firmware",
+      "type": "Type",
+      "virtual": "Virtual",
+      "physical": "Physical",
+      "assetTag": "Asset Tag",
+      "serialNumber": "Serial Number",
+      "status": "Status",
+      "location": "Location",
+      "purchaseDate": "Purchase Date",
+      "warrantyEndDate": "Warranty End Date"
+    }
   },
   "errors": {
     "account": {
@@ -1101,6 +1397,10 @@
       "recordInvalid": "One of the selected visibility group records is no longer valid. Please refresh and try again.",
       "duplicate": "A visibility group with these details already exists for this client.",
       "invalidData": "Invalid visibility group data provided. Please check the group details and selected boards."
+    },
+    "roles": {
+      "lastMspAdmin": "A tenant must keep at least one active MSP Admin user.",
+      "lastRole": "A user must keep at least one role. Assign another role first, then remove this one."
     }
   }
 }

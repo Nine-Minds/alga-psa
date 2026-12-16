@@ -7,6 +7,7 @@ import { deleteEntityWithValidation } from '@alga-psa/core/server';
 import { getActionRegistryV2 } from '../../registries/actionRegistry';
 import { withWorkflowPicker, withWorkflowNotFoundPolicy, withWorkflowRequireOneOf } from '@alga-psa/event-schemas';
 import { ContactModel, clearContactLinksBeforeDelete } from '../../../../models/contactModel';
+import { createContactAs, type ContactCreateActor } from '../../../../models/contactCreateCommand';
 import type {
   ContactEmailAddressInput as ContactModelEmailInput,
   ContactPhoneNumberInput as ContactModelPhoneInput,
@@ -20,6 +21,7 @@ import {
   isoDateTimeSchema,
   actionProvidedKey,
   withTenantTransaction,
+  loadContactCreateActor,
   requirePermission,
   writeRunAudit,
   throwActionError,
@@ -252,6 +254,19 @@ async function ensureTicketExists(ctx: any, tx: TenantTxContext, ticketId: strin
 
 function rethrowContactModelError(ctx: any, error: unknown): never {
   const message = error instanceof Error ? error.message : String(error);
+
+  // The create command's refusals: RBAC or record-create scope ("Permission denied: Cannot create contact[s]").
+  // The text names no client, so a scope refusal reads the same as a missing permission.
+  if (/^Permission denied:/i.test(message)) {
+    throwActionError(ctx, {
+      category: 'ActionError',
+      code: 'PERMISSION_DENIED',
+      message: 'Permission denied: contact:create',
+      details: { resource: 'contact', action: 'create' },
+    });
+  }
+  // The command's generic in-use result (CONTACT_EMAIL_IN_USE_MESSAGE, a holder outside the actor's scope) starts with
+  // `EMAIL_EXISTS:` and carries no client or contact, so the CONFLICT branch below handles it unchanged.
 
   if (/^VALIDATION_ERROR:/i.test(message) || /^FOREIGN_KEY_ERROR:/i.test(message)) {
     throwActionError(ctx, { category: 'ValidationError', code: 'VALIDATION_ERROR', message });
@@ -943,10 +958,10 @@ export function registerContactActions(): void {
           await ensureClientExists(ctx, tx, input.client_id);
         }
 
+        const actor = await loadContactCreateActor(ctx, tx);
         let createdContact: Record<string, any>;
         try {
-          createdContact = await ContactModel.createContact(
-            {
+          createdContact = await createContactAs(tx.trx, { tenant: tx.tenantId, actor, input: {
               full_name: input.full_name,
               email: input.email,
               client_id: input.client_id ?? undefined,
@@ -957,10 +972,7 @@ export function registerContactActions(): void {
               primary_email_custom_type: input.primary_email_custom_type ?? undefined,
               phone_numbers: input.phone_numbers as ContactModelPhoneInput[] | undefined,
               additional_email_addresses: input.additional_email_addresses as ContactModelEmailInput[] | undefined,
-            },
-            tx.tenantId,
-            tx.trx
-          ) as unknown as Record<string, any>;
+          } }) as unknown as Record<string, any>;
         } catch (error) {
           rethrowContactModelError(ctx, error);
         }
@@ -981,30 +993,7 @@ export function registerContactActions(): void {
           details: { action_id: 'contacts.create', action_version: 1, contact_id: after.contact_name_id },
         });
 
-        const occurredAt = (after.created_at as string | undefined) ?? new Date().toISOString();
-        // LEVERAGE: pattern contact-create-with-event
-        await publishWorkflowDomainEvent({
-          eventType: 'CONTACT_CREATED',
-          payload: buildContactCreatedPayload({
-            contactId: after.contact_name_id,
-            clientId: after.client_id ?? null,
-            fullName: after.full_name,
-            email: after.email ?? undefined,
-            primaryEmailCanonicalType: after.primary_email_canonical_type ?? null,
-            primaryEmailCustomTypeId: after.primary_email_custom_type_id ?? null,
-            primaryEmailType: after.primary_email_type ?? null,
-            additionalEmailAddresses: after.additional_email_addresses ?? [],
-            phoneNumbers: after.phone_numbers ?? [],
-            defaultPhoneNumber: after.default_phone_number ?? undefined,
-            defaultPhoneType: after.default_phone_type ?? undefined,
-            createdByUserId: tx.actorUserId,
-            createdAt: occurredAt,
-          }),
-          tenantId: tx.tenantId,
-          occurredAt,
-          actorUserId: tx.actorUserId,
-          idempotencyKey: `contact_created:${after.contact_name_id}`,
-        });
+        // `contact.created` is queued by the create command (after commit, once per contact); no second publish here.
 
         return {
           created: true,
@@ -1345,9 +1334,9 @@ export function registerContactActions(): void {
               display_order: typeof phone.display_order === 'number' ? phone.display_order : index,
             }))
           : [];
+        const actor = await loadContactCreateActor(ctx, tx);
         try {
-          duplicate = await ContactModel.createContact(
-            {
+          duplicate = await createContactAs(tx.trx, { tenant: tx.tenantId, actor, input: {
               full_name: input.full_name ?? source.full_name,
               email: input.email,
               client_id: targetClientId ?? undefined,
@@ -1359,10 +1348,7 @@ export function registerContactActions(): void {
               primary_email_custom_type: input.primary_email_custom_type ?? undefined,
               phone_numbers: (input.phone_numbers as ContactModelPhoneInput[] | undefined) ?? sourcePhoneNumbers,
               additional_email_addresses: (input.additional_email_addresses as ContactModelEmailInput[] | undefined) ?? [],
-            },
-            tx.tenantId,
-            tx.trx
-          ) as unknown as Record<string, any>;
+          } }) as unknown as Record<string, any>;
         } catch (error) {
           rethrowContactModelError(ctx, error);
         }
@@ -1392,30 +1378,7 @@ export function registerContactActions(): void {
 
         const duplicateLoaded = await ensureContactExists(ctx, tx, duplicate.contact_name_id);
 
-        const duplicateOccurredAt = (duplicateLoaded.created_at as string | undefined) ?? new Date().toISOString();
-        // LEVERAGE: pattern contact-create-with-event
-        await publishWorkflowDomainEvent({
-          eventType: 'CONTACT_CREATED',
-          payload: buildContactCreatedPayload({
-            contactId: duplicateLoaded.contact_name_id,
-            clientId: duplicateLoaded.client_id ?? null,
-            fullName: duplicateLoaded.full_name,
-            email: duplicateLoaded.email ?? undefined,
-            primaryEmailCanonicalType: duplicateLoaded.primary_email_canonical_type ?? null,
-            primaryEmailCustomTypeId: duplicateLoaded.primary_email_custom_type_id ?? null,
-            primaryEmailType: duplicateLoaded.primary_email_type ?? null,
-            additionalEmailAddresses: duplicateLoaded.additional_email_addresses ?? [],
-            phoneNumbers: duplicateLoaded.phone_numbers ?? [],
-            defaultPhoneNumber: duplicateLoaded.default_phone_number ?? undefined,
-            defaultPhoneType: duplicateLoaded.default_phone_type ?? undefined,
-            createdByUserId: tx.actorUserId,
-            createdAt: duplicateOccurredAt,
-          }),
-          tenantId: tx.tenantId,
-          occurredAt: duplicateOccurredAt,
-          actorUserId: tx.actorUserId,
-          idempotencyKey: `contact_created:${duplicateLoaded.contact_name_id}`,
-        });
+        // `contact.created` is queued by the create command (after commit, once per contact); no second publish here.
 
         await writeRunAudit(ctx, tx, {
           operation: 'workflow_action:contacts.duplicate',

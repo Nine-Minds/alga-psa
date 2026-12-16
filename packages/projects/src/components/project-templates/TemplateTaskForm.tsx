@@ -434,8 +434,8 @@ export function TemplateTaskForm({
       await onSave(
         {
           task_name: taskName.trim(),
-          description: descriptionMd ?? undefined,
-          description_rich_text: descriptionRichText ?? undefined,
+          description: descriptionMd,
+          description_rich_text: descriptionRichText,
           // Convert from hours (display) to minutes (storage)
           estimated_hours: estimatedHours ? Math.round(parseFloat(estimatedHours) * 60) : undefined,
           duration_days: durationDays ? parseInt(durationDays) : undefined,

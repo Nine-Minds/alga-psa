@@ -6,7 +6,10 @@ import {
   DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
   resolveRecurringAuthoringPolicy,
 } from '@alga-psa/shared/billingClients/recurringAuthoringPolicy';
+import { getOwnerClientBillingCycleForContract } from '@alga-psa/shared/billingClients/clientCadenceLineFrequency';
+import { resolveCopiedClientCadenceFrequency, type DivergentFrequencyResolution } from '@alga-psa/shared/billingClients/clientCadenceFrequencyRule';
 import { normalizeLiveRecurringStorage } from '@alga-psa/shared/billingClients/recurrenceStorageModel';
+import { assertProtectedContractLineCadenceUnchanged } from '../lib/billing/contractLineUpdate';
 
 function normalizeContractLineMapping<T extends Partial<IContractLineMapping>>(
   line: T,
@@ -121,9 +124,14 @@ const ContractLineMapping = {
    * Link a contract line to a contract.
    * After migration 20251028090000, this updates contract_lines.contract_id directly.
    */
-  addContractLine: async (contractId: string, contractLineId: string, customRate?: number): Promise<IContractLineMapping> => {
-    const { knex: db, tenant } = await createTenantKnex();
-
+  addContractLine: async (
+    db: Knex.Transaction,
+    tenant: string,
+    contractId: string,
+    contractLineId: string,
+    customRate?: number,
+    divergentFrequencyResolution?: DivergentFrequencyResolution,
+  ): Promise<IContractLineMapping> => {
     if (!tenant) {
       throw new Error('Tenant context is required for adding contract line');
     }
@@ -149,16 +157,30 @@ const ContractLineMapping = {
         throw new Error(`Contract line ${contractLineId} not found`);
       }
 
-      const alreadyLinked = await ContractLineMapping.isContractLineAttached(contractId, contractLineId);
+      const alreadyLinked = contractLine.contract_id === contractId;
       if (alreadyLinked) {
         throw new Error(`Contract line ${contractLineId} is already linked to contract ${contractId}`);
       }
 
-      if (!contractLine.cadence_owner) {
-        throw new Error(
-          `Contract line ${contractLineId} is missing cadence_owner and must be normalized before linking.`,
-        );
-      }
+      // Attaching an unowned line is a new destination decision, not an
+      // unrelated edit of a legacy mismatch. Refuse before the first write.
+      const cadence = resolveCopiedClientCadenceFrequency({
+        sourceCadenceOwner: contractLine.cadence_owner,
+        sourceBillingFrequency: contractLine.billing_frequency,
+        authoredRate: customRate ?? contractLine.custom_rate,
+        clientBillingCycle: await getOwnerClientBillingCycleForContract(db, tenant, contractId),
+        resolution: divergentFrequencyResolution,
+      });
+      const policy = resolveRecurringAuthoringPolicy({
+        lineType: contractLine.contract_line_type,
+        cadenceOwner: cadence.cadence_owner,
+        billingFrequency: cadence.billing_frequency,
+        // Stored, never requested: an attachment states no timing, so a legacy
+        // Hourly/Usage row holding 'advance' has to normalize the way the engine
+        // resolves it (arrears) instead of refusing an attachment nobody can
+        // resolve from here. Same reuse as the preset copy.
+        fallbackBillingTiming: contractLine.billing_timing,
+      });
 
       // Update contract_lines directly to link it to the contract
       const [updatedLine] = await tenantScopedTable(db, tenant, 'contract_lines')
@@ -168,7 +190,9 @@ const ContractLineMapping = {
         .update({
           contract_id: contractId,
           custom_rate: customRate,
-          cadence_owner: contractLine.cadence_owner,
+          cadence_owner: policy.cadenceOwner,
+          billing_frequency: policy.billingFrequency,
+          billing_timing: policy.billingTiming,
           display_order: 0,
           updated_at: db.fn.now()
         })
@@ -233,6 +257,9 @@ const ContractLineMapping = {
         .update({
           contract_id: null,
           custom_rate: null,
+          // Clearing the negotiated rate must also clear its custom provenance.
+          // Otherwise priced preset lines violate the rate/provenance CHECK.
+          rate_provenance: 'inherited',
           updated_at: db.fn.now()
         });
 
@@ -250,22 +277,17 @@ const ContractLineMapping = {
    * After migration 20251028090000, this updates contract_lines/contract_template_lines directly.
    */
   updateContractLineAssociation: async (
+    db: Knex.Transaction,
+    tenant: string,
     contractId: string,
     contractLineId: string,
     updateData: Partial<IContractLineMapping>
   ): Promise<IContractLineMapping> => {
-    const { knex: db, tenant } = await createTenantKnex();
-
     if (!tenant) {
       throw new Error('Tenant context is required for updating contract line association');
     }
 
     try {
-      const isLinked = await ContractLineMapping.isContractLineAttached(contractId, contractLineId);
-      if (!isLinked) {
-        throw new Error(`Contract line ${contractLineId} is not linked to contract ${contractId}`);
-      }
-
       const {
         tenant: _,
         contract_id,
@@ -279,9 +301,17 @@ const ContractLineMapping = {
           contract_id: contractId,
           contract_line_id: contractLineId,
         })
-        .first(['cadence_owner', 'billing_timing', 'contract_line_type']);
+        .first(['cadence_owner', 'billing_timing', 'contract_line_type', 'billing_frequency']);
+      // A billed line keeps the cadence it was invoiced on, through this writer
+      // too: the editor sends the whole mapping object back.
+      await assertProtectedContractLineCadenceUnchanged(db, tenant, contractLineId, existingLine ?? {}, dataToUpdate);
       const recurringAuthoringPolicy = resolveRecurringAuthoringPolicy({
         lineType: existingLine?.contract_line_type ?? null,
+        billingFrequency: dataToUpdate.billing_frequency,
+        fallbackBillingFrequency: existingLine?.billing_frequency,
+        clientBillingCycle: existingLine
+          ? await getOwnerClientBillingCycleForContract(db, tenant, contractId)
+          : null,
         cadenceOwner: dataToUpdate.cadence_owner,
         fallbackCadenceOwner: existingLine?.cadence_owner ?? DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
         billingTiming: dataToUpdate.billing_timing,
@@ -296,6 +326,7 @@ const ContractLineMapping = {
         })
         .update({
           ...dataToUpdate,
+          ...(dataToUpdate.billing_frequency === undefined ? {} : { billing_frequency: recurringAuthoringPolicy.billingFrequency }),
           billing_timing: recurringAuthoringPolicy.billingTiming,
           cadence_owner: recurringAuthoringPolicy.cadenceOwner,
           updated_at: db.fn.now()
@@ -396,6 +427,8 @@ const ContractLineMapping = {
             'lines.invoice_line_description',
             'lines.created_at',
             'lines.template_line_name as contract_line_name',
+            'lines.invoice_line_description',
+            'lines.invoice_line_subtitle',
             'lines.billing_frequency',
             'lines.billing_timing',
             db.raw('false as is_custom'),
@@ -403,7 +436,9 @@ const ContractLineMapping = {
             'lines.minimum_billable_time',
             'lines.round_up_to_nearest',
             'tfc.base_rate as default_rate',
-            db.raw('NULL::uuid as location_id')
+            db.raw('NULL::uuid as location_id'),
+            // contract_template_lines has no billing-profile column; profiles are a per-client concept.
+            db.raw('NULL::uuid as billing_profile_id')
           )
           .orderBy('lines.display_order', 'asc');
       }
@@ -427,6 +462,8 @@ const ContractLineMapping = {
           'cl.end_date',
           'cl.created_at',
           'cl.contract_line_name',
+          'cl.invoice_line_description',
+          'cl.invoice_line_subtitle',
           'cl.billing_frequency',
           'cl.billing_timing',
           'cl.is_custom',
@@ -434,7 +471,8 @@ const ContractLineMapping = {
           'cl.minimum_billable_time',
           'cl.round_up_to_nearest',
           'cl.custom_rate as default_rate',
-          'cl.location_id'
+          'cl.location_id',
+          'cl.billing_profile_id'
         )
         .orderBy('cl.display_order', 'asc');
     } catch (error) {

@@ -3,7 +3,11 @@ import type { IQuoteItem } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import { recalculateQuoteFinancials } from '../services/quoteCalculationService';
 import { resolveTenantUnitCodeForLabel } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
+import { deriveServiceTaxTreatment } from '@alga-psa/shared/billingClients/serviceTaxTreatment';
 import { knownUnitCodeForLabel } from '@alga-psa/core/unitOfMeasure';
+import { onlyPublishedPriceBookRows } from '../lib/catalog/priceBooks';
+import { getEffectiveTenantDefaultCurrency } from '../lib/catalog/tenantDefaultCurrency';
+import { latestEffectivePriceRowsIncludingRetiredByCurrency, priceBookCreatedCatalogItemIds, primaryCurrencyFromEffectiveRows } from '../lib/catalog/publishedPriceBookRows';
 
 function ensureIntegerField(value: unknown, fieldName: string): void {
   if (value !== undefined && value !== null && !Number.isInteger(Number(value))) {
@@ -49,6 +53,7 @@ type QuoteItemServiceLookupRow = {
   item_kind?: IQuoteItem['service_item_kind'];
   cost?: number | string | null;
   cost_currency?: string | null;
+  tax_rate_id?: string | null;
 };
 
 type QuoteCurrencyLookupRow = {
@@ -59,9 +64,12 @@ type QuoteCurrencyLookupRow = {
 
 type ServicePriceLookupRow = {
   tenant?: string;
-  service_id?: string;
-  currency_code?: string;
+  service_id: string;
+  currency_code: string;
   rate?: number | string | null;
+  effective_date: unknown;
+  display_order?: number | null;
+  is_retired?: boolean | null;
 };
 
 async function getNextDisplayOrder(
@@ -172,7 +180,8 @@ const QuoteItem = {
           'billing_method',
           'item_kind',
           'cost',
-          'cost_currency'
+          'cost_currency',
+          'tax_rate_id'
         )
         .first();
 
@@ -187,19 +196,38 @@ const QuoteItem = {
           .where({ quote_id: item.quote_id })
           .select('currency_code')
           .first();
-        const currencyCode = quote?.currency_code ?? 'USD';
+        const tenantCurrency = await getEffectiveTenantDefaultCurrency(knexOrTrx, tenant);
+        const currencyCode = quote?.currency_code ?? tenantCurrency;
 
         // Only the price effective today: a future-dated row scheduled through
         // the catalog rollout is not the price to quote yet.
         const today = new Date().toISOString().slice(0, 10);
-        const priceRow = await quoteTable<ServicePriceLookupRow>(knexOrTrx, tenant, 'service_prices')
-          .where({ service_id: item.service_id, currency_code: currencyCode })
+        const priceRows = await onlyPublishedPriceBookRows(
+          quoteTable<ServicePriceLookupRow>(knexOrTrx, tenant, 'service_prices'),
+          'service_prices',
+        )
+          .where({ service_id: item.service_id })
           .where('effective_date', '<=', today)
           .orderBy('effective_date', 'desc')
-          .select('rate')
-          .first();
-
-        resolvedUnitPrice = priceRow ? Number(priceRow.rate) : Number(service.default_rate ?? 0);
+          .select('service_id', 'currency_code', 'rate', 'effective_date', 'display_order', 'is_retired');
+        const latestByCurrency = latestEffectivePriceRowsIncludingRetiredByCurrency<ServicePriceLookupRow>(priceRows, today);
+        const exact = latestByCurrency.get(`${item.service_id}|${currencyCode}`);
+        const primary = primaryCurrencyFromEffectiveRows(latestByCurrency.values(), item.service_id);
+        const importedItemIds = await priceBookCreatedCatalogItemIds(knexOrTrx, tenant, [item.service_id]);
+        // A retired exact row is an explicit "no rate". The untagged legacy
+        // mirror is safe only while no effective primary row assigns it to a
+        // different currency. Missing applicability stays missing: zero is a
+        // valid quote price only when the caller supplied it explicitly.
+        if (exact && !exact.is_retired) {
+          resolvedUnitPrice = Number(exact.rate);
+        } else if (!exact && currencyCode && currencyCode === tenantCurrency
+          && (!primary || primary === currencyCode) && !importedItemIds.has(String(item.service_id))
+          && service.default_rate != null) {
+          resolvedUnitPrice = Number(service.default_rate);
+        }
+        if (resolvedUnitPrice == null) {
+          throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
+        }
       }
 
       const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';
@@ -214,8 +242,22 @@ const QuoteItem = {
           ? snapshotFromOptions
           : normalizeCatalogDescription(service.description);
 
+      // Tax treatment follows the catalog service unless the caller made an
+      // explicit choice. A service with no tax_rate_id is non-taxable (the
+      // invoice rule), so a quote can no longer charge phantom tax on a
+      // non-taxable service via the client's default rate.
+      const taxTreatment = resolvedItem.is_taxable === undefined
+        ? await deriveServiceTaxTreatment(knexOrTrx, tenant, service.tax_rate_id)
+        : null;
+
       resolvedItem = {
         ...resolvedItem,
+        ...(taxTreatment
+          ? {
+            is_taxable: taxTreatment.isTaxable,
+            tax_region: resolvedItem.tax_region ?? taxTreatment.taxRegion,
+          }
+          : {}),
         service_name: resolvedItem.service_name ?? service.service_name,
         service_sku: resolvedItem.service_sku ?? service.sku ?? null,
         unit_price: resolvedUnitPrice,
@@ -239,6 +281,10 @@ const QuoteItem = {
         catalog_description: snapshotFromOptions !== undefined ? snapshotFromOptions : null,
       };
     }
+
+    // Always explicit on insert: the column default (true) must never be the
+    // thing that decides a line's tax treatment.
+    resolvedItem.is_taxable = resolvedItem.is_taxable ?? true;
 
     if (resolvedItem.unit_of_measure !== undefined) {
       resolvedItem.unit_code = await resolveTenantUnitCodeForLabel(
@@ -316,15 +362,28 @@ const QuoteItem = {
       if (updateData.service_id) {
         const service = await quoteTable<QuoteItemServiceLookupRow>(knexOrTrx, tenant, 'service_catalog')
           .where({ service_id: updateData.service_id })
-          .select('service_name', 'description', 'sku', 'unit_of_measure', 'unit_code', 'billing_method', 'item_kind')
+          .select('service_name', 'description', 'sku', 'unit_of_measure', 'unit_code', 'billing_method', 'item_kind', 'tax_rate_id')
           .first();
 
         if (!service) {
           throw new Error(`Service ${updateData.service_id} not found in tenant ${tenant}`);
         }
 
+        // Re-deriving tax treatment belongs with the rest of the catalog
+        // recapture: a new service brings its own tax configuration unless the
+        // caller sent an explicit choice in the same update.
+        const taxTreatment = updateData.is_taxable === undefined
+          ? await deriveServiceTaxTreatment(knexOrTrx, tenant, service.tax_rate_id)
+          : null;
+
         resolvedUpdate = {
           ...resolvedUpdate,
+          ...(taxTreatment
+            ? {
+              is_taxable: taxTreatment.isTaxable,
+              tax_region: updateData.tax_region ?? taxTreatment.taxRegion,
+            }
+            : {}),
           service_name: service.service_name,
           service_sku: service.sku ?? null,
           unit_of_measure: updateData.unit_of_measure ?? service.unit_of_measure ?? null,

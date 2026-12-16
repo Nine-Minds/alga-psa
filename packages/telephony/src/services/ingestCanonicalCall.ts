@@ -4,6 +4,7 @@ import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefault
 import type { CanonicalCallRecord, CallMatchResult, TelephonyCallRecordRow } from '../types';
 import { canonicalCallRecordSchema } from '../types';
 import { matchCallParty } from '../lib/callMatching';
+import { matchCallTicketClaim } from './callTicketClaims';
 import { normalizeCountryCode, normalizeToE164 } from '../lib/phoneNumbers';
 import {
   buildCallInteractionNotes,
@@ -227,6 +228,21 @@ export async function ingestCanonicalCall(
         })
       : null;
 
+    // A ticket the technician started from the card (or the softphone link)
+    // while the call was up: its party wins over number matching, and its
+    // ticket is stamped on the ledger row so the auto-ticket tail sees the
+    // call as already ticketed.
+    const claim = callIntent
+      ? null
+      : await matchCallTicketClaim({
+          trx,
+          tenantId: input.tenantId,
+          provider: call.provider,
+          providerCallId: call.providerCallId,
+          phoneNumberE164: counterpartyE164,
+          startedAt: call.startedAt ?? null,
+        });
+
     const match: CallMatchResult = callIntent
       ? {
           status: 'matched',
@@ -234,7 +250,14 @@ export async function ingestCanonicalCall(
           clientId: callIntent.client_id,
           candidates: [],
         }
-      : numberMatch;
+      : claim && (claim.contact_id || claim.client_id)
+        ? {
+            status: 'matched',
+            contactId: claim.contact_id,
+            clientId: claim.client_id,
+            candidates: [],
+          }
+        : numberMatch;
 
     const [inserted] = await db.table('telephony_call_records')
       .insert({
@@ -244,7 +267,11 @@ export async function ingestCanonicalCall(
         matched_contact_id: match.contactId,
         matched_client_id: match.clientId,
         match_candidates: JSON.stringify(match.candidates),
-        ticket_id: callIntent?.ticket_id ?? null,
+        ticket_id: callIntent?.ticket_id ?? claim?.ticket_id ?? null,
+        // A claim with no ticket yet means the agent is still filling the form:
+        // the automatic ticket is deferred, not dropped, and re-checked when
+        // the claim settles or expires.
+        auto_ticket_state: claim && !claim.ticket_id ? 'deferred' : null,
         created_at: trx.fn.now(),
       } as any)
       .returning('call_record_id');
@@ -261,8 +288,8 @@ export async function ingestCanonicalCall(
         calleeE164,
         contactId: match.contactId,
         clientId: match.clientId,
-        actingUserId: callIntent?.user_id ?? null,
-        ticketId: callIntent?.ticket_id ?? null,
+        actingUserId: callIntent?.user_id ?? claim?.user_id ?? null,
+        ticketId: callIntent?.ticket_id ?? claim?.ticket_id ?? null,
       });
 
       if (interactionId) {
@@ -358,6 +385,21 @@ export async function resolveInteractionClientId(
   return contact?.client_id ?? null;
 }
 
+/**
+ * Minutes to journal for a call, or undefined for no duration at all.
+ *
+ * The 1-minute floor exists so a 20-second answered call is not recorded as
+ * zero; it must not apply to a call that never connected.
+ */
+export function callDurationMinutes(
+  direction: string | null | undefined,
+  durationSeconds: number | null | undefined,
+): number | undefined {
+  if (typeof durationSeconds !== 'number') return undefined;
+  if (direction === 'missed' || durationSeconds <= 0) return undefined;
+  return Math.max(1, Math.round(durationSeconds / 60));
+}
+
 export async function createCallInteraction(input: CreateCallInteractionInput): Promise<string | null> {
   // `createInteractionRecord` throws when no client can be resolved, and this
   // runs inside the ingestion transaction — letting it throw rolls the ledger
@@ -419,10 +461,11 @@ export async function createCallInteraction(input: CreateCallInteractionInput): 
       start_time: start ?? undefined,
       end_time: end ?? undefined,
       interaction_date: start ?? undefined,
-      // `interactions.duration` is minutes everywhere else in the product.
-      duration: typeof input.call.durationSeconds === 'number'
-        ? Math.max(1, Math.round(input.call.durationSeconds / 60))
-        : undefined,
+      // `interactions.duration` is minutes everywhere else in the product. An
+      // answered call under 30 seconds still counts the minute it occupied;
+      // a missed or zero-length call counts nothing, because recording "1
+      // minute" for a call nobody took is both wrong and billable-looking.
+      duration: callDurationMinutes(input.call.direction, input.call.durationSeconds ?? null),
     } as any,
   });
 

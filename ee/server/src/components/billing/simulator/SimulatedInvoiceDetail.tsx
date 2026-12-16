@@ -54,6 +54,21 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
   const { formatCurrency, formatDate } = useFormatters();
 
   const money = (cents: number) => formatCurrency(cents / 100, currencyCode);
+  // A recurring charge's quantity is its billed period; it arrives as structure so
+  // it reads in the user's language ("3 meses"), never as an assembled English label.
+  const quantityText = (line: SimulatedInvoiceLine) => {
+    const period = line.quantity_period;
+    if (!period) return line.quantity_label;
+    return period.unit === "week"
+      ? t("contractSimulator.invoiceDetail.quantityPeriod.week", {
+          count: period.count,
+          defaultValue: "{{count}} weeks",
+        })
+      : t("contractSimulator.invoiceDetail.quantityPeriod.month", {
+          count: period.count,
+          defaultValue: "{{count}} months",
+        });
+  };
   const dateOptions: Intl.DateTimeFormatOptions = {
     month: "short",
     day: "numeric",
@@ -167,7 +182,7 @@ const SimulatedInvoiceDetail: React.FC<SimulatedInvoiceDetailProps> = ({
                   </div>
                 </td>
                 <td className="whitespace-nowrap border-b border-[rgb(var(--color-border-200))] px-4 py-2.5 text-right font-mono text-xs text-[rgb(var(--color-text-500))]">
-                  {line.quantity_label}
+                  {quantityText(line)}
                 </td>
                 <td className="whitespace-nowrap border-b border-[rgb(var(--color-border-200))] px-4 py-2.5 text-right font-mono text-xs text-[rgb(var(--color-text-500))]">
                   {line.rate_label}

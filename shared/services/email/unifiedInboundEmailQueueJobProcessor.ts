@@ -1,6 +1,8 @@
+import { isInboundRetryLaterError } from './inboundRetryLaterError';
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { INBOUND_MIME_PARSE_OPTIONS } from './inboundMimeParseOptions';
+import { repairUtf8Mojibake } from './inboundEmailMimeHelpers';
 import { tenantDb } from '@alga-psa/db';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import type {
@@ -18,14 +20,17 @@ import {
   recordImapOauthAuthRetry,
   recordMessageOutcome,
 } from './inboundEmailMetrics';
+import { deriveReplyIdentity } from './inboundEmailMimeHelpers';
 import { GmailAdapter } from '@alga-psa/shared/services/email/providers/GmailAdapter';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { resolveListRewriteSender } from '@alga-psa/shared/lib/email/listRewriteSender';
+import { resolveInboundHeaders } from '@alga-psa/shared/lib/email/inboundHeaderBag';
 import { extractRelevantInboundHeaders } from '@alga-psa/shared/lib/email/automatedMessage';
 import { classifyInboundAuthFailure } from '@alga-psa/shared/services/email/InboundEmailAuthFailurePolicy';
 import { classifyGraphFailure } from '@alga-psa/shared/services/diagnostics/graphFailure';
 import { EmailProviderLifecycleService } from '@alga-psa/shared/services/email/EmailProviderLifecycleService';
+import { getEmailWebhookBaseUrl } from './webhookBaseUrl';
 import { refreshImapAccessToken } from '@alga-psa/shared/services/email/imapOauthToken';
+import { assertImapOauthCredentialIssuerBound, assertSafeImapHost } from '@alga-psa/shared/services/email/imapOutboundTarget';
 import { normalizeInboundMessageIdentity } from '@alga-psa/shared/services/email/inboundEmailIdentity';
 import { createHash } from 'node:crypto';
 
@@ -79,30 +84,6 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): 
   return Promise.race([promise, timeoutPromise]).finally(() => {
     if (timer) clearTimeout(timer);
   });
-}
-
-function extractMessageIds(value: unknown): string[] {
-  const entries: string[] = Array.isArray(value)
-    ? value.filter((entry): entry is string => typeof entry === 'string')
-    : typeof value === 'string'
-      ? [value]
-      : [];
-
-  const normalized = new Set<string>();
-  for (const entry of entries) {
-    const trimmed = entry.trim();
-    if (!trimmed) continue;
-    const matches = trimmed.match(/<[^<>]+>/g);
-    if (matches?.length) {
-      for (const match of matches) {
-        const cleaned = match.trim();
-        if (cleaned.length > 2) normalized.add(cleaned);
-      }
-      continue;
-    }
-    if (trimmed.length > 2) normalized.add(trimmed);
-  }
-  return Array.from(normalized);
 }
 
 function normalizeExternalMessageIdentity(params: {
@@ -226,7 +207,7 @@ export async function fetchMicrosoftProviderConfig(job: UnifiedInboundEmailQueue
     throw new SourceMessageUnavailableError('microsoft_provider_not_found');
   }
 
-  const baseUrl = process.env.NGROK_URL || process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000';
+  const baseUrl = getEmailWebhookBaseUrl();
   const derivedWebhookUrl = `${baseUrl}/api/email/webhooks/microsoft`;
   const ff = (row as any).mc_folder_filters;
   const folderToMonitor = Array.isArray(ff)
@@ -333,7 +314,6 @@ function mapParsedMimeToEmailMessageDetails(params: {
   parsed: any;
   fallbackMessageId: string;
 }): EmailMessageDetails {
-  const from = params.parsed.from?.value?.[0];
   const to = params.parsed.to?.value || [];
   const cc = params.parsed.cc?.value || [];
   const messageId = asNonEmptyString(params.parsed.messageId) || params.fallbackMessageId;
@@ -343,49 +323,18 @@ function mapParsedMimeToEmailMessageDetails(params: {
     providerType: params.provider,
     providerMessageId: params.fallbackMessageId,
   })?.normalized;
-  const references = extractMessageIds(params.parsed.references);
-  const inReplyTo = extractMessageIds(params.parsed.inReplyTo)[0];
-  const threadId = references[0] || inReplyTo;
+  const replyIdentity = deriveReplyIdentity({
+    headers: { references: params.parsed?.references, 'in-reply-to': params.parsed?.inReplyTo },
+  });
 
-  // Mailing-list / Google-Group DMARC rewrites replace the visible From with the
-  // list address (e.g. "'Jane Doe' via support <support@lists.example.com>").
-  // Recover the verified original author so downstream contact/watcher/notify
-  // logic uses the real sender. Returns null for ordinary direct mail.
-  const listRewrite = resolveListRewriteSender(params.parsed);
-  const fromEmail = listRewrite ? listRewrite.sender.email : (from?.address || '');
-  const fromName = listRewrite ? (listRewrite.sender.name || from?.name || undefined) : (from?.name || undefined);
-  const resolvedHeaders: Record<string, string> = {};
-  // Preserve Authentication-Results from raw MIME for the sender-auth gate.
-  // mailparser normalizes header names in its Map, while Gmail already supplies
-  // a record via GmailAdapter.
-  const parsedHeaders = params.parsed.headers;
-  if (parsedHeaders?.forEach) {
-    parsedHeaders.forEach((value: unknown, key: string) => {
-      const headerName = key.toLowerCase();
-      // These names are processor metadata, never wire data. Only the verified
-      // listRewrite branch below may add them to the downstream header bag.
-      if (headerName.startsWith('x-resolved-') || headerName.startsWith('x-list-')) {
-        return;
-      }
-      if (typeof value === 'string') {
-        resolvedHeaders[headerName] = value;
-      } else if (Array.isArray(value)) {
-        // Header order is wire order: the first Authentication-Results block is
-        // our receiving MTA's topmost result. Preserve each block for the gate.
-        resolvedHeaders[headerName] = value.filter((item): item is string => typeof item === 'string').join('\n');
-      }
-    });
-  }
-  if (listRewrite) {
-    resolvedHeaders['x-list-address'] = listRewrite.listAddress;
-    resolvedHeaders['x-resolved-original-sender'] = listRewrite.sender.email;
-    resolvedHeaders['x-resolved-original-sender-via'] = listRewrite.via;
+  const resolved = resolveInboundHeaders(params.parsed);
+  if (resolved.listRewrite) {
     console.info('[UnifiedInboundEmailQueueJobProcessor] Recovered original sender from list rewrite', {
       tenant: params.tenant,
       providerId: params.providerId,
-      listAddress: listRewrite.listAddress,
-      originalSender: listRewrite.sender.email,
-      via: listRewrite.via,
+      listAddress: resolved.listRewrite.listAddress,
+      originalSender: resolved.listRewrite.sender.email,
+      via: resolved.listRewrite.via,
     });
   }
 
@@ -397,10 +346,7 @@ function mapParsedMimeToEmailMessageDetails(params: {
     providerId: params.providerId,
     tenant: params.tenant,
     receivedAt: params.parsed.date ? new Date(params.parsed.date).toISOString() : new Date().toISOString(),
-    from: {
-      email: fromEmail,
-      name: fromName,
-    },
+    from: resolved.from,
     to: to.map((item: any) => ({
       email: item?.address || '',
       name: item?.name || undefined,
@@ -411,7 +357,7 @@ function mapParsedMimeToEmailMessageDetails(params: {
           name: item?.name || undefined,
         }))
       : undefined,
-    subject: params.parsed.subject || '',
+    subject: repairUtf8Mojibake(params.parsed.subject || ''),
     body: {
       text: params.parsed.text || '',
       html: params.parsed.html ? String(params.parsed.html) : undefined,
@@ -432,11 +378,9 @@ function mapParsedMimeToEmailMessageDetails(params: {
           };
         })
       : [],
-    threadId: threadId || undefined,
-    references: references.length ? references : undefined,
-    inReplyTo: inReplyTo || undefined,
+    ...replyIdentity,
     rawMimeBase64: params.rawMimeBuffer.toString('base64'),
-    headers: Object.keys(resolvedHeaders).length ? resolvedHeaders : undefined,
+    headers: resolved.headers,
   };
 }
 
@@ -632,6 +576,8 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
       'ic.username',
       'ic.access_token',
       'ic.oauth_token_url',
+      'ic.oauth_credentials_token_url',
+      'ic.oauth_credentials_secret_version',
       'ic.oauth_client_id',
       'ic.oauth_client_secret',
       'ic.refresh_token',
@@ -662,6 +608,11 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
   const rejectUnauthorized = (process.env.IMAP_TLS_REJECT_UNAUTHORIZED || 'true') !== 'false';
   const oauthMechanism: 'XOAUTH2' | 'OAUTHBEARER' =
     process.env.IMAP_OAUTH_AUTH_MECHANISM === 'OAUTHBEARER' ? 'OAUTHBEARER' : 'XOAUTH2';
+
+  const imapTarget = await assertSafeImapHost(provider.host, Number(provider.port));
+  if (provider.auth_type === 'oauth2') {
+    assertImapOauthCredentialIssuerBound(provider);
+  }
 
   const password =
     provider.auth_type === 'oauth2'
@@ -701,7 +652,10 @@ export async function fetchImapMessageForPointer(job: UnifiedInboundEmailQueueJo
       connectionTimeout: connectionTimeoutMs,
       greetingTimeout: connectionTimeoutMs,
       socketTimeout: socketTimeoutMs,
-      tls: secure || provider.allow_starttls ? { rejectUnauthorized } : undefined,
+      tls: {
+        lookup: imapTarget.lookup as any,
+        ...(secure || provider.allow_starttls ? { rejectUnauthorized } : {}),
+      },
     });
     applyOauthMechanismOverride(client, oauthMechanism);
     client.on('error', (error: any) => {
@@ -908,6 +862,13 @@ async function insertProcessingRecord(params: {
     }
     throw error;
   }
+}
+
+async function releaseProcessingRecord(params: { job: UnifiedInboundEmailQueueJob; externalIdentity: string }): Promise<void> {
+  const db = await getAdminConnection();
+  await tenantDb(db, params.job.tenantId).table('email_processed_messages')
+    .where({ message_id: params.externalIdentity, provider_id: params.job.providerId, processing_status: 'processing' })
+    .delete();
 }
 
 async function updateProcessingRecord(params: {
@@ -1202,6 +1163,12 @@ export async function processUnifiedInboundEmailQueueJob(
       });
     } catch (error: any) {
       recordMessageOutcome({ providerType: job.provider, outcome: 'failed', reason: 'error' });
+      if (isInboundRetryLaterError(error)) {
+        // Not a verdict on the message: drop its processing record so the queue retry re-runs it
+        // instead of being deduped against a 'failed' row.
+        await releaseProcessingRecord({ job, externalIdentity });
+        throw error;
+      }
       await updateProcessingRecord({
         job,
         externalIdentity,
