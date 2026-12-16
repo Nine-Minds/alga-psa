@@ -88,6 +88,7 @@ async function checkDistribution(file: string, count: number) {
     expect(column, name).toBe('tenant');
     expect(colocated, name).toBe(true);
   }
+  return added.map(row => row.name);
 }
 
 if (citus) {
@@ -113,6 +114,33 @@ if (citus) {
     const template_id = randomUUID();
     await db('tenants').insert({ tenant, client_name: 'Shape', email: 'shape@example.com' });
     await db('users').insert({ tenant, user_id, username: 'shape', email: 'user@example.com', hashed_password: 'unused' });
+    const job_id = randomUUID();
+    const document_id = randomUUID();
+    const association_id = randomUUID();
+    const import_source_id = randomUUID();
+    const template_line_id = randomUUID();
+    const templateService = randomUUID();
+    const localKeys = async () => (await db.raw(`
+      SELECT conname, pg_get_constraintdef(oid) AS definition FROM pg_constraint
+       WHERE contype = 'f' AND confrelid::regclass::text IN (
+         'jobs', 'document_associations', 'contract_templates', 'contract_template_lines', 'interactions'
+       ) ORDER BY conname
+    `)).rows;
+    const originalKeys = await localKeys();
+    await db('jobs').insert({ tenant, job_id, type: 'import', status: 'pending' });
+    await db('documents').insert({ tenant, document_id, user_id, created_by: user_id, document_name: 'Source' });
+    await db('document_associations').insert({ tenant, association_id, document_id, entity_id: job_id, entity_type: 'job' });
+    await db('import_sources').insert({ tenant, import_source_id, name: 'Shape', source_type: 'csv' });
+    await db('import_jobs').insert({
+      tenant, import_source_id, created_by: user_id, job_id, source_document_association_id: association_id,
+    });
+    await db('contract_templates').insert({ tenant, template_id, template_name: 'Shape', currency_code: 'USD' });
+    await db('contract_template_lines').insert({ tenant, template_id, template_line_id, template_line_name: 'Shape' });
+    const [{ id }] = await db('service_types').insert({ tenant, name: 'Shape' }).returning('id');
+    await db('service_catalog').insert({
+      tenant, service_id: templateService, service_name: 'Shape', billing_method: 'fixed', custom_service_type_id: id,
+    });
+    await db('contract_template_line_services').insert({ tenant, template_line_id, service_id: templateService });
     await db('time_periods').insert({ tenant, period_id, start_date: '2026-12-14', end_date: '2026-12-21' });
     await db('time_sheets').insert({ tenant, user_id, period_id, id: time_sheet_id });
     await db('quote_document_templates').insert({ tenant, template_id, name: 'Shape', version: 1, templateAst: {} });
@@ -145,7 +173,7 @@ if (citus) {
     } finally {
       db.removeListener('query', failCleanup);
     }
-    await checkDistribution(simple, 82);
+    const distributed = await checkDistribution(simple, 82);
     expect((await db.raw("SELECT pg_relation_size('time_sheets')::int AS bytes")).rows[0].bytes).toBeGreaterThan(0);
     // A legacy entry_id-only FK could link an invoice to another tenant's
     // time. Refuse the upgrade without changing either side of that link.
@@ -162,7 +190,7 @@ if (citus) {
     expect(await db('invoice_time_entries').where(link).first()).toMatchObject(link);
     expect(await db('time_entries').where({ tenant, entry_id }).first('service_id')).toEqual({ service_id });
     await db('invoice_time_entries').where(link).del();
-    await checkDistribution(special, 16);
+    distributed.push(...await checkDistribution(special, 16));
     await checkDistribution(simple, 0);
     await checkDistribution(special, 0);
     expect(await triggers()).toEqual([]);
@@ -174,16 +202,20 @@ if (citus) {
     expect(await db('quote_document_template_assignments').where({ tenant }).pluck('quote_document_template_id'))
       .toEqual([template_id]);
     expect(await db('contract_line_services').where({ tenant }).pluck('service_id')).toEqual([service_id]);
+    expect(await localKeys()).toEqual(originalKeys);
+    expect(await db('jobs').where({ tenant }).pluck('job_id')).toEqual([job_id]);
+    expect(await db('document_associations').where({ tenant }).pluck('association_id')).toEqual([association_id]);
+    expect(await db('import_jobs').where({ tenant, job_id }).pluck('source_document_association_id')).toEqual([association_id]);
+    expect(await db('contract_templates').where({ tenant }).pluck('template_id')).toEqual([template_id]);
+    expect(await db('contract_template_lines').where({ tenant, template_id }).pluck('template_line_id')).toEqual([template_line_id]);
+    expect(await db('contract_template_line_services').where({ tenant, template_line_id }).pluck('service_id')).toEqual([templateService]);
     for (const table of ['interactions', 'marketing_engagements']) {
       expect(await db(table).where({ tenant }).pluck('interaction_id')).toEqual([interaction_id]);
     }
-    for (const table of [
-      'time_periods', 'time_sheets', 'time_entries', 'contract_line_services', 'interactions',
-      'quote_document_templates', 'quote_document_template_assignments',
-    ]) {
-      const { rows } = await db.raw('SELECT pg_relation_size(?::regclass)::int AS bytes', [table]);
-      expect(rows[0].bytes, table).toBe(0);
-    }
+    const heaps = await db.raw(`
+      SELECT name FROM unnest(?::text[]) AS t(name) WHERE pg_relation_size(name::regclass) > 0
+    `, [distributed]);
+    expect(heaps.rows).toEqual([]);
     const keys = await db.raw(`SELECT conname FROM pg_constraint WHERE confdeltype = 'n'
       AND conname IN ('service_types_standard_service_type_id_foreign', 'interaction_types_system_type_id_foreign')`);
     expect(keys.rows).toHaveLength(2);

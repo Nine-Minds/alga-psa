@@ -223,6 +223,25 @@ async function pendingLocalTables(knex, tables) {
   return tables.filter(table => local.has(table));
 }
 
+// Keep these keys detached until indirect ancestors are clean. Use the
+// actual catalog definition to preserve delete actions and NOT VALID. A
+// failed restore must roll back cleanup and distribution together.
+async function detachLocalForeignKeys(trx, pending, keys) {
+  const { rows } = await trx.raw(`
+    SELECT child.relname AS tbl, con.conname AS key, pg_get_constraintdef(con.oid) AS definition
+      FROM pg_constraint con
+      JOIN pg_class child ON child.oid = con.conrelid
+     WHERE con.contype = 'f' AND child.relnamespace = 'public'::regnamespace
+       AND con.conname = ANY(?::text[]) AND con.confrelid = ANY(?::regclass[])
+       AND NOT EXISTS (SELECT 1 FROM pg_dist_partition p WHERE p.logicalrelid = con.conrelid)
+     ORDER BY child.relname, con.conname
+  `, [keys, pending]);
+  for (const { tbl, key } of rows) {
+    await trx.raw('ALTER TABLE public.?? DROP CONSTRAINT ??', [tbl, key]);
+  }
+  return rows;
+}
+
 async function truncateLocalHeaps(knex, tables) {
   // Rows that existed before distribution stay in the coordinator parent heap,
   // invisible to routed queries but in the way of later DDL. Referrers first;
@@ -266,12 +285,16 @@ async function convertLocalReferenceTables(knex, { tables, dropForeignKeys = {} 
 // - `dropTriggers`: { table: [trigger, ...] }. Citus refuses to distribute a
 //   table that has triggers; whatever a trigger did becomes the application's
 //   job once the table is distributed, so audit the writers first.
+// - `detachLocalKeys`: named foreign keys from plain local children that
+//   block heap cleanup. The caller must supply a transaction.
 // - `removeOrphans`: { table: [column, ...] }, see repairOrphanedReferences.
 //
 // All pending tables move in one transaction, so a failed attempt leaves every
 // table local with its triggers in place. No-op on plain Postgres, when
 // `colocateWith` is not distributed, and for tables already distributed.
-async function distributeLocalTenantTables(knex, { tables, colocateWith, dropTriggers = {}, removeOrphans = {} }) {
+async function distributeLocalTenantTables(knex, {
+  tables, colocateWith, dropTriggers = {}, removeOrphans = {}, detachLocalKeys = [],
+}) {
   if (!(await hasCitus(knex))) return;
   if (!(await isDistributed(knex, colocateWith))) return;
 
@@ -284,6 +307,9 @@ async function distributeLocalTenantTables(knex, { tables, colocateWith, dropTri
     if (!(await isDistributed(knex, table))) pending.push(table);
   }
 
+  if (pending.length && detachLocalKeys.length && !knex.isTransaction) {
+    throw new Error('Detaching local keys requires a transaction');
+  }
   for (const table of pending) await repairOrphanedReferences(knex, table, removeOrphans[table]);
 
   if (pending.length > 0) {
@@ -300,7 +326,13 @@ async function distributeLocalTenantTables(knex, { tables, colocateWith, dropTri
     });
   }
 
+  const detached = pending.length && detachLocalKeys.length
+    ? await detachLocalForeignKeys(knex, pending, detachLocalKeys)
+    : [];
   await truncateLocalHeaps(knex, present);
+  for (const { tbl, key, definition } of detached) {
+    await knex.raw(`ALTER TABLE public.?? ADD CONSTRAINT ?? ${definition}`, [tbl, key]);
+  }
 }
 
 module.exports = {

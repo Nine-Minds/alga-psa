@@ -1,9 +1,10 @@
 'use strict';
-const { distributeLocalTenantTables, pendingLocalTables } = require('./utils/citusDistribution.cjs');
+const { distributeLocalTenantTables, inLockBoundedTransaction, pendingLocalTables } = require('./utils/citusDistribution.cjs');
 
 // Distributed with tenants in the 2026-12-15 production comparison. The
 // three groups follow pg_constraint on the combined chain, parents first.
-// No trigger, constraint or key changes are needed for these tables.
+// Local import_jobs blocks heap cleanup even when empty. Temporarily
+// detach both keys below and restore their original catalog definitions.
 const tables = [
   'approval_levels', 'asset_associations', 'asset_history', 'asset_relationships',
   'attribute_definitions', 'bucket_usage', 'chats', 'client_billing_cycles',
@@ -34,9 +35,10 @@ exports.up = async function up(knex) {
   if (!pending.length) return;
   // Keep cleanup in the same transaction as distribution. Otherwise a
   // failed truncate leaves a managed table that a retry would skip.
-  await knex.transaction(trx => distributeLocalTenantTables(trx, {
+  await inLockBoundedTransaction(knex, trx => distributeLocalTenantTables(trx, {
     tables: pending,
     colocateWith: 'tenants',
+    detachLocalKeys: ['import_jobs_tenant_job_id_foreign', 'import_jobs_source_doc_assoc_foreign'],
   }));
 };
 

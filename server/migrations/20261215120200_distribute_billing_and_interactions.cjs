@@ -20,10 +20,25 @@ const {
 // Citus 12.1 also rejects usage_tracking_usage_id_unique after trigger
 // removal. Its absence is implied by production distribution. Rebuild
 // invoice_time_entries_entry_id_foreign and invoice_usage_records_usage_id_foreign
-// with tenant. Temporarily detach marketing_engagements_tenant_interaction_id_foreign
-// so heap cleanup cannot cascade into local engagements. Restore it and both
-// SET NULL keys from 20261215120000. FK definitions come from the fresh
-// catalog, as the production comparison covered table types, triggers and keys.
+// with tenant. Restore both SET NULL keys from 20261215120000. FK definitions
+// come from the fresh catalog. The production comparison covered table types,
+// triggers and keys.
+//
+// Temporarily detach the following local FKs so truncation cannot cascade
+// into local rows. The bucket services name is truncated to 63 bytes by PG.
+const detachLocalKeys = [
+  'marketing_engagements_tenant_interaction_id_foreign',
+  'contract_template_line_buckets_tenant_template_line_id_foreign',
+  'contract_template_line_bucket_services_tenant_template_line_id_',
+  'contract_tpl_line_defaults_line_fk',
+  'contract_tpl_fixed_config_line_fk',
+  'contract_template_line_services_line_fk',
+  'contract_tpl_line_terms_line_fk',
+  'contract_template_prices_line_fk',
+  'contract_template_price_sets_template_fk',
+  'contract_tpl_pricing_template_fk',
+];
+
 const billing = [
   'contract_line_services', 'contract_line_service_fixed_config',
   'contract_line_service_rate_tiers', 'contract_line_service_usage_config', 'usage_tracking',
@@ -42,33 +57,37 @@ exports.up = async function up(knex) {
   // Keep key changes, shard creation and FK restoration atomic.
   await inLockBoundedTransaction(knex, async (trx) => {
     await trx.raw("SET LOCAL citus.multi_shard_modify_mode TO 'sequential'");
-    const engagementKey = 'marketing_engagements_tenant_interaction_id_foreign';
-    const detach = pending.includes('interactions') &&
-      await hasConstraint(trx, 'marketing_engagements', engagementKey);
-    if (detach) await trx.raw('ALTER TABLE marketing_engagements DROP CONSTRAINT ??', [engagementKey]);
-
-    for (const [parent, child, id] of [
-      ['time_entries', 'invoice_time_entries', 'entry_id'],
-      ['usage_tracking', 'invoice_usage_records', 'usage_id'],
-    ]) {
-      if (!pending.includes(parent)) continue;
-      const key = `${child}_${id}_foreign`;
-      if (await hasConstraint(trx, child, key)) {
-        await trx.raw(`ALTER TABLE ?? DROP CONSTRAINT ??,
-          ADD CONSTRAINT ?? FOREIGN KEY (tenant, ??) REFERENCES ?? (tenant, ??)`,
-          [child, key, key, id, parent, id]);
+    if (pending.includes('time_entries')) {
+      if (await hasConstraint(trx, 'invoice_time_entries', 'invoice_time_entries_entry_id_foreign')) {
+        await trx.raw('ALTER TABLE invoice_time_entries DROP CONSTRAINT IF EXISTS invoice_time_entries_entry_id_foreign');
+        // migration-lint: allow 2 - reject cross-tenant legacy links before moving either table to shards, rolling both back on failure
+        await trx.raw(`ALTER TABLE invoice_time_entries ADD CONSTRAINT invoice_time_entries_entry_id_foreign
+          FOREIGN KEY (tenant, entry_id) REFERENCES time_entries (tenant, entry_id)`);
       }
-      await trx.raw('ALTER TABLE ?? DROP CONSTRAINT IF EXISTS ??', [parent, `${parent}_${id}_unique`]);
+      // migration-lint: allow 3 - Citus requires tenant in every unique key, and the invoice FK now uses the existing tenant PK
+      await trx.raw('ALTER TABLE time_entries DROP CONSTRAINT IF EXISTS time_entries_entry_id_unique');
+    }
+    if (pending.includes('usage_tracking')) {
+      if (await hasConstraint(trx, 'invoice_usage_records', 'invoice_usage_records_usage_id_foreign')) {
+        await trx.raw('ALTER TABLE invoice_usage_records DROP CONSTRAINT IF EXISTS invoice_usage_records_usage_id_foreign');
+        // migration-lint: allow 2 - reject cross-tenant usage links before distribution so the whole upgrade can roll back
+        await trx.raw(`ALTER TABLE invoice_usage_records ADD CONSTRAINT invoice_usage_records_usage_id_foreign
+          FOREIGN KEY (tenant, usage_id) REFERENCES usage_tracking (tenant, usage_id)`);
+      }
+      // migration-lint: allow 3 - Citus refuses the global usage key, and the replacement invoice FK uses the tenant PK
+      await trx.raw('ALTER TABLE usage_tracking DROP CONSTRAINT IF EXISTS usage_tracking_usage_id_unique');
     }
     if (pending.includes('contract_templates')) {
+      // migration-lint: allow 3 - the tenant PK preserves template identity and Citus cannot distribute the global unique key
       await trx.raw('ALTER TABLE contract_templates DROP CONSTRAINT IF EXISTS contract_templates_template_id_unique');
     }
     if (pending.includes('quote_document_template_assignments')) {
       await trx.raw(`ALTER TABLE quote_document_template_assignments
-        DROP CONSTRAINT quote_document_template_assignments_pkey,
-        ADD PRIMARY KEY (tenant, assignment_id)`);
+        DROP CONSTRAINT IF EXISTS quote_document_template_assignments_pkey,
+        ADD CONSTRAINT quote_document_template_assignments_pkey PRIMARY KEY (tenant, assignment_id)`);
     }
     if (pending.includes('tax_components')) {
+      // migration-lint: allow 3 - tenantless mappings cannot reference the tenant PK, and Citus rejects the single-column index
       await trx.raw('ALTER TABLE composite_tax_mappings DROP CONSTRAINT IF EXISTS composite_tax_mappings_tax_component_id_foreign');
       await trx.raw('DROP INDEX IF EXISTS tax_components_tax_component_id_idx');
     }
@@ -76,6 +95,7 @@ exports.up = async function up(knex) {
     await distributeLocalTenantTables(trx, {
       tables: pending,
       colocateWith: 'tenants',
+      detachLocalKeys,
       dropTriggers: {
         ...Object.fromEntries(billing.map(table => [table, ['billing_semantics_mutation']])),
         interactions: ['validate_interaction_type_trigger'],
@@ -90,20 +110,19 @@ exports.up = async function up(knex) {
     if (pending.includes('quote_document_template_assignments')) {
       await truncateLocalHeaps(trx, ['quote_document_templates']);
     }
-    if (detach) {
-      await trx.raw(`ALTER TABLE marketing_engagements ADD CONSTRAINT ??
-        FOREIGN KEY (tenant, interaction_id) REFERENCES interactions (tenant, interaction_id)
-        ON DELETE CASCADE`, [engagementKey]);
+    if (pending.includes('service_types') &&
+        !(await hasConstraint(trx, 'service_types', 'service_types_standard_service_type_id_foreign'))) {
+      // migration-lint: allow 7 - hasConstraint above checks the exact key before adding it to a newly distributed child
+      // migration-lint: allow 2 - restore the SET NULL key detached for reference conversion and verify it on every new shard
+      await trx.raw(`ALTER TABLE service_types ADD CONSTRAINT service_types_standard_service_type_id_foreign
+        FOREIGN KEY (standard_service_type_id) REFERENCES standard_service_types (id) ON DELETE SET NULL`);
     }
-    for (const [child, column, parent, id] of [
-      ['service_types', 'standard_service_type_id', 'standard_service_types', 'id'],
-      ['interaction_types', 'system_type_id', 'system_interaction_types', 'type_id'],
-    ]) {
-      const key = `${child}_${column}_foreign`;
-      if (pending.includes(child) && !(await hasConstraint(trx, child, key))) {
-        await trx.raw('ALTER TABLE ?? ADD CONSTRAINT ?? FOREIGN KEY (??) REFERENCES ?? (??) ON DELETE SET NULL',
-          [child, key, column, parent, id]);
-      }
+    if (pending.includes('interaction_types') &&
+        !(await hasConstraint(trx, 'interaction_types', 'interaction_types_system_type_id_foreign'))) {
+      // migration-lint: allow 7 - hasConstraint above checks the exact key before adding it to a newly distributed child
+      // migration-lint: allow 2 - restore the SET NULL key detached for reference conversion and verify it on every new shard
+      await trx.raw(`ALTER TABLE interaction_types ADD CONSTRAINT interaction_types_system_type_id_foreign
+        FOREIGN KEY (system_type_id) REFERENCES system_interaction_types (type_id) ON DELETE SET NULL`);
     }
   });
 };
