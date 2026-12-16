@@ -1,3 +1,4 @@
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { deleteTemplateLineDependents } from '../lib/billing/templateLineDeletion';
 import { Knex } from 'knex';
 import { withUnitCode } from '@alga-psa/core/unitOfMeasure';
@@ -1987,9 +1988,12 @@ export async function removeContractLine(
     return;
   }
 
-  await tenantScopedTable(knex, tenant, 'contract_lines')
-    .where({ contract_id: contractId, contract_line_id: contractLineId })
-    .delete();
+  await knex.transaction(async (trx) => {
+    await lockTenantBilling(trx, tenant);
+    await tenantScopedTable(trx, tenant, 'contract_lines')
+      .where({ contract_id: contractId, contract_line_id: contractLineId })
+      .delete();
+  });
 }
 
 export async function updateContractLine(

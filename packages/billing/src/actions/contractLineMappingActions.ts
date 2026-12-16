@@ -1,6 +1,7 @@
 // server/src/lib/actions/contractLineMappingActions.ts
 'use server'
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { resolveContractLineDisplayKinds, resolveTemplateLineDisplayKinds } from '../services/prepaidBlockConfigService';
 import { snapshotContractLinePrepaidBlockToTemplateLine } from '@alga-psa/shared/billingClients/templateClone';
 import ContractLineMapping from '../models/contractLineMapping';
@@ -678,6 +679,7 @@ export const addContractLine = withAuth(async (
       // client's cycle, so authorize that client before the cycle is read.
       await assertContractClientScope(trx, tenant, user, contractId);
 
+      await lockTenantBilling(trx, tenant);
       return normalizeContractLineMapping(
         await ContractLineMapping.addContractLine(trx, tenant, contractId, contractLineId, customRate, divergentFrequencyResolution),
       );
@@ -722,7 +724,8 @@ export const removeContractLine = withAuth(async (user, { tenant }, contractId: 
 
       await assertContractIsAuthorable(trx, tenant, contractId);
 
-      await ContractLineMapping.removeContractLine(contractId, contractLineId);
+      await lockTenantBilling(trx, tenant);
+      await ContractLineMapping.removeContractLine(trx, tenant, contractId, contractLineId);
     });
   } catch (error) {
     console.error(`Error removing contract line ${contractLineId} from contract ${contractId}:`, error);
