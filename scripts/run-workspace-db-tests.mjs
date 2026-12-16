@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reconcileExecution } from './lib/test-execution-evidence.mjs';
+import { planTestPartition } from './lib/test-sharding.mjs';
+import { normalizeTestFile, reconcileExecution } from './lib/test-execution-evidence.mjs';
 import { isWorkspaceDbTest, reconcileDiscovery, repositoryTestFiles } from './lib/test-discovery.mjs';
 import { collectedTestsFromJournal } from './lib/vitest-progress-reporter.mjs';
 import { testRevision } from './lib/test-revision.mjs';
@@ -58,6 +59,7 @@ const filters = requestedFilters.map((filter) => {
   return existsSync(repositoryPath) ? path.relative(cwd, repositoryPath) : filter;
 });
 const args = ['--config', 'vitest.workspace-db.config.ts', ...filters];
+let selection = { mode: requestedFilters.length ? 'filtered' : 'full', filters: requestedFilters };
 let before;
 let evidence;
 let phase = 'Revision inspection';
@@ -66,7 +68,7 @@ try {
   phase = 'File collection';
   const collection = run(['list', ...args, '--filesOnly', `--json=${collectedPath}`]);
   if (collection.status !== 0) throw new Error(`Collection failed (exit ${collection.status})`);
-  const collected = JSON.parse(readFileSync(collectedPath, 'utf8'));
+  let collected = JSON.parse(readFileSync(collectedPath, 'utf8'));
   if (!Array.isArray(collected) || !collected.length) throw new Error('Workspace DB suite collected no files');
   // A full invocation checks the repository independently of the runner's
   // globs. A developer's explicit file filter is recorded as partial coverage.
@@ -77,6 +79,15 @@ try {
   const discovery = reconcileDiscovery({ root, candidates, collections: [{ runner: 'workspace-db', status: 'passed', files: collected }] });
   writeFileSync(discoveryPath, JSON.stringify(discovery, null, 2) + '\n');
   if (discovery.status !== 'passed') throw new Error(discovery.failures.join('\n'));
+  if (process.env.DB_TEST_SHARD !== undefined) {
+    if (requestedFilters.length) throw new Error('Cannot combine a database shard with file filters');
+    const plan = planTestPartition(candidates, process.env.DB_TEST_SHARD);
+    selection = plan.selection;
+    const assigned = new Set(plan.files);
+    collected = collected.filter(entry => assigned.has(normalizeTestFile(typeof entry === 'string' ? entry : entry.file, root)));
+    writeFileSync(collectedPath, JSON.stringify(collected, null, 2) + '\n');
+    args.push(...plan.files.map(file => path.resolve(root, file)));
+  }
   // Keep independent file discovery. Capture names as each module registers
   // with Vitest before execution, avoiding a second import of every DB suite.
   console.log(`Workspace DB suite: ${collected.length} required files`);
@@ -92,7 +103,7 @@ try {
 } catch (error) {
   evidence = { schemaVersion: 1, suite: 'workspace-db', revision: before?.revision, status: 'failed', failures: [`${phase}: ${error.message}`] };
 }
-evidence.selection = { mode: requestedFilters.length ? 'filtered' : 'full', filters: requestedFilters };
+evidence.selection = selection;
 try {
   const after = testRevision(root);
   evidence.source = { before, after };

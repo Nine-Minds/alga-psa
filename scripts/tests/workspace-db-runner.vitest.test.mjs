@@ -15,7 +15,7 @@ test('workspace DB runner collects and executes app-credential opt-in suites wit
     mkdirSync(path.join(root, directory), { recursive: true });
   }
   for (const file of ['scripts/run-workspace-db-tests.mjs', 'scripts/lib/test-discovery.mjs',
-    'scripts/lib/test-execution-evidence.mjs', 'scripts/lib/vitest-progress-reporter.mjs', 'scripts/lib/test-revision.mjs']) {
+    'scripts/lib/test-sharding.mjs', 'scripts/lib/test-execution-evidence.mjs', 'scripts/lib/vitest-progress-reporter.mjs', 'scripts/lib/test-revision.mjs']) {
     cpSync(path.join(repository, file), path.join(root, file));
   }
   symlinkSync(path.join(repository, 'server/node_modules'), path.join(root, 'server/node_modules'), 'dir');
@@ -68,9 +68,9 @@ test('workspace DB runner collects and executes app-credential opt-in suites wit
   git('-c', 'user.name=Test fixture', '-c', 'user.email=fixture@example.invalid',
     '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-m', 'Runner fixture');
 
-  const result = spawnSync(process.execPath, ['scripts/run-workspace-db-tests.mjs'], {
+  const run = (shard) => spawnSync(process.execPath, ['scripts/run-workspace-db-tests.mjs'], {
     cwd: root, encoding: 'utf8', timeout: 30000,
-    env: { ...process.env, CI: '1', IMPORT_LOG: path.join(root, 'test-results/imports'), DB_HOST: '127.0.0.2', DB_PORT: '15432',
+    env: { ...process.env, DB_TEST_SHARD: shard, CI: '1', IMPORT_LOG: path.join(root, 'test-results/imports'), DB_HOST: '127.0.0.2', DB_PORT: '15432',
       DB_USER_SERVER: 'fixture_app', DB_PASSWORD_SERVER: 'fixture_password', TEST_DB_NAME: 'fixture_database',
       // Stale local opt-ins must never redirect a CI suite outside its database.
       OUTBOUND_DIAG_DB_TESTS: '0', OUTBOUND_DIAG_DB_HOST: 'stale-host',
@@ -78,6 +78,7 @@ test('workspace DB runner collects and executes app-credential opt-in suites wit
       OUTBOUND_DIAG_DB_PASSWORD: 'stale-password', OUTBOUND_DIAG_DB_NAME: 'server',
       CONTRACT_LINE_SAVE_DB_TESTS: '0', CONTRACT_LINE_SAVE_DB_PORT: '6472', CONTRACT_LINE_SAVE_DB_NAME: 'server' },
   });
+  const result = run();
   assert.equal(result.error, undefined);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const evidence = JSON.parse(readFileSync(path.join(root, 'test-results/workspace-db/evidence.json'), 'utf8'));
@@ -86,6 +87,16 @@ test('workspace DB runner collects and executes app-credential opt-in suites wit
   assert.equal(evidence.expectedTests.length, 3);
   assert.equal(evidence.counts.passed, 3);
   assert.equal(evidence.counts.skipped + evidence.counts.pending, 0);
+
+  const partitions = ['1/2', '2/2'].map(shard => {
+    const execution = run(shard);
+    assert.equal(execution.status, 0, execution.stdout + execution.stderr);
+    return JSON.parse(readFileSync(path.join(root, 'test-results/workspace-db/evidence.json'), 'utf8'));
+  });
+  assert.deepEqual(partitions.flatMap(part => part.executedFiles).sort(), [...evidence.executedFiles].sort());
+  assert.deepEqual(partitions.flatMap(part => part.executedTests).map(JSON.stringify).sort(),
+    evidence.executedTests.map(JSON.stringify).sort());
+  assert.deepEqual(partitions.map(part => part.selection.shard.index), [1, 2]);
 
   const selected = spawnSync(process.execPath, [
     'scripts/run-workspace-db-tests.mjs',

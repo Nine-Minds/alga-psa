@@ -556,7 +556,11 @@ jobs:
           TEST_METRICS_SHEET_ID: ${{ vars.TEST_METRICS_SHEET_ID }}
 
   workspace-db-tests:
-    name: Workspace database tests
+    name: Workspace database tests (shard ${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     needs: [check-changes, images]
     if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
@@ -654,13 +658,15 @@ jobs:
         timeout-minutes: 75
         run: node scripts/run-workspace-db-tests.mjs
         env:
+          DB_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           NODE_OPTIONS: '--max-old-space-size=8192'
 
       - name: Upload workspace database execution evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: workspace-db-evidence
+          name: workspace-db-shard-${{ matrix.shard }}
+          overwrite: true
           path: test-results/workspace-db/
           if-no-files-found: error
           retention-days: 30
@@ -688,8 +694,22 @@ jobs:
         if: always() && needs.workspace-db-tests.result != 'skipped'
         uses: actions/download-artifact@v4
         with:
+          pattern: workspace-db-shard-*
+          path: test-results/workspace-db-shards
+      - name: Reconcile workspace database partitions
+        if: always() && needs.workspace-db-tests.result != 'skipped'
+        env:
+          DB_SHARD_RESULT: ${{ needs.workspace-db-tests.result }}
+        run: node scripts/merge-database-shards.mjs workspace-db test-results/workspace-db-input
+      - name: Publish combined database evidence for inventory and shadow comparison
+        if: always() && needs.workspace-db-tests.result != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
           name: workspace-db-evidence
           path: test-results/workspace-db-input
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
       - name: Independently verify database coverage and execution
         if: always()
         run: node scripts/verify-workspace-db-execution.mjs
