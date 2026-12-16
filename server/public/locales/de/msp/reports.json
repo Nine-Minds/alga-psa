@@ -55,7 +55,7 @@
       "noOpenTicketsInRange": "Keine offenen Tickets in diesem Zeitraum.",
       "noDate": "Kein Datum",
       "notAvailable": "k. A.",
-      "noEmailChannels": "Es sind keine E-Mail-Kanaele konfiguriert.",
+      "noEmailChannels": "Es sind keine E-Mail-Kanäle konfiguriert.",
       "noCapacity": "nicht verfügbar – keine Kapazität festgelegt",
       "noEstimate": "nicht verfügbar – keine Schätzung festgelegt",
       "noOverruns": "Keine Aufgabe hat ihre Schätzung überschritten.",
@@ -88,9 +88,9 @@
       "days2To7": "2 bis 7 Tage",
       "days8To30": "8 bis 30 Tage",
       "over30Days": "Über 30 Tage",
-      "activeChannels": "Aktive Kanaele",
-      "healthyChannels": "Gesunde Kanaele",
-      "problemChannels": "Kanaele mit Problemen",
+      "activeChannels": "Aktive Kanäle",
+      "healthyChannels": "Gesunde Kanäle",
+      "problemChannels": "Kanäle mit Problemen",
       "emailsProcessed": "Verarbeitete E-Mails",
       "ticketsFromEmail": "Tickets aus E-Mail",
       "failedEmails": "Fehlgeschlagene E-Mails",
@@ -100,15 +100,15 @@
       "billableHours": "Abrechenbare Stunden",
       "nonBillableHours": "Nicht abrechenbare Stunden",
       "billablePercent": "Abrechenbar %",
-      "timeEntries": "Zeiteintraege",
-      "activeContracts": "Aktive Vertraege",
+      "timeEntries": "Zeiteinträge",
+      "activeContracts": "Aktive Verträge",
       "monthlyRecurring": "Monatlich wiederkehrend",
-      "renewalsDue": "Faellige Verlaengerungen",
+      "renewalsDue": "Fällige Verlängerungen",
       "bucketUsedHours": "Genutzte Kontingentstunden",
-      "bucketOverageHours": "Kontingentueberziehung",
+      "bucketOverageHours": "Kontingentüberziehung",
       "openAssigned": "Offen zugewiesen",
       "activeAssignees": "Aktive Bearbeiter",
-      "avgResolutionTime": "Durchschn. Loesungszeit",
+      "avgResolutionTime": "Durchschn. Lösungszeit",
       "workedHours": "Geleistete Stunden",
       "capacityHours": "Kapazitätsstunden",
       "utilization": "Auslastung",
@@ -133,12 +133,12 @@
       "responseOwnership": "Antwortzustand",
       "oldestOpenTickets": "Älteste offene Tickets",
       "emailProcessingStatus": "Verarbeitungsstatus",
-      "emailChannels": "E-Mail-Kanaele",
+      "emailChannels": "E-Mail-Kanäle",
       "timeByUser": "Zeit nach Benutzer",
       "billableHoursByService": "Abrechenbare Stunden nach Service",
-      "entriesByWorkType": "Eintraege nach Arbeitstyp",
-      "contractRevenue": "Vertragserloese",
-      "upcomingRenewals": "Anstehende Verlaengerungen",
+      "entriesByWorkType": "Einträge nach Arbeitstyp",
+      "contractRevenue": "Vertragserlöse",
+      "upcomingRenewals": "Anstehende Verlängerungen",
       "bucketUsage": "Kontingentnutzung",
       "performanceByAssignee": "Leistung nach Bearbeiter",
       "closedByAssignee": "Geschlossen nach Bearbeiter",
@@ -166,7 +166,7 @@
       },
       "emailChannelHealth": {
         "title": "E-Mail-Kanalstatus",
-        "description": "E-Mail-Eingangsvolumen, Geschwindigkeit der Ticketerstellung und Verbindungsstatus der Postfaecher."
+        "description": "E-Mail-Eingangsvolumen, Geschwindigkeit der Ticketerstellung und Verbindungsstatus der Postfächer."
       },
       "timeUtilization": {
         "title": "Zeitauslastung",
@@ -184,6 +184,10 @@
         "title": "Vertragsberichte",
         "description": "Vertragsumsatz, fällige Verlängerungen, Kontingentnutzung und Verbrauch von Stundenpaketen."
       },
+      "deferredRevenue": {
+        "title": "Abgegrenzte Umsatzerlöse",
+        "description": "Vorausbezahlte Verbindlichkeiten über alle Kunden: Gutschriftensalden und ungenutzte Stunden aus Stundenkontingenten nach Monat."
+      },
       "inventoryMargin": {
         "title": "Margenbericht",
         "description": "Umsatz, Wareneinsatz und Marge pro Produkt aus ausgelieferten Kundenaufträgen."
@@ -195,10 +199,6 @@
       "inventoryGhostUsage": {
         "title": "Ghost-Verbrauch",
         "description": "Geschlossene Hardware-Tickets ohne erfasste Teile — Kosten, die der Betrieb möglicherweise verschluckt hat."
-      },
-      "deferredRevenue": {
-        "title": "Abgegrenzte Umsatzerlöse",
-        "description": "Vorausbezahlte Verbindlichkeiten über alle Kunden: Gutschriftensalden und ungenutzte Stunden aus Stundenkontingenten nach Monat."
       },
       "projectHours": {
         "title": "Projektstunden vs. Schätzungen",
@@ -239,11 +239,11 @@
       "created": "Erstellt",
       "closed": "Geschlossen",
       "open": "Offen",
-      "avgResolution": "Durchschn. Loesung",
+      "avgResolution": "Durchschn. Lösung",
       "user": "Benutzer",
       "totalHours": "Gesamtstunden",
       "billableHours": "Abrechenbare Stunden",
-      "entries": "Eintraege",
+      "entries": "Einträge",
       "ticket": "Ticket",
       "entered": "Eingegeben",
       "age": "Alter",
@@ -486,6 +486,14 @@
         "tickets": "Für diese Auswahl sind keine Ticket-Rentabilitätsdaten verfügbar.",
         "agreements": "Für diese Auswahl sind keine Vertrags-Rentabilitätsdaten verfügbar."
       },
+      "print": {
+        "dateRange": "{{start}} bis {{end}}",
+        "client": "Kunde",
+        "allClients": "Alle Kunden",
+        "agreement": "Vertrag",
+        "allAgreements": "Alle Verträge",
+        "currency": "Währung"
+      },
       "warnings": {
         "title": "Berichtswarnungen",
         "uncostedMinutes": "{{hours}} Stunden ohne Kostensatz",
@@ -521,14 +529,6 @@
         "adHocAgreement": "Ad hoc / manuell",
         "unattributedAgreement": "Nicht zugeordnet",
         "unknownAgreement": "Unbekannte Vereinbarung"
-      },
-      "print": {
-        "dateRange": "{{start}} bis {{end}}",
-        "client": "Kunde",
-        "allClients": "Alle Kunden",
-        "agreement": "Vertrag",
-        "allAgreements": "Alle Verträge",
-        "currency": "Währung"
       }
     },
     "columnsMenu": {
@@ -831,7 +831,7 @@
       "interaction": "Interaktion",
       "appointment_request": "Terminanfrage",
       "opportunity_step": "Verkaufschance – Schritt",
-      "co_managed": "Co-managed"
+      "co_managed": "Co-Managed"
     }
   }
 }
