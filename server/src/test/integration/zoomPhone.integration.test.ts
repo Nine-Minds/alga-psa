@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vite
 import { tenantDb } from '@alga-psa/db';
 import { handleZoomWebhook } from '@alga-psa/ee-zoom-phone';
 import { TestContext } from '../../../test-utils/testContext';
-import { createCloseRulesFixture, type CloseRulesFixture } from './helpers/closeRulesFixture';
+import { createCloseRulesFixture, insertTicket, type CloseRulesFixture } from './helpers/closeRulesFixture';
 
 vi.hoisted(() => vi.stubEnv('EDITION', 'ee'));
 vi.mock('@alga-psa/integrations/lib/telephonyAvailability', () => ({
@@ -166,6 +166,48 @@ it('stores both a recording and its independently delivered transcript', async (
   expect(rows).toHaveLength(2);
   expect(rows.find(row => row.artifact_type === 'recording')?.file_id).toBeTruthy();
   expect(rows.find(row => row.artifact_type === 'transcript')?.document_id).toBeTruthy();
+});
+
+it('retains an unknown voicemail caller across sparse legs and rejects another client’s transcript', async () => {
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
+  const sparse = { call_id: call.call_id };
+  await send('phone.callee_call_element_completed', { ...sparse, call_element_id: 'first' });
+  await send('phone.voicemail_received', {
+    ...sparse, id: 'vm', caller_number: '+12025550199', download_url: 'https://zoom.us/audio',
+  });
+  await send('phone.callee_call_element_completed', { ...sparse, call_element_id: 'second' });
+  await send('phone.voicemail_transcript_completed', { ...call, id: 'vm', transcription: { content: 'Private message' } });
+  const record = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
+  expect(record).toMatchObject({ caller_number_e164: '+12025550199', matched_client_id: null, ticket_id: null });
+  expect(await table('telephony_call_artifacts').where({ call_record_id: record.call_record_id }))
+    .toMatchObject([{ artifact_type: 'voicemail' }]);
+});
+
+it.each([true, false])('checks current ticket ownership before filing an outbound call (moved=%s)', async moved => {
+  const tenant = ctx.tenantId;
+  const ticket_id = await insertTicket(ctx.db, fixture);
+  const start = new Date();
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({
+    config: { account_id: 'account', extensions: { 101: ctx.userId } },
+  });
+  await table('telephony_call_intents').insert({
+    tenant, ticket_id, provider: 'zoom-phone', user_id: ctx.userId, provider_user_id: ctx.userId,
+    client_id: fixture.clientId, contact_id: fixture.contactId, phone_number_raw: number, phone_number_e164: number,
+    created_at: start, expires_at: new Date(start.getTime() + 600000),
+  });
+  if (moved) {
+    const other = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
+    await table('tickets').where({ ticket_id }).update({ client_id: other.clientId, contact_name_id: other.contactId });
+  }
+  await send('phone.caller_call_element_completed', {
+    call_id: call.call_id, callee_number: number, caller_ext_number: '101', start_time: start.toISOString(),
+  });
+  const record = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
+  expect(record).toMatchObject({ matched_client_id: fixture.clientId, ticket_id: moved ? null : ticket_id });
+  expect(await table('interactions').where({ interaction_id: record.interaction_id }).first())
+    .toMatchObject({ client_id: fixture.clientId, ticket_id: moved ? null : ticket_id });
+  expect(await table('telephony_call_intents').where({ ticket_id }).first())
+    .toMatchObject({ status: moved ? 'pending' : 'matched', call_record_id: moved ? null : record.call_record_id });
 });
 
 it('rejects both voicemail deliveries for another caller sharing a completed call ID', async () => {

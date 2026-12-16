@@ -253,8 +253,9 @@ export async function ingestCanonicalCall(
     if (existing && provisional && (differentParty || differentClient)) {
       return { status: 'skipped' as const, reason: 'conflicting_media' as const };
     }
-    const enrichMedia = provisional && !existing?.interaction_id && !lockedMatch
-      && numberMatch.status === 'matched' && !previousParty;
+    // Remember even an unmatched caller on a sparse leg. Otherwise later
+    // media from a different number could claim the first caller's audio.
+    const enrichMedia = provisional && !existing?.interaction_id && !lockedMatch && nextParty && !previousParty;
     if (existing && !moved && (!multiElement || superseded || (provisional && !enrichMedia))) {
       if (!multiElement) {
         await db.table('telephony_call_records')
@@ -281,7 +282,8 @@ export async function ingestCanonicalCall(
     const hasVoicemail = multiElement && existing && !provisional && (await db.table('telephony_call_artifacts')
       .where({ call_record_id: existing.call_record_id }).select('artifact_type', 'provider_artifact_id'))
       .some(row => row.artifact_type === 'voicemail' || row.provider_artifact_id?.startsWith('voicemail:'));
-    const protectVoicemail = hasVoicemail && (existing?.matched_client_id || differentParty);
+    const protectVoicemail = hasVoicemail && (existing?.matched_client_id || differentParty
+      || (previousParty && !nextParty));
     const mayConsumeIntent = !hasVoicemail && (!existing || finalized || !existing.interaction_id);
     let callIntent = mayConsumeIntent && !provisional && !lockedMatch && !moved && call.direction === 'outbound'
       ? await resolvePendingCallIntent({
@@ -347,7 +349,7 @@ export async function ingestCanonicalCall(
       || attribution.matched_contact_id !== existing.matched_contact_id);
     // A transfer leg or partial element must not put a different party's
     // number on an already assigned ticket or human-resolved interaction.
-    if (existing && (keepMatch || moved) && previousNumber !== counterpartyE164) {
+    if (existing && (keepMatch || moved) && (previousParty !== nextParty || differentParty)) {
       columns.direction = existing.direction;
       columns.caller_number_raw = existing.caller_number_raw;
       columns.caller_number_e164 = existing.caller_number_e164;
