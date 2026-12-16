@@ -137,6 +137,33 @@ describe('the job page\'s pull actions', () => {
     expect(hoisted.scheduled).toEqual([['migration_pull', expect.objectContaining({ phase: 'check' })]]);
   });
 
+  it('requires a new review when a feed changed even if the count is unchanged', async () => {
+    const review = JSON.parse(reviewProgress());
+    review.feeds[0].feed = 'OldCustomers';
+    hoisted.job.pull_progress = JSON.stringify(review);
+    expect(await (await post({ action: 'start' })).json()).toEqual({ state: 'connecting' });
+    expect(hoisted.scheduled).toEqual([['migration_pull', expect.objectContaining({ phase: 'check' })]]);
+  });
+
+  it('rechecks an intact checkpoint when the reviewed feeds have changed', async () => {
+    const review = JSON.parse(reviewProgress());
+    hoisted.job.state = 'failed';
+    hoisted.job.pull_progress = JSON.stringify({
+      phase: 'failed',
+      feeds: [
+        { ...review.feeds[0], received: 2, parts: 1, state: 'stored' },
+        { feed: 'AssetsView', fileName: 'AssetsView.json', state: 'excluded', atSource: 19 },
+      ],
+      checkpoint: { completedFeeds: ['Customers'] },
+      storedParts: [{ feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-1', records: 2, bytes: 90 }],
+    });
+    expect(await (await post({ action: 'retry' })).json()).toEqual({ state: 'connecting' });
+    expect(JSON.parse(String(hoisted.job.pull_progress))).toMatchObject({
+      checkpoint: null, storedParts: [], feeds: [{ feed: 'AssetsView', atSource: 19 }],
+    });
+    expect(hoisted.scheduled).toEqual([['migration_pull', expect.objectContaining({ phase: 'check' })]]);
+  });
+
   it('refuses to start if a new review replaced the checked counts during the request', async () => {
     hoisted.beforeUpdate.mockImplementationOnce(() => {
       hoisted.job.pull_progress = reviewProgress({ feeds: [] });

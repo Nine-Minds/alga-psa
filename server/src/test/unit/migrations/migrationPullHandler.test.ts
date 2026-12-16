@@ -24,6 +24,7 @@ import {
   type PullCheckResult,
   type PullContext,
   type PullFeedDescriptor,
+  type PullFeedStored,
   type PullOptions,
   type PullSink,
 } from '@alga-psa/migration-sources';
@@ -238,7 +239,7 @@ function fakePuller(overrides: {
         await overrides.pull(options, sink, context, state);
         return { feeds: [] };
       }
-      const stored = [];
+      const stored: PullFeedStored[] = [];
       for (const feed of FEEDS) {
         const writer = await sink.openFeed(feed, 1);
         await writer.write([{ Id: `${feed.feed}-1` }, { Id: `${feed.feed}-2` }]);

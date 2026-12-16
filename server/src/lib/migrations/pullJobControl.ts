@@ -282,7 +282,12 @@ export async function retryPull(
         // A resume that is not intact is not a resume: the row stops claiming
         // it, and the attempt's own sweep removes whatever objects are left
         // over, because the row no longer names them.
-        ...(resumable ? {} : { checkpoint: null, storedParts: [], feeds: [] }),
+        ...(resumable ? {} : {
+          checkpoint: null,
+          storedParts: [],
+          // An excluded feed may have a known count that the source cannot refresh.
+          feeds: progress?.feeds?.filter(feed => feed.state === 'excluded') ?? [],
+        }),
       }),
       updated_at: knex.fn.now(),
     });
