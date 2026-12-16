@@ -150,6 +150,7 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "Wszystkie usługi",
     "pool": "Pula godzin",
     "title": "Godziny usługi",
     "remaining": "Pozostałe godziny",

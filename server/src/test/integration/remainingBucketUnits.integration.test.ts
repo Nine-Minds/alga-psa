@@ -93,7 +93,7 @@ it('retains unused pools and catch-all labels, including usage through the last 
   await db('contract_line_bucket_services').where({ tenant: f.tenant }).delete();
   await db('contract_line_buckets').where({ tenant: f.tenant }).update({ covers_all_services: true, bucket_name: 'Shared hours' });
   expect(await read(f, '2026-03-01')).toEqual([expect.objectContaining({
-    service_id: null, service_name: 'All services', display_label: 'Shared hours',
+    service_id: null, service_name: '', covers_all_services: true, display_label: 'Shared hours',
     minutes_used: 240, rolled_over_minutes: 60, remaining_minutes: 420,
   })]);
   await db('client_contracts').where({ tenant: f.tenant }).update({ end_date: '2026-03-01' });

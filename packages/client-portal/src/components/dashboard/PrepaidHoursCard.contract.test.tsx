@@ -112,6 +112,14 @@ describe('PrepaidHoursCard dashboard widget', () => {
     );
   });
 
+  it('labels unnamed prepaid pools and hour blocks', async () => {
+    getClientBucketUsageMock.mockResolvedValue([bucketRow({ display_label: '', service_name: '' })]);
+    getClientHourBlocksMock.mockResolvedValue([{ block_id: 'unnamed', service_name: '', hours_total: 10, hours_remaining: 5 }]);
+    render(<PrepaidHoursCard />);
+    expect(await screen.findByText('Bucket pool')).toBeInTheDocument();
+    expect(screen.getAllByText('Prepaid hours')).toHaveLength(2);
+  });
+
   it('T168: overage rows render a red OVER badge instead of a negative number', async () => {
     getClientBucketUsageMock.mockResolvedValue([
       bucketRow({ minutes_used: 1500, percentage_used: 113.64, remaining_minutes: -180 }),

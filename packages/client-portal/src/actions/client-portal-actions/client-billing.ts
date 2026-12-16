@@ -1453,7 +1453,7 @@ export const getClientHourBlocks = withAuth(async (user, { tenant }): Promise<Cl
         }
         return {
           block_id: String(row.block_id),
-          service_name: (row.service_name as string) ?? 'Prepaid hours',
+          service_name: (row.service_name as string) ?? '',
           total_minutes: total,
           remaining_minutes: remaining,
           hours_remaining: Math.round((remaining / 60) * 10) / 10,

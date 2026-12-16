@@ -24,6 +24,7 @@ export interface RemainingBucketUnitsResult {
   service_id: string;
   service_name: string;
   display_label: string;
+  covers_all_services: boolean;
   total_minutes: number;
   minutes_used: number;
   rolled_over_minutes: number;
@@ -147,14 +148,9 @@ export const getRemainingBucketUnits = withAuth(async (
         const minutesUsed = typeof row.minutes_used === 'string' ? parseFloat(row.minutes_used) : row.minutes_used;
         const rolledOverMinutes = typeof row.rolled_over_minutes === 'string' ? parseFloat(row.rolled_over_minutes) : row.rolled_over_minutes;
         const remainingMinutes = remainingBucketMinutes(totalMinutes, rolledOverMinutes, minutesUsed);
-        const serviceName = row.service_name
-          ? String(row.service_name)
-          : row.covers_all_services
-            ? 'All services'
-            : 'Bucket pool';
-        const displayLabel = row.bucket_name
-          ? String(row.bucket_name)
-          : `${row.contract_line_name} - ${serviceName}`;
+        // Leave unnamed pools to the viewer's translated fallback.
+        const serviceName = row.service_name ?? '';
+        const displayLabel = row.bucket_name || (serviceName ? `${row.contract_line_name} - ${serviceName}` : '');
 
         return {
           contract_line_id: row.contract_line_id,
@@ -162,6 +158,7 @@ export const getRemainingBucketUnits = withAuth(async (
           service_id: row.service_id ?? null,
           service_name: serviceName,
           display_label: displayLabel,
+          covers_all_services: row.covers_all_services,
           total_minutes: totalMinutes,
           minutes_used: minutesUsed,
           rolled_over_minutes: rolledOverMinutes,

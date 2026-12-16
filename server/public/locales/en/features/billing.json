@@ -150,6 +150,7 @@
     "status": "Status"
   },
   "bucket": {
+    "allServices": "All services",
     "pool": "Bucket pool",
     "title": "Service Hours",
     "remaining": "Remaining Hours",
