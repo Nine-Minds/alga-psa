@@ -4,6 +4,9 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { migrationPanelActions } from './migrationPanelFixtures';
+import * as migrationUi from '../../../components/settings/migrations/migrationUi';
+import { EXCLUSION_REPORT_PREFIX } from '../../../lib/migrations/types';
 import type {
   MigrationJobDetails,
   MigrationPreflightRecord,
@@ -114,6 +117,11 @@ function makeDetails(state: MigrationJobDetails['state']): MigrationJobDetails {
     migrationJobId: JOB_ID,
     state,
     failureCode: null,
+    sourceOrigin: 'upload',
+    sourceConnectionId: null,
+    pullOptions: null,
+    pullProgress: null,
+    sourceFiles: [],
     sourceFileName: 'snipeit.amp',
     packageId: 'pkg-1',
     sourceSystem: 'snipeit',
@@ -316,6 +324,101 @@ function makeFixtureRecords(): Record<'conflict' | 'matched' | 'new' | 'skipped'
     ],
   };
 }
+
+describe('MigrationPreflightPanel external import reports', () => {
+  const prices = 'CATALOG_PRICES_DEFERRED';
+  const exclusions = 'ATTACHMENT_FILES_EXCLUDED';
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+  });
+
+  async function renderReports(codes: string[], summaries: Record<string, unknown> = {}) {
+    const report: PreflightResult = {
+      state: 'ready', plan: [], preflightedAt: '2026-12-10T10:05:00Z',
+      issues: codes.map(code => ({ severity: 'warning', code, message: code })),
+    };
+    const { getMigrationPreflightReport, getMigrationReportCsv } = await migrationPanelActions(JOB_ID, {
+      migration_reports: Object.entries({ preflight: report, ...summaries }).map(([report_type, summary]) => ({
+        migration_job_id: JOB_ID, report_type, summary,
+      })),
+      migration_staged_records: [{
+        migration_job_id: JOB_ID, entity_type: 'catalog_prices', planned_outcome: 'skipped', planned_match_key: null,
+        payload: { item_kind: 'product', sku: 'RTR', name: 'Router', rate_minor: 1250, currency: 'EUR' },
+      }],
+    });
+    actions.getReport.mockImplementation(getMigrationPreflightReport);
+    actions.csv.mockImplementation(getMigrationReportCsv);
+    const download = vi.spyOn(migrationUi, 'downloadTextFile').mockImplementation(() => {});
+    const details = {
+      ...makeDetails('ready'), sourceSystem: 'connectwise-psa', sourceFileName: 'connectwise.amp', producer: 'connectwise-psa',
+    };
+    render(<MigrationPreflightPanel details={details} onStateChanged={vi.fn()} />);
+    await screen.findByRole('button', { name: 'Download CSV' });
+    return download;
+  }
+
+  it('downloads the deferred catalog price with a decimal price and currency', async () => {
+    const download = await renderReports([prices]);
+    fireEvent.click(document.getElementById('amp-download-prices')!);
+    await waitFor(() => expect(download).toHaveBeenCalledWith(
+      `prices-${JOB_ID}.csv`, 'item_kind,sku,name,price,currency\nproduct,RTR,Router,12.50,EUR', 'text/csv'
+    ));
+  });
+
+  it.each(['paged', 'legacy inline'])('downloads %s attachment exclusions with one header', async storage => {
+    const attachment = {
+      package_record_id: 'attachment-1', entity_package_record_id: 'ticket-42',
+      reason: 'attachment_unreadable', detail: 'Ticket 42 — report.pdf (512 bytes)',
+    };
+    const download = await renderReports([exclusions], storage === 'paged' ? {
+      inspection: { exclusionPages: 2, attachmentExclusionCount: 2, exclusions: [] },
+      [`${EXCLUSION_REPORT_PREFIX}0`]: { exclusions: [attachment] },
+      [`${EXCLUSION_REPORT_PREFIX}1`]: { exclusions: [
+        { ...attachment, package_record_id: 'attachment-2', detail: 'Ticket 42 — notes.txt (12 bytes)' },
+      ] },
+    } : {
+      inspection: { exclusions: [attachment] },
+    });
+    fireEvent.click(document.getElementById('amp-download-exclusions')!);
+    const lines = [
+      'package_record_id,entity_package_record_id,reason,detail',
+      'attachment-1,ticket-42,attachment_unreadable,Ticket 42 — report.pdf (512 bytes)',
+    ];
+    if (storage === 'paged') lines.push('attachment-2,ticket-42,attachment_unreadable,Ticket 42 — notes.txt (12 bytes)');
+    await waitFor(() => expect(download).toHaveBeenCalledWith(
+      `exclusions-${JOB_ID}.csv`, lines.join('\n'), 'text/csv'
+    ));
+  });
+
+  it.each([
+    { codes: [], showPrices: false, showExclusions: false },
+    { codes: [prices], showPrices: true, showExclusions: false },
+    { codes: [exclusions], showPrices: false, showExclusions: true },
+    { codes: [prices, exclusions], showPrices: true, showExclusions: true },
+  ])('shows only the downloads for warnings $codes', async ({ codes, showPrices, showExclusions }) => {
+    await renderReports(codes);
+    expect(Boolean(document.getElementById('amp-download-prices'))).toBe(showPrices);
+    expect(Boolean(document.getElementById('amp-download-exclusions'))).toBe(showExclusions);
+  });
+
+  it.each([
+    ['prices', 'downloadPrices', 'Failed to download the price book CSV.'],
+    ['exclusions', 'downloadExclusions', 'Failed to download the excluded files CSV.'],
+  ])('displays the %s error when the download fails', async (kind, key, message) => {
+    const download = await renderReports([prices, exclusions]);
+    const displayError = vi.spyOn(migrationUi, 'migrationDisplayErrorMessage');
+    actions.csv.mockRejectedValueOnce(new Error());
+    fireEvent.click(document.getElementById(`amp-download-${kind}`)!);
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(displayError).toHaveBeenCalledWith(
+      expect.objectContaining({ key: `importExport.migration.preflight.errors.${key}` }), expect.any(Function)
+    );
+    expect(download).not.toHaveBeenCalled();
+  });
+});
 
 describe('MigrationPreflightPanel dry-run preview & conflict resolution', () => {
   beforeEach(() => {

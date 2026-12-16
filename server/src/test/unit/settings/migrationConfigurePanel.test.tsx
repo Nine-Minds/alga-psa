@@ -2,6 +2,7 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { migrationPanelActions } from './migrationPanelFixtures';
 import type { MigrationJobDetails } from '../../../lib/migrations/types';
 
 type SelectOption = { value: string; label: string };
@@ -78,6 +79,41 @@ it('leaves technician attribution blank until the operator maps a user', async (
   fireEvent.click(elementById('amp-save-configuration-button'));
   await waitFor(() => expect(actions.saveConfiguration).toHaveBeenCalledWith('job',
     expect.objectContaining({ technicians: { userMapping: { 'jo@example.org': 'staff' } } })));
+});
+
+it('offers only active MSP users in the technician mapping selector', async () => {
+  const { getMigrationConfigurationOptions } = await migrationPanelActions('job', {
+    users: [
+      { user_id: 'staff', first_name: 'Jo', user_type: 'internal', is_inactive: false },
+      { user_id: 'former', first_name: 'Sam', user_type: 'internal', is_inactive: true },
+      { user_id: 'portal', first_name: 'Pat', user_type: 'client', is_inactive: false },
+    ],
+    migration_staged_records: [
+      { migration_job_id: 'job', entity_type: 'time_entries', technician_email: 'ada@example.org', technician_name: 'Ada' },
+    ],
+  });
+  actions.getOptions.mockImplementationOnce(getMigrationConfigurationOptions);
+  const details = { migrationJobId: 'job', configuration: {} } as MigrationJobDetails;
+  render(<MigrationConfigurePanel details={details} onSaved={vi.fn()} />);
+  await screen.findByText('ada@example.org');
+  const select = elementById('amp-config-technician-mapping-0-select') as HTMLSelectElement;
+  expect(Array.from(select.options, option => option.value)).toEqual(['', 'staff']);
+});
+
+it.each([
+  { stagedEntityTypes: ['time_entries'], showCard: true },
+  { stagedEntityTypes: ['organizations'], showCard: false },
+])('handles missing packageTechnicians for $stagedEntityTypes', async ({ stagedEntityTypes, showCard }) => {
+  actions.getOptions.mockResolvedValueOnce({ stagedEntityTypes, users: [], assetTypes: [], packageAssetCustomFields: [] });
+  const details = { migrationJobId: 'job', configuration: {} } as MigrationJobDetails;
+  render(<MigrationConfigurePanel details={details} onSaved={vi.fn()} />);
+  const save = await screen.findByRole('button', { name: 'Save configuration' });
+  expect(Boolean(screen.queryByText('Time entry technicians'))).toBe(showCard);
+  expect(Boolean(screen.queryByText('No technicians to map.'))).toBe(showCard);
+  expect(document.getElementById('amp-config-technician-mapping-0-select')).toBeNull();
+  fireEvent.click(save);
+  await waitFor(() => expect(actions.saveConfiguration).toHaveBeenCalledOnce());
+  expect(actions.saveConfiguration.mock.calls[0][1]).not.toHaveProperty('technicians');
 });
 
 describe('custom asset field configuration defaults', () => {
