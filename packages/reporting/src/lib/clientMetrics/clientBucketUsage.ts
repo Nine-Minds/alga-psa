@@ -1,3 +1,4 @@
+import { readBucketPeriod, remainingBucketMinutes } from './readBucketPeriod';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 
@@ -59,6 +60,7 @@ export async function queryClientBucketUsage(
       'clb.bucket_name',
       'clb.covers_all_services',
       'clb.total_minutes',
+      'clb.allow_rollover',
       'first_member.service_id',
       'sc.service_name',
       conn.raw('COALESCE(bu.minutes_used, 0) as minutes_used'),
@@ -91,11 +93,17 @@ export async function queryClientBucketUsage(
 
   const rows: any[] = await query;
 
+  for (const row of rows) {
+    if (!row.period_start) {
+      const period = await readBucketPeriod(conn, tenant, clientId, row, asOfDate);
+      if (period) Object.assign(row, period);
+    }
+  }
   return rows.map((row) => {
     const totalMinutes = toNumber(row.total_minutes);
     const minutesUsed = toNumber(row.minutes_used);
     const rolledOverMinutes = toNumber(row.rolled_over_minutes);
-    const remainingMinutes = totalMinutes + rolledOverMinutes - minutesUsed;
+    const remainingMinutes = remainingBucketMinutes(totalMinutes, rolledOverMinutes, minutesUsed);
     // Empty names are rendered with translated fallback text by the surfaces.
     const serviceName = row.service_name ? String(row.service_name) : '';
     const displayLabel = row.bucket_name

@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
-import { Temporal } from '@js-temporal/polyfill';
+import { readBucketPeriod, remainingBucketMinutes } from './readBucketPeriod';
 import { tenantDb } from '@alga-psa/db';
-import { computePoolContributionsByService, calculatePeriod, resolveRecordedUsageWindow } from '@alga-psa/shared/billingClients/bucketUsageService';
+import { computePoolContributionsByService } from '@alga-psa/shared/billingClients/bucketUsageService';
 import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
 import type { ClientServiceSummaryBucket, ClientServiceSummaryWindowBounds } from '../../actions/report-actions/clientServiceSummary';
 
@@ -19,8 +19,12 @@ export async function queryClientPrepaidPeriod(
   bounds: ClientServiceSummaryWindowBounds,
 ): Promise<ClientServiceSummaryBucket[]> {
   const db = tenantDb(conn, tenant);
+  // Ledger dates are inclusive UTC days. A viewer's final calendar day
+  // can extend into the next UTC month, even into the next allowance.
+  const firstDay = day(bounds.from);
+  const finalDay = day(new Date(bounds.to.getTime() - 1));
   const poolsQuery = db.table('bucket_usage as bu').where('bu.client_id', clientId)
-    .where('bu.period_start', '<=', bounds.toDay).where('bu.period_end', '>=', bounds.fromDay);
+    .where('bu.period_start', '<=', finalDay).where('bu.period_end', '>=', firstDay);
   db.tenantJoin(poolsQuery, 'contract_line_buckets as b', 'bu.bucket_id', 'b.bucket_id');
   db.tenantJoin(poolsQuery, 'contract_lines as cl', 'b.contract_line_id', 'cl.contract_line_id');
   const pools = await poolsQuery.select('bu.*', 'b.total_minutes', 'b.bucket_name', 'b.covers_all_services', 'cl.contract_line_name');
@@ -28,8 +32,8 @@ export async function queryClientPrepaidPeriod(
   // windows with the same read-only cadence resolver as billing. Retained rows
   // remain authoritative (including expired contracts and legacy windows).
   const configuredQuery = db.table('client_contracts as cc').where('cc.client_id', clientId)
-    .where('cc.is_active', true).where('cc.start_date', '<=', bounds.toDay)
-    .where(function () { this.whereNull('cc.end_date').orWhere('cc.end_date', '>=', bounds.fromDay); });
+    .where('cc.is_active', true).where('cc.start_date', '<=', finalDay)
+    .where(function () { this.whereNull('cc.end_date').orWhere('cc.end_date', '>=', firstDay); });
   db.tenantJoin(configuredQuery, 'contract_lines as cl', 'cc.contract_id', 'cl.contract_id');
   db.tenantJoin(configuredQuery, 'contract_line_buckets as b', 'cl.contract_line_id', 'b.contract_line_id');
   const configured = await configuredQuery.select('b.*', 'cl.contract_line_name', 'cc.start_date', 'cc.end_date');
@@ -39,8 +43,8 @@ export async function queryClientPrepaidPeriod(
     return day(date);
   };
   for (const allowance of configured) {
-    let cursor = [bounds.fromDay, day(allowance.start_date)].sort().at(-1)!;
-    const lastDay = allowance.end_date ? [bounds.toDay, day(allowance.end_date)].sort()[0] : bounds.toDay;
+    let cursor = [firstDay, day(allowance.start_date)].sort().at(-1)!;
+    const lastDay = allowance.end_date ? [finalDay, day(allowance.end_date)].sort()[0] : finalDay;
     while (cursor <= lastDay) {
       const recorded = pools.find((pool) => pool.bucket_id === allowance.bucket_id
         && day(pool.period_start) <= cursor && day(pool.period_end) >= cursor);
@@ -48,26 +52,11 @@ export async function queryClientPrepaidPeriod(
         cursor = nextDay(day(recorded.period_end));
         continue;
       }
-      const period = await calculatePeriod(conn, tenant, clientId, allowance.contract_line_id, cursor);
+      const period = await readBucketPeriod(conn, tenant, clientId, allowance, cursor);
       if (!period) break;
-      const resolved = await resolveRecordedUsageWindow(db, tenant, allowance.bucket_id,
-        Temporal.PlainDate.from(cursor), period, period.storedFrequencyWindow);
-      const periodStart = resolved.reuse ? day(resolved.reuse.period_start) : resolved.window.periodStart.toString();
-      const periodEnd = resolved.reuse ? day(resolved.reuse.period_end) : resolved.window.periodEnd.toString();
+      const periodEnd = day(period.period_end);
       if (periodEnd < cursor) throw new Error('Bucket period does not advance');
-      // Match billing's base-minus-consumption rollover. Only a retained,
-      // adjacent ledger row earns carry; never invent usage history or carry
-      // rolled-in minutes forward again. Read outside the report range too.
-      const previous = !resolved.reuse && allowance.allow_rollover
-        ? await db.table('bucket_usage').where({ client_id: clientId, bucket_id: allowance.bucket_id,
-          period_end: Temporal.PlainDate.from(periodStart).subtract({ days: 1 }).toString() })
-          .orderBy('period_start', 'desc').first()
-        : undefined;
-      pools.push({ ...allowance,
-        ...(resolved.reuse ?? { usage_id: `${allowance.bucket_id}:${periodStart}`,
-          period_start: periodStart, period_end: periodEnd,
-          rolled_over_minutes: previous ? Math.max(0, Number(allowance.total_minutes) - Number(previous.minutes_used)) : 0 }),
-      });
+      pools.push({ ...allowance, ...period });
       cursor = nextDay(periodEnd);
     }
   }
@@ -93,7 +82,7 @@ export async function queryClientPrepaidPeriod(
       bucketKey: `pool:${pool.usage_id}`, label: pool.bucket_name || pool.contract_line_name || '', serviceName: '',
       purchasedHours: hours(Number(pool.total_minutes)), usedHours: hours(used),
       rolloverHours: hours(Number(pool.rolled_over_minutes)),
-      remainingHours: hours(Math.max(0, Number(pool.total_minutes) + Number(pool.rolled_over_minutes) - usedBefore - used)),
+      remainingHours: hours(remainingBucketMinutes(pool.total_minutes, pool.rolled_over_minutes, usedBefore + used)),
       periodStart: day(pool.period_start), periodEnd: day(pool.period_end),
     });
   }

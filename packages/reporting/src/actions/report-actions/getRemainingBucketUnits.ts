@@ -1,5 +1,6 @@
 'use server';
 
+import { readBucketPeriod, remainingBucketMinutes } from '../../lib/clientMetrics/readBucketPeriod';
 import { z } from 'zod';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
@@ -75,7 +76,7 @@ export const getRemainingBucketUnits = withAuth(async (
       const assignments = await scopedDb.table('client_contracts')
         .where({ client_id: clientId, is_active: true })
         .andWhere('start_date', '<=', currentDate)
-        .andWhere(function() { this.whereNull('end_date').orWhere('end_date', '>', currentDate); })
+        .andWhere(function() { this.whereNull('end_date').orWhere('end_date', '>=', currentDate); })
         .select('contract_id', 'template_contract_id');
       const contractIds = [...new Set(assignments.map((row: any) => row.template_contract_id ?? row.contract_id).filter(Boolean))];
       if (!contractIds.length) return [];
@@ -84,7 +85,7 @@ export const getRemainingBucketUnits = withAuth(async (
         .select('contract_id', 'contract_line_id', 'contract_line_name');
       if (!lines.length) return [];
       const pools = await scopedDb.table('contract_line_buckets').whereIn('contract_line_id', lines.map((row: any) => row.contract_line_id))
-        .select('bucket_id', 'contract_line_id', 'bucket_name', 'covers_all_services', 'total_minutes');
+        .select('bucket_id', 'contract_line_id', 'bucket_name', 'covers_all_services', 'total_minutes', 'allow_rollover');
       if (!pools.length) return [];
       const bucketIds = pools.map((row: any) => row.bucket_id);
       const members = await scopedDb.table('contract_line_bucket_services').whereIn('bucket_id', bucketIds)
@@ -92,7 +93,7 @@ export const getRemainingBucketUnits = withAuth(async (
       const services = members.length ? await scopedDb.table('service_catalog')
         .whereIn('service_id', members.map((row: any) => row.service_id)).select('service_id', 'service_name') : [];
       const usage = await scopedDb.table('bucket_usage').where({ client_id: clientId }).whereIn('bucket_id', bucketIds)
-        .andWhere('period_start', '<=', currentDate).andWhere('period_end', '>', currentDate)
+        .andWhere('period_start', '<=', currentDate).andWhere('period_end', '>=', currentDate)
         .select('bucket_id', 'minutes_used', 'rolled_over_minutes', 'period_start', 'period_end');
       const groupBy = (rows: any[], key: string) => {
         const grouped = new Map<string, any[]>();
@@ -117,7 +118,11 @@ export const getRemainingBucketUnits = withAuth(async (
             const member = membersByPool.get(pool.bucket_id)?.[0];
             const service = servicesById.get(member?.service_id);
             const periods = usageByPool.get(pool.bucket_id) ?? [];
-            for (const period of periods.length ? periods : [{ minutes_used: 0, rolled_over_minutes: 0 }]) {
+            if (!periods.length) {
+              const period = await readBucketPeriod(trx, tenant, clientId, pool, currentDate);
+              periods.push(period ?? { minutes_used: 0, rolled_over_minutes: 0 });
+            }
+            for (const period of periods) {
               rawResults.push({
                 ...line, ...pool, ...period,
                 minutes_used: period.minutes_used ?? 0,
@@ -133,7 +138,7 @@ export const getRemainingBucketUnits = withAuth(async (
         const totalMinutes = typeof row.total_minutes === 'string' ? parseFloat(row.total_minutes) : row.total_minutes;
         const minutesUsed = typeof row.minutes_used === 'string' ? parseFloat(row.minutes_used) : row.minutes_used;
         const rolledOverMinutes = typeof row.rolled_over_minutes === 'string' ? parseFloat(row.rolled_over_minutes) : row.rolled_over_minutes;
-        const remainingMinutes = totalMinutes + rolledOverMinutes - minutesUsed;
+        const remainingMinutes = remainingBucketMinutes(totalMinutes, rolledOverMinutes, minutesUsed);
         const serviceName = row.service_name
           ? String(row.service_name)
           : row.covers_all_services
@@ -153,8 +158,8 @@ export const getRemainingBucketUnits = withAuth(async (
           minutes_used: minutesUsed,
           rolled_over_minutes: rolledOverMinutes,
           remaining_minutes: remainingMinutes,
-          period_start: row.period_start ? row.period_start.toISOString().split('T')[0] : undefined,
-          period_end: row.period_end ? row.period_end.toISOString().split('T')[0] : undefined,
+          period_start: row.period_start ? new Date(row.period_start).toISOString().split('T')[0] : undefined,
+          period_end: row.period_end ? new Date(row.period_end).toISOString().split('T')[0] : undefined,
         };
       });
     });

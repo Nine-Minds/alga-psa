@@ -6,8 +6,8 @@ import { tenantDb } from '@alga-psa/db';
  *
  * Extracted from the client portal's `getClientHoursByService` so the portal's
  * "Hours by Service" card and the client service summary report count the same
- * entries: time logged against the client's tickets, plus time logged against
- * tasks of the client's projects. The portal action now delegates here, so the
+ * entries: time logged against the client's tickets, interactions and
+ * project tasks. The portal action now delegates here, so the
  * two can never drift apart.
  *
  * One deliberate correction on the way across: the project-task branch matched
@@ -78,8 +78,9 @@ export async function queryClientHoursByService(
     timeEntriesQuery.where('time_entries.billable_duration', '>', 0);
   }
 
-  // Time reaches a client either through a ticket or through a project task;
+  // Time reaches a client through a ticket, interaction or project task;
   // there is no client column on time_entries to filter on directly.
+  const interactions = scopedDb.table('interactions').select('interaction_id').where({ client_id: clientId });
   const ticketClientSubquery = scopedDb.table('tickets')
     .select('ticket_id')
     .where({ client_id: clientId });
@@ -94,6 +95,8 @@ export async function queryClientHoursByService(
     this.where(function () {
       this.whereRaw('LOWER(work_item_type) = ?', ['ticket'])
         .whereIn('work_item_id', ticketClientSubquery);
+    }).orWhere(function () {
+      this.where('work_item_type', 'interaction').whereIn('work_item_id', interactions);
     }).orWhere(function () {
       // 'project_task' is the only spelling the column can hold: every writer
       // uses it and the time_entries check constraint allows nothing else.

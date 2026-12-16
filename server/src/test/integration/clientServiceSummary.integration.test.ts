@@ -1034,6 +1034,61 @@ describe('client service summary (real DB)', () => {
       });
     });
 
+    it('never reuses a shared pool ledger belonging to a different client', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        const assignment = await tables.table('client_contracts').where('client_id', clientA).first();
+        await tables.table('client_contracts').insert({
+          tenant: tenantId, client_contract_id: randomUUID(), client_id: clientB,
+          contract_id: assignment.contract_id, start_date: assignment.start_date, is_active: true,
+        });
+        const ledger = await tables.table('bucket_usage').where('client_id', clientA).first();
+        await tables.table('bucket_usage').where('usage_id', ledger.usage_id)
+          .update({ client_id: clientB, rolled_over_minutes: 300 });
+        const summary = await report();
+        expect(summary.buckets.length).toBeGreaterThan(0);
+        for (const row of summary.buckets) {
+          expect(row.bucketKey).not.toContain(ledger.usage_id);
+          expect(row.rolloverHours).toBe(0);
+          expect(row.remainingHours).toBeLessThanOrEqual(10);
+        }
+      });
+    });
+
+    it('counts only own interactions including work crossing into the next UTC allowance', async () => {
+      await withReportTransaction(async (trx) => {
+        const tables = tenantDb(trx, tenantId);
+        const pool = await tables.table('bucket_usage').where('client_id', clientA).first();
+        await tables.table('bucket_usage').where('usage_id', pool.usage_id)
+          .update({ period_start: '2026-02-01', period_end: '2026-02-28' });
+        await tables.table('client_contracts').where('client_id', clientA).update({ start_date: '2026-01-01' });
+        await tables.table('contract_lines').where('contract_line_id', pool.contract_line_id).update({ cadence_owner: 'contract' });
+        const typeId = randomUUID();
+        await tables.table('interaction_types').insert({ tenant: tenantId, type_id: typeId, type_name: 'Summary call' });
+        for (const client of [clientA, clientB]) {
+          const interactionId = randomUUID();
+          await tables.table('interactions').insert({
+            tenant: tenantId, interaction_id: interactionId, user_id: internalUserId,
+            client_id: client, type_id: typeId, title: 'Support call', interaction_date: '2026-02-01',
+          });
+          await tables.table('time_entries').insert({
+            tenant: tenantId, entry_id: randomUUID(), user_id: internalUserId, work_item_type: 'interaction',
+            work_item_id: interactionId, service_id: serviceId, contract_line_id: pool.contract_line_id,
+            start_time: '2026-02-01T02:00:00Z', end_time: '2026-02-01T03:00:00Z',
+            work_date: '2026-02-01', work_timezone: 'UTC', billable_duration: 60,
+          });
+        }
+        const { buildClientServiceSummary } = await import('@alga-psa/reporting/actions/report-actions/clientServiceSummary');
+        const { resolveReportRange } = await import('@alga-psa/reporting/actions/reportRange');
+        const summary = await buildClientServiceSummary(trx, tenantId, clientA,
+          resolveReportRange({ from: '2026-01-31', to: '2026-01-31' }), 'America/New_York',
+          { sections: ['buckets', 'hours'], omitted: [], detail: true });
+        expect(summary.hours).toMatchObject({ totalHours: 1, billableHours: 1 });
+        expect(summary.buckets).toHaveLength(2);
+        expect(summary.buckets!.find(row => row.periodStart === '2026-02-01')?.usedHours).toBe(1);
+      });
+    });
+
     it('fills unused periods around retained usage without duplicating an allowance', async () => {
       await withReportTransaction(async (trx) => {
         const tables = tenantDb(trx, tenantId);

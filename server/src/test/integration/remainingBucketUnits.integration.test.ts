@@ -86,17 +86,28 @@ it('returns tenant-isolated weighted usage, rollover and deterministic first-mem
   expect(await getRemainingBucketUnits({ clientId: own.clientId, currentDate: '2026-03-15' })).toEqual([]);
 });
 
-it('retains unused pools and catch-all labels, excluding usage at the exclusive period end', async () => {
+it('retains unused pools and catch-all labels, including usage through the last assignment and ledger day', async () => {
   const f = await fixture();
   await usage(f, { period_start: '2026-02-01', period_end: '2026-03-01' });
   await db('contract_line_bucket_services').where({ tenant: f.tenant }).delete();
   await db('contract_line_buckets').where({ tenant: f.tenant }).update({ covers_all_services: true, bucket_name: 'Shared hours' });
   expect(await read(f, '2026-03-01')).toEqual([expect.objectContaining({
     service_id: null, service_name: 'All services', display_label: 'Shared hours',
-    minutes_used: 0, rolled_over_minutes: 0, remaining_minutes: 600,
+    minutes_used: 240, rolled_over_minutes: 60, remaining_minutes: 420,
   })]);
   await db('client_contracts').where({ tenant: f.tenant }).update({ end_date: '2026-03-01' });
-  expect(await read(f, '2026-03-01')).toEqual([]);
+  expect(await read(f, '2026-03-01')).toEqual([expect.objectContaining({ remaining_minutes: 420 })]);
+  expect(await read(f, '2026-03-02')).toEqual([]);
+});
+
+it('agrees with the portal on earned rollover before the first draw', async () => {
+  const f = await fixture();
+  await usage(f, { period_end: '2026-03-31', minutes_used: 180 });
+  const expected = { minutes_used: 0, rolled_over_minutes: 420, remaining_minutes: 1020, period_start: '2026-04-01' };
+  expect(await read(f, '2026-04-01')).toEqual([expect.objectContaining(expected)]);
+  const { queryClientBucketUsage } = await import('@alga-psa/reporting/lib/clientMetrics/clientBucketUsage');
+  expect(await queryClientBucketUsage(db, f.tenant, f.clientId, '2026-04-01')).toEqual([expect.objectContaining(expected)]);
+  expect(await db('bucket_usage').where({ tenant: f.tenant })).toHaveLength(1);
 });
 
 it('uses the template contract when assigned and excludes inactive or future assignments', async () => {

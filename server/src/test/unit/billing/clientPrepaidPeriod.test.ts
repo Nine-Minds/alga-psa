@@ -67,6 +67,19 @@ beforeEach(() => {
 });
 
 describe('unused service-summary allowances', () => {
+  it('ignores foreign ledgers for reuse and legacy window conflicts on a shared contract', async () => {
+    state.cadence = 'quarterly';
+    state.rows.push(retained({ client_id: 'other', usage_id: 'foreign', rolled_over_minutes: 300,
+      period_start: '2026-02-01', period_end: '2026-02-28' }));
+    expect(await report()).toEqual([expect.objectContaining({
+      bucketKey: 'pool:bucket:2026-02-01', rolloverHours: 7, remainingHours: 17,
+    })]);
+    state.rows.shift();
+    expect(await report()).toEqual([expect.objectContaining({
+      bucketKey: 'pool:bucket:2026-01-01', rolloverHours: 0, remainingHours: 10,
+    })]);
+  });
+
   it('carries unused base from a retained period outside the report, without compounding rollover', async () => {
     expect(await report()).toEqual([expect.objectContaining({ purchasedHours: 10, usedHours: 0, rolloverHours: 7, remainingHours: 17 })]);
     expect(state.rows).toEqual([retained()]);
