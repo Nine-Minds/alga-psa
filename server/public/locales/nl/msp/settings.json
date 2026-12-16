@@ -2714,7 +2714,9 @@
         "snipeItTokenMissing": "Voer een Snipe-IT API-token in om gegevens op te halen.",
         "snipeItAuthFailed": "Snipe-IT heeft het API-token geweigerd. Controleer het token en de leesrechten.",
         "snipeItRateLimited": "Snipe-IT heeft het verzoek beperkt vanwege de snelheidslimiet. Wacht even en probeer het opnieuw.",
-        "snipeItPullFailed": "Kon geen gegevens ophalen uit Snipe-IT. Controleer de basis-URL, verbinding en het API-token."
+        "snipeItPullFailed": "Kon geen gegevens ophalen uit Snipe-IT. Controleer de basis-URL, verbinding en het API-token.",
+        "recordTypeInvalid": "Kies recordtypen die voor deze bron beschikbaar zijn.",
+        "recordTypeRequired": "Een vereist recordtype kan niet worden uitgesloten."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -3144,7 +3146,8 @@
         "referencedRowSkipped": "Verwijzing {{column}} wijst naar een overgeslagen record. De rij is overgeslagen.",
         "textTruncated": "De tekst in {{column}} was langer dan de import toestaat en is ingekort.",
         "rowIds": "Bron-ID’s ontbraken voor {{count}} rijen. Rijnummers zijn gebruikt; laat de export ongewijzigd.",
-        "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten."
+        "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten.",
+        "excludedReference": "De koppeling in {{column}} is verwijderd omdat het doeltype is uitgesloten."
       },
       "entities": {
         "organizations": "Organisaties",
@@ -3434,16 +3437,17 @@
           "pending": "Wacht",
           "pulling": "Kopiëren",
           "stored": "Gekopieerd",
-          "failed": "Mislukt"
+          "failed": "Mislukt",
+          "excluded": "Uitgesloten door de gebruiker"
         },
         "options": {
           "sinceLabel": "Alleen records die zijn gewijzigd op of na",
-          "sinceHelp": "Laat dit leeg om alles over te halen. Klanten, locaties, contacten en assets komen altijd volledig mee, zodat geen ticket zonder hen aankomt.",
+          "sinceHelp": "De datum filtert alleen tickets en hun opmerkingen, tijdregistraties en bijlagen.",
           "boardsLabel": "Borden die wegblijven",
           "boardOption": "{{board}}: {{count}} tickets",
           "changed": "De aantallen hierboven horen bij de vorige keuze. Werk ze bij om te zien wat deze keuze zou overhalen.",
           "since": "Records gewijzigd op of na {{date}}",
-          "sinceNone": "Alles wat de bron bevat",
+          "sinceNone": "Alle datums",
           "excluded": "Weggelaten borden: {{count}}"
         },
         "limit": {
@@ -3506,6 +3510,27 @@
         "omissions": "Hardware wordt eerst vergeleken met bestaande RMM-gesynchroniseerde apparaten voordat er iets wordt weggeschreven. Licenties worden geïmporteerd met de houders van hun plaatsen; accessoires, verbruiksartikelen en componenten worden als voorraad geïmporteerd op één voorraadlocatie per Snipe-IT-locatie. Productsleutels worden nooit opgehaald.",
         "pulling": "Ophalen uit Snipe-IT…",
         "connectSubmit": "Ophalen en import starten"
+      },
+      "selection": {
+        "title": "Te importeren recordtypen",
+        "preset": "Alleen tickets en tijdregistraties",
+        "attachments": "Bijlagen",
+        "always": "Vereist voor deze bron",
+        "requiredBy": "Vereist voor {{name}}",
+        "excluded": "{{name}} — Uitgesloten door de gebruiker",
+        "excludedCount": "{{name}} — Uitgesloten door de gebruiker ({{atSource}} in de bron)",
+        "leftOut": "Uitgesloten typen — {{names}}",
+        "upload": "Upload de bestanden voor de geselecteerde typen. Bestanden voor uitgesloten typen kunt u weglaten.",
+        "limit": "Sluit recordtypen uit om de selectie te verkleinen en werk de aantallen bij.",
+        "omit": {
+          "tickets": "Bij uitsluiting — Geen tickets of ticketgeschiedenis.",
+          "ticket_comments": "Bij uitsluiting — Geen ticketnotities of antwoorden.",
+          "time_entries": "Bij uitsluiting — Geen tijdregistraties voor tickets.",
+          "attachments": "Bij uitsluiting — Geen overzicht van namen en bestandsgroottes van bijlagen.",
+          "assets": "Bij uitsluiting — Geen bedrijfsmiddelen of ticketkoppelingen naar bedrijfsmiddelen.",
+          "contracts": "Bij uitsluiting — Geen conceptcontracten of koppelingen naar contractregels.",
+          "products": "Bij uitsluiting — Geen producten of eenheidsprijzen."
+        }
       }
     },
     "jobDetails": {

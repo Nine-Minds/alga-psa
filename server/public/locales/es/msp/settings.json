@@ -2714,7 +2714,9 @@
         "snipeItTokenMissing": "Introduzca un token de API de Snipe-IT para extraer los datos.",
         "snipeItAuthFailed": "Snipe-IT rechazó el token de API. Verifique el token y sus permisos de lectura.",
         "snipeItRateLimited": "Snipe-IT limitó la velocidad de la solicitud. Espere un momento e inténtelo de nuevo.",
-        "snipeItPullFailed": "No se pudieron extraer los datos de Snipe-IT. Compruebe la URL base, la conectividad y el token de API."
+        "snipeItPullFailed": "No se pudieron extraer los datos de Snipe-IT. Compruebe la URL base, la conectividad y el token de API.",
+        "recordTypeInvalid": "Seleccione los tipos de registros disponibles para este origen.",
+        "recordTypeRequired": "No se puede excluir un tipo de registro obligatorio."
       },
       "carried": {
         "title": "Historial conservado",
@@ -3144,7 +3146,8 @@
         "referencedRowSkipped": "La referencia {{column}} apunta a un registro que se omitió. Se omitió la fila.",
         "textTruncated": "El texto de {{column}} superaba el tamaño permitido para la importación y se acortó.",
         "rowIds": "Faltaban los ID de origen de {{count}} filas. Se usaron números de fila; mantenga la exportación sin cambios.",
-        "tooLarge": "Un valor superó el tamaño permitido y se omitió."
+        "tooLarge": "Un valor superó el tamaño permitido y se omitió.",
+        "excludedReference": "Se eliminó el vínculo de {{column}} porque se excluyó el tipo de destino."
       },
       "entities": {
         "organizations": "Organizaciones",
@@ -3434,16 +3437,17 @@
           "pending": "En espera",
           "pulling": "Copiando",
           "stored": "Copiado",
-          "failed": "Falló"
+          "failed": "Falló",
+          "excluded": "Excluido por el operador"
         },
         "options": {
           "sinceLabel": "Solo registros modificados a partir de",
-          "sinceHelp": "Déjelo vacío para traer todo. Clientes, ubicaciones, contactos y activos se traen siempre completos, para que ningún ticket llegue sin ellos.",
+          "sinceHelp": "La fecha solo filtra los tickets y sus comentarios, registros de tiempo y archivos adjuntos.",
           "boardsLabel": "Tableros que se excluyen",
           "boardOption": "{{board}}: {{count}} tickets",
           "changed": "Los recuentos de arriba corresponden a la selección anterior. Actualícelos para ver qué traería esta.",
           "since": "Registros modificados a partir del {{date}}",
-          "sinceNone": "Todo lo que contiene el origen",
+          "sinceNone": "Todas las fechas",
           "excluded": "Tableros excluidos: {{count}}"
         },
         "limit": {
@@ -3506,6 +3510,27 @@
         "omissions": "El hardware se concilia con los dispositivos sincronizados por RMM existentes antes de escribir datos. Las licencias se importan con los titulares de sus puestos; los accesorios, consumibles y componentes se importan como existencias en una ubicación de inventario por cada ubicación de Snipe-IT. Las claves de producto nunca se extraen.",
         "pulling": "Extrayendo desde Snipe-IT…",
         "connectSubmit": "Extraer e iniciar importación"
+      },
+      "selection": {
+        "title": "Tipos de registros que se importarán",
+        "preset": "Solo tickets y registros de tiempo",
+        "attachments": "Archivos adjuntos",
+        "always": "Obligatorio para este origen",
+        "requiredBy": "Necesario para {{name}}",
+        "excluded": "{{name}} — Excluido por el operador",
+        "excludedCount": "{{name}} — Excluido por el operador ({{atSource}} en el origen)",
+        "leftOut": "Tipos excluidos — {{names}}",
+        "upload": "Cargue los archivos de los tipos seleccionados. Puede omitir los archivos de los tipos excluidos.",
+        "limit": "Excluya tipos de registros para reducir la selección y actualice los recuentos.",
+        "omit": {
+          "tickets": "Si lo omite — Se omitirán los tickets y su historial.",
+          "ticket_comments": "Si lo omite — Se omitirán las notas y respuestas de los tickets.",
+          "time_entries": "Si lo omite — Se omitirá el tiempo registrado en los tickets.",
+          "attachments": "Si lo omite — Se omitirá la lista de nombres y tamaños de los archivos adjuntos.",
+          "assets": "Si lo omite — Se omitirán los activos y sus vínculos con los tickets.",
+          "contracts": "Si lo omite — Se omitirán los borradores de contratos y los vínculos a líneas de contrato.",
+          "products": "Si lo omite — Se omitirán los productos y los precios unitarios."
+        }
       }
     },
     "jobDetails": {

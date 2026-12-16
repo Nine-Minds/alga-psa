@@ -2714,7 +2714,9 @@
         "snipeItTokenMissing": "Geben Sie ein Snipe-IT-API-Token zum Abrufen der Daten ein.",
         "snipeItAuthFailed": "Snipe-IT hat das API-Token abgelehnt. Überprüfen Sie das Token und seine Leseberechtigungen.",
         "snipeItRateLimited": "Snipe-IT hat die Abrufanfrage gedrosselt. Warten Sie einen Moment und versuchen Sie es erneut.",
-        "snipeItPullFailed": "Daten konnten nicht von Snipe-IT abgerufen werden. Prüfen Sie Basis-URL, Verbindung und API-Token."
+        "snipeItPullFailed": "Daten konnten nicht von Snipe-IT abgerufen werden. Prüfen Sie Basis-URL, Verbindung und API-Token.",
+        "recordTypeInvalid": "Wählen Sie Datensatztypen aus, die für diese Quelle verfügbar sind.",
+        "recordTypeRequired": "Ein erforderlicher Datensatztyp kann nicht ausgeschlossen werden."
       },
       "carried": {
         "title": "Übernommene Historie",
@@ -3144,7 +3146,8 @@
         "referencedRowSkipped": "Der Verweis {{column}} zeigt auf einen übersprungenen Datensatz. Die Zeile wurde übersprungen.",
         "textTruncated": "Der Text in {{column}} war länger als für den Import zulässig und wurde gekürzt.",
         "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
-        "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen."
+        "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen.",
+        "excludedReference": "Die Verknüpfung in {{column}} wurde entfernt, weil der Zieltyp ausgeschlossen wurde."
       },
       "entities": {
         "organizations": "Organisationen",
@@ -3434,16 +3437,17 @@
           "pending": "Wartet",
           "pulling": "Wird kopiert",
           "stored": "Kopiert",
-          "failed": "Fehlgeschlagen"
+          "failed": "Fehlgeschlagen",
+          "excluded": "Vom Benutzer ausgeschlossen"
         },
         "options": {
           "sinceLabel": "Nur Datensätze, die sich seit diesem Datum geändert haben",
-          "sinceHelp": "Leer lassen, um alles zu übernehmen. Kunden, Standorte, Kontakte und Assets werden immer vollständig übernommen, damit kein Ticket ohne sie ankommt.",
+          "sinceHelp": "Das Datum filtert nur Tickets und deren Kommentare, Zeiteinträge und Anhänge.",
           "boardsLabel": "Auszulassende Boards",
           "boardOption": "{{board}} ({{count}} Tickets)",
           "changed": "Die obigen Zahlen gelten für die vorige Auswahl. Aktualisieren Sie sie, um zu sehen, was diese Auswahl übernehmen würde.",
           "since": "Datensätze mit Änderung ab {{date}}",
-          "sinceNone": "Alles, was das Quellsystem enthält",
+          "sinceNone": "Alle Daten",
           "excluded": "Ausgelassene Boards: {{count}}"
         },
         "limit": {
@@ -3506,6 +3510,27 @@
         "omissions": "Hardware wird vor dem Schreiben mit vorhandenen RMM-synchronisierten Geräten abgeglichen. Lizenzen werden mit ihren Platzinhabern importiert; Zubehör, Verbrauchsmaterialien und Komponenten werden als Bestand in je einem Lagerort pro Snipe-IT-Standort importiert. Produktschlüssel werden nie abgerufen.",
         "pulling": "Abruf von Snipe-IT…",
         "connectSubmit": "Abrufen & Import starten"
+      },
+      "selection": {
+        "title": "Zu importierende Datensatztypen",
+        "preset": "Nur Tickets und Zeiteinträge",
+        "attachments": "Anhänge",
+        "always": "Für diese Quelle erforderlich",
+        "requiredBy": "Erforderlich für {{name}}",
+        "excluded": "{{name}} — Vom Benutzer ausgeschlossen",
+        "excludedCount": "{{name}} — Vom Benutzer ausgeschlossen ({{atSource}} in der Quelle)",
+        "leftOut": "Ausgeschlossene Typen — {{names}}",
+        "upload": "Laden Sie die Dateien für die ausgewählten Typen hoch. Dateien für ausgeschlossene Typen können Sie weglassen.",
+        "limit": "Schließen Sie Datensatztypen aus und aktualisieren Sie dann die Anzahl.",
+        "omit": {
+          "tickets": "Bei Ausschluss — Keine Tickets oder Ticketverläufe.",
+          "ticket_comments": "Bei Ausschluss — Keine Ticketnotizen oder Antworten.",
+          "time_entries": "Bei Ausschluss — Keine Zeiteinträge für Tickets.",
+          "attachments": "Bei Ausschluss — Keine Liste der Dateinamen und Größen der Anhänge.",
+          "assets": "Bei Ausschluss — Keine Assets oder Ticketverknüpfungen mit Assets.",
+          "contracts": "Bei Ausschluss — Keine Vertragsentwürfe oder Verknüpfungen mit Vertragspositionen.",
+          "products": "Bei Ausschluss — Keine Produkte oder Stückpreise."
+        }
       }
     },
     "jobDetails": {

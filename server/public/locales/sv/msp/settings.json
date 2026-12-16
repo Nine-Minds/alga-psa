@@ -2714,7 +2714,9 @@
         "snipeItTokenMissing": "Ange en Snipe-IT API-token för att hämta data.",
         "snipeItAuthFailed": "Snipe-IT avvisade API-token. Kontrollera token och dess läsbehörigheter.",
         "snipeItRateLimited": "Snipe-IT begränsade begäran. Vänta en stund och försök igen.",
-        "snipeItPullFailed": "Kunde inte hämta data från Snipe-IT. Kontrollera bas-URL, anslutning och API-token."
+        "snipeItPullFailed": "Kunde inte hämta data från Snipe-IT. Kontrollera bas-URL, anslutning och API-token.",
+        "recordTypeInvalid": "Välj posttyper som är tillgängliga för den här källan.",
+        "recordTypeRequired": "Det går inte att utesluta en obligatorisk posttyp."
       },
       "carried": {
         "title": "Bevarad historik",
@@ -3144,7 +3146,8 @@
         "referencedRowSkipped": "Referensen {{column}} pekar på en post som hoppades över. Raden hoppades över.",
         "textTruncated": "Texten i {{column}} var längre än importen tillåter och kortades ned.",
         "rowIds": "Käll-ID saknades för {{count}} rader. Radnummer användes; behåll exporten oförändrad.",
-        "tooLarge": "Ett värde överskred tillåten storlek och utelämnades."
+        "tooLarge": "Ett värde överskred tillåten storlek och utelämnades.",
+        "excludedReference": "Länken i {{column}} togs bort eftersom måltypen uteslöts."
       },
       "entities": {
         "organizations": "Organisationer",
@@ -3434,16 +3437,17 @@
           "pending": "Väntar",
           "pulling": "Kopierar",
           "stored": "Kopierad",
-          "failed": "Misslyckad"
+          "failed": "Misslyckad",
+          "excluded": "Uteslutet av operatören"
         },
         "options": {
           "sinceLabel": "Endast poster ändrade från och med",
-          "sinceHelp": "Lämna tomt för att hämta allt. Kunder, platser, kontakter och tillgångar hämtas alltid i sin helhet, så att inget ärende kommer utan dem.",
+          "sinceHelp": "Datumet filtrerar bara ärenden och deras kommentarer, tidposter och bilagor.",
           "boardsLabel": "Tavlor som utesluts",
           "boardOption": "{{board}} ({{count}} ärenden)",
           "changed": "Antalen ovan hör till det tidigare valet. Uppdatera dem för att se vad det här valet skulle hämta.",
           "since": "Poster ändrade från och med {{date}}",
-          "sinceNone": "Allt som källan innehåller",
+          "sinceNone": "Alla datum",
           "excluded": "Uteslutna tavlor: {{count}}"
         },
         "limit": {
@@ -3506,6 +3510,27 @@
         "omissions": "Hårdvara avstäms mot befintliga RMM-synkroniserade enheter innan något skrivs. Licenser importeras med sina platsinnehavare; tillbehör, förbrukningsartiklar och komponenter importeras som lager på en lagerplats per Snipe-IT-plats. Produktnycklar hämtas aldrig.",
         "pulling": "Hämtar från Snipe-IT…",
         "connectSubmit": "Hämta & starta import"
+      },
+      "selection": {
+        "title": "Posttyper att importera",
+        "preset": "Endast ärenden och tidposter",
+        "attachments": "Bilagor",
+        "always": "Krävs för den här källan",
+        "requiredBy": "Krävs för {{name}}",
+        "excluded": "{{name}} — Uteslutet av operatören",
+        "excludedCount": "{{name}} — Uteslutet av operatören ({{atSource}} i källan)",
+        "leftOut": "Uteslutna typer — {{names}}",
+        "upload": "Ladda upp filerna för de valda typerna. Du kan utelämna filer för uteslutna typer.",
+        "limit": "Uteslut posttyper för att minska urvalet och uppdatera sedan antalen.",
+        "omit": {
+          "tickets": "Om typen utelämnas — Inga ärenden eller ärendehistorik.",
+          "ticket_comments": "Om typen utelämnas — Inga ärendeanteckningar eller svar.",
+          "time_entries": "Om typen utelämnas — Ingen registrerad tid för ärenden.",
+          "attachments": "Om typen utelämnas — Ingen lista över bilagornas namn och storlek.",
+          "assets": "Om typen utelämnas — Inga tillgångar eller länkar från ärenden till tillgångar.",
+          "contracts": "Om typen utelämnas — Inga avtalsutkast eller länkar till avtalsrader.",
+          "products": "Om typen utelämnas — Inga produkter eller styckpriser."
+        }
       }
     },
     "jobDetails": {

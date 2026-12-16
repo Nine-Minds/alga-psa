@@ -2722,7 +2722,9 @@
         "snipeItTokenMissing": "Wprowadź token API Snipe-IT, aby pobrać dane.",
         "snipeItAuthFailed": "Snipe-IT odrzucił token API. Sprawdź token i jego uprawnienia do odczytu.",
         "snipeItRateLimited": "Snipe-IT ograniczył liczbę żądań. Poczekaj chwilę i spróbuj ponownie.",
-        "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API."
+        "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API.",
+        "recordTypeInvalid": "Wybierz typy rekordów dostępne dla tego źródła.",
+        "recordTypeRequired": "Nie można wykluczyć wymaganego typu rekordu."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -3160,7 +3162,8 @@
         "referencedRowSkipped": "Odwołanie {{column}} wskazuje na pominięty rekord. Wiersz został pominięty.",
         "textTruncated": "Tekst w kolumnie {{column}} przekraczał rozmiar dozwolony przy imporcie i został skrócony.",
         "rowIds": "Liczba wierszy bez identyfikatorów źródłowych: {{count}}. Użyto numerów wierszy; nie zmieniaj eksportu.",
-        "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta."
+        "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta.",
+        "excludedReference": "Usunięto powiązanie w kolumnie {{column}}, ponieważ wykluczono typ docelowy."
       },
       "entities": {
         "organizations": "Organizacje",
@@ -3450,16 +3453,17 @@
           "pending": "Oczekuje",
           "pulling": "Kopiowanie",
           "stored": "Skopiowano",
-          "failed": "Niepowodzenie"
+          "failed": "Niepowodzenie",
+          "excluded": "Wykluczono przez operatora"
         },
         "options": {
           "sinceLabel": "Tylko rekordy zmienione od dnia",
-          "sinceHelp": "Pozostaw puste, aby przenieść wszystko. Klienci, lokalizacje, kontakty i zasoby zawsze przenoszone są w całości, aby żadne zgłoszenie nie dotarło bez nich.",
+          "sinceHelp": "Data filtruje tylko zgłoszenia oraz ich komentarze, wpisy czasu i załączniki.",
           "boardsLabel": "Tablice do pominięcia",
           "boardOption": "{{board}} ({{count}} zgłoszeń)",
           "changed": "Liczby powyżej dotyczą poprzedniego wyboru. Zaktualizuj je, aby zobaczyć, co przeniósłby ten wybór.",
           "since": "Rekordy zmienione od {{date}}",
-          "sinceNone": "Wszystko, co zawiera źródło",
+          "sinceNone": "Wszystkie daty",
           "excluded": "Pominięte tablice: {{count}}"
         },
         "limit": {
@@ -3522,6 +3526,27 @@
         "omissions": "Sprzęt jest uzgadniany z istniejącymi urządzeniami zsynchronizowanymi przez RMM przed zapisem. Licencje są importowane wraz z posiadaczami stanowisk; akcesoria, materiały eksploatacyjne i komponenty są importowane jako zapas w jednej lokalizacji magazynowej na każdą lokalizację Snipe-IT. Klucze produktów nigdy nie są pobierane.",
         "pulling": "Pobieranie ze Snipe-IT…",
         "connectSubmit": "Pobierz i rozpocznij import"
+      },
+      "selection": {
+        "title": "Typy rekordów do zaimportowania",
+        "preset": "Tylko zgłoszenia i wpisy czasu",
+        "attachments": "Załączniki",
+        "always": "Wymagane dla tego źródła",
+        "requiredBy": "Wymagane przez {{name}}",
+        "excluded": "{{name}} — Wykluczono przez operatora",
+        "excludedCount": "{{name}} — Wykluczono przez operatora ({{atSource}} w źródle)",
+        "leftOut": "Wykluczone typy — {{names}}",
+        "upload": "Prześlij pliki dla wybranych typów. Pliki dla wykluczonych typów można pominąć.",
+        "limit": "Wyklucz typy rekordów, aby ograniczyć wybór, a następnie odśwież liczniki.",
+        "omit": {
+          "tickets": "Po pominięciu — Bez zgłoszeń i ich historii.",
+          "ticket_comments": "Po pominięciu — Bez notatek i odpowiedzi na zgłoszenia.",
+          "time_entries": "Po pominięciu — Bez czasu zarejestrowanego w zgłoszeniach.",
+          "attachments": "Po pominięciu — Bez listy nazw i rozmiarów załączników.",
+          "assets": "Po pominięciu — Bez zasobów i ich powiązań ze zgłoszeniami.",
+          "contracts": "Po pominięciu — Bez wersji roboczych umów i powiązań z pozycjami umów.",
+          "products": "Po pominięciu — Bez produktów i cen jednostkowych."
+        }
       }
     },
     "jobDetails": {

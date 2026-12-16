@@ -2714,7 +2714,9 @@
         "snipeItTokenMissing": "Informe um token de API do Snipe-IT para buscar os dados.",
         "snipeItAuthFailed": "O Snipe-IT rejeitou o token de API. Verifique o token e suas permissões de leitura.",
         "snipeItRateLimited": "O Snipe-IT limitou a taxa de requisições. Aguarde um momento e tente novamente.",
-        "snipeItPullFailed": "Não foi possível buscar dados do Snipe-IT. Verifique a URL base, a conectividade e o token de API."
+        "snipeItPullFailed": "Não foi possível buscar dados do Snipe-IT. Verifique a URL base, a conectividade e o token de API.",
+        "recordTypeInvalid": "Escolha os tipos de registro disponíveis para esta origem.",
+        "recordTypeRequired": "Não é possível excluir um tipo de registro obrigatório."
       },
       "carried": {
         "title": "Histórico mantido",
@@ -3144,7 +3146,8 @@
         "referencedRowSkipped": "A referência {{column}} aponta para um registro que foi ignorado. A linha foi ignorada.",
         "textTruncated": "O texto em {{column}} excedia o tamanho permitido para a importação e foi encurtado.",
         "rowIds": "Faltavam IDs de origem para {{count}} linhas. Foram usados números de linha; mantenha a exportação inalterada.",
-        "tooLarge": "Um valor excedeu o tamanho permitido e foi omitido."
+        "tooLarge": "Um valor excedeu o tamanho permitido e foi omitido.",
+        "excludedReference": "O vínculo em {{column}} foi removido porque o tipo de destino foi excluído."
       },
       "entities": {
         "organizations": "Organizações",
@@ -3434,16 +3437,17 @@
           "pending": "Aguardando",
           "pulling": "Copiando",
           "stored": "Copiado",
-          "failed": "Falhou"
+          "failed": "Falhou",
+          "excluded": "Excluído pelo operador"
         },
         "options": {
           "sinceLabel": "Somente registros alterados a partir de",
-          "sinceHelp": "Deixe vazio para trazer tudo. Clientes, locais, contatos e ativos vêm sempre completos, para que nenhum ticket chegue sem eles.",
+          "sinceHelp": "A data filtra apenas os tickets e seus comentários, registros de tempo e anexos.",
           "boardsLabel": "Quadros a deixar de fora",
           "boardOption": "{{board}}: {{count}} tickets",
           "changed": "As contagens acima são da seleção anterior. Atualize-as para ver o que esta traria.",
           "since": "Registros alterados a partir de {{date}}",
-          "sinceNone": "Tudo o que a origem contém",
+          "sinceNone": "Todas as datas",
           "excluded": "Quadros deixados de fora: {{count}}"
         },
         "limit": {
@@ -3506,6 +3510,27 @@
         "omissions": "O hardware é reconciliado com os dispositivos sincronizados via RMM existentes antes de qualquer gravação. As licenças são importadas com os titulares dos assentos; acessórios, consumíveis e componentes são importados como estoque em um local de estoque por local do Snipe-IT. As chaves de produto nunca são buscadas.",
         "pulling": "Buscando dados do Snipe-IT…",
         "connectSubmit": "Buscar e iniciar importação"
+      },
+      "selection": {
+        "title": "Tipos de registro a importar",
+        "preset": "Somente tickets e registros de tempo",
+        "attachments": "Anexos",
+        "always": "Obrigatório para esta origem",
+        "requiredBy": "Necessário para {{name}}",
+        "excluded": "{{name}} — Excluído pelo operador",
+        "excludedCount": "{{name}} — Excluído pelo operador ({{atSource}} na origem)",
+        "leftOut": "Tipos excluídos — {{names}}",
+        "upload": "Envie os arquivos dos tipos selecionados. Você pode omitir os arquivos dos tipos excluídos.",
+        "limit": "Exclua tipos de registro para reduzir a seleção e atualize as contagens.",
+        "omit": {
+          "tickets": "Se omitido — Sem tickets nem histórico de tickets.",
+          "ticket_comments": "Se omitido — Sem notas ou respostas dos tickets.",
+          "time_entries": "Se omitido — Sem tempo registrado nos tickets.",
+          "attachments": "Se omitido — Sem lista de nomes e tamanhos dos anexos.",
+          "assets": "Se omitido — Sem ativos ou vínculos entre tickets e ativos.",
+          "contracts": "Se omitido — Sem rascunhos de contratos ou vínculos com linhas de contrato.",
+          "products": "Se omitido — Sem produtos ou preços unitários."
+        }
       }
     },
     "jobDetails": {

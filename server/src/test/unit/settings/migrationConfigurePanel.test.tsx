@@ -64,6 +64,16 @@ const sourceFields = [
   { assetTypeName: 'Door Access', fieldName: 'Door Count', sampleValue: '3', recordCount: 1 },
 ] as never;
 
+it('shows excluded types and source counts without adding editable mappings', async () => {
+  actions.getOptions.mockResolvedValueOnce({ stagedEntityTypes: [], assetTypes: [], packageAssetCustomFields: [] });
+  const details = { migrationJobId: 'job', configuration: {}, excludedRecordTypes: [
+    { type: 'assets', atSource: 14 }, { type: 'contracts', atSource: null },
+  ] } as MigrationJobDetails;
+  render(<MigrationConfigurePanel details={details} onSaved={vi.fn()} />);
+  expect(await screen.findByText('Assets — Excluded by operator (14 at source)')).toBeTruthy();
+  expect(screen.getByText('Contracts — Excluded by operator')).toBeTruthy();
+});
+
 it('leaves technician attribution blank until the operator maps a user', async () => {
   actions.getOptions.mockResolvedValueOnce({
     users: [{ id: 'staff', name: 'Jo', email: 'jo@example.org' }], stagedEntityTypes: ['time_entries'],

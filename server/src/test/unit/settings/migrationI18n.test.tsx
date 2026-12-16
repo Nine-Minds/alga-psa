@@ -110,6 +110,15 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
+it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and exclusions in %s', language => {
+  const pack = copy(language);
+  expect(Object.keys(pack.selection).sort()).toEqual(Object.keys(copy('en').selection).sort());
+  expect(Object.keys(pack.selection.omit).sort()).toEqual(Object.keys(copy('en').selection.omit).sort());
+  for (const value of [pack.errors.recordTypeInvalid, pack.errors.recordTypeRequired, pack.pull.feedState.excluded,
+    pack.conversion.excludedReference, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
+  expect(pack.selection.excludedCount).toContain('{{atSource}}');
+});
+
 describe.each(locales)('AMP in %s with English fallback disabled', language => {
   beforeEach(() => { locale.language = language; });
 
@@ -338,6 +347,8 @@ it('shows the conversion\'s own notes on a prepared job, translated, with the co
     ...details,
     state: 'needs_configuration',
     conversionNotes: [
+      { code: 'RECORD_TYPE_EXCLUDED', message: 'English fallback', params: { type: 'assets', atSource: 27 } },
+      { code: 'EXCLUDED_REFERENCE_CLEARED', message: 'English fallback', params: { column: 'Config_RecID' } },
       { code: 'CSV_UNRESOLVED_REFERENCE', message: 'English fallback', sourceRow: 12, params: { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' } },
     ],
     conversionNoteCount: 240,
@@ -347,8 +358,10 @@ it('shows the conversion\'s own notes on a prepared job, translated, with the co
   expect(panel).toHaveTextContent(copy().detail.conversionNotes);
   // Translated through the conversion map, not the connector's English prose.
   expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.unresolved', { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.selection.excludedCount', { name: copy().entities.assets, atSource: 27 }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.excludedReference', { column: 'Config_RecID' }));
   expect(panel).not.toHaveTextContent('English fallback');
-  expect(panel).toHaveTextContent(translator()('importExport.migration.detail.conversionNotesMore', { notes: 239 }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.detail.conversionNotesMore', { notes: 237 }));
 });
 
 it('shows no conversion-notes panel for a job that carried none', async () => {

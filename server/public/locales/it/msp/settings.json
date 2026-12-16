@@ -2714,7 +2714,9 @@
         "snipeItTokenMissing": "Inserisci un token API Snipe-IT per estrarre i dati.",
         "snipeItAuthFailed": "Snipe-IT ha rifiutato il token API. Verifica il token e i relativi permessi di lettura.",
         "snipeItRateLimited": "Snipe-IT ha limitato la frequenza delle richieste. Attendi un momento e riprova.",
-        "snipeItPullFailed": "Impossibile estrarre i dati da Snipe-IT. Verifica URL di base, connettività e token API."
+        "snipeItPullFailed": "Impossibile estrarre i dati da Snipe-IT. Verifica URL di base, connettività e token API.",
+        "recordTypeInvalid": "Scegli i tipi di record disponibili per questa origine.",
+        "recordTypeRequired": "Non puoi escludere un tipo di record obbligatorio."
       },
       "carried": {
         "title": "Cronologia conservata",
@@ -3144,7 +3146,8 @@
         "referencedRowSkipped": "Il riferimento {{column}} punta a un record saltato. La riga è stata saltata.",
         "textTruncated": "Il testo in {{column}} superava la lunghezza consentita per l’importazione ed è stato accorciato.",
         "rowIds": "Mancavano gli ID di origine per {{count}} righe. Sono stati usati i numeri di riga; mantenere invariata l’esportazione.",
-        "tooLarge": "Un valore superava la dimensione consentita ed è stato omesso."
+        "tooLarge": "Un valore superava la dimensione consentita ed è stato omesso.",
+        "excludedReference": "Il collegamento in {{column}} è stato rimosso perché il tipo di destinazione è stato escluso."
       },
       "entities": {
         "organizations": "Organizzazioni",
@@ -3434,16 +3437,17 @@
           "pending": "In attesa",
           "pulling": "Copia in corso",
           "stored": "Copiato",
-          "failed": "Non riuscito"
+          "failed": "Non riuscito",
+          "excluded": "Escluso dall’operatore"
         },
         "options": {
           "sinceLabel": "Solo record modificati a partire dal",
-          "sinceHelp": "Lasciare vuoto per portare tutto. Clienti, sedi, contatti e asset vengono sempre portati per intero, così nessun ticket arriva senza di essi.",
+          "sinceHelp": "La data filtra solo i ticket e i relativi commenti, registrazioni di tempo e allegati.",
           "boardsLabel": "Bacheche da escludere",
           "boardOption": "{{board}} ({{count}} ticket)",
           "changed": "I conteggi sopra si riferiscono alla selezione precedente. Aggiornarli per vedere che cosa porterebbe questa.",
           "since": "Record modificati a partire dal {{date}}",
-          "sinceNone": "Tutto quanto contiene l’origine",
+          "sinceNone": "Tutte le date",
           "excluded": "Bacheche escluse: {{count}}"
         },
         "limit": {
@@ -3506,6 +3510,27 @@
         "omissions": "L'hardware viene riconciliato con i dispositivi sincronizzati da RMM esistenti prima di scrivere dati. Le licenze vengono importate con gli assegnatari delle postazioni; accessori, consumabili e componenti vengono importati come scorte in un'ubicazione di magazzino per ogni sede Snipe-IT. I codici prodotto non vengono mai estratti.",
         "pulling": "Estrazione da Snipe-IT…",
         "connectSubmit": "Estrai e avvia importazione"
+      },
+      "selection": {
+        "title": "Tipi di record da importare",
+        "preset": "Solo ticket e registrazioni di tempo",
+        "attachments": "Allegati",
+        "always": "Obbligatorio per questa origine",
+        "requiredBy": "Richiesto da {{name}}",
+        "excluded": "{{name}} — Escluso dall’operatore",
+        "excludedCount": "{{name}} — Escluso dall’operatore ({{atSource}} all’origine)",
+        "leftOut": "Tipi esclusi — {{names}}",
+        "upload": "Carica i file per i tipi selezionati. Puoi omettere i file per i tipi esclusi.",
+        "limit": "Escludi alcuni tipi di record per ridurre la selezione, poi aggiorna i conteggi.",
+        "omit": {
+          "tickets": "Se escluso — Nessun ticket né relativa cronologia.",
+          "ticket_comments": "Se escluso — Nessuna nota o risposta ai ticket.",
+          "time_entries": "Se escluso — Nessun tempo registrato sui ticket.",
+          "attachments": "Se escluso — Nessun elenco di nomi e dimensioni degli allegati.",
+          "assets": "Se escluso — Nessuna risorsa o collegamento tra ticket e risorse.",
+          "contracts": "Se escluso — Nessuna bozza di contratto o collegamento a righe di contratto.",
+          "products": "Se escluso — Nessun prodotto o prezzo unitario."
+        }
       }
     },
     "jobDetails": {

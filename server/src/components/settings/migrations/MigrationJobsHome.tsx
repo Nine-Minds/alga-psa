@@ -1,5 +1,7 @@
 'use client';
 
+import { MigrationRecordTypePicker } from './MigrationRecordTypePicker';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
@@ -276,6 +278,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const [entityType, setEntityType] = useState<AmpEntityType>('assets');
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState<FileProgress[]>([]);
+  const [excludeRecordTypes, setExcludeRecordTypes] = useState<string[]>([]);
   const [uploadError, setUploadError] = useState<MigrationDisplayError | null>(null);
   const [maxFileSize, setMaxFileSize] = useState<number | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -342,6 +345,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
 
   const resetUploadState = useCallback(() => {
     setSelected([]);
+    setExcludeRecordTypes([]);
     setProgress([]);
     setUploadError(null);
     setSnipeItApiToken('');
@@ -451,6 +455,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           fileIds: uploaded.map((file) => file.file_id),
+          ...(excludeRecordTypes.length ? { excludeRecordTypes } : {}),
           sourceType,
           ...(sourceType === 'generic' ? { entityType }
             : sourceType === 'amp' ? {} : { sourceAccountKey: sourceAccount }),
@@ -486,7 +491,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       abort.current = null;
       setIsUploading(false);
     }
-  }, [entityType, limitMegabytes, maxFileSize, onCreated, resetUploadState, selected, source, sourceAccount]);
+  }, [entityType, excludeRecordTypes, limitMegabytes, maxFileSize, onCreated, resetUploadState, selected, source, sourceAccount]);
 
   /**
    * Save the connection (or name one already saved) and let the job do the
@@ -535,7 +540,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const spreadsheetSelected = source === 'generic' && selected.length === 1 && /\.(csv|xlsx)$/i.test(selected[0].name);
 
   /**
-   * The upload half, unchanged: it is the fallback, and the only way in for a
+   * The upload form is the fallback and the only way in for a
    * source with no puller (FR, goal 10), and Snipe-IT's own files mode.
    * Declared here so both the tabbed and the untabbed dialog render exactly
    * the same thing.
@@ -543,7 +548,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const uploadBody = (
     <>
       {source !== 'generic' && source !== 'snipeit' && <>
-        <p className="text-sm">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.instructions' : 'importExport.migration.mspManager.instructions')}</p>
+        <MigrationRecordTypePicker roster={pullSource?.recordTypes} excluded={excludeRecordTypes}
+          onChange={setExcludeRecordTypes} disabled={isUploading} />
+        <p className="text-sm">{excludeRecordTypes.length > 0
+          ? t('importExport.migration.selection.upload')
+          : t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.instructions' : 'importExport.migration.mspManager.instructions')}</p>
         {source === 'mspmanager-odata' && <p className="text-sm">{t('importExport.migration.mspManager.workbook')}</p>}
         <p className="text-xs text-muted-foreground">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.omissions' : 'importExport.migration.mspManager.omissions')}</p>
       </>}

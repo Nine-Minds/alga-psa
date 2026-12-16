@@ -2714,7 +2714,9 @@
         "snipeItTokenMissing": "Enter a Snipe-IT API token to pull data.",
         "snipeItAuthFailed": "Snipe-IT rejected the API token. Verify the token and its read permissions.",
         "snipeItRateLimited": "Snipe-IT rate-limited the pull request. Wait a moment and try again.",
-        "snipeItPullFailed": "Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token."
+        "snipeItPullFailed": "Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token.",
+        "recordTypeInvalid": "Choose record types available for this source.",
+        "recordTypeRequired": "A required record type cannot be excluded."
       },
       "carried": {
         "title": "History retained",
@@ -3144,7 +3146,8 @@
         "referencedRowSkipped": "Reference {{column}} points to a record that was skipped. The row was skipped.",
         "textTruncated": "The text in {{column}} was longer than the import allows and was shortened.",
         "rowIds": "Source IDs were missing for {{count}} rows. Row numbers were used; keep the export unchanged.",
-        "tooLarge": "A value exceeded the allowed size and was omitted."
+        "tooLarge": "A value exceeded the allowed size and was omitted.",
+        "excludedReference": "The link in {{column}} was removed because the target type was excluded."
       },
       "entities": {
         "organizations": "Organizations",
@@ -3434,16 +3437,17 @@
           "pending": "Waiting",
           "pulling": "Copying",
           "stored": "Copied",
-          "failed": "Failed"
+          "failed": "Failed",
+          "excluded": "Excluded by operator"
         },
         "options": {
           "sinceLabel": "Only records changed on or after",
-          "sinceHelp": "Leave this empty to bring everything across. Clients, locations, contacts and assets always come across in full, so no ticket arrives without them.",
+          "sinceHelp": "The date only filters tickets and their comments, time entries and attachments.",
           "boardsLabel": "Boards to leave out",
           "boardOption": "{{board}} ({{count}} tickets)",
           "changed": "The counts above are for the previous selection. Update them to see what this one would bring across.",
           "since": "Records changed on or after {{date}}",
-          "sinceNone": "Everything the source holds",
+          "sinceNone": "All dates",
           "excluded": "Boards left out: {{count}}"
         },
         "limit": {
@@ -3506,6 +3510,27 @@
         "omissions": "Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses import with their seat holders; accessories, consumables, and components import as stock in one stock location per Snipe-IT location. Product keys are never pulled.",
         "pulling": "Pulling from Snipe-IT…",
         "connectSubmit": "Pull & start import"
+      },
+      "selection": {
+        "title": "Record types to import",
+        "preset": "Tickets and time entries only",
+        "attachments": "Attachments",
+        "always": "Required for this source",
+        "requiredBy": "Required by {{name}}",
+        "excluded": "{{name}} — Excluded by operator",
+        "excludedCount": "{{name}} — Excluded by operator ({{atSource}} at source)",
+        "leftOut": "Excluded types — {{names}}",
+        "upload": "Upload the files for the selected types. You can omit files for excluded types.",
+        "limit": "Leave out record types to reduce the selection, then update the counts.",
+        "omit": {
+          "tickets": "If omitted — No tickets or ticket history.",
+          "ticket_comments": "If omitted — No ticket notes or responses.",
+          "time_entries": "If omitted — No time logged against tickets.",
+          "attachments": "If omitted — No inventory of attachment names and sizes.",
+          "assets": "If omitted — No assets or ticket links to assets.",
+          "contracts": "If omitted — No contract drafts or links to contract lines.",
+          "products": "If omitted — No products or unit prices."
+        }
       }
     },
     "jobDetails": {

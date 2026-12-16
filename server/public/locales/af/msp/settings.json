@@ -2714,7 +2714,9 @@
         "snipeItTokenMissing": "Voer ’n Snipe-IT-API-token in om data te gaan haal.",
         "snipeItAuthFailed": "Snipe-IT het die API-token verwerp. Gaan die token en sy leestoestemmings na.",
         "snipeItRateLimited": "Snipe-IT se versoeklimiet is bereik. Wag ’n oomblik en probeer weer.",
-        "snipeItPullFailed": "Kon nie data uit Snipe-IT haal nie. Gaan die basis-URL, verbinding en API-token na."
+        "snipeItPullFailed": "Kon nie data uit Snipe-IT haal nie. Gaan die basis-URL, verbinding en API-token na.",
+        "recordTypeInvalid": "Kies rekordtipes wat vir hierdie bron beskikbaar is.",
+        "recordTypeRequired": "’n Vereiste rekordtipe kan nie uitgesluit word nie."
       },
       "carried": {
         "title": "Geskiedenis behou",
@@ -3144,7 +3146,8 @@
         "referencedRowSkipped": "Verwysing {{column}} wys na ’n rekord wat oorgeslaan is. Die ry is oorgeslaan.",
         "textTruncated": "Die teks in {{column}} was langer as wat die invoer toelaat en is verkort.",
         "rowIds": "Rye sonder bron-ID’s: {{count}}. Rynommers is gebruik. Laat die uitgevoerde data onveranderd.",
-        "tooLarge": "’n Waarde het die toegelate grootte oorskry en is weggelaat."
+        "tooLarge": "’n Waarde het die toegelate grootte oorskry en is weggelaat.",
+        "excludedReference": "Die skakel in {{column}} is verwyder omdat die teikentipe uitgesluit is."
       },
       "entities": {
         "organizations": "Organisasies",
@@ -3434,16 +3437,17 @@
           "pending": "Wag tans",
           "pulling": "Kopieer tans",
           "stored": "Gekopieer",
-          "failed": "Misluk"
+          "failed": "Misluk",
+          "excluded": "Deur operateur uitgesluit"
         },
         "options": {
           "sinceLabel": "Slegs rekords wat verander het op of ná",
-          "sinceHelp": "Laat dit leeg om alles oor te dra. Kliënte, liggings, kontakpersone en bates word altyd volledig oorgedra sodat geen ondersteuningskaartjie daarsonder aankom nie.",
+          "sinceHelp": "Die datum filtreer net kaartjies en hul opmerkings, tydinskrywings en aanhegsels.",
           "boardsLabel": "Borde om uit te sluit",
           "boardOption": "{{board}} ({{count}} ondersteuningskaartjies)",
           "changed": "Die tellings hier bo is vir die vorige seleksie. Werk hulle by om te sien wat hierdie seleksie sou oordra.",
           "since": "Rekords wat op of ná {{date}} verander het",
-          "sinceNone": "Alles wat die bron bevat",
+          "sinceNone": "Alle datums",
           "excluded": "Borde uitgesluit: {{count}}"
         },
         "limit": {
@@ -3506,6 +3510,27 @@
         "omissions": "Voordat enige data geskryf word, word hardeware met bestaande toestelle wat via RMM gesinchroniseer is, gerekonsilieer. Lisensies, bykomstighede, verbruiksgoedere en komponente word afsonderlik ingevoer.",
         "pulling": "Haal tans data uit Snipe-IT…",
         "connectSubmit": "Haal data en begin invoer"
+      },
+      "selection": {
+        "title": "Rekordtipes om in te voer",
+        "preset": "Slegs kaartjies en tydinskrywings",
+        "attachments": "Aanhegsels",
+        "always": "Vereis vir hierdie bron",
+        "requiredBy": "Vereis deur {{name}}",
+        "excluded": "{{name}} — Deur operateur uitgesluit",
+        "excludedCount": "{{name}} — Deur operateur uitgesluit ({{atSource}} by die bron)",
+        "leftOut": "Uitgeslote tipes — {{names}}",
+        "upload": "Laai die lêers vir die gekose tipes op. Jy kan lêers vir uitgeslote tipes uitlaat.",
+        "limit": "Laat rekordtipes uit om die keuse te verklein en werk dan die tellings by.",
+        "omit": {
+          "tickets": "Indien weggelaat — Geen kaartjies of kaartjiegeskiedenis nie.",
+          "ticket_comments": "Indien weggelaat — Geen kaartjienotas of antwoorde nie.",
+          "time_entries": "Indien weggelaat — Geen tyd op kaartjies aangeteken nie.",
+          "attachments": "Indien weggelaat — Geen lys van aanhegselname en -groottes nie.",
+          "assets": "Indien weggelaat — Geen bates of kaartjieskakels na bates nie.",
+          "contracts": "Indien weggelaat — Geen konsepkontrakte of skakels na kontrakreëls nie.",
+          "products": "Indien weggelaat — Geen produkte of eenheidspryse nie."
+        }
       }
     },
     "jobDetails": {

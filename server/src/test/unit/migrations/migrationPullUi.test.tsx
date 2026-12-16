@@ -12,6 +12,7 @@
  * the screens ask for exist in every locale.
  */
 import React from 'react';
+import { connectWiseRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -68,9 +69,9 @@ vi.mock('@alga-psa/ui/components/Switch', () => ({
   ),
 }));
 vi.mock('@alga-psa/ui/components/Checkbox', () => ({
-  Checkbox: ({ id, checked, onChange, label }: any) => (
+  Checkbox: ({ id, checked, onChange, label, disabled }: any) => (
     <label htmlFor={id}>
-      <input id={id} type="checkbox" checked={Boolean(checked)} onChange={onChange} />
+      <input id={id} type="checkbox" disabled={disabled} checked={Boolean(checked)} onChange={onChange} />
       {label}
     </label>
   ),
@@ -148,6 +149,7 @@ const capabilities = (overrides: Record<string, unknown> = {}) => ({
   sources: [{
     sourceType: 'mspmanager-odata',
     fields: MSPMANAGER_FIELDS,
+    recordTypes: mspManagerRecordTypes,
     options: { since: true, excludeBoards: false },
     needsOutboundAddresses: false,
     feeds: [{ feed: 'Customers', fileName: 'Customers.json' }],
@@ -201,6 +203,11 @@ describe('the Connect tab', () => {
     // Connecting is the default now, so the dialog is not titled as an upload.
     expect(screen.getByRole('heading', { name: 'Start a migration' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Upload files' })).toBeInTheDocument();
+    expect(document.getElementById('amp-record-type-assets')).toBeChecked();
+    expect(document.getElementById('amp-record-type-products')).toBeNull();
+    fireEvent.click(screen.getByText('Tickets and time entries only'));
+    expect(document.getElementById('amp-record-type-assets')).not.toBeChecked();
+    expect(document.getElementById('amp-record-type-contracts')).not.toBeChecked();
     // One input per declared field, labelled from the descriptor's own key.
     expect(await screen.findByLabelText(/API address/)).toBeInTheDocument();
     expect(screen.getByLabelText(/API key/)).toBeInTheDocument();
@@ -346,6 +353,37 @@ const renderPanel = async (details: Record<string, unknown>) => {
 };
 
 describe('the review step and the job page', () => {
+  it('locks dependencies, restores tickets when needed and submits the preset', async () => {
+    await renderPanel(jobDetails({ recordTypes: connectWiseRecordTypes }));
+    const box = (type: string) => document.getElementById(`amp-record-type-${type}`)!;
+    expect(box('organizations')).toBeDisabled();
+    expect(box('tickets')).toBeDisabled();
+    for (const type of ['ticket_comments', 'attachments', 'time_entries']) fireEvent.click(box(type));
+    expect(box('tickets')).toBeEnabled();
+    fireEvent.click(box('tickets'));
+    expect(box('tickets')).not.toBeChecked();
+    fireEvent.click(box('time_entries'));
+    expect(box('tickets')).toBeChecked();
+    expect(box('tickets')).toBeDisabled();
+    fireEvent.click(screen.getByText('Tickets and time entries only'));
+    for (const type of ['tickets', 'ticket_comments', 'time_entries', 'locations', 'contacts']) expect(box(type)).toBeChecked();
+    for (const type of ['assets', 'contracts', 'products', 'attachments']) expect(box(type)).not.toBeChecked();
+    await act(async () => { fireEvent.click(screen.getByText('Update counts')); });
+    const [, init] = mocks.fetch.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).pullOptions.excludeRecordTypes.sort()).toEqual(['assets', 'attachments', 'contracts', 'products']);
+  });
+
+  it('distinguishes exclusions from zero records', async () => {
+    await renderPanel(jobDetails({
+      pullOptions: { since: null, excludeBoards: [], excludeRecordTypes: ['assets'] },
+      pullProgress: { phase: 'stored', feeds: [
+        { feed: 'AssetsView', atSource: 56, selected: null, received: 0, parts: 0, state: 'excluded' },
+      ] },
+    }));
+    expect(screen.getByTestId('amp-pull-feeds')).toHaveTextContent('Excluded by operator');
+    expect(screen.getByTestId('amp-pull-options-used')).toHaveTextContent('Assets');
+  });
+
   it('shows a row per feed with what the source holds and what is selected', async () => {
     await renderPanel(jobDetails());
     const table = screen.getByTestId('amp-pull-feeds');
@@ -460,7 +498,7 @@ describe('the review step and the job page', () => {
     expect(url).toBe('/api/migrations/job-1/pull');
     expect(JSON.parse(String(init.body))).toEqual({
       action: 'recount',
-      pullOptions: { since: '2026-06-01', excludeBoards: [] },
+      pullOptions: { since: '2026-06-01', excludeBoards: [], excludeRecordTypes: [] },
     });
   });
 
