@@ -380,3 +380,34 @@ Both invoice detail FKs now use their parents' tenant-leading PKs.
 - Targeted TypeScript diagnostics matched the merged baseline. The REST
   cadence test already had TS2345 on its permission mock and TS2551 on
   contract_lines. No new diagnostics appeared in the changed files.
+
+## December 16 follow-up on authorization and wizard deletion
+
+- Two transactions reproduced the attachment ordering on Citus 12.1.6
+  and PostgreSQL 16. The editor reached the tenant lock before the
+  attachment committed. It then saw the out-of-scope client and wrote
+  neither membership nor configuration. The draft wizard took the same
+  lock before its first delete. Hourly edits completed in one transaction.
+- Template deletion locks the tenant before the template. An ID match and
+  is_template alone cannot establish ownership because the flag defaults
+  to true. The wizard uses one creation timestamp for the header and
+  original service rows. Cleanup requires that evidence, a detached custom
+  template row and no live use. A template whose original members have
+  all been replaced may retain an ambiguous backing row. The mixed fixture
+  preserved an independent source and a row with live services and removed
+  the unused backing rows.
+- The prepaid block missing-rate test exposed application SQL that Citus
+  refused. A correlated price-book filter on the nullable side of a left
+  join failed even with tenant equality. The wizard now checks published
+  prices directly against the catalog it already loaded.
+- Both disposable databases applied 1,549 combined migrations. Citus
+  matched 718 tables including distributed tenant_payment_terms. PostgreSQL
+  retained six triggers and four unique indexes. On each backend 14
+  membership and 28 wizard and quick-add cases passed. The final membership
+  rerun reused the migrated fixtures. The 207 focused unit cases, three
+  Node checks and SQL guard passed. Targeted TypeScript diagnostics matched
+  709f4d9506, with 12 existing diagnostics in draftContractForResumeActions
+  and upsertBucketConfiguration.successContract.
+- F001, F008 and F020 still need the original production table export and
+  foreign key inventory. T008 needs hosted CI results and timing. Production
+  and hosted CI were outside this review round.

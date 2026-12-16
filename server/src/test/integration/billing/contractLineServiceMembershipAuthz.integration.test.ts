@@ -341,13 +341,27 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(configs).toHaveLength(1);
   }, 60_000);
 
+  it('updates hourly rates without waiting on a second billing transaction', async () => {
+    const { updateContractLineService } = await import('@alga-psa/billing/actions/contractLineServiceActions');
+    const lineId = await insertLiveLine();
+    await t('contract_lines').where({ contract_line_id: lineId }).update({ contract_line_type: 'Hourly' });
+    const { serviceId } = await insertService('Hourly member');
+    await runWithTenant(tenantId, () => asFullUser(async () => {
+      const configId = await addServiceToContractLine(lineId, serviceId, 1, undefined, 'Hourly', { hourly_rate: 8000 });
+      if (typeof configId !== 'string') throw new Error('Missing hourly configuration');
+      expect(await updateContractLineService(lineId, serviceId, { typeConfig: { hourly_rate: 9500 } })).toBe(true);
+      const hourly = await t('contract_line_service_hourly_configs').where({ config_id: configId }).first();
+      expect(Number(hourly.hourly_rate)).toBe(9500);
+    }));
+  }, 60_000);
+
   it('checks the committed client when an attachment holds the billing lock', async () => {
     const { lockTenantBilling } = await import('@alga-psa/billing/lib/billing/billingMutationLock');
     const lineId = await insertLiveLine();
     const { serviceId } = await insertService('Scoped member');
     const { contract_id } = await t('contract_lines').where({ contract_line_id: lineId }).first();
     const clientId = uuidv4();
-    await t('clients').insert({ tenant: tenantId, client_id: clientId, client_name: 'Outside portfolio' });
+    await t('clients').insert({ tenant: tenantId, client_id: clientId, client_name: `Outside portfolio ${clientId}` });
     await t('contracts').where({ contract_id }).update({ owner_client_id: clientId });
     await t('contract_lines').where({ contract_line_id: lineId }).update({ contract_id: null });
 
