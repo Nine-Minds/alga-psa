@@ -1615,6 +1615,10 @@ describe('AMP migration pipeline integration', () => {
     }
   }, HOOK_TIMEOUT);
   describe('products and vendor_products', () => {
+    beforeEach(() => {
+      permissionGrants.allowed = new Set(['import_export:manage', 'service:create']);
+    });
+
     const NS = 'fixture:instance-1';
 
     async function productFixture(fixture: Fixture, currency: string | null = 'JPY') {
