@@ -3,7 +3,16 @@
     "paymentMethods": "Metody płatności i płatność automatyczna"
   },
   "invoice": {
-    "autopayWillCharge": "Zostanie obciążona {{date}} karta {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Zostanie obciążona {{date}} karta {{brand}} •••• {{last4}}",
+    "algapayApproved": "Zatwierdzono płatność automatyczną dla tej faktury.",
+    "algapayApproveFailed": "Nie udało się zatwierdzić płatności automatycznej. Spróbuj ponownie.",
+    "algapayCapApprovalNeeded": "Przekracza limit płatności automatycznej ({{cap}}) — wymagane zatwierdzenie płatnika",
+    "algapayScheduledNotice": "Płatność automatyczna zaplanowana na {{date}} przez {{method}}",
+    "approvalRequiredBadge": "Wymagane zatwierdzenie",
+    "approvedBadge": "Płatność automatyczna zatwierdzona",
+    "approveAutopayAction": "Zatwierdź płatność automatyczną",
+    "algapayAboveCapDetail": "Ta faktura przekracza limit płatności automatycznej wynoszący {{cap}} ({{method}}). Zatwierdź płatność automatyczną dla tej faktury lub zapłać teraz za pomocą hostowanego linku.",
+    "algapayScheduledDetail": "Zaplanowano do płatności automatycznej w dniu {{date}} przy użyciu {{method}}."
   },
   "nav": {
     "dashboard": "Panel",
@@ -563,6 +572,63 @@
         "expMonth": "Wprowadź poprawny miesiąc (01-12)",
         "expYear": "Wprowadź poprawny rok (2024-2099)",
         "cvv": "Wprowadź poprawny CVV"
+      },
+      "algapay": {
+        "cardTitle": "Zapisane metody i płatność automatyczna · {{profile}}",
+        "hostedNotice": "Dane płatnicze są wprowadzane i przechowywane wyłącznie na bezpiecznej hostowanej stronie AlgaPay.",
+        "invalidNoticeDays": "Wyprzedzenie powiadomienia musi wynosić od 0 do 30 dni.",
+        "loading": "Ładowanie ustawień płatności AlgaPay…",
+        "policyError": "Nie udało się zaktualizować preferencji płatności automatycznej.",
+        "policySaved": "Zaktualizowano preferencje płatności automatycznej dla profilu {{profile}}.",
+        "revokedSuccess": "Cofnięto zgodę na płatność automatyczną dla profilu {{profile}}.",
+        "revokeError": "Nie udało się cofnąć zgody na płatność automatyczną.",
+        "sessionError": "Nie udało się otworzyć hostowanego zarządzania metodami płatności. Spróbuj ponownie.",
+        "actions": {
+          "manageHosted": "Zarządzaj zapisaną metodą w AlgaPay",
+          "revokeConsent": "Cofnij zgodę",
+          "savePolicy": "Zapisz ustawienia płatności automatycznej",
+          "setupHosted": "Skonfiguruj zapisaną metodę i płatność automatyczną"
+        },
+        "controls": {
+          "advanceNotice": "Wyprzedzenie powiadomienia (dni)",
+          "approvalCap": "Limit zatwierdzenia (opcjonalnie)",
+          "approvalCapHelp": "Faktury powyżej tej kwoty wymagają wyraźnego zatwierdzenia przez płatnika.",
+          "scheduleTiming": "Moment obciążenia"
+        },
+        "fields": {
+          "approvalCap": "Limit zatwierdzenia",
+          "nextAttempt": "Następna zaplanowana próba",
+          "noCap": "Brak limitu",
+          "noMethod": "Brak zapisanych",
+          "noScheduledAttempt": "Brak zaplanowanych",
+          "savedMethod": "Zapisana metoda",
+          "schedule": "Harmonogram i powiadomienie"
+        },
+        "hostedDialog": {
+          "body": "Przejdź na hostowaną stronę AlgaPay, aby zarządzać zapisanymi metodami płatności i autoryzacją płatności automatycznej dla profilu {{profile}}.",
+          "open": "Otwórz stronę hostowaną",
+          "title": "Hostowany link konfiguracji AlgaPay"
+        },
+        "method": {
+          "achDebit": "Polecenie zapłaty ACH",
+          "card": "Karta"
+        },
+        "revokeDialog": {
+          "body": "Cofnięcie zgody na płatność automatyczną dla profilu {{profile}} natychmiast wstrzymuje przyszłe obciążenia automatyczne. Nadal możesz opłacać faktury ręcznie za pomocą hostowanego linku do płatności.",
+          "title": "Cofnij zgodę na płatność automatyczną"
+        },
+        "status": {
+          "active": "Aktywna",
+          "none": "Nieaktywowano",
+          "pending": "Oczekuje na autoryzację",
+          "revoked": "Cofnięta"
+        },
+        "timing": {
+          "dueDate": "W terminie płatności faktury",
+          "dueDateSummary": "W terminie płatności (powiadomienie {{days}} dni wcześniej)",
+          "finalization": "Po zatwierdzeniu",
+          "finalizationSummary": "Po zatwierdzeniu (powiadomienie {{days}} dni wcześniej)"
+        }
       }
     }
   },

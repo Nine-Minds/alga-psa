@@ -2293,5 +2293,52 @@
     "loadError": "Nie udało się wczytać inwentarza oprogramowania.",
     "moreAssets": "i {{count}} więcej (pierwsze {{limit}} według nazwy)",
     "searchPlaceholder": "Szukaj oprogramowania..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Wyprzedzenie powiadomienia musi wynosić od 0 do 30 dni.",
+    "linkCopied": "Skopiowano hostowany link konfiguracji AlgaPay",
+    "policySaved": "Zapisano zasady płatności automatycznej AlgaPay",
+    "revoked": "Cofnięto zgodę na płatność automatyczną AlgaPay",
+    "title": "Zapisane metody i płatność automatyczna AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Kopiuj hostowany link konfiguracji",
+      "revokeConsent": "Cofnij zgodę",
+      "savePolicy": "Zapisz zasady"
+    },
+    "controls": {
+      "cap": "Limit zatwierdzenia (opcjonalnie)",
+      "noticeDays": "Wyprzedzenie powiadomienia (dni)",
+      "timing": "Moment obciążenia"
+    },
+    "fields": {
+      "cap": "Limit zatwierdzenia",
+      "method": "Zapisana metoda",
+      "nextAttempt": "Następna próba",
+      "noAttempt": "Brak zaplanowanych",
+      "noCap": "Brak limitu",
+      "noMethod": "Brak zapisanych",
+      "schedule": "Harmonogram i powiadomienie"
+    },
+    "revokeDialog": {
+      "body": "Cofnięcie zgody na płatność automatyczną dla profilu {{profile}} natychmiast wstrzymuje przyszłe obciążenia automatyczne.",
+      "title": "Cofnij zgodę na płatność automatyczną AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Udostępnij ten odwoływalny hostowany link AlgaPay, aby klient mógł zarządzać zapisanymi metodami i autoryzować płatność automatyczną.",
+      "open": "Otwórz link",
+      "title": "Hostowany link konfiguracji AlgaPay"
+    },
+    "status": {
+      "active": "Aktywna",
+      "none": "Nieaktywowano",
+      "pending": "Oczekuje na autoryzację",
+      "revoked": "Cofnięta"
+    },
+    "timing": {
+      "dueDate": "W terminie płatności",
+      "dueDateSummary": "W terminie płatności (powiadomienie {{days}} dni wcześniej)",
+      "finalization": "Po zatwierdzeniu",
+      "finalizationSummary": "Po zatwierdzeniu (powiadomienie {{days}} dni wcześniej)"
+    }
   }
 }

@@ -3,7 +3,16 @@
     "paymentMethods": "Betaalmetodes en outomatiese betaling"
   },
   "invoice": {
-    "autopayWillCharge": "Ons sal die bedrag op {{date}} van {{brand}} •••• {{last4}} aftrek."
+    "autopayWillCharge": "Ons sal die bedrag op {{date}} van {{brand}} •••• {{last4}} aftrek.",
+    "algapayApproved": "Outomatiese betaling vir hierdie faktuur is goedgekeur.",
+    "algapayApproveFailed": "Kon nie outomatiese betaling goedkeur nie. Probeer weer.",
+    "algapayCapApprovalNeeded": "Oorskry perk vir outomatiese betaling ({{cap}}) — betaler se goedkeuring vereis",
+    "algapayScheduledNotice": "Outomatiese betaling geskeduleer vir {{date}} via {{method}}",
+    "approvalRequiredBadge": "Goedkeuring vereis",
+    "approvedBadge": "Outomatiese betaling goedgekeur",
+    "approveAutopayAction": "Keur outomatiese betaling goed",
+    "algapayAboveCapDetail": "Hierdie faktuur oorskry u perk vir outomatiese betaling van {{cap}} ({{method}}). Keur outomatiese betaling vir hierdie faktuur goed of betaal nou via die gehuisveste skakel.",
+    "algapayScheduledDetail": "Geskeduleer vir outomatiese betaling op {{date}} met {{method}}."
   },
   "nav": {
     "dashboard": "Kontrolepaneel",
@@ -559,6 +568,63 @@
         "expMonth": "Voer ’n geldige maand (01-12) in.",
         "expYear": "Voer ’n geldige jaar (2024-2099) in.",
         "cvv": "Voer ’n geldige CVV in."
+      },
+      "algapay": {
+        "cardTitle": "Gestoorde metodes en outomatiese betaling · {{profile}}",
+        "hostedNotice": "Betalingsbesonderhede word uitsluitlik op AlgaPay se veilige gehuisveste bladsy ingevoer en gestoor.",
+        "invalidNoticeDays": "Voorafkennisgewing moet tussen 0 en 30 dae wees.",
+        "loading": "AlgaPay-betalingsinstellings word gelaai…",
+        "policyError": "Kon nie voorkeure vir outomatiese betaling bywerk nie.",
+        "policySaved": "Voorkeure vir outomatiese betaling is vir {{profile}} bygewerk.",
+        "revokedSuccess": "Toestemming vir outomatiese betaling vir {{profile}} is herroep.",
+        "revokeError": "Kon nie toestemming vir outomatiese betaling herroep nie.",
+        "sessionError": "Kon nie gehuisveste betaalmetodebestuur oopmaak nie. Probeer weer.",
+        "actions": {
+          "manageHosted": "Bestuur gestoorde metode op AlgaPay",
+          "revokeConsent": "Herroep toestemming",
+          "savePolicy": "Stoor instellings vir outomatiese betaling",
+          "setupHosted": "Stel gestoorde metode en outomatiese betaling op"
+        },
+        "controls": {
+          "advanceNotice": "Voorafkennisgewing (dae)",
+          "approvalCap": "Goedkeuringsperk (opsioneel)",
+          "approvalCapHelp": "Fakture bo hierdie bedrag vereis uitdruklike goedkeuring deur die betaler.",
+          "scheduleTiming": "Heffingstydsberekening"
+        },
+        "fields": {
+          "approvalCap": "Goedkeuringsperk",
+          "nextAttempt": "Volgende geskeduleerde poging",
+          "noCap": "Geen perk",
+          "noMethod": "Geen gestoor nie",
+          "noScheduledAttempt": "Geen geskeduleer nie",
+          "savedMethod": "Gestoorde metode",
+          "schedule": "Skedule en kennisgewing"
+        },
+        "hostedDialog": {
+          "body": "Gaan voort op AlgaPay se gehuisveste bladsy om gestoorde betaalmetodes en magtiging vir outomatiese betaling vir {{profile}} te bestuur.",
+          "open": "Maak gehuisveste bladsy oop",
+          "title": "AlgaPay-gehuisveste opstellingskakel"
+        },
+        "method": {
+          "achDebit": "ACH-bankdebiet",
+          "card": "Kaart"
+        },
+        "revokeDialog": {
+          "body": "Die herroeping van toestemming vir outomatiese betaling vir {{profile}} stop toekomstige outomatiese debiete onmiddellik. U kan steeds fakture handmatig betaal via die gehuisveste betaalskakel.",
+          "title": "Herroep toestemming vir outomatiese betaling"
+        },
+        "status": {
+          "active": "Aktief",
+          "none": "Nie ingeskryf nie",
+          "pending": "Wag op magtiging",
+          "revoked": "Herroep"
+        },
+        "timing": {
+          "dueDate": "Op faktuurvervaldatum",
+          "dueDateSummary": "Op vervaldatum ({{days}} d. kennisgewing)",
+          "finalization": "Met finalisering",
+          "finalizationSummary": "Met finalisering ({{days}} d. kennisgewing)"
+        }
       }
     }
   },

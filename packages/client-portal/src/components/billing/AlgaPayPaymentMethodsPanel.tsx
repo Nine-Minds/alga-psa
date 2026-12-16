@@ -99,6 +99,7 @@ export default function AlgaPayPaymentMethodsPanel({
   onAvailabilityChange,
 }: AlgaPayPaymentMethodsPanelProps = {}) {
   const { t } = useTranslation('client-portal');
+  const { t: tCommon } = useTranslation('common');
   const { money, currencyCode: tenantCurrency } = useCurrencyFormat();
   const { formatDate } = usePortalDateFormatter();
 
@@ -579,7 +580,7 @@ export default function AlgaPayPaymentMethodsPanel({
             disabled={Boolean(busyProfileId)}
             onClick={() => setRevokeTarget(null)}
           >
-            {t('common.cancel', { defaultValue: 'Cancel' })}
+            {tCommon('common.cancel', { defaultValue: 'Cancel' })}
           </Button>
           <Button
             id="portal-algapay-revoke-confirm"
@@ -624,7 +625,7 @@ export default function AlgaPayPaymentMethodsPanel({
             variant="outline"
             onClick={() => setHostedSessionDialog(null)}
           >
-            {t('common.close', { defaultValue: 'Close' })}
+            {tCommon('common.close', { defaultValue: 'Close' })}
           </Button>
           {hostedSessionDialog && (
             <Button
