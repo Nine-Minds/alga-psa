@@ -205,6 +205,52 @@ async function repairOrphanedReferences(knex, table, removable = []) {
   }
 }
 
+// Exclude already managed tables from both DDL and heap cleanup on installs
+// where the target shape is already in place.
+async function pendingLocalTables(knex, tables) {
+  if (!(await hasCitus(knex))) return [];
+  const { rows } = await knex.raw(`
+    SELECT c.relname FROM pg_class c
+     WHERE c.relnamespace = 'public'::regnamespace AND c.relname = ANY(?::text[])
+       AND NOT EXISTS (SELECT 1 FROM pg_dist_partition p WHERE p.logicalrelid = c.oid)
+  `, [tables]);
+  const local = new Set(rows.map(row => row.relname));
+  return tables.filter(table => local.has(table));
+}
+
+async function truncateLocalHeaps(knex, tables) {
+  // Rows that existed before distribution stay in the coordinator parent heap,
+  // invisible to routed queries but in the way of later DDL. Referrers first;
+  // a table something local still references keeps its heap rather than
+  // cascade into that table.
+  for (const table of [...tables].reverse()) {
+    const heap = await knex.raw('SELECT pg_relation_size(?::regclass) AS bytes', [table]);
+    if (Number(heap.rows?.[0]?.bytes ?? 0) === 0) continue;
+    const blockers = await localReferrers(knex, table);
+    if (blockers.length > 0) {
+      console.log(`${table}: skipping local-heap truncate; local referrers: ${blockers.join(', ')}`);
+      continue;
+    }
+    await knex.raw('SELECT truncate_local_data_after_distributing_table(?::regclass)', [table]);
+  }
+}
+
+async function convertLocalReferenceTables(knex, { tables, dropForeignKeys = {} }) {
+  const pending = await pendingLocalTables(knex, tables);
+  if (!pending.length) return;
+
+  await inLockBoundedTransaction(knex, async (trx) => {
+    await trx.raw("SET LOCAL citus.multi_shard_modify_mode TO 'sequential'");
+    for (const table of pending) {
+      for (const [referrer, constraint] of dropForeignKeys[table] ?? []) {
+        await trx.raw('ALTER TABLE ?? DROP CONSTRAINT IF EXISTS ??', [referrer, constraint]);
+      }
+      await trx.raw('SELECT create_reference_table(?)', [table]);
+    }
+    await truncateLocalHeaps(trx, pending);
+  });
+}
+
 // Move tenant tables that were left coordinator-local onto the shards, next to
 // an already-distributed table they join. A local table joined to distributed
 // ones is recursively planned into a subplan shipped over a loopback
@@ -249,20 +295,7 @@ async function distributeLocalTenantTables(knex, { tables, colocateWith, dropTri
     });
   }
 
-  // Rows that existed before distribution stay in the coordinator parent heap,
-  // invisible to routed queries but in the way of later DDL. Referrers first;
-  // a table something local still references keeps its heap rather than
-  // cascade into that table.
-  for (const table of [...present].reverse()) {
-    const heap = await knex.raw('SELECT pg_relation_size(?::regclass) AS bytes', [table]);
-    if (Number(heap.rows?.[0]?.bytes ?? 0) === 0) continue;
-    const blockers = await localReferrers(knex, table);
-    if (blockers.length > 0) {
-      console.log(`${table}: skipping local-heap truncate; local referrers: ${blockers.join(', ')}`);
-      continue;
-    }
-    await knex.raw('SELECT truncate_local_data_after_distributing_table(?::regclass)', [table]);
-  }
+  await truncateLocalHeaps(knex, present);
 }
 
 module.exports = {
@@ -270,6 +303,8 @@ module.exports = {
   isDistributed,
   ensureTenantDistribution,
   inLockBoundedTransaction,
+  pendingLocalTables,
+  convertLocalReferenceTables,
   distributeLocalTenantTables,
   hasCitus,
   withCitusCoordinatorDdl,
