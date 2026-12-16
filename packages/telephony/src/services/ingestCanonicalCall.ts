@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
@@ -35,6 +36,8 @@ export type IngestCanonicalCallOutcome =
       matchStatus: CallMatchResult['status'];
       interactionId: string | null;
       created: boolean;
+      /** First definitive element after an earlier media-only event. */
+      finalized?: boolean;
     };
 
 interface PendingCallIntentRow {
@@ -179,9 +182,15 @@ export async function ingestCanonicalCall(
 
   return withTransaction(knex, async (trx: any) => {
     const db = tenantDb(trx, input.tenantId);
+    const zoom = call.provider === 'zoom-phone';
+    if (zoom) {
+      // Two first deliveries can race before a row exists to lock.
+      await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+        [input.tenantId + ':zoom-phone:' + call.providerCallId]);
+    }
     const existing: TelephonyCallRecordRow | undefined = await db.table('telephony_call_records')
       .where({ provider: call.provider, provider_call_id: call.providerCallId })
-      .first();
+      .forUpdate().first();
 
     const columns = {
       provider: call.provider,
@@ -200,13 +209,23 @@ export async function ingestCanonicalCall(
       updated_at: trx.fn.now(),
     };
 
-    if (existing) {
-      // Replay: refresh the payload, keep the match/interaction the first run
-      // (or a human) already established.
-      await db.table('telephony_call_records')
-        .where({ call_record_id: existing.call_record_id })
-        .update(columns);
-
+    const provisional = zoom && call.raw?.provisional === true;
+    const wasProvisional = zoom && existing?.raw?.provisional === true;
+    const finalized = wasProvisional && !provisional;
+    const lockedMatch = existing?.match_status === 'resolved' || Boolean(existing?.ticket_id);
+    // Never let a late recording replace a completed call. An audio delivery
+    // can still supply the number missing from an early inline transcript.
+    const enrichMedia = wasProvisional && provisional && !existing?.interaction_id
+      && numberMatch.status === 'matched' && !lockedMatch;
+    if (existing && !finalized && !enrichMedia) {
+      if (!provisional) {
+        await db.table('telephony_call_records')
+          .where({ call_record_id: existing.call_record_id }).update(columns);
+        if (zoom && existing.interaction_id && existing.match_status !== 'resolved') {
+          await refreshCallInteraction({ trx, tenantId: input.tenantId, call, callerE164, calleeE164,
+            contactId: existing.matched_contact_id, clientId: existing.matched_client_id }, existing);
+        }
+      }
       return {
         status: 'ingested' as const,
         callRecordId: existing.call_record_id,
@@ -216,7 +235,7 @@ export async function ingestCanonicalCall(
       };
     }
 
-    const callIntent = call.direction === 'outbound'
+    const callIntent = !provisional && !lockedMatch && call.direction === 'outbound'
       ? await resolvePendingCallIntent({
           trx,
           tenantId: input.tenantId,
@@ -236,39 +255,58 @@ export async function ingestCanonicalCall(
         }
       : numberMatch;
 
-    const [inserted] = await db.table('telephony_call_records')
-      .insert({
-        ...columns,
-        tenant: input.tenantId,
-        match_status: match.status,
-        matched_contact_id: match.contactId,
-        matched_client_id: match.clientId,
-        match_candidates: JSON.stringify(match.candidates),
-        ticket_id: callIntent?.ticket_id ?? null,
-        created_at: trx.fn.now(),
-      } as any)
-      .returning('call_record_id');
+    const keepMatch = existing && (lockedMatch || (existing.interaction_id && match.status !== 'matched'));
+    const attribution = keepMatch ? {
+      match_status: existing.match_status,
+      matched_contact_id: existing.matched_contact_id,
+      matched_client_id: existing.matched_client_id,
+      match_candidates: JSON.stringify(existing.match_candidates),
+      ticket_id: existing.ticket_id,
+    } : {
+      match_status: match.status,
+      matched_contact_id: match.contactId,
+      matched_client_id: match.clientId,
+      match_candidates: JSON.stringify(match.candidates),
+      ticket_id: callIntent?.ticket_id ?? null,
+    };
+    let callRecordId: string;
+    if (existing) {
+      callRecordId = existing.call_record_id;
+      await db.table('telephony_call_records').where({ call_record_id: callRecordId })
+        .update({ ...columns, ...attribution });
+    } else {
+      const [inserted] = await db.table('telephony_call_records')
+        .insert({ ...columns, ...attribution, tenant: input.tenantId, created_at: trx.fn.now() })
+        .returning('call_record_id');
+      callRecordId = inserted.call_record_id;
+    }
 
-    const callRecordId = (inserted as any).call_record_id as string;
-
-    let interactionId: string | null = null;
-    if (match.status === 'matched') {
-      interactionId = await createCallInteraction({
-        trx,
-        tenantId: input.tenantId,
-        call,
-        callerE164,
-        calleeE164,
-        contactId: match.contactId,
-        clientId: match.clientId,
-        actingUserId: callIntent?.user_id ?? null,
-        ticketId: callIntent?.ticket_id ?? null,
-      });
-
-      if (interactionId) {
-        await db.table('telephony_call_records')
-          .where({ call_record_id: callRecordId })
-          .update({ interaction_id: interactionId, updated_at: trx.fn.now() });
+    let interactionId = existing?.interaction_id ?? null;
+    if (attribution.match_status === 'matched') {
+      const interaction = {
+        trx, tenantId: input.tenantId, call, callerE164, calleeE164,
+        contactId: attribution.matched_contact_id, clientId: attribution.matched_client_id,
+        actingUserId: callIntent?.user_id ?? null, ticketId: attribution.ticket_id,
+      };
+      if (existing && interactionId) {
+        await refreshCallInteraction(interaction, existing);
+      } else {
+        interactionId = await createCallInteraction(interaction);
+        if (interactionId) {
+          await db.table('telephony_call_records')
+            .where({ call_record_id: callRecordId })
+            .update({ interaction_id: interactionId, updated_at: trx.fn.now() });
+          if (existing) {
+            const media = await db.table('telephony_call_artifacts').where({ call_record_id: callRecordId })
+              .whereNotNull('document_id').select('document_id');
+            for (const row of media) {
+              await db.table('document_associations').insert({
+                tenant: input.tenantId, association_id: randomUUID(), document_id: row.document_id,
+                entity_type: 'interaction', entity_id: interactionId, created_at: trx.fn.now(),
+              });
+            }
+          }
+        }
       }
     }
 
@@ -286,9 +324,10 @@ export async function ingestCanonicalCall(
     return {
       status: 'ingested' as const,
       callRecordId,
-      matchStatus: match.status,
+      matchStatus: attribution.match_status,
       interactionId,
-      created: true,
+      created: !existing,
+      ...(finalized ? { finalized: true } : {}),
     };
   });
 }
@@ -387,17 +426,6 @@ export async function createCallInteraction(input: CreateCallInteractionInput): 
     return null;
   }
 
-  const titleInput = {
-    direction: input.call.direction,
-    callerNumberE164: input.callerE164,
-    callerNumberRaw: input.call.callerNumber?.raw ?? null,
-    calleeNumberE164: input.calleeE164,
-    calleeNumberRaw: input.call.calleeNumber?.raw ?? null,
-  };
-
-  const start = input.call.startedAt ? new Date(input.call.startedAt) : null;
-  const end = input.call.endedAt ? new Date(input.call.endedAt) : null;
-
   // Cross-vertical dynamic import (see custom-rules/no-feature-to-feature-imports):
   // the telephony core stays free of a static dependency on the clients vertical.
   const { createInteractionRecord } = await import('@alga-psa/clients/actions/interactionCreateHelper');
@@ -410,21 +438,60 @@ export async function createCallInteraction(input: CreateCallInteractionInput): 
       client_id: clientId,
       contact_name_id: input.contactId ?? undefined,
       ticket_id: input.ticketId ?? null,
-      title: buildCallInteractionTitle(titleInput),
-      notes: buildCallInteractionNotes({
-        ...titleInput,
-        provider: input.call.provider,
-        durationSeconds: input.call.durationSeconds ?? null,
-      }),
-      start_time: start ?? undefined,
-      end_time: end ?? undefined,
-      interaction_date: start ?? undefined,
-      // `interactions.duration` is minutes everywhere else in the product.
-      duration: typeof input.call.durationSeconds === 'number'
-        ? Math.max(1, Math.round(input.call.durationSeconds / 60))
-        : undefined,
+      ...callInteractionDetails(input),
     } as any,
   });
 
   return interaction.interaction_id;
+}
+
+function callInteractionDetails(input: CreateCallInteractionInput) {
+  const titleInput = {
+    direction: input.call.direction,
+    callerNumberE164: input.callerE164,
+    callerNumberRaw: input.call.callerNumber?.raw ?? null,
+    calleeNumberE164: input.calleeE164,
+    calleeNumberRaw: input.call.calleeNumber?.raw ?? null,
+  };
+
+  const start = input.call.startedAt ? new Date(input.call.startedAt) : null;
+  const end = input.call.endedAt ? new Date(input.call.endedAt) : null;
+
+  return {
+    title: buildCallInteractionTitle(titleInput),
+    notes: buildCallInteractionNotes({
+      ...titleInput,
+      provider: input.call.provider,
+      durationSeconds: input.call.durationSeconds ?? null,
+    }),
+    start_time: start ?? undefined,
+    end_time: end ?? undefined,
+    interaction_date: start ?? undefined,
+    // `interactions.duration` is minutes everywhere else in the product.
+    duration: typeof input.call.durationSeconds === 'number'
+      ? Math.max(1, Math.round(input.call.durationSeconds / 60))
+      : undefined,
+  };
+}
+
+async function refreshCallInteraction(input: CreateCallInteractionInput, previous: TelephonyCallRecordRow) {
+  const db = tenantDb(input.trx, input.tenantId);
+  const details = callInteractionDetails(input);
+  const current = await db.table('interactions').where({ interaction_id: previous.interaction_id }).first('title', 'notes');
+  if (!current) return;
+  // Preserve any technician edits to the generated text.
+  const old = callInteractionDetails({
+    ...input, callerE164: previous.caller_number_e164, calleeE164: previous.callee_number_e164,
+    call: {
+      provider: previous.provider, direction: previous.direction, durationSeconds: previous.duration_seconds,
+      callerNumber: { raw: previous.caller_number_raw }, calleeNumber: { raw: previous.callee_number_raw },
+    },
+  });
+  await db.table('interactions').where({ interaction_id: previous.interaction_id }).update({
+    ...details,
+    title: current.title === old.title ? details.title : current.title,
+    notes: current.notes === old.notes ? details.notes : current.notes,
+    ...(input.clientId && { client_id: input.clientId, contact_name_id: input.contactId }),
+    ...(input.actingUserId && { user_id: input.actingUserId, ticket_id: input.ticketId }),
+  });
 }

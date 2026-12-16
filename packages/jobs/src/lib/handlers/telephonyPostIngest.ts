@@ -3,6 +3,7 @@ export interface TelephonyIngestOutcomeLike {
   callRecordId?: string;
   matchStatus?: string;
   created?: boolean;
+  finalized?: boolean;
 }
 
 export interface TelephonyAutoTicketTailDeps {
@@ -16,7 +17,7 @@ export interface TelephonyAutoTicketTailDeps {
 
 /**
  * Auto-ticket tail shared by the Teams call-notification handler and the 3CX
- * canonical-call handler. Only a freshly ingested, confidently matched call may
+ * canonical-call handler. Only a newly ingested or finalized matched call may
  * mint a ticket, and only when the tenant asked for it — so the created/matched
  * guard runs before the policy is even fetched.
  */
@@ -25,7 +26,7 @@ export async function runTelephonyAutoTicketTail(
   outcome: TelephonyIngestOutcomeLike,
   deps: TelephonyAutoTicketTailDeps,
 ): Promise<void> {
-  if (!outcome.created || outcome.matchStatus !== 'matched' || !outcome.callRecordId) {
+  if ((!outcome.created && !outcome.finalized) || outcome.matchStatus !== 'matched' || !outcome.callRecordId) {
     return;
   }
 

@@ -67,6 +67,11 @@ export async function processTelephonyCanonicalCall(
       return;
     }
 
+    // Media may have arrived before the first matchable number.
+    if (zoom?.row.voicemail_create_tickets && outcome.finalized) {
+      await (await import('./zoomPhoneArtifacts')).applyZoomVoicemailPolicy(data.tenantId, outcome.callRecordId);
+    }
+
     const transcription = typeof raw.transcription === 'string' ? raw.transcription.trim() : '';
     if (transcription) {
       // Best-effort: a transcript filing failure must not lose the call or its ticket.

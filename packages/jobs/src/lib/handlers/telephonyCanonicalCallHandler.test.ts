@@ -80,6 +80,14 @@ describe('processTelephonyCanonicalCall', () => {
     mocks.priorityForBoard.mockResolvedValue('priority-normal');
   });
 
+  it('runs the normal ticket policy when a completed element finalizes an earlier media row', async () => {
+    mocks.activeZoom.mockResolvedValueOnce({ row: { auto_create_tickets: true } });
+    mocks.ingest.mockResolvedValueOnce({ status: 'ingested', callRecordId: 'early', matchStatus: 'matched',
+      created: false, finalized: true });
+    await processTelephonyCanonicalCall({ tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } });
+    expect(mocks.autoTicket).toHaveBeenCalledTimes(1);
+  });
+
   it('rechecks Zoom availability and uses the Zoom call policy with the tenant defaults', async () => {
     const data = { tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } };
     mocks.activeZoom.mockResolvedValueOnce(null);

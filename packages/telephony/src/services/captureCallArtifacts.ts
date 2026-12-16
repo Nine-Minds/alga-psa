@@ -1,6 +1,6 @@
 import { createVoicemailDocument } from './voicemail';
 import logger from '@alga-psa/core/logger';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type {
   CallArtifactPayload,
   CallArtifactStatus,
@@ -114,11 +114,6 @@ export async function captureCallArtifacts(
   input: CaptureCallArtifactsInput,
   dependencies: CaptureCallArtifactsDependencies = {},
 ): Promise<CaptureCallArtifactsOutcome> {
-  const fetchArtifacts = dependencies.fetchArtifacts ?? noopFetchArtifacts;
-  const persistTranscript = dependencies.createTranscriptDocument ?? createCallTranscriptDocument;
-  const loadSettings = dependencies.loadSettings ?? defaultSettings;
-  const now = dependencies.now ?? (() => new Date());
-
   const knex = input.knex ?? (await createTenantKnex(input.tenantId)).knex;
   const db = tenantDb(knex, input.tenantId);
 
@@ -129,6 +124,43 @@ export async function captureCallArtifacts(
   if (!call) {
     return { status: 'skipped', reason: 'not_found' };
   }
+
+  if (call.provider === 'zoom-phone') {
+    // Webhooks and the recovery sweep may see the same pending pointer.
+    // Lock before fetching and re-read the committed state after waiting.
+    return withTransaction(knex, async trx => {
+      const locked = await tenantDb(trx, input.tenantId).table('telephony_call_records')
+        .where({ call_record_id: input.callRecordId }).forUpdate().first();
+      if (!locked) return { status: 'skipped', reason: 'not_found' } as const;
+      return capturePendingArtifacts(input, dependencies, trx, locked);
+    }).catch(async error => {
+      // The transaction rolled back, including its attempt counter. Preserve
+      // backoff unless another worker already replaced or settled this attempt.
+      await db.table('telephony_call_records')
+        .where({ call_record_id: call.call_record_id, artifact_status: 'pending', updated_at: call.updated_at })
+        .update({
+          artifact_fetch_attempts: (call.artifact_fetch_attempts ?? 0) + 1,
+          last_artifact_fetch_at: dependencies.now?.() ?? new Date(),
+          updated_at: knex.fn.now(),
+        });
+      throw error;
+    });
+  }
+
+  return capturePendingArtifacts(input, dependencies, knex, call);
+}
+
+async function capturePendingArtifacts(
+  input: CaptureCallArtifactsInput,
+  dependencies: CaptureCallArtifactsDependencies,
+  knex: any,
+  call: TelephonyCallRecordRow,
+): Promise<CaptureCallArtifactsOutcome> {
+  const db = tenantDb(knex, input.tenantId);
+  const fetchArtifacts = dependencies.fetchArtifacts ?? noopFetchArtifacts;
+  const persistTranscript = dependencies.createTranscriptDocument ?? createCallTranscriptDocument;
+  const loadSettings = dependencies.loadSettings ?? defaultSettings;
+  const now = dependencies.now ?? (() => new Date());
 
   // `ready` and `none` are settled: nothing more to fetch, or nothing to find.
   if (call.artifact_status === 'ready' || call.artifact_status === 'none') {

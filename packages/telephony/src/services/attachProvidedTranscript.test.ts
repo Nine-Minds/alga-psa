@@ -42,6 +42,7 @@ const hoisted = vi.hoisted(() => {
         predicates.push(row => row[name] == null);
         return query;
       },
+      forUpdate() { return query; },
       select() { return query; },
       orderBy() { return query; },
       limit() { return query; },

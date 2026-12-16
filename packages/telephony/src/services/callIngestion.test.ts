@@ -76,7 +76,9 @@ const hoisted = vi.hoisted(() => {
       limit() { return query; },
       offset() { return query; },
       async first(..._columns: unknown[]) {
-        return clone(filtered()[0]);
+        const row = clone(filtered()[0]);
+        if (typeof row?.raw === 'string') row.raw = JSON.parse(row.raw);
+        return row;
       },
       insert(values: Record<string, unknown>) {
         sequence += 1;
@@ -236,6 +238,35 @@ describe('ingestCanonicalCall', () => {
 
     expect(outcome).toEqual({ status: 'skipped', reason: 'invalid_payload' });
     expect(table('telephony_call_records')).toHaveLength(0);
+  });
+
+  it.each([true, false])('finalizes a media-first Zoom call exactly once (known caller=%s)', async known => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', durationSeconds: 72 };
+    const media = { ...call, raw: { provisional: true }, durationSeconds: 4,
+      callerNumber: known ? call.callerNumber : undefined, direction: 'missed' as const };
+    const first = await ingestCanonicalCall({ tenantId: TENANT, call: media });
+    if (first.status !== 'ingested') throw new Error('missing call');
+    const final = await ingestCanonicalCall({ tenantId: TENANT, call });
+    expect(final).toMatchObject({ created: false, finalized: true, matchStatus: 'matched', callRecordId: first.callRecordId });
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call })).not.toHaveProperty('finalized');
+    await ingestCanonicalCall({ tenantId: TENANT, call: media });
+    expect(table('interactions')).toHaveLength(1);
+    expect(table('interactions')[0].notes).toContain('1m 12s');
+    expect(table('telephony_call_records')[0]).toMatchObject({ duration_seconds: 72, direction: 'inbound' });
+  });
+
+  it('keeps a manual resolution when the completed element matches another client', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone' };
+    const first = await ingestCanonicalCall({ tenantId: TENANT,
+      call: { ...call, callerNumber: undefined, raw: { provisional: true } } });
+    if (first.status !== 'ingested') throw new Error('missing call');
+    await resolveCallMatch({ tenantId: TENANT, callRecordId: first.callRecordId, clientId: 'chosen' });
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    expect(table('telephony_call_records')[0]).toMatchObject({ match_status: 'resolved', matched_client_id: 'chosen' });
+    expect(table('interactions')).toHaveLength(1);
+    expect(table('interactions')[0].client_id).toBe('chosen');
   });
 
   it('T024: a matched inbound call is stored and filed as a Call interaction', async () => {

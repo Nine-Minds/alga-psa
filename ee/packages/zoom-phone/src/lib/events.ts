@@ -55,7 +55,10 @@ export function mapZoomCall(event: string, element: ZoomElement, extensions: Rec
     startedAt, endedAt,
     durationSeconds: duration == null ? null : Math.max(0, Math.round(duration)),
     modality: 'audio',
-    raw: { callElementId: element.call_element_id, result: element.result },
+    raw: {
+      callElementId: element.call_element_id, result: element.result,
+      provisional: !event.endsWith('_call_element_completed'),
+    },
   };
 }
 

@@ -60,7 +60,7 @@ export async function attachProvidedTranscript(
 
     const call: TelephonyCallRecordRow | undefined = await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
-      .first();
+      .forUpdate().first();
     if (!call) {
       return { status: 'skipped' as const, reason: 'not_found' as const };
     }

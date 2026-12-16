@@ -80,17 +80,11 @@ async function processArtifact(tenantId: string, event: string, element: ZoomEle
     element = { ...await (await zoom.zoomClient(tenantId)).callElement(element.call_element_id), ...element };
   }
   const { knex } = await createTenantKnex(tenantId);
-  const db = tenantDb(knex, tenantId);
   const telephony = await import('@alga-psa/telephony');
   const record = zoom.mapZoomCall(event, element, extensions);
-  const existing = await db.table('telephony_call_records')
-    .where({ provider: record.provider, provider_call_id: record.providerCallId }).first('call_record_id');
-  let callRecordId: string = existing?.call_record_id;
-  if (!callRecordId) {
-    const outcome = await telephony.ingestCanonicalCall({ tenantId, call: record });
-    if (outcome.status !== 'ingested') return;
-    callRecordId = outcome.callRecordId;
-  }
+  const outcome = await telephony.ingestCanonicalCall({ tenantId, call: record, knex });
+  if (outcome.status !== 'ingested') return;
+  const { callRecordId } = outcome;
 
   const providerArtifactId = voicemail ? `voicemail:${id}` : id;
   if (voicemail && transcript) {
@@ -102,6 +96,8 @@ async function processArtifact(tenantId: string, event: string, element: ZoomEle
     if (!url) return;
     await withTransaction(knex, async trx => {
       const scoped = tenantDb(trx, tenantId);
+      // Match the capture and inline transcript lock order (call, then media).
+      await scoped.table('telephony_call_records').where({ call_record_id: callRecordId }).forUpdate().first('call_record_id');
       const [artifact] = await scoped.table('telephony_call_artifacts').insert({
         tenant: tenantId, call_record_id: callRecordId, provider_artifact_id: providerArtifactId,
         artifact_type: transcript ? 'transcript' : voicemail ? 'voicemail' : 'recording',

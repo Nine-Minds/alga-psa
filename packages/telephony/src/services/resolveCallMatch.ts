@@ -29,7 +29,7 @@ export async function resolveCallMatch(input: ResolveCallMatchInput): Promise<Re
     const db = tenantDb(trx, input.tenantId);
     const record: TelephonyCallRecordRow | undefined = await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
-      .first();
+      .forUpdate().first();
 
     if (!record) {
       return { status: 'not_found' as const };

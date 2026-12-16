@@ -33,6 +33,8 @@ it.each([
     'x-zm-request-timestamp': ts,
     'x-zm-signature': 'v0=' + createHmac('sha256', 'secret').update(`v0:${ts}:${body}`).digest('hex'),
   } });
+  const started = performance.now();
   expect((await POST(request, { params: Promise.resolve({ tenantSlug: 'tenant' }) })).status).toBe(status);
+  if (status === 200) expect(performance.now() - started).toBeLessThan(3000);
   expect(state.enqueue).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
 });

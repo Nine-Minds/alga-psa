@@ -56,6 +56,7 @@ const hoisted = vi.hoisted(() => {
       andWhere(conditions: any, operator?: any, value?: any) {
         return query.where(conditions, operator, value);
       },
+      forUpdate() { return query; },
       select() { return query; },
       orderBy() { return query; },
       limit() { return query; },
@@ -87,7 +88,14 @@ const hoisted = vi.hoisted(() => {
   knexMock.fn = { now: () => '2026-08-24T12:00:00.000Z' };
   knexMock.raw = (sql: string) => sql;
 
-  return { tables, knexMock, rowsFor };
+  // Emulate the row lock for competing transactions on the same test call.
+  let tail = Promise.resolve<unknown>(undefined);
+  const transaction = (fn: (trx: any) => Promise<unknown>) => {
+    const next = tail.then(() => fn(knexMock));
+    tail = next.catch(() => undefined);
+    return next;
+  };
+  return { tables, knexMock, rowsFor, transaction };
 });
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -96,7 +104,7 @@ vi.mock('@alga-psa/core/logger', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: hoisted.knexMock }),
-  withTransaction: async (_knex: any, fn: (trx: any) => Promise<unknown>) => fn(hoisted.knexMock),
+  withTransaction: async (_knex: any, fn: (trx: any) => Promise<unknown>) => hoisted.transaction(fn),
   tenantDb: (conn: any, tenant: string) => ({
     table: (expression: string) => conn(expression).where({ tenant }),
     tenantJoin: (builder: any) => builder,
@@ -175,18 +183,27 @@ describe('captureCallArtifacts', () => {
     seedUser();
   });
 
-  it('stores voicemail audio as a private file document on the call interaction', async () => {
-    const callRecordId = seedCall();
+  it('stores one private voicemail file when webhook and sweep capture the same pointer', async () => {
+    const callRecordId = seedCall({ provider: 'zoom-phone' });
+    table('telephony_call_artifacts').push({
+      tenant: TENANT, artifact_id: 'pending', call_record_id: callRecordId, artifact_type: 'voicemail',
+      provider_artifact_id: recording.providerArtifactId, content_url: recording.contentUrl,
+    });
     table('external_files').push({
       tenant: TENANT, file_id: 'file', original_name: 'voicemail.wav', mime_type: 'audio/wav',
       storage_path: 'audio', file_size: 100,
     });
-    await captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
+    const downloadRecording = vi.fn(async () => 'file');
+    const capture = () => captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
       fetchArtifacts: async () => [{ ...recording, artifactType: 'voicemail' }],
       loadSettings: async () => ({ downloadRecordings: true, exposeRecordingsInPortal: false }),
-      downloadRecording: async () => 'file',
+      downloadRecording,
       now: () => NOW,
     });
+    await Promise.all([capture(), capture()]);
+    expect(downloadRecording).toHaveBeenCalledTimes(1);
+    expect(table('documents')).toHaveLength(1);
+    expect(table('document_associations')).toHaveLength(1);
     const [document] = table('documents');
     expect(document).toMatchObject({ file_id: 'file', is_client_visible: false, mime_type: 'audio/wav' });
     expect(table('telephony_call_artifacts')[0]).toMatchObject({

@@ -118,3 +118,21 @@ it.each([true, false])('T007/T008 stores voicemail and respects voicemail_create
   const comment = await table('comments').where({ ticket_id: row.ticket_id, is_internal: true }).first();
   expect(JSON.stringify(comment)).toContain('Please call back');
 });
+
+it('serializes simultaneous voicemail deliveries and tickets the completed call once', async () => {
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ auto_create_tickets: true });
+  const voicemail = { ...call, duration: 4, id: 'duplicate', download_url: 'https://zoom.us/audio' };
+  await Promise.all([send('phone.voicemail_received', voicemail), send('phone.voicemail_received', voicemail)]);
+  const [audio] = await table('telephony_call_artifacts').where({ artifact_type: 'voicemail' });
+  expect(await table('external_files').where('original_name', 'like', 'voicemail-%')).toHaveLength(1);
+  expect(await table('document_associations').where({ document_id: audio.document_id, entity_type: 'interaction' })).toHaveLength(1);
+  for (let i = 0; i < 2; i++) {
+    await send('phone.callee_call_element_completed', { ...call, talk_time: 72, result: 'answered' });
+  }
+  const row = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
+  expect(row.ticket_id).toBeTruthy();
+  const interactions = await table('interactions').where({ contact_name_id: fixture.contactId });
+  expect(interactions).toHaveLength(1);
+  expect(interactions[0].ticket_id).toBe(row.ticket_id);
+  expect(interactions[0].notes).toContain('1m 12s');
+});
