@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getMigrationReportCsv } from '@/lib/migrations/migrationActions';
+import { getMigrationJobDetails, getMigrationReportCsv } from '@/lib/migrations/migrationActions';
 import { readFileSync } from 'node:fs';
 import { createInstance } from 'i18next';
 import { GET } from '@/app/api/migrations/[jobId]/report/route';
 
 const fixture = vi.hoisted(() => ({
   hasPermission: vi.fn(async (_user: unknown, _resource: string, _action: string) => true),
+  sourceFiles: [
+    { file_id: 'tickets', original_name: 'service_tickets.csv.part0001', file_size: 300 },
+    { file_id: 'rates', original_name: 'products.csv.part0001', file_size: 120 },
+  ],
   prices: vi.fn(async () => [{ payload: { item_kind: 'product', sku: 'A1', name: 'Cable', rate_minor: 1250, currency: 'USD' } }]),
   reports: new Map<string, unknown>(),
   issues: [] as { severity: string; code: string; message: string; recordCount: number }[],
@@ -28,6 +32,7 @@ vi.mock('@alga-psa/db', async importOriginal => ({
     table: (name: string) => ({
       reportType: '',
       where(criteria: { report_type?: string }) {
+        if (name === 'migration_job_entities') return [];
         if (criteria.report_type) this.reportType = criteria.report_type;
         return this;
       },
@@ -37,10 +42,14 @@ vi.mock('@alga-psa/db', async importOriginal => ({
       orderBy() { return this; },
       distinct: async () => fixture.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')
         ? [{ entity_type: 'catalog_prices' }] : [],
-      select: async (column: string) => column === 'payload' ? fixture.prices() : [{ entity_type: 'tickets', package_record_id: 't1', source_record_id: '42',
+      select: async (column: string) => name === 'external_files' ? fixture.sourceFiles : column === 'payload' ? fixture.prices() : [{ entity_type: 'tickets', package_record_id: 't1', source_record_id: '42',
         validation_state: 'valid', validation_errors: [] }],
       async first() {
-        if (name !== 'migration_reports') return { migration_job_id: 'job', price_book_id: null, source_system: 'connectwise-psa' };
+        if (name !== 'migration_reports') return {
+          migration_job_id: 'job', price_book_id: null, source_system: 'connectwise-psa',
+          created_at: 0, updated_at: 0, source_origin: 'pull', source_type: 'connectwise-psa-csv',
+          source_file_ids: fixture.sourceFiles.map(file => file.file_id),
+        };
         return { summary: fixture.reports.get(this.reportType) ?? { issues: fixture.issues, excludedRecordTypes: [
           { type: 'assets', atSource: 12 }, { type: 'contracts', atSource: null }, { type: 'products', atSource: 0 },
         ] } };
@@ -48,6 +57,16 @@ vi.mock('@alga-psa/db', async importOriginal => ({
     }),
   }),
 }));
+
+it('filters the pull download links with the same grants as the CSV', async () => {
+  const ids = async () => (await getMigrationJobDetails('job')).sourceFiles.map(file => file.fileId);
+  for (const denied of ['billing:read', 'import_export:manage']) {
+    await fixture.hasPermission.withImplementation(async (_, resource, action) => `${resource}:${action}` !== denied, async () => {
+      expect(await ids()).toEqual(['tickets']);
+    });
+  }
+  expect(await ids()).toEqual(['tickets', 'rates']);
+});
 
 describe('preflight CSV', () => {
   it('checks both permissions before reading deferred PSA rates without a price book', async () => {
