@@ -286,6 +286,8 @@ const exactApiKeySkipPaths = [
 
 export function shouldSkipApiKeyAuth(pathname: string): boolean {
   return pathname === '/api/ticket-comment-attachments/download' ||
+    // The audio handler checks the MSP session and interaction/document access.
+    /^\/api\/telephony\/call-recordings\/[^/]+$/.test(pathname) ||
     // Public quote PDF: authorized by the path token, resolved in the route handler.
     isPublicQuotePdfPath(pathname) ||
     // Public quote decision (POST): the token is re-verified inside the decision transaction.

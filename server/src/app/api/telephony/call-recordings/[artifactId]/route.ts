@@ -1,15 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, withTransaction } from '@alga-psa/db';
 import { isEnterprise } from '@alga-psa/core/features';
-import { getCurrentUser } from '@alga-psa/user-composition/actions';
+import { getCurrentUserWithRevocationCheck } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { readableCallArtifacts } from '@alga-psa/clients/lib/callArtifactAccess';
 
-/**
- * Serves a stored phone-call recording (Teams Phone or 3CX) to MSP users.
- * Call recordings are uploaded as bare files, not documents, so the generic
- * document download routes cannot reach them.
- */
+/** Serve audio only through its interaction and, for voicemail, its document. */
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ artifactId: string }> },
@@ -23,21 +20,18 @@ export async function GET(
     return new NextResponse('Artifact ID is required', { status: 400 });
   }
 
-  const user = await getCurrentUser().catch(() => null);
-  const tenant = (user as any)?.tenant;
-  if (!user || !tenant || (user as any).user_type === 'client') {
+  const user = await getCurrentUserWithRevocationCheck().catch(() => null);
+  const tenant = user?.tenant;
+  if (!user || !tenant || user.user_type !== 'internal') {
     return new NextResponse('Unauthorized', { status: 401 });
   }
 
   const { knex } = await createTenantKnex(tenant);
-  if (!(await hasPermission(user as any, 'interaction', 'read', knex))) {
+  if (!(await hasPermission(user, 'interaction', 'read', knex))) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 
-  const artifact = await tenantDb(knex, tenant).table('telephony_call_artifacts')
-    .where({ artifact_id: artifactId })
-    .whereIn('artifact_type', ['recording', 'voicemail'])
-    .first('file_id', 'provider_artifact_id');
+  const [artifact] = await withTransaction(knex, trx => readableCallArtifacts(trx, tenant, user, { artifactId }));
 
   if (!artifact?.file_id) {
     return new NextResponse('Recording not found', { status: 404 });

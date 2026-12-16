@@ -14,6 +14,7 @@ import {
   getTelephonyProviderRegistryEntry,
   TELEPHONY_PROVIDER_REGISTRY,
 } from '../../lib/telephony/providerRegistry';
+import { callAccess } from '../../lib/telephony/callAccess';
 import { loadTelephonyProviderEe } from '../../lib/telephony/providerEeLoader';
 
 export interface TelephonyProviderAvailabilitySummary {
@@ -240,14 +241,9 @@ export const createTelephonyCallIntent = withAuth(async (
 
   const db = tenantDb(knex, tenant);
   const ticketQuery = db.table('tickets').where({ ticket_id: input.ticketId });
-  if (provider === 'zoom-phone') {
-    const { applyReadScope, resolveNarrowedReadScope } = await import('@alga-psa/authorization/readScope');
-    const scope = await resolveNarrowedReadScope(knex, { tenant, user, resourceType: 'ticket' });
-    if (scope) {
-      const { createTicketRelationshipSqlAdapter } = await import('@alga-psa/authorization/clientScopeSqlAdapters');
-      applyReadScope(ticketQuery, scope, { resourceType: 'ticket', adapter: createTicketRelationshipSqlAdapter('tickets') });
-    }
-  }
+  const { ticket: readTicket } = await callAccess(knex, tenant, user);
+  if (!readTicket) return { success: false, error: 'Ticket not found.' };
+  if (typeof readTicket === 'function') readTicket(ticketQuery, 'tickets');
   const ticket = await ticketQuery
     .first('ticket_id', 'client_id', 'contact_name_id');
   if (!ticket) {
@@ -351,7 +347,9 @@ function counterpartyOf(row: any): { number: string | null } {
   };
 }
 
-function toSummary(row: any): TelephonyCallSummary {
+type CallAccess = Awaited<ReturnType<typeof callAccess>>;
+
+function toSummary(row: any, access: CallAccess): TelephonyCallSummary {
   const candidates = Array.isArray(row.match_candidates)
     ? row.match_candidates
     : typeof row.match_candidates === 'string'
@@ -363,24 +361,23 @@ function toSummary(row: any): TelephonyCallSummary {
     provider: row.provider,
     direction: row.direction,
     counterpartyNumber: counterpartyOf(row).number,
-    counterpartyLabel: row.contact_full_name ?? row.client_name ?? null,
+    counterpartyLabel: (access.contact && row.contact_full_name) || (access.client && row.client_name) || null,
     startedAt: toIso(row.started_at),
     durationSeconds: row.duration_seconds ?? null,
     matchStatus: row.match_status,
-    matchedContactId: row.matched_contact_id ?? null,
-    matchedContactName: row.contact_full_name ?? null,
-    matchedClientId: row.matched_client_id ?? null,
-    matchedClientName: row.client_name ?? null,
+    matchedContactId: access.contact ? row.matched_contact_id ?? null : null,
+    matchedContactName: access.contact ? row.contact_full_name ?? null : null,
+    matchedClientId: access.client ? row.matched_client_id ?? null : null,
+    matchedClientName: access.client ? row.client_name ?? null : null,
     interactionId: row.interaction_id ?? null,
-    ticketId: row.ticket_id ?? null,
-    candidates,
+    ticketId: access.ticket ? row.ticket_id ?? null : null,
+    candidates: access.canReadQueue ? candidates : [],
   };
 }
 
-async function listCalls(tenant: string, options: { unresolvedOnly?: boolean; limit?: number } = {}) {
-  const { knex } = await createTenantKnex(tenant);
-  const db = tenantDb(knex, tenant);
-  const query = db.table('telephony_call_records as tcr');
+async function listCalls(db: ReturnType<typeof tenantDb>, access: CallAccess, options: { unresolvedOnly?: boolean; limit?: number } = {}) {
+  if (options.unresolvedOnly && !access.canReadQueue) return [];
+  const query = access.calls();
   db.tenantJoin(query, 'contacts as c', 'tcr.matched_contact_id', 'c.contact_name_id', { type: 'left' });
   db.tenantJoin(query, 'clients as cl', 'tcr.matched_client_id', 'cl.client_id', { type: 'left' });
 
@@ -487,19 +484,22 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
     }),
   );
 
+  const { knex } = await createTenantKnex(tenant);
+  const access = await callAccess(knex, tenant, user);
+  const db = tenantDb(knex, tenant);
   const [recent, unresolved] = await Promise.all([
-    listCalls(tenant, { limit: 10 }),
-    listCalls(tenant, { unresolvedOnly: true, limit: 25 }),
+    listCalls(db, access, { limit: 10 }),
+    listCalls(db, access, { unresolvedOnly: true, limit: 25 }),
   ]);
 
   return {
     success: true,
     available: true,
     canManage,
-    canResolve,
+    canResolve: canResolve && access.canReadQueue,
     providers,
-    recentCalls: recent.map(toSummary),
-    unresolvedCalls: unresolved.map(toSummary),
+    recentCalls: recent.map(row => toSummary(row, access)),
+    unresolvedCalls: unresolved.map(row => toSummary(row, access)),
   };
 });
 
@@ -1078,6 +1078,11 @@ export const resolveTelephonyCall = withAuth(async (
     return { success: false, error: denied };
   }
 
+  const { knex } = await createTenantKnex(tenant);
+  const access = await callAccess(knex, tenant, user);
+  if (!access.canReadQueue || !await access.call(input.callRecordId)) {
+    return { success: false, error: 'Call not found.' };
+  }
   const { resolveCallMatch } = await import('@alga-psa/telephony');
   try {
     const outcome = await resolveCallMatch({
@@ -1114,14 +1119,10 @@ export const listTelephonyLinkableTickets = withAuth(async (
   }
 
   const { knex } = await createTenantKnex(tenant);
-  if (!(await hasPermission(user as any, 'ticket', 'read', knex))) {
-    return { success: false, error: 'Permission denied: Cannot read tickets', tickets: [] };
-  }
-
+  const access = await callAccess(knex, tenant, user);
+  if (!access.ticket) return { success: false, error: 'Permission denied: Cannot read tickets', tickets: [] };
   const db = tenantDb(knex, tenant);
-  const record = await db.table('telephony_call_records')
-    .where({ call_record_id: input.callRecordId })
-    .first('matched_client_id');
+  const record = await access.call(input.callRecordId);
 
   if (!record) {
     return { success: false, error: 'Call not found.', tickets: [] };
@@ -1131,6 +1132,7 @@ export const listTelephonyLinkableTickets = withAuth(async (
   }
 
   const query = db.table('tickets as t');
+  if (typeof access.ticket === 'function') access.ticket(query, 't');
   db.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
 
   const rows = await query
@@ -1168,9 +1170,10 @@ export const linkTelephonyCallToTicket = withAuth(async (
 
   return withTransaction(knex, async (trx: any) => {
     const db = tenantDb(trx, tenant);
-    const record = await db.table('telephony_call_records')
-      .where({ call_record_id: input.callRecordId })
-      .first();
+    const access = await callAccess(trx, tenant, user);
+    const updateTicket = await access.permission('ticket', 'update');
+    if (!access.ticket || !updateTicket) return { success: false, error: 'Permission denied: Cannot update ticket' };
+    const record = await access.call(input.callRecordId);
 
     if (!record) {
       return { success: false, error: 'Call not found.' };
@@ -1182,9 +1185,10 @@ export const linkTelephonyCallToTicket = withAuth(async (
     // The picker cannot offer another client's ticket, but this action is
     // callable directly — re-check the boundary here or a crafted ticketId
     // cross-links the call onto a ticket the caller's client never owned.
-    const ticket = await db.table('tickets')
-      .where({ ticket_id: input.ticketId })
-      .first('client_id');
+    const target = db.table('tickets').where({ ticket_id: input.ticketId });
+    if (typeof access.ticket === 'function') access.ticket(target, 'tickets');
+    if (typeof updateTicket === 'function') updateTicket(target, 'tickets');
+    const ticket = await target.first('client_id');
 
     if (!ticket || ticket.client_id !== record.matched_client_id) {
       return { success: false, error: 'That ticket does not belong to the client this call is attributed to.' };
@@ -1217,9 +1221,8 @@ export const createTicketFromTelephonyCall = withAuth(async (
     return { success: false, error: 'Permission denied: Cannot create ticket' };
   }
 
-  const record = await tenantDb(knex, tenant).table('telephony_call_records')
-    .where({ call_record_id: input.callRecordId })
-    .first();
+  const access = await callAccess(knex, tenant, user);
+  const record = await access.call(input.callRecordId);
 
   if (!record) {
     return { success: false, error: 'Call not found.' };

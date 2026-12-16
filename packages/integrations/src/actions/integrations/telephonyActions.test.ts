@@ -1,7 +1,8 @@
+import { resolveNarrowedReadScope, applyReadScope } from '@alga-psa/authorization/readScope';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@alga-psa/authorization/readScope', () => ({
-  resolveNarrowedReadScope: async () => null, applyReadScope: vi.fn(),
+  resolveNarrowedReadScope: vi.fn(async () => null), applyReadScope: vi.fn(),
 }));
 
 const hoisted = vi.hoisted(() => {
@@ -318,6 +319,8 @@ import {
 
 describe('telephony link-to-ticket', () => {
   beforeEach(() => {
+    vi.mocked(resolveNarrowedReadScope).mockResolvedValue(null);
+    vi.mocked(applyReadScope).mockReset();
     calls.length = 0;
     interactions.length = 0;
     tickets.length = 0;
@@ -663,6 +666,26 @@ describe('telephony link-to-ticket', () => {
   });
 
   describe('overview authorization', () => {
+    it('filters the log and direct picker by interaction scope and hides the unattributed queue', async () => {
+      addCall();
+      vi.mocked(resolveNarrowedReadScope).mockImplementation(async (_, { resourceType }) =>
+        resourceType === 'interaction' ? { bundleRules: [] } as any : null);
+      vi.mocked(applyReadScope).mockImplementation(query => { query.where('interaction_id', 'other'); });
+      expect(await getTelephonyOverview()).toMatchObject({ recentCalls: [], unresolvedCalls: [], canResolve: false });
+      expect(await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).toMatchObject({ tickets: [] });
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: false });
+      expect(createTicketMock).not.toHaveBeenCalled();
+    });
+
+    it('scopes both the picker and a direct ticket link', async () => {
+      addCall();
+      vi.mocked(resolveNarrowedReadScope).mockImplementation(async (_, { resourceType }) =>
+        resourceType === 'ticket' ? { bundleRules: [] } as any : null);
+      vi.mocked(applyReadScope).mockImplementation(query => { query.where('ticket_id', 'ticket-3'); });
+      expect(await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).toMatchObject({ tickets: [] });
+      expect(await linkTelephonyCallToTicket({ callRecordId: 'call-1', ticketId: 'ticket-1' })).toMatchObject({ success: false });
+    });
+
     it('T044: the call log is refused to a client-portal user', async () => {
       addCall();
       hoisted.state.mockUser = { user_id: 'portal-1', user_type: 'client' };
@@ -695,8 +718,9 @@ describe('telephony link-to-ticket', () => {
 
       const result = await getTelephonyOverview();
 
-      expect(result).toMatchObject({ success: true, available: true, canManage: false, canResolve: true });
+      expect(result).toMatchObject({ success: true, available: true, canManage: false, canResolve: false });
       expect(result.recentCalls).toHaveLength(1);
+      expect(result.recentCalls[0]).toMatchObject({ matchedClientId: null, candidates: [], ticketId: null });
     });
 
     it('T044: interaction read without create sees the queue but may not resolve', async () => {
@@ -772,7 +796,7 @@ describe('telephony link-to-ticket', () => {
       expect(resolveCallMatchMock).not.toHaveBeenCalled();
     });
 
-    it('T010: interaction create alone lets a dispatcher resolve a call', async () => {
+    it('T010: interaction create alone cannot reveal a hidden interaction', async () => {
       hasPermissionMock.mockImplementation(
         async (_user: unknown, resource: string, ...rest: unknown[]) =>
           resource === 'interaction' && rest[0] === 'create',
@@ -780,8 +804,8 @@ describe('telephony link-to-ticket', () => {
 
       const result = await resolveTelephonyCall({ callRecordId: 'call-1', contactId: 'contact-1' });
 
-      expect(result).toEqual({ success: true, interactionId: 'interaction-new' });
-      expect(resolveCallMatchMock).toHaveBeenCalled();
+      expect(result.success).toBe(false);
+      expect(resolveCallMatchMock).not.toHaveBeenCalled();
     });
 
     it('T044: resolving is refused when the release feature is disabled', async () => {
@@ -799,6 +823,7 @@ describe('telephony link-to-ticket', () => {
     });
 
     it('T010: an authorized resolve stamps the acting user onto the match', async () => {
+      addCall({ interaction_id: null });
       const result = await resolveTelephonyCall({ callRecordId: 'call-1', contactId: 'contact-1' });
 
       expect(result).toEqual({ success: true, interactionId: 'interaction-new' });

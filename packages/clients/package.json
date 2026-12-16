@@ -44,6 +44,10 @@
       "import": "./dist/models/index.js",
       "require": "./dist/models/index.js"
     },
+    "./lib/callArtifactAccess": {
+      "types": "./src/lib/callArtifactAccess.ts",
+      "import": "./src/lib/callArtifactAccess.ts"
+    },
     "./lib/onlineMeetingArtifactCapture": {
       "types": "./src/lib/onlineMeetingArtifactCapture.ts",
       "import": "./src/lib/onlineMeetingArtifactCapture.ts"
