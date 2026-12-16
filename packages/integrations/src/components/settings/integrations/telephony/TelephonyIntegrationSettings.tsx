@@ -16,11 +16,13 @@ import { getTelephonyProviderRegistryEntry } from '../../../../lib/telephony/pro
 import { TelephonyStatusBadge } from './TelephonyStatusBadge';
 import { TelephonyUnavailableCard } from './TelephonyUnavailableCard';
 import { TeamsPhoneIntegrationSettings } from './TeamsPhoneIntegrationSettings';
+import { ZoomPhoneIntegrationSettings } from './ZoomPhoneIntegrationSettings';
 import { ThreecxIntegrationSettings } from './ThreecxIntegrationSettings';
 
 const PROVIDER_LABEL_DEFAULTS: Record<string, string> = {
   'teams-phone': 'Teams Phone',
   '3cx': '3CX',
+  'zoom-phone': 'Zoom Phone',
 };
 
 const PROVIDER_DESCRIPTION_DEFAULTS: Record<string, string> = {
@@ -95,7 +97,7 @@ export function TelephonyIntegrationSettings() {
   const visibleProviders = useMemo(
     () =>
       providers.filter((provider) => {
-        if (provider.provider !== '3cx') return true;
+        if (provider.provider !== '3cx' && provider.provider !== 'zoom-phone') return true;
         return provider.providerAvailability?.enabled !== false;
       }),
     [providers],
@@ -255,6 +257,8 @@ export function TelephonyIntegrationSettings() {
           <div id="telephony-integrations-active-config">
             {selected === '3cx' ? (
               <ThreecxIntegrationSettings />
+            ) : selectedProvider?.provider === 'zoom-phone' && selectedProvider.providerAvailability?.enabled ? (
+              <ZoomPhoneIntegrationSettings canManage={canManage} onChange={load} />
             ) : selectedProvider?.provider === 'teams-phone' ? (
               <TeamsPhoneIntegrationSettings
                 provider={selectedProvider}

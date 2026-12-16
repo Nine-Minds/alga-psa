@@ -261,6 +261,13 @@ vi.mock('@alga-psa/ee-microsoft-teams/lib', () => ({
 
 vi.mock('@alga-psa/core/logger', () => ({ default: hoisted.logMocks }));
 
+vi.mock('@alga-psa/ee-zoom-phone', () => ({
+  activateZoomPhoneProvider: vi.fn(),
+  deactivateZoomPhoneProvider: vi.fn(),
+  setZoomPhoneAutoCreateTickets: vi.fn(),
+  getZoomPhoneProviderState: async () => ({ provider: 'zoom-phone', status: 'not_configured', prerequisiteMet: true }),
+}));
+
 vi.mock('@alga-psa/ee-threecx/lib', () => ({
   syncThreecxExtensions: hoisted.syncThreecxMock,
   getThreecxProviderState: hoisted.threecxStateMock,
@@ -698,7 +705,7 @@ describe('telephony link-to-ticket', () => {
       const result = await getTelephonyOverview();
 
       expect(result.available).toBe(true);
-      expect(result.providers.map((card) => card.provider)).toEqual(['teams-phone', '3cx']);
+      expect(result.providers.map((card) => card.provider)).toEqual(['teams-phone', '3cx', 'zoom-phone']);
       for (const card of result.providers) {
         expect(card.providerAvailability).toMatchObject({ enabled: true, reason: 'enabled' });
       }

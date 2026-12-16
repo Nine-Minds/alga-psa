@@ -4591,6 +4591,28 @@
           "prerequisite": "Najpierw skonfiguruj integrację z Microsoft Teams — Teams Phone korzysta z jej profilu Microsoft.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Rejestruj połączenia Zoom Phone, rozpoznawaj rozmówców i twórz zgłoszenia z wiadomości głosowych.",
+          "accountId": "Identyfikator konta",
+          "clientId": "Identyfikator klienta",
+          "clientSecret": "Klucz tajny klienta",
+          "webhookSecret": "Tajny token webhooka",
+          "eventUrl": "Adres URL powiadomień o zdarzeniach",
+          "copy": "Kopiuj",
+          "copied": "Skopiowano adres URL",
+          "scopes": "Wymagane uprawnienia",
+          "test": "Testuj",
+          "connect": "Połącz",
+          "save": "Zapisz",
+          "disconnect": "Rozłącz",
+          "passed": "Połączono z Zoom Phone.",
+          "voicemail": "Twórz zgłoszenia dla dopasowanych wiadomości głosowych",
+          "badCredentials": "Sprawdź identyfikatory konta i klienta oraz tajne klucze.",
+          "missingScopes": "Przyznaj wymagane uprawnienia Zoom Phone.",
+          "requestFailed": "Żądanie nie powiodło się. Spróbuj ponownie.",
+          "permission": "Potrzebujesz uprawnień do zarządzania ustawieniami systemu."
+        },
         "threecx": {
           "label": "3CX",
           "description": "Zapisuje połączenia 3CX jako interakcje i rozpoznaje dzwoniących w kliencie 3CX za pomocą szablonu CRM.",

@@ -26,13 +26,13 @@ export function MspCallLinkProvider({
   const { t } = useTranslation('common');
   const [state, setState] = React.useState({
     teamsIntegrationActive: false,
-    teamsPhoneConnected: false,
+    teamsPhoneConnected: false, zoomPhoneConnected: false,
     threecx: { connected: false, extension: null as string | null },
   });
 
   React.useEffect(() => {
     let cancelled = false;
-    const none = { teamsIntegrationActive: false, teamsPhoneConnected: false, threecx: { connected: false, extension: null } };
+    const none = { teamsIntegrationActive: false, teamsPhoneConnected: false, zoomPhoneConnected: false, threecx: { connected: false, extension: null } };
     if (!isEnterprise) {
       setState(none);
       return () => { cancelled = true; };
@@ -43,6 +43,7 @@ export function MspCallLinkProvider({
         if (!cancelled && result.success) {
           setState({
             teamsIntegrationActive: result.teamsIntegrationActive,
+            zoomPhoneConnected: Boolean(result.zoomPhoneConnected),
             teamsPhoneConnected: result.teamsPhoneConnected,
             threecx: result.threecx ?? none.threecx,
           });
@@ -95,6 +96,7 @@ export function MspCallLinkProvider({
   return (
     <CallLinkProvider
       teamsCallEnabled={state.teamsIntegrationActive}
+      zoomPhoneConnected={state.zoomPhoneConnected}
       teamsPhoneConnected={state.teamsPhoneConnected}
       recordCallIntent={recordCallIntent}
       threecx={state.threecx}

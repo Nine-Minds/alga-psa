@@ -4571,6 +4571,28 @@
           "prerequisite": "Konfigurera Microsoft Teams-integrationen först – Teams Phone återanvänder dess Microsoft-profil.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Logga Zoom Phone-samtal, identifiera uppringare och skapa ärenden från röstmeddelanden.",
+          "accountId": "Konto-ID",
+          "clientId": "Klient-ID",
+          "clientSecret": "Klienthemlighet",
+          "webhookSecret": "Hemlig webhook-token",
+          "eventUrl": "URL för händelseaviseringar",
+          "copy": "Kopiera",
+          "copied": "URL kopierad",
+          "scopes": "Nödvändiga behörigheter",
+          "test": "Testa",
+          "connect": "Anslut",
+          "save": "Spara",
+          "disconnect": "Koppla från",
+          "passed": "Ansluten till Zoom Phone.",
+          "voicemail": "Skapa ärenden för matchade röstmeddelanden",
+          "badCredentials": "Kontrollera konto-ID, klient-ID och hemligheter.",
+          "missingScopes": "Bevilja nödvändiga Zoom Phone-behörigheter.",
+          "requestFailed": "Begäran misslyckades. Försök igen.",
+          "permission": "Du behöver behörighet att hantera systeminställningar."
+        },
         "threecx": {
           "label": "3CX",
           "description": "Registrera 3CX-samtal som interaktioner och identifiera uppringare i 3CX-klienten via CRM-mallen.",

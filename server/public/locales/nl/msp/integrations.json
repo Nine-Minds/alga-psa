@@ -4571,6 +4571,28 @@
           "prerequisite": "Stel eerst de Microsoft Teams-integratie in — Teams Phone hergebruikt het Microsoft-profiel daarvan.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Registreer Zoom Phone-gesprekken, herken bellers en maak tickets van voicemailberichten.",
+          "accountId": "Account-ID",
+          "clientId": "Client-ID",
+          "clientSecret": "Clientgeheim",
+          "webhookSecret": "Geheim webhooktoken",
+          "eventUrl": "URL voor gebeurtenismeldingen",
+          "copy": "Kopiëren",
+          "copied": "URL gekopieerd",
+          "scopes": "Vereiste machtigingen",
+          "test": "Testen",
+          "connect": "Verbinden",
+          "save": "Opslaan",
+          "disconnect": "Verbinding verbreken",
+          "passed": "Verbinding met Zoom Phone geslaagd.",
+          "voicemail": "Tickets maken voor gekoppelde voicemailberichten",
+          "badCredentials": "Controleer de account-ID, de client-ID en de geheimen.",
+          "missingScopes": "Verleen de vereiste Zoom Phone-machtigingen.",
+          "requestFailed": "Het verzoek is mislukt. Probeer het opnieuw.",
+          "permission": "U hebt toestemming nodig om systeeminstellingen te beheren."
+        },
         "threecx": {
           "label": "3CX",
           "description": "Legt 3CX-gesprekken vast als interacties en herkent bellers in de 3CX-client via het CRM-sjabloon.",

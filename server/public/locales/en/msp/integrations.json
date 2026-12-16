@@ -4571,6 +4571,28 @@
           "prerequisite": "Configure the Microsoft Teams integration first — Teams Phone reuses its Microsoft profile.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Log Zoom Phone calls, identify incoming callers and create tickets from voicemail.",
+          "accountId": "Account ID",
+          "clientId": "Client ID",
+          "clientSecret": "Client secret",
+          "webhookSecret": "Webhook secret token",
+          "eventUrl": "Event notification URL",
+          "copy": "Copy",
+          "copied": "URL copied",
+          "scopes": "Required scopes",
+          "test": "Test",
+          "connect": "Connect",
+          "save": "Save",
+          "disconnect": "Disconnect",
+          "passed": "Connected to Zoom Phone.",
+          "voicemail": "Create tickets for matched voicemails",
+          "badCredentials": "Check the account ID, client ID and secrets.",
+          "missingScopes": "Grant the required Zoom Phone scopes.",
+          "requestFailed": "The request failed. Try again.",
+          "permission": "You need permission to manage system settings."
+        },
         "threecx": {
           "label": "3CX",
           "description": "Journal 3CX calls as interactions and recognise callers in the 3CX client through the CRM template.",

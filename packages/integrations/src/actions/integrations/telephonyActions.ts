@@ -90,6 +90,7 @@ export interface TelephonyCallLinkState {
   /** Teams Phone call-record capture is active as well. */
   teamsPhoneConnected: boolean;
   threecx: TelephonyThreecxCallLinkState;
+  zoomPhoneConnected?: boolean;
 }
 
 export type TelephonyCallIntentProvider = 'teams-phone' | '3cx';
@@ -170,11 +171,17 @@ export const getTelephonyCallLinkState = withAuth(async (user, { tenant }): Prom
     };
   }
 
-  const [teams, threecx] = await Promise.all([
+  const [teams, threecx, zoomPhoneConnected] = await Promise.all([
     readTeamsCallLinkState(tenant),
     readThreecxCallLinkState(tenant, (user as any).user_id),
+    getTelephonyProviderAvailability('zoom-phone', { tenantId: tenant }).then(async availability => {
+      if (!availability.enabled) return false;
+      const { knex } = await createTenantKnex(tenant);
+      return Boolean(await tenantDb(knex, tenant).table('telephony_providers')
+        .where({ provider: 'zoom-phone', status: 'active' }).first('provider_id'));
+    }),
   ]);
-  return { ...teams, threecx };
+  return { ...teams, threecx, zoomPhoneConnected };
 });
 
 /**
@@ -1268,3 +1275,41 @@ export const createTicketFromTelephonyCall = withAuth(async (
     return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 });
+
+type ZoomSettings = import('@alga-psa/ee-zoom-phone').ZoomSettings;
+
+export const getZoomPhoneCardState = withAuth(async (user, { tenant }) => {
+  const gate = await requireManageableProvider(user, tenant, 'zoom-phone');
+  if ('error' in gate) return null;
+  const { buildTenantPortalSlug } = await import('@alga-psa/db');
+  const zoom = await import('@alga-psa/ee-zoom-phone');
+  const base = (process.env.NEXT_PUBLIC_BASE_URL ?? '').trim().replace(/\/$/, '');
+  return {
+    ...await zoom.getZoomPhoneProviderState(tenant),
+    eventUrl: `${base}/api/telephony/zoom-phone/${buildTenantPortalSlug(tenant)}/events`,
+  };
+});
+
+async function zoomAdminAction(
+  user: unknown, tenant: string,
+  run: (zoom: typeof import('@alga-psa/ee-zoom-phone')) => Promise<void>,
+) {
+  const gate = await requireManageableProvider(user, tenant, 'zoom-phone');
+  if ('error' in gate) return { success: false, error: 'permission' };
+  const zoom = await import('@alga-psa/ee-zoom-phone');
+  try {
+    await run(zoom);
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error instanceof zoom.ZoomError ? error.reason : 'requestFailed' };
+  }
+}
+
+export const saveZoomPhoneCredentials = withAuth(async (user, { tenant }, input: ZoomSettings) =>
+  zoomAdminAction(user, tenant, zoom => zoom.activateZoomPhoneProvider(tenant, input)));
+
+export const testZoomPhoneConnection = withAuth(async (user, { tenant }, input: ZoomSettings) =>
+  zoomAdminAction(user, tenant, zoom => zoom.testZoomPhoneConnection(tenant, input)));
+
+export const setZoomPhoneVoicemailPolicy = withAuth(async (user, { tenant }, enabled: boolean) =>
+  zoomAdminAction(user, tenant, zoom => zoom.setZoomVoicemailPolicy(tenant, enabled)));

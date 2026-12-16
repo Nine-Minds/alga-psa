@@ -4571,6 +4571,28 @@
           "prerequisite": "Configure primero la integración de Microsoft Teams: Teams Phone reutiliza su perfil de Microsoft.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Registra llamadas de Zoom Phone, identifica a quienes llaman y crea tickets a partir de mensajes de voz.",
+          "accountId": "ID de cuenta",
+          "clientId": "ID de cliente",
+          "clientSecret": "Secreto del cliente",
+          "webhookSecret": "Token secreto del webhook",
+          "eventUrl": "URL de notificación de eventos",
+          "copy": "Copiar",
+          "copied": "URL copiada",
+          "scopes": "Permisos necesarios",
+          "test": "Probar",
+          "connect": "Conectar",
+          "save": "Guardar",
+          "disconnect": "Desconectar",
+          "passed": "Conexión con Zoom Phone correcta.",
+          "voicemail": "Crear tickets para mensajes de voz identificados",
+          "badCredentials": "Comprueba el ID de cuenta, el ID de cliente y los secretos.",
+          "missingScopes": "Concede los permisos necesarios de Zoom Phone.",
+          "requestFailed": "La solicitud falló. Inténtalo de nuevo.",
+          "permission": "Necesitas permiso para administrar la configuración del sistema."
+        },
         "threecx": {
           "label": "3CX",
           "description": "Registra las llamadas de 3CX como interacciones y reconoce a los llamantes en el cliente de 3CX mediante la plantilla CRM.",

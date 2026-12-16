@@ -1944,6 +1944,7 @@
   },
   "callLink": {
     "teamsCall": "Call in Microsoft Teams",
+    "zoomPhoneCall": "Call via Zoom Phone",
     "threecxCall": "Call via 3CX",
     "threecxDialing": "Dialing from your 3CX extension",
     "threecxFailed": "The PBX could not place the call"

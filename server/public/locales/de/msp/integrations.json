@@ -4571,6 +4571,28 @@
           "prerequisite": "Richten Sie zuerst die Microsoft-Teams-Integration ein — Teams Phone nutzt deren Microsoft-Profil.",
           "label": "Teams Phone"
         },
+        "zoomPhone": {
+          "label": "Zoom Phone",
+          "description": "Zoom Phone-Anrufe protokollieren, Anrufer erkennen und Tickets aus Sprachnachrichten erstellen.",
+          "accountId": "Konto-ID",
+          "clientId": "Client-ID",
+          "clientSecret": "Client-Geheimnis",
+          "webhookSecret": "Geheimes Webhook-Token",
+          "eventUrl": "URL für Ereignisbenachrichtigungen",
+          "copy": "Kopieren",
+          "copied": "URL kopiert",
+          "scopes": "Erforderliche Berechtigungen",
+          "test": "Testen",
+          "connect": "Verbinden",
+          "save": "Speichern",
+          "disconnect": "Trennen",
+          "passed": "Verbindung mit Zoom Phone erfolgreich.",
+          "voicemail": "Tickets für zugeordnete Sprachnachrichten erstellen",
+          "badCredentials": "Überprüfen Sie die Konto-ID, die Client-ID und die geheimen Schlüssel.",
+          "missingScopes": "Erteilen Sie die erforderlichen Zoom Phone-Berechtigungen.",
+          "requestFailed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
+          "permission": "Sie benötigen die Berechtigung zum Verwalten der Systemeinstellungen."
+        },
         "threecx": {
           "label": "3CX",
           "description": "Protokolliert 3CX-Anrufe als Interaktionen und erkennt Anrufer im 3CX-Client über die CRM-Vorlage.",
