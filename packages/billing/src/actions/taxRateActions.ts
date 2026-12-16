@@ -419,6 +419,8 @@ export const deleteTaxRate = withAuth(async (user, { tenant }, taxRateId: string
     }
     if (isActionMessageError(expected)) {
       return {
+        // withAuth localizes actionError using the original messageKey.
+        ...expected,
         success: false,
         canDelete: false,
         code: 'VALIDATION_FAILED',
