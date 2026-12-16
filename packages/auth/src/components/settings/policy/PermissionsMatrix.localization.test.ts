@@ -3,8 +3,16 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createInstance } from 'i18next';
-import de from '../../../../../../server/public/locales/de/msp/settings.json';
-import en from '../../../../../../server/public/locales/en/msp/settings.json';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+// Load the shipped translations without adding a dependency on the server build.
+function loadSettings(locale: 'en' | 'de') {
+  const path = resolve(__dirname, '../../../../../../server/public/locales', locale, 'msp/settings.json');
+  return JSON.parse(readFileSync(path, 'utf8'));
+}
+const de = loadSettings('de');
+const en = loadSettings('en');
 
 // This package's unit runner uses the classic JSX transform.
 vi.stubGlobal('React', React);
