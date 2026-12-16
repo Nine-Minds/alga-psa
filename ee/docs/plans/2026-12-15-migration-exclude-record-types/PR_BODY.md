@@ -25,10 +25,25 @@ handler use `source_origin`, and pull control also requires a connection.
 Uploads can therefore store `excludeRecordTypes` in the existing JSONB
 column without enabling pull controls or requiring a schema change.
 
+## Review fixes
+
+The stacked base allowed deferred price downloads without billing access,
+shortened saved timestamps in the date field, and lacked translations for
+product setup and creation errors. Its upload errors assumed fixed file
+counts. This branch fixes those paths. Downloading rates requires import
+management and billing read access in addition to import read access.
+
+Partial selection edits preserve saved ticket filters. Recounts keep the
+certificate warning even if the new check fails or is cancelled. Uploads
+use the shared connector rosters when pull discovery is unavailable.
+
 ## Verification
 
 Focused tests cover both connectors, selection validation, permission
-checks for products without prices, concurrent recounts, CSV reports and
-localized picker and validation messages. The Citus integration scenario
-covers a second import that adds assets without duplicating tickets or time
-entries. It passed in the earlier card run and was not rerun in this round.
+checks for products without prices, deferred CSV permissions, concurrent
+recounts, upload discovery failures and localized validation messages.
+
+The Citus integration scenario covers a second import that adds assets
+without duplicating tickets or time entries. It passed in the earlier card
+run. The updated Citus assertions for price access and product counts have
+not been run locally.

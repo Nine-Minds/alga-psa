@@ -130,8 +130,13 @@ same source account key, include that type and cover the desired dates.
 Existing identity mappings prevent duplicate imports.
 
 For `POST /api/migrations/jobs`, send `"excludeRecordTypes": ["assets", "contracts"]`
-alongside the file IDs or connection. On a pull, the field also belongs in
-`pullOptions` with `since` and `excludeBoards` for recount and start requests.
+alongside the file IDs or connection. For pull recount and start requests,
+send the field at the top level or inside `pullOptions`. Omitted options keep
+their saved values. Set `since` to `null` to clear the date, or send an empty
+array to clear `excludeBoards` or `excludeRecordTypes`.
+
+Downloading deferred prices requires `import_export:read`, `import_export:manage`
+and `billing:read`, even when the migration has no price book.
 
 ### `connectwise-psa-csv`
 
