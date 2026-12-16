@@ -29,7 +29,7 @@ import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
-import { MigrationReportService } from './MigrationReportService';
+import { MigrationReportService, preflightExclusionRows } from './MigrationReportService';
 import {
   selectionPreview,
   loadMigrationPreflightRecords,
@@ -968,15 +968,16 @@ export async function getMigrationReportCsv(
     if (!report) {
       return '';
     }
-    return reports.toCsv(
-      report.issues.map((issue) => ({
+    return reports.toCsv([
+      ...report.issues.map((issue) => ({
         severity: issue.severity,
         code: issue.code,
         entity_type: issue.entityType ?? '',
         record_count: issue.recordCount ?? '',
         message: issue.message,
-      }))
-    );
+      })),
+      ...await preflightExclusionRows(report),
+    ]);
   }
 
   const records = await reports.getOutcomeRecords(migrationJobId, { limit: 100_000 });

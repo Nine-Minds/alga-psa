@@ -1,3 +1,4 @@
+import { MigrationReportService, preflightExclusionRows } from '@/lib/migrations/MigrationReportService';
 import { NextResponse } from 'next/server';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
@@ -12,7 +13,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
   const rows = await db.table('migration_staged_records').where({ migration_job_id: jobId }).select('entity_type', 'package_record_id', 'source_record_id', 'validation_state', 'validation_errors');
   const format = new URL(request.url).searchParams.get('format') ?? 'json';
   if (format === 'csv') {
-    const csv = ['entity_type,package_record_id,source_record_id,validation_state,validation_errors', ...rows.map(row => [row.entity_type, row.package_record_id, row.source_record_id, row.validation_state, JSON.stringify(row.validation_errors)].map(value => `"${String(value).replaceAll('"', '""')}"`).join(','))].join('\n');
+    const report = await new MigrationReportService(knex, user.tenant).getPreflightReport(jobId);
+    const excluded = await preflightExclusionRows(report);
+    // Keep the record CSV's five columns. Type-level rows have no record IDs.
+    const line = (values: unknown[]) => values.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',');
+    const csv = [
+      'entity_type,package_record_id,source_record_id,validation_state,validation_errors',
+      ...rows.map(row => line([row.entity_type, row.package_record_id, row.source_record_id,
+        row.validation_state, JSON.stringify(row.validation_errors)])),
+      ...excluded.map(row => line([row.entity_type, '', '', 'excluded',
+        JSON.stringify([{ code: row.code, message: row.message, atSource: row.record_count }])])),
+    ].join('\n');
     return new Response(csv, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="amp-preflight-${jobId}.csv"` } });
   }
   return NextResponse.json({ job, records: rows });
