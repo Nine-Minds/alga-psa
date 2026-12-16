@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
+import { Temporal } from '@js-temporal/polyfill';
 import { tenantDb } from '@alga-psa/db';
-import { computePoolContributionsByService, calculatePeriod } from '@alga-psa/shared/billingClients/bucketUsageService';
+import { computePoolContributionsByService, calculatePeriod, resolveRecordedUsageWindow } from '@alga-psa/shared/billingClients/bucketUsageService';
 import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
 import type { ClientServiceSummaryBucket, ClientServiceSummaryWindowBounds } from '../../actions/report-actions/clientServiceSummary';
 
@@ -49,14 +50,24 @@ export async function queryClientPrepaidPeriod(
       }
       const period = await calculatePeriod(conn, tenant, clientId, allowance.contract_line_id, cursor);
       if (!period) break;
-      const periodStart = period.periodStart.toString();
-      const periodEnd = period.periodEnd.toString();
+      const resolved = await resolveRecordedUsageWindow(db, tenant, allowance.bucket_id,
+        Temporal.PlainDate.from(cursor), period, period.storedFrequencyWindow);
+      const periodStart = resolved.reuse ? day(resolved.reuse.period_start) : resolved.window.periodStart.toString();
+      const periodEnd = resolved.reuse ? day(resolved.reuse.period_end) : resolved.window.periodEnd.toString();
       if (periodEnd < cursor) throw new Error('Bucket period does not advance');
-      if (!pools.some((pool) => pool.bucket_id === allowance.bucket_id
-        && day(pool.period_start) <= periodEnd && day(pool.period_end) >= periodStart)) {
-        pools.push({ ...allowance, usage_id: `${allowance.bucket_id}:${periodStart}`,
-          period_start: periodStart, period_end: periodEnd, rolled_over_minutes: 0 });
-      }
+      // Match billing's base-minus-consumption rollover. Only a retained,
+      // adjacent ledger row earns carry; never invent usage history or carry
+      // rolled-in minutes forward again. Read outside the report range too.
+      const previous = !resolved.reuse && allowance.allow_rollover
+        ? await db.table('bucket_usage').where({ client_id: clientId, bucket_id: allowance.bucket_id,
+          period_end: Temporal.PlainDate.from(periodStart).subtract({ days: 1 }).toString() })
+          .orderBy('period_start', 'desc').first()
+        : undefined;
+      pools.push({ ...allowance,
+        ...(resolved.reuse ?? { usage_id: `${allowance.bucket_id}:${periodStart}`,
+          period_start: periodStart, period_end: periodEnd,
+          rolled_over_minutes: previous ? Math.max(0, Number(allowance.total_minutes) - Number(previous.minutes_used)) : 0 }),
+      });
       cursor = nextDay(periodEnd);
     }
   }

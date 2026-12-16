@@ -766,6 +766,7 @@ function previousPeriodStartFor(
 
 /**
  * Keeps a bucket on the usage window its minutes are already recorded on.
+ * Read-only: reporting uses this same reconciliation for unmaterialized periods.
  *
  * A client-cadence line whose stored frequency differs from its client's cycle
  * is BILLED on the cycle — the engine never reads the stored label — so the
@@ -781,7 +782,7 @@ function previousPeriodStartFor(
  * frequency is confirmed as the client's cycle: the recorded dates, not the
  * current frequency label, determine whether history needs protecting.
  */
-async function resolveRecordedUsageWindow(
+export async function resolveRecordedUsageWindow(
     db: ReturnType<typeof tenantDb>,
     tenant: string,
     bucketId: string,
