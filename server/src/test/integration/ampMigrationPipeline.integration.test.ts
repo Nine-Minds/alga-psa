@@ -635,7 +635,7 @@ describe('AMP migration pipeline integration', () => {
     });
     expect(await apply()).toMatchObject({ skipped: 1, created: 0, failed: 1 });
     expect(await tenantTable(tenant, 'migration_record_outcomes').where({ migration_staged_record_id }).first())
-      .toMatchObject({ action: 'failed', errors: ['The mapped interaction type no longer exists in this tenant.'] });
+      .toMatchObject({ action: 'failed', errors: ['INTERACTION_TYPE_MISSING'] });
     expect(await tenantTable(tenant, 'interactions').where({ type_id: mapping.target_entity_id })).toHaveLength(0);
     expect(await tenantTable(tenant, 'migration_identity_mappings').where({ migration_job_id, entity_type: 'interactions' })).toHaveLength(0);
   }, HOOK_TIMEOUT);

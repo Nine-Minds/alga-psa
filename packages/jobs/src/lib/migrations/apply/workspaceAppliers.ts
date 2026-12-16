@@ -105,7 +105,7 @@ class WorkspaceApplier implements EntityApplier {
     if (this.entityType === 'interactions') {
       // A ledger mapping can outlive an unused type between apply attempts.
       if (typeof native.type_id !== 'string' || !await isValidInteractionType(trx, context.tenant, native.type_id)) {
-        throw new Error('The mapped interaction type no longer exists in this tenant.');
+        throw new Error('INTERACTION_TYPE_MISSING');
       }
       native.user_id ??= context.actorUserId;
     }

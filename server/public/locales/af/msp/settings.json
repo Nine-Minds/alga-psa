@@ -3099,6 +3099,7 @@
         "BOARD_STATUS_INVALID": "Die gekose status is nie geldig vir die bestemmingsbord nie. Kies weer ’n status.",
         "BOARD_PRIORITY_INVALID": "Die gekose prioriteit is nie geldig vir die bestemmingsbord nie. Kies weer ’n prioriteit.",
         "BOARD_CATEGORY_INVALID": "Die gekose kategorie is nie geldig vir die bestemmingsbord nie. Kies weer ’n kategorie.",
+        "INTERACTION_TYPE_MISSING": "Die gekoppelde interaksietipe bestaan nie meer in hierdie huurder nie.",
         "BOARD_SUBCATEGORY_INVALID": "Die gekose subkategorie moet op die bestemmingsbord aan die gekose kategorie behoort.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Die ondersteuningskaartjie se brondatums kan nie behou word nie. Hulle moet geldig wees, van opening tot sluiting in volgorde wees en met die gekarteerde oop of geslote status strook. Hulle mag nie in die toekoms wees nie. Die invoer gebruik die huidige tyd.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "Die brondatum van die opmerking kan nie behou word nie. Dit moet geldig wees en op of ná die werklike openingsdatum van die ondersteuningskaartjie val. Dit mag nie in die toekoms wees nie. Die invoer gebruik die huidige tyd.",

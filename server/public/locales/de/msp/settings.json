@@ -3099,6 +3099,7 @@
         "BOARD_STATUS_INVALID": "Der gewählte Status ist für das Ziel-Board ungültig. Wählen Sie ihn erneut.",
         "BOARD_PRIORITY_INVALID": "Die gewählte Priorität ist für das Ziel-Board ungültig. Wählen Sie sie erneut.",
         "BOARD_CATEGORY_INVALID": "Die gewählte Kategorie ist für das Ziel-Board ungültig. Wählen Sie sie erneut.",
+        "INTERACTION_TYPE_MISSING": "Der zugeordnete Interaktionstyp existiert in diesem Mandanten nicht mehr.",
         "BOARD_SUBCATEGORY_INVALID": "Die Unterkategorie muss zur gewählten Kategorie auf dem Ziel-Board gehören.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Die Ticketdaten können nicht übernommen werden: Sie müssen gültig, nicht zukünftig, chronologisch und mit dem zugeordneten Status vereinbar sein. Stattdessen wird die Importzeit verwendet.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "Das Kommentardatum kann nicht übernommen werden: Es muss gültig, nicht zukünftig und frühestens das tatsächliche Eröffnungsdatum des Tickets sein. Stattdessen wird die Importzeit verwendet.",

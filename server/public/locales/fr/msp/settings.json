@@ -3099,6 +3099,7 @@
         "BOARD_STATUS_INVALID": "Le statut sélectionné est invalide pour le tableau de destination. Sélectionnez-le à nouveau.",
         "BOARD_PRIORITY_INVALID": "La priorité sélectionnée est invalide pour le tableau de destination. Sélectionnez-la à nouveau.",
         "BOARD_CATEGORY_INVALID": "La catégorie sélectionnée est invalide pour le tableau de destination. Sélectionnez-la à nouveau.",
+        "INTERACTION_TYPE_MISSING": "Le type d’interaction associé n’existe plus dans ce locataire.",
         "BOARD_SUBCATEGORY_INVALID": "La sous-catégorie doit appartenir à la catégorie sélectionnée sur le tableau de destination.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Les dates du ticket ne peuvent pas être conservées : elles doivent être valides, non futures, chronologiques et cohérentes avec le statut associé. La date d’importation sera utilisée.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "La date du commentaire ne peut pas être conservée : elle doit être valide, non future et postérieure ou égale à l’ouverture effective du ticket. La date d’importation sera utilisée.",
