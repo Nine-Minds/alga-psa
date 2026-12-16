@@ -120,6 +120,7 @@ it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and e
     pack.diagnostics.CONTRACT_OWNER_UNAVAILABLE, pack.diagnostics.TIME_ENTRY_TICKET_UNAVAILABLE,
     pack.diagnostics.AMP_23_REQUIRED, pack.diagnostics.CONTRACT_DATES_REVERSED, pack.diagnostics.TIME_ENTRY_DURATION_INVALID,
     pack.diagnostics.TIME_ENTRY_INTERVAL_INVALID, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
+  expect(pack.messages.MSP_MANAGER_INVALID_JSON).toContain('{{feed}}');
   expect(pack.messages.SOURCE_ID_COLUMN_MISSING).toContain('{{feed}}');
   expect(pack.messages.SOURCE_ID_MISSING).toContain('{{feed}}');
   expect(pack.messages.SOURCE_ID_MISSING).toContain('{{column}}');

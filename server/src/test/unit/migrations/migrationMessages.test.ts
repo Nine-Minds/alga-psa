@@ -15,6 +15,13 @@ async function german() {
   return i18n.t.bind(i18n);
 }
 
+it('translates malformed feed failures without parser text', async () => {
+  const t = await german();
+  const detail = JSON.stringify({ code: 'MSP_MANAGER_INVALID_JSON', context: { feed: 'ServiceItemRates.json' } });
+  expect(translateMigrationMessage(detail, t)).toBe(
+    de.importExport.migration.messages.MSP_MANAGER_INVALID_JSON.replace('{{feed}}', 'ServiceItemRates.json'));
+});
+
 it('renders a persisted structured location warning in the operator locale with its identifier', async () => {
   const t = await german();
   const persisted = JSON.stringify({ code: 'CONTACT_LOCATION_NOT_APPLIED', context: { locationId: 'location-42' } });

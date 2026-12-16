@@ -1,5 +1,5 @@
 import { MigrationReportService, preflightExclusionRows } from '@/lib/migrations/MigrationReportService';
-import { missingPricePermission, sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
+import { missingPricePermission, safeMigrationError, sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
 import { NextResponse } from 'next/server';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
@@ -31,7 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
   // Readers can still obtain individual permitted links from job details.
   const hideFiles = sourceContainsPrices(job) && await missingPricePermission(user);
   return NextResponse.json({
-    job: { ...job, ...(hideFiles ? { source_file_id: null, source_file_ids: [] } : {}) },
+    job: { ...job, error: safeMigrationError(job.error), ...(hideFiles ? { source_file_id: null, source_file_ids: [] } : {}) },
     records: rows,
   });
 }

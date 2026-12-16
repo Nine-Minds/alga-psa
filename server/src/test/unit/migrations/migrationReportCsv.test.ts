@@ -82,6 +82,25 @@ it.each(['uploaded', 'rejected'])('protects unclassified AMP file IDs on %s repo
   }
 });
 
+it('removes legacy parser excerpts from both detail and JSON reports', async () => {
+  fixture.jobFields = {
+    source_type: 'mspmanager-odata', source_system: null, state: 'failed', failure_code: 'conversion_failed',
+    error: 'MSP Manager feed /private/input/ServiceItemRates.json is not valid JSON: Unexpected token $ in "Rate": $142.56',
+  };
+  try {
+    await fixture.hasPermission.withImplementation(async (_, resource) => resource !== 'billing', async () => {
+      for (const result of [await getMigrationJobDetails('job'), (await jsonReport()).job]) {
+        expect(JSON.stringify(result)).not.toContain('142.56');
+        expect(JSON.parse(result.error)).toEqual({
+          code: 'MSP_MANAGER_INVALID_JSON', context: { feed: 'ServiceItemRates.json' },
+        });
+      }
+    });
+  } finally {
+    fixture.jobFields = {};
+  }
+});
+
 it('filters the pull download links with the same grants as the CSV', async () => {
   const ids = async () => (await getMigrationJobDetails('job')).sourceFiles.map(file => file.fileId);
   for (const denied of ['billing:read', 'import_export:manage']) {

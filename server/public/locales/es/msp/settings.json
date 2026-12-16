@@ -3124,6 +3124,7 @@
         "CONTRACT_OWNER_NOT_APPLIED": "No se importó el cliente titular de este contrato.",
         "AMP_PERMISSION_DENIED": "Necesita el permiso {{permission}} para aplicar esta importación.",
         "CONTRACT_CLIENT_SCOPE_DENIED": "No puede asignar un contrato a este cliente.",
+        "MSP_MANAGER_INVALID_JSON": "La fuente {{feed}} de MSP Manager contiene JSON no válido.",
         "TIME_ENTRY_SCOPE_DENIED": "No puede registrar tiempo para este técnico en este ticket.",
         "TIME_ENTRY_TICKET_NOT_APPLIED": "No se importó el ticket de esta entrada de tiempo.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Se omitió la entrada de tiempo porque el técnico no tiene asignado un usuario activo del MSP.",

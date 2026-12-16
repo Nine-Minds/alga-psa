@@ -3140,6 +3140,7 @@
         "CONTRACT_OWNER_NOT_APPLIED": "Nie zaimportowano klienta, do którego należy ta umowa.",
         "AMP_PERMISSION_DENIED": "Do wykonania tego importu potrzebujesz uprawnienia {{permission}}.",
         "CONTRACT_CLIENT_SCOPE_DENIED": "Nie możesz przypisać umowy do tego klienta.",
+        "MSP_MANAGER_INVALID_JSON": "Źródło {{feed}} w MSP Manager zawiera nieprawidłowy kod JSON.",
         "TIME_ENTRY_SCOPE_DENIED": "Nie możesz zarejestrować czasu pracy tego technika w tym zgłoszeniu.",
         "TIME_ENTRY_TICKET_NOT_APPLIED": "Nie zaimportowano zgłoszenia powiązanego z tym wpisem czasu.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Pominięto wpis czasu, ponieważ do technika nie przypisano aktywnego użytkownika MSP.",

@@ -6,6 +6,7 @@ const messages: Record<string, string> = {
   "CONTRACT_OWNER_NOT_APPLIED": "The client that owns this contract was not imported.",
   "AMP_PERMISSION_DENIED": "You need the {{permission}} permission to apply this import.",
   "CONTRACT_CLIENT_SCOPE_DENIED": "You cannot assign a contract to this client.",
+  "MSP_MANAGER_INVALID_JSON": "The MSP Manager feed {{feed}} contains invalid JSON.",
   "TIME_ENTRY_SCOPE_DENIED": "You cannot log time for this technician on this ticket.",
   "TIME_ENTRY_TICKET_NOT_APPLIED": "The ticket for this time entry was not imported.",
   "TIME_ENTRY_TECHNICIAN_UNMAPPED": "The time entry was skipped because the technician has no active MSP user mapping.",
@@ -81,11 +82,11 @@ function parameters(code: unknown, context: unknown): MessageContext | null {
   const values = (context ?? {}) as Record<string, unknown>;
   const text = (key: string): string | null => (typeof values[key] === 'string' && values[key] ? values[key] as string : null);
   if (code === 'ATTACHMENT_IDS_MISSING') return {};
-  if (code === 'SOURCE_ID_COLUMN_MISSING' || code === 'SOURCE_ID_MISSING') {
+  if (code === 'MSP_MANAGER_INVALID_JSON' || code === 'SOURCE_ID_COLUMN_MISSING' || code === 'SOURCE_ID_MISSING') {
     const feed = text('feed');
     const column = text('column');
     if (!feed) return null;
-    if (code === 'SOURCE_ID_COLUMN_MISSING') return { feed };
+    if (code !== 'SOURCE_ID_MISSING') return { feed };
     return column ? { feed, column } : null;
   }
   if (code === 'CONTACT_LOCATION_NOT_APPLIED') {

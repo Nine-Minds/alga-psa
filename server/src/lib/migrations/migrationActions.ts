@@ -2,7 +2,7 @@
 
 import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
-import { missingPricePermission, sourceContainsPrices, visibleConversionNotes } from './migrationPriceAccess';
+import { missingPricePermission, sourceContainsPrices, safeMigrationError, visibleConversionNotes } from './migrationPriceAccess';
 import { hasPermission } from '@alga-psa/auth';
 import { featureFlags } from '@alga-psa/core/server';
 import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
@@ -268,7 +268,7 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     failureDiagnostics: parseDiagnostics(job.failure_diagnostics),
     manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest,
     configuration: parseConfiguration(job.configuration),
-    error: job.error ?? null,
+    error: safeMigrationError(job.error),
     preflightedAt: job.preflighted_at ? new Date(job.preflighted_at).toISOString() : null,
     startedAt: job.started_at ? new Date(job.started_at).toISOString() : null,
     sourceConnectionId: (job.source_connection_id as string | null) ?? null,

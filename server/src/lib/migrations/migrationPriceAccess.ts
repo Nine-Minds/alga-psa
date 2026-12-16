@@ -32,6 +32,17 @@ export function sourceContainsPrices(job: Record<string, unknown>, originalName 
   return false;
 }
 
+// Older workers stored JSON.parse excerpts in job.error. Return only the
+// feed name and the same diagnostic as a fresh conversion.
+export function safeMigrationError(error: string | null | undefined): string | null {
+  if (error?.startsWith('MSP Manager feed ') && error.includes(' is not valid JSON:')) {
+    const path = error.slice('MSP Manager feed '.length, error.indexOf(' is not valid JSON:'));
+    const feed = path.split(/[\\/]/).pop() || 'MSP Manager';
+    return JSON.stringify({ code: 'MSP_MANAGER_INVALID_JSON', context: { feed } });
+  }
+  return error ?? null;
+}
+
 // Persisted connector prose can quote the original rate or cost. Keep the
 // location and code for the translated warning, including on older jobs.
 const moneyWarnings = new Set(['CSV_MONEY_DROPPED', 'CSV_MISSING_CURRENCY', 'CSV_INVALID_MONEY']);

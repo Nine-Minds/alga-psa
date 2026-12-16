@@ -46,6 +46,19 @@ async function produce(inputDir: string, name: string) {
 }
 
 describe('mspmanager-odata', () => {
+  it('reports malformed rates without quoting source JSON or the working path', async () => {
+    const inputDir = join(workDir, 'malformed-rates');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'ServiceItemRates.json'), '[{"Rate": $142.56}]');
+    const error = await produce(inputDir, 'malformed-rates').catch(reason => reason);
+    expect(error).toMatchObject({
+      name: 'AmpConnectorInputError',
+      detail: { code: 'MSP_MANAGER_INVALID_JSON', context: { feed: 'ServiceItemRates.json' } },
+    });
+    expect(error.message).not.toContain('142.56');
+    expect(error.message).not.toContain(inputDir);
+  });
+
   it.each(['json', 'xlsx'])('retains subsecond chronology from %s history', async (format) => {
     const inputDir = join(workDir, `fractional-history-${format}`);
     await mkdir(inputDir);

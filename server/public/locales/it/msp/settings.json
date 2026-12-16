@@ -3124,6 +3124,7 @@
         "CONTRACT_OWNER_NOT_APPLIED": "Il cliente titolare di questo contratto non è stato importato.",
         "AMP_PERMISSION_DENIED": "Per eseguire questa importazione è necessaria l’autorizzazione {{permission}}.",
         "CONTRACT_CLIENT_SCOPE_DENIED": "Non puoi assegnare un contratto a questo cliente.",
+        "MSP_MANAGER_INVALID_JSON": "Il feed {{feed}} di MSP Manager contiene JSON non valido.",
         "TIME_ENTRY_SCOPE_DENIED": "Non puoi registrare ore per questo tecnico su questo ticket.",
         "TIME_ENTRY_TICKET_NOT_APPLIED": "Il ticket associato a questa registrazione oraria non è stato importato.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "La registrazione oraria è stata ignorata perché al tecnico non è associato un utente MSP attivo.",
