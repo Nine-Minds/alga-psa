@@ -1091,6 +1091,15 @@ export const resolveTelephonyCall = withAuth(async (
   try {
     const outcome = await resolveCallMatch({
       tenantId: tenant,
+      getVoicemailTicketDefaults: async provider => {
+        if (provider !== 'zoom-phone' || !(await getTelephonyProviderAvailability(provider, { tenantId: tenant })).enabled) {
+          return null;
+        }
+        const ee = await loadEeTelephony();
+        const defaults = await ee.getTeamsTicketCreationDefaults({ tenantId: tenant });
+        const priorityId = defaults.boardId ? await ee.resolveDefaultPriorityIdForBoard(tenant, defaults.boardId) : null;
+        return { ...defaults, priorityId };
+      },
       callRecordId: input.callRecordId,
       contactId: input.contactId ?? null,
       clientId: input.clientId ?? null,

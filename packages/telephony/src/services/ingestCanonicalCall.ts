@@ -1,9 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, registerAfterCommit, tenantDb, withTransaction } from '@alga-psa/db';
 import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
 import type { CanonicalCallRecord, CallMatchResult, TelephonyCallRecordRow } from '../types';
 import { canonicalCallRecordSchema } from '../types';
+import { syncCallDocuments } from '../lib/callArtifactDocuments';
 import { isActiveCallClient, matchCallParty } from '../lib/callMatching';
 import { normalizeCountryCode, normalizeToE164 } from '../lib/phoneNumbers';
 import {
@@ -362,30 +362,10 @@ export async function ingestCanonicalCall(
     // Defer direct transcript links until the party is definitive and attach
     // any earlier documents to a newly created interaction.
     if (existing && (finalized || changedParty || interactionId !== existing.interaction_id)) {
-      const media = await db.table('telephony_call_artifacts').where({ call_record_id: callRecordId })
-        .whereNotNull('document_id').select('document_id', 'artifact_type');
-      for (const row of media) {
-        const link = async (entity_type: string, entity_id: string | null) => {
-          if (!entity_id) return;
-          const association = { document_id: row.document_id, entity_type, entity_id };
-          if (await db.table('document_associations').where(association).first('association_id')) return;
-          await db.table('document_associations').insert({
-            tenant: input.tenantId, association_id: randomUUID(), ...association, created_at: trx.fn.now(),
-          });
-        };
-        await link('interaction', interactionId);
-        if ((!provisional || !wasProvisional) && row.artifact_type === 'transcript') {
-          const relink = async (entity_type: string, previous: string | null, next: string | null) => {
-            if (!wasProvisional && previous && previous !== next) {
-              await db.table('document_associations')
-                .where({ document_id: row.document_id, entity_type, entity_id: previous }).delete();
-            }
-            await link(entity_type, next);
-          };
-          await relink('client', existing.matched_client_id, attribution.matched_client_id);
-          await relink('contact', existing.matched_contact_id, attribution.matched_contact_id);
-        }
-      }
+      await syncCallDocuments(db, existing, {
+        interactionId, clientId: attribution.matched_client_id, contactId: attribution.matched_contact_id,
+        provisional: provisional && wasProvisional && attribution.match_status !== 'resolved',
+      });
     }
 
     if (callIntent) {

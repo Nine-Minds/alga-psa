@@ -196,7 +196,7 @@ const hoisted = vi.hoisted(() => {
     setThreecxAutoMock: vi.fn(async () => ({ provider: '3cx', status: 'active' }) as any),
     renderTemplateMock: vi.fn(() => '<Crm Name="AlgaPSA" />'),
     stampTemplateMock: vi.fn(async () => undefined),
-    resolveCallMatchMock: vi.fn(async () => ({ status: 'resolved', interactionId: 'interaction-new' }) as any),
+    resolveCallMatchMock: vi.fn(async (_input: import('@alga-psa/telephony').ResolveCallMatchInput) => ({ status: 'resolved', interactionId: 'interaction-new' }) as any),
   };
 });
 
@@ -843,6 +843,18 @@ describe('telephony link-to-ticket', () => {
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/not enabled/);
       expect(resolveCallMatchMock).not.toHaveBeenCalled();
+    });
+
+    it('supplies voicemail defaults only for entitled Zoom calls', async () => {
+      addCall({ interaction_id: null });
+      await resolveTelephonyCall({ callRecordId: 'call-1', clientId: 'client-1' });
+      const [{ getVoicemailTicketDefaults }] = resolveCallMatchMock.mock.calls[0];
+      providerAvailabilityMock.mockResolvedValueOnce({ enabled: false });
+      expect(await getVoicemailTicketDefaults!('zoom-phone')).toBeNull();
+      expect(ticketDefaultsMock).not.toHaveBeenCalled();
+      expect(await getVoicemailTicketDefaults!('zoom-phone')).toEqual({
+        boardId: 'board-1', statusId: 'status-open', priorityId: 'priority-normal',
+      });
     });
 
     it('T010: an authorized resolve stamps the acting user onto the match', async () => {

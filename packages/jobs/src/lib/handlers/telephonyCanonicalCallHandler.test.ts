@@ -101,6 +101,14 @@ describe('processTelephonyCanonicalCall', () => {
     expect(attempt).toHaveBeenCalledTimes(2);
   });
 
+  it('retries voicemail for a resolved Zoom call without starting ordinary auto-ticketing', async () => {
+    mocks.activeZoom.mockResolvedValueOnce({ row: { auto_create_tickets: true, voicemail_create_tickets: true } });
+    mocks.ingest.mockResolvedValueOnce({ status: 'ingested', callRecordId: 'assigned', matchStatus: 'resolved', created: false });
+    await processTelephonyCanonicalCall({ tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } });
+    expect(mocks.voicemail).toHaveBeenCalledWith('tenant-1', 'assigned');
+    expect(mocks.autoTicket).not.toHaveBeenCalled();
+  });
+
   it('rechecks Zoom availability and uses the Zoom call policy with the tenant defaults', async () => {
     const data = { tenantId: 'tenant-1', record: { ...inboundRecord, provider: 'zoom-phone' } };
     mocks.activeZoom.mockResolvedValueOnce(null);

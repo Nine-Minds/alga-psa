@@ -940,6 +940,39 @@ describe('autoCreateTicketForCall', () => {
     return { tenantId: TENANT, callRecordId: record.call_record_id, defaults, voicemailArtifactId: 'vm' };
   }
 
+  it.each([true, false])('links media and applies voicemail policy on manual assignment (enabled=%s)', async enabled => {
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { provisional: true } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const input = seedVoicemail();
+    Object.assign(table('telephony_providers')[0], { status: 'active', voicemail_create_tickets: enabled });
+    const getVoicemailTicketDefaults = vi.fn(async () => defaults);
+    const assignment = { tenantId: TENANT, callRecordId: input.callRecordId, clientId: 'chosen', getVoicemailTicketDefaults };
+    await resolveCallMatch(assignment);
+    await resolveCallMatch(assignment);
+    const [interaction] = table('interactions');
+    const associations = table('document_associations');
+    expect(associations.filter(row => row.entity_type === 'interaction')).toMatchObject([
+      { document_id: 'voicemail', entity_id: interaction.interaction_id },
+      { document_id: 'transcript', entity_id: interaction.interaction_id },
+    ]);
+    expect(associations.filter(row => row.entity_type === 'client')).toMatchObject([
+      { document_id: 'transcript', entity_id: 'chosen' },
+    ]);
+    expect(getVoicemailTicketDefaults).toHaveBeenCalledTimes(enabled ? 1 : 0);
+    expect(hoisted.createTicketWithRetry).toHaveBeenCalledTimes(enabled ? 1 : 0);
+    if (enabled) {
+      expect(hoisted.createTicketWithRetry.mock.calls[0][0]).toMatchObject({
+        client_id: 'chosen', description: expect.stringContaining('Private voicemail'),
+      });
+      expect(interaction.ticket_id).toBe('ticket-created-1');
+      table('tickets').push({ tenant: TENANT, ticket_id: interaction.ticket_id, client_id: 'chosen' });
+    }
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    await autoCreateTicketForCall(input);
+    expect(associations.filter(row => row.entity_type === 'ticket')).toHaveLength(enabled ? 2 : 0);
+    expect(hoisted.createTicketWithRetry).toHaveBeenCalledTimes(enabled ? 1 : 0);
+  });
+
   it('fills a missing caller from voicemail without replacing the completed leg', async () => {
     knownContact();
     const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'final' } };

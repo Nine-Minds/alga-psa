@@ -104,8 +104,8 @@ export async function attachProvidedTranscript(
           transcriptContent: transcription,
         },
         actorUserId: owner,
-        clientId: call.raw?.provisional === true ? null : call.matched_client_id,
-        contactNameId: call.raw?.provisional === true ? null : call.matched_contact_id,
+        clientId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_client_id,
+        contactNameId: call.raw?.provisional === true && call.match_status !== 'resolved' ? null : call.matched_contact_id,
         interactionId: call.interaction_id,
         isClientVisible: input.isClientVisible ?? false,
       });

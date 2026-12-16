@@ -1,7 +1,9 @@
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { TelephonyCallRecordRow } from '../types';
-import { createCallInteraction } from './ingestCanonicalCall';
+import { syncCallDocuments } from '../lib/callArtifactDocuments';
+import { autoCreateTicketForCall, type TicketCreationDefaults } from './autoTicketFromCall';
+import { createCallInteraction, interactionCallFields } from './ingestCanonicalCall';
 
 export interface ResolveCallMatchInput {
   tenantId: string;
@@ -10,6 +12,8 @@ export interface ResolveCallMatchInput {
   clientId?: string | null;
   user?: import('@alga-psa/types').IUserWithRoles;
   knex?: any;
+  /** The server checks entitlement and supplies tenant board defaults. */
+  getVoicemailTicketDefaults?: (provider: string) => Promise<TicketCreationDefaults | null>;
 }
 
 export type ResolveCallMatchOutcome =
@@ -70,17 +74,7 @@ export async function resolveCallMatch(input: ResolveCallMatchInput): Promise<Re
     const interactionId = await createCallInteraction({
       trx,
       tenantId: input.tenantId,
-      call: {
-        direction: record.direction,
-        provider: record.provider,
-        durationSeconds: record.duration_seconds,
-        startedAt: toIsoString(record.started_at),
-        endedAt: toIsoString(record.ended_at),
-        callerNumber: { raw: record.caller_number_raw, e164: record.caller_number_e164 },
-        calleeNumber: { raw: record.callee_number_raw, e164: record.callee_number_e164 },
-      },
-      callerE164: record.caller_number_e164,
-      calleeE164: record.callee_number_e164,
+      ...interactionCallFields(record),
       contactId,
       clientId,
       actingUserId: input.user?.user_id,
@@ -97,6 +91,24 @@ export async function resolveCallMatch(input: ResolveCallMatchInput): Promise<Re
         updated_at: trx.fn.now(),
       });
 
+    if (interactionId) {
+      const voicemailIds = await syncCallDocuments(db, record, {
+        interactionId, clientId, contactId, provisional: false,
+      });
+      if (voicemailIds.length && input.getVoicemailTicketDefaults) {
+        const policy = await db.table('telephony_providers').where({ provider: record.provider, status: 'active' })
+          .first('voicemail_create_tickets');
+        const defaults = policy?.voicemail_create_tickets && await input.getVoicemailTicketDefaults(record.provider);
+        if (defaults) {
+          for (const voicemailArtifactId of voicemailIds) {
+            await autoCreateTicketForCall({
+              tenantId: input.tenantId, callRecordId: input.callRecordId, knex: trx, defaults, voicemailArtifactId,
+            });
+          }
+        }
+      }
+    }
+
     logger.info('[Telephony] Call manually resolved', {
       tenantId: input.tenantId,
       callRecordId: input.callRecordId,
@@ -105,11 +117,4 @@ export async function resolveCallMatch(input: ResolveCallMatchInput): Promise<Re
 
     return { status: 'resolved' as const, interactionId };
   });
-}
-
-function toIsoString(value: string | Date | null): string | null {
-  if (!value) {
-    return null;
-  }
-  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
 }

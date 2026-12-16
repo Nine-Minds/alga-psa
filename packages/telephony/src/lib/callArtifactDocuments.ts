@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { type TenantDb, tenantDb, withTransaction } from '@alga-psa/db';
-import type { CallArtifactPayload } from '../types';
+import type { CallArtifactPayload, TelephonyCallRecordRow } from '../types';
 
 export interface CreateCallTranscriptDocumentInput {
   tenantId: string;
@@ -84,6 +84,39 @@ export async function createCallTranscriptDocument(
   });
 
   return documentId;
+}
+
+// Media can arrive before the call has an interaction. The caller holds
+// the call lock while updating its attribution and document associations.
+export async function syncCallDocuments(
+  db: TenantDb,
+  previous: TelephonyCallRecordRow,
+  next: { interactionId: string | null; clientId: string | null; contactId: string | null; provisional: boolean },
+) {
+  const media = await db.table('telephony_call_artifacts').where({ call_record_id: previous.call_record_id })
+    .whereNotNull('document_id').select('document_id', 'artifact_type', 'provider_artifact_id');
+  const voicemailIds: string[] = [];
+  for (const row of media) {
+    const link = async (entity_type: string, entity_id: string | null, oldId?: string | null) => {
+      if (oldId && oldId !== entity_id) {
+        await db.table('document_associations')
+          .where({ document_id: row.document_id, entity_type, entity_id: oldId }).delete();
+      }
+      if (!entity_id) return;
+      const association = { document_id: row.document_id, entity_type, entity_id };
+      if (await db.table('document_associations').where(association).first('association_id')) return;
+      await db.table('document_associations').insert({
+        tenant: previous.tenant, association_id: randomUUID(), ...association, created_at: new Date(),
+      });
+    };
+    await link('interaction', next.interactionId);
+    if (!next.provisional && row.artifact_type === 'transcript') {
+      await link('client', next.clientId, previous.matched_client_id);
+      await link('contact', next.contactId, previous.matched_contact_id);
+    }
+    if (row.artifact_type === 'voicemail') voicemailIds.push(row.provider_artifact_id);
+  }
+  return voicemailIds;
 }
 
 /** The oldest active internal user: owner of system-filed call documents. */

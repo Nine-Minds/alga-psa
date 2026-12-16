@@ -68,7 +68,7 @@ export async function processTelephonyCanonicalCall(
     }
 
     // Media may have arrived before the first matchable number.
-    if (zoom?.row.voicemail_create_tickets && outcome.matchStatus === 'matched') {
+    if (zoom?.row.voicemail_create_tickets && (outcome.matchStatus === 'matched' || outcome.matchStatus === 'resolved')) {
       await (await import('./zoomPhoneArtifacts')).applyZoomVoicemailPolicy(data.tenantId, outcome.callRecordId);
     }
 
