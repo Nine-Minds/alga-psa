@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { MigrationReportService } from '@/lib/migrations/MigrationReportService';
 import { getMigrationJobDetails, getMigrationReportCsv } from '@/lib/migrations/migrationActions';
 import { readFileSync } from 'node:fs';
 import { createInstance } from 'i18next';
@@ -85,6 +86,30 @@ it('protects stored monetary values with the download grants while retaining war
     expect((await getMigrationJobDetails('job')).conversionNotes).toEqual([...notes, ordinary]);
   } finally {
     fixture.reports.delete('conversion');
+  }
+});
+
+it('translates outcome warnings and legacy errors in the download while preserving unknown prose', async () => {
+  const settings = JSON.parse(readFileSync(new URL('../../../../public/locales/fr/msp/settings.json', import.meta.url), 'utf8'));
+  const i18n = createInstance();
+  await i18n.init({ lng: 'fr', resources: { fr: { translation: settings } }, interpolation: { escapeValue: false } });
+  const records = vi.spyOn(MigrationReportService.prototype, 'getOutcomeRecords').mockResolvedValue([{
+    stagedRecordId: 'row', entityType: 'time_entries', packageRecordId: 'work', sourceRecordId: '42',
+    attempt: 1, action: 'failed', targetEntityType: null, targetEntityId: null, claimedBy: null,
+    errors: ['Time entry ticket has not been applied.', 'AMP_PERMISSION_DENIED:billing:create', 'Custom error'],
+    warnings: ['TIME_ENTRY_TECHNICIAN_UNMAPPED', 'CATALOG_PRICES_DEFERRED'], createdAt: '2026-12-01T00:00:00Z',
+  }]);
+  try {
+    await fixture.translate.withImplementation((key, options) => i18n.t(key, options), async () => {
+      const csv = await getMigrationReportCsv('job', 'outcome');
+      const messages = settings.importExport.migration.messages;
+      expect(csv).toContain(messages.TIME_ENTRY_TICKET_NOT_APPLIED);
+      expect(csv).toContain(messages.AMP_PERMISSION_DENIED.replace('{{permission}}', 'billing:create'));
+      expect(csv).toContain('Custom error');
+      expect(csv).toContain(`${messages.TIME_ENTRY_TECHNICIAN_UNMAPPED}; ${messages.CATALOG_PRICES_DEFERRED}`);
+    });
+  } finally {
+    records.mockRestore();
   }
 });
 

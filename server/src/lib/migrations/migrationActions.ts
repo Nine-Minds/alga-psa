@@ -32,7 +32,7 @@ import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
-import { MigrationReportService, attachmentCsvFormatter, preflightCsvRows } from './MigrationReportService';
+import { MigrationReportService, attachmentCsvFormatter, outcomeCsvFormatter, preflightCsvRows } from './MigrationReportService';
 import {
   selectionPreview,
   loadMigrationPreflightRecords,
@@ -1012,6 +1012,7 @@ export async function getMigrationReportCsv(
   }
 
   const records = await reports.getOutcomeRecords(migrationJobId, { limit: 100_000 });
+  const formatMessages = await outcomeCsvFormatter();
   return reports.toCsv(
     records.map((record) => ({
       entity_type: record.entityType,
@@ -1021,8 +1022,8 @@ export async function getMigrationReportCsv(
       action: record.action,
       target_entity_type: record.targetEntityType ?? '',
       target_entity_id: record.targetEntityId ?? '',
-      errors: record.errors.join('; '),
-      warnings: record.warnings.join('; '),
+      errors: formatMessages(record.errors),
+      warnings: formatMessages(record.warnings),
       created_at: record.createdAt,
     }))
   );

@@ -1,9 +1,15 @@
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { translateMigrationMessage } from '@/components/settings/migrations/migrationMessages';
 import { migrationDiagnosticMessage } from '@/components/settings/migrations/migrationUi';
 import type { AmpExclusionRecord } from '@alga-psa/migration-spec';
 import type { PreflightResult } from './types';
 
 export * from '@alga-psa/jobs/lib/migrations/MigrationReportService';
+
+export async function outcomeCsvFormatter() {
+  const { t } = await getServerTranslation(undefined, 'msp/settings');
+  return (messages: string[]) => messages.map(message => translateMigrationMessage(message, t)).join('; ');
+}
 
 export async function preflightCsvRows(report: PreflightResult) {
   const { t } = await getServerTranslation(undefined, 'msp/settings');
