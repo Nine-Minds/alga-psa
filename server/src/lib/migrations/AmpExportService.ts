@@ -1,3 +1,4 @@
+import { clientBillingFields } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
 import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import { canonicalizeAlgaContent } from './algaContent';
 import {
@@ -121,7 +122,7 @@ export class AmpExportService {
         return undefined;
       },
       write,
-      options.signals
+      options.signals, profile.includeBilling
     );
   }
 
@@ -137,7 +138,7 @@ export class AmpExportService {
   private async withSnapshot<T>(
     contribute: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<Awaited<ReturnType<typeof exportWorkspaceFiles>> | undefined>,
     write: (snapshot: AmpExportSnapshot) => Promise<T>,
-    signals?: WorkspaceExportSignals
+    signals?: WorkspaceExportSignals, includeBilling = false
   ): Promise<T> {
     const namespace = `alga:${this.tenant}`;
     // The graph is read under one MVCC snapshot; parallel per-table reads must
@@ -147,7 +148,7 @@ export class AmpExportService {
     try {
       const rows = await this.knex.transaction(async (trx) => {
         const db = tenantDb(trx, this.tenant);
-        const records = await this.exportSnapshot(db, namespace, signals);
+        const records = await this.exportSnapshot(db, namespace, signals, includeBilling);
         files = await contribute(trx, records);
         reconcileWorkspaceReferences(records, (reason, detail, note) => {
           const packageRecordId = `missing-parent-${records.exclusions?.length}`;
@@ -161,7 +162,7 @@ export class AmpExportService {
     } finally { await files?.dispose(); }
   }
 
-  private async exportSnapshot(db: ReturnType<typeof tenantDb>, namespace: string, signals?: WorkspaceExportSignals): Promise<AmpPackageRows> {
+  private async exportSnapshot(db: ReturnType<typeof tenantDb>, namespace: string, signals?: WorkspaceExportSignals, includeBilling = false): Promise<AmpPackageRows> {
     // Read one entity at a time. Each extractor pages within the same snapshot,
     // so cancellation and progress do not wait for all core tables to load.
     let completedRows = 0;
@@ -173,7 +174,7 @@ export class AmpExportService {
       completedRows += records.length;
       return records;
     };
-    const organizations = await extract(progress => this.exportOrganizations(db, namespace, progress));
+    const organizations = await extract(progress => this.exportOrganizations(db, namespace, progress, includeBilling));
     const locations = await extract(progress => this.exportLocations(db, namespace, progress));
     const contacts = await extract(progress => this.exportContacts(db, namespace, progress));
     const tickets = await extract(progress => this.exportTickets(db, namespace, progress));
@@ -325,16 +326,17 @@ export class AmpExportService {
   private async exportOrganizations(
     db: ReturnType<typeof tenantDb>,
     namespace: string,
-    signals?: WorkspaceExportSignals
+    signals?: WorkspaceExportSignals, includeBilling = false
   ): Promise<AmpOrganizationRecord[]> {
     const query = db
       .table('clients')
-      .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at')
+      .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at', ...(includeBilling ? clientBillingFields : []))
       .orderBy('client_id');
     return this.readCoreRows(query, 'client_id', 'organizations', (row) => ({
       package_record_id: `org-${row.client_id}`,
       source_record_id: row.client_id,
       external_identifier_namespace: namespace,
+      ...(includeBilling ? { extension_json: JSON.stringify({ billing: Object.fromEntries(clientBillingFields.map(key => [key, row[key]])) }) } : {}),
       name: row.client_name,
       website: row.url || null,
       phone: (row.properties as { phone?: string } | null)?.phone ?? null,

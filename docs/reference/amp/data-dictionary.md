@@ -346,9 +346,9 @@ lines with their service membership and configuration, invoices with charges,
 quotes with items, and the tax region/rate/component and service-price catalogs
 — travel in tenant-owner exports. They do not make a financially complete
 transfer. The ordinary partial-import engine reports them as **carried, not
-applied**; fresh-workspace admission refuses populated billing entities. No
+applied**. Legacy workspace admission refuses populated billing entities. No
 contract, invoice or quote is restored by that carried outcome.
-`time_records` carries its billing fields in the same spirit; its
+For partial imports, `time_records` carries its billing fields and its
 `contract_line_package_record_id` and `tax_rate_package_record_id` are deferred
 edges, so an imported time record never points at a contract line or tax rate
 that was not created — the column is simply left empty. The tax percentage the
@@ -428,8 +428,43 @@ Amounts outside JavaScript's safe integer range also fail. Missing optional
 financial references generate an explicit exclusion rather than being silently
 detached from their billing owner.
 
-Payment/transaction metadata, provider authorization state and accounting
-export bindings are excluded. Detailed contract configuration, transaction
-metadata (including some allocation history) and full financial restoration
-remain incomplete. The financial-coverage exclusion remains mandatory; these
-records are not a financially complete backup or a supported full transfer.
+AMP 2.4 excludes payment and transaction metadata, provider authorization
+state and accounting bindings. It lacks sufficient configuration and
+allocation history for a full transfer. Re-export as AMP 2.5.
+
+### Transfer fields added in AMP 2.5
+
+| Entity | Additional fields |
+| --- | --- |
+| `time_records` | `billing_mode`, `invoiced`, `contract_line_source` |
+| `services` | `billing_method`, `default_rate`, `tax_rate_package_record_id`, `category_package_record_id` |
+| `contracts` | `currency_code`, `state`, `template`, `organization_package_record_id`, `starts_at`, `ends_at`, `renewal_of_package_record_id`, `system_default` |
+| `client_contracts` | `billing_profile_package_record_id`, `state`, `purchase_order_number`, `purchase_order_required`, `purchase_order_amount`, `credit_drawdown_opt_out`, `renewal_mode`, `renewal_term_months`, `notice_period_days` |
+| `contract_lines` | `billing_profile_package_record_id`, `location_package_record_id`, `category_package_record_id`, `billing_timing`, `cadence_owner`, `billing_cycle_alignment`, `enable_proration`, `custom_rate`, `minimum_billable_time`, `round_up_to_nearest`, `template`, `position`, `starts_on`, `ends_on` |
+| `tax_rates` | `currency_code`, `tax_type`, `country_code`, `active`, `composite`, `reverse_charge`, `cap_amount` |
+| `service_prices` | `retired`, `position` |
+| `invoices` | `project_package_record_id`, `ticket_package_record_id`, `invoice_type`, `prepayment`, `payment_method`, `billing_period_start`, `billing_period_end`, `exchange_rate_basis_points` |
+| `invoice_charges` | `billing_profile_package_record_id`, `location_package_record_id`, `applies_to_charge_package_record_id`, `applies_to_service_package_record_id`, `billing_charge_type`, `tax_treatment` |
+| `quotes` | `parent_quote_package_record_id`, `converted_invoice_package_record_id`, `converted_contract_package_record_id`, `template`, `tax_source` |
+| `quote_items` | `applies_to_item_package_record_id`, `applies_to_service_package_record_id`, `tax_rate`, `billing_method` |
+
+A tenant-owner workspace describes its profile and file selection in
+`workspaces.extension_json`. The `currency` key preserves the explicit tenant default currency or null
+when no setting exists. `organizations.extension_json.billing` carries client
+currency, tax exemption, billing cycle, payment terms, billing email, delivery
+method and preferred payment method. Auto-invoicing stays disabled.
+The installation verifies provenance separately.
+For a full transfer the worker restores billing rows and resolves time, tax
+and contract references before reconciliation.
+
+`contract_line_service_configs.extension_json.pricing` contains arrays of
+fixed, hourly, bucket, usage and rate-tier details for one configuration.
+The allowlist in `workspacePricing.ts` defines the exact six child projections.
+Missing arrays or unexpected fields block admission.
+
+`financial_transactions.extension_json` carries only credit provenance.
+`applied_credits` and `restored_credits` contain a credit reference (`creditId`)
+and a nonnegative minor-unit `amount`. The optional `reversal_of`,
+`source_credit_id`, `source_invoice_id`, `transfer_from` and `transfer_to`
+are package references remapped through the ledger. Provider metadata,
+payment credentials and accounting bindings remain excluded.

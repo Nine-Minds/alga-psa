@@ -1,4 +1,4 @@
-# AMP format v2.4.0
+# AMP format v2.5.0
 
 ## Container
 
@@ -32,7 +32,7 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.4.0`, package id, UTC creation time, producer name/version, source system,
+`2.5.0`, package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -81,7 +81,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x`, `2.1.x`, `2.2.x`, `2.3.x` and `2.4.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x`, `2.1.x`, `2.2.x`, `2.3.x`, `2.4.x` and `2.5.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -99,8 +99,7 @@ The existing-tenant importer scopes this identity by source system and the
 record's external identifier namespace (source account), stored together in
 `external_parent_id`. Equal numbers from unrelated sources do not collide.
 Main's 2.2 introduced catalog additions. An unpublished export branch also
-used 2.2 for billing; this reader accepts both shapes. Extended workspace/billing exports use 2.3; financial-history exports now
-write 2.4 so older readers reject them rather than silently dropping entities.
+used 2.2 for billing; this reader accepts both shapes. Extended workspace exports introduced 2.3, financial history 2.4 and transfer configuration 2.5.
 Do not relabel a package to bypass a version refusal: upgrade the destination.
 Legacy charge-level contract, parent and service-period fields remain readable
 and hash-preserving; current exports use `invoice_charge_details` instead.
@@ -113,10 +112,8 @@ and the billing columns of `time_records`. Money is an integer amount in the
 currency's minor units, never a decimal: a `money` column is accompanied by a
 `currency` column on the same entity, or inherits one through a required
 reference (an invoice charge is in its invoice's currency). The import engine
-reports these entities as carried, not applied for partial imports. This is
-not full-transfer support; installation workspace admission refuses packages
-with billing before creating a destination. Payments, credits and transaction
-history restoration and financial reconciliation remain required work.
+reports these entities as carried, not applied for partial imports.
+The [installation transfer](workspace-import.md#transfer-an-alga-tenant-with-billing) requires AMP 2.5 and restores billing through the migration worker.
 
 Added in 2.4: `billing_profiles`, `invoice_payments`, `financial_transactions`,
 `credits`, `credit_allocations`, `invoice_time_links`, and the optional
@@ -127,6 +124,13 @@ must reject 2.4 and direct the operator to upgrade; never relabel the package.
 Native financial values must be exact, safe integer minor units. Fractional
 legacy values and integers outside ±9007199254740991 fail export instead of
 being rounded. Provider metadata and execution state are not transported.
+
+AMP 2.5 adds contract and pricing details, invoice and quote links, time
+billing state and restricted credit provenance. See the [dictionary](data-dictionary.md#transfer-fields-added-in-amp-25).
+Full transfer requires the complete tenant-owner schema and files, an eligible
+destination and server-owned admission. The reader checks both the version
+and the actual schema. Older readers can reject unknown columns before
+reporting an unsupported version. Upgrade the reader and retain the original file.
 
 Validation errors use stable codes from `AMP_ERROR_CODES`, including
 `AMP_UNSUPPORTED_VERSION`, `AMP_INVALID_PACKAGE_STRUCTURE`, `AMP_LIMIT_EXCEEDED`, `AMP_INVALID_VALUE`,

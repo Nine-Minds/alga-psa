@@ -14,7 +14,7 @@ import { AmpExportService } from '@/lib/migrations/AmpExportService';
 import { exportWorkspaceRecords, WorkspaceExportCancelledError, WorkspaceExportLimitError } from '@/lib/migrations/workspaceExport';
 
 const sources = [
-  ['exportOrganizations', 'organizations', 'clients', 'client_id', 'client_name url properties created_at updated_at'],
+  ['exportOrganizations', 'organizations', 'clients', 'client_id', 'client_name url properties created_at updated_at default_currency_code is_tax_exempt billing_cycle payment_terms billing_email invoice_delivery_method preferred_payment_method'],
   ['exportLocations', 'locations', 'client_locations', 'location_id', 'client_id location_name address_line1 address_line2 city state_province postal_code country_code phone created_at updated_at'],
   ['exportContacts', 'contacts', 'contacts', 'contact_name_id', 'full_name email role client_id created_at updated_at'],
   ['exportTickets', 'tickets', 'tickets', 'ticket_id', 'ticket_number board_id status_id priority_id category_id assigned_to attributes title client_id contact_name_id location_id entered_at updated_at closed_at'],

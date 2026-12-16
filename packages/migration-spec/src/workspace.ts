@@ -127,6 +127,9 @@ export const AMP_WORKSPACE_FIELDS = {
     approved_at: { kind: 'timestamp' },
   },
   time_records: {
+    billing_mode: { kind: 'text' },
+    invoiced: { kind: 'flag' },
+    contract_line_source: { kind: 'text' },
     person_package_record_id: { kind: 'reference', target: 'people', required: true },
     sheet_package_record_id: { kind: 'reference', target: 'time_sheets' },
     starts_at: { kind: 'timestamp' },
@@ -141,8 +144,7 @@ export const AMP_WORKSPACE_FIELDS = {
     // the service/contract line this entry bills through.
     billable_minutes: { kind: 'integer' },
     service_package_record_id: { kind: 'reference', target: 'services' },
-    // Deferred: contract lines are carried, not applied, so an imported time
-    // record must not try to point at a line that was never created.
+    // Only an admitted transfer resolves these deferred financial references.
     contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', deferred: true },
     tax_region: { kind: 'text' },
     // The rate itself, with its percentage, travels as a `tax_rates` record;
@@ -444,6 +446,10 @@ export const AMP_WORKSPACE_FIELDS = {
     active: { kind: 'flag' },
   },
   services: {
+    billing_method: { kind: 'text' },
+    default_rate: { kind: 'integer' },
+    tax_rate_package_record_id: { kind: 'reference', target: 'tax_rates', deferred: true },
+    category_package_record_id: { kind: 'reference', target: 'service_categories' },
     name: { kind: 'text', required: true },
     description: { kind: 'text' },
     unit: { kind: 'text' },
@@ -805,12 +811,29 @@ export const AMP_WORKSPACE_FIELDS = {
     position: { kind: 'integer' },
   },
   contracts: {
+    currency_code: { kind: 'currency' },
+    state: { kind: 'text' },
+    template: { kind: 'flag' },
+    organization_package_record_id: { kind: 'reference', target: 'organizations' },
+    starts_at: { kind: 'timestamp' },
+    ends_at: { kind: 'timestamp' },
+    renewal_of_package_record_id: { kind: 'reference', target: 'contracts', deferred: true },
+    system_default: { kind: 'flag' },
     name: { kind: 'text', required: true },
     description: { kind: 'text' },
     billing_frequency: { kind: 'text' },
     active: { kind: 'flag' },
   },
   client_contracts: {
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
+    state: { kind: 'text' },
+    purchase_order_number: { kind: 'text' },
+    purchase_order_required: { kind: 'flag' },
+    purchase_order_amount: { kind: 'integer' },
+    credit_drawdown_opt_out: { kind: 'flag' },
+    renewal_mode: { kind: 'text' },
+    renewal_term_months: { kind: 'integer' },
+    notice_period_days: { kind: 'integer' },
     contract_package_record_id: { kind: 'reference', target: 'contracts', required: true },
     organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
     starts_on: { kind: 'timestamp' },
@@ -818,6 +841,20 @@ export const AMP_WORKSPACE_FIELDS = {
     active: { kind: 'flag' },
   },
   contract_lines: {
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
+    location_package_record_id: { kind: 'reference', target: 'locations' },
+    category_package_record_id: { kind: 'reference', target: 'service_categories' },
+    billing_timing: { kind: 'text' },
+    cadence_owner: { kind: 'text' },
+    billing_cycle_alignment: { kind: 'text' },
+    enable_proration: { kind: 'flag' },
+    custom_rate: { kind: 'number' },
+    minimum_billable_time: { kind: 'integer' },
+    round_up_to_nearest: { kind: 'integer' },
+    template: { kind: 'flag' },
+    position: { kind: 'integer' },
+    starts_on: { kind: 'date' },
+    ends_on: { kind: 'date' },
     // The contract this line belongs to. Optional, not required: a line with no
     // contract is a reusable template, and a template must survive an export
     // whose contracts were all excluded.
@@ -860,6 +897,13 @@ export const AMP_WORKSPACE_FIELDS = {
     active: { kind: 'flag' },
   },
   tax_rates: {
+    currency_code: { kind: 'currency' },
+    tax_type: { kind: 'text' },
+    country_code: { kind: 'text' },
+    active: { kind: 'flag' },
+    composite: { kind: 'flag' },
+    reverse_charge: { kind: 'flag' },
+    cap_amount: { kind: 'integer' },
     region_package_record_id: { kind: 'reference', target: 'tax_regions', required: true },
     percentage: { kind: 'number', required: true },
     description: { kind: 'text' },
@@ -876,12 +920,22 @@ export const AMP_WORKSPACE_FIELDS = {
     ends_on: { kind: 'date' },
   },
   service_prices: {
+    retired: { kind: 'flag' },
+    position: { kind: 'integer' },
     effective_date: { kind: 'date' },
     service_package_record_id: { kind: 'reference', target: 'services', required: true },
     currency_code: { kind: 'currency', required: true },
     rate_minor: { kind: 'money', required: true },
   },
   invoices: {
+    project_package_record_id: { kind: 'reference', target: 'projects' },
+    ticket_package_record_id: { kind: 'reference', target: 'tickets' },
+    invoice_type: { kind: 'text' },
+    prepayment: { kind: 'flag' },
+    payment_method: { kind: 'text' },
+    billing_period_start: { kind: 'date' },
+    billing_period_end: { kind: 'date' },
+    exchange_rate_basis_points: { kind: 'integer' },
     billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
     organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
     client_contract_package_record_id: { kind: 'reference', target: 'client_contracts' },
@@ -900,6 +954,12 @@ export const AMP_WORKSPACE_FIELDS = {
     finalized_at: { kind: 'timestamp' },
   },
   invoice_charges: {
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
+    location_package_record_id: { kind: 'reference', target: 'locations' },
+    applies_to_charge_package_record_id: { kind: 'reference', target: 'invoice_charges', deferred: true },
+    applies_to_service_package_record_id: { kind: 'reference', target: 'services' },
+    billing_charge_type: { kind: 'text' },
+    tax_treatment: { kind: 'text' },
     // Legacy export-branch 2.2 columns. Keep them readable; current exports
     // express configuration and service periods through invoice_charge_details.
     contract_line_package_record_id: { legacy: true, kind: 'reference', target: 'contract_lines' },
@@ -937,6 +997,11 @@ export const AMP_WORKSPACE_FIELDS = {
     billing_timing: { kind: 'text' },
   },
   quotes: {
+    parent_quote_package_record_id: { kind: 'reference', target: 'quotes', deferred: true },
+    converted_invoice_package_record_id: { kind: 'reference', target: 'invoices' },
+    converted_contract_package_record_id: { kind: 'reference', target: 'contracts' },
+    template: { kind: 'flag' },
+    tax_source: { kind: 'text' },
     organization_package_record_id: { kind: 'reference', target: 'organizations' },
     contact_package_record_id: { kind: 'reference', target: 'contacts' },
     number: { kind: 'text' },
@@ -961,6 +1026,10 @@ export const AMP_WORKSPACE_FIELDS = {
     converted_at: { kind: 'timestamp' },
   },
   quote_items: {
+    applies_to_item_package_record_id: { kind: 'reference', target: 'quote_items', deferred: true },
+    applies_to_service_package_record_id: { kind: 'reference', target: 'services' },
+    tax_rate: { kind: 'number' },
+    billing_method: { kind: 'text' },
     quote_package_record_id: { kind: 'reference', target: 'quotes', required: true },
     service_package_record_id: { kind: 'reference', target: 'services' },
     description: { kind: 'text', required: true },

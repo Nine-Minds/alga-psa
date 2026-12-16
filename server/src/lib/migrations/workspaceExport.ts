@@ -1,3 +1,6 @@
+import { creditProvenance } from '@alga-psa/jobs/lib/migrations/workspaceCredit';
+import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
+import { readPricing } from '@alga-psa/jobs/lib/migrations/workspacePricing';
 import { DOCUMENT_TARGET_TYPES, NATIVE_FOLDER_RULE_KIND_PREFIX } from '@alga-psa/jobs/lib/migrations/apply/documentTargetTypes';
 export {
   DOCUMENT_TARGET_TYPES,
@@ -196,17 +199,6 @@ export type WorkspaceExclude = (
   note: { code: WorkspaceExclusionCode; entity?: string; count?: number; fields?: string }
 ) => void;
 
-/** A tenant-owner export must disclose financial coverage gaps even when the
- * source has no rows in the unsupported domains. Absence is not proof of zero
- * balances, and the co-managed profile keeps its existing exclusions.
- */
-export function declareFinancialCoverage(profile: WorkspaceExportProfile, exclude: WorkspaceExclude): void {
-  if (!profile.includeBilling) return;
-  exclude('deferred',
-    'Detailed billing configuration, transaction metadata and provider state are not fully included. Financial history is carried for reference; this importer cannot restore tenant balances.',
-    { code: 'FINANCIAL_HISTORY_UNSUPPORTED' });
-}
-
 /** Native financial readers use minor units even for legacy numeric columns.
  * Reject loss of precision instead of publishing a different financial amount.
  */
@@ -237,7 +229,18 @@ export async function exportWorkspaceRecords(
     signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
   };
   const countRows = () => Object.values(output).reduce((total, records) => total + (records?.length ?? 0), 0);
-  declareFinancialCoverage(profile, exclude);
+  if (profile.includeBilling) {
+    // Do not certify a zero balance when the source uses a domain AMP cannot represent.
+    for (const table of ['contract_line_buckets', 'contract_line_prepaid_blocks', 'contract_line_discounts',
+      'contract_line_unit_pricing_revisions', 'contract_line_block_issuances', 'contract_line_service_defaults']) {
+      if (await trx.schema.hasTable(table) && await own.table(table).first('tenant')) {
+        exclude('deferred', `${table} contains unsupported pricing records.`, { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: table });
+      }
+    }
+    if (!await own.table('service_catalog').where({ item_kind: 'product' }).first('service_id')) {
+      rows.exclusions = rows.exclusions?.filter(row => row.package_record_id !== 'commercial-catalog-excluded');
+    }
+  }
   for (const [position, entity] of AMP_WORKSPACE_TABLES.entries()) {
     await signals?.assertNotCancelled?.();
     await signals?.onProgress?.({ entity, entitiesDone: position, entitiesTotal: AMP_WORKSPACE_TABLES.length, rows: countRows() });
@@ -247,6 +250,7 @@ export async function exportWorkspaceRecords(
     if (!profile.includeBilling && AMP_BILLING_TABLES.includes(entity)) continue;
     const mapping = WORKSPACE_MAPPING[entity];
     if (!await trx.schema.hasTable(mapping.table)) {
+      if (profile.includeBilling && entity === 'handoff_activity') continue; // optional EE source domain
       exclude('deferred', `${entity}: this installation does not provision the domain.`, { code: 'DOMAIN_NOT_PROVISIONED', entity });
       continue;
     }
@@ -254,12 +258,13 @@ export async function exportWorkspaceRecords(
     const identity = 'identity' in mapping ? mapping.identity : [mapping.key];
     const columns = new Set<string>([...identity, ...Object.values(mapping.columns)]);
     if (entity === 'time_records' || entity === 'calendar_entries') columns.add('work_item_type');
+    if (entity === 'financial_transactions') columns.add('metadata');
     if (entity === 'project_states') columns.add('standard_status_id');
     // Only declared columns are admitted; created/updated timestamps are optional on native catalogs.
     const info = await trx(mapping.table).columnInfo();
     for (const timestamp of ['created_at', 'updated_at']) if (info[timestamp]) columns.add(timestamp);
     const missing = [...columns].filter(column => !info[column]);
-    if (missing.length) exclude('deferred', `${entity}: this installation does not provision fields ${missing.join(', ')}.`, { code: 'FIELDS_NOT_PROVISIONED', entity, fields: missing.join(', ') });
+    if (missing.length && !(profile.includeBilling && entity === 'workflow_history' && !await own.table(mapping.table).first(mapping.key))) exclude('deferred', `${entity}: this installation does not provision fields ${missing.join(', ')}.`, { code: 'FIELDS_NOT_PROVISIONED', entity, fields: missing.join(', ') });
     for (const column of missing) columns.delete(column);
     let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1);
     if (entity === 'work_messages') {
@@ -291,9 +296,18 @@ export async function exportWorkspaceRecords(
         external_identifier_namespace: `alga:${tenant}`,
         created_at: timestamp(source.created_at), updated_at: timestamp(source.updated_at),
       };
+      if (entity === 'financial_transactions') {
+        const metadata = creditProvenance(source.metadata, workspaceId);
+        row.extension_json = JSON.stringify(metadata);
+        if (source.type === 'credit_application' && !metadata.applied_credits) {
+          exclude('deferred', 'Missing credit application provenance.', { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity });
+        }
+      }
       for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
         const field = fields[column];
         let value = source[nativeColumn];
+        if (!profile.includeBilling && (entity === 'services' && ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id'].includes(column)
+          || entity === 'time_records' && ['billing_mode', 'invoiced', 'contract_line_source'].includes(column))) value = null;
         if (entity === 'conversation_threads' && nativeColumn === 'root_comment_id' && (field.target === 'ticket_comments' && source.project_task_id || field.target === 'work_messages' && !source.project_task_id)) value = null;
         if ((entity === 'time_records' || entity === 'calendar_entries') && nativeColumn === 'work_item_id') {
           // One native polymorphic edge becomes two typed, mutually exclusive AMP edges.
@@ -307,13 +321,23 @@ export async function exportWorkspaceRecords(
         else if (field.kind === 'number' || field.kind === 'integer') row[column] = Number(value);
         else if (field.kind === 'money') row[column] = exactMinorUnits(value, entity, column);
         else if (field.kind === 'currency') row[column] = String(value).toUpperCase();
-        else if (field.kind === 'timestamp') row[column] = timestamp(value);
-        else if (field.kind === 'date') row[column] = value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+        else if (field.kind === 'timestamp') row[column] = entity === 'client_contracts'
+          ? `${calendarDateFromSqlDate(value)}T00:00:00.000Z` : timestamp(value);
+        else if (field.kind === 'date') row[column] = calendarDateFromSqlDate(value);
         else row[column] = String(value);
       }
       if (entity === 'project_states' && !row.name && source.standard_status_id) row.name = standardNames.get(source.standard_status_id) ?? null;
       return row;
     });
+    if (entity === 'contract_line_service_configs') {
+      for (const row of output[entity]) row.extension_json = await readPricing(trx, tenant, String(row.source_record_id));
+    }
+    if (profile.includeBilling && entity === 'workspaces') {
+      const settings = await own.table('default_billing_settings').first('default_currency_code');
+      for (const row of output[entity]) row.extension_json = JSON.stringify({
+        profile: 'tenant_owner', files: profile.includeFiles, currency: settings?.default_currency_code ?? null,
+      });
+    }
     if (entity === 'interaction_kinds') {
       // interactions.type_id names either a tenant type or a global system type (Call, Email, ...).
       // Carry the referenced system types as kinds too, or every interaction using one would be dropped.
@@ -436,7 +460,7 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: Work
           const column = edge.column, field = { required: edge.required, target: edge.targetTable };
           if (row[column] == null || !ids.get(field.target!)?.has(String(row[column]))) {
             if (field.required) { removed++; exclude('deferred', `${entity}: a required parent was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity }); return false; }
-            if (row[column] != null && (AMP_BILLING_TABLES as readonly string[]).includes(entity)) {
+            if (row[column] != null && ((AMP_BILLING_TABLES as readonly string[]).includes(entity) || (output.workspaces?.[0]?.extension_json && (entity === 'time_records' || entity === 'services')))) {
               exclude('deferred', `${entity}.${column}: a financial reference was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity, fields: column });
             }
             row[column] = null;
@@ -450,5 +474,5 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: Work
 }
 
 function timestamp(value: unknown): string | null {
-  return value == null ? null : new Date(String(value)).toISOString();
+  return value == null ? null : (value instanceof Date ? value : new Date(String(value))).toISOString();
 }
