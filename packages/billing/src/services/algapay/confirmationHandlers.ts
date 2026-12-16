@@ -11,6 +11,8 @@ import {
   PaymentRequestSchema,
   PositiveMinorUnitAmountSchema,
   RevisionSchema,
+  computeAlgaPayScheduledAttemptAt,
+  evaluateAlgaPayApprovalCap,
   type AlgaPayClient,
   type AlgaPayEventEnvelope,
   type Payment,
@@ -18,9 +20,11 @@ import {
 } from '@alga-psa/shared/lib/algapay';
 import type {
   AlgapayAttemptReservationRow,
+  AlgapayBillingProfileAuthorizationRow,
   AlgapayCommandOutboxRow,
   AlgapayConnectionRow,
   AlgapayConnectionStateJson,
+  AlgapayInvoiceCapApprovalRow,
   AlgapayInvoiceDelegationRow,
 } from '@alga-psa/db';
 import type { InvoiceCollectionOwnerResolution } from '../invoiceCollectionOwner';
@@ -119,6 +123,7 @@ export const ConfirmationApproveCommandPayloadSchema = z
     currency: CurrencyCodeSchema,
     revision: RevisionSchema,
     deadline: IsoDateTimeSchema,
+    authorization_reference: OpaqueReferenceSchema.optional(),
     reason: z.string().min(1).max(500).optional(),
   })
   .strict();
@@ -197,7 +202,13 @@ export type AlgaPayConfirmationDeferReason =
   | 'currency_mismatch'
   | 'balance_mismatch'
   | 'pending_local_changes'
-  | 'active_attempt_reservation';
+  | 'active_attempt_reservation'
+  | 'authorization_not_found'
+  | 'authorization_revoked'
+  | 'authorization_mismatch'
+  | 'authorization_currency_mismatch'
+  | 'approval_cap_exceeded'
+  | 'schedule_not_due';
 
 export type AlgaPayConfirmationEvaluationResult =
   | { decision: 'approve' }
@@ -217,6 +228,7 @@ export interface EvaluateAlgaPayConfirmationPreconditionsInput {
     amount: number;
     currency: string;
     deadline: string;
+    authorization_reference?: string | null;
   };
   connection: Pick<
     AlgapayConnectionRow,
@@ -230,6 +242,12 @@ export interface EvaluateAlgaPayConfirmationPreconditionsInput {
   openCommands: ReadonlyArray<
     Pick<AlgapayCommandOutboxRow, 'command_id' | 'delegation_id' | 'operation' | 'status'>
   >;
+  /** Profile-scoped AlgaPay payer authorization (S13, F009). */
+  profileAuthorization?: AlgapayBillingProfileAuthorizationRow | null;
+  /** Active per-invoice above-cap payer approval for this delegation & revision (S13, F009). */
+  activeCapApproval?: AlgapayInvoiceCapApprovalRow | null;
+  /** When true, missing `profileAuthorization` defers with `authorization_not_found`. */
+  enforceProfileAuthorization?: boolean;
   /** Ignored when re-verifying the reservation already created for this exact attempt (TOCTOU). */
   ignoreReservationId?: string;
 }
@@ -252,6 +270,9 @@ export function evaluateAlgaPayConfirmationPreconditions(
     ownerResolution,
     activeReservations,
     openCommands,
+    profileAuthorization,
+    activeCapApproval,
+    enforceProfileAuthorization,
     ignoreReservationId,
   } = input;
 
@@ -461,6 +482,97 @@ export function evaluateAlgaPayConfirmationPreconditions(
       shouldReconcile: false,
       recordDiscrepancy: false,
     };
+  }
+
+  // 10. Profile-scoped payer authorization, approval cap, and schedule/advance-notice policy (S13, F009).
+  const shouldEnforceAuthorization = Boolean(profileAuthorization || enforceProfileAuthorization);
+  if (shouldEnforceAuthorization) {
+    if (!profileAuthorization) {
+      return {
+        decision: 'defer',
+        reason: 'authorization_not_found',
+        shouldReconcile: false,
+        recordDiscrepancy: false,
+      };
+    }
+    if (profileAuthorization.consent_status === 'revoked') {
+      return {
+        decision: 'defer',
+        reason: 'authorization_revoked',
+        shouldReconcile: false,
+        recordDiscrepancy: false,
+      };
+    }
+    if (
+      profileAuthorization.consent_status !== 'active' ||
+      !profileAuthorization.authorization_reference
+    ) {
+      return {
+        decision: 'defer',
+        reason: 'authorization_not_found',
+        shouldReconcile: false,
+        recordDiscrepancy: false,
+      };
+    }
+
+    if (
+      request.authorization_reference &&
+      profileAuthorization.authorization_reference !== request.authorization_reference
+    ) {
+      return {
+        decision: 'defer',
+        reason: 'authorization_mismatch',
+        shouldReconcile: false,
+        recordDiscrepancy: true,
+      };
+    }
+    if (
+      !liveInvoice.client_id ||
+      profileAuthorization.client_id !== liveInvoice.client_id ||
+      !liveInvoice.billing_profile_id ||
+      profileAuthorization.billing_profile_id !== liveInvoice.billing_profile_id
+    ) {
+      return {
+        decision: 'defer',
+        reason: 'authorization_mismatch',
+        shouldReconcile: false,
+        recordDiscrepancy: true,
+      };
+    }
+
+    const capEval = evaluateAlgaPayApprovalCap({
+      amountMinor: request.amount,
+      currency: request.currency,
+      revision: request.revision,
+      maxAmountMinor: profileAuthorization.max_amount_minor,
+      authorizationCurrency: profileAuthorization.currency_code,
+      activeApproval: activeCapApproval ?? null,
+    });
+    if (!capEval.approved) {
+      return {
+        decision: 'defer',
+        reason: capEval.reason,
+        shouldReconcile: false,
+        recordDiscrepancy: capEval.reason === 'authorization_currency_mismatch',
+      };
+    }
+
+    if (liveInvoice.finalized_at) {
+      const scheduledAt = computeAlgaPayScheduledAttemptAt({
+        scheduleTiming: profileAuthorization.schedule_timing,
+        advanceNoticeDays: profileAuthorization.advance_notice_days,
+        finalizedAt: liveInvoice.finalized_at,
+        dueDate: liveInvoice.due_date ?? null,
+      });
+      if (now.getTime() < scheduledAt.getTime()) {
+        return {
+          decision: 'defer',
+          reason: 'schedule_not_due',
+          shouldReconcile: false,
+          recordDiscrepancy: false,
+        };
+      }
+    }
   }
 
   return { decision: 'approve' };
@@ -705,8 +817,30 @@ export function createAlgaPayConfirmationRequestedEventHandler(): AlgaPayEventHa
       return { status: 'ignored' };
     }
 
-    // 3. Load connection, active reservations (FOR UPDATE), open commands, and S6 owner.
-    const [connection, activeReservations, openCommands, ownerResolution] = await Promise.all([
+    // 3. Resolve effective billing profile (explicit or client default), then load connection,
+    //    active reservations (FOR UPDATE), open commands, S6 owner, and S13 profile authorization
+    //    + per-invoice above-cap approval.
+    let effectiveBillingProfileId = liveInvoice?.billing_profile_id ?? null;
+    if (!effectiveBillingProfileId && liveInvoice?.client_id && tx.findDefaultBillingProfileId) {
+      effectiveBillingProfileId = await tx.findDefaultBillingProfileId(
+        tenant,
+        liveInvoice.client_id,
+      );
+    }
+    const resolvedLiveInvoice =
+      liveInvoice && effectiveBillingProfileId && !liveInvoice.billing_profile_id
+        ? { ...liveInvoice, billing_profile_id: effectiveBillingProfileId }
+        : liveInvoice;
+
+    const [
+      connection,
+      activeReservations,
+      openCommands,
+      ownerResolution,
+      authzByProfile,
+      authzByRef,
+      activeCapApproval,
+    ] = await Promise.all([
       tx.findById(tenant, connectionId),
       delegation
         ? tx.listActiveAttemptReservationsByDelegation(
@@ -721,7 +855,35 @@ export function createAlgaPayConfirmationRequestedEventHandler(): AlgaPayEventHa
       delegation
         ? tx.resolveExclusiveCollectionOwner(tenant, delegation.invoice_id)
         : Promise.resolve(null),
+      effectiveBillingProfileId && tx.findProfileAuthorizationByProfileId
+        ? tx.findProfileAuthorizationByProfileId(
+            tenant,
+            connectionId,
+            effectiveBillingProfileId,
+          )
+        : Promise.resolve(null),
+      payload.authorization_reference && tx.findProfileAuthorizationByReference
+        ? tx.findProfileAuthorizationByReference(
+            tenant,
+            connectionId,
+            payload.authorization_reference,
+          )
+        : Promise.resolve(null),
+      delegation && tx.findActiveInvoiceCapApproval
+        ? tx.findActiveInvoiceCapApproval(
+            tenant,
+            connectionId,
+            delegation.delegation_id,
+            payload.revision,
+          )
+        : Promise.resolve(null),
     ]);
+
+    const profileAuthorization = authzByProfile ?? authzByRef ?? null;
+    const enforceProfileAuthorization = Boolean(
+      profileAuthorization ||
+        (effectiveBillingProfileId && payload.authorization_reference),
+    );
 
     const expectedExternalReference =
       delegation && ctx.externalReferenceResolver
@@ -737,14 +899,18 @@ export function createAlgaPayConfirmationRequestedEventHandler(): AlgaPayEventHa
         amount: payload.amount,
         currency: payload.currency,
         deadline: payload.deadline,
+        authorization_reference: payload.authorization_reference,
       },
       connection,
       delegation,
       expectedExternalReference,
-      liveInvoice,
+      liveInvoice: resolvedLiveInvoice,
       ownerResolution,
       activeReservations,
       openCommands,
+      profileAuthorization,
+      activeCapApproval,
+      enforceProfileAuthorization,
     });
 
     const enqueueDeferAndReconcile = async (
@@ -854,6 +1020,9 @@ export function createAlgaPayConfirmationRequestedEventHandler(): AlgaPayEventHa
         currency: payload.currency.toUpperCase(),
         revision: payload.revision,
         deadline: payload.deadline,
+        ...(payload.authorization_reference
+          ? { authorization_reference: payload.authorization_reference }
+          : {}),
         reason: 'Balance reserved transactionally in PSA',
       },
       nextAttemptAt: now,
@@ -997,21 +1166,72 @@ export function createAlgaPayConfirmationApproveHandler(): AlgaPayCommandHandler
                 ? new Date(reservationExpiryMs).toISOString()
                 : payload.deadline;
 
-            const [connection, activeReservations, openCommands, ownerResolution] =
-              await Promise.all([
-                tx.findById(ctx.tenant, ctx.connectionId),
-                delegation
-                  ? tx.listActiveAttemptReservationsByDelegation(
-                      ctx.tenant,
-                      ctx.connectionId,
-                      delegation.delegation_id,
-                    )
-                  : Promise.resolve([]),
-                tx.listCommandsByConnection(ctx.tenant, ctx.connectionId, {
-                  statuses: ['pending', 'in_flight'],
-                }),
-                tx.resolveExclusiveCollectionOwner(ctx.tenant, payload.invoice_id),
-              ]);
+            let effectiveBillingProfileId = liveInvoice?.billing_profile_id ?? null;
+            if (
+              !effectiveBillingProfileId &&
+              liveInvoice?.client_id &&
+              tx.findDefaultBillingProfileId
+            ) {
+              effectiveBillingProfileId = await tx.findDefaultBillingProfileId(
+                ctx.tenant,
+                liveInvoice.client_id,
+              );
+            }
+            const resolvedLiveInvoice =
+              liveInvoice && effectiveBillingProfileId && !liveInvoice.billing_profile_id
+                ? { ...liveInvoice, billing_profile_id: effectiveBillingProfileId }
+                : liveInvoice;
+
+            const [
+              connection,
+              activeReservations,
+              openCommands,
+              ownerResolution,
+              authzByProfile,
+              authzByRef,
+              activeCapApproval,
+            ] = await Promise.all([
+              tx.findById(ctx.tenant, ctx.connectionId),
+              delegation
+                ? tx.listActiveAttemptReservationsByDelegation(
+                    ctx.tenant,
+                    ctx.connectionId,
+                    delegation.delegation_id,
+                  )
+                : Promise.resolve([]),
+              tx.listCommandsByConnection(ctx.tenant, ctx.connectionId, {
+                statuses: ['pending', 'in_flight'],
+              }),
+              tx.resolveExclusiveCollectionOwner(ctx.tenant, payload.invoice_id),
+              effectiveBillingProfileId && tx.findProfileAuthorizationByProfileId
+                ? tx.findProfileAuthorizationByProfileId(
+                    ctx.tenant,
+                    ctx.connectionId,
+                    effectiveBillingProfileId,
+                  )
+                : Promise.resolve(null),
+              payload.authorization_reference && tx.findProfileAuthorizationByReference
+                ? tx.findProfileAuthorizationByReference(
+                    ctx.tenant,
+                    ctx.connectionId,
+                    payload.authorization_reference,
+                  )
+                : Promise.resolve(null),
+              delegation && tx.findActiveInvoiceCapApproval
+                ? tx.findActiveInvoiceCapApproval(
+                    ctx.tenant,
+                    ctx.connectionId,
+                    delegation.delegation_id,
+                    payload.revision,
+                  )
+                : Promise.resolve(null),
+            ]);
+
+            const profileAuthorization = authzByProfile ?? authzByRef ?? null;
+            const enforceProfileAuthorization = Boolean(
+              profileAuthorization ||
+                (effectiveBillingProfileId && payload.authorization_reference),
+            );
 
             const evaluation = evaluateAlgaPayConfirmationPreconditions({
               now,
@@ -1021,13 +1241,17 @@ export function createAlgaPayConfirmationApproveHandler(): AlgaPayCommandHandler
                 amount: payload.amount,
                 currency: payload.currency,
                 deadline: effectiveDeadline,
+                authorization_reference: payload.authorization_reference,
               },
               connection,
               delegation,
-              liveInvoice,
+              liveInvoice: resolvedLiveInvoice,
               ownerResolution,
               activeReservations,
               openCommands,
+              profileAuthorization,
+              activeCapApproval,
+              enforceProfileAuthorization,
               ignoreReservationId: reservation.reservation_id,
             });
 

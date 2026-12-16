@@ -1,5 +1,7 @@
 'use client';
 
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getClientProjectTasks } from '@alga-psa/client-portal/actions';
@@ -169,7 +171,7 @@ export default function ProjectTasksSection({
 
                         {/* Description */}
                         {visibleFields.includes('description') && task.description && (
-                          <p className="text-sm text-gray-600">{task.description}</p>
+                          <RichTextViewer className="text-sm text-gray-600" content={task.description} />
                         )}
 
                         {/* Task Details Grid */}

@@ -27966,7 +27966,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}/history",
     "displayName": "Get invoice lifecycle history",
     "summary": "Get invoice lifecycle history",
-    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at.",
+    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source).",
     "tags": [
       "Invoices"
     ],
@@ -74252,6 +74252,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "type": "boolean",
                   "description": "Site audits on mobile (asset:read AND asset:update; PSA product only)."
                 },
+                "assetsUpdate": {
+                  "type": "boolean",
+                  "description": "Check an asset in by scan on mobile (asset:read AND asset:update; PSA product only; never for operational-only sessions)."
+                },
                 "clientsCreate": {
                   "type": "boolean"
                 },
@@ -74276,6 +74280,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "projects",
                 "assets",
                 "assetAudit",
+                "assetsUpdate",
                 "clientsCreate",
                 "clientsUpdate",
                 "contactsCreate",

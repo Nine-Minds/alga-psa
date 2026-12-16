@@ -8891,6 +8891,13 @@
             ],
             "format": "uuid"
           },
+          "holder_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "List only: display name of the holder (null when unreadable)."
+          },
           "is_overdue": {
             "type": "boolean",
             "description": "Derived: open, not checked in, and past the expected check-in in the tenant timezone."
@@ -37194,6 +37201,10 @@
                     "type": "boolean",
                     "description": "Site audits on mobile (asset:read AND asset:update; PSA product only)."
                   },
+                  "assetsUpdate": {
+                    "type": "boolean",
+                    "description": "Check an asset in by scan on mobile (asset:read AND asset:update; PSA product only; never for operational-only sessions)."
+                  },
                   "clientsCreate": {
                     "type": "boolean"
                   },
@@ -37218,6 +37229,7 @@
                   "projects",
                   "assets",
                   "assetAudit",
+                  "assetsUpdate",
                   "clientsCreate",
                   "clientsUpdate",
                   "contactsCreate",
@@ -71625,7 +71637,7 @@
     "/api/v1/invoices/{id}/history": {
       "get": {
         "summary": "Get invoice lifecycle history",
-        "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at.",
+        "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source).",
         "tags": [
           "Invoices"
         ],

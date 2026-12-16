@@ -13,6 +13,7 @@ import {
   buildOriginalEmailFileName,
   extractEmbeddedImageAttachments,
   hasRawMimeOverCapSkipReason,
+  isOriginalEmailArchivable,
   maybeExtractRawMimeFromEmailData,
   sanitizeGeneratedFileName,
 } from './inboundEmailArtifactHelpers';
@@ -233,7 +234,7 @@ function parseTrailFilesFromMetadata(metadata: unknown): InboundAttachmentTrailO
  * the built email-service worker (native Node, `tsc` + `tsc-alias`) cannot resolve the barrel's
  * transitive `@alga-psa/validation` source exports.
  */
-async function resolveInboundMaxAttachmentBytes(): Promise<number> {
+export async function resolveInboundMaxAttachmentBytes(): Promise<number> {
   try {
     const { getStorageConfig } = await import('@alga-psa/storage/config/storage');
     const { effectiveBufferedCap } = await import('@alga-psa/storage/ingest/bufferedCap');
@@ -1396,6 +1397,24 @@ async function persistInboundEmailAttachment(input: PersistAttachmentInput): Pro
     fileSize: buffer.length,
     contentType: resolvedMimeType,
   };
+}
+
+/**
+ * Will `persistInboundOriginalEmail` have the raw MIME to store? Mirrors its skip conditions
+ * that are knowable before ticket creation: raw source present in the payload, under the ingress
+ * flag and under the effective cap, and accepted by the system-artifact size policy. Storage
+ * outages after this point can still fail the archive; that residual risk is accepted by callers.
+ */
+export async function canArchiveOriginalEmail(emailData: any): Promise<boolean> {
+  try {
+    const maxBytes = await resolveInboundMaxAttachmentBytes();
+    if (!isOriginalEmailArchivable(emailData, maxBytes)) return false;
+    const raw = maybeExtractRawMimeFromEmailData(emailData);
+    const check = await validateInboundSystemArtifact(raw!.length);
+    return check.status === 'allowed';
+  } catch {
+    return false;
+  }
 }
 
 async function persistInboundOriginalEmail(input: PersistOriginalEmailInput): Promise<Record<string, any>> {

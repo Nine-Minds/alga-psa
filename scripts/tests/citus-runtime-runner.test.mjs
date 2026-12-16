@@ -21,14 +21,20 @@ test('Citus runner records actual Vitest collection and fails before execution w
   symlinkSync(path.join(source, 'node_modules'), path.join(root, 'node_modules'), 'dir');
   const git = args => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   git(['init', '-q']); git(['add', '.']); git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '--no-gpg-sign', '-qm', 'Fixture']);
-  const run = (args = []) => spawnSync(process.execPath, ['scripts/run-citus-runtime-tests.mjs', ...args], {
-    cwd: root, encoding: 'utf8', timeout: 30000, env: { ...process.env, TEST_DB_BACKEND: 'citus', CI: '1' },
+  const run = (args = [], shard) => spawnSync(process.execPath, ['scripts/run-citus-runtime-tests.mjs', ...args], {
+    cwd: root, encoding: 'utf8', timeout: 30000, env: { ...process.env, DB_TEST_SHARD: shard, TEST_DB_BACKEND: 'citus', CI: '1' },
   });
   const read = name => JSON.parse(readFileSync(path.join(root, `test-results/citus-runtime/${name}.json`), 'utf8'));
   const good = run(); assert.equal(good.status, 0, good.stdout + good.stderr);
   assert.equal(read('discovery').status, 'passed');
   assert.equal(read('evidence').counts.passed, citusRuntimeFiles.length);
   assert.equal(read('collected').length, citusRuntimeFiles.length);
+  const assigned = ['1/2', '2/2'].flatMap(shard => {
+    const result = run([], shard);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    return read('evidence').executedFiles;
+  });
+  assert.deepEqual(assigned.sort(), [...citusRuntimeFiles].sort());
   configure([path.relative('server', citusRuntimeFiles[0])]);
   const missing = run(); assert.equal(missing.status, 1, missing.stdout + missing.stderr);
   assert.equal(read('collected').length, 1);

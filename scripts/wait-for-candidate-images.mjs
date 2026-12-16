@@ -9,7 +9,7 @@ const servers = ['server', 'server-ee'];
 
 // Only a scheduling hint. The aggregate still requires the entire build
 // matrix to succeed, including post steps and the other edition.
-export function buildPhase(jobs, transport) {
+export function buildPhase(jobs, transport, now = Date.now()) {
   const builders = new Map();
   for (const job of jobs) {
     const service = job.name.match(/(?:^| \/ )Candidate image \(([^)]+)\)$/)?.[1];
@@ -23,15 +23,27 @@ export function buildPhase(jobs, transport) {
   for (const service of ['algasim', 'setup', 'email-service', 'workflow-worker', 'temporal-worker', 'hocuspocus', 'redis', 'pgbouncer']) {
     if (!builders.has(service)) return 'building';
   }
-  let packaging = false;
-  for (const [service, job] of builders) {
-    if (job.conclusion === 'success') continue;
-    if (transport !== 'registry' || !servers.includes(service)) return 'building';
+  const pending = [...builders].filter(([, job]) => job.conclusion !== 'success');
+  if (!pending.length) return 'complete';
+  if (transport !== 'registry') return 'building';
+
+  // Pull shared layers while the slower edition finishes compiling. At least
+  // one server must be exporting and both must be well into their builds.
+  // Twelve minutes of compilation kept the record within 441s on 27
+  // replays. A freshly scheduled builder could outlast the 15-minute wait.
+  let exporting = servers.some(service => builders.get(service).conclusion === 'success');
+  for (const [service, job] of pending) {
+    if (!servers.includes(service)) return 'building';
     const step = job.steps?.find(s => s.name === 'Build and export ' + service);
-    if (!step || (step.status !== 'in_progress' && step.conclusion !== 'success')) return 'building';
-    packaging = true;
+    if (step?.status === 'in_progress' || step?.conclusion === 'success') {
+      exporting = true;
+      continue;
+    }
+    const compile = job.steps?.find(s => s.name === 'Build the production application on the runner');
+    const elapsed = now - Date.parse(compile?.started_at);
+    if (compile?.status !== 'in_progress' || !(elapsed >= 12 * 60_000)) return 'building';
   }
-  return packaging ? 'packaging' : 'complete';
+  return exporting ? 'packaging' : 'building';
 }
 
 export function verifyRecord(bytes, digest, service, env) {
@@ -114,7 +126,7 @@ async function waitForImages(service) {
     // Check less often during the long compilation and any extended
     // registry stall. Keep the usual packaging window responsive.
     const elapsed = Date.now() - start;
-    const slow = service ? elapsed > 4 * 60000 : elapsed < 10 * 60000;
+    const slow = service ? elapsed > 8 * 60000 : elapsed < 10 * 60000;
     await sleep(slow ? 60000 : 20000);
   }
   throw new Error('Timed out waiting for ' + (service || 'candidate image builders'));

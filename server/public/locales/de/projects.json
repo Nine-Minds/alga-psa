@@ -13,7 +13,14 @@
     }
   },
   "errors": {
+    "taskImport": {
+      "unexpected": "Die Aufgabe konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
+      "rowFailed": "Aufgabe „{{taskName}}“ konnte nicht erstellt werden (Zeile {{row}}): {{error}}",
+      "taskFailed": "Aufgabe „{{taskName}}“ konnte nicht erstellt werden: {{error}}",
+      "imageUnavailable": "Ein Bild in der Beschreibung ist nicht mehr verfügbar"
+    },
     "permissions": {
+      "descriptionImages": "Zugriff verweigert: Sie dürfen diese Bilder in der Aufgabenbeschreibung nicht verwenden.",
       "createProject": "Berechtigung verweigert: Projekt kann nicht erstellt werden",
       "readProject": "Berechtigung verweigert: Projekt kann nicht gelesen werden",
       "updateProject": "Berechtigung verweigert: Projekt kann nicht aktualisiert werden",
