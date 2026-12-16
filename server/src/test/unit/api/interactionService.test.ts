@@ -45,6 +45,7 @@ const context = {
 function queryResolving<T>(result: T) {
   const query: any = {
     where: vi.fn(),
+    forShare: vi.fn().mockReturnThis(),
     select: vi.fn(),
     orderBy: vi.fn(),
     limit: vi.fn(),
@@ -296,6 +297,7 @@ describe('InteractionService', () => {
   });
 
   it('updates status/notes only after validating the interaction and the status type, then returns the hydrated row', async () => {
+    mocks.withTransaction.mockImplementation(async (_knex, callback) => callback({ trx: true, raw: context.db.raw }));
     const interactionsTable = {
       where: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
@@ -308,13 +310,16 @@ describe('InteractionService', () => {
     const types = queryResolving(undefined);
     types.first.mockResolvedValue({ type_id: 'call' });
     const table = vi.fn((name: string) => {
-      if (name === 'system_interaction_types') return types;
+      if (name === 'system_interaction_types') return queryResolving(undefined);
+      if (name === 'interaction_types') return types;
       return name === 'statuses' ? statusesTable : name === 'interactions as i' ? hydrated : interactionsTable;
     });
     mocks.tenantDb.mockReturnValue({ table, tenantJoin: vi.fn((q: unknown) => q) });
 
     const result = await new InteractionService().updateStatusOrNotes('interaction-1', { status_id: 'status-closed', notes: 'done' }, context);
 
+    expect(types.forShare).toHaveBeenCalledOnce();
+    expect(mocks.tenantDb).toHaveBeenCalledWith(expect.objectContaining({ trx: true }), context.tenant);
     expect(statusesTable.where).toHaveBeenCalledWith({ status_id: 'status-closed', status_type: 'interaction' });
     expect(interactionsTable.update).toHaveBeenCalledWith({ status_id: 'status-closed', notes: 'done' });
     expect(result).toEqual({ interaction_id: 'interaction-1', type_name: 'call', status_name: 'Done' });
