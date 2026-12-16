@@ -2,6 +2,7 @@
 
 import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
+import { missingPricePermission, sourceContainsPrices } from './migrationPriceAccess';
 import { hasPermission } from '@alga-psa/auth';
 import { featureFlags } from '@alga-psa/core/server';
 import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
@@ -78,8 +79,8 @@ async function requirePermission(action: 'read' | 'manage') {
 }
 
 async function requirePriceReadAccess(user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>) {
-  if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
-  if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
+  const missing = await missingPricePermission(user);
+  if (missing) throw new Error(`Permission denied: ${missing} is required for price book imports.`);
 }
 
 class CatalogCreatePermissionError extends Error {}
@@ -219,7 +220,7 @@ export async function getMigrationUploadLimit(): Promise<{ maxFileSize: number }
 }
 
 export async function getMigrationJobDetails(migrationJobId: string): Promise<MigrationJobDetails> {
-  const { tenant } = await requirePermission('read');
+  const { tenant, user } = await requirePermission('read');
   await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
@@ -260,7 +261,7 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     sourceConnectionId: (job.source_connection_id as string | null) ?? null,
     pullOptions,
     pullProgress,
-    sourceFiles: await migrationJobSourceFiles(db, job),
+    sourceFiles: await migrationJobSourceFiles(db, job, user),
   };
 }
 
@@ -284,6 +285,7 @@ function parsePullProgress(raw: unknown): MigrationPullProgress | null {
 async function migrationJobSourceFiles(
   db: TenantDb,
   job: Record<string, unknown>,
+  user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>,
 ): Promise<MigrationJobSourceFile[]> {
   if (job.source_origin !== 'pull') return [];
   const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
@@ -294,7 +296,10 @@ async function migrationJobSourceFiles(
     .whereIn('file_id', ids)
     .where({ is_deleted: false })
     .select('file_id', 'original_name', 'file_size');
-  const stored = new Map(rows.map((row: { file_id: string; original_name: string; file_size: string | number }) => (
+  const sensitive = new Set(rows.filter(row => sourceContainsPrices(job, row.original_name)));
+  const visible = sensitive.size && await missingPricePermission(user)
+    ? rows.filter(row => !sensitive.has(row)) : rows;
+  const stored = new Map(visible.map((row: { file_id: string; original_name: string; file_size: string | number }) => (
     [row.file_id, row]
   )));
   // In the job row's order — which is feed and part order — and silent about an
