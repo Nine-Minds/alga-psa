@@ -15,6 +15,8 @@
  * Run with the flag forced on:
  *   NEXT_PUBLIC_FORCE_FEATURE_FLAGS=asset-checkout:true npx playwright test src/test/e2e/asset-checkout-portal-equipment.playwright.test.ts
  * or against a running server (`PLAYWRIGHT_SKIP_WEB_SERVER=true BASE_URL=http://<host>:3000`) that has the flag on.
+ * A server that enables `asset-checkout` by tenant targeting (FEATURE_FLAG_TENANTS__ASSET_CHECKOUT) only sees the
+ * flag for listed tenants: list a fresh UUID there and pass it as S39_E2E_TENANT_ID so the test creates that tenant.
  */
 import { test, expect, type Page } from '@playwright/test';
 import type { Knex } from 'knex';
@@ -49,6 +51,7 @@ async function seedPortalUser(
   tenantId: string,
   clientId: string,
   name: string,
+  roleId: string,
   extra: { groupId?: string; managerContactId?: string } = {},
 ) {
   const contactId = uuidv4();
@@ -76,6 +79,7 @@ async function seedPortalUser(
     hashed_password: 'not-a-real-hash',
     contact_id: contactId,
   });
+  await table(db, tenantId, 'user_roles').insert({ tenant: tenantId, user_id: userId, role_id: roleId });
   return { contactId, userId, email };
 }
 
@@ -125,21 +129,34 @@ test.describe('Portal My equipment (S39)', () => {
     let tenantId: string | null = null;
 
     try {
-      const tenantData = await createTenantAndLogin(db, page, { baseUrl, companyName: `S39 Equipment ${uuidv4().slice(0, 6)}` });
+      const tenantData = await createTenantAndLogin(db, page, {
+        baseUrl,
+        companyName: `S39 Equipment ${uuidv4().slice(0, 6)}`,
+        tenantId: process.env.S39_E2E_TENANT_ID || undefined,
+      });
       tenantId = tenantData.tenant.tenantId;
-      const clientId = tenantData.client!.clientId;
+      // createTestTenant links its client as the tenant's default company, i.e. the MSP's own company.
+      const mspClientId = tenantData.client!.clientId;
+      const clientId = uuidv4();
+      await table(db, tenantId, 'clients').insert({ tenant: tenantId, client_id: clientId, client_name: 'S39 Portal Client' });
 
-      const mspClientId = uuidv4();
-      await table(db, tenantId, 'clients').insert({ tenant: tenantId, client_id: mspClientId, client_name: 'Own MSP (S39)' });
-      await table(db, tenantId, 'tenant_companies').insert({ tenant: tenantId, client_id: mspClientId, is_default: true });
+      // Portal equipment requires the client-facing asset_checkout:read permission, which migration
+      // 20261214140000 grants to the client Admin, Finance and User roles; mirror the User grant here.
+      const userRoleId = uuidv4();
+      const permissionId = uuidv4();
+      await table(db, tenantId, 'roles').insert({ tenant: tenantId, role_id: userRoleId, role_name: 'User', msp: false, client: true });
+      await table(db, tenantId, 'permissions').insert({
+        tenant: tenantId, permission_id: permissionId, resource: 'asset_checkout', action: 'read', msp: false, client: true,
+      });
+      await table(db, tenantId, 'role_permissions').insert({ tenant: tenantId, role_id: userRoleId, permission_id: permissionId });
 
       const groupId = uuidv4();
       await table(db, tenantId, 'client_portal_visibility_groups').insert({
         tenant: tenantId, group_id: groupId, client_id: clientId, name: 'S39 contact scope', ticket_scope: 'contact', asset_scope: 'contact', project_scope: 'contact',
       });
-      const jane = await seedPortalUser(db, tenantId, clientId, 'Jane', { groupId });
-      const pat = await seedPortalUser(db, tenantId, clientId, 'Pat', { groupId });
-      const cleo = await seedPortalUser(db, tenantId, clientId, 'Cleo'); // no group => client scope
+      const jane = await seedPortalUser(db, tenantId, clientId, 'Jane', userRoleId, { groupId });
+      const pat = await seedPortalUser(db, tenantId, clientId, 'Pat', userRoleId, { groupId });
+      const cleo = await seedPortalUser(db, tenantId, clientId, 'Cleo', userRoleId); // no group => client scope
 
       const locationId = uuidv4();
       await table(db, tenantId, 'client_locations').insert({
@@ -224,7 +241,7 @@ test.describe('Portal My equipment (S39)', () => {
       if (tenantId) {
         for (const name of [
           'acceptance_decisions', 'acceptance_requests', 'checkouts', 'asset_history', 'assets', 'client_locations',
-          'client_portal_visibility_groups', 'tenant_companies',
+          'client_portal_visibility_groups',
         ]) {
           await table(db, tenantId, name).del().catch(() => undefined);
         }
