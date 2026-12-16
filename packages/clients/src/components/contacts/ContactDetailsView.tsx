@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { IContact } from '@alga-psa/types';
-import { Flex, Text, Heading } from '@radix-ui/themes';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { QuickAddInteraction } from '../interactions/QuickAddInteraction';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -394,7 +393,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
                   />
                 </div>
               )}
-              <Heading size="6">{contact.full_name}</Heading>
+              <h2 className="text-2xl font-semibold">{contact.full_name}</h2>
               {contact.contact_kind === 'shared_mailbox' && <Badge variant="default-muted">{t('contactsPage.sharedMailbox')}</Badge>}
             </div>
             <div className="flex items-center space-x-2">
@@ -587,7 +586,7 @@ const ContactDetailsView: React.FC<ContactDetailsViewProps> = ({
 
         {showDocuments && userId && (
           <div className="mt-6">
-            <Heading size="4" className="mb-4">{t('contactDetailsView.sections.documents', { defaultValue: 'Documents' })}</Heading>
+            <h2 className="text-lg font-semibold mb-4">{t('contactDetailsView.sections.documents', { defaultValue: 'Documents' })}</h2>
             {renderDocuments({
               id: `${id}-documents`,
               documents,

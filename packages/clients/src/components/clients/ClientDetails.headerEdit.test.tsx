@@ -195,10 +195,6 @@ vi.mock('../contacts/QuickAddContact', () => ({ __esModule: true, default: () =>
 vi.mock('../interactions/InteractionsFeed', () => ({ __esModule: true, default: () => null }));
 vi.mock('./command-center/ClientSoftwareView', () => ({ __esModule: true, default: () => null }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
-  Heading: ({ children }: { children: React.ReactNode }) => <h1>{children}</h1>,
-}));
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({

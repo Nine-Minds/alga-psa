@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -344,9 +343,9 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
   if (loadState !== 'ready' || !resolvedPolicy) {
     return (
       <div className="mt-6">
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+        <div className="text-base mb-4 font-medium text-gray-900">
           {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit Draw-Down Settings' })}
-        </Text>
+        </div>
         <p className="text-sm text-muted-foreground">
           {loadState === 'error' || (loadState === 'ready' && !resolvedPolicy)
             ? t('clientCreditDrawdownSettings.loadError', { defaultValue: 'Failed to load settings' })
@@ -359,9 +358,9 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
   return (
     <div className="mt-6">
       <div>
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+        <div className="text-base mb-4 font-medium text-gray-900">
           {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit Draw-Down Settings' })}
-        </Text>
+        </div>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
             <Switch

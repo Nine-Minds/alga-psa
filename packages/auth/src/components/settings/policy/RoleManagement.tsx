@@ -3,7 +3,6 @@
 // Auth-owned role management UI.
 
 import { useState, useEffect, useCallback } from 'react';
-import { Flex, Text } from '@radix-ui/themes';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { createRole, updateRole, deleteRole, getInspectableRoles, getRolePermissions } from '../../../actions/policyActions';

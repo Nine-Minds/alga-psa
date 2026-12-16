@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import toast from 'react-hot-toast';
 import {
@@ -103,9 +102,9 @@ const ClientDefaultTimeEntryServiceSettings: React.FC<ClientDefaultTimeEntryServ
 
   return (
     <div className="mt-6">
-      <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+      <div className="text-base mb-4 font-medium text-gray-900">
         {t('clientDefaultTimeEntryServiceSettings.title', { defaultValue: 'Default time-entry service' })}
-      </Text>
+      </div>
       {loadState === 'ready' ? (
         <div className="space-y-2">
           <CustomSelect

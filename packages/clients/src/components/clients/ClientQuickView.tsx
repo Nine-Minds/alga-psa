@@ -53,7 +53,6 @@ import { useInsideDrawer } from '@alga-psa/ui/components/ModalityContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useRouter } from 'next/navigation';
-import { Heading } from '@radix-ui/themes';
 import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
@@ -1033,9 +1032,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         </div>
 
         <div className="flex-1 flex items-center justify-between">
-          <Heading size="6" tabIndex={0} autoFocus>
+          <h2 tabIndex={0} autoFocus className="text-2xl font-semibold">
             {editedClient.client_name}
-          </Heading>
+          </h2>
 
           {isInDrawer && (
             <Button

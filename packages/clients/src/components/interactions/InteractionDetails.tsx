@@ -20,7 +20,6 @@ import { getContactByContactNameId } from '@alga-psa/clients/actions';
 import { deleteInteraction } from '@alga-psa/clients/actions';
 import { getInteractionCallArtifacts, type InteractionCallArtifact } from '@alga-psa/clients/actions';
 import { CallTranscriptDrawerContent } from './CallTranscriptDrawerContent';
-import { Text, Flex, Heading } from '@radix-ui/themes';
 import { RichTextViewer } from '@alga-psa/ui/editor';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import {
@@ -350,7 +349,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
     <ReflectionContainer id="interaction-details" label={t('interactions.details.title', { defaultValue: 'Interaction Details' })}>
       <div className="p-6 relative bg-white shadow rounded-lg">
       <div className="flex justify-between items-center mb-6">
-        <Heading size="6">{t('interactions.details.title', { defaultValue: 'Interaction Details' })}</Heading>
+        <h2 className="text-2xl font-semibold">{t('interactions.details.title', { defaultValue: 'Interaction Details' })}</h2>
         <div className="flex gap-2">
           <Button
             {...editButtonProps}
@@ -391,7 +390,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         
         {interaction.notes && (
           <div className="space-y-2">
-            <Text size="2" weight="bold">{t('interactions.details.fields.notes', { defaultValue: 'Notes' })}</Text>
+            <span className="text-sm font-bold">{t('interactions.details.fields.notes', { defaultValue: 'Notes' })}</span>
             <div className="prose max-w-none">
               <RichTextViewer content={(() => {
                 const raw = (interaction.notes || '').trim();
@@ -422,9 +421,9 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
               <div className="flex min-w-0 items-center gap-2">
                 <InteractionIcon icon={interaction.icon || 'video'} typeName={interaction.type_name || t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online Meeting' })} />
                 <div className="min-w-0">
-                  <Text size="2" weight="bold">
+                  <span className="text-sm font-bold">
                     {t('interactions.onlineMeeting.sectionTitle', { defaultValue: 'Online Meeting' })}
-                  </Text>
+                  </span>
                   {showOnlineMeetingRecordingControls && (
                     <div className="text-sm text-gray-600">
                       {t(`interactions.onlineMeeting.status.${onlineMeetingStatusKey}`, {
@@ -512,11 +511,11 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
                   })}
                 </div>
               ) : (
-                <Text size="2" className="text-gray-600">
+                <span className="text-sm text-gray-600">
                   {t('interactions.onlineMeeting.noArtifacts', {
                     defaultValue: 'No recordings or transcripts are available yet.',
                   })}
-                </Text>
+                </span>
               )
             )}
           </div>
@@ -527,9 +526,9 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
             id="interaction-call-artifacts-section"
             className="space-y-2 rounded-md border border-gray-200 p-4"
           >
-            <Text size="2" weight="bold">
+            <span className="text-sm font-bold">
               {t('interactions.callArtifacts.sectionTitle', { defaultValue: 'Call recording and transcript' })}
-            </Text>
+            </span>
             {callArtifacts.map((artifact) => {
               const createdAt = artifact.createdDateTime
                 ? new Date(artifact.createdDateTime).toLocaleString()
@@ -659,7 +658,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
         </div>
       </div>
 
-      <Flex justify="end" align="center" className="mt-6 gap-2">
+      <div className="flex justify-end items-center mt-6 gap-2">
         {!isInDrawer && (
           <Button
             {...addTimeEntryButtonProps}
@@ -678,7 +677,7 @@ const InteractionDetails: React.FC<InteractionDetailsProps> = ({ interaction: in
           <Plus className="mr-2 h-4 w-4" />
           {t('interactions.details.actions.addTicket.label', { defaultValue: 'Add Ticket' })}
         </Button>
-      </Flex>
+      </div>
 
       {renderQuickAddTicket({
         id: 'quick-add-ticket',

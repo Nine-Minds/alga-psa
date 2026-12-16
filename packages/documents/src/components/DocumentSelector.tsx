@@ -13,7 +13,6 @@ import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import DocumentStorageCard from './DocumentStorageCard';
 import type { IDocument } from '@alga-psa/types';
 import { getAllDocuments, createDocumentAssociations, getDocumentsByFolder } from '../actions/documentActions';
-import { Text } from '@radix-ui/themes';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import Pagination from '@alga-psa/ui/components/Pagination';
 import FolderTreeView from './FolderTreeView';
@@ -300,9 +299,9 @@ export default function DocumentSelector({
                     <div className="space-y-4">
                         {/* Description */}
                         {description && (
-                            <Text as="p" size="2" className="text-gray-600">
+                            <p className="text-sm text-gray-600">
                                 {description}
-                            </Text>
+                            </p>
                         )}
 
                         {/* Search Bar */}
@@ -402,9 +401,9 @@ export default function DocumentSelector({
                                                                 ) : (
                                                                     <File className="w-12 h-12 text-gray-400 mb-2" />
                                                                 )}
-                                                                <Text as="p" size="1" className="text-gray-500 text-center px-2">
+                                                                <p className="text-xs text-gray-500 text-center px-2">
                                                                     {document.mime_type?.split('/')[1]?.toUpperCase() || 'FILE'}
-                                                                </Text>
+                                                                </p>
                                                             </div>
                                                         )}
 
@@ -417,14 +416,9 @@ export default function DocumentSelector({
 
                                                         {/* Document Name Overlay */}
                                                         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 via-black/50 to-transparent p-2 pt-8">
-                                                            <Text
-                                                                as="p"
-                                                                size="1"
-                                                                className="text-white font-medium truncate"
-                                                                title={document.document_name}
-                                                            >
+                                                            <p title={document.document_name} className="text-xs text-white font-medium truncate">
                                                                 {document.document_name}
-                                                            </Text>
+                                                            </p>
                                                         </div>
                                                     </div>
                                                 );
@@ -432,16 +426,16 @@ export default function DocumentSelector({
                                             {documents.length === 0 && !isLoading && (
                                                 <div className="col-span-full text-center py-8">
                                                     <File className="w-12 h-12 text-gray-400 mx-auto mb-2" />
-                                                    <Text as="div" size="2" color="gray">
+                                                    <div className="text-sm text-muted-foreground">
                                                         {t('documents.empty.default', 'No documents found')}
-                                                    </Text>
+                                                    </div>
                                                     {selectedFolder && (
-                                                        <Text as="div" size="1" color="gray" className="mt-1">
+                                                        <div className="text-xs text-muted-foreground mt-1">
                                                             {t('documents.selector.folderHint', {
                                                                 folder: selectedFolder,
                                                                 defaultValue: `in folder "${selectedFolder}"`
                                                             })}
-                                                        </Text>
+                                                        </div>
                                                     )}
                                                 </div>
                                             )}

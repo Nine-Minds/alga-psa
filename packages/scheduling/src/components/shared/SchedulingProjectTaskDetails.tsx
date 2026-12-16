@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Flex, Heading, Text } from '@radix-ui/themes';
 import { useOptionalActivityCrossFeature } from '@alga-psa/ui/context';
 import type { SchedulingProjectTaskDetailsRecord } from '../../actions/projectTaskLookupActions';
 
@@ -28,8 +27,8 @@ export function SchedulingProjectTaskDetails({
   const activityCrossFeature = useOptionalActivityCrossFeature();
   return (
     <div className="h-full bg-white p-6 rounded-lg shadow-sm">
-      <Flex direction="column" gap="4">
-        <Heading size="6">{task.task_name || t('projectTaskDetails.title')}</Heading>
+      <div className="flex flex-col gap-4">
+        <h2 className="text-2xl font-semibold">{task.task_name || t('projectTaskDetails.title')}</h2>
 
         {activityCrossFeature?.renderActivityGroupControl
           ? activityCrossFeature.renderActivityGroupControl({
@@ -42,34 +41,34 @@ export function SchedulingProjectTaskDetails({
           : null}
 
         <div>
-          <Text size="2" weight="bold">{t('projectTaskDetails.fields.description.label')}</Text>
-          <Text size="2" className="block mt-1 whitespace-pre-wrap">
+          <span className="text-sm font-bold">{t('projectTaskDetails.fields.description.label')}</span>
+          <span className="text-sm block mt-1 whitespace-pre-wrap">
             {task.task_description || t('projectTaskDetails.noDescription')}
-          </Text>
+          </span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('projectTaskDetails.fields.project.label')}</Text>
-          <Text size="2" className="block mt-1">{task.project_name || t('projectTaskDetails.notAvailable')}</Text>
+          <span className="text-sm font-bold">{t('projectTaskDetails.fields.project.label')}</span>
+          <span className="text-sm block mt-1">{task.project_name || t('projectTaskDetails.notAvailable')}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('projectTaskDetails.fields.phase.label')}</Text>
-          <Text size="2" className="block mt-1">{task.phase_name || t('projectTaskDetails.notAvailable')}</Text>
+          <span className="text-sm font-bold">{t('projectTaskDetails.fields.phase.label')}</span>
+          <span className="text-sm block mt-1">{task.phase_name || t('projectTaskDetails.notAvailable')}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('projectTaskDetails.fields.assignedTo.label')}</Text>
-          <Text size="2" className="block mt-1">{task.assigned_to_name || t('projectTaskDetails.unassigned')}</Text>
+          <span className="text-sm font-bold">{t('projectTaskDetails.fields.assignedTo.label')}</span>
+          <span className="text-sm block mt-1">{task.assigned_to_name || t('projectTaskDetails.unassigned')}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('projectTaskDetails.fields.dueDate.label')}</Text>
-          <Text size="2" className="block mt-1">{formatDateTime(task.due_date)}</Text>
+          <span className="text-sm font-bold">{t('projectTaskDetails.fields.dueDate.label')}</span>
+          <span className="text-sm block mt-1">{formatDateTime(task.due_date)}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('projectTaskDetails.fields.checklist.label')}</Text>
+          <span className="text-sm font-bold">{t('projectTaskDetails.fields.checklist.label')}</span>
           {task.checklist_items.length > 0 ? (
             <ul className="mt-2 list-disc pl-5 text-sm text-gray-700">
               {task.checklist_items.map((item) => (
@@ -80,10 +79,10 @@ export function SchedulingProjectTaskDetails({
               ))}
             </ul>
           ) : (
-            <Text size="2" className="block mt-1">{t('projectTaskDetails.noChecklistItems')}</Text>
+            <span className="text-sm block mt-1">{t('projectTaskDetails.noChecklistItems')}</span>
           )}
         </div>
-      </Flex>
+      </div>
     </div>
   );
 }

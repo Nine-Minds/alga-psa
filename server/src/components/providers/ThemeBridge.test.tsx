@@ -16,9 +16,6 @@ vi.mock('next/navigation', () => ({
 vi.mock('@mantine/core', () => ({
   MantineProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock('@radix-ui/themes', () => ({
-  Theme: ({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) => <div style={style}>{children}</div>,
-}));
 
 import { ThemeBridge } from './ThemeBridge';
 

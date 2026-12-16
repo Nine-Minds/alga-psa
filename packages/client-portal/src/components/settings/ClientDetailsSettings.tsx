@@ -21,7 +21,6 @@ import { clientWebsiteFieldsForSave } from '@alga-psa/clients/lib/clientWebsiteU
 import { IClient } from '@alga-psa/types';
 import EntityImageUpload from '@alga-psa/ui/components/EntityImageUpload';
 import ClientLocations from '@alga-psa/clients/components/clients/ClientLocations';
-import { Text, Flex } from '@radix-ui/themes';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { FormFieldComponent } from '@alga-psa/ui/ui-reflection/types';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -54,7 +53,7 @@ const TextDetailItem: React.FC<{
   
   return (
     <div className="space-y-2" {...automationIdProps}>
-      <Text as="label" size="2" className="text-gray-700 font-medium">{label}</Text>
+      <label className="text-sm text-gray-700 font-medium">{label}</label>
       <Input
         type="text"
         value={localValue}
@@ -291,7 +290,7 @@ export function ClientDetailsSettings() {
         {/* Right Column - Client Locations */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <Text as="label" size="2" className="text-gray-700 font-medium">{tProfile('clientSettings.fields.clientLocations')}</Text>
+            <label className="text-sm text-gray-700 font-medium">{tProfile('clientSettings.fields.clientLocations')}</label>
             <Button
               id="locations-button"
               size="sm"
@@ -314,7 +313,7 @@ export function ClientDetailsSettings() {
         </div>
       </div>
       
-      <Flex gap="4" justify="end" align="center" className="pt-6">
+      <div className="flex gap-4 justify-end items-center pt-6">
         <Button
           id="save-client-changes-btn"
           onClick={handleSave}
@@ -323,7 +322,7 @@ export function ClientDetailsSettings() {
         >
           {isLoading ? tCommon('common.loading') : tProfile('clientSettings.messages.saveChanges')}
         </Button>
-      </Flex>
+      </div>
 
       <Dialog
         isOpen={isLocationsDialogOpen}

@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -82,9 +81,9 @@ const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> 
   return (
     <div className="mt-6">
       <div>
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+        <div className="text-base mb-4 font-medium text-gray-900">
           {t('clientExternalCreditSettings.title', { defaultValue: 'External Credit on File' })}
-        </Text>
+        </div>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
             <Switch

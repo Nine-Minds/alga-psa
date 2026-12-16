@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import dynamic from 'next/dynamic';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
-import { Text } from '@radix-ui/themes';
 import { SectionLoadError } from './SectionLoadError';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import { DataTable } from '@alga-psa/ui/components/DataTable'; // Import DataTable
@@ -394,7 +393,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
               onItemsPerPageChange={handleInvoicesPageSizeChange}
             />
           ) : (
-            <Text>{t('clientContractLineDashboard.noInvoices', { defaultValue: 'No recent invoices found.' })}</Text>
+            <span>{t('clientContractLineDashboard.noInvoices', { defaultValue: 'No recent invoices found.' })}</span>
           )}
         </CardContent>
       </Card>
@@ -424,7 +423,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
              onItemsPerPageChange={handleHoursPageSizeChange}
            />
          ) : (
-           <Text>{t('clientContractLineDashboard.noHours', { defaultValue: 'No hours logged in the last 30 days.' })}</Text>
+           <span>{t('clientContractLineDashboard.noHours', { defaultValue: 'No hours logged in the last 30 days.' })}</span>
          )}
         </CardContent>
       </Card>
@@ -495,7 +494,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
              ))}
            </div>
          ) : (
-           <Text>{t('clientContractLineDashboard.noActiveBucketPlans', { defaultValue: 'No active bucket plans found.' })}</Text>
+           <span>{t('clientContractLineDashboard.noActiveBucketPlans', { defaultValue: 'No active bucket plans found.' })}</span>
          )}
         </CardContent>
       </Card>
@@ -525,7 +524,7 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
              onItemsPerPageChange={handleUsagePageSizeChange}
            />
          ) : (
-           <Text>{t('clientContractLineDashboard.noUsage', { defaultValue: 'No usage data in the last 30 days.' })}</Text>
+           <span>{t('clientContractLineDashboard.noUsage', { defaultValue: 'No usage data in the last 30 days.' })}</span>
          )}
        </CardContent>
       </Card>

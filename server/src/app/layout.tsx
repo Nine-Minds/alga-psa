@@ -32,11 +32,7 @@ import { generateBrandingStyles } from "@alga-psa/tenancy";
 import { resolveDeploymentCapabilities } from '@/lib/deployment/deploymentProfile';
 import { resolveRequestHost, resolveRequestOrigin } from '@/lib/deployment/requestHost';
 import '@mantine/core/styles.css';
-// Vendor stylesheets are bundled from the installed packages rather than linked
-// from a CDN: a render-blocking third-party <link> in the root layout holds
-// first paint and the load event of every page hostage to that host.
-import '@radix-ui/themes/styles.css';
-// Loaded last so the Inter font-token overrides win over Mantine/Radix defaults.
+// Loaded last so the Inter font-token overrides win over Mantine defaults.
 import './font-overrides.css';
 // Plain-named Inter / JetBrains Mono faces, so the document-template preview
 // resolves the same families the generated PDF embeds.

@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { MantineProvider } from '@mantine/core';
-import { Theme } from '@radix-ui/themes';
 import { useTheme } from 'next-themes';
 import { usePathname } from 'next/navigation';
 import { isDirectoryListRoute } from '@alga-psa/core/i18n/config';
@@ -38,12 +37,9 @@ export function ThemeBridge({ children }: ThemeBridgeProps) {
   // the same provider tree while the component libraries adopt that scheme.
   return (
     <MantineProvider forceColorScheme={mounted ? appearance : 'light'}>
-      <Theme
-        appearance={mounted ? appearance : showBeforeMount ? 'inherit' : 'light'}
-        style={!mounted && !showBeforeMount ? { visibility: 'hidden' } : undefined}
-      >
+      <div style={!mounted && !showBeforeMount ? { visibility: 'hidden' } : undefined}>
         {children}
-      </Theme>
+      </div>
     </MantineProvider>
   );
 }

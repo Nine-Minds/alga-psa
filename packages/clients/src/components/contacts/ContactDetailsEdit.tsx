@@ -5,7 +5,6 @@ import type { ContactEmailAddressInput, ContactLocationInput, ContactPhoneNumber
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { TextArea } from '@alga-psa/ui/components/TextArea';
-import { Flex, Text, Heading } from '@radix-ui/themes';
 import { updateContact, getContactsByClient, getContactLocationCount, listInboundTicketDestinationOptions, getAllCountries, getTenantDefaultCountry, type ICountry, listContactPhoneTypeSuggestions, getCustomPhoneTypeUsageCount, deleteOrphanedPhoneTypes } from '@alga-psa/clients/actions';
 import { findTagsByEntityIds, isTagActionError } from '@alga-psa/tags/actions';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
@@ -390,12 +389,12 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
           </Alert>
         )}
         <div className="flex justify-between items-center mb-4">
-          <Heading size="6">
+          <h2 className="text-2xl font-semibold">
             {t('contactDetailsEdit.heading', {
               defaultValue: 'Edit Contact: {{name}}',
               name: contact.full_name
             })}
-          </Heading>
+          </h2>
         </div>
         
         {/* Contact Avatar Upload */}
@@ -479,11 +478,11 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
                   }
                   disabled={isInboundDestinationOptionsLoading}
                 />
-                <Text size="1" className="text-gray-500">
+                <span className="text-xs text-gray-500">
                   {t('contactDetailsEdit.fields.inboundTicketDestinationHelp', {
                     defaultValue: 'Precedence: Contact override -> Client destination -> Provider default.'
                   })}
-                </Text>
+                </span>
               </td>
             </tr>
             <tr>
@@ -530,11 +529,11 @@ const ContactDetailsEdit: React.FC<ContactDetailsEditProps> = ({
                     </Button>
                   )}
                 </div>
-                <Text size="1" className="text-gray-500 mt-1 block">
+                <span className="text-xs text-gray-500 mt-1 block">
                   {t('contactDetailsEdit.fields.reportsToHelp', {
                     defaultValue: 'Must be someone at the same client. Used for portal "my staff" visibility of tickets, devices and projects.'
                   })}
-                </Text>
+                </span>
               </td>
             </tr>
             <tr>

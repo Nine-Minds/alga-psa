@@ -10,7 +10,6 @@ import type { ISlaPolicy } from '@alga-psa/types';
 import { BillingCycleType } from '@alga-psa/types';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { translateFieldValidation, validateClientNameField } from '@alga-psa/validation';
-import { Text, Heading } from '@radix-ui/themes';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import { getClientById } from '@alga-psa/clients/actions';
 import {
@@ -185,7 +184,7 @@ const TextDetailItem: React.FC<{
   
   return (
     <div className="space-y-2" {...automationIdProps}>
-      <Text as="label" size="2" className="text-gray-700 font-medium">{label}</Text>
+      <label className="text-sm text-gray-700 font-medium">{label}</label>
       <Input
         id={automationId ? `${automationId}-input` : undefined}
         type="text"
@@ -205,7 +204,7 @@ const TextDetailItem: React.FC<{
         }`}
       />
       {error && (
-        <Text size="1" className="text-red-600 mt-1">{error}</Text>
+        <span className="text-xs text-red-600 mt-1">{error}</span>
       )}
     </div>
   );
@@ -1848,9 +1847,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               })}
               automationId="client-lifecycle-field"
             >
-              <Text as="label" size="2" className="text-gray-700 font-medium">
+              <label className="text-sm text-gray-700 font-medium">
                 {t('clientDetails.lifecycleStatus', { defaultValue: 'Lifecycle' })}
-              </Text>
+              </label>
               <CustomSelect
                 id="client-lifecycle-select"
                 value={editedClient.lifecycle_status ?? 'active'}
@@ -1875,9 +1874,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               automationId="payment-terms-field"
             />
             <div className="space-y-2" data-automation-id="parent-client-field">
-              <Text as="label" size="2" className="text-gray-700 font-medium">
+              <label className="text-sm text-gray-700 font-medium">
                 {t('clientDetails.parentClient', { defaultValue: 'Parent Client' })}
-              </Text>
+              </label>
               <div className="flex items-center gap-2">
                 <ClientPicker
                   id="parent-client-picker"
@@ -1919,12 +1918,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </div>
               {/* Legacy free-text value (pre-picker) — shown until a real parent is linked. */}
               {!editedClient.properties?.parent_client_id && editedClient.properties?.parent_client_name && (
-                <Text size="1" className="text-gray-500">
+                <span className="text-xs text-gray-500">
                   {t('clientDetails.parentClientLegacy', {
                     defaultValue: 'Previously entered as text: {{name}}',
                     name: editedClient.properties.parent_client_name,
                   })}
-                </Text>
+                </span>
               )}
             </div>
             <FieldContainer
@@ -1936,9 +1935,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               })}
               automationId="timezone-field"
             >
-              <Text as="label" size="2" className="text-gray-700 font-medium">
+              <label className="text-sm text-gray-700 font-medium">
                 {t('clientDetails.timezone', { defaultValue: 'Timezone' })}
-              </Text>
+              </label>
               <TimezonePicker
                 value={editedClient.timezone ?? ""}
                 onValueChange={(value) => handleFieldChange('timezone', value)}
@@ -1948,9 +1947,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           
           <DrawerFooter className="items-center gap-4">
             {hasAttemptedSubmit && Object.keys(fieldErrors).some(key => fieldErrors[key]) && (
-              <Text size="2" className="text-red-600 mr-2" role="alert">
+              <span role="alert" className="text-sm text-red-600 mr-2">
                 {t('clientDetails.requiredFields', { defaultValue: 'Please fill in all required fields' })}
-              </Text>
+              </span>
             )}
             <Button
               id="save-additional-info-btn"
@@ -2189,15 +2188,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             />
 
             <div className="flex items-center gap-2.5 min-w-0">
-              <Heading
-                size="6"
-                className="truncate min-w-0"
-                title={editedClient.client_name}
-                tabIndex={quickView ? 0 : undefined}
-                autoFocus={quickView}
-              >
+              <h2 title={editedClient.client_name} tabIndex={quickView ? 0 : undefined} autoFocus={quickView} className="text-2xl font-semibold truncate min-w-0">
                 {editedClient.client_name}
-              </Heading>
+              </h2>
               {canUpdateClient && !quickView && (
                 <Button
                   id={`${id}-edit-details-button`}

@@ -1,4 +1,3 @@
-import { Text } from '@radix-ui/themes';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -171,9 +170,9 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="col-span-2">
-                <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+                <div className="text-base mb-4 font-medium text-gray-900">
                     {t('billingConfigForm.billingContactInformation', { defaultValue: 'Billing Contact Information' })}
-                </Text>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <label className="block text-sm font-medium mb-1 text-gray-700">
