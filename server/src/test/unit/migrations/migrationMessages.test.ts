@@ -42,6 +42,16 @@ it.each([
   expect(translateMigrationMessage(legacy, t)).toBe(translated);
 });
 
+it.each(['service:create', 'service:update', 'billing:read', 'billing:create', 'time_entry:create', 'import_export:manage'])(
+  'translates a revoked %s grant in new and previously stored failures', async permission => {
+    const t = await german();
+    const expected = de.importExport.migration.messages.AMP_PERMISSION_DENIED.replace('{{permission}}', permission);
+    expect(translateMigrationMessage(`AMP_PERMISSION_DENIED:${permission}`, t)).toBe(expected);
+    expect(translateMigrationMessage(`Permission denied: ${permission} is required to apply this import.`, t)).toBe(expected);
+    expect(translateMigrationMessage('TIME_ENTRY_SCOPE_DENIED', t)).toBe(de.importExport.migration.messages.TIME_ENTRY_SCOPE_DENIED);
+  },
+);
+
 it.each(['legacy failure', '{invalid', '{"code":"UNKNOWN"}', '{"code":"CONTACT_LOCATION_NOT_APPLIED"}'])('preserves unknown legacy outcomes: %s', message => {
   expect(translateMigrationMessage(message, () => 'translated')).toBe(message);
 });

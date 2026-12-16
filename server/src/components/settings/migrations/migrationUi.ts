@@ -551,6 +551,7 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
         });
     return `${fallback} ${detail}`;
   }
+  if (error.message.startsWith('AMP_PERMISSION_DENIED:')) return translateMigrationMessage(error.message, translate);
   const copy = Object.hasOwn(MIGRATION_ACTION_ERRORS, error.message) ? MIGRATION_ACTION_ERRORS[error.message] : undefined;
   if (copy) return translate(copy.key, { defaultValue: copy.defaultValue });
   const stateErrors = [
@@ -1177,6 +1178,8 @@ const INVALID_VALUE_REASONS = {
 
 const MIGRATION_DIAGNOSTIC_COPY = {
   ...INVALID_VALUE_REASONS,
+  REFERENCE_UNRESOLVED: 'No record in "{{target}}" matches the value "{{value}}" in "{{field}}".',
+  REFERENCE_REQUIRED: 'Records in "{{table}}" require "{{field}}".',
   CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
   ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
   TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
@@ -1326,10 +1329,30 @@ const COUNTED_DIAGNOSTICS = new Set([
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
 export function migrationDiagnosticMessage(
-  diagnostic: { code: string; reason?: string; field?: string; message: string; recordCount?: number; entityType?: string; table?: string },
+  diagnostic: { code: string; reason?: string; field?: string; referenceValue?: string; targetTable?: string; message: string; recordCount?: number; entityType?: string; table?: string },
   translate: MigrationTranslate
 ): string {
+  if (diagnostic.code === 'AMP_INVALID_REFERENCE') {
+    // Old jobs kept the target and value only in the SDK sentence.
+    const legacy = /^"(\w+)" value "([\s\S]*)" does not resolve in "(\w+)"\.$/.exec(diagnostic.message);
+    const field = diagnostic.field ?? legacy?.[1];
+    const value = diagnostic.referenceValue ?? legacy?.[2];
+    const target = diagnostic.targetTable ?? legacy?.[3];
+    if (field && value && target) {
+      return translate('importExport.migration.diagnostics.REFERENCE_UNRESOLVED', {
+        defaultValue: MIGRATION_DIAGNOSTIC_COPY.REFERENCE_UNRESOLVED,
+        field, value, target,
+      });
+    }
+  }
   if (diagnostic.code === 'AMP_INVALID_VALUE') {
+    const required = /^"(\w+)" is required on (\w+) records\.$/.exec(diagnostic.message);
+    if ((diagnostic.reason === 'REFERENCE_REQUIRED' && diagnostic.field && diagnostic.table) || required) {
+      return translate('importExport.migration.diagnostics.REFERENCE_REQUIRED', {
+        defaultValue: MIGRATION_DIAGNOSTIC_COPY.REFERENCE_REQUIRED,
+        field: diagnostic.field ?? required?.[1], table: diagnostic.table ?? required?.[2],
+      });
+    }
     // Older jobs have only the fixed SDK text. Other invalid values can
     // include user data and must keep their original explanation.
     const legacyContractDate = diagnostic.table === 'contracts' &&

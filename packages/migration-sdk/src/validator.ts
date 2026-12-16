@@ -32,8 +32,11 @@ import { streamingContentSha256 } from './hash';
 export interface AmpDiagnostic {
   code: AmpErrorCode;
   /** Specific reason for a shared validation code, for localized displays. */
-  reason?: 'CONTRACT_DATE_INVALID' | 'CONTRACT_DATES_REVERSED'
+  reason?: 'REFERENCE_REQUIRED' | 'REFERENCE_UNRESOLVED'
+    | 'CONTRACT_DATE_INVALID' | 'CONTRACT_DATES_REVERSED'
     | 'TIME_ENTRY_TIMESTAMP_INVALID' | 'TIME_ENTRY_DURATION_INVALID' | 'TIME_ENTRY_INTERVAL_INVALID';
+  targetTable?: string;
+  referenceValue?: string;
   message: string;
   table?: string;
   recordId?: string;
@@ -367,6 +370,9 @@ export function validateAmpPackage(
         const missing = row.value === null || row.value === '';
         diagnostics.push({
           code: missing ? 'AMP_INVALID_VALUE' : 'AMP_INVALID_REFERENCE',
+          reason: missing ? 'REFERENCE_REQUIRED' : 'REFERENCE_UNRESOLVED',
+          targetTable: reference.targetTable,
+          referenceValue: missing ? undefined : String(row.value),
           message: missing ? `"${reference.column}" is required on ${table} records.` : `"${reference.column}" value "${String(row.value)}" does not resolve in "${reference.targetTable}".`,
           table, recordId: String(row.package_record_id ?? ''), field: reference.column,
         });

@@ -4,6 +4,8 @@ const messages: Record<string, string> = {
   "SOURCE_ID_MISSING": "Every record in {{feed}} must have a value in {{column}}.",
   "ATTACHMENT_IDS_MISSING": "Each attachment must have a file ID and a ticket ID.",
   "CONTRACT_OWNER_NOT_APPLIED": "The client that owns this contract was not imported.",
+  "AMP_PERMISSION_DENIED": "You need the {{permission}} permission to apply this import.",
+  "TIME_ENTRY_SCOPE_DENIED": "You cannot log time for this technician on this ticket.",
   "TIME_ENTRY_TICKET_NOT_APPLIED": "The ticket for this time entry was not imported.",
   "TIME_ENTRY_TECHNICIAN_UNMAPPED": "The time entry was skipped because the technician has no active MSP user mapping.",
   "CATALOG_PRICES_DEFERRED": "Prices were left for separate review in Price Books.",
@@ -23,7 +25,7 @@ const messages: Record<string, string> = {
 };
 
 /** Context keys the messages above interpolate. */
-type MessageContext = Partial<Record<'feed' | 'column' | 'locationId' | 'productName' | 'sku', string>>;
+type MessageContext = Partial<Record<'permission' | 'feed' | 'column' | 'locationId' | 'productName' | 'sku', string>>;
 
 /**
  * Outcomes written before the SKU match became a code hold one English
@@ -36,6 +38,13 @@ const LEGACY_SKU_MATCH = /^sku_match: Matched existing product "(.*)" by SKU (.+
 export const MIGRATION_MESSAGE_CODES = Object.keys(messages);
 
 export function translateMigrationMessage(message: string, t: (key: string, options: { defaultValue: string } & MessageContext) => string): string {
+  const permission = /^AMP_PERMISSION_DENIED:([a-z_]+:[a-z_]+)$/.exec(message)
+    ?? /^Permission denied: ([a-z_]+:[a-z_]+) is required to apply this import\.$/.exec(message);
+  if (permission) {
+    return t('importExport.migration.messages.AMP_PERMISSION_DENIED', {
+      defaultValue: messages.AMP_PERMISSION_DENIED, permission: permission[1],
+    });
+  }
   // Earlier jobs stored these two failures as English sentences.
   if (message === 'Contract owner has not been applied.') message = 'CONTRACT_OWNER_NOT_APPLIED';
   if (message === 'Time entry ticket has not been applied.') message = 'TIME_ENTRY_TICKET_NOT_APPLIED';

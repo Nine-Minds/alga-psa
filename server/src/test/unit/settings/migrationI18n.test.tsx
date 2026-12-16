@@ -122,6 +122,9 @@ it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and e
   expect(pack.messages.SOURCE_ID_COLUMN_MISSING).toContain('{{feed}}');
   expect(pack.messages.SOURCE_ID_MISSING).toContain('{{feed}}');
   expect(pack.messages.SOURCE_ID_MISSING).toContain('{{column}}');
+  expect(pack.messages.AMP_PERMISSION_DENIED).toContain('{{permission}}');
+  for (const key of ['field', 'target', 'value']) expect(pack.diagnostics.REFERENCE_UNRESOLVED).toContain(`{{${key}}}`);
+  for (const key of ['field', 'table']) expect(pack.diagnostics.REFERENCE_REQUIRED).toContain(`{{${key}}}`);
   expect(pack.diagnostics.CONTRACT_DATE_INVALID).toContain('{{field}}');
   expect(pack.diagnostics.TIME_ENTRY_TIMESTAMP_INVALID).toContain('{{field}}');
   expect(pack.pull.limit.unknownPackage).toContain('{{selected}}');
@@ -308,6 +311,30 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     expect(migrationErrorMessage(new Error('Permission denied for imports & exports'), 'fallback', t)).toBe(pack.errors.permissionDenied);
     expect(migrationErrorMessage(new Error('Permission denied: service:create is required for new catalog items.'), 'fallback', t))
       .toBe(pack.errors.catalogCreateDenied);
+    for (const permission of ['billing:create', 'time_entry:create']) {
+      expect(migrationErrorMessage(new Error(`AMP_PERMISSION_DENIED:${permission}`), 'fallback', t))
+        .toBe(pack.messages.AMP_PERMISSION_DENIED.replace('{{permission}}', permission));
+    }
+    for (const [table, field, target] of [
+      ['contracts', 'organization_package_record_id', 'organizations'],
+      ['time_entries', 'ticket_package_record_id', 'tickets'],
+    ]) {
+      const value = 'missing-"42"';
+      const expected = t('importExport.migration.diagnostics.REFERENCE_UNRESOLVED', { field, target, value });
+      expect(migrationDiagnosticMessage({
+        code: 'AMP_INVALID_REFERENCE', table, field, reason: 'REFERENCE_UNRESOLVED',
+        referenceValue: value, targetTable: target, message: 'SDK fallback',
+      }, t)).toBe(expected);
+      expect(migrationDiagnosticMessage({
+        code: 'AMP_INVALID_REFERENCE', table, message: `"${field}" value "${value}" does not resolve in "${target}".`,
+      }, t)).toBe(expected);
+      const required = t('importExport.migration.diagnostics.REFERENCE_REQUIRED', { field, table });
+      expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_VALUE', reason: 'REFERENCE_REQUIRED', field, table, message: '' }, t))
+        .toBe(required);
+      expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_VALUE', message: `"${field}" is required on ${table} records.` }, t))
+        .toBe(required);
+    }
+    expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_REFERENCE', message: 'Other finding' }, t)).toBe('Other finding');
     for (const permission of ['billing:read', 'import_export:manage']) {
       expect(migrationErrorMessage(new Error(`Permission denied: ${permission} is required for price book imports.`), 'fallback', t))
         .toBe(pack.errors.priceAccessDenied);

@@ -63,7 +63,12 @@ describe('AMP package round trip', () => {
     } finally { reader.close(); }
     const invalid = nextPath();
     new AmpPackageBuilder(invalid).write(sampleManifest(), { contracts: rows.contracts, time_entries: rows.time_entries });
-    expect(validateAmpPackage(invalid).diagnostics.map(d => d.table)).toEqual(expect.arrayContaining(['contracts', 'time_entries']));
+    expect(validateAmpPackage(invalid).diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'AMP_INVALID_REFERENCE', reason: 'REFERENCE_UNRESOLVED',
+        table: 'contracts', field: 'organization_package_record_id', targetTable: 'organizations', referenceValue: 'org-acme' }),
+      expect.objectContaining({ code: 'AMP_INVALID_REFERENCE', reason: 'REFERENCE_UNRESOLVED',
+        table: 'time_entries', field: 'ticket_package_record_id', targetTable: 'tickets', referenceValue: 'ticket-1001' }),
+    ]));
   });
 
   it.each([
