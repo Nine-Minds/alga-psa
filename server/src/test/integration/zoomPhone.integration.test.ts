@@ -390,6 +390,24 @@ it('recovers failed voicemail uploads without publishing or leaking a file, then
   }
 });
 
+it('keeps a call unlinked when voicemail and completion retries follow the first ticket', async () => {
+  await table('telephony_providers').where({ provider: 'zoom-phone' })
+    .update({ auto_create_tickets: true, voicemail_create_tickets: true });
+  await send('phone.callee_call_element_completed', call);
+  const key = { provider_call_id: call.call_id };
+  const record = await table('telephony_call_records').where(key).first();
+  expect(record.ticket_id).toBeTruthy();
+  await table('interactions').where({ interaction_id: record.interaction_id }).update({ ticket_id: null });
+  const message = { ...call, id: 'late', download_url: 'https://zoom.us/audio' };
+  await send('phone.voicemail_received', message);
+  await send('phone.voicemail_transcript_completed', { ...message, transcription: { content: 'Private message' } });
+  await send('phone.callee_call_element_completed', call);
+  expect(await table('telephony_call_records').where(key).first()).toMatchObject({ ticket_id: null, ticket_unlinked: true });
+  expect(await table('tickets').where({ source: 'telephony' })).toMatchObject([{ ticket_id: record.ticket_id }]);
+  expect(await table('document_associations').where({ entity_type: 'ticket', entity_id: record.ticket_id })).toHaveLength(0);
+  expect(await table('comments').where({ ticket_id: record.ticket_id })).toHaveLength(0);
+});
+
 it('deduplicates matched voicemail and tickets the completed call once', async () => {
   await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ auto_create_tickets: true });
   const voicemail = { ...call, duration: 4, id: 'duplicate', download_url: 'https://zoom.us/audio' };
