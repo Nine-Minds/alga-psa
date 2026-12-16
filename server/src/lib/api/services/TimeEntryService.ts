@@ -113,6 +113,17 @@ async function resolveRestTimeEntryReadScope(
   };
 }
 
+// Predicates and totals can disclose hidden durations even if every returned row is projected.
+function assertTimeFiltersReadable(scope: FullTimeEntryReadScope, filters?: TimeEntryFilterData): void {
+  if (!filters) return;
+  if (((filters.duration_min !== undefined || filters.duration_max !== undefined) && scope.isFieldHidden('duration_hours'))
+    || ((filters.start_time_from || filters.start_time_to) && scope.isFieldHidden('start_time'))
+    || ((filters.end_time_from || filters.end_time_to) && scope.isFieldHidden('end_time'))
+    || (filters.is_billable !== undefined && scope.isFieldHidden('is_billable'))) {
+    throw new ForbiddenError('Permission denied: Cannot filter by restricted time fields');
+  }
+}
+
 // SQL equivalent of workedMinutes for duration filters and projections.
 // Nonbillable work still has an elapsed interval.
 const WORKED_MINUTES = `CASE
@@ -255,10 +266,9 @@ export class TimeEntryService extends BaseService<any> {
     if (delegated.handled) return delegated.value;
     const { knex } = await this.getKnex();
     const readScope = await resolveRestTimeEntryReadScope(knex, context);
-    const query = narrowToReadScope(readScope, this.buildTenantScopedQuery(knex, context));
-
-    // Extract filters from options
     const filters = options.filters as TimeEntryFilterData;
+    assertTimeFiltersReadable(readScope, filters);
+    const query = narrowToReadScope(readScope, this.buildTenantScopedQuery(knex, context));
     
     // Apply filters
     this.applyFilters(query, filters, knex, context.tenant);
@@ -967,11 +977,11 @@ export class TimeEntryService extends BaseService<any> {
       start_time_to: exportQuery.start_time_to
     };
     
-    this.applyFilters(query, filters, knex, context.tenant);
-
     // Only the entries the caller may read (full time_entry:read scope including client, owner, managed,
     // assigned, closed baseline, and API-key assignments). Free for a caller nothing narrows.
     const readScope = await resolveRestTimeEntryReadScope(knex, context);
+    assertTimeFiltersReadable(readScope, filters);
+    this.applyFilters(query, filters, knex, context.tenant);
     readScope.apply(query);
     
     // Add joins for complete data
@@ -1310,6 +1320,7 @@ export class TimeEntryService extends BaseService<any> {
       date_from: searchData.date_from,
       date_to: searchData.date_to
     };
+    assertTimeFiltersReadable(readScope, filters);
     
     this.applyFilters(query, filters, knex, context.tenant);
 
@@ -1412,6 +1423,7 @@ export class TimeEntryService extends BaseService<any> {
       query.where(`${this.tableName}.work_date`, '<=', searchData.date_to);
     }
     if (searchData.billable_only) {
+      assertTimeFiltersReadable(readScope, { is_billable: true });
       query.where(`${this.tableName}.billable_duration`, '>', 0);
     }
 
@@ -1449,6 +1461,9 @@ export class TimeEntryService extends BaseService<any> {
   async getStatistics(context: ServiceContext, filters?: TimeEntryFilterData): Promise<any> {
     const { knex } = await this.getKnex();
     const readScope = await resolveRestTimeEntryReadScope(knex, context);
+    if (readScope.isFieldHidden('duration_hours')) {
+      throw new ForbiddenError('Permission denied: Cannot read time entry durations');
+    }
     let query = narrowToReadScope(readScope, this.buildTenantScopedQuery(knex, context));
 
     // Apply date filters if provided
