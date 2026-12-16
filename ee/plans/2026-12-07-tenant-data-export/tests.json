@@ -2,7 +2,7 @@
   {
     "id": "T001",
     "description": "DB: migration applies and rolls back on Citus; both tables are distributed on tenant",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-jobs-schema",
     "featureIds": [
       "F001",
@@ -697,7 +697,7 @@
   {
     "id": "T077",
     "description": "Integration: importing a package with billing entities completes and the report lists them as carried, not applied; no billing rows are created (ordinary partial imports only; this is not evidence of a complete transfer)",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "billing-surface",
     "featureIds": [
       "F076"
@@ -723,8 +723,8 @@
   },
   {
     "id": "T080",
-    "description": "AMP 2.5 reader preserves legacy shapes and refuses future packages. Exercise older readers against extended packages before writes.",
-    "implemented": false,
+    "description": "AMP 2.6 reader preserves legacy shapes and refuses future packages. Exercise older readers against extended packages before writes.",
+    "implemented": true,
     "featureIds": [
       "F080"
     ],
@@ -838,7 +838,7 @@
   },
   {
     "id": "T092",
-    "description": "Export and format selection explain operator admission, including files and checking AMP 2.5 compatibility and exclusions.",
+    "description": "Export and format selection explain operator admission, including files and checking AMP 2.6 compatibility and exclusions.",
     "implemented": true,
     "featureIds": [
       "F047",
@@ -965,7 +965,7 @@
   },
   {
     "id": "T104",
-    "description": "Compare 20 populated AMP billing entities, hourly configuration, transaction credit references, invoice and time links, currency defaults, ticket history and stored attachments. Recheck tax and digest before activation and leave identities disabled.",
+    "description": "Compare 25 populated AMP billing entities including refunds, restricted deposits, client tax settings, unbilled usage, recurring period links and exact currency totals. Verify portal ownership and inactive logins. Reject changed tax or refunds at activation.",
     "implemented": true,
     "featureIds": [
       "F081",

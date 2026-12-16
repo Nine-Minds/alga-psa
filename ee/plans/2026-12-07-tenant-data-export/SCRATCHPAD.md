@@ -1018,3 +1018,96 @@ Settings proof. No browser, production transfer or customer data was used.
 F060's external website guide remains deferred. The repository OpenAPI
 inventories already include the download route. Ledger after this round
 contains 82 of 86 implemented features and 60 of 105 implemented test entries.
+
+## 2026-12-16 — AMP 2.6 review corrections and disposable evidence
+
+Merged origin/main eb9ed5b908 in 31c5aa1205. Both tenant deletion inventory
+suites pass with the new AlgaPay tables. c8e8d146f9 protects the export
+inventory, cancellation and partial import path. 36bc7cbe3c and 5307b9abc3
+cover the extended dictionary, preflight, worker, activation, localization
+and regression fixtures.
+
+### Local checks
+
+Node 25.8.1, PostgreSQL 16.16 with 1,465 CE migrations, pg-boss, local
+filesystem storage, AMP 2.6.0 from alga-export 1.0.0 and co-management off.
+The synthetic source and receiver ran in amp_review_mc4_test. Vitest called
+the export job handler and authorized download route with stubbed session
+and permission decisions. The response bytes went through a real receiving
+upload session, one final chunk and preparation. The receiver stopped at
+transfer_handoff without creating domain records. A second database,
+amp_dest_mc4_test, received the downloaded file by operator CLI. These
+databases shared a disposable PostgreSQL container and the same code.
+This demonstrates the local transfer path only.
+
+| Evidence | Value |
+| --- | --- |
+| Export job | `654540e2-3892-4399-842f-05804fcc06ab` |
+| Downloaded package | `b4a5ce8a-2455-4b73-9983-231bbf9136da`, 1,315,698 bytes |
+| SHA-256 | `a7290a926fe530e62bc0a8de99674545080954897c18bf72a38e8793b469ed9a` |
+| Receiving handoff job | `52ead252-1ef1-47ca-96c6-541b0749d355` |
+| Fixture retry job | `28594c75-0a7f-4347-91ce-c622a15a7739` |
+| CLI destination | `1a946c70-d94c-417c-88f1-35514a0fbece` |
+| CLI migration job | `0482b93b-eaac-49ec-b664-9ef938744a1a` |
+| Runner ID | `85379b11-7281-43b8-8839-3a860ec4c3cd` |
+| pg-boss delivery | `39de33bb-dcb9-4670-8986-33f8bf9f960a` |
+
+The CLI validator returned zero diagnostics. The archived c37d13073b
+reader rejected the file with AMP_UNKNOWN_TABLE and AMP_SCHEMA_MISMATCH.
+The new reader validated the earlier 2.5 download
+`2811186c-9ea9-4904-8647-c37463099b7a`. For a full transfer, upgrade
+both ends and download a new 2.6 package with files.
+
+Read-only preflight returned ready with four exclusions covering credential
+vaults, provider state, cross-tenant stores and prior product artifacts.
+The schema-only destination copy lacked pg-boss's version row. Initial
+runner setup stopped before dispatch. Restoring the disposable source's
+pgboss.version data and retrying the same UUID, digest and file reused the
+ready job. A separate worker applied it. For application failures keep
+the destination suspended, repair the reported cause, repeat the original
+transfer command and review the new report. Never substitute an archive,
+clear the ledger or force activation.
+
+Reconciliation matched 83 identities across 68 types, including one client,
+one location, one contact, two tickets, three comments, one ticket history
+record, one asset, one project, one phase, one task, one document, three
+verified file hashes and two additional attachment links. All 25 billing
+types were populated. Two usage records included one unbilled quantity of
+1.25 and one invoice-linked quantity of 2.50. One recurring period retained
+its invoice, charge and detail, with the destination schedule key. One
+project deposit retained its project, one credit had 1,500 minor units
+remaining and one billable time entry retained its invoice link.
+USD total 10,500 included 500 tax. A payment of 3,500 and refund of 500
+netted 3,000 paid. Applied credit was 1,000 and outstanding was 6,500.
+Activation rechecked the report and restored one active assignment. Queries
+after activation found zero enabled users, unpaused workflows or clients
+with auto-invoicing, and two payment rows.
+
+The database fixture also exercised wrong digest, unrelated target, wrong
+package on resume, authorization, tenant isolation, corrupted file reads,
+idempotent retry, ordinary carried-billing preflight and apply, and portal
+contact ownership with inactive logins. The final rerun included activation
+refusals for altered tax settings and refunds and preflight refusal for
+unsupported recurring metadata. No upload or apply workflow was published
+through the mocked publisher.
+
+### Verification and gaps
+
+- Passed 18 PostgreSQL workspace tests, 265 focused server tests, 90 SDK tests,
+  13 shared and 13 EE manifest tests, and 10 AMP locale checks. The final
+  database and artifact test rerun overlaps those counts. Translation
+  validation, locale audit, targeted TypeScript diagnostics under the
+  server configuration and git diff checks passed.
+- T001 passed on single-node citusdata/citus:12.1. Both export tables and
+  tenants shared colocation ID 1. After rollback only tenants remained
+  distributed. Containers amp-citus-mc4 and amp-review-mc4 were removed
+  with their databases. Logs are under ignored test-results/review-mc4/.
+- F081 remains incomplete for unsupported pricing and aggregate usage
+  variants. See the [operator procedure](../../../docs/reference/amp/workspace-import.md#transfer-an-alga-tenant-with-billing)
+  for exclusions and recovery. Keep a blocked transfer at the source.
+- F085 self-hosted to hosted and F086 hosted to self-hosted are separately
+  unverified. Neither paired runtime was provided and browser walkthroughs
+  were prohibited. Live Temporal delivery, process termination and external
+  notification, payment and accounting integration checks remain open.
+  F060 remains external. The ledger records 82 of 86 features and 63 of
+  105 test entries implemented.

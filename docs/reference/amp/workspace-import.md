@@ -65,7 +65,7 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.5.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.6.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
 | `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.0 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
@@ -89,7 +89,7 @@ Any tenant admin with `import_export:manage` can export the tenant's own data fr
 `tenant_export` job on the edition-aware runner (pg-boss on Community, forwarded from Temporal on
 Enterprise), so it survives the admin leaving the page.
 
-**Billing data.** The tenant-owner profile carries the billing domain AMP 2.5
+**Billing data.** The tenant-owner profile carries the billing domain AMP 2.6
 publishes — contracts, contract lines with their service configuration, invoices
 with charges, quotes with items, the tax and service-price catalogs, and
 commercial time records, payments, credits and transaction history. The co-managed
@@ -387,18 +387,20 @@ npm exec -- tsx --tsconfig tsconfig.json scripts/import-amp-workspace.ts \
 Review the first report before running the second command. Exit 2 means
 blocked. Check the version pair, limits, package counts, staged counts
 (including direct attachment files and associations), exclusions and domain
-diagnostics. Only the Alga tenant-owner AMP 2.5.x profile from
+diagnostics. Only the Alga tenant-owner AMP 2.6.x profile from
 `alga-export` 1.0.0 with files and complete financial tables is eligible.
-Package claims grant no authority. Versions 2.0–2.4 remain readable for
+Package claims grant no authority. Versions 2.0–2.5 remain readable for
 compatible legacy operations. Upgrade an older destination or re-export from
 a compatible source. Never edit the manifest, strip records or remove exclusions.
 
-Only the credential vault, provider state and cross-tenant store exclusions
-are expected. Sessions, secrets, payment provider tokens and accounting
+Expected exclusions cover the credential vault, provider state, cross-tenant
+stores and generated export or migration artifacts. Deleted files are omitted.
+Missing bytes for a live reference block transfer. Sessions, secrets, payment provider tokens and accounting
 bindings must be re-established independently. Business data exclusions block
 transfer. Examples include product catalogs, unsupported commercial documents,
 contract line buckets, prepaid blocks, discounts, pricing revisions, block
-issuances and service defaults. Use a release that supports the missing data.
+issuances, service defaults, bucket usage, aggregate usage totals, measurement
+revisions and nonstandard recurring schedules or timing metadata. Use a release that supports the missing data.
 For missing references or file bytes, repair the source and export again.
 For a limit failure, use a compatible installation with sufficient capacity.
 
@@ -418,7 +420,11 @@ Require a completed job and a `transfer` report. Compare its identity counts
 and per-currency minor-unit totals with the original source. Review contract
 assignments, invoice charges, credit allocations and billable time. The
 worker compares mapped native records, references and stored file hashes.
-Outstanding is invoice total less applied credit and completed payments.
+Paid is the signed sum of all payment rows, including refunds. Outstanding
+is invoice total less applied credit and net paid. Verify project deposit
+restrictions, client tax defaults, recurring invoice links and unbilled usage.
+Review client and contact inactivity and portal user contact associations
+before granting access. Unlinked client principals block admission.
 Treat any discrepancy, unsupported financial configuration or missing history
 as a stop condition. Imported users remain inactive, assignments are held,
 workflows stay paused and provider execution state is excluded.

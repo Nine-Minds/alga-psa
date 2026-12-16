@@ -438,7 +438,7 @@ coverage or destination schema, and any transfer with unresolved ledger
 identities. An operator must confirm the original source digest independently.
 
 Compare source amounts and links against the restored rows, including credit
-provenance, completed payments, charge tax, debtor and tenant currency defaults,
+provenance, signed payments including refunds, charge tax, debtor and tenant currency defaults,
 service pricing, invoice/time links and attachment hashes. A retry must verify
 previously committed identities. Activation requires new authorization, operator
 attestation of review and reconnection, and a second reconciliation. Users,
@@ -448,3 +448,22 @@ The local worker and operator evidence in SCRATCHPAD.md covers supported
 configuration. Unsupported pricing and other business exclusions block the
 transfer. FR35 still requires two separate Settings runs on disposable hosted
 and self-hosted installations, including the applicable production-style runners.
+
+## AMP 2.6 transfer acceptance (2026-12-16)
+
+Full transfer requires 2.6.x at admission, worker apply and activation.
+Earlier 2.x packages remain readable for compatible legacy operations.
+Re-export from a compatible source for transfer. Preserve the project
+restriction of a deposit, client and profile tax rules, location regions,
+usage quantities and invoice links, and canonical recurring periods.
+Regenerate schedule keys using destination IDs. Reject unsupported pricing,
+usage or timing data before provisioning. Count signed refunds in net paid.
+Recheck the restored payment rows, tax, credit references and balances at
+activation.
+
+Preserve client and contact activity and portal ownership. Keep every login
+disabled for separate authorized review. Exclude migration input, staging
+and generated exports in both profiles. Ignore unused file tombstones.
+Reject dangling live references. An accepted cancellation precludes a
+completed export. Ordinary partial imports may stage billing with an
+explicit carried outcome. Full workspace admission remains operator-only.

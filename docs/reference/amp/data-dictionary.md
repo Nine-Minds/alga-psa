@@ -365,15 +365,11 @@ the spec suite refuses a money column with no currency to be denominated in.
 The CSV bundle of an export writes a decimal column beside each `*_minor`
 column, converted with that currency's own exponent.
 
-Amounts on contract lines and their service configuration (`overtime_rate`,
-`custom_rate_minor`, `custom_rate`) are plain numbers, not money: Alga's
-contract tables carry no currency, so these travel in the units the product
-stores them in — and the name says which. `contract_line_services`
-.`custom_rate_minor` is an integer in the tenant's minor units (15000 is
-$150.00), while `contract_line_service_configs`.`custom_rate` is whole currency
-units with decimals (150.00). They are not interchangeable and no decimal
-column is written beside either: with no currency, there is no exponent to
-convert with.
+The CSV writer resolves `contract_line_services.custom_rate_minor` through
+its line and contract. For USD, 15000 yields 150.00 in the adjacent
+`custom_rate` column. A reusable template without a contract currency
+keeps the integer and leaves the decimal empty. Configuration rates and
+overtime rates already use decimal units.
 
 `contract_lines`.`contract_package_record_id` names the contract a line belongs
 to; it is empty only for a reusable line template that belongs to no contract.
@@ -430,7 +426,7 @@ detached from their billing owner.
 
 AMP 2.4 excludes payment and transaction metadata, provider authorization
 state and accounting bindings. It lacks sufficient configuration and
-allocation history for a full transfer. Re-export as AMP 2.5.
+allocation history for a full transfer. Re-export as AMP 2.6.
 
 ### Transfer fields added in AMP 2.5
 
@@ -468,3 +464,23 @@ and a nonnegative minor-unit `amount`. The optional `reversal_of`,
 `source_credit_id`, `source_invoice_id`, `transfer_from` and `transfer_to`
 are package references remapped through the ledger. Provider metadata,
 payment credentials and accounting bindings remain excluded.
+
+### Transfer fields added in AMP 2.6
+
+| Entity | AMP fields |
+| --- | --- |
+| `people` | `principal_type`, `contact_package_record_id`, `inactive` |
+| `client_tax_settings` | `organization_package_record_id`, `billing_profile_package_record_id`, `reverse_charge`, `tax_source` |
+| `client_tax_rates` | `organization_package_record_id`, `rate_package_record_id`, `location_package_record_id`, `default` |
+| `usage_records` | `organization_package_record_id`, `service_package_record_id`, `contract_line_package_record_id`, `used_at`, `quantity_decimal`, `invoiced`, `tax_region`, `contract_line_source`, `unresolved_reason`, `acknowledged_at`, `acknowledged_by_package_record_id`, `comments` |
+| `invoice_usage_links` | `invoice_package_record_id`, `usage_package_record_id` |
+| `recurring_periods` | `contract_line_package_record_id`, `invoice_package_record_id`, `charge_package_record_id`, `detail_package_record_id`, `supersedes_package_record_id`, `linked_at`, `revision`, `period_key`, `charge_family`, `cadence_owner`, `due_position`, `state`, `service_period_start`, `service_period_end`, `invoice_window_start`, `invoice_window_end`, `activity_window_start`, `activity_window_end`, `provenance_kind`, `rule_version`, `reason`, `timing` |
+
+Owner extensions preserve client inactivity and tax region in organization
+billing defaults, contact inactivity and location region codes. The original
+principal state stays in staging while every imported login remains disabled.
+Project deposits retain `project_billing_credit_kind` and a remapped
+`project_id`. Usage quantities use exact decimal strings. The worker
+rebuilds schedule keys from target identities and retains the source period
+key. Only assignment boundary and anchor date timing metadata are supported.
+Execution keys and provider credentials are excluded.

@@ -712,7 +712,7 @@
   },
   {
     "id": "F080",
-    "description": "Distinguish AMP 2.5 transfer configuration, 2.4 financial history, 2.3 extended exports and both legacy 2.2 variants; preflight versions, capabilities, limits, exclusions and unsupported entities before writes",
+    "description": "Distinguish AMP 2.6 transfer coverage, 2.5 configuration, 2.4 financial history, 2.3 extended exports and both legacy 2.2 variants; preflight versions, capabilities, limits, exclusions and unsupported entities before writes",
     "implemented": true,
     "commitGroup": "transfer-compatibility",
     "prdRefs": [
@@ -721,7 +721,7 @@
   },
   {
     "id": "F081",
-    "description": "Carry payments, credits, allocations, transactions, billing-profile ownership, invoice/time links and complete billing references/configuration needed for balances without rounding amounts",
+    "description": "Carry payments and refunds, project deposits, credits, allocations, transactions, client taxes, usage, recurring periods, billing-profile ownership, invoice/time links and complete billing references/configuration needed for balances without rounding amounts",
     "implemented": false,
     "commitGroup": "transfer-billing-spec",
     "prdRefs": [
@@ -739,7 +739,7 @@
   },
   {
     "id": "F083",
-    "description": "Block completion on skipped billing, broken references or financial/count/hash discrepancies",
+    "description": "Block completion and activation on skipped billing, broken references or financial/count/hash discrepancies including signed refunds",
     "implemented": true,
     "commitGroup": "transfer-reconciliation",
     "prdRefs": [
@@ -748,7 +748,7 @@
   },
   {
     "id": "F084",
-    "description": "Keep imported identities inactive and suppress billing generation, delivery, workflows, payments and accounting dispatch until authorized activation",
+    "description": "Retain client and contact activity, preserve portal principals and contact links, keep imported logins disabled and suppress billing generation, delivery, workflows, payments and accounting dispatch until authorized activation",
     "implemented": true,
     "commitGroup": "transfer-safety",
     "prdRefs": [
