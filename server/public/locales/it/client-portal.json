@@ -37,6 +37,7 @@
     "newRequest": "Nuova richiesta",
     "schedule": "Pianificazione",
     "myDevices": "I miei dispositivi",
+    "checkouts": "Prestiti",
     "myEquipment": "La mia attrezzatura",
     "helpCenter": "Centro assistenza",
     "organization": "Organizzazione",
@@ -101,6 +102,47 @@
     "createTicket": "Crea ticket",
     "createTicketForDevice": "Crea un ticket per questo dispositivo",
     "rowActionsLabel": "Azioni riga"
+  },
+  "checkouts": {
+    "pageTitle": "Prestiti",
+    "loadError": "Impossibile caricare i prestiti",
+    "unknownItem": "Articolo sconosciuto",
+    "notAvailable": "N/D",
+    "holderProviderStaff": "Personale del fornitore",
+    "columns": {
+      "item": "Articolo",
+      "kind": "Tipo",
+      "quantity": "Qtà",
+      "heldBy": "In possesso di",
+      "checkedOut": "Consegnato",
+      "expectedBack": "Restituzione prevista",
+      "checkedIn": "Restituito",
+      "status": "Stato"
+    },
+    "filters": {
+      "allStatuses": "Tutti gli stati",
+      "allKinds": "Tutti i tipi"
+    },
+    "itemKinds": {
+      "asset": "Dispositivo",
+      "license": "Postazione di licenza",
+      "product": "Prodotto"
+    },
+    "status": {
+      "open": "Aperto",
+      "overdue": "In ritardo",
+      "closed": "Chiuso"
+    },
+    "acceptance": {
+      "pending": "Accettazione in sospeso",
+      "accepted": "Accettato",
+      "declined": "Rifiutato"
+    },
+    "empty": {
+      "title": "Ancora nessun prestito",
+      "filteredTitle": "Nessun prestito corrisponde a questi filtri",
+      "body": "Qui compariranno le apparecchiature, le licenze e i prodotti prestati alla tua organizzazione."
+    }
   },
   "equipment": {
     "pageTitle": "La mia attrezzatura",

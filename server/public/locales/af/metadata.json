@@ -120,6 +120,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Uitleenings"
+    },
     "clientSettings": {
       "description": "Bestuur u maatskappy se instellings en konfigurasies.",
       "title": "Maatskappyinstellings"

@@ -37,6 +37,7 @@
     "newRequest": "Nouvelle demande",
     "schedule": "Planning",
     "myDevices": "Mes appareils",
+    "checkouts": "Prêts",
     "myEquipment": "Mon équipement",
     "helpCenter": "Centre d'aide",
     "organization": "Organisation",
@@ -101,6 +102,47 @@
     "createTicket": "Créer un ticket",
     "createTicketForDevice": "Créer un ticket pour cet appareil",
     "rowActionsLabel": "Actions de ligne"
+  },
+  "checkouts": {
+    "pageTitle": "Prêts",
+    "loadError": "Impossible de charger les prêts",
+    "unknownItem": "Article inconnu",
+    "notAvailable": "N/D",
+    "holderProviderStaff": "Personnel du prestataire",
+    "columns": {
+      "item": "Article",
+      "kind": "Type",
+      "quantity": "Qté",
+      "heldBy": "Détenu par",
+      "checkedOut": "Remis le",
+      "expectedBack": "Retour prévu",
+      "checkedIn": "Rendu",
+      "status": "Statut"
+    },
+    "filters": {
+      "allStatuses": "Tous les statuts",
+      "allKinds": "Tous les types"
+    },
+    "itemKinds": {
+      "asset": "Équipement",
+      "license": "Poste de licence",
+      "product": "Produit"
+    },
+    "status": {
+      "open": "En cours",
+      "overdue": "En retard",
+      "closed": "Clôturé"
+    },
+    "acceptance": {
+      "pending": "Acceptation en attente",
+      "accepted": "Accepté",
+      "declined": "Refusé"
+    },
+    "empty": {
+      "title": "Aucun prêt pour le moment",
+      "filteredTitle": "Aucun prêt ne correspond à ces filtres",
+      "body": "Les équipements, licences et produits prêtés à votre organisation apparaîtront ici."
+    }
   },
   "equipment": {
     "pageTitle": "Mon équipement",

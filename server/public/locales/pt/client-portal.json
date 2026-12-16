@@ -22,6 +22,7 @@
     "newRequest": "Nova solicitação",
     "schedule": "Agendar",
     "myDevices": "Meus dispositivos",
+    "checkouts": "Empréstimos",
     "myEquipment": "Meus equipamentos",
     "helpCenter": "Central de ajuda",
     "organization": "Organização",
@@ -86,6 +87,47 @@
     "createTicket": "Criar ticket",
     "createTicketForDevice": "Crie um ticket para este dispositivo",
     "rowActionsLabel": "Ações de linha"
+  },
+  "checkouts": {
+    "pageTitle": "Empréstimos",
+    "loadError": "Não foi possível carregar os empréstimos",
+    "unknownItem": "Item desconhecido",
+    "notAvailable": "N/D",
+    "holderProviderStaff": "Equipe do fornecedor",
+    "columns": {
+      "item": "Item",
+      "kind": "Tipo",
+      "quantity": "Qtd.",
+      "heldBy": "Em posse de",
+      "checkedOut": "Entregue",
+      "expectedBack": "Devolução prevista",
+      "checkedIn": "Devolvido",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Todos os status",
+      "allKinds": "Todos os tipos"
+    },
+    "itemKinds": {
+      "asset": "Equipamento",
+      "license": "Posto de licença",
+      "product": "Produto"
+    },
+    "status": {
+      "open": "Aberto",
+      "overdue": "Atrasado",
+      "closed": "Encerrado"
+    },
+    "acceptance": {
+      "pending": "Aceite pendente",
+      "accepted": "Aceito",
+      "declined": "Recusado"
+    },
+    "empty": {
+      "title": "Nenhum empréstimo ainda",
+      "filteredTitle": "Nenhum empréstimo corresponde a estes filtros",
+      "body": "Equipamentos, licenças e produtos emprestados à sua organização aparecerão aqui."
+    }
   },
   "equipment": {
     "pageTitle": "Meus equipamentos",

@@ -51,6 +51,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Uitleen"
+    },
     "clientSettings": {
       "description": "Beheer uw bedrijfsinstellingen en configuraties",
       "title": "Bedrijfsinstellingen"

@@ -37,6 +37,7 @@
     "newRequest": "Ny förfrågan",
     "schedule": "Schema",
     "myDevices": "Mina enheter",
+    "checkouts": "Utlåningar",
     "myEquipment": "Min utrustning",
     "helpCenter": "Hjälpcenter",
     "organization": "Organisation",
@@ -101,6 +102,47 @@
     "createTicket": "Skapa ärende",
     "createTicketForDevice": "Skapa ett ärende för den här enheten",
     "rowActionsLabel": "Radåtgärder"
+  },
+  "checkouts": {
+    "pageTitle": "Utlåningar",
+    "loadError": "Det gick inte att läsa in utlåningar",
+    "unknownItem": "Okänd artikel",
+    "notAvailable": "Saknas",
+    "holderProviderStaff": "Leverantörens personal",
+    "columns": {
+      "item": "Artikel",
+      "kind": "Typ",
+      "quantity": "Antal",
+      "heldBy": "Utlånad till",
+      "checkedOut": "Utlånad",
+      "expectedBack": "Väntas åter",
+      "checkedIn": "Återlämnad",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Alla statusar",
+      "allKinds": "Alla typer"
+    },
+    "itemKinds": {
+      "asset": "Enhet",
+      "license": "Licensplats",
+      "product": "Produkt"
+    },
+    "status": {
+      "open": "Öppen",
+      "overdue": "Försenad",
+      "closed": "Stängd"
+    },
+    "acceptance": {
+      "pending": "Väntar på godkännande",
+      "accepted": "Godkänd",
+      "declined": "Avvisad"
+    },
+    "empty": {
+      "title": "Inga utlåningar ännu",
+      "filteredTitle": "Inga utlåningar matchar filtren",
+      "body": "Enheter, licenser och produkter som lånats ut till din organisation visas här."
+    }
   },
   "equipment": {
     "pageTitle": "Min utrustning",

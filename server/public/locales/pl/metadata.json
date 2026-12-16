@@ -51,6 +51,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Wypożyczenia"
+    },
     "clientSettings": {
       "description": "Zarządzaj ustawieniami i konfiguracją swojej firmy",
       "title": "Ustawienia firmy"

@@ -37,6 +37,7 @@
     "newRequest": "Nuwe versoek",
     "schedule": "Skedule",
     "myDevices": "My toestelle",
+    "checkouts": "Uitleenings",
     "myEquipment": "My toerusting",
     "helpCenter": "Hulpsentrum",
     "organization": "Organisasie",
@@ -101,6 +102,47 @@
     "createTicket": "Skep ondersteuningskaartjie",
     "createTicketForDevice": "Skep ’n ondersteuningskaartjie vir hierdie toestel",
     "rowActionsLabel": "Aksies vir hierdie ry"
+  },
+  "checkouts": {
+    "pageTitle": "Uitleenings",
+    "loadError": "Kon nie uitleenings laai nie",
+    "unknownItem": "Onbekende item",
+    "notAvailable": "n.v.t.",
+    "holderProviderStaff": "Diensverskaffer se personeel",
+    "columns": {
+      "item": "Item",
+      "kind": "Tipe",
+      "quantity": "Aantal",
+      "heldBy": "Uitgeleen aan",
+      "checkedOut": "Uitgeleen op",
+      "expectedBack": "Terugverwag",
+      "checkedIn": "Terugbesorg",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Alle statusse",
+      "allKinds": "Alle tipes"
+    },
+    "itemKinds": {
+      "asset": "Toestel",
+      "license": "Lisensiesetel",
+      "product": "Produk"
+    },
+    "status": {
+      "open": "Oop",
+      "overdue": "Agterstallig",
+      "closed": "Gesluit"
+    },
+    "acceptance": {
+      "pending": "Aanvaarding hangend",
+      "accepted": "Aanvaar",
+      "declined": "Afgewys"
+    },
+    "empty": {
+      "title": "Nog geen uitleenings nie",
+      "filteredTitle": "Geen uitleenings pas by hierdie filters nie",
+      "body": "Toestelle, lisensies en produkte wat aan u organisasie uitgeleen is, verskyn hier."
+    }
   },
   "equipment": {
     "pageTitle": "My toerusting",

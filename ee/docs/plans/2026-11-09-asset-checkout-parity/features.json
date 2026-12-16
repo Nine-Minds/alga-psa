@@ -545,7 +545,7 @@
   {
     "id": "F067",
     "description": "Portal users with client asset scope see the client's checkout ledger read-only with commercial fields hidden",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H5"
     ]

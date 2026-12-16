@@ -37,6 +37,7 @@
     "newRequest": "Nowe zgłoszenie",
     "schedule": "Harmonogram",
     "myDevices": "Moje urządzenia",
+    "checkouts": "Wypożyczenia",
     "myEquipment": "Mój sprzęt",
     "helpCenter": "Centrum pomocy",
     "organization": "Organizacja",
@@ -101,6 +102,47 @@
     "createTicket": "Utwórz zgłoszenie",
     "createTicketForDevice": "Utwórz zgłoszenie dla tego urządzenia",
     "rowActionsLabel": "Akcje wiersza"
+  },
+  "checkouts": {
+    "pageTitle": "Wypożyczenia",
+    "loadError": "Nie udało się wczytać wypożyczeń",
+    "unknownItem": "Nieznany element",
+    "notAvailable": "B/D",
+    "holderProviderStaff": "Pracownik dostawcy",
+    "columns": {
+      "item": "Element",
+      "kind": "Typ",
+      "quantity": "Ilość",
+      "heldBy": "Posiadacz",
+      "checkedOut": "Wydano",
+      "expectedBack": "Oczekiwany zwrot",
+      "checkedIn": "Zwrócono",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Wszystkie statusy",
+      "allKinds": "Wszystkie typy"
+    },
+    "itemKinds": {
+      "asset": "Urządzenie",
+      "license": "Stanowisko licencji",
+      "product": "Produkt"
+    },
+    "status": {
+      "open": "Otwarte",
+      "overdue": "Po terminie",
+      "closed": "Zamknięte"
+    },
+    "acceptance": {
+      "pending": "Oczekuje na akceptację",
+      "accepted": "Zaakceptowano",
+      "declined": "Odrzucono"
+    },
+    "empty": {
+      "title": "Brak wypożyczeń",
+      "filteredTitle": "Żadne wypożyczenia nie pasują do filtrów",
+      "body": "Sprzęt, licencje i produkty wypożyczone Twojej organizacji pojawią się tutaj."
+    }
   },
   "equipment": {
     "pageTitle": "Mój sprzęt",
