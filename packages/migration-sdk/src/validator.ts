@@ -54,7 +54,7 @@ const RFC3339_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 // PostgreSQL rejects impossible dates that JavaScript rolls into the next month.
-function isContractDate(value: string): boolean {
+function isCalendarDate(value: string): boolean {
   const date = new Date(value);
   return date.getUTCFullYear() > 0 && date.toISOString().slice(0, 10) === value;
 }
@@ -552,7 +552,9 @@ function validateEntityRow(
   const timestampColumns = table === 'time_entries' ? TIME_ENTRY_TIMESTAMP_COLUMNS : ENTITY_TIMESTAMP_COLUMNS;
   for (const field of timestampColumns) {
     const value = row[field];
-    if (value !== null && value !== undefined && (typeof value !== 'string' || !RFC3339_UTC.test(value))) {
+    if (value == null) continue;
+    if (typeof value !== 'string' || !RFC3339_UTC.test(value)
+      || (table === 'time_entries' && (!isCalendarDate(value.slice(0, 10)) || value.slice(11, 13) > '23'))) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
         ...(table === 'time_entries' ? { messageCode: 'TIME_ENTRY_INTERVAL_INVALID' } : {}),
@@ -713,7 +715,7 @@ function validateEntityRow(
     }
     const value = row[field];
     if (value == null) continue;
-    if (typeof value !== 'string' || !DATE_ONLY.test(value) || (table === 'contracts' && !isContractDate(value))) {
+    if (typeof value !== 'string' || !DATE_ONLY.test(value) || (table === 'contracts' && !isCalendarDate(value))) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
         ...(table === 'contracts' ? { messageCode: 'CONTRACT_DATE_INVALID' } : {}),

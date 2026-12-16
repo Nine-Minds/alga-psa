@@ -81,6 +81,21 @@ describe('AMP package round trip', () => {
     }));
   });
 
+  it.each([
+    ['starts_at', '2026-02-30T10:00:00Z'],
+    ['ends_at', '2026-02-29T11:00:00.123Z'],
+    ['starts_at', '2026-02-28T24:00:00Z'],
+  ])('rejects a normalized time entry %s of %s before apply', (field, timestamp) => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.time_entries = [{ package_record_id: 'work', source_record_id: '12', external_identifier_namespace: 'fixture',
+      ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-28T10:00:00Z', [field]: timestamp }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    expect(validateAmpPackage(path).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'AMP_INVALID_VALUE', table: 'time_entries', field, messageCode: 'TIME_ENTRY_INTERVAL_INVALID',
+    }));
+  });
+
   it('distinguishes duration and interval findings while retaining CLI messages', () => {
     const path = nextPath();
     const rows = sampleEntityRows();
