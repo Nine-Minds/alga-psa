@@ -304,6 +304,7 @@ export async function buildProfileStatement(
   clientId: string,
   billingProfileId: string,
   period: { start: string; end: string },
+  today: string,
 ): Promise<ProfileStatement> {
   const db = tenantDb(knex, tenant);
 
@@ -330,6 +331,7 @@ export async function buildProfileStatement(
 
   const payments = await db
     .table('invoice_payments as p')
+    .modify(whereSettledPayment, today)
     .whereIn(
       'p.invoice_id',
       invoices.map((invoice: any) => invoice.invoice_id),
@@ -451,11 +453,25 @@ export function whereInvoiceIsFinalized<T extends Knex.QueryBuilder>(query: T, a
 }
 
 /**
- * SQL for the instant an invoice became a receivable, for an as-of cut.
- *
- * `finalized_at` when it is there; otherwise `invoice_date` (NOT NULL), the day
- * the receivable itself is dated — so an unstamped finalized invoice is aged
- * from a real date rather than being dropped by a NULL comparison.
+ * Invoice dates, due dates and payment dates use their UTC calendar day,
+ * including manual entries stored at midnight UTC. Finalization is an event
+ * and uses the viewer's local end of day.
  */
-export const invoiceReceivableSinceSql = (alias = 'i'): string =>
-  `coalesce(${alias}.finalized_at, ${alias}.invoice_date)`;
+export function whereReceivableBy(query: Knex.QueryBuilder, day: string, zone: string) {
+  query.whereRaw(`CASE WHEN i.finalized_at IS NULL
+    THEN i.invoice_date < ((?::date + 1)::timestamp AT TIME ZONE 'UTC')
+    ELSE i.finalized_at < ((?::date + 1)::timestamp AT TIME ZONE ?) END`, [day, day, zone]);
+}
+
+/**
+ * An undated or unsettled payment cannot reduce AR. Refunds and reversals
+ * are separate signed entries alongside the original completed payment.
+ */
+export function whereSettledPayment(query: Knex.QueryBuilder, day: string) {
+  query.whereRaw("payment_date < ((?::date + 1)::timestamp AT TIME ZONE 'UTC')", [day])
+    .where(function () {
+      this.where('status', 'completed').orWhere(function () {
+        this.whereIn('status', ['refunded', 'reversed']).where('amount', '<', 0);
+      });
+    });
+}

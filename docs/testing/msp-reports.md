@@ -24,7 +24,7 @@ the generated IDs, which change on a fresh seed. No invoice delivery is involved
 
 The runner supplies the request identity and local database connection to the
 server actions. It uses database permission checks and mounts the report components
-in jsdom. On December 16, 2026 all seven checks passed. In the earlier browser attempt Chromium could not start
+in jsdom. On December 16, 2026 all eight checks passed. In the earlier browser attempt Chromium could not start
 under the macOS sandbox, so native browser rendering and download remain for
 the browser stage.
 
@@ -58,6 +58,13 @@ the verification command. There is no separate profile Statement screen in
 this checkout. For December 1 through January 1 exclusive, the action returned
 an opening balance of $0.00, exactly three lines (+$200.00, −$80.00, +$25.00)
 and a closing balance of **$145.00**.
+
+The read-only check also uses inline PostgreSQL rows. It kept the December 5
+due date, excluded a December 7 midnight UTC payment from December 6, and
+included a December 7 01:00 UTC finalization in New York's December 6.
+Only dated, completed payments and signed negative refunds or reversals
+through the selected day count. The inline $80 payment, $25 refund and $5
+reversal netted to $50. Pending, failed and undated entries were excluded.
 
 The retained allocation on the cancelled invoice contributed nothing to the
 statement. The ledger check uses the dated application and its linked reversal.

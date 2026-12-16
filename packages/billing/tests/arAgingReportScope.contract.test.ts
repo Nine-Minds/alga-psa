@@ -44,19 +44,9 @@ describe('AR aging report access and scope contract', () => {
     // A voided invoice keeps finalized_at and its gross total, so the net-of-
     // payments formula alone would dun the customer for it.
     expect(source).toContain("whereInvoiceIsReceivable(this, 'i').orWhereExists(laterVoid)");
-    // Payments are summed with NO status filter. A refund or a reversal is a
-    // negative row stamped 'refunded' / 'reversed' beside the original
-    // 'completed' one, so filtering to 'completed' keeps refunded money as paid
-    // and drops the invoice off the report the refund put back on it.
-    expect(source).not.toMatch(/where\(\s*'status'/);
-    // The as-of cut is on the day the invoice became a receivable: finalized
-    // when stamped, invoice_date (NOT NULL) otherwise, so an unstamped
-    // finalized invoice is aged rather than dropped by a NULL comparison.
-    expect(source).toContain(
-      '`${invoiceReceivableSinceSql(\'i\')} < ((?::date + 1)::timestamp AT TIME ZONE ?)`');
-    expect(source).toContain('payment_date < ((?::date + 1)::timestamp AT TIME ZONE ?)');
-    // The due date is read as the calendar day it is, not as a driver-parsed Date.
-    expect(source).toContain("to_char(i.due_date AT TIME ZONE ?, 'YYYY-MM-DD') as due_date");
+    expect(source).toContain('.modify(whereSettledPayment, asOf)');
+    expect(source).toContain('.modify(whereReceivableBy, asOf, timeZone)');
+    expect(source).toContain("to_char(i.due_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') as due_date");
     // Buckets and per-currency sections come from the one shared pure ager.
     expect(source).toContain('buildArAgingSections(invoices, Date.parse(`${asOf}T00:00:00Z`))');
   });

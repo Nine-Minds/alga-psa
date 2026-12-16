@@ -168,7 +168,7 @@ describe('AR aging report (real DB)', () => {
     return invoiceId;
   }
 
-  async function seedPayment(invoiceKey: string, amount: number, paymentDate: string, status = 'completed') {
+  async function seedPayment(invoiceKey: string, amount: number, paymentDate: string | null, status = 'completed') {
     await tenantDb(db, tenantId).table('invoice_payments').insert({
       tenant: tenantId,
       payment_id: randomUUID(),
@@ -218,6 +218,10 @@ describe('AR aging report (real DB)', () => {
     // Client B: what reduces a balance, and what does not.
     await seedInvoice({ key: 'b-partial', clientId: clientB, daysPastDue: 10, total: 10000 });
     await seedPayment('b-partial', 2500, '2026-06-01T00:00:00Z');
+    await seedPayment('b-partial', 1000, '2026-06-02T00:00:00Z', 'failed');
+    await seedPayment('b-partial', 2000, '2026-06-02T00:00:00Z', 'pending');
+    await seedPayment('b-partial', 3000, null);
+    await seedPayment('b-partial', 4000, '2099-12-07T00:00:00Z');
     await seedInvoice({ key: 'b-settled', clientId: clientB, daysPastDue: 40, total: 5000 });
     await seedPayment('b-settled', 5000, '2026-06-02T00:00:00Z');
     await seedInvoice({ key: 'b-credited', clientId: clientB, daysPastDue: 40, total: 5000, credit: 4000 });
@@ -582,13 +586,16 @@ describe('AR aging report (real DB)', () => {
     });
     await tenantDb(db, tenantId).table('users').where({ user_id: viewer }).update({ timezone: 'America/New_York' });
     currentUser = { ...currentUser, user_id: viewer };
+    const beforePayment = clientRow(await getArAgingReport({ asOf: '2026-07-04' }), 'USD', clientB);
+    expect(beforePayment.invoices).toContainEqual(expect.objectContaining({ balance: 2000 }));
+    expect(clientRow(await getArAgingReport({ asOf: '2026-07-09' }), 'USD', clientD).total).toBe(22500);
     for (const [asOf, expected] of [
       ['2026-08-02', 20000], ['2026-08-03', 12000], ['2026-08-06', 20000], ['2026-08-07', 0],
     ] as const) {
       const row = clientRow(await getArAgingReport({ asOf }), 'USD', historyClient);
       if (!expected) expect(row).toBeUndefined();
       else expect(row).toMatchObject({
-        total: expected, invoices: [{ dueDate: '2026-08-01', bucket: 'd1To30', balance: expected }],
+        total: expected, invoices: [{ dueDate: '2026-08-02', bucket: asOf === '2026-08-02' ? 'current' : 'd1To30', balance: expected }],
       });
     }
   });
@@ -597,7 +604,7 @@ describe('AR aging report (real DB)', () => {
     const { buildProfileStatement } = await import('@alga-psa/shared/billingClients/billingProfileAr');
     expect(await buildProfileStatement(db, tenantId, historyClient, historyProfile, {
       start: '2026-08-01T00:00:00Z', end: '2026-09-01T00:00:00Z',
-    })).toMatchObject({ openingBalanceCents: 0, closingBalanceCents: 0, lines: [] });
+    }, '2026-09-01')).toMatchObject({ openingBalanceCents: 0, closingBalanceCents: 0, lines: [] });
   });
 
   it('separates the same profile’s EUR and USD balances in both AR and Statement', async () => {

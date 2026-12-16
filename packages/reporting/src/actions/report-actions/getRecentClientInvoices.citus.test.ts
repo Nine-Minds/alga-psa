@@ -5,10 +5,6 @@
  * query reaches for a connection on another node mid-transaction, which is how
  * the client screen's invoice lists started failing in production (2026-10).
  *
- * It also pins that the aggregate filters no payment status: refunds and
- * reversals are negative rows stamped 'refunded' / 'reversed', so a
- * 'completed'-only sum leaves refunded money counted as paid and this tab
- * disagrees with the AR aging report about the same invoice.
  */
 import { describe, expect, it, vi } from 'vitest';
 import knexFactory from 'knex';
@@ -26,6 +22,8 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
+  resolveEffectiveTimeZone: async () => 'America/New_York',
+  localDateForInstant: () => '2026-12-06',
   withTransaction: async (db: unknown, callback: (trx: unknown) => Promise<unknown>) => callback(db),
   tenantDb: () => {
     throw new Error('internal callers must not take the portal path');
@@ -60,8 +58,8 @@ describe('getRecentClientInvoices SQL shape', () => {
     expect(invoices).toContain('"ip"."tenant" = "i"."tenant"');
     // The aggregate can only be joined on the key if it carries it.
     expect(invoices).toContain('group by "tenant", "invoice_id"');
-    // Net paid is every row: no status predicate anywhere in the statement.
-    expect(invoices).not.toContain('"status" = ');
+    expect(invoices).toContain("payment_date < ((?::date + 1)::timestamp AT TIME ZONE 'UTC')");
+    expect(invoices).toContain('"status" = ? or ("status" in (?, ?) and "amount" < ?)');
 
     log.mockRestore();
   });

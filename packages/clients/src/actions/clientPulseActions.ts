@@ -43,6 +43,7 @@ import { listClientBillingProfiles } from '@alga-psa/shared/billingClients/billi
 import {
   clientArByCurrency,
   whereInvoiceIsReceivable,
+  whereSettledPayment,
 } from '@alga-psa/shared/billingClients/billingProfileAr';
 import {
   ticketProjectAttributionJoin,
@@ -684,15 +685,10 @@ async function fetchMoney(
   // distribution key: without it Citus cannot push the join down to a single
   // shard and opens a connection to another node mid-transaction, which is how
   // this query started failing in production once that node hit its ceiling.
-  //
-  // Every payment row counts, whatever its status. A refund or a reversal is
-  // stored as a NEGATIVE row stamped 'refunded' / 'reversed' beside the
-  // original 'completed' one, so a status filter here reported refunded money
-  // as still paid — this card would show nothing owed while the invoice itself
-  // read overdue and the AR aging report chased it. This is the definition the
-  // invoice's own status is derived from (`sumPayments`).
   const zone = await resolveEffectiveTimeZone(trx, tenant, userId);
+  const today = localDateForInstant(new Date(nowMs), zone).toString();
   const netPayments = trx('invoice_payments')
+    .modify(whereSettledPayment, today)
     .where({ tenant })
     .groupBy('tenant', 'invoice_id')
     .select('tenant', 'invoice_id')
@@ -719,7 +715,7 @@ async function fetchMoney(
       .select(
         'i.invoice_id',
         'i.invoice_number',
-        trx.raw("to_char(i.due_date AT TIME ZONE ?, 'YYYY-MM-DD') as due_date", [zone]),
+        trx.raw("to_char(i.due_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') as due_date"),
         'i.total_amount',
         'i.credit_applied',
         'i.currency_code',
@@ -825,7 +821,6 @@ async function fetchMoney(
   // client totals below are the sum of the rows, computed from the same
   // invoices — so a segmented client comparing the two can never find a gap.
   const profiles = await listClientBillingProfiles(trx, tenant, clientId, { includeInactive: true });
-  const today = localDateForInstant(new Date(nowMs), zone).toString();
   const byCurrency = clientArByCurrency(
     profiles, invoiceRows, Date.parse(today), defaultCurrency,
   ).map(({ currencyCode, aging, outstandingTotalCents, unpaidInvoiceCount, rows, isSegmented }) => ({

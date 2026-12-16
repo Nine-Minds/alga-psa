@@ -30,6 +30,7 @@ import {
 import {
   whereInvoiceIsFinalized,
   whereInvoiceIsReceivable,
+  whereSettledPayment,
 } from '@alga-psa/shared/billingClients/billingProfileAr';
 import { auditLog } from '../../logging/auditLog';
 import { InvoiceService } from './InvoiceService';
@@ -1438,10 +1439,10 @@ export class FinancialService extends BaseService<ITransaction> {
     const invoices = await query.select(
       'i.invoice_id', 'i.client_id', 'i.currency_code', 'i.total_amount', 'i.credit_applied',
       'c.client_name', 'c.default_currency_code',
-      knex.raw("to_char(i.due_date AT TIME ZONE ?, 'YYYY-MM-DD') as due_day", [timeZone]),
+      knex.raw("to_char(i.due_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') as due_day"),
     );
     const paidByInvoice = await this.netPaymentsByInvoice(
-      knex, tenant, invoices.map(invoice => invoice.invoice_id),
+      knex, tenant, invoices.map(invoice => invoice.invoice_id), today,
     );
     const sections = buildArAgingSections(invoices.map(invoice => ({
       invoiceId: invoice.invoice_id,
@@ -1508,18 +1509,12 @@ export class FinancialService extends BaseService<ITransaction> {
    * Net payments per invoice, in cents. Read keyed by the invoice ids the
    * caller's (already client-narrowed) query admitted, so no payment row is
    * read for an invoice the caller may not see.
-   *
-   * Every row counts, whatever its status: a refund or a reversal is stored as
-   * a NEGATIVE row stamped 'refunded' / 'reversed' beside the original
-   * 'completed' one, so a status filter would report refunded money as still
-   * paid and drop the invoice off the aging report the refund put back on it.
-   * This is the definition the invoice's own status is derived from
-   * (`sumPayments`), which is what keeps the report and the invoice agreeing.
    */
   private async netPaymentsByInvoice(
     knex: Knex,
     tenant: string,
-    invoiceIds: string[]
+    invoiceIds: string[],
+    today: string,
   ): Promise<Map<string, number>> {
     const paid = new Map<string, number>();
     const ids = invoiceIds.filter(Boolean);
@@ -1530,6 +1525,7 @@ export class FinancialService extends BaseService<ITransaction> {
       const rows = await tenantDb(knex, tenant)
         .table('invoice_payments')
         .whereIn('invoice_id', ids.slice(index, index + CHUNK))
+        .modify(whereSettledPayment, today)
         .groupBy('invoice_id')
         .select('invoice_id')
         .sum({ paid_amount: 'amount' }) as Array<{ invoice_id: string; paid_amount: string | number | null }>;

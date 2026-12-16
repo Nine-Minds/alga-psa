@@ -13,9 +13,10 @@ import {
 } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import {
   invoiceCreditEvents,
-  invoiceReceivableSinceSql,
+  whereReceivableBy,
   whereInvoiceIsFinalized,
   whereInvoiceIsReceivable,
+  whereSettledPayment,
 } from '@alga-psa/shared/billingClients/billingProfileAr';
 import {
   buildArAgingSections,
@@ -105,7 +106,7 @@ async function loadAgeableInvoices(
   const invoices = (await query
     // An invoice that became a receivable after the as-of date did not exist as
     // one then; unstamped finalized invoices date from their invoice_date.
-    .whereRaw(`${invoiceReceivableSinceSql('i')} < ((?::date + 1)::timestamp AT TIME ZONE ?)`, [asOf, timeZone])
+    .modify(whereReceivableBy, asOf, timeZone)
     .andWhere(function nonPrepayment(this: Knex.QueryBuilder) {
       this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
     })
@@ -115,8 +116,8 @@ async function loadAgeableInvoices(
       'i.client_id',
       'c.client_name',
       'i.currency_code',
-      // A timestamptz must use the same calendar as the end-of-day cutoff.
-      knex.raw("to_char(i.due_date AT TIME ZONE ?, 'YYYY-MM-DD') as due_date", [timeZone]),
+      // Invoice terms store a business date at UTC midnight.
+      knex.raw("to_char(i.due_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') as due_date"),
       'i.total_amount',
       'i.credit_applied',
     )) as Array<Record<string, unknown>>;
@@ -140,15 +141,7 @@ async function loadAgeableInvoices(
     const payments = (await tenantDb(knex, tenant)
       .table('invoice_payments')
       .whereIn('invoice_id', invoiceIds.slice(index, index + CHUNK))
-      // Every row, whatever its status — the same definition of net paid the
-      // invoice's own status is derived from (`sumPayments` in
-      // recordExternalPayment). A refund or a reversal is stored as a NEGATIVE
-      // row stamped 'refunded' / 'reversed' while the original stays
-      // 'completed', so filtering to 'completed' would keep the money as paid
-      // after it was handed back: the invoice would flip to overdue while this
-      // report showed the client owing nothing.
-      // A payment recorded after the as-of date had not reduced the balance then.
-      .whereRaw('payment_date < ((?::date + 1)::timestamp AT TIME ZONE ?)', [asOf, timeZone])
+      .modify(whereSettledPayment, asOf)
       .groupBy('invoice_id')
       .select('invoice_id')
       .sum({ paid_amount: 'amount' })) as Array<{ invoice_id: string; paid_amount: string | number | null }>;

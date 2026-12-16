@@ -218,6 +218,29 @@ it('shows the historical application, reversal and void on consecutive days', as
   }
 });
 
+it('keeps UTC business dates separate from New York finalization events', async () => {
+  const { whereReceivableBy, whereSettledPayment } = await import('@alga-psa/shared/billingClients/billingProfileAr');
+  const day = '2026-12-06';
+  const invoices = db.raw(`(values
+    ('unstamped', '2026-12-07 00:00Z'::timestamptz, null::timestamptz),
+    ('finalized', '2026-12-06 00:00Z', '2026-12-07 01:00Z'),
+    ('later', '2026-12-06 00:00Z', '2026-12-07 05:00Z')
+  ) as i(label, invoice_date, finalized_at)`);
+  expect(await db.from(invoices).modify(whereReceivableBy, day, 'America/New_York').pluck('label'))
+    .toEqual(['finalized']);
+  const payments = db.raw(`(values
+    (8000, 'completed', '2026-12-06 00:00Z'::timestamptz),
+    (-2500, 'refunded', '2026-12-06 12:00Z'),
+    (-500, 'reversed', '2026-12-06 23:59Z'),
+    (700, 'completed', '2026-12-07 00:00Z'),
+    (300, 'completed', null),
+    (100, 'pending', '2026-12-06 00:00Z'),
+    (200, 'failed', '2026-12-06 00:00Z')
+  ) as p(amount, status, payment_date)`);
+  expect(await db.from(payments).modify(whereSettledPayment, day).orderBy('amount').pluck('amount'))
+    .toEqual([-2500, -500, 8000]);
+});
+
 it('ages only the unstamped invoice and respects both the payment and refund dates', async () => {
   const { getArAgingReport } = await import('../../../../packages/billing/src/actions/arAgingReportActions');
   for (const [asOf, total] of [['2026-12-06', 20000], ['2026-12-08', 12000], ['2026-12-16', 14500]] as const) {
@@ -226,7 +249,7 @@ it('ages only the unstamped invoice and respects both the payment and refund dat
     const row = report.sections.find(s => s.currencyCode === 'USD')?.clients.find(c => c.clientId === clientId);
     expect(row).toMatchObject({
       total, invoiceCount: 1, buckets: { d1To30: total },
-      invoices: [{ invoiceNumber: 'MC12-QA-OPEN', balance: total }],
+      invoices: [{ invoiceNumber: 'MC12-QA-OPEN', dueDate: '2026-12-05', balance: total }],
     });
   }
 });

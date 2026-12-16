@@ -26,6 +26,8 @@ vi.mock('@alga-psa/auth', () => ({
 
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: createTenantKnexMock,
+  resolveEffectiveTimeZone: async () => 'America/New_York',
+  localDateForInstant: () => '2026-12-06',
   withTransaction: async (db: unknown, callback: (trx: unknown) => Promise<unknown>) => callback(db),
   tenantDb: () => {
     throw new Error('internal callers must not take the portal path');

@@ -1,6 +1,6 @@
 'use server';
 
-import { createTenantKnex } from '@alga-psa/db';
+import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import type { IInvoice } from '@alga-psa/types';
 import { z } from 'zod';
@@ -8,6 +8,7 @@ import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { whereSettledPayment } from '@alga-psa/shared/billingClients/billingProfileAr';
 import { isArNonReceivableStatus } from '@alga-psa/shared/billingClients/arAgingReport';
 import { clientOutOfScopeError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
 // Removed safe-action import as it's not the standard pattern here
@@ -75,16 +76,12 @@ export const getRecentClientInvoices = withAuth(async (
 
   try {
     const invoices: RecentInvoice[] = await withTransaction(knex, async (trx: Knex.Transaction) => {
-      // Same money math as the AR aging report, the pulse's AR card and the
-      // REST aging endpoint: EVERY payment row, whatever its status. A refund or
-      // a reversal is a NEGATIVE row stamped 'refunded' / 'reversed' while the
-      // original stays 'completed', so summing only 'completed' rows kept the
-      // money as paid after it was handed back — this tab said "Balance due 0"
-      // on the same invoice the client's AR card and the aging report showed as
-      // still owed.
+      const zone = await resolveEffectiveTimeZone(trx, tenant, user.user_id);
+      const today = localDateForInstant(new Date(), zone).toString();
       // `tenant` rides along so the join can match on the distribution key —
       // Citus only pushes the join to a single shard when it does.
       const netPayments = trx('invoice_payments')
+        .modify(whereSettledPayment, today)
         .where({ tenant })
         .groupBy('tenant', 'invoice_id')
         .select('tenant', 'invoice_id')
