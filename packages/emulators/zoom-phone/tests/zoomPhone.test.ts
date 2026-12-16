@@ -11,7 +11,7 @@ it('T010 connects the adapter to the emulator, validates, signs events and serve
   const host = new EmulatorHost({ emulators: [emulator], controlPort: 0, ports: { 'zoom-phone': 0 } });
   const enqueue = vi.fn();
   const receiver = createServer(async (req, res) => {
-    const chunks = [];
+    const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk);
     const request = new Request('https://receiver.test', {
       method: 'POST', headers: req.headers as HeadersInit, body: Buffer.concat(chunks),

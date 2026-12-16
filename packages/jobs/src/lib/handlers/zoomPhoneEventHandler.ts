@@ -36,7 +36,7 @@ export async function processZoomPhoneEvent({ tenantId, event }: ZoomPhoneEventJ
       let failure: unknown;
       for (const element of elements) {
         try {
-          const id = await persistArtifact(tenantId, event.event, element, extensions);
+          const id = await persistArtifact(tenantId, provider.config.account_id, event.event, element, extensions);
           if (id) calls.add(id);
         } catch (error) {
           failure ??= error;
@@ -69,7 +69,24 @@ export async function processZoomPhoneEvent({ tenantId, event }: ZoomPhoneEventJ
       } else if (event.event.endsWith('_call_element_completed')) {
         const detail = !element.call_id && element.call_element_id
           ? await (await zoom.zoomClient(tenantId)).callElement(element.call_element_id) : element;
-        await processTelephonyCanonicalCall({ tenantId, record: zoom.mapZoomCall(event.event, detail, extensions, event.event_ts) });
+        const record = zoom.mapZoomCall(event.event, detail, extensions, event.event_ts);
+        await processTelephonyCanonicalCall({ tenantId, record });
+        const leg = record.raw?.callElementId;
+        if (typeof leg !== 'string') continue;
+        const { knex } = await createTenantKnex(tenantId);
+        const account = provider.config.account_id;
+        const waiting = await tenantDb(knex, tenantId).table('zoom_phone_pending_media')
+          .where({ account_id: account, call_id: record.providerCallId, element_id: leg })
+          .select('event', 'element');
+        let callRecordId: string | undefined;
+        for (const item of waiting) {
+          const stored = await persistArtifact(tenantId, account, item.event, item.element, extensions, true);
+          if (stored) callRecordId = stored;
+        }
+        if (callRecordId) {
+          await captureTelephonyCallArtifacts({ tenantId, callRecordId });
+          await applyZoomVoicemailPolicy(tenantId, callRecordId);
+        }
       }
     }
   });
@@ -132,7 +149,10 @@ async function recipientLookups(params: Parameters<typeof createIncomingCallLook
   return lookups;
 }
 
-async function persistArtifact(tenantId: string, event: string, element: ZoomElement, extensions: Record<string, string>) {
+async function persistArtifact(
+  tenantId: string, accountId: string, event: string, element: ZoomElement, extensions: Record<string, string>,
+  deferred = false,
+) {
   const zoom = await import('@alga-psa/ee-zoom-phone');
   const voicemail = event.startsWith('phone.voicemail_');
   const transcript = event.endsWith('_transcript_completed');
@@ -165,14 +185,27 @@ async function persistArtifact(tenantId: string, event: string, element: ZoomEle
   // Keep the attribution check and the receipt under the same call lock.
   return withTransaction(knex, async trx => {
     const outcome = await telephony.ingestCanonicalCall({ tenantId, call: record, knex: trx });
-    if (outcome.status !== 'ingested') return;
+    const scoped = tenantDb(trx, tenantId);
+    const pending = {
+      account_id: accountId, call_id: record.providerCallId, element_id: element.call_element_id,
+      event, media_id: id,
+    };
+    if (outcome.status !== 'ingested') {
+      if (outcome.awaitingElement && pending.element_id && !deferred) {
+        // Serialize with completion using the same call lock as ingestion.
+        // Pending URLs and text are never exposed as ordinary call artifacts.
+        await scoped.table('zoom_phone_pending_media').insert({ tenant: tenantId, ...pending, element })
+          .onConflict(['tenant', ...Object.keys(pending)]).merge(['element']);
+      }
+      return;
+    }
+    if (deferred) await scoped.table('zoom_phone_pending_media').where(pending).delete();
     const { callRecordId } = outcome;
     if (transcription) {
       await telephony.attachProvidedTranscript({
         tenantId, callRecordId, transcription, providerArtifactId, preservePendingDownloads: true, knex: trx,
       });
     } else {
-      const scoped = tenantDb(trx, tenantId);
       const [artifact] = await scoped.table('telephony_call_artifacts').insert({
         tenant: tenantId, call_record_id: callRecordId, provider_artifact_id: providerArtifactId,
         artifact_type: transcript ? 'transcript' : voicemail ? 'voicemail' : 'recording',

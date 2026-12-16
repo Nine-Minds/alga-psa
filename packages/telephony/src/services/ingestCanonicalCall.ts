@@ -33,7 +33,7 @@ export interface IngestCanonicalCallInput {
 }
 
 export type IngestCanonicalCallOutcome =
-  | { status: 'skipped'; reason: 'invalid_payload' | 'conflicting_media' }
+  | { status: 'skipped'; reason: 'invalid_payload' | 'conflicting_media'; awaitingElement?: boolean }
   | {
       status: 'ingested';
       callRecordId: string;
@@ -286,7 +286,13 @@ export async function ingestCanonicalCall(
     const lockedParty = previousParty && (lockedMatch || moved || (existing?.interaction_id && !numberMatch.clientId));
     if (multiElement && existing && (provisional || hasMedia || lockedParty) && !sameCallerCompletion
       && (conflictingLeg || missingProof || differentParty || differentClient)) {
-      return { status: 'skipped' as const, reason: 'conflicting_media' as const };
+      // A different element is not proof of a different party. Let the
+      // adapter retain the pointer privately until its completion arrives.
+      const awaitingElement = provisional && !wasProvisional && conflictingLeg
+        && call.raw?.mediaArtifactId && !priorElements.includes(elementId)
+        && !differentParty && !differentClient;
+      return { status: 'skipped' as const, reason: 'conflicting_media' as const,
+        ...(awaitingElement ? { awaitingElement: true } : {}) };
     }
     const verifiedTransfer = sameCallerCompletion && existing?.matched_client_id
       && existing.matched_client_id === numberMatch.clientId && !wasProvisional;

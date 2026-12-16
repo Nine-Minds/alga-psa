@@ -170,6 +170,30 @@ it('stores both a recording and its independently delivered transcript', async (
   expect(rows.find(row => row.artifact_type === 'transcript')?.document_id).toBeTruthy();
 });
 
+it.each(['voicemail', 'recording'])('retains early %s until the second same-caller leg completes', async kind => {
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
+  await send('phone.callee_call_element_completed', { ...call, call_element_id: 'first' });
+  const next = { ...call, call_element_id: 'second' };
+  const message = { ...next, id: 'early', download_url: 'https://zoom.us/audio' };
+  for (let i = 0; i < 2; i++) {
+    if (kind === 'voicemail') {
+      await send('phone.voicemail_transcript_completed', { ...message, transcription: { content: 'Early message' } });
+      await send('phone.voicemail_received', message);
+    } else {
+      await send('phone.recording_completed', message);
+    }
+  }
+  expect(await table('zoom_phone_pending_media')).toHaveLength(kind === 'voicemail' ? 2 : 1);
+  expect(await table('telephony_call_artifacts')).toHaveLength(0);
+  expect(storage.objects.size).toBe(0);
+  for (let i = 0; i < 2; i++) await send('phone.callee_call_element_completed', next);
+  expect(await table('zoom_phone_pending_media')).toHaveLength(0);
+  expect(storage.objects.size).toBe(1);
+  expect(await table('telephony_call_artifacts').where({ artifact_type: kind }).whereNotNull('file_id')).toHaveLength(1);
+  expect(await table('tickets').where({ source: 'telephony' })).toHaveLength(kind === 'voicemail' ? 1 : 0);
+  if (kind === 'voicemail') expect(await table('comments').where({ is_internal: true }).whereRaw("metadata->>'source' = 'voicemail'")).toHaveLength(1);
+});
+
 it('waits for the originating leg before filing numberless voicemail', async () => {
   await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
   const message = { call_id: call.call_id, call_element_id: 'origin', id: 'message' };
