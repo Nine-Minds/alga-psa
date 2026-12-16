@@ -363,6 +363,7 @@ export async function ingestCanonicalCall(
       matched_client_id: current.client_id,
       match_candidates: '[]',
       ticket_id: current.ticket_id ?? null,
+      ...(existing.ticket_id && !current.ticket_id && { ticket_unlinked: true }),
     } : keepMatch ? {
       match_status: existing.match_status,
       matched_contact_id: existing.matched_contact_id,

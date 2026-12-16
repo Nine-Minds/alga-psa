@@ -975,7 +975,7 @@ describe('autoCreateTicketForCall', () => {
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])('uses the description for an early transcript and an internal comment otherwise (early=%s)', async early => {
+  it.each([true, false])('keeps the transcript out of the portal description regardless of arrival order (early=%s)', async early => {
     hoisted.createComment.mockClear();
     knownContact();
     const outcome = await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
@@ -994,7 +994,7 @@ describe('autoCreateTicketForCall', () => {
     table('telephony_call_artifacts').push({ ...artifact, artifact_type: 'voicemail', document_id: 'audio' });
     expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
     expect(table('document_associations')[0]).toMatchObject({ entity_type: 'ticket', document_id: 'audio' });
-    expect(hoisted.createTicketWithRetry.mock.calls[0][0].description.includes('Please call.')).toBe(early);
+    expect(hoisted.createTicketWithRetry.mock.calls[0][0].description).not.toContain('Please call.');
     table('tickets').push({ tenant: TENANT, ticket_id: 'ticket-created-1', client_id: 'client-oz' });
     if (!early) addTranscript();
     await autoCreateTicketForCall(input);
@@ -1002,8 +1002,8 @@ describe('autoCreateTicketForCall', () => {
     table('document_associations').length = 0;
     await autoCreateTicketForCall(input);
     expect(table('document_associations')).toHaveLength(0);
-    expect(hoisted.createComment).toHaveBeenCalledTimes(early ? 0 : 1);
-    if (!early) expect(hoisted.createComment.mock.calls[0][0]).toMatchObject({ content: 'Please call.', is_internal: true });
+    expect(hoisted.createComment).toHaveBeenCalledTimes(1);
+    expect(hoisted.createComment.mock.calls[0][0]).toMatchObject({ content: 'Please call.', is_internal: true });
     expect(hoisted.createTicketWithRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -1031,6 +1031,25 @@ describe('autoCreateTicketForCall', () => {
     expect(table('interactions')).toHaveLength(0);
     expect(table('document_associations')).toHaveLength(0);
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+  });
+
+  it('remembers unlinking a call ticket before the first voicemail arrives', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'origin' } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const [record] = table('telephony_call_records');
+    const input = { tenantId: TENANT, callRecordId: record.call_record_id, defaults };
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
+    table('interactions')[0].ticket_id = null;
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, raw: { ...call.raw, provisional: true } } });
+    expect(record).toMatchObject({ ticket_id: null, ticket_unlinked: true });
+    const voicemail = seedVoicemail();
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, raw: { callElementId: 'later' } } });
+    for (const replay of [voicemail, input, voicemail]) {
+      expect(await autoCreateTicketForCall(replay)).toMatchObject({ reason: 'already_ticketed' });
+    }
+    expect(hoisted.createTicketWithRetry).toHaveBeenCalledOnce();
+    expect(table('document_associations').filter(row => row.entity_type === 'ticket')).toHaveLength(0);
   });
 
   it('does not recreate a filed ticket after unlinking and replaying voicemail', async () => {
@@ -1108,7 +1127,7 @@ describe('autoCreateTicketForCall', () => {
     expect(origin).toMatchObject({ matchStatus: 'matched' });
     expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
     expect(hoisted.createTicketWithRetry.mock.calls[0][0]).toMatchObject({
-      client_id: 'client-oz', description: expect.stringContaining('Private voicemail'),
+      client_id: 'client-oz', description: expect.not.stringContaining('Private voicemail'),
     });
   });
 
@@ -1220,7 +1239,7 @@ describe('autoCreateTicketForCall', () => {
     expect(hoisted.createTicketWithRetry).toHaveBeenCalledTimes(enabled ? 1 : 0);
     if (enabled) {
       expect(hoisted.createTicketWithRetry.mock.calls[0][0]).toMatchObject({
-        client_id: 'chosen', description: expect.stringContaining('Private voicemail'),
+        client_id: 'chosen', description: expect.not.stringContaining('Private voicemail'),
       });
       expect(interaction.ticket_id).toBe('ticket-created-1');
       table('tickets').push({ tenant: TENANT, ticket_id: interaction.ticket_id, client_id: 'chosen' });

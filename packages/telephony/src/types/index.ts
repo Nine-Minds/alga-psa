@@ -102,6 +102,7 @@ export interface TelephonyCallRecordRow {
   ticket_id: string | null;
   raw: Record<string, unknown>;
   artifact_status: CallArtifactStatus;
+  ticket_unlinked?: boolean;
   voicemail_ticket_due_at?: string | Date | null;
   artifact_fetch_attempts: number;
   last_artifact_fetch_at: string | Date | null;

@@ -183,7 +183,13 @@ it('waits for the originating leg before filing numberless voicemail', async () 
 
   await send('phone.callee_call_element_completed', { ...call, call_element_id: 'origin' });
   const tickets = await table('tickets').where({ source: 'telephony' });
-  expect(tickets).toMatchObject([{ client_id: fixture.clientId, attributes: { description: expect.stringContaining('Private message') } }]);
+  expect(tickets).toMatchObject([{ client_id: fixture.clientId }]);
+  const other = await createCloseRulesFixture(ctx.db, ctx.tenantId, ctx.userId);
+  const ticket_id = tickets[0].ticket_id;
+  await table('tickets').where({ ticket_id }).update({ client_id: other.clientId, contact_name_id: other.contactId });
+  expect(JSON.stringify(await table('tickets').where({ ticket_id }).first())).not.toContain('Private message');
+  expect(JSON.stringify(await table('comments').where({ ticket_id, is_internal: false }))).not.toContain('Private message');
+  expect(JSON.stringify(await table('comments').where({ ticket_id, is_internal: true }))).toContain('Private message');
 });
 
 it('withholds voicemail after its interaction is moved to another client', async () => {

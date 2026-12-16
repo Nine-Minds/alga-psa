@@ -272,6 +272,9 @@ export const getTicketInteractions = withAuth(
         );
 
       const facade = tenantDb(trx, tenant);
+      // Ticket moves do not move the interaction or its caller identity.
+      facade.tenantJoin(query, 'tickets as linked', 'i.ticket_id', 'linked.ticket_id');
+      query.whereRaw('i.client_id = linked.client_id');
       facade.tenantJoin(query, 'interaction_types as it', 'i.type_id', 'it.type_id', { type: 'left' });
       facade.tenantJoin(query, 'system_interaction_types as sit', 'i.type_id', 'sit.type_id', { type: 'left' });
       facade.tenantJoin(query, 'users as u', 'i.user_id', 'u.user_id', { type: 'left' });

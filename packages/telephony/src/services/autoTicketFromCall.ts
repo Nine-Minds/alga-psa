@@ -81,9 +81,12 @@ export async function autoCreateTicketForCall(
       }
       return { status: 'skipped' as const, reason: 'already_ticketed' as const };
     }
-    // Clearing an interaction's ticket is deliberate. A receipt survives
-    // unlinking and applies to the whole call, even on a different delivery.
-    // An explicitly linked destination above can still receive new media.
+    // Unlinking can precede any media. An explicit new link above may
+    // receive attachments, but replay must never recreate the ticket.
+    if (record.ticket_unlinked) {
+      return { status: 'skipped' as const, reason: 'already_ticketed' as const };
+    }
+    // Also respect artifact receipts from before unlink tracking.
     if (voicemail || record.provider === 'zoom-phone') {
       const receipts = await db.table('telephony_call_artifacts')
         .where({ call_record_id: record.call_record_id }).select('filed_ticket_ids');
@@ -112,11 +115,11 @@ export async function autoCreateTicketForCall(
     const created = await TicketModel.createTicketWithRetry(
       {
         title: buildCallInteractionTitle(titleInput),
-        description: [buildCallInteractionNotes({
+        description: buildCallInteractionNotes({
           ...titleInput,
           provider: record.provider,
           durationSeconds: record.duration_seconds,
-        }), voicemail?.text].filter(Boolean).join('\n\n'),
+        }),
         client_id: record.matched_client_id,
         contact_id: record.matched_contact_id ?? undefined,
         board_id: input.defaults.boardId!,
@@ -138,7 +141,7 @@ export async function autoCreateTicketForCall(
       3,
     );
 
-    await voicemail?.attach(created.ticket_id, trx, true);
+    await voicemail?.attach(created.ticket_id, trx);
     if (record.interaction_id) {
       await db.table('interactions')
         .where({ interaction_id: record.interaction_id })

@@ -673,6 +673,16 @@ describeDb('Ticket bento data layer DB integration', () => {
     });
   });
 
+  it('hides the original interaction title after the ticket moves to another client', async () => {
+    const ticket = await createTicket();
+    await createInteraction(ticket, {
+      title: 'Private caller', interactionDate: '2026-07-01T14:00:00.000Z', duration: 5,
+    });
+    const clientId = await createClient(context.db, context.tenantId, 'New ticket client');
+    await context.db('tickets').where({ tenant: context.tenantId, ticket_id: ticket.ticketId }).update({ client_id: clientId });
+    expect(await getTicketInteractions(ticket.ticketId)).toEqual([]);
+  });
+
   it('T007 sums billing minutes, respects invoiced state, and resolves active contract name', async () => {
     const ticket = await createTicket();
     await createTimeEntry(ticket, {
