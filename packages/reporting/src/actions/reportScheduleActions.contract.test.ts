@@ -139,12 +139,22 @@ describe('the management gate', () => {
     const visible = source.slice(source.indexOf('async function visibleSchedules'));
     expect(visible).toContain('checkScheduledReportAccess');
     expect(visible).toContain('if (!access.ok) continue;');
-    expect(visible).toContain('canManage: canChange && (await canManageSchedule(knex, tenant, row, user))');
+    expect(visible).toContain('const ownsOrAdmin = await canManageSchedule(knex, tenant, row, user);');
+    expect(visible).toContain('canManage: canChange && ownsOrAdmin');
     // Management needs the update verb too, or the list offers buttons whose
     // action refuses.
     expect(visible).toContain("hasPermission(user, 'reports', 'update', knex)");
     // The single read reuses the filtered set rather than reading the row raw.
     expect(actionBody('getReportSchedule')).toContain('await visibleSchedules(knex, tenant, user)');
+  });
+
+  it('gates deletion independently of update permission, with the same ownership rule', () => {
+    const visible = source.slice(
+      source.indexOf('async function visibleSchedules'),
+      source.indexOf('export const getReportScheduleCapabilities'),
+    );
+    expect(visible).toContain("const canDelete = await hasPermission(user, 'reports', 'delete', knex);");
+    expect(visible).toContain('canDelete: canDelete && ownsOrAdmin');
   });
 
   it('reads run data only for the schedules the caller may manage', () => {
