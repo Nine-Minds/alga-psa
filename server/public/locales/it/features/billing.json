@@ -150,6 +150,7 @@
     "status": "Stato"
   },
   "bucket": {
+    "pool": "Pacchetto ore",
     "title": "Banca ore servizio",
     "remaining": "Ore rimanenti",
     "used": "Ore utilizzate",

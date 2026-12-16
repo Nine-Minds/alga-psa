@@ -47,6 +47,7 @@
     "daysRemaining": "{{count}} {{unit}} kvar"
   },
   "features": {
+    "clientServiceSummary": "Kundens tjänstesammanfattning",
     "integrations": "Integrationer – anslut kalender, Teams, Entra och andra externa tjänster",
     "extensions": "Tillägg – installera och hantera tillägg från marknadsplatsen för din arbetsyta",
     "sso": "Enkel inloggning – konfigurera SSO- och OAuth-identitetsleverantörer för ditt team",

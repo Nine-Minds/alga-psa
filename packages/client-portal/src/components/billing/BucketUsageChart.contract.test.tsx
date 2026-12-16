@@ -57,6 +57,15 @@ describe('BucketUsageChart remaining-first meter', () => {
     cleanup();
   });
 
+  it.each([
+    ['Help Desk', 'Named pool', 'Help Desk'],
+    ['', 'Managed Support', 'Managed Support'],
+    ['', '', 'Bucket pool'],
+  ])('renders a heading for service %j and pool %j', (serviceName, displayLabel, heading) => {
+    render(<BucketUsageChart bucketData={bucket({ service_name: serviceName, display_label: displayLabel })} />);
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+  });
+
   it('T160: shows remaining-first headline matching the getRemainingBucketUnits formula', () => {
     const data = bucket();
     render(<BucketUsageChart bucketData={data} />);

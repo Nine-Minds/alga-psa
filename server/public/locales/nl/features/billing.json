@@ -150,6 +150,7 @@
     "status": "Status"
   },
   "bucket": {
+    "pool": "Urenbundel",
     "title": "Service-uren",
     "remaining": "Resterende uren",
     "used": "Gebruikte uren",

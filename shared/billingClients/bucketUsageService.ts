@@ -427,8 +427,8 @@ export async function resolveBucketDraw(
  * @param date The target date (ISO8601 string) for which to find the period.
  * @returns An object containing period start/end, plan ID, and frequency, or null if no suitable plan is found.
  */
-async function calculatePeriod(
-    trx: Knex.Transaction,
+export async function calculatePeriod(
+    trx: Knex | Knex.Transaction,
     tenant: string,
     clientId: string,
     contractLineId: string,

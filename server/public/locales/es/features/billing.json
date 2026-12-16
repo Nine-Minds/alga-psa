@@ -150,6 +150,7 @@
     "status": "Estado"
   },
   "bucket": {
+    "pool": "Bolsa de horas",
     "title": "Horas de servicio",
     "remaining": "Horas restantes",
     "used": "Horas utilizadas",

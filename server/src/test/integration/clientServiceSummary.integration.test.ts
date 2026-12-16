@@ -1015,6 +1015,44 @@ describe('client service summary (real DB)', () => {
       });
     });
 
+    it('includes configured allowances before their first usage row without writing a ledger', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        await tables.table('bucket_usage').where('client_id', clientA).delete();
+        await tables.table('usage_tracking').where('client_id', clientA).delete();
+        await tables.table('time_entries').update({ billable_duration: 0 });
+        const summary = await report();
+        expect(summary.buckets.length).toBeGreaterThan(0);
+        expect(new Set(summary.buckets.map((row: any) => row.bucketKey)).size).toBe(summary.buckets.length);
+        for (const row of summary.buckets) {
+          expect(row).toMatchObject({ label: 'Summary pool', purchasedHours: 10, usedHours: 0, remainingHours: 10, rolloverHours: 0 });
+          expect(row.periodStart <= windowTo && row.periodEnd >= windowFrom).toBe(true);
+        }
+        expect(await tables.table('bucket_usage').where('client_id', clientA)).toEqual([]);
+        await tables.table('client_contracts').where('client_id', clientA).update({ is_active: false });
+        expect((await report()).buckets).toEqual([]);
+      });
+    });
+
+    it('fills unused periods around retained usage without duplicating an allowance', async () => {
+      await withReportTransaction(async (trx) => {
+        const tables = tenantDb(trx, tenantId);
+        const pool = await tables.table('bucket_usage').where('client_id', clientA).first();
+        await tables.table('bucket_usage').where('usage_id', pool.usage_id).update({ period_start: '2026-02-01', period_end: '2026-02-28' });
+        await tables.table('client_contracts').where('client_id', clientA).update({ start_date: '2026-01-01' });
+        await tables.table('contract_lines').where('contract_line_id', pool.contract_line_id).update({ cadence_owner: 'contract' });
+        const { buildClientServiceSummary } = await import('@alga-psa/reporting/actions/report-actions/clientServiceSummary');
+        const { resolveReportRange } = await import('@alga-psa/reporting/actions/reportRange');
+        const summary = await buildClientServiceSummary(trx, tenantId, clientA,
+          resolveReportRange({ from: '2026-01-01', to: '2026-03-31' }), 'UTC',
+          { sections: ['buckets'], omitted: [], detail: true });
+        expect(summary.buckets).toHaveLength(3);
+        expect(summary.buckets!.map(row => row.periodStart).sort()).toEqual(['2026-01-01', '2026-02-01', '2026-03-01']);
+        expect(summary.buckets!.find(row => row.periodStart === '2026-02-01')!.rolloverHours).toBe(1);
+        expect(await tables.table('bucket_usage').where('client_id', clientA)).toHaveLength(1);
+      });
+    });
+
     it('limits bucket draws to the selected interval even after the contract expires', async () => {
       await withReportTransaction(async (trx, report) => {
         const tables = tenantDb(trx, tenantId);

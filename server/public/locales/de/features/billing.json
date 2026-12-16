@@ -150,6 +150,7 @@
     "status": "Status"
   },
   "bucket": {
+    "pool": "Stundenpool",
     "title": "Service-Stunden",
     "remaining": "Verbleibende Stunden",
     "used": "Genutzte Stunden",

@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { computePoolContributionsByService } from '@alga-psa/shared/billingClients/bucketUsageService';
+import { computePoolContributionsByService, calculatePeriod } from '@alga-psa/shared/billingClients/bucketUsageService';
 import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
 import type { ClientServiceSummaryBucket, ClientServiceSummaryWindowBounds } from '../../actions/report-actions/clientServiceSummary';
 
@@ -23,6 +23,43 @@ export async function queryClientPrepaidPeriod(
   db.tenantJoin(poolsQuery, 'contract_line_buckets as b', 'bu.bucket_id', 'b.bucket_id');
   db.tenantJoin(poolsQuery, 'contract_lines as cl', 'b.contract_line_id', 'cl.contract_line_id');
   const pools = await poolsQuery.select('bu.*', 'b.total_minutes', 'b.bucket_name', 'b.covers_all_services', 'cl.contract_line_name');
+  // Usage rows are lazy. Discover configured allowances too, deriving missing
+  // windows with the same read-only cadence resolver as billing. Retained rows
+  // remain authoritative (including expired contracts and legacy windows).
+  const configuredQuery = db.table('client_contracts as cc').where('cc.client_id', clientId)
+    .where('cc.is_active', true).where('cc.start_date', '<=', bounds.toDay)
+    .where(function () { this.whereNull('cc.end_date').orWhere('cc.end_date', '>=', bounds.fromDay); });
+  db.tenantJoin(configuredQuery, 'contract_lines as cl', 'cc.contract_id', 'cl.contract_id');
+  db.tenantJoin(configuredQuery, 'contract_line_buckets as b', 'cl.contract_line_id', 'b.contract_line_id');
+  const configured = await configuredQuery.select('b.*', 'cl.contract_line_name', 'cc.start_date', 'cc.end_date');
+  const nextDay = (value: string): string => {
+    const date = new Date(`${value}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + 1);
+    return day(date);
+  };
+  for (const allowance of configured) {
+    let cursor = [bounds.fromDay, day(allowance.start_date)].sort().at(-1)!;
+    const lastDay = allowance.end_date ? [bounds.toDay, day(allowance.end_date)].sort()[0] : bounds.toDay;
+    while (cursor <= lastDay) {
+      const recorded = pools.find((pool) => pool.bucket_id === allowance.bucket_id
+        && day(pool.period_start) <= cursor && day(pool.period_end) >= cursor);
+      if (recorded) {
+        cursor = nextDay(day(recorded.period_end));
+        continue;
+      }
+      const period = await calculatePeriod(conn, tenant, clientId, allowance.contract_line_id, cursor);
+      if (!period) break;
+      const periodStart = period.periodStart.toString();
+      const periodEnd = period.periodEnd.toString();
+      if (periodEnd < cursor) throw new Error('Bucket period does not advance');
+      if (!pools.some((pool) => pool.bucket_id === allowance.bucket_id
+        && day(pool.period_start) <= periodEnd && day(pool.period_end) >= periodStart)) {
+        pools.push({ ...allowance, usage_id: `${allowance.bucket_id}:${periodStart}`,
+          period_start: periodStart, period_end: periodEnd, rolled_over_minutes: 0 });
+      }
+      cursor = nextDay(periodEnd);
+    }
+  }
   const result: ClientServiceSummaryBucket[] = [];
   for (const pool of pools) {
     // Bucket ledger dates use UTC day boundaries in the billing calculator.

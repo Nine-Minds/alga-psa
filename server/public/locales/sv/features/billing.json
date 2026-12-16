@@ -150,6 +150,7 @@
     "status": "Status"
   },
   "bucket": {
+    "pool": "Timpott",
     "title": "Tjänstetimmar",
     "remaining": "Återstående timmar",
     "used": "Förbrukade timmar",
