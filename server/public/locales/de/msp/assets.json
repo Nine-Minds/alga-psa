@@ -2502,7 +2502,8 @@
       "expected": "Erwartet",
       "present": "Vorhanden",
       "missing": "Fehlend",
-      "unexpected": "Unerwartet"
+      "unexpected": "Unerwartet",
+      "portalShared": "Geteilt"
     },
     "filters": {
       "client": "Kunde",
@@ -2585,6 +2586,15 @@
       "createTicket": "Ticket erstellen",
       "ticketTitle": "Bei Standortinventur fehlend: {{asset}}",
       "ticketDescription": "Bei der am {{date}} gestarteten Standortinventur nicht gefunden."
+    },
+    "portalShare": {
+      "shared": "Im Portal geteilt",
+      "listShared": "Ja",
+      "share": "Mit dem Kundenportal teilen",
+      "unshare": "Teilen mit dem Kunden beenden",
+      "label": "Kundenportal",
+      "sharedOn": "Geteilt am {{date}}",
+      "notShared": "Nicht geteilt"
     }
   },
   "scanLookup": {

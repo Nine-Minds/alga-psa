@@ -105,6 +105,17 @@
     "layout": {
       "titleTemplate": "%s | Portal del cliente",
       "defaultTitle": "Panel | Portal del cliente"
+    },
+    "reports": {
+      "title": "Informes",
+      "description": "Informes que su proveedor puso a su disposición",
+      "warranty": {
+        "title": "Vencimiento de la garantía"
+      },
+      "audits": {
+        "title": "Auditorías de sitios",
+        "detailTitle": "Auditoría de sitio"
+      }
     }
   },
   "msp": {

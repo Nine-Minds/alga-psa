@@ -2502,7 +2502,8 @@
       "expected": "Expected",
       "present": "Present",
       "missing": "Missing",
-      "unexpected": "Unexpected"
+      "unexpected": "Unexpected",
+      "portalShared": "Shared"
     },
     "filters": {
       "client": "Client",
@@ -2585,6 +2586,15 @@
       "createTicket": "Create ticket",
       "ticketTitle": "Missing at site audit: {{asset}}",
       "ticketDescription": "Not found during the site audit started on {{date}}."
+    },
+    "portalShare": {
+      "shared": "Shared to portal",
+      "listShared": "Yes",
+      "share": "Share with client portal",
+      "unshare": "Stop sharing with client",
+      "label": "Client portal",
+      "sharedOn": "Shared on {{date}}",
+      "notShared": "Not shared"
     }
   },
   "scanLookup": {
