@@ -1,5 +1,6 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
 import { Knex } from 'knex';
@@ -158,6 +159,7 @@ async function scheduleRecurringUnitPricingRevisionImpl(
       return actionError('The selected item is not a recurring product or unit-priced service on this contract line.');
     }
     const result = await knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, tenant);
       await assertContractLineClientScope(trx, tenant, user, input.contract_line_id);
       const scheduled = await scheduleRecurringUnitRevisionInTransaction({
         trx,

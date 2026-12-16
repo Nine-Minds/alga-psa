@@ -1,5 +1,6 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { wizardLineBillingFrequency } from '../lib/wizardLineBillingFrequency';
 
 
@@ -1446,6 +1447,9 @@ async function runClientContractWizardSave(
   const copiedLineAnalytics: ContractLineCopiedAnalytics[] = [];
 
   const result = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Draft replacement deletes old lines before rebuilding their configurations.
+    // Take the same tenant lock as the line editor before touching either set.
+    await lockTenantBilling(trx, tenant);
     const startDate = normalizeDateOnly(submission.start_date);
     if (!startDate) {
       throw new Error('Contract start date is required');
@@ -2895,6 +2899,7 @@ export const saveQuickAddContract = withAuth(async (
   const copiedLineAnalytics: ContractLineCopiedAnalytics[] = [];
   try {
     const { applied, result } = await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       const current = await Contract.getById(trx, tenant, editingContractId);
       if (!current) {
         // Also the template case: `getById` reads `contracts`, and quick add

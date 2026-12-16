@@ -887,8 +887,8 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
-        await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         await lockTenantBilling(trx, context.tenant);
+        await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Validate plan exists
         const plan = await this.getExistingPlan(planId, context, trx);
         
@@ -1031,6 +1031,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
         await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Get existing configuration
         const config = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
@@ -2283,6 +2284,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), data.source_contract_line_id);
       // Get source plan
       const sourcePlan = await this.getExistingPlan(data.source_contract_line_id, context, trx);

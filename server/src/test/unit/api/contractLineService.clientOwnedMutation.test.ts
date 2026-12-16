@@ -132,7 +132,7 @@ describe('ContractLineService client-owned mutation paths', () => {
       tenant: 'tenant-1', userId: 'user-1',
     })).rejects.toThrow('billing lock timeout');
     expect(trx.raw).toHaveBeenCalledWith(expect.stringContaining('pg_advisory_xact_lock'), ['tenant-1']);
-    expect(trx).not.toHaveBeenCalledWith('contract_line_services');
+    expect(trx).not.toHaveBeenCalled();
   });
 
   it.each(['update', 'updatePlan', 'upsertFixedPlanConfig', 'setPlanActivation'] as const)(

@@ -28,6 +28,10 @@ let addServiceToContractLineInTransaction: typeof import('@alga-psa/billing/lib/
 
 const t = (table: string) => tenantDb(db, tenantId).table(table);
 
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: async () => false }),
+}));
+
 vi.mock('server/src/lib/db', async () => {
   const actual = await vi.importActual<typeof import('server/src/lib/db')>('server/src/lib/db');
   return {
@@ -335,6 +339,45 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(rows).toHaveLength(1);
     const configs = await t('contract_line_service_configuration').where({ contract_line_id: lineId, service_id: serviceId });
     expect(configs).toHaveLength(1);
+  }, 60_000);
+
+  it('checks the committed client when an attachment holds the billing lock', async () => {
+    const { lockTenantBilling } = await import('@alga-psa/billing/lib/billing/billingMutationLock');
+    const lineId = await insertLiveLine();
+    const { serviceId } = await insertService('Scoped member');
+    const { contract_id } = await t('contract_lines').where({ contract_line_id: lineId }).first();
+    const clientId = uuidv4();
+    await t('clients').insert({ tenant: tenantId, client_id: clientId, client_name: 'Outside portfolio' });
+    await t('contracts').where({ contract_id }).update({ owner_client_id: clientId });
+    await t('contract_lines').where({ contract_line_id: lineId }).update({ contract_id: null });
+
+    const attachment = await db.transaction();
+    try {
+      await lockTenantBilling(attachment, tenantId);
+      await tenantDb(attachment, tenantId).table('contract_lines')
+        .where({ contract_line_id: lineId }).update({ contract_id });
+
+      // Release the attachment only once the editor reaches the lock. A scope
+      // check before that point sees the old, unattached row.
+      let reachedLock!: () => void;
+      const waiting = new Promise<void>(resolve => { reachedLock = resolve; });
+      const onQuery = ({ sql }: { sql: string }) => {
+        if (sql.includes('pg_advisory_xact_lock')) reachedLock();
+      };
+      db.on('query', onQuery);
+      try {
+        const edit = asFullUser(() => addServiceToContractLine(lineId, serviceId, 1));
+        await Promise.race([waiting, edit.then(() => { throw new Error('Edit bypassed lock'); })]);
+        await attachment.commit();
+        expect(permissionDenied(await edit)).toContain('outside your client scope');
+        expect(await liveMembership(lineId, serviceId)).toBeUndefined();
+        expect(await liveConfig(lineId, serviceId)).toBeUndefined();
+      } finally {
+        db.removeListener('query', onQuery);
+      }
+    } finally {
+      if (!attachment.isCompleted()) await attachment.rollback();
+    }
   }, 60_000);
 
   it('keeps standalone and live editor writes independent when a template shares the live ID', async () => {

@@ -1,6 +1,7 @@
 // Not a 'use server' module: these helpers take a caller-owned transaction and a
 // tenant id, so they must never be reachable as action endpoints. The actions in
 // ../../actions/contractLineServiceActions.ts own auth and wrap these.
+import { assertContractLineClientScope } from './contractLineClientScope';
 import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
@@ -306,7 +307,7 @@ async function addServiceToLiveContractLine(
   );
 }
 
-async function assertLiveContractLineIsAuthorable(
+export async function assertLiveContractLineIsAuthorable(
   trx: Knex.Transaction,
   tenant: string,
   contractLineId: string,
@@ -482,7 +483,7 @@ async function authorizeLockedMembershipWrite(
 export async function addServiceToContractLineInTransaction(
   trx: Knex.Transaction,
   tenant: string,
-  user: IUser,
+  user: IUserWithRoles,
   contractLineId: string,
   serviceId: string,
   quantity?: number,
@@ -497,6 +498,7 @@ export async function addServiceToContractLineInTransaction(
   rateTiers?: IContractLineServiceRateTier[],
 ): Promise<string> {
   const target = await lockMembershipTarget(trx, tenant, contractLineId, 'auto');
+  await assertContractLineClientScope(trx, tenant, user, contractLineId);
   return addToLockedLine(target, trx, tenant, user, contractLineId, serviceId, quantity, customRate, configType, typeConfig, rateTiers);
 }
 
@@ -556,13 +558,14 @@ export async function removeServiceFromContractLineInTransaction(
 export async function applyContractLineServiceMembershipChangesInTransaction(
   trx: Knex.Transaction,
   tenant: string,
-  user: IUser,
+  user: IUserWithRoles,
   contractLineId: string,
   changes: ContractLineServiceMembershipChanges,
   mode: 'auto' | 'live' = 'auto',
 ): Promise<void> {
   if (!changes.removals.length && !changes.additions.length) return;
   const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
+  await assertContractLineClientScope(trx, tenant, user, contractLineId);
   const remove = target.kind === 'template' ? removeServiceFromTemplateLine : removeServiceFromLiveContractLine;
   for (const serviceId of changes.removals) {
     await remove(trx, tenant, contractLineId, serviceId);

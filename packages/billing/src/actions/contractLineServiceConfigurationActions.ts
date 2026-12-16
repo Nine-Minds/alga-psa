@@ -1,5 +1,6 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope, assertContractConfigurationClientScope } from '../lib/billing/contractLineClientScope';
 
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -255,15 +256,14 @@ export const updateConfiguration = withAuth(async (
       return permissionError('Permission denied: billing update required', 'msp/billing:errors.permissions.billingUpdate');
     }
     const { knex } = await createTenantKnex();
-    await assertContractConfigurationClientScope(knex, tenant, user, configId);
-    if (!tenant) {
-      throw new Error('tenant context not found');
-    }
-    await assertContractLineIsAuthorableByConfigId(knex, tenant, configId);
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-    // Awaited so a rejected update reaches the catch below and is returned as
-    // an action error rather than thrown past it.
-    return await service.updateConfiguration(configId, baseConfig, typeConfig, rateTiers as any);
+    if (!tenant) throw new Error('tenant context not found');
+    return await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractConfigurationClientScope(trx, tenant, user, configId);
+      await assertContractLineIsAuthorableByConfigId(trx, tenant, configId);
+      const service = new ContractLineServiceConfigurationService(trx, tenant);
+      return service.updateConfiguration(configId, baseConfig, typeConfig, rateTiers as any);
+    });
   } catch (error) {
     console.error(`Error updating service configuration ${configId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -282,10 +282,14 @@ export const rebindConfiguration = withAuth(async (
 ) => {
   try {
     const { knex } = await createTenantKnex();
-    await assertContractConfigurationClientScope(knex, tenant, user, configId);
     if (!tenant) throw new Error('tenant context not found');
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return await service.rebindConfiguration(user as IUserWithRoles, configId, input);
+    return await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractConfigurationClientScope(trx, tenant, user, configId);
+      await assertContractLineClientScope(trx, tenant, user, input.targetContractLineId);
+      const service = new ContractLineServiceConfigurationService(trx, tenant);
+      return service.rebindConfiguration(user as IUserWithRoles, configId, input);
+    });
   } catch (error) {
     console.error(`Error rebinding service configuration ${configId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -332,13 +336,14 @@ export const upsertPlanServiceHourlyConfiguration = withAuth(async (
       return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
     }
     const { knex } = await createTenantKnex();
-    await assertContractLineClientScope(knex, tenant, user, contractLineId);
-    if (!tenant) {
-      throw new Error('tenant context not found');
-    }
-    await assertContractLineIsAuthorableByLineId(knex, tenant, contractLineId);
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return service.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyConfigData, user as IUserWithRoles);
+    if (!tenant) throw new Error('tenant context not found');
+    return await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      await assertContractLineIsAuthorableByLineId(trx, tenant, contractLineId);
+      const service = new ContractLineServiceConfigurationService(trx, tenant);
+      return service.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyConfigData, user as IUserWithRoles);
+    });
   } catch (error) {
     console.error(`Error upserting hourly configuration for contract line ${contractLineId} and service ${serviceId}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);
@@ -389,6 +394,9 @@ export const upsertPlanServiceBucketConfigurationAction = withAuth(async (
     }
     let configId = '';
     await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      await assertContractLineIsAuthorableByLineId(trx, tenant, contractLineId);
       configId = await upsertBucketOverlayInTransaction(
         trx,
         tenant,
@@ -459,7 +467,6 @@ export const upsertPlanServiceConfiguration = withAuth(async (
     }
     await assertContractLineIsAuthorableByLineId(knex, tenant, payload.contractLineId);
     const service = new ContractLineServiceConfigurationService(knex, tenant);
-    const existing = await service.getConfigurationForService(payload.contractLineId, payload.serviceId);
 
     // LEVERAGE: pattern template-vs-live-branch — template usage config is a plain upsert (no tiers/measurement mode).
     if (await isTemplateLine(knex, tenant, payload.contractLineId)) {
@@ -494,7 +501,11 @@ export const upsertPlanServiceConfiguration = withAuth(async (
     // half-saved under the old mode), and a failure after the transition
     // rolls the mode back too — no partial pricing writes in either order.
     return await knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, payload.contractLineId);
+      await assertContractLineIsAuthorableByLineId(trx, tenant, payload.contractLineId);
       const txService = new ContractLineServiceConfigurationService(trx, tenant);
+      const existing = await txService.getConfigurationForService(payload.contractLineId, payload.serviceId);
 
       if (existing) {
         await txService.updateConfiguration(existing.config_id, undefined,

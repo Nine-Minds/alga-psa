@@ -245,6 +245,7 @@ export const updateContractLine = withAuth(async (
                 throw new Error('Permission denied: Cannot update contract lines');
             }
 
+            await lockTenantBilling(trx, tenant);
             await assertContractLineClientScope(trx, tenant, user, planId);
             const { line: enrichedPlan, updatedFields, isTemplate, presentationOnly } = await updateContractLineInTransaction(
                 trx,

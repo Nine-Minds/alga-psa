@@ -169,8 +169,8 @@ export const saveContractLineEdit = withAuth(async (
         return permissionError('Permission denied: billing delete required', 'msp/billing:errors.permissions.billingDelete');
       }
 
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       await lockTenantBilling(trx, tenant);
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       const lineRow = await db.table('contract_lines')
         .where({ contract_line_id: contractLineId }).forUpdate().first();
       if (!lineRow) throw new Error(`Contract Line with ID ${contractLineId} not found.`);

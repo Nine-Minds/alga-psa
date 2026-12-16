@@ -1,5 +1,6 @@
 'use server';
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
 
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
@@ -14,6 +15,7 @@ import { Knex } from 'knex';
 import {
   TEMPLATE_RATE_TIERS_UNSUPPORTED,
   applyContractLineServiceMembershipChangesInTransaction,
+  assertLiveContractLineIsAuthorable,
   addServiceToContractLineInTransaction,
   removeServiceFromContractLineInTransaction,
   tenantScopedTable,
@@ -295,7 +297,6 @@ export const addServiceToContractLine = withAuth(async (
       throw new Error('tenant context not found');
     }
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       return addServiceToContractLineInTransaction(
         trx,
         tenant,
@@ -343,6 +344,7 @@ export const updateContractLineService = withAuth(async (
       throw new Error('tenant context not found');
     }
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      await lockTenantBilling(trx, tenant);
       await assertContractLineClientScope(trx, tenant, user, contractLineId);
       // LEVERAGE: pattern template-vs-live-branch — template lines write to contract_template_* tables.
       if (await findTemplateLine(trx, tenant, contractLineId)) {
@@ -387,29 +389,29 @@ export const updateContractLineService = withAuth(async (
         baseUpdates.custom_rate = updates.customRate;
       }
 
+      const upsertHourly = config.configuration_type === 'Hourly' &&
+        updates.typeConfig &&
+        typeof (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate !== 'undefined';
+      if (upsertHourly) {
+        if (!await hasPermission(user, 'billing', 'create', trx)) {
+          return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
+        }
+        await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
+      }
+
       const txService = new ContractLineServiceConfigurationService(trx, tenant);
       await txService.updateConfiguration(config.config_id,
         Object.keys(baseUpdates).length > 0 ? baseUpdates : undefined, updates.typeConfig, rateTiers);
 
-      if (
-        config.configuration_type === 'Hourly' &&
-        updates.typeConfig &&
-        typeof (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate !== 'undefined'
-      ) {
+      if (upsertHourly) {
+        // A second action would wait on this transaction's billing and hourly row locks.
         const hourlyPayload: Partial<IContractLineServiceHourlyConfig> = {
           hourly_rate: (updates.typeConfig as IContractLineServiceHourlyConfig).hourly_rate,
           minimum_billable_time: (updates.typeConfig as IContractLineServiceHourlyConfig).minimum_billable_time,
           round_up_to_nearest: (updates.typeConfig as IContractLineServiceHourlyConfig).round_up_to_nearest,
         };
 
-        const hourlyResult = await planServiceConfigActions.upsertPlanServiceHourlyConfiguration(
-          contractLineId,
-          serviceId,
-          hourlyPayload
-        );
-        if (isReturnedActionError(hourlyResult)) {
-          return hourlyResult;
-        }
+        await txService.upsertPlanServiceHourlyConfiguration(contractLineId, serviceId, hourlyPayload, user);
       }
 
       return true;
@@ -490,7 +492,6 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
 
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
-      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       await applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, contractLineId, changes);
       return true;
     });

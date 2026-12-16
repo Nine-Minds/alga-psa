@@ -175,6 +175,7 @@ const makeKnex = (rows: {
   };
 
   const knex: any = vi.fn((table: string) => builderFor(table));
+  knex.raw = vi.fn();
   return knex;
 };
 
@@ -1237,6 +1238,8 @@ describe('createClientContractFromWizard: a renewal draft is not rebuilt', () =>
     await expect(
       createClientContractFromWizard({ ...submission, contract_id: 'draft-1' }, { isDraft: false }),
     ).rejects.toThrow(/delete is not a function/);
+    expect(knex.raw).toHaveBeenCalledWith(expect.stringContaining('pg_advisory_xact_lock'), ['tenant-1']);
+    expect(knex.raw).toHaveBeenCalledBefore(knex);
     expect(getContractMonthlyFixedValuesByContract).toHaveBeenCalledWith(
       expect.anything(),
       'tenant-1',
