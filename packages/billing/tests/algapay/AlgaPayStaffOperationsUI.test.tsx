@@ -72,6 +72,11 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
 
 import AlgaPayPaymentsTab from '../../src/components/billing-dashboard/payments/AlgaPayPaymentsTab';
 import { useAlgaPayPermission } from '../../src/components/billing-dashboard/payments/useAlgaPayPermission';
+import {
+  formatMinorToMajorInput,
+  getCurrencyMinorUnitDigits,
+  parseMajorUnitsToMinor,
+} from '../../src/components/billing-dashboard/payments/algaPayFormatting';
 
 const INV_1_UUID = '11111111-1111-4111-8111-111111111111';
 const INV_2_UUID = '22222222-2222-4222-8222-222222222222';
@@ -569,5 +574,21 @@ describe('S14: Billing -> Payments Staff Operations UI', () => {
       expect(content, `${file} must not import from @enterprise`).not.toMatch(/['"]@enterprise/);
       expect(content, `${file} must not import from ee/`).not.toMatch(/['"][./]*ee\//);
     }
+  });
+
+  it('derives minor-unit precision for multi-currency refund inputs via @alga-psa/core', () => {
+    expect(getCurrencyMinorUnitDigits('usd')).toBe(2);
+    expect(getCurrencyMinorUnitDigits('JPY')).toBe(0);
+    expect(getCurrencyMinorUnitDigits('KWD')).toBe(3);
+    expect(getCurrencyMinorUnitDigits('INVALID')).toBe(2);
+
+    expect(formatMinorToMajorInput(1234, 'USD')).toBe('12.34');
+    expect(formatMinorToMajorInput(1234, 'JPY')).toBe('1234');
+    expect(formatMinorToMajorInput(1234, 'KWD')).toBe('1.234');
+
+    expect(parseMajorUnitsToMinor('12.34', 'USD')).toBe(1234);
+    expect(parseMajorUnitsToMinor('1234', 'JPY')).toBe(1234);
+    expect(parseMajorUnitsToMinor('12.34', 'JPY')).toBeNull();
+    expect(parseMajorUnitsToMinor('1.234', 'KWD')).toBe(1234);
   });
 });

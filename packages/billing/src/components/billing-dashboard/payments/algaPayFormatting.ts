@@ -1,4 +1,4 @@
-import { formatCurrencyFromMinorUnits } from '@alga-psa/core';
+import { currencyFractionDigits, formatCurrencyFromMinorUnits } from '@alga-psa/core';
 import {
   getActionErrorMessageKey,
   getErrorMessage,
@@ -55,12 +55,9 @@ export function formatMinorAmount(minorUnits: number, currency: string, locale?:
  * Resolves the standard minor-unit exponent for an ISO-4217 currency code using Intl
  * (e.g. 0 for JPY, 2 for USD/EUR/GBP, 3 for KWD) without hardcoding currencies.
  */
-export function getCurrencyMinorUnitDigits(currency: string): number {
+export function getCurrencyMinorUnitDigits(currency: string, locale?: string): number {
   try {
-    const digits = new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: currency.toUpperCase(),
-    }).resolvedOptions().maximumFractionDigits;
+    const digits = currencyFractionDigits(currency.toUpperCase(), locale);
     return typeof digits === 'number' && Number.isFinite(digits) ? digits : 2;
   } catch {
     return 2;

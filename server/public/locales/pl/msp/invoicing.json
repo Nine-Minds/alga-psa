@@ -1034,7 +1034,14 @@
       "reconcileDialogBody": "Potwierdź, że płatności zewnętrzne i zapisy AlgaPay zostały sprawdzone oraz uzgodnione. Zdejmuje to blokadę odnowienia bez automatycznych zwrotów ani odpisów.",
       "reconcileNoteLabel": "Notatka z rozwiązania",
       "reconcileNotePlaceholder": "np. Płatność czekiem zweryfikowana w księdze AlgaPay",
-      "confirmReconcile": "Potwierdź uzgodnienie"
+      "confirmReconcile": "Potwierdź uzgodnienie",
+      "timelineTitle": "Aktywność i oś czasu płatności AlgaPay",
+      "feesLabel": "Opłaty AlgaPay:",
+      "issueRefund": "Zleć zwrot środków",
+      "payoutsLabel": "Powiązane wypłaty:",
+      "byActor": "Przez:",
+      "evidenceDueBy": "Termin dowodów:",
+      "refundQueued": "Żądanie zwrotu AlgaPay przesłano."
     },
     "acceptTaxDialog": {
       "title": "Zaakceptuj podatek z {{provider}}",
