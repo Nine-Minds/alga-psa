@@ -7,7 +7,9 @@ import type {
   EnabledCapabilities,
   PaymentRequest,
 } from '@alga-psa/shared/lib/algapay';
-import type { AlgapayCommandOutboxRow } from '@alga-psa/db';
+import type { AlgapayCommandOutboxRow, AlgapayInvoiceDelegationRow } from '@alga-psa/db';
+import { registerAlgaPayAuthorizationHandlers } from './authorizationHandlers';
+import { registerAlgaPayConfirmationHandlers } from './confirmationHandlers';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import { registerAlgaPayDelegationMutationHandlers } from './delegationMutationHandlers';
 import { registerAlgaPayDeliveryHandlers } from './deliveryHandlers';
@@ -103,6 +105,8 @@ export interface AlgaPayEventHandlerContext {
   /** Active transaction shared with inbox insertion and cursor advancement. */
   tx: AlgaPaySyncTx;
   clock: () => Date;
+  /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
 }
 
 export type AlgaPayEventHandlerOutcome =
@@ -289,6 +293,8 @@ export function getAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
     registerAlgaPayPublishHandlers(defaultServerRegistry);
     registerAlgaPayDeliveryHandlers(defaultServerRegistry);
     registerAlgaPayDelegationMutationHandlers(defaultServerRegistry);
+    registerAlgaPayConfirmationHandlers(defaultServerRegistry);
+    registerAlgaPayAuthorizationHandlers(defaultServerRegistry);
   }
   return defaultServerRegistry;
 }

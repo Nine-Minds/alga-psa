@@ -21,6 +21,8 @@
     "newRequest": "Nieuw verzoek",
     "schedule": "Planning",
     "myDevices": "Mijn apparaten",
+    "checkouts": "Uitleen",
+    "myEquipment": "Mijn uitrusting",
     "helpCenter": "Helpcentrum",
     "organization": "Organisatie",
     "clientPortalLabel": "Klantenportaal",
@@ -503,6 +505,63 @@
         "unavailable": "We konden de betaalpagina nu niet openen. Probeer het over enkele minuten opnieuw.",
         "viewInPortal": "Factuur bekijken in het klantenportaal",
         "contactProvider": "Neem contact op met uw facturatiepartij voor een nieuwe link."
+      },
+      "algapay": {
+        "cardTitle": "Opgeslagen methoden en automatische betaling · {{profile}}",
+        "hostedNotice": "Betaalgegevens worden uitsluitend ingevoerd en opgeslagen op de beveiligde gehoste omgeving van AlgaPay.",
+        "invalidNoticeDays": "De vooraankondiging moet tussen 0 en 30 dagen liggen.",
+        "loading": "AlgaPay-betaalinstellingen laden…",
+        "policyError": "Kan voorkeuren voor automatische betaling niet bijwerken.",
+        "policySaved": "Voorkeuren voor automatische betaling bijgewerkt voor {{profile}}.",
+        "revokedSuccess": "Toestemming voor automatische betaling ingetrokken voor {{profile}}.",
+        "revokeError": "Kan toestemming voor automatische betaling niet intrekken.",
+        "sessionError": "Kan het gehoste beheer van betaalmethoden niet openen. Probeer het opnieuw.",
+        "actions": {
+          "manageHosted": "Opgeslagen methode beheren op AlgaPay",
+          "revokeConsent": "Toestemming intrekken",
+          "savePolicy": "Instellingen voor automatische betaling opslaan",
+          "setupHosted": "Opgeslagen methode en automatische betaling instellen"
+        },
+        "controls": {
+          "advanceNotice": "Vooraankondiging (dagen)",
+          "approvalCap": "Goedkeuringsmaximum (optioneel)",
+          "approvalCapHelp": "Facturen boven dit bedrag vereisen uitdrukkelijke goedkeuring van de betaler.",
+          "scheduleTiming": "Moment van afschrijving"
+        },
+        "fields": {
+          "approvalCap": "Goedkeuringsmaximum",
+          "nextAttempt": "Volgende geplande poging",
+          "noCap": "Geen maximum",
+          "noMethod": "Geen opgeslagen",
+          "noScheduledAttempt": "Geen gepland",
+          "savedMethod": "Opgeslagen methode",
+          "schedule": "Planning en vooraankondiging"
+        },
+        "hostedDialog": {
+          "body": "Ga verder op de gehoste omgeving van AlgaPay om opgeslagen betaalmethoden en machtiging voor automatische betaling voor {{profile}} te beheren.",
+          "open": "Gehoste pagina openen",
+          "title": "Gehoste AlgaPay-instellingslink"
+        },
+        "method": {
+          "achDebit": "ACH-bankincasso",
+          "card": "Kaart"
+        },
+        "revokeDialog": {
+          "body": "Het intrekken van de toestemming voor automatische betaling voor {{profile}} stopt toekomstige automatische afschrijvingen onmiddellijk. U kunt facturen nog steeds handmatig betalen via de gehoste betaallink.",
+          "title": "Toestemming voor automatische betaling intrekken"
+        },
+        "status": {
+          "active": "Actief",
+          "none": "Niet aangemeld",
+          "pending": "In afwachting van machtiging",
+          "revoked": "Ingetrokken"
+        },
+        "timing": {
+          "dueDate": "Op de vervaldatum van de factuur",
+          "dueDateSummary": "Op vervaldatum ({{days}} d vooraankondiging)",
+          "finalization": "Bij definitief maken",
+          "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
+        }
       }
     }
   },
@@ -977,6 +1036,116 @@
     "createTicketForDevice": "Maak een ticket voor dit apparaat",
     "rowActionsLabel": "Rijacties"
   },
+  "checkouts": {
+    "pageTitle": "Uitleen",
+    "loadError": "Uitleen kon niet worden geladen",
+    "unknownItem": "Onbekend item",
+    "notAvailable": "n.v.t.",
+    "holderProviderStaff": "Medewerker van de leverancier",
+    "columns": {
+      "item": "Artikel",
+      "kind": "Type",
+      "quantity": "Aantal",
+      "heldBy": "In bezit van",
+      "checkedOut": "Uitgeleend",
+      "expectedBack": "Verwacht terug",
+      "checkedIn": "Teruggebracht",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Alle statussen",
+      "allKinds": "Alle typen"
+    },
+    "itemKinds": {
+      "asset": "Apparaat",
+      "license": "Licentieplek",
+      "product": "Product"
+    },
+    "status": {
+      "open": "Open",
+      "overdue": "Te laat",
+      "closed": "Gesloten"
+    },
+    "acceptance": {
+      "pending": "Acceptatie in afwachting",
+      "accepted": "Geaccepteerd",
+      "declined": "Geweigerd"
+    },
+    "empty": {
+      "title": "Nog geen uitleen",
+      "filteredTitle": "Geen uitleen komt overeen met deze filters",
+      "body": "Apparatuur, licenties en producten die aan uw organisatie zijn uitgeleend, verschijnen hier."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Mijn uitrusting",
+    "loading": "Uitrusting laden…",
+    "loadFailed": "Uw uitrusting kon niet worden geladen. Probeer het zo opnieuw.",
+    "retry": "Opnieuw proberen",
+    "empty": {
+      "title": "Nog geen uitrusting",
+      "body": "Apparatuur, licentieplaatsen en accessoires die aan u zijn uitgegeven, verschijnen hier."
+    },
+    "pending": {
+      "title": "Wacht op uw reactie",
+      "subtitle": "Controleer en accepteer de uitrusting die aan u is uitgegeven.",
+      "accept": "Accepteren",
+      "decline": "Weigeren",
+      "dueBy": "Terug vóór {{date}}"
+    },
+    "sections": {
+      "assets": "Assets",
+      "licenseSeats": "Licentieplaatsen",
+      "accessories": "Accessoires"
+    },
+    "columns": {
+      "name": "Naam",
+      "heldBy": "In bezit van",
+      "dueDate": "Terug vóór",
+      "acceptance": "Acceptatie",
+      "quantity": "Aantal"
+    },
+    "heldBy": {
+      "you": "U",
+      "via": "Via {{name}}"
+    },
+    "noDueDate": "Geen retourdatum",
+    "overdue": "Te laat",
+    "loaner": "Leenexemplaar",
+    "acceptanceStates": {
+      "not_required": "Niet vereist",
+      "pending": "Wacht op u",
+      "pendingOther": "Acceptatie in afwachting",
+      "accepted": "Geaccepteerd",
+      "declined": "Geweigerd"
+    },
+    "dialog": {
+      "acceptTitle": "{{item}} accepteren",
+      "declineTitle": "{{item}} weigeren",
+      "agreementLabel": "Overeenkomst",
+      "signerLabel": "Typ uw volledige naam om te ondertekenen",
+      "signerPlaceholder": "Uw volledige naam",
+      "commentLabel": "Opmerking",
+      "commentPlaceholder": "Laat uw provider weten waarom u weigert (optioneel)",
+      "confirmAccept": "Uitrusting accepteren",
+      "confirmDecline": "Uitrusting weigeren",
+      "cancel": "Annuleren",
+      "saving": "Opslaan…"
+    },
+    "toast": {
+      "accepted": "Bedankt, u hebt deze uitrusting geaccepteerd.",
+      "declined": "U hebt deze uitrusting geweigerd. Uw provider is op de hoogte gebracht."
+    },
+    "errors": {
+      "portalOnly": "Alleen gebruikers van het klantportaal kunnen hun uitrusting bekijken.",
+      "permissionDenied": "U hebt geen toestemming om apparatuur te bekijken of erop te reageren.",
+      "notFound": "Dit verzoek is niet gevonden.",
+      "agreementChanged": "De overeenkomst is gewijzigd. Laad de pagina opnieuw en bekijk deze nogmaals.",
+      "noLongerPending": "Dit verzoek wacht niet meer op een beslissing.",
+      "invalidInput": "Controleer uw invoer en probeer het opnieuw.",
+      "decisionFailed": "Uw reactie kon niet worden opgeslagen. Probeer het opnieuw."
+    }
+  },
   "billing": {
     "columns": {
       "service": "Service",
@@ -1223,6 +1392,15 @@
     "paymentMethods": "Betaalmethoden en automatische betaling"
   },
   "invoice": {
-    "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Wordt op {{date}} afgeschreven van {{brand}} •••• {{last4}}",
+    "algapayApproved": "Automatische betaling voor deze factuur goedgekeurd.",
+    "algapayApproveFailed": "Kan automatische betaling niet goedkeuren. Probeer het opnieuw.",
+    "algapayCapApprovalNeeded": "Overschrijdt het maximum voor automatische betaling ({{cap}}) — goedkeuring van betaler vereist",
+    "algapayScheduledNotice": "Automatische betaling gepland voor {{date}} via {{method}}",
+    "approvalRequiredBadge": "Goedkeuring vereist",
+    "approvedBadge": "Automatische betaling goedgekeurd",
+    "approveAutopayAction": "Automatische betaling goedkeuren",
+    "algapayAboveCapDetail": "Deze factuur overschrijdt uw maximum voor automatische betaling van {{cap}} ({{method}}). Keur automatische betaling voor deze factuur goed of betaal nu via de gehoste link.",
+    "algapayScheduledDetail": "Gepland voor automatische betaling op {{date}} via {{method}}."
   }
 }

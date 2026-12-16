@@ -3,6 +3,9 @@
     "devices": {
       "title": "Moje urządzenia"
     },
+    "equipment": {
+      "title": "Mój sprzęt"
+    },
     "documents": {
       "title": "Dokumenty"
     },
@@ -47,6 +50,9 @@
           "title": "Konfiguracja karty"
         }
       }
+    },
+    "checkouts": {
+      "title": "Wypożyczenia"
     },
     "clientSettings": {
       "description": "Zarządzaj ustawieniami i konfiguracją swojej firmy",
@@ -382,6 +388,9 @@
       "licenses": {
         "title": "Licencje",
         "detailTitle": "Licencja"
+      },
+      "checkouts": {
+        "title": "Wydania"
       }
     },
     "createContact": {

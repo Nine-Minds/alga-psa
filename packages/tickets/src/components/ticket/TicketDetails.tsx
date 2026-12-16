@@ -986,6 +986,7 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
         inboundEmail: t('origin.inboundEmail', 'Created via Inbound Email'),
         api: t('origin.api', 'Created via API'),
         recurring: t('origin.recurring', 'Created by Recurring Schedule'),
+        imported: t('origin.import', 'Created via Import'),
         other: t('origin.other', 'Created via Other'),
     }), [t]);
     const [ticketInfoDirtyFields, setTicketInfoDirtyFields] = useState<string[]>([]);
@@ -4370,6 +4371,21 @@ const handleClose = () => {
                             </div>
 
                             <div className="flex items-center gap-2">
+                                {/* Popout button: first in the row and visually prominent, only in the drawer */}
+                                {isInDrawer && (
+                                    <Button
+                                        id="ticket-popout-button"
+                                        data-testid="ticket-popout-button"
+                                        variant="default"
+                                        size="sm"
+                                        onClick={openTicketInNewWindow}
+                                        className="flex shrink-0 items-center gap-2 whitespace-nowrap"
+                                        aria-label={t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}
+                                    >
+                                        <ExternalLink className="h-4 w-4" />
+                                        <span>{t('fields.openFullTicketInNewTab', 'Open full ticket in new tab')}</span>
+                                    </Button>
+                                )}
                                 {capabilities.live && ticketLive.enabled && ticketLive.connectionStatus === 'connected' && livePresenceUsers.length > 0 ? (
                                     <PresenceBar users={livePresenceUsers} />
                                 ) : null}
@@ -4396,20 +4412,6 @@ const handleClose = () => {
                                 {!isInDrawer ? (
                                     <LayoutToggle value={layoutMode} onChange={handleLayoutModeChange} />
                                 ) : null}
-                                {/* Add popout button only when in drawer */}
-                                {isInDrawer && (
-                                    <Button
-                                        id="ticket-popout-button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={openTicketInNewWindow}
-                                        className="flex items-center gap-2"
-                                        aria-label={t('fields.openInNewTab', 'Open in new tab')}
-                                    >
-                                        <ExternalLink className="h-4 w-4" />
-                                        <span>{t('fields.openInNewTab', 'Open in new tab')}</span>
-                                    </Button>
-                                )}
                                 {!useGridLayout ? moreActionsMenu : null}
                                 {renderCreateWorkflowFromTicket && canCreateWorkflowFromTicket
                                     ? renderCreateWorkflowFromTicket({
@@ -5165,7 +5167,7 @@ const handleClose = () => {
                         ) : null}
 
                     </div>
-                    <div className={isInDrawer ? "w-96 shrink-0" : "w-1/4 min-w-[min(100%,18rem)] shrink-0"} id="ticket-properties-container">
+                    <div className={isInDrawer ? "w-[clamp(240px,28%,24rem)] shrink-0" : "w-1/4 min-w-[min(100%,18rem)] shrink-0"} id="ticket-properties-container">
                         <Suspense fallback={<div id="ticket-properties-skeleton" className="animate-pulse skeleton-fill h-96 rounded-lg mb-6"></div>}>
                                 <TicketProperties
                                     id={`${id}-properties`}

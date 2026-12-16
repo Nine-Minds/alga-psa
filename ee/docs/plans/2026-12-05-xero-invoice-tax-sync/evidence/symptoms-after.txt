@@ -1,0 +1,8 @@
+# Post-fix (AFTER): the same SYMPTOM journeys on the implementation at HEAD (working tree).
+# Date: 2026-12-06T05:37:54Z
+     ✓ SYMPTOM-1: a scheduled cycle exports a ready tax-pending draft without Sync Now  3908ms 207 MB heap used
+     ✓ SYMPTOM-2: a manually exported delegated draft is not sent as NoTax and imports nonzero tax  3596ms 194 MB heap used
+     ✓ SYMPTOM-3: a tax-only Xero edit refreshes Alga tax instead of becoming drift  4095ms 201 MB heap used
+ Test Files  1 passed (1)
+      Tests  3 passed | 13 skipped (16)
+   Duration  33.27s (transform 12.24s, setup 201ms, import 16.85s, tests 16.01s, environment 0ms)
