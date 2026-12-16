@@ -259,6 +259,8 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     expect(migrationErrorMessage(new Error('Permission denied for imports & exports'), 'fallback', t)).toBe(pack.errors.permissionDenied);
     expect(migrationErrorMessage(new Error('Permission denied: service:create is required for new catalog items.'), 'fallback', t))
       .toBe(pack.errors.catalogCreatePermissionDenied);
+    expect(migrationErrorMessage(new Error('AMP_PERMISSION_DENIED:billing:create'), 'fallback', t))
+      .toBe(pack.messages.AMP_PERMISSION_DENIED.replace('{{permission}}', 'billing:create'));
     expect(migrationErrorMessage(new Error('Missing attachment exclusion report page.'), 'fallback', t))
       .toBe(pack.preflight.errors.downloadExclusions);
     expect(migrationErrorMessage(new Error('Job in state completed cannot be cancelled.'), 'fallback', t)).toBe(t('importExport.migration.errors.cancelState', { state: pack.states.completed }));
@@ -278,10 +280,12 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
 it('localizes missing parents in failed contract and time entry outcomes', async () => {
   actions.records.mockResolvedValue([
     { stagedRecordId: 'a', sourceRecordId: 'agreement', entityType: 'contracts', action: 'failed', errors: ['CONTRACT_OWNER_UNAVAILABLE'], warnings: [] },
+    { stagedRecordId: 'c', sourceRecordId: 'denied', entityType: 'time_entries', action: 'failed', errors: ['TIME_ENTRY_SCOPE_DENIED'], warnings: [] },
     { stagedRecordId: 'b', sourceRecordId: 'work', entityType: 'time_entries', action: 'failed', errors: ['TIME_ENTRY_TICKET_UNAVAILABLE'], warnings: [] },
   ]);
   render(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
   expect(await screen.findByText(copy().messages.CONTRACT_OWNER_UNAVAILABLE)).toBeTruthy();
+  expect(screen.getByText(copy().messages.TIME_ENTRY_SCOPE_DENIED)).toBeTruthy();
   expect(screen.getByText(copy().messages.TIME_ENTRY_TICKET_UNAVAILABLE)).toBeTruthy();
 });
 

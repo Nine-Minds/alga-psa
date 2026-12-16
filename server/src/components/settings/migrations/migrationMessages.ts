@@ -1,5 +1,7 @@
 /** Machine codes cross the server boundary; language is chosen at rendering. */
 const messages: Record<string, string> = {
+  "AMP_PERMISSION_DENIED": "You need the {{permission}} permission to apply this import.",
+  "TIME_ENTRY_SCOPE_DENIED": "You cannot log time for this technician on this ticket.",
   "CONTRACT_OWNER_UNAVAILABLE": "The contract’s organization was not imported.",
   "TIME_ENTRY_TICKET_UNAVAILABLE": "The time entry’s ticket was not imported.",
   "TIME_ENTRY_TECHNICIAN_UNMAPPED": "The time entry was skipped because the technician has no active MSP user mapping.",
@@ -20,7 +22,7 @@ const messages: Record<string, string> = {
 };
 
 /** Context keys the messages above interpolate. */
-type MessageContext = Partial<Record<'locationId' | 'productName' | 'sku', string>>;
+type MessageContext = Partial<Record<'permission' | 'locationId' | 'productName' | 'sku', string>>;
 
 /**
  * Outcomes written before the SKU match became a code hold one English
@@ -33,6 +35,12 @@ const LEGACY_SKU_MATCH = /^sku_match: Matched existing product "(.*)" by SKU (.+
 export const MIGRATION_MESSAGE_CODES = Object.keys(messages);
 
 export function translateMigrationMessage(message: string, t: (key: string, options: { defaultValue: string } & MessageContext) => string): string {
+  const permission = /^AMP_PERMISSION_DENIED:([a-z_]+:[a-z_]+)$/.exec(message);
+  if (permission) {
+    return t('importExport.migration.messages.AMP_PERMISSION_DENIED', {
+      defaultValue: messages.AMP_PERMISSION_DENIED, permission: permission[1],
+    });
+  }
   // Outcomes store strings for compatibility; parameterized failures carry a
   // code and structured context rather than server-selected English prose.
   if (message.startsWith('{')) {

@@ -30,6 +30,12 @@ export async function migrationPanelActions(jobId: string, rows: Record<string, 
         records = records.filter(row => values.includes(row[key]));
         return this;
       },
+      whereNotIn(key: string, query: { pluck(key: string): unknown[] }) {
+        const excluded = query.pluck(key);
+        records = records.filter(row => !excluded.includes(row[key]));
+        return this;
+      },
+      pluck(key: string) { return records.map(row => row[key]); },
       whereNull(key: string) { return this.where({ [key]: null }); },
       whereRaw() { return this; },
       distinct() { return this; },

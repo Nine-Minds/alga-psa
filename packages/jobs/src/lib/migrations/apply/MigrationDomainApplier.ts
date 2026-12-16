@@ -25,6 +25,7 @@ import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogP
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { featureFlags } from '@alga-psa/core/server';
+import { MIGRATION_CREATE_RESOURCES } from '../applyPermissions';
 import { MigrationReportService } from '../MigrationReportService';
 import { catalogImportPolicy, configurationForPriceBookJob } from '../priceBookJobIdentity';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
@@ -85,12 +86,17 @@ export class MigrationDomainApplier {
     const { hasCatalogImports, requiresPriceBookAccess, deferPrices } = catalogImportPolicy(job, stagedTypes);
     // The apply run is asynchronous, so feature and permission decisions are
     // repeated by the worker, including standalone service-import jobs.
-    if (!targetPolicies && hasCatalogImports) {
-      if (requiresPriceBookAccess && !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
+    const createResources = Object.entries(MIGRATION_CREATE_RESOURCES)
+      .filter(([entity]) => stagedTypes.has(entity));
+    const checkCatalog = !targetPolicies && hasCatalogImports;
+    if (checkCatalog || createResources.length) {
+      if (checkCatalog && requiresPriceBookAccess && !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
         throw new Error('Price books are not enabled for this account.');
       }
       await withTransaction(this.knex, async (trx) => {
         await context.requirePermission(trx, 'import_export', 'manage');
+        for (const [, resource] of createResources) await context.requirePermission(trx, resource, 'create');
+        if (!checkCatalog) return;
         if (requiresPriceBookAccess) await context.requirePermission(trx, 'billing', 'read');
         if (requiresPriceBookAccess && (job.price_book_id || stagedTypes.has('catalog_prices'))) {
           await context.requirePermission(trx, 'service', 'update');

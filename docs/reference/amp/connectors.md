@@ -232,12 +232,17 @@ workspace safety policies, `MigrationStager` rejects packages containing
 `attachments` rows or rows in workspace tables such as `time_records`.
 `services` is the only workspace table exempt from this check.
 
-- Agreements and service items arrive as inactive drafts with inactive client
-  assignments. Open **Billing → Client Contracts** and select **Resume** on a
+- Importing agreements and service items requires `billing:create`. They
+  arrive as inactive drafts with inactive client assignments. If the source
+  omits currency, the draft uses the client default, then the tenant default,
+  then USD. Open **Billing → Client Contracts** and select **Resume** on a
   draft to review it before manual activation.
-- In **Configure**, map technicians to active MSP users. Preflight warns about
-  unmapped technicians. Apply skips their entries and imports mapped time as
-  nonbillable MSP history, even when the source marked it billable.
+- Importing time requires `time_entry:create`, access to the ticket and
+  permission to log time for the mapped user. In **Configure**, map technicians
+  to active MSP staff. Client-side seat technicians are ineligible.
+  Preflight warns about unmapped technicians. Apply skips their entries and
+  imports mapped time as nonbillable MSP history, even when the source marked
+  it billable.
 - Download unit prices and service rates in **Preflight** for separate review.
   Apply skips these catalog prices even when Price Books is enabled.
 - Each available attachment metadata row produces an `attachment_unreadable`

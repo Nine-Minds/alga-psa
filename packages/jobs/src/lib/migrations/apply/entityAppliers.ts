@@ -3,6 +3,10 @@ import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
+import { assertHumanWorkAssignee, HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { assertCanActOnBehalf } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
+import { assertTimeEntryCreateInScope } from '@alga-psa/scheduling/lib/timeEntryCreateScope';
+import { assertTimeEntryWorkItemAccess } from '@alga-psa/scheduling/lib/timeEntryAuthorization';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
@@ -70,7 +74,7 @@ import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantC
 import { createOrMatchVendorCore } from '@alga-psa/inventory/lib/vendors';
 import { upsertVendorProductCore } from '@alga-psa/inventory/lib/vendorProducts';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
-import { createClientContractAssignment, getTenantLocalToday } from '@alga-psa/shared/billingClients';
+import { createClientContractAssignment, getTenantLocalToday, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { toCalendarDate } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import { createServiceCore } from '@alga-psa/billing/lib/catalog/serviceCatalogCore';
 import {
@@ -87,7 +91,7 @@ import {
   extractCheckoutUserHolderIdentity,
   lookupMappedCheckoutUserId,
 } from '../checkoutUserMapping';
-import { lookupMappedTechnicianUserId, UnmappedTechnicianError } from '../technicianUserMapping';
+import { activeMspTechnicians, lookupMappedTechnicianUserId, UnmappedTechnicianError } from '../technicianUserMapping';
 import type { ApplierContext } from './context';
 import {
   asNonEmptyString,
@@ -2767,21 +2771,27 @@ export class ContractMigrationApplier implements EntityApplier {
   readonly targetEntityType = 'contract';
 
   async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    await context.requirePermission(trx, 'billing', 'create');
     const record = payload as unknown as AmpContractRecord;
     const client = await context.resolveReference(trx, 'organizations', record.organization_package_record_id);
-    if (!client) throw new Error('CONTRACT_OWNER_UNAVAILABLE');
+    if (!client || !await tenantDb(trx, context.tenant).table('clients').where({ client_id: client }).forShare().first('client_id')) {
+      throw new Error('CONTRACT_OWNER_UNAVAILABLE');
+    }
     const id = randomUUID();
-    const currency = record.currency ?? await resolveConfiguredTenantCurrency(trx, context.tenant);
+    const currency = record.currency ?? await resolveClientContractCurrency(trx, context.tenant, client);
     // The wizard resumes drafts through their inactive client assignment. It
     // needs a start date even when the source only supplied an end date.
     const start = record.starts_on ?? await getTenantLocalToday(trx, context.tenant);
     const end = record.ends_on ?? null;
     await tenantDb(trx, context.tenant).table('contracts').insert({
       tenant: context.tenant, contract_id: id, owner_client_id: client,
-      contract_name: record.name, contract_description: record.description ?? null,
+      contract_name: record.name,
+      // License readers use SQL LIKE '%stripe_sub:%' (_ is a wildcard).
+      // Separate the colon so imported prose cannot identify a subscription.
+      contract_description: record.description?.replace(/(stripe.sub):/gsu, '$1 :') ?? null,
       start_date: record.starts_on ?? null, end_date: end,
       billing_frequency: record.billing_frequency || 'monthly',
-      ...(currency ? { currency_code: currency } : {}),
+      currency_code: currency,
       is_template: false, status: 'draft', is_active: false,
     });
     await createClientContractAssignment(trx, context.tenant, {
@@ -2798,14 +2808,36 @@ export class TimeEntryMigrationApplier implements EntityApplier {
   readonly targetEntityType = 'time_entry';
 
   async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    const actor = await context.requirePermission(trx, 'time_entry', 'create');
     const record = payload as unknown as AmpTimeEntryRecord;
     const db = tenantDb(trx, context.tenant);
     const userId = lookupMappedTechnicianUserId(context.configuration.technicians?.userMapping, payload);
-    if (!userId || !await db.table('users').where({ user_id: userId, user_type: 'internal', is_inactive: false }).first('user_id')) {
+    if (!userId || !await activeMspTechnicians(db).where({ user_id: userId }).first('user_id')) {
       throw new UnmappedTechnicianError();
     }
     const ticket = await context.resolveReference(trx, 'tickets', record.ticket_package_record_id);
-    if (!ticket) throw new Error('TIME_ENTRY_TICKET_UNAVAILABLE');
+    // A durable ledger mapping can outlive its ticket. Hold the parent through
+    // the insert since the polymorphic work item has no ticket foreign key.
+    if (!ticket || !await db.table('tickets').where({ ticket_id: ticket }).forShare().first('ticket_id')) {
+      throw new Error('TIME_ENTRY_TICKET_UNAVAILABLE');
+    }
+    // Historical time stays silent and nonbillable, but the importing actor
+    // must be allowed to write for this technician on this exact ticket.
+    try {
+      await assertCanActOnBehalf(actor, context.tenant, userId, trx);
+      await assertHumanWorkAssignee(trx, context.tenant, [userId], { kind: 'ticket', ticketId: ticket });
+      await assertTimeEntryCreateInScope(trx, context.tenant, actor, userId, {
+        work_item_type: 'ticket', work_item_id: ticket,
+      });
+      await assertTimeEntryWorkItemAccess(trx, {
+        tenant: context.tenant, user: actor, workItemType: 'ticket', workItemId: ticket,
+      });
+    } catch (error) {
+      if (error instanceof HumanWorkAssigneeInvalidError || (error instanceof Error && error.message.startsWith('Permission denied:'))) {
+        throw new Error('TIME_ENTRY_SCOPE_DENIED', { cause: error });
+      }
+      throw error;
+    }
     const id = randomUUID();
     const end = record.ends_at ?? new Date(Date.parse(record.starts_at) + (record.duration_minutes ?? 0) * 60000).toISOString();
     await db.table('time_entries').insert({

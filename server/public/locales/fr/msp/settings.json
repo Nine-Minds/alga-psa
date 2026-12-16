@@ -3115,6 +3115,8 @@
         "CONTACT_LOCATION_NOT_APPLIED": "Le site du contact {{locationId}} n’a pas été importé. Le contact a été importé sans ce site.",
         "SOURCE_NUMBER_CONFLICT": "Le numéro du ticket source est en conflit avec un lien existant. Le ticket a été importé sans ce numéro.",
         "PRODUCT_SKU_MATCHED": "Le produit existant « {{productName}} » a été mis en correspondance par le SKU {{sku}} ; il n’a pas été modifié.",
+        "AMP_PERMISSION_DENIED": "Vous devez disposer de l’autorisation {{permission}} pour appliquer cet import.",
+        "TIME_ENTRY_SCOPE_DENIED": "Vous ne pouvez pas saisir de temps pour ce technicien sur ce ticket.",
         "CONTRACT_OWNER_UNAVAILABLE": "L’organisation du contrat n’a pas été importée.",
         "TIME_ENTRY_TICKET_UNAVAILABLE": "Le ticket de l’entrée de temps n’a pas été importé.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "La saisie de temps a été ignorée car le technicien n’est associé à aucun utilisateur MSP actif.",

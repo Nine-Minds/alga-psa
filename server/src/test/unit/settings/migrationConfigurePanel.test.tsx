@@ -67,7 +67,7 @@ const sourceFields = [
 
 it('leaves technician attribution blank until the operator maps a user', async () => {
   actions.getOptions.mockResolvedValueOnce({
-    users: [{ id: 'staff', name: 'Jo', email: 'jo@example.org' }], stagedEntityTypes: ['time_entries'],
+    technicianUserIds: ['staff'], users: [{ id: 'staff', name: 'Jo', email: 'jo@example.org' }], stagedEntityTypes: ['time_entries'],
     packageTechnicians: [{ key: 'jo@example.org', name: 'Jo' }], assetTypes: [], packageAssetCustomFields: [],
   });
   const details = { migrationJobId: 'job', configuration: {} } as MigrationJobDetails;
@@ -85,9 +85,11 @@ it('offers only active MSP users in the technician mapping selector', async () =
   const { getMigrationConfigurationOptions } = await migrationPanelActions('job', {
     users: [
       { user_id: 'staff', first_name: 'Jo', user_type: 'internal', is_inactive: false },
+      { user_id: 'seat', first_name: 'Ray', user_type: 'internal', is_inactive: false },
       { user_id: 'former', first_name: 'Sam', user_type: 'internal', is_inactive: true },
       { user_id: 'portal', first_name: 'Pat', user_type: 'client', is_inactive: false },
     ],
+    authorization_resolver_subjects: [{ user_id: 'seat', resolver_id: 'co-managed-seat' }],
     migration_staged_records: [
       { migration_job_id: 'job', entity_type: 'time_entries', technician_email: 'ada@example.org', technician_name: 'Ada' },
     ],

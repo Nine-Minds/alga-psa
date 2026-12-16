@@ -819,8 +819,19 @@ describe('AMP migration pipeline integration', () => {
     expect(plan.plan).toContainEqual(expect.objectContaining({ entityType: 'time_entries', toCreate: 1, toSkipIdentityMapped: 1 }));
     expect(plan.issues).toContainEqual(expect.objectContaining({ code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', sampleRecordIds: ['unmapped'] }));
     const applier = new MigrationDomainApplier(db, tenantId);
-    expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 8, skipped: 1 });
-    expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 0, skipped: 9 });
+    const priorGrants = permissionGrants.allowed;
+    try {
+      permissionGrants.allowed = new Set(['import_export:manage']);
+      await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:billing:create');
+      permissionGrants.allowed.add('billing:create');
+      await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:time_entry:create');
+      expect(await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job })).toHaveLength(0);
+      permissionGrants.allowed.add('time_entry:create');
+      expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 8, skipped: 1 });
+      expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 0, skipped: 9 });
+    } finally {
+      permissionGrants.allowed = priorGrants;
+    }
     const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped', attempt: 1 }).first();
     expect(JSON.stringify(skipped.warnings)).toContain('TIME_ENTRY_TECHNICIAN_UNMAPPED');
     const clientId = await migratedClientId(tenantId);
@@ -861,6 +872,30 @@ describe('AMP migration pipeline integration', () => {
     ]);
     expect((await timeline(true)).filter(row => row.type === 'time_entry')).toEqual([]);
     expect(new Date(work[0].end_time).toISOString()).toBe('2026-02-11T10:30:00.000Z');
+  });
+
+  it('blocks new time when a prior ticket mapping no longer points to a live ticket', async () => {
+    const fixture = await createFixture();
+    const rows = legacySampleRows();
+    rows.time_entries = [{
+      external_identifier_namespace: 'support', package_record_id: 'work', source_record_id: 'work',
+      technician_external_identifier: 'tech', ticket_package_record_id: 'ticket-1001',
+      starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30,
+    }];
+    const job = await stageAndConfigure(fixture, buildPackage('missing-ticket', rows));
+    await configureJob(fixture, job, { ...fullConfiguration(fixture), technicians: { userMapping: { tech: fixture.ownerUserId } } });
+    const source = await tenantTable(fixture.tenantId, 'migration_staged_records')
+      .where({ migration_job_id: job, entity_type: 'tickets', package_record_id: 'ticket-1001' })
+      .first('namespace', 'source_record_id');
+    await tenantTable(fixture.tenantId, 'migration_identity_mappings').insert({
+      ...source, tenant: fixture.tenantId, migration_job_id: job, entity_type: 'tickets',
+      target_entity_type: 'ticket', target_entity_id: uuidv4(),
+    });
+    const plan = await new MigrationPlanner(db, fixture.tenantId).preflight(job);
+    expect(plan.state).toBe('blocked');
+    expect(plan.issues).toContainEqual(expect.objectContaining({
+      code: 'TIME_ENTRY_TICKET_UNAVAILABLE', sampleRecordIds: ['work'],
+    }));
   });
 
   it('stages, preflights ready, and applies every entity once', async () => {

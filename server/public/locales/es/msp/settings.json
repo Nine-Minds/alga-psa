@@ -3115,6 +3115,8 @@
         "CONTACT_LOCATION_NOT_APPLIED": "La ubicación de contacto {{locationId}} no se importó. El contacto se importó sin ella.",
         "SOURCE_NUMBER_CONFLICT": "El número del ticket de origen entra en conflicto con un enlace existente. El ticket se importó sin ese número.",
         "PRODUCT_SKU_MATCHED": "Se asoció el producto existente «{{productName}}» por el SKU {{sku}}; no se modificó.",
+        "AMP_PERMISSION_DENIED": "Necesita el permiso {{permission}} para aplicar esta importación.",
+        "TIME_ENTRY_SCOPE_DENIED": "No puede registrar tiempo para este técnico en este ticket.",
         "CONTRACT_OWNER_UNAVAILABLE": "No se importó la organización del contrato.",
         "TIME_ENTRY_TICKET_UNAVAILABLE": "No se importó el ticket de la entrada de tiempo.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Se omitió la entrada de tiempo porque el técnico no tiene asignado un usuario activo del MSP.",

@@ -26,7 +26,8 @@ import { listPullers } from '@alga-psa/migration-sources';
 import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
 import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
-import { extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
+import { MIGRATION_CREATE_RESOURCES } from '@alga-psa/jobs/lib/migrations/applyPermissions';
+import { activeMspTechnicians, extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
@@ -74,20 +75,32 @@ async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: s
   return { tenant: currentUser.tenant, userId: currentUser.user_id };
 }
 
-/** Generic AMP entry points can also receive a price book job id directly. */
+/** Protect price book jobs on every entry point and check domain creation rights before dispatch. */
 async function requirePriceBookJobAccess(tenant: string, migrationJobId: string, applying = false): Promise<void> {
   const dbConn = await createTenantKnex(tenant);
   const job = await tenantDb(dbConn.knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  if (!job || migrationTargetPolicies(job)) return;
+  if (!job) return;
+  const workspace = migrationTargetPolicies(job);
+  if (workspace && !applying) return;
   const db = tenantDb(dbConn.knex, tenant);
   const stagedTypes = new Set<string>((await db.table('migration_staged_records')
-    .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices', 'products'])
+    .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices', 'products', ...Object.keys(MIGRATION_CREATE_RESOURCES)])
     .distinct('entity_type')).map(row => String(row.entity_type)));
-  await configurationForPriceBookJob(dbConn.knex, tenant, job);
+  if (!workspace) await configurationForPriceBookJob(dbConn.knex, tenant, job);
   const { hasCatalogImports, requiresPriceBookAccess } = catalogImportPolicy(job, stagedTypes);
-  if (!hasCatalogImports || (!requiresPriceBookAccess && !applying)) return;
+  const checkCatalog = !workspace && hasCatalogImports && (requiresPriceBookAccess || applying);
+  const createResources = applying
+    ? Object.entries(MIGRATION_CREATE_RESOURCES).filter(([entity]) => stagedTypes.has(entity))
+    : [];
+  if (!checkCatalog && !createResources.length) return;
   const user = await getCurrentUser();
   if (!user) throw new Error('No authenticated user found');
+  for (const [, resource] of createResources) {
+    if (!(await hasPermission(user, resource, 'create'))) {
+      throw new Error(`AMP_PERMISSION_DENIED:${resource}:create`);
+    }
+  }
+  if (!checkCatalog) return;
   if (requiresPriceBookAccess) {
     if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
       throw new Error('Price books are not enabled for this account.');
@@ -311,6 +324,7 @@ export interface MigrationConfigurationOptions {
   packageAssetTypeNames: string[];
   packageAssetStatuses: Array<{ name: string; statusKind: string | null }>;
   packageAssetVendorNames: string[];
+  technicianUserIds: string[];
   packageTechnicians: Array<{ key: string; name: string | null }>;
   packageCheckoutUsers: Array<{ key: string; email: string | null; name: string | null }>;
   packageAssetCustomFields: Array<{ assetTypeName: string; fieldName: string; sampleValue: string | null; recordCount: number }>;
@@ -481,6 +495,7 @@ export async function loadMigrationConfigurationOptions(
     packageAssetTypeNames,
     packageAssetStatuses,
     packageAssetVendorNames,
+    technicianUserIds: technicians.size ? await activeMspTechnicians(db).pluck('user_id') : [],
     packageTechnicians: [...technicians.values()].sort((a, b) => a.key.localeCompare(b.key)),
     packageCheckoutUsers,
     packageAssetCustomFields: (customFieldQuery.rows ?? customFieldQuery).map((row: any) => ({

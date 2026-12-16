@@ -3115,6 +3115,8 @@
         "CONTACT_LOCATION_NOT_APPLIED": "Die kontakpersoon se ligging {{locationId}} is nie ingevoer nie. Die kontakpersoon is sonder die ligging ingevoer.",
         "SOURCE_NUMBER_CONFLICT": "Die ondersteuningskaartjie se bronnommer bots met ’n bestaande skakel. Die ondersteuningskaartjie is sonder dié nommer ingevoer.",
         "PRODUCT_SKU_MATCHED": "Die bestaande produk “{{productName}}” is volgens SKU {{sku}} gevind en het onveranderd gebly.",
+        "AMP_PERMISSION_DENIED": "U het die toestemming {{permission}} nodig om hierdie invoer toe te pas.",
+        "TIME_ENTRY_SCOPE_DENIED": "U kan nie tyd vir hierdie tegnikus op hierdie kaartjie aanteken nie.",
         "CONTRACT_OWNER_UNAVAILABLE": "Die kontrak se organisasie is nie ingevoer nie.",
         "TIME_ENTRY_TICKET_UNAVAILABLE": "Die tydinskrywing se ondersteuningskaartjie is nie ingevoer nie.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Die tydinskrywing is oorgeslaan omdat die tegnikus nie aan ’n aktiewe MSP-gebruiker gekoppel is nie.",

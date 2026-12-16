@@ -205,6 +205,10 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
     () => (options?.users ?? []).map((user) => ({ value: user.id, label: user.name })),
     [options]
   );
+  const technicianOptions = useMemo(() => {
+    const eligible = new Set(options?.technicianUserIds);
+    return userOptions.filter(user => eligible.has(user.value));
+  }, [options, userOptions]);
   const hasDuplicateCustomFieldMappings = Object.entries(customFieldMapping).some(([slug, mapping]) => {
     if (!Object.values(assetTypeMapping).includes(slug)) return false;
     const values = Object.values(mapping).filter(Boolean);
@@ -516,7 +520,7 @@ const MigrationConfigurePanel = ({ details, onSaved }: MigrationConfigurePanelPr
             description={t('importExport.migration.configure.technicians.description', { defaultValue: 'Map each technician to an active MSP user. Unmapped entries are skipped. Imported time is never billable.' })}
             idPrefix="amp-config-technician-mapping"
             sourceNames={(options.packageTechnicians ?? []).map(user => user.key)}
-            targetOptions={userOptions}
+            targetOptions={technicianOptions}
             mapping={technicianMapping}
             onChange={setTechnicianMapping}
             allowClear

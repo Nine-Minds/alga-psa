@@ -542,6 +542,7 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
         });
     return `${fallback} ${detail}`;
   }
+  if (error.message.startsWith('AMP_PERMISSION_DENIED:')) return translateMigrationMessage(error.message, translate);
   const copy = Object.hasOwn(MIGRATION_ACTION_ERRORS, error.message) ? MIGRATION_ACTION_ERRORS[error.message] : undefined;
   if (copy) return translate(copy.key, { defaultValue: copy.defaultValue });
   const stateErrors = [

@@ -1,4 +1,4 @@
-import { lookupMappedTechnicianUserId, TECHNICIAN_WARNING } from '../technicianUserMapping';
+import { activeMspTechnicians, lookupMappedTechnicianUserId, TECHNICIAN_WARNING } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { predictHistoryIssues } from './historyPlanning';
@@ -147,9 +147,12 @@ export class MigrationPlanner {
         'Resolve the ticket for each time entry before applying the import.'],
     ] as const) {
       if (!stagedCounts[entity]) continue;
+      const liveTargets = parent === 'tickets'
+        ? db.table('tickets').select('ticket_id')
+        : db.table('clients').select('client_id');
       const available = db.table('migration_staged_records')
         .where({ migration_job_id: migrationJobId, entity_type: parent, validation_state: 'valid' })
-        .where(query => query.where({ planned_outcome: 'new' }).orWhereNotNull('planned_target_entity_id'))
+        .where(query => query.where({ planned_outcome: 'new' }).orWhereIn('planned_target_entity_id', liveTargets))
         .select('package_record_id');
       const blocked = await this.blockRecords(migrationJobId, entity, query => query
         .where({ planned_outcome: 'new' })
@@ -966,7 +969,7 @@ export class MigrationPlanner {
 
   private async checkTechnicians(jobId: string, configuration: MigrationJobConfiguration): Promise<PreflightIssue[]> {
     const db = tenantDb(this.knex, this.tenant);
-    const active = new Set(await db.table('users').where({ user_type: 'internal', is_inactive: false }).pluck('user_id'));
+    const active = new Set(await activeMspTechnicians(db).pluck('user_id'));
     const scope = { migration_job_id: jobId, entity_type: 'time_entries' };
     const query = db.table('migration_staged_records').where(scope).where({ planned_outcome: 'new' })
       .select('package_record_id', 'payload');
