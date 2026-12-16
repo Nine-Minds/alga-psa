@@ -343,6 +343,7 @@ async function prepare(
     uploaded_by_id: userId,
     size,
     origin: 'system-artifact',
+    metadata: { alga_artifact: 'migration-package' },
   });
   return { ...converted, packagePath: outputPath, packageFileId: stored.file_id, packageFileName, packageSha256: sha256 };
 }

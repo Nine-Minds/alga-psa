@@ -178,6 +178,14 @@ describe('AMP workspace replacement', () => {
         allowedMimeTypes: ['*/*'], retentionDays: 7 });
       vi.stubEnv('STORAGE_DEFAULT_PROVIDER', 'local');
       for (const [key, content] of objects) await local.upload(Readable.from([content]), key, { size: content.length, mime_type: 'text/plain' });
+      // Neither inventory entry has readable bytes. A previous export must
+      // be classified separately and an unreferenced tombstone ignored.
+      for (const deleted of [false, true]) {
+        const id = randomUUID();
+        await insert('external_files', { file_id: id, file_name: id, original_name: 'old.amp', mime_type: 'application/octet-stream',
+          file_size: 123, storage_path: `${source}/uploads/${id}`, uploaded_by_id: ids.person, is_deleted: deleted,
+          metadata: deleted ? null : { alga_artifact: 'tenant-export' } });
+      }
       const repo = new TenantExportJobRepository(db, source);
       const { exportJobId } = await repo.create({ requestedBy: ids.person, formats: ['amp'], includeFiles: true });
       await handleTenantExportJob({ id: randomUUID(), data: { tenantId: source, userId: ids.person, exportJobId } } as Parameters<typeof handleTenantExportJob>[0]);
@@ -219,11 +227,16 @@ describe('AMP workspace replacement', () => {
       const handoff = await db('migration_jobs').where({ tenant: receivingTenant, migration_job_id: migrationJobId }).first();
       expect(handoff, handoff.error).toMatchObject({ created_target: false, failure_code: 'transfer_handoff', package_sha256: artifact?.sha256 });
       expect(await db('migration_staged_records').where({ tenant: receivingTenant, migration_job_id: migrationJobId })).toHaveLength(0);
+      const { productArtifactFileIds } = await import('./exportArtifacts');
+      expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);
+      await db('external_files').where({ tenant: receivingTenant, file_id: file!.file_id }).update({ metadata: null });
+      expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);
       const validation = validateAmpPackage(path);
       expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.5.0' } });
       if (process.env.AMP_TRANSFER_REVIEW_PACKAGE) await copyFile(path, process.env.AMP_TRANSFER_REVIEW_PACKAGE);
       const proposedTarget = randomUUID();
       const preflight = await preflightWorkspaceTransfer(db, path, proposedTarget);
+      expect(preflight.exclusions.sample).toContainEqual(expect.objectContaining({ package_record_id: 'product-artifacts-excluded' }));
       expect(preflight.issues).toEqual([]);
       expect(preflight.state).toBe('ready');
       expect(preflight.issues.filter(issue => ['TRANSFER_FIELDS_MISSING', 'TRANSFER_DOMAIN_MISSING'].includes(issue.code)
@@ -329,6 +342,7 @@ describe('AMP workspace replacement', () => {
       local = undefined;
       session.allowed = false;
       vi.unstubAllEnvs();
+      await db('external_files').where({ tenant: source, original_name: 'old.amp' }).delete();
       await db('default_billing_settings').where({ tenant: source }).delete();
       await db('clients').where({ tenant: source, client_id: ids.client }).update({ default_currency_code: 'USD', auto_invoice: false });
       await db('ticket_audit_logs').where({ tenant: source, audit_id: auditId }).delete();
@@ -545,6 +559,27 @@ describe('AMP workspace replacement', () => {
       objects.delete(otherPath);
     }
   });
+  it('stages ordinary billing rows and records carried outcomes without creating contracts', async () => {
+    const path = join(directory, 'partial.amp');
+    const { sampleManifest } = await import('@alga-psa/migration-sdk');
+    new AmpPackageBuilder(path).write(sampleManifest(), {
+      contracts: [{ package_record_id: 'annual', source_record_id: 'annual', external_identifier_namespace: 'partial', name: 'Annual support' }],
+    });
+    const migrationJobId = randomUUID();
+    await db('migration_jobs').insert({ tenant: source, migration_job_id: migrationJobId, owner_user_id: ids.person,
+      source_file_name: 'partial.amp', package_sha256: createHash('sha256').update(readFileSync(path)).digest('hex') });
+    const { MigrationStager } = await import('./MigrationStager');
+    const { MigrationDomainApplier } = await import('./appliers/MigrationDomainApplier');
+    const staged = await new MigrationStager(db, source).stage(migrationJobId, path);
+    expect(staged.stagedCounts.contracts).toBe(1);
+    const result = await new MigrationDomainApplier(db, source).applyJob(migrationJobId, ids.person);
+    expect(result).toMatchObject({ skipped: 1, failed: 0, created: 0 });
+    const outcome = await db('migration_record_outcomes').where({ tenant: source, migration_job_id: migrationJobId }).first();
+    expect(outcome.action).toBe('skipped');
+    expect(outcome.warnings).toContain('RECORD_CARRIED_NOT_APPLIED');
+    expect(await db('contracts').where({ tenant: source })).toHaveLength(0);
+  });
+
   it('does not accept fresh-target claims from editable job configuration', async () => {
     const jobId = randomUUID();
     await db('migration_jobs').insert({ tenant: source, migration_job_id: jobId, owner_user_id: ids.person,

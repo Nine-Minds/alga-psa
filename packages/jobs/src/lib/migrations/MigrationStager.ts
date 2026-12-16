@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Knex } from 'knex';
 import { tenantDb, withTransaction } from '@alga-psa/db';
-import { AMP_ENTITY_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
 import {
   AmpSqliteReader,
   validateAmpPackage,
@@ -100,7 +100,7 @@ export class MigrationStager {
 
         assertWorkspacePackageBinding(job, this.tenant, digest, manifest);
 
-        const workspace = AMP_WORKSPACE_TABLES.some(entity => entity !== 'services' && (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
+        const workspace = AMP_WORKSPACE_TABLES.some(entity => entity !== 'services' && !AMP_BILLING_TABLES.includes(entity) && (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
         if (workspace && !migrationTargetPolicies(job)) {
           throw new Error('Full workspace AMP import requires a fresh installation target with all safety policies');
         }

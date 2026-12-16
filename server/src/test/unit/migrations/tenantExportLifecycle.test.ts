@@ -137,6 +137,7 @@ describe('what an ended export still says about itself', () => {
     const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: true });
     await repository.claim(record.exportJobId, 'runner-1');
     expect(await repository.requestCancel(record.exportJobId)).toBe(true);
+    expect(await complete(record.exportJobId)).toBe(false);
     await repository.setArtifacts(record.exportJobId, []);
     await repository.markCancelled(record.exportJobId);
 

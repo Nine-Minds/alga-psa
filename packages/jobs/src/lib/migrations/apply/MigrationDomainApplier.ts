@@ -71,8 +71,8 @@ export class MigrationDomainApplier {
       throw new Error(`Migration job ${migrationJobId} was not found in this tenant`);
     }
 
-    const workspaceOnlyTables = AMP_WORKSPACE_TABLES.filter((entity) => entity !== 'services');
-    const workspace = await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).whereIn('entity_type', workspaceOnlyTables).first();
+    const workspaceOnlyTables = AMP_WORKSPACE_TABLES.filter((entity) => entity !== 'services' && !AMP_BILLING_TABLES.includes(entity));
+    const workspace = await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).whereIn('entity_type', [...workspaceOnlyTables, 'attachment_links']).first();
     const targetPolicies = migrationTargetPolicies(job);
     if (workspace && !targetPolicies) throw new Error('Workspace safety policies cannot be disabled');
     if (targetPolicies?.transfer) {
@@ -422,6 +422,7 @@ export class MigrationDomainApplier {
 
   private async finalizeDeferredReferences(context: ApplierContext): Promise<void> {
     for (const entity of AMP_WORKSPACE_TABLES) {
+      if (!context.targetPolicies?.transfer && AMP_BILLING_TABLES.includes(entity)) continue;
       const deferred = deferredReferencesToApply(entity, Boolean(context.targetPolicies?.transfer));
       if (!deferred.length) continue;
       const records = tenantDb(this.knex, this.tenant).table('migration_staged_records').where({ migration_job_id: context.migrationJobId, entity_type: entity });

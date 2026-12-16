@@ -26,7 +26,8 @@ export function tenantExportArtifactMetadata(input: {
 function marked(metadata: unknown): boolean {
   if (metadata == null) return false;
   const parsed = typeof metadata === 'string' ? safeParse(metadata) : metadata;
-  return Boolean((parsed as Record<string, unknown> | null)?.[EXPORT_ARTIFACT_METADATA_KEY]);
+  const fields = parsed as Record<string, unknown> | null;
+  return Boolean(fields?.[EXPORT_ARTIFACT_METADATA_KEY] || fields?.migrationPullPart);
 }
 
 function safeParse(value: string): unknown {
@@ -37,20 +38,31 @@ function safeParse(value: string): unknown {
   }
 }
 
-/**
- * The file ids this tenant's own product artifacts occupy. Only rows that carry
- * metadata at all are read, so the scan is a fraction of the file table, and a
- * missing `metadata` column (an installation behind on migrations) simply means
- * there are no marked artifacts yet.
- */
+// Legacy uploads and conversions predate the atomic storage marker. Their
+// tenant-scoped session and job records still establish ownership.
 export async function productArtifactFileIds(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string
 ): Promise<Set<string>> {
-  if (!(await knexOrTrx.schema.hasColumn('external_files', 'metadata'))) return new Set();
-  const rows = await tenantDb(knexOrTrx, tenant)
-    .table('external_files')
-    .whereNotNull('metadata')
-    .select('file_id', 'metadata');
-  return new Set(rows.filter(row => marked(row.metadata)).map(row => String(row.file_id)));
+  const db = tenantDb(knexOrTrx, tenant);
+  const ids = new Set<string>();
+  if (await knexOrTrx.schema.hasColumn('external_files', 'metadata')) {
+    const files = await db.table('external_files').where({ is_deleted: false })
+      .whereNotNull('metadata').select('file_id', 'metadata');
+    for (const file of files) if (marked(file.metadata)) ids.add(file.file_id);
+  }
+  if (await knexOrTrx.schema.hasColumn('document_upload_sessions', 'purpose')) {
+    const sessions = await db.table('document_upload_sessions').where({ purpose: 'migration-source' })
+      .whereNotNull('file_id').select('file_id');
+    for (const session of sessions) ids.add(session.file_id);
+  }
+  if (await knexOrTrx.schema.hasColumn('migration_jobs', 'source_file_ids')) {
+    const jobs = await db.table('migration_jobs').select('source_file_id', 'source_file_ids');
+    for (const job of jobs) {
+      if (job.source_file_id) ids.add(job.source_file_id);
+      const sources = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
+      if (Array.isArray(sources)) for (const id of sources) ids.add(id);
+    }
+  }
+  return ids;
 }

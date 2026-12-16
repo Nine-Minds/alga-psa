@@ -71,6 +71,7 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
   for (const entity of AMP_WORKSPACE_TABLES) sources.set(entity, WORKSPACE_MAPPING[entity].table);
 
   const entities: Array<{ entity: string; count: number }> = [];
+  sources.delete('files');
   const pending = [...sources.entries()];
   while (pending.length > 0) {
     const batch = pending.splice(0, ESTIMATE_CONCURRENCY);
@@ -85,7 +86,6 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
     );
     entities.push(...counted.filter(item => item.count > 0));
   }
-  entities.sort((left, right) => right.count - left.count);
 
   // A stored export artifact is a file row the export itself never carries, so
   // the estimate must not promise its bytes either.
@@ -103,8 +103,10 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
     .count({ count: '*' })
     .first();
 
-  const totalRows = entities.reduce((total, item) => total + item.count, 0);
   const fileCount = Number(fileTotals?.count ?? 0);
+  if (fileCount) entities.push({ entity: 'files', count: fileCount });
+  entities.sort((left, right) => right.count - left.count);
+  const totalRows = entities.reduce((total, item) => total + item.count, 0);
   const fileBytes = Number(fileTotals?.bytes ?? 0);
   const oversizeFileCount = Number(oversizeFiles?.count ?? 0);
 
@@ -257,7 +259,9 @@ export async function cancelTenantExport(exportJobId: string): Promise<void> {
   if (!['queued', 'running'].includes(record.state)) {
     throw new Error(`An export that is ${record.state} cannot be cancelled.`);
   }
-  await repository.requestCancel(exportJobId);
+  if (!await repository.requestCancel(exportJobId)) {
+    throw new Error('Export has ended or cancellation is already pending.');
+  }
   // A queued export has no worker to notice the request, so end it here.
   if (record.state === 'queued') {
     await repository.markCancelled(exportJobId);

@@ -250,6 +250,7 @@ export class TenantExportJobRepository {
       .table('tenant_export_jobs')
       .where({ export_job_id: exportJobId })
       .whereIn('state', tenantExportStatesInto('completed'))
+      .whereNull('cancel_requested_at')
       .update({
         state: 'completed',
         package_id: result.packageId,
@@ -525,6 +526,7 @@ export async function handleTenantExportJob(job: Job<TenantExportJobData>): Prom
       if (!completed) {
         console.warn('[tenant-export] export %s was ended elsewhere; discarding its artifacts', exportJobId);
         await releaseArtifacts(repository, tenantId, exportJobId, stored, userId);
+        if (await repository.isCancelRequested(exportJobId)) await repository.markCancelled(exportJobId);
       }
     } catch (error) {
       // A cancelled or failed export keeps no downloadable artifact: the bytes

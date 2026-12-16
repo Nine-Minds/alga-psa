@@ -53,6 +53,9 @@ describe('a stored export artifact is not tenant content', () => {
       fixture.sqlite.exec(SCHEMA);
       await fixture.db('external_files').insert([
         fileRow('tenant-a', 'contract-scan'),
+        fileRow('tenant-a', 'source', { alga_artifact: 'migration-source' }),
+        fileRow('tenant-a', 'part', { migrationPullPart: { part: 1 } }),
+        { ...fileRow('tenant-a', 'expired', { alga_artifact: 'tenant-export' }), is_deleted: 1 },
         fileRow('tenant-a', 'logo', { source: 'branding' }),
         fileRow('tenant-a', 'amp-artifact', tenantExportArtifactMetadata({ exportJobId: 'export-1', kind: 'amp' })),
         fileRow('tenant-a', 'csv-artifact', tenantExportArtifactMetadata({ exportJobId: 'export-1', kind: 'csv' })),
@@ -60,7 +63,7 @@ describe('a stored export artifact is not tenant content', () => {
       ]);
 
       const mine = await productArtifactFileIds(fixture.db as never, 'tenant-a');
-      expect([...mine].sort()).toEqual(['amp-artifact', 'csv-artifact']);
+      expect([...mine].sort()).toEqual(['amp-artifact', 'csv-artifact', 'part', 'source']);
       expect(await productArtifactFileIds(fixture.db as never, 'tenant-b')).toEqual(new Set(['their-artifact']));
     } finally {
       await fixture.close();
@@ -71,12 +74,12 @@ describe('a stored export artifact is not tenant content', () => {
     const rows = rowsWithFiles('contract-scan', 'amp-artifact', 'csv-artifact');
     const { declared, exclude } = collector();
 
-    expect(withholdProductArtifacts(rows, new Set(['amp-artifact', 'csv-artifact']), exclude)).toBe(2);
+    expect(withholdProductArtifacts(rows, new Set(['amp-artifact', 'csv-artifact', 'part', 'source']), exclude)).toBe(2);
     expect(rows.files!.map(row => row.source_record_id)).toEqual(['contract-scan']);
     expect(declared).toEqual([
       {
         reason: 'deferred',
-        detail: '2 stored export artifact(s) this product produced were not carried as tenant files.',
+        detail: '2 export or migration artifact(s) were not carried as tenant files.',
         code: 'PRODUCT_ARTIFACTS',
         count: 2,
       },

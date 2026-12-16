@@ -120,7 +120,7 @@ export function withholdProductArtifacts(
   output.files = (output.files ?? []).filter(row => !artifactFileIds.has(String(row.source_record_id)));
   exclude(
     'deferred',
-    `${carried.length} stored export artifact(s) this product produced were not carried as tenant files.`,
+    `${carried.length} export or migration artifact(s) were not carried as tenant files.`,
     { code: 'PRODUCT_ARTIFACTS', count: carried.length }
   );
   return carried.length;
@@ -224,7 +224,7 @@ export async function exportWorkspaceRecords(
   const own = tenantDb(trx, tenant);
   const output = rows as Record<string, Record<string, unknown>[]>;
   const exclude: WorkspaceExclude = (reason, detail, note) => {
-    const packageRecordId = `workspace-exclusion-${rows.exclusions?.length ?? 0}`;
+    const packageRecordId = note.code === 'PRODUCT_ARTIFACTS' ? 'product-artifacts-excluded' : `workspace-exclusion-${rows.exclusions?.length ?? 0}`;
     rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: packageRecordId, reason, detail }];
     signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
   };
@@ -267,6 +267,7 @@ export async function exportWorkspaceRecords(
     if (missing.length && !(profile.includeBilling && entity === 'workflow_history' && !await own.table(mapping.table).first(mapping.key))) exclude('deferred', `${entity}: this installation does not provision fields ${missing.join(', ')}.`, { code: 'FIELDS_NOT_PROVISIONED', entity, fields: missing.join(', ') });
     for (const column of missing) columns.delete(column);
     let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1);
+    if (entity === 'files') query = query.where({ is_deleted: false });
     if (entity === 'work_messages') {
       query = query.whereNull('deleted_at');
     }
@@ -460,8 +461,8 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: Work
           const column = edge.column, field = { required: edge.required, target: edge.targetTable };
           if (row[column] == null || !ids.get(field.target!)?.has(String(row[column]))) {
             if (field.required) { removed++; exclude('deferred', `${entity}: a required parent was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity }); return false; }
-            if (row[column] != null && ((AMP_BILLING_TABLES as readonly string[]).includes(entity) || (output.workspaces?.[0]?.extension_json && (entity === 'time_records' || entity === 'services')))) {
-              exclude('deferred', `${entity}.${column}: a financial reference was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity, fields: column });
+            if (row[column] != null && (field.target === 'files' || (AMP_BILLING_TABLES as readonly string[]).includes(entity) || (output.workspaces?.[0]?.extension_json && (entity === 'time_records' || entity === 'services')))) {
+              exclude('deferred', `${entity}.${column}: a referenced record was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity, fields: column });
             }
             row[column] = null;
           }

@@ -94,6 +94,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       // Credential exclusion is expected; omitted business records or bytes are
       // not a successful full transfer. The package is descriptive, not authority.
       const expected = (exclusion.reason === 'secret' && ['credential-vault-excluded', 'provider-state-excluded'].includes(String(exclusion.package_record_id)))
+        || (exclusion.reason === 'deferred' && exclusion.package_record_id === 'product-artifacts-excluded')
         || (exclusion.reason === 'msp_private' && exclusion.package_record_id === 'cross-tenant-stores-excluded');
       if (!expected) {
         if (!report.issues.some(item => item.code === 'TRANSFER_EXCLUSIONS')) {
