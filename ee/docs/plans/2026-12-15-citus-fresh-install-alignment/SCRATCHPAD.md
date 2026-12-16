@@ -274,3 +274,19 @@ Both invoice detail FKs now use their parents' tenant-leading PKs.
   After their removal all 714 tables matched, including distributed
   `tenant_payment_terms`. Knex replayed the three migrations, bringing the
   total to 1,544 with the same 2,250 shard IDs and zero differences.
+
+## Review of invoice reversal and interaction writes
+
+- Invoice deletion takes the billing lock before locking any invoice or
+  usage row, including when the invoice has no recurring periods. The
+  regression test verifies that lock failure stops the transaction before
+  it reads the invoice.
+- On a disposable Citus 12.1.6 database with two colocated shards, a writer
+  held a shared lock on a tenant interaction type. The delete action waited
+  for the writer to commit and returned `DEPENDENCIES_EXIST`. In the reverse
+  order, validation waited for deletion to commit and rejected the missing
+  type. The container was removed.
+- The feed component test covers a missing title, a missing type name and
+  both missing together. An empty search retains all three rows.
+- F024 and T008 remain pending until the hosted run measures the 22 suites
+  against the 45-minute limit.
