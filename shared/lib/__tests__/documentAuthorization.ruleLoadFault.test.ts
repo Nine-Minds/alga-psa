@@ -19,7 +19,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: (_trx: unknown, tenant: string) => ({
     tenantJoin: (query: unknown) => query,
     table: (table: string) => {
-      let entityType: string | undefined;
+      let entityTypes: string[] | undefined;
       let excludedCreator: string | undefined;
       let states: string[] = [];
       const rows = () => (table === state.failingTable
@@ -28,11 +28,11 @@ vi.mock('@alga-psa/db', () => ({
           ? state.descriptionSessions.filter(row => row.tenant === tenant && row.created_by !== excludedCreator && (!states.length || states.includes(row.state)))
           : table === 'project_tasks as pt' ? state.projectTasks
           : table === 'tickets' ? state.tickets
-          : table === 'project_template_task_images' ? state.templateImages : (state.rows[table] ?? []).filter((row: any) => !entityType || row.entity_type === entityType)));
+          : table === 'project_template_task_images' ? state.templateImages : (state.rows[table] ?? []).filter((row: any) => !entityTypes || entityTypes.includes(row.entity_type))));
       const query: any = {
-        where: (filter: any) => { entityType = filter?.entity_type; return query; },
+        where: (filter: any) => { if (filter?.entity_type) entityTypes = [filter.entity_type]; return query; },
         whereNot: (condition: { created_by?: string }) => { excludedCreator = condition.created_by; return query; },
-        whereIn: (column: string, values: string[]) => { if (column === 'state') states = values; return query; },
+        whereIn: (column: string, values: string[]) => { if (column === 'state') states = values; if (column === 'entity_type') entityTypes = values; return query; },
         orderBy: () => query,
         modify: () => query,
         select: () => query,
@@ -278,6 +278,8 @@ describe('client access to committed task-description images', () => {
       await expect(authorizeAndRedactDocuments(trx, 't1', user, [image], undefined, associations)).resolves.toEqual([]);
     },
   );
+});
+
 it('keeps a Zoom transcript in its original scope when a linked contact moves', async () => {
   state.rows = {
     contacts: [{ contact_name_id: 'contact', client_id: 'new' }],

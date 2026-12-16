@@ -1014,7 +1014,7 @@ describe('autoCreateTicketForCall', () => {
     await autoCreateTicketForCall(input);
     expect(table('document_associations')).toHaveLength(0);
     expect(hoisted.createComment).toHaveBeenCalledTimes(1);
-    expect(hoisted.createComment.mock.calls[0][0]).toMatchObject({ content: 'Please call.', is_internal: true });
+    expect(hoisted.createComment.mock.calls[0][0]).toMatchObject({ content: expect.not.stringContaining('Please call.'), is_internal: true });
     expect(hoisted.createTicketWithRetry).toHaveBeenCalledTimes(1);
   });
 
@@ -1111,8 +1111,8 @@ describe('autoCreateTicketForCall', () => {
       for (const voicemailArtifactId of ['vm', 'second']) await autoCreateTicketForCall({ ...input, voicemailArtifactId });
       table('document_associations').length = 0;
     }
-    expect(hoisted.createComment.mock.calls.map(([comment]) => [comment.ticket_id, comment.content])).toEqual([
-      ['one', 'Private voicemail'], ['one', 'Another message'], ['two', 'Private voicemail'], ['two', 'Another message'],
+    expect(hoisted.createComment.mock.calls.map(([comment]) => [comment.ticket_id, comment.metadata.provider_artifact_id])).toEqual([
+      ['one', 'vm'], ['one', 'second'], ['two', 'vm'], ['two', 'second'],
     ]);
   });
 
@@ -1386,7 +1386,7 @@ describe('autoCreateTicketForCall', () => {
       expect(interaction.ticket_id).toBe('manual');
       expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
       expect(hoisted.createComment).toHaveBeenCalledWith(expect.objectContaining({
-        ticket_id: 'manual', content: 'Private voicemail', is_internal: true,
+        ticket_id: 'manual', content: expect.not.stringContaining('Private voicemail'), is_internal: true,
       }), TENANT, expect.anything());
     } else {
       expect(await ingestCanonicalCall({ tenantId: TENANT, call })).toMatchObject({ reason: 'conflicting_media' });

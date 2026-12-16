@@ -124,9 +124,11 @@ async function resolveDocumentAuthorizationRecords(
   tenant: string,
   user: IUser,
   documents: DocumentAuthorizationInput[],
-  associationOverrides?: Map<string, DocumentAssociationRow[]>,
+  associationOverrides: Map<string, DocumentAssociationRow[]> | undefined,
   /** The clients this subject stands for; empty for a subject with none (MSP staff). */
-  readerClientIds: string[] = []
+  readerClientIds: string[],
+  deniedDocuments: Set<string>,
+  readableTicketIds: Set<string>,
 ): Promise<Map<string, AuthorizationRecord>> {
   const documentIds = documents.map((doc) => doc.document_id);
   const records = new Map<string, AuthorizationRecord>();
@@ -309,6 +311,13 @@ async function resolveDocumentAuthorizationRecords(
     const contactAssociations = documentAssociations.filter((association) => association.entity_type === 'contact'
       && (callClient === undefined || (callClient && contactClientById.get(association.entity_id) === callClient)));
     const ticketAssociations = documentAssociations.filter((association) => association.entity_type === 'ticket');
+    // Even an unrestricted document grant must not turn access to a
+    // transferred ticket into access to the previous client's voicemail.
+    if (callClient !== undefined && ticketAssociations.length
+      && !ticketAssociations.some(link => callClient && ticketClientById.get(link.entity_id) === callClient
+        && readableTicketIds.has(link.entity_id))) {
+      deniedDocuments.add(document.document_id);
+    }
     const projectTaskAssociations = documentAssociations.filter((association) => association.entity_type === 'project_task');
     const contractAssociations = documentAssociations.filter((association) => association.entity_type === 'contract');
     const quoteAssociations = documentAssociations.filter((association) => association.entity_type === 'quote');
@@ -453,8 +462,9 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
     for (const asset of await filterReadableAssets(trx, tenant, context, assets)) readableAssetIds.add(asset.asset_id);
   }
   const deniedDocuments = new Set(assetLinks.filter(link => !readableAssetIds.has(link.entity_id)).map(link => link.document_id));
+  const readableTicketIds = new Set<string>();
   for (const id of await deniedTaskDocuments(trx, tenant, user, documents, associationOverrides,
-    action === 'read' ? verifiedRecipientLifecycleAccess : undefined)) deniedDocuments.add(id);
+    action === 'read' ? verifiedRecipientLifecycleAccess : undefined, readableTicketIds)) deniedDocuments.add(id);
   // Uncommitted task-description images belong to their editor's uploader.
   // This narrows the normal document policy; it never grants document access.
   for (const id of await deniedTaskDescriptionDrafts(trx, tenant, user.user_id, documents.map(doc => doc.document_id), action)) {
@@ -492,7 +502,9 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
       is_client_visible: document.is_client_visible,
     })),
     associationOverrides,
-    readerClientIds
+    readerClientIds,
+    deniedDocuments,
+    readableTicketIds,
   );
 
   // The article's OWN document carries the body, so a direct document or file URL must be refused too —

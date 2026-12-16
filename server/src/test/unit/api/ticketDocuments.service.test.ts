@@ -7,6 +7,7 @@ function createDocumentsBuilder(rows: unknown[]) {
     join: vi.fn(() => builder),
     leftJoin: vi.fn(() => builder),
     where: vi.fn(() => builder),
+    whereNotExists: vi.fn(() => builder),
     select: vi.fn(() => builder),
     orderBy: vi.fn().mockResolvedValue(rows),
   };

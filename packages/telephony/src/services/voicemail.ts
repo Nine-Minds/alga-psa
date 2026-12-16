@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { resolveCallJournal } from '../lib/callInteractions';
 import type { TenantDb } from '@alga-psa/db';
 import type { TelephonyCallRecordRow } from '../types';
 
@@ -43,10 +44,6 @@ export async function voicemailForTicket(db: TenantDb, call: TelephonyCallRecord
   const audio = await findArtifact('voicemail');
   if (!audio?.document_id) return null;
   const transcript = await findArtifact('transcript');
-  const block = transcript?.document_id && await db.table('document_block_content')
-    .where({ document_id: transcript.document_id }).first('block_data');
-  const blocks = typeof block?.block_data === 'string' ? JSON.parse(block.block_data) : block?.block_data;
-  const text: string = blocks?.[0]?.content?.[0]?.text ?? '';
   return {
     async attach(ticketId: string, trx: any) {
       for (const artifact of [audio, transcript]) {
@@ -60,10 +57,12 @@ export async function voicemailForTicket(db: TenantDb, call: TelephonyCallRecord
         }
         // Ticket descriptions follow the ticket into a new client's portal.
         // Keep even transcripts received before ticket creation internal.
-        if (artifact === transcript && text) {
+        if (artifact === transcript) {
           const { TicketModel } = await import('@alga-psa/shared/models/ticketModel');
+          const journal = await resolveCallJournal(trx, call.tenant, call.provider);
           await TicketModel.createComment({
-            ticket_id: ticketId, content: text, author_type: 'system', is_internal: true,
+            ticket_id: ticketId, content: journal?.('callArtifacts.voicemail', 'Voicemail') ?? 'Voicemail',
+            author_type: 'system', is_system_generated: true, is_internal: true,
             metadata: { source: 'voicemail', call_record_id: call.call_record_id, provider_artifact_id: providerArtifactId },
           }, call.tenant, trx);
         }

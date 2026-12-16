@@ -2,6 +2,8 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { tenantDb } from '@alga-psa/db';
 import { handleZoomWebhook } from '@alga-psa/ee-zoom-phone';
+import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
+import { authorizeTicketRecordAccess } from '@alga-psa/authorization/ticketRecordAuthorization';
 import { TestContext } from '../../../test-utils/testContext';
 import { createCloseRulesFixture, insertTicket, type CloseRulesFixture } from './helpers/closeRulesFixture';
 
@@ -54,6 +56,14 @@ beforeEach(async () => {
   ctx = await helpers.beforeEach();
   const tenant = ctx.tenantId;
   fixture = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
+  // Ticket attachments require both document and ticket read permission.
+  const role_id = randomUUID();
+  await table('roles').insert({ tenant, role_id, role_name: role_id, msp: true, client: false });
+  for (const resource of ['ticket', 'document', 'interaction']) {
+    const { permission_id } = await table('permissions').where({ resource, action: 'read', msp: true }).first();
+    await table('role_permissions').insert({ tenant, role_id, permission_id });
+  }
+  await table('user_roles').insert({ tenant, role_id, user_id: ctx.userId });
   if (!await table('statuses').where({ status_type: 'interaction', is_closed: false }).first()) {
     await table('statuses').insert({
       tenant, status_id: randomUUID(), name: 'Logged', status_type: 'interaction',
@@ -212,10 +222,53 @@ it('waits for the originating leg before filing numberless voicemail', async () 
   expect(tickets).toMatchObject([{ client_id: fixture.clientId }]);
   const other = await createCloseRulesFixture(ctx.db, ctx.tenantId, ctx.userId);
   const ticket_id = tickets[0].ticket_id;
+  const { default: Comment } = await import('../../../../packages/tickets/src/models/comment');
+  const { TicketService } = await import('../../lib/api/services/TicketService');
+  const service = new TicketService();
+  const tenant = ctx.tenantId;
+  const actorUserId = ctx.userId;
+  const context = { tenant, userId: actorUserId, user: ctx.user } as any;
+  vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: ctx.db, tenant });
+  const [comment] = await Comment.getAllbyTicketId(ctx.db, tenant, ticket_id, actorUserId);
+  expect(comment.note).toContain('Private message');
+  expect(await service.getTicketDocuments(ticket_id, context)).toHaveLength(2);
+  expect(JSON.stringify(await service.getTicketComments(ticket_id, context))).toContain('Private message');
+
+  const bundle = await createAuthorizationBundle(ctx.db, { tenant, actorUserId, name: randomUUID() });
+  const revision = { tenant, actorUserId, bundleId: bundle.bundleId, revisionId: bundle.revisionId };
+  await upsertBundleRule(ctx.db, {
+    ...revision, resourceType: 'ticket', action: 'read', templateKey: 'selected_clients',
+    config: { selectedClientIds: [other.clientId] },
+  });
+  await publishBundleRevision(ctx.db as any, revision);
+  await createBundleAssignment(ctx.db, { tenant, actorUserId, bundleId: bundle.bundleId, targetType: 'user', targetId: actorUserId });
+  const read = () => authorizeTicketRecordAccess({ trx: ctx.db, tenant, user: ctx.user, ticketId: ticket_id, action: 'read' });
+  await expect(read()).rejects.toThrow();
   await table('tickets').where({ ticket_id }).update({ client_id: other.clientId, contact_name_id: other.contactId });
+  await expect(read()).resolves.toMatchObject({ client_id: other.clientId });
+  expect(await service.getTicketDocuments(ticket_id, context)).toEqual([]);
+  const audio = media.find(row => row.artifact_type === 'voicemail');
+  const { getAuthorizedDocumentById } = await import('@alga-psa/shared/lib/documentAccess');
+  const originalClientTicket = await insertTicket(ctx.db, fixture);
+  for (const artifact of media) {
+    const readDocument = () => ctx.db.transaction(trx => getAuthorizedDocumentById(trx, tenant, ctx.user, artifact.document_id,
+      async () => { throw new Error('Unexpected meeting document'); }));
+    expect(await readDocument()).toBeNull();
+    // The principal must be able to read the same ticket that matches the origin.
+    await table('document_associations').insert({
+      tenant, association_id: randomUUID(), document_id: artifact.document_id,
+      entity_type: 'ticket', entity_id: originalClientTicket, created_at: new Date(),
+    });
+    expect(await readDocument()).toBeNull();
+  }
+  await expect(service.downloadTicketDocument(ticket_id, audio.document_id, context)).rejects.toThrow('Document not found');
+  await expect(service.downloadTicketDocumentVariant(ticket_id, audio.document_id, 'preview', context)).rejects.toThrow('Document not found');
+  expect(await service.getTicketComments(ticket_id, context)).toEqual([]);
+  expect(await Comment.getAllbyTicketId(ctx.db, tenant, ticket_id, actorUserId)).toEqual([]);
+  expect(await Comment.get(ctx.db, tenant, comment.comment_id!, actorUserId)).toBeUndefined();
   expect(JSON.stringify(await table('tickets').where({ ticket_id }).first())).not.toContain('Private message');
   expect(JSON.stringify(await table('comments').where({ ticket_id, is_internal: false }))).not.toContain('Private message');
-  expect(JSON.stringify(await table('comments').where({ ticket_id, is_internal: true }))).toContain('Private message');
+  expect(JSON.stringify(await table('comments').where({ ticket_id, is_internal: true }))).not.toContain('Private message');
 });
 
 it('allows a historical recording only at the verified end of a client merge chain', async () => {
@@ -338,7 +391,9 @@ it.each([true, false])('T007/T008 stores voicemail and respects voicemail_create
   })).toHaveLength(1);
   await send('phone.voicemail_transcript_completed', { ...voicemail, transcription: { content: 'Please call back' } });
   const comment = await table('comments').where({ ticket_id: row.ticket_id, is_internal: true }).first();
-  expect(JSON.stringify(comment)).toContain('Please call back');
+  expect(JSON.stringify(comment)).not.toContain('Please call back');
+  const { default: Comment } = await import('../../../../packages/tickets/src/models/comment');
+  expect((await Comment.get(ctx.db, ctx.tenantId, comment.comment_id, ctx.userId))?.note).toBe('Please call back');
   const links = () => table('document_associations').where({ entity_type: 'ticket', entity_id: row.ticket_id });
   expect(await links()).toHaveLength(2);
   await links().delete();
