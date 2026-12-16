@@ -34,7 +34,8 @@
       "billing": "Abrechnung",
       "inventory": "Lagerbestand",
       "service": "Service-Level",
-      "sales": "Vertrieb"
+      "sales": "Vertrieb",
+      "assets": "Assets"
     },
     "actions": {
       "viewReport": "Bericht anzeigen",
@@ -69,7 +70,8 @@
       "selectRange": "Zeitraum auswählen",
       "month": "Monat",
       "contractBook": "Aktueller Vertragsbestand, Umsatz seit Jahresbeginn",
-      "pipelineSnapshot": "Offene Pipeline jetzt, in diesem Quartal gewonnen, Abschluss in den nächsten 30 Tagen"
+      "pipelineSnapshot": "Offene Pipeline jetzt, in diesem Quartal gewonnen, Abschluss in den nächsten 30 Tagen",
+      "warrantyAsOfToday": "Jedes verwaltete Gerät mit Garantiedatum, gemessen ab heute"
     },
     "units": {
       "daysWithCount": "{{count}} Tage"
@@ -223,6 +225,10 @@
       "opportunityPipeline": {
         "title": "Opportunity-Pipeline",
         "description": "Gewichtete Pipeline und Prognose nach Phase und Währung, mit den Geschäften hinter jeder Summe."
+      },
+      "warrantyAging": {
+        "title": "Garantiealterung",
+        "description": "Verwaltete Geräte, gruppiert nach der verbleibenden Garantiedauer — von bereits abgelaufen bis 18 Monate."
       }
     },
     "table": {
@@ -319,6 +325,46 @@
       "client": "Kunde",
       "pickClient": "Kunden auswählen",
       "chooseClientHint": "Wählen Sie einen Kunden, um die Ausgaben über seine Abrechnungsprofile zu vergleichen. Nur Kunden, die über mehr als ein Profil abgerechnet werden, haben etwas zu vergleichen."
+    },
+    "warrantyAging": {
+      "asOf": "Verbleibende Garantie zum {{date}}",
+      "truncated": "Angezeigt werden die {{count}} nächsten Abläufe; die Zahlen oben umfassen alle Geräte.",
+      "buckets": {
+        "expired": "Abgelaufen",
+        "d30": "Innerhalb von 30 Tagen",
+        "d60": "Innerhalb von 60 Tagen",
+        "d90": "Innerhalb von 90 Tagen",
+        "y1": "Innerhalb von 1 Jahr",
+        "m18": "Innerhalb von 18 Monaten",
+        "later": "Später"
+      },
+      "metrics": {
+        "withWarranty": "Geräte mit Garantie",
+        "expired": "Abgelaufen",
+        "within90Days": "Abgelaufen oder innerhalb von 90 Tagen",
+        "clients": "Erfasste Kunden"
+      },
+      "sections": {
+        "buckets": "Geräte nach verbleibender Zeit",
+        "devices": "Geräte nach Garantieende"
+      },
+      "table": {
+        "device": "Gerät",
+        "type": "Typ",
+        "serial": "Seriennummer / Tag",
+        "location": "Standort",
+        "expiry": "Garantie endet",
+        "daysRemaining": "Verbleibende Tage",
+        "bucket": "Verbleibende Zeit",
+        "devices": "Geräte"
+      },
+      "assetTypes": {
+        "workstation": "Arbeitsplatz",
+        "server": "Server",
+        "network_device": "Netzwerkgerät",
+        "mobile_device": "Mobilgerät",
+        "printer": "Drucker"
+      }
     }
   },
   "contractReports": {

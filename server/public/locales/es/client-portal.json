@@ -51,7 +51,8 @@
       "more": "Más",
       "apps": "Aplicaciones"
     },
-    "licenses": "Licencias"
+    "licenses": "Licencias",
+    "reports": "Informes"
   },
   "sidebar": {
     "goToDashboard": "Ir al panel",
@@ -1366,7 +1367,9 @@
       "invoiceData": "Sin autorización para acceder a los datos de la factura",
       "billingData": "Sin autorización para acceder a los datos de facturación",
       "settingsUpdate": "No tiene permiso para actualizar esta configuración.",
-      "billingSegment": "Sin autorización para acceder a ese segmento de facturación"
+      "billingSegment": "Sin autorización para acceder a ese segmento de facturación",
+      "warrantyReport": "Permiso denegado: el informe de vencimiento de la garantía no está habilitado para su cuenta",
+      "auditReport": "Permiso denegado: el informe de auditorías de sitios no está habilitado para su cuenta"
     },
     "billing": {
       "quoteNotFound": "Cotización no encontrada o acceso denegado",
@@ -1401,6 +1404,74 @@
     "roles": {
       "lastMspAdmin": "Un inquilino debe conservar al menos un usuario MSP Admin activo.",
       "lastRole": "Un usuario debe conservar al menos un rol. Asigne primero otro rol y luego quite este."
+    }
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "Exportar CSV"
+    },
+    "errors": {
+      "load": "No se pudo cargar este informe. Inténtelo de nuevo."
+    },
+    "warranty": {
+      "title": "Vencimiento de la garantía",
+      "description": "Sus dispositivos agrupados según la garantía que les queda.",
+      "asOf": "Garantía restante al {{date}}",
+      "empty": "Ninguno de sus dispositivos tiene todavía una fecha de garantía registrada.",
+      "truncated": "Se muestran los {{count}} dispositivos que vencen antes; los totales de arriba cubren todos sus dispositivos.",
+      "buckets": {
+        "expired": "Vencida",
+        "d30": "En 30 días o menos",
+        "d60": "En 60 días o menos",
+        "d90": "En 90 días o menos",
+        "y1": "En 1 año o menos",
+        "m18": "En 18 meses o menos",
+        "later": "Más adelante"
+      },
+      "columns": {
+        "device": "Dispositivo",
+        "serial": "Número de serie / etiqueta",
+        "expiry": "La garantía termina",
+        "timeRemaining": "Tiempo restante",
+        "devices": "Dispositivos"
+      },
+      "metrics": {
+        "total": "Dispositivos con garantía",
+        "within90": "En 90 días o menos",
+        "withoutWarranty": "Sin fecha de garantía registrada"
+      },
+      "sections": {
+        "buckets": "Dispositivos por tiempo restante",
+        "devices": "Dispositivos por fin de garantía"
+      }
+    },
+    "audits": {
+      "title": "Auditorías de sitios",
+      "description": "Lo que encontró un recorrido por su sitio, lo que no encontró y lo que no se esperaba allí.",
+      "detailTitle": "Auditoría de sitio",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Cada auditoría enumera los dispositivos encontrados en un sitio y los que no.",
+      "empty": "Su proveedor todavía no ha compartido ninguna auditoría de sitio con usted.",
+      "emptyRestricted": "Una auditoría de sitio abarca todos los dispositivos de una ubicación, por lo que solo se muestra a las personas que pueden ver todos sus dispositivos. Su acceso está limitado a algunos de ellos.",
+      "truncated": "Se muestran {{count}} dispositivos, primero los que faltan y los inesperados; los recuentos anteriores abarcan toda la auditoría.",
+      "noLocation": "Todas las ubicaciones",
+      "auditedOn": "Auditado el {{date}}",
+      "backToList": "Volver a las auditorías de sitios",
+      "unavailable": "Esta auditoría de sitio ya no está disponible.",
+      "sectionEmpty": "No hay nada en esta lista.",
+      "redactedDevice": "Un dispositivo que no pertenece a su inventario",
+      "sections": {
+        "present": "Dispositivos encontrados",
+        "missing": "Dispositivos no encontrados",
+        "unexpected": "Dispositivos no esperados aquí"
+      },
+      "metrics": {
+        "expected": "Dispositivos esperados"
+      },
+      "columns": {
+        "result": "Resultado",
+        "audited": "Fecha de auditoría"
+      }
     }
   }
 }

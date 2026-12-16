@@ -829,6 +829,8 @@ export const checkClientPortalPermissions = withAuth(async (
   hasVisibilityGroupAccess: boolean;
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
+  hasWarrantyReportAccess: boolean;
+  hasAuditReportAccess: boolean;
   isLicenseDistributor: boolean;
   hasClientAssetScope: boolean;
 }> => {
@@ -844,13 +846,17 @@ export const checkClientPortalPermissions = withAuth(async (
       .catch(() => false);
 
     // Check permissions using the hasPermission function from rbac
-    const [hasBilling, hasUser, hasClient, hasSettings, hasProject, hasDocument] = await Promise.all([
+    // The two portal reports are off until the MSP grants them to a portal
+    // role, so each is its own resource rather than a flag on an existing one.
+    const [hasBilling, hasUser, hasClient, hasSettings, hasProject, hasDocument, hasWarrantyReport, hasAuditReport] = await Promise.all([
       hasPermission(currentUser, 'billing', 'read'),
       hasPermission(currentUser, 'user', 'read'),
       hasPermission(currentUser, 'client', 'read'),
       hasPermission(currentUser, 'settings', 'read'),
       hasPermission(currentUser, 'project', 'read'),
-      hasPermission(currentUser, 'document', 'read')
+      hasPermission(currentUser, 'document', 'read'),
+      hasPermission(currentUser, 'warranty_report', 'read'),
+      hasPermission(currentUser, 'audit_report', 'read')
     ]);
 
     let hasVisibilityGroupAccess = false;
@@ -897,6 +903,8 @@ export const checkClientPortalPermissions = withAuth(async (
       // permissions server-side.
       hasProjectAccess: hasProject,
       hasDocumentAccess: hasDocument,
+      hasWarrantyReportAccess: hasWarrantyReport,
+      hasAuditReportAccess: hasAuditReport,
       // Only the Nine Minds distribution tenant (with distribution enabled) sees
       // the appliance-license surface.
       isLicenseDistributor: isLicenseDistributionTenant(tenant),
@@ -912,6 +920,8 @@ export const checkClientPortalPermissions = withAuth(async (
       hasVisibilityGroupAccess: false,
       hasProjectAccess: false,
       hasDocumentAccess: false,
+      hasWarrantyReportAccess: false,
+      hasAuditReportAccess: false,
       isLicenseDistributor: false,
       hasClientAssetScope: false
     };

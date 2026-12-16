@@ -9075,6 +9075,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "null"
                 ]
               },
+              "portal_shared_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When the audit was shared to the client portal. null when it is not shared."
+              },
+              "portal_shared_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "Internal user who shared the audit to the client portal."
+              },
               "client_name": {
                 "type": [
                   "string",
@@ -9364,6 +9379,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -9607,6 +9637,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "string",
                 "null"
               ]
+            },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
             },
             "client_name": {
               "type": [
@@ -9882,6 +9927,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -10137,6 +10197,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -10381,6 +10456,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -10624,6 +10714,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "string",
                 "null"
               ]
+            },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
             },
             "client_name": {
               "type": [

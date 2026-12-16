@@ -15,6 +15,9 @@ vi.mock('@alga-psa/reporting/actions/helpdeskReportActions', () => ({
 vi.mock('@alga-psa/reporting/actions/projectReportActions', () => ({
   getProjectHoursReport: vi.fn(),
 }));
+vi.mock('@alga-psa/reporting/actions/assetReportActions', () => ({
+  getWarrantyAgingReport: vi.fn(),
+}));
 import { toCsv } from '@alga-psa/ui/lib/csv';
 import type {
   EmailChannelHealthReport,
@@ -25,6 +28,7 @@ import type {
   TimeUtilizationReport,
 } from '@alga-psa/reporting/actions/helpdeskReportActions';
 import type { ProjectHoursReport } from '@alga-psa/reporting/actions/projectReportActions';
+import type { WarrantyAgingReport } from '@alga-psa/reporting/actions/assetReportActions';
 import { buildCsv as buildWorkloadCsv } from './TicketWorkloadReport';
 import { buildCsv as buildAgingCsv } from './TicketAgingReport';
 import { buildCsv as buildEmailCsv } from './EmailChannelHealthReport';
@@ -32,6 +36,7 @@ import { buildCsv as buildTimeCsv } from './TimeUtilizationReport';
 import { buildCsv as buildTeamCsv } from './TeamPerformanceReport';
 import { buildCsv as buildEmployeeCsv } from './EmployeeUtilizationReport';
 import { buildCsv as buildProjectHoursCsv } from '../ProjectHoursReport';
+import { buildCsv as buildWarrantyAgingCsv } from './WarrantyAgingReport';
 import { rangeSubtitle } from './reportShared';
 
 /**
@@ -253,6 +258,54 @@ describe('report CSV builders', () => {
     expect(csv).toContain('Migration,Acme,100,80,95,15,119,2,8');
     expect(csv).toContain('Cutover,Migration,Go live,8,20,12');
     expect(buildProjectHoursCsv(report, t).filename).toBe('project-hours-vs-estimates');
+  });
+
+  it('warranty aging: the bucket counts and the devices behind them', () => {
+    const report: WarrantyAgingReport = {
+      asOf: '2026-12-04',
+      summary: { withWarranty: 1, expired: 0, within90Days: 1, clients: 1 },
+      buckets: [
+        { bucket: 'expired', count: 0 },
+        { bucket: 'd30', count: 1 },
+        { bucket: 'd60', count: 0 },
+        { bucket: 'd90', count: 0 },
+        { bucket: 'y1', count: 0 },
+        { bucket: 'm18', count: 0 },
+        { bucket: 'later', count: 0 },
+      ],
+      rows: [
+        {
+          assetId: 'a1',
+          name: 'Emerald Workstation',
+          assetType: 'workstation',
+          serialNumber: 'OZ-1234',
+          assetTag: 'TAG-1',
+          status: 'active',
+          clientId: 'c1',
+          clientName: 'Emerald City',
+          location: 'Throne Room',
+          warrantyEndDate: '2026-12-20',
+          daysRemaining: 16,
+          bucket: 'd30',
+        },
+      ],
+      truncated: false,
+    };
+    // A viewer whose date-format preference is DD/MM/YYYY, so an ISO day leaking into the export is
+    // visible here rather than passing under an identity formatter.
+    const formatDay = (day: string) => day.split('-').reverse().join('/');
+
+    const csv = toCsv(buildWarrantyAgingCsv(report, t, formatDay));
+
+    // Every bucket of the shared scale, the empty ones included, so a reader can see what was asked.
+    expect(csv).toContain('Expired,0');
+    expect(csv).toContain('Within 30 days,1');
+    expect(csv).toContain('Later,0');
+    expect(csv).toContain('Emerald City,Emerald Workstation,Workstation,OZ-1234 / TAG-1,Throne Room,20/12/2026,16,Within 30 days');
+    // No cost, no purchase price: the device columns are an allow-list, as the portal copy is.
+    expect(csv).not.toMatch(/cost|price/i);
+    // The filename keeps the ISO day it measured from, whatever the reader's date format.
+    expect(buildWarrantyAgingCsv(report, t, formatDay).filename).toBe('warranty-aging-2026-12-04');
   });
 
   it('labels a custom window in the filename rather than a preset', () => {

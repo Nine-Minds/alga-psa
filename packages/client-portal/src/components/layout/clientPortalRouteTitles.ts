@@ -15,6 +15,7 @@ const ROUTE_TO_KEY: Array<{ test: (p: string) => boolean; key: string }> = [
   { test: (p) => p.startsWith('/client-portal/equipment'), key: 'nav.myEquipment' },
   { test: (p) => p.startsWith('/client-portal/documents'), key: 'nav.documents' },
   { test: (p) => p.startsWith('/client-portal/knowledge-base'), key: 'nav.knowledgeBase' },
+  { test: (p) => p.startsWith('/client-portal/reports'), key: 'nav.reports' },
   { test: (p) => p.startsWith('/client-portal/billing'), key: 'nav.billing' },
   { test: (p) => p.startsWith('/client-portal/client-settings'), key: 'nav.clientSettings' },
   { test: (p) => p.startsWith('/client-portal/profile'), key: 'nav.profile' },

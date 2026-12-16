@@ -2502,7 +2502,8 @@
       "expected": "Förväntade",
       "present": "På plats",
       "missing": "Saknas",
-      "unexpected": "Oväntade"
+      "unexpected": "Oväntade",
+      "portalShared": "Delad"
     },
     "filters": {
       "client": "Kund",
@@ -2585,6 +2586,15 @@
       "createTicket": "Skapa ärende",
       "ticketTitle": "Saknas vid inventering på plats: {{asset}}",
       "ticketDescription": "Hittades inte vid inventeringen på plats som startades {{date}}."
+    },
+    "portalShare": {
+      "shared": "Delad i portalen",
+      "listShared": "Ja",
+      "share": "Dela med kundportalen",
+      "unshare": "Sluta dela med kunden",
+      "label": "Kundportal",
+      "sharedOn": "Delad {{date}}",
+      "notShared": "Inte delad"
     }
   },
   "scanLookup": {
