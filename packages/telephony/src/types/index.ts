@@ -15,7 +15,7 @@ export type CallModality = (typeof CALL_MODALITIES)[number];
 export const CALL_MATCH_STATUSES = ['matched', 'ambiguous', 'unmatched', 'resolved'] as const;
 export type CallMatchStatus = (typeof CALL_MATCH_STATUSES)[number];
 
-export const TELEPHONY_PROVIDERS = ['teams-phone', '3cx'] as const;
+export const TELEPHONY_PROVIDERS = ['teams-phone', '3cx', 'zoom-phone'] as const;
 export type TelephonyProviderKind = (typeof TELEPHONY_PROVIDERS)[number];
 
 export const canonicalPhoneNumberSchema = z.object({
@@ -133,7 +133,7 @@ export interface TelephonyChatRecordRow {
   updated_at: string | Date;
 }
 
-export const CALL_ARTIFACT_TYPES = ['recording', 'transcript'] as const;
+export const CALL_ARTIFACT_TYPES = ['recording', 'transcript', 'voicemail'] as const;
 export type CallArtifactType = (typeof CALL_ARTIFACT_TYPES)[number];
 
 /**
@@ -178,6 +178,7 @@ export interface TelephonyProviderRow {
   status: TelephonyProviderStatus;
   config: Record<string, unknown>;
   auto_create_tickets: boolean;
+  voicemail_create_tickets: boolean;
   subscription_id: string | null;
   subscription_expires_at: string | Date | null;
   webhook_secret: string | null;

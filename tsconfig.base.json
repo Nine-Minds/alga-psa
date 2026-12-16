@@ -90,6 +90,8 @@
       "@alga-psa/ee-microsoft-teams/*": ["ee/packages/microsoft-teams/src/*"],
       "@alga-psa/ee-threecx": ["ee/packages/threecx/src/index.ts"],
       "@alga-psa/ee-threecx/*": ["ee/packages/threecx/src/*"],
+      "@alga-psa/ee-zoom-phone": ["ee/packages/zoom-phone/src/index.ts"],
+      "@alga-psa/ee-zoom-phone/*": ["ee/packages/zoom-phone/src/*"],
       "@alga-psa/ee-stubs": ["packages/ee/src/index.ts"],
       "@alga-psa/ee-stubs/*": ["packages/ee/src/*"],
       "@alga-psa/workflow-streams": ["packages/workflow-streams/src/streams"],

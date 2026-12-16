@@ -75,6 +75,15 @@ const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderE
         mod.setThreecxAutoCreateTickets(tenantId, autoCreateTickets),
     };
   },
+  'zoom-phone': async () => {
+    const zoom = await import('@alga-psa/ee-zoom-phone');
+    return {
+      getProviderState: zoom.getZoomPhoneProviderState,
+      activateProvider: zoom.activateZoomPhoneProvider,
+      deactivateProvider: zoom.deactivateZoomPhoneProvider,
+      setAutoCreateTickets: zoom.setZoomPhoneAutoCreateTickets,
+    };
+  },
 };
 
 /** Loads the provider's EE module, normalized to the adapter interface. */
