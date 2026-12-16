@@ -3348,6 +3348,9 @@
         "ATTACHMENT_FILES_EXCLUDED": "Pliki załączników do zgłoszeń są niedostępne. Pobierz listę wykluczeń z nazwami plików, rozmiarami i zgłoszeniami.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Wpisy czasu bez przypisanego aktywnego użytkownika MSP zostaną pominięte.",
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Umowy są importowane jako nieaktywne wersje robocze i wymagają ręcznej aktywacji.",
+        "CONTRACT_DATES_REVERSED": "Data zakończenia umowy jest wcześniejsza niż data jej rozpoczęcia.",
+        "TIME_ENTRY_DURATION_INVALID": "Nieprawidłowy czas trwania wpisu czasu pracy.",
+        "TIME_ENTRY_INTERVAL_INVALID": "Nieprawidłowy przedział we wpisie czasu pracy.",
         "AMP_UNKNOWN_TABLE": "AMP nie rozpoznaje tabeli „{{table}}”.",
         "RECONCILIATION_CONFLICT": "Rekordy z konfliktami uzgadniania ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem.",
         "ASSET_TAG_CONFLICT": "Rekordy z konfliktującymi tagami zasobów ({{entity}}): {{count}}. Rozwiąż je poniżej przed zastosowaniem."

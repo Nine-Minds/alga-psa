@@ -80,6 +80,19 @@ describe('AMP package round trip', () => {
     }));
   });
 
+  it('distinguishes contract and time failures within AMP_INVALID_VALUE', () => {
+    const rows = sampleEntityRows();
+    const identity = { source_record_id: '12', external_identifier_namespace: 'fixture' };
+    rows.contracts = [{ ...identity, package_record_id: 'agreement', organization_package_record_id: 'org-acme',
+      name: 'Support', starts_on: '2026-02-01', ends_on: '2026-01-01' }];
+    rows.time_entries = [{ ...identity, package_record_id: 'work', ticket_package_record_id: 'ticket-1001',
+      starts_at: '2026-01-01T10:00:00Z', ends_at: '2026-01-01T09:00:00Z', duration_minutes: -1 }];
+    const path = nextPath();
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    expect(validateAmpPackage(path).diagnostics.filter(d => d.code === 'AMP_INVALID_VALUE').map(d => d.reason))
+      .toEqual(expect.arrayContaining(['CONTRACT_DATES_REVERSED', 'TIME_ENTRY_DURATION_INVALID', 'TIME_ENTRY_INTERVAL_INVALID']));
+  });
+
   it('reads rows back through the reader seam in deterministic batches', () => {
     const path = nextPath();
     buildSamplePackage(path);

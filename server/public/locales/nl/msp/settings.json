@@ -3332,6 +3332,9 @@
         "ATTACHMENT_FILES_EXCLUDED": "Ticketbijlagen zijn niet beschikbaar. Download de lijst met uitsluitingen voor bestandsnamen, groottes en tickets.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Tijdsvermeldingen zonder gekoppelde actieve MSP-gebruiker worden overgeslagen.",
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Contracten worden als inactieve concepten geïmporteerd en moeten handmatig worden geactiveerd.",
+        "CONTRACT_DATES_REVERSED": "De einddatum van het contract ligt vóór de begindatum.",
+        "TIME_ENTRY_DURATION_INVALID": "De duur van de tijdregistratie is ongeldig.",
+        "TIME_ENTRY_INTERVAL_INVALID": "De periode van de tijdregistratie is ongeldig.",
         "AMP_UNKNOWN_TABLE": "AMP herkent de tabel ‘{{table}}’ niet.",
         "RECONCILIATION_CONFLICT": "Records met afstemmingsconflicten ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast.",
         "ASSET_TAG_CONFLICT": "Records met conflicterende asset-tags ({{entity}}): {{count}}. Los deze hieronder op voordat u toepast."

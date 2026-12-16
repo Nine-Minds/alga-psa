@@ -115,7 +115,9 @@ it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and e
   expect(Object.keys(pack.selection).sort()).toEqual(Object.keys(copy('en').selection).sort());
   expect(Object.keys(pack.selection.omit).sort()).toEqual(Object.keys(copy('en').selection.omit).sort());
   for (const value of [pack.errors.recordTypeInvalid, pack.errors.recordTypeRequired, pack.pull.feedState.excluded,
-    pack.conversion.excludedReference, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
+    pack.conversion.excludedReference, pack.selection.connectWisePullComments,
+    pack.diagnostics.CONTRACT_DATES_REVERSED, pack.diagnostics.TIME_ENTRY_DURATION_INVALID,
+    pack.diagnostics.TIME_ENTRY_INTERVAL_INVALID, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
   expect(pack.selection.excludedCount).toContain('{{atSource}}');
 });
 
@@ -337,6 +339,29 @@ it('renders a rejected job\'s persisted findings with translated captions and pr
   await screen.findByText('AMP_UNKNOWN_TABLE');
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.tableCaption', { table: 'source_table' }));
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.recordCaption', { recordId: 'ROW-42' }));
+});
+
+it('localizes invalid contracts and time entries without repeating the English rejection summary', async () => {
+  const failureDiagnostics = [
+    { code: 'AMP_INVALID_VALUE', table: 'contracts', message: 'Contract ends before it starts.' },
+    { code: 'AMP_INVALID_VALUE', table: 'time_entries', message: 'Invalid time entry duration.' },
+    { code: 'AMP_INVALID_VALUE', table: 'time_entries', message: 'Invalid time entry interval.' },
+  ];
+  actions.details.mockResolvedValue({
+    ...details, state: 'rejected', failureCode: 'package_rejected', failureDiagnostics,
+    error: failureDiagnostics.map(d => `${d.code}: ${d.message}`).join(' | ') + ' (+10 more)',
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  const findings = await screen.findByTestId('amp-job-findings');
+  const t = translator();
+  for (const reason of ['CONTRACT_DATES_REVERSED', 'TIME_ENTRY_DURATION_INVALID', 'TIME_ENTRY_INTERVAL_INVALID']) {
+    expect(findings).toHaveTextContent(copy().diagnostics[reason]);
+    expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_VALUE', reason, message: 'SDK fallback' }, t))
+      .toBe(copy().diagnostics[reason]);
+  }
+  for (const { message } of failureDiagnostics) expect(document.body).not.toHaveTextContent(message);
+  expect(document.body).toHaveTextContent(t('importExport.migration.detail.conversionNotesMore', { notes: 10 }));
+  expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_VALUE', message: 'Unknown value X' }, t)).toBe('Unknown value X');
 });
 
 it('shows the conversion\'s own notes on a prepared job, translated, with the count behind the bound', async () => {

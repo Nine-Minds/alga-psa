@@ -1153,7 +1153,14 @@ export function migrationFieldKindLabel(kind: AssetTypeFieldKind, translate: Mig
   return translate(`importExport.migration.customFields.kinds.${kind}`, { defaultValue: MIGRATION_FIELD_KINDS[kind] });
 }
 
+const INVALID_VALUE_REASONS = {
+  CONTRACT_DATES_REVERSED: 'Contract ends before it starts.',
+  TIME_ENTRY_DURATION_INVALID: 'Invalid time entry duration.',
+  TIME_ENTRY_INTERVAL_INVALID: 'Invalid time entry interval.',
+};
+
 const MIGRATION_DIAGNOSTIC_COPY = {
+  ...INVALID_VALUE_REASONS,
   CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
   ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
   TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
@@ -1301,9 +1308,20 @@ const COUNTED_DIAGNOSTICS = new Set([
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
 export function migrationDiagnosticMessage(
-  diagnostic: { code: string; message: string; recordCount?: number; entityType?: string; table?: string },
+  diagnostic: { code: string; reason?: string; message: string; recordCount?: number; entityType?: string; table?: string },
   translate: MigrationTranslate
 ): string {
+  if (diagnostic.code === 'AMP_INVALID_VALUE') {
+    // Older jobs have only the fixed SDK text. Other invalid values can
+    // include user data and must keep their original explanation.
+    const reason = diagnostic.reason ?? Object.entries(INVALID_VALUE_REASONS)
+      .find(([, message]) => message === diagnostic.message)?.[0];
+    if (reason && Object.hasOwn(INVALID_VALUE_REASONS, reason)) {
+      return translate(`importExport.migration.diagnostics.${reason}`, {
+        defaultValue: INVALID_VALUE_REASONS[reason as keyof typeof INVALID_VALUE_REASONS],
+      });
+    }
+  }
   if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
       (COUNTED_DIAGNOSTICS.has(diagnostic.code) && diagnostic.recordCount === undefined) ||
       ((diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' || diagnostic.code === 'RECONCILIATION_CONFLICT' || diagnostic.code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||

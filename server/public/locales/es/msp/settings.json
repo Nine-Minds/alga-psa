@@ -3332,6 +3332,9 @@
         "ATTACHMENT_FILES_EXCLUDED": "Los archivos adjuntos de los tickets no están disponibles. Descargue la lista de exclusiones para consultar los nombres, tamaños y tickets.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Se omitirán las entradas de tiempo sin un usuario activo del MSP asignado.",
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Los contratos se importan como borradores inactivos. Debe activarlos manualmente.",
+        "CONTRACT_DATES_REVERSED": "El contrato termina antes de su fecha de inicio.",
+        "TIME_ENTRY_DURATION_INVALID": "La duración del registro de tiempo no es válida.",
+        "TIME_ENTRY_INTERVAL_INVALID": "El intervalo del registro de tiempo no es válido.",
         "AMP_UNKNOWN_TABLE": "No se reconoce la tabla «{{table}}» en AMP.",
         "RECONCILIATION_CONFLICT": "Registros con conflictos de conciliación ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar.",
         "ASSET_TAG_CONFLICT": "Registros con etiquetas de activo en conflicto ({{entity}}): {{count}}. Resuélvalos abajo antes de aplicar."

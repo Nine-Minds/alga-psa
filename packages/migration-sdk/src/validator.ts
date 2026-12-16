@@ -31,6 +31,8 @@ import { streamingContentSha256 } from './hash';
 
 export interface AmpDiagnostic {
   code: AmpErrorCode;
+  /** Specific reason for a shared validation code, for localized displays. */
+  reason?: 'CONTRACT_DATES_REVERSED' | 'TIME_ENTRY_DURATION_INVALID' | 'TIME_ENTRY_INTERVAL_INVALID';
   message: string;
   table?: string;
   recordId?: string;
@@ -587,18 +589,18 @@ function validateEntityRow(
 
   if (table === 'contracts' && typeof row.starts_on === 'string' && typeof row.ends_on === 'string'
     && row.ends_on < row.starts_on) {
-    diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'Contract ends before it starts.', table, recordId, field: 'ends_on' });
+    diagnostics.push({ code: 'AMP_INVALID_VALUE', reason: 'CONTRACT_DATES_REVERSED', message: 'Contract ends before it starts.', table, recordId, field: 'ends_on' });
   }
 
   if (table === 'time_entries') {
     const minutes = row.duration_minutes;
     if (minutes != null && (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes > 2147483647)) {
-      diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'Invalid time entry duration.', table, recordId, field: 'duration_minutes' });
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', reason: 'TIME_ENTRY_DURATION_INVALID', message: 'Invalid time entry duration.', table, recordId, field: 'duration_minutes' });
     }
     const start = Date.parse(String(row.starts_at));
     const end = row.ends_at == null ? start : Date.parse(String(row.ends_at));
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
-      diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'Invalid time entry interval.', table, recordId, field: 'ends_at' });
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', reason: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.', table, recordId, field: 'ends_at' });
     }
   }
 

@@ -3332,6 +3332,9 @@
         "ATTACHMENT_FILES_EXCLUDED": "Kaartjie-aanhegsels is nie beskikbaar nie. Laai die uitsluitingslys af vir lêername, groottes en kaartjies.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Tydinskrywings sonder ’n gekoppelde aktiewe MSP-gebruiker word oorgeslaan.",
         "CONTRACTS_IMPORTED_AS_DRAFTS": "Kontrakte word as onaktiewe konsepte ingevoer en moet handmatig geaktiveer word.",
+        "CONTRACT_DATES_REVERSED": "Die kontrak eindig voordat dit begin.",
+        "TIME_ENTRY_DURATION_INVALID": "Die duur van die tydinskrywing is ongeldig.",
+        "TIME_ENTRY_INTERVAL_INVALID": "Die tydinterval van die tydinskrywing is ongeldig.",
         "AMP_UNKNOWN_TABLE": "AMP herken nie die tabel “{{table}}” nie.",
         "RECONCILIATION_CONFLICT": "Rekords met rekonsiliasiekonflikte ({{entity}}): {{count}}. Los dit hier onder op voordat u die migrasie toepas.",
         "ASSET_TAG_CONFLICT": "Rekords met botsende bate-etikette ({{entity}}): {{count}}. Los dit hier onder op voordat u die migrasie toepas."

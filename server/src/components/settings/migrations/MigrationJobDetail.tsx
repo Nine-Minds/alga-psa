@@ -396,6 +396,13 @@ const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }):
 
 const RejectionPanel = ({ details }: { details: MigrationJobDetails }): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
+  // Preparation also stores a five-finding summary. Avoid repeating the
+  // translated list in English, but retain any count beyond the stored sample.
+  const findings = details.failureDiagnostics;
+  const head = findings.slice(0, 5).map(item => `${item.code}: ${item.message}`).join(' | ');
+  const suffix = head && details.error?.startsWith(head) ? details.error.slice(head.length) : null;
+  const more = suffix?.match(/^ \(\+(\d+) more\)$/);
+  const hidden = more ? Number(more[1]) + Math.min(5, findings.length) - findings.length : 0;
   return (
     <div className="space-y-4">
       <Alert variant="destructive">
@@ -405,7 +412,10 @@ const RejectionPanel = ({ details }: { details: MigrationJobDetails }): React.JS
       </Alert>
       <DiagnosticsList details={details} />
       <ConversionNotes details={details} />
-      {details.error && (
+      {hidden > 0 && <p className="text-xs text-muted-foreground">
+        {t('importExport.migration.detail.conversionNotesMore', { notes: hidden })}
+      </p>}
+      {details.error && suffix !== '' && !more && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.rejectionDetails', { defaultValue: 'Rejection details' })}</h4>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>
