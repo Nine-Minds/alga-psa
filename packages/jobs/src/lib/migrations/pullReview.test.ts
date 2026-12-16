@@ -23,14 +23,14 @@ it('keeps excluded counts visible without charging either conversion limit', () 
   expect(restored.feeds[0].atSource).toBeNull();
 });
 
-it('recovers exclusion guidance for older reviews without changing the reviewed limits', () => {
+it.each([{ old: undefined }, { old: [] }, { old: ['since' as const] }])('refreshes old review guidance ($old) without changing limits', ({ old }) => {
   const assets = { feed: 'Config', fileName: 'configurations.csv', format: 'csv' as const, excludable: true };
   const review = pullReviewProgress([assets], { feeds: [{ ...assets, reachable: true, atSource: 50, selected: 50 }] },
     null, { rowsPerEntity: 5, rowsPerPackage: 10 });
   const limits = structuredClone(review.limits);
-  for (const breach of review.limits!.breaches) delete breach.narrowedBy;
+  for (const breach of review.limits!.breaches) breach.narrowedBy = old && [...old];
   expect(withReviewGuidance(review, [assets])?.limits).toEqual(limits);
-  expect(review.limits!.breaches[0].narrowedBy).toBeUndefined();
+  expect(review.limits!.breaches[0].narrowedBy).toEqual(old);
 });
 
 // Check the actual cross-record lookups as well as the AMP schema. A new

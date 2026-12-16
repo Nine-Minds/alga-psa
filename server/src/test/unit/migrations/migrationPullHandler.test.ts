@@ -452,8 +452,26 @@ describe('migration_pull: the check phase', () => {
 });
 
 describe('migration_pull: the pulling phase', () => {
+  const reviewed = FEEDS.map(({ feed, fileName }) => ({
+    feed, fileName, atSource: 2, selected: 2, received: 0, parts: 0, state: 'pending',
+  }));
+  const partial = [{ ...reviewed[0], received: 2, parts: 1, state: 'stored' }, reviewed[1]];
   beforeEach(() => {
     hoisted.job.state = 'pulling';
+    hoisted.job.pull_progress = JSON.stringify({ phase: 'pulling', feeds: reviewed });
+  });
+
+  it('recounts instead of copying when the roster changed while queued', async () => {
+    hoisted.job.pull_progress = JSON.stringify({
+      phase: 'pulling', feeds: [partial[0]], checkpoint: { completedFeeds: ['Customers'] },
+    });
+    const state = fakePuller();
+    await run('pull');
+    expect(state.checks).toBe(1);
+    expect(state.pulls).toBe(0);
+    expect(hoisted.job.state).toBe('pull_review');
+    expect(progress().feeds).toHaveLength(2);
+    expect(progress().checkpoint).toBeUndefined();
   });
 
   it('stores the parts as the job\'s sources, then hands it to conversion', async () => {
@@ -484,7 +502,7 @@ describe('migration_pull: the pulling phase', () => {
   it('resumes from the checkpoint without re-storing a part, and reads the credential again', async () => {
     hoisted.job.pull_progress = JSON.stringify({
       phase: 'pulling',
-      feeds: [{ feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' }],
+      feeds: partial,
       checkpoint: { completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 2, position: '2', records: 2 },
       storedParts: [
         { feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-earlier', records: 2, bytes: 120 },
@@ -635,7 +653,7 @@ describe('migration_pull: the pulling phase', () => {
     hoisted.job.state = 'pulling';
     hoisted.job.pull_progress = JSON.stringify({
       phase: 'pulling',
-      feeds: [{ feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' }],
+      feeds: partial,
       checkpoint: { completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 2, position: '2', records: 2 },
       storedParts: [
         { feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-earlier', records: 2, bytes: 120 },
@@ -675,7 +693,7 @@ describe('migration_pull: the pulling phase', () => {
       retryable: true,
       failedFromAddress: '203.0.113.9',
       finishedAt: '2026-12-11T10:00:00.000Z',
-      feeds: [{ feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' }],
+      feeds: partial,
       checkpoint: { completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 2, position: '2', records: 2 },
       storedParts: [
         { feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-earlier', records: 2, bytes: 120 },
@@ -720,7 +738,7 @@ describe('migration_pull: the pulling phase', () => {
   it('clears the checkpoint when a resumed pull is cancelled', async () => {
     hoisted.job.pull_progress = JSON.stringify({
       phase: 'pulling',
-      feeds: [{ feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' }],
+      feeds: partial,
       checkpoint: { completedFeeds: ['Customers'], feed: 'TicketsView', nextPart: 2, position: '2', records: 2 },
       storedParts: [
         { feed: 'Customers', fileName: 'Customers.json', part: 1, fileId: 'file-earlier', records: 2, bytes: 120 },

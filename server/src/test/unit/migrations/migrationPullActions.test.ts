@@ -9,6 +9,7 @@
  * whose checkpoint and parts are both there, while one missing either of them
  * starts again from the check.
  */
+import { MSPMANAGER_PULL_FEEDS } from '@alga-psa/migration-sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
@@ -87,10 +88,9 @@ const post = async (body: unknown) => {
 
 const reviewProgress = (overrides: Record<string, unknown> = {}) => JSON.stringify({
   phase: 'review',
-  feeds: [
-    { feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 0, parts: 0, state: 'pending' },
-    { feed: 'TicketsView', fileName: 'TicketsView.json', atSource: 10, selected: 4, received: 0, parts: 0, state: 'pending' },
-  ],
+  feeds: MSPMANAGER_PULL_FEEDS.map(({ feed, fileName }) => ({
+    feed, fileName, atSource: 2, selected: 2, received: 0, parts: 0, state: 'pending',
+  })),
   limits: { rowsPerEntity: 5_000_000, rowsPerPackage: 20_000_000, breaches: [] },
   ...overrides,
 });
@@ -126,6 +126,15 @@ describe('the job page\'s pull actions', () => {
       'migration_pull',
       expect.objectContaining({ migrationJobId: JOB, phase: 'pull', tenantId: 'tenant-1' }),
     ]]);
+  });
+
+  it('recounts an eight-feed review from before the MSP Manager expansion', async () => {
+    const legacy = JSON.parse(reviewProgress());
+    legacy.feeds = legacy.feeds.slice(0, 8);
+    hoisted.job.pull_progress = JSON.stringify(legacy);
+    const response = await post({ action: 'start' });
+    expect(await response.json()).toEqual({ state: 'connecting' });
+    expect(hoisted.scheduled).toEqual([['migration_pull', expect.objectContaining({ phase: 'check' })]]);
   });
 
   it('refuses to start if a new review replaced the checked counts during the request', async () => {
@@ -228,6 +237,7 @@ describe('the job page\'s pull actions', () => {
     hoisted.job.pull_progress = JSON.stringify({
       phase: 'failed',
       feeds: [
+        ...JSON.parse(reviewProgress()).feeds.filter(({ feed }: { feed: string }) => !['Customers', 'TicketsView'].includes(feed)),
         { feed: 'Customers', fileName: 'Customers.json', atSource: 2, selected: 2, received: 2, parts: 1, state: 'stored' },
         { feed: 'TicketsView', fileName: 'TicketsView.json', atSource: 9, selected: 9, received: 4, parts: 2, state: 'pulling' },
       ],

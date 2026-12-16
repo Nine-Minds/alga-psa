@@ -37,12 +37,19 @@ function narrowingFor(descriptor: PullFeedDescriptor | undefined): MigrationPull
   ];
 }
 
-/** Restore missing guidance on older reviews without recalculating their counts or limits. */
+/** A deployment may have added feeds since the operator reviewed this job. */
+export function matchesReviewedFeeds(progress: MigrationPullProgress | null, descriptors: readonly PullFeedDescriptor[]) {
+  if (!Array.isArray(progress?.feeds) || progress.feeds.length !== descriptors.length) return false;
+  const reviewed = new Map(progress.feeds.map(feed => [feed.feed, feed.fileName]));
+  return descriptors.every(feed => reviewed.get(feed.feed) === feed.fileName);
+}
+
+// Older reviews stored [] or only date/board options. Refresh the advice
+// from current capabilities while preserving the counts and limits reviewed.
 export function withReviewGuidance(progress: MigrationPullProgress | null, descriptors: readonly PullFeedDescriptor[]) {
   const limits = progress?.limits;
-  if (!limits?.breaches.some(breach => breach.narrowedBy === undefined) || !progress || !descriptors.length) return progress;
+  if (!progress || !limits?.breaches.length || !descriptors.length) return progress;
   const breaches = limits.breaches.map(breach => {
-    if (breach.narrowedBy !== undefined) return breach;
     const relevant = descriptors.filter(descriptor => breach.scope === 'entity'
       ? descriptor.feed === breach.feed
       : progress.feeds.some(feed => feed.feed === descriptor.feed && feed.state !== 'excluded'));

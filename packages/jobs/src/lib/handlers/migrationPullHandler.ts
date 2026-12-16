@@ -49,7 +49,7 @@ import { removeOrphanedPullPartObjects } from '../migrations/migrationSourceObje
 import { describePullPartGaps, missingStoredParts } from '../migrations/pullPartLedger';
 import { PullStorageSink, type StoredPullPart } from '../migrations/pullStorageSink';
 import { parsePullOptionsRecord } from '../migrations/types';
-import { pullReviewProgress } from '../migrations/pullReview';
+import { matchesReviewedFeeds, pullReviewProgress } from '../migrations/pullReview';
 import type {
   MigrationPullFeedStatus,
   MigrationPullProgress,
@@ -185,8 +185,8 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
     const claimed = await db().table('migration_jobs')
       .where({
         migration_job_id: migrationJobId,
-        // Do not claim a different selection saved since this check read the job.
-        ...(phase === 'check' ? { pull_options: job.pull_options, pull_progress: job.pull_progress } : {}),
+        // Do not claim a different selection saved since this attempt read the job.
+        pull_options: job.pull_options, pull_progress: job.pull_progress,
       })
       .whereIn('state', claimable)
       .update({
@@ -277,11 +277,13 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
         });
       }
 
-      if (phase === 'check') {
+      // A queued pull or automatic retry can cross a deployment too. A
+      // changed roster needs a new review without the old part checkpoint.
+      if (phase === 'check' || !matchesReviewedFeeds(progress, puller.feeds)) {
         const checked = await puller.check(connection, options, context);
-        const reviewed = pullReviewProgress(puller.feeds, checked, progress);
+        const reviewed = pullReviewProgress(puller.feeds, checked, phase === 'check' ? progress : null);
         const published = await db().table('migration_jobs')
-          .where({ migration_job_id: migrationJobId, state: 'connecting' })
+          .where({ migration_job_id: migrationJobId, state: working })
           .whereRaw(`pull_progress ->> 'attemptId' = ?`, [attemptId])
           .update({
             state: 'pull_review',

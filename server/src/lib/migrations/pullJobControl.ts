@@ -17,7 +17,7 @@ import logger from '@alga-psa/core/logger';
 import { PullOptionUnsupported, normalizePullOptions, requirePuller } from '@alga-psa/migration-sources';
 import { MspManagerUploadError } from '@alga-psa/jobs/lib/migrations/mspManagerUpload';
 import { MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
-import { isPullOverLimit } from '@alga-psa/jobs/lib/migrations/pullReview';
+import { isPullOverLimit, matchesReviewedFeeds } from '@alga-psa/jobs/lib/migrations/pullReview';
 import { pullResumeIsIntact, storedFeedPartGaps } from '@alga-psa/jobs/lib/migrations/pullPartLedger';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
@@ -169,7 +169,8 @@ export async function startPull(
   // rather than started against stale numbers.
   const stored = parsePullOptionsRecord(job.pull_options) ?? { since: null, excludeBoards: [], excludeRecordTypes: [] };
   const requested = options === undefined ? stored : requestedPullOptions(String(job.source_type), options);
-  if (requested.since !== stored.since
+  if (!matchesReviewedFeeds(progress, requirePuller(String(job.source_type)).feeds)
+    || requested.since !== stored.since
     || requested.excludeRecordTypes.join(',') !== stored.excludeRecordTypes.join(',')
     || requested.excludeBoards.join(',') !== stored.excludeBoards.join(',')) {
     return recountPull(knex, tenant, userId, migrationJobId, requested);
@@ -258,7 +259,8 @@ export async function retryPull(
   // leaves — would resume inside feeds whose bytes are gone and import a
   // fraction of the source without saying so, so that job starts from the
   // check instead.
-  const resumable = pullResumeIsIntact(progress);
+  const resumable = pullResumeIsIntact(progress)
+    && matchesReviewedFeeds(progress, requirePuller(String(job.source_type)).feeds);
   const state = resumable ? 'pulling' : 'connecting';
   const updated = await tenantDb(knex, tenant).table('migration_jobs')
     .where({ migration_job_id: migrationJobId })
@@ -280,7 +282,7 @@ export async function retryPull(
         // A resume that is not intact is not a resume: the row stops claiming
         // it, and the attempt's own sweep removes whatever objects are left
         // over, because the row no longer names them.
-        ...(resumable ? {} : { checkpoint: null, storedParts: [] }),
+        ...(resumable ? {} : { checkpoint: null, storedParts: [], feeds: [] }),
       }),
       updated_at: knex.fn.now(),
     });
