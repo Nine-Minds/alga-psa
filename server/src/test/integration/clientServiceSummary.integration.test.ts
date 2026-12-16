@@ -694,7 +694,17 @@ describe('client service summary (real DB)', () => {
       .merge({ settings: JSON.stringify(settings), updated_at: now });
   }
 
+  async function readBalance(clientId: string) {
+    const { getRemainingBucketUnits } = await import('@alga-psa/reporting/actions/report-actions/getRemainingBucketUnits');
+    return getRemainingBucketUnits({ clientId, currentDate: windowTo });
+  }
+
   describe('seeded authorization gates', () => {
+    it.each(['client:read', 'billing:read'])('refuses balances without %s', async (missing) => {
+      await asMsp(['client:read', 'billing:read'].filter(p => p !== missing));
+      expect(await readBalance(clientA)).toMatchObject({ permissionError: expect.any(String) });
+    });
+
     it.each([
       ['billing:read', ['hours', 'buckets']],
       ['project:read', ['projects']],
@@ -736,6 +746,7 @@ describe('client service summary (real DB)', () => {
       await scoped().table('user_client_portfolios').insert({ tenant: tenantId, user_id: internalUserId, client_id: clientB });
       await createBundleAssignment(db, { ...actor, bundleId: bundle.bundleId, targetType: 'user', targetId: internalUserId });
       try {
+        expect(await readBalance(clientA)).toMatchObject({ permissionError: 'You do not have access to this client.' });
         expect((await getClientServiceSummaryReport(clientA, RANGE)).permissionError).toBe('You do not have access to this client.');
         const { hasClientServiceSummaryAccess } = await import('@alga-psa/reporting/actions/clientServiceSummaryActions');
         expect(await hasClientServiceSummaryAccess(clientA)).toBe(false);
@@ -780,6 +791,24 @@ describe('client service summary (real DB)', () => {
         await check(trx, report);
       } finally { await trx.rollback(); }
     }
+
+    it.each([true, false])('excludes moved tickets from all portal survey aggregates (all boards visible: %s)', async (allBoards) => {
+      await asPortalUser();
+      await setServiceSummaryEnabled(true);
+      await withReportTransaction(async (trx) => {
+        const tables = tenantDb(trx, tenantId);
+        if (allBoards) await tables.table('boards').update({ client_portal_visible: true });
+        mockDb = trx;
+        try {
+          const before = await getClientPortalServiceSummary(RANGE);
+          expect(before.csat.responseCount).toBe(allBoards ? 3 : 2);
+          await tables.table('tickets').where('client_id', clientA).update({ client_id: clientB });
+          expect((await getClientPortalServiceSummary(RANGE)).csat).toEqual({
+            periodAverage: null, responseCount: 0, responseRate: null, allTimeAverage: null,
+          });
+        } finally { mockDb = db; }
+      });
+    });
 
     it.each(['no project permission', 'contact-scoped projects'])(
       'keeps project surveys out of portal CSAT with all boards visible and %s', async (scope) => {
@@ -1386,6 +1415,10 @@ describe('client service summary (real DB)', () => {
 
       const deferred = await getDeferredRevenueReport({ month: new Date().toISOString().slice(0, 7) });
       expect(deferred.permissionError ?? deferred.actionError).toContain('internal users only');
+
+      for (const clientId of [clientA, clientB]) {
+        expect(await readBalance(clientId)).toMatchObject({ permissionError: expect.stringContaining('internal users only') });
+      }
 
       const ownClient = await getClientServiceSummaryReport(clientA, RANGE);
       expect(ownClient.permissionError ?? ownClient.actionError).toContain('internal users only');

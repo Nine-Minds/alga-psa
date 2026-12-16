@@ -6,7 +6,8 @@ import { getSecret } from '../../lib/utils/getSecret';
 
 const context = vi.hoisted(() => ({ tenant: '', db: null as any }));
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ tenant: context.tenant }, { tenant: context.tenant }, ...args),
+  hasPermission: async () => true,
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_type: 'internal', tenant: context.tenant }, { tenant: context.tenant }, ...args),
 }));
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
@@ -119,12 +120,15 @@ it('preserves signed overage for the billing meters', async () => {
     .toEqual([expect.objectContaining({ remaining_minutes: -60, hours_remaining: -1 })]);
 });
 
-it('uses the template contract when assigned and excludes inactive or future assignments', async () => {
+it('uses the live contract for template-derived assignments and excludes inactive or future assignments', async () => {
   const f = await fixture();
-  const instanceId = randomUUID();
-  await db('contracts').insert({ tenant: f.tenant, contract_id: instanceId, contract_name: 'Assigned instance' });
-  await db('client_contracts').where({ tenant: f.tenant }).update({ contract_id: instanceId, template_contract_id: f.contractId });
+  const templateId = randomUUID();
+  await db('contracts').insert({ tenant: f.tenant, contract_id: templateId, contract_name: 'Source template' });
+  await db('client_contracts').where({ tenant: f.tenant }).update({ template_contract_id: templateId });
   expect(await read(f)).toEqual([expect.objectContaining({ contract_line_id: f.lineId, remaining_minutes: 600 })]);
+  const { queryClientBucketUsage } = await import('@alga-psa/reporting/lib/clientMetrics/clientBucketUsage');
+  expect(await queryClientBucketUsage(db, f.tenant, f.clientId, '2026-03-15'))
+    .toEqual([expect.objectContaining({ contract_line_id: f.lineId, remaining_minutes: 600 })]);
   await db('client_contracts').where({ tenant: f.tenant }).update({ is_active: false });
   expect(await read(f)).toEqual([]);
   await db('client_contracts').where({ tenant: f.tenant }).update({ is_active: true, start_date: '2026-04-01' });

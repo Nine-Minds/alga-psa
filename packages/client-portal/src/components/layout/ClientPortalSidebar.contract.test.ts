@@ -69,11 +69,11 @@ describe('ClientPortalSidebar persistence + skeleton contract', () => {
   });
 
   it('gates the reports link on the portal report permission and switch', () => {
-    // hasServiceSummaryReportAccess is client_report:read AND a report the MSP switched on;
+    // hasReportAccess is client_report:read AND a report the MSP switched on;
     // /client-portal/reports enforces both again server-side.
-    expect(sidebarSource).toContain('hasServiceSummaryReportAccess?: boolean;');
+    expect(sidebarSource).toContain('hasReportAccess?: boolean;');
     expect(sidebarSource).toMatch(
-      /permissions\.hasServiceSummaryReportAccess[\s\S]{0,160}'\/client-portal\/reports'/,
+      /permissions\.hasReportAccess[\s\S]{0,160}'\/client-portal\/reports'/,
     );
   });
 

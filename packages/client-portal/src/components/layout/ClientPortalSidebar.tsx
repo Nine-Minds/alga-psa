@@ -67,7 +67,7 @@ interface SidebarPermissions {
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
   /** client_report:read AND at least one portal report switched on. */
-  hasServiceSummaryReportAccess?: boolean;
+  hasReportAccess?: boolean;
   isLicenseDistributor: boolean;
   /** Effective asset scope is `client` (S40); resolved server-side by checkClientPortalPermissions. */
   hasClientAssetScope?: boolean;
@@ -194,7 +194,7 @@ export function ClientPortalSidebar({
         },
         // Reports needs both the portal role grant and a report the MSP
         // switched on; the route enforces the same two server-side.
-        ...(permissions.hasServiceSummaryReportAccess
+        ...(permissions.hasReportAccess
           ? [{ key: 'reports', href: '/client-portal/reports', label: t('nav.reports', 'Reports'), icon: FileBarChart }]
           : []),
       ];

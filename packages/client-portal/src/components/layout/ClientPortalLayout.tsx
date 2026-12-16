@@ -50,7 +50,7 @@ function LayoutShell({
     hasAccountAccess: false,
     hasProjectAccess: false,
     hasDocumentAccess: false,
-    hasServiceSummaryReportAccess: false,
+    hasReportAccess: false,
     isLicenseDistributor: false,
     hasClientAssetScope: false,
   });
@@ -92,7 +92,7 @@ function LayoutShell({
             hasAccountAccess: perms.hasAccountAccess,
             hasProjectAccess: perms.hasProjectAccess,
             hasDocumentAccess: perms.hasDocumentAccess,
-            hasServiceSummaryReportAccess: perms.hasServiceSummaryReportAccess,
+            hasReportAccess: perms.hasReportAccess,
             isLicenseDistributor: perms.isLicenseDistributor,
             hasClientAssetScope: perms.hasClientAssetScope,
           });
@@ -126,7 +126,7 @@ function LayoutShell({
           hasVisibilityGroupAccess: permissions.hasVisibilityGroupAccess,
           hasProjectAccess: permissions.hasProjectAccess,
           hasDocumentAccess: permissions.hasDocumentAccess,
-          hasServiceSummaryReportAccess: permissions.hasServiceSummaryReportAccess,
+          hasReportAccess: permissions.hasReportAccess,
           isLicenseDistributor: permissions.isLicenseDistributor,
           hasClientAssetScope: permissions.hasClientAssetScope,
         }}

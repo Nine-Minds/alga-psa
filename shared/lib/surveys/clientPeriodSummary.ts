@@ -18,12 +18,11 @@ export async function queryClientSurveyPeriodSummary(
     // Portal satisfaction is authorized through tickets. Project surveys have
     // a null ticket_id and must stay excluded even when every board is visible.
     const onVisibleBoards = (query: Knex.QueryBuilder, ticketColumn: string): Knex.QueryBuilder => {
-      if (ticketSubjectsOnly) query.whereNotNull(ticketColumn);
-      if (!boardIds) return query;
-      return query.whereIn(
-        ticketColumn,
-        db.table<any>(`tickets as bt`).select('bt.ticket_id').whereIn('bt.board_id', boardIds)
-      );
+      if (!ticketSubjectsOnly && !boardIds) return query;
+      // Invitations retain the original client even when the ticket moves.
+      const tickets = db.table('tickets as bt').select('bt.ticket_id').where('bt.client_id', clientId);
+      if (boardIds) tickets.whereIn('bt.board_id', boardIds);
+      return query.whereIn(ticketColumn, tickets);
     };
     const [periodAverageRow, periodInvitationsRow, allTimeAverageRow] = await Promise.all([
       onVisibleBoards(
