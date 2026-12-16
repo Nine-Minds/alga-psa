@@ -2176,6 +2176,7 @@
     "pinGrantsHelp": "Un usuario del portal sin restricción de segmento ve hoy todos los perfiles de su cliente. Tras la fusión serían todos los perfiles del cliente de destino. Si deja esta opción activada, se registran los segmentos que tiene hoy.",
     "pinGrantsCount": "{{count}} usuario(s) del portal afectados",
     "groupRenames": "Grupos de visibilidad renombrados para evitar un conflicto",
+    "callRecords": "Registros de llamadas",
     "previewHeading": "Qué se trasladará",
     "profilesHeading": "Perfiles de facturación tras la fusión",
     "confirmLabel": "Escriba «{{name}}» para confirmar",

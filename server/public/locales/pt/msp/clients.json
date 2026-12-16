@@ -2176,6 +2176,7 @@
     "pinGrantsHelp": "Um usuário do portal sem restrição de segmento vê hoje todos os perfis do cliente dele. Depois da mesclagem, seriam todos os perfis do cliente de destino. Deixar esta opção ativa registra os segmentos que ele tem hoje.",
     "pinGrantsCount": "{{count}} usuário(s) do portal afetados",
     "groupRenames": "Grupos de visibilidade renomeados para evitar conflito",
+    "callRecords": "Registros de chamadas",
     "previewHeading": "O que será transferido",
     "profilesHeading": "Perfis de faturamento após a mesclagem",
     "confirmLabel": "Digite “{{name}}” para confirmar",

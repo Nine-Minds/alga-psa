@@ -2176,6 +2176,7 @@
     "pinGrantsHelp": "Ein Portalbenutzer ohne Einschränkung auf Abrechnungssegmente sieht derzeit alle Profile seines Kunden. Nach der Zusammenführung wären das alle Profile des Zielkunden. Bleibt diese Option aktiv, werden die heute gültigen Segmente festgeschrieben.",
     "pinGrantsCount": "{{count}} Portalbenutzer betroffen",
     "groupRenames": "Sichtbarkeitsgruppen zur Vermeidung von Namenskonflikten umbenannt",
+    "callRecords": "Anrufprotokolle",
     "previewHeading": "Was übernommen wird",
     "profilesHeading": "Abrechnungsprofile nach der Zusammenführung",
     "confirmLabel": "Geben Sie zur Bestätigung „{{name}}“ ein",

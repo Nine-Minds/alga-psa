@@ -2176,6 +2176,7 @@
     "pinGrantsHelp": "A portal user with no billing-segment restriction currently sees every profile of their client. After the merge that would be every profile of the destination client. Leaving this on records the segments they have today.",
     "pinGrantsCount": "{{count}} portal user(s) affected",
     "groupRenames": "Visibility groups renamed to avoid a clash",
+    "callRecords": "Call records",
     "previewHeading": "What will move",
     "profilesHeading": "Billing profiles after the merge",
     "confirmLabel": "Type \"{{name}}\" to confirm",

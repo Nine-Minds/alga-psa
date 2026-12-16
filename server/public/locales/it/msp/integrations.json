@@ -4695,6 +4695,11 @@
       "callsPanel": {
         "title": "Chiamate",
         "errors": {
+          "chooseClient": "Questo contatto non è associato a un cliente. Seleziona invece un cliente.",
+          "assignToLink": "Assegna la chiamata a un cliente prima di collegare un ticket.",
+          "ticketClient": "Scegli un ticket dello stesso cliente della chiamata.",
+          "actionDenied": "Non hai i permessi per eseguire questa azione.",
+          "changed": "Il record non è più disponibile. Aggiorna l’elenco e riprova.",
           "failed": "La richiesta non è riuscita. Riprova.",
           "permission": "Non hai i permessi per creare ticket.",
           "assign": "Assegna la chiamata a un cliente prima di creare un ticket.",

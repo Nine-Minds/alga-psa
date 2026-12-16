@@ -4695,6 +4695,11 @@
       "callsPanel": {
         "title": "Anrufe",
         "errors": {
+          "chooseClient": "Diesem Kontakt ist kein Kunde zugeordnet. Wählen Sie stattdessen einen Kunden aus.",
+          "assignToLink": "Ordnen Sie den Anruf einem Kunden zu, bevor Sie ein Ticket verknüpfen.",
+          "ticketClient": "Wählen Sie ein Ticket desselben Kunden wie beim Anruf aus.",
+          "actionDenied": "Sie haben keine Berechtigung für diese Aktion.",
+          "changed": "Der Eintrag ist nicht mehr verfügbar. Aktualisieren Sie die Liste und versuchen Sie es erneut.",
           "failed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
           "permission": "Sie haben keine Berechtigung zum Erstellen von Tickets.",
           "assign": "Ordnen Sie den Anruf einem Kunden zu, bevor Sie ein Ticket erstellen.",

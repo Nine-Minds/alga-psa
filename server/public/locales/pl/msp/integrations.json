@@ -4715,6 +4715,11 @@
       "callsPanel": {
         "title": "Rozmowy",
         "errors": {
+          "chooseClient": "Ten kontakt nie jest przypisany do klienta. Wybierz klienta.",
+          "assignToLink": "Przed powiązaniem zgłoszenia przypisz połączenie do klienta.",
+          "ticketClient": "Wybierz zgłoszenie klienta, do którego przypisano połączenie.",
+          "actionDenied": "Nie masz uprawnień do wykonania tej czynności.",
+          "changed": "Ten wpis nie jest już dostępny. Odśwież listę i spróbuj ponownie.",
           "failed": "Żądanie nie powiodło się. Spróbuj ponownie.",
           "permission": "Nie masz uprawnień do tworzenia zgłoszeń.",
           "assign": "Przed utworzeniem zgłoszenia przypisz połączenie do klienta.",

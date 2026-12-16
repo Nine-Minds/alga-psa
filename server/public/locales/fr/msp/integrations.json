@@ -4695,6 +4695,11 @@
       "callsPanel": {
         "title": "Appels",
         "errors": {
+          "chooseClient": "Ce contact n’est lié à aucun client. Sélectionnez plutôt un client.",
+          "assignToLink": "Attribuez l’appel à un client avant de lier un ticket.",
+          "ticketClient": "Choisissez un ticket du même client que celui de l’appel.",
+          "actionDenied": "Vous n’avez pas l’autorisation d’effectuer cette action.",
+          "changed": "Cet enregistrement n’est plus disponible. Actualisez la liste et réessayez.",
           "failed": "La demande a échoué. Réessayez.",
           "permission": "Vous n’avez pas l’autorisation de créer des tickets.",
           "assign": "Attribuez l’appel à un client avant de créer un ticket.",

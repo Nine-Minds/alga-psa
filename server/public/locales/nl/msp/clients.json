@@ -2176,6 +2176,7 @@
     "pinGrantsHelp": "Een portaalgebruiker zonder segmentbeperking ziet nu alle profielen van zijn klant. Na het samenvoegen zouden dat alle profielen van de doelklant zijn. Laat u dit aan staan, dan worden de segmenten die hij vandaag heeft expliciet vastgelegd.",
     "pinGrantsCount": "{{count}} portaalgebruiker(s) betrokken",
     "groupRenames": "Zichtbaarheidsgroepen hernoemd om een naamconflict te voorkomen",
+    "callRecords": "Gespreksgegevens",
     "previewHeading": "Wat er wordt overgezet",
     "profilesHeading": "Facturatieprofielen na het samenvoegen",
     "confirmLabel": "Typ ‘{{name}}’ om te bevestigen",

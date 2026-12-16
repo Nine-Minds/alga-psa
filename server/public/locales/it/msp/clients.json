@@ -2176,6 +2176,7 @@
     "pinGrantsHelp": "Un utente del portale senza restrizioni di segmento vede oggi tutti i profili del proprio cliente. Dopo l'unione vedrebbe tutti i profili del cliente di destinazione. Lasciando attiva questa opzione vengono registrati i segmenti di cui dispone oggi.",
     "pinGrantsCount": "{{count}} utente/i del portale coinvolti",
     "groupRenames": "Gruppi di visibilità rinominati per evitare un conflitto",
+    "callRecords": "Registri delle chiamate",
     "previewHeading": "Cosa verrà trasferito",
     "profilesHeading": "Profili di fatturazione dopo l'unione",
     "confirmLabel": "Digita «{{name}}» per confermare",

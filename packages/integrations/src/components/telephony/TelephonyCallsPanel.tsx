@@ -36,6 +36,17 @@ function formatDuration(seconds: number | null): string {
   return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
 }
 
+// Legacy actions return messages. Translate known guidance without rendering
+// arbitrary database or provider errors in the panel.
+function panelError(message?: string) {
+  if (message?.startsWith('That contact is not associated with a client')) return 'chooseClient';
+  if (message?.startsWith('Resolve this call')) return 'assignToLink';
+  if (message?.startsWith('That ticket does not belong')) return 'ticketClient';
+  if (message?.startsWith('Permission denied') || message === 'Forbidden') return 'actionDenied';
+  if (message?.endsWith('not found.') || message?.endsWith('no longer active.')) return 'changed';
+  return 'failed';
+}
+
 export interface TelephonyCallsPanelProps {
   initialOverview?: TelephonyOverview | null;
   showHeading?: boolean;
@@ -80,6 +91,7 @@ export function TelephonyCallsPanel({
   }, [initialOverview, load, loadChats]);
 
   const canResolve = Boolean(overview?.canResolve);
+  const canResolveChats = overview?.canResolveChats ?? canResolve;
 
   const createTicket = async (call: TelephonyCallSummary) => {
     setBusy(true);
@@ -103,7 +115,7 @@ export function TelephonyCallsPanel({
     try {
       const result = await listTelephonyLinkableTickets({ callRecordId: call.callRecordId });
       if (!result.success) {
-        setError('failed');
+        setError(panelError(result.error));
         return;
       }
       setLinkableTickets(result.tickets);
@@ -121,7 +133,7 @@ export function TelephonyCallsPanel({
     try {
       const result = await linkTelephonyCallToTicket({ callRecordId: call.callRecordId, ticketId });
       if (!result.success) {
-        setError('failed');
+        setError(panelError(result.error));
         return;
       }
       setLinkingCallId(null);
@@ -140,7 +152,7 @@ export function TelephonyCallsPanel({
     try {
       const result = await resolveTelephonyCall({ callRecordId: call.callRecordId, contactId, clientId });
       if (!result.success) {
-        setError('failed');
+        setError(panelError(result.error));
       }
       await load();
     } catch {
@@ -156,7 +168,7 @@ export function TelephonyCallsPanel({
     try {
       const result = await resolveTelephonyChat({ chatRecordId: chat.chatRecordId, contactId, clientId });
       if (!result.success) {
-        setError('failed');
+        setError(panelError(result.error));
       }
       await load();
     } catch {
@@ -352,7 +364,7 @@ export function TelephonyCallsPanel({
                           key={`${chat.chatRecordId}-${candidate.contactId ?? candidate.clientId ?? index}`}
                           size="sm"
                           variant="outline"
-                          disabled={!canResolve || busy}
+                          disabled={!canResolveChats || busy}
                           onClick={() => void resolveChat(chat, candidate.contactId ?? null, candidate.clientId ?? null)}
                           id={`telephony-resolve-chat-candidate-${chat.chatRecordId}-${index}`}
                         >
@@ -372,7 +384,7 @@ export function TelephonyCallsPanel({
                       placeholder={t('integrations.telephony.unmatched.chooseTarget', {
                         defaultValue: 'Assign to client…',
                       })}
-                      disabled={!canResolve || busy}
+                      disabled={!canResolveChats || busy}
                     />
                   </div>
                 </li>

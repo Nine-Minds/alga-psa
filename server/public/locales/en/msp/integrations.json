@@ -4695,6 +4695,11 @@
       "callsPanel": {
         "title": "Calls",
         "errors": {
+          "chooseClient": "This contact has no client. Choose a client instead.",
+          "assignToLink": "Assign the call to a client before linking a ticket.",
+          "ticketClient": "Choose a ticket that belongs to the same client as the call.",
+          "actionDenied": "You do not have permission to perform this action.",
+          "changed": "The record is no longer available. Refresh the list and try again.",
           "failed": "The request failed. Try again.",
           "permission": "You do not have permission to create tickets.",
           "assign": "Assign the call to a client before creating a ticket.",

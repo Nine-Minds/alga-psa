@@ -4695,6 +4695,11 @@
       "callsPanel": {
         "title": "Samtal",
         "errors": {
+          "chooseClient": "Kontakten är inte kopplad till någon kund. Välj en kund i stället.",
+          "assignToLink": "Tilldela samtalet till en kund innan du länkar ett ärende.",
+          "ticketClient": "Välj ett ärende för samma kund som samtalet.",
+          "actionDenied": "Du har inte behörighet att utföra den här åtgärden.",
+          "changed": "Posten är inte längre tillgänglig. Uppdatera listan och försök igen.",
           "failed": "Begäran misslyckades. Försök igen.",
           "permission": "Du har inte behörighet att skapa ärenden.",
           "assign": "Koppla samtalet till en kund innan du skapar ett ärende.",

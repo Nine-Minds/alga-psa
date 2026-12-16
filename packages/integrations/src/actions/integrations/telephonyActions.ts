@@ -72,6 +72,7 @@ export interface TelephonyOverview {
   canManage: boolean;
   /** May attribute calls — resolving mints an interaction, so this follows interaction create rights. */
   canResolve: boolean;
+  canResolveChats?: boolean;
   providers: TelephonyProviderCard[];
   recentCalls: TelephonyCallSummary[];
   unresolvedCalls: TelephonyCallSummary[];
@@ -499,6 +500,7 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
     available: true,
     canManage,
     canResolve: canResolve && access.canReadQueue,
+    canResolveChats: canResolve,
     providers,
     recentCalls: recent.map(row => toSummary(row, access)),
     unresolvedCalls: unresolved.map(row => toSummary(row, access)),
@@ -1033,7 +1035,7 @@ export const resolveTelephonyChat = withAuth(async (
       chatRecordId: input.chatRecordId,
       contactId: input.contactId ?? null,
       clientId: input.clientId ?? null,
-      actingUserId: (user as any)?.user_id ?? null,
+      user,
     });
     if (outcome.status === 'not_found') {
       return { success: false, error: 'Chat not found.' };

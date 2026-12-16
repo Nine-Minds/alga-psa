@@ -2236,6 +2236,7 @@
     "pinGrantsHelp": "Użytkownik portalu bez ograniczenia segmentów widzi dziś wszystkie profile swojego klienta. Po scaleniu byłyby to wszystkie profile klienta docelowego. Pozostawienie tej opcji zapisuje segmenty, które ma dzisiaj.",
     "pinGrantsCount": "Dotyczy {{count}} użytkowników portalu",
     "groupRenames": "Grupy widoczności zmieniły nazwy, aby uniknąć konfliktu",
+    "callRecords": "Rejestry połączeń",
     "previewHeading": "Co zostanie przeniesione",
     "profilesHeading": "Profile rozliczeniowe po scaleniu",
     "confirmLabel": "Wpisz „{{name}}”, aby potwierdzić",

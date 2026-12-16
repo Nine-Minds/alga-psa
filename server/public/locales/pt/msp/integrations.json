@@ -4695,6 +4695,11 @@
       "callsPanel": {
         "title": "Chamadas",
         "errors": {
+          "chooseClient": "Este contato não está associado a um cliente. Selecione um cliente.",
+          "assignToLink": "Atribua a chamada a um cliente antes de vincular um chamado.",
+          "ticketClient": "Escolha um chamado do mesmo cliente da chamada.",
+          "actionDenied": "Você não tem permissão para executar esta ação.",
+          "changed": "O registro não está mais disponível. Atualize a lista e tente novamente.",
           "failed": "A solicitação falhou. Tente novamente.",
           "permission": "Você não tem permissão para criar chamados.",
           "assign": "Atribua a chamada a um cliente antes de criar um chamado.",

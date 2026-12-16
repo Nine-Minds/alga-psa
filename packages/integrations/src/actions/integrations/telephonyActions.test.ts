@@ -694,7 +694,7 @@ describe('telephony link-to-ticket', () => {
       vi.mocked(resolveNarrowedReadScope).mockImplementation(async (_, { resourceType }) =>
         resourceType === 'interaction' ? { bundleRules: [] } as any : null);
       vi.mocked(applyReadScope).mockImplementation(query => { query.where('interaction_id', 'other'); });
-      expect(await getTelephonyOverview()).toMatchObject({ recentCalls: [], unresolvedCalls: [], canResolve: false });
+      expect(await getTelephonyOverview()).toMatchObject({ recentCalls: [], unresolvedCalls: [], canResolve: false, canResolveChats: true });
       expect(await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).toMatchObject({ tickets: [] });
       expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: false });
       expect(createTicketMock).not.toHaveBeenCalled();

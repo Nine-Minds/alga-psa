@@ -7,6 +7,7 @@ import type { TelephonyCallSummary, TelephonyOverview } from '../../actions/inte
 
 const mocks = vi.hoisted(() => ({
   getOverview: vi.fn(),
+  listChats: vi.fn(async () => ({ success: true, chats: [] as any[] })),
   resolveCall: vi.fn(async () => ({ success: true })),
   listLinkableTickets: vi.fn(async () => ({ success: true, tickets: [] as any[] })),
   linkToTicket: vi.fn(async () => ({ success: true })),
@@ -19,7 +20,7 @@ vi.mock('../../actions/integrations/telephonyActions', () => ({
   listTelephonyLinkableTickets: mocks.listLinkableTickets,
   linkTelephonyCallToTicket: mocks.linkToTicket,
   createTicketFromTelephonyCall: mocks.createTicket,
-  listTelephonyChats: vi.fn(async () => ({ success: true, chats: [] })),
+  listTelephonyChats: mocks.listChats,
   resolveTelephonyChat: vi.fn(async () => ({ success: true })),
 }));
 
@@ -113,6 +114,31 @@ describe('TelephonyCallsPanel', () => {
     expect(screen.getByText('Dorothy Gale')).toBeTruthy();
     expect(screen.getByText('Calls needing attribution')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Assign to Toto' })).toBeTruthy();
+  });
+
+  it('keeps chat assignment available without unrestricted call queue access', async () => {
+    mocks.listChats.mockResolvedValueOnce({ success: true, chats: [{
+      chatRecordId: 'chat', matchStatus: 'unmatched', partyName: 'Lion', candidates: [],
+    }] });
+    render(<TelephonyCallsPanel initialOverview={operatorOverview({
+      canResolve: false, canResolveChats: true, unresolvedCalls: [],
+    })} />);
+    const picker = await screen.findByRole('combobox');
+    expect(picker.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('hides ticket mutations when the linked ticket cannot be shown', () => {
+    render(<TelephonyCallsPanel initialOverview={operatorOverview({ recentCalls: [call({ hasTicket: true })] })} />);
+    expect(screen.queryByText('Create ticket')).toBeNull();
+    expect(screen.queryByText('Link to ticket')).toBeNull();
+  });
+
+  it('explains how to assign a clientless contact', async () => {
+    mocks.getOverview.mockResolvedValue(operatorOverview());
+    mocks.resolveCall.mockResolvedValueOnce({ success: false, error: 'That contact is not associated with a client.' } as any);
+    render(<TelephonyCallsPanel />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Assign to Toto' }));
+    expect(await screen.findByText('integrations.telephony.callsPanel.errors.chooseClient')).toBeTruthy();
   });
 
   it('translates the ticket error code without displaying server text', async () => {
