@@ -1218,6 +1218,57 @@ describe('autoCreateTicketForCall', () => {
     } })).toMatchObject({ reason: 'conflicting_media' });
   });
 
+  it.each(['notes', 'title', 'attachment'])('keeps a technician’s %s with the original caller on transfer', async edit => {
+    knownContact();
+    table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'original' } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const [interaction] = table('interactions');
+    if (edit === 'attachment') {
+      table('document_associations').push({ tenant: TENANT, entity_type: 'interaction', entity_id: interaction.interaction_id });
+    } else {
+      interaction[edit] = 'Confidential account information';
+    }
+    const before = { ...interaction };
+    await ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...call, callerNumber: { raw: '+15557654321' }, raw: { callElementId: 'transfer' },
+    } });
+    expect(table('interactions')).toEqual([before]);
+    expect(table('telephony_call_records')).toMatchObject([{
+      matched_client_id: 'client-oz', matched_contact_id: 'contact-dorothy', caller_number_e164: '+15551234567',
+    }]);
+  });
+
+  it.each(['client-oz', 'client-other'])('checks the current ticket client on a settled claim (%s)', async client_id => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone' };
+    table('tickets').push({ tenant: TENANT, ticket_id: 'claimed', client_id });
+    table('telephony_call_ticket_claims').push({
+      tenant: TENANT, provider: call.provider, provider_call_id: call.providerCallId, status: 'linked',
+      ticket_id: 'claimed', client_id: 'client-oz', contact_id: 'contact-dorothy',
+    });
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const [record] = table('telephony_call_records');
+    const ticket = client_id === 'client-oz' ? 'claimed' : null;
+    expect(record).toMatchObject({ ticket_id: ticket, matched_client_id: 'client-oz' });
+    await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: record.call_record_id, defaults });
+    expect(record.ticket_id).toBe(ticket);
+    expect(table('interactions')[0].ticket_id).toBe(ticket);
+    expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing', 'foreign'])('rejects a %s interaction ticket on replay', async ticket_id => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'original' } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    table('tickets').push({ tenant: TENANT, ticket_id: 'foreign', client_id: 'client-other' });
+    table('interactions')[0].ticket_id = ticket_id;
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call })).toMatchObject({ status: 'skipped' });
+    expect(table('telephony_call_records')).toMatchObject([{
+      ticket_id: null, match_status: 'matched', matched_client_id: 'client-oz',
+    }]);
+  });
+
   it('forgets prior leg evidence after a client transfer', async () => {
     knownContact();
     table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });

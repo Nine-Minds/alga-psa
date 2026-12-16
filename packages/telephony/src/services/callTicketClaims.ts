@@ -547,9 +547,14 @@ export async function attachClaimTicketToCall(input: {
     const record = await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
       .forUpdate()
-      .first('call_record_id', 'ticket_id', 'interaction_id');
+      .first('call_record_id', 'ticket_id', 'interaction_id', 'provider', 'matched_client_id');
     if (!record) {
       return { ticketId: input.ticketId, wonRace: true };
+    }
+    if (record.provider === 'zoom-phone' && record.matched_client_id) {
+      const ticket = await db.table('tickets').where({ ticket_id: record.ticket_id ?? input.ticketId })
+        .forUpdate().first('client_id');
+      if (ticket?.client_id !== record.matched_client_id) throw new Error('Call and ticket clients differ');
     }
     if (record.ticket_id) {
       return { ticketId: record.ticket_id as string, wonRace: record.ticket_id === input.ticketId };

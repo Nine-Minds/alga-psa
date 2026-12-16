@@ -126,6 +126,14 @@ export async function autoCreateTicketForCall(
       return { status: 'skipped' as const, reason: 'claimed' as const };
     }
     if (claim?.ticket_id) {
+      if (record.provider === 'zoom-phone') {
+        const ticket = await db.table('tickets').where({ ticket_id: claim.ticket_id })
+          .forUpdate().first('client_id');
+        if (ticket?.client_id !== record.matched_client_id) {
+          return { status: 'skipped' as const, reason: 'unmatched' as const };
+        }
+        await voicemail?.attach(claim.ticket_id, trx);
+      }
       await db.table('telephony_call_records')
         .where({ call_record_id: input.callRecordId })
         .whereNull('ticket_id')

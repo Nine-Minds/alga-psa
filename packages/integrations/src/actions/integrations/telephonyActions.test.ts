@@ -723,6 +723,13 @@ describe('telephony link-to-ticket', () => {
       expect(createTicketMock).not.toHaveBeenCalled();
     });
 
+    it('hides a moved Zoom ticket link without reopening the call for filing', async () => {
+      const call = addCallForTicket({ provider: 'zoom-phone', ticket_id: 'linked', ticket_client_id: 'client-1' });
+      expect((await getTelephonyOverview()).recentCalls[0].ticketId).toBe('linked');
+      call.ticket_client_id = 'client-2';
+      expect((await getTelephonyOverview()).recentCalls[0]).toMatchObject({ ticketId: null, hasTicket: true });
+    });
+
     it('keeps hidden or newly linked tickets intact', async () => {
       addCallForTicket();
       calls[0].ticket_id = 'hidden';

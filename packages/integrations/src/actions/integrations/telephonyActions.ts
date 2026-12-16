@@ -407,6 +407,9 @@ function counterpartyOf(row: any): { number: string | null } {
 type CallAccess = Awaited<ReturnType<typeof callAccess>>;
 
 function toSummary(row: any, access: CallAccess): TelephonyCallSummary {
+  // Preserve the filing receipt while hiding links to moved or deleted tickets.
+  const sameClient = row.provider !== 'zoom-phone'
+    || (row.matched_client_id && row.ticket_client_id === row.matched_client_id);
   const candidates = Array.isArray(row.match_candidates)
     ? row.match_candidates
     : typeof row.match_candidates === 'string'
@@ -428,7 +431,7 @@ function toSummary(row: any, access: CallAccess): TelephonyCallSummary {
     matchedClientName: access.client ? row.client_name ?? null : null,
     interactionId: row.interaction_id ?? null,
     hasTicket: Boolean(row.ticket_id),
-    ticketId: access.ticket ? row.ticket_id ?? null : null,
+    ticketId: access.ticket && sameClient ? row.ticket_id ?? null : null,
     candidates: access.canReadQueue ? candidates : [],
   };
 }
@@ -438,6 +441,7 @@ async function listCalls(db: ReturnType<typeof tenantDb>, access: CallAccess, op
   const query = access.calls();
   db.tenantJoin(query, 'contacts as c', 'tcr.matched_contact_id', 'c.contact_name_id', { type: 'left' });
   db.tenantJoin(query, 'clients as cl', 'tcr.matched_client_id', 'cl.client_id', { type: 'left' });
+  db.tenantJoin(query, 'tickets as call_ticket', 'tcr.ticket_id', 'call_ticket.ticket_id', { type: 'left' });
 
   if (options.unresolvedOnly) {
     // "Needs a human" is the absence of an interaction, not just an unmatched
@@ -465,6 +469,7 @@ async function listCalls(db: ReturnType<typeof tenantDb>, access: CallAccess, op
       'tcr.match_candidates',
       'tcr.interaction_id',
       'tcr.ticket_id',
+      'call_ticket.client_id as ticket_client_id',
       'c.full_name as contact_full_name',
       'cl.client_name as client_name',
     )

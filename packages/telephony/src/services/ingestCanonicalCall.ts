@@ -243,6 +243,13 @@ export async function ingestCanonicalCall(
     if (current?.contact_name_id && !await isCurrentCallContact(db, current.contact_name_id, current.client_id)) {
       return { status: 'skipped' as const, reason: 'conflicting_media' as const };
     }
+    if (current?.ticket_id && (changedContact || current.ticket_id !== existing?.ticket_id)) {
+      const ticket = await db.table('tickets').where({ ticket_id: current.ticket_id })
+        .forUpdate().first('client_id');
+      if (!current.client_id || ticket?.client_id !== current.client_id) {
+        return { status: 'skipped' as const, reason: 'conflicting_media' as const };
+      }
+    }
     const moved = current && existing && (changedContact || (current.ticket_id ?? null) !== (existing.ticket_id ?? null));
 
     // A media event can identify a missing party even after completion.
@@ -341,6 +348,19 @@ export async function ingestCanonicalCall(
     }
 
     const protectMedia = hasMedia && (existing?.matched_client_id || (previousParty && !nextParty));
+    // Only an untouched, provider-authored interaction may follow a
+    // transfer. Check under the interaction lock, before consuming an intent.
+    if (existing && current && !moved && !lockedMatch && !superseded && !provisional
+      && (differentClient || numberMatch.contactId !== existing.matched_contact_id)) {
+      const original = await callInteractionDetails({
+        trx, tenantId: input.tenantId, ...interactionCallFields(existing),
+        contactId: existing.matched_contact_id, clientId: existing.matched_client_id,
+      }, await resolveCallJournal(trx, input.tenantId, call.provider));
+      if (current.notes !== original.notes || current.title !== original.title
+        || await db.table('document_associations').where({ entity_type: 'interaction', entity_id: current.interaction_id }).first()) {
+        return { status: 'skipped' as const, reason: 'conflicting_media' as const };
+      }
+    }
     const mayConsumeIntent = !hasVoicemail && (!existing || finalized || !existing.interaction_id);
     let callIntent = mayConsumeIntent && !provisional && !lockedMatch && !moved && call.direction === 'outbound'
       ? await resolvePendingCallIntent({
@@ -377,7 +397,7 @@ export async function ingestCanonicalCall(
     // while the call was up: its party wins over number matching, and its
     // ticket is stamped on the ledger row so the auto-ticket tail sees the
     // call as already ticketed.
-    const claim = callIntent || existing
+    let claim = callIntent || existing
       ? null
       : await matchCallTicketClaim({
           trx,
@@ -387,6 +407,14 @@ export async function ingestCanonicalCall(
           phoneNumberE164: counterpartyE164,
           startedAt: call.startedAt ?? null,
         });
+
+    if (multiElement && claim) {
+      const clientId = claim.client_id ?? numberMatch.clientId;
+      const ticket = claim.ticket_id && await db.table('tickets').where({ ticket_id: claim.ticket_id })
+        .forUpdate().first('client_id');
+      if ((numberMatch.clientId && clientId !== numberMatch.clientId)
+        || (claim.ticket_id && (!clientId || ticket?.client_id !== clientId))) claim = null;
+    }
 
     const match: CallMatchResult = callIntent
       ? {
