@@ -52,6 +52,7 @@ const createTicketFromEmailMock = vi.fn();
 const createCommentFromEmailMock = vi.fn();
 const processEmailAttachmentMock = vi.fn();
 const processInboundEmailArtifactsBestEffortMock = vi.fn();
+const canArchiveOriginalEmailMock = vi.fn();
 
 // Rows returned by the inbound reply-reopen policy lookup (loadInboundReplyPolicyContext).
 // The thread-header hijack guard authorizes a thread-header reply only when the
@@ -159,6 +160,7 @@ vi.mock('../inboundEmailRules', async (importOriginal) => {
 });
 
 vi.mock('../processInboundEmailArtifacts', () => ({
+  canArchiveOriginalEmail: (...args: any[]) => canArchiveOriginalEmailMock(...args),
   processInboundEmailArtifactsBestEffort: (...args: any[]) =>
     processInboundEmailArtifactsBestEffortMock(...args),
 }));
@@ -255,6 +257,76 @@ describe('processInboundEmailInApp', () => {
       success: true,
     });
     processInboundEmailArtifactsBestEffortMock.mockResolvedValue(undefined);
+    canArchiveOriginalEmailMock.mockResolvedValue(false);
+  });
+
+  describe('forwarded chain in a new ticket (alga-2026-0003301)', () => {
+    const forwardWithNote = [
+      'Please look at this one today.',
+      '',
+      '---------- Forwarded message ---------',
+      'From: Dana Client <dana@client.example>',
+      'Date: Mon, Dec 1, 2025 at 9:00 AM',
+      'Subject: Printer down',
+      'To: Support <help@msp.example>',
+      '',
+      'The printer on floor 2 is offline.',
+      '',
+      'On Sun, Nov 30, 2025 at 5:00 PM Lee <lee@client.example> wrote:',
+      '> earlier history',
+    ].join('\n');
+
+    const storedBodies = () => ({
+      description: String(createTicketFromEmailMock.mock.calls[0][0].description),
+      comment: String(createCommentFromEmailMock.mock.calls[0][0].content),
+    });
+
+    it('stores only the note in the description and opening comment when the original email will be archived', async () => {
+      canArchiveOriginalEmailMock.mockResolvedValue(true);
+      vi.spyOn(console, 'info').mockImplementation(() => {});
+      parseEmailReplyBodyMock.mockResolvedValue({
+        sanitizedText: forwardWithNote,
+        sanitizedHtml: undefined,
+        confidence: 'low',
+        strategy: 'fallback',
+        appliedHeuristics: [],
+        warnings: [],
+        tokens: null,
+      });
+      const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+      const emailData = buildEmailData({ body: { text: forwardWithNote, html: undefined } });
+      const result = await processInboundEmailInApp({ tenantId: 'tenant-1', providerId: 'provider-1', emailData });
+
+      expect(result.outcome).toBe('created');
+      expect(canArchiveOriginalEmailMock).toHaveBeenCalledWith(emailData);
+      const { description, comment } = storedBodies();
+      expect(description).toContain('Please look at this one today.');
+      expect(description).not.toMatch(/Forwarded message|printer on floor 2|earlier history/);
+      expect(comment).toBe(description);
+    });
+
+    it('keeps the parsed body unchanged when the original email cannot be archived', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      parseEmailReplyBodyMock.mockResolvedValue({
+        sanitizedText: forwardWithNote,
+        sanitizedHtml: undefined,
+        confidence: 'low',
+        strategy: 'fallback',
+        appliedHeuristics: [],
+        warnings: [],
+        tokens: null,
+      });
+      const { processInboundEmailInApp } = await import('../processInboundEmailInApp');
+      await processInboundEmailInApp({
+        tenantId: 'tenant-1',
+        providerId: 'provider-1',
+        emailData: buildEmailData({ body: { text: forwardWithNote, html: undefined } }),
+      });
+
+      const { description } = storedBodies();
+      expect(description).toContain('printer on floor 2');
+      expect(description).toContain('Please look at this one today.');
+    });
   });
 
   it('stores the MIME digest with ticket and first-comment metadata so same Message-ID content cannot cross-attribute', async () => {
