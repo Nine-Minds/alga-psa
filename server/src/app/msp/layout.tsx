@@ -6,7 +6,7 @@ import { isLicensedUserType } from "@alga-psa/types";
 import { getTenantSettings } from "@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions";
 import { getWorkspaceSetupAccess } from "@alga-psa/onboarding/actions/onboarding-actions/onboardingActions";
 import { getRenderHierarchicalLocale } from "@/lib/i18n/getRenderHierarchicalLocale";
-import { MspLayoutClient } from "./MspLayoutClient";
+import { MspLayoutClient, type MspOnboardingState } from "./MspLayoutClient";
 import { TimeEntryModeProvider } from "@alga-psa/scheduling/context/TimeEntryModeContext";
 import { timeEntryModeForSurfaceKind } from "@alga-psa/scheduling/lib/timeEntryMode";
 import { getCoManagedWorkspaceState } from "@/lib/actions/coManagedWorkspaceActions";
@@ -29,11 +29,16 @@ import { getDontNotifyCustomerDefaultAction } from '@alga-psa/notifications/acti
 
 /**
  * Opt-in diagnostics (ALGA_SERVER_TIMING=1): logs how long each main await in the layout takes. Off by default.
+ * Uses process.stdout.write so Next's prod removeConsole compiler transform never strips it.
  */
 const SERVER_TIMING = process.env.ALGA_SERVER_TIMING === '1';
+function emitTiming(label: string, ms: number): void {
+  if (!SERVER_TIMING) return;
+  process.stdout.write(`[server-timing] msp-layout ${label}: ${ms.toFixed(1)}ms\n`);
+}
 function timed<T>(label: string, promise: Promise<T>, t0: number): Promise<T> {
   if (!SERVER_TIMING) return promise;
-  return promise.finally(() => console.log(`[server-timing] msp-layout ${label}: ${(performance.now() - t0).toFixed(1)}ms`));
+  return promise.finally(() => emitTiming(label, performance.now() - t0));
 }
 
 /** The shell seed (inbox, stopwatch, identity, ...) is loaded for every MSP route so mount-time actions are skipped. */
@@ -77,7 +82,7 @@ export async function generateMetadata(): Promise<Metadata> {
       })()
     : Promise.resolve(null);
   const [{ t }, faviconUrl] = await Promise.all([getServerTranslation(undefined, 'metadata'), faviconRequest]);
-  if (SERVER_TIMING) console.log(`[server-timing] msp-layout generateMetadata: ${(performance.now() - metaT0).toFixed(1)}ms`);
+  emitTiming('generateMetadata', performance.now() - metaT0);
 
   const metadata: Metadata = {
     title: {
@@ -158,56 +163,18 @@ export default async function MspLayout({
   const sidebarCookie = cookieStore.get('sidebar_collapsed')?.value;
   const initialSidebarCollapsed = sidebarCookie === 'true';
 
-  // One setup-access read answers both "may this user be sent to onboarding" and the tenant-settings gate.
-  // Only an administrator is sent to workspace setup; other users work in the workspace as configured so far
-  // instead of being stuck on a wizard they cannot complete.
-  const canRunOnboardingRequest = productUsesWorkspaceOnboarding(productCode)
-    ? getWorkspaceSetupAccess().then(access => access.canRun).catch(() => false)
-    : Promise.resolve(false);
-  const onboardingRequest = (async () => {
-    let needsOnboarding = false;
-    let onboardingResolvedServerSide = false;
-    try {
-      if (!productUsesWorkspaceOnboarding(productCode)) {
-        onboardingResolvedServerSide = true;
-      } else if (!(await canRunOnboardingRequest)) {
-        // Users who cannot run setup (e.g. co-managed seats without settings
-        // permission) are never sent to onboarding; don't read tenant settings.
-        onboardingResolvedServerSide = true;
-      } else {
-        const tenantSettings = await getTenantSettings();
-        if (tenantSettings) {
-          needsOnboarding = !tenantSettings.onboarding_completed && !tenantSettings.onboarding_skipped;
-          onboardingResolvedServerSide = true;
-        }
-      }
-    } catch (error) {
-      console.error('Failed to load tenant settings for onboarding check:', error);
-    }
-    return { needsOnboarding, onboardingResolvedServerSide };
-  })();
-
   const selfHostRequest = isSelfHostLicensingForRender();
-  const directoryShell = pathname && isMspShellSeedRoute(pathname) &&
-    productCode !== 'algadesk' && productCode !== 'co_managed' && session.user.id && session.user.tenant
-      ? (await import('@/lib/loadDirectoryShell')).loadDirectoryShell(session.user.id, session.user.tenant, selfHostRequest)
-      : undefined;
   const localeRequest = getRenderHierarchicalLocale().then(async (locale) => ({
     locale,
     preloadedLocaleResources: await preloadLocaleResources(locale).catch(() => undefined),
   }));
   const tenantId = session.user.tenant;
-  // Seeds every "Don't notify the customer" checkbox in the MSP portal. Streamed
-  // without blocking first byte since no SSR-painted landing element reads it.
-  const dontNotifyCustomerDefaultPromise = timed(
-    'dontNotifyDefault',
-    getDontNotifyCustomerDefaultAction().catch(() => false),
-    layoutT0,
-  );
+
+  // Await only the first-paint critical reads before launching non-blocking
+  // streamed shell/onboarding/notification queries so they never compete with
+  // critical-path queries for DB pool slots before first byte.
   const [
     workspaceNotice,
-    canRunOnboardingResolved,
-    { needsOnboarding: needsOnboardingRaw, onboardingResolvedServerSide },
     { locale, preloadedLocaleResources },
     // Only self-host installs carry a license_state row; gate the trial/expiry
     // banner here so it never mounts (or calls getLicenseStatus) on hosted/SaaS.
@@ -218,8 +185,6 @@ export default async function MspLayout({
     { mspWhiteLabel, tenantBranding },
   ] = await Promise.all([
     timed('workspaceNotice', workspaceNoticeRequest, layoutT0),
-    canRunOnboardingRequest,
-    timed('onboarding', onboardingRequest, layoutT0),
     timed('locale', localeRequest, layoutT0),
     timed('selfHostLicensing', selfHostRequest, layoutT0),
     timed('currency', getTenantDefaultCurrencyCode().catch(() => 'USD'), layoutT0),
@@ -228,10 +193,59 @@ export default async function MspLayout({
       ? loadMspWhiteLabel(tenantId)
       : Promise.resolve({ mspWhiteLabel: false, tenantBranding: null }), layoutT0),
   ]);
-  const canRunOnboarding = productUsesWorkspaceOnboarding(productCode) && canRunOnboardingResolved;
-  const needsOnboarding = needsOnboardingRaw && canRunOnboarding;
-  if (SERVER_TIMING) console.log(`[server-timing] msp-layout total-before-render: ${(performance.now() - layoutT0).toFixed(1)}ms`);
+  emitTiming('total-before-render', performance.now() - layoutT0);
   const mspBranding = resolveMspBranding(tenantBranding, { isEnterprise, mspWhiteLabel });
+
+  // Streamed (non-blocking) post-critical-path reads:
+  // 1. Onboarding gate (setup access + tenant_settings). Streamed into MspLayoutClient
+  //    so normal tenants never pay two sequential DB reads before first byte, while
+  //    unfinished admins still redirect immediately on hydration with 0 client POSTs.
+  const onboardingStatePromise: Promise<MspOnboardingState> = timed(
+    'onboarding',
+    (async () => {
+      const usesOnboarding = productUsesWorkspaceOnboarding(productCode);
+      if (!usesOnboarding) {
+        return { needsOnboarding: false, canRunOnboarding: false, onboardingResolvedServerSide: true };
+      }
+      const canRunOnboarding = await getWorkspaceSetupAccess()
+        .then((access) => access.canRun)
+        .catch(() => false);
+      if (!canRunOnboarding) {
+        // Users who cannot run setup (e.g. co-managed seats without settings
+        // permission) are never sent to onboarding; don't read tenant settings.
+        return { needsOnboarding: false, canRunOnboarding: false, onboardingResolvedServerSide: true };
+      }
+      try {
+        const tenantSettings = await getTenantSettings();
+        if (tenantSettings) {
+          return {
+            needsOnboarding: !tenantSettings.onboarding_completed && !tenantSettings.onboarding_skipped,
+            canRunOnboarding: true,
+            onboardingResolvedServerSide: true,
+          };
+        }
+      } catch (error) {
+        console.error('Failed to load tenant settings for onboarding check:', error);
+      }
+      return { needsOnboarding: false, canRunOnboarding: true, onboardingResolvedServerSide: false };
+    })(),
+    layoutT0,
+  );
+  // 2. Seeds every "Don't notify the customer" checkbox in the MSP portal.
+  const dontNotifyCustomerDefaultPromise = timed(
+    'dontNotifyDefault',
+    getDontNotifyCustomerDefaultAction().catch(() => false),
+    layoutT0,
+  );
+  // 3. Shell seeds (inbox, stopwatch, avatar, permissions, preferences, etc.).
+  const directoryShell = pathname && isMspShellSeedRoute(pathname) &&
+    productCode !== 'algadesk' && productCode !== 'co_managed' && session.user.id && session.user.tenant
+      ? (await import('@/lib/loadDirectoryShell')).loadDirectoryShell(
+          session.user.id,
+          session.user.tenant,
+          Promise.resolve(selfHostLicensing),
+        )
+      : undefined;
 
   // The time-entry dialog's mode comes from the principal resolved above, exactly as `surfaceKind` does. It wraps
   // the whole shell so a dialog opened from a drawer, a ticket or the time sheet reads the same server answer.
@@ -247,13 +261,11 @@ export default async function MspLayout({
       productCode={productCode}
       surfaceKind={principal.surfaceKind ?? null}
       workspaceNotice={workspaceNotice}
-      needsOnboarding={needsOnboarding}
-      canRunOnboarding={canRunOnboarding}
+      onboardingState={onboardingStatePromise}
       initialSidebarCollapsed={initialSidebarCollapsed}
       initialLocale={locale}
       preloadedLocaleResources={preloadedLocaleResources?.resources}
       preloadedFallbackResources={preloadedLocaleResources?.fallbackResources}
-      onboardingResolvedServerSide={onboardingResolvedServerSide}
       selfHostLicensing={selfHostLicensing}
     >
       {children}

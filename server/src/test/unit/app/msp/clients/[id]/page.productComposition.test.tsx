@@ -3,18 +3,35 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 (globalThis as unknown as { React?: typeof React }).React = React;
 
-const getCurrentTenantProductMock = vi.fn();
+const getCurrentProductPrincipalMock = vi.fn();
 const getClientByIdMock = vi.fn();
-const getDocumentByClientIdMock = vi.fn();
-const getContactsByClientMock = vi.fn();
+const canManageEntraSyncMock = vi.fn();
+const checkCurrentUserPermissionMock = vi.fn();
+const getClientPulseMock = vi.fn();
+const listClientTimelineMock = vi.fn();
+const getClientSoftwareSummaryMock = vi.fn();
+const hasInventoryReadAccessMock = vi.fn();
+const hasAssetAuditReadAccessMock = vi.fn();
 const getSurveyClientSummaryMock = vi.fn();
+const notFoundMock = vi.fn(() => {
+  throw new Error('NEXT_NOT_FOUND');
+});
 
 function ClientDetailsMock() {
   return null;
 }
 
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  cache: (fn: unknown) => fn,
+}));
+
+vi.mock('next/navigation', () => ({
+  notFound: notFoundMock,
+}));
+
 vi.mock('@/lib/productAccess', () => ({
-  getCurrentTenantProduct: getCurrentTenantProductMock,
+  getCurrentProductPrincipal: getCurrentProductPrincipalMock,
 }));
 
 // The submit-on-behalf door has its own coverage (service-requests/mspSubmitAccess.test.tsx); here it is closed.
@@ -24,19 +41,59 @@ vi.mock('@/lib/service-requests/mspSubmitAccess', () => ({
 
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientById: getClientByIdMock,
-  getContactsByClient: getContactsByClientMock,
+  canManageEntraSync: canManageEntraSyncMock,
 }));
 
-vi.mock('@alga-psa/documents/actions/documentActions', () => ({
-  getDocumentByClientId: getDocumentByClientIdMock,
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
+  checkCurrentUserPermission: checkCurrentUserPermissionMock,
+}));
+
+vi.mock('@alga-psa/clients/actions/clientPulseActions', () => ({
+  getClientPulse: getClientPulseMock,
+}));
+
+vi.mock('@alga-psa/clients/actions/clientTimelineActions', () => ({
+  listClientTimeline: listClientTimelineMock,
+}));
+
+vi.mock('@alga-psa/assets/actions/softwareActions', () => ({
+  getClientSoftwareSummary: getClientSoftwareSummaryMock,
+}));
+
+vi.mock('@alga-psa/inventory/actions', () => ({
+  hasInventoryReadAccess: hasInventoryReadAccessMock,
+}));
+
+vi.mock('@alga-psa/assets/actions/assetAuditActions', () => ({
+  hasAssetAuditReadAccess: hasAssetAuditReadAccessMock,
 }));
 
 vi.mock('@alga-psa/surveys/actions/survey-actions/surveyDashboardActions', () => ({
   getSurveyClientSummary: getSurveyClientSummaryMock,
 }));
 
-vi.mock('@alga-psa/clients', () => ({
-  ClientDetails: ClientDetailsMock,
+vi.mock('@alga-psa/clients/components/clients/ClientDetails', () => ({
+  default: ClientDetailsMock,
+}));
+
+vi.mock('@product/chat/context', () => ({
+  AIChatContextBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('@alga-psa/core/features', () => ({
+  isEnterprise: false,
+}));
+
+vi.mock('@enterprise/lib/actions/integrations/huduDataActions', () => ({
+  getHuduClientContext: vi.fn(),
+}));
+
+vi.mock('@enterprise/lib/actions/credentials/credentialActions', () => ({
+  getCredentialsContext: vi.fn(),
+}));
+
+vi.mock('@enterprise/lib/actions/coManagedSeatTrialRecovery', () => ({
+  hasSeatTrialRecoveryAction: vi.fn(),
 }));
 
 const { default: ClientPage } = await import('server/src/app/msp/clients/[id]/page');
@@ -70,30 +127,54 @@ describe('MSP client detail page product composition', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getClientByIdMock.mockResolvedValue({ client_id: 'client-1', client_name: 'Acme' });
-    getDocumentByClientIdMock.mockResolvedValue([{ document_id: 'doc-1' }]);
-    getContactsByClientMock.mockResolvedValue([{ contact_name_id: 'contact-1' }]);
+    canManageEntraSyncMock.mockResolvedValue(false);
+    checkCurrentUserPermissionMock.mockResolvedValue(true);
+    getClientPulseMock.mockResolvedValue({});
+    listClientTimelineMock.mockResolvedValue({ items: [], nextCursor: null });
+    getClientSoftwareSummaryMock.mockResolvedValue({ items: [], total: 0 });
+    hasInventoryReadAccessMock.mockResolvedValue(false);
+    hasAssetAuditReadAccessMock.mockResolvedValue(false);
     getSurveyClientSummaryMock.mockResolvedValue({ score: null });
   });
 
   it('routes AlgaDesk tenants through AlgaDesk-safe client detail mode', async () => {
-    getCurrentTenantProductMock.mockResolvedValue('algadesk');
+    getCurrentProductPrincipalMock.mockResolvedValue({ productCode: 'algadesk' });
 
     const props = await getRenderedClientDetailProps();
 
     expect(props.isAlgaDeskMode).toBe(true);
-    expect(props.documents).toEqual([]);
-    expect(getDocumentByClientIdMock).not.toHaveBeenCalled();
+    expect(props.initialSoftware).toBeUndefined();
+    expect(getClientSoftwareSummaryMock).not.toHaveBeenCalled();
     expect(getSurveyClientSummaryMock).not.toHaveBeenCalled();
+    expect(hasAssetAuditReadAccessMock).not.toHaveBeenCalled();
   });
 
   it('keeps PSA client detail composition for PSA tenants', async () => {
-    getCurrentTenantProductMock.mockResolvedValue('psa');
+    getCurrentProductPrincipalMock.mockResolvedValue({ productCode: 'psa' });
 
     const props = await getRenderedClientDetailProps();
 
     expect(props.isAlgaDeskMode).toBe(false);
-    expect(props.documents).toEqual([{ document_id: 'doc-1' }]);
-    expect(getDocumentByClientIdMock).toHaveBeenCalledWith('client-1');
+    expect(props.initialSoftware).toBeDefined();
+    expect(getClientSoftwareSummaryMock).toHaveBeenCalledWith({
+      clientId: 'client-1',
+      page: 1,
+      sortBy: 'assets',
+      sortDir: 'desc',
+    });
     expect(getSurveyClientSummaryMock).toHaveBeenCalledWith('client-1');
+  });
+
+  it('calls notFound without firing streamed tile or probe queries when the client does not exist', async () => {
+    getCurrentProductPrincipalMock.mockResolvedValue({ productCode: 'psa' });
+    getClientByIdMock.mockResolvedValue(null);
+
+    await expect(ClientPage({ params: Promise.resolve({ id: 'missing-client' }) })).rejects.toThrow('NEXT_NOT_FOUND');
+
+    expect(notFoundMock).toHaveBeenCalledTimes(1);
+    expect(getClientPulseMock).not.toHaveBeenCalled();
+    expect(listClientTimelineMock).not.toHaveBeenCalled();
+    expect(getClientSoftwareSummaryMock).not.toHaveBeenCalled();
+    expect(getSurveyClientSummaryMock).not.toHaveBeenCalled();
   });
 });

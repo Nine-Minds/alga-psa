@@ -44,10 +44,15 @@ const isPlainObject = (value: unknown): value is Record<string, any> =>
   typeof value === 'object' && value !== null && !Array.isArray(value) && !('error' in value) && !('permissionError' in value);
 
 // Opt-in diagnostics (ALGA_SERVER_TIMING=1). Off by default.
+// Uses process.stdout.write so Next's prod removeConsole compiler transform never strips it.
 const SERVER_TIMING = process.env.ALGA_SERVER_TIMING === '1';
+function emitTiming(label: string, ms: number): void {
+  if (!SERVER_TIMING) return;
+  process.stdout.write(`[server-timing] client-page ${label}: ${ms.toFixed(1)}ms\n`);
+}
 const timed = <T,>(label: string, t0: number, promise: Promise<T>): Promise<T> =>
   SERVER_TIMING
-    ? promise.finally(() => console.log(`[server-timing] client-page ${label}: ${(performance.now() - t0).toFixed(1)}ms`))
+    ? promise.finally(() => emitTiming(label, performance.now() - t0))
     : promise;
 
 const getCachedClient = cache((id: string) => getClientById(id));
@@ -58,14 +63,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     const { id } = await params;
     const client = await getCachedClient(id);
     if (client && 'client_name' in client) {
-      if (SERVER_TIMING) console.log(`[server-timing] client-page generateMetadata: ${(performance.now() - metaT0).toFixed(1)}ms`);
+      emitTiming('generateMetadata', performance.now() - metaT0);
       return { title: client.client_name };
     }
   } catch (error) {
     console.error('[generateMetadata] Failed to fetch client title:', error);
   }
   const { t } = await getServerTranslation(undefined, 'metadata');
-  if (SERVER_TIMING) console.log(`[server-timing] client-page generateMetadata: ${(performance.now() - metaT0).toFixed(1)}ms`);
+  emitTiming('generateMetadata', performance.now() - metaT0);
   return { title: t('msp.clients.detail.fallbackTitle', { defaultValue: 'Client Details' }) };
 }
 
@@ -80,93 +85,95 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
   // Avoid an unhandled rejection if the other await throws first.
   productPromise.catch(() => undefined);
   clientPromise.catch(() => undefined);
-  const isAlgaDesk = (await productPromise) === 'algadesk';
-
-  // Command-center tile data: started now (before the client row is awaited), NOT awaited, so the first byte is not
-  // blocked. The tiles resolve these streamed promises via React use(); a failure
-  // becomes a returned action error (tile shows its error, no client refetch).
-  const tileFailure = (message: string) => (): { actionError: string } => ({ actionError: message });
-  const initialPulse = Promise.resolve(getClientPulse(id))
-    .catch(tileFailure('Could not load the client snapshot.'));
-  const initialTimeline = Promise.resolve(listClientTimeline(id, {
-    cursor: null,
-    types: isAlgaDesk ? ['ticket_opened', 'ticket_closed', 'interaction'] : undefined,
-    limit: 20,
-  })).catch(tileFailure('Could not load the timeline.'));
-  const initialSoftware = isAlgaDesk
-    ? undefined
-    : Promise.resolve(getClientSoftwareSummary({ clientId: id, page: 1, sortBy: 'assets', sortDir: 'desc' }))
-        .catch(tileFailure('Could not load software inventory.'));
-
-  // Landing probes & header permissions: started immediately, NOT awaited before render so first byte
-  // only waits for `productPromise` + `clientPromise`. Every promise catches its own errors so stream
-  // rejections never crash SSR; `undefined` lets the matching client hook fall back.
-  const eeProbes = isEnterprise && !isAlgaDesk;
-  const surveySummaryPromise = (isAlgaDesk ? Promise.resolve(null) : getSurveyClientSummary(id)).catch((error) => {
-    console.error('[ClientPage] Failed to load survey summary', error);
-    return null;
-  });
-  const canManageEntraPromise = optionalValue<boolean>(canManageEntraSync(), 'entra sync permission', isBoolean);
-  const hasInventoryReadPromise = optionalValue<boolean>(hasInventoryReadAccess(), 'inventory access', isBoolean);
-  const hasAuditsAccessPromise = isAlgaDesk
-    ? Promise.resolve(undefined)
-    : optionalValue<boolean>(hasAssetAuditReadAccess(), 'audits access', isBoolean);
-  const huduContextPromise = eeProbes
-    ? optionalValue<{ connected: boolean; mapped: boolean }>(
-        getHuduClientContext(id),
-        'hudu client context',
-        (v): v is { connected: boolean; mapped: boolean } =>
-          isPlainObject(v) && typeof v.connected === 'boolean' && typeof v.mapped === 'boolean'
-      )
-    : Promise.resolve(undefined);
-  const credentialsTierOkPromise = eeProbes
-    ? optionalValue<boolean>(
-        getCredentialsContext().then((ctx: any) => (ctx && typeof ctx.tierOk === 'boolean' ? ctx.tierOk : undefined)),
-        'credentials context',
-        isBoolean
-      )
-    : Promise.resolve(undefined);
-  const canUpdateClientPromise = optionalValue<boolean>(
-    checkCurrentUserPermission('client', 'update'),
-    'client update permission',
-    isBoolean,
-  );
-  const seatTrialRecoveryPromise = eeProbes
-    ? hasSeatTrialRecoveryAction(id).catch(() => false)
-    : Promise.resolve(false);
-  const submitServiceRequestHrefPromise = timed(
-    'canSubmitServiceRequest',
-    pageT0,
-    currentUserCanSubmitOnBehalf()
-      .then((allowed) => (allowed ? buildMspSubmitServiceRequestHref({ clientId: id }) : undefined))
-      .catch(() => undefined),
-  );
-  if (SERVER_TIMING) {
-    void timed(
-      'probes',
-      pageT0,
-      Promise.all([
-        surveySummaryPromise,
-        canManageEntraPromise,
-        hasInventoryReadPromise,
-        hasAuditsAccessPromise,
-        huduContextPromise,
-        credentialsTierOkPromise,
-        canUpdateClientPromise,
-        seatTrialRecoveryPromise,
-      ]),
-    ).catch(() => undefined);
-  }
 
   try {
-    // First check if client exists (uses React.cache — deduped with generateMetadata)
-    const client = await clientPromise;
+    // Await product + client FIRST before starting streamed tile/probe queries so
+    // non-blocking background queries do not contend with critical-path DB reads
+    // before first byte (and invalid client IDs short-circuit cleanly to notFound()).
+    const [productCode, client] = await Promise.all([productPromise, clientPromise]);
+    const isAlgaDesk = productCode === 'algadesk';
 
     if (!client) {
       return notFound();
     }
 
-    if (SERVER_TIMING) console.log(`[server-timing] client-page total-before-render: ${(performance.now() - pageT0).toFixed(1)}ms`);
+    emitTiming('total-before-render', performance.now() - pageT0);
+
+    // Command-center tile data: started now (NOT awaited), so the first byte is not
+    // blocked. The tiles resolve these streamed promises via React use(); a failure
+    // becomes a returned action error (tile shows its error, no client refetch).
+    const tileFailure = (message: string) => (): { actionError: string } => ({ actionError: message });
+    const initialPulse = Promise.resolve(getClientPulse(id))
+      .catch(tileFailure('Could not load the client snapshot.'));
+    const initialTimeline = Promise.resolve(listClientTimeline(id, {
+      cursor: null,
+      types: isAlgaDesk ? ['ticket_opened', 'ticket_closed', 'interaction'] : undefined,
+      limit: 20,
+    })).catch(tileFailure('Could not load the timeline.'));
+    const initialSoftware = isAlgaDesk
+      ? undefined
+      : Promise.resolve(getClientSoftwareSummary({ clientId: id, page: 1, sortBy: 'assets', sortDir: 'desc' }))
+          .catch(tileFailure('Could not load software inventory.'));
+
+    // Landing probes & header permissions: started after critical-path settles and NOT awaited
+    // before render. Every promise catches its own errors so stream rejections never crash SSR;
+    // `undefined` lets the matching client hook fall back.
+    const eeProbes = isEnterprise && !isAlgaDesk;
+    const surveySummaryPromise = (isAlgaDesk ? Promise.resolve(null) : getSurveyClientSummary(id)).catch((error) => {
+      console.error('[ClientPage] Failed to load survey summary', error);
+      return null;
+    });
+    const canManageEntraPromise = optionalValue<boolean>(canManageEntraSync(), 'entra sync permission', isBoolean);
+    const hasInventoryReadPromise = optionalValue<boolean>(hasInventoryReadAccess(), 'inventory access', isBoolean);
+    const hasAuditsAccessPromise = isAlgaDesk
+      ? Promise.resolve(undefined)
+      : optionalValue<boolean>(hasAssetAuditReadAccess(), 'audits access', isBoolean);
+    const huduContextPromise = eeProbes
+      ? optionalValue<{ connected: boolean; mapped: boolean }>(
+          getHuduClientContext(id),
+          'hudu client context',
+          (v): v is { connected: boolean; mapped: boolean } =>
+            isPlainObject(v) && typeof v.connected === 'boolean' && typeof v.mapped === 'boolean'
+        )
+      : Promise.resolve(undefined);
+    const credentialsTierOkPromise = eeProbes
+      ? optionalValue<boolean>(
+          getCredentialsContext().then((ctx: any) => (ctx && typeof ctx.tierOk === 'boolean' ? ctx.tierOk : undefined)),
+          'credentials context',
+          isBoolean
+        )
+      : Promise.resolve(undefined);
+    const canUpdateClientPromise = optionalValue<boolean>(
+      checkCurrentUserPermission('client', 'update'),
+      'client update permission',
+      isBoolean,
+    );
+    const seatTrialRecoveryPromise = eeProbes
+      ? hasSeatTrialRecoveryAction(id).catch(() => false)
+      : Promise.resolve(false);
+    const submitServiceRequestHrefPromise = timed(
+      'canSubmitServiceRequest',
+      pageT0,
+      currentUserCanSubmitOnBehalf()
+        .then((allowed) => (allowed ? buildMspSubmitServiceRequestHref({ clientId: id }) : undefined))
+        .catch(() => undefined),
+    );
+    if (SERVER_TIMING) {
+      void timed(
+        'probes',
+        pageT0,
+        Promise.all([
+          surveySummaryPromise,
+          canManageEntraPromise,
+          hasInventoryReadPromise,
+          hasAuditsAccessPromise,
+          huduContextPromise,
+          credentialsTierOkPromise,
+          canUpdateClientPromise,
+          seatTrialRecoveryPromise,
+        ]),
+      ).catch(() => undefined);
+    }
 
     return (
       <AIChatContextBoundary

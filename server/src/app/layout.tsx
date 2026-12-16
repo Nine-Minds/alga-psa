@@ -20,6 +20,8 @@ import { PostHogProvider } from '@/components/providers/PostHogProvider';
 import { resolveRootFeatureFlagBootstrap } from '@/lib/feature-flags/rootFeatureFlagBootstrap';
 // Side effect: the render-wide billing catalog scope (one catalog context load per server render).
 import '@/lib/co-managed/billingCatalogRenderScope';
+// Side effect: the render-wide auth scope (one session + revocation + user-with-roles load per server render).
+import '@/lib/auth/authRenderScope';
 import { AppThemeProvider } from '@/components/providers/AppThemeProvider';
 import { ThemeBridge } from '@/components/providers/ThemeBridge';
 import { ClientUIStateProvider } from '@alga-psa/ui/ui-reflection/ClientUIStateProvider';
@@ -68,10 +70,15 @@ export const dynamic = 'force-dynamic';
 //export const revalidate = false;
 
 // Opt-in diagnostics (ALGA_SERVER_TIMING=1). Off by default.
+// Uses process.stdout.write so Next's prod removeConsole compiler transform never strips it.
 const SERVER_TIMING = process.env.ALGA_SERVER_TIMING === '1';
+function emitTiming(label: string, ms: number): void {
+  if (!SERVER_TIMING) return;
+  process.stdout.write(`[server-timing] root-layout ${label}: ${ms.toFixed(1)}ms\n`);
+}
 function timed<T>(label: string, promise: Promise<T>, t0: number): Promise<T> {
   if (!SERVER_TIMING) return promise;
-  return promise.finally(() => console.log(`[server-timing] root-layout ${label}: ${(performance.now() - t0).toFixed(1)}ms`));
+  return promise.finally(() => emitTiming(label, performance.now() - t0));
 }
 
 // instrumentation.ts registers this too, but it is compiled into a different
@@ -97,7 +104,7 @@ export async function generateMetadata(): Promise<Metadata> {
     fallbackProto: host.includes('localhost') ? 'http' : 'https',
   });
   const { t } = await getServerTranslation(undefined, 'metadata');
-  if (SERVER_TIMING) console.log(`[server-timing] root-layout generateMetadata: ${(performance.now() - metaT0).toFixed(1)}ms`);
+  emitTiming('generateMetadata', performance.now() - metaT0);
 
   return {
     metadataBase,
@@ -212,7 +219,7 @@ export default async function RootLayout({
     localeRequest,
     timed('featureFlags', resolveRootFeatureFlagBootstrap(tenant ?? null), rootT0),
   ]);
-  if (SERVER_TIMING) console.log(`[server-timing] root-layout total-before-render: ${(performance.now() - rootT0).toFixed(1)}ms`);
+  emitTiming('total-before-render', performance.now() - rootT0);
 
   // Always derived from the stored tokens, never from the CSS cached beside them:
   // a tenant who saved a custom pair before a generator fix would otherwise keep
