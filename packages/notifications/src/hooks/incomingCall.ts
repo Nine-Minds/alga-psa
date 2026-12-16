@@ -24,7 +24,7 @@ export function reduceIncomingCall(
     }
     return entry;
   }
-  if (current && current.call.callId === entry.call.callId) {
+  if (current && current.call.callId === entry.call.callId && current.call.participantId === entry.call.participantId) {
     return null;
   }
   return current;
@@ -39,7 +39,8 @@ export function createIncomingCallFilter() {
     for (const [id, expires] of closed) {
       if (expires <= now) closed.delete(id);
     }
-    const id = value.call.callId;
+    // A transfer can ring another extension of the same user.
+    const id = JSON.stringify([value.call.callId, value.call.participantId]);
     if (value.event === 'ringing') {
       if (closed.has(id)) return null;
     } else {

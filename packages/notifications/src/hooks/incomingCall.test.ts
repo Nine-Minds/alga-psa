@@ -47,6 +47,17 @@ describe('reduceIncomingCall', () => {
     expect(createIncomingCallFilter()(ringing, now + 102)).toBeTruthy();
   });
 
+  it('shows a transferred leg and ignores a delayed end from the first extension', () => {
+    const filter = createIncomingCallFilter();
+    const transfer = { ...ringing, call: { ...ringing.call, participantId: 'p-2', dn: '102' } };
+    const ended = { ...ringing, event: 'ended' };
+    expect(filter(ringing, now)).toBe(ringing);
+    filter(ended, now);
+    expect(filter(ringing, now + 1)).toBeNull();
+    expect(filter(transfer, now + 2)).toBe(transfer);
+    expect(reduceIncomingCall(transfer, ended, now + 3)).toBe(transfer);
+  });
+
   it('uses the original ring time when enrichment delayed publication', () => {
     const at = new Date(now - INCOMING_CALL_MAX_AGE_MS - 1).toISOString();
     expect(reduceIncomingCall(null, { ...ringing, call: { ...ringing.call, at } }, now)).toBeNull();

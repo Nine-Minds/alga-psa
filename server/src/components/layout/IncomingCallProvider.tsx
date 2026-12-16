@@ -78,7 +78,7 @@ function IncomingCallSurface({ tenant, userId }: { tenant: string; userId: strin
 
   return (
     <IncomingCallCard
-      key={call.callId}
+      key={JSON.stringify([call.callId, call.participantId])}
       call={call}
       onDismiss={dismissIncomingCall}
       onNewTicket={openNewTicket}
