@@ -185,9 +185,10 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
   );
 
   const filteredInteractions = useMemo(() => {
+    const search = searchTerm.toLowerCase();
     return interactions.filter(interaction =>
-      (interaction.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-       interaction.type_name?.toLowerCase().includes(searchTerm.toLowerCase())) &&
+      (!search || interaction.title?.toLowerCase().includes(search) ||
+       interaction.type_name?.toLowerCase().includes(search)) &&
       (selectedType === 'all' || selectedType === '' || interaction.type_id === selectedType) &&
       (!startDate || new Date(interaction.interaction_date) >= new Date(startDate)) &&
       (!endDate || new Date(interaction.interaction_date) <= new Date(endDate))
