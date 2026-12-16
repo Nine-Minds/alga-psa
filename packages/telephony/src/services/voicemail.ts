@@ -36,7 +36,8 @@ export async function voicemailForTicket(db: TenantDb, call: TelephonyCallRecord
   const blocks = typeof block?.block_data === 'string' ? JSON.parse(block.block_data) : block?.block_data;
   const text: string = blocks?.[0]?.content?.[0]?.text ?? '';
   return {
-    async attach(ticketId: string, trx: any) {
+    text,
+    async attach(ticketId: string, trx: any, includedInDescription = false) {
       for (const documentId of [audio, transcript]) {
         if (!documentId) continue;
         const association = { document_id: documentId, entity_type: 'ticket', entity_id: ticketId };
@@ -44,7 +45,7 @@ export async function voicemailForTicket(db: TenantDb, call: TelephonyCallRecord
         await db.table('document_associations').insert({
           tenant: call.tenant, association_id: randomUUID(), ...association, created_at: new Date(),
         });
-        if (documentId === transcript && text) {
+        if (documentId === transcript && text && !includedInDescription) {
           const { TicketModel } = await import('@alga-psa/shared/models/ticketModel');
           await TicketModel.createComment({
             ticket_id: ticketId, content: text, author_type: 'system', is_internal: true,

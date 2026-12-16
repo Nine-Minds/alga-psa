@@ -171,7 +171,7 @@ function table(name: string): any[] {
 }
 
 function seedTenantBasics(): void {
-  for (const client_id of ['client-oz', 'client-emerald', 'client-other']) {
+  for (const client_id of ['client-oz', 'client-emerald', 'client-other', 'client-forest', 'chosen']) {
     table('clients').push({ tenant: TENANT, client_id, is_inactive: false });
   }
   table('system_interaction_types').push({ tenant: TENANT, type_id: 'type-call', type_name: 'Call' });
@@ -757,10 +757,11 @@ describe('resolveCallMatch', () => {
       tenantId: TENANT,
       callRecordId: record.call_record_id,
       contactId: 'contact-lion',
-      actingUserId: 'user-dispatcher',
+      user: { user_id: 'user-dispatcher' } as any,
     });
 
     expect(outcome.status).toBe('resolved');
+    expect(hoisted.interactionCreate.mock.calls[0][0].user).toEqual({ user_id: 'user-dispatcher' });
     expect(table('telephony_call_records')[0]).toMatchObject({
       match_status: 'resolved',
       matched_contact_id: 'contact-lion',
@@ -774,6 +775,16 @@ describe('resolveCallMatch', () => {
       user_id: 'user-dispatcher',
       title: 'Inbound call from +1 (555) 123-4567',
     });
+  });
+
+  it.each([null, 'contact'])('resolves a stale merge candidate to the active client (contact=%s)', async contactId => {
+    await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
+    const record = table('telephony_call_records')[0];
+    table('clients').push({ tenant: TENANT, client_id: 'retired', is_inactive: true, merged_into_client_id: 'client-oz' });
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact', client_id: 'client-oz' });
+    await resolveCallMatch({ tenantId: TENANT, callRecordId: record.call_record_id, clientId: 'retired', contactId });
+    expect(record.matched_client_id).toBe('client-oz');
+    expect(table('interactions')[0].client_id).toBe('client-oz');
   });
 
   it('T026: resolving to a client alone is enough', async () => {
@@ -857,7 +868,7 @@ describe('autoCreateTicketForCall', () => {
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])('posts one internal comment with early transcript=%s', async early => {
+  it.each([true, false])('uses the description for an early transcript and an internal comment otherwise (early=%s)', async early => {
     hoisted.createComment.mockClear();
     knownContact();
     const outcome = await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
@@ -876,13 +887,32 @@ describe('autoCreateTicketForCall', () => {
     table('telephony_call_artifacts').push({ ...artifact, artifact_type: 'voicemail', document_id: 'audio' });
     expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
     expect(table('document_associations')[0]).toMatchObject({ entity_type: 'ticket', document_id: 'audio' });
-    expect(hoisted.createTicketWithRetry.mock.calls[0][0].description).not.toContain('Please call.');
+    expect(hoisted.createTicketWithRetry.mock.calls[0][0].description.includes('Please call.')).toBe(early);
+    table('tickets').push({ tenant: TENANT, ticket_id: 'ticket-created-1', client_id: 'client-oz' });
     if (!early) addTranscript();
     await autoCreateTicketForCall(input);
     await autoCreateTicketForCall(input);
-    expect(hoisted.createComment).toHaveBeenCalledTimes(1);
-    expect(hoisted.createComment.mock.calls[0][0]).toMatchObject({ content: 'Please call.', is_internal: true });
+    expect(hoisted.createComment).toHaveBeenCalledTimes(early ? 0 : 1);
+    if (!early) expect(hoisted.createComment.mock.calls[0][0]).toMatchObject({ content: 'Please call.', is_internal: true });
     expect(hoisted.createTicketWithRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('never attaches late voicemail to a ticket moved to a different client', async () => {
+    hoisted.createComment.mockClear();
+    knownContact();
+    await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
+    const record = table('telephony_call_records')[0];
+    record.ticket_id = 'moved';
+    table('tickets').push({ tenant: TENANT, ticket_id: 'moved', client_id: 'client-other' });
+    table('telephony_providers').push({ tenant: TENANT, provider: record.provider, voicemail_create_tickets: true });
+    for (const type of ['voicemail', 'transcript']) {
+      table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: record.call_record_id,
+        provider_artifact_id: 'vm', artifact_type: type, document_id: type });
+    }
+    await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: record.call_record_id, defaults, voicemailArtifactId: 'vm' });
+    expect(table('document_associations')).toHaveLength(0);
+    expect(hoisted.createComment).not.toHaveBeenCalled();
+    expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
   });
 
   it('uses the tenant language for Zoom interactions and voicemail tickets', async () => {

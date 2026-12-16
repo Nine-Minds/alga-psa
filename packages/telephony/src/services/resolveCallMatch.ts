@@ -1,14 +1,14 @@
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { TelephonyCallRecordRow } from '../types';
-import { createCallInteraction, resolveInteractionClientId } from './ingestCanonicalCall';
+import { createCallInteraction } from './ingestCanonicalCall';
 
 export interface ResolveCallMatchInput {
   tenantId: string;
   callRecordId: string;
   contactId?: string | null;
   clientId?: string | null;
-  actingUserId?: string | null;
+  user?: import('@alga-psa/types').IUserWithRoles;
   knex?: any;
 }
 
@@ -44,11 +44,27 @@ export async function resolveCallMatch(input: ResolveCallMatchInput): Promise<Re
       throw new Error('Resolving a call requires a contact or a client');
     }
 
-    const clientId = await resolveInteractionClientId(trx, input.tenantId, input.clientId ?? null, contactId);
+    // Candidate IDs are snapshots. Follow merges even for a picker opened
+    // before the merge, and use the contact's current client when present.
+    const contact = contactId ? await db.table('contacts').where({ contact_name_id: contactId })
+      .forUpdate().first('client_id', 'is_inactive') : null;
+    if (contactId && (!contact || contact.is_inactive)) throw new Error('Contact is no longer active.');
+    let clientId = contactId ? contact?.client_id : input.clientId;
     if (!clientId) {
       // An interaction with no client is invisible on every timeline, so say so
       // rather than record a "resolved" call that never appears anywhere.
       throw new Error('That contact is not associated with a client. Pick a client for this call instead.');
+    }
+
+    const visited = new Set<string>();
+    while (clientId) {
+      if (visited.has(clientId)) throw new Error('Invalid client merge history.');
+      visited.add(clientId);
+      const client = await db.table('clients').where({ client_id: clientId })
+        .forUpdate().first('is_inactive', 'merged_into_client_id');
+      if (!client || (client.is_inactive && !client.merged_into_client_id)) throw new Error('Client is no longer active.');
+      if (!client.merged_into_client_id) break;
+      clientId = client.merged_into_client_id;
     }
 
     const interactionId = await createCallInteraction({
@@ -67,7 +83,8 @@ export async function resolveCallMatch(input: ResolveCallMatchInput): Promise<Re
       calleeE164: record.callee_number_e164,
       contactId,
       clientId,
-      actingUserId: input.actingUserId,
+      actingUserId: input.user?.user_id,
+      user: input.user,
     });
 
     await db.table('telephony_call_records')

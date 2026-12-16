@@ -431,6 +431,7 @@ export interface CreateCallInteractionInput {
   contactId: string | null;
   clientId: string | null;
   actingUserId?: string | null;
+  user?: import('@alga-psa/types').IUserWithRoles;
   ticketId?: string | null;
 }
 
@@ -494,6 +495,7 @@ export async function createCallInteraction(input: CreateCallInteractionInput): 
   const interaction = await createInteractionRecord({
     tenant: input.tenantId,
     trx: input.trx,
+    user: input.user,
     interactionData: {
       type_id: typeId,
       user_id: userId,

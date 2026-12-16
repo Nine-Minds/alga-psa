@@ -63,9 +63,11 @@ export async function callAccess(knex: Knex, tenant: string, user: IUserWithRole
 
   return {
     calls, canReadQueue, ticket, client, contact, permission,
-    async call(id: string) {
+    async call(id: string, lock = false) {
       if (!interaction || !client || !contact) return undefined;
-      return calls().where('tcr.call_record_id', id).first('tcr.*');
+      const query = calls().where('tcr.call_record_id', id);
+      if (lock) query.forUpdate('tcr');
+      return query.first('tcr.*');
     },
   };
 }

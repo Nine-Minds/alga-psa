@@ -14,7 +14,7 @@ const hoisted = vi.hoisted(() => {
     ticket_id: string | null;
   };
 
-  type Interaction = { tenant: string; interaction_id: string; ticket_id: string | null };
+  type Interaction = { client_id?: string | null; tenant: string; interaction_id: string; ticket_id: string | null };
   type Ticket = {
     tenant: string;
     ticket_id: string;
@@ -128,6 +128,7 @@ const hoisted = vi.hoisted(() => {
         columnFilters.push((row) => row[key] === null || row[key] === undefined);
         return query;
       },
+      forUpdate() { return query; },
       orderBy() { return query; },
       limit() { return query; },
       async first(..._columns: unknown[]) {
@@ -250,6 +251,9 @@ vi.mock('@alga-psa/db', () => ({
   }),
   buildTenantPortalSlug: (tenantId: string) => tenantId.replace(/-/g, '').slice(0, 12),
 }));
+
+const authorizeCreate = vi.hoisted(() => vi.fn());
+vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: authorizeCreate }));
 
 vi.mock('@alga-psa/shared/models/ticketModel', () => ({
   TicketModel: { createTicketWithRetry: hoisted.createTicketMock },
@@ -498,7 +502,7 @@ describe('telephony link-to-ticket', () => {
     };
     calls.push(record);
     if (record.interaction_id) {
-      interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, ticket_id: null });
+      interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, client_id: record.matched_client_id, ticket_id: null });
     }
     return record;
   }
@@ -586,10 +590,29 @@ describe('telephony link-to-ticket', () => {
       } as any;
       calls.push(record);
       if (record.interaction_id) {
-        interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, ticket_id: null });
+        interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, client_id: record.matched_client_id, ticket_id: null });
       }
       return record;
     }
+
+    it('checks proposed placement and refuses out-of-scope creation', async () => {
+      addCallForTicket();
+      authorizeCreate.mockRejectedValueOnce(new Error('Permission denied: Cannot create ticket'));
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: false });
+      expect(authorizeCreate).toHaveBeenCalledWith(hoisted.knexMock, 'tenant-1', hoisted.state.mockUser,
+        expect.objectContaining({ client_id: 'client-1', board_id: 'board-1', contact_name_id: 'contact-1' }));
+      expect(createTicketMock).not.toHaveBeenCalled();
+    });
+
+    it('keeps hidden or newly linked tickets intact', async () => {
+      addCallForTicket();
+      calls[0].ticket_id = 'hidden';
+      hasPermissionMock.mockImplementation(async (_user, resource, action) => resource !== 'ticket' || action !== 'read');
+      expect((await getTelephonyOverview()).recentCalls[0]).toMatchObject({ ticketId: null, hasTicket: true });
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: false });
+      expect(calls[0].ticket_id).toBe('hidden');
+      expect(createTicketMock).not.toHaveBeenCalled();
+    });
 
     it('T042: creates the ticket with the call attribution and the board defaults', async () => {
       addCallForTicket();
@@ -831,7 +854,7 @@ describe('telephony link-to-ticket', () => {
         tenantId: 'tenant-1',
         callRecordId: 'call-1',
         contactId: 'contact-1',
-        actingUserId: 'user-1',
+        user: hoisted.state.mockUser,
       }));
     });
   });

@@ -220,7 +220,7 @@ export function TelephonyCallsPanel({
                     >
                       {t('integrations.telephony.recentCalls.openTicket', { defaultValue: 'Open ticket' })}
                     </a>
-                  ) : call.matchedClientId ? (
+                  ) : call.matchedClientId && !call.hasTicket ? (
                     <>
                       <Button
                         size="sm"

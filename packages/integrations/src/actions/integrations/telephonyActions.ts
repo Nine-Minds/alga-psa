@@ -52,6 +52,7 @@ export interface TelephonyCallSummary {
   matchedClientName: string | null;
   interactionId: string | null;
   ticketId: string | null;
+  hasTicket?: boolean;
   candidates: Array<{ contactId?: string | null; clientId?: string | null; contactName?: string | null }>;
 }
 
@@ -370,6 +371,7 @@ function toSummary(row: any, access: CallAccess): TelephonyCallSummary {
     matchedClientId: access.client ? row.matched_client_id ?? null : null,
     matchedClientName: access.client ? row.client_name ?? null : null,
     interactionId: row.interaction_id ?? null,
+    hasTicket: Boolean(row.ticket_id),
     ticketId: access.ticket ? row.ticket_id ?? null : null,
     candidates: access.canReadQueue ? candidates : [],
   };
@@ -1090,7 +1092,7 @@ export const resolveTelephonyCall = withAuth(async (
       callRecordId: input.callRecordId,
       contactId: input.contactId ?? null,
       clientId: input.clientId ?? null,
-      actingUserId: (user as any)?.user_id ?? null,
+      user,
     });
 
     if (outcome.status === 'not_found') {
@@ -1173,13 +1175,19 @@ export const linkTelephonyCallToTicket = withAuth(async (
     const access = await callAccess(trx, tenant, user);
     const updateTicket = await access.permission('ticket', 'update');
     if (!access.ticket || !updateTicket) return { success: false, error: 'Permission denied: Cannot update ticket' };
-    const record = await access.call(input.callRecordId);
+    const record = await access.call(input.callRecordId, true);
 
-    if (!record) {
+    if (!record || record.ticket_id) {
       return { success: false, error: 'Call not found.' };
     }
     if (!record.interaction_id) {
       return { success: false, error: 'Resolve this call to a contact or client before linking it to a ticket.' };
+    }
+
+    const interaction = await db.table('interactions').where({ interaction_id: record.interaction_id })
+      .forUpdate().first('ticket_id', 'client_id');
+    if (!interaction || interaction.ticket_id || interaction.client_id !== record.matched_client_id) {
+      return { success: false, error: 'Call not found.' };
     }
 
     // The picker cannot offer another client's ticket, but this action is
@@ -1188,7 +1196,7 @@ export const linkTelephonyCallToTicket = withAuth(async (
     const target = db.table('tickets').where({ ticket_id: input.ticketId });
     if (typeof access.ticket === 'function') access.ticket(target, 'tickets');
     if (typeof updateTicket === 'function') updateTicket(target, 'tickets');
-    const ticket = await target.first('client_id');
+    const ticket = await target.forUpdate().first('client_id');
 
     if (!ticket || ticket.client_id !== record.matched_client_id) {
       return { success: false, error: 'That ticket does not belong to the client this call is attributed to.' };
@@ -1221,16 +1229,6 @@ export const createTicketFromTelephonyCall = withAuth(async (
     return { success: false, error: 'permission' };
   }
 
-  const access = await callAccess(knex, tenant, user);
-  const record = await access.call(input.callRecordId);
-
-  if (!record) {
-    return { success: false, error: 'failed' };
-  }
-  if (!record.matched_client_id) {
-    return { success: false, error: 'assign' };
-  }
-
   const ee = await loadEeTelephony();
   const defaults = await ee.getTeamsTicketCreationDefaults({ tenantId: tenant });
   if (!defaults.boardId || !defaults.statusId) {
@@ -1242,17 +1240,34 @@ export const createTicketFromTelephonyCall = withAuth(async (
   }
 
   const { resolveCallJournal, buildCallInteractionNotes, buildCallInteractionTitle } = await import('@alga-psa/telephony');
-  const titleInput = {
-    journal: await resolveCallJournal(knex, tenant, record.provider),
-    direction: record.direction,
-    callerNumberE164: record.caller_number_e164,
-    callerNumberRaw: record.caller_number_raw,
-    calleeNumberE164: record.callee_number_e164,
-    calleeNumberRaw: record.callee_number_raw,
-  };
-
   try {
     return await withTransaction(knex, async (trx: any) => {
+      const access = await callAccess(trx, tenant, user);
+      const record = await access.call(input.callRecordId, true);
+      if (!record || record.ticket_id) return { success: false, error: 'failed' as const };
+      if (!record.matched_client_id) return { success: false, error: 'assign' as const };
+      const db = tenantDb(trx, tenant);
+      if (record.interaction_id) {
+        const interaction = await db.table('interactions').where({ interaction_id: record.interaction_id })
+          .forUpdate().first('ticket_id', 'client_id');
+        if (!interaction || interaction.ticket_id || interaction.client_id !== record.matched_client_id) {
+          return { success: false, error: 'failed' as const };
+        }
+      }
+      const { assertTicketCreateAllowed } = await import('@alga-psa/tickets/lib/ticketCreateAuthorization');
+      await assertTicketCreateAllowed(trx, tenant, user, {
+        client_id: record.matched_client_id, contact_name_id: record.matched_contact_id,
+        board_id: defaults.boardId!, entered_by: user.user_id,
+      });
+      const titleInput = {
+        journal: await resolveCallJournal(trx, tenant, record.provider),
+        direction: record.direction,
+        callerNumberE164: record.caller_number_e164,
+        callerNumberRaw: record.caller_number_raw,
+        calleeNumberE164: record.callee_number_e164,
+        calleeNumberRaw: record.callee_number_raw,
+      };
+
       const created = await TicketModel.createTicketWithRetry(
         {
           title: input.title?.trim() || buildCallInteractionTitle(titleInput),
@@ -1277,7 +1292,6 @@ export const createTicketFromTelephonyCall = withAuth(async (
         3,
       );
 
-      const db = tenantDb(trx, tenant);
       if (record.interaction_id) {
         await db.table('interactions')
           .where({ interaction_id: record.interaction_id })
@@ -1290,6 +1304,9 @@ export const createTicketFromTelephonyCall = withAuth(async (
       return { success: true, ticketId: created.ticket_id, ticketNumber: created.ticket_number };
     });
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('Permission denied')) {
+      return { success: false, error: 'permission' };
+    }
     logger.error('[Telephony] Failed to create ticket from call', { tenant, callRecordId: input.callRecordId, error });
     return { success: false, error: 'failed' };
   }

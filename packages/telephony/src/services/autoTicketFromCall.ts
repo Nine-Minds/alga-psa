@@ -56,7 +56,13 @@ export async function autoCreateTicketForCall(
       if (!voicemail) return { status: 'skipped' as const, reason: 'no_audio' as const };
     }
     if (record.ticket_id) {
-      await voicemail?.attach(record.ticket_id, trx);
+      // A ticket may have changed clients since the call was linked.
+      if (voicemail && record.matched_client_id && await isActiveCallClient(trx, input.tenantId, record.matched_client_id)) {
+        const target = await db.table('tickets')
+          .where({ ticket_id: record.ticket_id, client_id: record.matched_client_id })
+          .forUpdate().first('ticket_id');
+        if (target) await voicemail.attach(target.ticket_id, trx);
+      }
       return { status: 'skipped' as const, reason: 'already_ticketed' as const };
     }
     if (!input.defaults.boardId || !input.defaults.statusId || !input.defaults.priorityId) {
@@ -80,11 +86,11 @@ export async function autoCreateTicketForCall(
     const created = await TicketModel.createTicketWithRetry(
       {
         title: buildCallInteractionTitle(titleInput),
-        description: buildCallInteractionNotes({
+        description: [buildCallInteractionNotes({
           ...titleInput,
           provider: record.provider,
           durationSeconds: record.duration_seconds,
-        }),
+        }), voicemail?.text].filter(Boolean).join('\n\n'),
         client_id: record.matched_client_id,
         contact_id: record.matched_contact_id ?? undefined,
         board_id: input.defaults.boardId!,
@@ -106,7 +112,7 @@ export async function autoCreateTicketForCall(
       3,
     );
 
-    await voicemail?.attach(created.ticket_id, trx);
+    await voicemail?.attach(created.ticket_id, trx, true);
     if (record.interaction_id) {
       await db.table('interactions')
         .where({ interaction_id: record.interaction_id })
