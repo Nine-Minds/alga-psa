@@ -58,6 +58,10 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'algapay_reconciliation_discrepancies',
+  'algapay_disputes',
+  'algapay_payouts',
+  'algapay_fee_records',
   'algapay_allocation_identities',
   'algapay_transaction_identities',
   'algapay_attempt_reservations',
