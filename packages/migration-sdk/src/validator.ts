@@ -19,6 +19,7 @@ import {
   AMP_LIMITS,
   AMP_TABLE_COLUMNS,
   isSupportedFormatVersion,
+  tablesRequiringAmp23,
   unsupportedVersionReason,
   type AmpEntityType,
   type AmpErrorCode,
@@ -265,6 +266,15 @@ export function validateAmpPackage(
             message: unsupportedVersionReason(manifest.format_version),
             field: 'format_version',
           });
+        } else if (typeof manifest.format_version === 'string') {
+          for (const table of tablesRequiringAmp23(manifest.format_version)) {
+            if (presentTables.includes(table)) diagnostics.push({
+              code: 'AMP_INVALID_MANIFEST',
+              message: `Table "${table}" requires AMP 2.3.0 or later.`,
+              field: 'format_version',
+              table,
+            });
+          }
         }
       }
     }

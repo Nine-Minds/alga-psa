@@ -252,6 +252,30 @@ describe('AMP validator attacks', () => {
     expect(result.valid).toBe(true);
   });
 
+  it.each([
+    ['2.0.0', 'contracts', 'time_entries'],
+    ['2.1.4', 'time_entries', 'contracts'],
+    ['2.2.9', 'contracts', 'time_entries'],
+  ])('rejects a %s manifest even when %s is empty', (version, table, other) => {
+    const result = buildWith(path => {
+      const db = rawDb(path);
+      db.prepare('UPDATE amp_manifest SET format_version = ?').run(version);
+      db.exec(`DROP TABLE ${other}`);
+      db.close();
+    });
+    expect(result.valid).toBe(false);
+    expect(result.diagnostics).toEqual([expect.objectContaining({
+      code: 'AMP_INVALID_MANIFEST', table, field: 'format_version',
+    })]);
+  });
+
+  it('refuses to discard contract rows when building a legacy package', () => {
+    expect(() => new AmpPackageBuilder(nextPath()).write(sampleManifest({ format_version: '2.2.0' }), {
+      contracts: [{ package_record_id: 'draft', source_record_id: '1', external_identifier_namespace: 'fixture',
+        name: 'Support', organization_package_record_id: 'org' }],
+    })).toThrow(/contracts.*2.3.0/);
+  });
+
   it('reports a newer version before the unfamiliar tables it introduces', () => {
     const result = buildWith(path => {
       const db = rawDb(path);
@@ -792,6 +816,10 @@ describe('AMP checkouts entity validation and backward compatibility', () => {
     const rows = sampleEntityRows();
     delete rows.checkouts;
     new AmpPackageBuilder(path).write(sampleManifest({ format_version: '2.0.0' }), rows);
+    const legacy = validateAmpPackage(path);
+    expect(legacy.valid).toBe(true);
+    expect(legacy.rowCounts).not.toHaveProperty('contracts');
+    expect(legacy.rowCounts).not.toHaveProperty('time_entries');
     const zip = new AdmZip(path);
     const dbPath = join(workDir, `legacy-no-checkouts-${++fileCounter}.sqlite`);
     writeFileSync(dbPath, zip.readFile('data.sqlite')!);

@@ -41,6 +41,12 @@ export function parseFormatVersion(
   return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
 }
 
+// Even empty tables outside an older reader's allowlist prevent it from opening the package.
+export function tablesRequiringAmp23(version: string): readonly ('contracts' | 'time_entries')[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 3 ? ['contracts', 'time_entries'] : [];
+}
+
 /**
  * A package is supported when its major version matches and its minor version
  * is not newer than what this implementation understands. Patch versions never
