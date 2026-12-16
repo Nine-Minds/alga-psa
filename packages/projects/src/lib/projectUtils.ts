@@ -6,6 +6,7 @@ import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { createProjectReadDecider } from './projectReadAuthorization';
 import { isCoManagedReadFieldHidden } from '@alga-psa/co-managed/sharedWorkRedaction';
+import { coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
 import { Knex } from 'knex';
 
 export interface ProjectCompletionMetrics {
@@ -52,6 +53,9 @@ export const calculateProjectCompletion = withAuth(async (
     const decideProjectRead = await createProjectReadDecider(trx, tenant, user);
     const decision = await decideProjectRead(project);
     if (!decision.allowed) {
+      throw new Error('Permission denied: Cannot read project');
+    }
+    if (coManagedProjectFamilyMask(decision.redactedFields, 'project').dropRow) {
       throw new Error('Permission denied: Cannot read project');
     }
     const budgetHidden = isCoManagedReadFieldHidden(decision.redactedFields, [
