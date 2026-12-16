@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { createInstance } from 'i18next';
@@ -91,6 +92,51 @@ async function seed(tenant: string) {
   });
 }
 
+// Add only the missing ledger history to the original MC12 synthetic void.
+// Its present balance and the existing payment/refund examples stay unchanged.
+async function ensureVoidHistory(invoiceId: string) {
+  const key = { tenant: actor.tenant, invoice_id: invoiceId };
+  const history = () => db('transactions').where(key).orderBy('created_at')
+    .select('transaction_id', 'type', 'amount', 'metadata', 'description');
+  if (process.env.MC12_REPORTS === 'seed' && !(await history()).length) {
+    await db.transaction(async trx => {
+      const invoice = await trx('invoices').where({
+        ...key, client_id: clientId, billing_profile_id: billingProfileId,
+        invoice_number: 'MC12-QA-VOID', total_amount: 9900, credit_applied: 0, status: 'cancelled',
+      }).forUpdate().first();
+      expect(invoice).toBeTruthy();
+      expect(await trx('credit_allocations').where(key)).toHaveLength(0);
+      expect(await trx('transactions').where(key)).toHaveLength(0);
+      const common = {
+        ...key, client_id: clientId, billing_profile_id: billingProfileId, status: 'completed',
+        currency_code: 'USD', description: 'MC12 QA void history',
+      };
+      const application = randomUUID();
+      await trx('transactions').insert([
+        { ...common, transaction_id: application, type: 'credit_application', amount: -4000,
+          created_at: '2026-12-02T12:00:00Z', metadata: {} },
+        { ...common, transaction_id: randomUUID(), type: 'credit_adjustment', amount: 4000,
+          created_at: '2026-12-03T12:00:00Z', metadata: { reversal_of: application } },
+        { ...common, transaction_id: randomUUID(), type: 'invoice_cancelled', amount: -9900,
+          created_at: '2026-12-04T12:00:00Z', metadata: {} },
+      ]);
+      await trx('credit_allocations').insert({
+        ...key, billing_profile_id: billingProfileId, transaction_id: application,
+        amount: 4000, created_at: '2026-12-02T12:00:00Z',
+      });
+    });
+  }
+  const rows = await history();
+  const allocations = await db('credit_allocations').where(key).select('allocation_id', 'transaction_id', 'amount');
+  console.log({ rows, allocations });
+  expect(rows.map(row => [row.type, Number(row.amount)])).toEqual([
+    ['credit_application', -4000], ['credit_adjustment', 4000], ['invoice_cancelled', -9900],
+  ]);
+  expect(rows[1].metadata.reversal_of).toBe(rows[0].transaction_id);
+  expect(allocations).toMatchObject([{ transaction_id: rows[0].transaction_id }]);
+  expect(Number(allocations[0].amount)).toBe(4000);
+}
+
 let clientId: string;
 let billingProfileId: string;
 let invoiceId: string;
@@ -127,6 +173,7 @@ beforeAll(async () => {
     .first<{ service_id: string; unit_id: string; location_id: string | null }>('service_id', 'unit_id', 'location_id');
   if (!unit) throw new Error('Missing MC12 QA serialized unit');
   expect(unit.location_id).toBeNull();
+  await ensureVoidHistory(invoices[1].invoice_id);
   invoiceId = invoices[0].invoice_id;
   serviceId = unit.service_id;
   console.log({ clientId, billingProfileId, invoices, unit });
@@ -156,6 +203,19 @@ it('shows one $145 receivable in the profile, Money card data and December state
       { reference: 'MC12-QA-REFUND', amountCents: 2500 },
     ],
   });
+});
+
+it('shows the historical application, reversal and void on consecutive days', async () => {
+  const { getArAgingReport } = await import('../../../../packages/billing/src/actions/arAgingReportActions');
+  for (const [day, balance] of [['01', 9900], ['02', 5900], ['03', 9900], ['04', 0]] as const) {
+    const report = await getArAgingReport({ asOf: `2026-12-${day}` });
+    if (!('sections' in report)) throw new Error(JSON.stringify(report));
+    const row = report.sections.find(s => s.currencyCode === 'USD')?.clients.find(c => c.clientId === clientId);
+    expect(row?.total).toBe(20000 + balance);
+    const voided = row?.invoices.find(invoice => invoice.invoiceNumber === 'MC12-QA-VOID');
+    if (balance) expect(voided?.balance).toBe(balance);
+    else expect(voided).toBeUndefined();
+  }
 });
 
 it('ages only the unstamped invoice and respects both the payment and refund dates', async () => {

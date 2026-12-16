@@ -16,13 +16,15 @@ MC12_REPORTS=verify ../node_modules/.bin/vitest run --config scripts/vitest.repo
 For a fresh migrated MC12 clone, run the same command with `MC12_REPORTS=seed`.
 It uses the worktree's local Postgres secret and the internal Hatter user's tenant.
 It inserts the client, two billing profiles, invoices, payments and inventory in
-one transaction. An existing client with the fixture name is reused for checks
-without updating it. A partial fixture will fail verification. The command prints
+one transaction. A second transaction adds three dated ledger entries and a
+retained credit allocation to MC12-QA-VOID. Seed mode also adds that history to
+the original fixture if absent. It leaves existing rows intact and fails on
+partial history. The command prints
 the generated IDs, which change on a fresh seed. No invoice delivery is involved.
 
 The runner supplies the request identity and local database connection to the
 server actions. It uses database permission checks and mounts the report components
-in jsdom. On December 16, 2026 all six checks passed. Chromium could not start
+in jsdom. On December 16, 2026 all seven checks passed. In the earlier browser attempt Chromium could not start
 under the macOS sandbox, so native browser rendering and download remain for
 the browser stage.
 
@@ -36,12 +38,18 @@ the browser stage.
    and linked to [MC12-QA-OPEN](http://localhost:3112/msp/invoices/4499f9a9-045d-4d29-b2b3-62b8806cc993).
    This invoice is `partially_applied`, due December 5, with a null `finalized_at`.
    The stamped, cancelled **MC12-QA-VOID** for $99.00 was absent.
-3. Set the as-of date to each day below. All three action results fell in
-   **1–30 days**. Later review dates can move the balance to another bucket.
+3. Set the as-of date to each day below. Expand the USD row to check both
+   invoices through December 3 and only the open invoice from December 4.
+   The December 6, 8 and 16 action results fell in **1–30 days**. Later review
+   dates can move the balance to another bucket.
 
 | As of | Ledger change | Actual outstanding |
 | --- | --- | ---: |
-| 2026-12-06 | December 1 invoice | $200.00 |
+| 2026-12-01 | Open $200.00 and still-live $99.00 invoices | $299.00 |
+| 2026-12-02 | Applied $40.00 credit to the $99.00 invoice | $259.00 |
+| 2026-12-03 | Reversed the credit | $299.00 |
+| 2026-12-04 | Cancelled the $99.00 invoice | $200.00 |
+| 2026-12-06 | Before the payment | $200.00 |
 | 2026-12-08 | December 7 payment of $80.00 | $120.00 |
 | 2026-12-16 | December 9 refund of $25.00 | $145.00 |
 
@@ -50,6 +58,26 @@ the verification command. There is no separate profile Statement screen in
 this checkout. For December 1 through January 1 exclusive, the action returned
 an opening balance of $0.00, exactly three lines (+$200.00, −$80.00, +$25.00)
 and a closing balance of **$145.00**.
+
+The retained allocation on the cancelled invoice contributed nothing to the
+statement. The ledger check uses the dated application and its linked reversal.
+A legacy void with no cancellation timestamp stays excluded on every date.
+For imported credit with no dated ledger event, the recorded credit is treated
+as present from the invoice date.
+
+### Currency and API checks
+
+The isolated integration test uses USD 25.00 and EUR 15.00 for one billing
+profile. Both the summary and statement returned separate `byCurrency` entries.
+The REST aging response carries complete `by_currency` sections. Its original
+numeric summary and client list describe only the top-level `currency_code`.
+The client default for a client query or tenant default for a full query is
+preferred when outstanding, otherwise the first outstanding code is used.
+
+REST aging requires `financial:read` at the controller and
+`financial_report:read` in the service. Client restrictions also apply to
+API keys through their owner. The balance and analytics endpoints still need
+separate client-scope work.
 
 ## Inventory
 
@@ -82,6 +110,8 @@ Delete in the listed order, checking each affected row count before committing.
 
 | Records | Original MC12 identifiers |
 | --- | --- |
+| Retained allocation for MC12-QA-VOID | `89e920a0-d11d-4f0d-9ba7-148d8f87ac12` |
+| MC12 QA void history transactions, cancellation then reversal then application | `f0e015c3-5e19-4d8d-a351-4222e213de85`, `3e3a40c5-53ad-491f-8832-31755575861b`, `ee1affe0-bace-4dff-b306-be3d8237ff7f` |
 | Payments MC12-QA-PAY and MC12-QA-REFUND | `c5bbf9aa-6fcc-4714-94d5-e5b4665d6354`, `e4d841da-44eb-4647-ab00-aa3788a901fd` |
 | Invoices MC12-QA-OPEN and MC12-QA-VOID | `4499f9a9-045d-4d29-b2b3-62b8806cc993`, `aff460ff-28cd-46cf-8d8b-8053e558ddb1` |
 | MC12 QA Branch and Default profiles | `4c8dcd27-3893-4783-a87c-c9bae6c8fbd5`, `8ab6c4f3-d4fc-47eb-9631-ab567da8af36` |
