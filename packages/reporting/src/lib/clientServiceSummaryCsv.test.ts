@@ -14,7 +14,7 @@ const report: ClientServiceSummary = {
     rows: [{ ticketId: 't-a', ticketNumber: 'T-123', title: '=private ticket title', priority: 'High', status: '', openedAt: '2026-09-02', closedAt: null }] },
   sla: { responseMet: 3, responseMissed: 1, responseRate: 75, resolutionMet: 2, resolutionMissed: 1, resolutionRate: 66.7, avgResponseMinutes: 13, avgResolutionMinutes: 45, targetResponseMinutes: 15, targetResolutionMinutes: 60 },
   hours: { totalHours: 20, billableHours: 18, byService: [{ serviceId: 's1', serviceName: 'Remote support', hours: 20 }] },
-  buckets: [{ bucketKey: 'b1', label: 'Support block', serviceName: 'Remote support', purchasedHours: 40, usedHours: 20, rolloverHours: 5, remainingHours: 25, periodStart: null, periodEnd: null }],
+  buckets: [{ bucketKey: 'b1', label: 'Support block', serviceName: 'Remote support', purchasedHours: 40, usedHours: 20, rolloverHours: 5, remainingHours: 25, periodStart: '2026-09-03', periodEnd: '2026-10-02' }],
   projects: { open: 1, completedInPeriod: 0, rows: [{ projectId: 'p1', projectName: 'Network', projectNumber: 'P-123', statusName: '', startDate: '2026-09-03', endDate: null, completedInPeriod: false, actualHours: 7001, budgetedHours: 8002, estimatedHours: 9003 }] },
   csat: { periodAverage: 4, responseCount: 2, responseRate: 50, allTimeAverage: 4.5 },
 };
@@ -28,13 +28,13 @@ describe('service summary exports', () => {
     expect(csv).not.toContain('9003');
     expect(csv).toContain('localized(2026-09-01)');
     expect(csv).toContain('No status');
-    expect(csv).toContain('40,20,5,25');
+    expect(csv).toContain('Support block,localized(2026-09-03),localized(2026-10-02),40,20,5,25');
   });
   it('exports only portal-approved fields even when passed an MSP payload', () => {
     const csv = toCsv(buildClientServiceSummaryCsv(report, 'portal', t, day));
     expect(csv).toContain('No status,2');
     expect(csv).toContain('P-123,Network');
-    expect(csv).toContain('40,20,5,25');
+    expect(csv).toContain('Support block,localized(2026-09-03),localized(2026-10-02),40,20,5,25');
     for (const forbidden of ['T-123', 'private ticket title', '7001', '8002', '9003', 'Response missed', 'Target response', 'Response rate (%)']) {
       expect(csv).not.toContain(forbidden);
     }

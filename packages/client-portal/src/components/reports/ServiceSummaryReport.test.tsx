@@ -164,6 +164,15 @@ describe('client portal ServiceSummaryReport', () => {
     expect(screen.getByText('4.6 / 5')).toBeTruthy();
   });
 
+  it('shows unavailable SLA rates separately from a measured zero', async () => {
+    const data = summary();
+    Object.assign(data.sla, { responseMet: 0, responseMissed: 0, responseRate: null, resolutionMet: 0, resolutionRate: 0 });
+    getClientPortalServiceSummary.mockResolvedValue(data);
+    render(<ServiceSummaryReport />);
+    expect(await screen.findByText('0%')).toBeTruthy();
+    expect(screen.getByText('Response on time').parentElement?.textContent).toContain('—');
+  });
+
   it('hides omitted sections and names them instead', async () => {
     getClientPortalServiceSummary.mockResolvedValue(
       summary({
@@ -264,8 +273,8 @@ describe('client portal ServiceSummaryReport', () => {
             usedHours: 5,
             rolloverHours: 0,
             remainingHours: 15,
-            periodStart: '2026-11-01',
-            periodEnd: '2026-12-01',
+            periodStart: '2026-10-01',
+            periodEnd: '2026-10-31',
           },
         ],
       }),
@@ -275,6 +284,8 @@ describe('client portal ServiceSummaryReport', () => {
 
     await screen.findByText('Prepaid hours');
     expect(screen.getAllByText('Managed block')).toHaveLength(2);
+    expect(screen.getByText('localized(2026-10-01) – localized(2026-10-31)')).toBeTruthy();
+    expect(screen.getByText('localized(2026-11-01) – localized(2026-12-01)')).toBeTruthy();
   });
 
   it('never renders hours-vs-estimate or ticket detail for a client', async () => {

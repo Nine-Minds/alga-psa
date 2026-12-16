@@ -8,7 +8,7 @@ it('includes the final calendar day without rounding an exact timestamp', () => 
   expect(day.sql).toContain('"entered_at" < ?');
   expect(day.bindings).toContain('2026-10-01');
   const instant = applySlaMetricsFilters(conn('tickets as t'), { dateTo: '2026-09-30T23:59:59.999Z' }).toSQL();
-  expect(instant.sql).toContain('"entered_at" <= ?');
+  expect(instant.sql).toContain('"entered_at" < ?');
   expect(instant.bindings).toContain('2026-09-30T23:59:59.999Z');
 });
 

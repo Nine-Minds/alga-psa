@@ -12,3 +12,12 @@ export function formatServiceSummaryInstant(
   const part = (name: string) => parts.find((p) => p.type === name)!.value;
   return formatCalendarDay(`${part('year')}-${part('month')}-${part('day')}`);
 }
+
+/** Allowance boundaries are ledger days, including for open-ended hour blocks. */
+export function formatAllowancePeriod(
+  { periodStart, periodEnd }: { periodStart: string | null; periodEnd: string | null },
+  formatCalendarDay: (day: string) => string,
+): string {
+  return [periodStart, periodEnd].filter((day): day is string => !!day)
+    .map(day => formatCalendarDay(day)).join(' – ');
+}

@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { queryClientSurveyPeriodSummary } from '@alga-psa/shared/lib/surveys/clientPeriodSummary';
+import { AVERAGE_RATING_SQL, queryClientSurveyPeriodSummary } from '@alga-psa/shared/lib/surveys/clientPeriodSummary';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 
 import { surveyConn, surveyDb, type SurveyQuerySource } from './surveyScope';
@@ -86,7 +86,7 @@ const SurveyAnalyticsService = {
         .first(),
       baseResponseQuery(knex, tenantId, filters)
         .clone()
-        .avg<{ avg: string }>('sr.rating as avg')
+        .select(surveyConn(knex).raw(AVERAGE_RATING_SQL))
         .first(),
       baseResponseQuery(knex, tenantId, filters)
         .clone()
@@ -98,7 +98,7 @@ const SurveyAnalyticsService = {
     const totalInvitations = toNumber(totalInvitationsRow?.count);
     const totalResponses = toNumber(totalResponsesRow?.count);
     const outstandingInvitations = toNumber(outstandingInvitationsRow?.count);
-    const averageRating = toNullableNumber(averageRatingRow?.avg);
+    const averageRating = toNullableNumber(averageRatingRow?.average_rating);
     const recentNegativeResponses = toNumber(recentNegativeResponsesRow?.count);
     const responseRate =
       totalInvitations > 0 ? Number(((totalResponses / totalInvitations) * 100).toFixed(2)) : 0;
@@ -121,7 +121,7 @@ const SurveyAnalyticsService = {
     const rows = (await baseResponseQuery(knex, tenantId, filters)
       .select(
         surveyConn(knex).raw("date_trunc('day', sr.submitted_at)::date as date"),
-        surveyConn(knex).raw('AVG(sr.rating)::numeric as average_rating'),
+        surveyConn(knex).raw(AVERAGE_RATING_SQL),
         surveyConn(knex).raw('COUNT(sr.response_id) as response_count')
       )
       .groupBy('date')
@@ -399,7 +399,7 @@ const SurveyAnalyticsService = {
           .where({ 'sr.client_id': clientId })
           .first(),
         db.table<any>(`${RESPONSES_TABLE} as sr`)
-          .avg<{ avg: string }>('sr.rating as avg')
+          .select(surveyConn(knex).raw(AVERAGE_RATING_SQL))
           .where({ 'sr.client_id': clientId })
           .first(),
         db.table<any>(`${RESPONSES_TABLE} as sr`)
@@ -410,7 +410,7 @@ const SurveyAnalyticsService = {
         db.table<any>(`${RESPONSES_TABLE} as sr`)
           .select(
             surveyConn(knex).raw("date_trunc('month', sr.submitted_at)::date as date"),
-            surveyConn(knex).raw('AVG(sr.rating)::numeric as average_rating'),
+            surveyConn(knex).raw(AVERAGE_RATING_SQL),
             surveyConn(knex).raw('COUNT(sr.response_id) as response_count')
           )
           .where({ 'sr.client_id': clientId })
@@ -430,7 +430,7 @@ const SurveyAnalyticsService = {
       clientId: clientRow.client_id,
       clientName: clientRow.client_name ?? null,
       totalResponses: responses,
-      averageRating: toNullableNumber(averageRatingRow?.avg),
+      averageRating: toNullableNumber(averageRatingRow?.average_rating),
       lastResponseAt: lastResponseRow ? formatDateTime(lastResponseRow.submitted_at) : null,
       responseRate,
       trend: (trendRows as unknown as SurveyTrendRow[]).map((row) => ({

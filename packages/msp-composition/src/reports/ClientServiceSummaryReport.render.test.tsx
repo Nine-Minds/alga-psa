@@ -228,12 +228,21 @@ describe('Client Service Summary (MSP) rendering', () => {
 it('labels period prepaid usage in both screen and print and uses the app locale', async () => {
   formatterLocale = 'de';
   try {
-    getClientServiceSummaryReport.mockResolvedValue(summary({ timeZone: 'America/New_York' }));
+    const data = summary({ timeZone: 'America/New_York' });
+    data.csat.responseRate = 66.67;
+    data.sla.responseRate = null;
+    data.sla.responseMet = data.sla.responseMissed = 0;
+    getClientServiceSummaryReport.mockResolvedValue(data);
     const { container } = render(<ClientServiceSummaryReport range={90} clientId="client-a" />);
     await screen.findAllByText('4,6 / 5');
     expect(screen.getAllByText(/128,5 hrs/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Usage is for the selected period/).length).toBeGreaterThan(1);
-    expect(container.querySelector('.app-print-root')?.textContent).toContain('remaining hours are calculated at period end');
+    const print = container.querySelector('.app-print-root')?.textContent;
+    expect(print).toContain('remaining hours are calculated at period end');
+    expect(print).toContain('66,67');
+    expect(print).not.toContain('0/0');
+    expect(print).toContain('2026-11-01 – 2026-12-01');
+    expect(screen.getAllByText('2026-11-01 – 2026-12-01')).toHaveLength(2);
   } finally { formatterLocale = 'en'; }
 });
 

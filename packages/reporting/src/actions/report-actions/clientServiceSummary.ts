@@ -80,8 +80,8 @@ export interface ClientServiceSummarySla {
   responseMissed: number;
   resolutionMet: number;
   resolutionMissed: number;
-  responseRate: number;
-  resolutionRate: number;
+  responseRate: number | null;
+  resolutionRate: number | null;
   avgResponseMinutes: number;
   avgResolutionMinutes: number;
   targetResponseMinutes: number;
@@ -179,11 +179,6 @@ export interface BuildClientServiceSummaryOptions {
    */
   ticketVisibility?: TicketVisibilityScope;
 }
-
-/** How many rows the per-ticket and per-project tables carry. */
-const TICKET_ROW_LIMIT = 200;
-const PROJECT_ROW_LIMIT = 50;
-const STATUS_BUCKET_LIMIT = 10;
 
 function toCount(value: unknown): number {
   return Number(value ?? 0) || 0;
@@ -423,8 +418,7 @@ async function buildTickets(
         .select(conn.raw("COALESCE(s.name, '') as label"))
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('s.name')
-        .orderBy('count', 'desc')
-        .limit(STATUS_BUCKET_LIMIT);
+        .orderBy('count', 'desc');
       scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
       return query;
     })(),
@@ -441,8 +435,7 @@ async function buildTickets(
               conn.raw("COALESCE(p.priority_name, '') as priority"),
               conn.raw("COALESCE(s.name, '') as status"),
             )
-            .orderBy('t.entered_at', 'desc')
-            .limit(TICKET_ROW_LIMIT);
+            .orderBy('t.entered_at', 'desc');
           scopedDb.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
           scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
           return query;
@@ -496,8 +489,8 @@ async function buildSla(
     responseMissed: compliance.responseBreachedCount,
     resolutionMet: compliance.resolutionMetCount,
     resolutionMissed: compliance.resolutionBreachedCount,
-    responseRate: compliance.responseRate,
-    resolutionRate: compliance.resolutionRate,
+    responseRate: compliance.responseMetCount + compliance.responseBreachedCount > 0 ? compliance.responseRate : null,
+    resolutionRate: compliance.resolutionMetCount + compliance.resolutionBreachedCount > 0 ? compliance.resolutionRate : null,
     avgResponseMinutes: averages.avgResponseMinutes,
     avgResolutionMinutes: averages.avgResolutionMinutes,
     targetResponseMinutes: averages.avgTargetResponseMinutes,
@@ -547,26 +540,13 @@ async function buildProjects(
   bounds: ClientServiceSummaryWindowBounds,
   detail: boolean,
 ): Promise<ClientServiceSummaryProjects> {
-  const clientProjects = () => {
-    const query = scopedDb.table('projects as p')
-      .where('p.client_id', clientId);
-    // Archived projects are not exposed by the portal project list.
-    if (!detail) query.where('p.is_inactive', false);
-    scopedDb.tenantJoin(query, 'statuses as s', 'p.status', 's.status_id', { type: 'left' });
-    return query;
-  };
-
-  // The headline counts are taken over every project, never over the
-  // capped row list: a client with more projects than the cap would otherwise
-  // be reported as having exactly the cap's worth of open work.
-  const countsQuery = clientProjects().select(
-    'p.is_inactive',
-    'p.completion_timestamps',
-    conn.raw('COALESCE(s.is_closed, false) as is_closed'),
-  );
-
-  const rowsQuery = clientProjects()
+  const query = scopedDb.table('projects as p').where('p.client_id', clientId);
+  // Archived projects are not exposed by the portal project list.
+  if (!detail) query.where('p.is_inactive', false);
+  scopedDb.tenantJoin(query, 'statuses as s', 'p.status', 's.status_id', { type: 'left' });
+  const projectRows = await query
     .select(
+      'p.is_inactive',
       'p.project_id',
       'p.completion_timestamps',
       'p.project_number',
@@ -577,10 +557,7 @@ async function buildProjects(
       conn.raw('COALESCE(s.is_closed, false) as is_closed'),
       conn.raw('COALESCE(p.budgeted_hours, 0) as budgeted_minutes'),
     )
-    .orderBy('p.project_name', 'asc')
-    .limit(PROJECT_ROW_LIMIT);
-
-  const [countRows, projectRows] = (await Promise.all([countsQuery, rowsQuery])) as [any[], any[]];
+    .orderBy('p.project_name', 'asc');
 
   const isClosedRow = (row: any): boolean => row.is_closed === true || row.is_closed === 'true';
   const completedInWindow = (row: any): boolean => (row.completion_timestamps ?? [])
@@ -651,8 +628,8 @@ async function buildProjects(
   }
 
   return {
-    open: countRows.filter((row) => !row.is_inactive && !isClosedRow(row)).length,
-    completedInPeriod: countRows.filter((row) => completedInWindow(row)).length,
+    open: projectRows.filter((row) => !row.is_inactive && !isClosedRow(row)).length,
+    completedInPeriod: projectRows.filter((row) => completedInWindow(row)).length,
     rows,
   };
 }

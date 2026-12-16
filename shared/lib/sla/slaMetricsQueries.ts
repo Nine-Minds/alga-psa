@@ -18,7 +18,7 @@ import { tenantDb } from '@alga-psa/db';
 export interface SlaMetricsFilters {
   /** Tickets raised at or after this instant */
   dateFrom?: string;
-  /** Inclusive calendar day or exact timestamp bound. */
+  /** Inclusive calendar day or exclusive timestamp by default. */
   dateTo?: string;
   endExclusive?: boolean;
   boardId?: string;
@@ -65,7 +65,7 @@ export function applySlaMetricsFilters(
       next.setUTCDate(next.getUTCDate() + 1);
       query.where(`${tableAlias}.entered_at`, '<', next.toISOString().slice(0, 10));
     } else {
-      query.where(`${tableAlias}.entered_at`, filters.endExclusive ? '<' : '<=', filters.dateTo);
+      query.where(`${tableAlias}.entered_at`, filters.endExclusive === false ? '<=' : '<', filters.dateTo);
     }
   }
   if (filters.boardId) {

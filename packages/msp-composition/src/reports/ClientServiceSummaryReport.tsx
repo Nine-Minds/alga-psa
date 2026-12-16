@@ -15,7 +15,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
-import { formatServiceSummaryInstant } from '@alga-psa/reporting/lib/clientServiceSummaryDates';
+import { formatAllowancePeriod, formatServiceSummaryInstant } from '@alga-psa/reporting/lib/clientServiceSummaryDates';
 import { buildClientServiceSummaryCsv } from '@alga-psa/reporting/lib/clientServiceSummaryCsv';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
@@ -148,6 +148,9 @@ function SummaryBody({
   const formatRating = (value: number | null, empty: string) => value === null ? empty
     : `${formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`;
 
+  const formatCompliance = (met: number, missed: number, rate: number | null) =>
+    rate === null ? dash : `${met}/${met + missed} (${formatNumber(rate)}%)`;
+
   const balanceCaption = t('reportsPage.serviceSummary.periodUsageNote', {
     defaultValue: 'Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.',
   });
@@ -178,7 +181,7 @@ function SummaryBody({
     printMetrics.push(
       { label: t('reportsPage.serviceSummary.metrics.csatResponses', { defaultValue: 'Responses' }), value: report.csat.responseCount },
       { label: t('reportsPage.serviceSummary.metrics.csatAllTime', { defaultValue: 'All-time average' }), value: formatRating(report.csat.allTimeAverage, dash) },
-      { label: t('reportsPage.serviceSummary.metrics.csatResponseRate', { defaultValue: 'Response rate (%)' }), value: report.csat.responseRate ?? dash },
+      { label: t('reportsPage.serviceSummary.metrics.csatResponseRate', { defaultValue: 'Response rate (%)' }), value: report.csat.responseRate === null ? dash : formatNumber(report.csat.responseRate) },
     );
     printMetrics.push({
       label: t('reportsPage.serviceSummary.metrics.csatPeriod', { defaultValue: 'Satisfaction' }),
@@ -212,8 +215,14 @@ function SummaryBody({
   ];
 
   type BucketRow = NonNullable<ClientServiceSummary['buckets']>[number];
+  const bucketLabel = (row: BucketRow) => (
+    <span>
+      {row.label || t('reportsPage.serviceSummary.table.pool', { defaultValue: 'Prepaid pool' })}
+      <small className="block">{formatAllowancePeriod(row, formatCalendarDate)}</small>
+    </span>
+  );
   const bucketColumns: PrintableTableColumn<BucketRow>[] = [
-    { key: 'label', header: t('reportsPage.serviceSummary.table.pool', { defaultValue: 'Prepaid pool' }), render: (row) => row.label || t('reportsPage.serviceSummary.table.pool', { defaultValue: 'Prepaid pool' }) },
+    { key: 'label', header: t('reportsPage.serviceSummary.table.pool', { defaultValue: 'Prepaid pool' }), render: bucketLabel },
     { key: 'purchased', header: t('reportsPage.serviceSummary.table.purchased', { defaultValue: 'Purchased' }), render: (row) => formatHours(row.purchasedHours) },
     { key: 'used', header: t('reportsPage.serviceSummary.table.used', { defaultValue: 'Used' }), render: (row) => formatHours(row.usedHours) },
     { key: 'rollover', header: t('reportsPage.serviceSummary.table.rollover', { defaultValue: 'Rolled over' }), render: (row) => formatHours(row.rolloverHours) },
@@ -245,11 +254,11 @@ function SummaryBody({
             <div className="grid gap-3 md:grid-cols-4">
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.responseMet', { defaultValue: 'Response met' })}
-                value={`${report.sla.responseMet} / ${report.sla.responseMet + report.sla.responseMissed} (${formatNumber(report.sla.responseRate)}%)`}
+                value={formatCompliance(report.sla.responseMet, report.sla.responseMissed, report.sla.responseRate)}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.resolutionMet', { defaultValue: 'Resolution met' })}
-                value={`${report.sla.resolutionMet} / ${report.sla.resolutionMet + report.sla.resolutionMissed} (${formatNumber(report.sla.resolutionRate)}%)`}
+                value={formatCompliance(report.sla.resolutionMet, report.sla.resolutionMissed, report.sla.resolutionRate)}
               />
               <MetricCard
                 label={t('reportsPage.serviceSummary.metrics.avgResponse', { defaultValue: 'Avg response' })}
@@ -295,7 +304,7 @@ function SummaryBody({
               <ul className="space-y-1">
                 {report.buckets.map((row) => (
                   <li key={row.bucketKey} className="flex justify-between gap-3 text-sm">
-                    <span className="truncate text-[rgb(var(--color-text-700))]">{row.label || t('reportsPage.serviceSummary.table.pool', { defaultValue: 'Prepaid pool' })}</span>
+                    {bucketLabel(row)}
                     <span className="font-medium text-[rgb(var(--color-text-900))]">
                       {t('reportsPage.serviceSummary.bucketLine', {
                         defaultValue: '{{used}} of {{purchased}} used, {{remaining}} left',
@@ -364,11 +373,11 @@ function SummaryBody({
             metrics={[
               {
                 label: t('reportsPage.serviceSummary.metrics.responseMet', { defaultValue: 'Response met' }),
-                value: `${report.sla.responseMet}/${report.sla.responseMet + report.sla.responseMissed} (${formatNumber(report.sla.responseRate)}%)`,
+                value: formatCompliance(report.sla.responseMet, report.sla.responseMissed, report.sla.responseRate),
               },
               {
                 label: t('reportsPage.serviceSummary.metrics.resolutionMet', { defaultValue: 'Resolution met' }),
-                value: `${report.sla.resolutionMet}/${report.sla.resolutionMet + report.sla.resolutionMissed} (${formatNumber(report.sla.resolutionRate)}%)`,
+                value: formatCompliance(report.sla.resolutionMet, report.sla.resolutionMissed, report.sla.resolutionRate),
               },
               {
                 label: t('reportsPage.serviceSummary.metrics.avgResponse', { defaultValue: 'Avg response' }),

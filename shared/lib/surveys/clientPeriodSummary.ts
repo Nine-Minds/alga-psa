@@ -3,6 +3,9 @@ import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { SurveyClientPeriodSummary } from '@alga-psa/types';
 
+// Normalize each response before averaging so all survey scales have equal weight.
+export const AVERAGE_RATING_SQL = 'AVG(sr.rating * 5.0 / NULLIF(sr.rating_scale, 0))::numeric as average_rating';
+
 export async function queryClientSurveyPeriodSummary(
     knex: Knex,
     tenantId: string,
@@ -31,7 +34,7 @@ export async function queryClientSurveyPeriodSummary(
         'sr.ticket_id'
       )
         .select(
-          knex.raw('AVG(sr.rating * 5.0 / NULLIF(sr.rating_scale, 0))::numeric as average_rating'),
+          knex.raw(AVERAGE_RATING_SQL),
           knex.raw('COUNT(sr.response_id) as response_count')
         )
         .first(),
@@ -58,7 +61,7 @@ export async function queryClientSurveyPeriodSummary(
         'sr.ticket_id'
       )
         .select(
-          knex.raw('AVG(sr.rating * 5.0 / NULLIF(sr.rating_scale, 0))::numeric as average_rating'),
+          knex.raw(AVERAGE_RATING_SQL),
           knex.raw('COUNT(sr.response_id) as response_count')
         )
         .first(),

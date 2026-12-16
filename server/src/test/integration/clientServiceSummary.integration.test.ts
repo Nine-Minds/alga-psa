@@ -122,7 +122,7 @@ describe('client service summary (real DB)', () => {
   let portalContactId: string;
   let clientA: string;
   let clientB: string;
-  /** A client with more projects than the report's row cap. */
+  /** A client with more projects than the report's former row cap. */
   let clientC: string;
   let serviceId: string;
   let hiddenBoardId: string;
@@ -568,9 +568,7 @@ describe('client service summary (real DB)', () => {
     await insertProjectTaskTimeEntry({
       projectId: bProject, workedMinutes: 120, billableMinutes: 120, at: daysAgo(6),
     });
-    // Client C has more projects than the report's row cap, so its headline
-    // counts can only be right if they are counted rather than tallied from
-    // the rows that fit.
+    // Client C exceeds the former 50-project detail limit.
     for (let index = 0; index < 51; index += 1) {
       await insertProject({
         clientId: clientC, name: `Munchkin rollout ${String(index).padStart(3, '0')}`,
@@ -918,6 +916,15 @@ describe('client service summary (real DB)', () => {
           await responses.clone().where('response_id', rows[i].response_id).update({ rating: scale, rating_scale: scale });
         }
         expect((await report()).csat).toMatchObject({ periodAverage: 5, allTimeAverage: 5 });
+        const { default: analytics } = await import('../../../../packages/surveys/src/services/SurveyAnalyticsService');
+        const card = await analytics.getClientSummary(trx, tenantId, clientA);
+        expect(card?.averageRating).toBe(5);
+        expect(card?.trend.map(point => point.averageRating)).toEqual(card?.trend.map(() => 5));
+        const filters = { clientId: clientA };
+        expect((await analytics.getDashboardMetrics(trx, tenantId, filters)).averageRating).toBe(5);
+        const trend = await analytics.getResponseTrend(trx, tenantId, filters);
+        expect(trend.length).toBeGreaterThan(0);
+        expect(trend.every(point => point.averageRating === 5)).toBe(true);
         await responses.clone().delete();
         expect((await report()).csat).toMatchObject({ periodAverage: null, allTimeAverage: null, responseCount: 0 });
       });
@@ -1235,16 +1242,16 @@ describe('client service summary (real DB)', () => {
       expect(report.hours.totalHours).toBe(3.5 + project.actualHours);
     });
 
-    it('counts every project of a client with more than the row cap', async () => {
+    it('returns all project details and no SLA percentage without measured outcomes', async () => {
       await asMsp();
 
       const report = await getClientServiceSummaryReport(clientC, RANGE);
 
-      // 51 open and one delivered inside the window. The table is capped, the
-      // counts are not: a client with 51 open projects is not "50 open".
+      // All 51 open projects and the completed project must reach print and CSV.
       expect(report.projects.open).toBe(51);
       expect(report.projects.completedInPeriod).toBe(1);
-      expect(report.projects.rows).toHaveLength(50);
+      expect(report.projects.rows).toHaveLength(52);
+      expect(report.sla).toMatchObject({ responseRate: null, resolutionRate: null });
     });
   });
 

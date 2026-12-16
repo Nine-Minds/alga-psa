@@ -22,6 +22,7 @@ import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/co
 import { ClientReportsShell } from './ClientReportsShell';
 import type { ClientPortalReportAccess } from './clientPortalReports';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
+import { formatAllowancePeriod } from '@alga-psa/reporting/lib/clientServiceSummaryDates';
 import { buildClientServiceSummaryCsv } from '@alga-psa/reporting/lib/clientServiceSummaryCsv';
 import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -229,8 +230,8 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
           {report.includedSections.includes('sla') && report.sla ? (
             <SummarySection title={t('reports.serviceSummary.sections.sla', { defaultValue: 'Service levels' })}>
               <div className="grid gap-3 md:grid-cols-4">
-                <Metric label={t('reports.serviceSummary.metrics.responseRate', { defaultValue: 'Response on time' })} value={`${formatNumber(report.sla.responseRate)}%`} />
-                <Metric label={t('reports.serviceSummary.metrics.resolutionRate', { defaultValue: 'Resolved on time' })} value={`${formatNumber(report.sla.resolutionRate)}%`} />
+                <Metric label={t('reports.serviceSummary.metrics.responseRate', { defaultValue: 'Response on time' })} value={report.sla.responseRate === null ? dash : `${formatNumber(report.sla.responseRate)}%`} />
+                <Metric label={t('reports.serviceSummary.metrics.resolutionRate', { defaultValue: 'Resolved on time' })} value={report.sla.resolutionRate === null ? dash : `${formatNumber(report.sla.resolutionRate)}%`} />
                 <Metric label={t('reports.serviceSummary.metrics.avgResponse', { defaultValue: 'Average response' })} value={formatMinutes(report.sla.avgResponseMinutes, dash, t)} />
                 <Metric label={t('reports.serviceSummary.metrics.avgResolution', { defaultValue: 'Average resolution' })} value={formatMinutes(report.sla.avgResolutionMinutes, dash, t)} />
               </div>
@@ -276,7 +277,10 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
                 <ul className="space-y-2">
                   {report.buckets.map((row) => (
                     <li key={row.bucketKey} className="flex flex-wrap justify-between gap-3 text-sm">
-                      <span className="truncate text-[rgb(var(--color-text-700))]">{row.label || t('reports.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}</span>
+                      <span className="text-[rgb(var(--color-text-700))]">
+                        {row.label || t('reports.serviceSummary.sections.buckets', { defaultValue: 'Prepaid hours' })}
+                        <small className="block">{formatAllowancePeriod(row, formatCalendarDate)}</small>
+                      </span>
                       <span className="text-[rgb(var(--color-text-900))]">
                         {t('reports.serviceSummary.bucketLine', {
                           defaultValue: '{{used}} used of {{purchased}} — {{remaining}} remaining',

@@ -67,8 +67,15 @@ export function buildClientServiceSummaryCsv(
       hours.byService.map((row) => [row.serviceName || label('table.noService', 'Other work'), row.hours]));
   }
   if (has('buckets')) sections.push({ rows: [[label('periodUsageNote', 'Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.')]] });
-  if (has('buckets')) add('buckets', 'Prepaid hours', ['pool', 'purchased', 'used', 'rollover', 'remaining'].map((key, i) => label(`table.${key}`, ['Prepaid pool', 'Purchased', 'Used', 'Rolled over', 'Remaining'][i])),
-    report.buckets!.map((row) => [row.label || label('table.pool', 'Prepaid pool'), row.purchasedHours, row.usedHours, row.rolloverHours, row.remainingHours]));
+  if (has('buckets')) add('buckets', 'Prepaid hours', [
+    label('table.pool', 'Prepaid pool'),
+    t('reportsPage.dateRange.customFrom', { defaultValue: 'From date' }),
+    t('reportsPage.dateRange.customTo', { defaultValue: 'To date' }),
+    ...['purchased', 'used', 'rollover', 'remaining'].map((key, i) => label(`table.${key}`, ['Purchased', 'Used', 'Rolled over', 'Remaining'][i])),
+  ], report.buckets!.map((row) => [
+    row.label || label('table.pool', 'Prepaid pool'), day(row.periodStart), day(row.periodEnd),
+    row.purchasedHours, row.usedHours, row.rolloverHours, row.remainingHours,
+  ]));
   if (has('projects')) {
     const projects = report.projects!;
     sections.push({ rows: [[label('completionHistoryNote', 'Completions use recorded status changes; older projects without history are excluded from the completion count.')]] });
