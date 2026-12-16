@@ -29,7 +29,7 @@ import { featureFlags } from '@alga-psa/core/server';
 import { MigrationReportService } from '../MigrationReportService';
 import { configurationForPriceBookJob } from '../priceBookJobIdentity';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
-import { assertWorkspaceBillingSupported } from '../workspaceBillingSupport';
+import { assertWorkspaceBillingSupported, supportsFullTransfer } from '../workspaceBillingSupport';
 
 const APPLY_BATCH_SIZE = 25;
 
@@ -78,7 +78,7 @@ export class MigrationDomainApplier {
     if (targetPolicies?.transfer) {
       const admission = targetPolicies.transfer;
       const target = await db.table('tenants').where({ suspended_reason: 'amp_workspace_review' }).whereNotNull('suspended_at').first();
-      if (!target || admission.target !== this.tenant || admission.digest !== job.package_sha256 ||
+      if (!target || !supportsFullTransfer(job.manifest?.format_version) || admission.target !== this.tenant || admission.digest !== job.package_sha256 ||
         job.package_id !== admission.packageId || actorUserId !== job.owner_user_id || job.state !== 'applying') {
         throw new Error('Transfer admission does not match this suspended workspace and package');
       }
@@ -422,7 +422,7 @@ export class MigrationDomainApplier {
 
   private async finalizeDeferredReferences(context: ApplierContext): Promise<void> {
     for (const entity of AMP_WORKSPACE_TABLES) {
-      if (!context.targetPolicies?.transfer && AMP_BILLING_TABLES.includes(entity)) continue;
+      if (!context.targetPolicies?.transfer && (entity === 'people' || AMP_BILLING_TABLES.includes(entity))) continue;
       const deferred = deferredReferencesToApply(entity, Boolean(context.targetPolicies?.transfer));
       if (!deferred.length) continue;
       const records = tenantDb(this.knex, this.tenant).table('migration_staged_records').where({ migration_job_id: context.migrationJobId, entity_type: entity });

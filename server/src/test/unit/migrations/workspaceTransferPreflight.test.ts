@@ -97,8 +97,25 @@ describe('read-only full-transfer preflight', () => {
     expect(reads).not.toHaveBeenCalled();
   });
 
+  it('keeps 2.5 readable without certifying transfer coverage', async () => {
+    const path = await pkg({ format_version: '2.5.0' });
+    const result = await preflightWorkspaceTransfer(database().db, path, randomUUID());
+    expect(result.state).toBe('blocked');
+    expect(result.issues.map(issue => issue.code)).toEqual(['TRANSFER_CAPABILITY_MISSING']);
+  });
+
+  it('accepts only the reserved product exclusion and still blocks business omissions', async () => {
+    const artifact = { package_record_id: 'product-artifacts-excluded', reason: 'deferred', detail: 'Earlier package' };
+    for (const [row, blocked] of [[artifact, false], [{ ...artifact, reason: 'commercial' }, true],
+      [{ ...artifact, package_record_id: 'missing-business-record' }, true]] as const) {
+      const path = await pkg({}, { exclusions: [row] });
+      const report = await preflightWorkspaceTransfer(database().db, path, randomUUID());
+      expect(report.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS')).toBe(blocked);
+    }
+  });
+
   it('refuses newer formats before any destination lookup', async () => {
-    const path = await pkg({ format_version: '2.6.0' });
+    const path = await pkg({ format_version: '2.7.0' });
     const { db, reads } = database();
     const result = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));

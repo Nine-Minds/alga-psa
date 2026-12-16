@@ -54,7 +54,8 @@ describe('a stored export artifact is not tenant content', () => {
       await fixture.db('external_files').insert([
         fileRow('tenant-a', 'contract-scan'),
         fileRow('tenant-a', 'source', { alga_artifact: 'migration-source' }),
-        fileRow('tenant-a', 'part', { migrationPullPart: { part: 1 } }),
+        fileRow('tenant-a', 'unrelated', { alga_artifact: 'unrecognized' }),
+        fileRow('tenant-a', 'part', { migrationJobId: 'pull-1', migrationPullPart: { part: 1 } }),
         { ...fileRow('tenant-a', 'expired', { alga_artifact: 'tenant-export' }), is_deleted: 1 },
         fileRow('tenant-a', 'logo', { source: 'branding' }),
         fileRow('tenant-a', 'amp-artifact', tenantExportArtifactMetadata({ exportJobId: 'export-1', kind: 'amp' })),
@@ -74,7 +75,7 @@ describe('a stored export artifact is not tenant content', () => {
     const rows = rowsWithFiles('contract-scan', 'amp-artifact', 'csv-artifact');
     const { declared, exclude } = collector();
 
-    expect(withholdProductArtifacts(rows, new Set(['amp-artifact', 'csv-artifact', 'part', 'source']), exclude)).toBe(2);
+    expect(withholdProductArtifacts(rows, new Set(['amp-artifact', 'csv-artifact']), exclude)).toBe(2);
     expect(rows.files!.map(row => row.source_record_id)).toEqual(['contract-scan']);
     expect(declared).toEqual([
       {

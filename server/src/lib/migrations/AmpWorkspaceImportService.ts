@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { AMP_LIMITS } from '@alga-psa/migration-spec';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { assertWorkspaceBillingSupported } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
+import { assertWorkspaceBillingSupported, supportsFullTransfer } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
 import { createAmpTemporaryDirectory, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { MigrationStager } from '@alga-psa/jobs/lib/migrations/MigrationStager';
 import { MigrationDomainApplier } from '@alga-psa/jobs/lib/migrations/apply/MigrationDomainApplier';
@@ -175,7 +175,7 @@ export class AmpWorkspaceImportService {
       const target = await own.table('tenants').where({ suspended_reason: 'amp_workspace_review' }).whereNotNull('suspended_at').forUpdate().first();
       const job = await own.table('migration_jobs').where({ migration_job_id: jobId, state: 'completed', package_sha256: digest }).forUpdate().first();
       const policies = job && migrationTargetPolicies(job);
-      if (!target || !policies?.transfer || policies.transfer.target !== tenant || policies.transfer.digest !== digest ||
+      if (!target || !supportsFullTransfer(job?.manifest?.format_version) || !policies?.transfer || policies.transfer.target !== tenant || policies.transfer.digest !== digest ||
         policies.transfer.packageId !== job.package_id || !await own.table('migration_reports').where({ migration_job_id: jobId, report_type: 'transfer' }).first()) {
         throw new Error('Activation requires a completed, reconciled and suspended transfer for this digest');
       }

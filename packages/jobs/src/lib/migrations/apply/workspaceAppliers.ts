@@ -5,6 +5,7 @@ import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
+import { recurringSchedule } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { DOCUMENT_TARGET_TYPES, folderRuleEntityType } from './documentTargetTypes';
@@ -26,8 +27,11 @@ class WorkspaceApplier implements EntityApplier {
       const field = workspaceFields(this.entityType)[column];
       const value = payload[column];
       if (field.deferred) continue;
-      // Missing optional values use native defaults; they are not guesses about source semantics.
-      if (value == null) continue;
+      // A historical null must not become today's default on a transfer.
+      if (value == null) {
+        if (transfer && AMP_BILLING_TABLES.includes(this.entityType)) native[nativeColumn] = null;
+        continue;
+      }
       if (field.kind === 'reference') {
         const resolved = await context.resolveReference(trx, field.target as AmpEntityType, String(value));
         if (!resolved) throw new Error(`Unapplied dependency: ${this.entityType}.${column}`);
@@ -65,7 +69,7 @@ class WorkspaceApplier implements EntityApplier {
       native.email = native.email || `imported-${id}@invalid`;
       native.hashed_password = randomBytes(64).toString('hex');
       native.is_inactive = true;
-      native.user_type = 'internal';
+      native.user_type = transfer ? payload.principal_type : 'internal';
     }
     if (this.entityType === 'work_boards') native.is_default = false;
     if (this.entityType === 'work_statuses') { native.status_type ??= 'ticket'; native.item_type ??= native.status_type; native.order_number ??= 0; }
@@ -111,6 +115,7 @@ class WorkspaceApplier implements EntityApplier {
       } else { native.status = 'cancelled'; native.is_recurring = false; }
     }
     if (this.entityType === 'software') native.normalized_name = String(native.name).trim().toLowerCase();
+    if (this.entityType === 'recurring_periods') native.schedule_key = recurringSchedule(context.tenant, native);
     if (this.entityType === 'services') native.billing_method ??= 'fixed';
     // Hold recurring assignment generation until the operator activates the reviewed tenant.
     if (this.entityType === 'client_contracts') native.is_active = false;

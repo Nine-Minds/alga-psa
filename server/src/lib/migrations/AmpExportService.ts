@@ -175,8 +175,8 @@ export class AmpExportService {
       return records;
     };
     const organizations = await extract(progress => this.exportOrganizations(db, namespace, progress, includeBilling));
-    const locations = await extract(progress => this.exportLocations(db, namespace, progress));
-    const contacts = await extract(progress => this.exportContacts(db, namespace, progress));
+    const locations = await extract(progress => this.exportLocations(db, namespace, progress, includeBilling));
+    const contacts = await extract(progress => this.exportContacts(db, namespace, progress, includeBilling));
     const tickets = await extract(progress => this.exportTickets(db, namespace, progress));
     const ticketComments = await extract(progress => this.exportTicketComments(db, namespace, progress));
     const assets = await extract(progress => this.exportAssets(db, namespace, progress));
@@ -348,7 +348,7 @@ export class AmpExportService {
   private async exportLocations(
     db: ReturnType<typeof tenantDb>,
     namespace: string,
-    signals?: WorkspaceExportSignals
+    signals?: WorkspaceExportSignals, includeBilling = false
   ): Promise<AmpLocationRecord[]> {
     const query = db
       .table('client_locations')
@@ -356,6 +356,7 @@ export class AmpExportService {
         'location_id',
         'client_id',
         'location_name',
+        ...(includeBilling ? ['region_code'] : []),
         'address_line1',
         'address_line2',
         'city',
@@ -372,6 +373,7 @@ export class AmpExportService {
       source_record_id: row.location_id,
       external_identifier_namespace: namespace,
       organization_package_record_id: `org-${row.client_id}`,
+      ...(includeBilling ? { extension_json: JSON.stringify({ region_code: row.region_code }) } : {}),
       name: row.location_name || 'Location',
       address_line1: row.address_line1 || null,
       address_line2: row.address_line2 || null,
@@ -388,11 +390,11 @@ export class AmpExportService {
   private async exportContacts(
     db: ReturnType<typeof tenantDb>,
     namespace: string,
-    signals?: WorkspaceExportSignals
+    signals?: WorkspaceExportSignals, includeBilling = false
   ): Promise<AmpContactRecord[]> {
     const query = db
       .table('contacts')
-      .select('contact_name_id', 'full_name', 'email', 'role', 'client_id', 'created_at', 'updated_at')
+      .select('contact_name_id', 'full_name', 'email', 'role', 'client_id', 'created_at', 'updated_at', ...(includeBilling ? ['is_inactive'] : []))
       .orderBy('contact_name_id');
     return this.readCoreRows(query, 'contact_name_id', 'contacts', (row) => {
       const nameParts = String(row.full_name ?? '').trim().split(/\s+/);
@@ -403,6 +405,7 @@ export class AmpExportService {
         source_record_id: row.contact_name_id,
         external_identifier_namespace: namespace,
         organization_package_record_id: row.client_id ? `org-${row.client_id}` : null,
+        ...(includeBilling ? { extension_json: JSON.stringify({ is_inactive: row.is_inactive }) } : {}),
         first_name: firstName,
         last_name: lastName,
         email: row.email || null,

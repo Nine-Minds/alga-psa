@@ -1,4 +1,4 @@
-import { clientBillingDefaults, clientBillingFields } from './workspaceBillingSupport';
+import { supportsFullTransfer, supportedPeriod, contactInactive, locationTaxRegion, clientBillingDefaults, clientBillingFields } from './workspaceBillingSupport';
 import { creditProvenance } from './workspaceCredit';
 import { migrationTargetPolicies } from './types';
 import { stat } from 'node:fs/promises';
@@ -105,9 +105,9 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     const tables = new Set(reader.tableNames());
     const workspace = validation.rowCounts.workspaces === 1 ? reader.allRows('workspaces')[0] : undefined;
     const profile = JSON.parse(String(workspace?.extension_json ?? 'null'));
-    const complete = /^2\.5\./.test(manifest.format_version) && manifest.producer_name === 'alga-export'
+    const complete = supportsFullTransfer(manifest.format_version) && manifest.producer_name === 'alga-export'
       && manifest.producer_version === '1.0.0' && manifest.source_instance_id && workspace?.source_record_id === manifest.source_instance_id
-      && profile?.profile === 'tenant_owner' && profile.files === true && [...AMP_BILLING_TABLES, 'services', 'time_records']
+      && profile?.profile === 'tenant_owner' && profile.files === true && [...AMP_BILLING_TABLES, 'people', 'locations', 'contacts', 'organizations', 'services', 'time_records']
         .every(entity => {
           if (!tables.has(entity)) return false;
           const columns = new Set(reader.columnNames(entity));
@@ -116,14 +116,54 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     if (complete) {
       const clients = await knex('clients').columnInfo();
       const settings = await knex('default_billing_settings').columnInfo();
-      if (!settings.default_currency_code || clientBillingFields.some(field => !clients[field])) {
+      const locations = await knex('client_locations').columnInfo();
+      const contacts = await knex('contacts').columnInfo();
+      if (!locations.region_code || !contacts.is_inactive || !settings.default_currency_code || clientBillingFields.some(field => !clients[field])) {
         issue('TRANSFER_FIELDS_MISSING', 'Destination lacks billing defaults.', 'Migrate client and tenant billing settings.');
       }
       try {
         if (profile.currency !== null && !/^[A-Z]{3}$/.test(String(profile.currency))) throw new Error('Invalid currency');
         for (const row of reader.readRows('organizations')) clientBillingDefaults(row.extension_json);
+        for (const row of reader.readRows('locations')) locationTaxRegion(row.extension_json);
+        for (const row of reader.readRows('contacts')) contactInactive(row.extension_json);
       } catch {
-        issue('TRANSFER_DEFAULTS_MISSING', 'Missing currency or client billing settings.', 'Re-export on a compatible source installation.');
+        issue('TRANSFER_DEFAULTS_MISSING', 'Missing currency, client defaults, location tax region or contact activity.', 'Re-export on a compatible source installation.');
+      }
+      for (const person of reader.readRows('people')) {
+        if (!['internal', 'client'].includes(String(person.principal_type)) || person.inactive == null ||
+          (person.principal_type === 'client' && !person.contact_package_record_id)) {
+          issue('TRANSFER_PRINCIPAL_UNSUPPORTED', 'An imported user lacks a supported type, activity state or portal contact.', 'Repair user and contact associations at the source and export again.');
+          break;
+        }
+      }
+      if (reader.validationDatabase.prepare(`SELECT 1 FROM client_tax_settings s JOIN billing_profiles p
+          ON p.package_record_id = s.billing_profile_package_record_id WHERE p.organization_package_record_id <> s.organization_package_record_id LIMIT 1`).get()
+        || reader.validationDatabase.prepare(`SELECT 1 FROM client_tax_rates r JOIN locations l
+          ON l.package_record_id = r.location_package_record_id WHERE l.organization_package_record_id <> r.organization_package_record_id LIMIT 1`).get()) {
+        issue('TRANSFER_TAX_OWNER', 'Tax profile or location belongs to a different client.', 'Correct tax assignments at the source and export again.');
+      }
+      if (reader.validationDatabase.prepare(`SELECT 1 FROM recurring_periods p
+          LEFT JOIN invoice_charges c ON c.package_record_id = p.charge_package_record_id
+          LEFT JOIN invoice_charge_details d ON d.package_record_id = p.detail_package_record_id
+          WHERE (p.invoice_package_record_id IS NULL) <> (p.linked_at IS NULL)
+            OR (p.charge_package_record_id IS NULL) <> (p.detail_package_record_id IS NULL)
+            OR (p.charge_package_record_id IS NOT NULL AND
+              (p.state <> 'billed' OR p.invoice_package_record_id IS NOT c.invoice_package_record_id
+               OR p.charge_package_record_id IS NOT d.charge_package_record_id)) LIMIT 1`).get()) {
+        issue('TRANSFER_PERIOD_INVOICE', 'Recurring period invoice links are inconsistent.', 'Repair the charge and invoice history and export again.');
+      }
+      for (const row of reader.readRows('recurring_periods')) {
+        if (!supportedPeriod(row.period_key, row.timing) || !['client', 'contract'].includes(String(row.cadence_owner))
+          || !['advance', 'arrears'].includes(String(row.due_position))) {
+          issue('TRANSFER_PERIOD_UNSUPPORTED', 'Unsupported recurring period key or timing metadata.', 'Use a compatible release and regenerate the export.');
+          break;
+        }
+      }
+      for (const row of reader.readRows('usage_records')) {
+        if (!/^-?\d+(?:\.\d+)?$/.test(String(row.quantity_decimal))) {
+          issue('TRANSFER_USAGE_QUANTITY', 'Invalid usage quantity.', 'Correct usage at the source and export again.');
+          break;
+        }
       }
       report.capabilities.fullBillingRestore = true;
       report.capabilities.activation = true;
@@ -186,15 +226,15 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
         continue;
       }
       const columns = await knex(mapping.table).columnInfo();
-      const missing = [...new Set(['tenant', mapping.key, ...Object.values(mapping.columns)].filter(column => !columns[column]))];
+      const missing = [...new Set(['tenant', mapping.key, ...(entity === 'recurring_periods' ? ['schedule_key'] : []), ...Object.values(mapping.columns)].filter(column => !columns[column]))];
       if (missing.length) issue('TRANSFER_FIELDS_MISSING', `The destination lacks mapped fields for ${entity}.`, 'Upgrade and migrate the destination to a compatible schema before retrying.', { entity, fields: missing });
     }
   } finally { reader.close(); }
   if (!report.capabilities.fullBillingRestore) {
     for (const entity of AMP_BILLING_TABLES.filter(entity => validation.rowCounts[entity])) {
-      issue('TRANSFER_BILLING_NOT_APPLIED', `Cannot restore ${entity} from an incomplete package.`, 'Generate an AMP 2.5 tenant-owner export with files.', { entity });
+      issue('TRANSFER_BILLING_NOT_APPLIED', `Cannot restore ${entity} from an incomplete package.`, 'Generate an AMP 2.6 tenant-owner export with files.', { entity });
     }
-    issue('TRANSFER_CAPABILITY_MISSING', 'The package lacks the complete AMP 2.5 tenant-owner transfer schema.', 'Upgrade the source and download a new tenant-owner AMP export including files. Older packages remain readable for partial import.');
+    issue('TRANSFER_CAPABILITY_MISSING', 'The package lacks the complete AMP 2.6 tenant-owner transfer schema.', 'Upgrade the source and download a new tenant-owner AMP export including files. Older packages remain readable for partial import.');
   }
   report.state = report.issues.length ? 'blocked' : 'ready';
   return report;

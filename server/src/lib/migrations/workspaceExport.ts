@@ -1,3 +1,4 @@
+import { recurringSchedule, supportedPeriod } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
 import { creditProvenance } from '@alga-psa/jobs/lib/migrations/workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { readPricing } from '@alga-psa/jobs/lib/migrations/workspacePricing';
@@ -154,6 +155,8 @@ export interface WorkspaceExclusionNote {
 export type WorkspaceExclusionCode =
   | 'DOMAIN_NOT_PROVISIONED'
   | 'FINANCIAL_HISTORY_UNSUPPORTED'
+  | 'CREDIT_HISTORY_MISSING'
+  | 'USAGE_HISTORY_UNSUPPORTED'
   | 'FIELDS_NOT_PROVISIONED'
   | 'COMMERCIAL_TIME'
   | 'ASSET_ATTRIBUTE_UNDECLARED'
@@ -237,6 +240,11 @@ export async function exportWorkspaceRecords(
         exclude('deferred', `${table} contains unsupported pricing records.`, { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity: table });
       }
     }
+    for (const table of ['usage_period_totals', 'usage_measurement_revisions', 'bucket_usage']) {
+      if (await trx.schema.hasTable(table) && await own.table(table).first('tenant')) {
+        exclude('deferred', `${table} contains unsupported billing history.`, { code: 'USAGE_HISTORY_UNSUPPORTED', entity: table });
+      }
+    }
     if (!await own.table('service_catalog').where({ item_kind: 'product' }).first('service_id')) {
       rows.exclusions = rows.exclusions?.filter(row => row.package_record_id !== 'commercial-catalog-excluded');
     }
@@ -258,6 +266,7 @@ export async function exportWorkspaceRecords(
     const identity = 'identity' in mapping ? mapping.identity : [mapping.key];
     const columns = new Set<string>([...identity, ...Object.values(mapping.columns)]);
     if (entity === 'time_records' || entity === 'calendar_entries') columns.add('work_item_type');
+    if (entity === 'recurring_periods') columns.add('schedule_key');
     if (entity === 'financial_transactions') columns.add('metadata');
     if (entity === 'project_states') columns.add('standard_status_id');
     // Only declared columns are admitted; created/updated timestamps are optional on native catalogs.
@@ -273,6 +282,13 @@ export async function exportWorkspaceRecords(
     }
     let native = await query;
     if (native.length > WORKSPACE_EXPORT_ROWS_PER_ENTITY) throw new WorkspaceExportLimitError('rowsPerEntity', entity, WORKSPACE_EXPORT_ROWS_PER_ENTITY);
+    if (entity === 'recurring_periods') {
+      const supported = native.filter(row => supportedPeriod(row.period_key, row.timing_metadata) && row.schedule_key === recurringSchedule(tenant, row));
+      if (supported.length !== native.length) {
+        exclude('deferred', 'Unsupported recurring schedule or timing metadata.', { code: 'USAGE_HISTORY_UNSUPPORTED', entity });
+      }
+      native = supported;
+    }
     if (entity === 'time_records' && profile.excludeCommercialTime) {
       const operational: typeof native = [];
       for (const row of native) {
@@ -301,12 +317,13 @@ export async function exportWorkspaceRecords(
         const metadata = creditProvenance(source.metadata, workspaceId);
         row.extension_json = JSON.stringify(metadata);
         if (source.type === 'credit_application' && !metadata.applied_credits) {
-          exclude('deferred', 'Missing credit application provenance.', { code: 'FINANCIAL_HISTORY_UNSUPPORTED', entity });
+          exclude('deferred', 'Missing credit application provenance.', { code: 'CREDIT_HISTORY_MISSING', entity });
         }
       }
       for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
         const field = fields[column];
         let value = source[nativeColumn];
+        if (!profile.includeBilling && entity === 'people' && ['principal_type', 'contact_package_record_id', 'inactive'].includes(column)) value = null;
         if (!profile.includeBilling && (entity === 'services' && ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id'].includes(column)
           || entity === 'time_records' && ['billing_mode', 'invoiced', 'contract_line_source'].includes(column))) value = null;
         if (entity === 'conversation_threads' && nativeColumn === 'root_comment_id' && (field.target === 'ticket_comments' && source.project_task_id || field.target === 'work_messages' && !source.project_task_id)) value = null;
@@ -461,8 +478,11 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: Work
           const column = edge.column, field = { required: edge.required, target: edge.targetTable };
           if (row[column] == null || !ids.get(field.target!)?.has(String(row[column]))) {
             if (field.required) { removed++; exclude('deferred', `${entity}: a required parent was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity }); return false; }
-            if (row[column] != null && (field.target === 'files' || (AMP_BILLING_TABLES as readonly string[]).includes(entity) || (output.workspaces?.[0]?.extension_json && (entity === 'time_records' || entity === 'services')))) {
-              exclude('deferred', `${entity}.${column}: a referenced record was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity, fields: column });
+            const financial = (AMP_BILLING_TABLES as readonly string[]).includes(entity)
+              || (output.workspaces?.[0]?.extension_json && (entity === 'time_records' || entity === 'services'));
+            if (row[column] != null && (financial || field.target === 'files' || entity === 'people')) {
+              exclude('deferred', `${entity}.${column}: a ${financial ? 'financial' : 'workspace'} reference was excluded or unavailable.`,
+                { code: 'PARENT_UNAVAILABLE', entity, fields: column });
             }
             row[column] = null;
           }

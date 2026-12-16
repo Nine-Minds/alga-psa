@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exportaciones",
-        "description": "Exporte los registros y archivos de este inquilino como paquete AMP, ZIP de CSV o ambos. Las descargas vencen después de siete días. Se excluyen los secretos. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.5 y las exclusiones antes de la transferencia.",
+        "description": "Exporte los registros y archivos de este inquilino como paquete AMP, ZIP de CSV o ambos. Las descargas vencen después de siete días. Se excluyen los secretos. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.6 y las exclusiones antes de la transferencia.",
         "activeExplanation": "Solo se ejecuta una exportación a la vez. Espere a que termine la actual o cancélela.",
         "progress": "{{entity}} · {{rows}} registros · {{files}} archivos",
         "empty": {
           "title": "Aún no hay exportaciones",
-          "amp": "AMP es un archivo validado de registros y archivos. La importación del espacio de trabajo requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.5 y las exclusiones antes de la transferencia.",
+          "amp": "AMP es un archivo validado de registros y archivos. La importación del espacio de trabajo requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.6 y las exclusiones antes de la transferencia.",
           "csv": "Un paquete CSV es un ZIP con una hoja de cálculo por tipo de registro, para leer los mismos datos fuera de Alga.",
           "docsLink": "Leer la referencia del paquete AMP"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exporte solo registros y la exportación cabrá. Los archivos se enumeran como exclusión para que nada se pierda en silencio.",
         "formatLabel": "Formato",
         "formatBoth": "Paquete AMP y paquete CSV",
-        "formatHelp": "La importación de un espacio de trabajo AMP requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.5 y las exclusiones antes de la transferencia. CSV incluye una hoja de cálculo por tipo de registro.",
+        "formatHelp": "La importación de un espacio de trabajo AMP requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.6 y las exclusiones antes de la transferencia. CSV incluye una hoja de cálculo por tipo de registro.",
         "includeFilesLabel": "Incluir archivos",
         "includeFilesHelp": "El contenido de los documentos y adjuntos viaja con los registros. Desactive esta opción para exportar solo registros.",
         "start": "Iniciar exportación",
@@ -2717,7 +2717,9 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "Se omitió un atributo de inventario sin un campo declarado.",
         "DOCUMENTS_COMMERCIAL": "Se omitieron {{count}} documentos generados por la facturación o vinculados a ella, junto con el contenido que depende de ellos.",
         "DOCUMENTS_RESTRICTED": "Se omitieron {{count}} documentos privados, en borrador, comerciales o sin clasificar, junto con el contenido que depende de ellos.",
-        "PRODUCT_ARTIFACTS": "Se omitieron {{count}} archivos generados por una exportación anterior de este inquilino; siguen disponibles en Exportaciones.",
+        "CREDIT_HISTORY_MISSING": "Falta el historial de asignación de créditos. Corríjalo en el origen y vuelva a exportar.",
+        "USAGE_HISTORY_UNSUPPORTED": "El historial de consumo o facturación recurrente no es compatible e impide la transferencia. Revise las exclusiones del paquete.",
+        "PRODUCT_ARTIFACTS": "Se excluyeron {{count}} archivos de exportación o migración.",
         "FOLDER_RULE_UNCLASSIFIED": "Se omitió una regla de archivado para contenido comercial o sin clasificar.",
         "THREAD_WITHOUT_ROOT": "Se omitieron los datos de conversaciones sin un primer mensaje exportado; los mensajes en sí viajan en la exportación.",
         "PARENT_UNAVAILABLE": "{{entity}}: se omitieron los registros cuyo registro superior obligatorio no está en esta exportación."
@@ -3417,6 +3419,11 @@
         "financial_transactions": "Transacciones financieras",
         "credits": "Créditos",
         "credit_allocations": "Asignaciones de créditos",
+        "client_tax_settings": "Configuración fiscal de clientes",
+        "client_tax_rates": "Tipos impositivos de clientes",
+        "recurring_periods": "Períodos de servicio recurrentes",
+        "usage_records": "Registros de consumo",
+        "invoice_usage_links": "Vínculos entre facturas y consumos",
         "invoice_time_links": "Vínculos de facturas con registros de tiempo"
       },
       "states": {

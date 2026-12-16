@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exportations",
-        "description": "Exportez les enregistrements et fichiers de ce locataire sous forme de paquet AMP, de ZIP CSV ou des deux. Les téléchargements expirent après sept jours. Les secrets sont exclus. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP 2.5 et les exclusions avant le transfert.",
+        "description": "Exportez les enregistrements et fichiers de ce locataire sous forme de paquet AMP, de ZIP CSV ou des deux. Les téléchargements expirent après sept jours. Les secrets sont exclus. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP 2.6 et les exclusions avant le transfert.",
         "activeExplanation": "Une seule exportation s’exécute à la fois. Attendez la fin de l’actuelle ou annulez-la.",
         "progress": "{{entity}} · {{rows}} enregistrements · {{files}} fichiers",
         "empty": {
           "title": "Aucune exportation pour le moment",
-          "amp": "AMP est une archive validée des enregistrements et fichiers. L’import d’un espace de travail nécessite un opérateur de l’installation et une nouvelle destination. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP 2.5 et les exclusions avant le transfert.",
+          "amp": "AMP est une archive validée des enregistrements et fichiers. L’import d’un espace de travail nécessite un opérateur de l’installation et une nouvelle destination. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP 2.6 et les exclusions avant le transfert.",
           "csv": "Un paquet CSV est un ZIP contenant un tableur par type d’enregistrement, pour lire les mêmes données hors d’Alga.",
           "docsLink": "Lire la référence du paquet AMP"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exportez uniquement les enregistrements et l’exportation tiendra. Les fichiers sont énumérés comme exclusion afin que rien ne soit perdu en silence.",
         "formatLabel": "Format",
         "formatBoth": "Paquet AMP et paquet CSV",
-        "formatHelp": "L’import d’un espace de travail AMP nécessite un opérateur de l’installation et une nouvelle destination. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP 2.5 et les exclusions avant le transfert. CSV fournit un tableur par type d’enregistrement.",
+        "formatHelp": "L’import d’un espace de travail AMP nécessite un opérateur de l’installation et une nouvelle destination. Pour restaurer la facturation, incluez les fichiers et demandez à l’opérateur de vérifier la compatibilité AMP 2.6 et les exclusions avant le transfert. CSV fournit un tableur par type d’enregistrement.",
         "includeFilesLabel": "Inclure les fichiers",
         "includeFilesHelp": "Le contenu des documents et des pièces jointes accompagne les enregistrements. Désactivez cette option pour une exportation limitée aux enregistrements.",
         "start": "Lancer l’exportation",
@@ -2717,7 +2717,9 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "Un attribut d’inventaire sans champ déclaré a été laissé de côté.",
         "DOCUMENTS_COMMERCIAL": "{{count}} documents issus de la facturation ou liés au commerce, ainsi que le contenu qui en dépend, ont été laissés de côté.",
         "DOCUMENTS_RESTRICTED": "{{count}} documents privés, en brouillon, commerciaux ou non classés, ainsi que le contenu qui en dépend, ont été laissés de côté.",
-        "PRODUCT_ARTIFACTS": "{{count}} fichiers produits par une exportation antérieure de ce locataire ont été laissés de côté ; ils restent disponibles dans Exportations.",
+        "CREDIT_HISTORY_MISSING": "L’historique d’affectation des avoirs est absent. Corrigez les données sources et relancez l’exportation.",
+        "USAGE_HISTORY_UNSUPPORTED": "L’historique de consommation ou de facturation récurrente est incompatible et empêche le transfert. Vérifiez les exclusions du paquet.",
+        "PRODUCT_ARTIFACTS": "{{count}} fichiers d’exportation ou de migration exclus.",
         "FOLDER_RULE_UNCLASSIFIED": "Une règle de classement pour du contenu commercial ou non classé a été laissée de côté.",
         "THREAD_WITHOUT_ROOT": "Les informations de conversation sans premier message exporté ont été laissées de côté ; les messages eux-mêmes sont inclus.",
         "PARENT_UNAVAILABLE": "{{entity}} : les enregistrements dont l’enregistrement parent obligatoire ne figure pas dans cet export ont été laissés de côté."
@@ -3417,6 +3419,11 @@
         "financial_transactions": "Transactions financières",
         "credits": "Crédits",
         "credit_allocations": "Affectations de crédits",
+        "client_tax_settings": "Paramètres fiscaux des clients",
+        "client_tax_rates": "Taux de taxe des clients",
+        "recurring_periods": "Périodes de service récurrentes",
+        "usage_records": "Relevés de consommation",
+        "invoice_usage_links": "Liens entre factures et consommation",
         "invoice_time_links": "Liens entre factures et saisies de temps"
       },
       "states": {

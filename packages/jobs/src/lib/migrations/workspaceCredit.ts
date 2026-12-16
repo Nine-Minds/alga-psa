@@ -1,8 +1,9 @@
 import type { Knex } from 'knex';
 import type { ApplierContext } from './apply/context';
 
-type Target = 'credits' | 'financial_transactions' | 'invoices' | 'organizations';
+type Target = 'projects' | 'credits' | 'financial_transactions' | 'invoices' | 'organizations';
 const links = {
+  project_id: 'projects',
   reversal_of: 'financial_transactions',
   source_credit_id: 'credits',
   source_invoice_id: 'invoices',
@@ -22,6 +23,12 @@ export function creditProvenance(metadata: unknown, map: (entity: Target, id: st
   };
   for (const [field, entity] of Object.entries(links)) {
     if (input[field] != null) output[field] = ref(entity, input[field]);
+  }
+  if (input.project_billing_credit_kind != null) {
+    if (input.project_billing_credit_kind !== 'project_deposit' || !output.project_id) {
+      throw new Error('Unsupported or unlinked project deposit');
+    }
+    output.project_billing_credit_kind = 'project_deposit';
   }
   for (const field of ['applied_credits', 'restored_credits']) {
     if (input[field] == null) continue;

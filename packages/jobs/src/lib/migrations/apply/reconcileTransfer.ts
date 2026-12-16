@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { clientBillingDefaults } from '../workspaceBillingSupport';
+import { recurringSchedule, contactInactive, locationTaxRegion, clientBillingDefaults } from '../workspaceBillingSupport';
 import { nativeCreditProvenance } from '../workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { createHash } from 'node:crypto';
@@ -101,6 +101,13 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         }
         const native = await own.table(projection.table).where(key).first();
         if (!native) throw new Error(`Transfer relationship mismatch for ${entity} ${record.package_record_id}`);
+        if (entity === 'recurring_periods' && native.schedule_key !== recurringSchedule(context.tenant, native)) {
+          throw new Error('Recurring billing schedule mismatch');
+        }
+        if (entity === 'people' && (!native.is_inactive || native.user_type !== payload.principal_type ||
+          (!payload.contact_package_record_id && native.contact_id))) throw new Error('Principal classification or login hold mismatch');
+        if (entity === 'contacts' && native.is_inactive !== contactInactive(payload.extension_json)) throw new Error('Contact activity mismatch');
+        if (entity === 'locations' && native.region_code !== locationTaxRegion(payload.extension_json)) throw new Error('Location tax region mismatch');
         if (entity === 'organizations') {
           const defaults = clientBillingDefaults(payload.extension_json);
           if (native.auto_invoice || Object.entries(defaults).some(([key, value]) => native[key] !== value)) {
@@ -123,8 +130,16 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         for (const [column, target] of Object.entries(projection.columns)) {
           const kind = entity === 'client_contracts' && ['starts_on', 'ends_on'].includes(column)
             ? 'date' : workspaceFields(entity)[column].kind;
-          if (kind === 'reference' || payload[column] == null) continue;
+          if (payload[column] == null) {
+            if (financial && native[target] != null) throw new Error(`Unexpected value for ${entity}.${column}`);
+            continue;
+          }
+          if (kind === 'reference') continue;
           const expectedValue = entity === 'client_contracts' && column === 'active' ? 0 : payload[column];
+          if (kind === 'json') {
+            if (!isDeepStrictEqual(JSON.parse(String(expectedValue)), native[target])) throw new Error(`Transfer JSON mismatch for ${entity}.${column}`);
+            continue;
+          }
           if (comparable(expectedValue, kind) !== comparable(native[target], kind)) {
             throw new Error(`Transfer reconciliation failed for ${entity}.${column}`);
           }
@@ -136,8 +151,9 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           throw new Error('Service pricing reconciliation failed');
         }
         if (entity === 'invoices') {
-          const paid = await own.table('invoice_payments').where({ invoice_id: id, status: 'completed' }).sum('amount as paid').first();
-          const source = await staged('invoice_payments').whereRaw("payload->>'invoice_package_record_id' = ? AND payload->>'state' = 'completed'", [record.package_record_id])
+          // Match the invoice readers, including signed refunds and reversals.
+          const paid = await own.table('invoice_payments').where({ invoice_id: id }).sum('amount as paid').first();
+          const source = await staged('invoice_payments').whereRaw("payload->>'invoice_package_record_id' = ?", [record.package_record_id])
             .select(trx.raw("sum((payload->>'amount_minor')::bigint) as paid")).first();
           if (BigInt(paid?.paid ?? 0) !== BigInt(source?.paid ?? 0)) throw new Error('Invoice payment mismatch');
           const balance = balances.get(native.currency_code) ?? { total: 0n, tax: 0n, credit: 0n, paid: 0n };

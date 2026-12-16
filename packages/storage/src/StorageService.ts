@@ -260,7 +260,7 @@ export class StorageService {
         /** Null when the bytes were stored in several requests and never passed through one hash stage. */
         sha256: string | null;
       },
-      options: UploadFileOptions,
+      options: UploadFileOptions & { migrationSource?: boolean },
       isEntityImage: boolean,
       uploadStartedAtMs: number
     ): Promise<FileStore> {
@@ -278,6 +278,8 @@ export class StorageService {
         metadata: options.metadata
       });
 
+      // A staged migration archive must never start tenant file workflows.
+      if (options.migrationSource) return fileRecord;
       const publishUploaded = async () => {
         if (!options.isDerivedArtifact) {
           try {
@@ -372,7 +374,7 @@ export class StorageService {
      * bytes arrived in separate requests.
      *
      * `isDerivedArtifact` is for bytes that are deliberately not a document — a
-     * migration source export, say: the file is recorded and FILE_UPLOADED still
+     * generated preview, say: the file is recorded and FILE_UPLOADED still
      * fires, but DOCUMENT_UPLOADED does not, because a tenant workflow on
      * "Document Uploaded" would otherwise run for something no documents row
      * will ever describe.
@@ -380,7 +382,7 @@ export class StorageService {
     static async recordCommittedUpload(
       tenant: string,
       stored: { storagePath: string; originalName: string; mime: string; size: number },
-      options: { uploaded_by_id: string; metadata?: Record<string, any>; isDerivedArtifact?: boolean }
+      options: { uploaded_by_id: string; metadata?: Record<string, any>; isDerivedArtifact?: boolean; migrationSource?: boolean }
     ): Promise<FileStore> {
       if (!options.uploaded_by_id) throw new Error('uploaded_by_id is required');
       return StorageService.recordUpload(tenant, {

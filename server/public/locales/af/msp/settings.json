@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Uitvoere",
-        "description": "Voer hierdie huurder se rekords en lêers uit as ’n AMP-pakket, ’n CSV-ZIP of albei. Aflaaie verval ná sewe dae. Geheime word uitgesluit. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP 2.5-versoenbaarheid en uitsluitings voor die oordrag na te gaan.",
+        "description": "Voer hierdie huurder se rekords en lêers uit as ’n AMP-pakket, ’n CSV-ZIP of albei. Aflaaie verval ná sewe dae. Geheime word uitgesluit. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP 2.6-versoenbaarheid en uitsluitings voor die oordrag na te gaan.",
         "activeExplanation": "Net een uitvoer loop op ’n slag. Wag dat die huidige een klaarmaak, of kanselleer dit.",
         "progress": "{{entity}} · {{rows}} rekords · {{files}} lêers",
         "empty": {
           "title": "Nog geen uitvoere nie",
-          "amp": "AMP is ’n gevalideerde argief van rekords en lêers. Werkruimte-invoer vereis ’n installasie-operateur en ’n nuwe bestemming. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP 2.5-versoenbaarheid en uitsluitings voor die oordrag na te gaan.",
+          "amp": "AMP is ’n gevalideerde argief van rekords en lêers. Werkruimte-invoer vereis ’n installasie-operateur en ’n nuwe bestemming. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP 2.6-versoenbaarheid en uitsluitings voor die oordrag na te gaan.",
           "csv": "’n CSV-bundel is ’n ZIP met een sigblad per rekordsoort, om dieselfde data buite Alga te lees.",
           "docsLink": "Lees die AMP-pakketverwysing"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Voer net die rekords uit en die uitvoer sal pas. Die lêers word as ’n uitsluiting gelys sodat niks stilweg verlore gaan nie.",
         "formatLabel": "Formaat",
         "formatBoth": "AMP-pakket en CSV-bundel",
-        "formatHelp": "AMP-werkruimte-invoer vereis ’n installasie-operateur en ’n nuwe bestemming. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP 2.5-versoenbaarheid en uitsluitings voor die oordrag na te gaan. CSV verskaf een sigblad per rekordsoort.",
+        "formatHelp": "AMP-werkruimte-invoer vereis ’n installasie-operateur en ’n nuwe bestemming. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP 2.6-versoenbaarheid en uitsluitings voor die oordrag na te gaan. CSV verskaf een sigblad per rekordsoort.",
         "includeFilesLabel": "Sluit lêers in",
         "includeFilesHelp": "Die inhoud van dokumente en aanhegsels reis saam met die rekords. Skakel dit af vir ’n uitvoer van net die rekords.",
         "start": "Begin uitvoer",
@@ -2717,7 +2717,9 @@
         "ASSET_ATTRIBUTE_UNDECLARED": "’n Voorraadeienskap sonder ’n verklaarde veld is uitgelaat.",
         "DOCUMENTS_COMMERCIAL": "{{count}} faktuurgegenereerde of kommersieel gekoppelde dokument(e), en die inhoud wat daarvan afhang, is uitgelaat.",
         "DOCUMENTS_RESTRICTED": "{{count}} privaat, konsep-, kommersiële of ongeklassifiseerde dokument(e), en die inhoud wat daarvan afhang, is uitgelaat.",
-        "PRODUCT_ARTIFACTS": "{{count}} lêer(s) wat ’n vroeëre uitvoer van hierdie huurder opgelewer het, is uitgelaat; hulle bly onder Uitvoere beskikbaar.",
+        "CREDIT_HISTORY_MISSING": "Die krediettoewysingsgeskiedenis ontbreek. Herstel dit by die bron en voer weer uit.",
+        "USAGE_HISTORY_UNSUPPORTED": "Ongesteunde gebruiks- of herhalende faktureringgeskiedenis verhinder oordrag. Gaan die pakket se uitsluitings na.",
+        "PRODUCT_ARTIFACTS": "{{count}} uitvoer- of migrasielêers is uitgesluit.",
         "FOLDER_RULE_UNCLASSIFIED": "’n Liasseerreël vir kommersiële of ongeklassifiseerde inhoud is uitgelaat.",
         "THREAD_WITHOUT_ROOT": "Gespreksbesonderhede sonder ’n uitgevoerde eerste boodskap is uitgelaat; die boodskappe self reis saam.",
         "PARENT_UNAVAILABLE": "{{entity}}: rekords waarvan die vereiste ouer nie in hierdie uitvoer is nie, is uitgelaat."
@@ -3417,6 +3419,11 @@
         "financial_transactions": "Finansiële transaksies",
         "credits": "Krediete",
         "credit_allocations": "Krediettoekennings",
+        "client_tax_settings": "Kliëntbelastinginstellings",
+        "client_tax_rates": "Kliëntbelastingkoerse",
+        "recurring_periods": "Herhalende dienstydperke",
+        "usage_records": "Gebruikrekords",
+        "invoice_usage_links": "Faktuurgebruikskakels",
         "invoice_time_links": "Faktuurskakels na tydinskrywings"
       },
       "states": {

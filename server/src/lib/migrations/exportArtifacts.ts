@@ -27,7 +27,9 @@ function marked(metadata: unknown): boolean {
   if (metadata == null) return false;
   const parsed = typeof metadata === 'string' ? safeParse(metadata) : metadata;
   const fields = parsed as Record<string, unknown> | null;
-  return Boolean(fields?.[EXPORT_ARTIFACT_METADATA_KEY] || fields?.migrationPullPart);
+  const marker = fields?.[EXPORT_ARTIFACT_METADATA_KEY];
+  return marker === 'tenant-export' || marker === 'migration-source' || marker === 'migration-package'
+    || Boolean(fields?.migrationJobId && fields.migrationPullPart);
 }
 
 function safeParse(value: string): unknown {
