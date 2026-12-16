@@ -665,7 +665,7 @@
     },
     "cadenceSummary": {
       "weekly": "Weekliks op {{day}} om {{time}}",
-      "monthly": "Maandeliks · Dag: {{day}} · Tyd: {{time}}"
+      "monthly": "Maandeliks op dag {{day}} om {{time}}"
     },
     "monthDay": {
       "last": "Laaste dag van die maand"
@@ -680,9 +680,9 @@
       "sunday": "Sondag"
     },
     "range": {
-      "last7Days": "Laaste 7 dae",
-      "last30Days": "Laaste 30 dae",
-      "last90Days": "Laaste 90 dae",
+      "last7Days": "Afgelope 7 dae",
+      "last30Days": "Afgelope 30 dae",
+      "last90Days": "Afgelope 90 dae",
       "previousWeek": "Vorige week",
       "previousMonth": "Vorige maand",
       "monthToDate": "Maand tot op hede"
@@ -780,7 +780,7 @@
       "userNoEmail": "Daardie gebruiker het geen e-posadres nie.",
       "contactMissing": "Daardie kontakpersoon bestaan nie meer nie.",
       "contactInactive": "Daardie kontakpersoon is onaktief.",
-      "contactEmailChanged": "Die kontak se e-posadres het verander. Kies die kontak weer.",
+      "contactEmailChanged": "Die kontakpersoon se e-posadres het verander. Kies die kontakpersoon weer.",
       "contactNoEmail": "Daardie kontakpersoon het geen e-posadres nie.",
       "contactOtherClient": "Daardie kontakpersoon is aan ’n ander kliënt gekoppel as die een waaroor die verslag handel.",
       "notShareable": "Hierdie verslag mag nie met kliëntkontakpersone gedeel word nie.",
@@ -799,8 +799,8 @@
       "deliveryFailed": "Aflewering het misluk: {{reason}}",
       "unknownCause": "geen rede verskaf nie",
       "executionFailed": "Die geskeduleerde verslag kon nie afgelewer word nie. Probeer weer of kontak u administrateur.",
-      "manualEnqueueFailed": "Die verslag kon nie by die waglys gevoeg word nie. Probeer weer.",
-      "enqueueFailed": "Die verslag kon nie by die waglys gevoeg word nie. Die stelsel sal weer probeer om dit af te lewer."
+      "manualEnqueueFailed": "Die verslag kon nie in die wagtou geplaas word nie. Probeer weer.",
+      "enqueueFailed": "Die verslag kon nie in die wagtou geplaas word nie. Die stelsel sal weer probeer om dit af te lewer."
     },
     "rosterScope": {
       "self": "Hierdie verslag dek slegs die werk van die skedule se eienaar.",
@@ -812,7 +812,7 @@
       "compare": "Vergelyk met die vorige tydperk",
       "boardIds": "Borde",
       "categoryIds": "Kategorieë",
-      "unavailable": "Opsie nie beskikbaar nie ({{id}})"
+      "unavailable": "Onbeskikbare opsie ({{id}})"
     },
     "amountUnits": "Bedrae word in die kleinste eenhede van die geldeenheid uitgedruk (byvoorbeeld sent).",
     "labels": {
