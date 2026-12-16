@@ -24,6 +24,7 @@ import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { listSourceConnections } from './sourceConnections';
 import { getPuller, listPullers } from '@alga-psa/migration-sources';
 import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
+import { withReviewGuidance } from '@alga-psa/jobs/lib/migrations/pullReview';
 import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
@@ -232,13 +233,14 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     .first();
   const conversionSummary = parseReportSummary(conversionReport?.summary);
   const pullOptions = parsePullOptionsRecord(job.pull_options);
-  const pullProgress = parsePullProgress(job.pull_progress);
+  const puller = getPuller(job.source_type);
+  const pullProgress = withReviewGuidance(parsePullProgress(job.pull_progress), puller?.feeds ?? []);
   const notes = Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [];
 
   return {
     ...toSummary(job, entities),
     sourceType: isMigrationSourceType(job.source_type) ? job.source_type : undefined,
-    recordTypes: getPuller(job.source_type)?.recordTypes,
+    recordTypes: puller?.recordTypes,
     ...selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, notes),
     conversionNoteCount: typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0,
     failureDiagnostics: parseDiagnostics(job.failure_diagnostics),

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { connectWiseRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import { expect, it } from 'vitest';
-import { operatorExclusions, pullReviewProgress } from './pullReview';
+import { operatorExclusions, pullReviewProgress, withReviewGuidance } from './pullReview';
 
 it('keeps excluded counts visible without charging either conversion limit', () => {
   const descriptor = { feed: 'Config', fileName: 'configurations.csv', format: 'csv' as const,
@@ -21,6 +21,16 @@ it('keeps excluded counts visible without charging either conversion limit', () 
   expect(refreshed.feeds[0].atSource).toBe(0);
   const restored = pullReviewProgress([descriptor], { feeds: [{ ...excluded, excluded: false }] }, narrowed);
   expect(restored.feeds[0].atSource).toBeNull();
+});
+
+it('recovers exclusion guidance for older reviews without changing the reviewed limits', () => {
+  const assets = { feed: 'Config', fileName: 'configurations.csv', format: 'csv' as const, excludable: true };
+  const review = pullReviewProgress([assets], { feeds: [{ ...assets, reachable: true, atSource: 50, selected: 50 }] },
+    null, { rowsPerEntity: 5, rowsPerPackage: 10 });
+  const limits = structuredClone(review.limits);
+  for (const breach of review.limits!.breaches) delete breach.narrowedBy;
+  expect(withReviewGuidance(review, [assets])?.limits).toEqual(limits);
+  expect(review.limits!.breaches[0].narrowedBy).toBeUndefined();
 });
 
 // Check the actual cross-record lookups as well as the AMP schema. A new

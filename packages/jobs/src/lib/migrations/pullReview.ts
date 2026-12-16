@@ -37,6 +37,21 @@ function narrowingFor(descriptor: PullFeedDescriptor | undefined): MigrationPull
   ];
 }
 
+/** Restore missing guidance on older reviews without recalculating their counts or limits. */
+export function withReviewGuidance(progress: MigrationPullProgress | null, descriptors: readonly PullFeedDescriptor[]) {
+  const limits = progress?.limits;
+  if (!limits?.breaches.some(breach => breach.narrowedBy === undefined) || !progress || !descriptors.length) return progress;
+  const breaches = limits.breaches.map(breach => {
+    if (breach.narrowedBy !== undefined) return breach;
+    const relevant = descriptors.filter(descriptor => breach.scope === 'entity'
+      ? descriptor.feed === breach.feed
+      : progress.feeds.some(feed => feed.feed === descriptor.feed && feed.state !== 'excluded'));
+    if (!relevant.length) return breach;
+    return { ...breach, narrowedBy: [...new Set(relevant.flatMap(narrowingFor))] };
+  });
+  return { ...progress, limits: { ...limits, breaches } };
+}
+
 /**
  * Which feeds are over the per-entity limit, and whether the selection as a
  * whole is over the per-package one.
