@@ -387,7 +387,7 @@ describe('AMP validator attacks', () => {
     db.close();
     expect(validateAmpPackage(path)).toMatchObject({ valid: true, diagnostics: [] });
     const future = rawDb(path);
-    future.exec("UPDATE amp_manifest SET format_version = '2.4.0'");
+    future.exec("UPDATE amp_manifest SET format_version = '2.5.0'");
     future.close();
     expect(validateAmpPackage(path).diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));
   });

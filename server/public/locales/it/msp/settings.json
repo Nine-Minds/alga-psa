@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Un allegato di conversazione il cui messaggio non è in questa esportazione è stato escluso.",
         "CONVERSATION_FILE_UNREADABLE": "Un allegato di conversazione non era leggibile o superava un limite di dimensione.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: questa installazione non dispone di questo tipo di record.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Pagamenti, crediti, allocazioni, cronologia delle transazioni e configurazione completa della fatturazione non sono inclusi. Questa esportazione non può ripristinare i saldi del tenant.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "La configurazione dettagliata della fatturazione, i metadati delle transazioni e lo stato del fornitore non sono inclusi integralmente. Lo storico finanziario è incluso come riferimento; questo importatore non può ripristinare i saldi del tenant.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: questa installazione non dispone dei campi {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} inserimenti ore commerciali sono stati esclusi.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Un attributo di inventario senza un campo dichiarato è stato escluso.",
@@ -3411,7 +3411,13 @@
         "custom_field_values": "Valori dei campi personalizzati",
         "package_diagnostics": "Note del pacchetto",
         "attachments": "Allegati",
-        "exclusions": "Esclusioni"
+        "exclusions": "Esclusioni",
+        "billing_profiles": "Profili di fatturazione",
+        "invoice_payments": "Pagamenti delle fatture",
+        "financial_transactions": "Transazioni finanziarie",
+        "credits": "Crediti",
+        "credit_allocations": "Assegnazioni dei crediti",
+        "invoice_time_links": "Collegamenti tra fatture e registrazioni ore"
       },
       "states": {
         "uploaded": "Caricato",

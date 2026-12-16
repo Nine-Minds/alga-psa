@@ -2719,7 +2719,7 @@
         "CONVERSATION_FILE_UNLINKED": "Pominięto załącznik rozmowy, którego wiadomości nie ma w tym eksporcie.",
         "CONVERSATION_FILE_UNREADABLE": "Nie udało się odczytać załącznika rozmowy albo przekroczył on limit rozmiaru.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma tego typu rekordu.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Płatności, kredyty, alokacje, historia transakcji i pełna konfiguracja rozliczeń nie są uwzględnione. Ten eksport nie umożliwia przywrócenia sald tenanta.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Szczegółowa konfiguracja rozliczeń, metadane transakcji i stan dostawcy nie są w pełni uwzględnione. Historia finansowa służy jako odniesienie; ten importer nie może przywrócić sald organizacji.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: ta instalacja nie ma pól {{fields}}.",
         "COMMERCIAL_TIME": "Pominięto {{count}} komercyjnych wpisów czasu.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Pominięto atrybut inwentarza bez zadeklarowanego pola.",
@@ -3427,7 +3427,13 @@
         "custom_field_values": "Wartości pól niestandardowych",
         "package_diagnostics": "Uwagi do paczki",
         "attachments": "Załączniki",
-        "exclusions": "Wykluczenia"
+        "exclusions": "Wykluczenia",
+        "billing_profiles": "Profile rozliczeniowe",
+        "invoice_payments": "Płatności faktur",
+        "financial_transactions": "Transakcje finansowe",
+        "credits": "Środki kredytowe",
+        "credit_allocations": "Przypisania środków kredytowych",
+        "invoice_time_links": "Powiązania faktur z wpisami czasu"
       },
       "states": {
         "uploaded": "Przesłano",

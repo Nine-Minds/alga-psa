@@ -203,8 +203,22 @@ export type WorkspaceExclude = (
 export function declareFinancialCoverage(profile: WorkspaceExportProfile, exclude: WorkspaceExclude): void {
   if (!profile.includeBilling) return;
   exclude('deferred',
-    'Payments, credits, allocations, transaction history and complete billing configuration are not included. This export cannot restore tenant balances.',
+    'Detailed billing configuration, transaction metadata and provider state are not fully included. Financial history is carried for reference; this importer cannot restore tenant balances.',
     { code: 'FINANCIAL_HISTORY_UNSUPPORTED' });
+}
+
+/** Native financial readers use minor units even for legacy numeric columns.
+ * Reject loss of precision instead of publishing a different financial amount.
+ */
+export function exactMinorUnits(value: unknown, entity: string, column: string): number {
+  const text = typeof value === 'number' || typeof value === 'bigint' || typeof value === 'string'
+    ? String(value) : '';
+  if (!/^-?\d+(?:\.0+)?$/.test(text)) throw new Error(`Non-integral minor units: ${entity}.${column}`);
+  const integer = BigInt(text.split('.')[0]);
+  if (integer < BigInt(Number.MIN_SAFE_INTEGER) || integer > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error(`Unsafe minor units: ${entity}.${column}`);
+  }
+  return Number(integer);
 }
 
 /** One explicit extractor map; every query shares the caller's tenant and MVCC snapshot. */
@@ -291,9 +305,7 @@ export async function exportWorkspaceRecords(
         else if (field.kind === 'json') row[column] = typeof value === 'string' ? value : JSON.stringify(value);
         else if (field.kind === 'flag') row[column] = value ? 1 : 0;
         else if (field.kind === 'number' || field.kind === 'integer') row[column] = Number(value);
-        // Native money columns are bigint minor units, which pg returns as a
-        // string; round because a legacy decimal column may still hold cents.
-        else if (field.kind === 'money') row[column] = Math.round(Number(value));
+        else if (field.kind === 'money') row[column] = exactMinorUnits(value, entity, column);
         else if (field.kind === 'currency') row[column] = String(value).toUpperCase();
         else if (field.kind === 'timestamp') row[column] = timestamp(value);
         else if (field.kind === 'date') row[column] = value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
@@ -424,6 +436,9 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: Work
           const column = edge.column, field = { required: edge.required, target: edge.targetTable };
           if (row[column] == null || !ids.get(field.target!)?.has(String(row[column]))) {
             if (field.required) { removed++; exclude('deferred', `${entity}: a required parent was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity }); return false; }
+            if (row[column] != null && (AMP_BILLING_TABLES as readonly string[]).includes(entity)) {
+              exclude('deferred', `${entity}.${column}: a financial reference was excluded or unavailable.`, { code: 'PARENT_UNAVAILABLE', entity, fields: column });
+            }
             row[column] = null;
           }
         }

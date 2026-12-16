@@ -1559,7 +1559,8 @@
       "manual": 1,
       "purchase_order_number": "purchase_order_number example",
       "tax_source": "tax_source example",
-      "finalized_at": "2026-11-01T12:00:00Z"
+      "finalized_at": "2026-11-01T12:00:00Z",
+      "billing_profile_package_record_id": "billing_profiles-example"
     }
   ],
   "invoice_charges": [
@@ -1656,6 +1657,86 @@
       "service_period_start": "2026-11-01",
       "service_period_end": "2026-12-01",
       "billing_timing": "arrears"
+    }
+  ],
+  "billing_profiles": [
+    {
+      "package_record_id": "billing_profiles-example",
+      "source_record_id": "source-billing_profiles",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "organization_package_record_id": "org-acme",
+      "name": "Accounts receivable",
+      "default": 1,
+      "active": 1,
+      "billing_email": "billing@example.invalid"
+    }
+  ],
+  "invoice_payments": [
+    {
+      "package_record_id": "invoice_payments-example",
+      "source_record_id": "source-invoice_payments",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "invoice_package_record_id": "invoices-example",
+      "amount_minor": 3500,
+      "state": "completed",
+      "method": "check",
+      "paid_at": "2026-11-01T00:00:00Z"
+    }
+  ],
+  "financial_transactions": [
+    {
+      "package_record_id": "financial_transactions-example",
+      "source_record_id": "source-financial_transactions",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "organization_package_record_id": "org-acme",
+      "invoice_package_record_id": "invoices-example",
+      "billing_profile_package_record_id": "billing_profiles-example",
+      "amount_minor": 3500,
+      "currency_code": "USD",
+      "kind": "payment",
+      "state": "completed",
+      "balance_after_minor": 6500
+    }
+  ],
+  "credits": [
+    {
+      "package_record_id": "credits-example",
+      "source_record_id": "source-credits",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "organization_package_record_id": "org-acme",
+      "transaction_package_record_id": "financial_transactions-example",
+      "billing_profile_package_record_id": "billing_profiles-example",
+      "amount_minor": 2000,
+      "remaining_minor": 1000,
+      "currency_code": "USD",
+      "expired": 0
+    }
+  ],
+  "credit_allocations": [
+    {
+      "package_record_id": "credit_allocations-example",
+      "source_record_id": "source-credit_allocations",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "transaction_package_record_id": "financial_transactions-example",
+      "invoice_package_record_id": "invoices-example",
+      "billing_profile_package_record_id": "billing_profiles-example",
+      "amount_minor": 1000
+    }
+  ],
+  "invoice_time_links": [
+    {
+      "package_record_id": "invoice_time_links-example",
+      "source_record_id": "source-invoice_time_links",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "invoice_package_record_id": "invoices-example",
+      "time_package_record_id": "time_records-example",
+      "charge_package_record_id": "invoice_charges-example"
     }
   ]
 }

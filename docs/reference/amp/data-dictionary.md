@@ -344,9 +344,10 @@ business evidence; an importer must not fabricate a runnable engine execution to
 The billing entities above — contracts and their client assignments, contract
 lines with their service membership and configuration, invoices with charges,
 quotes with items, and the tax region/rate/component and service-price catalogs
-— are carried so an export of a tenant's own data is complete. The import
-engine reports them as **carried, not applied**: a package containing them
-imports successfully and no contract, invoice or quote row is created.
+— travel in tenant-owner exports. They do not make a financially complete
+transfer. The ordinary partial-import engine reports them as **carried, not
+applied**; fresh-workspace admission refuses populated billing entities. No
+contract, invoice or quote is restored by that carried outcome.
 `time_records` carries its billing fields in the same spirit; its
 `contract_line_package_record_id` and `tax_rate_package_record_id` are deferred
 edges, so an imported time record never points at a contract line or tax rate
@@ -394,10 +395,29 @@ prices for the same service and currency. Legacy baseline prices carry
 Legacy export-branch AMP 2.2 also placed `contract_line_package_record_id`,
 `parent_package_record_id`, `service_period_start`, `service_period_end` and
 `billing_timing` on `invoice_charges`. The reader retains these optional fields
-and their original timestamps for hash-preserving compatibility. Current 2.3
-exports leave them empty and carry configuration/period relationships through
+and their original timestamps for hash-preserving compatibility. Current exports leave them empty and carry configuration/period relationships through
 `invoice_charge_details`; there is no invented charge-level native column.
 
-Payments, credit balances/allocations and transaction history are not in this
-dictionary yet. A tenant-owner export explicitly declares that limitation; it
-is not a financially complete tenant backup or transfer package.
+### Financial history (AMP 2.4)
+
+| Entity | Native table | Relationships and amounts |
+| --- | --- | --- |
+| `billing_profiles` | `client_billing_profiles` | Client, billing contact/location, default partition and non-secret billing preferences |
+| `invoice_payments` | `invoice_payments` | Required invoice, `amount_minor`, payment method/date/status and historical reference |
+| `financial_transactions` | `transactions` | Client, invoice, billing profile, deferred parent/related transactions, type/status, `amount_minor`, `balance_after_minor`, currency and expiry |
+| `credits` | `credit_tracking` | Originating transaction, client, billing profile, `amount_minor`, `remaining_minor`, currency and expiration state |
+| `credit_allocations` | `credit_allocations` | Required transaction/invoice, billing profile and `amount_minor` in the invoice currency |
+| `invoice_time_links` | `invoice_time_entries` | Required invoice/time entry and optional charge |
+
+Invoice payments inherit currency through their invoice. Transactions and
+credits carry their own currency. Existing numeric credit/allocation columns
+already store minor units; `2500.00` becomes 2500, while `2500.25` fails export.
+Amounts outside JavaScript's safe integer range also fail. Missing optional
+financial references generate an explicit exclusion rather than being silently
+detached from their billing owner.
+
+Payment/transaction metadata, provider authorization state and accounting
+export bindings are excluded. Detailed contract configuration, transaction
+metadata (including some allocation history) and full financial restoration
+remain incomplete. The financial-coverage exclusion remains mandatory; these
+records are not a financially complete backup or a supported full transfer.

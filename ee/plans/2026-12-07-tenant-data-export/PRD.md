@@ -409,3 +409,19 @@ destination admission through the worker pipeline, full financial transport and
 restoration, capability preflight, reconciliation and comprehensive activation
 controls. FR29–FR35 remain required; these repairs do not satisfy them or either
 directional acceptance proof.
+
+## 2026-12-16 implementation requirements
+
+F079–F086 remain mandatory. Financial history uses a distinct additive AMP 2.4
+format; 2.0–2.3 readers remain supported on this reader, including both legacy
+2.2 shapes. A format-valid older package is not evidence of complete financial
+coverage. Add explicit invoice payments, transactions, credits, allocations,
+billing profiles and invoice/time links. Preserve billing-profile partitions
+and exact integer minor units; reject fractional or unsafe values rather than
+rounding. Provider metadata and authorization state are never transported as
+opaque JSON. Missing configuration/history must continue to block a complete
+transfer. Preflight must distinguish package readability from restore capability.
+
+The current operator permits at most one quick headless screen load. Full
+directional browser acceptance belongs to the pipeline; database tests in this
+round cannot be recorded as either directional Settings acceptance.

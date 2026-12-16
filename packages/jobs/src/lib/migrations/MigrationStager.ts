@@ -9,6 +9,7 @@ import {
   type AmpValidationResult,
 } from '@alga-psa/migration-sdk';
 import { migrationPhaseFor, migrationTargetPolicies } from './types';
+import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
 
 const STAGING_BATCH_SIZE = 500;
 
@@ -83,6 +84,7 @@ export class MigrationStager {
     }
 
     const manifest = validation.manifest;
+    const digest = await workspacePackageDigest(packagePath);
     const reader = new AmpSqliteReader(packagePath);
     try {
       await withTransaction(this.knex, async (trx) => {
@@ -95,6 +97,8 @@ export class MigrationStager {
         if (!job) {
           throw new Error(`Migration job ${migrationJobId} was not found in this tenant`);
         }
+
+        assertWorkspacePackageBinding(job, this.tenant, digest, manifest);
 
         const workspace = AMP_WORKSPACE_TABLES.some(entity => entity !== 'services' && (validation.rowCounts[entity] ?? 0) > 0) || (validation.rowCounts.attachments ?? 0) > 0;
         if (workspace && !migrationTargetPolicies(job)) {

@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Se omitió un adjunto de conversación cuyo mensaje no está en esta exportación.",
         "CONVERSATION_FILE_UNREADABLE": "No se pudo leer un adjunto de conversación o superaba un límite de tamaño.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: esta instalación no dispone de este tipo de registro.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "No se incluyen los pagos, los créditos, las asignaciones, el historial de transacciones ni la configuración completa de facturación. Esta exportación no permite restaurar los saldos del tenant.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "La configuración detallada de facturación, los metadatos de transacciones y el estado del proveedor no se incluyen por completo. El historial financiero se incluye como referencia; este importador no puede restaurar los saldos de la organización.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: esta instalación no dispone de los campos {{fields}}.",
         "COMMERCIAL_TIME": "Se omitieron {{count}} entradas de tiempo comerciales.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Se omitió un atributo de inventario sin un campo declarado.",
@@ -3411,7 +3411,13 @@
         "custom_field_values": "Valores de campos personalizados",
         "package_diagnostics": "Notas del paquete",
         "attachments": "Adjuntos",
-        "exclusions": "Exclusiones"
+        "exclusions": "Exclusiones",
+        "billing_profiles": "Perfiles de facturación",
+        "invoice_payments": "Pagos de facturas",
+        "financial_transactions": "Transacciones financieras",
+        "credits": "Créditos",
+        "credit_allocations": "Asignaciones de créditos",
+        "invoice_time_links": "Vínculos de facturas con registros de tiempo"
       },
       "states": {
         "uploaded": "Cargado",

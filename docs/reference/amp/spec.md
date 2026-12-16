@@ -1,4 +1,4 @@
-# AMP format v2.3.0
+# AMP format v2.4.0
 
 ## Container
 
@@ -32,7 +32,7 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.3.0`, package id, UTC creation time, producer name/version, source system,
+`2.4.0`, package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -81,7 +81,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x`, `2.1.x`, `2.2.x` and `2.3.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x`, `2.1.x`, `2.2.x`, `2.3.x` and `2.4.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -99,8 +99,8 @@ The existing-tenant importer scopes this identity by source system and the
 record's external identifier namespace (source account), stored together in
 `external_parent_id`. Equal numbers from unrelated sources do not collide.
 Main's 2.2 introduced catalog additions. An unpublished export branch also
-used 2.2 for billing; this reader accepts both shapes. Extended exports now
-write 2.3 so older readers reject them rather than silently dropping entities.
+used 2.2 for billing; this reader accepts both shapes. Extended workspace/billing exports use 2.3; financial-history exports now
+write 2.4 so older readers reject them rather than silently dropping entities.
 Do not relabel a package to bypass a version refusal: upgrade the destination.
 Legacy charge-level contract, parent and service-period fields remain readable
 and hash-preserving; current exports use `invoice_charge_details` instead.
@@ -117,6 +117,16 @@ reports these entities as carried, not applied for partial imports. This is
 not full-transfer support; installation workspace admission refuses packages
 with billing before creating a destination. Payments, credits and transaction
 history restoration and financial reconciliation remain required work.
+
+Added in 2.4: `billing_profiles`, `invoice_payments`, `financial_transactions`,
+`credits`, `credit_allocations`, `invoice_time_links`, and the optional
+`invoices.billing_profile_package_record_id`. Older packages may omit these
+tables and the invoice profile field. That is format compatibility, not evidence
+of zero payments/credits or of complete financial coverage. An older reader
+must reject 2.4 and direct the operator to upgrade; never relabel the package.
+Native financial values must be exact, safe integer minor units. Fractional
+legacy values and integers outside ±9007199254740991 fail export instead of
+being rounded. Provider metadata and execution state are not transported.
 
 Validation errors use stable codes from `AMP_ERROR_CODES`, including
 `AMP_UNSUPPORTED_VERSION`, `AMP_INVALID_PACKAGE_STRUCTURE`, `AMP_LIMIT_EXCEEDED`, `AMP_INVALID_VALUE`,

@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Een gespreksbijlage waarvan het bericht niet in deze export zit, is weggelaten.",
         "CONVERSATION_FILE_UNREADABLE": "Een gespreksbijlage kon niet worden gelezen of overschreed een groottelimiet.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: deze installatie heeft dit recordtype niet.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Betalingen, tegoeden, toewijzingen, transactiegeschiedenis en de volledige facturatieconfiguratie zijn niet inbegrepen. Deze export kan de saldi van de tenant niet herstellen.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Gedetailleerde factureringsinstellingen, transactiemetagegevens en providerstatus zijn niet volledig opgenomen. De financiële geschiedenis dient als referentie; deze importfunctie kan tenantsaldi niet herstellen.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: deze installatie heeft de velden {{fields}} niet.",
         "COMMERCIAL_TIME": "{{count}} commerciële tijdregistraties zijn weggelaten.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Een inventariskenmerk zonder gedeclareerd veld is weggelaten.",
@@ -3411,7 +3411,13 @@
         "custom_field_values": "Waarden van aangepaste velden",
         "package_diagnostics": "Pakketnotities",
         "attachments": "Bijlagen",
-        "exclusions": "Uitsluitingen"
+        "exclusions": "Uitsluitingen",
+        "billing_profiles": "Factureringsprofielen",
+        "invoice_payments": "Factuurbetalingen",
+        "financial_transactions": "Financiële transacties",
+        "credits": "Tegoeden",
+        "credit_allocations": "Toewijzingen van tegoeden",
+        "invoice_time_links": "Koppelingen tussen facturen en tijdregistraties"
       },
       "states": {
         "uploaded": "Geüpload",

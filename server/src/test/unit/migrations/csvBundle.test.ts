@@ -333,6 +333,25 @@ describe('CSV bundle money columns', () => {
     }
   });
 
+  it('renders payment, allocation, transaction and credit money through the shared currency catalog', async () => {
+    const rows = invoiceRows('USD', 1050);
+    const identity = { source_record_id: 'history', external_identifier_namespace: 'alga:t' };
+    rows.invoice_payments = [{ ...identity, package_record_id: 'payment', invoice_package_record_id: 'invoices-1', amount_minor: 150 }];
+    rows.credit_allocations = [{ ...identity, package_record_id: 'allocation', invoice_package_record_id: 'invoices-1', amount_minor: 250 }];
+    rows.financial_transactions = [{ ...identity, package_record_id: 'transaction', amount_minor: -200, currency_code: 'USD' }];
+    rows.credits = [{ ...identity, package_record_id: 'credit', remaining_minor: 350, currency_code: 'JPY' }];
+    const bundle = await writeCsvBundle({ rows, attachments: [], includeFiles: false, manifest });
+    try {
+      for (const [entity, column, decimal] of [
+        ['invoice_payments', 'amount', '1.50'], ['credit_allocations', 'amount', '2.50'],
+        ['financial_transactions', 'amount', '-2.00'], ['credits', 'remaining', '350'],
+      ]) {
+        const [header, record] = parseCsv(await entryText(bundle.path, `${entity}.csv`));
+        expect(record[header.indexOf(column)], entity).toBe(decimal);
+      }
+    } finally { await bundle.dispose(); }
+  });
+
   // The decimal column divides by the currency's own exponent, so JPY is not
   // silently reported as a hundredth of itself.
   // A discount or operator credit is stored as a negative amount, and the

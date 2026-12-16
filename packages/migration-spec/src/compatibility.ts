@@ -5,13 +5,13 @@
  * version is refused.
  */
 
-export const AMP_FORMAT_VERSION = '2.3.0';
+export const AMP_FORMAT_VERSION = '2.4.0';
 
 export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 3,
+  supportedMinor: 4,
 } as const;
 
 /**
@@ -22,6 +22,8 @@ export const AMP_COMPATIBILITY = {
  */
 export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   tickets: ['source_ticket_number'],
+  // Financial history and billing-profile ownership were added in 2.4.
+  invoices: ['billing_profile_package_record_id'],
   assets: ['asset_tag'],
   checkouts: ['stock_location_package_record_id'],
   services: ['sku', 'service_type_name', 'category_name', 'unit_of_measure', 'is_active'],

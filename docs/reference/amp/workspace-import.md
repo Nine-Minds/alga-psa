@@ -65,7 +65,7 @@ them in the background, so a refusal that used to be an upload response is now a
 | --- | --- |
 | Create a job from a file not ending in `.amp` for source type `amp` | `400 {"error":"AMP_NOT_SQLITE"}`. The code name is historical; it means "not an `.amp` file". No job is created. |
 | Upload an AMP 1 bare SQLite file renamed `.amp` | The job fails with `failure_code` `unsupported_format`: the prepare job recognises the SQLite header and refuses before validation. The detail view says the older AMP 1.x format is no longer supported and to export again as AMP 2. No AMP 1 conversion exists. |
-| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.3.x` are accepted. |
+| Upload a ZIP whose manifest declares an AMP 1.x version | The job ends `rejected` with an `AMP_UNSUPPORTED_VERSION` finding persisted on it; AMP `2.0.x` through `2.4.x` are accepted. |
 | Create an upload session or a job without `import_export:manage` | `403` (`FORBIDDEN` from the upload API, `IMPORT_EXPORT_PERMISSION_DENIED` from the job endpoint) |
 | A file type that is not a migration source (`.csv`, `.xlsx`, `.json`, `.amp`) | `415 {"error":{"code":"UPLOAD_TYPE_NOT_ALLOWED"}}` when the session is created, before any byte is sent. |
 | `GET /api/migrations/export` (tenant export) | `200` `application/vnd.alga.amp+zip`, an AMP 2.0 ZIP named `alga-export-<package-id>.amp`, with `x-amp-package-id` and `x-amp-row-counts` headers. It is streamed from private temporary disk and deleted when the download ends. |
@@ -89,7 +89,7 @@ Any tenant admin with `import_export:manage` can export the tenant's own data fr
 `tenant_export` job on the edition-aware runner (pg-boss on Community, forwarded from Temporal on
 Enterprise), so it survives the admin leaving the page.
 
-**Billing data.** The tenant-owner profile carries the billing domain AMP 2.3
+**Billing data.** The tenant-owner profile carries the billing domain AMP 2.3/2.4
 publishes — contracts, contract lines with their service configuration, invoices
 with charges, quotes with items, the tax and service-price catalogs, and
 commercial time records with their billing fields. The co-managed
@@ -347,8 +347,9 @@ users or clears another suspension reason.
 **Full Alga-to-Alga tenant transfer is not yet supported by this release.** A
 valid downloaded AMP file is not proof that the destination can restore its
 financial state. The tenant-owner package now declares a financial-history
-exclusion: payments, credits, allocations, transactions and complete billing
-configuration are missing. Workspace admission refuses populated billing tables
+exclusion: detailed billing configuration, transaction metadata and provider
+state are not fully included. AMP 2.4 carries payment, credit, allocation and
+transaction records, but that transport does not implement restoration. Workspace admission refuses populated billing tables
 before tenant creation, and preflight and worker apply repeat the check. Ordinary
 partial imports retain their carried outcomes; these are not transfer success.
 
@@ -388,3 +389,64 @@ exclusions, interruption/resume outcomes and the authorized activation review. I
 co-management off, unauthorized user, nonempty target, wrong-package resume and
 cross-tenant isolation. The pipeline owns the full browser walkthrough; this card
 permits at most one headless screen load and forbids localhost:3000.
+
+## Read-only transfer preflight (AMP 2.4)
+
+An installation operator can inspect the actual downloaded package before
+provisioning a destination. From the server's normal TypeScript script runner,
+invoke `server/scripts/import-amp-workspace.ts` with:
+
+```text
+--check-transfer --package /path/to/downloaded.amp --tenant <fresh UUID>
+```
+
+Use the destination's existing server-side database configuration. Do not send
+owner credentials to a browser. On hosted installations, hand the downloaded
+package and its SHA-256 to the authorized installation operator; tenant-admin
+permission alone does not authorize database-owner provisioning. The same
+operator check applies on self-hosted installations; CE/EE is product edition,
+not proof of either deployment model or of transfer capability.
+
+This command only reads package/schema/target state. Its JSON report contains
+the package SHA-256, producer/format version, row counts, reader version range,
+limits, exclusion count/sample, unavailable native fields/domains, unsupported
+billing entities and recovery instructions. Exit 2 means blocked. Uploaded
+capability flags are informational and cannot enable a server capability.
+An existing target is only recognized as a resume when the server-owned job
+policies and original package digest match. Preparation and staging now reject
+a different package before overwriting that digest or deleting prior staging.
+
+**This is not a transfer execution or activation command.** Full billing apply,
+financial/count/relationship/hash reconciliation and authorized activation are
+not implemented. The report consequently blocks full transfer even when the
+package has no billing rows; an empty or older package does not prove zero
+balances. Keep the source and downloaded package, upgrade to a release that
+implements the missing capabilities, and re-run preflight. Do not remove
+financial rows/exclusions, forge target policies, relabel the format version or
+reuse an unrelated tenant to bypass a refusal.
+
+### Evidence from the 2026-12-16 implementation round
+
+The focused database tests used a fresh `pgvector/pgvector:pg16` container
+`amp-transfer-pg-mc4` and database `amp_transfer_mc4_test`, with all CE migrations.
+Synthetic source data covered one billing profile, invoice, payment,
+transaction, credit, allocation and invoice/time link. It asserted invoice
+total 10500, applied credit 1000, completed payment 3500 and outstanding 6000
+USD minor units; remaining credit was 1500. It checked tenant isolation,
+co-managed exclusion, omitted provider metadata and refusal of fractional
+minor units. This is source-to-package proof with a stub file provider, not
+source-to-destination restoration. Local test reports are under
+`test-results/amp-transfer-mc4/`.
+
+Self-hosted → hosted: **unverified**. Hosted → self-hosted: **unverified**.
+There are no directional Settings downloads, export/import job IDs, restored
+counts, destination attachment hashes or financial reconciliation receipts.
+No app runtime, actual storage/job-runner transfer or browser walkthrough was
+run. These gaps remain F079–F086 acceptance requirements.
+
+The full workspace DB suite passed 17 tests after isolating two tests that
+shared mutable package/target fixtures. It also exposed an unresolved dispatch
+gap: the legacy asset assignment path attempted `ASSET_CHECKED_OUT` and
+`ASSET_ASSIGNED` publication. The test publisher rejected those calls, while
+after-commit handling swallowed the errors. This is additional evidence that
+inactive users and tenant suspension do not yet prove F084's no-dispatch gate.

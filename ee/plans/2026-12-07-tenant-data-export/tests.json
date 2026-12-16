@@ -932,5 +932,25 @@
       "F057"
     ],
     "commitGroup": "i18n-docs"
+  },
+  {
+    "id": "T101",
+    "description": "AMP 2.4 financial-history SDK conformance, exact minor-unit export, billing-profile references, CSV currency inheritance and legacy readability; disposable PostgreSQL source-to-package coverage passes. No claim of full restoration.",
+    "implemented": true,
+    "featureIds": [
+      "F080",
+      "F081"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T102",
+    "description": "Read-only transfer preflight reports reader/schema/exclusion/capability blockers without provisioning; preparation and staging reject a substituted package before changing the admitted digest or staging. Uploaded capability flags never grant authority.",
+    "implemented": true,
+    "featureIds": [
+      "F079",
+      "F080"
+    ],
+    "commitGroup": "transfer-compatibility"
   }
 ]

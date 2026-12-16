@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "En konversationsbilaga vars meddelande inte finns i den här exporten utelämnades.",
         "CONVERSATION_FILE_UNREADABLE": "En konversationsbilaga kunde inte läsas eller överskred en storleksgräns.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: den här installationen har inte den posttypen.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Betalningar, krediter, fördelningar, transaktionshistorik och fullständig faktureringskonfiguration ingår inte. Den här exporten kan inte återställa tenantens saldon.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Detaljerad faktureringskonfiguration, transaktionsmetadata och leverantörsstatus ingår inte fullständigt. Den finansiella historiken följer med som referens; denna importör kan inte återställa klientorganisationens saldon.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: den här installationen har inte fälten {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} kommersiella tidposter utelämnades.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Ett inventarieattribut utan deklarerat fält utelämnades.",
@@ -3411,7 +3411,13 @@
         "custom_field_values": "Värden för anpassade fält",
         "package_diagnostics": "Paketanteckningar",
         "attachments": "Bilagor",
-        "exclusions": "Undantag"
+        "exclusions": "Undantag",
+        "billing_profiles": "Faktureringsprofiler",
+        "invoice_payments": "Fakturabetalningar",
+        "financial_transactions": "Finansiella transaktioner",
+        "credits": "Tillgodohavanden",
+        "credit_allocations": "Tilldelningar av tillgodohavanden",
+        "invoice_time_links": "Kopplingar mellan fakturor och tidposter"
       },
       "states": {
         "uploaded": "Uppladdad",

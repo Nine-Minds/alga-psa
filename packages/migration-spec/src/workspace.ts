@@ -882,6 +882,7 @@ export const AMP_WORKSPACE_FIELDS = {
     rate_minor: { kind: 'money', required: true },
   },
   invoices: {
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
     organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
     client_contract_package_record_id: { kind: 'reference', target: 'client_contracts' },
     number: { kind: 'text', required: true },
@@ -980,6 +981,72 @@ export const AMP_WORKSPACE_FIELDS = {
     taxable: { kind: 'flag' },
     tax_region: { kind: 'text' },
   },
+  billing_profiles: {
+    organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
+    name: { kind: 'text', required: true },
+    default: { kind: 'flag' },
+    system_default: { kind: 'flag' },
+    active: { kind: 'flag' },
+    bills_separately: { kind: 'flag' },
+    bill_to_name: { kind: 'text' },
+    location_package_record_id: { kind: 'reference', target: 'locations' },
+    contact_package_record_id: { kind: 'reference', target: 'contacts' },
+    billing_email: { kind: 'text' },
+    tax_exempt: { kind: 'flag' },
+    tax_exemption_certificate: { kind: 'text' },
+    tax_id_number: { kind: 'text' },
+    purchase_order_number: { kind: 'text' },
+    purchase_order_required: { kind: 'flag' },
+    delivery_method: { kind: 'text' },
+    billing_cycle: { kind: 'text' },
+    payment_terms: { kind: 'text' },
+    preferred_payment_method: { kind: 'text' },
+  },
+  invoice_payments: {
+    invoice_package_record_id: { kind: 'reference', target: 'invoices', required: true },
+    amount_minor: { kind: 'money', required: true },
+    method: { kind: 'text' },
+    paid_at: { kind: 'timestamp' },
+    reference_number: { kind: 'text' },
+    notes: { kind: 'text' },
+    state: { kind: 'text' },
+  },
+  financial_transactions: {
+    organization_package_record_id: { kind: 'reference', target: 'organizations' },
+    invoice_package_record_id: { kind: 'reference', target: 'invoices' },
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
+    amount_minor: { kind: 'money', required: true },
+    currency_code: { kind: 'currency', required: true },
+    kind: { kind: 'text', required: true },
+    description: { kind: 'text' },
+    reference_number: { kind: 'text' },
+    state: { kind: 'text' },
+    balance_after_minor: { kind: 'money' },
+    expires_at: { kind: 'timestamp' },
+    related_package_record_id: { kind: 'reference', target: 'financial_transactions', deferred: true },
+    parent_package_record_id: { kind: 'reference', target: 'financial_transactions', deferred: true },
+  },
+  credits: {
+    organization_package_record_id: { kind: 'reference', target: 'organizations' },
+    transaction_package_record_id: { kind: 'reference', target: 'financial_transactions', required: true },
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
+    amount_minor: { kind: 'money', required: true },
+    remaining_minor: { kind: 'money', required: true },
+    currency_code: { kind: 'currency', required: true },
+    expires_at: { kind: 'timestamp' },
+    expired: { kind: 'flag' },
+  },
+  credit_allocations: {
+    transaction_package_record_id: { kind: 'reference', target: 'financial_transactions', required: true },
+    invoice_package_record_id: { kind: 'reference', target: 'invoices', required: true },
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
+    amount_minor: { kind: 'money', required: true },
+  },
+  invoice_time_links: {
+    invoice_package_record_id: { kind: 'reference', target: 'invoices', required: true },
+    time_package_record_id: { kind: 'reference', target: 'time_records', required: true },
+    charge_package_record_id: { kind: 'reference', target: 'invoice_charges' },
+  },
   document_folder_rules: {
     kind: { kind: 'text', required: true },
     path: { kind: 'text', required: true },
@@ -1008,10 +1075,15 @@ export const AMP_MONEY_CURRENCY_SOURCES: Readonly<Record<string, { own?: string;
   invoice_charge_details: { through: 'charge_package_record_id' },
   quotes: { own: 'currency_code' },
   quote_items: { through: 'quote_package_record_id' },
+  invoice_payments: { through: 'invoice_package_record_id' },
+  financial_transactions: { own: 'currency_code' },
+  credits: { own: 'currency_code' },
+  credit_allocations: { through: 'invoice_package_record_id' },
 });
 
 /**
- * The billing domain, published in 2.3 (also in the legacy export-branch 2.2).
+ * The base billing domain, published in 2.3 (also in the legacy export-branch
+ * 2.2), plus financial history added in 2.4.
  * A co-managed customer-admin export carries none of it: those records belong to the MSP's commercial relationship, not to
  * the customer workspace. A tenant exporting its own data carries all of it.
  */
@@ -1030,6 +1102,12 @@ export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [
   'invoice_charge_details',
   'quotes',
   'quote_items',
+  'billing_profiles',
+  'invoice_payments',
+  'financial_transactions',
+  'credits',
+  'credit_allocations',
+  'invoice_time_links',
 ];
 
 /** Entity columns holding integer minor units, keyed by entity. */

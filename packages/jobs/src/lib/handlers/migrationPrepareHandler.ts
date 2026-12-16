@@ -65,6 +65,7 @@ import {
 import { mspManagerImportNamespace, validateMspManagerFiles } from '../migrations/mspManagerUpload';
 import { validateSnipeItFiles } from '../migrations/snipeItUpload';
 import { packageDigest } from '../migrations/packageFile';
+import { assertWorkspacePackageBinding } from '../migrations/workspaceProvenance';
 import { PREPARE_CLAIM_STALE_MS, PREPARE_HEARTBEAT_MS } from '../migrations/preparationClaim';
 import { spreadsheetImportNamespace } from '../migrations/spreadsheetNamespace';
 import { isMigrationSourceType, type MigrationSourceType } from '../migrations/sourceTypes';
@@ -199,6 +200,9 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
       if (!prepared.validation.valid) {
         await reject(knex, tenantId, migrationJobId, prepared.validation);
         return;
+      }
+      if (prepared.validation.manifest) {
+        assertWorkspacePackageBinding(job, tenantId, prepared.packageSha256, prepared.validation.manifest);
       }
       await db().table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
         state: 'inspecting',

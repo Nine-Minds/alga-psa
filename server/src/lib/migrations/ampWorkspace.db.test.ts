@@ -23,6 +23,7 @@ import { AMP_BILLING_TABLES } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import type { WorkspaceExclusionNote } from './workspaceExport';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
+import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
 
 /** Exports are temp-file artifacts, never buffers: copy the sealed package, then release it. */
 const saveExport = async (to: string, result: { path: string; dispose: () => Promise<void> }) => { try { await copyFile(result.path, to); } finally { await result.dispose(); } };
@@ -113,6 +114,76 @@ beforeAll(async () => {
 afterAll(async () => { if (directory) await rm(directory, { recursive: true, force: true }); await db?.('system_interaction_types').where({ type_id: ids.systemKind }).delete().catch(() => {}); await db?.destroy(); });
 
 describe('AMP workspace replacement', () => {
+  it('exports financial history and profile ownership without provider metadata or rounding', async () => {
+    const invoice = randomUUID(), payment = randomUUID(), transaction = randomUUID(), credit = randomUUID();
+    const profile = randomUUID(), allocation = randomUUID(), link = randomUUID(), otherTransaction = randomUUID();
+    await db('client_billing_profiles').insert({ tenant: source, billing_profile_id: profile, client_id: ids.client, name: 'Billing partition', is_default: true });
+    await db('invoices').insert({ tenant: source, invoice_id: invoice, invoice_number: 'AMP-HISTORY-1', client_id: ids.client,
+      billing_profile_id: profile, invoice_date: '2026-11-01', due_date: '2026-12-01', subtotal: 10000, tax: 500,
+      total_amount: 10500, credit_applied: 1000, status: 'partially_paid', currency_code: 'USD' });
+    await db('invoice_payments').insert({ tenant: source, payment_id: payment, invoice_id: invoice, amount: 3500,
+      status: 'completed', payment_method: 'check', metadata: { provider_token: 'NEVER-EXPORT-PAYMENT-TOKEN' } });
+    await db('transactions').insert([{ tenant: source, transaction_id: transaction, client_id: ids.client, invoice_id: invoice,
+      billing_profile_id: profile, amount: -1000, currency_code: 'USD', type: 'credit_application', balance_after: 1500,
+      metadata: { provider_token: 'NEVER-EXPORT-TRANSACTION-TOKEN' } },
+    { tenant: other, transaction_id: otherTransaction, client_id: ids.otherClient, amount: 99999, currency_code: 'USD', type: 'payment' }]);
+    await db('credit_tracking').insert({ tenant: source, credit_id: credit, client_id: ids.client, transaction_id: transaction,
+      billing_profile_id: profile, amount: '2500.00', remaining_amount: '1500.00', currency_code: 'USD', is_expired: false });
+    await db('credit_allocations').insert({ tenant: source, allocation_id: allocation, transaction_id: transaction,
+      invoice_id: invoice, billing_profile_id: profile, amount: '1000.00' });
+    await db('invoice_time_entries').insert({ tenant: source, invoice_time_entry_id: link, invoice_id: invoice, entry_id: ids.time });
+    try {
+      const service = new AmpExportService(db, source);
+      const path = join(directory, 'financial-history.amp');
+      await service.withTenantOwnerSnapshot({ includeFiles: true }, async snapshot => {
+        await saveExport(path, await service.writeAmpPackage(snapshot));
+      });
+      const validation = validateAmpPackage(path);
+      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.4.0' } });
+      const proposedTarget = randomUUID();
+      const preflight = await preflightWorkspaceTransfer(db, path, proposedTarget);
+      expect(preflight.state).toBe('blocked');
+      expect(preflight.issues).toContainEqual(expect.objectContaining({ code: 'TRANSFER_CAPABILITY_MISSING' }));
+      expect(preflight.issues.filter(issue => ['TRANSFER_FIELDS_MISSING', 'TRANSFER_DOMAIN_MISSING'].includes(issue.code)
+        && AMP_BILLING_TABLES.includes(issue.entity as never))).toEqual([]);
+      expect(await db('tenants').where({ tenant: proposedTarget }).first()).toBeUndefined();
+      if (process.env.AMP_TRANSFER_PREFLIGHT_REPORT) await writeFile(process.env.AMP_TRANSFER_PREFLIGHT_REPORT, JSON.stringify(preflight, null, 2));
+      const reader = new AmpSqliteReader(path);
+      try {
+        const rows = Object.fromEntries(['invoices', 'invoice_payments', 'financial_transactions', 'credits', 'credit_allocations', 'invoice_time_links', 'billing_profiles']
+          .map(entity => [entity, reader.allRows(entity as never)]));
+        for (const entity of Object.keys(rows)) expect(rows[entity], entity).toHaveLength(1);
+        expect(rows.credits[0]).toMatchObject({ amount_minor: 2500, remaining_minor: 1500, billing_profile_package_record_id: `billing_profiles:${profile}` });
+        expect(rows.financial_transactions[0]).toMatchObject({ amount_minor: -1000, balance_after_minor: 1500, currency_code: 'USD' });
+        expect(rows.invoice_time_links[0]).toMatchObject({ invoice_package_record_id: `invoices:${invoice}`, time_package_record_id: `time_records:${ids.time}` });
+        expect(rows.invoices[0].billing_profile_package_record_id).toBe(`billing_profiles:${profile}`);
+        const outstanding = Number(rows.invoices[0].total_minor) - Number(rows.invoices[0].credit_applied_minor) - Number(rows.invoice_payments[0].amount_minor);
+        expect(outstanding).toBe(6000);
+        expect(JSON.stringify(rows)).not.toContain('NEVER-EXPORT');
+        expect(JSON.stringify(rows)).not.toContain(otherTransaction);
+        // History transport must not imply that the missing restoration is supported.
+        expect(reader.allRows('exclusions').some(row => String(row.detail).includes('cannot restore tenant balances'))).toBe(true);
+      } finally { reader.close(); }
+      const restricted = join(directory, 'financial-co-managed.amp');
+      await saveExport(restricted, await service.exportWorkspace());
+      const coManaged = new AmpSqliteReader(restricted);
+      try { for (const entity of AMP_BILLING_TABLES) expect(coManaged.allRows(entity), entity).toHaveLength(0); }
+      finally { coManaged.close(); }
+      await db('credit_tracking').where({ tenant: source, credit_id: credit }).update({ remaining_amount: '1500.25' });
+      await expect(service.withTenantOwnerSnapshot({ includeFiles: false }, async () => {}))
+        .rejects.toThrow('Non-integral minor units: credits.remaining_minor');
+    } finally {
+      await db('invoice_time_entries').where({ tenant: source, invoice_time_entry_id: link }).delete();
+      await db('credit_allocations').where({ tenant: source, allocation_id: allocation }).delete();
+      await db('credit_tracking').where({ tenant: source, credit_id: credit }).delete();
+      await db('transactions').where({ tenant: source, transaction_id: transaction }).delete();
+      await db('transactions').where({ tenant: other, transaction_id: otherTransaction }).delete();
+      await db('invoice_payments').where({ tenant: source, payment_id: payment }).delete();
+      await db('invoices').where({ tenant: source, invoice_id: invoice }).delete();
+      await db('client_billing_profiles').where({ tenant: source, billing_profile_id: profile }).delete();
+    }
+  });
+
   it('maps tenant-owner billing projections to real migrated columns', async () => {
     for (const entity of AMP_BILLING_TABLES) {
       const mapping = WORKSPACE_MAPPING[entity];
@@ -153,12 +224,14 @@ describe('AMP workspace replacement', () => {
   });
   it('exports a tenant snapshot with neutral domain records, files and explicit exclusions', async () => {
     const result = await new AmpExportService(db, source).exportWorkspace();
-    await saveExport(packagePath, result);
+    // Never replace the immutable beforeAll package used by resume tests.
+    const exportedPath = join(directory, 'snapshot.amp');
+    await saveExport(exportedPath, result);
     if (process.env.AMP_WORKSPACE_TEST_EXPORT_PACKAGE) {
-      await copyFile(packagePath, process.env.AMP_WORKSPACE_TEST_EXPORT_PACKAGE);
+      await copyFile(exportedPath, process.env.AMP_WORKSPACE_TEST_EXPORT_PACKAGE);
     }
-    expect(validateAmpPackage(packagePath)).toMatchObject({ valid: true });
-    const reader = new AmpSqliteReader(packagePath);
+    expect(validateAmpPackage(exportedPath)).toMatchObject({ valid: true });
+    const reader = new AmpSqliteReader(exportedPath);
     try {
       expect(reader.allRows('organizations').map(row => row.name)).toEqual(['Customer organization']);
       expect(reader.allRows('projects')[0].name).toBe('Deployment');
@@ -415,7 +488,10 @@ describe('AMP workspace replacement', () => {
   it('allows an authorized workspace resume with co-management disabled', async () => {
     const before = process.env.FORCE_CAPABILITIES; process.env.FORCE_CAPABILITIES = 'co-managed:off';
     try {
-      expect(await new AmpWorkspaceImportService(db).importPackage({ packagePath, targetTenant: target, name: 'Restored workspace', email: 'owner@example.invalid' })).toMatchObject({ state: 'completed', resumed: true });
+      const input = { packagePath, targetTenant: randomUUID(), name: 'Restored workspace', email: 'owner@example.invalid' };
+      const service = new AmpWorkspaceImportService(db);
+      expect((await service.importPackage(input)).state).toBe('completed');
+      expect(await service.importPackage(input)).toMatchObject({ state: 'completed', resumed: true });
     }
     finally { if (before == null) delete process.env.FORCE_CAPABILITIES; else process.env.FORCE_CAPABILITIES = before; }
   });

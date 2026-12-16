@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Um anexo de conversa cuja mensagem não está nesta exportação foi deixado de fora.",
         "CONVERSATION_FILE_UNREADABLE": "Não foi possível ler um anexo de conversa ou ele excedia um limite de tamanho.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: esta instalação não tem este tipo de registro.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Pagamentos, créditos, alocações, histórico de transações e a configuração completa de faturação não estão incluídos. Esta exportação não permite restaurar os saldos do tenant.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "A configuração detalhada de faturação, os metadados das transações e o estado do fornecedor não estão totalmente incluídos. O histórico financeiro é incluído como referência; este importador não pode restaurar os saldos do inquilino.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: esta instalação não tem os campos {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} lançamentos de horas comerciais foram deixados de fora.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Um atributo de inventário sem campo declarado foi deixado de fora.",
@@ -3411,7 +3411,13 @@
         "custom_field_values": "Valores de campos personalizados",
         "package_diagnostics": "Notas do pacote",
         "attachments": "Anexos",
-        "exclusions": "Exclusões"
+        "exclusions": "Exclusões",
+        "billing_profiles": "Perfis de faturação",
+        "invoice_payments": "Pagamentos de faturas",
+        "financial_transactions": "Transações financeiras",
+        "credits": "Créditos",
+        "credit_allocations": "Alocações de créditos",
+        "invoice_time_links": "Ligações entre faturas e registos de tempo"
       },
       "states": {
         "uploaded": "Enviado",

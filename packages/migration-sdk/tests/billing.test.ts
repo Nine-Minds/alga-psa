@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  AMP_BILLING_TABLES,
   AMP_ENTITY_REFERENCES,
   AMP_ENTITY_TABLES,
   AMP_FORMAT_VERSION,
@@ -19,22 +20,7 @@ import {
 import { AmpPackageBuilder, sampleEntityRows, sampleManifest, validateAmpPackage } from '../src/index';
 import fixture from './fixtures/workspace.json';
 
-const BILLING_ENTITIES = [
-  'contracts',
-  'client_contracts',
-  'contract_lines',
-  'contract_line_services',
-  'contract_line_service_configs',
-  'tax_regions',
-  'tax_rates',
-  'tax_rate_components',
-  'service_prices',
-  'invoices',
-  'invoice_charges',
-  'invoice_charge_details',
-  'quotes',
-  'quote_items',
-] as const;
+const BILLING_ENTITIES = AMP_BILLING_TABLES;
 
 function workspace(): AmpPackageRows {
   return { ...sampleEntityRows(), ...structuredClone(fixture) } as AmpPackageRows;
@@ -170,8 +156,8 @@ describe('billing values in a package', () => {
 });
 
 describe('format version after the billing addition', () => {
-  it('distinguishes extended exports as 2.3.0', () => {
-    expect(AMP_FORMAT_VERSION).toBe('2.3.0');
+  it('distinguishes financial history exports as 2.4.0', () => {
+    expect(AMP_FORMAT_VERSION).toBe('2.4.0');
   });
 
   it('still accepts every 2.x package up to its own minor and refuses newer majors', () => {
@@ -179,7 +165,8 @@ describe('format version after the billing addition', () => {
     expect(isSupportedFormatVersion('2.1.0')).toBe(true);
     expect(isSupportedFormatVersion('2.2.0')).toBe(true);
     expect(isSupportedFormatVersion('2.3.0')).toBe(true);
-    expect(isSupportedFormatVersion('2.4.0')).toBe(false);
+    expect(isSupportedFormatVersion('2.4.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.5.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
 });

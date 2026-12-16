@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Ein Konversationsanhang, dessen Nachricht nicht in diesem Export enthalten ist, wurde ausgelassen.",
         "CONVERSATION_FILE_UNREADABLE": "Ein Konversationsanhang war nicht lesbar oder überschritt eine Größengrenze.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: Diese Installation verfügt nicht über diesen Datensatztyp.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Zahlungen, Gutschriften, Zuordnungen, Transaktionsverlauf und die vollständige Abrechnungskonfiguration sind nicht enthalten. Dieser Export kann die Salden des Mandanten nicht wiederherstellen.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Detaillierte Abrechnungskonfiguration, Transaktionsmetadaten und Anbieterstatus sind nicht vollständig enthalten. Der Finanzverlauf wird zur Referenz mitgeführt; dieser Import kann Mandantensalden nicht wiederherstellen.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: Diese Installation verfügt nicht über die Felder {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} kommerzielle Zeiteinträge wurden ausgelassen.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Ein Inventarattribut ohne deklariertes Feld wurde ausgelassen.",
@@ -3411,7 +3411,13 @@
         "custom_field_values": "Benutzerdefinierte Feldwerte",
         "package_diagnostics": "Pakethinweise",
         "attachments": "Anhänge",
-        "exclusions": "Ausschlüsse"
+        "exclusions": "Ausschlüsse",
+        "billing_profiles": "Abrechnungsprofile",
+        "invoice_payments": "Rechnungszahlungen",
+        "financial_transactions": "Finanztransaktionen",
+        "credits": "Guthaben",
+        "credit_allocations": "Guthabenzuordnungen",
+        "invoice_time_links": "Rechnungszuordnungen zu Zeiteinträgen"
       },
       "states": {
         "uploaded": "Hochgeladen",

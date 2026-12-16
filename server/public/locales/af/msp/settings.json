@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "’n Gespreksaanhegsel waarvan die boodskap nie in hierdie uitvoer is nie, is uitgelaat.",
         "CONVERSATION_FILE_UNREADABLE": "’n Gespreksaanhegsel kon nie gelees word nie of was oor ’n groottegrens.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}}: hierdie installasie het nie hierdie rekordsoort nie.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Betalings, krediete, toewysings, transaksiegeskiedenis en die volledige faktureringopstelling is nie ingesluit nie. Hierdie uitvoer kan nie die huurder se saldo’s herstel nie.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "Gedetailleerde faktureringskonfigurasie, transaksiemetadata en verskafferstatus is nie volledig ingesluit nie. Finansiële geskiedenis word vir verwysing ingesluit; hierdie invoerder kan nie huurderbalanse herstel nie.",
         "FIELDS_NOT_PROVISIONED": "{{entity}}: hierdie installasie het nie die velde {{fields}} nie.",
         "COMMERCIAL_TIME": "{{count}} kommersiële tydinskrywing(s) is uitgelaat.",
         "ASSET_ATTRIBUTE_UNDECLARED": "’n Voorraadeienskap sonder ’n verklaarde veld is uitgelaat.",
@@ -3411,7 +3411,13 @@
         "custom_field_values": "Waardes van pasgemaakte velde",
         "package_diagnostics": "Pakketaantekeninge",
         "attachments": "Aanhegsels",
-        "exclusions": "Uitsluitings"
+        "exclusions": "Uitsluitings",
+        "billing_profiles": "Faktureringsprofiele",
+        "invoice_payments": "Faktuurbetalings",
+        "financial_transactions": "Finansiële transaksies",
+        "credits": "Krediete",
+        "credit_allocations": "Krediettoekennings",
+        "invoice_time_links": "Faktuurskakels na tydinskrywings"
       },
       "states": {
         "uploaded": "Opgelaai",

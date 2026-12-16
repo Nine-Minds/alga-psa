@@ -2711,7 +2711,7 @@
         "CONVERSATION_FILE_UNLINKED": "Une pièce jointe de conversation dont le message ne figure pas dans cet export a été laissée de côté.",
         "CONVERSATION_FILE_UNREADABLE": "Une pièce jointe de conversation était illisible ou dépassait une limite de taille.",
         "DOMAIN_NOT_PROVISIONED": "{{entity}} : cette installation ne dispose pas de ce type d’enregistrement.",
-        "FINANCIAL_HISTORY_UNSUPPORTED": "Les paiements, les avoirs, les affectations, l’historique des transactions et la configuration complète de facturation ne sont pas inclus. Cet export ne permet pas de restaurer les soldes du tenant.",
+        "FINANCIAL_HISTORY_UNSUPPORTED": "La configuration détaillée de facturation, les métadonnées des transactions et l’état du fournisseur ne sont pas entièrement inclus. L’historique financier est fourni à titre de référence ; cet importateur ne peut pas restaurer les soldes du locataire.",
         "FIELDS_NOT_PROVISIONED": "{{entity}} : cette installation ne dispose pas des champs {{fields}}.",
         "COMMERCIAL_TIME": "{{count}} entrées de temps commerciales ont été laissées de côté.",
         "ASSET_ATTRIBUTE_UNDECLARED": "Un attribut d’inventaire sans champ déclaré a été laissé de côté.",
@@ -3411,7 +3411,13 @@
         "custom_field_values": "Valeurs des champs personnalisés",
         "package_diagnostics": "Notes du paquet",
         "attachments": "Pièces jointes",
-        "exclusions": "Éléments exclus"
+        "exclusions": "Éléments exclus",
+        "billing_profiles": "Profils de facturation",
+        "invoice_payments": "Paiements de factures",
+        "financial_transactions": "Transactions financières",
+        "credits": "Crédits",
+        "credit_allocations": "Affectations de crédits",
+        "invoice_time_links": "Liens entre factures et saisies de temps"
       },
       "states": {
         "uploaded": "Téléversée",

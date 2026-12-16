@@ -391,6 +391,29 @@ describe('migration_prepare', () => {
     expect(hoisted.updates.at(-1)!.update).toMatchObject({ state: 'failed', failure_code: 'source_missing' });
   });
 
+  it('rejects a substituted workspace package without overwriting its admitted digest', async () => {
+    const admitted = 'b'.repeat(64);
+    hoisted.job = {
+      migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
+      source_file_id: CONNECTWISE_IDS[0], source_file_name: 'export.amp', source_file_ids: JSON.stringify([CONNECTWISE_IDS[0]]),
+      source_type: 'amp', created_target: true, package_sha256: admitted,
+      target_policies: { createTargetTenant: true, deactivateImportedUsers: true, requireReauthForConnections: true, pauseDispatch: true },
+    };
+    const { downloadMigrationSources } = await import('@alga-psa/jobs/lib/migrations/migrationSourceFiles');
+    vi.mocked(downloadMigrationSources).mockImplementationOnce(async (files, directory) => {
+      hoisted.workDirectories.push(directory);
+      const path = `${directory}/package.amp`;
+      writeFileSync(path, 'PK\u0003\u0004package');
+      return files.map(file => ({ ...file, path, size: 1024, sha256: 'a'.repeat(64) }));
+    });
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    await runPrepare();
+    expect(hoisted.job).toMatchObject({ state: 'failed', error: expect.stringContaining('original downloaded AMP package') });
+    expect(hoisted.job.package_sha256).toBe(admitted);
+    expect(hoisted.updates.some(row => row.update.package_sha256 !== undefined)).toBe(false);
+    expect(hoisted.stage).not.toHaveBeenCalled();
+  });
+
   it('validates an uploaded .amp package without converting it', async () => {
     hoisted.job = {
       migration_job_id: 'job-1', state: 'uploaded', owner_user_id: 'user-1',
