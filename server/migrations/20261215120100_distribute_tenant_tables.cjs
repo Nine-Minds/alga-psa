@@ -30,10 +30,14 @@ const tables = [
 ];
 
 exports.up = async function up(knex) {
-  await distributeLocalTenantTables(knex, {
-    tables: await pendingLocalTables(knex, tables),
+  const pending = await pendingLocalTables(knex, tables);
+  if (!pending.length) return;
+  // Keep cleanup in the same transaction as distribution. Otherwise a
+  // failed truncate leaves a managed table that a retry would skip.
+  await knex.transaction(trx => distributeLocalTenantTables(trx, {
+    tables: pending,
     colocateWith: 'tenants',
-  });
+  }));
 };
 
 exports.down = async function down() {};

@@ -108,8 +108,17 @@ if (citus) {
     const user_id = randomUUID();
     const interaction_id = randomUUID();
     const service_id = randomUUID();
+    const period_id = randomUUID();
+    const time_sheet_id = randomUUID();
+    const template_id = randomUUID();
     await db('tenants').insert({ tenant, client_name: 'Shape', email: 'shape@example.com' });
     await db('users').insert({ tenant, user_id, username: 'shape', email: 'user@example.com', hashed_password: 'unused' });
+    await db('time_periods').insert({ tenant, period_id, start_date: '2026-12-14', end_date: '2026-12-21' });
+    await db('time_sheets').insert({ tenant, user_id, period_id, id: time_sheet_id });
+    await db('quote_document_templates').insert({ tenant, template_id, name: 'Shape', version: 1, templateAst: {} });
+    await db('quote_document_template_assignments').insert({
+      tenant, scope_type: 'tenant', template_source: 'custom', quote_document_template_id: template_id,
+    });
     const { type_id } = await db('system_interaction_types').first('type_id');
     await db('interactions').insert({ tenant, user_id, type_id, interaction_id });
     await db('marketing_engagements').insert({ tenant, interaction_id });
@@ -119,21 +128,44 @@ if (citus) {
       await trx.raw('SET LOCAL ROLE ??', [process.env.DB_USER_ADMIN || 'postgres']);
       await trx.raw('SET LOCAL session_replication_role = replica');
       await trx('time_entries').insert({
-        tenant, user_id, service_id, work_date: '2026-12-15', work_timezone: 'UTC',
+        tenant, user_id, service_id, time_sheet_id, work_date: '2026-12-15', work_timezone: 'UTC',
         start_time: '2026-12-15T10:00:00Z', end_time: '2026-12-15T11:00:00Z',
       });
     });
     expect(await triggers()).toEqual(triggered);
     await checkReferences();
+    // Fail at the first heap check, after shard creation. Retrying must
+    // still find all 82 tables pending and their original data intact.
+    const failCleanup = ({ sql }: { sql: string }) => {
+      if (sql.includes('SELECT pg_relation_size')) throw new Error('interrupted heap cleanup');
+    };
+    db.on('query', failCleanup);
+    try {
+      await expect(require(path.join(chain, simple)).up(db)).rejects.toThrow('interrupted heap cleanup');
+    } finally {
+      db.removeListener('query', failCleanup);
+    }
     await checkDistribution(simple, 82);
+    expect((await db.raw("SELECT pg_relation_size('time_sheets')::int AS bytes")).rows[0].bytes).toBeGreaterThan(0);
     await checkDistribution(special, 16);
+    await checkDistribution(simple, 0);
+    await checkDistribution(special, 0);
     expect(await triggers()).toEqual([]);
-    expect(await db('time_entries').where({ tenant }).pluck('service_id')).toEqual([null]);
+    expect(await db('time_entries').where({ tenant }).select('service_id', 'time_sheet_id'))
+      .toEqual([{ service_id: null, time_sheet_id }]);
+    expect(await db('time_sheets').where({ tenant }).pluck('period_id')).toEqual([period_id]);
+    expect(await db('time_periods').where({ tenant }).pluck('period_id')).toEqual([period_id]);
+    expect(await db('quote_document_templates').where({ tenant }).pluck('template_id')).toEqual([template_id]);
+    expect(await db('quote_document_template_assignments').where({ tenant }).pluck('quote_document_template_id'))
+      .toEqual([template_id]);
     expect(await db('contract_line_services').where({ tenant }).pluck('service_id')).toEqual([service_id]);
     for (const table of ['interactions', 'marketing_engagements']) {
       expect(await db(table).where({ tenant }).pluck('interaction_id')).toEqual([interaction_id]);
     }
-    for (const table of ['time_entries', 'contract_line_services', 'interactions']) {
+    for (const table of [
+      'time_periods', 'time_sheets', 'time_entries', 'contract_line_services', 'interactions',
+      'quote_document_templates', 'quote_document_template_assignments',
+    ]) {
       const { rows } = await db.raw('SELECT pg_relation_size(?::regclass)::int AS bytes', [table]);
       expect(rows[0].bytes, table).toBe(0);
     }

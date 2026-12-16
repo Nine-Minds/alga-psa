@@ -1,6 +1,7 @@
 'use strict';
 const {
   distributeLocalTenantTables, hasConstraint, inLockBoundedTransaction, isDistributed, pendingLocalTables,
+  truncateLocalHeaps,
 } = require('./utils/citusDistribution.cjs');
 
 // Production comparison, 2026-12-15: all sixteen are tenant-distributed.
@@ -81,6 +82,14 @@ exports.up = async function up(knex) {
       },
     });
 
+    // These local children blocked truncation of their parents (including
+    // indirect parents) in 20261215120100. Retry only the affected chains.
+    if (pending.includes('time_entries')) {
+      await truncateLocalHeaps(trx, ['time_periods', 'time_sheets']);
+    }
+    if (pending.includes('quote_document_template_assignments')) {
+      await truncateLocalHeaps(trx, ['quote_document_templates']);
+    }
     if (detach) {
       await trx.raw(`ALTER TABLE marketing_engagements ADD CONSTRAINT ??
         FOREIGN KEY (tenant, interaction_id) REFERENCES interactions (tenant, interaction_id)

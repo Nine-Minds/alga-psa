@@ -308,6 +308,7 @@ module.exports = {
   ensureTenantDistribution,
   inLockBoundedTransaction,
   pendingLocalTables,
+  truncateLocalHeaps,
   convertLocalReferenceTables,
   distributeLocalTenantTables,
   hasCitus,
