@@ -1,13 +1,18 @@
 'use strict';
 
+const TABLE = 'telephony_providers';
+const COLUMN = 'voicemail_create_tickets';
+
 exports.up = async function (knex) {
-  await knex.schema.alterTable('telephony_providers', (table) => {
-    table.boolean('voicemail_create_tickets').notNullable().defaultTo(false);
+  if (await knex.schema.hasColumn(TABLE, COLUMN)) return;
+  await knex.schema.alterTable(TABLE, (table) => {
+    table.boolean(COLUMN).notNullable().defaultTo(false);
   });
 };
 
 exports.down = async function (knex) {
-  await knex.schema.alterTable('telephony_providers', (table) => {
-    table.dropColumn('voicemail_create_tickets');
+  if (!(await knex.schema.hasColumn(TABLE, COLUMN))) return;
+  await knex.schema.alterTable(TABLE, (table) => {
+    table.dropColumn(COLUMN);
   });
 };
