@@ -61,6 +61,10 @@
       "import": "./src/actions/timeEntryDelegationAuth.ts",
       "types": "./src/actions/timeEntryDelegationAuth.ts"
     },
+    "./lib/timeEntryDelegationCore": {
+      "import": "./src/lib/timeEntryDelegationCore.ts",
+      "types": "./src/lib/timeEntryDelegationCore.ts"
+    },
     "./lib/timeEntryCreateScope": {
       "import": "./src/lib/timeEntryCreateScope.ts",
       "types": "./src/lib/timeEntryCreateScope.ts"
