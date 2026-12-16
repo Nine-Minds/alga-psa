@@ -993,3 +993,16 @@ code exchange no longer inserts implicit default scopes. This follows the
 [Xero authorization flow](https://developer.xero.com/documentation/guides/oauth2/auth-flow/).
 This covers token lifetime and offline-consent behavior, not live sandbox drift,
 JWT signatures, or complete authorization-scope validation.
+
+## Zoom Phone
+
+Set `ZOOM_PHONE_EMULATOR_URL=http://127.0.0.1:4110` on the local EE app and job runner. In the Zoom Phone settings card use account ID `algasim-zoom`, client ID `algasim-client`, client secret `algasim-secret` and webhook token `algasim-webhook`. Seed extensions before connecting with `algasim seed zoom-phone user -p '{"extension":123,"email":"agent@example.org"}'`.
+
+Use the card's event URL for the `validate` and `send` actions. The latter takes the Zoom event name and its payload object. For media, use the emulator origin visible to the worker. The following commands assume `EVENT_URL` is set to the copied URL.
+
+```sh
+algasim action zoom-phone validate -p "{\"url\":\"$EVENT_URL\"}"
+algasim action zoom-phone send -p "{\"url\":\"$EVENT_URL\",\"event\":\"phone.voicemail_received\",\"object\":{\"id\":\"vm1\",\"call_id\":\"call1\",\"caller_number\":\"+12025550100\",\"download_url\":\"http://127.0.0.1:4110/audio/vm1\"}}"
+```
+
+The Playwright test uses `BASE_URL`, `ZOOM_PHONE_EMULATOR_URL` and `ALGASIM_CONTROL_URL` (the suite control origin). Run it against a dedicated EE test stack with a job worker.

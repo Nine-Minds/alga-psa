@@ -8,6 +8,6 @@
   { "id": "T007", "description": "Integration (DB): voicemail event stores the audio document and voicemail artifact; with the policy on a ticket is created with the attachment, and the later transcript lands on that ticket", "implemented": true, "featureIds": ["F017", "F018", "F019", "F020", "F021"] },
   { "id": "T008", "description": "Integration (DB): voicemail with the policy off creates the artifact and no ticket", "implemented": true, "featureIds": ["F020"] },
   { "id": "T009", "description": "Unit: ringing event for a mapped extension broadcasts a card to that user only; unmapped extension broadcasts nothing", "implemented": true, "featureIds": ["F015", "F016"] },
-  { "id": "T010", "description": "Emulator E2E: connect with emulator credentials, pass Test, send a signed call and voicemail, and see the interaction and voicemail ticket in the UI", "implemented": false, "featureIds": ["F006", "F023", "F026"] },
+  { "id": "T010", "description": "Emulator E2E: connect with emulator credentials, pass Test, send a signed call and voicemail, and see the interaction and voicemail ticket in the UI", "implemented": true, "featureIds": ["F006", "F023", "F026"] },
   { "id": "T011", "description": "Unit: provider registry and EE loader expose zoom-phone with the PBX_TELEPHONY tier requirement", "implemented": true, "featureIds": ["F002", "F003"] }
 ]

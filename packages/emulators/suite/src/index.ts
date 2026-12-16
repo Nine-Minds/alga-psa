@@ -8,6 +8,7 @@ import xero from '@alga-psa/emulator-xero';
 import threecx from '@alga-psa/emulator-threecx';
 import levelio from '@alga-psa/emulator-levelio';
 import huntress from '@alga-psa/emulator-huntress';
+import zoomPhone from '@alga-psa/emulator-zoom-phone';
 import type { EmulatorPackage } from '@alga-psa/emulator-host';
 
 /** Every emulator in the suite. New emulators register here. */
@@ -22,4 +23,5 @@ export const SUITE_EMULATORS: EmulatorPackage[] = [
   threecx as EmulatorPackage,
   levelio as EmulatorPackage,
   huntress as EmulatorPackage,
+  zoomPhone as EmulatorPackage,
 ];

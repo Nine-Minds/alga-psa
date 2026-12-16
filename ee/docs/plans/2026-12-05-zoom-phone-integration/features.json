@@ -24,6 +24,6 @@
   { "id": "F023", "description": "Settings card: credentials form, event URL to copy, required scopes list, Test, status, auto-ticket and voicemail-ticket toggles, disconnect", "implemented": true },
   { "id": "F024", "description": "Translations for the Zoom Phone card in all locales", "implemented": true },
   { "id": "F025", "description": "Click-to-call: CallLink offers zoomphonecall:// when the provider is active", "implemented": true },
-  { "id": "F026", "description": "Emulator packages/emulators/zoom-phone: token, phone users, call element, voicemail, audio download, signed event sender including URL validation; wired into the emulator suite", "implemented": false },
-  { "id": "F027", "description": "Admin setup guide for creating the Zoom Server-to-Server app and event subscription", "implemented": false }
+  { "id": "F026", "description": "Emulator packages/emulators/zoom-phone: token, phone users, call element, voicemail, audio download, signed event sender including URL validation; wired into the emulator suite", "implemented": true },
+  { "id": "F027", "description": "Admin setup guide for creating the Zoom Server-to-Server app and event subscription", "implemented": true }
 ]

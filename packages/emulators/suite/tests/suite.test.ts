@@ -37,6 +37,7 @@ describe('emulator suite', () => {
       'threecx',
       'webhook-sink',
       'xero',
+      'zoom-phone',
     ]);
     const ports = catalog.emulators.map((emu: any) => emu.port);
     expect(new Set(ports).size).toBe(ports.length);

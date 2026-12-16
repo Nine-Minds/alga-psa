@@ -13,7 +13,7 @@ import {
 import { TelephonyStatusBadge } from './TelephonyStatusBadge';
 
 const fields = ['accountId', 'clientId', 'clientSecret', 'webhookSecret'] as const;
-const scopes = ['list_users', 'call_log', 'call', 'voicemail', 'call_recording', 'recording_transcript'];
+const scopes = ['list_users', 'list_call_logs', 'call_log', 'call', 'voicemail', 'call_recording', 'recording_transcript'];
 const empty = { accountId: '', clientId: '', clientSecret: '', webhookSecret: '' };
 
 export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManage: boolean; onChange: () => Promise<void> }) {
