@@ -237,11 +237,10 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
             fileName: feed.fileName,
             reachable: true,
             atSource: total,
-            // A comment feed's selection follows the tickets, so its own count
-            // is not knowable before the tickets are pulled.
-            selected: feed.filteredBySince && feed.feed !== 'TicketsView'
-              ? (options.since ? null : total)
-              : selected,
+            // Time and attachments always follow the exported tickets. Notes
+            // and responses only do so when the ticket date filter is active.
+            selected: feed.filteredBySince && feed.feed !== 'TicketsView' && (options.since || optionalFeeds.has(feed.feed))
+              ? null : selected,
           });
         } catch (error) {
           // Keep review reachable for saved connections. A denied feed can

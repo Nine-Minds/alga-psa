@@ -3463,7 +3463,7 @@
           "adviceBoards": "Laat meer borden weg, zodat de keuze onder de grens blijft.",
           "adviceFixed": "Deze records komen altijd volledig over, dus geen enkele optie hier kan ze kleiner maken. Deze bron kan nog niet in één keer worden geïmporteerd: annuleer deze import en vraag de Alga-support hoe u die in etappes overbrengt.",
           "unknown": "{{feed}}: de bron bevat in totaal {{selected}} records, en één import kan er {{limit}} converteren. Hoeveel daarvan deze opties kiezen, blijkt pas wanneer de kopie loopt.",
-          "unknownPackage": "De bron bevat in totaal {{selected}} records, en één import kan er {{limit}} converteren. Hoeveel daarvan deze opties kiezen, blijkt pas wanneer de kopie loopt.",
+          "unknownPackage": "De geselecteerde feeds kunnen {{selected}} rijen opleveren. De importlimiet is {{limit}} rijen. Het exacte aantal hangt af van de gekopieerde records.",
           "unknownAdvice": "U kunt de kopie starten. Komen er meer records dan de grens aan, dan weigert de conversie ze en wordt er niets geïmporteerd; een krappere keuze is daarom veiliger."
         },
         "unreadable": "Dit kon met deze verbinding niet worden gelezen: {{feeds}}",

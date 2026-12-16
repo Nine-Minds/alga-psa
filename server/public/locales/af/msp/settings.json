@@ -3463,7 +3463,7 @@
           "adviceBoards": "Sluit meer borde uit om die seleksie onder die limiet te bring.",
           "adviceFixed": "Hierdie rekords word altyd volledig oorgedra, dus kan geen opsie hier die aantal verminder nie. Hierdie bron kan nog nie in een slag ingevoer word nie: kanselleer hierdie invoer en vra Alga se ondersteuningsdiens oor die oordrag daarvan in fases.",
           "unknown": "{{feed}}: die bron bevat altesaam {{selected}} rekords, en een invoer kan {{limit}} omskakel. Hoeveel daarvan deur hierdie opsies geselekteer word, is eers bekend wanneer die kopiëring aan die gang is.",
-          "unknownPackage": "Die bron bevat altesaam {{selected}} rekords, en een invoer kan {{limit}} omskakel. Hoeveel daarvan deur hierdie opsies geselekteer word, is eers bekend wanneer die kopiëring aan die gang is.",
+          "unknownPackage": "Die gekose datastrome kan {{selected}} rye lewer. Die invoerlimiet is {{limit}} rye. Die presiese getal hang af van die rekords wat gekopieer word.",
           "unknownAdvice": "U kan die kopiëring begin. As meer as die limiet ontvang word, word dit tydens omskakeling geweier en niks word ingevoer nie. ’n Kleiner seleksie is dus die veiliger keuse."
         },
         "unreadable": "Die volgende kon nie met hierdie verbinding gelees word nie: {{feeds}}",

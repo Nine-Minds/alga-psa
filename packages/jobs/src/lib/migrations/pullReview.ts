@@ -52,63 +52,56 @@ export function withReviewGuidance(progress: MigrationPullProgress | null, descr
   const breaches = limits.breaches.map(breach => {
     const relevant = descriptors.filter(descriptor => breach.scope === 'entity'
       ? descriptor.feed === breach.feed
-      : progress.feeds.some(feed => feed.feed === descriptor.feed && feed.state !== 'excluded'));
+      : descriptor.ampEntities?.length !== 0
+        && progress.feeds.some(feed => feed.feed === descriptor.feed && feed.state !== 'excluded'));
     if (!relevant.length) return breach;
     return { ...breach, narrowedBy: [...new Set(relevant.flatMap(narrowingFor))] };
   });
   return { ...progress, limits: { ...limits, breaches } };
 }
 
-/**
- * Which feeds are over the per-entity limit, and whether the selection as a
- * whole is over the per-package one.
- *
- * A feed whose selection is not knowable before the pull (a comment feed under
- * a `since` date follows the tickets) counts at what the source holds, and the
- * breach says so: that number is an upper bound, and no date and no board
- * choice can move it. Refusing to start on it was a dead end — an account with
- * more comments than the limit could never be imported at all, however narrow
- * the selection actually was — so an upper-bound breach is reported for the
- * operator to read and the conversion limit is enforced where the real number
- * finally exists. Every breach on a number the source itself counted still
- * stops the pull.
- *
- * Each breach also carries the options that *can* reduce it, so the review step
- * can name the control that will work instead of naming one that will not.
- */
+/** Count AMP entity rows, which can combine feeds or split one feed across tables. */
 export function pullLimitBreaches(
   feeds: readonly MigrationPullFeedStatus[],
   limits: PullRowLimits = pullRowLimits(),
   descriptors: readonly PullFeedDescriptor[] = [],
 ): MigrationPullLimitBreach[] {
-  const described = new Map(descriptors.map((descriptor) => [descriptor.feed, descriptor]));
-  const breaches: MigrationPullLimitBreach[] = [];
-  const narrowing = new Set<MigrationPullNarrowing>();
-  let total = 0;
-  let bounded = false;
+  const described = new Map(descriptors.map(descriptor => [descriptor.feed, descriptor]));
+  type Contribution = { feed: string; exact: number; possible: number };
+  const contributions = new Map<string, Contribution[]>();
   for (const feed of feeds) {
     if (feed.state === 'excluded') continue;
-    const selected = feed.selected ?? feed.atSource;
-    if (selected === null || selected === undefined) continue;
-    const basis = feed.selected === null || feed.selected === undefined ? 'atSource' : 'selected';
-    const narrowedBy = narrowingFor(described.get(feed.feed));
-    total += selected;
-    if (basis === 'atSource') bounded = true;
-    for (const option of narrowedBy) narrowing.add(option);
-    if (selected > limits.rowsPerEntity) {
-      breaches.push({ scope: 'entity', feed: feed.feed, selected, limit: limits.rowsPerEntity, basis, narrowedBy });
+    const descriptor = described.get(feed.feed);
+    const entities = descriptor?.ampEntities ?? [descriptor?.recordType ?? feed.recordType ?? feed.feed];
+    for (const [index, entity] of entities.entries()) {
+      const count = index === 0 ? feed.selected : feed.projectedRows?.[entity];
+      const possible = count ?? feed.selected ?? feed.atSource;
+      if (possible == null || possible === 0) continue;
+      const rows = contributions.get(entity) ?? [];
+      rows.push({ feed: feed.feed, exact: count ?? 0, possible });
+      contributions.set(entity, rows);
     }
   }
-  if (total > limits.rowsPerPackage) {
+
+  const breaches: MigrationPullLimitBreach[] = [];
+  const tables = [...contributions.values()];
+  // A known subtotal above the limit is already conclusive, even if a
+  // different feed is only an estimate. Otherwise warn on the upper bound.
+  function compare(scope: 'entity' | 'package', rows: Contribution[]) {
+    const limit = scope === 'entity' ? limits.rowsPerEntity : limits.rowsPerPackage;
+    const exact = rows.reduce((sum, row) => sum + row.exact, 0);
+    const basis = exact > limit ? 'selected' : 'atSource';
+    const selected = basis === 'selected' ? exact : rows.reduce((sum, row) => sum + row.possible, 0);
+    if (selected <= limit) return;
+    const sources = rows.filter(row => basis === 'atSource' || row.exact > 0).map(row => row.feed);
     breaches.push({
-      scope: 'package',
-      selected: total,
-      limit: limits.rowsPerPackage,
-      // A total with an upper bound in it is an upper bound.
-      basis: bounded ? 'atSource' : 'selected',
-      narrowedBy: [...narrowing],
+      scope, selected, limit, basis,
+      ...(scope === 'entity' ? { feed: sources.join(' + ') } : {}),
+      narrowedBy: [...new Set(sources.flatMap(feed => narrowingFor(described.get(feed))))],
     });
   }
+  for (const rows of tables) compare('entity', rows);
+  compare('package', tables.flat());
   return breaches;
 }
 
@@ -126,6 +119,7 @@ export function pullFeedStatuses(
     return {
       feed: feed.feed,
       recordType: feed.recordType,
+      ...(found?.projectedRows ? { projectedRows: found.projectedRows } : {}),
       fileName: feed.fileName,
       // An excluded feed may only support inline counts, which would fetch a
       // row. Keep the last known total without reusing it for a live selection.

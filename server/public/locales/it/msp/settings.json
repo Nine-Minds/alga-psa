@@ -3463,7 +3463,7 @@
           "adviceBoards": "Escludere altre bacheche per riportare la selezione sotto il limite.",
           "adviceFixed": "Questi record vengono sempre copiati per intero, quindi nessuna opzione qui può ridurli. Questa origine non può ancora essere importata in una sola volta: annullare questa importazione e chiedere al supporto Alga come trasferirla in più fasi.",
           "unknown": "{{feed}}: l’origine contiene {{selected}} record in totale, e una singola importazione può convertirne {{limit}}. Quanti di essi vengano selezionati da queste opzioni si sa solo quando la copia è in corso.",
-          "unknownPackage": "L’origine contiene {{selected}} record in totale, e una singola importazione può convertirne {{limit}}. Quanti di essi vengano selezionati da queste opzioni si sa solo quando la copia è in corso.",
+          "unknownPackage": "I flussi selezionati potrebbero generare {{selected}} righe. Il limite di importazione è di {{limit}} righe. Il numero esatto dipende dai record copiati.",
           "unknownAdvice": "È possibile avviare la copia. Se arrivano più record del limite, la conversione li rifiuta e non viene importato nulla: una selezione più ristretta è la scelta più sicura."
         },
         "unreadable": "Non è stato possibile leggere quanto segue con questa connessione: {{feeds}}",

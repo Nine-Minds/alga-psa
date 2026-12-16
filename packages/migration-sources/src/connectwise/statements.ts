@@ -354,6 +354,11 @@ export function countStatement(table: string): PullSqlStatement {
   return { sql: `SELECT COUNT_BIG(*) AS total FROM ${feed.table}` };
 }
 
+/** Only products with a unit price also produce a catalog_prices row. */
+export const pricedProductsStatement: PullSqlStatement = {
+  sql: 'SELECT COUNT_BIG(Unit_Price) AS total FROM IV_Item',
+};
+
 /** Tickets per board, for the board checkboxes and their counts (FR46). */
 export function boardsStatement(options: { since?: string | null } = {}): PullSqlStatement {
   return {

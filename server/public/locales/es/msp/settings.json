@@ -3463,7 +3463,7 @@
           "adviceBoards": "Excluya más tableros para que la selección quede por debajo del límite.",
           "adviceFixed": "Estos registros siempre se traen completos, así que ninguna opción de aquí puede reducirlos. Esta fuente todavía no se puede importar de una sola vez: cancele esta importación y consulte al soporte de Alga cómo traerla por etapas.",
           "unknown": "{{feed}}: la fuente tiene {{selected}} registros en total, y una importación puede convertir {{limit}}. Cuántos de ellos seleccionan estas opciones solo se sabe cuando se ejecuta la copia.",
-          "unknownPackage": "La fuente tiene {{selected}} registros en total, y una importación puede convertir {{limit}}. Cuántos de ellos seleccionan estas opciones solo se sabe cuando se ejecuta la copia.",
+          "unknownPackage": "Las fuentes seleccionadas podrían generar {{selected}} filas. El límite de importación es de {{limit}} filas. La cantidad exacta depende de los registros que se copien.",
           "unknownAdvice": "Puede iniciar la copia. Si llegan más registros que el límite, la conversión los rechaza y no se importa nada, por lo que una selección más estrecha es la opción más segura."
         },
         "unreadable": "Esto no se pudo leer con esta conexión: {{feeds}}",

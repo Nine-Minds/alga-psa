@@ -337,7 +337,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
                         limit: breach.limit,
                       })
                       : t('importExport.migration.pull.limit.unknownPackage', {
-                        defaultValue: 'The source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.',
+                        defaultValue: 'The selected feeds could produce {{selected}} rows. The import limit is {{limit}} rows. The exact count depends on the records copied.',
                         selected: breach.selected,
                         limit: breach.limit,
                       })}

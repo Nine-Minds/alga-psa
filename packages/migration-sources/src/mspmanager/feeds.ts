@@ -41,11 +41,11 @@ const feeds: PullFeedDescriptor[] = [
   // not in the files and the validator would refuse the package.
   { feed: 'TicketsNotes', fileName: 'TicketsNotes.json', format: 'odata-json', filteredBySince: true },
   { feed: 'TicketsResponses', fileName: 'TicketsResponses.json', format: 'odata-json', filteredBySince: true },
-  { feed: 'Users', fileName: 'Users.json', format: 'odata-json' },
+  { feed: 'Users', ampEntities: [], fileName: 'Users.json', format: 'odata-json' },
   { feed: 'ServiceItems', fileName: 'ServiceItems.json', format: 'odata-json' },
-  { feed: 'ServiceItemRates', fileName: 'ServiceItemRates.json', format: 'odata-json' },
+  { feed: 'ServiceItemRates', ampEntities: ['catalog_prices'], fileName: 'ServiceItemRates.json', format: 'odata-json' },
   { feed: 'TicketTimeEntriesView', fileName: 'TicketTimeEntriesView.json', format: 'odata-json', filteredBySince: true },
-  { feed: 'TicketsAttachments', fileName: 'TicketsAttachments.json', format: 'odata-json', filteredBySince: true },
+  { feed: 'TicketsAttachments', ampEntities: [], fileName: 'TicketsAttachments.json', format: 'odata-json', filteredBySince: true },
 ];
 
 export const MSPMANAGER_PULL_FEEDS: readonly PullFeedDescriptor[] = feeds.map(feed => ({

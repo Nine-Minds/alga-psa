@@ -3479,7 +3479,7 @@
           "adviceBoards": "Pomiń więcej tablic, aby wybór zmieścił się w limicie.",
           "adviceFixed": "Te rekordy są zawsze kopiowane w całości, więc żadna opcja tutaj ich nie zmniejszy. Tego źródła nie da się jeszcze zaimportować w jednym przebiegu: anuluj ten import i zapytaj wsparcie Alga o przeniesienie go etapami.",
           "unknown": "{{feed}}: źródło zawiera łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}. Ile z nich wybiorą te opcje, wiadomo dopiero w trakcie kopiowania.",
-          "unknownPackage": "Źródło zawiera łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}. Ile z nich wybiorą te opcje, wiadomo dopiero w trakcie kopiowania.",
+          "unknownPackage": "Wybrane źródła mogą wygenerować {{selected}} wierszy. Limit importu wynosi {{limit}} wierszy. Dokładna liczba zależy od skopiowanych rekordów.",
           "unknownAdvice": "Kopiowanie można rozpocząć. Jeśli przyjdzie więcej rekordów niż limit, przekształcenie je odrzuci i nic nie zostanie zaimportowane, więc węższy wybór jest bezpieczniejszy."
         },
         "unreadable": "Tego nie udało się odczytać tym połączeniem: {{feeds}}",

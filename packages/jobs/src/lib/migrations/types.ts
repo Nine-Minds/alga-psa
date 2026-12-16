@@ -103,6 +103,7 @@ export function parsePullOptionsRecord(raw: unknown): MigrationPullOptionsRecord
 export type MigrationPullFeedState = 'excluded' | 'pending' | 'pulling' | 'stored' | 'failed';
 
 export interface MigrationPullFeedStatus {
+  projectedRows?: Record<string, number | null>;
   recordType?: string;
   feed: string;
   fileName: string;
@@ -135,11 +136,9 @@ export interface MigrationPullLimitBreach {
   selected: number;
   limit: number;
   /**
-   * Where `selected` came from. `atSource` means the feed's own selection is
-   * not knowable before the pull (a comment feed under a `since` date follows
-   * its tickets), so the number is what the source holds in total — an upper
-   * bound no option can bring down, which is why such a breach warns rather
-   * than refuses. Absent on a row an older build wrote; read as `selected`.
+   * `selected` counts confirmed AMP rows. `atSource` includes potential
+   * rows whose selection or projection cannot be counted before copying.
+   * Only confirmed breaches block a start. Legacy rows default to selected.
    */
   basis?: 'selected' | 'atSource';
   /**

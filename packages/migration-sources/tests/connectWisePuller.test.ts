@@ -259,6 +259,9 @@ function fakeDatabase(options: FakeDatabaseOptions = {}): PullSqlSession & { sta
       if (/FROM SR_Board AS b/.test(sql)) {
         return emit(tables.SR_Board.map((board) => ({ ...board })));
       }
+      if (sql.includes('COUNT_BIG(Unit_Price) AS total FROM IV_Item')) {
+        return emit([{ total: tables.IV_Item.filter(row => row.Unit_Price != null).length }]);
+      }
       if (/COUNT_BIG\(\*\) AS total FROM (\w+)/.test(sql)) {
         const table = /COUNT_BIG\(\*\) AS total FROM (\w+)/.exec(sql)![1] as keyof ReturnType<typeof database>;
         return emit([{ total: (tables[table] ?? []).length }]);
@@ -342,6 +345,17 @@ describe('the ConnectWise puller', () => {
     const reads = session.statements.filter(stmt => !stmt.sql.includes('COUNT_BIG'));
     expect(reads.some(stmt => stmt.sql.includes('SR_Detail'))).toBe(false);
     expect(reads.find(stmt => stmt.sql.includes('FROM SR_Service AS s'))?.sql).toContain('NULL AS Detail_Description');
+  });
+
+  it('counts the additional price rows only for selected products', async () => {
+    const session = fakeDatabase();
+    const checked = await puller(session).check(connection(), {}, context());
+    expect(checked.feeds.find(feed => feed.feed === 'IV_Item')).toMatchObject({
+      selected: 1, projectedRows: { catalog_prices: 1 },
+    });
+    const excluded = fakeDatabase();
+    await puller(excluded).check(connection(), { excludeRecordTypes: ['products'] }, context());
+    expect(excluded.statements.some(statement => statement.sql.includes('Unit_Price'))).toBe(false);
   });
 
   it('counts exclusions but never reads their rows or opens their sinks', async () => {

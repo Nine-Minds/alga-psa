@@ -3463,7 +3463,7 @@
           "adviceBoards": "Leave more boards out to bring the selection under the limit.",
           "adviceFixed": "These records always come across in full, so no option here can reduce them. This source cannot be imported in one go yet: cancel this import, and ask Alga support about bringing it across in stages.",
           "unknown": "{{feed}}: the source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.",
-          "unknownPackage": "The source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.",
+          "unknownPackage": "The selected feeds could produce {{selected}} rows. The import limit is {{limit}} rows. The exact count depends on the records copied.",
           "unknownAdvice": "You can start the copy. If more than the limit arrives, the conversion refuses it and nothing is imported, so a narrower selection is the safer choice."
         },
         "unreadable": "These could not be read with this connection: {{feeds}}",

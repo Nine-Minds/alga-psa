@@ -43,6 +43,7 @@ import {
   CONNECTWISE_STATEMENTS,
   boardsStatement,
   countStatement,
+  pricedProductsStatement,
   selectedNotesStatement,
   selectedTimeEntriesStatement,
   selectedAttachmentsStatement,
@@ -122,6 +123,8 @@ export const CONNECTWISE_FIELDS = [
 export const CONNECTWISE_PULL_FEEDS: readonly PullFeedDescriptor[] = CONNECTWISE_FEEDS.map((feed) => ({
   feed: feed.feed,
   recordType: connectWiseFiles[feed.fileName],
+  ...(feed.feed === 'Doc_Attach' ? { ampEntities: [] } : {}),
+  ...(feed.feed === 'IV_Item' ? { ampEntities: ['products', 'catalog_prices'] } : {}),
   excludable: recordTypes.some(item => item.type === connectWiseFiles[feed.fileName] && !item.always),
   fileName: feed.fileName,
   format: 'csv' as const,
@@ -233,6 +236,9 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
             feed: feed.feed,
             fileName: feed.fileName,
             reachable: readable,
+            ...(feed.feed === 'IV_Item' && readable ? {
+              projectedRows: { catalog_prices: await session.count(pricedProductsStatement).catch(() => null) },
+            } : {}),
             atSource: total,
             selected: feed.feed in selected ? selected[feed.feed] ?? null : total,
           });

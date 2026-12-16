@@ -195,6 +195,8 @@ export function pullSecretValues(connection: ValidatedPullConnection): string[] 
  * header after the first part.
  */
 export interface PullFeedDescriptor {
+  /** AMP tables produced, defaulting to recordType. Lookups and inventories produce none. */
+  ampEntities?: readonly string[];
   recordType?: string;
   excludable?: boolean;
   feed: string;
@@ -551,6 +553,8 @@ export function isPullFailureCode(value: unknown): value is PullFailureCode {
 // ---------------------------------------------------------------------------
 
 export interface PullCheckFeed {
+  /** Counts for secondary projections, each at most one row per source row. */
+  projectedRows?: Record<string, number | null>;
   excluded?: boolean;
   feed: string;
   fileName: string;

@@ -3463,7 +3463,7 @@
           "adviceBoards": "Uteslut fler tavlor, så att valet hamnar under gränsen.",
           "adviceFixed": "Dessa poster kopieras alltid i sin helhet, så inget val här kan minska dem. Den här källan kan ännu inte importeras i ett svep: avbryt importen och fråga Algas support hur den kan hämtas i etapper.",
           "unknown": "{{feed}}: källan innehåller {{selected}} poster totalt, och en import klarar att konvertera {{limit}}. Hur många av dem dessa val omfattar vet man först när kopieringen körs.",
-          "unknownPackage": "Källan innehåller {{selected}} poster totalt, och en import klarar att konvertera {{limit}}. Hur många av dem dessa val omfattar vet man först när kopieringen körs.",
+          "unknownPackage": "De valda flödena kan ge {{selected}} rader. Importgränsen är {{limit}} rader. Det exakta antalet beror på vilka poster som kopieras.",
           "unknownAdvice": "Du kan starta kopieringen. Kommer fler poster än gränsen in avvisar konverteringen dem och inget importeras, så ett snävare val är säkrare."
         },
         "unreadable": "Det här kunde inte läsas med den här anslutningen: {{feeds}}",

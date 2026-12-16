@@ -3463,7 +3463,7 @@
           "adviceBoards": "Lassen Sie weitere Boards aus, damit die Auswahl unter der Grenze liegt.",
           "adviceFixed": "Diese Datensätze werden immer vollständig übernommen, daher kann keine Option hier sie verkleinern. Diese Quelle lässt sich noch nicht in einem Durchgang importieren: Brechen Sie diesen Import ab und fragen Sie den Alga-Support, wie er sich in Etappen übernehmen lässt.",
           "unknown": "{{feed}}: die Quelle enthält insgesamt {{selected}} Datensätze, ein Import kann {{limit}} konvertieren. Wie viele davon diese Optionen auswählen, steht erst fest, wenn die Kopie läuft.",
-          "unknownPackage": "Die Quelle enthält insgesamt {{selected}} Datensätze, ein Import kann {{limit}} konvertieren. Wie viele davon diese Optionen auswählen, steht erst fest, wenn die Kopie läuft.",
+          "unknownPackage": "Die ausgewählten Datenquellen könnten {{selected}} Zeilen ergeben. Das Importlimit liegt bei {{limit}} Zeilen. Die genaue Anzahl hängt von den kopierten Datensätzen ab.",
           "unknownAdvice": "Sie können die Kopie starten. Kommen mehr Datensätze als die Grenze an, lehnt die Konvertierung sie ab und es wird nichts importiert; eine engere Auswahl ist daher sicherer."
         },
         "unreadable": "Folgendes konnte mit dieser Verbindung nicht gelesen werden: {{feeds}}",

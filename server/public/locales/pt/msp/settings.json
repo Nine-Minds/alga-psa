@@ -3463,7 +3463,7 @@
           "adviceBoards": "Deixe mais quadros de fora para que a seleção fique abaixo do limite.",
           "adviceFixed": "Esses registros sempre vêm por completo, então nenhuma opção daqui consegue reduzi-los. Esta origem ainda não pode ser importada de uma só vez: cancele esta importação e pergunte ao suporte da Alga como trazê-la em etapas.",
           "unknown": "{{feed}}: a origem tem {{selected}} registros no total, e uma importação consegue converter {{limit}}. Quantos deles estas opções selecionam só se sabe quando a cópia é executada.",
-          "unknownPackage": "A origem tem {{selected}} registros no total, e uma importação consegue converter {{limit}}. Quantos deles estas opções selecionam só se sabe quando a cópia é executada.",
+          "unknownPackage": "As fontes selecionadas podem gerar {{selected}} linhas. O limite de importação é de {{limit}} linhas. O número exato depende dos registros copiados.",
           "unknownAdvice": "Você pode iniciar a cópia. Se chegarem mais registros do que o limite, a conversão os recusa e nada é importado, por isso uma seleção mais estreita é a escolha mais segura."
         },
         "unreadable": "Isto não pôde ser lido com esta conexão: {{feeds}}",

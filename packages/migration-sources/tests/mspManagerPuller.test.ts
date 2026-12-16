@@ -100,6 +100,7 @@ describe('MSP Manager puller', () => {
     const client = puller(request => /\/(AssetsView|TicketsNotes|TicketsResponses)\b/.test(request.url.toString())
       ? denied.request(request) : source.request(request));
     const initial = await client.check(connection(), {}, context());
+    expect(initial.feeds.find(feed => feed.feed === 'TicketTimeEntriesView')).toMatchObject({ atSource: 2, selected: null });
     expect(initial.unreadable).toEqual(['AssetsView', 'TicketsNotes', 'TicketsResponses']);
     await expect(client.pull(connection(), {}, new MemoryPullSink(), context()))
       .rejects.toMatchObject({ code: 'source_permission_missing' });
