@@ -12,6 +12,7 @@ import {
   type ReportingActionError,
 } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import {
+  invoiceCreditEvents,
   invoiceReceivableSinceSql,
   whereInvoiceIsFinalized,
   whereInvoiceIsReceivable,
@@ -85,9 +86,16 @@ async function loadAgeableInvoices(
 
   const query = scopedDb.table('invoices as i');
   scopedDb.tenantJoin(query, 'clients as c', 'i.client_id', 'c.client_id', { type: 'left' });
-  // A voided invoice keeps its finalized_at and its gross total, so without
-  // this it would be reported, in a dunning column, as money still owed.
-  whereInvoiceIsReceivable(query, 'i');
+  // A later cancellation does not erase the outstanding period before it.
+  // A legacy void with no dated ledger entry remains excluded.
+  const laterVoid = tenantDb(knex, tenant).table('transactions as v')
+    .whereRaw('v.tenant = i.tenant AND v.invoice_id = i.invoice_id')
+    .where({ 'v.type': 'invoice_cancelled', 'v.status': 'completed' })
+    .whereRaw('v.created_at >= ((?::date + 1)::timestamp AT TIME ZONE ?)', [asOf, timeZone])
+    .select('v.transaction_id');
+  query.where(function () {
+    whereInvoiceIsReceivable(this, 'i').orWhereExists(laterVoid);
+  });
   // "Finalized" is the product's definition — stamped OR no longer a draft —
   // not `finalized_at IS NOT NULL`. The column alone dropped every invoice
   // finalized by a path that never stamped it, which is what made this report
@@ -107,19 +115,28 @@ async function loadAgeableInvoices(
       'i.client_id',
       'c.client_name',
       'i.currency_code',
-      // As text: a DATE parsed by the driver lands on the host's local midnight,
-      // which can move an invoice across a bucket boundary on a non-UTC host.
-      knex.raw("to_char(i.due_date, 'YYYY-MM-DD') as due_date"),
+      // A timestamptz must use the same calendar as the end-of-day cutoff.
+      knex.raw("to_char(i.due_date AT TIME ZONE ?, 'YYYY-MM-DD') as due_date", [timeZone]),
       'i.total_amount',
       'i.credit_applied',
     )) as Array<Record<string, unknown>>;
 
   if (invoices.length === 0) return [];
 
+  const creditChangesAfterCutoff = new Map<string, number>();
   const paidByInvoice = new Map<string, number>();
   const invoiceIds = invoices.map((invoice) => String(invoice.invoice_id));
   const CHUNK = 1000;
   for (let index = 0; index < invoiceIds.length; index += CHUNK) {
+    // Rewind later applications (negative) and linked reversals (positive)
+    // from the current credit. This also preserves undated imported credit.
+    const changes = await invoiceCreditEvents(knex, tenant, invoiceIds.slice(index, index + CHUNK))
+      .whereRaw('tx.created_at >= ((?::date + 1)::timestamp AT TIME ZONE ?)', [asOf, timeZone])
+      .groupBy('tx.invoice_id')
+      .select('tx.invoice_id')
+      .sum({ delta: 'tx.amount' });
+    for (const change of changes) creditChangesAfterCutoff.set(change.invoice_id, toNumber(change.delta));
+
     const payments = (await tenantDb(knex, tenant)
       .table('invoice_payments')
       .whereIn('invoice_id', invoiceIds.slice(index, index + CHUNK))
@@ -151,7 +168,7 @@ async function loadAgeableInvoices(
     currencyCode: (invoice.currency_code as string | null) || 'USD',
     dueDate: (invoice.due_date as string | Date | null) ?? null,
     totalAmount: invoice.total_amount as number | string | null,
-    creditApplied: invoice.credit_applied as number | string | null,
+    creditApplied: toNumber(invoice.credit_applied) + (creditChangesAfterCutoff.get(String(invoice.invoice_id)) ?? 0),
     paidAmount: paidByInvoice.get(String(invoice.invoice_id)) ?? 0,
   }));
 }

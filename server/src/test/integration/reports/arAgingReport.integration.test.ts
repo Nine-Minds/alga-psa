@@ -15,6 +15,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Knex } from 'knex';
 import { randomUUID } from 'node:crypto';
 
+import { createBillingProfile } from '../../../../test-utils/billingProfileTestHelpers';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import { tenantDb } from '@alga-psa/db';
@@ -116,6 +117,8 @@ describe('AR aging report (real DB)', () => {
   let db: Knex;
   let tenantId: string;
   let userId: string;
+  let historyClient: string;
+  let historyProfile: string;
   let clientA: string;
   let clientB: string;
   let clientC: string;
@@ -273,6 +276,38 @@ describe('AR aging report (real DB)', () => {
     // by the net-of-payments formula alone this looks exactly like an unpaid
     // bill — and would be dunned for, in print, at 6666.
     await seedInvoice({ key: 'a-voided', clientId: clientA, daysPastDue: 20, total: 6666, status: 'cancelled' });
+
+    historyClient = randomUUID();
+    await scopedDb.table('clients').insert({ tenant: tenantId, client_id: historyClient, client_name: 'AR history' });
+    historyProfile = await createBillingProfile({ db, tenantId }, historyClient, 'History');
+    const history = {
+      tenant: tenantId, client_id: historyClient, billing_profile_id: historyProfile,
+      invoice_date: '2026-08-01T12:00:00Z', finalized_at: '2026-08-01T12:00:00Z',
+      due_date: '2026-08-02T01:00:00Z', subtotal: 20000, total_amount: 20000, tax: 0,
+      credit_applied: 0, currency_code: 'USD',
+    };
+    const voidedId = randomUUID();
+    await scopedDb.table('invoices').insert([
+      { ...history, invoice_id: voidedId, invoice_number: 'AR-history', status: 'cancelled', is_prepayment: false },
+      { ...history, invoice_id: randomUUID(), invoice_number: 'AR-prepay', status: 'sent', is_prepayment: true },
+    ]);
+    const txn = {
+      tenant: tenantId, client_id: historyClient, billing_profile_id: historyProfile,
+      invoice_id: voidedId, status: 'completed',
+    };
+    const applicationId = randomUUID();
+    await scopedDb.table('transactions').insert([
+      { ...txn, transaction_id: applicationId, type: 'credit_application', amount: -8000,
+        created_at: '2026-08-04T01:00:00Z', metadata: {} },
+      { ...txn, transaction_id: randomUUID(), type: 'credit_adjustment', amount: 8000,
+        created_at: '2026-08-06T12:00:00Z', metadata: { reversal_of: applicationId } },
+      { ...txn, transaction_id: randomUUID(), type: 'invoice_cancelled', amount: -20000,
+        created_at: '2026-08-07T12:00:00Z', metadata: {} },
+    ]);
+    await scopedDb.table('credit_allocations').insert({
+      tenant: tenantId, billing_profile_id: historyProfile, transaction_id: applicationId,
+      invoice_id: voidedId, amount: 8000, created_at: '2026-08-04T01:00:00Z',
+    });
 
     // A client-restricted reader: a published bundle limits the `client`
     // resource to A and B, which is what both the report action and the REST
@@ -535,6 +570,30 @@ describe('AR aging report (real DB)', () => {
     // the tenant's only EUR invoice, so that section is gone entirely.
     expect(report.sections.map((section: any) => section.currencyCode)).toEqual(['USD']);
     expect(usdSection(report).total).toBe(28500 + 15000);
+  });
+
+  it('rewinds credits, linked reversals and cancellation in the viewer calendar', async () => {
+    const viewer = await createUser(db, tenantId, {
+      email: `ar-zone-${randomUUID()}@example.com`, user_type: 'internal',
+    });
+    await tenantDb(db, tenantId).table('users').where({ user_id: viewer }).update({ timezone: 'America/New_York' });
+    currentUser = { ...currentUser, user_id: viewer };
+    for (const [asOf, expected] of [
+      ['2026-08-02', 20000], ['2026-08-03', 12000], ['2026-08-06', 20000], ['2026-08-07', 0],
+    ] as const) {
+      const row = clientRow(await getArAgingReport({ asOf }), 'USD', historyClient);
+      if (!expected) expect(row).toBeUndefined();
+      else expect(row).toMatchObject({
+        total: expected, invoices: [{ dueDate: '2026-08-01', bucket: 'd1To30', balance: expected }],
+      });
+    }
+  });
+
+  it('keeps retained void allocations and prepayments off the profile statement', async () => {
+    const { buildProfileStatement } = await import('@alga-psa/shared/billingClients/billingProfileAr');
+    expect(await buildProfileStatement(db, tenantId, historyClient, historyProfile, {
+      start: '2026-08-01T00:00:00Z', end: '2026-09-01T00:00:00Z',
+    })).toMatchObject({ openingBalanceCents: 0, closingBalanceCents: 0, lines: [] });
   });
 
   it('never ages a future as-of date past today', async () => {

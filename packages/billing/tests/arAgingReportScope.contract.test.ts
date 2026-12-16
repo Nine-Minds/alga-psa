@@ -43,7 +43,7 @@ describe('AR aging report access and scope contract', () => {
     expect(source).toContain("this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false)");
     // A voided invoice keeps finalized_at and its gross total, so the net-of-
     // payments formula alone would dun the customer for it.
-    expect(source).toContain("whereInvoiceIsReceivable(query, 'i')");
+    expect(source).toContain("whereInvoiceIsReceivable(this, 'i').orWhereExists(laterVoid)");
     // Payments are summed with NO status filter. A refund or a reversal is a
     // negative row stamped 'refunded' / 'reversed' beside the original
     // 'completed' one, so filtering to 'completed' keeps refunded money as paid
@@ -56,7 +56,7 @@ describe('AR aging report access and scope contract', () => {
       '`${invoiceReceivableSinceSql(\'i\')} < ((?::date + 1)::timestamp AT TIME ZONE ?)`');
     expect(source).toContain('payment_date < ((?::date + 1)::timestamp AT TIME ZONE ?)');
     // The due date is read as the calendar day it is, not as a driver-parsed Date.
-    expect(source).toContain("to_char(i.due_date, 'YYYY-MM-DD') as due_date");
+    expect(source).toContain("to_char(i.due_date AT TIME ZONE ?, 'YYYY-MM-DD') as due_date");
     // Buckets and per-currency sections come from the one shared pure ager.
     expect(source).toContain('buildArAgingSections(invoices, Date.parse(`${asOf}T00:00:00Z`))');
   });

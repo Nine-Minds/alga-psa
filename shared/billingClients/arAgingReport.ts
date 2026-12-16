@@ -76,7 +76,7 @@ export const emptyArAgingBucketTotals = (): ArAgingBucketTotals => ({
 /**
  * Epoch millis of the calendar day a due date names, read as UTC midnight.
  *
- * `due_date` is a DATE column, and a whole-day bucket boundary has to be
+ * The query converts due timestamps to calendar dates. A bucket boundary must be
  * counted in whole days: parsing "2026-01-01" into the reader's local midnight
  * and then subtracting a UTC instant moves an invoice a bucket either way on a
  * host far enough east or west, which is a difference no one looking at the

@@ -204,6 +204,29 @@ export function summariseClientAr(input: {
   };
 }
 
+/**
+ * Signed changes to the amount owed. Credit applications are negative and
+ * their reversals positive. Other credit adjustments (including clawbacks of
+ * credit notes) are not changes to the invoice's applied credit.
+ */
+export function invoiceCreditEvents(knex: Knex, tenant: string, invoiceIds: string[]) {
+  const db = tenantDb(knex, tenant);
+  const application = db.table('transactions as app')
+    .whereRaw('app.tenant = tx.tenant AND app.invoice_id = tx.invoice_id')
+    .where('app.type', 'credit_application')
+    .whereRaw("app.transaction_id::text = tx.metadata ->> 'reversal_of'")
+    .select('app.transaction_id');
+  return db.table('transactions as tx')
+    .whereIn('tx.invoice_id', invoiceIds)
+    .where('tx.status', 'completed')
+    .where(function () {
+      this.where('tx.type', 'credit_application')
+        .orWhere(function () {
+          this.where('tx.type', 'credit_adjustment').whereExists(application);
+        });
+    });
+}
+
 export interface ProfileStatementLine {
   kind: 'invoice' | 'payment' | 'credit';
   occurredAt: string;
@@ -246,7 +269,8 @@ export async function buildProfileStatement(
   // stamped it.
   const invoiceQuery = db
     .table('invoices as i')
-    .where({ 'i.client_id': clientId, 'i.billing_profile_id': billingProfileId });
+    .where({ 'i.client_id': clientId, 'i.billing_profile_id': billingProfileId })
+    .whereRaw('i.is_prepayment IS NOT TRUE');
   whereInvoiceIsReceivable(invoiceQuery, 'i');
   whereInvoiceIsFinalized(invoiceQuery, 'i');
   const invoices = await invoiceQuery.select(
@@ -255,6 +279,8 @@ export async function buildProfileStatement(
     'i.invoice_date',
     'i.total_amount',
     'i.finalized_at',
+    'i.credit_applied',
+    'i.currency_code',
   );
 
   const payments = await db
@@ -265,10 +291,21 @@ export async function buildProfileStatement(
     )
     .select('p.payment_id', 'p.invoice_id', 'p.amount', 'p.payment_date', 'p.reference_number');
 
-  const credits = await db
-    .table('credit_allocations')
-    .where({ billing_profile_id: billingProfileId })
-    .select('allocation_id', 'invoice_id', 'amount', 'created_at');
+  // Allocations survive voids and unfinalization. Read only applications
+  // and linked reversals belonging to invoices actually on this statement.
+  const credits = await invoiceCreditEvents(knex, tenant, invoices.map(row => row.invoice_id))
+    .select('tx.invoice_id', 'tx.amount', 'tx.created_at');
+  const netCredits = new Map<string, number>();
+  for (const credit of credits) {
+    netCredits.set(credit.invoice_id, (netCredits.get(credit.invoice_id) ?? 0) - toNumber(credit.amount));
+  }
+  // Legacy imports can carry applied credit with no dated transaction.
+  for (const invoice of invoices) {
+    const legacy = toNumber(invoice.credit_applied) - (netCredits.get(invoice.invoice_id) ?? 0);
+    if (legacy > 0) credits.push({
+      invoice_id: invoice.invoice_id, amount: -legacy, created_at: invoice.invoice_date,
+    });
+  }
 
   const toIso = (value: unknown): string => {
     if (!value) return period.start;
@@ -297,7 +334,7 @@ export async function buildProfileStatement(
       occurredAt: toIso(credit.created_at),
       reference: null,
       description: null,
-      amountCents: -toNumber(credit.amount),
+      amountCents: toNumber(credit.amount),
     })),
   ].sort((left, right) => left.occurredAt.localeCompare(right.occurredAt));
 
