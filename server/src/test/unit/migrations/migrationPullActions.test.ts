@@ -148,7 +148,7 @@ describe('the job page\'s pull actions', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ state: 'connecting' });
     expect(hoisted.job.state).toBe('connecting');
-    expect(JSON.parse(String(hoisted.job.pull_options))).toEqual({ since: '2026-09-01', excludeBoards: [] });
+    expect(JSON.parse(String(hoisted.job.pull_options))).toEqual({ since: '2026-09-01', excludeBoards: [], excludeRecordTypes: [] });
     // Counting runs in the job, never from the browser, so the check is
     // scheduled rather than performed here.
     expect(hoisted.scheduled).toEqual([[
@@ -162,7 +162,21 @@ describe('the job page\'s pull actions', () => {
     expect(response.status).toBe(200);
     expect(hoisted.job.state).toBe('connecting');
     expect(JSON.parse(String(hoisted.job.pull_options)))
-      .toEqual({ since: '2026-01-01', excludeBoards: [] });
+      .toEqual({ since: '2026-01-01', excludeBoards: [], excludeRecordTypes: [] });
+  });
+
+  it('recounts a changed type selection and rejects broken dependencies', async () => {
+    const invalid = await post({ action: 'recount', pullOptions: { excludeRecordTypes: ['tickets'] } });
+    expect((await invalid.json()).error).toBe('AMP_PULL_RECORD_TYPE_REQUIRED');
+    const response = await post({ action: 'start', pullOptions: { since: '2026-06-01', excludeRecordTypes: ['assets'] } });
+    expect(await response.json()).toEqual({ state: 'connecting' });
+    expect(JSON.parse(String(hoisted.job.pull_options)).excludeRecordTypes).toEqual(['assets']);
+  });
+
+  it('refuses an upload carrying record options as a pull', async () => {
+    hoisted.job.source_origin = 'upload';
+    hoisted.job.pull_options = { excludeRecordTypes: ['assets'] };
+    expect((await (await post({ action: 'start' })).json()).error).toBe('AMP_PULL_STATE_INVALID');
   });
 
   it('refuses an option this source cannot apply', async () => {

@@ -1,3 +1,4 @@
+import { operatorExclusions } from '@alga-psa/jobs/lib/migrations/pullReview';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
@@ -14,6 +15,8 @@ import {
 } from './reconciliationEnrichment';
 import {
   MIGRATION_PHASE_ORDER,
+  type MigrationConversionNote,
+  type MigrationPullProgress,
   type MigrationConflictCandidate,
   type MigrationConflictResolution,
   type MigrationMatchKey,
@@ -27,6 +30,17 @@ import {
   type PreflightResult,
   type SetMigrationImporterWinsResult,
 } from './types';
+
+/** Configure and Preflight show the same source counts as the conversion notes. */
+export function selectionPreview(types: readonly string[], progress: MigrationPullProgress | null, notes: MigrationConversionNote[]) {
+  const excludedRecordTypes = operatorExclusions(types, progress);
+  const conversionNotes = notes.map(note => {
+    if (note.code !== 'RECORD_TYPE_EXCLUDED') return note;
+    const count = excludedRecordTypes.find(item => item.type === note.params?.type)?.atSource;
+    return count == null ? note : { ...note, params: { ...note.params, atSource: count } };
+  });
+  return { excludedRecordTypes, conversionNotes };
+}
 
 const EDITABLE_PREFLIGHT_STATES = new Set(['needs_configuration', 'ready', 'blocked', 'failed']);
 const DEFAULT_PAGE_LIMIT = 50;

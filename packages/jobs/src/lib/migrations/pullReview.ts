@@ -31,6 +31,7 @@ export function pullRowLimits(): PullRowLimits {
 function narrowingFor(descriptor: PullFeedDescriptor | undefined): MigrationPullNarrowing[] {
   if (!descriptor) return [];
   return [
+    ...(descriptor.excludable ? ['excludeRecordTypes' as const] : []),
     ...(descriptor.filteredBySince ? ['since' as const] : []),
     ...(descriptor.filteredByBoards ? ['excludeBoards' as const] : []),
   ];
@@ -64,6 +65,7 @@ export function pullLimitBreaches(
   let total = 0;
   let bounded = false;
   for (const feed of feeds) {
+    if (feed.state === 'excluded') continue;
     const selected = feed.selected ?? feed.atSource;
     if (selected === null || selected === undefined) continue;
     const basis = feed.selected === null || feed.selected === undefined ? 'atSource' : 'selected';
@@ -101,13 +103,14 @@ export function pullFeedStatuses(
     const earlier = before.get(feed.feed);
     return {
       feed: feed.feed,
+      recordType: feed.recordType,
       fileName: feed.fileName,
       atSource: found?.atSource ?? null,
       selected: found?.selected ?? null,
       // A recount never forgets what a pull already received.
       received: earlier?.received ?? 0,
       parts: earlier?.parts ?? 0,
-      state: earlier?.state === 'stored' ? 'stored' : (found && !found.reachable ? 'failed' : 'pending'),
+      state: found?.excluded ? 'excluded' : earlier?.state === 'stored' ? 'stored' : (found && !found.reachable ? 'failed' : 'pending'),
       ...(found?.message ? { message: found.message } : {}),
     };
   });
@@ -126,7 +129,7 @@ export function pullReviewProgress(
     phase: 'review',
     feeds: statuses,
     ...(check.boards ? { boards: check.boards } : {}),
-    ...(check.unreadable && check.unreadable.length > 0 ? { unreadable: check.unreadable } : {}),
+    unreadable: check.unreadable,
     ...(check.address ? { addresses: [check.address] } : {}),
     limits: { ...limits, breaches: pullLimitBreaches(statuses, limits, feeds) },
   };
@@ -146,4 +149,15 @@ export function pullBlockingBreaches(
 /** True when the selection cannot be converted and the pull must not start. */
 export function isPullOverLimit(progress: MigrationPullProgress | null): boolean {
   return pullBlockingBreaches(progress).length > 0;
+}
+
+// Keep exclusions outside the outcome totals. There are no staged rows to
+// count or resolve. MSP Manager rates are children of the counted agreements.
+export function operatorExclusions(types: readonly string[], progress: MigrationPullProgress | null) {
+  return types.map(type => {
+    const feeds = progress?.feeds?.filter(feed => feed.recordType === type && feed.feed !== 'ServiceItemRates') ?? [];
+    const atSource = feeds.length && feeds.every(feed => feed.atSource != null)
+      ? feeds.reduce((sum, feed) => sum + feed.atSource!, 0) : null;
+    return { type, atSource };
+  });
 }

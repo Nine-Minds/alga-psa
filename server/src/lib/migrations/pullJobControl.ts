@@ -22,7 +22,7 @@ import { pullResumeIsIntact, storedFeedPartGaps } from '@alga-psa/jobs/lib/migra
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { markConnectionUsed } from './sourceConnections';
-import type { MigrationPullOptionsRecord, MigrationPullProgress } from './types';
+import { parsePullOptionsRecord, type MigrationPullOptionsRecord, type MigrationPullProgress } from './types';
 
 export type MigrationPullAction = 'recount' | 'start' | 'cancel' | 'retry';
 
@@ -65,21 +65,11 @@ function parseProgress(raw: unknown): MigrationPullProgress | null {
   return value as MigrationPullProgress;
 }
 
-function parseOptions(raw: unknown): MigrationPullOptionsRecord {
-  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return { since: null, excludeBoards: [] };
-  const options = value as { since?: unknown; excludeBoards?: unknown };
-  return {
-    since: typeof options.since === 'string' ? options.since : null,
-    excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
-  };
-}
-
 /** The options as a request may carry them, checked against the puller. */
 export function requestedPullOptions(sourceType: string, raw: unknown): MigrationPullOptionsRecord {
   const puller = requirePuller(sourceType);
   const asked = raw && typeof raw === 'object' && !Array.isArray(raw)
-    ? raw as { since?: unknown; excludeBoards?: unknown }
+    ? raw as { since?: unknown; excludeBoards?: unknown; excludeRecordTypes?: unknown }
     : {};
   if (asked.since !== undefined && asked.since !== null && typeof asked.since !== 'string') {
     throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED');
@@ -92,10 +82,15 @@ export function requestedPullOptions(sourceType: string, raw: unknown): Migratio
     const normalized = normalizePullOptions(puller.options, {
       since: typeof asked.since === 'string' && asked.since.length > 0 ? asked.since : null,
       excludeBoards: boards as string[],
+      excludeRecordTypes: asked.excludeRecordTypes as string[] | undefined,
     });
-    return { since: normalized.since ?? null, excludeBoards: [...(normalized.excludeBoards ?? [])] };
+    return {
+      since: normalized.since ?? null,
+      excludeBoards: [...(normalized.excludeBoards ?? [])],
+      excludeRecordTypes: [...(normalized.excludeRecordTypes ?? [])],
+    };
   } catch (error) {
-    if (error instanceof PullOptionUnsupported) throw new MspManagerUploadError('AMP_PULL_OPTION_UNSUPPORTED');
+    if (error instanceof PullOptionUnsupported) throw new MspManagerUploadError(error.code);
     throw error;
   }
 }
@@ -167,9 +162,10 @@ export async function startPull(
   // The options may have been edited since the last count; if they differ, the
   // counts on screen are not the counts for this selection, so it is recounted
   // rather than started against stale numbers.
-  const stored = parseOptions(job.pull_options);
+  const stored = parsePullOptionsRecord(job.pull_options) ?? { since: null, excludeBoards: [], excludeRecordTypes: [] };
   const requested = options === undefined ? stored : requestedPullOptions(String(job.source_type), options);
   if (requested.since !== stored.since
+    || requested.excludeRecordTypes.join(',') !== stored.excludeRecordTypes.join(',')
     || requested.excludeBoards.join(',') !== stored.excludeBoards.join(',')) {
     return recountPull(knex, tenant, userId, migrationJobId, requested);
   }

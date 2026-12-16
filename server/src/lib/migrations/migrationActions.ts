@@ -22,7 +22,7 @@ import { isLicensedUserType } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { listSourceConnections } from './sourceConnections';
-import { listPullers } from '@alga-psa/migration-sources';
+import { getPuller, listPullers } from '@alga-psa/migration-sources';
 import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
 import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
@@ -31,6 +31,7 @@ import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
 import {
+  selectionPreview,
   loadMigrationPreflightRecords,
   saveMigrationConflictResolution,
   saveMigrationRecordImporterWinsFields,
@@ -50,7 +51,7 @@ import {
   type MigrationOutcomeSummary,
   type MigrationPreflightRecordsResult,
   type MigrationPullCapabilities,
-  type MigrationPullOptionsRecord,
+  parsePullOptionsRecord,
   type MigrationPullProgress,
   type MigrationSkipProvenance,
   type MigrationSourceConnectionSummary,
@@ -183,7 +184,9 @@ export async function getMigrationPullCapabilities(): Promise<MigrationPullCapab
         ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
         ...(field.requiredUnless ? { requiredUnless: [...field.requiredUnless] } : {}),
       })),
-      options: { ...puller.options },
+      options: { since: puller.options.since, excludeBoards: puller.options.excludeBoards,
+        excludeRecordTypes: puller.options.excludeRecordTypes },
+      recordTypes: puller.recordTypes,
       needsOutboundAddresses: puller.needsOutboundAddresses ?? false,
       feeds: puller.feeds.map((feed) => ({ feed: feed.feed, fileName: feed.fileName })),
     })),
@@ -227,10 +230,14 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     .where({ migration_job_id: migrationJobId, report_type: 'conversion' })
     .first();
   const conversionSummary = parseReportSummary(conversionReport?.summary);
+  const pullOptions = parsePullOptionsRecord(job.pull_options);
+  const pullProgress = parsePullProgress(job.pull_progress);
+  const notes = Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [];
 
   return {
     ...toSummary(job, entities),
-    conversionNotes: Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [],
+    recordTypes: getPuller(job.source_type)?.recordTypes,
+    ...selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, notes),
     conversionNoteCount: typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0,
     failureDiagnostics: parseDiagnostics(job.failure_diagnostics),
     manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest,
@@ -239,20 +246,9 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     preflightedAt: job.preflighted_at ? new Date(job.preflighted_at).toISOString() : null,
     startedAt: job.started_at ? new Date(job.started_at).toISOString() : null,
     sourceConnectionId: (job.source_connection_id as string | null) ?? null,
-    pullOptions: parsePullOptionsRecord(job.pull_options),
-    pullProgress: parsePullProgress(job.pull_progress),
+    pullOptions,
+    pullProgress,
     sourceFiles: await migrationJobSourceFiles(db, job),
-  };
-}
-
-/** The job's own pull options, however the driver hands jsonb back. */
-function parsePullOptionsRecord(raw: unknown): MigrationPullOptionsRecord | null {
-  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const options = value as { since?: unknown; excludeBoards?: unknown };
-  return {
-    since: typeof options.since === 'string' ? options.since : null,
-    excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
   };
 }
 

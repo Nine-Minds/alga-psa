@@ -35,7 +35,6 @@ import {
   type PullCheckpoint,
   type PullContext,
   type PullFeedProgress,
-  type PullOptions,
   type PullOutboundPolicy,
   type ValidatedPullConnection,
 } from '@alga-psa/migration-sources';
@@ -49,6 +48,7 @@ import { livePullRunnerAddresses } from '../migrations/pullRunners';
 import { removeOrphanedPullPartObjects } from '../migrations/migrationSourceObjects';
 import { describePullPartGaps, missingStoredParts } from '../migrations/pullPartLedger';
 import { PullStorageSink, type StoredPullPart } from '../migrations/pullStorageSink';
+import { parsePullOptionsRecord } from '../migrations/types';
 import { pullReviewProgress } from '../migrations/pullReview';
 import type {
   MigrationPullFeedStatus,
@@ -234,7 +234,7 @@ export async function handleMigrationPullJob(jobId: string, data: MigrationPullJ
     let sink: PullStorageSink | null = null;
     try {
       const puller = requirePuller(String(job.source_type));
-      const options = normalizePullOptions(puller.options, parsePullOptions(job.pull_options));
+      const options = normalizePullOptions(puller.options, parsePullOptionsRecord(job.pull_options));
       // Read afresh, this attempt, from the provider: a Temporal retry and a
       // Try again days later both need it, and a connection the operator has
       // since removed fails as exactly that (FR15/FR17).
@@ -773,16 +773,6 @@ function scrubbedFeedMessages(
 function pullFailureCode(error: unknown): MigrationFailureCode {
   if (error instanceof PullError && isMigrationFailureCode(error.code)) return error.code;
   return 'source_pull_failed';
-}
-
-function parsePullOptions(raw: unknown): PullOptions {
-  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const options = value as { since?: unknown; excludeBoards?: unknown };
-  return {
-    since: typeof options.since === 'string' ? options.since : null,
-    excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
-  };
 }
 
 /**

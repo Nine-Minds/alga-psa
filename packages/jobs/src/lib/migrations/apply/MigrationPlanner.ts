@@ -11,6 +11,7 @@ import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/l
 import { isLicensedUserType } from '@alga-psa/types';
 import { planCatalogPrices } from '../catalogPricePlan';
 import { isExternalPsaSource } from '../sourceTypes';
+import { operatorExclusions } from '../pullReview';
 import { catalogImportPolicy } from '../priceBookJobIdentity';
 import {
   computeReconciliationPlan,
@@ -28,6 +29,7 @@ import {
   MIGRATION_PHASE_ORDER,
   migrationTargetPolicies,
   parseConfiguration,
+  parsePullOptionsRecord,
   type MigrationJobConfiguration,
   type MigrationPlannedOutcome,
   type MigrationPlannedOutcomeCounts,
@@ -196,6 +198,9 @@ export class MigrationPlanner {
       message: `${drafts} contract(s) will be imported as inactive drafts requiring manual activation.`,
     });
 
+    const excluded = parsePullOptionsRecord(job.pull_options)?.excludeRecordTypes ?? [];
+    const selection = excluded.length ? { excludedRecordTypes: operatorExclusions(excluded,
+      typeof job.pull_progress === 'string' ? JSON.parse(job.pull_progress) : job.pull_progress) } : {};
     const blocking = issues.filter((issue) => issue.severity === 'blocking');
     const state: PreflightResult['state'] = blocking.length > 0 ? 'blocked' : 'ready';
     const preflightedAt = await withTransaction(this.knex, async (trx) => {
@@ -227,12 +232,12 @@ export class MigrationPlanner {
         tenant: this.tenant,
         migration_job_id: migrationJobId,
         report_type: 'preflight',
-        summary: JSON.stringify({ state, issues, plan, ...(carried ? { carried } : {}), preflightedAt: version }),
+        summary: JSON.stringify({ state, issues, plan, ...selection, ...(carried ? { carried } : {}), preflightedAt: version }),
       });
       return version;
     });
 
-    return { state, issues, plan, ...(carried ? { carried } : {}), preflightedAt };
+    return { state, issues, plan, ...selection, ...(carried ? { carried } : {}), preflightedAt };
   }
 
   /**
