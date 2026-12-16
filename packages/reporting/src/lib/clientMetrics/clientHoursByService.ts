@@ -1,4 +1,6 @@
 import type { Knex } from 'knex';
+import { Temporal } from '@js-temporal/polyfill';
+import { commercialTimeEntrySql } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 
 /**
@@ -30,12 +32,13 @@ export interface ClientHoursByServiceRow {
 export interface ClientHoursByServiceOptions {
   startDate: string;
   endDate: string;
-  /** Use for midnight-to-midnight report windows; legacy cards retain inclusive bounds. */
+  /** Calendar days use the viewer's zone. Timestamp inputs keep their explicit bounds. */
+  timeZone?: string;
   endExclusive?: boolean;
   groupByServiceType?: boolean;
   /**
    * The portal card has always counted only entries with billable minutes.
-   * The summary report counts every entry so "hours logged" means what it says,
+   * The summary report counts every MSP entry so "hours logged" means what it says,
    * with the billable share broken out beside it.
    */
   billableOnly?: boolean;
@@ -55,6 +58,11 @@ function toMinutes(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+export function zonedDayStart(day: string, timeZone: string, addDays = 0): Date {
+  const date = Temporal.PlainDate.from(day).add({ days: addDays });
+  return new Date(date.toZonedDateTime(timeZone).epochMilliseconds);
+}
+
 export async function queryClientHoursByService(
   conn: Knex | Knex.Transaction,
   tenant: string,
@@ -70,9 +78,14 @@ export async function queryClientHoursByService(
   } = options;
   const scopedDb = tenantDb(conn, tenant);
 
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
+  const zone = options.timeZone ?? 'UTC';
+  const calendarEnd = dateOnly.test(endDate);
   const timeEntriesQuery = scopedDb.table('time_entries')
-    .where('start_time', '>=', startDate)
-    .where('start_time', options.endExclusive ? '<' : '<=', endDate);
+    .whereRaw(commercialTimeEntrySql('time_entries'))
+    .where('start_time', '>=', dateOnly.test(startDate) ? zonedDayStart(startDate, zone) : startDate)
+    .where('start_time', options.endExclusive || calendarEnd ? '<' : '<=',
+      calendarEnd ? zonedDayStart(endDate, zone, options.endExclusive ? 0 : 1) : endDate);
 
   if (billableOnly) {
     timeEntriesQuery.where('time_entries.billable_duration', '>', 0);

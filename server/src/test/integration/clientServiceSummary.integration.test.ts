@@ -916,6 +916,47 @@ describe('client service summary (real DB)', () => {
       });
     });
 
+    it('counts nonbillable MSP time and excludes operational client IT time', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        const before = (await report()).hours;
+        const entry = await tables.table('time_entries').whereNull('service_id').first();
+        expect(before.byService.find((row: any) => !row.serviceId).hours).toBe(0.5);
+        await tables.table('time_entries').insert({
+          ...entry, entry_id: randomUUID(), billing_mode: 'operational', billable_duration: 0,
+        });
+        expect((await report()).hours).toEqual(before);
+      });
+    });
+
+    it('counts the same final local day on the billing card and summary across DST', async () => {
+      await asPortalUser();
+      await setServiceSummaryEnabled(true);
+      await withReportTransaction(async (trx) => {
+        const tables = tenantDb(trx, tenantId);
+        await tables.table('users').where('user_id', portalUserId).update({ timezone: 'America/New_York' });
+        const ticket = await tables.table('tickets').where('client_id', clientA).first();
+        await tables.table('time_entries').delete();
+        for (const instant of ['2026-03-08T04:59Z', '2026-03-08T16:00Z', '2026-03-09T03:00Z', '2026-03-09T04:00Z']) {
+          const start = new Date(instant);
+          await tables.table('time_entries').insert({
+            tenant: tenantId, entry_id: randomUUID(), user_id: internalUserId, work_item_type: 'ticket',
+            work_item_id: ticket.ticket_id, service_id: serviceId, billable_duration: 60,
+            start_time: start, end_time: new Date(start.getTime() + 3600000), work_date: dayOf(start), work_timezone: 'UTC',
+          });
+        }
+        mockDb = trx;
+        try {
+          const { getClientHoursByService } = await import('@alga-psa/client-portal/actions/client-portal-actions/client-billing-metrics');
+          const day = '2026-03-08';
+          const card = await getClientHoursByService({ startDate: day, endDate: day, groupByServiceType: false });
+          expect(card).toEqual([expect.objectContaining({ total_duration: 120 })]);
+          const summary = await getClientPortalServiceSummary({ from: day, to: day });
+          expect(summary.hours).toMatchObject({ totalHours: 2, billableHours: 2 });
+        } finally { mockDb = db; }
+      });
+    });
+
     it('excludes next-midnight tickets, hours, ratings and invitations consistently', async () => {
       await withReportTransaction(async (trx, report) => {
         const before = await report();

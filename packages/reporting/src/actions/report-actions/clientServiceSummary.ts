@@ -13,6 +13,7 @@
  */
 
 import type { Knex } from 'knex';
+import { commercialTimeEntrySql } from '@alga-psa/types';
 import { tenantDb } from '@alga-psa/db';
 import {
   applyTicketVisibilityFilter,
@@ -26,6 +27,7 @@ import { queryClientPrepaidPeriod } from '../../lib/clientMetrics/clientPrepaidP
 import { queryClientSurveyPeriodSummary } from '@alga-psa/shared/lib/surveys/clientPeriodSummary';
 import {
   queryClientHoursByService,
+  zonedDayStart,
 } from '../../lib/clientMetrics';
 import { rangeConditionSql, type ResolvedReportRange } from '../reportRange';
 import type { ReportDateRange, ReportRangeEcho } from '../helpdeskReportActions';
@@ -237,46 +239,6 @@ export function windowBounds(
     fromDay: from.toISOString().slice(0, 10),
     toDay: to.toISOString().slice(0, 10),
   };
-}
-
-/** Midnight of `day` (plus `addDays`) in `timeZone`, as an instant. */
-function zonedDayStart(day: string, timeZone: string, addDays = 0): Date {
-  const base = new Date(`${day}T00:00:00Z`);
-  base.setUTCDate(base.getUTCDate() + addDays);
-  // The offset the zone had at that wall time; two passes settle DST edges.
-  let instant = base;
-  for (let pass = 0; pass < 2; pass += 1) {
-    const offsetMinutes = zoneOffsetMinutes(instant, timeZone);
-    instant = new Date(base.getTime() - offsetMinutes * 60_000);
-  }
-  return instant;
-}
-
-function zoneOffsetMinutes(instant: Date, timeZone: string): number {
-  try {
-    const formatted = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hour12: false,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }).formatToParts(instant);
-    const part = (type: string) => Number(formatted.find((entry) => entry.type === type)?.value ?? '0');
-    const asUtc = Date.UTC(
-      part('year'),
-      part('month') - 1,
-      part('day'),
-      part('hour') % 24,
-      part('minute'),
-      part('second'),
-    );
-    return (asUtc - instant.getTime()) / 60_000;
-  } catch {
-    return 0;
-  }
 }
 
 export async function buildClientServiceSummary(
@@ -509,7 +471,7 @@ async function buildHours(
     endDate: bounds.to.toISOString(),
     endExclusive: true,
     billableOnly: false,
-    // "Hours logged" has to be every hour logged. Time entered without a
+    // Include nonbillable MSP effort. Time entered without a
     // service comes back as its own row so it is counted in the total and
     // visible in the breakdown instead of quietly disappearing.
     includeUnassigned: true,
@@ -598,6 +560,7 @@ async function buildProjects(
     scopedDb.tenantJoin(effortQuery, 'project_tasks as t', 'ph.phase_id', 't.phase_id', { type: 'left' });
     const taskActuals = scopedDb.table('time_entries as te')
       .where('te.work_item_type', 'project_task')
+      .whereRaw(commercialTimeEntrySql('te'))
       .groupBy('te.tenant', 'te.work_item_id')
       .select(
         'te.tenant',

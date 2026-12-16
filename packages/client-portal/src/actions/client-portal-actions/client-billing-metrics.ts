@@ -1,7 +1,7 @@
 'use server';
 
 import { z } from 'zod';
-import { createTenantKnex, withTransaction, tenantDb, resolveTenantToday } from '@alga-psa/db';
+import { createTenantKnex, withTransaction, tenantDb, resolveEffectiveTimeZone, resolveTenantToday } from '@alga-psa/db';
 import { Knex } from 'knex';
 import { IUsageRecord } from '@alga-psa/types';
 import { toPlainDate, formatDateOnly } from '@alga-psa/core';
@@ -99,6 +99,7 @@ export const getClientHoursByService = withAuth(async (
         startDate,
         endDate,
         groupByServiceType,
+        timeZone: await resolveEffectiveTimeZone(trx, tenant, user.user_id),
         billableOnly: true,
       });
 
