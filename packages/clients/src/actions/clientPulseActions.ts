@@ -695,7 +695,7 @@ async function fetchMoney(
     .sum({ paid_amount: 'amount' })
     .as('ip');
 
-  const [invoiceRows, draftRows, draftAggRow, contractAssignments, tenantToday, timeWipRow, ticketMaterialWipRow, projectMaterialWipRow] = await Promise.all([
+  const [invoiceRows, draftRows, draftTotals, contractAssignments, tenantToday, timeWipRow, ticketMaterials, projectMaterials] = await Promise.all([
     trx('invoices as i')
       .leftJoin(netPayments, function joinNetPayments() {
         this.on('ip.invoice_id', '=', 'i.invoice_id').andOn('ip.tenant', '=', 'i.tenant');
@@ -733,9 +733,11 @@ async function fetchMoney(
     trx('invoices')
       .where({ tenant, client_id: clientId, status: 'draft' })
       .whereNull('finalized_at')
-      .count<{ count: string }>('invoice_id as count')
-      .select(trx.raw('CASE WHEN COUNT(DISTINCT currency_code) = 1 THEN SUM(total_amount) END AS total, MIN(currency_code) AS currency_code'))
-      .first(),
+      .select('currency_code')
+      .count('invoice_id as count')
+      .sum('total_amount as total')
+      .groupBy('currency_code')
+      .orderBy('currency_code'),
     trx('client_contracts as cc')
       .join('contracts as c', function joinContracts() {
         this.on('cc.contract_id', '=', 'c.contract_id').andOn('cc.tenant', '=', 'c.tenant');
@@ -784,19 +786,21 @@ async function fetchMoney(
     trx('ticket_materials')
       .where({ tenant, client_id: clientId, is_billed: false })
       .select(
+        'currency_code',
         trx.raw('COALESCE(SUM(ROUND(quantity::numeric * rate::numeric)), 0) as total_cents'),
         trx.raw('COUNT(ticket_material_id)::int as material_count'),
         trx.raw('MIN(created_at) as oldest_created_at'),
       )
-      .first(),
+      .groupBy('currency_code'),
     trx('project_materials')
       .where({ tenant, client_id: clientId, is_billed: false })
       .select(
+        'currency_code',
         trx.raw('COALESCE(SUM(ROUND(quantity::numeric * rate::numeric)), 0) as total_cents'),
         trx.raw('COUNT(project_material_id)::int as material_count'),
         trx.raw('MIN(created_at) as oldest_created_at'),
       )
-      .first(),
+      .groupBy('currency_code'),
   ]);
 
   const activeContractIds = new Set<string>();
@@ -836,23 +840,32 @@ async function fetchMoney(
     created_at: toIsoString(row.created_at) ?? new Date(0).toISOString(),
   }));
 
-  const draftInvoiceCount = toNumber((draftAggRow as any)?.count);
-  const draftTotalCents = toNumber((draftAggRow as any)?.total);
+  const draftInvoiceCount = draftTotals.reduce((sum, row) => sum + toNumber(row.count), 0);
+  const draftAmounts = draftTotals.map(row => ({
+    currencyCode: row.currency_code, amountCents: toNumber(row.total),
+  }));
   const totalWipMinutes = toNumber((timeWipRow as any)?.total_minutes);
   const unbilledEntryCount = toNumber((timeWipRow as any)?.entry_count);
-  const unbilledMaterialsCents =
-    toNumber((ticketMaterialWipRow as any)?.total_cents) + toNumber((projectMaterialWipRow as any)?.total_cents);
-  const unbilledMaterialCount =
-    toNumber((ticketMaterialWipRow as any)?.material_count) + toNumber((projectMaterialWipRow as any)?.material_count);
+  const materials = [...ticketMaterials, ...projectMaterials];
+  const materialTotals = new Map<string, number>();
+  let unbilledMaterialCount = 0;
+  for (const row of materials) {
+    const code = row.currency_code;
+    materialTotals.set(code, (materialTotals.get(code) ?? 0) + toNumber(row.total_cents));
+    unbilledMaterialCount += toNumber(row.material_count);
+  }
+  const materialsByCurrency = [...materialTotals].sort(([a], [b]) => a.localeCompare(b))
+    .map(([currencyCode, amountCents]) => ({ currencyCode, amountCents }));
+  const unbilledMaterialsCents = materialsByCurrency.length > 1 ? null : materialsByCurrency[0]?.amountCents ?? 0;
   const oldestUnbilledAt = minTimestampValue([
     (timeWipRow as any)?.oldest_work_date,
-    (ticketMaterialWipRow as any)?.oldest_created_at,
-    (projectMaterialWipRow as any)?.oldest_created_at,
+    ...materials.map(row => row.oldest_created_at),
   ]);
   const wip: ClientPulseWip = {
     unbilledHours: Math.round((totalWipMinutes / 60) * 10) / 10,
     unbilledEntryCount,
     unbilledMaterialsCents,
+    materialsByCurrency,
     unbilledMaterialCount,
     oldestUnbilledDays: daysSince(oldestUnbilledAt, nowMs),
   };
@@ -864,7 +877,8 @@ async function fetchMoney(
       kind: 'draft_invoices',
       severity: 'amber',
       count: draftInvoiceCount,
-      ...(draftAggRow?.total != null && draftAggRow.currency_code === byCurrency[0].currencyCode ? { amountCents: draftTotalCents } : {}),
+      amountsByCurrency: draftAmounts,
+      ...(draftAmounts.length === 1 ? { amountCents: draftAmounts[0].amountCents } : {}),
       refType: 'invoice',
       refId: newest.invoice_id,
       refLabel: newest.invoice_number,
@@ -876,7 +890,8 @@ async function fetchMoney(
       kind: 'wip_aging',
       severity: 'amber',
       count: unbilledEntryCount + unbilledMaterialCount,
-      ...(unbilledMaterialsCents > 0 ? { amountCents: unbilledMaterialsCents } : {}),
+      amountsByCurrency: materialsByCurrency,
+      ...(unbilledMaterialsCents ? { amountCents: unbilledMaterialsCents } : {}),
       daysAgo: wip.oldestUnbilledDays,
     });
   }

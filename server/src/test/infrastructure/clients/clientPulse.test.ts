@@ -1026,6 +1026,7 @@ describe('client pulse infrastructure', () => {
       unbilledHours: 1.5,
       unbilledEntryCount: 1,
       unbilledMaterialsCents: 10000,
+      materialsByCurrency: [{ currencyCode: 'USD', amountCents: 10000 }],
       unbilledMaterialCount: 1,
       oldestUnbilledDays: 20,
     });

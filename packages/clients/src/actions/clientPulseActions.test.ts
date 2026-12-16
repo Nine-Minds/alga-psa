@@ -160,6 +160,39 @@ describe('getClientPulse', () => {
     });
   });
 
+  it('groups drafts and both material sources independently of the AR currency', async () => {
+    const { knex, statements } = recordingKnex(sql => {
+      if (sql.includes('from "invoices" as "i"')) return [{ currency_code: 'EUR', total_amount: 1500 }];
+      if (sql.includes('from "invoices"')) return sql.includes('group by') ? [
+        { currency_code: 'JPY', count: '1', total: '10000' },
+        { currency_code: 'KWD', count: '1', total: '1500' },
+      ] : [{ invoice_id: 'draft-1', currency_code: 'JPY', total_amount: 10000 }];
+      if (sql.includes('from "ticket_materials"')) return [{ currency_code: 'USD', total_cents: '400', material_count: 1 }];
+      if (sql.includes('from "project_materials"')) return [
+        { currency_code: 'USD', total_cents: '600', material_count: 2 },
+        { currency_code: 'GBP', total_cents: '300', material_count: 1 },
+      ];
+      return defaultRespond(sql);
+    });
+    createTenantKnexMock.mockResolvedValue({ knex });
+    const pulse = await getClientPulse(CLIENT_ID) as any;
+    expect(pulse.money.wip).toMatchObject({
+      unbilledMaterialCount: 4, unbilledMaterialsCents: null,
+      materialsByCurrency: [
+        { currencyCode: 'GBP', amountCents: 300 }, { currencyCode: 'USD', amountCents: 1000 },
+      ],
+    });
+    expect(pulse.attention).toContainEqual(expect.objectContaining({
+      kind: 'draft_invoices', count: 2,
+      amountsByCurrency: [
+        { currencyCode: 'JPY', amountCents: 10000 }, { currencyCode: 'KWD', amountCents: 1500 },
+      ],
+    }));
+    for (const table of ['ticket_materials', 'project_materials']) {
+      expect(findStatement(statements, `from "${table}"`)).toContain('group by "currency_code"');
+    }
+  });
+
   it('joins the completed-payments aggregate on the tenant distribution key', async () => {
     const { knex, statements } = recordingKnex(defaultRespond);
     createTenantKnexMock.mockResolvedValue({ knex });

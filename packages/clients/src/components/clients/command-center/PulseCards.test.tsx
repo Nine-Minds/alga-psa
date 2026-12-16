@@ -213,6 +213,7 @@ describe('MoneyCard', () => {
         unbilledHours: 6.5,
         unbilledEntryCount: 3,
         unbilledMaterialsCents: 12_300,
+        materialsByCurrency: [{ currencyCode: 'USD', amountCents: 12_300 }],
         unbilledMaterialCount: 2,
         oldestUnbilledDays: 20,
       },

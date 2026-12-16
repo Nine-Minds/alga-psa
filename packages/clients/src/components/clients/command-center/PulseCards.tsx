@@ -371,7 +371,8 @@ export function MoneyCard({ id, data, formatMoney, onOpen, onOpenInvoice, onOpen
                 data.wip.unbilledMaterialCount > 0
                   ? t('clientCommandCenter.money.unbilledMaterials', {
                     defaultValue: '{{amount}} materials',
-                    amount: formatMoney(data.wip.unbilledMaterialsCents),
+                    amount: data.wip.materialsByCurrency.map(entry =>
+                      formatMoney(entry.amountCents, entry.currencyCode)).join(' · '),
                   })
                   : null,
               ].filter(Boolean).join(' · ')}

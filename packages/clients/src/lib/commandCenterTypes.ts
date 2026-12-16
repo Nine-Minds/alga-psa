@@ -19,6 +19,11 @@ export type ClientAttentionSeverity = 'amber' | 'blue' | 'gray';
 
 export type ClientAttentionRefType = 'invoice' | 'sales_order' | 'ticket' | 'rma';
 
+export interface CurrencyAmount {
+  currencyCode: string;
+  amountCents: number;
+}
+
 /**
  * Structured attention flag — labels are built client-side (i18n), so the server
  * only ships facts. A flag is emitted only when its condition is genuinely present
@@ -29,6 +34,7 @@ export interface ClientAttentionFlag {
   severity: ClientAttentionSeverity;
   count: number;
   amountCents?: number | null;
+  amountsByCurrency?: CurrencyAmount[];
   refType?: ClientAttentionRefType;
   refId?: string | null;
   refLabel?: string | null;
@@ -104,7 +110,9 @@ export interface ClientPulseDraftInvoice {
 export interface ClientPulseWip {
   unbilledHours: number;
   unbilledEntryCount: number;
-  unbilledMaterialsCents: number;
+  /** A scalar exists only when materials share a currency. */
+  unbilledMaterialsCents: number | null;
+  materialsByCurrency: CurrencyAmount[];
   unbilledMaterialCount: number;
   /** Days since the oldest unbilled entry or material; null when nothing is unbilled. */
   oldestUnbilledDays: number | null;
@@ -319,6 +327,7 @@ export interface ClientTimelineEvent {
   /** Human detail straight from data: ticket title, product name, activity description. */
   summary: string;
   amountCents?: number | null;
+  currencyCode?: string;
   status?: string | null;
   /** unit_delivered: the auto-created/linked asset, when present. */
   linkedAssetId?: string | null;
