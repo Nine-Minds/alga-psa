@@ -1130,7 +1130,7 @@
             "description": "Alga habla con Microsoft Graph mediante su relación de partner.",
             "label": "Partner directo de Microsoft",
             "prerequisites": {
-              "appRegistration": "Un registro de aplicación de Microsoft elegido abajo: la conexión directa siempre usa la aplicación de su propia organización.",
+              "appRegistration": "Un registro de aplicación de Microsoft que elija a continuación: Directo siempre se conecta con la aplicación propia de su organización.",
               "globalAdmin": "Un administrador global que pueda aprobar los permisos.",
               "partnerRelationship": "Una relación de partner (GDAP) con los inquilinos que gestiona.",
               "lighthouse": "Microsoft 365 Lighthouse incorporado en su inquilino de partner."
@@ -1751,7 +1751,7 @@
         "sync": {
           "title": "Sincronización y automatización",
           "description": "Importe activos de todos los clientes asignados a la vez y manténgalos actualizados automáticamente. Asignar una empresa o un diseño solo configura la integración: los activos aparecen únicamente tras una importación.",
-          "summary": "{{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} con error",
+          "summary": "{{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} fallidos",
           "toastErrorTitle": "Error de sincronización de Hudu",
           "importDoneTitle": "Importación de Hudu finalizada",
           "syncDoneTitle": "Sincronización de Hudu finalizada",
@@ -1761,9 +1761,9 @@
           "syncing2": "Sincronizando…",
           "syncAll": "Sincronizar todo",
           "autoSyncLabel": "Sincronización automática diaria",
-          "autoSyncHint": "Importe automáticamente activos nuevos y actualice los existentes una vez al día para cada cliente asignado.",
+          "autoSyncHint": "Importa automáticamente los activos nuevos y actualiza los existentes una vez al día para cada cliente asignado.",
           "neverRun": "Aún no hay ninguna ejecución para todo el inquilino.",
-          "lastRun": "Última ejecución {{at}}: {{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} con error",
+          "lastRun": "Última ejecución {{at}}: {{created}} creados · {{updated}} actualizados · {{skipped}} omitidos · {{failed}} fallidos",
           "status": {
             "syncing": "En ejecución…",
             "completed": "Completada",
@@ -1840,7 +1840,7 @@
           "tenantId": "Tenant ID de Microsoft",
           "clientSecret": "Secreto de cliente",
           "microsoftTenant": "Tenant ID de Microsoft o dominio verificado",
-          "redirectUri": "URI de redirección que se agregará en Entra"
+          "redirectUri": "URI de redirección para agregar en Entra"
         },
         "manual": {
           "description": "Use una aplicación existente de Entra administrada por su organización.",
@@ -4573,10 +4573,10 @@
         },
         "zoomPhone": {
           "label": "Zoom Phone",
-          "description": "Registra llamadas de Zoom Phone, identifica a quienes llaman y crea tickets a partir de mensajes de voz.",
+          "description": "Registra las llamadas de Zoom Phone, identifica a quienes llaman y crea tickets a partir de los mensajes de voz.",
           "accountId": "ID de cuenta",
           "clientId": "ID de cliente",
-          "clientSecret": "Secreto del cliente",
+          "clientSecret": "Secreto de cliente",
           "webhookSecret": "Token secreto del webhook",
           "eventUrl": "URL de notificación de eventos",
           "copy": "Copiar",
@@ -4588,9 +4588,9 @@
           "disconnect": "Desconectar",
           "passed": "Conexión con Zoom Phone correcta.",
           "voicemail": "Crear tickets para mensajes de voz identificados",
-          "badCredentials": "Comprueba el ID de cuenta, el ID de cliente y los secretos.",
-          "missingScopes": "Concede los permisos necesarios de Zoom Phone.",
-          "requestFailed": "La solicitud falló. Inténtalo de nuevo.",
+          "badCredentials": "Compruebe el ID de cuenta, el ID de cliente y los secretos.",
+          "missingScopes": "Conceda los permisos necesarios de Zoom Phone.",
+          "requestFailed": "La solicitud falló. Inténtelo de nuevo.",
           "permission": "Necesita permiso para administrar la configuración del sistema."
         },
         "threecx": {
