@@ -212,7 +212,7 @@ function fakePuller(overrides: {
       { name: 'apiKey', kind: 'secret', labelKey: 'x.apiKey', required: true },
     ],
     feeds: FEEDS,
-    options: { since: true, excludeBoards: true },
+    options: { since: true, excludeBoards: true, excludeRecordTypes: true, recordTypes: [{ type: 'assets', requires: [] }] },
     async check(connection, options) {
       state.checks += 1;
       state.options.push(options);
@@ -324,6 +324,29 @@ describe('migration_pull: the check phase', () => {
     expect(stored.limits.rowsPerEntity).toBeGreaterThan(0);
     // Counting downloads nothing, so no part was stored.
     expect(hoisted.uploaded).toEqual([]);
+  });
+
+  it.each(['success', 'failure'])('discards a superseded count on %s before the new worker starts', async outcome => {
+    fakePuller({
+      check: options => {
+        if (!options.excludeRecordTypes?.includes('assets')) {
+          expect(progress().attemptId).toEqual(expect.any(String));
+          // A recount commits its options and revokes the old attempt together.
+          hoisted.job.pull_options = JSON.stringify({ excludeRecordTypes: ['assets'] });
+          hoisted.job.pull_progress = JSON.stringify({ phase: 'connecting', feeds: [], attemptId: null });
+          if (outcome === 'failure') throw new PullError('source_pull_failed', 'old check failed');
+          return { feeds: [] };
+        }
+        return { feeds: [{ ...FEEDS[0], reachable: true, atSource: 7, selected: 7 }] };
+      },
+    });
+    await run('check');
+    expect(hoisted.job.state).toBe('connecting');
+    expect(progress().feeds).toEqual([]);
+    await run('check');
+    expect(hoisted.job.state).toBe('pull_review');
+    expect(progress().attemptId).toBeNull();
+    expect(progress().feeds[0].selected).toBe(7);
   });
 
   it('records a breach when a feed holds more than conversion can take', async () => {

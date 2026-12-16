@@ -17,6 +17,7 @@ const hoisted = vi.hoisted(() => ({
   updates: [] as Array<{ where: Record<string, unknown>; update: Record<string, unknown> }>,
   scheduled: [] as Array<[string, Record<string, unknown>]>,
   hasPermission: vi.fn(async () => true),
+  beforeUpdate: vi.fn(),
 }));
 
 vi.mock('@alga-psa/core/logger', () => ({
@@ -42,8 +43,9 @@ vi.mock('@alga-psa/db', () => ({
       const builder: Record<string, unknown> = {
         where: (criteria: Record<string, unknown>) => { state.where = { ...state.where, ...criteria }; return builder; },
         whereIn: (column: string, values: string[]) => { state.whereIn = [column, values]; return builder; },
-        first: async () => (matches() ? row() : undefined),
+        first: async () => (matches() ? { ...row() } : undefined),
         update: async (update: Record<string, unknown>) => {
+          hoisted.beforeUpdate();
           if (!matches()) return 0;
           hoisted.updates.push({ where: { ...state.where }, update });
           Object.assign(row(), update);
@@ -126,6 +128,15 @@ describe('the job page\'s pull actions', () => {
     ]]);
   });
 
+  it('refuses to start if a new review replaced the checked counts during the request', async () => {
+    hoisted.beforeUpdate.mockImplementationOnce(() => {
+      hoisted.job.pull_progress = reviewProgress({ feeds: [] });
+    });
+    const response = await post({ action: 'start' });
+    expect((await response.json()).error).toBe('AMP_PULL_STATE_INVALID');
+    expect(hoisted.scheduled).toEqual([]);
+  });
+
   it('refuses to start a selection larger than conversion can take', async () => {
     hoisted.job.pull_progress = reviewProgress({
       limits: {
@@ -166,11 +177,15 @@ describe('the job page\'s pull actions', () => {
   });
 
   it('recounts a changed type selection and rejects broken dependencies', async () => {
+    hoisted.job.pull_progress = reviewProgress({ attemptId: 'old-check' });
     const invalid = await post({ action: 'recount', pullOptions: { excludeRecordTypes: ['tickets'] } });
     expect((await invalid.json()).error).toBe('AMP_PULL_RECORD_TYPE_REQUIRED');
     const response = await post({ action: 'start', pullOptions: { since: '2026-06-01', excludeRecordTypes: ['assets'] } });
     expect(await response.json()).toEqual({ state: 'connecting' });
     expect(JSON.parse(String(hoisted.job.pull_options)).excludeRecordTypes).toEqual(['assets']);
+    expect(JSON.parse(String(hoisted.job.pull_progress))).toMatchObject({
+      phase: 'connecting', attemptId: null, feeds: JSON.parse(reviewProgress()).feeds,
+    });
   });
 
   it('refuses an upload carrying record options as a pull', async () => {

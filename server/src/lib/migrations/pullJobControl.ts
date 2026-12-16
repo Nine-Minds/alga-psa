@@ -135,6 +135,11 @@ export async function recountPull(
     .update({
       state: 'connecting',
       pull_options: JSON.stringify(requested),
+      // Revoke the running check before scheduling its replacement. Preserve
+      // the last known source counts for feeds that cannot be counted alone.
+      pull_progress: JSON.stringify({
+        phase: 'connecting', feeds: parseProgress(job.pull_progress)?.feeds ?? [], attemptId: null,
+      }),
       failure_code: null,
       error: null,
       updated_at: knex.fn.now(),
@@ -172,7 +177,11 @@ export async function startPull(
   if (isPullOverLimit(progress)) throw new MspManagerUploadError('AMP_PULL_OVER_LIMIT');
 
   const updated = await tenantDb(knex, tenant).table('migration_jobs')
-    .where({ migration_job_id: migrationJobId, state: 'pull_review' })
+    // Another recount can finish between reading the limits and this write.
+    .where({
+      migration_job_id: migrationJobId, state: 'pull_review',
+      pull_options: job.pull_options, pull_progress: job.pull_progress,
+    })
     .update({
       state: 'pulling',
       pull_progress: JSON.stringify({
