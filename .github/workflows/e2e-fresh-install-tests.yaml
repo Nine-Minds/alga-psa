@@ -259,7 +259,7 @@ jobs:
 
       - name: Install repository dependencies for the production build
         if: matrix.prebuild
-        run: npm install --include=optional
+        run: npm install --include=optional --prefer-offline
 
       # Each worker inherits the 14 GB heap allowance. Two workers exhausted
       # the 16 GB runner and its swap on both attempts of run 42159685683.
@@ -274,6 +274,7 @@ jobs:
           NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
           NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
           EDITION_NAME: ${{ matrix.edition }}
+          RUNTIME_DOCKERFILE: ${{ matrix.dockerfile }}
           # Fixed, public encryption key for test-only server actions. Deployment
           # builds (nm-kube-config) must use a secret of their own.
           NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: OpTnSkDAbqi/eI+2i8Tg20NhJwnUrrgPdz4I4p/3N+0=
@@ -284,7 +285,16 @@ jobs:
           vmstat -w 15 &
           resource_monitor_pid=$!
           trap 'kill "$resource_monitor_pid" 2>/dev/null || true' EXIT
+          # Warm only this job's BuildKit cache, after npm has finished
+          # writing the lockfile. The final build still resolves the full
+          # Dockerfile and is the only build to export or publish an image.
+          timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
+            --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --output type=cacheonly . &
+          deps_pid=$!
           scripts/build-production-server.sh "$EDITION_NAME"
+          if ! wait "$deps_pid"; then
+            echo "::warning::Runtime dependency warm-up failed. Packaging will build any missing layers."
+          fi
           node --input-type=module <<'JS'
           import { readFileSync } from 'node:fs';
           for (const name of ['next-server', 'next-minimal-server']) {
