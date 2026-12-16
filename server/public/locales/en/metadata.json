@@ -130,6 +130,9 @@
     "devices": {
       "title": "My devices"
     },
+    "equipment": {
+      "title": "My equipment"
+    },
     "documents": {
       "title": "Documents"
     },

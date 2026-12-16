@@ -130,6 +130,9 @@
     "devices": {
       "title": "Mina enheter"
     },
+    "equipment": {
+      "title": "Min utrustning"
+    },
     "documents": {
       "title": "Dokument"
     },
