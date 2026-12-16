@@ -397,6 +397,7 @@
         "setting": "{{section}} n’est pas affiché : la section est désactivée pour ce rapport.",
         "scope": "{{section}} n’est pas affiché : vous ne voyez qu’une partie des enregistrements de ce client."
       },
+      "incompleteUsage": "Un tiret indique que les données d’utilisation sont insuffisantes pour calculer cette valeur.",
       "periodUsageNote": "La consommation concerne la période sélectionnée. Les quotas reposent sur la configuration actuelle du contrat ; les heures restantes sont calculées à la fin de la période.",
       "completionHistoryNote": "Les projets terminés sont comptabilisés à partir des changements de statut enregistrés. Les anciens projets sans historique sont exclus de ce décompte."
     }

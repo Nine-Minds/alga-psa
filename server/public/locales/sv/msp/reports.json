@@ -397,6 +397,7 @@
         "setting": "{{section}} visas inte: det är avstängt för den här rapporten.",
         "scope": "{{section}} visas inte: du ser bara en del av den här kundens poster."
       },
+      "incompleteUsage": "Ett streck betyder att det saknas tillräckliga användningsdata för att beräkna värdet.",
       "periodUsageNote": "Förbrukningen gäller den valda perioden. Tilldelningar baseras på aktuell avtalskonfiguration; återstående timmar beräknas vid periodens slut.",
       "completionHistoryNote": "Slutföranden baseras på registrerade statusändringar. Äldre projekt utan historik ingår inte i antalet slutförda projekt."
     }

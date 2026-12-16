@@ -22,8 +22,9 @@ export async function readBucketPeriod(
   clientId: string,
   allowance: Allowance,
   day: string,
+  historicalAssignmentId?: string,
 ) {
-  const period = await calculatePeriod(conn, tenant, clientId, allowance.contract_line_id, day);
+  const period = await calculatePeriod(conn, tenant, clientId, allowance.contract_line_id, day, historicalAssignmentId);
   if (!period) return null;
   const db = tenantDb(conn, tenant);
   const resolved = await resolveRecordedUsageWindow(db, tenant, allowance.bucket_id,
@@ -39,6 +40,7 @@ export async function readBucketPeriod(
     }).orderBy('period_start', 'desc').first()
     : undefined;
   return {
+    inferred: true,
     usage_id: `${allowance.bucket_id}:${periodStart}`,
     period_start: periodStart.toString(),
     period_end: periodEnd.toString(),

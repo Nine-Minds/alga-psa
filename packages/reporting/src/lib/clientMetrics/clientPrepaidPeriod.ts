@@ -32,11 +32,18 @@ export async function queryClientPrepaidPeriod(
   // windows with the same read-only cadence resolver as billing. Retained rows
   // remain authoritative (including expired contracts and legacy windows).
   const configuredQuery = db.table('client_contracts as cc').where('cc.client_id', clientId)
-    .where('cc.is_active', true).where('cc.start_date', '<=', finalDay)
+    .where('cc.start_date', '<=', finalDay)
+    .where(function () {
+      this.where('cc.is_active', true).orWhere(function () {
+        this.where('cc.is_active', false).whereNot('ct.status', 'draft');
+      });
+    })
     .where(function () { this.whereNull('cc.end_date').orWhere('cc.end_date', '>=', firstDay); });
+  db.tenantJoin(configuredQuery, 'contracts as ct', 'cc.contract_id', 'ct.contract_id');
   db.tenantJoin(configuredQuery, 'contract_lines as cl', 'cc.contract_id', 'cl.contract_id');
   db.tenantJoin(configuredQuery, 'contract_line_buckets as b', 'cl.contract_line_id', 'b.contract_line_id');
-  const configured = await configuredQuery.select('b.*', 'cl.contract_line_name', 'cc.start_date', 'cc.end_date');
+  const configured = await configuredQuery.select('b.*', 'cl.contract_line_name', 'cc.start_date', 'cc.end_date',
+    'cc.client_contract_id', 'cc.is_active', 'cc.updated_at as assignment_updated_at');
   const nextDay = (value: string): string => {
     const date = new Date(`${value}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() + 1);
@@ -44,7 +51,15 @@ export async function queryClientPrepaidPeriod(
   };
   for (const allowance of configured) {
     let cursor = [firstDay, day(allowance.start_date)].sort().at(-1)!;
-    const lastDay = allowance.end_date ? [finalDay, day(allowance.end_date)].sort()[0] : finalDay;
+    // Termination stamps updated_at but can leave end_date open or in the
+    // future. Bound inferred periods by the last known assignment change.
+    const limits = [finalDay];
+    if (allowance.end_date) limits.push(day(allowance.end_date));
+    if (!allowance.is_active) {
+      if (allowance.assignment_updated_at) limits.push(day(allowance.assignment_updated_at));
+      else if (!allowance.end_date) continue;
+    }
+    const lastDay = limits.sort()[0];
     while (cursor <= lastDay) {
       const recorded = pools.find((pool) => pool.bucket_id === allowance.bucket_id
         && day(pool.period_start) <= cursor && day(pool.period_end) >= cursor);
@@ -52,7 +67,7 @@ export async function queryClientPrepaidPeriod(
         cursor = nextDay(day(recorded.period_end));
         continue;
       }
-      const period = await readBucketPeriod(conn, tenant, clientId, allowance, cursor);
+      const period = await readBucketPeriod(conn, tenant, clientId, allowance, cursor, allowance.client_contract_id);
       if (!period) break;
       const periodEnd = day(period.period_end);
       if (periodEnd < cursor) throw new Error('Bucket period does not advance');
@@ -60,6 +75,15 @@ export async function queryClientPrepaidPeriod(
       cursor = nextDay(periodEnd);
     }
   }
+  // Use the same deterministic first member as both billing cards.
+  const members = db.table('contract_line_bucket_services as m')
+    .whereIn('m.bucket_id', [...new Set(pools.map(pool => pool.bucket_id))]);
+  db.tenantJoin(members, 'service_catalog as sc', 'm.service_id', 'sc.service_id');
+  const serviceNames = new Map<string, string>();
+  for (const member of await members.select('m.bucket_id', 'sc.service_name').orderBy('m.service_id')) {
+    if (!serviceNames.has(member.bucket_id)) serviceNames.set(member.bucket_id, member.service_name);
+  }
+
   const result: ClientServiceSummaryBucket[] = [];
   for (const pool of pools) {
     // Bucket ledger dates use UTC day boundaries in the billing calculator.
@@ -76,13 +100,31 @@ export async function queryClientPrepaidPeriod(
       });
       return contributions.reduce((total, entry) => total + entry.weightedMinutes, 0);
     };
-    const used = await sum(from, until);
-    const usedBefore = await sum(start, from);
+    // Whole periods use the ledger even after source detail is removed.
+    // Split a retained period only if the reconstructed draws reconcile.
+    // At the ledger end the closing balance is known even if the split isn't.
+    const recorded = Number(pool.minutes_used);
+    let used: number | null = recorded;
+    let cumulative: number | null = recorded;
+    if (pool.inferred || from > start || until < end) {
+      const before = await sum(start, from);
+      used = await sum(from, until);
+      cumulative = before + used;
+      const after = pool.inferred ? 0 : await sum(until, end);
+      if (!pool.inferred && Math.abs(cumulative + after - recorded) > 0.000001) {
+        used = null;
+        cumulative = until.getTime() === end.getTime() ? recorded : null;
+      }
+    }
+    const serviceName = serviceNames.get(pool.bucket_id) ?? '';
     result.push({
-      bucketKey: `pool:${pool.usage_id}`, label: pool.bucket_name || pool.contract_line_name || '', serviceName: '',
-      purchasedHours: hours(Number(pool.total_minutes)), usedHours: hours(used),
+      bucketKey: `pool:${pool.usage_id}`,
+      label: pool.bucket_name || [pool.contract_line_name, serviceName].filter(Boolean).join(' - '),
+      serviceName,
+      purchasedHours: hours(Number(pool.total_minutes)), usedHours: used === null ? null : hours(used),
       rolloverHours: hours(Number(pool.rolled_over_minutes)),
-      remainingHours: hours(Math.max(0, remainingBucketMinutes(pool.total_minutes, pool.rolled_over_minutes, usedBefore + used))),
+      remainingHours: cumulative === null ? null
+        : hours(Math.max(0, remainingBucketMinutes(pool.total_minutes, pool.rolled_over_minutes, cumulative))),
       periodStart: day(pool.period_start), periodEnd: day(pool.period_end),
     });
   }

@@ -142,7 +142,7 @@ function SummaryBody({
   // The print page is handed to the client, so its window reads as dates in the
   // viewer's locale rather than as the ISO days the server echoed.
   const { formatCalendarDate, formatNumber } = useFormatters();
-  const formatHours = (value: number) => t('contractReports.profitability.formats.hours', {
+  const formatHours = (value: number | null) => value === null ? dash : t('contractReports.profitability.formats.hours', {
     defaultValue: '{{value}} hrs', value: formatNumber(value, { maximumFractionDigits: 1 }),
   });
   const formatRating = (value: number | null, empty: string) => value === null ? empty
@@ -151,9 +151,11 @@ function SummaryBody({
   const formatCompliance = (met: number, missed: number, rate: number | null) =>
     rate === null ? dash : `${met}/${met + missed} (${formatNumber(rate)}%)`;
 
-  const balanceCaption = t('reportsPage.serviceSummary.periodUsageNote', {
+  const balanceCaption = [t('reportsPage.serviceSummary.periodUsageNote', {
     defaultValue: 'Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.',
-  });
+  }), report.buckets?.some(row => row.usedHours === null) && t('reportsPage.serviceSummary.incompleteUsage', {
+    defaultValue: 'A dash means there is too little usage history to calculate this value.',
+  })].filter(Boolean).join(' ');
   const completionCaption = t('reportsPage.serviceSummary.completionHistoryNote', {
     defaultValue: 'Completions use recorded status changes; older projects without history are excluded from the completion count.',
   });
@@ -312,6 +314,7 @@ function SummaryBody({
                         purchased: formatHours(row.purchasedHours),
                         remaining: formatHours(row.remainingHours),
                       })}
+                      {' · '}{t('reportsPage.serviceSummary.table.rollover', { defaultValue: 'Rolled over' })} {formatHours(row.rolloverHours)}
                     </span>
                   </li>
                 ))}

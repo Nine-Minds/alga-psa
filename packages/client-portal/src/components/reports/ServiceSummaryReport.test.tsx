@@ -145,6 +145,16 @@ describe('client portal ServiceSummaryReport', () => {
     expect(getClientPortalServiceSummary).toHaveBeenCalledWith(90);
   });
 
+  it('distinguishes missing partial usage from zero and shows rollover', async () => {
+    const data = summary();
+    getClientPortalServiceSummary.mockResolvedValue({
+      ...data, buckets: [{ ...data.buckets[0], usedHours: null, remainingHours: null, rolloverHours: 7 }],
+    });
+    render(<ServiceSummaryReport />);
+    expect((await screen.findAllByText(/too little usage history/)).length).toBeGreaterThan(0);
+    expect(screen.getByText(/—.*Rolled over.*7/)).toBeTruthy();
+  });
+
   it('renders every included section', async () => {
     getClientPortalServiceSummary.mockResolvedValue(summary());
 

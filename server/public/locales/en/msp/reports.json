@@ -397,6 +397,7 @@
         "setting": "{{section}} is not shown: it is switched off for this report.",
         "scope": "{{section}} is not shown: you only see part of this client’s records."
       },
+      "incompleteUsage": "A dash means there is too little usage history to calculate this value.",
       "periodUsageNote": "Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.",
       "completionHistoryNote": "Completions use recorded status changes; older projects without history are excluded from the completion count."
     }

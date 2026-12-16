@@ -432,7 +432,8 @@ export async function calculatePeriod(
     tenant: string,
     clientId: string,
     contractLineId: string,
-    date: ISO8601String
+    date: ISO8601String,
+    historicalAssignmentId?: string
 ): Promise<PeriodInfo | null> {
     const targetDate = toPlainDate(date);
     const targetDateISO = toISODate(targetDate);
@@ -449,10 +450,14 @@ export async function calculatePeriod(
     // cycle unknown rather than dropping the plan).
     db.tenantJoin(clientPlanQuery, 'clients as cli', 'cli.client_id', 'cc.client_id', { type: 'left' });
 
+    // Only historical readers select a specific, possibly terminated assignment.
+    // Draws and current balances must still resolve an active assignment.
+    if (historicalAssignmentId) clientPlanQuery.where('cc.client_contract_id', historicalAssignmentId);
+    else clientPlanQuery.where('cc.is_active', true);
+
     const clientPlan = await clientPlanQuery
         .where('cc.client_id', clientId)
         .andWhere('cl.contract_line_id', contractLineId)
-        .andWhere('cc.is_active', true)
         .andWhere('cc.start_date', '<=', targetDateISO)
         .andWhere(function() {
             this.where('cc.end_date', '>=', targetDateISO)

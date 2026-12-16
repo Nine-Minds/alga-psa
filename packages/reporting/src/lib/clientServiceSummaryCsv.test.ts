@@ -39,6 +39,14 @@ describe('service summary exports', () => {
       expect(csv).not.toContain(forbidden);
     }
   });
+  it('marks unrecoverable usage without changing the known closing balance', () => {
+    const buckets = [{ ...report.buckets![0], usedHours: null }];
+    for (const audience of ['portal', 'msp'] as const) {
+      const csv = toCsv(buildClientServiceSummaryCsv({ ...report, buckets }, audience, t, day));
+      expect(csv).toContain('too little usage history');
+      expect(csv).toContain(',40,—,5,25');
+    }
+  });
   it('never exports a section outside the server inclusion echo', () => {
     const csv = toCsv(buildClientServiceSummaryCsv({ ...report, includedSections: ['projects'] }, 'portal', t, day));
     expect(csv).toContain('Network');

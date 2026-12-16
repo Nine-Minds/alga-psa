@@ -397,6 +397,7 @@
         "setting": "{{section}} word nie gewys nie: dit is vir hierdie verslag afgeskakel.",
         "scope": "{{section}} word nie gewys nie: u sien slegs ’n deel van hierdie kliënt se rekords."
       },
+      "incompleteUsage": "’n Streep beteken dat daar te min gebruiksgeskiedenis is om hierdie waarde te bereken.",
       "periodUsageNote": "Verbruik is vir die gekose tydperk. Toekennings gebruik die huidige kontrakopstelling; oorblywende ure word aan die einde van die tydperk bereken.",
       "completionHistoryNote": "Voltooiings is op aangetekende statusveranderings gebaseer. Ouer projekte sonder geskiedenis word van die voltooiingstelling uitgesluit."
     }

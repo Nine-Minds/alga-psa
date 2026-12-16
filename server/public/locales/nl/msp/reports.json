@@ -397,6 +397,7 @@
         "setting": "{{section}} wordt niet weergegeven: het is uitgeschakeld voor dit rapport.",
         "scope": "{{section}} wordt niet weergegeven: u ziet slechts een deel van de gegevens van deze klant."
       },
+      "incompleteUsage": "Een streepje betekent dat er te weinig gebruiksgegevens zijn om deze waarde te berekenen.",
       "periodUsageNote": "Het verbruik betreft de geselecteerde periode. Tegoeden zijn gebaseerd op de huidige contractconfiguratie; resterende uren worden berekend aan het einde van de periode.",
       "completionHistoryNote": "Voltooiingen zijn gebaseerd op vastgelegde statuswijzigingen. Oudere projecten zonder historie worden niet meegeteld als voltooid."
     }

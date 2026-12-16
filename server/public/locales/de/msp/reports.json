@@ -397,6 +397,7 @@
         "setting": "{{section}} wird nicht angezeigt: Es ist für diesen Bericht deaktiviert.",
         "scope": "{{section}} wird nicht angezeigt: Sie sehen nur einen Teil der Datensätze dieses Kunden."
       },
+      "incompleteUsage": "Ein Strich bedeutet, dass für die Berechnung dieses Werts zu wenige Nutzungsdaten vorliegen.",
       "periodUsageNote": "Die Nutzung bezieht sich auf den ausgewählten Zeitraum. Kontingente basieren auf der aktuellen Vertragskonfiguration; verbleibende Stunden werden zum Ende des Zeitraums berechnet.",
       "completionHistoryNote": "Abschlüsse basieren auf erfassten Statusänderungen. Ältere Projekte ohne Verlauf werden bei der Anzahl der Abschlüsse nicht berücksichtigt."
     }

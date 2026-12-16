@@ -110,9 +110,10 @@ export interface ClientServiceSummaryBucket {
   label: string;
   serviceName: string;
   purchasedHours: number;
-  usedHours: number;
+  /** Null when retained draws cannot be allocated to the requested dates. */
+  usedHours: number | null;
   rolloverHours: number;
-  remainingHours: number;
+  remainingHours: number | null;
   periodStart: string | null;
   periodEnd: string | null;
 }

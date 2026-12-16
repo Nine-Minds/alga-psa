@@ -1106,6 +1106,49 @@ describe('client service summary (real DB)', () => {
       });
     });
 
+    it('uses retained totals and marks unrecoverable partial usage as unknown', async () => {
+      await withReportTransaction(async (trx, report) => {
+        const tables = tenantDb(trx, tenantId);
+        await tables.table('usage_tracking').where('client_id', clientA).delete();
+        const ledger = () => tables.table('bucket_usage').where('client_id', clientA);
+        expect((await report()).buckets[0]).toMatchObject({ usedHours: null, remainingHours: null });
+        await ledger().update({ period_end: windowTo });
+        expect((await report()).buckets[0]).toMatchObject({ usedHours: null, remainingHours: 8 });
+        await ledger().update({ period_start: windowFrom });
+        await tables.table('contract_line_buckets').update({ bucket_name: null });
+        expect((await report()).buckets[0]).toMatchObject({
+          label: 'Summary block - Remote support', serviceName: 'Remote support',
+          purchasedHours: 10, usedHours: 3, rolloverHours: 1, remainingHours: 8,
+        });
+        const { queryClientBucketUsage } = await import('@alga-psa/reporting/lib/clientMetrics/clientBucketUsage');
+        expect(await queryClientBucketUsage(trx, tenantId, clientA, windowTo))
+          .toEqual([expect.objectContaining({ hours_used: 3, hours_remaining: 8 })]);
+      });
+    });
+
+    it.each([null, '2026-02-28'])('retains unused months before deactivation with end date %s', async (endDate) => {
+      await withReportTransaction(async (trx) => {
+        const tables = tenantDb(trx, tenantId);
+        await tables.table('bucket_usage').where('client_id', clientA).delete();
+        await tables.table('usage_tracking').where('client_id', clientA).delete();
+        await tables.table('contracts').update({ status: 'active' });
+        await tables.table('contract_lines').update({ cadence_owner: 'contract' });
+        await tables.table('client_contracts').where('client_id', clientA).update({
+          start_date: '2026-01-01', end_date: endDate, is_active: false,
+          updated_at: endDate ? '2026-03-15' : '2026-02-28',
+        });
+        const { buildClientServiceSummary } = await import('@alga-psa/reporting/actions/report-actions/clientServiceSummary');
+        const { resolveReportRange } = await import('@alga-psa/reporting/actions/reportRange');
+        const summary = await buildClientServiceSummary(trx, tenantId, clientA,
+          resolveReportRange({ from: '2026-01-01', to: '2026-03-31' }), 'UTC',
+          { sections: ['buckets'], omitted: [], detail: true });
+        expect(summary.buckets).toEqual(['2026-01-01', '2026-02-01'].map(periodStart => expect.objectContaining({
+          periodStart, purchasedHours: 10, usedHours: 0, remainingHours: 10,
+        })));
+        expect(await tables.table('bucket_usage').where('client_id', clientA)).toEqual([]);
+      });
+    });
+
     it('includes configured allowances before their first usage row without writing a ledger', async () => {
       await withReportTransaction(async (trx, report) => {
         const tables = tenantDb(trx, tenantId);
@@ -1120,6 +1163,7 @@ describe('client service summary (real DB)', () => {
           expect(row.periodStart <= windowTo && row.periodEnd >= windowFrom).toBe(true);
         }
         expect(await tables.table('bucket_usage').where('client_id', clientA)).toEqual([]);
+        // An inactive draft never purchased the allowance.
         await tables.table('client_contracts').where('client_id', clientA).update({ is_active: false });
         expect((await report()).buckets).toEqual([]);
       });
@@ -1172,7 +1216,7 @@ describe('client service summary (real DB)', () => {
         const tables = tenantDb(trx, tenantId);
         const pool = await tables.table('bucket_usage').where('client_id', clientA).first();
         await tables.table('bucket_usage').where('usage_id', pool.usage_id)
-          .update({ period_start: '2026-02-01', period_end: '2026-02-28' });
+          .update({ period_start: '2026-02-01', period_end: '2026-02-28', minutes_used: 60 });
         await tables.table('client_contracts').where('client_id', clientA).update({ start_date: '2026-01-01' });
         await tables.table('contract_lines').where('contract_line_id', pool.contract_line_id).update({ cadence_owner: 'contract' });
         const typeId = randomUUID();
@@ -1225,6 +1269,8 @@ describe('client service summary (real DB)', () => {
         const tables = tenantDb(trx, tenantId);
         const usage = await tables.table('usage_tracking').where('client_id', clientA).first();
         await tables.table('client_contracts').where('client_id', clientA).update({ is_active: false, end_date: windowTo });
+        // The ledger includes draws before, during and after this report.
+        await tables.table('bucket_usage').where('client_id', clientA).update({ minutes_used: 360 });
         await tables.table('usage_tracking').insert([
           { ...usage, usage_id: randomUUID(), usage_date: daysAgo(40), quantity: 60 },
           { ...usage, usage_id: randomUUID(), usage_date: new Date(), quantity: 120 },

@@ -269,6 +269,11 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
               <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{t('reports.serviceSummary.periodUsageNote', {
                 defaultValue: 'Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.',
               })}</p>
+              {report.buckets.some(row => row.usedHours === null) && (
+                <p className="mb-3 text-sm">{csvT('reportsPage.serviceSummary.incompleteUsage', {
+                  defaultValue: 'A dash means there is too little usage history to calculate this value.',
+                })}</p>
+              )}
               {report.buckets.length === 0 ? (
                 <p className="text-sm text-[rgb(var(--color-text-500))]">
                   {t('reports.serviceSummary.empty.noBuckets', { defaultValue: 'You have no prepaid hour pools.' })}
@@ -284,9 +289,9 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
                       <span className="text-[rgb(var(--color-text-900))]">
                         {t('reports.serviceSummary.bucketLine', {
                           defaultValue: '{{used}} used of {{purchased}} — {{remaining}} remaining',
-                          used: formatHours(row.usedHours, t),
+                          used: row.usedHours === null ? dash : formatHours(row.usedHours, t),
                           purchased: formatHours(row.purchasedHours, t),
-                          remaining: formatHours(row.remainingHours, t),
+                          remaining: row.remainingHours === null ? dash : formatHours(row.remainingHours, t),
                         })}
                         {' · '}{t('reports.serviceSummary.rollover', { defaultValue: 'Rolled over: {{hours}}', hours: formatHours(row.rolloverHours, t) })}
                       </span>

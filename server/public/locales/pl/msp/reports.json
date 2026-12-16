@@ -397,6 +397,7 @@
         "setting": "{{section}} nie jest wyświetlane: wyłączono je dla tego raportu.",
         "scope": "{{section}} nie jest wyświetlane: widzisz tylko część rekordów tego klienta."
       },
+      "incompleteUsage": "Kreska oznacza, że brakuje danych o wykorzystaniu do obliczenia tej wartości.",
       "periodUsageNote": "Zużycie dotyczy wybranego okresu. Limity wynikają z bieżącej konfiguracji umowy; pozostałe godziny są obliczane na koniec okresu.",
       "completionHistoryNote": "Ukończenia są liczone na podstawie zarejestrowanych zmian statusu. Starsze projekty bez historii nie są uwzględniane w liczbie ukończonych projektów."
     }

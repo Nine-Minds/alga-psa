@@ -397,6 +397,7 @@
         "setting": "{{section}} no se muestra: está desactivado para este informe.",
         "scope": "{{section}} no se muestra: usted solo ve parte de los registros de este cliente."
       },
+      "incompleteUsage": "Un guion indica que no hay suficientes datos de uso para calcular este valor.",
       "periodUsageNote": "El consumo corresponde al período seleccionado. Los cupos se basan en la configuración actual del contrato; las horas restantes se calculan al final del período.",
       "completionHistoryNote": "Los proyectos completados se cuentan según los cambios de estado registrados. Los proyectos antiguos sin historial se excluyen del recuento."
     }

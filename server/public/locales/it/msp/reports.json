@@ -397,6 +397,7 @@
         "setting": "{{section}} non è mostrato: è disattivato per questo report.",
         "scope": "{{section}} non è mostrato: vedi solo una parte dei record di questo cliente."
       },
+      "incompleteUsage": "Un trattino indica che i dati di utilizzo disponibili non bastano per calcolare questo valore.",
       "periodUsageNote": "Il consumo si riferisce al periodo selezionato. Le disponibilità si basano sulla configurazione attuale del contratto; le ore residue sono calcolate alla fine del periodo.",
       "completionHistoryNote": "I completamenti si basano sui cambiamenti di stato registrati. I progetti precedenti senza cronologia sono esclusi dal conteggio dei completamenti."
     }
