@@ -127,9 +127,14 @@ async function documentFor(id: ReportId, c: ReportRunContext): Promise<HostedRep
       const { getGhostUsageReport } = await import('@alga-psa/inventory/actions');
       const { buildGhostUsageCsv } = await import('@alga-psa/inventory/lib/GhostUsageReportCsv');
       const t = await translator(c, 'features/inventory');
-      return buildGhostUsageCsv(payload(await getGhostUsageReport({ ...c.filters, closedFrom: window.from, closedTo: window.to })),
+      const data = payload(await getGhostUsageReport({ ...c.filters, closedFrom: window.from, closedTo: window.to }));
+      const csv = buildGhostUsageCsv(data,
         window, (key, fallback) => t(key, { defaultValue: fallback }),
         (iso) => iso ? new Intl.DateTimeFormat(c.locale, { timeZone: c.timeZone ?? 'UTC' }).format(new Date(iso)) : '');
+      return { ...csv, notes: data.candidates.length >= data.candidate_cap
+        ? [t('ghostUsage.candidatesTitle', { defaultValue: 'Ghost candidates' }) +
+          t('ghostUsage.candidateCapNote', { defaultValue: ' (showing first {{cap}})', cap: data.candidate_cap })]
+        : [] };
     }
     default: throw new Error(`No delivery adapter for ${id}`);
   }

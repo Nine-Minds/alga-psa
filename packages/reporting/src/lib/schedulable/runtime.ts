@@ -379,7 +379,12 @@ const RUNNERS: SchedulableReportRunner[] = [
         ok: true,
         document: {
           ...reportDocumentHeader('employee-utilization', context),
-          notes: rosterNotes(report.rosterScope, t),
+          notes: [
+            ...rosterNotes(report.rosterScope, t),
+            ...(report.byUser.some((row: any) => row.capacitySource === 'weekly')
+              ? ['* ' + t('reportsPage.table.capacityEstimated', { defaultValue: 'Estimated from weekly capacity; no working hours set.' })]
+              : []),
+          ],
           metrics: [
             { label: t('reportsPage.metrics.activeUsers', { defaultValue: 'Active users' }), value: report.summary.activeUsers },
             { label: t('reportsPage.metrics.workedHours', { defaultValue: 'Worked hours' }), value: hours(report.summary.totalWorkedHours, context.locale) },
@@ -401,7 +406,8 @@ const RUNNERS: SchedulableReportRunner[] = [
                 reportPersonName(row, t),
                 hours(row.workedHours, context.locale),
                 hours(row.billableHours, context.locale),
-                row.capacityHours === null ? na : hours(row.capacityHours, context.locale),
+                (row.capacityHours === null ? na : hours(row.capacityHours, context.locale)) +
+                  (row.capacitySource === 'weekly' ? ' *' : ''),
                 percent(row.utilizationPercent, na, context.locale),
               ]),
               emptyMessage: emptyText(t),
@@ -430,6 +436,7 @@ const RUNNERS: SchedulableReportRunner[] = [
             { label: t('reportsPage.metrics.estimatedHours', { defaultValue: 'Estimated hours' }), value: hours(report.summary.estimatedHours, context.locale) },
             { label: t('reportsPage.metrics.actualHours', { defaultValue: 'Actual hours' }), value: hours(report.summary.actualHours, context.locale) },
             { label: t('reportsPage.metrics.projectsOverEstimate', { defaultValue: 'Over estimate' }), value: report.summary.projectsOverEstimate },
+            { label: t('reportsPage.metrics.projectsOverBudget', { defaultValue: 'Over budget' }), value: report.summary.projectsOverBudget },
           ],
           tables: [
             {
@@ -437,18 +444,24 @@ const RUNNERS: SchedulableReportRunner[] = [
               columns: [
                 t('reportsPage.table.project', { defaultValue: 'Project' }),
                 t('reportsPage.table.client', { defaultValue: 'Client' }),
+                t('reportsPage.table.budgetedHours', { defaultValue: 'Budgeted' }),
                 t('reportsPage.table.estimatedHours', { defaultValue: 'Estimated hours' }),
                 t('reportsPage.table.actualHours', { defaultValue: 'Actual hours' }),
                 t('reportsPage.table.variance', { defaultValue: 'Variance' }),
                 t('reportsPage.table.estimateUsed', { defaultValue: 'Estimate used' }),
+                t('reportsPage.table.openTasks', { defaultValue: 'Open tasks' }),
+                t('reportsPage.table.closedTasks', { defaultValue: 'Closed tasks' }),
               ],
               rows: report.projects.map((row: any) => [
                 row.projectName,
                 row.clientName,
+                hours(row.budgetedHours, context.locale),
                 hours(row.estimatedHours, context.locale),
                 hours(row.actualHours, context.locale),
                 hours(row.varianceHours, context.locale),
                 percent(row.percentUsed, na, context.locale),
+                row.openTasks,
+                row.closedTasks,
               ]),
               emptyMessage: emptyText(t),
             },
@@ -457,6 +470,7 @@ const RUNNERS: SchedulableReportRunner[] = [
               columns: [
                 t('reportsPage.table.task', { defaultValue: 'Task' }),
                 t('reportsPage.table.project', { defaultValue: 'Project' }),
+                t('reportsPage.table.phase', { defaultValue: 'Phase' }),
                 t('reportsPage.table.estimatedHours', { defaultValue: 'Estimated hours' }),
                 t('reportsPage.table.actualHours', { defaultValue: 'Actual hours' }),
                 t('reportsPage.table.variance', { defaultValue: 'Variance' }),
@@ -464,6 +478,7 @@ const RUNNERS: SchedulableReportRunner[] = [
               rows: report.topOverruns.map((row: any) => [
                 row.taskName,
                 row.projectName,
+                row.phaseName,
                 hours(row.estimatedHours, context.locale),
                 hours(row.actualHours, context.locale),
                 hours(row.varianceHours, context.locale),

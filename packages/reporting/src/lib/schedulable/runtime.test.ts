@@ -321,3 +321,32 @@ it('translates only marked missing-value labels, preserving identical customer n
     }
   }
 });
+
+it('preserves budgets, task counts and overrun phase in Project Hours attachments', async () => {
+  const project = { projectName: 'Move', clientName: 'East', budgetedHours: 32, estimatedHours: 40,
+    actualHours: 44, varianceHours: 4, percentUsed: 110, openTasks: 12, closedTasks: 15 };
+  getProjectHoursReport.mockResolvedValue({ summary: { ...project, projects: 1, projectsOverEstimate: 1, projectsOverBudget: 1 },
+    projects: [project], topOverruns: [{ ...project, taskName: 'Install', phaseName: 'Rollout' }] });
+  const result = await findReportRunner('project-hours')!.run(context);
+  if (!result.ok) throw new Error(result.reason);
+  expect(result.document.metrics).toContainEqual({ label: 'Over budget', value: 1 });
+  expect(result.document.tables[0].rows[0].slice(-2)).toEqual([12, 15]);
+  expect(result.document.tables[0].rows[0][2]).toMatch(/^32/);
+  for (const attachment of [renderReportCsv(result.document), renderReportHtml(result.document)]) {
+    for (const text of ['Over budget', 'Budgeted', 'Open tasks', 'Closed tasks', 'Phase', 'Rollout']) {
+      expect(attachment).toContain(text);
+    }
+  }
+});
+
+it('qualifies weekly capacity estimates in Employee Utilization attachments', async () => {
+  getEmployeeUtilizationReport.mockResolvedValue({ summary: { activeUsers: 1, totalWorkedHours: 20, totalCapacityHours: 40,
+    overallUtilizationPercent: 50, usersWithoutCapacity: 0 }, byUser: [{ userName: 'Alex', workedHours: 20,
+    billableHours: 12, capacityHours: 40, capacitySource: 'weekly', utilizationPercent: 50 }] });
+  const result = await findReportRunner('employee-utilization')!.run(context);
+  if (!result.ok) throw new Error(result.reason);
+  for (const attachment of [renderReportCsv(result.document), renderReportHtml(result.document)]) {
+    expect(attachment).toMatch(/40[^<,]* \*/);
+    expect(attachment).toContain('* Estimated from weekly capacity');
+  }
+});

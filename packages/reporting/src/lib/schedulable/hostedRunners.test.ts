@@ -173,3 +173,18 @@ it.each([['JPY', 10000], ['KWD', 10], ['USD', 100]] as const)('scales all pipeli
   expect(renderReportCsv(result.document)).toContain(`${currency},1,${amount},${amount},${amount},${amount},2,3,${amount}`);
   expect(renderReportHtml(result.document).split(`<td>${new Intl.NumberFormat('en').format(amount)}</td>`)).toHaveLength(8);
 });
+
+it('translates Ghost Usage verdicts and warns about capped results in both attachments', async () => {
+  action.mockResolvedValue({ candidates: [
+    { ticket_number: '123', ai_classification: 'hardware_missing', ai_confidence: 0.9 },
+    { ticket_number: '456', ai_classification: 'no_hardware' },
+  ], worklist: [], candidate_cap: 2 });
+  const result = await runHostedReport('inventory-ghost-usage', { ...context, locale: 'de', t: await translation('de', 'msp/reports') });
+  if (!result.ok) throw new Error(result.reason);
+  for (const attachment of [renderReportCsv(result.document), renderReportHtml(result.document)]) {
+    expect(attachment).toContain('Hardware fehlt 90%');
+    expect(attachment).toContain('Keine Hardware');
+    expect(attachment).toContain('erste 2 werden angezeigt');
+    expect(attachment).not.toMatch(/hardware_missing|no_hardware/);
+  }
+});

@@ -129,7 +129,8 @@ describe('inventory report CSVs', () => {
     expect(csv).toContain('Closed in window,In hardware scope,Has materials,Ghost candidates');
     expect(csv).toContain('40,12,9,3');
     expect(csv).toContain('1042,Replace failed drive,Hardware,Storage,Munchkin Co');
-    expect(csv).toContain('hardware_missing');
+    expect(csv).toContain('Hardware missing');
+    expect(csv).not.toContain('hardware_missing');
     // An empty worklist still gets its heading, so a reader can tell it was empty rather than missing.
     expect(csv).toContain('Confirmed — record the material');
   });

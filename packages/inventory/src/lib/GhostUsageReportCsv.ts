@@ -2,6 +2,18 @@ import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import type { GhostUsageReportResult, GhostUsageCandidateRow } from '../actions';
 type InventoryTranslator = (key: string, fallback: string) => string;
 
+export function ghostVerdictLabel(rec: GhostUsageCandidateRow, t: InventoryTranslator): string {
+  if (!rec.ai_classification) return t('common.emptyValue', '—');
+  const pct = rec.ai_confidence != null ? ` ${Math.round(rec.ai_confidence * 100)}%` : '';
+  const verdict =
+    rec.ai_classification === 'hardware_missing'
+      ? t('ghostUsage.verdict.hardwareMissing', 'Hardware missing')
+      : rec.ai_classification === 'no_hardware'
+        ? t('ghostUsage.verdict.noHardware', 'No hardware')
+        : t('ghostUsage.verdict.unclear', 'Unclear');
+  return `${verdict}${pct}`;
+}
+
 /** The funnel plus every candidate and worklist row, for the window and filters on screen. */
 export function buildGhostUsageCsv(
   report: GhostUsageReportResult,
@@ -53,7 +65,7 @@ export function buildGhostUsageCsv(
         headers: [...ticketHeaders, t('ghostUsage.columns.aiVerdict', 'AI verdict')],
         rows: report.candidates.map((row) => [
           ...ticketRow(row),
-          row.ai_classification ?? '',
+          ghostVerdictLabel(row, t),
         ]),
       },
       {

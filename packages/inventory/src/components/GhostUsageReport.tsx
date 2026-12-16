@@ -1,6 +1,6 @@
 'use client';
 
-import { buildGhostUsageCsv } from '../lib/GhostUsageReportCsv';
+import { buildGhostUsageCsv, ghostVerdictLabel } from '../lib/GhostUsageReportCsv';
 export { buildGhostUsageCsv } from '../lib/GhostUsageReportCsv';
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -418,18 +418,6 @@ export function GhostUsageReport({
   ];
 
   // Print drops the links/badges/action buttons and keeps the evidence columns.
-  const verdictLabel = (rec: GhostUsageCandidateRow): string => {
-    if (!rec.ai_classification) return t('common.emptyValue', '—');
-    const pct = rec.ai_confidence != null ? ` ${Math.round(rec.ai_confidence * 100)}%` : '';
-    const verdict =
-      rec.ai_classification === 'hardware_missing'
-        ? t('ghostUsage.verdict.hardwareMissing', 'Hardware missing')
-        : rec.ai_classification === 'no_hardware'
-          ? t('ghostUsage.verdict.noHardware', 'No hardware')
-          : t('ghostUsage.verdict.unclear', 'Unclear');
-    return `${verdict}${pct}`;
-  };
-
   const printBaseColumns: PrintableTableColumn<GhostUsageCandidateRow>[] = [
     { key: 'ticketNumber', header: t('ghostUsage.columns.ticketNumber', 'Ticket #'), render: (row) => row.ticket_number },
     { key: 'title', header: t('ghostUsage.columns.title', 'Title'), render: (row) => row.title || t('common.emptyValue', '—') },
@@ -443,7 +431,7 @@ export function GhostUsageReport({
 
   const printCandidateColumns: PrintableTableColumn<GhostUsageCandidateRow>[] = [
     ...printBaseColumns,
-    { key: 'aiVerdict', header: t('ghostUsage.columns.aiVerdict', 'AI verdict'), render: (row) => verdictLabel(row) },
+    { key: 'aiVerdict', header: t('ghostUsage.columns.aiVerdict', 'AI verdict'), render: (row) => ghostVerdictLabel(row, t) },
   ];
 
   const funnel = report?.funnel;
