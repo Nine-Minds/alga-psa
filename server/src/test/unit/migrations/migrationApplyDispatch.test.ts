@@ -4,6 +4,7 @@ import { ORPHANED_QUEUED_DISPATCH_STALE_MS } from '../../../lib/migrations/queue
 interface MockJobRow {
   migration_job_id: string;
   source_system?: string;
+  stagedType?: string;
   state: string;
   price_book_id: string | null;
   job_id: string | null;
@@ -67,6 +68,7 @@ function makeQueryBuilder(tableName: string) {
       return builder;
     },
     async distinct() {
+      if (jobRow.stagedType) return [{ entity_type: jobRow.stagedType }];
       return jobRow.source_system === 'connectwise-psa' ? [{ entity_type: 'products' }] : [];
     },
     whereRaw(sql: string, bindings: unknown[] = []) {
@@ -160,6 +162,16 @@ describe('executeMigrationJob dispatch', () => {
     mocks.initializeJobRunner.mockResolvedValue(undefined);
     mocks.getJobRunner.mockResolvedValue({ scheduleJob: mocks.scheduleJob });
   });
+
+  it.each([['contracts', 'billing'], ['time_entries', 'time_entry']])(
+    'checks %s creation without catalog rows before reserving the job', async (type, denied) => {
+      jobRow.stagedType = type;
+      mocks.hasPermission.mockImplementation(async (_, resource, action) => !(resource === denied && action === 'create'));
+      await expect(executeMigrationFromPreflight('migration-1')).resolves.toEqual({ error: `AMP_PERMISSION_DENIED:${denied}:create` });
+      expect(mocks.scheduleJob).not.toHaveBeenCalled();
+      expect(jobRow.state).toBe('ready');
+    },
+  );
 
   it('returns a localizable refusal before scheduling unpriced products without create access', async () => {
     jobRow.source_system = 'connectwise-psa';

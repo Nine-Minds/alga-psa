@@ -2,6 +2,7 @@ import type { Knex } from 'knex';
 import { getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { MigrationPermissionError } from '../applyPermissions';
 import { MigrationLedger } from './MigrationLedger';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { MigrationJobConfiguration, MigrationTargetPolicies, TicketMigrationConfiguration } from '../types';
@@ -43,13 +44,14 @@ export class ApplierContext {
    * permission may have changed, or the job may have been scheduled by other
    * means. Throws when the actor lacks it.
    */
-  async requirePermission(trx: Knex.Transaction, resource: string, action: string): Promise<void> {
+  async requirePermission(trx: Knex.Transaction, resource: string, action: string) {
     if (this.actor === undefined) {
       this.actor = await getUserWithRoles(this.actorUserId, this.tenant);
     }
-    if (!this.actor || !(await hasPermission(this.actor, resource, action, trx))) {
-      throw new Error(`Permission denied: ${resource}:${action} is required to apply this import.`);
+    if (!this.actor || this.actor.is_inactive || !(await hasPermission(this.actor, resource, action, trx))) {
+      throw new MigrationPermissionError(resource, action);
     }
+    return this.actor;
   }
 
   /**

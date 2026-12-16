@@ -3,6 +3,10 @@ import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
+import { assertHumanWorkAssignee, HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { assertCanActOnBehalf } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
+import { assertTimeEntryCreateInScope } from '@alga-psa/scheduling/lib/timeEntryCreateScope';
+import { assertTimeEntryWorkItemAccess } from '@alga-psa/scheduling/lib/timeEntryAuthorization';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
@@ -2770,6 +2774,7 @@ export class ContractMigrationApplier implements EntityApplier {
   readonly targetEntityType = 'contract';
 
   async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    await context.requirePermission(trx, 'billing', 'create');
     const record = payload as unknown as AmpContractRecord;
     const client = await context.resolveReference(trx, 'organizations', record.organization_package_record_id);
     if (!client) throw new Error('CONTRACT_OWNER_NOT_APPLIED');
@@ -2809,6 +2814,24 @@ export class TimeEntryMigrationApplier implements EntityApplier {
     }
     const ticket = await context.resolveReference(trx, 'tickets', record.ticket_package_record_id);
     if (!ticket) throw new Error('TIME_ENTRY_TICKET_NOT_APPLIED');
+    // Historical time stays silent and nonbillable, but the importing actor
+    // must be allowed to write for this technician on this exact ticket.
+    const actor = await context.requirePermission(trx, 'time_entry', 'create');
+    try {
+      await assertCanActOnBehalf(actor, context.tenant, userId, trx);
+      await assertHumanWorkAssignee(trx, context.tenant, [userId], { kind: 'ticket', ticketId: ticket });
+      await assertTimeEntryCreateInScope(trx, context.tenant, actor, userId, {
+        work_item_type: 'ticket', work_item_id: ticket,
+      });
+      await assertTimeEntryWorkItemAccess(trx, {
+        tenant: context.tenant, user: actor, workItemType: 'ticket', workItemId: ticket,
+      });
+    } catch (error) {
+      if (error instanceof HumanWorkAssigneeInvalidError || (error instanceof Error && error.message.startsWith('Permission denied:'))) {
+        throw new Error('TIME_ENTRY_SCOPE_DENIED', { cause: error });
+      }
+      throw error;
+    }
     const id = randomUUID();
     const end = record.ends_at ?? new Date(Date.parse(record.starts_at) + (record.duration_minutes ?? 0) * 60000).toISOString();
     await db.table('time_entries').insert({

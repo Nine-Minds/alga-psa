@@ -809,6 +809,8 @@ describe('AMP migration pipeline integration', () => {
     await runWithTenant(tenantId, async () => {
       const stored: string[] = [];
       const jobs: string[] = [];
+      const previous = permissionGrants.allowed;
+      permissionGrants.allowed = new Set(['import_export:manage', 'time_entry:create']);
       try {
         for (const excludeRecordTypes of [['assets', 'contracts'], ['contracts']]) {
           const fileIds: string[] = [];
@@ -863,6 +865,7 @@ describe('AMP migration pipeline integration', () => {
           expect(await tenantTable(tenantId, 'contracts')).toHaveLength(0);
         }
       } finally {
+        permissionGrants.allowed = previous;
         await tenantTable(tenantId, 'migration_jobs').whereIn('migration_job_id', jobs).update({ source_file_id: null });
         for (const id of stored) await StorageService.deleteFile(id, ownerUserId);
       }
@@ -896,8 +899,19 @@ describe('AMP migration pipeline integration', () => {
     expect(plan.plan).toContainEqual(expect.objectContaining({ entityType: 'time_entries', toCreate: 1, toSkipIdentityMapped: 1 }));
     expect(plan.issues).toContainEqual(expect.objectContaining({ code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', sampleRecordIds: ['unmapped'] }));
     const applier = new MigrationDomainApplier(db, tenantId);
-    expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 8, skipped: 1 });
-    expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 0, skipped: 9 });
+    const priorGrants = permissionGrants.allowed;
+    try {
+      permissionGrants.allowed = new Set(['import_export:manage']);
+      await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:billing:create');
+      permissionGrants.allowed.add('billing:create');
+      await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:time_entry:create');
+      expect(await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job })).toHaveLength(0);
+      permissionGrants.allowed.add('time_entry:create');
+      expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 8, skipped: 1 });
+      expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 0, skipped: 9 });
+    } finally {
+      permissionGrants.allowed = priorGrants;
+    }
     const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped', attempt: 1 }).first();
     expect(JSON.stringify(skipped.warnings)).toContain('TIME_ENTRY_TECHNICIAN_UNMAPPED');
     const clientId = await migratedClientId(tenantId);
