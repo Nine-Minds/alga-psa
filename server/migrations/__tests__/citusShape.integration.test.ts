@@ -9,6 +9,8 @@ import { createTestDbConnection, wireLocalTestDbEnv } from '../../test-utils/dbC
 const require = createRequire(import.meta.url);
 const chain = process.env.TEST_MIGRATIONS_DIR || path.resolve(__dirname, '..');
 const references = '20261215120000_convert_reference_tables.cjs';
+const simple = '20261215120100_distribute_tenant_tables.cjs';
+const { tables } = require('../../../scripts/lib/citus-shape-manifest.json');
 const citus = process.env.TEST_DB_BACKEND === 'citus';
 const referenceTables = [
   'countries', 'standard_boards', 'standard_categories', 'standard_invoice_templates',
@@ -54,4 +56,22 @@ if (citus) {
     await migration.up(db);
     expect(await snapshot()).toEqual(converted);
   });
+
+  it('T003 colocates all 82 newly distributed tables with tenants', async () => {
+    const distributed = async () => (await db.raw(`
+      SELECT table_name::text AS name, distribution_column AS column,
+             colocation_id = (SELECT colocationid FROM pg_dist_partition
+                               WHERE logicalrelid = 'tenants'::regclass) AS colocated
+        FROM citus_tables WHERE citus_table_type = 'distributed'
+    `)).rows;
+    const before = new Set((await distributed()).map(row => row.name));
+    await require(path.join(chain, simple)).up(db);
+    const added = (await distributed()).filter(row => !before.has(row.name));
+    expect(added).toHaveLength(82);
+    for (const { name, column, colocated } of added) {
+      expect(tables[name], name).toBe('distributed');
+      expect(column, name).toBe('tenant');
+      expect(colocated, name).toBe(true);
+    }
+  }, 120_000);
 }
