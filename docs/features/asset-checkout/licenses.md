@@ -56,7 +56,7 @@ When **Seats can be reassigned (checked in)** is off, a seat is used up the mome
 
 ## Product keys
 
-A stored product key is hidden. Users with permission to update licenses can select **Reveal** on the license page to see it and **Hide** to hide it again. To change a key, enter the new one in **Replace product key**; leave it blank to keep the current key. **Remove the stored product key** clears it.
+A stored product key is hidden on the license page; only its last four characters show. Users with permission to update licenses can select **Reveal** to see it and **Hide** to hide it again. To change a key, select **Edit** and enter the new one in **Replace product key (leave blank to keep)**. To clear it, tick **Remove the stored product key** in the same dialog, which disables the replacement field. Select **Save changes**. Once removed, the license page shows **No product key stored**.
 
 ## Permissions
 

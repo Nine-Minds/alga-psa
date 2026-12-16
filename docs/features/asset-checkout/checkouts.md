@@ -36,7 +36,7 @@ Everything you do is listed in the **Checkouts** panel further down the asset pa
 
 ### Requested checkouts
 
-A checkout can arrive as a request, for example when a client contact asks for equipment through the [portal](./portal-equipment.md#request-equipment). It then shows a **Requested** badge on the **Held by** row and in the Checkouts panel, and nothing is held yet. Someone with the **Asset checkout: approve** permission sees **Approve** and **Reject**. Rejecting asks for a reason, which is shown with a **Rejected** badge afterward. The person who made a request cannot approve it themselves.
+A checkout can arrive as a request, for example when a client contact asks for equipment through the [portal](./portal-equipment.md#request-equipment). It then shows a **Requested** badge on the **Held by** row and in the Checkouts panel, and nothing is held yet. Someone with the **Asset checkout: approve** permission sees **Approve** and **Reject**. **Reject** opens a dialog where you can give a reason; it is optional. The checkout then shows a **Rejected** badge, with the reason if you gave one, and the asset stays available. The person who made a request cannot approve it themselves.
 
 ## Due dates and overdue
 
