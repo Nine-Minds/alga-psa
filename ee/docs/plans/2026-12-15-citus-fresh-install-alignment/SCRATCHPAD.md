@@ -348,3 +348,35 @@ Both invoice detail FKs now use their parents' tenant-leading PKs.
 - F001, F008 and F020 still lack the production snapshot and key inventory.
   The production pre-merge query remains an operator action. F024 and T008
   await hosted CI timing. No production or hosted CI access was used.
+
+## December 16 follow-up on committed snapshots and main
+
+- Merged local origin/main at 687f6d61f9. The combined chain now includes
+  the two task image tables and the two AlgaPay authorization and approval
+  tables. All four are distributed and declared in the manifest.
+- Disposable Citus 12.1.6 applied 1,549 migrations with four shards per
+  tenant table. Replaying the three alignment migrations preserved all
+  2,266 shard IDs. The checker matched all 718 tables, including distributed
+  tenant_payment_terms. The seeded upgrade passed, and PostgreSQL 16 kept
+  the six triggers and four unique indexes.
+- A committed snapshot now exercises the full live editor load, line text
+  change and membership addition. Another snapshot copies both live IDs.
+  Deleting it preserves the live line, membership, defaults, configuration
+  and fixed pricing. The suite records SQL order for ordinary line edits
+  and association changes. Both take the billing lock before FOR UPDATE.
+- The initial Citus membership setup timed out truncating shards for the
+  development seeds. The suite creates its own tenants and now skips those
+  seeds. Its 12 cases passed on PostgreSQL and on both fresh and replayed
+  Citus schemas. The fresh Citus run took 179 seconds including setup.
+  Both Citus databases matched the manifest after these tests.
+- The AMP deleted-type retry passed on both migrated fixtures. The message
+  tests covered all 12 catalogs. The billing and REST selections passed
+  179 and 80 tests respectively. Migration lint and the SQL guard passed.
+- Main supplies the two-job matrix for F024. The runner test confirmed
+  that the two selections together cover all 22 files exactly once. T008
+  still needs hosted results and duration. F001, F008 and F020 still lack
+  the original production export and foreign key inventory. No production
+  queries were run.
+- Targeted TypeScript diagnostics matched the merged baseline. The REST
+  cadence test already had TS2345 on its permission mock and TS2551 on
+  contract_lines. No new diagnostics appeared in the changed files.
