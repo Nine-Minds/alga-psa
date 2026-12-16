@@ -3554,7 +3554,7 @@
           "ticket_comments": "Se escluso — Nessuna nota o risposta ai ticket.",
           "time_entries": "Se escluso — Nessun tempo registrato sui ticket.",
           "attachments": "Se escluso — Nessun elenco di nomi e dimensioni degli allegati.",
-          "assets": "Se escluso — Nessuna risorsa o collegamento tra ticket e risorse.",
+          "assets": "Se escluso — Nessun asset né collegamento tra ticket e asset.",
           "contracts": "Se escluso — Nessuna bozza di contratto o collegamento a righe di contratto.",
           "products": "Se escluso — Nessun prodotto o prezzo unitario."
         }
