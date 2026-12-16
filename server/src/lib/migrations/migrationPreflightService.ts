@@ -274,9 +274,9 @@ function normalizeLookupEntityType(entityType: string | null | undefined): strin
     case 'ticket':
     case 'tickets':
       return 'ticket';
+    // Import access covers the staged payload only. Live records require separate permissions.
     case 'contracts':
-      return 'contract';
-    // Import access covers the staged payload, not the technician's live record.
+    case 'contract':
     case 'time_entries':
     case 'time_entry':
       return null;
@@ -454,14 +454,6 @@ async function hydrateReferences(
         }
       })()
     );
-  }
-
-  if (idsFor('contract').length) {
-    const rows = await db.table('contracts').whereIn('contract_id', idsFor('contract'))
-      .select('contract_id', 'contract_name', 'contract_description');
-    for (const row of rows) byEntityKey.set(`contract:${row.contract_id}`, {
-      displayName: row.contract_name, subtitle: row.contract_description,
-    });
   }
 
   if (licenseIds.length > 0) {

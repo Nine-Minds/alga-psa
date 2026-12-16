@@ -3,10 +3,15 @@ import { expect, it } from 'vitest';
 import { loadMigrationPreflightRecords } from '@/lib/migrations/migrationPreflightService';
 import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex';
 
-it('previews a repeat import from staged data without reading the live time entry', async () => {
+it.each([
+  { entity: 'time_entry', payload: { starts_at: '2026-02-01T09:00:00Z', notes: 'From package' },
+    recordLabel: '2026-02-01T09:00:00Z', recordSubtitle: 'From package' },
+  { entity: 'contract', payload: { name: 'Staged agreement', starts_on: '2026-02-01' },
+    recordLabel: 'Staged agreement', recordSubtitle: '2026-02-01' },
+])('previews a repeat import without reading the live $entity', async ({ entity, payload, recordLabel, recordSubtitle }) => {
   const fixture = itilSqliteKnex();
   try {
-    // No time_entries table is accessible to this preview.
+    // Neither destination table is accessible to this preview.
     fixture.sqlite.exec(`
       CREATE TABLE migration_jobs (tenant text, migration_job_id text);
       CREATE TABLE migration_staged_records (
@@ -21,15 +26,15 @@ it('previews a repeat import from staged data without reading the live time entr
     const entryId = randomUUID();
     await fixture.db('migration_jobs').insert(job);
     await fixture.db('migration_staged_records').insert({
-      ...job, entity_type: 'time_entries', migration_staged_record_id: randomUUID(),
+      ...job, entity_type: entity === 'time_entry' ? 'time_entries' : 'contracts', migration_staged_record_id: randomUUID(),
       package_record_id: 'time-1', source_record_id: '1',
       planned_outcome: 'skipped', planned_match_key: 'identity_mapping',
-      planned_target_entity_type: 'time_entry', planned_target_entity_id: entryId,
-      payload: JSON.stringify({ starts_at: '2026-02-01T09:00:00Z', notes: 'From package' }),
+      planned_target_entity_type: entity, planned_target_entity_id: entryId,
+      payload: JSON.stringify(payload),
     });
     const page = await loadMigrationPreflightRecords(fixture.db, job.tenant, job.migration_job_id, {});
     expect(page.records).toMatchObject([{
-      recordLabel: '2026-02-01T09:00:00Z', recordSubtitle: 'From package',
+      recordLabel, recordSubtitle,
       plannedOutcome: 'skipped', plannedMatchKey: 'identity_mapping',
       plannedTargetEntityId: entryId, targetDisplayName: null, targetSubtitle: null,
     }]);

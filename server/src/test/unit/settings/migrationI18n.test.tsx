@@ -336,6 +336,7 @@ it('renders a rejected job\'s persisted findings with translated captions and pr
     ...details,
     state: 'rejected',
     failureCode: 'package_rejected',
+    error: 'AMP_INVALID_VALUE: Contract ends before it starts.\nAMP_INVALID_VALUE: Invalid time entry interval.',
     failureDiagnostics: [
       { code: 'AMP_UNKNOWN_TABLE', message: 'Table is not allowed', table: 'source_table', recordId: 'ROW-42' },
       { code: 'AMP_INVALID_VALUE', messageCode: 'CONTRACT_DATE_ORDER', message: 'Contract ends before it starts.', table: 'contracts' },
@@ -347,7 +348,8 @@ it('renders a rejected job\'s persisted findings with translated captions and pr
   const findings = screen.getByTestId('amp-job-findings').textContent;
   expect(findings).toContain(copy().diagnostics.CONTRACT_DATE_ORDER);
   expect(findings).toContain(copy().diagnostics.TIME_ENTRY_INTERVAL_INVALID);
-  expect(findings).not.toContain('Contract ends before it starts.');
+  expect(document.body).not.toHaveTextContent('Contract ends before it starts.');
+  expect(document.body).not.toHaveTextContent('Invalid time entry interval.');
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.tableCaption', { table: 'source_table' }));
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.recordCaption', { recordId: 'ROW-42' }));
 });
