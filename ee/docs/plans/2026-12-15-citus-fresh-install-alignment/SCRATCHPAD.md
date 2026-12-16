@@ -411,3 +411,39 @@ Both invoice detail FKs now use their parents' tenant-leading PKs.
 - F001, F008 and F020 still need the original production table export and
   foreign key inventory. T008 needs hosted CI results and timing. Production
   and hosted CI were outside this review round.
+
+## December 16 follow-up on deletion order, attachment and line ownership
+
+- Merged origin/main at eb9ed5b908. Its AlgaPay posting migration creates
+  and distributes four tables. The manifest now declares them.
+- Contract deletion locked assignments before the tenant billing lock. It
+  now takes the billing lock first, before the invoice check. A draft save
+  that holds the lock can replace the assignment while deletion waits.
+- Attachment authorized the destination client before it waited for the
+  lock. The same order existed in the contract editor, custom lines, preset
+  copies, generic line creation, REST and the client line actions. Each now
+  locks before authorizing. Two-connection tests change the owner during
+  the wait and confirm that both attachment actions refuse it.
+- Wizard backing lines now carry the template's created_at. Replacing every
+  service leaves that stamp intact. Templates from before the stamp need an
+  original member, a prepaid block row from the same transaction, or a
+  wizard-generated name on a line created within five seconds of the
+  template. With the old rule restored, both replacement tests fail.
+- One older case stays ambiguous. A prepaid line with a custom name that
+  has lost every original service and its block row is kept, and REST can
+  list it after the template is deleted.
+- Deleting one template line through the contract API now applies the same
+  cleanup, so its backing line does not surface either.
+- The combined chain applied 1,550 migrations on disposable Citus 12.1.
+  The checker matched 722 tables before and after replaying the three
+  alignment migrations, with the same 2,282 shard IDs. tenant_payment_terms
+  is distributed. The seeded upgrade and all 114 AMP tests passed on Citus.
+  The plain PostgreSQL 16 chain kept its triggers and unique keys. The 17
+  membership and 13 wizard cases passed on both databases.
+- The membership and AMP suites exceeded their own 180-second setup limit
+  locally, where the Citus image runs under emulation. They passed from
+  temporary copies with a longer limit. Hosted timing for T008 will show
+  whether native runners need the same change.
+- F001, F008 and F020 still lack the original production table export and
+  foreign key inventory. T008 still needs hosted results and duration. No
+  production or hosted CI access was used.
