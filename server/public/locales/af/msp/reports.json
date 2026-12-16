@@ -814,7 +814,7 @@
       "unknownUser": "Onbekende gebruiker"
     },
     "workTypes": {
-      "ticket": "Kaartjie",
+      "ticket": "Ondersteuningskaartjie",
       "project_task": "Projektaak",
       "non_billable_category": "Nie-faktureerbare kategorie",
       "ad_hoc": "Ad hoc",
