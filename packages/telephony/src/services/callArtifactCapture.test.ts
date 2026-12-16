@@ -57,6 +57,7 @@ const hoisted = vi.hoisted(() => {
         return query.where(conditions, operator, value);
       },
       forUpdate() { return query; },
+      whereRaw() { return query; },
       select() { return query; },
       orderBy() { return query; },
       limit() { return query; },
@@ -253,6 +254,23 @@ describe('captureCallArtifacts', () => {
     expect(table('telephony_call_artifacts')[1].document_id).toBe('document');
     expect(table('telephony_call_records')[0]).toMatchObject({ artifact_status: 'pending', artifact_fetch_attempts: 1 });
     expect(annotate).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('settles expired Zoom failures after rollback (stored sibling=%s)', async stored => {
+    const callRecordId = seedCall({ provider: 'zoom-phone', ended_at: '2026-08-24T05:00:00Z' });
+    table('telephony_call_artifacts').push({
+      tenant: TENANT, artifact_id: 'bad', call_record_id: callRecordId, content_url: recording.contentUrl,
+    });
+    if (stored) table('telephony_call_artifacts').push({
+      tenant: TENANT, artifact_id: 'good', call_record_id: callRecordId, file_id: 'audio',
+    });
+    await expect(captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
+      providerUploadTransactions: { 'zoom-phone': async () => { throw new Error('unavailable'); } },
+      now: () => NOW,
+    })).rejects.toThrow('unavailable');
+    expect(table('telephony_call_records')[0]).toMatchObject({
+      artifact_status: stored ? 'ready' : 'none', artifact_fetch_attempts: 1,
+    });
   });
 
   it('T075: files a transcript as a document and summarizes it onto the call ticket', async () => {

@@ -1,6 +1,6 @@
 import { createVoicemailDocument } from './voicemail';
 import logger from '@alga-psa/core/logger';
-import { createTenantKnex, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type {
   CallArtifactPayload,
   CallArtifactStatus,
@@ -8,7 +8,7 @@ import type {
   TelephonyCallRecordRow,
 } from '../types';
 import { resolveCallJournal, buildCallInteractionTitle } from '../lib/callInteractions';
-import { hasCallArtifactWindowElapsed, isCallArtifactFetchDue } from '../lib/callArtifactBackoff';
+import { callArtifactFetchIntervalMs, hasCallArtifactWindowElapsed, isCallArtifactFetchDue } from '../lib/callArtifactBackoff';
 import {
   appendCallSummaryToInteraction,
   createCallTranscriptDocument,
@@ -162,14 +162,23 @@ export async function captureCallArtifacts(
       }
     }
     if (failure) {
-      // The failed transaction rolled back its attempt counter too.
-      await db.table('telephony_call_records')
-        .where({ call_record_id: call.call_record_id, artifact_status: 'pending', updated_at: call.updated_at })
-        .update({
-          artifact_fetch_attempts: (call.artifact_fetch_attempts ?? 0) + 1,
-          last_artifact_fetch_at: dependencies.now?.() ?? new Date(),
-          updated_at: knex.fn.now(),
-        });
+      // The upload rolled back. Recheck under the lock so a new URL or
+      // successful concurrent upload never inherits this failure.
+      await withTransaction(knex, async trx => {
+        const scoped = tenantDb(trx, input.tenantId);
+        const locked = await scoped.table('telephony_call_records')
+          .where({ call_record_id: call.call_record_id, artifact_status: 'pending' }).forUpdate().first();
+        if (!locked || locked.artifact_fetch_attempts !== call.artifact_fetch_attempts) return;
+        const media = await scoped.table('telephony_call_artifacts')
+          .where({ call_record_id: call.call_record_id }).select('*');
+        const remaining = media.filter(row => row.content_url && !row.document_id && !row.file_id);
+        if (remaining.some(row => !pending.some(item =>
+          item.artifact_id === row.artifact_id && item.content_url === row.content_url))) return;
+        const now = dependencies.now?.() ?? new Date();
+        const stored = media.some(row => row.document_id || row.file_id);
+        await settle(scoped, call.call_record_id, hasCallArtifactWindowElapsed(locked, now)
+          ? (stored ? 'ready' : 'none') : 'pending', locked, now);
+      });
       throw failure;
     }
     return outcome;
@@ -431,16 +440,25 @@ async function settle(
 }
 
 /**
- * Calls still waiting on artifacts, oldest first — the sweep's work list.
+ * Apply the same exponential delay as isCallArtifactFetchDue before the
+ * batch limit. Poll never-attempted and least-recently tried calls first.
  */
 export async function listCallsAwaitingArtifacts(params: {
   tenantId: string;
   knex?: any;
   limit?: number;
+  now?: Date;
 }): Promise<TelephonyCallRecordRow[]> {
   const knex = params.knex ?? (await createTenantKnex(params.tenantId)).knex;
+  const now = params.now ?? new Date();
   return await tenantDb(knex, params.tenantId).table('telephony_call_records')
     .where({ artifact_status: 'pending' })
+    .whereRaw(`(ended_at IS NULL OR ended_at <= ?)
+      AND (last_artifact_fetch_at IS NULL OR last_artifact_fetch_at +
+        interval '1 millisecond' * least(?::float8, ?::float8 * power(2::float8,
+          greatest(0, least(artifact_fetch_attempts, 20)))) <= ?)`,
+      [now, callArtifactFetchIntervalMs(20), callArtifactFetchIntervalMs(0), now])
+    .orderBy('last_artifact_fetch_at', 'asc', 'first')
     .orderBy('ended_at', 'asc')
     .limit(params.limit ?? 50)
     .select('*');

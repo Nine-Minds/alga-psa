@@ -125,6 +125,23 @@ it('does not journal or ticket an active contact of an archived client', async (
     .toMatchObject({ match_status: 'unmatched', interaction_id: null, ticket_id: null, matched_client_id: null });
 });
 
+it('selects due calls across providers before applying the sweep limit', async () => {
+  const { listCallsAwaitingArtifacts } = await import('@alga-psa/telephony');
+  const now = new Date();
+  const base = { tenant: ctx.tenantId, direction: 'inbound', artifact_status: 'pending', match_status: 'unmatched' };
+  await table('telephony_call_records').insert([
+    ...Array.from({ length: 50 }, () => ({
+      ...base, provider: 'zoom-phone', provider_call_id: randomUUID(), ended_at: new Date(now.getTime() - 600000),
+      last_artifact_fetch_at: now, artifact_fetch_attempts: 1,
+    })),
+    ...['3cx', 'teams-phone', 'zoom-phone'].map(provider => ({
+      ...base, provider, provider_call_id: provider, ended_at: now,
+    })),
+  ]);
+  const due = await listCallsAwaitingArtifacts({ tenantId: ctx.tenantId, knex: ctx.db, now });
+  expect(due.map(row => row.provider_call_id).sort()).toEqual(['3cx', 'teams-phone', 'zoom-phone']);
+});
+
 it('persists every batched pointer and captures healthy siblings across calls', async () => {
   await expect(send('phone.recording_completed', { recordings: [
     { ...call, id: 'failed', download_url: 'https://zoom.us/failed' },
