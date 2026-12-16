@@ -18,6 +18,10 @@ describe("entryDurationMinutes", () => {
     ).toBe(30);
   });
 
+  it("uses elapsed hours before billable minutes when timestamps are missing", () => {
+    expect(entryDurationMinutes({ entry_id: "e1", duration_hours: 1.5, billable_duration: 30 })).toBe(90);
+  });
+
   it("falls back to billable_duration when times are missing or invalid", () => {
     expect(entryDurationMinutes({ entry_id: "e1", billable_duration: 45 })).toBe(45);
     expect(

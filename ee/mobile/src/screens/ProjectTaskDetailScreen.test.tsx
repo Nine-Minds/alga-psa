@@ -72,7 +72,7 @@ vi.mock("../features/ticketDetail/components/TimeEntryModal", () => ({ TimeEntry
 vi.mock("../device/clientMetadata", () => ({ getClientMetadataHeaders: async () => ({}) }));
 vi.mock("../logging/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
-import { ProjectTaskDetailScreen, timeEntryMinutes } from "./ProjectTaskDetailScreen";
+import { ProjectTaskDetailScreen } from "./ProjectTaskDetailScreen";
 
 const task = {
   task_id: "task-1",
@@ -232,11 +232,15 @@ describe("ProjectTaskDetailScreen", () => {
     expect(texts(renderer)).toContain("From activity");
   });
 
-  it("reduces time entry minutes from whichever duration field is present", () => {
-    expect(timeEntryMinutes({ billable_duration: 30 })).toBe(30);
-    expect(timeEntryMinutes({ duration_hours: 1.5 })).toBe(90);
-    expect(timeEntryMinutes({ start_time: "2026-10-02T09:00:00Z", end_time: "2026-10-02T09:20:00Z" })).toBe(20);
-    expect(timeEntryMinutes({})).toBe(0);
+  it("shows elapsed work for partially billable entries in rows and totals", async () => {
+    mocks.listTimeEntries.mockResolvedValue({ ok: true, data: { data: [
+      { entry_id: "e1", start_time: "2026-10-02T09:00:00Z", end_time: "2026-10-02T10:00:00Z", billable_duration: 30 },
+      { entry_id: "e2", duration_hours: 0.75, billable_duration: 15 },
+    ], pagination: { total: 2 } } });
+    const all = texts(await renderScreen());
+    expect(all).toContain("1h");
+    expect(all).toContain("45m");
+    expect(all).toContain("2h estimated · 1h 45m logged");
   });
 
   it("changes status from the project's visible mappings", async () => {
