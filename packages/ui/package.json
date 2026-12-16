@@ -88,6 +88,10 @@
       "types": "./src/context/index.ts",
       "import": "./dist/context/index.mjs"
     },
+    "./context/*": {
+      "types": "./src/context/*.tsx",
+      "import": "./dist/context/*.mjs"
+    },
     "./editor": {
       "types": "./src/editor/index.ts",
       "import": "./dist/editor/index.mjs"
