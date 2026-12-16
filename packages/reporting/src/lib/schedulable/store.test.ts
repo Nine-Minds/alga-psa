@@ -455,3 +455,20 @@ describe('pruneScheduleRuns', () => {
     expect(runs.calls).toEqual([{ offset: RUN_HISTORY_LIMIT }]);
   });
 });
+
+it('records a failed manual attempt on the schedule and in history without moving the cadence', async () => {
+  const { recoverFailedScheduleEnqueue } = await import('./store');
+  const update = vi.fn();
+  const insert = vi.fn();
+  const query = { where: () => query, orderBy: () => query, offset: () => query, limit: () => query,
+    first: async () => undefined, update, insert };
+  tenantDbMock.mockReturnValue({ table: () => query });
+  const db = { raw: vi.fn(), fn: { now: () => NOW } };
+  await recoverFailedScheduleEnqueue(db as never, TENANT,
+    { schedule_id: 'manual', formats: { pdf: true, csv: false } } as never, null, NOW, 'failed');
+  expect(update.mock.calls[0][0]).toMatchObject({ last_run_at: NOW, last_error: 'failed' });
+  expect(update.mock.calls[0][0]).not.toHaveProperty('next_run_at');
+  expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+    tenant: TENANT, schedule_id: 'manual', status: 'failed', started_at: NOW, error: 'failed',
+  }));
+});

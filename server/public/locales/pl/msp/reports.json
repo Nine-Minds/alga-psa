@@ -772,6 +772,7 @@
       "userNoEmail": "Ten użytkownik nie ma adresu e-mail.",
       "contactMissing": "Ten kontakt już nie istnieje.",
       "contactInactive": "Ten kontakt jest nieaktywny.",
+      "contactEmailChanged": "Adres e-mail kontaktu uległ zmianie. Wybierz kontakt ponownie.",
       "contactNoEmail": "Ten kontakt nie ma adresu e-mail.",
       "contactOtherClient": "Ten kontakt należy do innego klienta niż raport.",
       "notShareable": "Tego raportu nie można udostępniać kontaktom klienta.",
@@ -790,6 +791,7 @@
       "deliveryFailed": "Dostarczenie nie udało się: {{reason}}",
       "unknownCause": "brak podanej przyczyny",
       "executionFailed": "Nie udało się dostarczyć zaplanowanego raportu. Spróbuj ponownie lub skontaktuj się z administratorem.",
+      "manualEnqueueFailed": "Nie udało się dodać raportu do kolejki. Spróbuj ponownie.",
       "enqueueFailed": "Nie udało się dodać raportu do kolejki. Dostarczenie zostanie ponowione."
     },
     "rosterScope": {

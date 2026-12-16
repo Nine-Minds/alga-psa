@@ -75,6 +75,7 @@ export function mapScheduleRow(
   row: ReportScheduleRow & { owner_name?: string | null },
   extras: { canManage: boolean; canDelete?: boolean; lastRunWarnings?: RecipientResult[] },
 ): ReportSchedule {
+  const recipients = jsonValue<ScheduleRecipients>(row.recipients, { userIds: [], contactIds: [] });
   return {
     scheduleId: row.schedule_id,
     reportId: row.report_id,
@@ -84,7 +85,7 @@ export function mapScheduleRow(
     sendTime: row.send_time,
     formats: jsonValue<ScheduleFormats>(row.formats, { pdf: true, csv: false }),
     includeLink: Boolean(row.include_link),
-    recipients: jsonValue<ScheduleRecipients>(row.recipients, { userIds: [], contactIds: [] }),
+    recipients: extras.canManage ? recipients : { userIds: recipients.userIds, contactIds: recipients.contactIds },
     ownerUserId: row.owner_user_id,
     ownerName: row.owner_name ?? null,
     createdBy: row.created_by,
@@ -270,26 +271,30 @@ export async function claimDueSchedules(
   return claimed;
 }
 
-/** Restore only our claimed occurrence; never overwrite an intervening edit/pause. */
+/** Manual attempts have no claim to restore. Only reschedule a still-current cadence claim. */
 export async function recoverFailedScheduleEnqueue(
   knex: Knex | Knex.Transaction,
   tenant: string,
   row: ReportScheduleRow,
-  claimedNextRun: Date,
+  claimedNextRun: Date | null,
   now: Date,
   error: string,
 ): Promise<void> {
-  await tenantDb(knex, tenant).table(REPORT_SCHEDULES_TABLE)
-    .where({ schedule_id: row.schedule_id, is_paused: false })
-    .where('next_run_at', claimedNextRun)
-    .update({
-      next_run_at: new Date(now.getTime() + 60_000),
-      last_error: error,
-      consecutive_failures: knex.raw('consecutive_failures + 1'),
-      is_paused: knex.raw('consecutive_failures + 1 >= ?', [MAX_CONSECUTIVE_FAILURES]),
-      paused_reason: knex.raw("CASE WHEN consecutive_failures + 1 >= ? THEN 'too_many_failures' ELSE NULL END", [MAX_CONSECUTIVE_FAILURES]),
-      updated_at: knex.fn.now(),
-    });
+  const schedule = tenantDb(knex, tenant).table(REPORT_SCHEDULES_TABLE)
+    .where({ schedule_id: row.schedule_id });
+  if (claimedNextRun) schedule.where('is_paused', false).where('next_run_at', claimedNextRun);
+  await schedule.update({
+    ...(claimedNextRun ? { next_run_at: new Date(now.getTime() + 60_000) } : {}),
+    last_run_at: now,
+    last_error: error,
+    consecutive_failures: knex.raw('consecutive_failures + 1'),
+    is_paused: knex.raw('is_paused OR consecutive_failures + 1 >= ?', [MAX_CONSECUTIVE_FAILURES]),
+    paused_reason: knex.raw(
+      "CASE WHEN NOT is_paused AND consecutive_failures + 1 >= ? THEN 'too_many_failures' ELSE paused_reason END",
+      [MAX_CONSECUTIVE_FAILURES],
+    ),
+    updated_at: knex.fn.now(),
+  });
   await recordRun(knex, tenant, {
     scheduleId: row.schedule_id, startedAt: now, status: 'failed', error,
     recipientResults: [], formats: jsonValue(row.formats, { pdf: true, csv: false }),

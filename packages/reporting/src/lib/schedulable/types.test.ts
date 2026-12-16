@@ -148,3 +148,9 @@ it('validates the declared filter keys and types rather than storing arbitrary p
   expect(validateScheduleParameters(report, parameters)).toEqual({ ok: true });
   expect(validateScheduleParameters(report, { ...parameters, filters: { compare: 'yes' } })).toMatchObject({ ok: false });
 });
+
+it('normalizes repeated recipient UUIDs before saving', () => {
+  const id = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
+  const parsed = parseScheduleInput(payload({ recipients: { userIds: [id, id.toUpperCase()], contactIds: [id, id] } }));
+  expect(parsed).toMatchObject({ ok: true, value: { recipients: { userIds: [id], contactIds: [id] } } });
+});

@@ -88,6 +88,7 @@ export default function ScheduleReportDialog({
   const [rangeToken, setRangeToken] = useState<RelativeRangeToken | ''>('');
   const [clientId, setClientId] = useState<string | null>(null);
   const [userIds, setUserIds] = useState<string[]>([]);
+  const [contactEmails, setContactEmails] = useState<Record<string, string>>({});
   const [contactIds, setContactIds] = useState<string[]>([]);
   const [filterOptions, setFilterOptions] = useState<Record<string, Array<{ value: string; label: string }>>>({});
   const [filters, setFilters] = useState<Record<string, unknown>>({});
@@ -131,6 +132,7 @@ export default function ScheduleReportDialog({
     setRangeToken((schedule?.parameters.rangeToken ?? report.rangeTokens[0] ?? '') as RelativeRangeToken | '');
     setClientId(schedule?.parameters.clientId ?? initialContext?.clientId ?? null);
     setUserIds(schedule?.recipients.userIds ?? []);
+    setContactEmails(schedule?.recipients.contactEmails ?? {});
     setContactIds(schedule?.recipients.contactIds ?? []);
     setFilters(schedule?.parameters.filters ?? initialContext?.filters ?? {});
     setPdf(schedule?.formats.pdf ?? true);
@@ -239,7 +241,7 @@ export default function ScheduleReportDialog({
       sendTime,
       formats: { pdf, csv },
       includeLink,
-      recipients: { userIds, contactIds },
+      recipients: { userIds, contactIds, ...(contactIds.length ? { contactEmails } : {}) },
     };
 
     try {
@@ -274,6 +276,7 @@ export default function ScheduleReportDialog({
     filters,
     userIds,
     contactIds,
+    contactEmails,
     onSaved,
     onClose,
     t,
@@ -439,6 +442,7 @@ export default function ScheduleReportDialog({
                 // The recipient sets are per client; keep nobody from the old one.
                 setUserIds([]);
                 setContactIds([]);
+                setContactEmails({});
               }}
             />
           </div>
@@ -495,7 +499,10 @@ export default function ScheduleReportDialog({
                     id={`reports-schedule-contact-${option.id}`}
                     label={option.email ? `${option.name} (${option.email})` : option.name}
                     checked={contactIds.includes(option.id)}
-                    onChange={() => setContactIds((values) => toggle(values, option.id))}
+                    onChange={() => {
+                      setContactIds((values) => toggle(values, option.id));
+                      setContactEmails((values) => ({ ...values, [option.id]: option.email ?? '' }));
+                    }}
                   />
                 ))
               )}

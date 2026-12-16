@@ -76,6 +76,8 @@ export interface QualifyRecipientsInput {
   entitlement: TenantEntitlement;
   userIds: readonly string[];
   contactIds: readonly string[];
+  /** Address the editor selected. Missing snapshots must never authorize a send. */
+  contactEmails?: Record<string, string>;
   caches?: ReportAccessCaches;
   dataOwnerId?: string;
 }
@@ -100,7 +102,7 @@ export async function qualifyRecipients(
       .select('user_id', 'email', 'first_name', 'last_name', 'user_type', 'is_inactive', 'tenant');
     const byId = new Map(rows.map((row) => [row.user_id, row]));
 
-    for (const userId of input.userIds) {
+    for (const userId of new Set(input.userIds)) {
       const row = byId.get(userId);
       if (!row) {
         result.refused.push({
@@ -144,7 +146,7 @@ export async function qualifyRecipients(
 
   if (input.contactIds.length > 0) {
     if (!permitsContactRecipients(input.report)) {
-      for (const contactId of input.contactIds) {
+      for (const contactId of new Set(input.contactIds)) {
         result.refused.push({
           kind: 'contact',
           id: contactId,
@@ -163,7 +165,7 @@ export async function qualifyRecipients(
       .select('contact_name_id', 'email', 'full_name', 'client_id', 'is_inactive');
 
     const byId = new Map((rows as any[]).map((row) => [row.contact_name_id, row]));
-    for (const contactId of input.contactIds) {
+    for (const contactId of new Set(input.contactIds)) {
       const row = byId.get(contactId);
       if (!row) {
         result.refused.push({
@@ -198,6 +200,15 @@ export async function qualifyRecipients(
           id: contactId,
           code: 'contact_other_client',
           reason: 'The contact belongs to a different client than the report',
+        });
+        continue;
+      }
+      if (row.email.trim() === '' || row.email !== input.contactEmails?.[contactId]) {
+        result.refused.push({
+          kind: 'contact',
+          id: contactId,
+          code: 'contact_email_changed',
+          reason: 'The contact no longer has the selected email address',
         });
         continue;
       }

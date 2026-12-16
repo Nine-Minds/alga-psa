@@ -772,6 +772,7 @@
       "userNoEmail": "Esse usuário não tem endereço de e-mail.",
       "contactMissing": "Esse contato não existe mais.",
       "contactInactive": "Esse contato está inativo.",
+      "contactEmailChanged": "O endereço de e-mail do contato mudou. Selecione o contato novamente.",
       "contactNoEmail": "Esse contato não tem endereço de e-mail.",
       "contactOtherClient": "Esse contato pertence a um cliente diferente do relatório.",
       "notShareable": "Este relatório não pode ser compartilhado com contatos do cliente.",
@@ -790,6 +791,7 @@
       "deliveryFailed": "A entrega falhou: {{reason}}",
       "unknownCause": "nenhum motivo informado",
       "executionFailed": "Não foi possível entregar o relatório agendado. Tente novamente ou contacte o administrador.",
+      "manualEnqueueFailed": "Não foi possível colocar o relatório na fila. Tente novamente.",
       "enqueueFailed": "Não foi possível colocar o relatório na fila. A entrega será tentada novamente."
     },
     "rosterScope": {

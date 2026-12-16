@@ -772,6 +772,7 @@
       "userNoEmail": "Dieser Benutzer hat keine E-Mail-Adresse.",
       "contactMissing": "Dieser Kontakt existiert nicht mehr.",
       "contactInactive": "Dieser Kontakt ist inaktiv.",
+      "contactEmailChanged": "Die E-Mail-Adresse des Kontakts hat sich geändert. Wählen Sie den Kontakt erneut aus.",
       "contactNoEmail": "Dieser Kontakt hat keine E-Mail-Adresse.",
       "contactOtherClient": "Dieser Kontakt gehört zu einem anderen Kunden als der Bericht.",
       "notShareable": "Dieser Bericht kann nicht mit Kundenkontakten geteilt werden.",
@@ -790,6 +791,7 @@
       "deliveryFailed": "Zustellung fehlgeschlagen: {{reason}}",
       "unknownCause": "kein Grund angegeben",
       "executionFailed": "Der geplante Bericht konnte nicht zugestellt werden. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator.",
+      "manualEnqueueFailed": "Der Bericht konnte nicht in die Warteschlange gestellt werden. Versuchen Sie es erneut.",
       "enqueueFailed": "Der Bericht konnte nicht eingereiht werden. Die Zustellung wird erneut versucht."
     },
     "rosterScope": {

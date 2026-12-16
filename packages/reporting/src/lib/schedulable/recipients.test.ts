@@ -93,7 +93,7 @@ describe('qualifyRecipients: internal users', () => {
       report: WORKLOAD,
       clientId: null,
       entitlement,
-      userIds: ['u-ok'],
+      userIds: ['u-ok', 'u-ok'],
       contactIds: [],
     });
     expect(result.users).toEqual([
@@ -185,12 +185,23 @@ describe('qualifyRecipients: client contacts', () => {
       clientId: 'client-a',
       entitlement,
       userIds: [],
-      contactIds: ['c-a'],
+      contactIds: ['c-a', 'c-a'],
+      contactEmails: { 'c-a': 'a@client-a.test' },
     });
     expect(result.contacts).toEqual([
       { contactId: 'c-a', email: 'a@client-a.test', name: 'Alice A', clientId: 'client-a' },
     ]);
     expect(result.refused).toEqual([]);
+  });
+
+  it.each([undefined, { 'c-a': 'old@client-a.test' }])('skips a missing or changed address snapshot %j', async contactEmails => {
+    tenantDbMock.mockReturnValue(fakeTenantDb({ contacts: CONTACTS }));
+    const result = await qualifyRecipients({} as never, {
+      tenant: TENANT, report: SHAREABLE, clientId: 'client-a', entitlement,
+      userIds: [], contactIds: ['c-a'], contactEmails,
+    });
+    expect(result.contacts).toEqual([]);
+    expect(result.refused).toMatchObject([{ id: 'c-a', code: 'contact_email_changed' }]);
   });
 
   it('rejects a contact of ANOTHER client', async () => {

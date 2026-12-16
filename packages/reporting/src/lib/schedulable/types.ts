@@ -34,10 +34,13 @@ export const scheduleFormatsSchema = z
 
 export type ScheduleFormats = z.infer<typeof scheduleFormatsSchema>;
 
+const recipientIds = z.array(z.string().uuid()).default([]).transform(ids => [...new Set(ids.map(id => id.toLowerCase()))]);
+
 export const scheduleRecipientsSchema = z
   .object({
-    userIds: z.array(z.string().uuid()).default([]),
-    contactIds: z.array(z.string().uuid()).default([]),
+    userIds: recipientIds,
+    contactIds: recipientIds,
+    contactEmails: z.record(z.string().uuid(), z.string()).optional(),
   })
   .refine((recipients) => recipients.userIds.length + recipients.contactIds.length > 0, {
     message: 'A schedule needs at least one recipient',
@@ -165,6 +168,7 @@ export const RECIPIENT_REFUSAL_CODES = [
   'contact_missing',
   'contact_inactive',
   'contact_no_email',
+  'contact_email_changed',
   'contact_other_client',
   'not_shareable',
   'financial_report',
@@ -199,6 +203,10 @@ export const RECIPIENT_REFUSAL_LABELS: Record<
   contact_no_email: {
     key: 'scheduledReports.recipientRefusal.contactNoEmail',
     defaultValue: 'That contact has no email address.',
+  },
+  contact_email_changed: {
+    key: 'scheduledReports.recipientRefusal.contactEmailChanged',
+    defaultValue: 'The contact’s email address has changed. Select the contact again.',
   },
   contact_other_client: {
     key: 'scheduledReports.recipientRefusal.contactOtherClient',

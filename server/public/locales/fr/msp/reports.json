@@ -772,6 +772,7 @@
       "userNoEmail": "Cet utilisateur n’a pas d’adresse e-mail.",
       "contactMissing": "Ce contact n’existe plus.",
       "contactInactive": "Ce contact est inactif.",
+      "contactEmailChanged": "L’adresse e-mail du contact a changé. Sélectionnez à nouveau le contact.",
       "contactNoEmail": "Ce contact n’a pas d’adresse e-mail.",
       "contactOtherClient": "Ce contact appartient à un autre client que celui du rapport.",
       "notShareable": "Ce rapport ne peut pas être partagé avec les contacts du client.",
@@ -790,6 +791,7 @@
       "deliveryFailed": "La remise a échoué : {{reason}}",
       "unknownCause": "aucune raison indiquée",
       "executionFailed": "Le rapport planifié n’a pas pu être envoyé. Réessayez ou contactez votre administrateur.",
+      "manualEnqueueFailed": "Impossible de mettre le rapport en file d’attente. Veuillez réessayer.",
       "enqueueFailed": "Le rapport n’a pas pu être mis en file d’attente. Un nouvel envoi sera tenté."
     },
     "rosterScope": {

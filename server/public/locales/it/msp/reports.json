@@ -772,6 +772,7 @@
       "userNoEmail": "Questo utente non ha un indirizzo email.",
       "contactMissing": "Questo contatto non esiste più.",
       "contactInactive": "Questo contatto è inattivo.",
+      "contactEmailChanged": "L’indirizzo email del contatto è cambiato. Selezioni di nuovo il contatto.",
       "contactNoEmail": "Questo contatto non ha un indirizzo email.",
       "contactOtherClient": "Questo contatto appartiene a un cliente diverso da quello del report.",
       "notShareable": "Questo report non può essere condiviso con i contatti del cliente.",
@@ -790,6 +791,7 @@
       "deliveryFailed": "Consegna fallita: {{reason}}",
       "unknownCause": "nessun motivo indicato",
       "executionFailed": "Impossibile consegnare il report pianificato. Riprova o contatta l’amministratore.",
+      "manualEnqueueFailed": "Impossibile mettere il report in coda. Riprovi.",
       "enqueueFailed": "Impossibile mettere in coda il report. Il sistema riproverà a inviarlo."
     },
     "rosterScope": {

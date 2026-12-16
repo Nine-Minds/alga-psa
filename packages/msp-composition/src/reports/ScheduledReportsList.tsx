@@ -165,6 +165,7 @@ export default function ScheduledReportsList() {
       try {
         const result = await run();
         if (isRefusal(result)) {
+          await load();
           setError(getErrorMessage(result));
           return;
         }

@@ -26,6 +26,7 @@ import { findSchedulableReport, permitsContactRecipients } from '../lib/schedula
 import { REPORT_SCHEDULE_SEND_JOB } from '../lib/schedulable/jobNames';
 import { resolveTenantEntitlement } from '../lib/schedulable/entitlement';
 import { canManageSchedule } from '../lib/schedulable/manageRights';
+import { reportMessage } from '../lib/schedulable/messages';
 import { computeNextRunAt } from '../lib/schedulable/nextRun';
 import {
   listClientContactOptions,
@@ -45,6 +46,7 @@ import {
   listRunsForSchedule,
   listScheduleRows,
   mapScheduleRow,
+  recoverFailedScheduleEnqueue,
   setSchedulePaused,
   updateScheduleRow,
   type ReportScheduleRow,
@@ -163,6 +165,7 @@ async function validateWrite(
     dataOwnerId: ownerUserId,
     userIds: value.recipients.userIds,
     contactIds: value.recipients.contactIds,
+    contactEmails: value.recipients.contactEmails,
   });
   if (recipients.refused.length > 0) {
     const first = recipients.refused[0];
@@ -177,6 +180,13 @@ async function validateWrite(
         { reason: { messageKey: `${NS}:${copy.key}`, defaultValue: copy.defaultValue } },
       ),
     };
+  }
+
+  // Save only the selected addresses verified against current tenant contacts.
+  if (recipients.contacts.length) {
+    value.recipients.contactEmails = Object.fromEntries(recipients.contacts.map(c => [c.contactId, c.email!]));
+  } else {
+    delete value.recipients.contactEmails;
   }
 
   // The schedule's clock is the tenant's, not the editor's: a colleague in
@@ -489,11 +499,21 @@ export const sendReportScheduleNow = withAuth(async (user, { tenant }, scheduleI
 
     // Still rendered as the OWNER, not as whoever pressed the button: a
     // "send now" must deliver the same document the cadence would.
-    await enqueueImmediateJob(REPORT_SCHEDULE_SEND_JOB, {
-      tenantId: tenant,
-      scheduleId,
-      reason: 'manual',
-    });
+    const startedAt = new Date();
+    try {
+      await enqueueImmediateJob(REPORT_SCHEDULE_SEND_JOB, {
+        tenantId: tenant,
+        scheduleId,
+        reason: 'manual',
+      });
+    } catch {
+      const key = 'scheduledReports.runError.manualEnqueueFailed';
+      const message = 'The report could not be queued. Please try again.';
+      await knex.transaction(trx => recoverFailedScheduleEnqueue(
+        trx, tenant, existing.row, null, startedAt, reportMessage(key, message),
+      ));
+      return actionError(message, `${NS}:${key}`);
+    }
     return { success: true as const };
   } catch (error) {
     const expected = reportingActionErrorFrom(error);

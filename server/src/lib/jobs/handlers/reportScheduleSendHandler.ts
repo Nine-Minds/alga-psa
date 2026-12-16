@@ -32,6 +32,7 @@ import {
   type ReportDocument,
   type ScheduleFormats,
   type ScheduleParameters,
+  type ScheduleRecipients,
 } from '@alga-psa/reporting/lib/schedulable';
 import { reportMessage, translateReportMessage } from '@alga-psa/reporting/lib/schedulable/messages';
 import { runWithReportExecutionClock } from '@alga-psa/reporting/lib/reportExecutionClock';
@@ -290,7 +291,7 @@ export async function reportScheduleSendHandler(
       }
 
       const document: ReportDocument = run.document;
-      const stored = parseJson<{ userIds: string[]; contactIds: string[] }>(row.recipients, {
+      const stored = parseJson<ScheduleRecipients>(row.recipients, {
         userIds: [],
         contactIds: [],
       });
@@ -303,6 +304,7 @@ export async function reportScheduleSendHandler(
         dataOwnerId: owner.user_id,
         userIds: stored.userIds,
         contactIds: stored.contactIds,
+        contactEmails: stored.contactEmails,
       });
       for (const refusal of qualified.refused) {
         recipientResults.push({

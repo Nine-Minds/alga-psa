@@ -772,6 +772,7 @@
       "userNoEmail": "Den användaren har ingen e-postadress.",
       "contactMissing": "Den kontakten finns inte längre.",
       "contactInactive": "Den kontakten är inaktiv.",
+      "contactEmailChanged": "Kontaktens e-postadress har ändrats. Välj kontakten igen.",
       "contactNoEmail": "Den kontakten har ingen e-postadress.",
       "contactOtherClient": "Den kontakten hör till en annan kund än rapporten.",
       "notShareable": "Den här rapporten kan inte delas med kundens kontakter.",
@@ -790,6 +791,7 @@
       "deliveryFailed": "Leveransen misslyckades: {{reason}}",
       "unknownCause": "ingen orsak angiven",
       "executionFailed": "Den schemalagda rapporten kunde inte levereras. Försök igen eller kontakta administratören.",
+      "manualEnqueueFailed": "Det gick inte att lägga rapporten i kö. Försök igen.",
       "enqueueFailed": "Rapporten kunde inte läggas i kö. Leveransen kommer att försökas igen."
     },
     "rosterScope": {

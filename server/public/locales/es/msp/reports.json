@@ -772,6 +772,7 @@
       "userNoEmail": "Ese usuario no tiene dirección de correo.",
       "contactMissing": "Ese contacto ya no existe.",
       "contactInactive": "Ese contacto está inactivo.",
+      "contactEmailChanged": "La dirección de correo electrónico del contacto ha cambiado. Vuelva a seleccionar el contacto.",
       "contactNoEmail": "Ese contacto no tiene dirección de correo.",
       "contactOtherClient": "Ese contacto pertenece a un cliente distinto del informe.",
       "notShareable": "Este informe no se puede compartir con contactos del cliente.",
@@ -790,6 +791,7 @@
       "deliveryFailed": "La entrega falló: {{reason}}",
       "unknownCause": "sin motivo indicado",
       "executionFailed": "No se pudo entregar el informe programado. Inténtelo de nuevo o contacte con su administrador.",
+      "manualEnqueueFailed": "No se pudo poner el informe en cola. Vuelva a intentarlo.",
       "enqueueFailed": "No se pudo poner el informe en la cola. Se volverá a intentar la entrega."
     },
     "rosterScope": {

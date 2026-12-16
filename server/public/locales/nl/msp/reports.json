@@ -772,6 +772,7 @@
       "userNoEmail": "Die gebruiker heeft geen e-mailadres.",
       "contactMissing": "Dat contact bestaat niet meer.",
       "contactInactive": "Dat contact is inactief.",
+      "contactEmailChanged": "Het e-mailadres van de contactpersoon is gewijzigd. Selecteer de contactpersoon opnieuw.",
       "contactNoEmail": "Dat contact heeft geen e-mailadres.",
       "contactOtherClient": "Dat contact hoort bij een andere klant dan het rapport.",
       "notShareable": "Dit rapport kan niet met klantcontacten worden gedeeld.",
@@ -790,6 +791,7 @@
       "deliveryFailed": "Bezorging mislukt: {{reason}}",
       "unknownCause": "geen reden gegeven",
       "executionFailed": "Het geplande rapport kon niet worden bezorgd. Probeer het opnieuw of neem contact op met uw beheerder.",
+      "manualEnqueueFailed": "Het rapport kon niet in de wachtrij worden geplaatst. Probeer het opnieuw.",
       "enqueueFailed": "Het rapport kon niet in de wachtrij worden geplaatst. De bezorging wordt opnieuw geprobeerd."
     },
     "rosterScope": {

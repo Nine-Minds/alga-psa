@@ -772,6 +772,7 @@
       "userNoEmail": "Daardie gebruiker het geen e-posadres nie.",
       "contactMissing": "Daardie kontakpersoon bestaan nie meer nie.",
       "contactInactive": "Daardie kontakpersoon is onaktief.",
+      "contactEmailChanged": "Die kontak se e-posadres het verander. Kies die kontak weer.",
       "contactNoEmail": "Daardie kontakpersoon het geen e-posadres nie.",
       "contactOtherClient": "Daardie kontakpersoon is aan ’n ander kliënt gekoppel as die een waaroor die verslag handel.",
       "notShareable": "Hierdie verslag mag nie met kliëntkontakpersone gedeel word nie.",
@@ -790,6 +791,7 @@
       "deliveryFailed": "Aflewering het misluk: {{reason}}",
       "unknownCause": "geen rede verskaf nie",
       "executionFailed": "Die geskeduleerde verslag kon nie afgelewer word nie. Probeer weer of kontak u administrateur.",
+      "manualEnqueueFailed": "Die verslag kon nie by die waglys gevoeg word nie. Probeer weer.",
       "enqueueFailed": "Die verslag kon nie by die waglys gevoeg word nie. Die stelsel sal weer probeer om dit af te lewer."
     },
     "rosterScope": {

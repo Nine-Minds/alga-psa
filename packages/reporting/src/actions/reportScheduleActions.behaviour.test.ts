@@ -7,14 +7,14 @@ const state = vi.hoisted(() => ({
   ownerInactive: false,
   rows: [] as any[],
   insert: vi.fn(), update: vi.fn(), remove: vi.fn(), pause: vi.fn(), enqueue: vi.fn(),
-  boards: vi.fn(), qualify: vi.fn(), history: vi.fn(),
+  recover: vi.fn(), boards: vi.fn(), qualify: vi.fn(), history: vi.fn(),
 }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: Function) => (...args: unknown[]) => fn(state.user, { tenant: 'tenant' }, ...args),
   hasPermission: async (_user: unknown, resource: string, action: string) => !state.denied.has(`${resource}:${action}`),
 }));
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: async () => ({ knex: {} }),
+  createTenantKnex: async () => ({ knex: { transaction: (fn: Function) => fn('transaction') } }),
   resolveEffectiveTimeZone: async () => 'UTC',
   getUserWithRoles: async (id: string) => ({ ...state.user, user_id: id, is_inactive: state.ownerInactive }),
   // Exercise the actual management rule, including the portal-role MSP flag.
@@ -53,6 +53,7 @@ vi.mock('../lib/schedulable/recipients', () => ({
 }));
 vi.mock('../lib/schedulable/store', async (original) => ({
   ...await original<typeof import('../lib/schedulable/store')>(),
+  recoverFailedScheduleEnqueue: state.recover,
   findScheduleRow: async (_db: unknown, tenant: string, id: string) => state.rows.find(row => row.tenant === tenant && row.schedule_id === id),
   listScheduleRows: async () => state.rows,
   insertScheduleRow: state.insert, updateScheduleRow: state.update,
@@ -191,4 +192,14 @@ it('uses active boards and stable ITIL category representatives for Ghost Usage'
     boardIds: [], categoryIds: [{ value: 'a', label: 'Hardware' }],
   });
   expect(state.boards).toHaveBeenCalledWith({ is_inactive: false });
+});
+
+it('records a manual queue rejection without claiming the recurring occurrence', async () => {
+  state.enqueue.mockRejectedValueOnce(new Error('private broker failure'));
+  expect(await sendReportScheduleNow('schedule')).toMatchObject({
+    messageKey: 'msp/reports:scheduledReports.runError.manualEnqueueFailed',
+  });
+  expect(state.recover).toHaveBeenCalledWith('transaction', 'tenant', state.rows[0], null,
+    expect.any(Date), expect.stringContaining('manualEnqueueFailed'));
+  expect(state.recover.mock.calls[0][5]).not.toContain('private broker');
 });
