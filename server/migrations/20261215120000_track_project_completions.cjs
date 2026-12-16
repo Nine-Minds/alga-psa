@@ -10,39 +10,29 @@ async function isDistributed(knex) {
 }
 
 async function installTrigger(knex, remove = false) {
-  const command = `DROP TRIGGER IF EXISTS projects_record_completion ON %s;${remove ? '' : `
-    CREATE TRIGGER projects_record_completion BEFORE INSERT OR UPDATE OF status ON %s
-      FOR EACH ROW EXECUTE FUNCTION record_project_completion();`}`;
   if (await isDistributed(knex)) {
+    const command = `DROP TRIGGER IF EXISTS projects_record_completion ON %s;${remove ? '' : `
+      CREATE TRIGGER projects_record_completion BEFORE INSERT OR UPDATE OF status ON %s
+        FOR EACH ROW EXECUTE FUNCTION record_project_completion();`}`;
     // As with the billing-profile guard, Citus needs triggers installed on
     // shard placements. Reapply this migration after a shard rebalance.
     const result = await knex.raw('SELECT * FROM run_command_on_shards(?, ?)', ['projects', command.replaceAll('%s', '%1$s')]);
     const failed = result.rows.find((row) => !row.success);
     if (failed) throw new Error(`Project completion trigger installation failed: ${failed.result}`);
+  } else if (remove) {
+    await knex.raw('DROP TRIGGER IF EXISTS projects_record_completion ON projects');
   } else {
-    await knex.raw(command.replaceAll('%s', 'projects'));
+    // migration-lint: allow 4 - local Postgres only. Distributed projects use run_command_on_shards above.
+    await knex.raw(`
+      DROP TRIGGER IF EXISTS projects_record_completion ON projects;
+      CREATE TRIGGER projects_record_completion BEFORE INSERT OR UPDATE OF status ON projects
+        FOR EACH ROW EXECUTE FUNCTION record_project_completion()
+    `);
   }
 }
 
 exports.up = async function up(knex) {
   await knex.raw("ALTER TABLE projects ADD COLUMN IF NOT EXISTS completion_timestamps timestamptz[] NOT NULL DEFAULT '{}'");
-  // Recover only explicit retained domain events. Duplicate deliveries must not
-  // create duplicate completions; the report also counts each project once.
-  await knex.raw(`
-    UPDATE projects p SET completion_timestamps = ARRAY(SELECT DISTINCT unnest(p.completion_timestamps || history.completed))
-    FROM (
-      SELECT p.tenant, p.project_id,
-        array_agg(DISTINCT COALESCE(NULLIF(e.payload->>'changedAt', '')::timestamptz, e.created_at)) AS completed
-      FROM projects p
-      JOIN workflow_runtime_events e ON e.tenant = p.tenant
-        AND e.event_name = 'PROJECT_STATUS_CHANGED'
-        AND e.payload->>'projectId' = p.project_id::text
-      JOIN statuses ns ON ns.tenant = p.tenant AND ns.status_id::text = e.payload->>'newStatus'
-      JOIN statuses os ON os.tenant = p.tenant AND os.status_id::text = e.payload->>'previousStatus'
-      WHERE ns.is_closed = true AND COALESCE(os.is_closed, false) = false
-      GROUP BY p.tenant, p.project_id
-    ) history WHERE history.tenant = p.tenant AND history.project_id = p.project_id
-  `);
   await knex.raw(`
     CREATE OR REPLACE FUNCTION record_project_completion() RETURNS trigger AS $$
     DECLARE was_closed boolean := false; now_closed boolean := false;
@@ -75,6 +65,38 @@ exports.up = async function up(knex) {
     $$ LANGUAGE plpgsql;
   `);
   await installTrigger(knex);
+
+  // Capture new transitions while recovering retained events. Limit each
+  // write to one tenant and advance by project ID, including on a replay.
+  const { rows: tenants } = await knex.raw(`
+    SELECT DISTINCT tenant FROM workflow_runtime_events WHERE event_name = 'PROJECT_STATUS_CHANGED'
+  `);
+  for (const { tenant } of tenants) {
+    let lastId = null;
+    while (true) {
+      const { rows } = await knex.raw(`
+        UPDATE projects p SET completion_timestamps = ARRAY(SELECT DISTINCT unnest(p.completion_timestamps || history.completed))
+        FROM (
+          SELECT p.tenant, p.project_id,
+            array_agg(DISTINCT COALESCE(NULLIF(e.payload->>'changedAt', '')::timestamptz, e.created_at)) AS completed
+          FROM projects p
+          JOIN workflow_runtime_events e ON e.tenant = p.tenant
+            AND e.event_name = 'PROJECT_STATUS_CHANGED'
+            AND e.payload->>'projectId' = p.project_id::text
+          JOIN statuses ns ON ns.tenant = p.tenant AND ns.status_id::text = e.payload->>'newStatus'
+          JOIN statuses os ON os.tenant = p.tenant AND os.status_id::text = e.payload->>'previousStatus'
+          WHERE p.tenant = ? AND (?::uuid IS NULL OR p.project_id > ?::uuid)
+            AND ns.is_closed = true AND COALESCE(os.is_closed, false) = false
+          GROUP BY p.tenant, p.project_id
+          ORDER BY p.project_id LIMIT 500
+        ) history WHERE p.tenant = ? AND history.tenant = p.tenant AND history.project_id = p.project_id
+        RETURNING p.project_id
+      `, [tenant, lastId, lastId, tenant]);
+      if (rows.length < 500) break;
+      // UPDATE RETURNING does not guarantee the subquery's order.
+      lastId = rows.map(row => row.project_id).sort().at(-1);
+    }
+  }
 };
 exports.down = async function down(knex) {
   await installTrigger(knex, true);

@@ -1013,7 +1013,21 @@ describe('client service summary (real DB)', () => {
           { tenant: tenantId, event_id: randomUUID(), event_name: 'PROJECT_STATUS_CHANGED', payload },
           { tenant: tenantId, event_id: randomUUID(), event_name: 'PROJECT_STATUS_CHANGED', payload: { ...payload, projectId: open.project_id, previousStatus: closed.status, newStatus: open.status } },
         ]);
+        // Force a second backfill batch, keeping those projects outside the report.
+        const batch = Array.from({ length: 501 }, (_, index) => ({
+          tenant: tenantId, project_id: randomUUID(), client_id: clientB, status: closed.status,
+          project_name: `Recovery ${index}`, project_number: `REC-${index}`, wbs_code: `REC-${index}`,
+          start_date: windowFrom, is_inactive: false,
+        }));
+        await tables.table('projects').insert(batch);
+        await tables.table('workflow_runtime_events').insert(batch.map(project => ({
+          tenant: tenantId, event_id: randomUUID(), event_name: 'PROJECT_STATUS_CHANGED',
+          payload: { ...payload, projectId: project.project_id },
+        })));
         await migration.up(trx);
+        const recovered = await tables.table('projects').whereIn('project_id', batch.map(row => row.project_id))
+          .whereRaw('cardinality(completion_timestamps) = 1').select('project_id');
+        expect(recovered).toHaveLength(batch.length);
         expect((await report()).projects.completedInPeriod).toBe(1);
         expect((await tables.table('projects').where('project_id', closed.project_id).first()).completion_timestamps).toHaveLength(1);
         expect((await tables.table('projects').where('project_id', open.project_id).first()).completion_timestamps).toEqual([]);
