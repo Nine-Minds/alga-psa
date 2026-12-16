@@ -91,7 +91,11 @@ export const getSurveyQuestionDistributions = withAuth(async (
   const { knex } = await createTenantKnex();
   const refused = await reportAccessRefusal(user, tenant, 'csat-dashboard', knex);
   if (refused) return refused;
-  const db = await clientScopedTenantDb(knex, tenant, user, { reportId: 'csat-dashboard' });
+  // Form definitions are tenant configuration. The service only looks up
+  // version IDs from responses already admitted by the client's scope.
+  const db = await clientScopedTenantDb(knex, tenant, user, {
+    reportId: 'csat-dashboard', passthrough: ['survey_form_versions'],
+  });
   return SurveyAnalyticsService.getQuestionDistributions({ conn: knex, db }, tenant, filters);
 });
 

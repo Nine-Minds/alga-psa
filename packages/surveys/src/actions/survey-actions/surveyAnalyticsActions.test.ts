@@ -20,6 +20,6 @@ it('applies the dashboard gate and scoped database even for a linked client filt
   expect(distributions).not.toHaveBeenCalled();
   scope.mockResolvedValueOnce('restricted');
   await getSurveyQuestionDistributions(filters);
-  expect(scope).toHaveBeenCalledWith('connection', 'tenant', 'viewer', { reportId: 'csat-dashboard' });
+  expect(scope).toHaveBeenCalledWith('connection', 'tenant', 'viewer', { reportId: 'csat-dashboard', passthrough: ['survey_form_versions'] });
   expect(distributions).toHaveBeenCalledWith({ conn: 'connection', db: 'restricted' }, 'tenant', filters);
 });
