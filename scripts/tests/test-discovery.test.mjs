@@ -226,6 +226,18 @@ test('quote acceptance finalization forwarding executes in Temporal readiness', 
   assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
 });
 
+test('checkout acceptance receipt forwarding executes in Temporal readiness', () => {
+  const file = 'ee/temporal-workflows/src/activities/__tests__/checkout-acceptance-receipt-forwarding.test.ts';
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-readiness'), true);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-engine'), false);
+  assert.equal(isAdditionalWorkspaceTest(file, 'temporal-database'), false);
+  const readinessConfig = readFileSync(new URL('../../ee/temporal-workflows/vitest.readiness.config.ts', import.meta.url), 'utf8');
+  assert.match(readinessConfig, /'src\/activities\/__tests__\/checkout-acceptance-receipt-forwarding\.test\.ts'/);
+  const candidates = [file].filter(candidate => isAdditionalWorkspaceTest(candidate, 'temporal-readiness'));
+  assert.equal(inspect({ candidates, collections: [] }).status, 'failed');
+  assert.equal(inspect({ candidates, collections: [{ runner: 'temporal-readiness', status: 'passed', files: [{ file: `/repo/${file}` }] }] }).status, 'passed');
+});
+
 test('invoice auto-pay Temporal suites are assigned to the lanes that execute them', () => {
   const engine = [
     'ee/temporal-workflows/src/workflows/__tests__/invoice-autopay-workflow.test.ts',

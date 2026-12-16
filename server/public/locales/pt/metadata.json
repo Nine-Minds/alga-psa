@@ -6,6 +6,9 @@
     "devices": {
       "title": "Meus dispositivos"
     },
+    "equipment": {
+      "title": "Meus equipamentos"
+    },
     "documents": {
       "title": "Documentos"
     },
@@ -50,6 +53,9 @@
           "title": "Configuração do cartão"
         }
       }
+    },
+    "checkouts": {
+      "title": "Empréstimos"
     },
     "clientSettings": {
       "description": "Gerencie as configurações da sua empresa",
@@ -417,6 +423,9 @@
       "licenses": {
         "title": "Licenças",
         "detailTitle": "Licença"
+      },
+      "checkouts": {
+        "title": "Entregas"
       }
     },
     "createContact": {

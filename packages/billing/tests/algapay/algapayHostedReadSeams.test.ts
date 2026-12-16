@@ -49,6 +49,7 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   getConnection: vi.fn(async () => ({})),
   tenantDb: vi.fn(() => ({
+    tenantJoin: () => undefined,
     table: (name: string) => {
       const firstResult = async () => {
         if (name === 'invoices') return state.invoice;
@@ -57,13 +58,16 @@ vi.mock('@alga-psa/db', () => ({
         }
         return undefined;
       };
-      return {
-        where: () => ({
-          whereIn: () => ({ first: async () => undefined }),
-          select: () => ({ first: firstResult }),
-          first: firstResult,
-        }),
+      const query: any = {
+        where: () => query,
+        whereIn: () => ({ first: async () => undefined }),
+        select: () =>
+          name.startsWith('client_portal_user_billing_profiles')
+            ? Promise.resolve([])
+            : { first: firstResult },
+        first: firstResult,
       };
+      return query;
     },
   })),
   algapayTables: vi.fn(() => ({
@@ -212,7 +216,10 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
 
     const retried = await retryAlgaPayInvoicePaymentLinkAction(INVOICE);
     expect(state.outboxUpdateCalled).toBe(true);
-    expect(state.dispatchOutbox).toHaveBeenCalledWith(TENANT, 'conn-1', { limit: 5 });
+    expect(state.dispatchOutbox).toHaveBeenCalledWith(TENANT, 'conn-1', {
+      limit: 5,
+      operations: ['payment_request.publish'],
+    });
     expect(retried).toEqual({ url: HOSTED_URL });
   });
 

@@ -536,7 +536,8 @@
       "dueDate": "Vervaldatum",
       "status": "Status",
       "actions": "Acties",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Voltooien",
@@ -608,6 +609,7 @@
       "status": "Status",
       "actions": "Acties",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Automatische betaling"
     },
     "actions": {
@@ -865,13 +867,14 @@
       "unfinalize": "Finaliseren ongedaan maken",
       "viewSourceQuote": "Broncitaat bekijken",
       "applyCredit": "Tegoed toepassen",
-      "driftAccept": "QuickBooks-versie accepteren",
-      "driftReexport": "Opnieuw exporteren naar QuickBooks",
-      "syncNow": "Synchroniseren met QuickBooks",
+      "driftAccept": "{{provider}}-versie accepteren",
+      "driftReexport": "Opnieuw exporteren naar {{provider}}",
+      "syncNow": "Synchroniseren met {{provider}}",
       "viewInQbo": "Bekijken in QuickBooks",
       "voidInvoice": "Factuur ongeldig maken",
       "delegateTax": "Belasting uit het boekhoudsysteem gebruiken",
-      "viewInXero": "Bekijken in Xero"
+      "viewInXero": "Bekijken in Xero",
+      "driftAcceptTax": "Belasting van {{provider}} accepteren"
     },
     "loading": "Voorbeeld laden...",
     "empty": "Selecteer een factuur waarvan u een voorbeeld wilt bekijken",
@@ -918,10 +921,13 @@
       "ops": {
         "invoice_finalized": "Definitief gemaakt",
         "invoice_unfinalized": "Heropend",
-        "invoice_deleted": "Verwijderd"
+        "invoice_deleted": "Verwijderd",
+        "invoice_tax_refreshed_external": "Belasting bijgewerkt"
       },
       "change": "{{from}} → {{to}}",
-      "none": "geen"
+      "none": "geen",
+      "taxUpdated": "Belasting bijgewerkt vanuit {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "boekhoudsysteem"
     },
     "syncFeedback": {
       "synced": "Factuur gesynchroniseerd met {{provider}}.",
@@ -938,7 +944,14 @@
       "refusedPaid": "Betaalde facturen worden niet met {{provider}} gesynchroniseerd.",
       "refusedCancelled": "Ongeldig gemaakte of geannuleerde facturen worden niet met {{provider}} gesynchroniseerd.",
       "cycleFailed": "Synchronisatie met {{provider}} mislukt: {{reason}} De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd.",
-      "cycleFailedNoReason": "Synchronisatie met {{provider}} mislukt. De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd."
+      "cycleFailedNoReason": "Synchronisatie met {{provider}} mislukt. De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd.",
+      "driftReexportQueued": "Herexport naar {{provider}} in de wachtrij geplaatst.",
+      "driftAccepted": "{{provider}}-versie geaccepteerd.",
+      "acceptTaxApplied": "Belasting van {{provider}} toegepast op deze factuur.",
+      "acceptTaxRefused": "De belasting is niet gewijzigd. Controleer de factuur in {{provider}} en probeer het opnieuw.",
+      "acceptTaxRefusedPayments": "De belasting is niet gewijzigd: er is een betaling geregistreerd op deze factuur.",
+      "acceptTaxRefusedCredit": "De belasting is niet gewijzigd: er is tegoed toegepast op deze factuur.",
+      "acceptTaxRefusedExport": "De belasting is niet gewijzigd: er loopt een boekhoudexport van deze factuur. Probeer het opnieuw zodra deze klaar is."
     },
     "paymentLink": {
       "copy": "Betaallink kopiëren",
@@ -992,6 +1005,11 @@
       "reconcileNoteLabel": "Oplossingsnotitie",
       "reconcileNotePlaceholder": "bijv. Chequebetaling gecontroleerd met het AlgaPay-grootboek",
       "confirmReconcile": "Afstemming bevestigen"
+    },
+    "acceptTaxDialog": {
+      "title": "Belasting van {{provider}} accepteren",
+      "message": "{{provider}} heeft {{tax}} belasting berekend voor deze factuur. De klant heeft de factuur al ontvangen, dus het toepassen van deze belasting wijzigt het factuurtotaal. De wijziging wordt vastgelegd in de factuurgeschiedenis.",
+      "confirm": "Belasting van {{provider}} toepassen"
     }
   },
   "templateEditor": {
@@ -1250,7 +1268,30 @@
       "scheduleFailed": "Factuure-mail inplannen mislukt"
     },
     "invoiceCancelledRefusal": "Deze factuur is geannuleerd en kan daarom niet per e-mail worden verzonden.",
-    "paidReceiptNotice": "Deze factuur is betaald: de e-mail wordt verzonden als betalingsbewijs."
+    "paidReceiptNotice": "Deze factuur is betaald: de e-mail wordt verzonden als betalingsbewijs.",
+    "deliveryMode": {
+      "label": "Bezorgmethode",
+      "automatic": "Automatisch (voorkeur voor lokale afzender)",
+      "local": "Lokale e-mailafzender",
+      "delegated": "Gedelegeerde bezorging via AlgaPay",
+      "nonpayment": "Lokale e-mail zonder betaallink"
+    },
+    "resend": {
+      "label": "Verzenden als opzettelijke herverzending (maakt een nieuwe bezorging aan)",
+      "hint": "Laat uitgeschakeld om veilig opnieuw te proberen zonder een reeds verzonden factuur te dupliceren.",
+      "previousDelivery": "Vorige bezorgstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Er is geen geconfigureerde lokale e-mailafzender beschikbaar voor deze tenant. Configureer de instellingen voor uitgaande e-mail of kies voor gedelegeerde bezorging via AlgaPay.",
+      "connectionUnusable": "Gedelegeerde bezorging via AlgaPay is niet beschikbaar omdat de AlgaPay-verbinding niet actief en gereed is.",
+      "missingDeliveryGrants": "Gedelegeerde bezorging via AlgaPay vereist de machtigingen deliveries:write en deliveries:read op de AlgaPay-verbinding.",
+      "delegatedDeliveryUnsupported": "Gedelegeerde bezorging via AlgaPay is niet ingeschakeld voor deze handelaarsverbinding.",
+      "delegationNotPublished": "Deze factuur wordt nog ingericht in AlgaPay. Wacht tot de publicatie is voltooid, probeer de synchronisatie opnieuw of kies voor lokale bezorging of bezorging zonder betaallink.",
+      "delegationNotFound": "Gedelegeerde bezorging via AlgaPay vereist een actieve AlgaPay-delegatie voor deze factuur.",
+      "pdfTransferProhibited": "Gedelegeerde bezorging via AlgaPay kan de factuur-PDF niet bijvoegen omdat toestemming voor PDF-deling of de mogelijkheid pdf_transfer is uitgeschakeld.",
+      "contactSharingProhibited": "Gedelegeerde bezorging via AlgaPay vereist vooraf toestemming om de contactgegevens van de ontvanger te delen.",
+      "communicationOwnerConflict": "Deze factuurcommunicatie behoort al tot een ander bezorgkanaal en kan niet van eigenaar wisselen."
+    }
   },
   "generateTab": {
     "fields": {

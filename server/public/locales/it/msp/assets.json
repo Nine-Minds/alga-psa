@@ -2099,7 +2099,8 @@
       "updateAssets": "Permesso negato: impossibile aggiornare gli asset",
       "readUsers": "Autorizzazione negata: impossibile leggere gli utenti",
       "readContacts": "Autorizzazione negata: impossibile leggere i contatti",
-      "readClients": "Autorizzazione negata: impossibile leggere i clienti"
+      "readClients": "Autorizzazione negata: impossibile leggere i clienti",
+      "readCheckouts": "Autorizzazione negata: impossibile leggere le assegnazioni"
     },
     "asset": {
       "tagAlreadyExists": "Questa etichetta del bene è già in uso o riservata. Scansionala per trovare il bene esistente oppure inserisci un’altra etichetta.",
@@ -2783,7 +2784,8 @@
       "requiresAcceptanceLabel": "Accettazione richiesta",
       "requiresAcceptanceHint": "Al detentore viene chiesto di accettare l'accordo di assegnazione.",
       "resend": "Reinvia",
-      "resendSuccess": "Nuovo link di accettazione emesso",
+      "resendEmailed": "Nuovo link di accettazione inviato via e-mail al titolare",
+      "resendIssuedOnly": "Nuovo link di accettazione emesso, ma non inviato via e-mail",
       "resendFailed": "Impossibile reinviare la richiesta di accettazione.",
       "markAccepted": "Segna come accettato",
       "markAcceptedTitle": "Segna l'assegnazione come accettata",
@@ -3011,6 +3013,58 @@
       "expectedCheckin": "da riconsegnare il {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Accettazione dell'attrezzatura",
+      "intro": "Verifichi gli elementi qui sotto e l'accordo, quindi accetti o rifiuti.",
+      "heldBy": "Consegnato a",
+      "items": "Elementi",
+      "tag": "Etichetta",
+      "agreement": "Accordo",
+      "version": "Versione",
+      "signerName": "Digiti il suo nome completo per accettare",
+      "accept": "Accetta",
+      "decline": "Rifiuta",
+      "declineComment": "Motivo del rifiuto",
+      "confirmDecline": "Invia rifiuto",
+      "cancel": "Indietro",
+      "nameRequired": "Inserisca il suo nome per accettare.",
+      "commentRequired": "Inserisca un motivo per il rifiuto.",
+      "error": "Qualcosa è andato storto. Riprovi.",
+      "acceptedTitle": "Grazie, accettato",
+      "acceptedBody": "La sua accettazione è stata registrata. Può chiudere questa pagina.",
+      "declinedTitle": "La sua risposta è stata inviata",
+      "declinedBody": "Ha rifiutato. Il mittente è stato avvisato.",
+      "changed": "L'accordo è cambiato. Ricarichi questa pagina.",
+      "outcome": {
+        "invalid": {
+          "title": "Questo link non è disponibile",
+          "body": "Il link potrebbe essere stato digitato male o non essere più attivo."
+        },
+        "expired": {
+          "title": "Questo link è scaduto",
+          "body": "Per sicurezza, i link di accettazione smettono di funzionare dopo un po'. Chieda un nuovo link al mittente."
+        },
+        "revoked": {
+          "title": "Questo link è stato sostituito",
+          "body": "È stato inviato un link più recente. Usi il link nell'ultima e-mail."
+        },
+        "used": {
+          "title": "Questo link è già stato utilizzato",
+          "body": "Per questo link è già stata registrata una risposta."
+        },
+        "decided": {
+          "title": "Risposta già data",
+          "body": "Una risposta è già stata registrata e non può più essere modificata da questo link."
+        },
+        "rate_limited": {
+          "title": "Troppi tentativi",
+          "body": "Attenda qualche minuto e riprovi."
+        },
+        "help": "Serve aiuto? Risponda all'e-mail in cui ha ricevuto questo link."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Catena di custodia",
     "empty": "Nessuna attività di custodia registrata per questo asset.",
@@ -3055,5 +3109,54 @@
       "staging_installed": "Installato dalla predisposizione",
       "staging_released": "Rilasciato dalla predisposizione"
     }
+  },
+  "checkoutLedger": {
+    "title": "Assegnazioni",
+    "description": "Tutte le assegnazioni di asset, licenze e scorte: chi detiene cosa, quando è prevista la riconsegna e se è stata accettata.",
+    "filters": {
+      "itemKind": "Tipo di articolo",
+      "holderKind": "Tipo di assegnatario",
+      "client": "Cliente",
+      "status": "Stato",
+      "acceptance": "Accettazione",
+      "from": "Assegnato dal",
+      "to": "Assegnato fino al",
+      "clear": "Cancella filtri",
+      "allItemKinds": "Tutti i tipi di articolo",
+      "allHolderKinds": "Tutti i tipi di assegnatario",
+      "allClients": "Tutti i clienti",
+      "allStatuses": "Tutti gli stati",
+      "allAcceptance": "Tutti gli stati di accettazione"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "Licenza",
+      "product": "Prodotto"
+    },
+    "statuses": {
+      "open": "Aperto",
+      "overdue": "Scaduto",
+      "closed": "Chiuso"
+    },
+    "columns": {
+      "item": "Articolo",
+      "holder": "Assegnatario",
+      "client": "Cliente",
+      "checkedOut": "Assegnato",
+      "due": "Scadenza",
+      "checkedIn": "Riconsegnato",
+      "acceptance": "Accettazione",
+      "source": "Origine",
+      "note": "Nota",
+      "quantity": "Quantità",
+      "checkedOutBy": "Assegnato da"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Non è ancora stata registrata alcuna assegnazione.",
+    "emptyFiltered": "Nessuna assegnazione corrisponde a questi filtri.",
+    "loading": "Caricamento delle assegnazioni…",
+    "loadError": "Impossibile caricare il registro delle assegnazioni.",
+    "exportFailed": "Impossibile esportare il registro delle assegnazioni.",
+    "exportTruncated": "Sono state esportate solo le prime {{cap}} assegnazioni su {{total}}. Restringi i filtri per esportare le altre."
   }
 }

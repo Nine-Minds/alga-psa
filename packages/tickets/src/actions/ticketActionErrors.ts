@@ -154,7 +154,8 @@ function ticketErrorCodeOf(error: unknown): TicketErrorCode | undefined {
 
 export function ticketActionErrorFrom(error: unknown): TicketActionError | null {
   if (isAuthorizationThrow(error)) {
-    return permissionError(error instanceof Error ? error.message : String(error));
+    const message = error instanceof Error ? error.message : String(error);
+    return permissionError(message, /description.*image|image.*description/i.test(message) ? 'projects:errors.permissions.descriptionImages' : undefined);
   }
 
   // Covers TicketBoardFieldError and PriorityBoardTypeError, and the same refusal raised inside

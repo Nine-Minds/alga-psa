@@ -208,6 +208,8 @@ export const PORTAL_ROUTE_RULES: readonly RouteRule[] = [
     staticPrefixes: [
       '/client-portal/billing',
       '/client-portal/devices',
+      '/client-portal/checkouts',
+      '/client-portal/equipment',
       '/client-portal/documents',
       '/client-portal/appointments',
       '/client-portal/request-services',
@@ -233,6 +235,14 @@ export const API_RULES: readonly ApiRule[] = [
     // Bearer-link quote review belongs to billing, outside the public v1 API.
     group: 'api_public_quote',
     staticPrefixes: ['/api/quote'],
+    behaviorByProduct: { psa: 'allowed', algadesk: 'denied', co_managed: 'denied' },
+    visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
+  },
+  {
+    // Bearer-link asset checkout acceptance (emailed /accept/<token>, S33). Assets are PSA-only; same decision as the
+    // unmatched default, made explicit. Outside the public v1 API.
+    group: 'api_public_checkout_acceptance',
+    staticPrefixes: ['/api/accept'],
     behaviorByProduct: { psa: 'allowed', algadesk: 'denied', co_managed: 'denied' },
     visibleInMetadataByProduct: { psa: false, algadesk: false, co_managed: false },
   },

@@ -53,6 +53,7 @@ function LayoutShell({
     hasWarrantyReportAccess: false,
     hasAuditReportAccess: false,
     isLicenseDistributor: false,
+    hasClientAssetScope: false,
   });
   const [permissionsLoaded, setPermissionsLoaded] = useState(false);
   const { branding } = useBranding();
@@ -95,6 +96,7 @@ function LayoutShell({
             hasWarrantyReportAccess: perms.hasWarrantyReportAccess,
             hasAuditReportAccess: perms.hasAuditReportAccess,
             isLicenseDistributor: perms.isLicenseDistributor,
+            hasClientAssetScope: perms.hasClientAssetScope,
           });
         }
       } finally {
@@ -129,6 +131,7 @@ function LayoutShell({
           hasWarrantyReportAccess: permissions.hasWarrantyReportAccess,
           hasAuditReportAccess: permissions.hasAuditReportAccess,
           isLicenseDistributor: permissions.isLicenseDistributor,
+          hasClientAssetScope: permissions.hasClientAssetScope,
         }}
         permissionsLoaded={permissionsLoaded}
         appointmentsEnabled={appointmentsEnabled}

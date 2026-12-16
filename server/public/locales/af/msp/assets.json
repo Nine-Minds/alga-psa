@@ -2099,7 +2099,8 @@
       "removeDocuments": "Toegang geweier. U kan nie dokumente van bates verwyder nie.",
       "readAssetStatuses": "Toegang geweier. U kan nie batestatusse lees nie.",
       "manageAssetStatuses": "Toegang geweier. U kan nie batestatusse bestuur nie.",
-      "updateAssets": "Toegang geweier. U kan nie bates bywerk nie."
+      "updateAssets": "Toegang geweier. U kan nie bates bywerk nie.",
+      "readCheckouts": "Toestemming geweier: kan nie uitreikings lees nie"
     },
     "asset": {
       "tagAlreadyExists": "Hierdie bate-etiket is reeds in gebruik of gereserveer. Skandeer dit om die bestaande bate te vind of voer ’n ander etiket in.",
@@ -2783,7 +2784,8 @@
       "requiresAcceptanceLabel": "Aanvaarding vereis",
       "requiresAcceptanceHint": "Die houer word gevra om die uitreikooreenkoms te aanvaar.",
       "resend": "Stuur weer",
-      "resendSuccess": "Nuwe aanvaardingskakel uitgereik",
+      "resendEmailed": "Nuwe aanvaardingskakel per e-pos aan die houer gestuur",
+      "resendIssuedOnly": "Nuwe aanvaardingskakel uitgereik, maar nie per e-pos gestuur nie",
       "resendFailed": "Kon nie die aanvaardingsversoek weer stuur nie.",
       "markAccepted": "Merk as aanvaar",
       "markAcceptedTitle": "Merk uitreiking as aanvaar",
@@ -3011,6 +3013,58 @@
       "expectedCheckin": "terug teen {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Aanvaarding van toerusting",
+      "intro": "Gaan asseblief die items hieronder en die ooreenkoms na, en aanvaar of weier dan.",
+      "heldBy": "Uitgereik aan",
+      "items": "Items",
+      "tag": "Etiket",
+      "agreement": "Ooreenkoms",
+      "version": "Weergawe",
+      "signerName": "Tik u volle naam in om te aanvaar",
+      "accept": "Aanvaar",
+      "decline": "Weier",
+      "declineComment": "Rede vir weiering",
+      "confirmDecline": "Stuur weiering",
+      "cancel": "Terug",
+      "nameRequired": "Voer u naam in om te aanvaar.",
+      "commentRequired": "Voer 'n rede vir weiering in.",
+      "error": "Iets het skeefgeloop. Probeer asseblief weer.",
+      "acceptedTitle": "Dankie, dit is aanvaar",
+      "acceptedBody": "U aanvaarding is aangeteken. U kan hierdie bladsy toemaak.",
+      "declinedTitle": "U antwoord is gestuur",
+      "declinedBody": "U het geweier. Die sender is in kennis gestel.",
+      "changed": "Die ooreenkoms het verander. Laai hierdie bladsy asseblief weer.",
+      "outcome": {
+        "invalid": {
+          "title": "Hierdie skakel is nie beskikbaar nie",
+          "body": "Die skakel is dalk verkeerd getik of is nie meer aktief nie."
+        },
+        "expired": {
+          "title": "Hierdie skakel het verval",
+          "body": "Vir sekuriteit hou aanvaardingskakels ná 'n tyd op werk. Vra die sender vir 'n nuwe een."
+        },
+        "revoked": {
+          "title": "Hierdie skakel is vervang",
+          "body": "'n Nuwer skakel is gestuur. Gebruik asseblief die skakel in die jongste e-pos."
+        },
+        "used": {
+          "title": "Hierdie skakel is reeds gebruik",
+          "body": "'n Antwoord is reeds vir hierdie skakel aangeteken."
+        },
+        "decided": {
+          "title": "Dit is reeds beantwoord",
+          "body": "'n Antwoord is reeds aangeteken en kan nie meer via hierdie skakel verander word nie."
+        },
+        "rate_limited": {
+          "title": "Te veel pogings",
+          "body": "Wag asseblief 'n paar minute en probeer weer."
+        },
+        "help": "Het u hulp nodig? Antwoord op die e-pos waarin u hierdie skakel ontvang het."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Bewaringsketting",
     "empty": "Geen bewaringsaktiwiteit is nog vir hierdie bate aangeteken nie.",
@@ -3055,5 +3109,54 @@
       "staging_installed": "Vanuit voorbereiding geïnstalleer",
       "staging_released": "Uit voorbereiding vrygestel"
     }
+  },
+  "checkoutLedger": {
+    "title": "Uitreikings",
+    "description": "Alle uitreikings van bates, lisensies en voorraad: wie wat het, wanneer dit terugbesorg moet word en of dit aanvaar is.",
+    "filters": {
+      "itemKind": "Artikelsoort",
+      "holderKind": "Houersoort",
+      "client": "Kliënt",
+      "status": "Status",
+      "acceptance": "Aanvaarding",
+      "from": "Uitgereik vanaf",
+      "to": "Uitgereik tot",
+      "clear": "Maak filters skoon",
+      "allItemKinds": "Alle itemsoorte",
+      "allHolderKinds": "Alle houersoorte",
+      "allClients": "Alle kliënte",
+      "allStatuses": "Alle statusse",
+      "allAcceptance": "Alle aanvaardingstoestande"
+    },
+    "itemKinds": {
+      "asset": "Bate",
+      "license": "Lisensie",
+      "product": "Produk"
+    },
+    "statuses": {
+      "open": "Oop",
+      "overdue": "Agterstallig",
+      "closed": "Gesluit"
+    },
+    "columns": {
+      "item": "Item",
+      "holder": "Houer",
+      "client": "Kliënt",
+      "checkedOut": "Uitgereik",
+      "due": "Verval",
+      "checkedIn": "Teruggeneem",
+      "acceptance": "Aanvaarding",
+      "source": "Bron",
+      "note": "Nota",
+      "quantity": "Hoeveelheid",
+      "checkedOutBy": "Uitgereik deur"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Nog geen uitreikings is aangeteken nie.",
+    "emptyFiltered": "Geen uitreikings stem met hierdie filters ooreen nie.",
+    "loading": "Laai tans uitreikings…",
+    "loadError": "Kan nie die uitreikingsregister laai nie.",
+    "exportFailed": "Kan nie die uitreikingsregister uitvoer nie.",
+    "exportTruncated": "Slegs die eerste {{cap}} van {{total}} uitreikings is uitgevoer. Vernou die filters om die res uit te voer."
   }
 }

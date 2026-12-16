@@ -94,6 +94,8 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'asset', action: 'update', msp: true, client: false, description: 'Edit assets, run maintenance, custody and audits, link assets to tickets, upload asset documents, and refresh or run RMM actions', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager', 'msp:Technician'] } },
 
   { resource: 'asset_checkout', action: 'approve', msp: true, client: false, description: 'Approve or reject requested asset, license, and accessory checkouts for other users', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Manager'] } },
+  // Client-facing, deliberately narrower than `asset:read` (which would unhide asset-linked documents etc. in the portal): gates only the portal "My equipment" actions.
+  { resource: 'asset_checkout', action: 'read', msp: false, client: true, description: 'See the equipment, licenses and accessories checked out to you, and accept or decline them, in the client portal', products: ['psa'], defaultGrants: { psa: ['client:Admin', 'client:Finance', 'client:User'] } },
 
   { resource: 'billing', action: 'create', msp: true, client: false, description: 'Create contracts, quotes, manual invoices, service categories and tax rates, and email invoices to clients', products: ['psa'], defaultGrants: { psa: ['msp:Admin', 'msp:Finance'] } },
   { resource: 'billing', action: 'create', msp: false, client: true, description: 'Create billing entries in client portal', products: ['psa'], defaultGrants: { psa: ['client:Admin'] } },

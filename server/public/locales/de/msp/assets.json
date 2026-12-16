@@ -2099,7 +2099,8 @@
       "updateAssets": "Zugriff verweigert: Assets können nicht aktualisiert werden",
       "readUsers": "Zugriff verweigert: Benutzer können nicht gelesen werden",
       "readContacts": "Zugriff verweigert: Kontakte können nicht gelesen werden",
-      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden"
+      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden",
+      "readCheckouts": "Zugriff verweigert: Ausgaben können nicht gelesen werden"
     },
     "asset": {
       "tagAlreadyExists": "Dieses Asset-Tag wird bereits verwendet oder ist reserviert. Scannen Sie es, um das vorhandene Asset zu finden, oder geben Sie ein anderes Tag ein.",
@@ -2783,7 +2784,8 @@
       "requiresAcceptanceLabel": "Annahme erforderlich",
       "requiresAcceptanceHint": "Der Inhaber wird gebeten, die Ausgabevereinbarung anzunehmen.",
       "resend": "Erneut senden",
-      "resendSuccess": "Neuer Annahmelink ausgestellt",
+      "resendEmailed": "Neuer Annahmelink per E-Mail an den Inhaber gesendet",
+      "resendIssuedOnly": "Neuer Annahmelink ausgestellt, aber nicht per E-Mail gesendet",
       "resendFailed": "Die Annahmeanfrage konnte nicht erneut gesendet werden.",
       "markAccepted": "Als angenommen markieren",
       "markAcceptedTitle": "Ausgabe als angenommen markieren",
@@ -3011,6 +3013,58 @@
       "expectedCheckin": "fällig am {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Annahme der Ausstattung",
+      "intro": "Bitte prüfen Sie die folgenden Gegenstände und die Vereinbarung und nehmen Sie sie dann an oder lehnen Sie sie ab.",
+      "heldBy": "Ausgegeben an",
+      "items": "Gegenstände",
+      "tag": "Kennzeichen",
+      "agreement": "Vereinbarung",
+      "version": "Version",
+      "signerName": "Geben Sie zur Annahme Ihren vollständigen Namen ein",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "declineComment": "Grund der Ablehnung",
+      "confirmDecline": "Ablehnung senden",
+      "cancel": "Zurück",
+      "nameRequired": "Geben Sie zur Annahme Ihren Namen ein.",
+      "commentRequired": "Geben Sie einen Ablehnungsgrund ein.",
+      "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+      "acceptedTitle": "Danke, die Annahme ist erfolgt",
+      "acceptedBody": "Ihre Annahme wurde erfasst. Sie können diese Seite schließen.",
+      "declinedTitle": "Ihre Antwort wurde gesendet",
+      "declinedBody": "Sie haben abgelehnt. Der Absender wurde benachrichtigt.",
+      "changed": "Die Vereinbarung hat sich geändert. Bitte laden Sie diese Seite neu.",
+      "outcome": {
+        "invalid": {
+          "title": "Dieser Link ist nicht verfügbar",
+          "body": "Der Link ist möglicherweise falsch eingegeben oder nicht mehr aktiv."
+        },
+        "expired": {
+          "title": "Dieser Link ist abgelaufen",
+          "body": "Aus Sicherheitsgründen funktionieren Annahmelinks nur begrenzte Zeit. Bitten Sie den Absender um einen neuen."
+        },
+        "revoked": {
+          "title": "Dieser Link wurde ersetzt",
+          "body": "Ein neuerer Link wurde gesendet. Bitte verwenden Sie den Link in der neuesten E-Mail."
+        },
+        "used": {
+          "title": "Dieser Link wurde bereits verwendet",
+          "body": "Für diesen Link wurde bereits eine Antwort erfasst."
+        },
+        "decided": {
+          "title": "Dies wurde bereits beantwortet",
+          "body": "Eine Antwort wurde bereits erfasst und kann über diesen Link nicht mehr geändert werden."
+        },
+        "rate_limited": {
+          "title": "Zu viele Versuche",
+          "body": "Bitte warten Sie einige Minuten und versuchen Sie es erneut."
+        },
+        "help": "Brauchen Sie Hilfe? Antworten Sie auf die E-Mail, in der Sie diesen Link erhalten haben."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Verwahrungskette",
     "empty": "Für dieses Asset wurde noch keine Verwahrungsaktivität erfasst.",
@@ -3055,5 +3109,54 @@
       "staging_installed": "Aus Bereitstellung installiert",
       "staging_released": "Aus Bereitstellung freigegeben"
     }
+  },
+  "checkoutLedger": {
+    "title": "Ausgaben",
+    "description": "Alle Ausgaben von Assets, Lizenzen und Lagerbestand: wer was hält, wann die Rückgabe fällig ist und ob die Annahme erfolgt ist.",
+    "filters": {
+      "itemKind": "Artikelart",
+      "holderKind": "Empfängerart",
+      "client": "Kunde",
+      "status": "Status",
+      "acceptance": "Annahme",
+      "from": "Ausgegeben ab",
+      "to": "Ausgegeben bis",
+      "clear": "Filter zurücksetzen",
+      "allItemKinds": "Alle Artikelarten",
+      "allHolderKinds": "Alle Empfängerarten",
+      "allClients": "Alle Kunden",
+      "allStatuses": "Alle Status",
+      "allAcceptance": "Alle Annahmestatus"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "Lizenz",
+      "product": "Produkt"
+    },
+    "statuses": {
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "closed": "Abgeschlossen"
+    },
+    "columns": {
+      "item": "Artikel",
+      "holder": "Empfänger",
+      "client": "Kunde",
+      "checkedOut": "Ausgegeben",
+      "due": "Fällig",
+      "checkedIn": "Zurückgenommen",
+      "acceptance": "Annahme",
+      "source": "Quelle",
+      "note": "Notiz",
+      "quantity": "Menge",
+      "checkedOutBy": "Ausgegeben von"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Es wurden noch keine Ausgaben erfasst.",
+    "emptyFiltered": "Keine Ausgaben entsprechen diesen Filtern.",
+    "loading": "Ausgaben werden geladen…",
+    "loadError": "Das Ausgabenbuch konnte nicht geladen werden.",
+    "exportFailed": "Das Ausgabenbuch konnte nicht exportiert werden.",
+    "exportTruncated": "Nur die ersten {{cap}} von {{total}} Ausgaben wurden exportiert. Schränken Sie die Filter ein, um den Rest zu exportieren."
   }
 }

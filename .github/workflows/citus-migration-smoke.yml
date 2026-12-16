@@ -21,7 +21,11 @@ on:
   workflow_dispatch:
 jobs:
   citus-migrate:
-    name: Combined migrations on single-node Citus
+    name: Combined migrations on single-node Citus (shard ${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -57,7 +61,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Upgrade npm to version 11
@@ -66,7 +70,7 @@ jobs:
       # No npm install fallback: a failing npm ci means the lockfile is out of
       # sync with a package.json — fail loudly (see unit/integration workflows).
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline
 
       - name: Wait for Citus to be ready
         run: |
@@ -184,8 +188,12 @@ jobs:
         working-directory: server
         env:
           CI: 'true'
+          DB_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           TEST_DB_BACKEND: citus
           REQUIRE_CITUS: '1'
+          # AMP apply holds its job lock on a direct (unpooled) session.
+          DB_HOST_ADMIN: localhost
+          DB_PORT_ADMIN: '5432'
           CITUS_TEST_HOST: localhost
           CITUS_TEST_PORT: '5432'
           CITUS_TEST_ADMIN_PASSWORD: citus_test
@@ -194,7 +202,10 @@ jobs:
           TEST_MIGRATIONS_DIR: ${{ github.workspace }}/server/combined-migrations
         run: node ../scripts/run-citus-runtime-tests.mjs
 
+      # Both jobs use isolated Citus databases. Only one must produce
+      # the separate, unpartitioned Temporal tenant execution bundle.
       - name: Run tenant creation and product upgrade behavior on migrated Citus
+        if: matrix.shard == 1
         env:
           DB_NAME_SERVER: citus_runtime
           TEMPORAL_TEST_SKIP_ENV_BOOTSTRAP: '1'
@@ -202,7 +213,7 @@ jobs:
         run: node scripts/run-additional-workspace-tests.mjs temporal-database
 
       - name: Upload tenant product upgrade evidence
-        if: always()
+        if: always() && matrix.shard == 1
         uses: actions/upload-artifact@v4
         with:
           name: temporal-database-execution
@@ -214,7 +225,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: citus-runtime
+          name: citus-runtime-shard-${{ matrix.shard }}
+          overwrite: true
+          retention-days: 30
           path: test-results/citus-runtime/
           if-no-files-found: error
 
@@ -235,8 +248,22 @@ jobs:
         if: always()
         uses: actions/download-artifact@v4
         with:
+          pattern: citus-runtime-shard-*
+          path: test-results/citus-runtime-shards
+      - name: Reconcile Citus partitions
+        if: always()
+        env:
+          DB_SHARD_RESULT: ${{ needs.citus-migrate.result }}
+        run: node scripts/merge-database-shards.mjs citus-runtime test-results/citus-input/citus-runtime
+      - name: Publish combined Citus evidence for repository inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
           name: citus-runtime
           path: test-results/citus-input/citus-runtime
+          overwrite: true
+          retention-days: 30
+          if-no-files-found: error
       - name: Download tenant database evidence
         if: always()
         uses: actions/download-artifact@v4

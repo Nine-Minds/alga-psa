@@ -175,8 +175,10 @@ export interface AlgapayMerchantMappingRow {
 
 export type AlgapayOnlinePaymentMethod = 'ach_debit' | 'card';
 
+export type AlgapayDeliveryMode = 'automatic' | 'local' | 'delegated' | 'nonpayment';
+
 /**
- * Non-secret per-level AlgaPay collection and data-sharing preference overrides (slice S7).
+ * Non-secret per-level AlgaPay collection and data-sharing preference overrides (slices S7–S8).
  * Stored in nullable `algapay_preferences` JSONB columns on `default_billing_settings`,
  * `client_billing_settings`, `client_billing_profiles`, and `invoices`.
  * Null/omitted fields inherit from the parent level (MSP -> client -> billing profile -> invoice).
@@ -187,6 +189,7 @@ export interface AlgapayPreferencesJson {
   share_contact?: boolean | null;
   share_description?: boolean | null;
   share_pdf?: boolean | null;
+  delivery_mode?: AlgapayDeliveryMode | null;
 }
 
 export type AlgapayDelegationPendingAction =
@@ -324,6 +327,10 @@ export interface AlgapayDeliveryRecordRow {
   resend_count: number;
   status: string;
   acknowledged_at: Date | null;
+  remote_delivery_id?: string | null;
+  provider_message_id?: string | null;
+  bounce_reason?: string | null;
+  delay_reason?: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -373,6 +380,52 @@ export interface AlgapayAllocationIdentityRow {
   updated_at: Date;
 }
 
+export type AlgapayConsentStatus = 'pending' | 'active' | 'revoked';
+export type AlgapayScheduleTiming = 'due_date' | 'finalization';
+export type AlgapayCapApprovalStatus = 'active' | 'revoked' | 'invalidated';
+
+export interface AlgapayBillingProfileAuthorizationRow {
+  tenant: string;
+  connection_id: string;
+  billing_profile_id: string;
+  client_id: string;
+  customer_reference: string;
+  authorization_reference: string | null;
+  method: AlgapayOnlinePaymentMethod | null;
+  masked_label: string | null;
+  consent_status: AlgapayConsentStatus;
+  max_amount_minor: string | number | null;
+  currency_code: string | null;
+  schedule_timing: AlgapayScheduleTiming;
+  advance_notice_days: number;
+  next_attempt_at: Date | null;
+  authorized_at: Date | null;
+  revoked_at: Date | null;
+  revoked_reason: string | null;
+  revoked_by_user_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface AlgapayInvoiceCapApprovalRow {
+  tenant: string;
+  connection_id: string;
+  approval_id: string;
+  delegation_id: string;
+  invoice_id: string;
+  billing_profile_id: string;
+  approved_revision: number;
+  approved_amount_minor: string | number;
+  currency_code: string;
+  approved_by_user_id: string;
+  approved_at: Date;
+  status: AlgapayCapApprovalStatus;
+  invalidated_at: Date | null;
+  invalidation_reason: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
 export const ALGAPAY_TABLES = {
   connections: 'algapay_connections',
   merchantMappings: 'algapay_merchant_mappings',
@@ -384,6 +437,8 @@ export const ALGAPAY_TABLES = {
   attemptReservations: 'algapay_attempt_reservations',
   transactionIdentities: 'algapay_transaction_identities',
   allocationIdentities: 'algapay_allocation_identities',
+  billingProfileAuthorizations: 'algapay_billing_profile_authorizations',
+  invoiceCapApprovals: 'algapay_invoice_cap_approvals',
 } as const;
 
 /** Tenant-scoped query builders for the AlgaPay tables. */
@@ -401,5 +456,9 @@ export function algapayTables(conn: Knex | Knex.Transaction, tenant: string | nu
     attemptReservations: () => db.table<AlgapayAttemptReservationRow>(ALGAPAY_TABLES.attemptReservations),
     transactionIdentities: () => db.table<AlgapayTransactionIdentityRow>(ALGAPAY_TABLES.transactionIdentities),
     allocationIdentities: () => db.table<AlgapayAllocationIdentityRow>(ALGAPAY_TABLES.allocationIdentities),
+    billingProfileAuthorizations: () =>
+      db.table<AlgapayBillingProfileAuthorizationRow>(ALGAPAY_TABLES.billingProfileAuthorizations),
+    invoiceCapApprovals: () =>
+      db.table<AlgapayInvoiceCapApprovalRow>(ALGAPAY_TABLES.invoiceCapApprovals),
   };
 }

@@ -859,6 +859,12 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     dueDate?: string | null;
     reason: string;
   }): Promise<AlgapayCommandOutboxRow> => {
+    await syncTx.invalidateInvoiceCapApprovals?.(
+      tenant,
+      connectionId,
+      delegationId,
+      `invoice_${input.mutationKind}`,
+    );
     await cancelUnsentCommandsInTx(
       trx,
       tenant,
@@ -895,6 +901,12 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
   };
 
   const enqueueWithdraw = async (reason: string): Promise<AlgapayCommandOutboxRow> => {
+    await syncTx.invalidateInvoiceCapApprovals?.(
+      tenant,
+      connectionId,
+      delegationId,
+      `invoice_${input.mutationKind}`,
+    );
     // Reuse an existing pending/in-flight withdraw command to avoid duplicates.
     const existingWithdraw = openCommands.find(
       (c) => c.operation === ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,
