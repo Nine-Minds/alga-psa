@@ -398,3 +398,10 @@ it('passes validated client/filter context to the module and keeps it in the pop
   const workloadLink = document.querySelector('a[href="/msp/reports/ticket-workload"]');
   expect(workloadLink).toBeTruthy();
 });
+
+it('passes the scheduled calendar to the report and keeps it in the shareable URL', async () => {
+  const initialRange = { from: '2026-03-01', to: '2026-03-31', timeZone: 'America/New_York' };
+  renderHub({ initialRange });
+  await waitFor(() => expect(JSON.parse(screen.getByTestId('mounted-report').textContent!).range).toEqual(initialRange));
+  expect(new URLSearchParams(window.location.search).get('timeZone')).toBe(initialRange.timeZone);
+});

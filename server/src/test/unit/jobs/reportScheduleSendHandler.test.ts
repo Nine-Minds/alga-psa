@@ -232,7 +232,7 @@ describe('a successful send', () => {
     expect(csv).toContain('Created');
     expect(csv).toContain('New,5');
     // An internal recipient gets the live-report link.
-    expect(sent.templateData.reportLink).toBe('https://app.example.test/msp/reports/ticket-workload?from=2026-03-02&to=2026-03-08');
+    expect(sent.templateData.reportLink).toBe('https://app.example.test/msp/reports/ticket-workload?from=2026-03-02&to=2026-03-08&timeZone=UTC');
     expect(sent.templateData.reportTitle).toBe('Ticket Workload');
     // Attributed to the notification subtype, so the send is accounted for in
     // email_sending_logs like every other notification.
@@ -296,7 +296,7 @@ describe('a successful send', () => {
     await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
 
     const sent = mocks.sendEmail.mock.calls[0][0] as Record<string, any>;
-    expect(sent.templateData.reportLink).toBe('https://portal.acme.test/msp/reports/ticket-workload?from=2026-03-02&to=2026-03-08');
+    expect(sent.templateData.reportLink).toBe('https://portal.acme.test/msp/reports/ticket-workload?from=2026-03-02&to=2026-03-08&timeZone=UTC');
   });
 
   it('omits the link when the schedule turned it off', async () => {

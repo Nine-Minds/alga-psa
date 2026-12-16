@@ -396,6 +396,7 @@ export async function reportScheduleSendHandler(
       else if (range) {
         windowQuery.set('from', range.from);
         windowQuery.set('to', range.to);
+        windowQuery.set('timeZone', timeZone);
       }
       const linkContext = serializeReportLinkContext(parameters);
       if (linkContext) windowQuery.set('context', linkContext);

@@ -41,12 +41,12 @@ function applyClosedDateFilters(
   filters: GhostUsageFilters,
 ): Knex.QueryBuilder {
   if (filters.closedFrom) {
-    query.andWhere('t.closed_at', '>=', reportMidnight(tenant, filters.closedFrom));
+    query.andWhere('t.closed_at', '>=', reportMidnight(tenant, filters.closedFrom, filters.timeZone));
   }
 
   if (filters.closedTo) {
     if (isBareDate(filters.closedTo)) {
-      query.andWhere('t.closed_at', '<', reportMidnight(tenant, exclusiveEndBound(filters.closedTo)));
+      query.andWhere('t.closed_at', '<', reportMidnight(tenant, exclusiveEndBound(filters.closedTo), filters.timeZone));
     } else {
       query.andWhere('t.closed_at', '<=', filters.closedTo);
     }

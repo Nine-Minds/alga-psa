@@ -64,7 +64,7 @@ export function WriteOffsReport({
   const run = useCallback(async () => {
     setLoading(true);
     try {
-      const result = await writeOffReport({ from: from || null, to: to || null });
+      const result = await writeOffReport({ from: from || null, to: to || null, timeZone: hostedRange?.timeZone });
       // A refusal from the report catalog stands in place of the report, with its own sentence, rather
       // than as a red toast over an empty screen. An ordinary failure — an unparseable window — stays a
       // toast, so the pickers that caused it are still on screen to correct.
@@ -91,7 +91,7 @@ export function WriteOffsReport({
   useEffect(() => {
     if (hosted) void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hostedRange?.from, hostedRange?.to]);
+  }, [hostedRange?.from, hostedRange?.to, hostedRange?.timeZone]);
 
   useRegisterReportCsv(
     useMemo(() => (data ? () => buildWriteOffsCsv(data, t) : null), [data, t]),

@@ -117,6 +117,7 @@ export function GhostUsageReport({
     boardIds: boardId ? boardId.split(',') : [],
     categoryIds: categoryId ? categoryId.split(',') : [],
     closedFrom: from || null,
+    timeZone: hostedRange?.timeZone,
     closedTo: to || null,
   });
 
@@ -170,7 +171,7 @@ export function GhostUsageReport({
     // The hub changing the window re-runs the report; standalone the deps never change and this is the
     // same mount-once effect it always was.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hostedRange?.from, hostedRange?.to]);
+  }, [hostedRange?.from, hostedRange?.to, hostedRange?.timeZone]);
 
   useRegisterReportCsv(
     useMemo(

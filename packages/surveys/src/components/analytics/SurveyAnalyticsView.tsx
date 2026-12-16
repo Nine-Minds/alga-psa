@@ -46,6 +46,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
   const hosted = hostedRange !== undefined;
   const hostedFrom = hostedRange?.from;
   const hostedTo = hostedRange?.to;
+  const timeZone = hostedRange?.timeZone;
 
   const [appliedFilters, setAppliedFilters] = useState<SurveyDashboardFilters>(filters ?? {});
   const applyFilters = (nextFilters: SurveyDashboardFilters) => {
@@ -71,7 +72,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
     let active = true;
     setLoading(true);
     const reportFilters: SurveyDashboardFilters =
-      hostedFrom && hostedTo ? { ...appliedFilters, startDate: hostedFrom, endDate: hostedTo } : { ...appliedFilters };
+      hostedFrom && hostedTo ? { ...appliedFilters, startDate: hostedFrom, endDate: hostedTo, timeZone } : { ...appliedFilters };
 
     getSurveyDashboardData(reportFilters)
       .then((result) => {
@@ -98,7 +99,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
     return () => {
       active = false;
     };
-  }, [hostedFrom, hostedTo, appliedFilters, t]);
+  }, [hostedFrom, hostedTo, timeZone, appliedFilters, t]);
 
   const chartData = useMemo(
     () =>

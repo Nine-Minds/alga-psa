@@ -1,4 +1,4 @@
-import { getReportExecutionClock, reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { reportTimeZone, reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 
 import { surveyConn, surveyDb, type SurveyQuerySource } from './surveyScope';
@@ -55,13 +55,13 @@ const SurveyAnalyticsService = {
   ): Promise<SurveyDashboardMetrics> {
     const invitationsQuery = surveySubjectQuery(knex, tenantId, 'si', filters);
     if (filters?.startDate) {
-      invitationsQuery.andWhere('si.sent_at', '>=', reportMidnight(tenantId, filters.startDate));
+      invitationsQuery.andWhere('si.sent_at', '>=', reportMidnight(tenantId, filters.startDate, filters?.timeZone));
     }
     if (filters?.endDate) {
       // The reports hub hands over the window's last calendar day, inclusive. `sent_at` is a timestamptz,
       // so comparing `<=` against a bare day reads it as that day's midnight and drops every invitation
       // sent on it — which, on a window that ends today, also moves the response-rate denominator.
-      invitationsQuery.andWhere('si.sent_at', '<', reportMidnight(tenantId, exclusiveEndBound(filters.endDate)));
+      invitationsQuery.andWhere('si.sent_at', '<', reportMidnight(tenantId, exclusiveEndBound(filters.endDate), filters?.timeZone));
     }
 
     const outstandingInvitationsQuery = invitationsQuery.clone().where('si.responded', false);
@@ -116,7 +116,7 @@ const SurveyAnalyticsService = {
     tenantId: string,
     filters?: SurveyDashboardFilters
   ): Promise<SurveyTrendPoint[]> {
-    const zone = getReportExecutionClock(tenantId)?.timeZone;
+    const zone = reportTimeZone(tenantId, filters?.timeZone);
     const rows = (await baseResponseQuery(knex, tenantId, filters)
       .select(
         zone ? surveyConn(knex).raw('(sr.submitted_at AT TIME ZONE ?)::date::text as date', [zone])
@@ -571,12 +571,12 @@ function baseResponseQuery(knex: SurveyQuerySource, tenantId: string, filters?: 
   const query = surveySubjectQuery(knex, tenantId, 'sr', filters);
 
   if (filters?.startDate) {
-    query.andWhere('sr.submitted_at', '>=', reportMidnight(tenantId, filters.startDate));
+    query.andWhere('sr.submitted_at', '>=', reportMidnight(tenantId, filters.startDate, filters?.timeZone));
   }
   if (filters?.endDate) {
     // Same inclusive last day as the invitations above: without the step to the following midnight,
     // today's responses are missing from the ratings, the trend and "Recent responses".
-    query.andWhere('sr.submitted_at', '<', reportMidnight(tenantId, exclusiveEndBound(filters.endDate)));
+    query.andWhere('sr.submitted_at', '<', reportMidnight(tenantId, exclusiveEndBound(filters.endDate), filters?.timeZone));
   }
   return query;
 }

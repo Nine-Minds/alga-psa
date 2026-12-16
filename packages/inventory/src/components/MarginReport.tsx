@@ -150,7 +150,7 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   const run = async () => {
     setLoading(true);
     try {
-      const result = await marginReport({ from: from || undefined, to: to || undefined });
+      const result = await marginReport({ from: from || undefined, to: to || undefined, timeZone: hostedRange?.timeZone });
       // A refusal from the report catalog stands in place of the report, with its own sentence, rather
       // than as a red toast over an empty screen. An ordinary failure — an unparseable window — stays a
       // toast, so the pickers that caused it are still on screen to correct.
@@ -178,7 +178,7 @@ export function MarginReport({ hostedRange }: HostedReportProps = {}) {
   useEffect(() => {
     void run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hostedRange?.from, hostedRange?.to]);
+  }, [hostedRange?.from, hostedRange?.to, hostedRange?.timeZone]);
 
   useRegisterReportCsv(
     useMemo(

@@ -196,7 +196,7 @@ async function windowForViewer(
 ): Promise<{ reportWindow: ResolvedReportRange; timeZone: string }> {
   if (!requested.range) return { reportWindow: requested, timeZone: 'UTC' };
   const executionClock = getReportExecutionClock(tenant);
-  const timeZone = executionClock?.timeZone ?? await resolveEffectiveTimeZone(knex, tenant, user.user_id);
+  const timeZone = executionClock?.timeZone ?? requested.range.timeZone ?? await resolveEffectiveTimeZone(knex, tenant, user.user_id);
   const today = executionClock?.today ?? localDateForInstant(new Date(), timeZone).toString();
   return { reportWindow: clampReportRangeToToday(requested, today), timeZone };
 }

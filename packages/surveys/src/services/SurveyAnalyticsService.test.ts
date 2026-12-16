@@ -46,6 +46,11 @@ it('counts only invitations and responses matching the same subject and tenant c
       () => SurveyAnalyticsService.getDashboardMetrics({ conn, db: db as any }, 'a', {
         templateId: 'one', technicianId: 'alex', clientId: 'acme', startDate: '2026-03-01', endDate: '2026-03-31',
       }));
+    const linked = await SurveyAnalyticsService.getDashboardMetrics({ conn, db: db as any }, 'a', {
+      templateId: 'one', technicianId: 'alex', clientId: 'acme', startDate: '2026-03-01', endDate: '2026-03-31',
+      timeZone: 'America/New_York',
+    });
+    expect(linked).toEqual(metrics);
     expect(metrics).toMatchObject({ totalInvitations: 2, outstandingInvitations: 1, totalResponses: 1, responseRate: 50 });
   } finally {
     memory.close();

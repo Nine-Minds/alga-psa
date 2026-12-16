@@ -35,6 +35,7 @@ import {
 } from '@alga-psa/reporting/actions/reportRange';
 import { defaultReportMonth } from '@alga-psa/reporting/actions/report-actions/deferred-revenue/month';
 import type {
+  ReportDateRange,
   ReportRangeDays,
   ReportRangeEcho,
   ReportRangeInput,
@@ -84,7 +85,7 @@ export interface ReportsHubProps {
   reports: ReportCatalogEntry[];
   selectedReportId: string;
   initialRangeDays: ReportRangeDays;
-  initialRange: { from: string; to: string } | null;
+  initialRange: ReportDateRange | null;
   initialMonth: string | null;
   initialContext?: ReportLinkContext;
 }
@@ -160,9 +161,15 @@ export default function ReportsHub({
   // complete span the report cannot cover is not sent at all.
   const customPick = useMemo(() => {
     if (!(customRange.from && customRange.to)) return null;
-    const picked = { from: formatLocalYMD(customRange.from), to: formatLocalYMD(customRange.to) };
-    return { range: picked, problem: checkReportDateRange(picked, formatLocalYMD(today)) };
-  }, [customRange, today]);
+    const picked: ReportDateRange = { from: formatLocalYMD(customRange.from), to: formatLocalYMD(customRange.to) };
+    if (initialRange?.from === picked.from && initialRange.to === picked.to && initialRange.timeZone) {
+      picked.timeZone = initialRange.timeZone;
+    }
+    const todayYmd = picked.timeZone
+      ? new Intl.DateTimeFormat('sv-SE', { timeZone: picked.timeZone }).format(today)
+      : formatLocalYMD(today);
+    return { range: picked, problem: checkReportDateRange(picked, todayYmd) };
+  }, [customRange, today, initialRange]);
   const customProblem = customPick?.problem ? REPORT_RANGE_PROBLEMS[customPick.problem] : null;
 
   const range = useMemo<ReportRangeInput>(
@@ -185,6 +192,7 @@ export default function ReportsHub({
       if (customPick && !customPick.problem) {
         params.set('from', customPick.range.from);
         params.set('to', customPick.range.to);
+        if (customPick.range.timeZone) params.set('timeZone', customPick.range.timeZone);
       } else if (rangeDays !== 30) {
         params.set('days', String(rangeDays));
       }

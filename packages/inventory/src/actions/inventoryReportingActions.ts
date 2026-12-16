@@ -186,13 +186,13 @@ export interface MarginReport {
   currency_code: string;
 }
 
-function normalizeReportBoundary(tenant: string, value: string | Date | undefined, endExclusive: boolean): string | Date | undefined {
+function normalizeReportBoundary(tenant: string, value: string | Date | undefined, endExclusive: boolean, timeZone?: string): string | Date | undefined {
   if (!value) return undefined;
   if (value instanceof Date) return value;
   const trimmed = value.trim();
   if (!trimmed) return undefined;
   const bound = endExclusive ? exclusiveEndBound(trimmed) : trimmed;
-  const instant = reportMidnight(tenant, bound);
+  const instant = reportMidnight(tenant, bound, timeZone);
   // Live date pickers historically use UTC for the exclusive upper bound.
   if (endExclusive && /^\d{4}-\d{2}-\d{2}$/.test(instant)) return new Date(instant).toISOString();
   return instant;
@@ -204,15 +204,15 @@ function normalizeReportBoundary(tenant: string, value: string | Date | undefine
  * cogs = Σ(cogs_cost) on the consume movement, margin = revenue − cogs.
  */
 export const marginReport = withAuth(
-  async (user, { tenant }, filter?: { from?: string | Date; to?: string | Date }): Promise<MarginReport | InventoryReportingActionError> => {
+  async (user, { tenant }, filter?: { from?: string | Date; to?: string | Date; timeZone?: string }): Promise<MarginReport | InventoryReportingActionError> => {
     return withInventoryReportingActionErrors(async () => {
       await requireInvRead(user);
       const { knex: db } = await createTenantKnex();
       await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-margin', db);
       return withTransaction(db, async (trx: Knex.Transaction) => {
       const scopedDb = tenantDb(trx, tenant);
-      const from = normalizeReportBoundary(tenant, filter?.from, false);
-      const toExclusive = normalizeReportBoundary(tenant, filter?.to, true);
+      const from = normalizeReportBoundary(tenant, filter?.from, false, filter?.timeZone);
+      const toExclusive = normalizeReportBoundary(tenant, filter?.to, true, filter?.timeZone);
       // LATERAL joins are inexpressible through tenantJoin's column-pair API; the raw
       // SQL already carries the tenant distribution-key equality (sol.tenant = sm.tenant).
       const q = scopedDb.table('stock_movements as sm')
@@ -426,7 +426,7 @@ export const writeOffReport = withAuth(
   async (
     user,
     { tenant },
-    opts?: { from?: string | null; to?: string | null },
+    opts?: { from?: string | null; to?: string | null; timeZone?: string },
   ): Promise<WriteOffReportData | InventoryReportingActionError> => {
     return withInventoryReportingActionErrors(async () => {
       await requireInvRead(user);
@@ -436,10 +436,10 @@ export const writeOffReport = withAuth(
       const scopedDb = tenantDb(trx, tenant);
       const currency_code = await resolveTenantCurrency(trx, tenant);
       const to = opts?.to ? new Date(opts.to) : new Date();
-      const from = opts?.from ? new Date(reportMidnight(tenant, opts.from)) : new Date(to.getTime() - 90 * 86_400_000);
+      const from = opts?.from ? new Date(reportMidnight(tenant, opts.from, opts.timeZone)) : new Date(to.getTime() - 90 * 86_400_000);
       const nextDay = opts?.to && exclusiveEndBound(opts.to);
       const toExclusive = nextDay && nextDay !== opts?.to
-        ? new Date(reportMidnight(tenant, nextDay))
+        ? new Date(reportMidnight(tenant, nextDay, opts?.timeZone))
         : new Date(to.getTime() + 86_400_000);
       const toEnd = new Date(toExclusive.getTime() - 1);
 

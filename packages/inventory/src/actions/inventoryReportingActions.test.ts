@@ -138,7 +138,12 @@ describe('marginReport currency', () => {
           await (report as any)({ user_id: 'reader' }, { tenant: TENANT }, { from: '2026-03-01', to: '2026-03-31' });
         }
       });
-      expect(movements).toHaveLength(3);
+      for (const report of [marginReport, writeOffReport]) {
+        await (report as any)({ user_id: 'reader' }, { tenant: TENANT }, {
+          from: '2026-03-01', to: '2026-03-31', timeZone: 'America/New_York',
+        });
+      }
+      expect(movements).toHaveLength(6);
       for (const query of movements) {
         expect(query.sql).toContain('"sm"."created_at" >= ? and "sm"."created_at" < ?');
         expect(query.bindings).toEqual(expect.arrayContaining(['2026-03-01T05:00:00.000Z', '2026-04-01T04:00:00.000Z']));

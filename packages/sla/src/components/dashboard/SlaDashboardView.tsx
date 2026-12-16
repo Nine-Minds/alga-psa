@@ -85,6 +85,7 @@ export function SlaDashboardView({
   const hosted = hostedRange !== undefined;
   const hostedFrom = hostedRange?.from;
   const hostedTo = hostedRange?.to;
+  const timeZone = hostedRange?.timeZone;
   const [loading, setLoading] = useState(true);
   const [noAccess, setNoAccess] = useState<string | null>(null);
   const [data, setData] = useState<SlaDashboardData | null>(null);
@@ -107,7 +108,7 @@ export function SlaDashboardView({
       ? { from: hostedFrom, to: hostedTo }
       : lastDaysWindow(parseInt(range.replace('d', ''), 10));
     const days = Math.max(1, inclusiveDayCount(window.from, window.to));
-    const filters: ISlaReportingFilters = { dateFrom: window.from, dateTo: window.to };
+    const filters: ISlaReportingFilters = { dateFrom: window.from, dateTo: window.to, timeZone };
 
     setLoading(true);
     try {
@@ -142,7 +143,7 @@ export function SlaDashboardView({
     } finally {
       setLoading(false);
     }
-  }, [hostedFrom, hostedTo, range, onData, t]);
+  }, [hostedFrom, hostedTo, timeZone, range, onData, t]);
 
   useEffect(() => {
     void fetchData();

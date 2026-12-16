@@ -56,12 +56,13 @@ export default function SurveyDashboardView({
   const hosted = hostedRange !== undefined;
   const hostedFrom = hostedRange?.from;
   const hostedTo = hostedRange?.to;
+  const timeZone = hostedRange?.timeZone;
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     const window: SurveyDashboardFilters = hostedFrom && hostedTo
-      ? { ...filters, startDate: hostedFrom, endDate: hostedTo }
+      ? { ...filters, startDate: hostedFrom, endDate: hostedTo, timeZone }
       : { ...filters };
 
     Promise.all([getSurveyDashboardData(window), getSurveyQuestionDistributions(window)])
@@ -101,7 +102,7 @@ export default function SurveyDashboardView({
     };
     // The bounds are read as strings so a host handing over a fresh object each render cannot loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hostedFrom, hostedTo, filters?.clientId, filters?.technicianId, filters?.templateId, t]);
+  }, [hostedFrom, hostedTo, timeZone, filters?.clientId, filters?.technicianId, filters?.templateId, t]);
 
   useRegisterReportCsv(
     useMemo(() => (data ? () => buildSurveyDashboardCsv(data, t) : null), [data, t]),

@@ -23,3 +23,13 @@ it('pins both sides of a hosted month across the New York DST change', () => {
     expect(reportMidnight('other', '2026-04-01')).toBe('2026-04-01');
   });
 });
+
+it('validates linked zones without allowing links to replace a running job clock', () => {
+  const range = { from: '2026-03-01', to: '2026-03-31' };
+  expect(resolveReportRange({ ...range, timeZone: 'Unknown/Zone' }).range).toEqual(range);
+  expect(reportMidnight('ny', range.from, 'Unknown/Zone')).toBe(range.from);
+  expect(reportMidnight('ny', range.from, 'America/New_York')).toBe('2026-03-01T05:00:00.000Z');
+  runWithReportExecutionClock({ tenant: 'ny', timeZone: 'UTC', today: range.to }, () => {
+    expect(reportMidnight('ny', range.from, 'America/New_York')).toBe('2026-03-01T00:00:00.000Z');
+  });
+});

@@ -23,7 +23,7 @@ import {
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { clientScopedTenantDb } from '@alga-psa/reporting/lib/reports/clientScope';
-import { getReportExecutionClock, reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
+import { reportTimeZone, reportMidnight } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import { Knex } from 'knex';
 import {
@@ -51,13 +51,13 @@ function applyFilters(
   tableAlias: string = 't'
 ): Knex.QueryBuilder {
   if (filters.dateFrom) {
-    query.where(`${tableAlias}.entered_at`, '>=', reportMidnight(tenant, filters.dateFrom));
+    query.where(`${tableAlias}.entered_at`, '>=', reportMidnight(tenant, filters.dateFrom, filters?.timeZone));
   }
   if (filters.dateTo) {
     // `dateTo` is the window's last calendar day, inclusive. `entered_at` is a timestamptz, so a bare day
     // compared `<=` would be read as that day's midnight and every ticket entered on it — on the default
     // window, today's — would fall out of the figures the header says it is showing.
-    query.where(`${tableAlias}.entered_at`, '<', reportMidnight(tenant, exclusiveEndBound(filters.dateTo)));
+    query.where(`${tableAlias}.entered_at`, '<', reportMidnight(tenant, exclusiveEndBound(filters.dateTo), filters?.timeZone));
   }
   if (filters.boardId) {
     query.where(`${tableAlias}.board_id`, filters.boardId);
@@ -379,18 +379,18 @@ export const getSlaTrend = withAuth(async (
 
   return withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = await clientScopedTenantDb(trx, tenant, user, { reportId: 'sla' });
-    const zone = getReportExecutionClock(tenant)?.timeZone;
+    const zone = reportTimeZone(tenant, filters?.timeZone);
     const dateFrom = filters.dateFrom || new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
     let query = scopedDb.table<any>('tickets as t')
       .whereNotNull('t.sla_policy_id')
       .whereNotNull('t.closed_at')
-      .where('t.closed_at', '>=', reportMidnight(tenant, dateFrom));
+      .where('t.closed_at', '>=', reportMidnight(tenant, dateFrom, filters?.timeZone));
 
     if (filters.dateTo) {
       // Inclusive last day again: without the step to the following midnight the trend's final point —
       // today's — is always missing from a window that ends today.
-      query.where('t.closed_at', '<', reportMidnight(tenant, exclusiveEndBound(filters.dateTo)));
+      query.where('t.closed_at', '<', reportMidnight(tenant, exclusiveEndBound(filters.dateTo), filters?.timeZone));
     }
     if (filters.boardId) {
       query.where('t.board_id', filters.boardId);
