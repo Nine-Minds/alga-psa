@@ -45,15 +45,15 @@ export function TelephonyIntegrationSettings() {
   const searchParams = useSearchParams();
   const [overview, setOverview] = useState<TelephonyOverview | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   const load = useCallback(async () => {
     try {
       const next = await getTelephonyOverview();
       setOverview(next);
-      setError(next.available ? null : next.error ?? null);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : String(loadError));
+      setError(false);
+    } catch {
+      setError(true);
     }
   }, []);
 
@@ -117,13 +117,16 @@ export function TelephonyIntegrationSettings() {
 
   const toggleProvider = async (provider: string, enabled: boolean) => {
     setBusy(true);
-    setError(null);
+    setError(false);
     try {
       const result = await setTelephonyProviderEnabled({ provider, enabled });
       if (!result.success) {
-        setError(result.error ?? null);
+        setError(true);
+        return;
       }
       await load();
+    } catch {
+      setError(true);
     } finally {
       setBusy(false);
     }
@@ -132,8 +135,14 @@ export function TelephonyIntegrationSettings() {
   const toggleAutoTicket = async (provider: string, autoCreateTickets: boolean) => {
     setBusy(true);
     try {
-      await setTelephonyAutoTicketPolicy({ provider, autoCreateTickets });
+      const result = await setTelephonyAutoTicketPolicy({ provider, autoCreateTickets });
+      if (!result.success) {
+        setError(true);
+        return;
+      }
       await load();
+    } catch {
+      setError(true);
     } finally {
       setBusy(false);
     }
@@ -276,7 +285,7 @@ export function TelephonyIntegrationSettings() {
 
       {error && (
         <p className="text-sm text-[rgb(var(--color-accent-600))]" id="telephony-error-message">
-          {error}
+          {t('integrations.telephony.callsPanel.errors.failed', { defaultValue: 'The request failed. Try again.' })}
         </p>
       )}
     </div>

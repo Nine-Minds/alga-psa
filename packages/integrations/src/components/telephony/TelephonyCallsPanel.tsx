@@ -234,16 +234,18 @@ export function TelephonyCallsPanel({
                     </a>
                   ) : call.matchedClientId && !call.hasTicket ? (
                     <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void createTicket(call)}
-                        id={`telephony-call-create-ticket-${call.callRecordId}`}
-                      >
-                        {t('integrations.telephony.recentCalls.createTicket', { defaultValue: 'Create ticket' })}
-                      </Button>
-                      {linkingCallId === call.callRecordId ? (
+                      {overview.canCreateCallTicket && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => void createTicket(call)}
+                          id={`telephony-call-create-ticket-${call.callRecordId}`}
+                        >
+                          {t('integrations.telephony.recentCalls.createTicket', { defaultValue: 'Create ticket' })}
+                        </Button>
+                      )}
+                      {overview.canLinkCallTicket && call.interactionId && (linkingCallId === call.callRecordId ? (
                         <CustomSelect
                           id={`telephony-call-ticket-picker-${call.callRecordId}`}
                           value={null}
@@ -269,7 +271,7 @@ export function TelephonyCallsPanel({
                         >
                           {t('integrations.telephony.recentCalls.linkTicket', { defaultValue: 'Link to ticket' })}
                         </Button>
-                      )}
+                      ))}
                     </>
                   ) : null}
                 </li>

@@ -74,6 +74,8 @@ export interface TelephonyOverview {
   canResolve: boolean;
   canReadQueue: boolean;
   canResolveChats?: boolean;
+  canCreateCallTicket?: boolean;
+  canLinkCallTicket?: boolean;
   providers: TelephonyProviderCard[];
   recentCalls: TelephonyCallSummary[];
   unresolvedCalls: TelephonyCallSummary[];
@@ -493,9 +495,14 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
   const { knex } = await createTenantKnex(tenant);
   const access = await callAccess(knex, tenant, user);
   const db = tenantDb(knex, tenant);
-  const [recent, unresolved] = await Promise.all([
+  // A redacted summary can be visible even when access.call() would
+  // refuse the underlying call. Both ticket actions need that record.
+  const { canReadCall } = access;
+  const [recent, unresolved, canCreateCallTicket, canLinkCallTicket] = await Promise.all([
     listCalls(db, access, { limit: 10 }),
     listCalls(db, access, { unresolvedOnly: true, limit: 25 }),
+    canReadCall && hasPermission(user, 'ticket', 'create', knex),
+    canReadCall && Boolean(access.ticket) && hasPermission(user, 'ticket', 'update', knex),
   ]);
 
   return {
@@ -505,6 +512,8 @@ export const getTelephonyOverview = withAuth(async (user, { tenant }): Promise<T
     canReadQueue: access.canReadQueue,
     canResolve: canResolve && access.canReadQueue,
     canResolveChats: canResolve,
+    canCreateCallTicket,
+    canLinkCallTicket,
     providers,
     recentCalls: recent.map(row => toSummary(row, access)),
     unresolvedCalls: unresolved.map(row => toSummary(row, access)),

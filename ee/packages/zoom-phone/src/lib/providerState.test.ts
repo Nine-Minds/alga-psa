@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { activateZoomPhoneProvider, deactivateZoomPhoneProvider, getZoomPhoneProviderState } from './providerState';
+import { activateZoomPhoneProvider, deactivateZoomPhoneProvider, getZoomPhoneProviderState, getZoomPhoneProviderSummary } from './providerState';
 
 const state = vi.hoisted(() => ({
   fail: '',
@@ -9,7 +9,10 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: async () => ({
-    getTenantSecret: (tenant: string, key: string) => state.secrets.get(tenant + key),
+    getTenantSecret: (tenant: string, key: string) => {
+      if (state.fail === 'read') throw new Error('Vault unavailable');
+      return state.secrets.get(tenant + key);
+    },
     setTenantSecret: (tenant: string, key: string, value: string) => {
       if (state.fail === 'write' && key.includes('webhook')) throw new Error('write failed');
       state.secrets.set(tenant + key, value);
@@ -75,6 +78,11 @@ it('maps internal emails, returns only secret presence and clears credentials on
   });
   expect(state.row?.config).toMatchObject({ account_id: 'account', client_id: 'client', extensions: { 100: 'agent' } });
   expect(state.secrets.size).toBe(2);
+  state.fail = 'read';
+  const summary = await getZoomPhoneProviderSummary('tenant');
+  expect(summary.status).toBe('active');
+  expect(summary).not.toHaveProperty('clientId');
+  state.fail = '';
   const card = await getZoomPhoneProviderState('tenant');
   expect(card).toMatchObject({ hasClientSecret: true, hasWebhookSecret: true, status: 'active' });
   expect(JSON.stringify([state.row, card])).not.toContain('private-');

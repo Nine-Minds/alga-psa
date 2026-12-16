@@ -81,6 +81,13 @@ describe('TelephonyIntegrationSettings', () => {
     window.history.pushState({}, '', '/msp/settings?category=communication');
   });
 
+  it('shows a localized failure without exposing provider exceptions', async () => {
+    mocks.getOverview.mockRejectedValueOnce(new Error('private vault error'));
+    render(<TelephonyIntegrationSettings />);
+    expect(await screen.findByText('The request failed. Try again.')).toBeTruthy();
+    expect(screen.queryByText(/private vault/)).toBeNull();
+  });
+
   it('T007: the chooser lists each provider as a compact card with its current status', async () => {
     mocks.getOverview.mockResolvedValue(overview());
 

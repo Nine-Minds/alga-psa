@@ -274,7 +274,7 @@ vi.mock('@alga-psa/ee-zoom-phone', () => ({
   activateZoomPhoneProvider: vi.fn(),
   deactivateZoomPhoneProvider: vi.fn(),
   setZoomPhoneAutoCreateTickets: vi.fn(),
-  getZoomPhoneProviderState: async () => ({ provider: 'zoom-phone', status: 'not_configured', prerequisiteMet: true }),
+  getZoomPhoneProviderSummary: async () => ({ provider: 'zoom-phone', status: 'not_configured', prerequisiteMet: true }),
 }));
 
 vi.mock('@alga-psa/ee-threecx/lib', () => ({
@@ -744,6 +744,14 @@ describe('telephony link-to-ticket', () => {
       expect(result).toMatchObject({ success: true, available: true, canManage: false, canResolve: false });
       expect(result.recentCalls).toHaveLength(1);
       expect(result.recentCalls[0]).toMatchObject({ matchedClientId: null, candidates: [], ticketId: null });
+    });
+
+    it('keeps client summaries read-only without contact access', async () => {
+      addCall();
+      hasPermissionMock.mockImplementation(async (_user, resource) => resource !== 'contact');
+      const overview = await getTelephonyOverview();
+      expect(overview.recentCalls[0].matchedClientId).toBe('client-1');
+      expect(overview).toMatchObject({ canCreateCallTicket: false, canLinkCallTicket: false });
     });
 
     it('T044: interaction read without create sees the queue but may not resolve', async () => {

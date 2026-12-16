@@ -78,7 +78,7 @@ const EE_LOADERS: Record<TelephonyProviderKind, () => Promise<TelephonyProviderE
   'zoom-phone': async () => {
     const zoom = await import('@alga-psa/ee-zoom-phone');
     return {
-      getProviderState: zoom.getZoomPhoneProviderState,
+      getProviderState: zoom.getZoomPhoneProviderSummary,
       activateProvider: zoom.activateZoomPhoneProvider,
       deactivateProvider: zoom.deactivateZoomPhoneProvider,
       setAutoCreateTickets: zoom.setZoomPhoneAutoCreateTickets,

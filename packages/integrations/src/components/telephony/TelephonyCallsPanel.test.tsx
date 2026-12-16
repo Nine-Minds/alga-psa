@@ -76,6 +76,8 @@ function operatorOverview(overrides: Partial<TelephonyOverview> = {}): Telephony
     canManage: false,
     canResolve: true,
     canReadQueue: true,
+    canCreateCallTicket: true,
+    canLinkCallTicket: true,
     providers: [],
     recentCalls: [call()],
     unresolvedCalls: [
@@ -135,6 +137,13 @@ describe('TelephonyCallsPanel', () => {
     const picker = await screen.findByRole('combobox');
     expect(picker.hasAttribute('disabled')).toBe(false);
   });
+
+  it.each([[true, false], [false, true], [false, false]])('honors ticket creation and link permissions (%s, %s)',
+    (canCreateCallTicket, canLinkCallTicket) => {
+      render(<TelephonyCallsPanel initialOverview={operatorOverview({ canCreateCallTicket, canLinkCallTicket })} />);
+      expect(Boolean(screen.queryByText('Create ticket'))).toBe(canCreateCallTicket);
+      expect(Boolean(screen.queryByText('Link to ticket'))).toBe(canLinkCallTicket);
+    });
 
   it('hides ticket mutations when the linked ticket cannot be shown', () => {
     render(<TelephonyCallsPanel initialOverview={operatorOverview({ recentCalls: [call({ hasTicket: true })] })} />);

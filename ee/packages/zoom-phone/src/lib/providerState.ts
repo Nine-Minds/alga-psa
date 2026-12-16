@@ -72,6 +72,24 @@ export async function zoomWebhookSecret(tenant: string) {
   return (await getSecretProviderInstance()).getTenantSecret(tenant, keys(loaded.config.secret_slot).webhook);
 }
 
+function providerSummary(row?: TelephonyProviderRow) {
+  return {
+    provider,
+    status: row?.status ?? 'not_configured' as const,
+    autoCreateTickets: row?.auto_create_tickets ?? false,
+    subscriptionId: null,
+    subscriptionExpiresAt: null,
+    lastError: null,
+    lastNotificationAt: null,
+    prerequisiteMet: true,
+  };
+}
+
+// The shared overview is also loaded by dispatchers without settings access.
+export async function getZoomPhoneProviderSummary(tenant: string) {
+  return providerSummary((await zoomProvider(tenant))?.row);
+}
+
 export async function getZoomPhoneProviderState(tenant: string) {
   const loaded = await zoomProvider(tenant);
   const secrets = await getSecretProviderInstance();
@@ -81,19 +99,12 @@ export async function getZoomPhoneProviderState(tenant: string) {
     Boolean(await secrets.getTenantSecret(tenant, current[key])
       || (!active && await secrets.getTenantSecret(tenant, keys('secondary')[key])));
   return {
-    provider,
-    status: loaded?.row.status ?? 'not_configured' as const,
+    ...providerSummary(loaded?.row),
     accountId: loaded?.config.account_id ?? '',
     clientId: loaded?.config.client_id ?? '',
     hasClientSecret: await present('client'),
     hasWebhookSecret: await present('webhook'),
-    autoCreateTickets: loaded?.row.auto_create_tickets ?? false,
     voicemailCreateTickets: loaded?.row.voicemail_create_tickets ?? false,
-    subscriptionId: null,
-    subscriptionExpiresAt: null,
-    lastError: null,
-    lastNotificationAt: null,
-    prerequisiteMet: true,
   };
 }
 
