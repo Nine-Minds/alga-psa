@@ -233,7 +233,8 @@ workspace safety policies, `MigrationStager` rejects packages containing
 `services` is the only workspace table exempt from this check.
 
 - Agreements and service items arrive as inactive drafts with inactive client
-  assignments. Review them under **Contracts → Drafts** before manual activation.
+  assignments. Open **Billing → Client Contracts** and select **Resume** on a
+  draft to review it before manual activation.
 - In **Configure**, map technicians to active MSP users. Preflight warns about
   unmapped technicians. Apply skips their entries and imports mapped time as
   nonbillable MSP history, even when the source marked it billable.

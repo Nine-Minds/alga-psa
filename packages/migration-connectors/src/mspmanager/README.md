@@ -205,9 +205,9 @@ it does not invent a timestamp when an export omits one.
 - `ServiceItems` maps each `ServiceItemId` and `CustomerId` to an inactive draft
   contract. Names, descriptions, dates and source status travel with it. AMP
   extensions retain hourly rates, limits and renewal codes. The client assignment
-  stays inactive. Resume the contract under Contracts → Drafts to review dates
-  and add services before manual activation. A missing start date defaults to
-  the tenant's import date or an earlier end date.
+  stays inactive. Open **Billing → Client Contracts** and select **Resume** to
+  review dates and add services before manual activation. A missing start date
+  defaults to the tenant's import date or an earlier end date.
 - `ServiceItemRates` maps `ServiceItemRateId`, `RateName` and `Rate` to named
   service prices. The pull reads the collection via `ServiceItems?$expand=ServiceItemRates`.
   Uploads may include `Currency` (ISO code). Otherwise configure the tenant currency.
