@@ -139,6 +139,27 @@ export class MigrationPlanner {
     issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
     issues.push(...(await this.blockReconciliationConflicts(migrationJobId, reconciliation)));
 
+    // An operator skip has no target. An identity skip still resolves through the ledger.
+    for (const [entity, parent, field, code, message] of [
+      ['contracts', 'organizations', 'organization_package_record_id', 'CONTRACT_OWNER_UNAVAILABLE',
+        'Resolve the organization for each contract before applying the import.'],
+      ['time_entries', 'tickets', 'ticket_package_record_id', 'TIME_ENTRY_TICKET_UNAVAILABLE',
+        'Resolve the ticket for each time entry before applying the import.'],
+    ] as const) {
+      if (!stagedCounts[entity]) continue;
+      const available = db.table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: parent, validation_state: 'valid' })
+        .where(query => query.where({ planned_outcome: 'new' }).orWhereNotNull('planned_target_entity_id'))
+        .select('package_record_id');
+      const blocked = await this.blockRecords(migrationJobId, entity, query => query
+        .where({ planned_outcome: 'new' })
+        .whereRaw("COALESCE(payload ->> ?, '') NOT IN (?)", [field, available]), { code, message });
+      if (blocked.count) issues.push({
+        severity: 'blocking', code, message, entityType: entity,
+        recordCount: blocked.count, sampleRecordIds: blocked.sample,
+      });
+    }
+
     const carried = await this.summarizeCarriedHistory(migrationJobId, stagedCounts);
     issues.push(...(await this.checkCarriedDates(migrationJobId, stagedCounts, configuration)));
 
