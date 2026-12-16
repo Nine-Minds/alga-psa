@@ -363,7 +363,7 @@ export const saveContractLineEdit = withAuth(async (
         await applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, contractLineId, {
           additions,
           removals: removedIds,
-        });
+        }, 'live');
       }
 
       // 5. Bucket overlays (after memberships so an added service has its configuration).

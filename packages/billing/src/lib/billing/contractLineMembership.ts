@@ -370,7 +370,6 @@ async function removeServiceFromLiveContractLine(
   contractLineId: string,
   serviceId: string,
 ): Promise<void> {
-  await lockTenantBilling(trx, tenant);
   await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
   const configurationService = new ContractLineServiceConfigurationService(trx, tenant);
   const configurations = await configurationService.getConfigurationsForPlan(contractLineId);
@@ -387,6 +386,43 @@ async function removeServiceFromLiveContractLine(
 export interface MembershipWriteState {
   membershipExists: boolean;
   configurationExists: boolean;
+}
+
+type MembershipTarget =
+  | { kind: 'live' }
+  | { kind: 'template'; line: { template_line_id: string } };
+
+// Standalone membership actions follow the template-first reads. The full
+// editor and bucket overlays always edit a live line, even if its template
+// snapshot has the same ID. Never lock one line and then probe the other.
+async function lockMembershipTarget(
+  trx: Knex.Transaction,
+  tenant: string,
+  contractLineId: string,
+  mode: 'auto' | 'live',
+): Promise<MembershipTarget> {
+  if (mode === 'auto') {
+    const line = await tenantScopedTable(trx, tenant, 'contract_template_lines')
+      .where({ template_line_id: contractLineId }).forUpdate().first();
+    if (line) return { kind: 'template', line };
+  }
+  await lockTenantBilling(trx, tenant);
+  const live = await tenantScopedTable(trx, tenant, 'contract_lines')
+    .where({ contract_line_id: contractLineId }).forUpdate().first('contract_line_id');
+  if (!live) throw new Error(`Contract line ${contractLineId} not found`);
+  return { kind: 'live' };
+}
+
+export async function authorizeMembershipWrite(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUser,
+  contractLineId: string,
+  serviceId: string,
+  mode: 'auto' | 'live' = 'auto',
+): Promise<MembershipWriteState> {
+  const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
+  return authorizeLockedMembershipWrite(trx, tenant, user, contractLineId, serviceId, target);
 }
 
 /**
@@ -406,33 +442,18 @@ export interface MembershipWriteState {
  * serializes membership writes per line, so the existence read is a fact held
  * until commit rather than a check-then-act observation.
  */
-export async function authorizeMembershipWrite(
+async function authorizeLockedMembershipWrite(
   trx: Knex.Transaction,
   tenant: string,
   user: IUser,
   contractLineId: string,
   serviceId: string,
+  target: MembershipTarget,
 ): Promise<MembershipWriteState> {
-  const liveLine = await tenantScopedTable(trx, tenant, 'contract_lines')
-    .where({ contract_line_id: contractLineId })
-    .forUpdate()
-    .first('contract_line_id');
-
-  let membershipTable = 'contract_line_services';
-  let configurationTable = 'contract_line_service_configuration';
-  let lineKey = 'contract_line_id';
-  if (!liveLine) {
-    const templateLine = await tenantScopedTable(trx, tenant, 'contract_template_lines')
-      .where({ template_line_id: contractLineId })
-      .forUpdate()
-      .first('template_line_id');
-    if (!templateLine) {
-      throw new Error(`Contract line ${contractLineId} not found`);
-    }
-    membershipTable = 'contract_template_line_services';
-    configurationTable = 'contract_template_line_service_configuration';
-    lineKey = 'template_line_id';
-  }
+  const template = target.kind === 'template';
+  const membershipTable = template ? 'contract_template_line_services' : 'contract_line_services';
+  const configurationTable = template ? 'contract_template_line_service_configuration' : 'contract_line_service_configuration';
+  const lineKey = template ? 'template_line_id' : 'contract_line_id';
 
   const membership = await tenantScopedTable(trx, tenant, membershipTable)
     .where({ [lineKey]: contractLineId, service_id: serviceId })
@@ -475,16 +496,21 @@ export async function addServiceToContractLineInTransaction(
   >,
   rateTiers?: IContractLineServiceRateTier[],
 ): Promise<string> {
-  const templateLine = await tenantScopedTable(trx, tenant, 'contract_template_lines')
-    .where({ template_line_id: contractLineId }).forUpdate().first();
-  // Match the line editor's lock order before authorization locks the live line.
-  if (!templateLine) await lockTenantBilling(trx, tenant);
-  await authorizeMembershipWrite(trx, tenant, user, contractLineId, serviceId);
-  if (templateLine) {
+  const target = await lockMembershipTarget(trx, tenant, contractLineId, 'auto');
+  return addToLockedLine(target, trx, tenant, user, contractLineId, serviceId, quantity, customRate, configType, typeConfig, rateTiers);
+}
+
+async function addToLockedLine(
+  target: MembershipTarget,
+  ...[trx, tenant, user, contractLineId, serviceId, quantity, customRate, configType, typeConfig, rateTiers]:
+    Parameters<typeof addServiceToContractLineInTransaction>
+): Promise<string> {
+  await authorizeLockedMembershipWrite(trx, tenant, user, contractLineId, serviceId, target);
+  if (target.kind === 'template') {
     return addServiceToTemplateLine(
       trx,
       tenant,
-      templateLine,
+      target.line,
       serviceId,
       quantity,
       customRate ?? undefined,
@@ -513,8 +539,8 @@ export async function removeServiceFromContractLineInTransaction(
   contractLineId: string,
   serviceId: string,
 ): Promise<void> {
-  const templateLine = await findTemplateLine(trx, tenant, contractLineId);
-  if (templateLine) {
+  const target = await lockMembershipTarget(trx, tenant, contractLineId, 'auto');
+  if (target.kind === 'template') {
     await removeServiceFromTemplateLine(trx, tenant, contractLineId, serviceId);
     return;
   }
@@ -525,7 +551,7 @@ export async function removeServiceFromContractLineInTransaction(
 /**
  * Removals then additions on a caller-owned transaction. Callers own validation and
  * rematerialization; membership-write permission is enforced per row by
- * addServiceToContractLineInTransaction (authorizeMembershipWrite).
+ * authorizeLockedMembershipWrite against the selected line.
  */
 export async function applyContractLineServiceMembershipChangesInTransaction(
   trx: Knex.Transaction,
@@ -533,12 +559,17 @@ export async function applyContractLineServiceMembershipChangesInTransaction(
   user: IUser,
   contractLineId: string,
   changes: ContractLineServiceMembershipChanges,
+  mode: 'auto' | 'live' = 'auto',
 ): Promise<void> {
+  if (!changes.removals.length && !changes.additions.length) return;
+  const target = await lockMembershipTarget(trx, tenant, contractLineId, mode);
+  const remove = target.kind === 'template' ? removeServiceFromTemplateLine : removeServiceFromLiveContractLine;
   for (const serviceId of changes.removals) {
-    await removeServiceFromContractLineInTransaction(trx, tenant, contractLineId, serviceId);
+    await remove(trx, tenant, contractLineId, serviceId);
   }
   for (const addition of changes.additions) {
-    await addServiceToContractLineInTransaction(
+    await addToLockedLine(
+      target,
       trx,
       tenant,
       user,

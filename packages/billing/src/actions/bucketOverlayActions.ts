@@ -9,7 +9,6 @@ import { withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { IUser } from '@alga-psa/types';
-import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { authorizeMembershipWrite } from '../lib/billing/contractLineMembership';
 import {
   actionError,
@@ -238,8 +237,7 @@ export async function upsertBucketOverlayInTransaction(
 
   // Authorize from the rows this call will write, before any bucket row is
   // written: attaching a service (or its configuration) needs billing:create.
-  await lockTenantBilling(trx, tenant);
-  await authorizeMembershipWrite(trx, tenant, user, contractLineId, serviceId);
+  await authorizeMembershipWrite(trx, tenant, user, contractLineId, serviceId, 'live');
 
   const normalizedTotal = Math.max(0, Math.round(overlay.total_minutes));
   const normalizedOverage = Math.max(0, Math.round(overlay.overage_rate));

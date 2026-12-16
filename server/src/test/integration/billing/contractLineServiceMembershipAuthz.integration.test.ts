@@ -154,7 +154,7 @@ async function insertLiveLine(): Promise<string> {
   return lineId;
 }
 
-async function insertTemplateLine(): Promise<string> {
+async function insertTemplateLine(lineId = uuidv4()): Promise<string> {
   const templateId = uuidv4();
   await t('contract_templates').insert({
     tenant: tenantId,
@@ -164,7 +164,6 @@ async function insertTemplateLine(): Promise<string> {
     template_status: 'published',
     currency_code: 'USD',
   });
-  const lineId = uuidv4();
   await t('contract_template_lines').insert({
     tenant: tenantId,
     template_line_id: lineId,
@@ -335,6 +334,45 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(rows).toHaveLength(1);
     const configs = await t('contract_line_service_configuration').where({ contract_line_id: lineId, service_id: serviceId });
     expect(configs).toHaveLength(1);
+  }, 60_000);
+
+  it('keeps standalone and live editor writes independent when a template shares the live ID', async () => {
+    const lineId = await insertLiveLine();
+    const { serviceId } = await insertService('Shared identity');
+    const membership = await import('@alga-psa/billing/lib/billing/contractLineMembership');
+    const { lockTenantBilling } = await import('@alga-psa/billing/lib/billing/billingMutationLock');
+    await insertTemplateLine(lineId);
+    const editor = await db.transaction();
+    const standalone = await db.transaction();
+    try {
+      await editor.raw("SET LOCAL lock_timeout = '2s'");
+      await standalone.raw("SET LOCAL lock_timeout = '2s'");
+      await lockTenantBilling(editor, tenantId);
+      await tenantDb(editor, tenantId).table('contract_lines')
+        .where({ contract_line_id: lineId }).forUpdate().first();
+      // Neither side may need the line held by the other transaction.
+      await addServiceToContractLineInTransaction(standalone, tenantId, asUser(CREATE_ONLY) as any, lineId, serviceId, 2, 1000);
+      await membership.applyContractLineServiceMembershipChangesInTransaction(
+        editor, tenantId, asUser(CREATE_ONLY) as any, lineId,
+        { additions: [{ serviceId, quantity: 3, customRate: 900, configurationType: 'Fixed' }], removals: [] }, 'live',
+      );
+      await standalone.commit();
+      await editor.commit();
+    } finally {
+      if (!standalone.isCompleted()) await standalone.rollback();
+      if (!editor.isCompleted()) await editor.rollback();
+    }
+    expect(Number((await templateConfig(lineId, serviceId)).quantity)).toBe(2);
+    expect(Number((await liveConfig(lineId, serviceId)).quantity)).toBe(3);
+    await db.transaction(trx => membership.applyContractLineServiceMembershipChangesInTransaction(
+      trx, tenantId, asUser(BOTH) as any, lineId, { additions: [], removals: [serviceId] }, 'live',
+    ));
+    expect(await liveMembership(lineId, serviceId)).toBeUndefined();
+    // A missing live membership cannot give create-only access to an existing template one.
+    await expect(db.transaction(trx => addServiceToContractLineInTransaction(
+      trx, tenantId, asUser(CREATE_ONLY) as any, lineId, serviceId, 5, 500,
+    ))).rejects.toThrow(/billing:update/);
+    expect(Number((await templateConfig(lineId, serviceId)).quantity)).toBe(2);
   }, 60_000);
 
   it('7. template line: a create-only user cannot rewrite an existing template configuration', async () => {
