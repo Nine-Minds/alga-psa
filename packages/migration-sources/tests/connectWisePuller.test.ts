@@ -329,6 +329,16 @@ describe('the ConnectWise statements', () => {
 });
 
 describe('the ConnectWise puller', () => {
+  it('counts exclusions but never reads their rows or opens their sinks', async () => {
+    const options = { excludeRecordTypes: ['assets', 'contracts', 'products', 'attachments'] };
+    const check = await puller(fakeDatabase()).check(connection(), options, context());
+    expect(check.feeds.find(feed => feed.feed === 'Config')).toMatchObject({ excluded: true, selected: null, atSource: 1 });
+    const session = fakeDatabase();
+    const result = await puller(session).pull(connection(), options, new MemoryPullSink(), context());
+    expect(session.statements.some(stmt => /FROM (Config|AGR_Header|IV_Item|Doc_Attach)\b/.test(stmt.sql))).toBe(false);
+    expect(result.feeds.map(feed => feed.feed)).toEqual(['Company', 'Company_Address', 'Contact', 'SR_Service', 'SR_Detail', 'Time_Entry']);
+  });
+
   it('refuses a login with access only to optional tables and the board list', async () => {
     const unreadable = ['Company', 'Company_Address', 'Contact', 'SR_Service', 'SR_Detail', 'Config'];
     await expect(puller(fakeDatabase({ unreadable })).check(connection(), { since: null, excludeBoards: [] }, context()))
@@ -374,6 +384,13 @@ describe('the ConnectWise puller', () => {
     expect(produced.rowCounts.ticket_comments).toBe(3);
     expect(produced.rowCounts.assets).toBe(1);
     expect(produced.rowCounts).toMatchObject({ products: 1, contracts: 1, catalog_prices: 1, time_entries: 3, exclusions: 3 });
+    const excludeRecordTypes = ['assets', 'contracts', 'attachments', 'products'];
+    const narrowed = await connectwisePsaCsvConnector.produce({
+      inputDir: directory, outputPath: join(directory, 'selected.amp'), namespace: 'selected', excludeRecordTypes,
+    });
+    expect(narrowed.rowCounts.time_entries).toBe(produced.rowCounts.time_entries);
+    for (const type of [...excludeRecordTypes, 'catalog_prices', 'exclusions']) expect(narrowed.rowCounts[type]).toBeUndefined();
+    expect(narrowed.diagnostics?.filter(note => note.code === 'RECORD_TYPE_EXCLUDED')).toHaveLength(excludeRecordTypes.length);
     // Converted without a single complaint about a value. A purchase date sent
     // as a timestamp used to be dropped here, one `CW_INVALID_DATE` per asset,
     // and the row counts above stayed the same while the date went missing.

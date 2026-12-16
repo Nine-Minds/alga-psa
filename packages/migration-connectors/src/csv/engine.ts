@@ -53,6 +53,7 @@ export interface EntityRowsInput {
   /** Human-readable source label (usually the file path) for diagnostics. */
   label: string;
   headers: string[];
+  excludeRecordTypes?: readonly string[];
   rows: Array<Record<string, string>>;
   /** Source column header -> canonical AMP column. */
   mapping: Record<string, string>;
@@ -413,10 +414,24 @@ function createRowConsumer(
 ) {
   validateMapping(input);
   const { entityType, label, mapping } = input;
+  const excluded = input.excludeRecordTypes ?? [];
+  const cleared = new Map<string, string>();
+  for (const ref of AMP_ENTITY_REFERENCES[entityType]) {
+    if (excluded.includes(ref.targetTable)) cleared.set(ref.column, ref.targetTable);
+  }
+  // Export-only links would otherwise be preserved as arbitrary custom fields.
+  if (entityType === 'tickets' && excluded.includes('assets')) {
+    for (const key of ['Config_RecID', 'AssetId', 'asset_package_record_id']) cleared.set(key, 'assets');
+  }
+  if (entityType === 'time_entries' && excluded.includes('contracts')) {
+    for (const key of ['AGR_Header_RecID', 'AGR_Detail_RecID', 'ServiceItemId', 'ServiceItemRateId', 'contract_line_package_record_id']) {
+      cleared.set(key, 'contracts');
+    }
+  }
     // Name every header that did not map, once per file, so the operator can
     // see a dropped client column before apply instead of after.
     for (const header of input.headers) {
-      if (Object.prototype.hasOwnProperty.call(mapping, header) || input.extensionColumns?.includes(header)) {
+      if (cleared.has(header) || Object.prototype.hasOwnProperty.call(mapping, header) || input.extensionColumns?.includes(header)) {
         continue;
       }
       diagnostics.push({
@@ -470,6 +485,11 @@ function createRowConsumer(
       for (const [header, value] of values) {
         diagnosticColumn = header;
         const target = Object.prototype.hasOwnProperty.call(mapping, header) ? mapping[header] : undefined;
+        const dropped = cleared.get(target ?? header);
+        if (dropped) {
+          warn('EXCLUDED_REFERENCE_CLEARED', `Cleared "${header}" because ${dropped} was excluded.`, { target: dropped });
+          continue;
+        }
         if (!target) {
           leftover.set(header, value);
           continue;
@@ -720,7 +740,7 @@ export type StreamingEntityRowsInput = Omit<EntityRowsInput, 'rows'> & {
 /** Only the current batch lives in JS; identity/origin lookups live on disk. */
 export async function appendEntityRows(
   builder: AmpPackageBuilder, inputs: Iterable<StreamingEntityRowsInput> | AsyncIterable<StreamingEntityRowsInput>, namespace: string,
-  diagnostics: CsvConversionDiagnostic[],
+  diagnostics: CsvConversionDiagnostic[], excludeRecordTypes?: readonly string[],
 ): Promise<Record<string, number>> {
   const db = builder.stagingDatabase;
   db.exec('CREATE TEMP TABLE row_origins (sequence INTEGER PRIMARY KEY, entity TEXT, id TEXT, source_row INTEGER, label TEXT, UNIQUE(entity, id))');
@@ -740,7 +760,7 @@ export async function appendEntityRows(
       builder.appendRows('custom_field_values', custom);
       batch = []; custom = [];
     };
-    const consumer = createRowConsumer(input, namespace, diagnostics,
+    const consumer = createRowConsumer({ ...input, excludeRecordTypes }, namespace, diagnostics,
       { has: id => Boolean(lookup.get(table, id)), add: () => undefined },
       { push: ({ record, sourceRow, label }) => {
         origin.run(table, record.package_record_id, sourceRow, label);

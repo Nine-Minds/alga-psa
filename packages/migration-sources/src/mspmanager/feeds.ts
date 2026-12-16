@@ -5,6 +5,7 @@
  * Files use the OData entity set names, plus the expanded ServiceItemRates
  * collection. Users resolves note authors and time entry technicians.
  */
+import { mspManagerFeeds, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import type { PullFeedDescriptor } from '../framework';
 
 export const MSPMANAGER_DEFAULT_BASE_URL = 'https://api.mspmanager.com/odata';
@@ -26,7 +27,7 @@ export const MSPMANAGER_MAX_PAGES_PER_FEED = 200_000;
  */
 export const MSPMANAGER_TICKET_DATE_COLUMNS = ['CreatedDate', 'UpdatedDate'] as const;
 
-export const MSPMANAGER_PULL_FEEDS: readonly PullFeedDescriptor[] = [
+const feeds: PullFeedDescriptor[] = [
   // Organisations, locations, contacts and assets are always pulled complete
   // (FR9): they are small, and a ticket must not arrive without its client or
   // its requester.
@@ -46,6 +47,12 @@ export const MSPMANAGER_PULL_FEEDS: readonly PullFeedDescriptor[] = [
   { feed: 'TicketTimeEntriesView', fileName: 'TicketTimeEntriesView.json', format: 'odata-json', filteredBySince: true },
   { feed: 'TicketsAttachments', fileName: 'TicketsAttachments.json', format: 'odata-json', filteredBySince: true },
 ];
+
+export const MSPMANAGER_PULL_FEEDS: readonly PullFeedDescriptor[] = feeds.map(feed => ({
+  ...feed,
+  recordType: mspManagerFeeds[feed.feed],
+  excludable: mspManagerRecordTypes.some(item => item.type === mspManagerFeeds[feed.feed] && !item.always),
+}));
 
 /** The ticket id column of each feed that references a ticket. */
 export const MSPMANAGER_TICKET_REFERENCE = 'TicketId';

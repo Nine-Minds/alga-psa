@@ -11,6 +11,7 @@
  * per feed, and a checkpoint after each stored part so a four-hour pull of a
  * large account survives a worker restart.
  */
+import { mspManagerODataDescriptor } from '@alga-psa/migration-connectors';
 import {
   PullError,
   type MigrationPuller,
@@ -37,6 +38,7 @@ import {
   MSPMANAGER_TICKET_REFERENCE,
 } from './feeds';
 
+const recordTypes = mspManagerODataDescriptor.recordTypes!;
 const SOURCE_TYPE = 'mspmanager-odata';
 
 /** What the dialog asks for. An API key, or a user name and password. */
@@ -209,13 +211,23 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
     fields: MSPMANAGER_FIELDS,
     feeds: MSPMANAGER_PULL_FEEDS,
     // The API has no board concept, so there is nothing to exclude.
-    options: { since: true, excludeBoards: false },
+    recordTypes,
+    options: { since: true, excludeBoards: false, excludeRecordTypes: true, recordTypes },
 
     async check(connection, options, context): Promise<PullCheckResult> {
       const http = client(connection, context);
       const feeds: PullCheckFeed[] = [];
       const unreadable: string[] = [];
       for (const feed of MSPMANAGER_PULL_FEEDS) {
+        if (feed.recordType && options.excludeRecordTypes?.includes(feed.recordType)) {
+          // No count endpoint exists for expanded rates. Never fetch a sample row for an exclusion.
+          const total = feed.feed === 'ServiceItemRates' ? null : await http
+            .getText(`${http.baseUrl}/${feed.feed}/$count`, context.signal)
+            .then(text => /^\d+$/.test(text.trim()) ? Number(text) : null).catch(() => null);
+          feeds.push({ feed: feed.feed, fileName: feed.fileName, reachable: total !== null, atSource: total,
+            selected: null, excluded: true });
+          continue;
+        }
         const filter = options.since && feed.feed === 'TicketsView' ? ticketSinceFilter(options.since) : null;
         try {
           const total = await countFeed(http, feed, null, context.signal);
@@ -241,7 +253,7 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
           feeds.push({ feed: feed.feed, fileName: feed.fileName, reachable: false, atSource: null, selected: null, message });
         }
       }
-      if (!feeds.some(feed => feed.reachable && !optionalFeeds.has(feed.feed))) {
+      if (!feeds.some(feed => !feed.excluded && feed.reachable && !optionalFeeds.has(feed.feed))) {
         throw new PullError('source_unreachable', 'None of the required MSP Manager feeds could be read with this connection');
       }
       return { feeds, unreadable };
@@ -271,7 +283,7 @@ export function createMspManagerPuller(deps: MspManagerPullerDeps = {}): Migrati
 
       for (const feed of MSPMANAGER_PULL_FEEDS) {
         if (context.signal.aborted) throw new PullError('source_pull_failed', 'The pull was cancelled');
-        if (completed.has(feed.feed)) continue;
+        if (completed.has(feed.feed) || (feed.recordType && options.excludeRecordTypes?.includes(feed.recordType))) continue;
 
         const filter = options.since && feed.feed === 'TicketsView' ? ticketSinceFilter(options.since) : null;
         const resuming = checkpoint.feed === feed.feed;

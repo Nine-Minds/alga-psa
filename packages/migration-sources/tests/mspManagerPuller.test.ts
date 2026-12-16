@@ -94,6 +94,17 @@ const account = () => ({
 });
 
 describe('MSP Manager puller', () => {
+  it('counts exclusions without downloading excluded feeds or expanding rates', async () => {
+    const options = { excludeRecordTypes: ['assets', 'contracts', 'attachments', 'ticket_comments'] };
+    const source = createFakeSource({ feeds: account() });
+    const client = puller(source.request);
+    const check = await client.check(connection(), options, context());
+    expect(check.feeds.find(feed => feed.feed === 'AssetsView')).toMatchObject({ excluded: true, selected: null, atSource: 1 });
+    source.requests.length = 0;
+    await client.pull(connection(), options, new MemoryPullSink(), context());
+    expect(source.requests.map(request => request.url).join(' ')).not.toMatch(/AssetsView|ServiceItem|TicketsAttachments|TicketsNotes|TicketsResponses/);
+  });
+
   it('refuses a connection that can read only optional feeds', async () => {
     const { ServiceItems, TicketTimeEntriesView, TicketsAttachments } = account();
     const source = puller(createFakeSource({ feeds: { ServiceItems, TicketTimeEntriesView, TicketsAttachments } }).request);
@@ -153,6 +164,13 @@ describe('MSP Manager puller', () => {
     expect(produced.rowCounts.tickets).toBe(3);
     expect(produced.rowCounts.ticket_comments).toBe(4);
     expect(produced.rowCounts).toMatchObject({ time_entries: 2, contracts: 1, catalog_prices: 1, exclusions: 2 });
+    const excludeRecordTypes = ['assets', 'contracts', 'attachments'];
+    const narrowed = await mspManagerODataConnector.produce({
+      inputDir: directory, outputPath: join(directory, 'selected.amp'), namespace: 'selected', excludeRecordTypes,
+    });
+    expect(narrowed.rowCounts.time_entries).toBe(produced.rowCounts.time_entries);
+    for (const type of [...excludeRecordTypes, 'catalog_prices', 'exclusions']) expect(narrowed.rowCounts[type]).toBeUndefined();
+    expect(narrowed.diagnostics?.filter(note => note.code === 'RECORD_TYPE_EXCLUDED')).toHaveLength(excludeRecordTypes.length);
     expect(source.requests.some(req => req.url.includes('$expand=ServiceItemRates'))).toBe(true);
     const reader = new AmpSqliteReader(outputPath);
     try {

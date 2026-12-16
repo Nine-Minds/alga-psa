@@ -5,6 +5,7 @@
  * terminal, and that the old `mspmanager pull` invocation still resolves to the
  * same puller.
  */
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,6 +19,13 @@ afterEach(async () => {
 });
 
 describe('alga-migrate pull', () => {
+  it('combines repeated --exclude-type flags before validation', () => {
+    const result = spawnSync(process.execPath, [join(__dirname, '../bin/alga-migrate.mjs'),
+      'pull', 'mspmanager-odata', '.', '--exclude-type', 'tickets', '--exclude-type', 'ticket_comments'],
+    { encoding: 'utf8', env: { ...process.env, ALGA_PULL_API_KEY: 'key-for-validation' } });
+    expect(result.stderr).toMatch(/tickets.*time_entries/);
+  });
+
   it('lists every registered source, which is what the usage text offers', () => {
     expect(listPullSources()).toContain('mspmanager-odata');
     for (const source of listPullSources()) expect(getPuller(source)).not.toBeNull();

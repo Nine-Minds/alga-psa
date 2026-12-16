@@ -13,6 +13,7 @@
  * names and the connector registry, so a puller and its connector cannot drift
  * apart.
  */
+import { selectionError, type MigrationRecordType } from '@alga-psa/migration-connectors/recordTypeSelection';
 import { listConnectors } from '@alga-psa/migration-connectors';
 
 /**
@@ -194,6 +195,8 @@ export function pullSecretValues(connection: ValidatedPullConnection): string[] 
  * header after the first part.
  */
 export interface PullFeedDescriptor {
+  recordType?: string;
+  excludable?: boolean;
   feed: string;
   fileName: string;
   format: 'odata-json' | 'csv';
@@ -303,7 +306,7 @@ function csvCell(value: unknown): string {
 // ---------------------------------------------------------------------------
 
 /**
- * The two options the framework defines (FR8). A puller declares which it
+ * The options the framework defines (FR8). A puller declares which it
  * supports; an option a puller does not support is refused rather than ignored,
  * because silently pulling everything is the wrong answer to "only since May".
  */
@@ -312,17 +315,23 @@ export interface PullOptions {
   since?: string | null;
   /** Board ids to leave out, with their tickets' comments. */
   excludeBoards?: readonly string[];
+  excludeRecordTypes?: readonly string[];
 }
 
 export interface PullOptionSupport {
   since: boolean;
   excludeBoards: boolean;
+  excludeRecordTypes?: boolean;
+  recordTypes?: readonly MigrationRecordType[];
 }
 
 export class PullOptionUnsupported extends Error {
-  constructor(message: string) {
+  readonly code: 'AMP_PULL_OPTION_UNSUPPORTED' | 'AMP_PULL_RECORD_TYPE_INVALID' | 'AMP_PULL_RECORD_TYPE_REQUIRED';
+
+  constructor(message: string, code: PullOptionUnsupported['code'] = 'AMP_PULL_OPTION_UNSUPPORTED') {
     super(message);
     this.name = 'PullOptionUnsupported';
+    this.code = code;
   }
 }
 
@@ -337,7 +346,17 @@ export function normalizePullOptions(support: PullOptionSupport, options: PullOp
   if (excludeBoards.length > 0 && !support.excludeBoards) {
     throw new PullOptionUnsupported('This source does not support excluding boards');
   }
-  return { since, excludeBoards: [...new Set(excludeBoards)].sort() };
+  const types = options?.excludeRecordTypes === undefined ? [] : options.excludeRecordTypes;
+  if (!Array.isArray(types) || types.some(type => typeof type !== 'string')) {
+    throw new PullOptionUnsupported('Expected a list of record types', 'AMP_PULL_RECORD_TYPE_INVALID');
+  }
+  if (types.length && !support.excludeRecordTypes) {
+    throw new PullOptionUnsupported('This source does not support excluding record types');
+  }
+  const error = selectionError(support.recordTypes ?? [], types);
+  if (error) throw new PullOptionUnsupported(error.message,
+    error.required ? 'AMP_PULL_RECORD_TYPE_REQUIRED' : 'AMP_PULL_RECORD_TYPE_INVALID');
+  return { since, excludeBoards: [...new Set(excludeBoards)].sort(), excludeRecordTypes: [...new Set(types)].sort() };
 }
 
 // ---------------------------------------------------------------------------
@@ -532,6 +551,7 @@ export function isPullFailureCode(value: unknown): value is PullFailureCode {
 // ---------------------------------------------------------------------------
 
 export interface PullCheckFeed {
+  excluded?: boolean;
   feed: string;
   fileName: string;
   reachable: boolean;
@@ -563,6 +583,7 @@ export interface PullResult {
 }
 
 export interface MigrationPuller {
+  recordTypes?: readonly MigrationRecordType[];
   sourceType: PullerSourceType;
   fields: readonly PullFieldDescriptor[];
   feeds: readonly PullFeedDescriptor[];

@@ -107,6 +107,7 @@ export interface WorkbookFeeds {
 export async function readWorkbookFeeds(
   inputDir: string,
   specs: readonly WorkbookFeedSpec[],
+  ignored: readonly string[] = [],
 ): Promise<WorkbookFeeds> {
   const feedNames = new Set(specs.map((spec) => spec.feed.toLowerCase()));
   const entries = await readdir(inputDir, { withFileTypes: true });
@@ -120,6 +121,8 @@ export async function readWorkbookFeeds(
   }
   const workbook = workbooks[0];
   let unclaimed = await parseXlsxSheets(join(inputDir, workbook));
+  specs = specs.filter(spec => !ignored.includes(spec.feed));
+  unclaimed = unclaimed.filter(sheet => !ignored.some(feed => sheetFeedKey(sheet.name) === normalizeKey(feed)));
   const claim = (spec: WorkbookFeedSpec, sheet: ParsedWorksheet) => {
     found.set(spec.feed, { label: `${workbook} [${sheet.name}]`, ...canonicalizeSheet(sheet, spec.columns) });
     unclaimed = unclaimed.filter((candidate) => candidate !== sheet);

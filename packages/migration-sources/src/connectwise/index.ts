@@ -11,6 +11,8 @@
  * shows, and the closure rule: notes follow the tickets the options selected,
  * never their own dates.
  */
+import { connectWiseFiles } from '@alga-psa/migration-connectors/recordTypeSelection';
+import { connectwisePsaCsvDescriptor } from '@alga-psa/migration-connectors';
 import {
   PullError,
   type MigrationPuller,
@@ -48,6 +50,7 @@ import {
   type ConnectWiseFeedName,
 } from './statements';
 
+const recordTypes = connectwisePsaCsvDescriptor.recordTypes!;
 const SOURCE_TYPE = 'connectwise-psa-csv';
 
 /**
@@ -118,6 +121,8 @@ export const CONNECTWISE_FIELDS = [
 /** The feeds, as the framework describes them: CSV, with the connector's names. */
 export const CONNECTWISE_PULL_FEEDS: readonly PullFeedDescriptor[] = CONNECTWISE_FEEDS.map((feed) => ({
   feed: feed.feed,
+  recordType: connectWiseFiles[feed.fileName],
+  excludable: recordTypes.some(item => item.type === connectWiseFiles[feed.fileName] && !item.always),
   fileName: feed.fileName,
   format: 'csv' as const,
   columns: CONNECTWISE_COLUMNS[feed.feed],
@@ -170,7 +175,8 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
     sourceType: SOURCE_TYPE,
     fields: CONNECTWISE_FIELDS,
     feeds: CONNECTWISE_PULL_FEEDS,
-    options: { since: true, excludeBoards: true },
+    recordTypes,
+    options: { since: true, excludeBoards: true, excludeRecordTypes: true, recordTypes },
     // A customer's database sits behind a firewall, so the operator has to
     // allow the address this pull leaves from (FR34a).
     needsOutboundAddresses: true,
@@ -184,13 +190,14 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
       /** Reported with them, but never counted as one. */
       const unreadableExtras: string[] = [];
       try {
-        const boardChoices = await readBoards(session, options, unreadableExtras);
+        const excluded = options.excludeRecordTypes ?? [];
+        const boardChoices = excluded.includes('tickets') ? [] : await readBoards(session, options, unreadableExtras);
         const selection = { since: options.since, excludeBoards: boardIds(options) };
         const selected: Partial<Record<ConnectWiseFeedName, number | null>> = {
-          SR_Service: await session.count(selectedTicketsStatement(selection)).catch(() => null),
-          SR_Detail: await session.count(selectedNotesStatement(selection)).catch(() => null),
-          Time_Entry: await session.count(selectedTimeEntriesStatement(selection)).catch(() => null),
-          Doc_Attach: await session.count(selectedAttachmentsStatement(selection)).catch(() => null),
+          SR_Service: excluded.includes('tickets') ? null : await session.count(selectedTicketsStatement(selection)).catch(() => null),
+          SR_Detail: excluded.includes('ticket_comments') ? null : await session.count(selectedNotesStatement(selection)).catch(() => null),
+          Time_Entry: excluded.includes('time_entries') ? null : await session.count(selectedTimeEntriesStatement(selection)).catch(() => null),
+          Doc_Attach: excluded.includes('attachments') ? null : await session.count(selectedAttachmentsStatement(selection)).catch(() => null),
         };
 
         for (const feed of CONNECTWISE_FEEDS) {
@@ -200,6 +207,11 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
             });
             return null;
           });
+          if (excluded.includes(connectWiseFiles[feed.fileName])) {
+            feeds.push({ feed: feed.feed, fileName: feed.fileName, reachable: total !== null, atSource: total,
+              selected: null, excluded: true });
+            continue;
+          }
           // A table that counts but whose columns this schema spells
           // differently would otherwise fail half way through the copy, so the
           // statement itself is run once, for one row (FR48).
@@ -224,7 +236,7 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
           });
         }
         // Neither optional tables nor the board picker establish core access.
-        if (!CONNECTWISE_FEEDS.some(feed => !('optional' in feed) && !unreadable.includes(feed.table))) {
+        if (!CONNECTWISE_FEEDS.some(feed => !('optional' in feed) && !excluded.includes(connectWiseFiles[feed.fileName]) && !unreadable.includes(feed.table))) {
           throw new PullError('source_permission_missing',
             `This login can read none of the tables the import needs in ${settings.database}`,
             { address: session.address });
@@ -252,7 +264,7 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
       try {
         for (const feed of CONNECTWISE_PULL_FEEDS) {
           if (context.signal.aborted) throw new PullError('source_pull_failed', 'The pull was cancelled');
-          if (completed.has(feed.feed)) continue;
+          if (completed.has(feed.feed) || (feed.recordType && options.excludeRecordTypes?.includes(feed.recordType))) continue;
           const descriptor = CONNECTWISE_FEEDS.find((candidate) => candidate.feed === feed.feed)!;
           const resuming = checkpoint.feed === feed.feed;
           const firstPart = resuming ? (checkpoint.nextPart ?? 1) : 1;
