@@ -240,7 +240,11 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
               projectedRows: { catalog_prices: await session.count(pricedProductsStatement).catch(() => null) },
             } : {}),
             atSource: total,
-            selected: feed.feed in selected ? selected[feed.feed] ?? null : total,
+            // Counting can succeed when an export join fails. Pull skips
+            // unreadable optional feeds, so none of their rows count toward limits.
+            selected: !readable && 'optional' in feed
+              ? 0
+              : feed.feed in selected ? selected[feed.feed] ?? null : total,
           });
         }
         // Neither optional tables nor the board picker establish core access.
