@@ -21,7 +21,7 @@ const notFoundMock = vi.fn(() => {
 const hubMock = vi.fn(() => null);
 
 vi.mock('next/navigation', () => ({ notFound: notFoundMock, redirect: vi.fn() }));
-vi.mock('@alga-psa/auth', () => ({ getCurrentUser: getCurrentUserMock }));
+vi.mock('@alga-psa/auth', () => ({ getCurrentUser: getCurrentUserMock, getSession: async () => ({ user: {} }) }));
 vi.mock('@alga-psa/db', () => ({ createTenantKnex: vi.fn(async () => ({ knex: {} })) }));
 vi.mock('@/lib/productAccess', () => ({ getCurrentTenantProduct: getCurrentTenantProductMock }));
 vi.mock('@alga-psa/reporting/catalog/resolveReportSubject', () => ({
@@ -34,6 +34,10 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
   }),
 }));
 
+vi.mock('@/lib/serverProductRouteGuard', () => ({ enforceServerProductRoute: async () => null }));
+vi.mock('@alga-psa/inventory/components', () => ({ InventoryValueReport: () => null }));
+const InventoryPage = (await import('../../app/msp/inventory/value/page')).default;
+const { canShowInventoryValue } = await import('../../lib/actions/inventoryValueNavigation');
 const ReportPage = (await import('../../app/msp/reports/[reportId]/page')).default;
 const { generateMetadata } = await import('../../app/msp/reports/[reportId]/page');
 
@@ -160,12 +164,17 @@ describe('/msp/reports/[reportId] refusals', () => {
       }
     });
 
-    it('404s the two pro-floor reports below the floor, and keeps inventory value', async () => {
+    it('refuses all three on Essentials, including the standalone inventory page and sidebar', async () => {
       resolveSubjectMock.mockResolvedValue(subject({ tier: 'essentials' }));
 
       await expect(render('ar-aging')).rejects.toBe(NOT_FOUND);
       await expect(render('sla-breach')).rejects.toBe(NOT_FOUND);
-      // Inventory has never been plan-gated, so this one answers on every tier, as its siblings do.
+      await expect(render('inventory-value')).rejects.toBe(NOT_FOUND);
+      await expect(InventoryPage()).rejects.toBe(NOT_FOUND);
+      expect(await canShowInventoryValue()).toBe(false);
+      resolveSubjectMock.mockResolvedValue(subject({ tier: 'solo' }));
+      expect(await canShowInventoryValue()).toBe(true);
+      expect(await InventoryPage()).toBeTruthy();
       expect((await render('inventory-value')).props.selectedReportId).toBe('inventory-value');
     });
 
@@ -181,6 +190,10 @@ describe('/msp/reports/[reportId] refusals', () => {
       resolveSubjectMock.mockResolvedValue(subject({ clientScopeNarrowed: true }));
 
       await expect(render('inventory-value')).rejects.toBe(NOT_FOUND);
+      expect(await canShowInventoryValue()).toBe(false);
+      resolveSubjectMock.mockResolvedValue(subject({ grantedPermissions: new Set(['inventory:read']) }));
+      expect(await canShowInventoryValue()).toBe(false);
+      resolveSubjectMock.mockResolvedValue(subject({ clientScopeNarrowed: true }));
       // Receivables and tickets are client-owned, so these narrow to the viewer's clients instead.
       expect((await render('ar-aging')).props.selectedReportId).toBe('ar-aging');
       expect((await render('sla-breach')).props.selectedReportId).toBe('sla-breach');

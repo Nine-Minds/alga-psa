@@ -535,8 +535,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     category: 'inventory',
     icon: 'package',
     products: ['psa'],
-    // No plan floor, and deliberately so: see INVENTORY_HAS_NO_PLAN_FLOOR below.
-    minimumTier: 'essentials',
+    minimumTier: 'solo',
     requiredPermissions: [READ_REPORTS, READ_INVENTORY],
     href: '/msp/inventory/value',
     // What is on the shelf right now. Valuing it "over the last 30 days" means nothing: a window would
@@ -552,7 +551,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
 ];
 
 /**
- * The four inventory reports carry no plan floor, and the catalog is where that is decided.
+ * The three pre-existing inventory reports carry no plan floor, and the catalog is where that is decided.
  *
  * Each of them has had a screen of its own, in the Inventory sidebar, since long before this hub, and
  * nothing in the app has ever gated inventory on the plan — there is no `TIER_FEATURES` entry for it, the
@@ -570,7 +569,6 @@ export const INVENTORY_HAS_NO_PLAN_FLOOR = [
   'inventory-margin',
   'inventory-write-offs',
   'inventory-ghost-usage',
-  'inventory-value',
 ] as const;
 
 const BY_ID = new Map<string, ReportCatalogEntry>(REPORT_CATALOG.map((entry) => [entry.id, entry]));

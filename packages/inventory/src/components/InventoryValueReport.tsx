@@ -6,7 +6,6 @@ import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { PrintableTable, type PrintableTableColumn } from '@alga-psa/ui/components/PrintableTable';
-import { toast } from 'react-hot-toast';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -41,6 +40,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
   const { formatCurrency } = useFormatters();
   const [report, setReport] = useState<InventoryValueDetailReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [noAccess, setNoAccess] = useState<string | null>(null);
   const hosted = hostedRange !== undefined;
 
@@ -51,11 +51,12 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
 
   const run = useCallback(async () => {
     setLoading(true);
+    setFailed(false);
+    setNoAccess(null);
     try {
       const result = await inventoryValueDetailReport();
       // A refusal from the report catalog stands in place of the report, with its own sentence: telling a
       // viewer who was refused that there is "no stock on hand" is a false statement about their shelves.
-      // An ordinary failure stays a toast, over whatever the screen already holds.
       if (isReportAccessRefusal(result)) {
         setReport(null);
         setNoAccess(getErrorMessage(result));
@@ -63,17 +64,17 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
       }
       if (isActionMessageError(result) || isActionPermissionError(result)) {
         setReport(null);
-        toast.error(getErrorMessage(result));
+        setFailed(true);
         return;
       }
-      setNoAccess(null);
       setReport(result);
-    } catch (error: any) {
-      toast.error(error?.message || t('inventoryValue.runFailed', "Couldn't run the inventory value report."));
+    } catch {
+      setReport(null);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     void run();
@@ -258,11 +259,11 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
         )
       ) : loading ? (
         <p className="text-sm text-[rgb(var(--color-text-500))]">{t('inventoryValue.loading', 'Loading inventory value…')}</p>
-      ) : (
-        <p className="text-sm text-[rgb(var(--color-text-500))]">{emptyMessage}</p>
-      )}
+      ) : failed ? (
+        <p role="alert">{t('inventoryValue.runFailed', "Couldn't run the inventory value report.")}</p>
+      ) : null}
 
-      <div className="app-print-root app-print-only" id="inventory-value-print-root">
+      {report && <div className="app-print-root app-print-only" id="inventory-value-print-root">
         <PrintableDetailHeader
           title={t('inventoryValue.title', 'Inventory Value')}
           subtitle={t('inventoryValue.subtitle', 'Stock on hand valued at cost, by product and location.')}
@@ -279,7 +280,7 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
           getRowKey={(row) => `${row.service_id}-${row.location_id}-${row.currency_code}-${row.is_serialized}`}
           emptyMessage={emptyMessage}
         />
-      </div>
+      </div>}
     </div>
   );
 }

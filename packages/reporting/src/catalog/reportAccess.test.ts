@@ -184,12 +184,12 @@ describe('the three paired-permission reports are hidden when either half is mis
     }
   });
 
-  it('keeps the two pro-floor reports off a tenant below the floor, and the inventory one on', () => {
+  it('keeps all three reports off Essentials', () => {
     const belowFloor = subject({ tier: 'essentials' });
     expect(reportRefusalFor(findReport('ar-aging')!, belowFloor)).toBe('tier');
     expect(reportRefusalFor(findReport('sla-breach')!, belowFloor)).toBe('tier');
-    // Inventory has never been plan-gated; this entry agrees with its three siblings.
-    expect(reportRefusalFor(findReport('inventory-value')!, belowFloor)).toBeNull();
+    expect(reportRefusalFor(findReport('inventory-value')!, belowFloor)).toBe('tier');
+    expect(reportRefusalFor(findReport('inventory-value')!, subject({ tier: 'solo' }))).toBeNull();
   });
 
   it('refuses inventory value for a client-restricted viewer, and narrows the other two instead', () => {
@@ -242,7 +242,7 @@ describe('report catalog shape', () => {
     }
   });
 
-  it('leaves the inventory reports without a plan floor, so the list, the route and the action agree', () => {
+  it('leaves the pre-existing inventory reports without a plan floor, so the list, the route and the action agree', () => {
     // These three have had pages of their own in the Inventory sidebar since before the hub, and nothing
     // in the app gates inventory on the plan. A floor would therefore contradict itself now that one entry
     // drives all three enforcement points: `/msp/inventory/margin` would load and its action refuse, or

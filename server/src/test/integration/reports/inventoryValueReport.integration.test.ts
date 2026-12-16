@@ -314,13 +314,18 @@ describe('inventory value report (real DB)', () => {
     const summary = await inventoryValueReport();
     const unassigned = summary.by_location.find((row: any) => row.location_id === UNASSIGNED_LOCATION_ID);
     expect(unassigned?.total_value).toBe(50000);
-    expect(summary.grand_total).toBe(
-      summary.by_location.reduce((sum: number, row: any) => sum + row.total_value, 0),
-    );
+    expect(summary.grand_total).toBeNull();
+    expect(summary.currency_code).toBeNull();
+    for (const [currency, expected] of [['USD', 269500], ['EUR', 90000]] as const) {
+      const rows = summary.by_location.filter((row: any) => row.currency_code === currency);
+      expect(rows.reduce((sum: number, row: any) => sum + row.total_value, 0)).toBe(expected);
+      expect(summary.totals.find((row: any) => row.currency_code === currency).value_cents).toBe(expected);
+    }
   });
 
   it('refuses a reader without reports:read, without inventory:read, or a portal user', async () => {
     grantedPermissions = new Set(['inventory.read']);
+    expect(await inventoryValueReport()).toMatchObject({ permissionError: expect.any(String) });
     expect(await inventoryValueDetailReport()).toMatchObject({ permissionError: expect.any(String) });
 
     grantedPermissions = new Set(['reports.read']);
@@ -331,18 +336,13 @@ describe('inventory value report (real DB)', () => {
     expect(await inventoryValueDetailReport()).toMatchObject({ permissionError: expect.any(String) });
   });
 
-  /**
-   * Inventory carries no plan floor, and this report agrees with its three siblings in the Inventory
-   * sidebar: nothing in the app has ever gated inventory on the plan, and the catalog entry is where
-   * that is decided (INVENTORY_HAS_NO_PLAN_FLOOR). A floor here could only contradict itself — the page
-   * would load and the action refuse. The guard still runs; it is the tier rule that has nothing to say.
-   */
-  it('answers on the lowest tier, because inventory has no plan floor', async () => {
+  it('refuses both actions below Solo', async () => {
     tenantTier = 'essentials';
+    expect(await inventoryValueDetailReport()).toMatchObject({ permissionError: expect.any(String) });
+    expect(await inventoryValueReport()).toMatchObject({ permissionError: expect.any(String) });
+    tenantTier = 'solo';
     expect((await inventoryValueDetailReport()).rows.length).toBeGreaterThan(0);
-
-    tenantTier = 'pro';
-    expect((await inventoryValueDetailReport()).rows.length).toBeGreaterThan(0);
+    expect((await inventoryValueReport()).by_location.length).toBeGreaterThan(0);
   });
 
   /**
@@ -355,6 +355,7 @@ describe('inventory value report (real DB)', () => {
     const result = await inventoryValueDetailReport();
     expect(result).toMatchObject({ actionError: expect.stringContaining('cannot be limited to your clients') });
     expect(result.rows).toBeUndefined();
+    expect(await inventoryValueReport()).toMatchObject({ actionError: expect.any(String) });
 
     // The unrestricted reader on the same tenant still gets the report.
     currentUser = { user_id: userId, tenant: tenantId, user_type: 'internal', roles: [] };

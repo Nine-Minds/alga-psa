@@ -79,6 +79,14 @@ describe('InventoryValueReport when there is nothing to show', () => {
     expect(screen.queryByText('No stock on hand.')).toBeNull();
   });
 
+  it('shows a localized failure without leaking the exception or reporting empty stock', async () => {
+    inventoryValueDetailReport.mockRejectedValueOnce(new Error('private database detail'));
+    render(<InventoryValueReport />);
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't run the inventory value report.");
+    expect(screen.queryByText('private database detail')).toBeNull();
+    expect(screen.queryByText('No stock on hand.')).toBeNull();
+  });
+
   it('says empty stock once, not under a row of empty totals', async () => {
     render(<InventoryValueReport hostedRange={{ from: '2026-02-01', to: '2026-02-28' }} />);
 

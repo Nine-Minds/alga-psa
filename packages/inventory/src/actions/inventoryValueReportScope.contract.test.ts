@@ -63,7 +63,8 @@ describe('inventory value report access and valuation contract', () => {
   it('counts stock filed at no location in both the detail and the by-location summary', () => {
     const summary = sectionFrom('export const inventoryValueReport', 'export interface InventoryValueDetailRow');
     expect(summary).not.toContain("whereNotNull('location_id')");
-    expect(summary).toContain('r.location_id ?? UNASSIGNED_LOCATION_ID');
+    expect(summary).toContain('await loadInventoryValue(user, tenant)');
+    expect(summary).toContain('totals.length > 1 ? null');
     const detail = sectionFrom('export const inventoryValueDetailReport', 'export interface MarginReportRow');
     expect(detail).toContain('row.location_id ?? UNASSIGNED_LOCATION_ID');
   });
