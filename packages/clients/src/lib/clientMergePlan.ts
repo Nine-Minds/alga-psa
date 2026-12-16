@@ -734,6 +734,9 @@ export const PROFILE_HISTORY_TABLES: Array<{
   // and repeats the profile's client_id. The profile moves to the target, so the
   // row's client_id must follow it. One row per profile, so no key collision.
   { table: 'billing_profile_autopay', label: 'autopay authorization', editionOptional: true },
+  // AlgaPay payer authorization (S13) hangs off the profile (PK tenant + connection_id + billing_profile_id)
+  // and repeats the profile's client_id. Moving the profile re-stamps client_id to follow it.
+  { table: 'algapay_billing_profile_authorizations', label: 'AlgaPay autopay authorization' },
 ];
 
 export interface ClientForeignKeyRow {

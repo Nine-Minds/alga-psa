@@ -30,6 +30,9 @@ jobs:
       should_run: ${{ steps.select.outputs.should_run }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -207,6 +210,8 @@ jobs:
           # Only the candidate and diff base are needed. readChangedFiles
           # fetches the exact base when a multi-commit push goes further back.
           fetch-depth: 2
+          # Git retains the complete tracked inventory in the index.
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

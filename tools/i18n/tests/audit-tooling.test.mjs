@@ -471,3 +471,16 @@ test('migration settings copy passes glossary and untranslated audit in every lo
     );
   }
 });
+
+test('client portal checkout ledger strings carry no English in any audited locale', () => {
+  const registry = JSON.parse(readFileSync(new URL('../locales.registry.json', import.meta.url), 'utf8'));
+  for (const locale of Object.keys(registry)) {
+    const { report, skipped } = runAudit({ locale, namespaceFilter: new Set(['client-portal']), writeReport: false });
+    assert.ok(!skipped, `${locale}: audit skipped`);
+    const leftovers = report.namespaces
+      .flatMap((ns) => ns.untranslated ?? [])
+      .filter((entry) => entry.key === 'nav.checkouts' || entry.key.startsWith('checkouts.'))
+      .map((entry) => entry.key);
+    assert.deepEqual(leftovers, [], `${locale}: checkout ledger strings still English`);
+  }
+});

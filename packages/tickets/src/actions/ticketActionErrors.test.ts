@@ -3,6 +3,12 @@ import { HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/Hu
 import { ticketActionErrorFrom } from './ticketActionErrors';
 
 describe('ticketActionErrorFrom', () => {
+  it.each(['Cannot share description images', 'Cannot share this description image', 'Description images were discarded'])(
+    'localizes inherited task image permission errors: %s', message => {
+      expect(ticketActionErrorFrom(new Error(`Permission denied: ${message}`)))
+        .toMatchObject({ messageKey: 'projects:errors.permissions.descriptionImages' });
+    });
+
   it('returns a user-safe application error for invalid human-work assignees', () => {
     const result = ticketActionErrorFrom(
       new HumanWorkAssigneeInvalidError(['00000000-0000-4000-8000-000000000000']),

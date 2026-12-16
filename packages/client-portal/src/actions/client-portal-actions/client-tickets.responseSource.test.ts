@@ -243,7 +243,7 @@ describe('addClientTicketComment response source metadata', () => {
     expect(metadata.responseSource).toBe('client_portal');
   });
 
-  it('T019: forces is_internal=false on the comment and thread even when the caller passes true', async () => {
+  it('T019: forces is_internal=false and is_resolution=false on the comment and thread even when the caller passes true', async () => {
     const commentThreadsInsertMock = vi.fn().mockResolvedValue(undefined);
     const commentsInsertMock = vi.fn((payload: any) => ({
       returning: vi.fn().mockResolvedValue([
@@ -348,12 +348,14 @@ describe('addClientTicketComment response source metadata', () => {
       TICKET_1,
       '[{"type":"paragraph","content":[{"type":"text","text":"Hello","styles":{}}]}]',
       true,
-      false
+      true
     );
 
     expect(result).toBe(true);
     expect(commentThreadsInsertMock.mock.calls[0][0].is_internal).toBe(false);
     expect(commentsInsertMock.mock.calls[0][0].is_internal).toBe(false);
+    // Resolution marking is MSP-only: a caller-supplied true is dropped.
+    expect(commentsInsertMock.mock.calls[0][0].is_resolution).toBe(false);
   });
 
   it('T020: updateClientTicketComment only persists the note body, ignoring caller-supplied fields', async () => {

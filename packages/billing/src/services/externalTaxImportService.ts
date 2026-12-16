@@ -243,12 +243,68 @@ export class ExternalTaxImportService {
         // 6. Get current invoice charges and their tax
         const charges = await trxDb.table('invoice_charges')
           .where({ invoice_id: invoiceId })
-          .select('item_id', 'description', 'tax_amount', 'net_amount');
+          .select('item_id', 'description', 'tax_amount', 'net_amount', 'is_taxable', 'tax_treatment');
 
         originalTax = charges.reduce(
           (sum, c) => sum + Number(c.tax_amount ?? 0),
           0
         );
+
+        // Zero tax is only a valid result for explicitly non-taxable lines (or a
+        // provider-side zero/exempt rate). If an intended-taxable line comes back
+        // with no tax type at all, refusing the import prevents a falsely
+        // successful zero-tax result from being recorded as `external`.
+        const intendedTaxable = charges.filter(
+          (charge) =>
+            charge.tax_treatment === 'taxable' ||
+            (charge.tax_treatment == null && charge.is_taxable === true)
+        );
+        const providerHasTaxType = externalInvoice.charges.some(
+          (charge) => typeof charge.taxCode === 'string' && charge.taxCode !== 'NONE'
+        );
+        // Scope the zero-tax guard to Xero: its delegated lines carry an explicit
+        // TaxType (NONE vs a real code), so "taxable but NONE" is unambiguous.
+        if (
+          mapping.integration_type === 'xero' &&
+          intendedTaxable.length > 0 &&
+          externalInvoice.totalTax === 0 &&
+          !providerHasTaxType
+        ) {
+          const message =
+            `The accounting system returned no tax type or tax amount for ${intendedTaxable.length} ` +
+            `taxable line(s) on invoice ${invoice.invoice_number ?? invoiceId}. ` +
+            'Configure a tax-type mapping for the line region or mark the line non-taxable.';
+          await trxDb.table('external_tax_imports').insert({
+            import_id: uuid4(),
+            tenant,
+            invoice_id: invoiceId,
+            adapter_type: mapping.integration_type,
+            external_invoice_ref: externalInvoice.externalInvoiceRef,
+            imported_at: trx.fn.now(),
+            imported_by: userId ?? null,
+            import_status: 'failed',
+            original_internal_tax: originalTax,
+            imported_external_tax: externalInvoice.totalTax,
+            tax_difference: externalInvoice.totalTax - originalTax,
+            metadata: { reason: 'zero_tax_for_taxable_line', affectedCharges: intendedTaxable.length },
+            created_at: trx.fn.now(),
+            updated_at: trx.fn.now()
+          });
+          logger.warn('[ExternalTaxImportService] Refusing zero-tax import for intended-taxable lines', {
+            invoiceId,
+            tenant,
+            affectedCharges: intendedTaxable.length
+          });
+          return {
+            success: false,
+            invoiceId,
+            originalTax,
+            importedTax: 0,
+            difference: -originalTax,
+            chargesUpdated: 0,
+            error: message
+          };
+        }
 
         // 7. Match external lines to invoice charges and update
         const importResult = await this.applyExternalTaxToCharges(
