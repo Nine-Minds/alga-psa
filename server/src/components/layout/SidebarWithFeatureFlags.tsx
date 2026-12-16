@@ -132,6 +132,14 @@ export function filterMenuItemsByPermission(
       return visibleItems;
     }
 
+    if (
+      item.requiredAnyPermission &&
+      item.requiredAnyPermission.length > 0 &&
+      !item.requiredAnyPermission.some((key) => permissions.includes(key))
+    ) {
+      return visibleItems;
+    }
+
     const filteredSubItems = item.subItems
       ? filterMenuItemsByPermission(item.subItems, permissions)
       : undefined;
