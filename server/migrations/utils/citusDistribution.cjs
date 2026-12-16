@@ -120,16 +120,20 @@ async function inLockBoundedTransaction(knex, work) {
   }
 }
 
-// Local tables that FK to `tableName` would lose all their rows to the
-// cascading TRUNCATE in distributeLocalTenantTables (see 20260513100800's header).
+// TRUNCATE cascades through the entire FK graph. A Citus-local table
+// (including one automatically registered by create_reference_table) is
+// still local even though it has a pg_dist_partition row.
 async function localReferrers(knex, tableName) {
   const r = await knex.raw(
-    `SELECT DISTINCT con.conrelid::regclass::text AS tbl
-       FROM pg_constraint con
-      WHERE con.contype = 'f'
-        AND con.confrelid = ?::regclass
-        AND con.conrelid <> con.confrelid
-        AND NOT EXISTS (SELECT 1 FROM pg_dist_partition p WHERE p.logicalrelid = con.conrelid)`,
+    `WITH RECURSIVE referrers(relid) AS (
+       SELECT ?::regclass::oid
+       UNION
+       SELECT con.conrelid FROM pg_constraint con
+       JOIN referrers r ON r.relid = con.confrelid WHERE con.contype = 'f'
+     )
+     SELECT r.relid::regclass::text AS tbl
+       FROM referrers r LEFT JOIN pg_dist_partition p ON p.logicalrelid = r.relid
+      WHERE p.logicalrelid IS NULL OR (p.partmethod = 'n' AND p.repmodel <> 't' AND p.colocationid = 0)`,
     [tableName],
   );
   return (r.rows ?? []).map((row) => row.tbl);
