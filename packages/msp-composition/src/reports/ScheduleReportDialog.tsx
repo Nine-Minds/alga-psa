@@ -299,7 +299,16 @@ export default function ScheduleReportDialog({
           ? t('scheduledReports.dialog.editTitle', { defaultValue: 'Edit scheduled report' })
           : t('scheduledReports.dialog.createTitle', { defaultValue: 'Schedule this report' })
       }
-      allowOverflow
+      footer={
+        <DialogFooter>
+          <Button id="reports-schedule-cancel" variant="outline" onClick={onClose} disabled={saving}>
+            {t('scheduledReports.actions.cancel', { defaultValue: 'Cancel' })}
+          </Button>
+          <Button id="reports-schedule-save" onClick={handleSave} disabled={!canSave}>
+            {t('scheduledReports.actions.save', { defaultValue: 'Save schedule' })}
+          </Button>
+        </DialogFooter>
+      }
     >
       <DialogContent className="space-y-4">
         <p className="text-sm text-[rgb(var(--color-text-500))]">
@@ -401,18 +410,20 @@ export default function ScheduleReportDialog({
         ) : (
           <div key={field.id}>
             <Label>{t(field.labelKey, { defaultValue: field.labelDefault })}</Label>
-            {optionsWithSelection(field.id).map((option) => (
-              <Checkbox key={option.value} id={`reports-schedule-filter-${field.id}-${option.value}`}
-                label={option.label}
-                checked={field.type === 'uuidList' ? (filters[field.id] as string[] ?? []).includes(option.value) : filters[field.id] === option.value}
-                onChange={() => setFilters((values) => {
-                  const next = { ...values };
-                  if (field.type === 'uuidList') next[field.id] = toggle(values[field.id] as string[] ?? [], option.value);
-                  else if (values[field.id] === option.value) delete next[field.id];
-                  else next[field.id] = option.value;
-                  return next;
-                })} />
-            ))}
+            <div className="max-h-40 space-y-1 overflow-y-auto">
+              {optionsWithSelection(field.id).map((option) => (
+                <Checkbox key={option.value} id={`reports-schedule-filter-${field.id}-${option.value}`}
+                  label={option.label}
+                  checked={field.type === 'uuidList' ? (filters[field.id] as string[] ?? []).includes(option.value) : filters[field.id] === option.value}
+                  onChange={() => setFilters((values) => {
+                    const next = { ...values };
+                    if (field.type === 'uuidList') next[field.id] = toggle(values[field.id] as string[] ?? [], option.value);
+                    else if (values[field.id] === option.value) delete next[field.id];
+                    else next[field.id] = option.value;
+                    return next;
+                  })} />
+              ))}
+            </div>
           </div>
         ))}
 
@@ -545,14 +556,6 @@ export default function ScheduleReportDialog({
           </p>
         ) : null}
       </DialogContent>
-      <DialogFooter>
-        <Button id="reports-schedule-cancel" variant="outline" onClick={onClose} disabled={saving}>
-          {t('scheduledReports.actions.cancel', { defaultValue: 'Cancel' })}
-        </Button>
-        <Button id="reports-schedule-save" onClick={handleSave} disabled={!canSave}>
-          {t('scheduledReports.actions.save', { defaultValue: 'Save schedule' })}
-        </Button>
-      </DialogFooter>
     </Dialog>
   );
 }

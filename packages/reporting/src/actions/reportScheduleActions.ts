@@ -17,6 +17,7 @@
  */
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { createTenantKnex, getUserWithRoles, resolveEffectiveTimeZone, tenantDb } from '@alga-psa/db';
+import { dedupeStandardCategoriesForFilter } from '@alga-psa/shared/lib/tickets/standardCategoryFilterOptions';
 import { enqueueImmediateJob } from '@alga-psa/core/jobEnqueue';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -624,10 +625,12 @@ export const listReportScheduleFilterOptions = withAuth(async (user, { tenant },
           result[field.id] = await db.table('survey_templates').select('template_id as value', 'template_name as label').orderBy('template_name');
           break;
         case 'boards':
-          result[field.id] = await db.table('boards').select('board_id as value', 'board_name as label').orderBy('board_name');
+          result[field.id] = await db.table('boards').where({ is_inactive: false }).select('board_id as value', 'board_name as label').orderBy('board_name');
           break;
         case 'categories':
-          result[field.id] = await db.table('categories').select('category_id as value', 'category_name as label').orderBy('category_name');
+          result[field.id] = dedupeStandardCategoriesForFilter(
+            await db.table('categories').select('category_id', 'category_name', 'board_id', 'parent_category', 'standard_category_id').orderBy('category_name'),
+          ).map(row => ({ value: row.category_id, label: row.category_name }));
           break;
       }
     }

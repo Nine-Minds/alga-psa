@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({
   ownerInactive: false,
   rows: [] as any[],
   insert: vi.fn(), update: vi.fn(), remove: vi.fn(), pause: vi.fn(), enqueue: vi.fn(),
-  qualify: vi.fn(), history: vi.fn(),
+  boards: vi.fn(), qualify: vi.fn(), history: vi.fn(),
 }));
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: Function) => (...args: unknown[]) => fn(state.user, { tenant: 'tenant' }, ...args),
@@ -21,6 +21,10 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     tenantJoin: () => {},
     table: (table: string) => {
+      if (table === 'boards') return { where: state.boards };
+      if (table === 'categories') return { select: () => ({ orderBy: async () => ['b', 'a'].map(board_id => ({
+        board_id, category_id: board_id, standard_category_id: 'standard', category_name: 'Hardware',
+      })) }) };
       if (table === 'clients') return { where: () => ({ first: async () => ({ client_id: 'client' }) }) };
       if (table === 'client_billing_profiles') return { where: () => ({ limit: () => ({ select: async () => [{}, {}] }) }) };
       let msp = false;
@@ -59,7 +63,7 @@ vi.mock('../lib/schedulable/store', async (original) => ({
 import {
   createReportSchedule, updateReportSchedule, deleteReportSchedule, getReportSchedule,
   listReportSchedules, listReportScheduleRuns, sendReportScheduleNow, setReportSchedulePaused,
-  getReportScheduleCapabilities,
+  getReportScheduleCapabilities, listReportScheduleFilterOptions,
 } from './reportScheduleActions';
 
 const input = {
@@ -179,4 +183,12 @@ it('allows the owner to list and delete with read/delete but no update permissio
   expect(await deleteReportSchedule('schedule')).toEqual({ success: true });
   expect(state.remove).toHaveBeenCalled();
   expect(await sendReportScheduleNow('schedule')).toHaveProperty('permissionError');
+});
+
+it('uses active boards and stable ITIL category representatives for Ghost Usage', async () => {
+  state.boards.mockReturnValue({ select: () => ({ orderBy: async () => [] }) });
+  expect(await listReportScheduleFilterOptions('inventory-ghost-usage')).toEqual({
+    boardIds: [], categoryIds: [{ value: 'a', label: 'Hardware' }],
+  });
+  expect(state.boards).toHaveBeenCalledWith({ is_inactive: false });
 });

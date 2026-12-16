@@ -264,3 +264,16 @@ it('hides unexpected errors when saving', async () => {
   expect(await screen.findByText('The schedule could not be saved.')).toBeTruthy();
   expect(screen.queryByText(/private database/)).toBeNull();
 });
+
+it('keeps filters inside a bounded list and Save outside the scrolling dialog body', async () => {
+  open('inventory-ghost-usage', { initialContext: { filters: { boardIds: ['retired'] } } });
+  await waitFor(() => expect(document.getElementById('reports-schedule-filter-boardIds-retired')).toBeTruthy());
+  const filter = document.getElementById('reports-schedule-filter-boardIds-retired')!;
+  const list = filter.closest('.overflow-y-auto');
+  expect(list?.classList.contains('max-h-40')).toBe(true);
+  const body = list?.parentElement?.closest('.overflow-y-auto');
+  expect(body).toBeTruthy();
+  const save = document.getElementById('reports-schedule-save');
+  expect(save).toBeTruthy();
+  expect(body?.contains(save)).toBe(false);
+});
