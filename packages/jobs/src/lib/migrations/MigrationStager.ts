@@ -106,15 +106,22 @@ export class MigrationStager {
         }
 
         await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`amp-stage:${this.tenant}:${migrationJobId}`]);
-        // Staging is idempotent per job: restage replaces prior staging.
-        await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).delete();
-        await db.table('migration_job_entities').where({ migration_job_id: migrationJobId }).delete();
 
         await db.table('migration_staged_attachments').where({ migration_job_id: migrationJobId }).delete();
         for (const sha256 of reader.attachmentDigests()) {
           const content = readFileSync(reader.attachmentPath(sha256)!);
           await db.table('migration_staged_attachments').insert({ tenant: this.tenant, migration_job_id: migrationJobId, sha256, size: content.length, content });
         }
+        // The manifest commits atomically with staging. The binding above proves
+        // identical bytes on resume. Refresh expired blobs, but keep record IDs
+        // and their cascading attempt history intact.
+        if (migrationTargetPolicies(job)?.transfer && job.manifest) {
+          Object.assign(stagedCounts, migrationTargetPolicies(job)?.transfer?.counts);
+          return;
+        }
+        await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).delete();
+        await db.table('migration_job_entities').where({ migration_job_id: migrationJobId }).delete();
+
         const attachmentIndex = new Map<string, Record<string, unknown>>();
         for (const attachment of reader.allRows('attachments')) {
           // Native files are regular ledger entities; their binary payload is a separate, verified index.
@@ -126,7 +133,9 @@ export class MigrationStager {
         }
         const presentTables = reader.tableNames();
         for (const entityType of AMP_ENTITY_TABLES) {
-          if (!presentTables.includes(entityType) || (entityType !== 'services' && !validation.rowCounts[entityType] && (AMP_WORKSPACE_TABLES as readonly string[]).includes(entityType))) {
+          const syntheticFiles = entityType === 'files' && (validation.rowCounts.attachments ?? 0) > attachmentIndex.size;
+          if (!syntheticFiles && (!presentTables.includes(entityType) ||
+            (entityType !== 'services' && !validation.rowCounts[entityType] && (AMP_WORKSPACE_TABLES as readonly string[]).includes(entityType)))) {
             continue;
           }
           let staged = 0;
@@ -170,7 +179,7 @@ export class MigrationStager {
               if (batch.length >= STAGING_BATCH_SIZE) await flush();
             }
           }
-          for (const row of reader.readRows(entityType, STAGING_BATCH_SIZE)) {
+          for (const row of presentTables.includes(entityType) ? reader.readRows(entityType, STAGING_BATCH_SIZE) : []) {
             batch.push(row);
             if (batch.length >= STAGING_BATCH_SIZE) {
               await flush();

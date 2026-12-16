@@ -1,4 +1,4 @@
-# AMP format v2.6.0
+# AMP format v2.7.0
 
 ## Container
 
@@ -32,7 +32,7 @@ trigger, view, or unexpected column is invalid. A producer does not select nativ
 ## Manifest
 
 `amp_manifest` has exactly one row. Required values include format version
-`2.6.0`, package id, UTC creation time, producer name/version, source system,
+`2.7.0`, package id, UTC creation time, producer name/version, source system,
 `content_sha256`, and `attachments_sha256`. Content hashes entity rows, identifiers, custom fields, attachment ownership metadata and exclusions using
 the canonical ordering rules below. The attachment hash is SHA-256 of UTF-8
 lines for unique content digests sorted by byte order, each line exactly
@@ -81,7 +81,7 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x`, `2.1.x`, `2.2.x`, `2.3.x`, `2.4.x`, `2.5.x` and `2.6.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x`, `2.1.x`, `2.2.x`, `2.3.x`, `2.4.x`, `2.5.x`, `2.6.x` and `2.7.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
@@ -113,7 +113,7 @@ currency's minor units, never a decimal: a `money` column is accompanied by a
 `currency` column on the same entity, or inherits one through a required
 reference (an invoice charge is in its invoice's currency). The import engine
 reports these entities as carried, not applied for partial imports.
-The [installation transfer](workspace-import.md#transfer-an-alga-tenant-with-billing) requires AMP 2.6 and restores billing through the migration worker.
+The [installation transfer](workspace-import.md#transfer-an-alga-tenant-with-billing) requires AMP 2.7 and restores billing through the migration worker.
 
 Added in 2.4: `billing_profiles`, `invoice_payments`, `financial_transactions`,
 `credits`, `credit_allocations`, `invoice_time_links`, and the optional
@@ -129,6 +129,17 @@ AMP 2.5 adds contract and pricing details, invoice and quote links, time
 billing state and restricted credit provenance. See the [dictionary](data-dictionary.md#transfer-fields-added-in-amp-25).
 AMP 2.6 adds client tax settings and rates, usage and invoice links,
 recurring periods, principal classification and project deposit scope.
+AMP 2.7 completes billing fidelity: price-book ownership of catalog rates and
+item availability (`price_books`), the client billing cadence invoices are
+linked to (`client_billing_cycles`), payment-reversal identity
+(`invoice_payments.reversed_payment_package_record_id`), tenant tax policy and
+number sequences in `workspaces.extension_json`, client billing contact and
+location billing details in owner extensions, and the ad-hoc and interaction
+work-item kinds of billable time. A 2.6 or older package stays readable for a
+partial import but is refused for a full transfer, because restoring from one
+would publish unowned rates, re-bill settled periods, reissue a number a
+restored invoice already carries and offer a reversed payment for reversal
+again. See the [dictionary](data-dictionary.md#transfer-fields-added-in-amp-27).
 A contract service inherits its currency through the line's contract.
 A standalone line template may have no currency.
 Full transfer requires the complete tenant-owner schema and files, an eligible

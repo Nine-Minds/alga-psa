@@ -5,13 +5,13 @@
  * version is refused.
  */
 
-export const AMP_FORMAT_VERSION = '2.6.0';
+export const AMP_FORMAT_VERSION = '2.7.0';
 
 export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 6,
+  supportedMinor: 7,
 } as const;
 
 /**
@@ -30,16 +30,19 @@ export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> =
   quote_items: ['applies_to_item_package_record_id', 'applies_to_service_package_record_id', 'tax_rate', 'billing_method'],
   tickets: ['source_ticket_number'],
   // Financial history and billing-profile ownership were added in 2.4.
-  invoices: ['project_package_record_id', 'ticket_package_record_id', 'invoice_type', 'prepayment', 'payment_method', 'billing_period_start', 'billing_period_end', 'exchange_rate_basis_points', 'billing_profile_package_record_id'],
+  invoices: ['project_package_record_id', 'ticket_package_record_id', 'invoice_type', 'prepayment', 'payment_method', 'billing_period_start', 'billing_period_end', 'exchange_rate_basis_points', 'billing_profile_package_record_id', 'billing_cycle_package_record_id'],
   assets: ['asset_tag'],
   checkouts: ['stock_location_package_record_id'],
-  services: ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id', 'sku', 'service_type_name', 'category_name', 'unit_of_measure', 'is_active'],
+  services: ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id', 'sku', 'service_type_name', 'category_name', 'unit_of_measure', 'is_active', 'available_from_package_record_id', 'available_from', 'available_requested_active'],
   // Extended tenant exports are 2.3. The unpublished export branch also used
   // 2.2, independently of main's catalog additions. Accept both old shapes.
   // Whole new tables need no entry: an older file legitimately omits them.
-  service_prices: ['retired', 'position', 'effective_date'],
+  // Billing fidelity completed in 2.7: price-book ownership, billing cadence,
+  // payment reversal identity and the remaining billable work-item kinds.
+  service_prices: ['retired', 'position', 'effective_date', 'price_book_package_record_id'],
+  invoice_payments: ['reversed_payment_package_record_id'],
   invoice_charges: ['billing_profile_package_record_id', 'location_package_record_id', 'applies_to_charge_package_record_id', 'applies_to_service_package_record_id', 'billing_charge_type', 'tax_treatment', 'contract_line_package_record_id', 'parent_package_record_id', 'service_period_start', 'service_period_end', 'billing_timing'],
-  time_records: ['billing_mode', 'invoiced', 'contract_line_source', 'billable_minutes', 'service_package_record_id', 'contract_line_package_record_id', 'tax_region', 'tax_rate_package_record_id'],
+  time_records: ['billing_mode', 'invoiced', 'contract_line_source', 'billable_minutes', 'service_package_record_id', 'contract_line_package_record_id', 'tax_region', 'tax_rate_package_record_id', 'work_item_kind', 'calendar_entry_package_record_id', 'interaction_package_record_id'],
 };
 
 const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;

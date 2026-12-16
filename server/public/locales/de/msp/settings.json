@@ -2722,7 +2722,9 @@
         "PRODUCT_ARTIFACTS": "{{count}} Export- oder Migrationsdateien ausgeschlossen.",
         "FOLDER_RULE_UNCLASSIFIED": "Eine Ablageregel für kommerzielle oder nicht klassifizierte Inhalte wurde ausgelassen.",
         "THREAD_WITHOUT_ROOT": "Konversationsangaben ohne exportierte erste Nachricht wurden ausgelassen; die Nachrichten selbst reisen mit.",
-        "PARENT_UNAVAILABLE": "{{entity}}: Datensätze, deren erforderlicher übergeordneter Datensatz nicht in diesem Export enthalten ist, wurden ausgelassen."
+        "PARENT_UNAVAILABLE": "{{entity}}: Datensätze, deren erforderlicher übergeordneter Datensatz nicht in diesem Export enthalten ist, wurden ausgelassen.",
+        "REFERENCE_CLEARED": "{{entity}}: Die Verknüpfung {{fields}} wurde entfernt, weil ihr Ziel nicht in diesem Export enthalten ist. Die Datensätze selbst wandern mit.",
+        "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}"
       },
       "limits": {
         "packageBytes": "Die Dateien dieses Mandanten umfassen {{actual}} Bytes, mehr als die {{value}} Bytes, die ein Paket aufnehmen kann.",
@@ -3403,7 +3405,9 @@
         "tax_regions": "Steuerregionen",
         "tax_rates": "Steuersätze",
         "tax_rate_components": "Steuersatzbestandteile",
+        "price_books": "Preisbücher",
         "service_prices": "Dienstpreise",
+        "client_billing_cycles": "Abrechnungszyklen der Kunden",
         "invoices": "Rechnungen",
         "invoice_charges": "Rechnungspositionen",
         "invoice_charge_details": "Details der Rechnungspositionen",

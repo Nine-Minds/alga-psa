@@ -1,4 +1,4 @@
-import { clientBillingFields } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
+import { clientBillingFields, locationBillingFields } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
 import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import { canonicalizeAlgaContent } from './algaContent';
 import {
@@ -330,13 +330,19 @@ export class AmpExportService {
   ): Promise<AmpOrganizationRecord[]> {
     const query = db
       .table('clients')
-      .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at', ...(includeBilling ? clientBillingFields : []))
+      .select('client_id', 'client_name', 'url', 'properties', 'created_at', 'updated_at', ...(includeBilling ? [...clientBillingFields, 'billing_contact_id'] : []))
       .orderBy('client_id');
     return this.readCoreRows(query, 'client_id', 'organizations', (row) => ({
       package_record_id: `org-${row.client_id}`,
       source_record_id: row.client_id,
       external_identifier_namespace: namespace,
-      ...(includeBilling ? { extension_json: JSON.stringify({ billing: Object.fromEntries(clientBillingFields.map(key => [key, row[key]])) }) } : {}),
+      // The nominated billing contact travels as a package identity: a native
+      // UUID would name another installation's row. Invoice delivery reads it
+      // ahead of the client's billing email.
+      ...(includeBilling ? { extension_json: JSON.stringify({ billing: {
+        ...Object.fromEntries(clientBillingFields.map(key => [key, row[key]])),
+        billing_contact_package_record_id: row.billing_contact_id ? `contact-${row.billing_contact_id}` : null,
+      } }) } : {}),
       name: row.client_name,
       website: row.url || null,
       phone: (row.properties as { phone?: string } | null)?.phone ?? null,
@@ -356,7 +362,7 @@ export class AmpExportService {
         'location_id',
         'client_id',
         'location_name',
-        ...(includeBilling ? ['region_code'] : []),
+        ...(includeBilling ? ['region_code', ...locationBillingFields] : []),
         'address_line1',
         'address_line2',
         'city',
@@ -373,7 +379,10 @@ export class AmpExportService {
       source_record_id: row.location_id,
       external_identifier_namespace: namespace,
       organization_package_record_id: `org-${row.client_id}`,
-      ...(includeBilling ? { extension_json: JSON.stringify({ region_code: row.region_code }) } : {}),
+      // Which address is the billing one, which is the default and whether it
+      // is still in use decide where an invoice is sent and what it shows.
+      ...(includeBilling ? { extension_json: JSON.stringify({ region_code: row.region_code,
+        ...Object.fromEntries(locationBillingFields.map(key => [key, row[key] ?? null])) }) } : {}),
       name: row.location_name || 'Location',
       address_line1: row.address_line1 || null,
       address_line2: row.address_line2 || null,

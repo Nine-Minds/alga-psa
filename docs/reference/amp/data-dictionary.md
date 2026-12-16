@@ -426,7 +426,7 @@ detached from their billing owner.
 
 AMP 2.4 excludes payment and transaction metadata, provider authorization
 state and accounting bindings. It lacks sufficient configuration and
-allocation history for a full transfer. Re-export as AMP 2.6.
+allocation history for a full transfer. Re-export as AMP 2.7.
 
 ### Transfer fields added in AMP 2.5
 
@@ -484,3 +484,55 @@ Project deposits retain `project_billing_credit_kind` and a remapped
 rebuilds schedule keys from target identities and retains the source period
 key. Only assignment boundary and anchor date timing metadata are supported.
 Execution keys and provider credentials are excluded.
+
+### Transfer fields added in AMP 2.7
+
+| Entity | AMP fields |
+| --- | --- |
+| `price_books` | `name`, `effective_date`, `state`, `description`, `copied_from_package_record_id` |
+| `client_billing_cycles` | `organization_package_record_id`, `billing_cycle`, `effective_date`, `period_start`, `period_end`, `active` |
+| `service_prices` | `price_book_package_record_id` |
+| `services` | `available_from_package_record_id`, `available_from`, `available_requested_active` |
+| `invoices` | `billing_cycle_package_record_id` |
+| `invoice_payments` | `reversed_payment_package_record_id` |
+| `time_records` | `work_item_kind`, `calendar_entry_package_record_id`, `interaction_package_record_id` |
+
+A price book is a label and a lifecycle, not a rate source: a `service_prices`
+row whose book is still `draft` or `discarded` is not an effective rate, so
+restoring the price without its book would publish it. The same reference
+records the book that will make a matched catalog item available, with the date
+and the active state it was asked to take then.
+
+`client_billing_cycles` carries the cadence, anchor and period window a client
+is billed on, and `invoices.billing_cycle_package_record_id` links an invoice to
+the period it settled. The billing engine creates a default monthly cycle when
+none exists and reads these windows to decide what has already been invoiced, so
+a transfer that dropped them would re-bill settled periods.
+
+`invoice_payments.reversed_payment_package_record_id` is the payment row an
+offsetting reversal spends. Both reversal writers key their rows on it — one in
+row metadata, the other only in a `reversal:<payment row>` reference marker —
+and the payment readers refuse to offer an already reversed payment for reversal
+a second time. The marker is re-pointed at the restored row; a reference that is
+not a marker travels untouched.
+
+`workspaces.extension_json` additionally carries `taxSource` and
+`allowExternalTaxOverride` — the tax source a client without an override
+inherits — and a `numbering` array of the tenant's number sequences
+(`entity_kind`, `prefix`, `prefix_date_format`, `padding_length`,
+`initial_value`, `last_number`). The allocator is restored where the source left
+it so the first number issued after activation cannot collide with a number a
+restored invoice or quote already carries. No provider credentials travel.
+
+`organizations.extension_json.billing.billing_contact_package_record_id` is the
+client's nominated billing contact, resolved through the ledger after the
+contacts themselves are written. `locations.extension_json` adds `email`,
+`is_active`, `is_default` and `is_billing_address`. Invoice delivery and invoice
+display read exactly these, so a reduced projection silently re-routes an
+invoice or shows a different address.
+
+`time_records.work_item_kind` restores the native work-item discriminator, with
+typed deferred edges for the ad-hoc (`calendar_entry_package_record_id`) and
+interaction (`interaction_package_record_id`) kinds. Without them a billable
+ad-hoc or interaction entry is demoted to an unbillable category. The co-managed
+profile carries none of these three fields.

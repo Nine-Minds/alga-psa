@@ -10,6 +10,7 @@ export {
   folderRuleEntityType,
 } from '@alga-psa/jobs/lib/migrations/apply/documentTargetTypes';
 import { readTimeEntryBillingMode } from '@alga-psa/co-managed/timeEntryBillingMode';
+import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymentSources';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
@@ -165,7 +166,10 @@ export type WorkspaceExclusionCode =
   | 'PRODUCT_ARTIFACTS'
   | 'FOLDER_RULE_UNCLASSIFIED'
   | 'THREAD_WITHOUT_ROOT'
-  | 'PARENT_UNAVAILABLE';
+  /** The record itself was dropped: a required parent was not available. */
+  | 'PARENT_UNAVAILABLE'
+  /** The record travels; one optional reference on it was cleared. */
+  | 'REFERENCE_CLEARED';
 
 /** Progress reporting and cancellation, checked at entity and file boundaries. */
 export interface WorkspaceExportSignals {
@@ -267,7 +271,7 @@ export async function exportWorkspaceRecords(
     const columns = new Set<string>([...identity, ...Object.values(mapping.columns)]);
     if (entity === 'time_records' || entity === 'calendar_entries') columns.add('work_item_type');
     if (entity === 'recurring_periods') columns.add('schedule_key');
-    if (entity === 'financial_transactions') columns.add('metadata');
+    if (entity === 'financial_transactions' || entity === 'invoice_payments') columns.add('metadata');
     if (entity === 'project_states') columns.add('standard_status_id');
     // Only declared columns are admitted; created/updated timestamps are optional on native catalogs.
     const info = await trx(mapping.table).columnInfo();
@@ -313,6 +317,16 @@ export async function exportWorkspaceRecords(
         external_identifier_namespace: `alga:${tenant}`,
         created_at: timestamp(source.created_at), updated_at: timestamp(source.updated_at),
       };
+      if (entity === 'invoice_payments') {
+        // Both reversal writers key their row differently: one stamps row
+        // metadata, the other only a `reversal:<payment row>` reference marker.
+        // Either way the identity is a payment row, and it travels as one.
+        const metadata = typeof source.metadata === 'string' ? JSON.parse(source.metadata) : source.metadata;
+        const reference = String(source.reference_number ?? '');
+        const reversed = metadata?.reversed_payment_id
+          ?? (reference.startsWith(REVERSAL_REFERENCE_PREFIX) ? reference.slice(REVERSAL_REFERENCE_PREFIX.length) : null);
+        row.reversed_payment_package_record_id = reversed ? workspaceId('invoice_payments', reversed) : null;
+      }
       if (entity === 'financial_transactions') {
         const metadata = creditProvenance(source.metadata, workspaceId);
         row.extension_json = JSON.stringify(metadata);
@@ -321,16 +335,28 @@ export async function exportWorkspaceRecords(
         }
       }
       for (const [column, nativeColumn] of Object.entries(mapping.columns)) {
+        // Set from the metadata document above; it is not a plain column read.
+        if (entity === 'invoice_payments' && column === 'reversed_payment_package_record_id') continue;
         const field = fields[column];
         let value = source[nativeColumn];
         if (!profile.includeBilling && entity === 'people' && ['principal_type', 'contact_package_record_id', 'inactive'].includes(column)) value = null;
-        if (!profile.includeBilling && (entity === 'services' && ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id'].includes(column)
-          || entity === 'time_records' && ['billing_mode', 'invoiced', 'contract_line_source'].includes(column))) value = null;
+        if (!profile.includeBilling && (entity === 'services' && ['billing_method', 'default_rate', 'tax_rate_package_record_id', 'category_package_record_id',
+          'available_from_package_record_id', 'available_from', 'available_requested_active'].includes(column)
+          // The co-managed boundary carries the same operational time records it
+          // always has: the work-item kinds a transfer needs stay behind too, so
+          // that package's content is unchanged.
+          || entity === 'time_records' && ['billing_mode', 'invoiced', 'contract_line_source',
+            'work_item_kind', 'calendar_entry_package_record_id', 'interaction_package_record_id'].includes(column))) value = null;
         if (entity === 'conversation_threads' && nativeColumn === 'root_comment_id' && (field.target === 'ticket_comments' && source.project_task_id || field.target === 'work_messages' && !source.project_task_id)) value = null;
         if ((entity === 'time_records' || entity === 'calendar_entries') && nativeColumn === 'work_item_id') {
-          // One native polymorphic edge becomes two typed, mutually exclusive AMP edges.
-          const type = source.work_item_type;
-          if (field.target === 'tickets' && type !== 'ticket' || field.target === 'work_items' && !['project_task', 'project task'].includes(String(type).toLowerCase())) value = null;
+          // One native polymorphic edge becomes several typed, mutually exclusive AMP edges.
+          const type = String(source.work_item_type).toLowerCase();
+          const edge = field.target === 'tickets' ? type === 'ticket'
+            : field.target === 'work_items' ? ['project_task', 'project task'].includes(type)
+            : field.target === 'calendar_entries' ? type === 'ad_hoc'
+            : field.target === 'interactions' ? type === 'interaction'
+            : false;
+          if (!edge) value = null;
         }
         if (value == null) row[column] = null;
         else if (field.kind === 'reference') row[column] = workspaceId(field.target!, value);
@@ -352,8 +378,23 @@ export async function exportWorkspaceRecords(
     }
     if (profile.includeBilling && entity === 'workspaces') {
       const settings = await own.table('default_billing_settings').first('default_currency_code');
+      // Declarative tenant policy only. The tax source a client without an
+      // override inherits decides whether its invoices are priced internally or
+      // by an external provider, and the number sequences decide whether the
+      // first invoice issued after activation collides with restored history.
+      const tax = await own.table('tenant_settings').first('default_tax_source', 'allow_external_tax_override');
+      const numbering = await own.table('next_number')
+        .select('entity_type', 'prefix', 'prefix_date_format', 'padding_length', 'initial_value', 'last_number')
+        .orderBy('entity_type');
       for (const row of output[entity]) row.extension_json = JSON.stringify({
         profile: 'tenant_owner', files: profile.includeFiles, currency: settings?.default_currency_code ?? null,
+        taxSource: tax?.default_tax_source ?? null, allowExternalTaxOverride: tax?.allow_external_tax_override ?? null,
+        numbering: numbering.map(sequence => ({
+          entity_kind: String(sequence.entity_type), prefix: sequence.prefix ?? null,
+          prefix_date_format: sequence.prefix_date_format ?? null,
+          padding_length: sequence.padding_length == null ? null : Number(sequence.padding_length),
+          initial_value: Number(sequence.initial_value), last_number: Number(sequence.last_number),
+        })),
       });
     }
     if (entity === 'interaction_kinds') {
@@ -481,8 +522,8 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: Work
             const financial = (AMP_BILLING_TABLES as readonly string[]).includes(entity)
               || (output.workspaces?.[0]?.extension_json && (entity === 'time_records' || entity === 'services'));
             if (row[column] != null && (financial || field.target === 'files' || entity === 'people')) {
-              exclude('deferred', `${entity}.${column}: a ${financial ? 'financial' : 'workspace'} reference was excluded or unavailable.`,
-                { code: 'PARENT_UNAVAILABLE', entity, fields: column });
+              exclude('deferred', `${entity}.${column}: a ${financial ? 'financial' : 'workspace'} reference was cleared; the record itself travels.`,
+                { code: 'REFERENCE_CLEARED', entity, fields: column });
             }
             row[column] = null;
           }

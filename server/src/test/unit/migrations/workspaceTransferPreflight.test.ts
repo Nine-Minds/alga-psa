@@ -115,7 +115,7 @@ describe('read-only full-transfer preflight', () => {
   });
 
   it('refuses newer formats before any destination lookup', async () => {
-    const path = await pkg({ format_version: '2.7.0' });
+    const path = await pkg({ format_version: '2.8.0' });
     const { db, reads } = database();
     const result = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));
@@ -152,8 +152,9 @@ it('discloses an unavailable optional financial owner instead of silently detach
     billing_profile_package_record_id: 'missing-profile', amount_minor: 500, currency_code: 'USD', kind: 'payment' }] };
   const exclude = vi.fn();
   reconcileWorkspaceReferences(rows, exclude);
-  expect(exclude).toHaveBeenCalledWith('deferred', expect.stringContaining('financial reference'),
-    { code: 'PARENT_UNAVAILABLE', entity: 'financial_transactions', fields: 'billing_profile_package_record_id' });
+  // A cleared optional link is not a dropped record, and does not say it is.
+  expect(exclude).toHaveBeenCalledWith('deferred', expect.stringContaining('financial reference was cleared'),
+    { code: 'REFERENCE_CLEARED', entity: 'financial_transactions', fields: 'billing_profile_package_record_id' });
   expect(rows.financial_transactions[0].billing_profile_package_record_id).toBeNull();
 });
 

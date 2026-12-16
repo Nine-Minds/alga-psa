@@ -2722,7 +2722,9 @@
         "PRODUCT_ARTIFACTS": "Foram excluídos {{count}} arquivos de exportação ou migração.",
         "FOLDER_RULE_UNCLASSIFIED": "Uma regra de arquivamento para conteúdo comercial ou não classificado foi deixada de fora.",
         "THREAD_WITHOUT_ROOT": "Os dados de conversas sem a primeira mensagem exportada foram deixados de fora; as mensagens em si acompanham a exportação.",
-        "PARENT_UNAVAILABLE": "{{entity}}: os registros cujo registro superior obrigatório não está nesta exportação foram deixados de fora."
+        "PARENT_UNAVAILABLE": "{{entity}}: os registros cujo registro superior obrigatório não está nesta exportação foram deixados de fora.",
+        "REFERENCE_CLEARED": "{{entity}}: o vínculo {{fields}} foi limpo porque o destino não está nesta exportação. Os próprios registros viajam.",
+        "unknown": "Este pacote informa uma exclusão que esta versão não descreve: {{detail}}"
       },
       "limits": {
         "packageBytes": "Os arquivos deste inquilino somam {{actual}} bytes, mais do que os {{value}} bytes que um pacote pode conter.",
@@ -3403,7 +3405,9 @@
         "tax_regions": "Regiões fiscais",
         "tax_rates": "Alíquotas de imposto",
         "tax_rate_components": "Componentes da alíquota de imposto",
+        "price_books": "Tabelas de preços",
         "service_prices": "Preços de serviços",
+        "client_billing_cycles": "Ciclos de faturamento dos clientes",
         "invoices": "Faturas",
         "invoice_charges": "Itens da fatura",
         "invoice_charge_details": "Detalhes dos encargos da fatura",

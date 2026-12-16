@@ -134,6 +134,7 @@ describe('AMP workspace replacement', () => {
     await db('client_billing_profiles').insert({ tenant: source, billing_profile_id: profile, client_id: ids.client, name: 'Billing partition', is_default: true });
     const rate = randomUUID(), type = randomUUID(), serviceId = randomUUID(), contract = randomUUID();
     const assignment = randomUUID(), line = randomUUID(), config = randomUUID(), charge = randomUUID(), quote = randomUUID();
+    const priceBook = randomUUID(), cycle = randomUUID(), reversal = randomUUID(), reversalTransaction = randomUUID();
     const insert = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant: source });
     await insert('default_billing_settings', { default_currency_code: 'EUR' });
     await db('clients').where({ tenant: source, client_id: ids.client }).update({ default_currency_code: 'CAD', auto_invoice: true, is_inactive: true });
@@ -141,18 +142,31 @@ describe('AMP workspace replacement', () => {
     await insert('ticket_audit_logs', { audit_id: auditId, ticket_id: ids.ticket, event_type: 'ticket.updated',
       entity_type: 'ticket', entity_id: ids.ticket, actor_type: 'system', source: 'migration', occurred_at: db.fn.now(),
       changes: { title: { from: 'Original', to: 'Updated' } }, details: {} });
+    // Declarative tenant policy an activated destination bills under, and the
+    // allocator a restored invoice number must not collide with.
+    await db('tenant_settings').insert({ tenant: source, default_tax_source: 'external', allow_external_tax_override: true })
+      .onConflict('tenant').merge({ default_tax_source: 'external', allow_external_tax_override: true });
+    await insert('next_number', { entity_type: 'INVOICE', prefix: 'INV-', padding_length: 6, initial_value: 1, last_number: 412 });
+    await insert('next_number', { entity_type: 'QUOTE', prefix: 'QUO-', padding_length: 4, initial_value: 1, last_number: 7 });
+    await db('clients').where({ tenant: source, client_id: ids.client }).update({ billing_contact_id: ids.contact });
     await insert('tax_regions', { region_code: 'AMP', region_name: 'Local' });
     await insert('tax_rates', { tax_rate_id: rate, region_code: 'AMP', tax_percentage: 5, start_date: '2026-01-01', currency_code: 'USD' });
     await insert('users', { user_id: portal, username: portal, email: portal + '@example.invalid', hashed_password: 'no-login',
       user_type: 'client', contact_id: ids.contact, is_inactive: false });
+    // An inactive, non-default address that is still the billing one: exactly
+    // the combination invoice delivery and invoice display read.
     await insert('client_locations', { location_id: location, client_id: ids.client, location_name: 'Tax office', city: 'Boston',
-      address_line1: '1 Main St', country_code: 'US', country_name: 'United States', region_code: 'AMP' });
+      address_line1: '1 Main St', country_code: 'US', country_name: 'United States', region_code: 'AMP',
+      email: 'ap@example.invalid', is_active: false, is_default: false, is_billing_address: true });
     await insert('client_tax_rates', { client_id: ids.client, location_id: location, tax_rate_id: rate, is_default: true });
     await insert('client_tax_settings', { client_id: ids.client, billing_profile_id: profile, is_reverse_charge_applicable: true });
     await insert('tax_components', { tax_component_id: randomUUID(), tax_rate_id: rate, name: 'State', sequence: 1, rate: 500 });
     await insert('service_types', { id: type, name: 'Support' });
-    await insert('service_catalog', { service_id: serviceId, service_name: 'Support hour', custom_service_type_id: type, billing_method: 'hourly', tax_rate_id: rate });
-    await insert('service_prices', { service_id: serviceId, rate: 10000, currency_code: 'USD', effective_date: '2026-01-01' });
+    // A future book owns the rate and holds the item inactive until it starts.
+    await insert('catalog_price_books', { price_book_id: priceBook, name: 'Spring list', effective_date: '2027-01-01', status: 'scheduled' });
+    await insert('service_catalog', { service_id: serviceId, service_name: 'Support hour', custom_service_type_id: type, billing_method: 'hourly', tax_rate_id: rate,
+      is_active: false, available_from_price_book_id: priceBook, available_from: '2027-01-01', available_requested_active: true });
+    await insert('service_prices', { service_id: serviceId, rate: 10000, currency_code: 'USD', effective_date: '2026-01-01', price_book_id: priceBook });
     await insert('contracts', { contract_id: contract, contract_name: 'Support', currency_code: 'USD', owner_client_id: ids.client });
     await insert('client_contracts', { client_contract_id: assignment, contract_id: contract, client_id: ids.client, billing_profile_id: profile, start_date: '2026-01-01', is_active: true });
     await insert('contract_lines', { contract_line_id: line, contract_id: contract, contract_line_name: 'Hourly', contract_line_type: 'Hourly', billing_timing: 'arrears' });
@@ -162,8 +176,12 @@ describe('AMP workspace replacement', () => {
     await insert('quotes', { quote_id: quote, quote_number: 'Q-1', title: 'Support quote', client_id: ids.client, currency_code: 'USD', subtotal: 10000, tax: 500, total_amount: 10500 });
     await insert('quote_items', { quote_id: quote, service_id: serviceId, description: 'Support', quantity: 1, unit_price: 10000, total_price: 10500, tax_amount: 500 });
     await db('time_entries').where({ tenant: source, entry_id: ids.time }).update({ service_id: serviceId, billing_mode: 'commercial', billable_duration: 60, invoiced: true, contract_line_id: line, tax_rate_id: rate });
+    // The settled period this invoice belongs to. Without it the engine would
+    // invent a default cycle and re-bill the window.
+    await insert('client_billing_cycles', { billing_cycle_id: cycle, client_id: ids.client, billing_profile_id: profile, billing_cycle: 'quarterly',
+      effective_date: '2026-01-01', period_start_date: '2026-10-01', period_end_date: '2027-01-01', is_active: true });
     await db('invoices').insert({ tenant: source, invoice_id: invoice, client_contract_id: assignment, invoice_number: 'AMP-HISTORY-1', client_id: ids.client,
-      billing_profile_id: profile, invoice_date: '2026-11-01', due_date: '2026-12-01', subtotal: 10000, tax: 500,
+      billing_profile_id: profile, billing_cycle_id: cycle, invoice_date: '2026-11-01', due_date: '2026-12-01', subtotal: 10000, tax: 500,
       total_amount: 10500, credit_applied: 1000, status: 'partially_paid', currency_code: 'USD' });
     await insert('usage_tracking', { usage_id: usage, client_id: ids.client, service_id: serviceId, contract_line_id: line,
       usage_date: '2026-11-01', quantity: '2.50', invoiced: true });
@@ -182,10 +200,18 @@ describe('AMP workspace replacement', () => {
     await db('invoice_payments').insert({ tenant: source, payment_id: payment, invoice_id: invoice, amount: 3500,
       status: 'completed', payment_method: 'check', metadata: { provider_token: 'NEVER-EXPORT-PAYMENT-TOKEN' } });
     await insert('invoice_payments', { payment_id: refund, invoice_id: invoice, amount: -500, status: 'refunded', payment_method: 'check' });
+    // One reversal keyed both ways: row metadata and the sync's reference
+    // marker, plus the payment_reversal transaction both writers stamp.
+    await insert('invoice_payments', { payment_id: reversal, invoice_id: invoice, amount: -3500, status: 'completed',
+      payment_method: 'check', reference_number: `reversal:${payment}`, metadata: { reversed_payment_id: payment } });
+    await insert('transactions', { transaction_id: reversalTransaction, invoice_id: invoice, client_id: ids.client,
+      billing_profile_id: profile, type: 'payment_reversal', amount: -3500, currency_code: 'USD', balance_after: 2000,
+      metadata: { reversed_payment_row: payment } });
     await insert('transactions', { transaction_id: deposit, invoice_id: invoice, client_id: ids.client, billing_profile_id: profile,
       type: 'credit_issuance', balance_after: 2500, amount: 2500, currency_code: 'USD',
       metadata: { project_billing_credit_kind: 'project_deposit', project_id: ids.project } });
-    const expectedRows = (entity: string) => ['usage_records', 'invoice_payments', 'financial_transactions'].includes(entity) ? 2 : 1;
+    const expectedRows = (entity: string) => entity === 'usage_records' ? 2
+      : entity === 'invoice_payments' ? 3 : entity === 'financial_transactions' ? 3 : 1;
     await db('transactions').insert([{ tenant: source, transaction_id: transaction, client_id: ids.client, invoice_id: invoice,
       billing_profile_id: profile, amount: -1000, currency_code: 'USD', type: 'credit_application', balance_after: 1500,
       metadata: { applied_credits: [{ creditId: credit, amount: 1000 }], provider_token: 'NEVER-EXPORT-TRANSACTION-TOKEN' } },
@@ -258,7 +284,7 @@ describe('AMP workspace replacement', () => {
       await db('external_files').where({ tenant: receivingTenant, file_id: file!.file_id }).update({ metadata: null });
       expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);
       const validation = validateAmpPackage(path);
-      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.6.0' } });
+      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.7.0' } });
       if (process.env.AMP_TRANSFER_REVIEW_PACKAGE) await copyFile(path, process.env.AMP_TRANSFER_REVIEW_PACKAGE);
       const proposedTarget = randomUUID();
       const preflight = await preflightWorkspaceTransfer(db, path, proposedTarget);
@@ -279,7 +305,7 @@ describe('AMP workspace replacement', () => {
         expect(rows.invoice_time_links[0]).toMatchObject({ invoice_package_record_id: `invoices:${invoice}`, time_package_record_id: `time_records:${ids.time}` });
         expect(rows.invoices[0].billing_profile_package_record_id).toBe(`billing_profiles:${profile}`);
         const outstanding = Number(rows.invoices[0].total_minor) - Number(rows.invoices[0].credit_applied_minor) - rows.invoice_payments.reduce((sum, row) => sum + Number(row.amount_minor), 0);
-        expect(outstanding).toBe(6500);
+        expect(outstanding).toBe(10000);
         expect(JSON.stringify(rows)).not.toContain('NEVER-EXPORT');
         expect(JSON.stringify(rows)).not.toContain(otherTransaction);
       } finally { reader.close(); }
@@ -308,6 +334,11 @@ describe('AMP workspace replacement', () => {
       try {
         // Simulate a bad provider read after billing commits. Repeating the
         // same admission must reconcile all rows without recreating them.
+        const abandoned = new Date(Date.now() - 3600_000).toISOString();
+        await own('migration_jobs').update({ state: 'queued', job_id: null, queued_at: abandoned });
+        expect(await installer.importPackage(input)).toMatchObject({ state: 'ready', migrationJobId: jobId });
+        expect(await admittedTransferDelivery(db, proposedTarget, { migrationJobId: jobId, migrationQueuedAt: abandoned,
+          userId: (await own('migration_jobs').first()).owner_user_id })).toBe(false);
         const read = vi.spyOn(local, 'getReadStream').mockResolvedValueOnce(Readable.from([Buffer.from('damaged')]));
         try { await expect(dispatch()).rejects.toThrow('Restored file hash mismatch'); }
         finally { read.mockRestore(); }
@@ -316,6 +347,7 @@ describe('AMP workspace replacement', () => {
         expect(await own('migration_reports').where({ report_type: 'transfer' })).toHaveLength(0);
         expect(await resumeTenant(db, proposedTarget, 'amp_workspace_review')).toBe(false);
         expect(await installer.importPackage(input)).toMatchObject({ state: 'ready', migrationJobId: jobId });
+        expect(await own('migration_record_outcomes').where({ attempt: 1 }).first()).toBeDefined();
         await dispatch();
         const job = await own('migration_jobs').where({ migration_job_id: jobId }).first();
         const failures = await own('migration_record_outcomes').where({ action: 'failed' });
@@ -324,7 +356,33 @@ describe('AMP workspace replacement', () => {
         expect(publishWorkflowEvent).not.toHaveBeenCalled();
         for (const entity of AMP_BILLING_TABLES) expect(await own(WORKSPACE_MAPPING[entity].table), entity).toHaveLength(expectedRows(entity));
         const restoredLocation = await own('client_locations').first();
-        expect(restoredLocation.region_code).toBe('AMP');
+        expect(restoredLocation).toMatchObject({ region_code: 'AMP', email: 'ap@example.invalid',
+          is_active: false, is_default: false, is_billing_address: true });
+        // Declarative tenant policy and the allocator, restored where the
+        // source left them: the next invoice number cannot collide with history.
+        expect((await own('tenant_settings').first()).default_tax_source).toBe('external');
+        expect(await own('next_number').where({ entity_type: 'INVOICE' }).first())
+          .toMatchObject({ prefix: 'INV-', last_number: '412' });
+        expect(Number((await own('next_number').where({ entity_type: 'QUOTE' }).first()).last_number)).toBe(7);
+        // The cadence an invoice settled, and the book that owns its rate.
+        const restoredCycle = await own('client_billing_cycles').first();
+        expect(restoredCycle).toMatchObject({ billing_cycle: 'quarterly', is_active: true });
+        const restoredBook = await own('catalog_price_books').first();
+        expect(restoredBook).toMatchObject({ name: 'Spring list', status: 'scheduled' });
+        expect((await own('service_prices').first()).price_book_id).toBe(restoredBook.price_book_id);
+        expect(await own('service_catalog').first()).toMatchObject({ is_active: false,
+          available_from_price_book_id: restoredBook.price_book_id, available_requested_active: true });
+        // A reversal that kept its identity cannot be offered for reversal again.
+        const restoredPayment = await own('invoice_payments').where({ amount: 3500 }).first();
+        const restoredReversal = await own('invoice_payments').where({ amount: -3500 }).first();
+        expect(restoredReversal.metadata).toEqual({ reversed_payment_id: restoredPayment.payment_id });
+        expect(restoredReversal.reference_number).toBe(`reversal:${restoredPayment.payment_id}`);
+        expect((await own('transactions').where({ type: 'payment_reversal' }).first()).metadata)
+          .toEqual({ reversed_payment_row: restoredPayment.payment_id });
+        const { loadReversedPaymentIds } = await import('@alga-psa/billing/lib/payments/paymentSources');
+        expect([...await loadReversedPaymentIds(db, proposedTarget, (await own('invoices').first()).invoice_id)])
+          .toEqual([restoredPayment.payment_id]);
+        expect((await own('clients').first()).billing_contact_id).toBe((await own('contacts').first()).contact_name_id);
         expect(await own('users').where({ user_type: 'client' }).first()).toMatchObject({
           contact_id: (await own('contacts').first()).contact_name_id, is_inactive: true });
         expect((await own('contacts').first()).is_inactive).toBe((await db('contacts').where({ tenant: source }).first()).is_inactive);
@@ -350,7 +408,7 @@ describe('AMP workspace replacement', () => {
           invoice_charge_detail_id: (await own('invoice_charge_details').first()).item_detail_id, lifecycle_state: 'billed' });
         expect(restored.billing_profile_id).toBe((await own('client_billing_profiles').first()).billing_profile_id);
         const paid = await own('invoice_payments').where({ invoice_id: restored.invoice_id }).sum('amount as amount').first();
-        expect(Number(restored.total_amount) - Number(restored.credit_applied) - Number(paid?.amount)).toBe(6500);
+        expect(Number(restored.total_amount) - Number(restored.credit_applied) - Number(paid?.amount)).toBe(10000);
         const restoredCredit = await own('credit_tracking').first();
         expect(Number(restoredCredit.remaining_amount)).toBe(1500);
         expect((await own('transactions').where({ transaction_id: restoredCredit.transaction_id }).first()).metadata)
@@ -361,7 +419,7 @@ describe('AMP workspace replacement', () => {
         expect(await own('users').where({ is_inactive: false })).toHaveLength(0);
         expect(await own('tenants').first()).toMatchObject({ suspended_reason: 'amp_workspace_review' });
         const summary = (await own('migration_reports').where({ report_type: 'transfer' }).first()).summary;
-        expect(summary.currencies.USD).toEqual({ total: '10500', tax: '500', paid: '3000', appliedCredit: '1000', outstanding: '6500' });
+        expect(summary.currencies.USD).toEqual({ total: '10500', tax: '500', paid: '-500', appliedCredit: '1000', outstanding: '10000' });
         expect((await own('client_contracts').first()).is_active).toBe(false);
         await expect(installer.activate(proposedTarget, jobId, '0'.repeat(64))).rejects.toThrow('Activation requires');
         await own('invoice_payments').where({ status: 'refunded' }).update({ amount: -400 });
@@ -410,15 +468,17 @@ describe('AMP workspace replacement', () => {
       await db('invoice_time_entries').where({ tenant: source, invoice_time_entry_id: link }).delete();
       await db('credit_allocations').where({ tenant: source, allocation_id: allocation }).delete();
       await db('credit_tracking').where({ tenant: source, credit_id: credit }).delete();
-      await db('transactions').where({ tenant: source }).whereIn('transaction_id', [transaction, deposit]).delete();
+      await db('transactions').where({ tenant: source }).whereIn('transaction_id', [transaction, deposit, reversalTransaction]).delete();
       await db('users').where({ tenant: source, user_id: portal }).delete();
-      await db('invoice_payments').where({ tenant: source, payment_id: refund }).delete();
+      await db('invoice_payments').where({ tenant: source }).whereIn('payment_id', [refund, reversal]).delete();
       await db('transactions').where({ tenant: other, transaction_id: otherTransaction }).delete();
       await db('invoice_payments').where({ tenant: source, payment_id: payment }).delete();
       await db('time_entries').where({ tenant: source, entry_id: ids.time }).update({ service_id: null, billing_mode: 'operational', billable_duration: 0, invoiced: false, contract_line_id: null, tax_rate_id: null });
-      for (const table of ['recurring_service_periods', 'client_tax_settings', 'client_tax_rates', 'client_locations', 'invoice_usage_records', 'usage_tracking', 'invoice_charge_details', 'invoice_charges', 'invoices', 'quote_items', 'quotes', 'contract_line_service_hourly_config',
+      for (const table of ['recurring_service_periods', 'client_tax_settings', 'client_tax_rates', 'client_locations', 'invoice_usage_records', 'usage_tracking', 'invoice_charge_details', 'invoice_charges', 'invoices', 'client_billing_cycles', 'quote_items', 'quotes', 'contract_line_service_hourly_config',
         'contract_line_service_configuration', 'contract_line_services', 'contract_lines', 'client_contracts', 'contracts', 'service_prices',
-        'service_catalog', 'service_types', 'tax_components', 'tax_rates', 'tax_regions']) await db(table).where({ tenant: source }).delete();
+        'service_catalog', 'catalog_price_books', 'service_types', 'tax_components', 'tax_rates', 'tax_regions', 'next_number']) await db(table).where({ tenant: source }).delete();
+      await db('tenant_settings').where({ tenant: source }).delete();
+      await db('clients').where({ tenant: source, client_id: ids.client }).update({ billing_contact_id: null });
       await db('client_billing_profiles').where({ tenant: source, billing_profile_id: profile }).delete();
     }
   }, 60000);

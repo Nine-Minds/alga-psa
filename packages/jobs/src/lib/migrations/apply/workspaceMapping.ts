@@ -127,6 +127,9 @@ export const WORKSPACE_MAPPING = {
     state: 'approval_status',
     ticket_package_record_id: 'work_item_id',
     work_item_package_record_id: 'work_item_id',
+    work_item_kind: 'work_item_type',
+    calendar_entry_package_record_id: 'work_item_id',
+    interaction_package_record_id: 'work_item_id',
     // Billing fields of a time record (AMP 2.2): minutes, the service and
     // contract line it bills through, and the tax it was priced under.
     billable_minutes: 'billable_duration',
@@ -439,6 +442,16 @@ export const WORKSPACE_MAPPING = {
     unit: 'unit_of_measure',
     type_package_record_id: 'custom_service_type_id',
     active: 'is_active',
+    available_from_package_record_id: 'available_from_price_book_id',
+    available_from: 'available_from',
+    available_requested_active: 'available_requested_active',
+  } },
+  price_books: { table: 'catalog_price_books', key: 'price_book_id', columns: {
+    name: 'name',
+    effective_date: 'effective_date',
+    state: 'status',
+    description: 'description',
+    copied_from_package_record_id: 'copied_from_price_book_id',
   } },
   team_memberships: { table: 'team_members', key: 'team_id', identity: ['team_id', 'user_id'], columns: {
     team_package_record_id: 'team_id',
@@ -897,8 +910,19 @@ export const WORKSPACE_MAPPING = {
     service_package_record_id: 'service_id',
     currency_code: 'currency_code',
     rate_minor: 'rate',
+    price_book_package_record_id: 'price_book_id',
+  } },
+  client_billing_cycles: { table: 'client_billing_cycles', key: 'billing_cycle_id', columns: {
+    organization_package_record_id: 'client_id',
+    billing_profile_package_record_id: 'billing_profile_id',
+    billing_cycle: 'billing_cycle',
+    effective_date: 'effective_date',
+    period_start: 'period_start_date',
+    period_end: 'period_end_date',
+    active: 'is_active',
   } },
   invoices: { table: 'invoices', key: 'invoice_id', columns: {
+    billing_cycle_package_record_id: 'billing_cycle_id',
     project_package_record_id: 'project_id',
     ticket_package_record_id: 'ticket_id',
     invoice_type: 'invoice_type',
@@ -1041,6 +1065,9 @@ export const WORKSPACE_MAPPING = {
     reference_number: 'reference_number',
     notes: 'notes',
     state: 'status',
+    // Native payments carry the row they offset inside their metadata document
+    // rather than in a column of their own.
+    reversed_payment_package_record_id: 'metadata',
   } },
   financial_transactions: { table: 'transactions', key: 'transaction_id', columns: {
     organization_package_record_id: 'client_id',

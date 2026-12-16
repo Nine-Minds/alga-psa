@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import type { ApplierContext } from './apply/context';
 
-type Target = 'projects' | 'credits' | 'financial_transactions' | 'invoices' | 'organizations';
+type Target = 'projects' | 'credits' | 'financial_transactions' | 'invoices' | 'organizations' | 'invoice_payments';
 const links = {
   project_id: 'projects',
   reversal_of: 'financial_transactions',
@@ -9,6 +9,11 @@ const links = {
   source_invoice_id: 'invoices',
   transfer_from: 'organizations',
   transfer_to: 'organizations',
+  // The payment row a `payment_reversal` transaction offsets. Both reversal
+  // writers stamp it here under their own name, and the payment readers refuse
+  // a second reversal on the strength of it.
+  reversed_payment_id: 'invoice_payments',
+  reversed_payment_row: 'invoice_payments',
 } as const;
 
 // Reversing an invoice depends on the exact allocation and reversal links.

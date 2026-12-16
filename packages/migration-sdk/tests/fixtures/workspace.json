@@ -212,7 +212,10 @@
       "service_package_record_id": "services-example",
       "contract_line_package_record_id": "contract_lines-example",
       "tax_region": "tax_region example",
-      "tax_rate_package_record_id": "tax_rates-example"
+      "tax_rate_package_record_id": "tax_rates-example",
+      "work_item_kind": "project_task",
+      "calendar_entry_package_record_id": null,
+      "interaction_package_record_id": null
     }
   ],
   "time_comments": [
@@ -765,7 +768,10 @@
       "description": "description example",
       "unit": "unit example",
       "type_package_record_id": "service_types-example",
-      "active": 0
+      "active": 0,
+      "available_from_package_record_id": null,
+      "available_from": null,
+      "available_requested_active": null
     }
   ],
   "team_memberships": [
@@ -1527,6 +1533,19 @@
       "ends_on": "2026-11-01"
     }
   ],
+  "price_books": [
+    {
+      "package_record_id": "price_books-example",
+      "source_record_id": "source-price_books",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "name": "name example",
+      "effective_date": "2026-11-01",
+      "state": "scheduled",
+      "description": "description example",
+      "copied_from_package_record_id": null
+    }
+  ],
   "service_prices": [
     {
       "package_record_id": "service_prices-example",
@@ -1536,7 +1555,23 @@
       "service_package_record_id": "services-example",
       "currency_code": "USD",
       "rate_minor": 1000,
-      "effective_date": "1970-01-01"
+      "effective_date": "1970-01-01",
+      "price_book_package_record_id": "price_books-example"
+    }
+  ],
+  "client_billing_cycles": [
+    {
+      "package_record_id": "client_billing_cycles-example",
+      "source_record_id": "source-client_billing_cycles",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "organization_package_record_id": "org-acme",
+      "billing_profile_package_record_id": "billing_profiles-example",
+      "billing_cycle": "monthly",
+      "effective_date": "2026-11-01T00:00:00Z",
+      "period_start": "2026-11-01T00:00:00Z",
+      "period_end": "2026-12-01T00:00:00Z",
+      "active": 1
     }
   ],
   "invoices": [
@@ -1560,7 +1595,8 @@
       "purchase_order_number": "purchase_order_number example",
       "tax_source": "tax_source example",
       "finalized_at": "2026-11-01T12:00:00Z",
-      "billing_profile_package_record_id": "billing_profiles-example"
+      "billing_profile_package_record_id": "billing_profiles-example",
+      "billing_cycle_package_record_id": "client_billing_cycles-example"
     }
   ],
   "invoice_charges": [
@@ -1682,7 +1718,8 @@
       "amount_minor": 3500,
       "state": "completed",
       "method": "check",
-      "paid_at": "2026-11-01T00:00:00Z"
+      "paid_at": "2026-11-01T00:00:00Z",
+      "reversed_payment_package_record_id": null
     }
   ],
   "financial_transactions": [

@@ -5,7 +5,7 @@ import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { stageFileUpload } from '@alga-psa/storage/fileUploadTransaction';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
-import { recurringSchedule } from '../workspaceBillingSupport';
+import { recurringSchedule, workspaceBillingPolicy } from '../workspaceBillingSupport';
 import { pricingRows } from '../workspacePricing';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { DOCUMENT_TARGET_TYPES, folderRuleEntityType } from './documentTargetTypes';
@@ -45,8 +45,24 @@ class WorkspaceApplier implements EntityApplier {
     if (payload.updated_at != null) native.updated_at = payload.updated_at;
     const own = tenantDb(trx, context.tenant);
     if (this.entityType === 'workspaces') {
-      const currency = transfer && JSON.parse(String(payload.extension_json)).currency;
-      if (currency) await own.table('default_billing_settings').insert({ tenant: context.tenant, default_currency_code: currency });
+      const policy = transfer ? workspaceBillingPolicy(payload.extension_json) : null;
+      if (policy?.currency) await own.table('default_billing_settings').insert({ tenant: context.tenant, default_currency_code: policy.currency });
+      if (policy?.taxSource) {
+        // Inherited tax policy, not a provider binding: a source that priced
+        // externally by default must not quietly become internal-tax billing.
+        const tax = { default_tax_source: policy.taxSource,
+          ...(policy.allowExternalTaxOverride == null ? {} : { allow_external_tax_override: policy.allowExternalTaxOverride }) };
+        await own.table('tenant_settings').insert({ tenant: context.tenant, ...tax }).onConflict('tenant').merge(tax);
+      }
+      for (const sequence of policy?.numbering ?? []) {
+        // Restored invoice and quote numbers are history. The allocator starts
+        // where the source left off so the first number issued after activation
+        // cannot collide with a number already on a restored invoice.
+        await own.table('next_number').insert({ tenant: context.tenant, entity_type: sequence.entity_kind,
+          prefix: sequence.prefix, prefix_date_format: sequence.prefix_date_format, padding_length: sequence.padding_length,
+          initial_value: sequence.initial_value, last_number: sequence.last_number })
+          .onConflict(['tenant', 'entity_type']).merge();
+      }
       await own.table('tenants').update({ phone_number: payload.phone ?? null, industry: payload.industry ?? null });
       return { targetEntityType: 'tenants', targetEntityId: context.tenant, matchedExisting: true };
     }
@@ -102,7 +118,15 @@ class WorkspaceApplier implements EntityApplier {
       native.entity_id = target; native.entity_type = nativeType;
     }
     if (this.entityType === 'time_records' || this.entityType === 'calendar_entries') {
-      native.work_item_type = payload.ticket_package_record_id ? 'ticket' : payload.work_item_package_record_id ? 'project_task' : this.entityType === 'calendar_entries' ? 'ad_hoc' : 'non_billable_category';
+      // The discriminator follows whichever typed edge the package carried. A
+      // transfer also carries the kind itself, so an ad-hoc or interaction
+      // entry keeps its own classification instead of being demoted.
+      const carried = this.entityType === 'time_records' && transfer ? String(payload.work_item_kind ?? '') : '';
+      native.work_item_type = payload.ticket_package_record_id ? 'ticket'
+        : payload.work_item_package_record_id ? 'project_task'
+        : payload.calendar_entry_package_record_id || carried === 'ad_hoc' ? 'ad_hoc'
+        : payload.interaction_package_record_id || carried === 'interaction' ? 'interaction'
+        : this.entityType === 'calendar_entries' ? 'ad_hoc' : 'non_billable_category';
       if (this.entityType === 'time_records') {
         native.end_time ??= native.start_time;
         native.work_date ??= String(native.start_time).slice(0, 10);

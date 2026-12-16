@@ -2722,7 +2722,9 @@
         "PRODUCT_ARTIFACTS": "{{count}} uitvoer- of migrasielêers is uitgesluit.",
         "FOLDER_RULE_UNCLASSIFIED": "’n Liasseerreël vir kommersiële of ongeklassifiseerde inhoud is uitgelaat.",
         "THREAD_WITHOUT_ROOT": "Gespreksbesonderhede sonder ’n uitgevoerde eerste boodskap is uitgelaat; die boodskappe self reis saam.",
-        "PARENT_UNAVAILABLE": "{{entity}}: rekords waarvan die vereiste ouer nie in hierdie uitvoer is nie, is uitgelaat."
+        "PARENT_UNAVAILABLE": "{{entity}}: rekords waarvan die vereiste ouer nie in hierdie uitvoer is nie, is uitgelaat.",
+        "REFERENCE_CLEARED": "{{entity}}: die skakel {{fields}} is uitgevee omdat die teiken nie in hierdie uitvoer is nie. Die rekords self reis saam.",
+        "unknown": "Hierdie pakket rapporteer 'n uitsluiting wat hierdie weergawe nie beskryf nie: {{detail}}"
       },
       "limits": {
         "packageBytes": "Die lêers in hierdie huurder kom op {{actual}} grepe te staan, meer as die {{value}} grepe wat een pakket mag hou.",
@@ -3403,7 +3405,9 @@
         "tax_regions": "Belastingstreke",
         "tax_rates": "Belastingkoerse",
         "tax_rate_components": "Komponente van belastingkoerse",
+        "price_books": "Prysboeke",
         "service_prices": "Dienspryse",
+        "client_billing_cycles": "Kliënte se faktureringsiklusse",
         "invoices": "Fakture",
         "invoice_charges": "Faktuurhefffings",
         "invoice_charge_details": "Besonderhede van faktuurheffings",

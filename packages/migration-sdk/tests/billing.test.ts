@@ -156,8 +156,8 @@ describe('billing values in a package', () => {
 });
 
 describe('format version after the billing addition', () => {
-  it('distinguishes transfer exports as 2.6.0', () => {
-    expect(AMP_FORMAT_VERSION).toBe('2.6.0');
+  it('distinguishes full-fidelity transfer exports as 2.7.0', () => {
+    expect(AMP_FORMAT_VERSION).toBe('2.7.0');
   });
 
   it('still accepts every 2.x package up to its own minor and refuses newer majors', () => {
@@ -168,7 +168,8 @@ describe('format version after the billing addition', () => {
     expect(isSupportedFormatVersion('2.4.0')).toBe(true);
     expect(isSupportedFormatVersion('2.5.0')).toBe(true);
     expect(isSupportedFormatVersion('2.6.0')).toBe(true);
-    expect(isSupportedFormatVersion('2.7.0')).toBe(false);
+    expect(isSupportedFormatVersion('2.7.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.8.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
 });

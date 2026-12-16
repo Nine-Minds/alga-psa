@@ -2722,7 +2722,9 @@
         "PRODUCT_ARTIFACTS": "{{count}} export- eller migreringsfiler uteslöts.",
         "FOLDER_RULE_UNCLASSIFIED": "En arkiveringsregel för kommersiellt eller oklassificerat innehåll utelämnades.",
         "THREAD_WITHOUT_ROOT": "Konversationsuppgifter utan ett exporterat första meddelande utelämnades; själva meddelandena följer med.",
-        "PARENT_UNAVAILABLE": "{{entity}}: poster vars obligatoriska överordnade post inte finns i den här exporten utelämnades."
+        "PARENT_UNAVAILABLE": "{{entity}}: poster vars obligatoriska överordnade post inte finns i den här exporten utelämnades.",
+        "REFERENCE_CLEARED": "{{entity}}: länken {{fields}} rensades eftersom målet inte finns i den här exporten. Själva posterna följer med.",
+        "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}"
       },
       "limits": {
         "packageBytes": "Filerna i organisationen uppgår till {{actual}} byte, mer än de {{value}} byte ett paket får innehålla.",
@@ -3403,7 +3405,9 @@
         "tax_regions": "Skatteregioner",
         "tax_rates": "Skattesatser",
         "tax_rate_components": "Delar av skattesatsen",
+        "price_books": "Prisböcker",
         "service_prices": "Tjänstepriser",
+        "client_billing_cycles": "Kundernas faktureringscykler",
         "invoices": "Fakturor",
         "invoice_charges": "Fakturarader",
         "invoice_charge_details": "Fakturaradsdetaljer",

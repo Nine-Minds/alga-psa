@@ -305,7 +305,9 @@ export const MIGRATION_ENTITY_LABELS = {
   tax_regions: 'Tax regions',
   tax_rates: 'Tax rates',
   tax_rate_components: 'Tax rate components',
+  price_books: 'Price books',
   service_prices: 'Service prices',
+  client_billing_cycles: 'Client billing cycles',
   invoices: 'Invoices',
   invoice_charges: 'Invoice charges',
   invoice_charge_details: 'Invoice charge details',
@@ -1190,7 +1192,9 @@ export const MIGRATION_TARGET_ENTITIES = {
   tax_components: 'tax_rate_components',
   client_tax_settings: 'client_tax_settings',
   client_tax_rates: 'client_tax_rates',
+  catalog_price_books: 'price_books',
   service_prices: 'service_prices',
+  client_billing_cycles: 'client_billing_cycles',
   invoices: 'invoices',
   invoice_charges: 'invoice_charges',
   invoice_charge_details: 'invoice_charge_details',
@@ -1538,10 +1542,11 @@ export const EXPORT_EXCLUSION_COPY = {
   FOLDER_RULE_UNCLASSIFIED: 'A filing rule for commercial or unclassified content was left out.',
   THREAD_WITHOUT_ROOT: 'Conversation details with no exported first message were left out; the messages themselves travel.',
   PARENT_UNAVAILABLE: '{{entity}}: records whose required parent is not in this export were left out.',
+  REFERENCE_CLEARED: '{{entity}}: the link {{fields}} was cleared because its target is not in this export. The records themselves travel.',
 };
 
 const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS']);
-const ENTITY_EXCLUSIONS = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE']);
+const ENTITY_EXCLUSIONS = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED']);
 
 export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, translate: MigrationTranslate): string {
   const code = exclusion.code;
@@ -1550,8 +1555,16 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
     known &&
     (!COUNTED_EXCLUSIONS.has(code!) || exclusion.count != null) &&
     (!ENTITY_EXCLUSIONS.has(code!) || Boolean(exclusion.entity)) &&
-    (code !== 'FIELDS_NOT_PROVISIONED' || Boolean(exclusion.fields));
-  if (!complete) return exclusion.detail;
+    (!['FIELDS_NOT_PROVISIONED', 'REFERENCE_CLEARED'].includes(code!) || Boolean(exclusion.fields));
+  // An unknown or incomplete code would otherwise render the package's own
+  // English prose to a reader in another language. Say what is known instead,
+  // and keep the producer's statement alongside it rather than as the message.
+  if (!complete) {
+    return translate('importExport.export.exclusionDetails.unknown', {
+      defaultValue: 'This package reports an exclusion this version does not describe: {{detail}}',
+      detail: exclusion.detail,
+    });
+  }
   const message = translate(`importExport.export.exclusionDetails.${code}`, {
     defaultValue: EXPORT_EXCLUSION_COPY[code as keyof typeof EXPORT_EXCLUSION_COPY],
     count: exclusion.count,

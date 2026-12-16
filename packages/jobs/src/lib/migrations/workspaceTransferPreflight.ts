@@ -232,9 +232,9 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
   } finally { reader.close(); }
   if (!report.capabilities.fullBillingRestore) {
     for (const entity of AMP_BILLING_TABLES.filter(entity => validation.rowCounts[entity])) {
-      issue('TRANSFER_BILLING_NOT_APPLIED', `Cannot restore ${entity} from an incomplete package.`, 'Generate an AMP 2.6 tenant-owner export with files.', { entity });
+      issue('TRANSFER_BILLING_NOT_APPLIED', `Cannot restore ${entity} from an incomplete package.`, 'Generate an AMP 2.7 tenant-owner export with files.', { entity });
     }
-    issue('TRANSFER_CAPABILITY_MISSING', 'The package lacks the complete AMP 2.6 tenant-owner transfer schema.', 'Upgrade the source and download a new tenant-owner AMP export including files. Older packages remain readable for partial import.');
+    issue('TRANSFER_CAPABILITY_MISSING', 'The package lacks the complete AMP 2.7 tenant-owner transfer schema.', 'Upgrade the source and download a new tenant-owner AMP export including files. Older packages remain readable for partial import.');
   }
   report.state = report.issues.length ? 'blocked' : 'ready';
   return report;

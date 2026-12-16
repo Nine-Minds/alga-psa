@@ -2722,7 +2722,9 @@
         "PRODUCT_ARTIFACTS": "{{count}} fichiers d’exportation ou de migration exclus.",
         "FOLDER_RULE_UNCLASSIFIED": "Une règle de classement pour du contenu commercial ou non classé a été laissée de côté.",
         "THREAD_WITHOUT_ROOT": "Les informations de conversation sans premier message exporté ont été laissées de côté ; les messages eux-mêmes sont inclus.",
-        "PARENT_UNAVAILABLE": "{{entity}} : les enregistrements dont l’enregistrement parent obligatoire ne figure pas dans cet export ont été laissés de côté."
+        "PARENT_UNAVAILABLE": "{{entity}} : les enregistrements dont l’enregistrement parent obligatoire ne figure pas dans cet export ont été laissés de côté.",
+        "REFERENCE_CLEARED": "{{entity}} : le lien {{fields}} a été effacé car sa cible ne figure pas dans cet export. Les enregistrements eux-mêmes voyagent.",
+        "unknown": "Ce paquet signale une exclusion que cette version ne décrit pas : {{detail}}"
       },
       "limits": {
         "packageBytes": "Les fichiers de ce locataire totalisent {{actual}} octets, plus que les {{value}} octets qu’un paquet peut contenir.",
@@ -3403,7 +3405,9 @@
         "tax_regions": "Régions fiscales",
         "tax_rates": "Taux de taxe",
         "tax_rate_components": "Composantes du taux de taxe",
+        "price_books": "Grilles tarifaires",
         "service_prices": "Prix des services",
+        "client_billing_cycles": "Cycles de facturation des clients",
         "invoices": "Factures",
         "invoice_charges": "Lignes de facture",
         "invoice_charge_details": "Détails des lignes de facture",

@@ -1,4 +1,4 @@
-import { contactInactive, locationTaxRegion, clientBillingDefaults } from '../workspaceBillingSupport';
+import { contactInactive, locationTaxRegion, locationBillingDetails, clientBillingDefaults } from '../workspaceBillingSupport';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -29,7 +29,9 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
   } else if (entity === 'locations') {
     table = 'client_locations'; key = 'location_id'; values = { ...base, client_id: await ref('organization_package_record_id', 'organizations'), location_name: row.name,
       address_line1: row.address_line1, address_line2: row.address_line2, city: row.city, state_province: row.region, postal_code: row.postal_code,
-      ...(context.targetPolicies?.transfer ? { region_code: locationTaxRegion(row.extension_json) } : {}),
+      ...(context.targetPolicies?.transfer
+        ? { region_code: locationTaxRegion(row.extension_json), ...locationBillingDetails(row.extension_json) }
+        : {}),
       country_code: row.country_code, country_name: row.country_code, phone: row.phone };
   } else if (entity === 'contacts') {
     table = 'contacts'; key = 'contact_name_id'; values = { ...base, client_id: await ref('organization_package_record_id', 'organizations'),

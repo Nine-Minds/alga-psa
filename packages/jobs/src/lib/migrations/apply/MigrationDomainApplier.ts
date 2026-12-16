@@ -1,4 +1,5 @@
 import { nativeCreditProvenance } from '../workspaceCredit';
+import { clientBillingContact, restoredReversalReference } from '../workspaceBillingSupport';
 import { reconcileTransfer } from './reconcileTransfer';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { orderedStagedBatches } from './orderedStagedBatches';
@@ -33,10 +34,23 @@ import { assertWorkspaceBillingSupported, supportsFullTransfer } from '../worksp
 
 const APPLY_BATCH_SIZE = 25;
 
-/** Only an admitted transfer creates billing targets for deferred edges. */
+/**
+ * Only an admitted transfer creates billing targets for deferred edges. The
+ * ad-hoc and interaction work-item edges are the same case without a billing
+ * target: outside a transfer the applier pins a time record to a ticket, a
+ * project task or an unbillable category, so resolving them would leave the
+ * discriminator and the work item naming different things.
+ */
+const TRANSFER_ONLY_DEFERRED: Readonly<Record<string, readonly string[]>> = {
+  time_records: ['calendar_entry_package_record_id', 'interaction_package_record_id'],
+};
+
 export function deferredReferencesToApply(entity: AmpEntityType, transfer = false): Array<[string, WorkspaceField]> {
   return Object.entries(workspaceFields(entity)).filter(
-    ([, field]) => field.deferred && (transfer || !(AMP_BILLING_TABLES as readonly string[]).includes(String(field.target)))
+    ([column, field]) => field.deferred && (transfer || (
+      !(AMP_BILLING_TABLES as readonly string[]).includes(String(field.target)) &&
+      !(TRANSFER_ONLY_DEFERRED[entity] ?? []).includes(column)
+    ))
   );
 }
 
@@ -162,6 +176,7 @@ export class MigrationDomainApplier {
     }
     if (!totals.failed && !totals.cancelled) {
       await this.finalizeDeferredReferences(context);
+      if (targetPolicies?.transfer) await this.finalizeClientBillingContacts(context);
       await this.bindAttachmentOwners(migrationJobId, context);
       await finalizeAmpContent(this.knex, context, this.signal);
       if (targetPolicies?.transfer) await withTransaction(this.knex, trx => reconcileTransfer(trx, context));
@@ -438,12 +453,47 @@ export class MigrationDomainApplier {
             if (payload[column] == null) continue;
             const target = await context.resolveReference(trx, field.target as AmpEntityType, payload[column]);
             if (!target) throw new Error('Deferred reference has not been applied');
+            if (entity === 'invoice_payments' && column === 'reversed_payment_package_record_id') {
+              // This edge lives inside the payment's metadata document, not a
+              // column of its own. Both payment readers key an already-reversed
+              // payment on it: restoring the row without it offers the same
+              // money for reversal a second time.
+              update.metadata = { reversed_payment_id: target };
+              const reference = restoredReversalReference(payload.reference_number, target);
+              if (reference !== payload.reference_number) update.reference_number = reference;
+              continue;
+            }
             update[(mapping.columns as Record<string, string>)[column]] = target;
           }
           if (entity === 'financial_transactions' && context.targetPolicies?.transfer) {
             update.metadata = await nativeCreditProvenance(trx, context, payload.extension_json);
           }
           if (Object.keys(update).length) await tenantDb(trx, this.tenant).table(mapping.table).where({ [mapping.key]: id }).update(update);
+        });
+      }
+    }
+  }
+
+  /**
+   * A client's nominated billing contact is one of its own contacts, which are
+   * written after the clients themselves, so the edge is resolved here. Invoice
+   * delivery reads it ahead of the client's billing email: dropping it sends the
+   * invoice somewhere else.
+   */
+  private async finalizeClientBillingContacts(context: ApplierContext): Promise<void> {
+    const records = tenantDb(this.knex, this.tenant).table('migration_staged_records')
+      .where({ migration_job_id: context.migrationJobId, entity_type: 'organizations' });
+    for await (const batch of stagedRecordBatches(records, APPLY_BATCH_SIZE)) {
+      assertMigrationActivityActive(this.signal);
+      for (const staged of batch) {
+        const payload = typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload;
+        const contact = clientBillingContact(payload.extension_json);
+        if (!contact) continue;
+        await withTransaction(this.knex, async trx => {
+          const clientId = await context.resolveReference(trx, 'organizations', staged.package_record_id);
+          if (!clientId) throw new Error('Billing-contact owner has not been applied');
+          await tenantDb(trx, this.tenant).table('clients').where({ client_id: clientId })
+            .update({ billing_contact_id: await context.resolveReference(trx, 'contacts', contact) });
         });
       }
     }

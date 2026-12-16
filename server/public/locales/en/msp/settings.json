@@ -2722,7 +2722,9 @@
         "PRODUCT_ARTIFACTS": "Excluded {{count}} export or migration files.",
         "FOLDER_RULE_UNCLASSIFIED": "A filing rule for commercial or unclassified content was left out.",
         "THREAD_WITHOUT_ROOT": "Conversation details with no exported first message were left out; the messages themselves travel.",
-        "PARENT_UNAVAILABLE": "{{entity}}: records whose required parent is not in this export were left out."
+        "PARENT_UNAVAILABLE": "{{entity}}: records whose required parent is not in this export were left out.",
+        "REFERENCE_CLEARED": "{{entity}}: the link {{fields}} was cleared because its target is not in this export. The records themselves travel.",
+        "unknown": "This package reports an exclusion this version does not describe: {{detail}}"
       },
       "limits": {
         "packageBytes": "The files in this tenant total {{actual}} bytes, more than the {{value}} bytes one package may hold.",
@@ -3403,7 +3405,9 @@
         "tax_regions": "Tax regions",
         "tax_rates": "Tax rates",
         "tax_rate_components": "Tax rate components",
+        "price_books": "Price books",
         "service_prices": "Service prices",
+        "client_billing_cycles": "Client billing cycles",
         "invoices": "Invoices",
         "invoice_charges": "Invoice charges",
         "invoice_charge_details": "Invoice charge details",

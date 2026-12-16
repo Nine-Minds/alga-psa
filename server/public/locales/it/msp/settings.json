@@ -2722,7 +2722,9 @@
         "PRODUCT_ARTIFACTS": "Esclusi {{count}} file di esportazione o migrazione.",
         "FOLDER_RULE_UNCLASSIFIED": "Una regola di archiviazione per contenuti commerciali o non classificati è stata esclusa.",
         "THREAD_WITHOUT_ROOT": "I dati delle conversazioni senza un primo messaggio esportato sono stati esclusi; i messaggi stessi viaggiano.",
-        "PARENT_UNAVAILABLE": "{{entity}}: i record il cui record superiore obbligatorio non è in questa esportazione sono stati esclusi."
+        "PARENT_UNAVAILABLE": "{{entity}}: i record il cui record superiore obbligatorio non è in questa esportazione sono stati esclusi.",
+        "REFERENCE_CLEARED": "{{entity}}: il collegamento {{fields}} è stato rimosso perché la sua destinazione non è in questa esportazione. I record stessi viaggiano.",
+        "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}"
       },
       "limits": {
         "packageBytes": "I file di questo tenant ammontano a {{actual}} byte, più dei {{value}} byte che un pacchetto può contenere.",
@@ -3403,7 +3405,9 @@
         "tax_regions": "Regioni fiscali",
         "tax_rates": "Aliquote fiscali",
         "tax_rate_components": "Componenti dell’aliquota fiscale",
+        "price_books": "Listini prezzi",
         "service_prices": "Prezzi dei servizi",
+        "client_billing_cycles": "Cicli di fatturazione dei clienti",
         "invoices": "Fatture",
         "invoice_charges": "Righe di fattura",
         "invoice_charge_details": "Dettagli degli addebiti in fattura",

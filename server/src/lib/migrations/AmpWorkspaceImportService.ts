@@ -88,6 +88,13 @@ export class AmpWorkspaceImportService {
     try {
       await this.knex.raw('SELECT pg_advisory_lock(hashtextextended(?, 0))', [lock]).connection(connection);
       if (report?.destination.resumeJobId) {
+        // A killed dispatcher may never record a runner ID. Race the
+        // worker claim atomically. Its queued_at fence rejects late delivery.
+        await tenantDb(this.knex, input.targetTenant).table('migration_jobs').where({
+          migration_job_id: report.destination.resumeJobId, created_target: true,
+          package_sha256: sha256, state: 'queued',
+        }).whereNull('job_id').where('queued_at', '<', this.knex.raw("now() - interval '5 minutes'"))
+          .update({ state: 'ready', queued_at: null, updated_at: this.knex.fn.now() });
         await reconcileMigrationRunnerFailure(this.knex, input.targetTenant, report.destination.resumeJobId);
       }
       const job = await this.knex.transaction(async trx => {

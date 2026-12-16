@@ -93,16 +93,21 @@ describe('the sentence an admin reads', () => {
     }
   });
 
-  it('falls back to the package prose when a value the sentence needs is missing', () => {
-    expect(
-      exportExclusionDetailMessage({ reason: 'commercial', detail: 'server prose', code: 'DOCUMENTS_COMMERCIAL' }, translate)
-    ).toBe('server prose');
-    expect(
-      exportExclusionDetailMessage({ reason: 'deferred', detail: 'server prose', code: 'DOMAIN_NOT_PROVISIONED' }, translate)
-    ).toBe('server prose');
-    expect(
-      exportExclusionDetailMessage({ reason: 'deferred', detail: 'server prose' }, translate)
-    ).toBe('server prose');
+  // The producer's prose is English package content. When the sentence this
+  // version knows cannot be completed, it is quoted inside a translated frame
+  // rather than handed to the reader as if it were their language.
+  it('frames the package prose when a value the sentence needs is missing', () => {
+    for (const exclusion of [
+      { reason: 'commercial' as const, detail: 'server prose', code: 'DOCUMENTS_COMMERCIAL' as const },
+      { reason: 'deferred' as const, detail: 'server prose', code: 'DOMAIN_NOT_PROVISIONED' as const },
+      { reason: 'deferred' as const, detail: 'server prose', code: 'REFERENCE_CLEARED' as const, entity: 'invoices' },
+      { reason: 'deferred' as const, detail: 'server prose' },
+    ]) {
+      const message = exportExclusionDetailMessage(exclusion, translate);
+      expect(message).toContain('server prose');
+      expect(message).not.toBe('server prose');
+      expect(message).not.toContain('{{');
+    }
   });
 
   it('shows how many rows said the same thing', () => {

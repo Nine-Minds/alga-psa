@@ -143,6 +143,15 @@ export const AMP_WORKSPACE_FIELDS = {
     state: { kind: 'text' },
     ticket_package_record_id: { kind: 'reference', target: 'tickets' },
     work_item_package_record_id: { kind: 'reference', target: 'work_items' },
+    // The native work item is polymorphic over five kinds. Tickets and project
+    // tasks have always travelled as typed edges; ad-hoc schedule work and
+    // interaction work are the other two billable kinds, deferred because their
+    // entities are written after time records. `work_item_kind` is what the
+    // reader restores the discriminator from, so a billable ad-hoc entry is no
+    // longer silently demoted to an unbillable category.
+    work_item_kind: { kind: 'text' },
+    calendar_entry_package_record_id: { kind: 'reference', target: 'calendar_entries', deferred: true },
+    interaction_package_record_id: { kind: 'reference', target: 'interactions', deferred: true },
     // Billing fields, additive in 2.2. Minutes, not money: the rate lives on
     // the service/contract line this entry bills through.
     billable_minutes: { kind: 'integer' },
@@ -448,6 +457,20 @@ export const AMP_WORKSPACE_FIELDS = {
     description: { kind: 'text' },
     active: { kind: 'flag' },
   },
+  /**
+   * A price book is a label and lifecycle for a group of effective-dated
+   * prices, not a rate source. Carrying it keeps a restored price owned by the
+   * book that published it: a price whose book is still `draft` or `discarded`
+   * is not an effective rate, and restoring it without its book would publish
+   * it. It also carries the date a catalog item becomes available.
+   */
+  price_books: {
+    name: { kind: 'text', required: true },
+    effective_date: { kind: 'date', required: true },
+    state: { kind: 'text', required: true },
+    description: { kind: 'text' },
+    copied_from_package_record_id: { kind: 'reference', target: 'price_books', deferred: true },
+  },
   services: {
     billing_method: { kind: 'text' },
     default_rate: { kind: 'integer' },
@@ -463,6 +486,11 @@ export const AMP_WORKSPACE_FIELDS = {
     category_name: { kind: 'text' },
     unit_of_measure: { kind: 'text' },
     is_active: { kind: 'flag' },
+    // A catalog item matched by a future price book stays inactive until that
+    // book's effective date, and remembers the state it was asked to take then.
+    available_from_package_record_id: { kind: 'reference', target: 'price_books', deferred: true },
+    available_from: { kind: 'date' },
+    available_requested_active: { kind: 'flag' },
   },
   team_memberships: {
     team_package_record_id: { kind: 'reference', target: 'teams', required: true },
@@ -928,8 +956,27 @@ export const AMP_WORKSPACE_FIELDS = {
     service_package_record_id: { kind: 'reference', target: 'services', required: true },
     currency_code: { kind: 'currency', required: true },
     rate_minor: { kind: 'money', required: true },
+    // Which book published this rate. A price with no book is a standalone
+    // published rate; dropping the link would turn every restored price into one.
+    price_book_package_record_id: { kind: 'reference', target: 'price_books' },
+  },
+  /**
+   * The cadence a client is billed on, with its period window and anchor. The
+   * billing engine creates a default monthly cycle when none exists and reads
+   * these windows to decide what has already been invoiced, so a transfer that
+   * dropped them would re-bill settled periods.
+   */
+  client_billing_cycles: {
+    organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles', required: true },
+    billing_cycle: { kind: 'text', required: true },
+    effective_date: { kind: 'timestamp', required: true },
+    period_start: { kind: 'timestamp', required: true },
+    period_end: { kind: 'timestamp' },
+    active: { kind: 'flag' },
   },
   invoices: {
+    billing_cycle_package_record_id: { kind: 'reference', target: 'client_billing_cycles' },
     project_package_record_id: { kind: 'reference', target: 'projects' },
     ticket_package_record_id: { kind: 'reference', target: 'tickets' },
     invoice_type: { kind: 'text' },
@@ -1081,6 +1128,10 @@ export const AMP_WORKSPACE_FIELDS = {
     reference_number: { kind: 'text' },
     notes: { kind: 'text' },
     state: { kind: 'text' },
+    // Which payment row this one offsets. Both reversal writers key their rows
+    // on it, and the payment readers refuse to offer an already reversed
+    // payment for reversal again, so the edge is identity, not decoration.
+    reversed_payment_package_record_id: { kind: 'reference', target: 'invoice_payments', deferred: true },
   },
   financial_transactions: {
     organization_package_record_id: { kind: 'reference', target: 'organizations' },
@@ -1224,7 +1275,9 @@ export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [
   'tax_regions',
   'tax_rates',
   'tax_rate_components',
+  'price_books',
   'service_prices',
+  'client_billing_cycles',
   'invoices',
   'invoice_charges',
   'invoice_charge_details',
