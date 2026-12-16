@@ -53,7 +53,9 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
   const { t, i18n } = useTranslation('msp/settings');
   const progress: MigrationPullProgress | null = details.pullProgress;
   const reviewing = details.state === 'pull_review';
-  const [since, setSince] = useState<string>(details.pullOptions?.since?.slice(0, 10) ?? '');
+  // Only the date input needs a calendar date. Preserve a saved API timestamp
+  // when the operator edits other filters.
+  const [since, setSince] = useState<string>(details.pullOptions?.since ?? '');
   const [excluded, setExcluded] = useState<string[]>(details.pullOptions?.excludeBoards ?? []);
   const [excludeRecordTypes, setExcludeRecordTypes] = useState<string[]>(details.pullOptions?.excludeRecordTypes ?? []);
   const [busy, setBusy] = useState<PullAction | null>(null);
@@ -62,7 +64,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
   // The job's own options are the truth; a poll that brings new ones in (after
   // a recount, say) replaces what is on screen.
   useEffect(() => {
-    setSince(details.pullOptions?.since?.slice(0, 10) ?? '');
+    setSince(details.pullOptions?.since ?? '');
     setExcluded(details.pullOptions?.excludeBoards ?? []);
     setExcludeRecordTypes(details.pullOptions?.excludeRecordTypes ?? []);
   }, [details.pullOptions?.since, details.pullOptions?.excludeBoards, details.pullOptions?.excludeRecordTypes]);
@@ -124,7 +126,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
     return 'adviceFixed';
   }, [blocking, boards.length]);
   const optionsChanged = useMemo(() => {
-    const storedSince = details.pullOptions?.since?.slice(0, 10) ?? '';
+    const storedSince = details.pullOptions?.since ?? '';
     const storedBoards = [...(details.pullOptions?.excludeBoards ?? [])].sort().join(',');
     const storedTypes = [...(details.pullOptions?.excludeRecordTypes ?? [])].sort().join(',');
     return [...excludeRecordTypes].sort().join(',') !== storedTypes
@@ -246,7 +248,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
             <Input
               id="amp-pull-since"
               type="date"
-              value={since}
+              value={since.slice(0, 10)}
               disabled={busy !== null}
               onChange={(event) => setSince(event.target.value)}
             />

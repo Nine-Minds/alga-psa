@@ -370,7 +370,9 @@ const renderPanel = async (details: Record<string, unknown>) => {
 
 describe('the review step and the job page', () => {
   it('locks dependencies, restores tickets when needed and submits the preset', async () => {
-    await renderPanel(jobDetails({ recordTypes: connectWiseRecordTypes, sourceType: 'connectwise-psa-csv' }));
+    const filters = { since: '2026-06-01T12:30:00Z', excludeBoards: ['board-1'] };
+    await renderPanel(jobDetails({ recordTypes: connectWiseRecordTypes, sourceType: 'connectwise-psa-csv', pullOptions: filters }));
+    expect(document.getElementById('amp-pull-since')).toHaveValue('2026-06-01');
     expect(document.getElementById('amp-record-type-ticket_comments-help')).toHaveTextContent(/ticket descriptions/);
     const box = (type: string) => document.getElementById(`amp-record-type-${type}`)!;
     expect(box('organizations')).toBeDisabled();
@@ -387,7 +389,9 @@ describe('the review step and the job page', () => {
     for (const type of ['assets', 'contracts', 'products', 'attachments']) expect(box(type)).not.toBeChecked();
     await act(async () => { fireEvent.click(screen.getByText('Update counts')); });
     const [, init] = mocks.fetch.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body)).pullOptions.excludeRecordTypes.sort()).toEqual(['assets', 'attachments', 'contracts', 'products']);
+    const options = JSON.parse(String(init.body)).pullOptions;
+    expect(options).toMatchObject(filters);
+    expect(options.excludeRecordTypes.sort()).toEqual(['assets', 'attachments', 'contracts', 'products']);
   });
 
   it('distinguishes exclusions from zero records', async () => {
