@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTestService } from '../../e2e/utils/timeEntryTestDataFactory';
 import { TimeEntryService } from '../../../lib/api/services/TimeEntryService';
-import { timeEntryResponseSchema } from '../../../lib/api/schemas/timeEntry';
+import { timeEntryExportQuerySchema, timeEntryResponseSchema } from '../../../lib/api/schemas/timeEntry';
 
 let db: Knex;
 let context: { tenant: string; userId: string; user: { user_id: string; user_type: string; tenant: string } };
@@ -106,7 +106,8 @@ it('reports elapsed hours for nonbillable history in detail, filtered lists and 
     const list = await service.list({ filters }, context);
     expect(list.data).toMatchObject([expected]);
     expect(list.total).toBe(1);
-    const csv = await service.exportTimeEntries({ format: 'csv', user_id: context.userId }, context);
+    const query = timeEntryExportQuerySchema.parse({ format: 'csv', user_id: context.userId });
+    const csv = await service.exportTimeEntries(query, context);
     expect(csv).toContain(`"1.5","No","${entryId}"`);
   } finally {
     await scoped.table('time_entries').where({ entry_id: entryId }).delete();
