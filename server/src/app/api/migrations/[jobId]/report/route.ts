@@ -1,4 +1,5 @@
 import { MigrationReportService, preflightExclusionRows } from '@/lib/migrations/MigrationReportService';
+import { missingPricePermission, sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
 import { NextResponse } from 'next/server';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
@@ -26,5 +27,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
     ].join('\n');
     return new Response(csv, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="amp-preflight-${jobId}.csv"` } });
   }
-  return NextResponse.json({ job, records: rows });
+  // The raw ID list has no feed names to distinguish tickets from rates.
+  // Readers can still obtain individual permitted links from job details.
+  const hideFiles = sourceContainsPrices(job) && await missingPricePermission(user);
+  return NextResponse.json({
+    job: { ...job, ...(hideFiles ? { source_file_id: null, source_file_ids: [] } : {}) },
+    records: rows,
+  });
 }

@@ -13,9 +13,12 @@ export async function missingPricePermission(user: Actor) {
 
 // Use the stored source type even before staging supplies a manifest. Only
 // known non-billing feeds are safe. A workbook can contain the entire export.
-export function sourceContainsPrices(job: Record<string, unknown>, originalName: string): boolean {
+export function sourceContainsPrices(job: Record<string, unknown>, originalName = ''): boolean {
   if (job.price_book_id) return true;
   const name = originalName.toLowerCase().replace(/\.part\d+$/, '');
+  // AMP packages can include prices before validation, after rejection,
+  // or under a custom manifest source. Older jobs may lack source_type.
+  if (job.source_type === 'amp' || name.endsWith('.amp') || (!job.source_type && !job.source_system)) return true;
   if (job.source_type === 'connectwise-psa-csv' || job.source_system === 'connectwise-psa') {
     const type = connectWiseFiles[name];
     return !type || type === 'products' || type === 'contracts';

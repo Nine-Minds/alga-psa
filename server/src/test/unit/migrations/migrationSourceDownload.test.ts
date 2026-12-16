@@ -38,6 +38,9 @@ describe('migration source downloads', () => {
   });
 
   it.each([
+    ['amp', 'export.amp'],
+    ['amp', 'export'],
+    ['', 'legacy.AMP'],
     ['connectwise-psa-csv', 'products.csv.part0001'],
     ['connectwise-psa-csv', 'Agreements.csv'],
     ['mspmanager-odata', 'ServiceItemRates.json.part0002'],

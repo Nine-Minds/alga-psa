@@ -7,6 +7,7 @@ import { GET } from '@/app/api/migrations/[jobId]/report/route';
 
 const fixture = vi.hoisted(() => ({
   hasPermission: vi.fn(async (_user: unknown, _resource: string, _action: string) => true),
+  jobFields: {} as Record<string, unknown>,
   sourceFiles: [
     { file_id: 'tickets', original_name: 'service_tickets.csv.part0001', file_size: 300 },
     { file_id: 'rates', original_name: 'products.csv.part0001', file_size: 120 },
@@ -50,6 +51,7 @@ vi.mock('@alga-psa/db', async importOriginal => ({
           migration_job_id: 'job', price_book_id: null, source_system: 'connectwise-psa',
           created_at: 0, updated_at: 0, source_origin: 'pull', source_type: 'connectwise-psa-csv',
           source_file_ids: fixture.sourceFiles.map(file => file.file_id),
+          ...fixture.jobFields,
         };
         return { summary: fixture.reports.get(this.reportType) ?? { issues: fixture.issues, excludedRecordTypes: [
           { type: 'assets', atSource: 12 }, { type: 'contracts', atSource: null }, { type: 'products', atSource: 0 },
@@ -58,6 +60,27 @@ vi.mock('@alga-psa/db', async importOriginal => ({
     }),
   }),
 }));
+
+const jsonReport = async () => (await GET(new Request('https://example.org/report'), {
+  params: Promise.resolve({ jobId: 'job' }),
+})).json();
+
+it.each(['uploaded', 'rejected'])('protects unclassified AMP file IDs on %s reports', async state => {
+  fixture.jobFields = {
+    state, source_origin: 'upload', source_type: 'amp', source_system: null,
+    source_file_id: 'package-file', source_file_ids: ['package-file'],
+  };
+  try {
+    for (const denied of ['billing:read', 'import_export:manage']) {
+      await fixture.hasPermission.withImplementation(async (_, resource, action) => `${resource}:${action}` !== denied, async () => {
+        expect(JSON.stringify(await jsonReport())).not.toContain('package-file');
+      });
+    }
+    expect((await jsonReport()).job).toMatchObject(fixture.jobFields);
+  } finally {
+    fixture.jobFields = {};
+  }
+});
 
 it('filters the pull download links with the same grants as the CSV', async () => {
   const ids = async () => (await getMigrationJobDetails('job')).sourceFiles.map(file => file.fileId);
