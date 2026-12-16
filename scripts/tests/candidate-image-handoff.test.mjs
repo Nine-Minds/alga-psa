@@ -61,9 +61,11 @@ test('late server records require the exact archive, edition, run, attempt and r
   }
 });
 
-test('a just-published record and a timed-out registry pull retry the same immutable input', async () => {
+test('transient metadata, archive and registry errors retry the same request', async () => {
   const image = 'ghcr.io/test/e2e-server@sha256:' + 'a'.repeat(64);
   for (const [command, args, message] of [
+    ['gh', ['api', 'repos/test/app/actions/runs/123/artifacts?name=fresh-install-build-record-server-ee'], 'unexpected end of JSON input'],
+    ['gh', ['api', '--paginate', '--slurp', 'repos/test/app/actions/runs/123/attempts/1/jobs?per_page=100'], 'unexpected end of JSON input'],
     ['gh', ['api', 'repos/test/app/actions/artifacts/123/zip'], 'gh: Not Found (HTTP 404)'],
     ['docker', ['pull', '--quiet', image], 'context deadline exceeded (Client.Timeout exceeded while awaiting headers)'],
   ]) {
@@ -88,6 +90,9 @@ test('image transfers bound persistent outages and reject permanent errors immed
     ['gh', 'actions/artifacts/123/zip', 'gh: Not Found (HTTP 404)', 4],
     ['gh', 'actions/runs/123/jobs', 'gh: Not Found (HTTP 404)', 1],
     ['gh', 'actions/artifacts/123/zip', 'gh: Forbidden (HTTP 403)', 1],
+    ['gh', 'actions/runs/123/artifacts?name=server', 'unexpected end of JSON input', 4],
+    ['gh', 'actions/artifacts/123/zip', 'unexpected end of JSON input', 1],
+    ['docker', 'image', 'unexpected end of JSON input', 1],
     ['docker', 'image', 'manifest unknown', 1],
     ['docker', 'image', 'payload digest mismatch', 1],
     ['docker', 'image', 'connection reset by peer', 4],

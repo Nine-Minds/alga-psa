@@ -54,6 +54,7 @@ export function verifyRecord(bytes, digest, service, env) {
 // The Actions list can expose a record seconds before its ZIP is readable.
 export async function transfer(command, args, run = execFileSync, wait = sleep) {
   const archive = command === 'gh' && /\/artifacts\/\d+\/zip$/.test(args.at(-1));
+  const metadata = command === 'gh' && /\/runs\/\d+\/(?:attempts\/\d+\/jobs|artifacts)\?/.test(args.at(-1));
   const delays = [2000, 6000, 12000];
   for (let attempt = 0; ; attempt++) {
     try {
@@ -65,6 +66,9 @@ export async function transfer(command, args, run = execFileSync, wait = sleep) 
     } catch (error) {
       const message = String(error.stderr ?? '');
       const transient = /context deadline exceeded|timed out|timeout|connection reset|unexpected EOF|HTTP (?:429|50[0234])\b/i.test(message)
+        // gh can exit 1 on a truncated Actions list before returning any
+        // metadata. Never treat errors parsing the actual build record as transient.
+        || (metadata && message.trim() === 'unexpected end of JSON input')
         || (archive && /HTTP 404\b/.test(message));
       if (attempt === delays.length || error.signal || error.status !== 1 || !transient) throw error;
       console.warn(`Retrying ${command} transfer in ${delays[attempt]}ms after a temporary failure`);
