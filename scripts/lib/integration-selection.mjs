@@ -47,7 +47,7 @@ export function selectIntegration(changed) {
 // Selection only needs the two endpoint trees, not history. Shallow CI
 // checkouts lack the base commit, so fetch exactly that object on demand
 // rather than cloning every branch and tag (which can outrun job timeouts).
-function resolveCommit(cwd, revision) {
+export function resolveCommit(cwd, revision) {
   const verify = () => spawnSync('git', ['rev-parse', '--verify', '--quiet', '--end-of-options', `${revision}^{commit}`], { cwd, encoding: 'utf8' });
   let result = verify();
   if (result.status !== 0 && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(revision)) {

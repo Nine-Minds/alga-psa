@@ -114,6 +114,22 @@ describe('tenant default payment terms', () => {
     await db?.destroy();
   }, HOOK_TIMEOUT);
 
+  it('requires settings update permission and edits future rules without reassigning clients', async () => {
+    const { saveBillingPaymentTerm } = await import('@alga-psa/billing/actions/billingSettingsActions');
+    const { hasPermission } = await import('@alga-psa/auth/rbac');
+    const definition = { name: 'First of next month', rule: { kind: 'next_month_day', days: 1 } } as const;
+    vi.mocked(hasPermission).mockResolvedValueOnce(false);
+    expect(await saveBillingPaymentTerm(definition)).toHaveProperty('permissionError');
+    const terms = await saveBillingPaymentTerm(definition);
+    if (!Array.isArray(terms)) throw new Error('Expected saved terms');
+    const id = terms.find(term => term.name === definition.name)!.id;
+    const client = await createClient({ payment_terms: id });
+    expect(await resolveInvoiceDueDate(db, tenantId, client, '2027-02-15')).toBe('2027-03-01');
+    await saveBillingPaymentTerm({ id, name: 'Net 20', rule: { kind: 'days', days: 20 } });
+    await saveBillingPaymentTerm({ id, archive: true });
+    expect(await resolveInvoiceDueDate(db, tenantId, client, '2027-02-15')).toBe('2027-03-07');
+  });
+
   it('unset profile and client take the tenant default, with source "tenant"', async () => {
     await setTenantDefault('net_14');
     const clientId = await createClient({ payment_terms: '' });

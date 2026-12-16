@@ -120,6 +120,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Utlåningar"
+    },
     "clientSettings": {
       "description": "Hantera företagets inställningar och konfigurationer",
       "title": "Företagsinställningar"
@@ -129,6 +132,9 @@
     },
     "devices": {
       "title": "Mina enheter"
+    },
+    "equipment": {
+      "title": "Min utrustning"
     },
     "documents": {
       "title": "Dokument"
@@ -228,6 +234,9 @@
       "licenses": {
         "title": "Licenser",
         "detailTitle": "Licens"
+      },
+      "checkouts": {
+        "title": "Utlämningar"
       }
     },
     "billing": {

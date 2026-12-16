@@ -2110,6 +2110,7 @@
       "otherClient": "Faktureringsprofilen tillhör en annan kund.",
       "archived": "Faktureringsprofilen är arkiverad.",
       "selectionNotThisClient": "En av de valda faktureringsprofilerna tillhör inte kunden.",
+      "ignoredPaymentTerm": "Det okända betalningsvillkoret ”{{value}}” ignorerades.",
       "invalidPaymentTerms": "Välj ett av de listade betalningsvillkoren.",
       "invalidPaymentMethod": "Välj en av de listade betalningsmetoderna."
     },
@@ -2232,5 +2233,52 @@
     "loadError": "Det gick inte att läsa in programvaruinventeringen.",
     "moreAssets": "och {{count}} till (de första {{limit}} efter namn)",
     "searchPlaceholder": "Sök programvara..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Förvarning måste vara mellan 0 och 30 dagar.",
+    "linkCopied": "Värdbaserad installationslänk för AlgaPay kopierad",
+    "policySaved": "Policy för automatisk betalning med AlgaPay sparad",
+    "revoked": "Samtycke för automatisk betalning med AlgaPay återkallat",
+    "title": "Sparade metoder och automatisk betalning med AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Kopiera värdbaserad installationslänk",
+      "revokeConsent": "Återkalla samtycke",
+      "savePolicy": "Spara policy"
+    },
+    "controls": {
+      "cap": "Maxbelopp för godkännande (valfritt)",
+      "noticeDays": "Förvarning (dagar)",
+      "timing": "Debiteringstidpunkt"
+    },
+    "fields": {
+      "cap": "Maxbelopp för godkännande",
+      "method": "Sparad metod",
+      "nextAttempt": "Nästa försök",
+      "noAttempt": "Inget schemalagt",
+      "noCap": "Inget maxbelopp",
+      "noMethod": "Ingen sparad",
+      "schedule": "Schema och förvarning"
+    },
+    "revokeDialog": {
+      "body": "Om samtycket för automatisk betalning för {{profile}} återkallas stoppas framtida automatiska debiteringar omedelbart.",
+      "title": "Återkalla samtycke för automatisk betalning med AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Dela den här återkallningsbara värdbaserade AlgaPay-länken så att kunden kan hantera sparade metoder och godkänna automatisk betalning.",
+      "open": "Öppna länk",
+      "title": "Värdbaserad installationslänk för AlgaPay"
+    },
+    "status": {
+      "active": "Aktiv",
+      "none": "Inte registrerad",
+      "pending": "Väntar på godkännande",
+      "revoked": "Återkallad"
+    },
+    "timing": {
+      "dueDate": "På förfallodagen",
+      "dueDateSummary": "På förfallodagen ({{days}} dagars förvarning)",
+      "finalization": "Vid fastställande",
+      "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
+    }
   }
 }

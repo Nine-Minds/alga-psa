@@ -639,17 +639,12 @@ describe('AccountingExportValidation.ensureMappingsForBatch', () => {
       );
     });
 
-    it('flags unmapped client payment terms', async () => {
+    it('leaves optional payment term lookup to the adapter', async () => {
       const resolver = createFakeResolver({ resolvePaymentTermMapping: vi.fn(async () => null) });
       const { repo } = await run(qboState(), resolver);
 
-      expect(repo.errors).toContainEqual(
-        expect.objectContaining({
-          code: 'missing_payment_term_mapping',
-          message: 'No payment term mapping for net_30',
-          metadata: expect.objectContaining({ client_id: 'client-1', payment_terms: 'net_30' }),
-        })
-      );
+      expect(repo.errors.some(error => error.code === 'missing_payment_term_mapping')).toBe(false);
+      expect(resolver.resolvePaymentTermMapping).not.toHaveBeenCalled();
     });
 
     it('does not apply QuickBooks rules to non-QuickBooks adapters', async () => {

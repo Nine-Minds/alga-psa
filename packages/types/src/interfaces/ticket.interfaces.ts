@@ -26,7 +26,8 @@ export const TICKET_ORIGINS = {
 
 export type TicketOrigin =
   (typeof TICKET_ORIGINS)[keyof typeof TICKET_ORIGINS];
-export type TicketOriginDisplay = TicketOrigin | 'other';
+/** What the origin badge can show. `import` and `other` come from a ticket's origin link, never from the stored column. */
+export type TicketOriginDisplay = TicketOrigin | 'import' | 'other';
 
 export interface ITicket extends TenantEntity, ITaggable {
   ticket_id?: string;

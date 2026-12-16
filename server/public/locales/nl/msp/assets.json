@@ -167,7 +167,12 @@
       "model": "Model",
       "group": "Groep",
       "importSource": "Importbron",
-      "moreImportSources": "+{{count}} meer"
+      "moreImportSources": "+{{count}} meer",
+      "heldBy": "In bezit van",
+      "heldVia": "Effectief contact: {{name}}",
+      "due": "Vervalt",
+      "noDueDate": "—",
+      "overdue": "Achterstallig"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Niet gecontroleerd in de afgelopen 90 dagen"
       },
       "sourceIdPlaceholder": "Bron-ID",
-      "sourceIdLabel": "Filteren op bron-ID"
+      "sourceIdLabel": "Filteren op bron-ID",
+      "holderKind": {
+        "any": "Elke houder"
+      },
+      "overdue": {
+        "any": "Elke vervaldatum",
+        "overdue": "Achterstallig"
+      },
+      "acceptance": {
+        "any": "Elke acceptatie"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "naam van de klant",
       "location": "locatie",
       "actions": "acties",
-      "import_source": "importbron"
+      "import_source": "importbron",
+      "held_by": "In bezit van",
+      "due": "Vervalt"
     },
     "print": {
       "title": "Assets",
@@ -290,7 +307,9 @@
         "assignContact": "Aan contact toewijzen",
         "addToGroup": "Aan groep toevoegen",
         "printLabels": "Labels afdrukken",
-        "printLabelsLimit": "U kunt maximaal {{max}} labels tegelijk afdrukken"
+        "printLabelsLimit": "U kunt maximaal {{max}} labels tegelijk afdrukken",
+        "checkOut": "Uitgeven",
+        "checkIn": "Innemen"
       },
       "actions": {
         "apply": "Toepassen",
@@ -299,7 +318,9 @@
         "deleting": "Verwijderen...",
         "updateLocation": "Locatie-update",
         "updateStatus": "Statusupdate",
-        "assignContact": "Toewijzing"
+        "assignContact": "Toewijzing",
+        "checkOut": "Uitgeven",
+        "checkIn": "Innemen"
       },
       "deleteDialog": {
         "description": "Verwijder {{count}} geselecteerde asset(s). Assets met afhankelijkheden worden mogelijk overgeslagen.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Kan geselecteerde assets niet verwijderen.",
         "updateLocationFailed": "Kan locaties van geselecteerde assets niet bijwerken.",
         "updateStatusFailed": "Kan geselecteerde assets niet bijwerken.",
-        "assignFailed": "Kan de geselecteerde assets niet toewijzen."
+        "assignFailed": "Kan de geselecteerde assets niet toewijzen.",
+        "checkOutFailed": "Kan geselecteerde assets niet uitgeven.",
+        "checkInFailed": "Kan geselecteerde assets niet innemen."
       },
       "locationDialog": {
         "clearLocation": "Locatie wissen",
@@ -336,6 +359,15 @@
         "title": "Aan groep toevoegen",
         "description": "{{count}} geselecteerde asset(s) aan een groep van deze klant toevoegen, of een nieuwe maken.",
         "newGroup": "Een nieuwe groep maken"
+      },
+      "checkInNoneOpen": "Geen van de geselecteerde assets is uitgegeven.",
+      "checkOutDialog": {
+        "title": "Geselecteerde assets uitgeven",
+        "summary": "{{count}} geselecteerde asset(s) aan één houder uitgeven."
+      },
+      "checkInDialog": {
+        "title": "Geselecteerde assets innemen",
+        "message": "Elk geselecteerd asset met een openstaande uitgifte innemen ({{count}} geselecteerd). Assets die niet zijn uitgegeven worden overgeslagen."
       }
     }
   },
@@ -2067,7 +2099,8 @@
       "updateAssets": "Toegang geweigerd: assets kunnen niet worden bijgewerkt",
       "readUsers": "Toegang geweigerd: kan gebruikers niet lezen",
       "readContacts": "Toegang geweigerd: kan contactpersonen niet lezen",
-      "readClients": "Toegang geweigerd: kan klanten niet lezen"
+      "readClients": "Toegang geweigerd: kan klanten niet lezen",
+      "readCheckouts": "Toegang geweigerd: uitgiften kunnen niet worden gelezen"
     },
     "asset": {
       "tagAlreadyExists": "Deze assettag is al in gebruik of gereserveerd. Scan de tag om de bestaande asset te vinden of voer een andere tag in.",
@@ -2968,5 +3001,99 @@
       "checkedOut": "Uitgegeven op {{date}}",
       "expectedCheckin": "retour op {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Bewaarketen",
+    "empty": "Er is nog geen bewaaractiviteit voor dit activum vastgelegd.",
+    "loadError": "De bewaarketen kon niet worden geladen.",
+    "showAll": "Alles tonen ({{count}})",
+    "showLess": "Minder tonen",
+    "holder": "Houder: {{name}}",
+    "location": "Locatie: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Door {{name}}",
+    "sources": {
+      "approval": "Goedkeuring",
+      "checkout": "Uitgifte",
+      "acceptance": "Acceptatie",
+      "receiving": "Ontvangst",
+      "custody": "Bewaring",
+      "delivery": "Levering",
+      "staging": "Voorbereiding"
+    },
+    "kinds": {
+      "checkout_requested": "Uitgifte aangevraagd",
+      "checkout_approved": "Uitgifte goedgekeurd",
+      "checkout_rejected": "Uitgifte afgewezen",
+      "checked_out": "Uitgegeven",
+      "checked_in": "Ingenomen",
+      "checkin_requested": "Inname aangevraagd",
+      "acceptance_requested": "Acceptatie aangevraagd",
+      "acceptance_accepted": "Acceptatie bevestigd",
+      "acceptance_declined": "Acceptatie geweigerd",
+      "acceptance_cancelled": "Acceptatieverzoek geannuleerd",
+      "received": "In bewaring ontvangen",
+      "custody_opened": "Bewaring geopend",
+      "custody_closed": "Bewaring afgesloten",
+      "custody_moved": "Verplaatst",
+      "custody_handed_off": "Overgedragen",
+      "custody_shipped": "Verzonden",
+      "custody_returned": "Geretourneerd",
+      "delivered": "Geleverd",
+      "deployed": "Uitgerold",
+      "staging_reserved": "Gereserveerd voor projectvoorbereiding",
+      "staging_staged": "Klaargezet",
+      "staging_installed": "Geïnstalleerd vanuit voorbereiding",
+      "staging_released": "Vrijgegeven uit voorbereiding"
+    }
+  },
+  "checkoutLedger": {
+    "title": "Uitgiften",
+    "description": "Alle uitgiften van assets, licenties en voorraad: wie wat heeft, wanneer het terug moet en of het is geaccepteerd.",
+    "filters": {
+      "itemKind": "Artikelsoort",
+      "holderKind": "Ontvangersoort",
+      "client": "Klant",
+      "status": "Status",
+      "acceptance": "Acceptatie",
+      "from": "Uitgegeven vanaf",
+      "to": "Uitgegeven tot",
+      "clear": "Filters wissen",
+      "allItemKinds": "Alle artikelsoorten",
+      "allHolderKinds": "Alle ontvangersoorten",
+      "allClients": "Alle klanten",
+      "allStatuses": "Alle statussen",
+      "allAcceptance": "Alle acceptatiestatussen"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "Licentie",
+      "product": "Product"
+    },
+    "statuses": {
+      "open": "Open",
+      "overdue": "Verlopen",
+      "closed": "Gesloten"
+    },
+    "columns": {
+      "item": "Artikel",
+      "holder": "Ontvanger",
+      "client": "Klant",
+      "checkedOut": "Uitgegeven",
+      "due": "Vervaldatum",
+      "checkedIn": "Ingenomen",
+      "acceptance": "Acceptatie",
+      "source": "Bron",
+      "note": "Notitie",
+      "quantity": "Aantal",
+      "checkedOutBy": "Uitgegeven door"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Er zijn nog geen uitgiften geregistreerd.",
+    "emptyFiltered": "Geen uitgiften komen overeen met deze filters.",
+    "loading": "Uitgiften laden…",
+    "loadError": "Het uitgiftegrootboek kan niet worden geladen.",
+    "exportFailed": "Het uitgiftegrootboek kan niet worden geëxporteerd.",
+    "exportTruncated": "Alleen de eerste {{cap}} van {{total}} uitgiften zijn geëxporteerd. Beperk de filters om de rest te exporteren."
   }
 }

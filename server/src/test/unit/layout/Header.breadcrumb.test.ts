@@ -42,6 +42,7 @@ describe('getBreadcrumbTrailByPath', () => {
 
   it('names the parent section ahead of the sub-page', () => {
     expect(trailNames('/msp/assets/custody')).toEqual(['Assets', 'Equipment in custody']);
+    expect(trailNames('/msp/assets/checkouts')).toEqual(['Assets', 'Checkouts']);
     expect(trailNames('/msp/assets/maintenance')).toEqual(['Assets', 'Maintenance']);
     expect(trailNames('/msp/tickets/recurring')).toEqual(['Tickets', 'Recurring Tickets']);
     expect(trailNames('/msp/knowledge-base')).toEqual(['Documents', 'Knowledge Base']);

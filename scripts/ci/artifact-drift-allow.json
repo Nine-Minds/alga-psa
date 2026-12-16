@@ -1313,5 +1313,25 @@
     "doc": "sdk/docs/openapi/alga-openapi.ee.json",
     "pointer": "/components/schemas/AssetRemoteControlQuery/properties/type/enum",
     "reason": "NinjaOne Remote (alga-2026-0002761): GET /api/v1/assets/{id}/rmm/remote-control `type` stops being a closed enum of splashtop/teamviewer/vnc/rdp/shell. RMM providers publish their own connection-type ids (e.g. ninjaone_remote) and the server validates any well-formed id (max 64, safe charset) and lets the provider adapter decide. Every previously valid value is still accepted, so this query input only widens."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/components/schemas/ClientBody/properties/payment_terms/type",
+    "reason": "Named payment terms widen the client request field from string to string or null. Null explicitly clears the assignment to inherit the tenant default. The field remains optional."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ce.json",
+    "pointer": "/paths/~1api~1v1~1clients~1{id}/put/requestBody/content/application~1json/schema/properties/payment_terms/type",
+    "reason": "Named payment terms widen the client request field from string to string or null. Null explicitly clears the assignment to inherit the tenant default. The field remains optional."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/components/schemas/ClientBody/properties/payment_terms/type",
+    "reason": "Named payment terms widen the client request field from string to string or null. Null explicitly clears the assignment to inherit the tenant default. The field remains optional."
+  },
+  {
+    "doc": "sdk/docs/openapi/alga-openapi.ee.json",
+    "pointer": "/paths/~1api~1v1~1clients~1{id}/put/requestBody/content/application~1json/schema/properties/payment_terms/type",
+    "reason": "Named payment terms widen the client request field from string to string or null. Null explicitly clears the assignment to inherit the tenant default. The field remains optional."
   }
 ]

@@ -1710,7 +1710,7 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     path: '/api/v1/assets/{id}/assignments',
     summary: 'List asset assignment history',
     description:
-      'Returns every assignment of the path asset, newest first, with the contact name joined. An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.',
+      'Returns every assignment of the path asset, newest first, with the contact name joined. Ledger-backed: served from contact checkouts in the checkouts table (requested and rejected checkouts are excluded); the response shape is unchanged, and assignment_id is the original asset_assignments.assignment_id (stored as checkouts.legacy_assignment_id), or the checkout_id for assignments created only in the ledger. An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.',
     tags: [tag],
     security: [{ ApiKeyAuth: [] }],
     request: { params: AssetIdParams },
@@ -1801,6 +1801,47 @@ export function registerAssetRoutes(registry: ApiOpenApiRegistry) {
     request: { params: AssetIdParams },
     responses: {
       200: { description: 'Custody returned successfully.', schema: CustodyEnvelope },
+      401: { description: 'x-api-key is missing at middleware.', schema: MiddlewareUnauthorizedResponse },
+      403: { description: 'Caller lacks asset read permission.', schema: ApiErrorEnvelope },
+      404: { description: 'Asset not found or not readable.', schema: ApiErrorEnvelope },
+      500: { description: 'Unexpected error.', schema: ApiErrorEnvelope },
+    },
+    extensions: { ...assetRouteExtensions, 'x-rbac-resource': 'asset', 'x-rbac-action': 'read', 'x-not-paginated': true },
+    edition: 'both',
+  });
+
+  const CustodyHistoryEntry = registry.registerSchema(
+    'AssetCustodyHistoryEntry',
+    zOpenApi.object({
+      entry_id: zOpenApi.string().describe('Stable entry key: <table>:<row id>:<phase>.'),
+      occurred_at: zOpenApi.string().datetime().describe('ISO-8601 instant. The list is ordered by this ascending.'),
+      source: zOpenApi.enum(['approval', 'checkout', 'acceptance', 'receiving', 'custody', 'delivery', 'staging']).describe('Tie-break rank within the same instant follows this order.'),
+      kind: zOpenApi.string().describe('e.g. checkout_requested, checkout_approved, checked_out, checked_in, acceptance_accepted, received, custody_moved, delivered, deployed, staging_installed.'),
+      actor: zOpenApi.string().nullable().describe('Display name; never an id.'),
+      holder: zOpenApi.string().nullable().describe('Display name of the holder, recipient or counterparty.'),
+      holder_kind: zOpenApi.string().nullable(),
+      location: zOpenApi.string().nullable().describe('Display name of the location.'),
+      ticket_number: zOpenApi.string().nullable(),
+      note: zOpenApi.string().nullable(),
+      summary: zOpenApi.string(),
+      ref: zOpenApi.object({ type: zOpenApi.string(), id: zOpenApi.string().guid() }).describe('The source row this entry was derived from.'),
+    }),
+  );
+  const CustodyHistoryEnvelope = registry.registerSchema(
+    'AssetCustodyHistoryEnvelope',
+    zOpenApi.object({ data: zOpenApi.object({ entries: zOpenApi.array(CustodyHistoryEntry) }) }).describe('Chain-of-custody timeline wrapped in the standard envelope.'),
+  );
+
+  registry.registerRoute({
+    method: 'get',
+    path: '/api/v1/assets/{id}/custody-history',
+    summary: 'Get asset chain-of-custody timeline',
+    description: 'One ordered, read-only timeline merging the asset\u2019s checkout ledger, approval decisions, acceptance requests and decisions, custody episodes and events, receiving, delivery and staging steps. Ordered by occurred_at, then source, then source row id. Fields the caller\u2019s asset policy redacts are removed. An asset the caller cannot read answers 404 with no data.',
+    tags: [tag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: AssetIdParams },
+    responses: {
+      200: { description: 'Timeline returned successfully.', schema: CustodyHistoryEnvelope },
       401: { description: 'x-api-key is missing at middleware.', schema: MiddlewareUnauthorizedResponse },
       403: { description: 'Caller lacks asset read permission.', schema: ApiErrorEnvelope },
       404: { description: 'Asset not found or not readable.', schema: ApiErrorEnvelope },

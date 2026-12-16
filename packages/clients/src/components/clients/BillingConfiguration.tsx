@@ -40,7 +40,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { ClientBillingSchedule } from './ClientBillingSchedule';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { normalizePaymentTerms } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
 
 interface BillingConfigurationProps {
     client: IClient;
@@ -57,7 +57,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
     const [billingConfig, setBillingConfig] = useState({
         // '' = unset: follows the tenant default. Legacy free text is treated as unset,
         // matching due-date calculation, and is replaced with '' on save.
-        payment_terms: normalizePaymentTerms(client.payment_terms) ?? '',
+        payment_terms: paymentTermIdSchema.safeParse(client.payment_terms).data ?? '',
         credit_limit: client.credit_limit || 0,
         preferred_payment_method: client.preferred_payment_method || '',
         auto_invoice: client.auto_invoice || false,

@@ -177,7 +177,7 @@
   {
     "id": "F022",
     "description": "Asset list shows Held by (all holder kinds) and Due columns with filters for holder kind, overdue and acceptance state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B5"
     ]
@@ -185,7 +185,7 @@
   {
     "id": "F023",
     "description": "Asset list bulk Check out and bulk Check in replace bulk Assign",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-B B6"
     ]
@@ -504,7 +504,7 @@
   {
     "id": "F062",
     "description": "Client portal My equipment page lists directly and effectively held assets (including MSP-owned loaners checked out to the contact), license seats and accessories with due dates and acceptance state; client-scope users also see location- and client-held items",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H1"
     ]
@@ -512,7 +512,7 @@
   {
     "id": "F063",
     "description": "Client portal shows pending acceptances with Accept / Decline for the signed-in contact",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H2",
       "FR-D D4"
@@ -545,7 +545,7 @@
   {
     "id": "F067",
     "description": "Portal users with client asset scope see the client's checkout ledger read-only with commercial fields hidden",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H5"
     ]
@@ -553,7 +553,7 @@
   {
     "id": "F068",
     "description": "Assets > Checkouts ledger screen with filters (item kind, holder kind, client, open/overdue/closed, acceptance, date range)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I1"
     ]
@@ -561,7 +561,7 @@
   {
     "id": "F069",
     "description": "Checkout ledger CSV export",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I1"
     ]
@@ -569,7 +569,7 @@
   {
     "id": "F070",
     "description": "REST POST /api/v1/checkouts, POST /api/v1/checkouts/{id}/checkin, PATCH /api/v1/checkouts/{id} and GET /api/v1/checkouts with OpenAPI docs",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I3"
     ]
@@ -577,7 +577,7 @@
   {
     "id": "F071",
     "description": "GET /api/v1/assets/{id}/assignments is served from the checkouts ledger with its existing response shape",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I3"
     ]
@@ -775,7 +775,7 @@
   {
     "id": "F095",
     "description": "Chain-of-custody read model merges checkouts, approvals, acceptance decisions, custody episodes and events, receiving, delivery and staging per asset, exposed at GET /api/v1/assets/{id}/custody-history",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M4"
     ]
@@ -783,7 +783,7 @@
   {
     "id": "F096",
     "description": "Asset detail shows the chain-of-custody timeline",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-M M4",
       "UX / UI Notes"

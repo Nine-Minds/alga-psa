@@ -167,7 +167,12 @@
       "model": "Modell",
       "group": "Gruppe",
       "importSource": "Importquelle",
-      "moreImportSources": "+{{count}} weitere"
+      "moreImportSources": "+{{count}} weitere",
+      "heldBy": "Gehalten von",
+      "heldVia": "Effektiver Kontakt: {{name}}",
+      "due": "Fällig",
+      "noDueDate": "—",
+      "overdue": "Überfällig"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Seit 90 Tagen keine Inventur"
       },
       "sourceIdPlaceholder": "Quell-ID",
-      "sourceIdLabel": "Nach Quell-ID filtern"
+      "sourceIdLabel": "Nach Quell-ID filtern",
+      "holderKind": {
+        "any": "Beliebiger Halter"
+      },
+      "overdue": {
+        "any": "Beliebiges Fälligkeitsdatum",
+        "overdue": "Überfällig"
+      },
+      "acceptance": {
+        "any": "Beliebige Annahme"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "Kundenname",
       "location": "Standort",
       "actions": "Aktionen",
-      "import_source": "Importquelle"
+      "import_source": "Importquelle",
+      "held_by": "Gehalten von",
+      "due": "Fällig"
     },
     "print": {
       "title": "Assets",
@@ -290,7 +307,9 @@
         "assignContact": "Kontakt zuweisen",
         "addToGroup": "Zu Gruppe hinzufügen",
         "printLabels": "Etiketten drucken",
-        "printLabelsLimit": "Sie können höchstens {{max}} Etiketten auf einmal drucken"
+        "printLabelsLimit": "Sie können höchstens {{max}} Etiketten auf einmal drucken",
+        "checkOut": "Ausgeben",
+        "checkIn": "Zurücknehmen"
       },
       "actions": {
         "apply": "Anwenden",
@@ -299,7 +318,9 @@
         "deleting": "Wird gelöscht...",
         "updateLocation": "Standortaktualisierung",
         "updateStatus": "Statusaktualisierung",
-        "assignContact": "Zuweisung"
+        "assignContact": "Zuweisung",
+        "checkOut": "Ausgeben",
+        "checkIn": "Zurücknehmen"
       },
       "deleteDialog": {
         "description": "{{count}} ausgewählte(s) Asset(s) löschen. Assets mit Abhängigkeiten werden möglicherweise übersprungen.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Die ausgewählten Assets konnten nicht gelöscht werden.",
         "updateLocationFailed": "Die Standorte der ausgewählten Assets konnten nicht aktualisiert werden.",
         "updateStatusFailed": "Die ausgewählten Assets konnten nicht aktualisiert werden.",
-        "assignFailed": "Ausgewählte Assets konnten nicht zugewiesen werden."
+        "assignFailed": "Ausgewählte Assets konnten nicht zugewiesen werden.",
+        "checkOutFailed": "Ausgewählte Assets konnten nicht ausgegeben werden.",
+        "checkInFailed": "Ausgewählte Assets konnten nicht zurückgenommen werden."
       },
       "locationDialog": {
         "clearLocation": "Standort entfernen",
@@ -336,6 +359,15 @@
         "title": "Zu Gruppe hinzufügen",
         "description": "{{count}} ausgewählte Asset(s) zu einer Gruppe dieses Kunden hinzufügen oder eine neue erstellen.",
         "newGroup": "Neue Gruppe erstellen"
+      },
+      "checkInNoneOpen": "Keines der ausgewählten Assets ist ausgegeben.",
+      "checkOutDialog": {
+        "title": "Ausgewählte Assets ausgeben",
+        "summary": "{{count}} ausgewählte(s) Asset(s) an einen Halter ausgeben."
+      },
+      "checkInDialog": {
+        "title": "Ausgewählte Assets zurücknehmen",
+        "message": "Jedes ausgewählte Asset mit offener Ausgabe zurücknehmen ({{count}} ausgewählt). Nicht ausgegebene Assets werden übersprungen."
       }
     }
   },
@@ -2067,7 +2099,8 @@
       "updateAssets": "Zugriff verweigert: Assets können nicht aktualisiert werden",
       "readUsers": "Zugriff verweigert: Benutzer können nicht gelesen werden",
       "readContacts": "Zugriff verweigert: Kontakte können nicht gelesen werden",
-      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden"
+      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden",
+      "readCheckouts": "Zugriff verweigert: Ausgaben können nicht gelesen werden"
     },
     "asset": {
       "tagAlreadyExists": "Dieses Asset-Tag wird bereits verwendet oder ist reserviert. Scannen Sie es, um das vorhandene Asset zu finden, oder geben Sie ein anderes Tag ein.",
@@ -2968,5 +3001,99 @@
       "checkedOut": "Ausgegeben am {{date}}",
       "expectedCheckin": "fällig am {{date}}"
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Verwahrungskette",
+    "empty": "Für dieses Asset wurde noch keine Verwahrungsaktivität erfasst.",
+    "loadError": "Die Verwahrungskette konnte nicht geladen werden.",
+    "showAll": "Alle anzeigen ({{count}})",
+    "showLess": "Weniger anzeigen",
+    "holder": "Inhaber: {{name}}",
+    "location": "Standort: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Von {{name}}",
+    "sources": {
+      "approval": "Genehmigung",
+      "checkout": "Ausgabe",
+      "acceptance": "Annahme",
+      "receiving": "Wareneingang",
+      "custody": "Verwahrung",
+      "delivery": "Lieferung",
+      "staging": "Bereitstellung"
+    },
+    "kinds": {
+      "checkout_requested": "Ausgabe angefragt",
+      "checkout_approved": "Ausgabe genehmigt",
+      "checkout_rejected": "Ausgabe abgelehnt",
+      "checked_out": "Ausgegeben",
+      "checked_in": "Zurückgenommen",
+      "checkin_requested": "Rücknahme angefragt",
+      "acceptance_requested": "Annahme angefragt",
+      "acceptance_accepted": "Annahme bestätigt",
+      "acceptance_declined": "Annahme abgelehnt",
+      "acceptance_cancelled": "Annahmeanfrage storniert",
+      "received": "In Verwahrung genommen",
+      "custody_opened": "Verwahrung eröffnet",
+      "custody_closed": "Verwahrung abgeschlossen",
+      "custody_moved": "Verschoben",
+      "custody_handed_off": "Übergeben",
+      "custody_shipped": "Versendet",
+      "custody_returned": "Zurückgegeben",
+      "delivered": "Geliefert",
+      "deployed": "Bereitgestellt",
+      "staging_reserved": "Für Projektbereitstellung reserviert",
+      "staging_staged": "Bereitgestellt (gestaged)",
+      "staging_installed": "Aus Bereitstellung installiert",
+      "staging_released": "Aus Bereitstellung freigegeben"
+    }
+  },
+  "checkoutLedger": {
+    "title": "Ausgaben",
+    "description": "Alle Ausgaben von Assets, Lizenzen und Lagerbestand: wer was hält, wann die Rückgabe fällig ist und ob die Annahme erfolgt ist.",
+    "filters": {
+      "itemKind": "Artikelart",
+      "holderKind": "Empfängerart",
+      "client": "Kunde",
+      "status": "Status",
+      "acceptance": "Annahme",
+      "from": "Ausgegeben ab",
+      "to": "Ausgegeben bis",
+      "clear": "Filter zurücksetzen",
+      "allItemKinds": "Alle Artikelarten",
+      "allHolderKinds": "Alle Empfängerarten",
+      "allClients": "Alle Kunden",
+      "allStatuses": "Alle Status",
+      "allAcceptance": "Alle Annahmestatus"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "Lizenz",
+      "product": "Produkt"
+    },
+    "statuses": {
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "closed": "Abgeschlossen"
+    },
+    "columns": {
+      "item": "Artikel",
+      "holder": "Empfänger",
+      "client": "Kunde",
+      "checkedOut": "Ausgegeben",
+      "due": "Fällig",
+      "checkedIn": "Zurückgenommen",
+      "acceptance": "Annahme",
+      "source": "Quelle",
+      "note": "Notiz",
+      "quantity": "Menge",
+      "checkedOutBy": "Ausgegeben von"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Es wurden noch keine Ausgaben erfasst.",
+    "emptyFiltered": "Keine Ausgaben entsprechen diesen Filtern.",
+    "loading": "Ausgaben werden geladen…",
+    "loadError": "Das Ausgabenbuch konnte nicht geladen werden.",
+    "exportFailed": "Das Ausgabenbuch konnte nicht exportiert werden.",
+    "exportTruncated": "Nur die ersten {{cap}} von {{total}} Ausgaben wurden exportiert. Schränken Sie die Filter ein, um den Rest zu exportieren."
   }
 }

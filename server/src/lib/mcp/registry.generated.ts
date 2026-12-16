@@ -6541,7 +6541,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/assets/{id}/assignments",
     "displayName": "List asset assignment history",
     "summary": "List asset assignment history",
-    "description": "Returns every assignment of the path asset, newest first, with the contact name joined. An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.",
+    "description": "Returns every assignment of the path asset, newest first, with the contact name joined. Ledger-backed: served from contact checkouts in the checkouts table (requested and rejected checkouts are excluded); the response shape is unchanged, and assignment_id is the original asset_assignments.assignment_id (stored as checkouts.legacy_assignment_id), or the checkout_id for assignments created only in the ledger. An asset that does not exist in the authenticated tenant returns 404 rather than an empty array.",
     "tags": [
       "Assets"
     ],
@@ -6761,6 +6761,54 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "data"
       ],
       "description": "Custody data wrapped in the standard envelope."
+    }
+  },
+  {
+    "id": "get-_api_v1_assets_id_custodyhistory",
+    "method": "get",
+    "path": "/api/v1/assets/{id}/custody-history",
+    "displayName": "Get asset chain-of-custody timeline",
+    "summary": "Get asset chain-of-custody timeline",
+    "description": "One ordered, read-only timeline merging the asset’s checkout ledger, approval decisions, acceptance requests and decisions, custody episodes and events, receiving, delivery and staging steps. Ordered by occurred_at, then source, then source row id. Fields the caller’s asset policy redacts are removed. An asset the caller cannot read answers 404 with no data.",
+    "tags": [
+      "Assets"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Asset UUID from assets.asset_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Asset UUID from assets.asset_id."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "entries": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AssetCustodyHistoryEntry"
+              }
+            }
+          },
+          "required": [
+            "entries"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "description": "Chain-of-custody timeline wrapped in the standard envelope."
     }
   },
   {
@@ -11706,6 +11754,430 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "get-_api_v1_checkouts",
+    "method": "get",
+    "path": "/api/v1/checkouts",
+    "displayName": "List the checkout ledger",
+    "summary": "List the checkout ledger",
+    "description": "Returns paginated ledger rows, newest first, each with a derived is_overdue. Rows are authorized one by one: asset rows pass the record-level asset read decision, license rows need license:read, product rows need inventory:read and client scope. Rows the caller cannot read are omitted and not counted.",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "page",
+        "in": "query",
+        "required": false,
+        "description": "Page number. Defaults to 1.",
+        "schema": {
+          "type": "string",
+          "description": "Page number. Defaults to 1."
+        }
+      },
+      {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "description": "Page size, 1 through 100. Defaults to 25.",
+        "schema": {
+          "type": "string",
+          "description": "Page size, 1 through 100. Defaults to 25."
+        }
+      },
+      {
+        "name": "item_kind",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "license",
+            "product"
+          ]
+        }
+      },
+      {
+        "name": "holder_kind",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "enum": [
+            "contact",
+            "user",
+            "location",
+            "asset",
+            "client"
+          ]
+        }
+      },
+      {
+        "name": "client_id",
+        "in": "query",
+        "required": false,
+        "description": "Owning client of the item (never the borrower).",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Owning client of the item (never the borrower)."
+        }
+      },
+      {
+        "name": "item_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "holder_id",
+        "in": "query",
+        "required": false,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "required": false,
+        "description": "open = open and not checked in (includes overdue); overdue = open and past its expected check-in under the tenant timezone; closed = checked in; requested = awaiting approval (holds nothing). Rejected requests only appear when status is omitted.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "open",
+            "overdue",
+            "closed",
+            "requested"
+          ],
+          "description": "open = open and not checked in (includes overdue); overdue = open and past its expected check-in under the tenant timezone; closed = checked in; requested = awaiting approval (holds nothing). Rejected requests only appear when status is omitted."
+        }
+      },
+      {
+        "name": "acceptance",
+        "in": "query",
+        "required": false,
+        "description": "Holder acceptance state.",
+        "schema": {
+          "type": "string",
+          "enum": [
+            "not_required",
+            "pending",
+            "accepted",
+            "declined"
+          ],
+          "description": "Holder acceptance state."
+        }
+      },
+      {
+        "name": "from",
+        "in": "query",
+        "required": false,
+        "description": "Lower bound (inclusive) on checked_out_at: YYYY-MM-DD or ISO 8601 timestamp.",
+        "schema": {
+          "type": "string",
+          "description": "Lower bound (inclusive) on checked_out_at: YYYY-MM-DD or ISO 8601 timestamp."
+        }
+      },
+      {
+        "name": "to",
+        "in": "query",
+        "required": false,
+        "description": "Upper bound on checked_out_at: a YYYY-MM-DD date includes that whole day (UTC); an ISO timestamp is inclusive.",
+        "schema": {
+          "type": "string",
+          "description": "Upper bound on checked_out_at: a YYYY-MM-DD date includes that whole day (UTC); an ISO timestamp is inclusive."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Checkout"
+          }
+        },
+        "pagination": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer"
+            },
+            "limit": {
+              "type": "integer"
+            },
+            "total": {
+              "type": "integer"
+            },
+            "totalPages": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "page",
+            "limit",
+            "total",
+            "totalPages"
+          ]
+        }
+      },
+      "required": [
+        "success",
+        "data",
+        "pagination"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_checkouts",
+    "method": "post",
+    "path": "/api/v1/checkouts",
+    "displayName": "Check out an item",
+    "summary": "Check out an item",
+    "description": "Checks out an asset, license seat or product to a holder through the checkout engine with source api. A user checking an MSP-owned item out to themselves under strict custody is recorded as state requested (holds nothing until approved); this is returned as a normal 201, not an error. Requires asset:update + record-level update (assets), license:update (licenses) or inventory:update (products).",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "item_kind": {
+          "type": "string",
+          "enum": [
+            "asset",
+            "license",
+            "product"
+          ]
+        },
+        "item_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "assets.asset_id, software_licenses.license_id or the product service_id."
+        },
+        "holder_kind": {
+          "type": "string",
+          "enum": [
+            "contact",
+            "user",
+            "location",
+            "asset",
+            "client"
+          ],
+          "description": "Licenses allow contact, user, asset. Components allow asset only."
+        },
+        "holder_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Products only (defaults to 1); assets and licenses are always 1."
+        },
+        "stock_location_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Required for products: the source stock location."
+        },
+        "expected_checkin_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD date (stored as UTC midnight, due for that whole tenant-local day) or ISO 8601 timestamp."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "item_kind",
+        "item_id",
+        "holder_kind",
+        "holder_id"
+      ]
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/Checkout"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_checkouts_id_checkin",
+    "method": "post",
+    "path": "/api/v1/checkouts/{id}/checkin",
+    "displayName": "Check in a checkout",
+    "summary": "Check in a checkout",
+    "description": "Closes an open checkout. The request body is optional (it may carry a check-in note). A requested, rejected or already closed checkout is not open and answers 409 (reason checkout_not_open). The actor cannot check in a checkout they hold under strict custody (403, reason self_custody_forbidden).",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Checkout UUID from checkouts.checkout_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Checkout UUID from checkouts.checkout_id."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000
+        },
+        "stock_location_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Return location for accessory and component product check-ins."
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Products only: units to return; fewer than checked out splits the row."
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/Checkout"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "remaining_checkout": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Checkout"
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "The still-open row after a partial product return; null otherwise."
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "remaining_checkout"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "patch-_api_v1_checkouts_id",
+    "method": "patch",
+    "path": "/api/v1/checkouts/{id}",
+    "displayName": "Edit a checkout",
+    "summary": "Edit a checkout",
+    "description": "Edits the expected check-in date and/or the note of an open checkout; at least one is required (400 otherwise). Changing the date re-arms the asset.checkin_due trigger because its dedupe keys include the date.",
+    "tags": [
+      "Checkouts"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Checkout UUID from checkouts.checkout_id.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Checkout UUID from checkouts.checkout_id."
+        }
+      }
+    ],
+    "requestBodySchema": {
+      "type": "object",
+      "properties": {
+        "expected_checkin_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD date or ISO 8601 timestamp; null clears it. Changing it re-arms the asset.checkin_due trigger."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 4000,
+          "description": "Replaces checkout_note; a blank value clears it."
+        }
+      }
+    },
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "data": {
+          "$ref": "#/components/schemas/Checkout"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ]
+    }
+  },
+  {
     "id": "get-_api_v1_integrations_rmm",
     "method": "get",
     "path": "/api/v1/integrations/rmm",
@@ -12737,7 +13209,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "additionalProperties": {}
         },
         "payment_terms": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in term key or active tenant payment term UUID. Null or empty inherits the tenant default."
         },
         "billing_cycle": {
           "type": "string",
@@ -13500,7 +13976,11 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "additionalProperties": {}
         },
         "payment_terms": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Choose a built-in key or active tenant payment term UUID. Null or empty inherits the tenant default. Existing legacy text or archived terms may be returned unchanged."
         },
         "billing_cycle": {
           "type": "string",
@@ -25015,7 +25495,15 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "string"
         },
         "due_date": {
-          "type": "string"
+          "type": "string",
+          "description": "Manual due date (YYYY-MM-DD). Omit to calculate from payment terms."
+        },
+        "payment_term_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in payment term key or active tenant payment term UUID. Null inherits the billing profile or client terms."
         },
         "payment_method": {
           "type": [
@@ -25053,8 +25541,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
       },
       "required": [
         "client_id",
-        "invoice_date",
-        "due_date"
+        "invoice_date"
       ],
       "additionalProperties": {},
       "description": "New draft invoice. Totals are computed from the items. status (other than draft), credit_applied, is_manual, is_prepayment and billing_cycle_id are server-owned and rejected with 400."
@@ -25815,6 +26302,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "clientId": {
           "type": "string",
           "format": "uuid"
+        },
+        "paymentTermId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in payment term key or active tenant payment term UUID. Null inherits the billing profile or client terms."
+        },
+        "billingProfileId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dueDate": {
+          "type": "string"
         },
         "items": {
           "type": "array",
@@ -26605,7 +27106,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}",
     "displayName": "Update invoice",
     "summary": "Update invoice",
-    "description": "Updates editable billing terms only (payment_method, billing_profile_id, due_date, invoice_date, items, tax_source). Status, client, totals, credits and other lifecycle fields are rejected with 400; use the finalize, send and payment endpoints (or the bulk status operation for void) instead.",
+    "description": "Updates editable billing terms only (payment_term_id, due_date_overridden, payment_method, billing_profile_id, due_date, invoice_date, items, tax_source). Status, client, totals, credits and other lifecycle fields are rejected with 400; use the finalize, send and payment endpoints (or the bulk status operation for void) instead.",
     "tags": [
       "Invoices"
     ],
@@ -26626,6 +27127,20 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "requestBodySchema": {
       "type": "object",
       "properties": {
+        "payment_term_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Built-in payment term key or active tenant payment term UUID. Null inherits the billing profile or client terms."
+        },
+        "due_date_overridden": {
+          "type": "boolean",
+          "enum": [
+            false
+          ],
+          "description": "Send false without due_date to restore the calculated date."
+        },
         "payment_method": {
           "type": [
             "string",
@@ -26648,7 +27163,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
         "due_date": {
           "type": "string",
           "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-          "description": "YYYY-MM-DD. Draft invoices only."
+          "description": "Manual due date (YYYY-MM-DD). Draft invoices only."
         },
         "invoice_date": {
           "type": "string",
@@ -27451,7 +27966,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}/history",
     "displayName": "Get invoice lifecycle history",
     "summary": "Get invoice lifecycle history",
-    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at.",
+    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source).",
     "tags": [
       "Invoices"
     ],
@@ -59178,6 +59693,84 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "boolean",
           "default": false,
           "description": "Send the usual new-ticket notification to the client contact when a ticket is created. Default false."
+        },
+        "asset_rule": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "pending_patches_at_least": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Matches when the device reports at least this many pending patches. The count is the OS + software split when either is reported, otherwise the single pending_patches total — the same derivation the asset detail page shows. Devices with no RMM agent never match."
+            },
+            "has_failed_patches": {
+              "type": "boolean",
+              "description": "True matches devices reporting more than zero failed patches; false matches devices reporting exactly zero. Devices that report no failed-patch count at all match neither."
+            },
+            "agent_status": {
+              "type": "string",
+              "enum": [
+                "online",
+                "offline",
+                "overdue",
+                "unknown"
+              ],
+              "description": "Matches the agent status recorded by the RMM sync. 'unknown' matches only devices stored with that literal status, never devices with no status at all."
+            },
+            "not_seen_for_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices last seen by the RMM longer ago than this many days. Devices never seen do not match."
+            },
+            "last_reboot_older_than_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices whose last reported reboot is older than this many days. Devices with no reported reboot time do not match."
+            },
+            "warranty_ends_within_days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3650,
+              "description": "Matches devices whose warranty_end_date falls on or before this many days from now — already-expired warranties included. Devices with no warranty end date do not match."
+            },
+            "disk_utilization_at_least_percent": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Matches devices with at least one disk measured at or above this utilisation. Disks reported with capacity only (no used space) are ignored rather than read as 0%."
+            },
+            "antivirus_status": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "Matches the antivirus status stored on the device's workstation or server record, ignoring case. AlgaPSA's own vocabulary is protected, at_risk, unknown, but a provider that reports its own word (Level.io sends values such as good) is stored verbatim, so this accepts any stored value. Devices reporting no antivirus status do not match."
+            },
+            "asset_types": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Restrict to any of several asset type slugs"
+            },
+            "rmm_managed": {
+              "type": "boolean",
+              "description": "True restricts to RMM-managed devices, false to unmanaged ones"
+            }
+          },
+          "default": null,
+          "additionalProperties": false,
+          "description": "Picks the assets linked to each created ticket by condition instead of from a fixed list, evaluated per client when the ticket is generated: for example {\"pending_patches_at_least\": 1} for a monthly patch-review ticket listing the devices with updates waiting. Every condition given must hold, and a device that reports nothing for a condition's signal never matches it. The matched devices are linked on top of the client's fixed asset list (union, de-duplicated, capped at 500) and listed in an internal first comment. {} matches every in-service device of the client. Null for no rule. Default null."
+        },
+        "skip_when_no_matching_assets": {
+          "type": "boolean",
+          "default": false,
+          "description": "When the rule matches no device for a client, record the occurrence as skipped (reason no_matching_assets) instead of creating a ticket with nothing to work on. Requires asset_rule. Default false."
         }
       },
       "required": [
@@ -60563,6 +61156,84 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "boolean",
           "default": false,
           "description": "Send the usual new-ticket notification to the client contact when a ticket is created. Default false."
+        },
+        "asset_rule": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "pending_patches_at_least": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Matches when the device reports at least this many pending patches. The count is the OS + software split when either is reported, otherwise the single pending_patches total — the same derivation the asset detail page shows. Devices with no RMM agent never match."
+            },
+            "has_failed_patches": {
+              "type": "boolean",
+              "description": "True matches devices reporting more than zero failed patches; false matches devices reporting exactly zero. Devices that report no failed-patch count at all match neither."
+            },
+            "agent_status": {
+              "type": "string",
+              "enum": [
+                "online",
+                "offline",
+                "overdue",
+                "unknown"
+              ],
+              "description": "Matches the agent status recorded by the RMM sync. 'unknown' matches only devices stored with that literal status, never devices with no status at all."
+            },
+            "not_seen_for_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices last seen by the RMM longer ago than this many days. Devices never seen do not match."
+            },
+            "last_reboot_older_than_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices whose last reported reboot is older than this many days. Devices with no reported reboot time do not match."
+            },
+            "warranty_ends_within_days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3650,
+              "description": "Matches devices whose warranty_end_date falls on or before this many days from now — already-expired warranties included. Devices with no warranty end date do not match."
+            },
+            "disk_utilization_at_least_percent": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Matches devices with at least one disk measured at or above this utilisation. Disks reported with capacity only (no used space) are ignored rather than read as 0%."
+            },
+            "antivirus_status": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "Matches the antivirus status stored on the device's workstation or server record, ignoring case. AlgaPSA's own vocabulary is protected, at_risk, unknown, but a provider that reports its own word (Level.io sends values such as good) is stored verbatim, so this accepts any stored value. Devices reporting no antivirus status do not match."
+            },
+            "asset_types": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Restrict to any of several asset type slugs"
+            },
+            "rmm_managed": {
+              "type": "boolean",
+              "description": "True restricts to RMM-managed devices, false to unmanaged ones"
+            }
+          },
+          "default": null,
+          "additionalProperties": false,
+          "description": "Picks the assets linked to each created ticket by condition instead of from a fixed list, evaluated per client when the ticket is generated: for example {\"pending_patches_at_least\": 1} for a monthly patch-review ticket listing the devices with updates waiting. Every condition given must hold, and a device that reports nothing for a condition's signal never matches it. The matched devices are linked on top of the client's fixed asset list (union, de-duplicated, capped at 500) and listed in an internal first comment. {} matches every in-service device of the client. Null for no rule. Default null."
+        },
+        "skip_when_no_matching_assets": {
+          "type": "boolean",
+          "default": false,
+          "description": "When the rule matches no device for a client, record the occurrence as skipped (reason no_matching_assets) instead of creating a ticket with nothing to work on. Requires asset_rule. Default false."
         }
       },
       "required": [

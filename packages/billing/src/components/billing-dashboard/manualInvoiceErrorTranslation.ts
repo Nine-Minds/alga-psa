@@ -19,6 +19,7 @@ const translatedManualInvoiceErrorCodes = new Set<ManualInvoiceErrorCode>([
   'CLIENT_CONTRACT_NOT_FOUND',
   'SERVICE_NOT_FOUND',
   'SERVICE_REQUIRED',
+  'INVALID_PAYMENT_TERM',
   'INVALID_QUANTITY',
   'NO_TAX_RATE',
   'TAX_RATE_COVERAGE_GAP',

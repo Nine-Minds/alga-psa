@@ -65,7 +65,6 @@ type ClientProjection = {
   tenant: string;
   client_id: string;
   client_name?: string | null;
-  payment_terms?: string | null;
 };
 
 type ServiceProjection = {
@@ -299,7 +298,7 @@ export class AccountingExportValidation {
     const clients =
       clientIds.size > 0
         ? await db.table<ClientProjection>('clients')
-            .select('client_id', 'client_name', 'payment_terms')
+            .select('client_id', 'client_name')
             .whereIn('client_id', Array.from(clientIds))
         : [];
     const clientsById = new Map(clients.map((row) => [row.client_id, row]));
@@ -400,8 +399,6 @@ export class AccountingExportValidation {
     const missingTaxRegions = new Set<string>();
     const invalidTaxRegions = new Set<string>();
     const taxMappingByRegion = new Map<string, MappingResolution | null>();
-    const checkedPaymentTerms = new Set<string>();
-    const missingPaymentTerms = new Set<string>();
     const missingClientRefs = new Set<string>();
     const checkedServiceMappings = new Set<string>();
     const missingServiceMappings = new Set<string>();
@@ -697,38 +694,6 @@ export class AccountingExportValidation {
               })
             });
             missingClientRefs.add(invoice.invoice_id);
-          }
-          continue;
-        }
-
-        const client = clientsById.get(clientRef);
-        if (client?.payment_terms) {
-          const paymentKey = `${client.payment_terms}:${batch.target_realm ?? 'default'}`;
-          if (!checkedPaymentTerms.has(paymentKey)) {
-            const termMapping = await resolver.resolvePaymentTermMapping({
-              tenantId: tenant,
-              adapterType,
-              paymentTermId: client.payment_terms,
-              targetRealm: batch.target_realm
-            });
-            if (!termMapping && !missingPaymentTerms.has(paymentKey)) {
-              const lineId = firstLineByInvoice.get(invoice.invoice_id);
-              const line = lineId ? lineById.get(lineId) : null;
-              if (lineId) {
-                await repo.addError({
-                  batch_id: batchId,
-                  line_id: lineId,
-                  code: 'missing_payment_term_mapping',
-                  message: `No payment term mapping for ${client.payment_terms}`,
-                  metadata: mergeErrorMetadata(line, {
-                    client_id: clientRef,
-                    payment_terms: client.payment_terms
-                  })
-                });
-              }
-              missingPaymentTerms.add(paymentKey);
-            }
-            checkedPaymentTerms.add(paymentKey);
           }
         }
       }

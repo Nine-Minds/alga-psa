@@ -49,6 +49,7 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   getConnection: vi.fn(async () => ({})),
   tenantDb: vi.fn(() => ({
+    tenantJoin: () => undefined,
     table: (name: string) => {
       const firstResult = async () => {
         if (name === 'invoices') return state.invoice;
@@ -57,13 +58,16 @@ vi.mock('@alga-psa/db', () => ({
         }
         return undefined;
       };
-      return {
-        where: () => ({
-          whereIn: () => ({ first: async () => undefined }),
-          select: () => ({ first: firstResult }),
-          first: firstResult,
-        }),
+      const query: any = {
+        where: () => query,
+        whereIn: () => ({ first: async () => undefined }),
+        select: () =>
+          name.startsWith('client_portal_user_billing_profiles')
+            ? Promise.resolve([])
+            : { first: firstResult },
+        first: firstResult,
       };
+      return query;
     },
   })),
   algapayTables: vi.fn(() => ({
@@ -152,7 +156,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       state: 'open',
       remote_request_id: 'pr_1',
       hosted_url: HOSTED_URL,
-      authority_expires_at: new Date('2026-12-15T00:00:00Z'),
+      authority_expires_at: new Date('2099-12-15T00:00:00Z'),
     };
   });
 
@@ -202,16 +206,20 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       state.delegation = {
         delegation_id: 'del-1',
         connection_id: 'conn-1',
+        state: 'open',
         remote_request_id: 'pr_1',
         hosted_url: HOSTED_URL,
-        authority_expires_at: new Date('2026-12-15T00:00:00Z'),
+        authority_expires_at: new Date('2099-12-15T00:00:00Z'),
       };
       return { succeeded: 1 };
     });
 
     const retried = await retryAlgaPayInvoicePaymentLinkAction(INVOICE);
     expect(state.outboxUpdateCalled).toBe(true);
-    expect(state.dispatchOutbox).toHaveBeenCalledWith(TENANT, 'conn-1', { limit: 5 });
+    expect(state.dispatchOutbox).toHaveBeenCalledWith(TENANT, 'conn-1', {
+      limit: 5,
+      operations: ['payment_request.publish'],
+    });
     expect(retried).toEqual({ url: HOSTED_URL });
   });
 
@@ -304,7 +312,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
     expect(err.code).toBe('algapay_provisioning_pending');
   });
 
-  it.each(['paid', 'withdrawn', 'expired'])(
+  it.each(['paid', 'withdrawn'])(
     'never returns ready or pending when delegation state is terminal (%s)',
     async (terminalState) => {
       // With a stored hosted_url
@@ -314,7 +322,7 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
         state: terminalState,
         remote_request_id: 'pr_1',
         hosted_url: HOSTED_URL,
-        authority_expires_at: new Date('2026-12-15T00:00:00Z'),
+        authority_expires_at: new Date('2099-12-15T00:00:00Z'),
       };
       expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toEqual({
         status: 'not_found',
@@ -344,6 +352,31 @@ describe('AlgaPay hosted link read seams (CE / no public origin + pending + flag
       expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
     },
   );
+
+  it('surfaces authority_expired without returning ready, pending, or falling back to Stripe', async () => {
+    state.delegation = {
+      delegation_id: 'del-1',
+      connection_id: 'conn-1',
+      state: 'expired',
+      remote_request_id: 'pr_1',
+      hosted_url: HOSTED_URL,
+      authority_expires_at: new Date('2026-12-14T00:00:00Z'),
+    };
+    expect(await lookupAlgaPayInvoiceHostedLink(TENANT, INVOICE)).toMatchObject({
+      status: 'unavailable',
+      reason: 'authority_expired',
+    });
+    expect(await getOrCreateInvoicePaymentLink(INVOICE)).toBeNull();
+    expect(await getActiveInvoicePaymentLinkUrl(INVOICE)).toBeNull();
+    expect(await getInvoicePaymentLinkUrlForEmail(TENANT, INVOICE)).toBeNull();
+    expect(await getInvoicePaymentLinkAction(INVOICE)).toMatchObject({
+      reason: 'algapay-authority-expired',
+    });
+
+    const emailCtx = await getInvoiceEmailLinkContext(TENANT, state.invoice as any);
+    expect(emailCtx.paymentUrl).toBeUndefined();
+    expect(emailCtx.paymentLinkPending).toBeUndefined();
+  });
 
   it.each([
     ['paid', { status: 'paid' }],

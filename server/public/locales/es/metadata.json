@@ -33,8 +33,14 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Préstamos"
+    },
     "devices": {
       "title": "Mis dispositivos"
+    },
+    "equipment": {
+      "title": "Mi equipo"
     },
     "documents": {
       "title": "Documentos"
@@ -391,6 +397,9 @@
       "licenses": {
         "title": "Licencias",
         "detailTitle": "Licencia"
+      },
+      "checkouts": {
+        "title": "Entregas"
       }
     },
     "chat": {

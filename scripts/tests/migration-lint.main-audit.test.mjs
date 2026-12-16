@@ -76,3 +76,23 @@ test('quote approval migrations pass safety and filename validation at CI handof
   const results = await eslint.lintFiles(files.map(({ name }) => fileURLToPath(new URL(name, dir))));
   assert.deepEqual(results.flatMap((result) => result.messages.filter((message) => message.severity === 2)), []);
 });
+
+test('checkouts legacy_assignment_id migration builds its index concurrently and batches its backfill', () => {
+  const dir = new URL('../../server/migrations/', import.meta.url);
+  const name = '20261214140000_add_checkouts_legacy_assignment_id.cjs';
+  const source = fs.readFileSync(new URL(name, dir), 'utf8');
+
+  // Freeze the baseline that exposed the R1/R5 findings: checkouts and
+  // asset_assignments already exist on main, so the index needs CONCURRENTLY
+  // and each UPDATE needs a loop + LIMIT. The file carries no annotations.
+  const existingTables = new Set(['checkouts', 'asset_assignments']);
+  const report = lintMigrationSet([{ name, source }], {
+    baseMaxTimestamp: '20261213010000',
+    isExistingTable: (table) => existingTables.has(table),
+    isExistingFunction: () => false,
+  });
+  assert.deepEqual(report.violations, []);
+  assert.deepEqual(report.undecided, []);
+  assert.deepEqual(report.stale, []);
+  assert.deepEqual(report.allowed, []);
+});

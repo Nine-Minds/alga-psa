@@ -13,6 +13,8 @@ export default defineConfig({
     include: [
       'tests/**/*.test.ts',
       'tests/**/*.test.tsx',
+      'src/adapters/accounting/exportCurrencyScaling.test.ts',
+      'src/adapters/accounting/xeroAdapter.invoiceNumber.test.ts',
       'src/lib/invoice-template-ast/printSettings.test.ts',
       'src/lib/invoice-template-ast/previewSheet.test.ts',
       // Preview framing (sheet, guide, page caption) must never reach a PDF.
@@ -69,6 +71,7 @@ export default defineConfig({
       'src/components/billing-dashboard/documents/DocumentTemplatesPage.standardName.test.tsx',
       'src/components/billing-dashboard/LineItem.test.tsx',
       'src/components/billing-dashboard/ManualInvoices.expandedSave.test.tsx',
+      'src/components/billing-dashboard/ManualInvoices.delegatedTaxLabel.test.tsx',
       'src/components/billing-dashboard/invoicing/DraftInvoiceAdjustmentsCard.authRecovery.test.tsx',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.test.tsx',
       // Every surface that reads a document shows it as the pages it prints as.
@@ -128,6 +131,11 @@ export default defineConfig({
       'src/actions/accountingSyncActions.erroredOps.test.ts',
       'src/services/accountingSync/syncOperationsRepository.listErrored.test.ts',
       'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncButton.test.tsx',
+      'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.acceptExternalTax.test.tsx',
+      'src/components/billing-dashboard/invoicing/InvoiceHistorySection.taxChange.test.tsx',
+      'src/components/billing-dashboard/invoicing/InvoicePreviewPanel.syncFailed.test.tsx',
+      'src/components/invoices/InvoiceSyncColumnHeader.test.tsx',
+      'src/services/invoiceService.deriveTaxTreatment.test.ts',
       'src/actions/resolveSyncTarget.test.ts',
       // Project billing-currency drift notices and cap re-pinning — listed for
       // the same reason as the suites above.

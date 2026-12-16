@@ -16,11 +16,17 @@ describe('AMP migration ledger (integration)', () => {
 
   beforeAll(async () => {
     wireLocalTestDbEnv();
+    // On the Citus runtime lane template cloning is disabled (createTestDbConnection
+    // always runs the full migration+seed chain from scratch there), so this
+    // beforeAll runs the whole combined-migrations chain every time rather than
+    // the cheap DROP + CREATE ... TEMPLATE path DB_SETUP_HOOK_TIMEOUT_MS budgets
+    // for. That chain is comfortably under the suite's 45-minute job timeout but
+    // can clear the shared 120s hook budget; give this one room to finish.
     knex = await createTestDbConnection({ runSeeds: true });
     const rows = await knex('tenants').select('tenant').limit(2);
     tenant = rows[0].tenant;
     otherTenant = rows[1]?.tenant ?? tenant;
-  });
+  }, 300_000);
 
   afterAll(async () => { await knex?.destroy(); });
 

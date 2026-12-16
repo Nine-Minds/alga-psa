@@ -3,7 +3,16 @@
     "paymentMethods": "Moyens de paiement et prélèvement automatique"
   },
   "invoice": {
-    "autopayWillCharge": "Sera débité le {{date}} sur {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Sera débité le {{date}} sur {{brand}} •••• {{last4}}",
+    "algapayApproved": "Prélèvement automatique approuvé pour cette facture.",
+    "algapayApproveFailed": "Impossible d’approuver le prélèvement automatique. Veuillez réessayer.",
+    "algapayCapApprovalNeeded": "Dépasse le plafond de prélèvement automatique ({{cap}}) — approbation du payeur requise",
+    "algapayScheduledNotice": "Prélèvement automatique prévu le {{date}} via {{method}}",
+    "approvalRequiredBadge": "Approbation requise",
+    "approvedBadge": "Prélèvement automatique approuvé",
+    "approveAutopayAction": "Approuver le prélèvement automatique",
+    "algapayAboveCapDetail": "Cette facture dépasse votre plafond de prélèvement automatique de {{cap}} ({{method}}). Approuvez le prélèvement automatique pour cette facture ou payez maintenant via le lien hébergé.",
+    "algapayScheduledDetail": "Prévue pour un prélèvement automatique le {{date}} via {{method}}."
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -28,6 +37,8 @@
     "newRequest": "Nouvelle demande",
     "schedule": "Planning",
     "myDevices": "Mes appareils",
+    "checkouts": "Prêts",
+    "myEquipment": "Mon équipement",
     "helpCenter": "Centre d'aide",
     "organization": "Organisation",
     "supportCard": {
@@ -91,6 +102,116 @@
     "createTicket": "Créer un ticket",
     "createTicketForDevice": "Créer un ticket pour cet appareil",
     "rowActionsLabel": "Actions de ligne"
+  },
+  "checkouts": {
+    "pageTitle": "Prêts",
+    "loadError": "Impossible de charger les prêts",
+    "unknownItem": "Article inconnu",
+    "notAvailable": "N/D",
+    "holderProviderStaff": "Personnel du prestataire",
+    "columns": {
+      "item": "Article",
+      "kind": "Type",
+      "quantity": "Qté",
+      "heldBy": "Détenu par",
+      "checkedOut": "Remis le",
+      "expectedBack": "Retour prévu",
+      "checkedIn": "Rendu",
+      "status": "Statut"
+    },
+    "filters": {
+      "allStatuses": "Tous les statuts",
+      "allKinds": "Tous les types"
+    },
+    "itemKinds": {
+      "asset": "Équipement",
+      "license": "Poste de licence",
+      "product": "Produit"
+    },
+    "status": {
+      "open": "En cours",
+      "overdue": "En retard",
+      "closed": "Clôturé"
+    },
+    "acceptance": {
+      "pending": "Acceptation en attente",
+      "accepted": "Accepté",
+      "declined": "Refusé"
+    },
+    "empty": {
+      "title": "Aucun prêt pour le moment",
+      "filteredTitle": "Aucun prêt ne correspond à ces filtres",
+      "body": "Les équipements, licences et produits prêtés à votre organisation apparaîtront ici."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Mon équipement",
+    "loading": "Chargement de votre équipement…",
+    "loadFailed": "Impossible de charger votre équipement. Réessayez dans un instant.",
+    "retry": "Réessayer",
+    "empty": {
+      "title": "Aucun équipement pour l'instant",
+      "body": "Les équipements, sièges de licence et accessoires qui vous sont attribués apparaîtront ici."
+    },
+    "pending": {
+      "title": "En attente de votre réponse",
+      "subtitle": "Vérifiez et acceptez l'équipement qui vous a été attribué.",
+      "accept": "Accepter",
+      "decline": "Refuser",
+      "dueBy": "À rendre le {{date}}"
+    },
+    "sections": {
+      "assets": "Actifs",
+      "licenseSeats": "Sièges de licence",
+      "accessories": "Accessoires"
+    },
+    "columns": {
+      "name": "Nom",
+      "heldBy": "Détenu par",
+      "dueDate": "À rendre le",
+      "acceptance": "Acceptation",
+      "quantity": "Quantité"
+    },
+    "heldBy": {
+      "you": "Vous",
+      "via": "Via {{name}}"
+    },
+    "noDueDate": "Aucune date de retour",
+    "overdue": "En retard",
+    "loaner": "Prêt",
+    "acceptanceStates": {
+      "not_required": "Non requise",
+      "pending": "En attente de vous",
+      "pendingOther": "Acceptation en attente",
+      "accepted": "Acceptée",
+      "declined": "Refusée"
+    },
+    "dialog": {
+      "acceptTitle": "Accepter {{item}}",
+      "declineTitle": "Refuser {{item}}",
+      "agreementLabel": "Accord",
+      "signerLabel": "Saisissez votre nom complet pour signer",
+      "signerPlaceholder": "Votre nom complet",
+      "commentLabel": "Commentaire",
+      "commentPlaceholder": "Indiquez à votre prestataire pourquoi vous refusez (facultatif)",
+      "confirmAccept": "Accepter l'équipement",
+      "confirmDecline": "Refuser l'équipement",
+      "cancel": "Annuler",
+      "saving": "Enregistrement…"
+    },
+    "toast": {
+      "accepted": "Merci, vous avez accepté cet équipement.",
+      "declined": "Vous avez refusé cet équipement. Votre prestataire a été prévenu."
+    },
+    "errors": {
+      "portalOnly": "Seuls les utilisateurs du portail client peuvent consulter leur équipement.",
+      "permissionDenied": "Vous n'avez pas l'autorisation de consulter ou de traiter l'équipement.",
+      "notFound": "Cette demande est introuvable.",
+      "agreementChanged": "L'accord a changé. Rechargez la page et relisez-le.",
+      "noLongerPending": "Cette demande n'attend plus de décision.",
+      "invalidInput": "Vérifiez votre saisie et réessayez.",
+      "decisionFailed": "Impossible d'enregistrer votre réponse. Réessayez."
+    }
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -559,6 +680,63 @@
         "expMonth": "Veuillez saisir un mois valide (01-12)",
         "expYear": "Veuillez saisir une année valide (2024-2099)",
         "cvv": "Veuillez saisir un code CVV valide"
+      },
+      "algapay": {
+        "cardTitle": "Moyens enregistrés et prélèvement automatique · {{profile}}",
+        "hostedNotice": "Les informations de paiement sont saisies et conservées exclusivement sur l’interface hébergée sécurisée d’AlgaPay.",
+        "invalidNoticeDays": "Le préavis doit être compris entre 0 et 30 jours.",
+        "loading": "Chargement des paramètres de paiement AlgaPay…",
+        "policyError": "Impossible de mettre à jour les préférences de prélèvement automatique.",
+        "policySaved": "Préférences de prélèvement automatique mises à jour pour {{profile}}.",
+        "revokedSuccess": "Consentement au prélèvement automatique révoqué pour {{profile}}.",
+        "revokeError": "Impossible de révoquer le consentement au prélèvement automatique.",
+        "sessionError": "Impossible d’ouvrir la gestion hébergée des moyens de paiement. Veuillez réessayer.",
+        "actions": {
+          "manageHosted": "Gérer le moyen enregistré sur AlgaPay",
+          "revokeConsent": "Révoquer le consentement",
+          "savePolicy": "Enregistrer les paramètres de prélèvement automatique",
+          "setupHosted": "Configurer un moyen enregistré et le prélèvement automatique"
+        },
+        "controls": {
+          "advanceNotice": "Préavis (jours)",
+          "approvalCap": "Plafond d’approbation (facultatif)",
+          "approvalCapHelp": "Les factures dépassant ce montant nécessitent une approbation explicite du payeur.",
+          "scheduleTiming": "Moment du prélèvement"
+        },
+        "fields": {
+          "approvalCap": "Plafond d’approbation",
+          "nextAttempt": "Prochaine tentative prévue",
+          "noCap": "Aucun plafond",
+          "noMethod": "Aucun enregistré",
+          "noScheduledAttempt": "Aucune prévue",
+          "savedMethod": "Moyen enregistré",
+          "schedule": "Échéancier et préavis"
+        },
+        "hostedDialog": {
+          "body": "Continuez sur l’interface hébergée d’AlgaPay pour gérer les moyens de paiement enregistrés et l’autorisation de prélèvement automatique pour {{profile}}.",
+          "open": "Ouvrir la page hébergée",
+          "title": "Lien de configuration hébergé AlgaPay"
+        },
+        "method": {
+          "achDebit": "Prélèvement bancaire ACH",
+          "card": "Carte"
+        },
+        "revokeDialog": {
+          "body": "La révocation du consentement au prélèvement automatique pour {{profile}} arrête immédiatement les futurs débits automatiques. Vous pouvez toujours régler vos factures manuellement via le lien de paiement hébergé.",
+          "title": "Révoquer le consentement au prélèvement automatique"
+        },
+        "status": {
+          "active": "Actif",
+          "none": "Non inscrit",
+          "pending": "Autorisation en attente",
+          "revoked": "Révoqué"
+        },
+        "timing": {
+          "dueDate": "À la date d’échéance de la facture",
+          "dueDateSummary": "À la date d’échéance (préavis de {{days}} j)",
+          "finalization": "À la finalisation",
+          "finalizationSummary": "À la finalisation (préavis de {{days}} j)"
+        }
       }
     }
   },

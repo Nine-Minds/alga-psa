@@ -32,22 +32,22 @@
   {
     "id": "F007",
     "description": "Coordinate credit, cancellation, external payment, void and revision paths with authority, pending reservations, amendment, renewal and withdrawal.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F008",
     "description": "Route immediate and batch invoice delivery with one owner per communication, existing rendering, local send acknowledgement and explicit delegated status.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F009",
     "description": "Offer authorized hosted payment, saved-method and autopay controls in the client portal and billing profile without exposing payment credentials.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F010",
     "description": "Confirm each automatic attempt against the current balance and permission with a single-use reservation and exclusive provider ownership.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F011",
