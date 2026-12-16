@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
 import { randomUUID } from 'node:crypto';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
 import { createTestService } from '../../e2e/utils/timeEntryTestDataFactory';
@@ -87,3 +88,27 @@ it.each(['UTC', 'Pacific/Auckland', 'America/Los_Angeles'])(
     }
   },
 );
+
+it('reports elapsed hours for nonbillable history in detail, filtered lists and exports', async () => {
+  const entryId = randomUUID();
+  const scoped = tenantDb(db, context.tenant);
+  await scoped.table('time_entries').insert({
+    tenant: context.tenant, entry_id: entryId, user_id: context.userId,
+    work_item_type: 'ticket', work_item_id: randomUUID(), service_id: null,
+    start_time: '2024-07-02T06:30:00Z', end_time: '2024-07-02T08:00:00Z',
+    work_date: '2024-07-02', work_timezone: 'UTC', billing_mode: 'commercial',
+    billable_duration: 0, approval_status: 'DRAFT', notes: entryId,
+  });
+  try {
+    const expected = { entry_id: entryId, duration_hours: 1.5, is_billable: false, billable_duration: 0 };
+    expect(await service.getById(entryId, context)).toMatchObject(expected);
+    const filters = { user_id: context.userId, is_billable: false, duration_min: 90, duration_max: 90 };
+    const list = await service.list({ filters }, context);
+    expect(list.data).toMatchObject([expected]);
+    expect(list.total).toBe(1);
+    const csv = await service.exportTimeEntries({ format: 'csv', user_id: context.userId }, context);
+    expect(csv).toContain(`"1.5","No","${entryId}"`);
+  } finally {
+    await scoped.table('time_entries').where({ entry_id: entryId }).delete();
+  }
+});

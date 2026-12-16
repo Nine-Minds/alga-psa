@@ -113,6 +113,15 @@ async function resolveRestTimeEntryReadScope(
   };
 }
 
+// SQL equivalent of workedMinutes for duration filters and projections.
+// Nonbillable work still has an elapsed interval.
+const WORKED_MINUTES = `CASE
+  WHEN time_entries.end_time >= time_entries.start_time
+    THEN ROUND(EXTRACT(EPOCH FROM (time_entries.end_time - time_entries.start_time)) / 60.0)
+  ELSE GREATEST(time_entries.billable_duration, 0)
+END`;
+const DURATION_HOURS = `ROUND((${WORKED_MINUTES}) / 60.0, 2)::float8 AS duration_hours`;
+
 export class TimeEntryService extends BaseService<any> {
   constructor() {
     super({
@@ -231,10 +240,10 @@ export class TimeEntryService extends BaseService<any> {
       });
     }
     if (filters.duration_min !== undefined) {
-      query.where(`${this.tableName}.billable_duration`, '>=', filters.duration_min);
+      query.whereRaw(`(${WORKED_MINUTES}) >= ?`, [filters.duration_min]);
     }
     if (filters.duration_max !== undefined) {
-      query.where(`${this.tableName}.billable_duration`, '<=', filters.duration_max);
+      query.whereRaw(`(${WORKED_MINUTES}) <= ?`, [filters.duration_max]);
     }
     
     return query;
@@ -265,7 +274,7 @@ export class TimeEntryService extends BaseService<any> {
         this.workDateProjection(knex),
         knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
         'service_catalog.service_name',
-        knex.raw(`ROUND(${this.tableName}.billable_duration / 60.0, 2) as duration_hours`),
+        knex.raw(DURATION_HOURS),
         knex.raw(`CASE WHEN ${this.tableName}.billable_duration > 0 THEN true ELSE false END as is_billable`)
       );
 
@@ -315,7 +324,7 @@ export class TimeEntryService extends BaseService<any> {
         this.workDateProjection(knex),
         knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
         'service_catalog.service_name',
-        knex.raw(`ROUND(${this.tableName}.billable_duration / 60.0, 2) as duration_hours`),
+        knex.raw(DURATION_HOURS),
         knex.raw(`CASE WHEN ${this.tableName}.billable_duration > 0 THEN true ELSE false END as is_billable`)
       )
       .first();
@@ -988,7 +997,7 @@ export class TimeEntryService extends BaseService<any> {
         knex.raw(`CONCAT(users.first_name, ' ', users.last_name) as user_name`),
         'service_catalog.service_name',
         knex.raw(`CASE WHEN tickets.ticket_id IS NOT NULL THEN tickets.title ELSE project_tasks.task_name END as work_item_title`),
-        knex.raw(`ROUND(${this.tableName}.billable_duration / 60.0, 2) as duration_hours`),
+        knex.raw(DURATION_HOURS),
         knex.raw(`CASE WHEN ${this.tableName}.billable_duration > 0 THEN true ELSE false END as is_billable`)
       )
       .orderBy(`${this.tableName}.start_time`, 'desc');
@@ -1851,7 +1860,7 @@ export class TimeEntryService extends BaseService<any> {
         knex.raw('COUNT(*) as total_entries'),
         knex.raw('SUM(CASE WHEN billable_duration > 0 THEN billable_duration ELSE 0 END) / 60.0 as total_billable_hours'),
         knex.raw('SUM(CASE WHEN billable_duration = 0 THEN EXTRACT(EPOCH FROM (end_time - start_time)) / 3600 ELSE 0 END) as total_non_billable_hours'),
-        knex.raw('AVG(billable_duration) as average_entry_duration'),
+        knex.raw(`AVG(${WORKED_MINUTES}) as average_entry_duration`),
         knex.raw(`COUNT(CASE WHEN start_time >= date_trunc('week', NOW()) THEN 1 END) as entries_this_week`),
         knex.raw(`COUNT(CASE WHEN start_time >= date_trunc('month', NOW()) THEN 1 END) as entries_this_month`)
       ])
@@ -1937,7 +1946,7 @@ export class TimeEntryService extends BaseService<any> {
       .select(
         'work_item_id',
         'work_item_type',
-        knex.raw('SUM(billable_duration) / 60.0 as total_hours'),
+        knex.raw(`SUM(${WORKED_MINUTES}) / 60.0 as total_hours`),
         knex.raw('COUNT(*) as entry_count')
       )
       .orderBy('total_hours', 'desc')
