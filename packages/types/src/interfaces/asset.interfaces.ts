@@ -1015,7 +1015,7 @@ export interface UpdateAssetCheckoutSettingsInput {
 }
 
 // Holder equipment read model & printable equipment-held sheet (F060, F061)
-export type EquipmentHolderKind = 'contact' | 'user' | 'location';
+export type EquipmentHolderKind = 'contact' | 'user' | 'location' | 'client';
 
 export interface HolderEquipmentMetadata {
   holder_kind: EquipmentHolderKind;
