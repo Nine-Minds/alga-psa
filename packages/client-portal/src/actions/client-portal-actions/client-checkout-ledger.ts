@@ -14,7 +14,7 @@
 
 import { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
-import { withAuth, type AuthContext } from '@alga-psa/auth';
+import { hasPermission, withAuth, type AuthContext } from '@alga-psa/auth';
 import { evaluateFeatureFlag } from '@alga-psa/core/features';
 import type { CheckoutItemKind, IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
@@ -92,8 +92,11 @@ async function isCheckoutFlagOn(tenant: string): Promise<boolean> {
 }
 
 /**
- * Null when the caller may read the ledger; otherwise why not. One message for every denial (flag off, not a
- * client user, contact scope) so the response does not reveal which condition failed.
+ * The client id when the caller may read the ledger, otherwise null. One message for every denial (flag off, not
+ * a client user, no `asset_checkout:read`, contact scope) so the response does not reveal which condition failed.
+ *
+ * `asset_checkout:read` is the client-facing permission S39 seeded for client Admin, Finance and User
+ * (migration 20261214140000); client roles hold no `asset:*` permission, so the asset kernel would deny everyone.
  */
 async function resolveLedgerClientId(
   trx: Knex.Transaction,
@@ -102,6 +105,7 @@ async function resolveLedgerClientId(
 ): Promise<string | null> {
   if (!isClientUserType(user.user_type) || !user.contact_id) return null;
   if (!(await isCheckoutFlagOn(tenant))) return null;
+  if (!(await hasPermission(user, 'asset_checkout', 'read', trx))) return null;
   const visibility = await getClientContactVisibilityContext(trx, tenant, user.contact_id);
   // effectiveAssetScope is forced to 'client' for client admins.
   if (visibility.effectiveAssetScope !== 'client') return null;
@@ -109,7 +113,7 @@ async function resolveLedgerClientId(
 }
 
 /**
- * Whether the signed-in user may open the ledger page: flag on and client asset scope. Never throws; any failure
+ * Whether the signed-in user may open the ledger page: flag on, `asset_checkout:read` and client asset scope. Never throws; any failure
  * reads as "no". The page and the navigation both ask this server-side.
  */
 export const getClientCheckoutLedgerAccess = withAuth(async (

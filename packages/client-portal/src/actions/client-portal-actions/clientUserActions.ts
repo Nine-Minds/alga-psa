@@ -864,16 +864,19 @@ export const checkClientPortalPermissions = withAuth(async (
       hasVisibilityGroupAccess = !!actorContact?.is_client_admin;
     }
 
-    // S40: the checkout-ledger nav link needs the effective asset scope (forced to `client` for client admins).
-    // The portal flag is read client-side; this is only the scope half, and any failure reads as "not client scope".
+    // S40: the checkout-ledger nav link needs `asset_checkout:read` and the effective asset scope (forced to
+    // `client` for client admins), the same server-side gate as the ledger action. The portal flag is read
+    // client-side; any failure reads as "no".
     let hasClientAssetScope = false;
     if (currentUser.user_type === 'client' && currentUser.contact_id) {
       try {
-        const contactId = currentUser.contact_id;
-        const visibility = await withTransaction(knex, (trx: Knex.Transaction) =>
-          getClientContactVisibilityContext(trx, tenant, contactId),
-        );
-        hasClientAssetScope = visibility.effectiveAssetScope === 'client';
+        if (await hasPermission(currentUser, 'asset_checkout', 'read')) {
+          const contactId = currentUser.contact_id;
+          const visibility = await withTransaction(knex, (trx: Knex.Transaction) =>
+            getClientContactVisibilityContext(trx, tenant, contactId),
+          );
+          hasClientAssetScope = visibility.effectiveAssetScope === 'client';
+        }
       } catch {
         hasClientAssetScope = false;
       }

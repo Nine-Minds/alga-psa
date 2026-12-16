@@ -7,7 +7,8 @@
  *    by one of the client's contacts, and no other client's checkouts;
  *  - the exact key set of a returned row: no commercial or internal field is present, even though the fixtures
  *    populate notes, MSP user ids and costs;
- *  - a contact-scope user, a non-client user and a flag-off (or unavailable) evaluation are all denied;
+ *  - a contact-scope user, a non-client user, a user without `asset_checkout:read` and a flag-off (or unavailable)
+ *    evaluation are all denied;
  *  - status / item-kind filters and paging.
  */
 import { randomUUID } from 'node:crypto';
@@ -22,10 +23,16 @@ const h = vi.hoisted(() => ({
   db: null as any,
   flag: { status: 'evaluated', enabled: true } as { status: string; enabled: boolean },
   flagCalls: [] as Array<{ key: string; context: unknown }>,
+  canReadCheckouts: true,
+  permissionCalls: [] as Array<{ resource: string; action: string }>,
 }));
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => (...args: any[]) => action(h.user, { tenant: h.user.tenant }, ...args),
+  hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) => {
+    h.permissionCalls.push({ resource, action });
+    return h.canReadCheckouts;
+  }),
 }));
 vi.mock('@alga-psa/db', async () => {
   const actual = await vi.importActual<typeof import('@alga-psa/db')>('@alga-psa/db');
@@ -205,6 +212,8 @@ describe('client portal checkout ledger (F067, T031)', () => {
   beforeEach(() => {
     h.flag = { status: 'evaluated', enabled: true };
     h.flagCalls.length = 0;
+    h.canReadCheckouts = true;
+    h.permissionCalls.length = 0;
     asClientScope();
   });
 
@@ -280,6 +289,25 @@ describe('client portal checkout ledger (F067, T031)', () => {
     asUser(fx.clientContactId, 'internal');
     expect(await list()).toHaveProperty('permissionError');
     expect(await ledger.getClientCheckoutLedgerAccess()).toEqual({ allowed: false });
+  }, HOOK_TIMEOUT);
+
+  it('denies a client-scope user without asset_checkout:read, the same way as a contact-scope user', async () => {
+    h.canReadCheckouts = false;
+    const denied = await list();
+    expect(denied).toHaveProperty('permissionError');
+    expect(denied).not.toHaveProperty('checkouts');
+    expect(await ledger.getClientCheckoutLedgerAccess()).toEqual({ allowed: false });
+    expect(h.permissionCalls).toContainEqual({ resource: 'asset_checkout', action: 'read' });
+
+    asUser(fx.contactScopeContactId);
+    h.canReadCheckouts = true;
+    const contactScope = await list();
+    asClientScope();
+    h.canReadCheckouts = false;
+    expect(await list()).toEqual(contactScope);
+
+    h.canReadCheckouts = true;
+    expect(await ledger.getClientCheckoutLedgerAccess()).toEqual({ allowed: true });
   }, HOOK_TIMEOUT);
 
   it('returns nothing with the asset-checkout flag off or unavailable, and says the same as for a contact-scope user', async () => {
