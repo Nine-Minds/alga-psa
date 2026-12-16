@@ -409,6 +409,18 @@ and their original timestamps for hash-preserving compatibility. Current exports
 | `credit_allocations` | `credit_allocations` | Required transaction/invoice, billing profile and `amount_minor` in the invoice currency |
 | `invoice_time_links` | `invoice_time_entries` | Required invoice/time entry and optional charge |
 
+In AMP 2.4, `invoices` also carries `billing_profile_package_record_id`.
+The following fields supplement the common record identity and timestamps.
+
+| Entity | AMP fields |
+| --- | --- |
+| `billing_profiles` | `organization_package_record_id`, `name`, `default`, `system_default`, `active`, `bills_separately`, `bill_to_name`, `location_package_record_id`, `contact_package_record_id`, `billing_email`, `tax_exempt`, `tax_exemption_certificate`, `tax_id_number`, `purchase_order_number`, `purchase_order_required`, `delivery_method`, `billing_cycle`, `payment_terms`, `preferred_payment_method` |
+| `invoice_payments` | `invoice_package_record_id`, `amount_minor`, `method`, `paid_at`, `reference_number`, `notes`, `state` |
+| `financial_transactions` | `organization_package_record_id`, `invoice_package_record_id`, `billing_profile_package_record_id`, `amount_minor`, `currency_code`, `kind`, `description`, `reference_number`, `state`, `balance_after_minor`, `expires_at`, `related_package_record_id`, `parent_package_record_id` |
+| `credits` | `organization_package_record_id`, `transaction_package_record_id`, `billing_profile_package_record_id`, `amount_minor`, `remaining_minor`, `currency_code`, `expires_at`, `expired` |
+| `credit_allocations` | `transaction_package_record_id`, `invoice_package_record_id`, `billing_profile_package_record_id`, `amount_minor` |
+| `invoice_time_links` | `invoice_package_record_id`, `time_package_record_id`, `charge_package_record_id` |
+
 Invoice payments inherit currency through their invoice. Transactions and
 credits carry their own currency. Existing numeric credit/allocation columns
 already store minor units; `2500.00` becomes 2500, while `2500.25` fails export.
