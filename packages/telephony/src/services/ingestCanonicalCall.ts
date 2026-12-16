@@ -55,7 +55,7 @@ interface PendingCallIntentRow {
 
 /**
  * Find the ticket-screen click that launched this outbound call. An exact
- * Microsoft user match wins; without one we only accept a single unambiguous
+ * Zoom user match is required. Other providers may accept a single unambiguous
  * intent for the number and time window. This avoids filing a call on the
  * wrong ticket when two technicians dial the same number near-simultaneously.
  */
@@ -72,10 +72,15 @@ async function resolvePendingCallIntent(input: {
   const callStartedAt = new Date(input.startedAt).getTime();
   if (!Number.isFinite(callStartedAt)) return null;
 
+  // Zoom intents are always bound to the internal user. An unmapped
+  // extension has no proof of who launched the call.
+  const requireUser = input.provider === 'zoom-phone';
+  if (requireUser && !input.providerUserId) return null;
   const rows: PendingCallIntentRow[] = await tenantDb(input.trx, input.tenantId)
     .table('telephony_call_intents')
     .where({
       provider: input.provider,
+      ...(requireUser && { provider_user_id: input.providerUserId, user_id: input.providerUserId }),
       status: 'pending',
       phone_number_e164: input.phoneNumberE164,
     })
@@ -218,16 +223,28 @@ export async function ingestCanonicalCall(
     // An older element may be retried after its successor. Never let it
     // reverse attribution, but still allow a retry of the ticket policy.
     const priorElements = Array.isArray(existing?.raw?.previousElementIds) ? existing.raw.previousElementIds : [];
-    const superseded = multiElement && existing && !wasProvisional && (
+    const superseded = multiElement && existing && !wasProvisional && !provisional && (
       (call.raw?.callElementId && priorElements.includes(call.raw.callElementId))
       || isEarlierElement(call, existing)
     );
     const lockedMatch = existing?.match_status === 'resolved' || Boolean(existing?.ticket_id);
-    // Never let a late recording replace a completed call. An audio delivery
-    // can still supply the number missing from an early inline transcript.
-    const enrichMedia = wasProvisional && provisional && !existing?.interaction_id
-      && numberMatch.status === 'matched' && !lockedMatch;
-    if (existing && (!multiElement || superseded || (provisional && !enrichMedia))) {
+    // A technician (or a client merge on an older installation) can have
+    // moved the interaction independently of the provider ledger.
+    const current = multiElement && existing?.interaction_id ? await db.table('interactions')
+      .where({ interaction_id: existing.interaction_id }).forUpdate().first() : null;
+    const moved = current && existing && (current.client_id !== existing.matched_client_id
+      || (current.contact_name_id ?? null) !== existing.matched_contact_id
+      || (current.ticket_id ?? null) !== (existing.ticket_id ?? null));
+
+    // A media event can identify a missing party even after completion.
+    // It cannot replace a different number, a resolved party or leg timing.
+    const outbound = existing?.direction === 'outbound';
+    const previousNumber = outbound ? existing.callee_number_e164 : existing?.caller_number_e164;
+    const enrichMedia = provisional && !existing?.interaction_id && !lockedMatch
+      && numberMatch.status === 'matched' && (wasProvisional || (
+        outbound === (call.direction === 'outbound') && (!previousNumber || previousNumber === counterpartyE164)
+      ));
+    if (existing && !moved && (!multiElement || superseded || (provisional && !enrichMedia))) {
       if (!multiElement) {
         await db.table('telephony_call_records')
           .where({ call_record_id: existing.call_record_id }).update(columns);
@@ -241,19 +258,13 @@ export async function ingestCanonicalCall(
       };
     }
 
-    if (existing && !wasProvisional && existing.raw?.callElementId) {
+    const preserveElement = existing && (superseded || (provisional && (!wasProvisional || moved)));
+    if (existing && !preserveElement && !wasProvisional && existing.raw?.callElementId) {
       const previous = existing.raw.callElementId;
       columns.raw = JSON.stringify({ ...call.raw, previousElementIds:
         previous === call.raw?.callElementId ? priorElements : [...priorElements, previous] });
     }
 
-    // A technician (or a client merge on an older installation) can have
-    // moved the interaction independently of the provider ledger.
-    const current = existing?.interaction_id ? await db.table('interactions')
-      .where({ interaction_id: existing.interaction_id }).forUpdate().first() : null;
-    const moved = current && existing && (current.client_id !== existing.matched_client_id
-      || (current.contact_name_id ?? null) !== existing.matched_contact_id
-      || (current.ticket_id ?? null) !== (existing.ticket_id ?? null));
     const mayConsumeIntent = !existing || finalized || !existing.interaction_id;
     let callIntent = mayConsumeIntent && !provisional && !lockedMatch && !moved && call.direction === 'outbound'
       ? await resolvePendingCallIntent({
@@ -301,19 +312,25 @@ export async function ingestCanonicalCall(
       || attribution.matched_contact_id !== existing.matched_contact_id);
     // A transfer leg or partial element must not put a different party's
     // number on an already assigned ticket or human-resolved interaction.
-    if (existing && (keepMatch || moved) && (existing.direction === 'outbound'
-      ? existing.callee_number_e164 : existing.caller_number_e164) !== counterpartyE164) {
+    if (existing && (keepMatch || moved) && previousNumber !== counterpartyE164) {
       columns.direction = existing.direction;
       columns.caller_number_raw = existing.caller_number_raw;
       columns.caller_number_e164 = existing.caller_number_e164;
       columns.callee_number_raw = existing.callee_number_raw;
       columns.callee_number_e164 = existing.callee_number_e164;
     }
+    // When only attribution changes, leave the original element intact.
+    const patch = preserveElement ? {
+      updated_at: columns.updated_at,
+      ...(enrichMedia && (outbound
+        ? { callee_number_raw: columns.callee_number_raw, callee_number_e164: calleeE164 }
+        : { caller_number_raw: columns.caller_number_raw, caller_number_e164: callerE164 })),
+    } : columns;
     let callRecordId: string;
     if (existing) {
       callRecordId = existing.call_record_id;
       await db.table('telephony_call_records').where({ call_record_id: callRecordId })
-        .update({ ...columns, ...attribution });
+        .update({ ...patch, ...attribution });
     } else {
       const [inserted] = await db.table('telephony_call_records')
         .insert({ ...columns, ...attribution, tenant: input.tenantId, created_at: trx.fn.now() })
@@ -324,17 +341,13 @@ export async function ingestCanonicalCall(
     let interactionId = existing?.interaction_id ?? null;
     if (attribution.match_status === 'matched') {
       const interaction = {
-        trx, tenantId: input.tenantId, call, callerE164, calleeE164,
+        trx, tenantId: input.tenantId,
+        ...interactionCallFields(existing && preserveElement ? { ...existing, ...patch } : columns),
         contactId: attribution.matched_contact_id, clientId: attribution.matched_client_id,
         actingUserId: callIntent?.user_id ?? null, ticketId: attribution.ticket_id,
       };
       if (existing && interactionId) {
-        if (current) await refreshCallInteraction({
-          ...interaction,
-          call: { ...call, direction: columns.direction, callerNumber: { raw: columns.caller_number_raw },
-            calleeNumber: { raw: columns.callee_number_raw } },
-          callerE164: columns.caller_number_e164, calleeE164: columns.callee_number_e164,
-        }, existing, current);
+        if (current) await refreshCallInteraction(interaction, existing, current);
       } else {
         interactionId = await createCallInteraction(interaction);
         if (interactionId) {
@@ -361,7 +374,7 @@ export async function ingestCanonicalCall(
           });
         };
         await link('interaction', interactionId);
-        if (!provisional && row.artifact_type === 'transcript') {
+        if ((!provisional || !wasProvisional) && row.artifact_type === 'transcript') {
           const relink = async (entity_type: string, previous: string | null, next: string | null) => {
             if (!wasProvisional && previous && previous !== next) {
               await db.table('document_associations')
@@ -433,6 +446,24 @@ function isEarlierElement(call: CanonicalCallRecord, existing: TelephonyCallReco
   const next = call.raw?.eventTimestamp;
   const previous = existing.raw?.eventTimestamp;
   return typeof next === 'number' && typeof previous === 'number' && next < previous;
+}
+
+export function interactionCallFields(record: Pick<TelephonyCallRecordRow,
+  'provider' | 'direction' | 'duration_seconds' | 'started_at' | 'ended_at'
+  | 'caller_number_raw' | 'caller_number_e164' | 'callee_number_raw' | 'callee_number_e164'>) {
+  return {
+    call: {
+      direction: record.direction,
+      provider: record.provider,
+      durationSeconds: record.duration_seconds,
+      startedAt: record.started_at ? new Date(record.started_at).toISOString() : null,
+      endedAt: record.ended_at ? new Date(record.ended_at).toISOString() : null,
+      callerNumber: { raw: record.caller_number_raw },
+      calleeNumber: { raw: record.callee_number_raw },
+    },
+    callerE164: record.caller_number_e164,
+    calleeE164: record.callee_number_e164,
+  };
 }
 
 export interface CreateCallInteractionInput {
@@ -569,13 +600,7 @@ async function refreshCallInteraction(
   const journal = await resolveCallJournal(input.trx, input.tenantId, input.call.provider);
   const details = await callInteractionDetails(input, journal);
   const old = await callInteractionDetails({
-    ...input, callerE164: previous.caller_number_e164, calleeE164: previous.callee_number_e164,
-    call: {
-      provider: previous.provider, direction: previous.direction, durationSeconds: previous.duration_seconds,
-      startedAt: previous.started_at ? new Date(previous.started_at).toISOString() : null,
-      endedAt: previous.ended_at ? new Date(previous.ended_at).toISOString() : null,
-      callerNumber: { raw: previous.caller_number_raw }, calleeNumber: { raw: previous.callee_number_raw },
-    },
+    ...input, ...interactionCallFields(previous),
   }, journal);
 
   // Only change values still owned by the provider. Treat the entire time

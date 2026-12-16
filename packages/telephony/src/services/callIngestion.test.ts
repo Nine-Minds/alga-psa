@@ -638,6 +638,22 @@ describe('ingestCanonicalCall', () => {
     });
   });
 
+  it.each([null, 'other-agent'])('keeps a Zoom intent pending without its mapped user (%s)', async organizerUserId => {
+    knownContact();
+    table('telephony_call_intents').push({
+      tenant: TENANT, provider: 'zoom-phone', user_id: 'agent', provider_user_id: 'agent',
+      ticket_id: 'other-ticket', client_id: 'client-other', contact_id: null,
+      phone_number_e164: '+15551234567', status: 'pending', intent_id: 'bound',
+      created_at: '2026-08-22T14:59:30Z', expires_at: '2026-08-22T17:00:00Z',
+    });
+    await ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...inboundCall, provider: 'zoom-phone', organizerUserId, direction: 'outbound',
+      callerNumber: inboundCall.calleeNumber, calleeNumber: inboundCall.callerNumber,
+    } });
+    expect(table('interactions')).toMatchObject([{ client_id: 'client-oz', user_id: 'user-system', ticket_id: null }]);
+    expect(table('telephony_call_intents')[0].status).toBe('pending');
+  });
+
   it('does not consume another Teams user\'s outbound intent', async () => {
     table('telephony_call_intents').push({
       tenant: TENANT,
@@ -912,12 +928,77 @@ describe('autoCreateTicketForCall', () => {
     expect(hoisted.createTicketWithRetry).toHaveBeenCalledTimes(1);
   });
 
+  function seedVoicemail() {
+    const record = table('telephony_call_records')[0];
+    table('telephony_providers').push({ tenant: TENANT, provider: record.provider, voicemail_create_tickets: true });
+    for (const type of ['voicemail', 'transcript']) {
+      table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: record.call_record_id,
+        provider_artifact_id: 'vm', artifact_type: type, document_id: type });
+    }
+    table('document_block_content').push({ tenant: TENANT, document_id: 'transcript',
+      block_data: [{ content: [{ text: 'Private voicemail' }] }] });
+    return { tenantId: TENANT, callRecordId: record.call_record_id, defaults, voicemailArtifactId: 'vm' };
+  }
+
+  it('fills a missing caller from voicemail without replacing the completed leg', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'final' } };
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, callerNumber: undefined } });
+    const input = seedVoicemail();
+    const media = { ...call, raw: { provisional: true }, direction: 'missed' as const,
+      startedAt: '2026-08-22T14:59:00Z', durationSeconds: 4 };
+    await ingestCanonicalCall({ tenantId: TENANT, call: media });
+    await ingestCanonicalCall({ tenantId: TENANT, call: media });
+    expect(table('telephony_call_records')).toMatchObject([{ matched_client_id: 'client-oz',
+      duration_seconds: 210, direction: 'inbound', caller_number_e164: '+15551234567', raw: JSON.stringify(call.raw) }]);
+    expect(table('interactions')).toMatchObject([{ client_id: 'client-oz', notes: expect.stringContaining('3m 30s') }]);
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
+  });
+
+  it.each(['client', 'ticket'])('respects a changed interaction %s on late voicemail and during ticket creation', async edit => {
+    knownContact();
+    hoisted.createComment.mockClear();
+    const call = { ...inboundCall, provider: 'zoom-phone' };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const input = seedVoicemail();
+    const interaction = table('interactions')[0];
+    if (edit === 'ticket') {
+      interaction.ticket_id = 'manual';
+      table('tickets').push({ tenant: TENANT, ticket_id: 'manual', client_id: 'client-oz' });
+    } else {
+      Object.assign(interaction, { client_id: 'client-other', contact_name_id: null });
+      table('document_associations').push({ tenant: TENANT, document_id: 'transcript',
+        entity_type: 'client', entity_id: 'client-oz' });
+    }
+    // The edit can race the ticket job even after the last event was ingested.
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'skipped' });
+    expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, durationSeconds: 4, raw: { provisional: true } } });
+    await autoCreateTicketForCall(input);
+    expect(table('telephony_call_records')[0]).toMatchObject({ matched_client_id: interaction.client_id,
+      match_status: 'resolved', duration_seconds: 210, ticket_id: interaction.ticket_id });
+    if (edit === 'ticket') {
+      expect(interaction.ticket_id).toBe('manual');
+      expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+      expect(hoisted.createComment).toHaveBeenCalledWith(expect.objectContaining({
+        ticket_id: 'manual', content: 'Private voicemail', is_internal: true,
+      }), TENANT, expect.anything());
+    } else {
+      expect(hoisted.createTicketWithRetry.mock.calls[0][0]).toMatchObject({
+        client_id: 'client-other', description: expect.stringContaining('Private voicemail'),
+      });
+      expect(table('document_associations').filter(row => row.entity_type === 'client'))
+        .toMatchObject([{ entity_id: 'client-other' }]);
+    }
+  });
+
   it('never attaches late voicemail to a ticket moved to a different client', async () => {
     hoisted.createComment.mockClear();
     knownContact();
     await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
     const record = table('telephony_call_records')[0];
     record.ticket_id = 'moved';
+    table('interactions')[0].ticket_id = 'moved';
     table('tickets').push({ tenant: TENANT, ticket_id: 'moved', client_id: 'client-other' });
     table('telephony_providers').push({ tenant: TENANT, provider: record.provider, voicemail_create_tickets: true });
     for (const type of ['voicemail', 'transcript']) {
@@ -969,21 +1050,6 @@ describe('autoCreateTicketForCall', () => {
     expect(table('interactions')[0].ticket_id).toBe('ticket-created-1');
   });
 
-  it('uses the tenant language for Zoom interactions and voicemail tickets', async () => {
-    knownContact();
-    table('tenant_settings').push({ tenant: TENANT, settings: { defaultLocale: 'de' } });
-    const call = { ...inboundCall, provider: 'zoom-phone', direction: 'missed' as const };
-    const result = await ingestCanonicalCall({ tenantId: TENANT, call });
-    if (result.status !== 'ingested') throw new Error('Expected a call');
-    expect(table('interactions')[0].title).toContain('Verpasster Anruf von');
-    expect(table('interactions')[0].notes).toContain('Dauer');
-    table('telephony_providers').push({ tenant: TENANT, provider: call.provider, voicemail_create_tickets: true });
-    table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: result.callRecordId,
-      artifact_type: 'voicemail', provider_artifact_id: 'vm', document_id: 'audio' });
-    await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: result.callRecordId, defaults, voicemailArtifactId: 'vm' });
-    expect(hoisted.createTicketWithRetry.mock.calls[0][0].title).toContain('Sprachnachricht von');
-  });
-
   it('T043: an unmatched call never auto-creates a ticket', async () => {
     const outcome = await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
 
@@ -995,21 +1061,6 @@ describe('autoCreateTicketForCall', () => {
 
     expect(result).toEqual({ status: 'skipped', reason: 'unmatched' });
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
-  });
-
-  it('uses the tenant language for Zoom interactions and voicemail tickets', async () => {
-    knownContact();
-    table('tenant_settings').push({ tenant: TENANT, settings: { defaultLocale: 'de' } });
-    const call = { ...inboundCall, provider: 'zoom-phone', direction: 'missed' as const };
-    const result = await ingestCanonicalCall({ tenantId: TENANT, call });
-    if (result.status !== 'ingested') throw new Error('Expected a call');
-    expect(table('interactions')[0].title).toContain('Verpasster Anruf von');
-    expect(table('interactions')[0].notes).toContain('Dauer');
-    table('telephony_providers').push({ tenant: TENANT, provider: call.provider, voicemail_create_tickets: true });
-    table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: result.callRecordId,
-      artifact_type: 'voicemail', provider_artifact_id: 'vm', document_id: 'audio' });
-    await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: result.callRecordId, defaults, voicemailArtifactId: 'vm' });
-    expect(hoisted.createTicketWithRetry.mock.calls[0][0].title).toContain('Sprachnachricht von');
   });
 
   it('T043: a call that already has a ticket is left alone', async () => {
@@ -1025,21 +1076,6 @@ describe('autoCreateTicketForCall', () => {
 
     expect(result).toEqual({ status: 'skipped', reason: 'already_ticketed' });
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
-  });
-
-  it('uses the tenant language for Zoom interactions and voicemail tickets', async () => {
-    knownContact();
-    table('tenant_settings').push({ tenant: TENANT, settings: { defaultLocale: 'de' } });
-    const call = { ...inboundCall, provider: 'zoom-phone', direction: 'missed' as const };
-    const result = await ingestCanonicalCall({ tenantId: TENANT, call });
-    if (result.status !== 'ingested') throw new Error('Expected a call');
-    expect(table('interactions')[0].title).toContain('Verpasster Anruf von');
-    expect(table('interactions')[0].notes).toContain('Dauer');
-    table('telephony_providers').push({ tenant: TENANT, provider: call.provider, voicemail_create_tickets: true });
-    table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: result.callRecordId,
-      artifact_type: 'voicemail', provider_artifact_id: 'vm', document_id: 'audio' });
-    await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: result.callRecordId, defaults, voicemailArtifactId: 'vm' });
-    expect(hoisted.createTicketWithRetry.mock.calls[0][0].title).toContain('Sprachnachricht von');
   });
 
   it('T043: missing board/status/priority defaults stop the ticket, not the call', async () => {

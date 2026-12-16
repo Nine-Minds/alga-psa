@@ -55,6 +55,18 @@ export async function autoCreateTicketForCall(
       voicemail = await voicemailForTicket(db, record, input.voicemailArtifactId);
       if (!voicemail) return { status: 'skipped' as const, reason: 'no_audio' as const };
     }
+    // A technician can change the interaction between ingestion and this
+    // transaction. Lock it before using attribution or writing a ticket link.
+    if (record.interaction_id && (voicemail || !record.ticket_id)) {
+      const interaction = await db.table('interactions')
+        .where({ interaction_id: record.interaction_id })
+        .forUpdate().first('client_id', 'contact_name_id', 'ticket_id');
+      if (!interaction || interaction.client_id !== record.matched_client_id
+        || (interaction.contact_name_id ?? null) !== record.matched_contact_id
+        || (interaction.ticket_id ?? null) !== (record.ticket_id ?? null)) {
+        return { status: 'skipped' as const, reason: 'unmatched' as const };
+      }
+    }
     if (record.ticket_id) {
       // A ticket may have changed clients since the call was linked.
       if (voicemail && record.matched_client_id && await isActiveCallClient(trx, input.tenantId, record.matched_client_id)) {
