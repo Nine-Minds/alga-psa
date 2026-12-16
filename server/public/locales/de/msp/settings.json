@@ -3116,6 +3116,8 @@
         "CONTACT_LOCATION_NOT_APPLIED": "Der Kontaktstandort {{locationId}} wurde nicht importiert. Der Kontakt wurde ohne diesen Standort importiert.",
         "SOURCE_NUMBER_CONFLICT": "Die Quell-Ticketnummer steht im Konflikt mit einem bestehenden Link. Das Ticket wurde ohne diese Nummer importiert.",
         "PRODUCT_SKU_MATCHED": "Das vorhandene Produkt „{{productName}}“ wurde über die SKU {{sku}} zugeordnet und nicht geändert.",
+        "CONTRACT_OWNER_NOT_APPLIED": "Der Kunde, dem dieser Vertrag gehört, wurde nicht importiert.",
+        "TIME_ENTRY_TICKET_NOT_APPLIED": "Das Ticket für diesen Zeiteintrag wurde nicht importiert.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Der Zeiteintrag wurde übersprungen, weil dem Techniker kein aktiver MSP-Benutzer zugeordnet ist.",
         "CATALOG_PRICES_DEFERRED": "Die Preise wurden zur separaten Prüfung in den Preisbüchern zurückgestellt.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Das Anwenden der Migration erfordert eine direkte PostgreSQL-Verbindung. Bitten Sie Ihren Administrator, DB_HOST_ADMIN und DB_PORT_ADMIN auf PostgreSQL und nicht auf PgBouncer zu setzen.",

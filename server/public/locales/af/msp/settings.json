@@ -3116,6 +3116,8 @@
         "CONTACT_LOCATION_NOT_APPLIED": "Die kontakpersoon se ligging {{locationId}} is nie ingevoer nie. Die kontakpersoon is sonder die ligging ingevoer.",
         "SOURCE_NUMBER_CONFLICT": "Die ondersteuningskaartjie se bronnommer bots met ’n bestaande skakel. Die ondersteuningskaartjie is sonder dié nommer ingevoer.",
         "PRODUCT_SKU_MATCHED": "Die bestaande produk “{{productName}}” is volgens SKU {{sku}} gevind en het onveranderd gebly.",
+        "CONTRACT_OWNER_NOT_APPLIED": "Die kliënt aan wie hierdie kontrak behoort, is nie ingevoer nie.",
+        "TIME_ENTRY_TICKET_NOT_APPLIED": "Die ondersteuningskaartjie vir hierdie tydinskrywing is nie ingevoer nie.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "Die tydinskrywing is oorgeslaan omdat die tegnikus nie aan ’n aktiewe MSP-gebruiker gekoppel is nie.",
         "CATALOG_PRICES_DEFERRED": "Pryse is vir afsonderlike hersiening in Prysboeke gelaat.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "’n Direkte PostgreSQL-verbinding is nodig om die migrasie toe te pas. Vra u administrateur om DB_HOST_ADMIN en DB_PORT_ADMIN vir PostgreSQL op te stel en nie vir PgBouncer nie.",

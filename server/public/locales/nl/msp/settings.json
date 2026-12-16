@@ -3116,6 +3116,8 @@
         "CONTACT_LOCATION_NOT_APPLIED": "Contactlocatie {{locationId}} is niet geïmporteerd. Het contact is zonder die locatie geïmporteerd.",
         "SOURCE_NUMBER_CONFLICT": "Het oorspronkelijke ticketnummer conflicteert met een bestaande koppeling. Het ticket is zonder dat nummer geïmporteerd.",
         "PRODUCT_SKU_MATCHED": "Het bestaande product “{{productName}}” is gekoppeld via SKU {{sku}}; het is niet gewijzigd.",
+        "CONTRACT_OWNER_NOT_APPLIED": "De klant bij wie dit contract hoort, is niet geïmporteerd.",
+        "TIME_ENTRY_TICKET_NOT_APPLIED": "Het ticket voor deze tijdregistratie is niet geïmporteerd.",
         "TIME_ENTRY_TECHNICIAN_UNMAPPED": "De tijdregistratie is overgeslagen omdat de technicus niet aan een actieve MSP-gebruiker is gekoppeld.",
         "CATALOG_PRICES_DEFERRED": "De prijzen wachten op een aparte beoordeling in Prijsboeken.",
         "MIGRATION_DIRECT_DATABASE_REQUIRED": "Het toepassen van de migratie vereist een directe PostgreSQL-verbinding. Vraag uw beheerder om DB_HOST_ADMIN en DB_PORT_ADMIN naar PostgreSQL te laten verwijzen en niet naar PgBouncer.",

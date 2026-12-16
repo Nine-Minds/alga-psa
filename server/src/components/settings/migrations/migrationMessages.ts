@@ -1,5 +1,7 @@
 /** Machine codes cross the server boundary; language is chosen at rendering. */
 const messages: Record<string, string> = {
+  "CONTRACT_OWNER_NOT_APPLIED": "The client that owns this contract was not imported.",
+  "TIME_ENTRY_TICKET_NOT_APPLIED": "The ticket for this time entry was not imported.",
   "TIME_ENTRY_TECHNICIAN_UNMAPPED": "The time entry was skipped because the technician has no active MSP user mapping.",
   "CATALOG_PRICES_DEFERRED": "Prices were left for separate review in Price Books.",
   "MIGRATION_DIRECT_DATABASE_REQUIRED": "Migration apply requires a direct PostgreSQL connection. Ask your administrator to configure DB_HOST_ADMIN and DB_PORT_ADMIN for PostgreSQL, not PgBouncer.",
@@ -31,6 +33,9 @@ const LEGACY_SKU_MATCH = /^sku_match: Matched existing product "(.*)" by SKU (.+
 export const MIGRATION_MESSAGE_CODES = Object.keys(messages);
 
 export function translateMigrationMessage(message: string, t: (key: string, options: { defaultValue: string } & MessageContext) => string): string {
+  // Earlier jobs stored these two failures as English sentences.
+  if (message === 'Contract owner has not been applied.') message = 'CONTRACT_OWNER_NOT_APPLIED';
+  if (message === 'Time entry ticket has not been applied.') message = 'TIME_ENTRY_TICKET_NOT_APPLIED';
   // Outcomes store strings for compatibility; parameterized failures carry a
   // code and structured context rather than server-selected English prose.
   if (message.startsWith('{')) {

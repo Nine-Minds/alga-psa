@@ -32,6 +32,16 @@ it('renders a SKU match in the operator locale, from a code or from an older out
   expect(translateMigrationMessage(
     'sku_match: Matched existing product "Edge Firewall" by SKU FW-100; it was left unchanged.', t)).toBe(translated);
 });
+it.each([
+  ['CONTRACT_OWNER_NOT_APPLIED', 'Contract owner has not been applied.'],
+  ['TIME_ENTRY_TICKET_NOT_APPLIED', 'Time entry ticket has not been applied.'],
+] as const)('translates %s and its earlier persisted text', async (code, legacy) => {
+  const t = await german();
+  const translated = de.importExport.migration.messages[code];
+  expect(translateMigrationMessage(code, t)).toBe(translated);
+  expect(translateMigrationMessage(legacy, t)).toBe(translated);
+});
+
 it.each(['legacy failure', '{invalid', '{"code":"UNKNOWN"}', '{"code":"CONTACT_LOCATION_NOT_APPLIED"}'])('preserves unknown legacy outcomes: %s', message => {
   expect(translateMigrationMessage(message, () => 'translated')).toBe(message);
 });
