@@ -220,7 +220,11 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
             fileName: feed.fileName,
             reachable: readable,
             atSource: total,
-            selected: feed.feed in selected ? selected[feed.feed] ?? null : total,
+            // A count can succeed even when the export join (e.g. Member) fails.
+            // A skipped feed contributes zero, whereas null falls back to atSource.
+            selected: !readable && 'optional' in feed
+              ? 0
+              : feed.feed in selected ? selected[feed.feed] ?? null : total,
           });
         }
         // Neither optional tables nor the board picker establish core access.

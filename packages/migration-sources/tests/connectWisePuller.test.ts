@@ -341,6 +341,10 @@ describe('the ConnectWise puller', () => {
     const source = puller(fakeDatabase({ unreadable }));
     const check = await source.check(connection(), options, context());
     expect(check.unreadable).toEqual(['IV_Item', 'AGR_Header', 'Time_Entry', 'Doc_Attach']);
+    expect(check.feeds.find(row => row.feed === 'Time_Entry')).toMatchObject({
+      reachable: false, atSource: 3, selected: 0,
+    });
+    expect(check.feeds.filter(row => !row.reachable).map(row => row.selected)).toEqual([0, 0, 0, 0]);
     const result = await source.pull(connection(), options, new MemoryPullSink(), context());
     expect(result.feeds.map(row => row.feed)).toEqual(['Company', 'Company_Address', 'Contact', 'SR_Service', 'SR_Detail', 'Config']);
   });
