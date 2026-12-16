@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { tenantDb } from '@alga-psa/db';
+import { DEFAULT_CLIENT_PORTAL_CONFIG } from '@alga-psa/types';
 import { registerCoManagedTaskDisclosureCases } from './helpers/coManagedTaskDisclosureCases';
 import { registerCoManagedRequesterTaskCases } from './helpers/coManagedRequesterTaskCases';
 
@@ -570,8 +571,12 @@ describe('project task comment threading model', () => {
     db.tenantJoin(taskQuery, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
     db.tenantJoin(taskQuery, 'projects as p', 'pp.project_id', 'p.project_id');
     const task = await taskQuery.whereNotNull('p.client_id')
-      .select('pt.task_id', 'p.project_id', 'p.client_id', 'p.assigned_to').first();
+      .select('pt.task_id', 'pt.project_status_mapping_id', 'p.project_id', 'p.client_id',
+        'p.assigned_to', 'p.is_inactive', 'p.client_portal_config').first();
     expect(task).toBeTruthy();
+    const visibleStatus = await db.table('project_status_mappings')
+      .where({ project_id: task.project_id, is_visible: true }).first('project_status_mapping_id');
+    expect(visibleStatus).toBeTruthy();
 
     const otherClientId = randomUUID();
     const allowedUserId = randomUUID(), deniedUserId = randomUUID();
@@ -589,6 +594,13 @@ describe('project task comment threading model', () => {
     userRef.user = originalUser;
 
     try {
+      // A requester can read comment images only when their parent task is visible.
+      await db.table('projects').where({ project_id: task.project_id }).update({
+        is_inactive: false,
+        client_portal_config: { ...(task.client_portal_config ?? DEFAULT_CLIENT_PORTAL_CONFIG), show_tasks: true },
+      });
+      await db.table('project_tasks').where({ task_id: task.task_id })
+        .update({ project_status_mapping_id: visibleStatus.project_status_mapping_id });
       await db.table('clients').insert({ tenant: dbRef.tenant, client_id: otherClientId, client_name: 'Image retrieval scope test' });
       await db.table('contacts').insert([
         { tenant: dbRef.tenant, contact_name_id: allowedContactId, client_id: task.client_id, full_name: 'Allowed image reader', email: `${allowedUserId}@example.test` },
@@ -627,31 +639,36 @@ describe('project task comment threading model', () => {
       const reloaded = await getTaskComments(task.task_id);
       expect(reloaded.find(comment => comment.taskCommentId === commentId)?.note).toContain(`/api/documents/view/${fileId}`);
 
-      const requester = (userId: string, clientId: string) => ({
+      const requester = (userId: string, clientId: string, contactId: string) => ({
         user_id: userId, user_type: 'client' as const, tenant: dbRef.tenant,
-        clientId, is_inactive: false, username: userId, email: `${userId}@example.test`,
+        clientId, contact_id: contactId, is_inactive: false, username: userId, email: `${userId}@example.test`,
       });
       expect(await getAuthorizedDocumentByFileId(knex, dbRef.tenant,
-        requester(allowedUserId, task.client_id), fileId))
+        requester(allowedUserId, task.client_id, allowedContactId), fileId))
         .toMatchObject({ document_id: documentId });
 
       permissionRef.deniedProjectTaskReaders.add(allowedUserId);
       expect(await getAuthorizedDocumentByFileId(knex, dbRef.tenant,
-        requester(allowedUserId, task.client_id), fileId)).toBeNull();
+        requester(allowedUserId, task.client_id, allowedContactId), fileId)).toBeNull();
       permissionRef.deniedProjectTaskReaders.delete(allowedUserId);
 
       // This document reader has the coarse task grant but is outside the parent project's client scope.
       expect(await getAuthorizedDocumentByFileId(knex, dbRef.tenant,
-        requester(deniedUserId, otherClientId), fileId)).toBeNull();
+        requester(deniedUserId, otherClientId, deniedContactId), fileId)).toBeNull();
 
       // The same record-authorized reader is denied when the owning thread excludes requesters.
       await db.table('comment_threads').where({ thread_id: threadId })
         .update({ collaboration_audience: 'organization_private', is_internal: true });
       expect(await getAuthorizedDocumentByFileId(knex, dbRef.tenant,
-        requester(allowedUserId, task.client_id), fileId)).toBeNull();
+        requester(allowedUserId, task.client_id, allowedContactId), fileId)).toBeNull();
     } finally {
       userRef.user = originalUser;
       permissionRef.deniedProjectTaskReaders.clear();
+      await db.table('projects').where({ project_id: task.project_id }).update({
+        is_inactive: task.is_inactive, client_portal_config: task.client_portal_config,
+      });
+      await db.table('project_tasks').where({ task_id: task.task_id })
+        .update({ project_status_mapping_id: task.project_status_mapping_id });
       if (commentId) await db.table('project_task_comments').where({ task_comment_id: commentId }).delete();
       if (threadId) await db.table('comment_threads').where({ thread_id: threadId }).delete();
       await db.table('comment_attachment_drafts').where({ document_id: documentId }).delete();
@@ -745,10 +762,15 @@ describe('project task comment threading model', () => {
       expect(await db.table('documents').where({ document_id: discardWinner.documentId }).first()).toBeUndefined();
       expect(await getAuthorizedDocumentByFileId(knex, dbRef.tenant, reader, saveWinner.fileId))
         .toMatchObject({ document_id: saveWinner.documentId });
+      // Cleanup has removed the document, so the image-access guard returns a localized denial.
       await expect(createTaskComment({
         taskId: context.task_id,
         note: JSON.stringify([{ type: 'image', props: { url: `/api/documents/view/${discardWinner.fileId}` }, children: [] }]),
-      })).rejects.toThrow(/expired, discarded/);
+      })).resolves.toEqual({
+        permissionError: 'Permission denied: Description image is no longer available',
+        messageKey: 'projects:errors.permissions.descriptionImages',
+      });
+      expect(await db.table('project_task_comments').where('note', 'like', `%${discardWinner.fileId}%`)).toHaveLength(0);
       expect(await db.table('comment_attachment_drafts').where({ document_id: discardWinner.documentId }).first('state', 'comment_id'))
         .toMatchObject({ state: 'removed', comment_id: null });
 

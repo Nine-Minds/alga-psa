@@ -33,11 +33,17 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Prêts"
+    },
     "dashboard": {
       "title": "Tableau de bord"
     },
     "devices": {
       "title": "Mes appareils"
+    },
+    "equipment": {
+      "title": "Mon équipement"
     },
     "licenses": {
       "title": "Licences"
@@ -369,6 +375,9 @@
       "licenses": {
         "title": "Licences",
         "detailTitle": "Licence"
+      },
+      "checkouts": {
+        "title": "Attributions"
       }
     },
     "chat": {

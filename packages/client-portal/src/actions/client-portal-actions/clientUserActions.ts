@@ -17,7 +17,7 @@ import {
   CreatePortalUserInput
 } from '@shared/models/userModel';
 import { assertValidContactManager } from '@shared/models/contactModel';
-import { collectReportContactIds } from '@alga-psa/authorization/portal/visibility.server';
+import { collectReportContactIds, getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { IUser, IRole } from '@shared/interfaces/user.interfaces';
 import type { ContactWorkArrangement, IContactLocation, IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType, TIER_FEATURES } from '@alga-psa/types';
@@ -851,6 +851,7 @@ export const checkClientPortalPermissions = withAuth(async (
   hasReportAccess: boolean;
   hasServiceSummaryReportAccess: boolean;
   isLicenseDistributor: boolean;
+  hasClientAssetScope: boolean;
 }> => {
   try {
     const { knex } = await createTenantKnex();
@@ -896,6 +897,24 @@ export const checkClientPortalPermissions = withAuth(async (
       hasVisibilityGroupAccess = !!actorContact?.is_client_admin;
     }
 
+    // S40: the checkout-ledger nav link needs `asset_checkout:read` and the effective asset scope (forced to
+    // `client` for client admins), the same server-side gate as the ledger action. The portal flag is read
+    // client-side; any failure reads as "no".
+    let hasClientAssetScope = false;
+    if (currentUser.user_type === 'client' && currentUser.contact_id) {
+      try {
+        if (await hasPermission(currentUser, 'asset_checkout', 'read')) {
+          const contactId = currentUser.contact_id;
+          const visibility = await withTransaction(knex, (trx: Knex.Transaction) =>
+            getClientContactVisibilityContext(trx, tenant, contactId),
+          );
+          hasClientAssetScope = visibility.effectiveAssetScope === 'client';
+        }
+      } catch {
+        hasClientAssetScope = false;
+      }
+    }
+
     // Appliance-license distribution is Enterprise-only; resolved via the
     // @enterprise seam (no-op stub on CE), so no licensing logic ships in CE.
     const { isLicenseDistributionTenant } = await import('@enterprise/lib/license/distributionTenant');
@@ -915,7 +934,8 @@ export const checkClientPortalPermissions = withAuth(async (
       hasReportAccess: hasServiceSummaryReportAccess,
       // Only the Nine Minds distribution tenant (with distribution enabled) sees
       // the appliance-license surface.
-      isLicenseDistributor: isLicenseDistributionTenant(tenant)
+      isLicenseDistributor: isLicenseDistributionTenant(tenant),
+      hasClientAssetScope
     };
   } catch (error) {
     console.error('Error checking client portal permissions:', error);
@@ -929,7 +949,8 @@ export const checkClientPortalPermissions = withAuth(async (
       hasDocumentAccess: false,
       hasServiceSummaryReportAccess: false,
       hasReportAccess: false,
-      isLicenseDistributor: false
+      isLicenseDistributor: false,
+      hasClientAssetScope: false
     };
   }
 });

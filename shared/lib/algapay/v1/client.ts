@@ -28,6 +28,7 @@ import {
   CreateConnectionRequestSchema,
   CreateConnectionResponseSchema,
   CreateDeliveryRequestSchema,
+  CreatePayerSessionRequestSchema,
   CreatePaymentRequestRequestSchema,
   CreateRefundRequestSchema,
   CustomerSchema,
@@ -38,6 +39,7 @@ import {
   ListPaymentsResponseSchema,
   ListPayoutsResponseSchema,
   PatchPaymentRequestRequestSchema,
+  PayerSessionResponseSchema,
   PaymentRequestSchema,
   PaymentSchema,
   PayoutSchema,
@@ -45,6 +47,8 @@ import {
   RefreshCredentialsRequestSchema,
   RefundSchema,
   RenewPaymentRequestRequestSchema,
+  RevokeAuthorizationRequestSchema,
+  RevokeAuthorizationResponseSchema,
   RevokeConnectionRequestSchema,
   RevokeConnectionResponseSchema,
   SnapshotPageResponseSchema,
@@ -62,6 +66,7 @@ import type {
   CreateConnectionRequest,
   CreateConnectionResponse,
   CreateDeliveryRequest,
+  CreatePayerSessionRequest,
   CreatePaymentRequestRequest,
   CreateRefundRequest,
   Customer,
@@ -72,6 +77,7 @@ import type {
   ListPaymentsResponse,
   ListPayoutsResponse,
   PatchPaymentRequestRequest,
+  PayerSessionResponse,
   Payment,
   PaymentRequest,
   Payout,
@@ -79,6 +85,8 @@ import type {
   RefreshCredentialsRequest,
   Refund,
   RenewPaymentRequestRequest,
+  RevokeAuthorizationRequest,
+  RevokeAuthorizationResponse,
   RevokeConnectionRequest,
   RevokeConnectionResponse,
   SnapshotPageResponse,
@@ -463,6 +471,42 @@ export class AlgaPayClient {
       path: ALGAPAY_V1_PATHS.customers,
       body,
       responseSchema: CustomerSchema,
+      isMutation: true,
+      idempotencyKey: options.idempotencyKey,
+      writerGeneration: options.writerGeneration,
+    });
+  }
+
+  // ── Payer Sessions & Authorizations (S13) ────────────────────────────────
+
+  async createPayerSession(
+    input: CreatePayerSessionRequest,
+    options: AlgaPayMutationOptions = {},
+  ): Promise<PayerSessionResponse> {
+    const body = CreatePayerSessionRequestSchema.parse(input);
+    return this.request({
+      method: 'POST',
+      path: ALGAPAY_V1_PATHS.payerSessions,
+      body,
+      responseSchema: PayerSessionResponseSchema,
+      isMutation: true,
+      idempotencyKey: options.idempotencyKey,
+      writerGeneration: options.writerGeneration,
+    });
+  }
+
+  async revokeAuthorization(
+    authorizationReference: string,
+    input: RevokeAuthorizationRequest,
+    options: AlgaPayMutationOptions = {},
+  ): Promise<RevokeAuthorizationResponse> {
+    this.assertNonEmptyId('authorizationReference', authorizationReference);
+    const body = RevokeAuthorizationRequestSchema.parse(input);
+    return this.request({
+      method: 'POST',
+      path: ALGAPAY_V1_PATHS.authorizationRevoke(authorizationReference),
+      body,
+      responseSchema: RevokeAuthorizationResponseSchema,
       isMutation: true,
       idempotencyKey: options.idempotencyKey,
       writerGeneration: options.writerGeneration,

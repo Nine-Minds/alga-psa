@@ -41,6 +41,7 @@ export { default as LicenseManagementPage } from './account/LicenseManagementPag
 
 export { default as ClientPortalLayout } from './layout/ClientPortalLayout';
 export { ClientDevicesPage } from './assets/ClientDevicesPage';
+export { ClientEquipmentPage } from './assets/ClientEquipmentPage';
 export {
   ClientPortalPageProvider,
   useClientPortalHeader,
@@ -62,3 +63,4 @@ export type { RequesterTaskConversationProps } from './projects/RequesterTaskCon
 
 export { ClientReportsShell } from './reports/ClientReportsShell';
 export * from './reports/clientPortalReports';
+export { ClientCheckoutLedgerPage } from './checkouts/ClientCheckoutLedgerPage';

@@ -21,13 +21,14 @@ import {
   checkInboundReopenRateLimit,
   type InboundReopenRateLimitResult,
 } from './inboundReopenRateLimiter';
-import { processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
+import { canArchiveOriginalEmail, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
 import {
   applyEmbeddedImageUrlMappingsToStoredBodies,
   blocksFromEmailBody,
 } from './inboundEmbeddedImageUrlRewrite';
 import {
   hasSubstantiveReplyContent,
+  newTicketBodyForDescription,
   replyBodyForComment,
 } from './inboundReplyBody';
 import {
@@ -2500,7 +2501,12 @@ export async function processInboundEmailInApp(
     }
   }
 
-  const { html: parsedHtml, text: parsedText } = replyBodyForComment(parsedEmail, emailData.body);
+  // A forward is trimmed in the description (and the opening comment, which reuses these blocks)
+  // only when the raw MIME will be archived as the `original_email` artifact. Durable execution
+  // archives it after commit through an `original_email` manifest row that is always written, and
+  // its artifact worker re-parses the same staged source, so the same payload check holds there.
+  const archiveConfirmed = await canArchiveOriginalEmail(emailData);
+  const { html: parsedHtml, text: parsedText } = newTicketBodyForDescription(parsedEmail, emailData.body, { archiveConfirmed });
   const blocks = await blocksFromEmailBody({
     html: parsedHtml,
     text: parsedText,

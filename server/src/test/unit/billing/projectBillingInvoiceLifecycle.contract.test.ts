@@ -8,6 +8,13 @@ const invoiceGeneration = readFileSync(
   ),
   "utf8",
 );
+const projectScheduleChargePersistence = readFileSync(
+  new URL(
+    "../../../../../packages/billing/src/services/projectScheduleChargePersistence.ts",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const invoiceModification = readFileSync(
   new URL(
     "../../../../../packages/billing/src/actions/invoiceModification.ts",
@@ -50,7 +57,7 @@ describe("project invoice lifecycle contracts", () => {
       ),
     );
     const schedulePersistence = section(
-      invoiceGeneration,
+      projectScheduleChargePersistence,
       "async function persistProjectScheduleCharges",
       "async function ensureProjectScheduleExportServices",
     );

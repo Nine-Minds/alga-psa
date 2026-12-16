@@ -22,6 +22,8 @@
     "newRequest": "Nova solicitação",
     "schedule": "Agendar",
     "myDevices": "Meus dispositivos",
+    "checkouts": "Empréstimos",
+    "myEquipment": "Meus equipamentos",
     "helpCenter": "Central de ajuda",
     "organization": "Organização",
     "supportCard": {
@@ -86,6 +88,116 @@
     "createTicket": "Criar ticket",
     "createTicketForDevice": "Crie um ticket para este dispositivo",
     "rowActionsLabel": "Ações de linha"
+  },
+  "checkouts": {
+    "pageTitle": "Empréstimos",
+    "loadError": "Não foi possível carregar os empréstimos",
+    "unknownItem": "Item desconhecido",
+    "notAvailable": "N/D",
+    "holderProviderStaff": "Equipe do fornecedor",
+    "columns": {
+      "item": "Item",
+      "kind": "Tipo",
+      "quantity": "Qtd.",
+      "heldBy": "Em posse de",
+      "checkedOut": "Entregue",
+      "expectedBack": "Devolução prevista",
+      "checkedIn": "Devolvido",
+      "status": "Status"
+    },
+    "filters": {
+      "allStatuses": "Todos os status",
+      "allKinds": "Todos os tipos"
+    },
+    "itemKinds": {
+      "asset": "Equipamento",
+      "license": "Posto de licença",
+      "product": "Produto"
+    },
+    "status": {
+      "open": "Aberto",
+      "overdue": "Atrasado",
+      "closed": "Encerrado"
+    },
+    "acceptance": {
+      "pending": "Aceite pendente",
+      "accepted": "Aceito",
+      "declined": "Recusado"
+    },
+    "empty": {
+      "title": "Nenhum empréstimo ainda",
+      "filteredTitle": "Nenhum empréstimo corresponde a estes filtros",
+      "body": "Equipamentos, licenças e produtos emprestados à sua organização aparecerão aqui."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Meus equipamentos",
+    "loading": "Carregando seus equipamentos…",
+    "loadFailed": "Não foi possível carregar seus equipamentos. Tente novamente em instantes.",
+    "retry": "Tentar novamente",
+    "empty": {
+      "title": "Nenhum equipamento ainda",
+      "body": "Equipamentos, licenças e acessórios entregues a você aparecerão aqui."
+    },
+    "pending": {
+      "title": "Aguardando sua resposta",
+      "subtitle": "Revise e aceite os equipamentos entregues a você.",
+      "accept": "Aceitar",
+      "decline": "Recusar",
+      "dueBy": "Devolver até {{date}}"
+    },
+    "sections": {
+      "assets": "Ativos",
+      "licenseSeats": "Licenças atribuídas",
+      "accessories": "Acessórios"
+    },
+    "columns": {
+      "name": "Nome",
+      "heldBy": "Com",
+      "dueDate": "Devolução",
+      "acceptance": "Aceite",
+      "quantity": "Quantidade"
+    },
+    "heldBy": {
+      "you": "Você",
+      "via": "Por meio de {{name}}"
+    },
+    "noDueDate": "Sem data de devolução",
+    "overdue": "Atrasado",
+    "loaner": "Empréstimo",
+    "acceptanceStates": {
+      "not_required": "Não exigido",
+      "pending": "Aguardando você",
+      "pendingOther": "Aceite pendente",
+      "accepted": "Aceito",
+      "declined": "Recusado"
+    },
+    "dialog": {
+      "acceptTitle": "Aceitar {{item}}",
+      "declineTitle": "Recusar {{item}}",
+      "agreementLabel": "Termo",
+      "signerLabel": "Digite seu nome completo para assinar",
+      "signerPlaceholder": "Seu nome completo",
+      "commentLabel": "Comentário",
+      "commentPlaceholder": "Diga ao seu provedor por que está recusando (opcional)",
+      "confirmAccept": "Aceitar equipamento",
+      "confirmDecline": "Recusar equipamento",
+      "cancel": "Cancelar",
+      "saving": "Salvando…"
+    },
+    "toast": {
+      "accepted": "Obrigado, você aceitou este equipamento.",
+      "declined": "Você recusou este equipamento. Seu provedor foi avisado."
+    },
+    "errors": {
+      "portalOnly": "Somente usuários do portal do cliente podem ver seus equipamentos.",
+      "permissionDenied": "Você não tem permissão para ver ou responder a equipamentos.",
+      "notFound": "Não foi possível encontrar esta solicitação.",
+      "agreementChanged": "O termo mudou. Recarregue a página e revise-o novamente.",
+      "noLongerPending": "Esta solicitação não está mais aguardando uma decisão.",
+      "invalidInput": "Verifique o que você digitou e tente novamente.",
+      "decisionFailed": "Não foi possível salvar sua resposta. Tente novamente."
+    }
   },
   "dashboard": {
     "title": "Painel",
@@ -554,6 +666,63 @@
         "unavailable": "Não foi possível abrir a página de pagamento neste momento. Tente novamente dentro de alguns minutos.",
         "viewInPortal": "Ver a fatura no portal do cliente",
         "contactProvider": "Contacte o seu fornecedor de faturação para obter um novo link."
+      },
+      "algapay": {
+        "cardTitle": "Métodos salvos e pagamento automático · {{profile}}",
+        "hostedNotice": "Os dados de pagamento são inseridos e armazenados exclusivamente na página hospedada segura do AlgaPay.",
+        "invalidNoticeDays": "O aviso prévio deve ser entre 0 e 30 dias.",
+        "loading": "Carregando configurações de pagamento do AlgaPay…",
+        "policyError": "Não foi possível atualizar as preferências de pagamento automático.",
+        "policySaved": "Preferências de pagamento automático atualizadas para {{profile}}.",
+        "revokedSuccess": "Consentimento de pagamento automático revogado para {{profile}}.",
+        "revokeError": "Não foi possível revogar o consentimento de pagamento automático.",
+        "sessionError": "Não foi possível abrir o gerenciamento hospedado de métodos de pagamento. Tente novamente.",
+        "actions": {
+          "manageHosted": "Gerenciar método salvo no AlgaPay",
+          "revokeConsent": "Revogar consentimento",
+          "savePolicy": "Salvar configurações de pagamento automático",
+          "setupHosted": "Configurar método salvo e pagamento automático"
+        },
+        "controls": {
+          "advanceNotice": "Aviso prévio (dias)",
+          "approvalCap": "Limite de aprovação (opcional)",
+          "approvalCapHelp": "Faturas acima deste valor exigem aprovação explícita do pagador.",
+          "scheduleTiming": "Momento da cobrança"
+        },
+        "fields": {
+          "approvalCap": "Limite de aprovação",
+          "nextAttempt": "Próxima tentativa agendada",
+          "noCap": "Sem limite",
+          "noMethod": "Nenhum salvo",
+          "noScheduledAttempt": "Nenhuma agendada",
+          "savedMethod": "Método salvo",
+          "schedule": "Agendamento e aviso"
+        },
+        "hostedDialog": {
+          "body": "Continue na página hospedada do AlgaPay para gerenciar métodos de pagamento salvos e a autorização de pagamento automático para {{profile}}.",
+          "open": "Abrir página hospedada",
+          "title": "Link hospedado de configuração do AlgaPay"
+        },
+        "method": {
+          "achDebit": "Débito bancário ACH",
+          "card": "Cartão"
+        },
+        "revokeDialog": {
+          "body": "Revogar o consentimento de pagamento automático para {{profile}} interrompe imediatamente os débitos automáticos futuros. Você ainda pode pagar faturas manualmente pelo link hospedado de pagamento.",
+          "title": "Revogar consentimento de pagamento automático"
+        },
+        "status": {
+          "active": "Ativo",
+          "none": "Não inscrito",
+          "pending": "Aguardando autorização",
+          "revoked": "Revogado"
+        },
+        "timing": {
+          "dueDate": "Na data de vencimento da fatura",
+          "dueDateSummary": "No vencimento (aviso de {{days}} d)",
+          "finalization": "Na finalização",
+          "finalizationSummary": "Na finalização (aviso de {{days}} d)"
+        }
       }
     }
   },
@@ -1226,7 +1395,16 @@
     "paymentMethods": "Métodos de pagamento e pagamento automático"
   },
   "invoice": {
-    "autopayWillCharge": "Será cobrado em {{date}} no {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Será cobrado em {{date}} no {{brand}} •••• {{last4}}",
+    "algapayApproved": "Pagamento automático aprovado para esta fatura.",
+    "algapayApproveFailed": "Não foi possível aprovar o pagamento automático. Tente novamente.",
+    "algapayCapApprovalNeeded": "Excede o limite de pagamento automático ({{cap}}) — aprovação do pagador necessária",
+    "algapayScheduledNotice": "Pagamento automático agendado para {{date}} via {{method}}",
+    "approvalRequiredBadge": "Aprovação necessária",
+    "approvedBadge": "Pagamento automático aprovado",
+    "approveAutopayAction": "Aprovar pagamento automático",
+    "algapayAboveCapDetail": "Esta fatura excede o seu limite de pagamento automático de {{cap}} ({{method}}). Aprove o pagamento automático para esta fatura ou pague agora pelo link hospedado.",
+    "algapayScheduledDetail": "Agendada para pagamento automático em {{date}} usando {{method}}."
   },
   "reports": {
     "units": {

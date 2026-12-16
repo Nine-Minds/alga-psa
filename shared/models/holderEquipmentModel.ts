@@ -14,10 +14,19 @@ import { AssetCheckoutError } from './assetCheckoutModel';
 import { isCheckoutOverdue } from './checkoutOverdue';
 import { resolveCheckoutTimezone } from './checkoutTimezone';
 
+/** Holder kinds the MSP equipment sheet and `getHolderEquipment` accept. Unchanged by S39. */
 export const EQUIPMENT_HOLDER_KINDS: readonly EquipmentHolderKind[] = ['contact', 'user', 'location'];
 
 export function isEquipmentHolderKind(value: unknown): value is EquipmentHolderKind {
   return value === 'contact' || value === 'user' || value === 'location';
+}
+
+/**
+ * Kinds `loadHolderEquipment` can load: the MSP kinds plus `client` (S39, portal My equipment).
+ * `client` is deliberately not in `isEquipmentHolderKind`, so MSP callers keep rejecting it.
+ */
+function isLoadableHolderKind(value: unknown): value is EquipmentHolderKind {
+  return isEquipmentHolderKind(value) || value === 'client';
 }
 
 export interface HolderAssetCandidate {
@@ -208,6 +217,28 @@ async function resolveHolderMetadata(
       };
     }
 
+    case 'client': {
+      const row = await db
+        .table('clients')
+        .where({ client_id: holderId })
+        .first<{ client_id: string; client_name?: string | null }>('client_id', 'client_name');
+
+      if (!row) {
+        throw new AssetCheckoutError('holder_not_found', `Client holder "${holderId}" not found`);
+      }
+
+      return {
+        holder_kind: 'client',
+        holder_id: row.client_id,
+        holder_name: trimOrNull(row.client_name) ?? 'Unnamed client',
+        client_id: row.client_id,
+        client_name: trimOrNull(row.client_name),
+        email: null,
+        location_address: null,
+        generated_at: generatedAt,
+      };
+    }
+
     case 'location': {
       const query = db
         .table('client_locations as l')
@@ -301,7 +332,7 @@ export async function loadHolderEquipment(
   holderId: string,
   options?: LoadHolderEquipmentOptions,
 ): Promise<HolderEquipmentResult> {
-  if (!isEquipmentHolderKind(holderKind)) {
+  if (!isLoadableHolderKind(holderKind)) {
     throw new AssetCheckoutError('invalid_holder_kind', `Unsupported equipment holder kind "${String(holderKind)}"`);
   }
 
@@ -321,7 +352,7 @@ export async function loadHolderEquipment(
 
   // --- 1. Held assets (direct + transitive asset-holder chains, authorized per hop) ---
   const fetchOpenAssetCheckouts = async (
-    queryHolderKind: 'contact' | 'user' | 'location' | 'asset',
+    queryHolderKind: 'contact' | 'user' | 'location' | 'client' | 'asset',
     queryHolderIds: string[],
   ): Promise<AssetCheckoutJoinRow[]> => {
     if (queryHolderIds.length === 0) return [];

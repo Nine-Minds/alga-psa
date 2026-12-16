@@ -3,7 +3,16 @@
     "paymentMethods": "Metodi di pagamento e pagamento automatico"
   },
   "invoice": {
-    "autopayWillCharge": "Verrà addebitato il {{date}} su {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Verrà addebitato il {{date}} su {{brand}} •••• {{last4}}",
+    "algapayApproved": "Pagamento automatico approvato per questa fattura.",
+    "algapayApproveFailed": "Impossibile approvare il pagamento automatico. Riprova.",
+    "algapayCapApprovalNeeded": "Supera il limite di pagamento automatico ({{cap}}) — richiesta approvazione del pagatore",
+    "algapayScheduledNotice": "Pagamento automatico pianificato per il {{date}} tramite {{method}}",
+    "approvalRequiredBadge": "Approvazione richiesta",
+    "approvedBadge": "Pagamento automatico approvato",
+    "approveAutopayAction": "Approva pagamento automatico",
+    "algapayAboveCapDetail": "Questa fattura supera il tuo limite di pagamento automatico di {{cap}} ({{method}}). Approva il pagamento automatico per questa fattura oppure paga ora tramite il link ospitato.",
+    "algapayScheduledDetail": "Pianificata per il pagamento automatico il {{date}} tramite {{method}}."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -28,6 +37,8 @@
     "newRequest": "Nuova richiesta",
     "schedule": "Pianificazione",
     "myDevices": "I miei dispositivi",
+    "checkouts": "Prestiti",
+    "myEquipment": "La mia attrezzatura",
     "helpCenter": "Centro assistenza",
     "organization": "Organizzazione",
     "supportCard": {
@@ -92,6 +103,116 @@
     "createTicket": "Crea ticket",
     "createTicketForDevice": "Crea un ticket per questo dispositivo",
     "rowActionsLabel": "Azioni riga"
+  },
+  "checkouts": {
+    "pageTitle": "Prestiti",
+    "loadError": "Impossibile caricare i prestiti",
+    "unknownItem": "Articolo sconosciuto",
+    "notAvailable": "N/D",
+    "holderProviderStaff": "Personale del fornitore",
+    "columns": {
+      "item": "Articolo",
+      "kind": "Tipo",
+      "quantity": "Qtà",
+      "heldBy": "In possesso di",
+      "checkedOut": "Consegnato",
+      "expectedBack": "Restituzione prevista",
+      "checkedIn": "Restituito",
+      "status": "Stato"
+    },
+    "filters": {
+      "allStatuses": "Tutti gli stati",
+      "allKinds": "Tutti i tipi"
+    },
+    "itemKinds": {
+      "asset": "Dispositivo",
+      "license": "Postazione di licenza",
+      "product": "Prodotto"
+    },
+    "status": {
+      "open": "Aperto",
+      "overdue": "In ritardo",
+      "closed": "Chiuso"
+    },
+    "acceptance": {
+      "pending": "Accettazione in sospeso",
+      "accepted": "Accettato",
+      "declined": "Rifiutato"
+    },
+    "empty": {
+      "title": "Ancora nessun prestito",
+      "filteredTitle": "Nessun prestito corrisponde a questi filtri",
+      "body": "Qui compariranno le apparecchiature, le licenze e i prodotti prestati alla tua organizzazione."
+    }
+  },
+  "equipment": {
+    "pageTitle": "La mia attrezzatura",
+    "loading": "Caricamento dell'attrezzatura…",
+    "loadFailed": "Impossibile caricare la tua attrezzatura. Riprova tra un momento.",
+    "retry": "Riprova",
+    "empty": {
+      "title": "Nessuna attrezzatura",
+      "body": "Qui appariranno le attrezzature, le postazioni di licenza e gli accessori assegnati a te."
+    },
+    "pending": {
+      "title": "In attesa della tua risposta",
+      "subtitle": "Controlla e accetta l'attrezzatura assegnata a te.",
+      "accept": "Accetta",
+      "decline": "Rifiuta",
+      "dueBy": "Da restituire entro il {{date}}"
+    },
+    "sections": {
+      "assets": "Asset",
+      "licenseSeats": "Postazioni di licenza",
+      "accessories": "Accessori"
+    },
+    "columns": {
+      "name": "Nome",
+      "heldBy": "Assegnato a",
+      "dueDate": "Restituzione",
+      "acceptance": "Accettazione",
+      "quantity": "Quantità"
+    },
+    "heldBy": {
+      "you": "Tu",
+      "via": "Tramite {{name}}"
+    },
+    "noDueDate": "Nessuna data di restituzione",
+    "overdue": "In ritardo",
+    "loaner": "In prestito",
+    "acceptanceStates": {
+      "not_required": "Non richiesta",
+      "pending": "In attesa di te",
+      "pendingOther": "In attesa di accettazione",
+      "accepted": "Accettata",
+      "declined": "Rifiutata"
+    },
+    "dialog": {
+      "acceptTitle": "Accetta {{item}}",
+      "declineTitle": "Rifiuta {{item}}",
+      "agreementLabel": "Accordo",
+      "signerLabel": "Digita il tuo nome completo per firmare",
+      "signerPlaceholder": "Il tuo nome completo",
+      "commentLabel": "Commento",
+      "commentPlaceholder": "Spiega al tuo fornitore perché rifiuti (facoltativo)",
+      "confirmAccept": "Accetta attrezzatura",
+      "confirmDecline": "Rifiuta attrezzatura",
+      "cancel": "Annulla",
+      "saving": "Salvataggio…"
+    },
+    "toast": {
+      "accepted": "Grazie, hai accettato questa attrezzatura.",
+      "declined": "Hai rifiutato questa attrezzatura. Il tuo fornitore è stato avvisato."
+    },
+    "errors": {
+      "portalOnly": "Solo gli utenti del portale clienti possono vedere la propria attrezzatura.",
+      "permissionDenied": "Non hai l'autorizzazione per visualizzare o rispondere alle attrezzature.",
+      "notFound": "Impossibile trovare questa richiesta.",
+      "agreementChanged": "L'accordo è cambiato. Ricarica la pagina e rileggilo.",
+      "noLongerPending": "Questa richiesta non è più in attesa di una decisione.",
+      "invalidInput": "Controlla i dati inseriti e riprova.",
+      "decisionFailed": "Impossibile salvare la tua risposta. Riprova."
+    }
   },
   "dashboard": {
     "title": "Dashboard",
@@ -560,6 +681,63 @@
         "expMonth": "Inserisci un mese valido (01-12)",
         "expYear": "Inserisci un anno valido (2024-2099)",
         "cvv": "Inserisci un CVV valido"
+      },
+      "algapay": {
+        "cardTitle": "Metodi salvati e pagamento automatico · {{profile}}",
+        "hostedNotice": "I dettagli di pagamento vengono inseriti e archiviati esclusivamente sulla pagina ospitata sicura di AlgaPay.",
+        "invalidNoticeDays": "Il preavviso deve essere compreso tra 0 e 30 giorni.",
+        "loading": "Caricamento delle impostazioni di pagamento AlgaPay…",
+        "policyError": "Impossibile aggiornare le preferenze di pagamento automatico.",
+        "policySaved": "Preferenze di pagamento automatico aggiornate per {{profile}}.",
+        "revokedSuccess": "Consenso al pagamento automatico revocato per {{profile}}.",
+        "revokeError": "Impossibile revocare il consenso al pagamento automatico.",
+        "sessionError": "Impossibile aprire la gestione ospitata dei metodi di pagamento. Riprova.",
+        "actions": {
+          "manageHosted": "Gestisci metodo salvato su AlgaPay",
+          "revokeConsent": "Revoca consenso",
+          "savePolicy": "Salva impostazioni di pagamento automatico",
+          "setupHosted": "Configura metodo salvato e pagamento automatico"
+        },
+        "controls": {
+          "advanceNotice": "Preavviso (giorni)",
+          "approvalCap": "Limite di approvazione (opzionale)",
+          "approvalCapHelp": "Le fatture superiori a questo importo richiedono l’approvazione esplicita del pagatore.",
+          "scheduleTiming": "Tempistica di addebito"
+        },
+        "fields": {
+          "approvalCap": "Limite di approvazione",
+          "nextAttempt": "Prossimo tentativo pianificato",
+          "noCap": "Nessun limite",
+          "noMethod": "Nessuno salvato",
+          "noScheduledAttempt": "Nessuno pianificato",
+          "savedMethod": "Metodo salvato",
+          "schedule": "Pianificazione e preavviso"
+        },
+        "hostedDialog": {
+          "body": "Continua sulla pagina ospitata di AlgaPay per gestire i metodi di pagamento salvati e l’autorizzazione al pagamento automatico per {{profile}}.",
+          "open": "Apri pagina ospitata",
+          "title": "Link di configurazione ospitato AlgaPay"
+        },
+        "method": {
+          "achDebit": "Addebito bancario ACH",
+          "card": "Carta"
+        },
+        "revokeDialog": {
+          "body": "La revoca del consenso al pagamento automatico per {{profile}} interrompe immediatamente i futuri addebiti automatici. Puoi comunque pagare manualmente le fatture tramite il link di pagamento ospitato.",
+          "title": "Revoca consenso al pagamento automatico"
+        },
+        "status": {
+          "active": "Attivo",
+          "none": "Non iscritto",
+          "pending": "In attesa di autorizzazione",
+          "revoked": "Revocato"
+        },
+        "timing": {
+          "dueDate": "Alla data di scadenza della fattura",
+          "dueDateSummary": "Alla scadenza (preavviso di {{days}} g)",
+          "finalization": "Alla finalizzazione",
+          "finalizationSummary": "Alla finalizzazione (preavviso di {{days}} g)"
+        }
       }
     }
   },

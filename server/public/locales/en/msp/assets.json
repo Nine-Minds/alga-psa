@@ -2099,7 +2099,8 @@
       "updateAssets": "Permission denied: Cannot update assets",
       "readUsers": "Permission denied: Cannot read users",
       "readContacts": "Permission denied: Cannot read contacts",
-      "readClients": "Permission denied: Cannot read clients"
+      "readClients": "Permission denied: Cannot read clients",
+      "readCheckouts": "Permission denied: Cannot read checkouts"
     },
     "asset": {
       "tagAlreadyExists": "This asset tag is already in use or reserved. Scan it to find the existing asset, or enter a different tag.",
@@ -2773,7 +2774,8 @@
       "requiresAcceptanceLabel": "Requires acceptance",
       "requiresAcceptanceHint": "The holder is asked to accept the checkout agreement.",
       "resend": "Resend",
-      "resendSuccess": "New acceptance link issued",
+      "resendEmailed": "New acceptance link emailed to the holder",
+      "resendIssuedOnly": "New acceptance link issued, but not emailed",
       "resendFailed": "Failed to resend the acceptance request.",
       "markAccepted": "Mark accepted",
       "markAcceptedTitle": "Mark checkout accepted",
@@ -3001,6 +3003,58 @@
       "expectedCheckin": "due {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Equipment acceptance",
+      "intro": "Please review the items below and the agreement, then accept or decline.",
+      "heldBy": "Issued to",
+      "items": "Items",
+      "tag": "Tag",
+      "agreement": "Agreement",
+      "version": "Version",
+      "signerName": "Type your full name to accept",
+      "accept": "Accept",
+      "decline": "Decline",
+      "declineComment": "Reason for declining",
+      "confirmDecline": "Send decline",
+      "cancel": "Back",
+      "nameRequired": "Enter your name to accept.",
+      "commentRequired": "Enter a reason for declining.",
+      "error": "Something went wrong. Please try again.",
+      "acceptedTitle": "Thank you, this is accepted",
+      "acceptedBody": "Your acceptance has been recorded. You can close this page.",
+      "declinedTitle": "Your response was sent",
+      "declinedBody": "You declined. The sender has been notified.",
+      "changed": "The agreement has changed. Please reload this page.",
+      "outcome": {
+        "invalid": {
+          "title": "This link isn't available",
+          "body": "The link may be mistyped or may no longer be active."
+        },
+        "expired": {
+          "title": "This link has expired",
+          "body": "For security, acceptance links stop working after a while. Ask the sender for a new one."
+        },
+        "revoked": {
+          "title": "This link was replaced",
+          "body": "A newer link has been sent. Please use the link in the latest email."
+        },
+        "used": {
+          "title": "This link has already been used",
+          "body": "A response has already been recorded for this link."
+        },
+        "decided": {
+          "title": "This has already been answered",
+          "body": "A response has already been recorded, so it can no longer be changed from this link."
+        },
+        "rate_limited": {
+          "title": "Too many attempts",
+          "body": "Please wait a few minutes and try again."
+        },
+        "help": "Need help? Reply to the email you received this link in."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Chain of custody",
     "empty": "No custody activity recorded for this asset yet.",
@@ -3045,5 +3099,54 @@
       "staging_installed": "Installed from staging",
       "staging_released": "Released from staging"
     }
+  },
+  "checkoutLedger": {
+    "title": "Checkouts",
+    "description": "Every checkout across assets, licenses and stock: who holds what, when it is due and whether it has been accepted.",
+    "filters": {
+      "itemKind": "Item kind",
+      "holderKind": "Holder kind",
+      "client": "Client",
+      "status": "Status",
+      "acceptance": "Acceptance",
+      "from": "Checked out from",
+      "to": "Checked out to",
+      "clear": "Clear filters",
+      "allItemKinds": "All item kinds",
+      "allHolderKinds": "All holder kinds",
+      "allClients": "All clients",
+      "allStatuses": "All statuses",
+      "allAcceptance": "All acceptance states"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "License",
+      "product": "Product"
+    },
+    "statuses": {
+      "open": "Open",
+      "overdue": "Overdue",
+      "closed": "Closed"
+    },
+    "columns": {
+      "item": "Item",
+      "holder": "Holder",
+      "client": "Client",
+      "checkedOut": "Checked out",
+      "due": "Due",
+      "checkedIn": "Checked in",
+      "acceptance": "Acceptance",
+      "source": "Source",
+      "note": "Note",
+      "quantity": "Quantity",
+      "checkedOutBy": "Checked out by"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "No checkouts have been recorded yet.",
+    "emptyFiltered": "No checkouts match these filters.",
+    "loading": "Loading checkouts…",
+    "loadError": "Unable to load the checkout ledger.",
+    "exportFailed": "Unable to export the checkout ledger.",
+    "exportTruncated": "Only the first {{cap}} of {{total}} checkouts were exported. Narrow the filters to export the rest."
   }
 }

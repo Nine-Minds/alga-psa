@@ -2234,5 +2234,52 @@
     "loadError": "Impossible de charger l'inventaire des logiciels.",
     "moreAssets": "et {{count}} de plus (les {{limit}} premiers par nom)",
     "searchPlaceholder": "Rechercher un logiciel..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Le préavis doit être compris entre 0 et 30 jours.",
+    "linkCopied": "Lien de configuration hébergé AlgaPay copié",
+    "policySaved": "Politique de prélèvement automatique AlgaPay enregistrée",
+    "revoked": "Consentement au prélèvement automatique AlgaPay révoqué",
+    "title": "Moyens enregistrés et prélèvement automatique AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Copier le lien de configuration hébergé",
+      "revokeConsent": "Révoquer le consentement",
+      "savePolicy": "Enregistrer la politique"
+    },
+    "controls": {
+      "cap": "Plafond d’approbation (facultatif)",
+      "noticeDays": "Préavis (jours)",
+      "timing": "Moment du prélèvement"
+    },
+    "fields": {
+      "cap": "Plafond d’approbation",
+      "method": "Moyen enregistré",
+      "nextAttempt": "Prochaine tentative",
+      "noAttempt": "Aucune prévue",
+      "noCap": "Aucun plafond",
+      "noMethod": "Aucun enregistré",
+      "schedule": "Échéancier et préavis"
+    },
+    "revokeDialog": {
+      "body": "La révocation du consentement au prélèvement automatique pour {{profile}} arrête immédiatement les futurs débits automatiques.",
+      "title": "Révoquer le consentement au prélèvement automatique AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Partagez ce lien hébergé AlgaPay révocable afin que votre client puisse gérer ses moyens enregistrés et autoriser le prélèvement automatique.",
+      "open": "Ouvrir le lien",
+      "title": "Lien de configuration hébergé AlgaPay"
+    },
+    "status": {
+      "active": "Actif",
+      "none": "Non inscrit",
+      "pending": "Autorisation en attente",
+      "revoked": "Révoqué"
+    },
+    "timing": {
+      "dueDate": "À la date d’échéance",
+      "dueDateSummary": "À la date d’échéance (préavis de {{days}} j)",
+      "finalization": "À la finalisation",
+      "finalizationSummary": "À la finalisation (préavis de {{days}} j)"
+    }
   }
 }

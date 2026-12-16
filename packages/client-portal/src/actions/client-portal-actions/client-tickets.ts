@@ -774,6 +774,8 @@ export const addClientTicketComment = withAuth(async (
   // flag server-side — the portal UI always passes false, but server actions
   // are directly invocable and the caller-supplied value must not be trusted.
   isInternal = false;
+  // Marking a resolution is MSP-only; portal callers can never set it.
+  isResolution = false;
   try {
     const userId = clientPortalUserIdOrError(user);
     if (typeof userId !== 'string') {
