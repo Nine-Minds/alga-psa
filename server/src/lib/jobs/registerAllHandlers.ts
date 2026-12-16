@@ -60,6 +60,11 @@ import {
   FinalizeLinkAcceptedQuoteJobData,
 } from './handlers/finalizeLinkAcceptedQuoteHandler';
 import {
+  STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+  storeCheckoutAcceptanceReceiptHandler,
+  StoreCheckoutAcceptanceReceiptJobData,
+} from './handlers/storeCheckoutAcceptanceReceiptHandler';
+import {
   QUOTE_DECISION_MSP_NOTIFICATION_JOB,
   quoteDecisionMspNotificationHandler,
   QuoteDecisionMspNotificationJobData,
@@ -178,6 +183,11 @@ import {
   HUNTRESS_INCIDENT_POLL_JOB,
   RMM_DEVICE_SYNC_JOB,
 } from '@alga-psa/jobs/handlers/rmmAlertPollingHandlers';
+import {
+  RMM_INVENTORY_SYNC_JOB,
+  rmmInventorySyncHandler,
+  RmmInventorySyncJobData,
+} from '@alga-psa/jobs/handlers/rmmInventorySyncHandler';
 import { slaTimerHandler, SlaTimerJobData } from './handlers/slaTimerHandler';
 import { MAINTENANCE_FANOUT_JOB } from './serverMaintenanceJobNames';
 import { prepareMaintenanceRegistry, runMaintenanceJobExclusive } from './runMaintenanceJobExclusive';
@@ -465,6 +475,18 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 3 },
       timeoutMs: 300000, // PDF render + SMTP
+    },
+    registerOpts
+  );
+
+  JobHandlerRegistry.register<StoreCheckoutAcceptanceReceiptJobData & BaseJobData>(
+    {
+      name: STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+      handler: async (_jobId, data) => {
+        await storeCheckoutAcceptanceReceiptHandler(data);
+      },
+      retry: { maxAttempts: 3 },
+      timeoutMs: 300000, // PDF render
     },
     registerOpts
   );
@@ -1117,6 +1139,21 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
+  // One job for every whole-fleet inventory sync kind (software, patches),
+  // scheduled on demand by the Fleet Compliance trigger actions.
+  JobHandlerRegistry.register<RmmInventorySyncJobData & BaseJobData>(
+    {
+      name: RMM_INVENTORY_SYNC_JOB,
+      handler: async (jobId, data) => {
+        await rmmInventorySyncHandler(jobId, data);
+      },
+      // The walk is idempotent (upserts), so one retry is worth the lost provider traffic.
+      retry: { maxAttempts: 2 },
+      timeoutMs: 1800000,
+    },
+    registerOpts
+  );
+
   JobHandlerRegistry.register<HuntressIncidentPollJobData & BaseJobData>(
     {
       name: HUNTRESS_INCIDENT_POLL_JOB,
@@ -1199,6 +1236,7 @@ export function getAvailableJobHandlers(): string[] {
     'invoice_email',
     ALGAPAY_SYNC_JOB,
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+    STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
     QUOTE_DECISION_MSP_NOTIFICATION_JOB,
     PROJECT_DATE_READINESS_JOB,
     // Credits

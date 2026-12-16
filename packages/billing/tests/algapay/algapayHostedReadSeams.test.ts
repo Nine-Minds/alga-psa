@@ -49,6 +49,7 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(async () => ({ knex: {} })),
   getConnection: vi.fn(async () => ({})),
   tenantDb: vi.fn(() => ({
+    tenantJoin: () => undefined,
     table: (name: string) => {
       const firstResult = async () => {
         if (name === 'invoices') return state.invoice;
@@ -57,13 +58,16 @@ vi.mock('@alga-psa/db', () => ({
         }
         return undefined;
       };
-      return {
-        where: () => ({
-          whereIn: () => ({ first: async () => undefined }),
-          select: () => ({ first: firstResult }),
-          first: firstResult,
-        }),
+      const query: any = {
+        where: () => query,
+        whereIn: () => ({ first: async () => undefined }),
+        select: () =>
+          name.startsWith('client_portal_user_billing_profiles')
+            ? Promise.resolve([])
+            : { first: firstResult },
+        first: firstResult,
       };
+      return query;
     },
   })),
   algapayTables: vi.fn(() => ({

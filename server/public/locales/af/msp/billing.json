@@ -254,6 +254,7 @@
       "creditUnit": "Krediet per eenheid ({{currencySymbol}})",
       "taxTreatment": "Belastinghantering",
       "nonTaxable": "Niebelasbaar",
+      "accountingSystemTax": "Deur rekeningkundige stelsel bepaal",
       "location": "Ligging",
       "clientDefaultLocation": "Kliënt se verstekligging",
       "billingProfile": "Faktureringsprofiel",

@@ -24,7 +24,9 @@ import {
 } from '../../actions/clientBillingProfileActions';
 import { ClientBillingProfileSettings } from './ClientBillingProfileSettings';
 import { ClientAutopaySettings } from './ClientAutopaySettings';
+import { AlgaPayBillingProfileAutopay } from './AlgaPayBillingProfileAutopay';
 import MergeClientsDialog from './MergeClientsDialog';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 
 /**
  * Billing profiles on the client detail page (F035–F041).
@@ -46,6 +48,7 @@ const isReturnedActionError = (value: unknown) =>
 
 const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId }) => {
   const { t } = useTranslation('msp/clients');
+  const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
   const [profiles, setProfiles] = useState<ClientBillingProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [busyProfileId, setBusyProfileId] = useState<string | null>(null);
@@ -310,6 +313,13 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
                     </div>
                   )}
                   <ClientAutopaySettings clientId={clientId} billingProfileId={profile.billing_profile_id} profileName={profile.name} />
+                  {algaPayEnabled && (
+                    <AlgaPayBillingProfileAutopay
+                      clientId={clientId}
+                      billingProfileId={profile.billing_profile_id}
+                      profileName={profile.name}
+                    />
+                  )}
                 </li>
               );
             })}

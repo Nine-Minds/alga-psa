@@ -59,7 +59,7 @@
       "F012"
     ],
     "description": "Enroll a permitted payer, deny another profile, exceed the approval cap, revoke consent and replay a confirmation. Verify no new debit and no direct Stripe scheduler overlap.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T007",

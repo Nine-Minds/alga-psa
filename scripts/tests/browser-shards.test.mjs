@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import yaml from 'js-yaml';
 import { parseShard } from '../lib/browser-journey-shards.mjs';
 
@@ -108,7 +108,7 @@ test('every shard provisions its own runtime before running its suites', t => {
   }
 });
 
-test('image acquisition overlaps the requested install, joins both and propagates either failure', t => {
+test('image acquisition joins concurrent workspace and browser preparation and reports each verdict', t => {
   // Simulate registry and npm operations with a rendezvous. Each must start
   // before its peer finishes. No external service or real container is used.
   const rendezvous = `
@@ -138,6 +138,7 @@ test('image acquisition overlaps the requested install, joins both and propagate
     docker-compose() {
       test -f pulled
       if [ "$WORKSPACE_DEPENDENCIES" = true ]; then test -f installed; fi
+      if [ "$PLAYWRIGHT" = true ]; then test -f probed; fi
       touch verified
     }
     jq() {
@@ -147,15 +148,34 @@ test('image acquisition overlaps the requested install, joins both and propagate
       esac
     }
   `;
-  for (const [install, installExit, pullExit] of [[true, 0, 0], [false, 1, 0], [true, 1, 0], [true, 0, 1]]) {
+  for (const [install, installExit, pullExit, browser] of [
+    [true, 0, 0, 'passed'], [false, 1, 0, 'passed'], [true, 1, 0, 'passed'], [true, 0, 1, 'passed'],
+    [true, 0, 0, 'skip'], [true, 0, 0, 'launch-failure'], [false, 0, 0, 'policy-failure'],
+  ]) {
     const temp = mkdtempSync(path.join(tmpdir(), 'shard-acquire-'));
     t.after(() => rmSync(temp, { recursive: true, force: true }));
+    const output = path.join(temp, 'output');
+    writeFileSync(output, '');
+    mkdirSync(path.join(temp, 'e2e-tests'));
+    mkdirSync(path.join(temp, 'scripts'));
+    writeFileSync(path.join(temp, 'scripts', 'prepare-ci-browser.sh'), `
+      set -e
+      ${rendezvous}
+      test -z "$GH_TOKEN"
+      touch ../probe
+      await_peer ../pull
+      touch ../probed
+      if [ "$BROWSER" = launch-failure ]; then exit 5; fi
+      echo browser_ready=true >> "$GITHUB_OUTPUT"
+      if [ "$BROWSER" = policy-failure ]; then exit 6; fi
+    `);
     writeFileSync(path.join(temp, 'docker'), `#!/usr/bin/env bash
       ${rendezvous}
       if [ "$1" = pull ]; then
         test "$3" = "ghcr.io/namespace/e2e-fixture@sha256:${'a'.repeat(64)}" || exit 4
         touch pull
         if [ "$WORKSPACE_DEPENDENCIES" = true ]; then await_peer install || exit 5; fi
+        if [ "$PLAYWRIGHT" = true ]; then await_peer probe || exit 6; fi
         touch pulled
         exit "$PULL_EXIT"
       fi
@@ -163,6 +183,7 @@ test('image acquisition overlaps the requested install, joins both and propagate
     const result = spawnSync('bash', ['-ec', commands + byId('candidate_images').run], {
       cwd: temp, encoding: 'utf8', timeout: 10000,
       env: { RUNNER_TEMP: temp, REPO: process.cwd(), PATH: temp + path.delimiter + process.env.PATH, GITHUB_ENV: path.join(temp, 'env'),
+        GITHUB_OUTPUT: output, GH_TOKEN: 'fixture', PLAYWRIGHT: String(browser !== 'skip'), BROWSER: browser,
         WORKSPACE_DEPENDENCIES: String(install), INSTALL_EXIT: String(installExit), PULL_EXIT: String(pullExit),
         EDITION: 'enterprise', SERVER_ARCHIVE: 'server-ee', IMAGE_TRANSPORT: 'registry', E2E_REGISTRY_NAMESPACE: 'ghcr.io/namespace' },
     });
@@ -172,6 +193,16 @@ test('image acquisition overlaps the requested install, joins both and propagate
     assert.equal(existsSync(path.join(temp, 'installed')), install);
     assert.ok(existsSync(path.join(temp, 'pulled')));
     assert.equal(existsSync(path.join(temp, 'verified')), success);
+    assert.equal(existsSync(path.join(temp, 'probed')), browser !== 'skip');
+    const flags = readFileSync(output, 'utf8').split('\n');
+    for (const [step, variable, expected] of [
+      ['browser_ready', 'READY', ['passed', 'policy-failure'].includes(browser)],
+      ['browser_policy', 'PASSED', browser === 'passed'],
+    ]) {
+      const value = flags.includes(step + '=true') ? 'true' : '';
+      const check = spawnSync('bash', ['-ec', byId(step).run], { env: { [variable]: value } });
+      assert.equal(check.status === 0, expected, browser + ' ' + step);
+    }
   }
 });
 

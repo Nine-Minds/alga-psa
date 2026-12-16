@@ -42,6 +42,29 @@ test('standalone workflows and uneven editions wait for complete archives', () =
   for (const transport of ['registry', 'artifact']) assert.equal(buildPhase(state, transport), 'complete');
 });
 
+test('one exporting edition can overlap the other compilation without releasing a partial matrix', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  for (const swap of [false, true]) {
+    const state = jobs();
+    const [first, second] = state.filter(job => !job.conclusion);
+    const [fast, slow] = swap ? [first, second] : [second, first];
+    const compile = { name: 'Build the production application on the runner', status: 'in_progress',
+      started_at: new Date(now - 720_000).toISOString() };
+    slow.steps = [compile];
+    assert.equal(buildPhase(state, 'registry', now - 1), 'building');
+    assert.equal(buildPhase(state, 'registry', now), 'packaging');
+    assert.equal(buildPhase(state, 'artifact', now), 'building');
+    fast.steps = [compile];
+    assert.equal(buildPhase(state, 'registry', now), 'building');
+    fast.conclusion = 'success';
+    assert.equal(buildPhase(state, 'registry', now), 'packaging');
+    compile.started_at = null;
+    assert.equal(buildPhase(state, 'registry', now), 'building');
+    slow.conclusion = 'failure';
+    assert.throws(() => buildPhase(state, 'registry', now), /build failure/);
+  }
+});
+
 test('late server records require the exact archive, edition, run, attempt and revision', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'image-handoff-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
@@ -61,9 +84,11 @@ test('late server records require the exact archive, edition, run, attempt and r
   }
 });
 
-test('a just-published record and a timed-out registry pull retry the same immutable input', async () => {
+test('transient metadata, archive and registry errors retry the same request', async () => {
   const image = 'ghcr.io/test/e2e-server@sha256:' + 'a'.repeat(64);
   for (const [command, args, message] of [
+    ['gh', ['api', 'repos/test/app/actions/runs/123/artifacts?name=fresh-install-build-record-server-ee'], 'unexpected end of JSON input'],
+    ['gh', ['api', '--paginate', '--slurp', 'repos/test/app/actions/runs/123/attempts/1/jobs?per_page=100'], 'unexpected end of JSON input'],
     ['gh', ['api', 'repos/test/app/actions/artifacts/123/zip'], 'gh: Not Found (HTTP 404)'],
     ['docker', ['pull', '--quiet', image], 'context deadline exceeded (Client.Timeout exceeded while awaiting headers)'],
   ]) {
@@ -88,6 +113,9 @@ test('image transfers bound persistent outages and reject permanent errors immed
     ['gh', 'actions/artifacts/123/zip', 'gh: Not Found (HTTP 404)', 4],
     ['gh', 'actions/runs/123/jobs', 'gh: Not Found (HTTP 404)', 1],
     ['gh', 'actions/artifacts/123/zip', 'gh: Forbidden (HTTP 403)', 1],
+    ['gh', 'actions/runs/123/artifacts?name=server', 'unexpected end of JSON input', 4],
+    ['gh', 'actions/artifacts/123/zip', 'unexpected end of JSON input', 1],
+    ['docker', 'image', 'unexpected end of JSON input', 1],
     ['docker', 'image', 'manifest unknown', 1],
     ['docker', 'image', 'payload digest mismatch', 1],
     ['docker', 'image', 'connection reset by peer', 4],

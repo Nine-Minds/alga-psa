@@ -70,6 +70,8 @@ export interface CollectionOwnerDeps {
   hasOutstandingDirect(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** Does an enabled direct auto-pay mandate (billing_profile_autopay) exist for the invoice's profile? Fails soft. */
   hasDirectMandate(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
+  /** Does an active AlgaPay profile autopay authorization exist for the invoice's profile? */
+  hasAlgaPayAutopayAuthorization?(tenantId: string, invoiceId: string, knex?: unknown): Promise<boolean>;
   /** The EE payment service for the tenant, or null (CE / unavailable). May throw. */
   getPaymentService(tenantId: string): Promise<any | null>;
   isEnterpriseBuild(): boolean;
@@ -201,6 +203,31 @@ const defaultDeps: CollectionOwnerDeps = {
       throw error;
     }
   },
+  async hasAlgaPayAutopayAuthorization(tenantId, invoiceId, knex) {
+    const conn = await connectionFor(knex);
+    if (!(await eeTableExists(conn, 'algapay_billing_profile_authorizations'))) {
+      return false;
+    }
+    try {
+      const db = tenantDb(conn, tenantId);
+      const invoice = await db.table('invoices').where({ invoice_id: invoiceId }).first('billing_profile_id', 'client_id');
+      let profileId = invoice?.billing_profile_id ?? null;
+      if (!profileId && invoice?.client_id) {
+        const def = await db.table('client_billing_profiles')
+          .where({ client_id: invoice.client_id, is_default: true }).first('billing_profile_id');
+        profileId = def?.billing_profile_id ?? null;
+      }
+      if (!profileId) return false;
+      const authz = await algapayTables(conn, tenantId)
+        .billingProfileAuthorizations()
+        .where({ billing_profile_id: profileId, consent_status: 'active' })
+        .first('billing_profile_id');
+      return !!authz;
+    } catch (error) {
+      if (isMissingRelationError(error)) return false;
+      throw error;
+    }
+  },
   async getPaymentService(tenantId) {
     // Same service the call sites used before: PaymentService.create via the EE bridge.
     const mod = await loadEnterprisePaymentsModule();
@@ -276,7 +303,29 @@ export async function resolveInvoiceCollectionOwner(
       return probeDirectProvider(deps, tenantId, 'pinned-direct');
     }
 
-    if (autopay) return { owner: deps.isEnterpriseBuild() ? 'direct' : 'none', reason: 'direct-assumed' };
+    if (autopay) {
+      let hasAlgaPayAuthz = false;
+      if (deps.hasAlgaPayAutopayAuthorization) {
+        try {
+          hasAlgaPayAuthz = await deps.hasAlgaPayAutopayAuthorization(tenantId, invoiceId, knex);
+        } catch (error) {
+          logger.warn('[billing/invoiceCollectionOwner] algapay-authorization lookup failed', { tenantId, invoiceId, error });
+        }
+      }
+      if (hasAlgaPayAuthz) {
+        let pinnedDirect = false;
+        try {
+          pinnedDirect =
+            (await deps.hasOutstandingDirect(tenantId, invoiceId, knex)) ||
+            (await deps.hasDirectMandate(tenantId, invoiceId, knex));
+        } catch (error) {
+          logger.warn('[billing/invoiceCollectionOwner] direct-mandate lookup failed alongside algapay authz', { tenantId, invoiceId, error });
+        }
+        if (!pinnedDirect) return { owner: 'algapay', reason: 'delegated' };
+        return { owner: 'direct', reason: 'pinned-direct' };
+      }
+      return { owner: deps.isEnterpriseBuild() ? 'direct' : 'none', reason: 'direct-assumed' };
+    }
 
     if (isOfflinePaymentMethod(invoice?.payment_method)) return { owner: 'offline', reason: 'offline-method' };
 

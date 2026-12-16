@@ -2774,7 +2774,8 @@
       "requiresAcceptanceLabel": "Kräver godkännande",
       "requiresAcceptanceHint": "Innehavaren ombeds godkänna utlåningsavtalet.",
       "resend": "Skicka igen",
-      "resendSuccess": "Ny godkännandelänk utfärdad",
+      "resendEmailed": "Ny godkännandelänk skickad med e-post till innehavaren",
+      "resendIssuedOnly": "Ny godkännandelänk utfärdad, men inte skickad med e-post",
       "resendFailed": "Det gick inte att skicka godkännandebegäran igen.",
       "markAccepted": "Markera som godkänd",
       "markAcceptedTitle": "Markera utlåningen som godkänd",
@@ -3000,6 +3001,58 @@
       "title": "Licensplatser",
       "checkedOut": "Utlämnad {{date}}",
       "expectedCheckin": "ska återlämnas {{date}}"
+    }
+  },
+  "acceptance": {
+    "public": {
+      "title": "Godkännande av utrustning",
+      "intro": "Granska föremålen nedan och avtalet och godkänn eller avböj sedan.",
+      "heldBy": "Utlämnad till",
+      "items": "Föremål",
+      "tag": "Etikett",
+      "agreement": "Avtal",
+      "version": "Version",
+      "signerName": "Skriv ditt fullständiga namn för att godkänna",
+      "accept": "Godkänn",
+      "decline": "Avböj",
+      "declineComment": "Anledning till avslag",
+      "confirmDecline": "Skicka avslag",
+      "cancel": "Tillbaka",
+      "nameRequired": "Ange ditt namn för att godkänna.",
+      "commentRequired": "Ange en anledning till avslaget.",
+      "error": "Något gick fel. Försök igen.",
+      "acceptedTitle": "Tack, det är godkänt",
+      "acceptedBody": "Ditt godkännande har registrerats. Du kan stänga den här sidan.",
+      "declinedTitle": "Ditt svar har skickats",
+      "declinedBody": "Du avböjde. Avsändaren har underrättats.",
+      "changed": "Avtalet har ändrats. Ladda om sidan.",
+      "outcome": {
+        "invalid": {
+          "title": "Den här länken är inte tillgänglig",
+          "body": "Länken kan vara felskriven eller inte längre aktiv."
+        },
+        "expired": {
+          "title": "Den här länken har gått ut",
+          "body": "Av säkerhetsskäl slutar godkännandelänkar fungera efter en tid. Be avsändaren om en ny."
+        },
+        "revoked": {
+          "title": "Den här länken har ersatts",
+          "body": "En nyare länk har skickats. Använd länken i det senaste e-postmeddelandet."
+        },
+        "used": {
+          "title": "Den här länken har redan använts",
+          "body": "Ett svar har redan registrerats för den här länken."
+        },
+        "decided": {
+          "title": "Detta har redan besvarats",
+          "body": "Ett svar har redan registrerats och kan inte längre ändras via den här länken."
+        },
+        "rate_limited": {
+          "title": "För många försök",
+          "body": "Vänta några minuter och försök igen."
+        },
+        "help": "Behöver du hjälp? Svara på e-postmeddelandet där du fick den här länken."
+      }
     }
   },
   "assetCustodyHistory": {

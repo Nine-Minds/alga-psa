@@ -273,7 +273,7 @@
   {
     "id": "F034",
     "description": "Public /accept/[token] page shows the items, agreement text and holder name, and records accept (typed name) or decline (comment)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D3"
     ]
@@ -289,7 +289,7 @@
   {
     "id": "F036",
     "description": "Accepting stores a receipt PDF (items, agreement, signer, time, IP) as a document on the asset and the holder",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-D D6"
     ]
@@ -322,7 +322,7 @@
   {
     "id": "F040",
     "description": "Asset email subscriber sends the acceptance request email with the signed link",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-E E4",
       "FR-D D2"
@@ -504,7 +504,7 @@
   {
     "id": "F062",
     "description": "Client portal My equipment page lists directly and effectively held assets (including MSP-owned loaners checked out to the contact), license seats and accessories with due dates and acceptance state; client-scope users also see location- and client-held items",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H1"
     ]
@@ -512,7 +512,7 @@
   {
     "id": "F063",
     "description": "Client portal shows pending acceptances with Accept / Decline for the signed-in contact",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H2",
       "FR-D D4"
@@ -545,7 +545,7 @@
   {
     "id": "F067",
     "description": "Portal users with client asset scope see the client's checkout ledger read-only with commercial fields hidden",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-H H5"
     ]
@@ -593,7 +593,7 @@
   {
     "id": "F073",
     "description": "Mobile asset detail shows holder, due date and acceptance state",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I4"
     ]
@@ -601,7 +601,7 @@
   {
     "id": "F074",
     "description": "Mobile technicians can check in an asset by scanning it",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I4"
     ]

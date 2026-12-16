@@ -10,6 +10,7 @@
  * Deliberately not part of the `'use server'` action module: these helpers must never become
  * client-callable server actions.
  */
+import { DESCRIPTION_SESSIONS, lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { isDocumentAssociationCreateAllowed } from '@alga-psa/authorization/recordCreateAuthorization';
@@ -126,6 +127,7 @@ export async function ensureEntityFoldersInitializedInternal(
 export interface DocumentUploadOptions extends DocumentUploadTarget {
   folder_path?: string | null;
   commentAttachmentDraft?: boolean;
+  taskDescriptionUpload?: TaskDescriptionUploadScope;
   /** Forces client visibility — used for images embedded in client-facing content. */
   isClientVisible?: boolean;
 }
@@ -174,6 +176,10 @@ export async function createDocumentFromCommittedFile(
 
   // Use transaction for document creation and associations
   const result: { success: true; document: IDocument } | ActionPermissionError = await withTransaction(knex, async (trx: Knex.Transaction): Promise<{ success: true; document: IDocument } | ActionPermissionError> => {
+    const descriptionSession = options.taskDescriptionUpload
+      ? await lockTaskDescriptionSession(trx, tenant, user, options.taskDescriptionUpload)
+      : null;
+    if (descriptionSession && descriptionSession.state !== 'open') throw new Error('Description upload session is closed');
     if (!await areDocumentUploadTargetsAuthorized(trx, tenant, user, options)) {
       return permissionError('Permission denied: Cannot access association target');
     }
@@ -316,6 +322,11 @@ export async function createDocumentFromCommittedFile(
     };
 
     await tenantScopedTable(trx, 'documents', tenant).insert(document);
+    if (descriptionSession) {
+      await tenantDb(trx, tenant).table(DESCRIPTION_SESSIONS)
+        .where({ session_id: descriptionSession.session_id })
+        .update({ document_ids: JSON.stringify([...descriptionSession.document_ids, document.document_id]) });
+    }
     if (options.commentAttachmentDraft) {
       const draftEntity = options.ticketId
         ? { entity_type: 'ticket', entity_id: options.ticketId }

@@ -42,7 +42,7 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
   upsertTicketWatchListRecipients: (...a: unknown[]) => upsertTicketWatchListRecipientsMock(...a), createTicketFromEmail: async () => ({ ticket_id: 'new', ticket_number: 'T' }),
   createCommentFromEmail: (...a: unknown[]) => createCommentFromEmailMock(...a), processEmailAttachment: async () => ({ success: true }),
 }));
-vi.mock('../processInboundEmailArtifacts', () => ({ processInboundEmailArtifactsBestEffort: async () => undefined }));
+vi.mock('../processInboundEmailArtifacts', () => ({ canArchiveOriginalEmail: async () => false, processInboundEmailArtifactsBestEffort: async () => undefined }));
 // Every co-managed refusal must reach the single quarantine surfacing call (alga-2026-0003119).
 const surfaceQuarantineMock = vi.fn(async (..._args: unknown[]) => undefined);
 vi.mock('../inboundQuarantine', async (importOriginal) => ({

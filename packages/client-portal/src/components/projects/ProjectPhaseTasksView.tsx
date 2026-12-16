@@ -1,5 +1,7 @@
 'use client';
 
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -338,7 +340,7 @@ export default function ProjectPhaseTasksView({ projectId, config }: ProjectPhas
                               <h5 className="font-medium text-gray-900">{task.task_name}</h5>
                             )}
                             {visibleFields.includes('description') && task.description && (
-                              <p className="text-sm text-gray-600 mt-1">{task.description}</p>
+                              <RichTextViewer className="text-sm text-gray-600 mt-1" content={task.description} />
                             )}
                           </div>
 

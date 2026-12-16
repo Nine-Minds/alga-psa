@@ -13,6 +13,9 @@
     "devices": {
       "title": "Meine Geräte"
     },
+    "equipment": {
+      "title": "Meine Ausrüstung"
+    },
     "licenses": {
       "title": "Lizenzen"
     },
@@ -44,6 +47,9 @@
           "title": "Karteneinrichtung"
         }
       }
+    },
+    "checkouts": {
+      "title": "Ausleihen"
     },
     "clientSettings": {
       "description": "Verwalten Sie Ihre Unternehmenseinstellungen und -konfigurationen",

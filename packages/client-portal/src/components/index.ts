@@ -39,6 +39,7 @@ export { default as LicenseManagementPage } from './account/LicenseManagementPag
 
 export { default as ClientPortalLayout } from './layout/ClientPortalLayout';
 export { ClientDevicesPage } from './assets/ClientDevicesPage';
+export { ClientEquipmentPage } from './assets/ClientEquipmentPage';
 export {
   ClientPortalPageProvider,
   useClientPortalHeader,
@@ -57,3 +58,5 @@ export { default as ClientLicensesPage } from './licenses/ClientLicensesPage';
 // Requester task thread (L4c): the app supplies the implementation, the package owns the capability gate.
 export { RequesterTaskConversationProvider, RequesterSharedTasksProvider, useRequesterSharedTaskIds } from './projects/RequesterTaskConversation';
 export type { RequesterTaskConversationProps } from './projects/RequesterTaskConversation';
+
+export { ClientCheckoutLedgerPage } from './checkouts/ClientCheckoutLedgerPage';

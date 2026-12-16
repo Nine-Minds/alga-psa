@@ -47,7 +47,8 @@ export function documentActionErrorFrom(error: unknown): DocumentActionError | n
     const message = error.message;
 
     if (isAuthorizationThrow(error)) {
-      return permissionError(message);
+      const descriptionPermission = /description|Description|Cannot edit this (project|task)|Cannot read the saved task/.test(message);
+      return permissionError(message, descriptionPermission ? 'projects:errors.permissions.descriptionImages' : undefined);
     }
 
     if (message.startsWith('Document not found')) {

@@ -42,7 +42,7 @@
   {
     "id": "F009",
     "description": "Offer authorized hosted payment, saved-method and autopay controls in the client portal and billing profile without exposing payment credentials.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F010",

@@ -2,6 +2,8 @@
 // TODO: Hook return type issues with useResponsiveColumns
 'use client';
 
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { format } from 'date-fns';
@@ -536,7 +538,7 @@ export default function ClientTaskListView({
                                           )}
                                         </div>
                                         {visibleFields.includes('description') && task.description && (
-                                          <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">{task.description}</p>
+                                          <RichTextViewer className="text-xs text-gray-500 mt-0.5 line-clamp-1" content={task.description} />
                                         )}
                                       </div>
                                     </td>

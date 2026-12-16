@@ -43,7 +43,24 @@ describe('recurring-ticket worker tenant settings import', () => {
     expect(mocks.generateRecurringTicketsForTenant).toHaveBeenCalledWith(
       {},
       'tenant-worker',
-      { timeZone: 'America/Los_Angeles', locale: 'en-US' },
+      { timeZone: 'America/Los_Angeles', locale: 'en-US', translate: expect.any(Function) },
     );
+  });
+
+  it('hands the generator a translate callback that interpolates and falls back by key', async () => {
+    await generateRecurringTicketsHandler({ tenantId: 'tenant-worker' });
+
+    const [, , options] = mocks.generateRecurringTicketsForTenant.mock.calls[0] as [
+      unknown,
+      string,
+      { translate: (key: string, defaultValue: string, params?: Record<string, unknown>) => string },
+    ];
+    // The ticket's device list is written on a worker with no request locale, so the tenant's own
+    // bundle answers for the keys it has...
+    expect(options.translate('recurring.assetRule.comment.heading', 'ignored {{total}}', { total: 3 }))
+      .toBe("Devices matched by this schedule's asset rule: 3");
+    // ...and the English default compiled into the line answers for the keys it does not.
+    expect(options.translate('recurring.assetRule.comment.absentKey', 'Devices matched: {{total}}', { total: 3 }))
+      .toBe('Devices matched: 3');
   });
 });

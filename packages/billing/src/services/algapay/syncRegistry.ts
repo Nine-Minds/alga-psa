@@ -1,3 +1,4 @@
+import { registerAlgaPayAuthorizationHandlers } from './authorizationHandlers';
 import { registerAlgaPayConfirmationHandlers } from './confirmationHandlers';
 import { registerAlgaPayDelegationMutationHandlers } from './delegationMutationHandlers';
 import { registerAlgaPayDeliveryHandlers } from './deliveryHandlers';
@@ -13,7 +14,7 @@ let defaultServerRegistryInitialized = false;
 /**
  * Process-wide AlgaPay sync handler registry used by the background job runner.
  * Automatically registers built-in domain handlers (S7 publish, S8 delivery, S9 delegation
- * mutation, S10 automatic debit confirmation, and S11 money posting handlers).
+ * mutation, S10 automatic debit confirmation, S11 money posting, and S13 authorization handlers).
  */
 export function getAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
   if (!defaultServerRegistryInitialized) {
@@ -23,6 +24,7 @@ export function getAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
     registerAlgaPayDelegationMutationHandlers(defaultServerRegistry);
     registerAlgaPayConfirmationHandlers(defaultServerRegistry);
     registerAlgaPayMoneyPostingHandlers(defaultServerRegistry);
+    registerAlgaPayAuthorizationHandlers(defaultServerRegistry);
   }
   return defaultServerRegistry;
 }

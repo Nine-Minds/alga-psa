@@ -1,5 +1,6 @@
 import connectionsJson from './fixtures/connections.json' with { type: 'json' };
 import customersJson from './fixtures/customers.json' with { type: 'json' };
+import authorizationsJson from './fixtures/authorizations.json' with { type: 'json' };
 import paymentRequestsJson from './fixtures/payment-requests.json' with { type: 'json' };
 import deliveriesJson from './fixtures/deliveries.json' with { type: 'json' };
 import confirmationsJson from './fixtures/confirmations.json' with { type: 'json' };
@@ -19,6 +20,7 @@ import {
   CreateConnectionRequestSchema,
   CreateConnectionResponseSchema,
   CreateDeliveryRequestSchema,
+  CreatePayerSessionRequestSchema,
   CreatePaymentRequestRequestSchema,
   CreateRefundRequestSchema,
   CustomerSchema,
@@ -29,6 +31,7 @@ import {
   ListPaymentsResponseSchema,
   ListPayoutsResponseSchema,
   PatchPaymentRequestRequestSchema,
+  PayerSessionResponseSchema,
   PaymentRequestSchema,
   PaymentSchema,
   PayoutSchema,
@@ -36,6 +39,8 @@ import {
   RefreshCredentialsRequestSchema,
   RefundSchema,
   RenewPaymentRequestRequestSchema,
+  RevokeAuthorizationRequestSchema,
+  RevokeAuthorizationResponseSchema,
   RevokeConnectionRequestSchema,
   RevokeConnectionResponseSchema,
   SnapshotPageResponseSchema,
@@ -54,6 +59,7 @@ import type {
   CreateConnectionRequest,
   CreateConnectionResponse,
   CreateDeliveryRequest,
+  CreatePayerSessionRequest,
   CreatePaymentRequestRequest,
   CreateRefundRequest,
   Customer,
@@ -64,6 +70,7 @@ import type {
   ListPaymentsResponse,
   ListPayoutsResponse,
   PatchPaymentRequestRequest,
+  PayerSessionResponse,
   Payment,
   PaymentRequest,
   Payout,
@@ -71,6 +78,8 @@ import type {
   RefreshCredentialsRequest,
   Refund,
   RenewPaymentRequestRequest,
+  RevokeAuthorizationRequest,
+  RevokeAuthorizationResponse,
   RevokeConnectionRequest,
   RevokeConnectionResponse,
   SnapshotPageResponse,
@@ -115,6 +124,13 @@ export interface AlgaPayV1FixtureManifest {
     upsertMinimalResponse: Customer;
     upsertConsentedContactRequest: UpsertCustomerRequest;
     upsertConsentedContactResponse: Customer;
+  };
+  authorizations: {
+    createPayerSessionRequest: CreatePayerSessionRequest;
+    createPayerSessionResponse: PayerSessionResponse;
+    revokeAuthorizationRequest: RevokeAuthorizationRequest;
+    revokeAuthorizationResponse: RevokeAuthorizationResponse;
+    revokeAuthorizationAlreadyRevokedResponse: RevokeAuthorizationResponse;
   };
   paymentRequests: {
     createSandboxInvoiceRequest: CreatePaymentRequestRequest;
@@ -233,6 +249,23 @@ export function loadAlgaPayV1Fixtures(): AlgaPayV1FixtureManifest {
       upsertMinimalResponse: CustomerSchema.parse(customersJson.upsertMinimalResponse),
       upsertConsentedContactRequest: UpsertCustomerRequestSchema.parse(customersJson.upsertConsentedContactRequest),
       upsertConsentedContactResponse: CustomerSchema.parse(customersJson.upsertConsentedContactResponse),
+    },
+    authorizations: {
+      createPayerSessionRequest: CreatePayerSessionRequestSchema.parse(
+        authorizationsJson.createPayerSessionRequest,
+      ),
+      createPayerSessionResponse: PayerSessionResponseSchema.parse(
+        authorizationsJson.createPayerSessionResponse,
+      ),
+      revokeAuthorizationRequest: RevokeAuthorizationRequestSchema.parse(
+        authorizationsJson.revokeAuthorizationRequest,
+      ),
+      revokeAuthorizationResponse: RevokeAuthorizationResponseSchema.parse(
+        authorizationsJson.revokeAuthorizationResponse,
+      ),
+      revokeAuthorizationAlreadyRevokedResponse: RevokeAuthorizationResponseSchema.parse(
+        authorizationsJson.revokeAuthorizationAlreadyRevokedResponse,
+      ),
     },
     paymentRequests: {
       createSandboxInvoiceRequest: CreatePaymentRequestRequestSchema.parse(
