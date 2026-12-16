@@ -37,7 +37,7 @@ import {
 const SAMPLE_LIMIT = 20;
 
 /**
- * A billing entity is carried for reference and never created
+ * Outside admitted transfers a billing entity is carried for reference
  * (`MigrationDomainApplier` records it as skipped with `CARRIED_NOT_APPLIED`),
  * so the plan counts its staged rows as carried instead of promising creates
  * the apply step is going to skip.
@@ -93,6 +93,7 @@ export class MigrationPlanner {
       throw new Error(`Migration job ${migrationJobId} was not found in this tenant`);
     }
     const configuration = parseConfiguration(job.configuration);
+    const transfer = migrationTargetPolicies(job)?.transfer;
 
     const stagedCounts = await this.stagedCountsByEntity(migrationJobId);
     const issues: PreflightIssue[] = [];
@@ -105,10 +106,10 @@ export class MigrationPlanner {
       configuration
     );
 
-    if ((stagedCounts.tickets ?? 0) > 0) {
+    if (!transfer && (stagedCounts.tickets ?? 0) > 0) {
       issues.push(...(await this.checkTicketConfiguration(migrationJobId, configuration)));
     }
-    if ((stagedCounts.assets ?? 0) > 0) {
+    if (!transfer && (stagedCounts.assets ?? 0) > 0) {
       issues.push(...(await this.checkAssetConfiguration(migrationJobId, configuration)));
     }
     issues.push(...(await this.checkLocationRequirements(migrationJobId)));
@@ -183,7 +184,7 @@ export class MigrationPlanner {
         entry.toCreate -= matchedServices;
         entry.toSkipIdentityMapped += matchedServices;
       }
-      return carryBillingEntity(entry);
+      return transfer ? entry : carryBillingEntity(entry);
     });
     issues.push(...carriedNotAppliedIssues(plan, Boolean(migrationTargetPolicies(job))));
 

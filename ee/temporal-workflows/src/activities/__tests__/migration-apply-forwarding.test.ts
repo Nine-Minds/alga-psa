@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const mocks = vi.hoisted(() => ({
+  suspended: vi.fn(async () => false),
+  admitted: vi.fn(async () => false),
   publish: vi.fn(),
   wait: vi.fn(async (..._args: any[]) => undefined),
   prepare: vi.fn(async () => undefined),
@@ -12,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   heartbeat: vi.fn(),
   cancellation: new AbortController(),
 }));
+vi.mock('@alga-psa/jobs/lib/migrations/transferDispatch', () => ({ admittedTransferDelivery: mocks.admitted }));
 vi.mock('@alga-psa/jobs/handlers/migrationApplyHandler', () => ({ handleMigrationApplyJob: mocks.apply }));
 vi.mock('@temporalio/activity', () => ({ Context: { current: () => ({
   heartbeat: mocks.heartbeat, cancellationSignal: mocks.cancellation.signal,
@@ -38,7 +41,7 @@ vi.mock('@alga-psa/workflows/lib/workflowScheduleLifecycle', () => ({ WORKFLOW_O
 vi.mock('@alga-psa/db/admin', () => ({ getAdminConnection: async () => ({ transaction: async (fn: any) => fn({ raw: vi.fn() }) }), withAdminTransactionRetryReadOnly: (fn: any) => fn({ raw: vi.fn() }) }));
 vi.mock('@alga-psa/db', async original => ({
   ...await original<any>(),
-  isTenantSuspended: async () => false,
+  isTenantSuspended: mocks.suspended,
   getAdminConnection: async () => ({ transaction: async (fn: any) => fn({ raw: vi.fn() }) }),
   tenantDb: () => ({ table: () => ({ where: () => ({
     forUpdate: () => ({ first: async () => ({ metadata: '{}' }) }),
@@ -64,6 +67,17 @@ describe('migration_apply native Temporal execution', () => {
     expect(mocks.wait).not.toHaveBeenCalled();
     const source = readFileSync(resolve(__dirname, '../job-activities.ts'), 'utf8');
     expect(source).not.toContain('registerForwardedJobHandler(MIGRATION_APPLY_JOB');
+  });
+
+  it('only lets an admitted transfer apply during suspension', async () => {
+    await initializeJobHandlersForWorker();
+    mocks.suspended.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+    const request = input();
+    expect(await executeJobHandler(request)).toMatchObject({ result: { skipped: true } });
+    expect(mocks.apply).not.toHaveBeenCalled();
+    mocks.admitted.mockResolvedValueOnce(true);
+    expect(await executeJobHandler(request)).toEqual({ success: true });
+    expect(mocks.apply).toHaveBeenCalledOnce();
   });
 
   it('heartbeats a long apply and propagates activity cancellation', async () => {

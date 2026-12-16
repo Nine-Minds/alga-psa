@@ -1,3 +1,4 @@
+import { clientBillingDefaults } from '../workspaceBillingSupport';
 import { randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
@@ -23,7 +24,8 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
   let assigneeContactId: string | null = null;
   let table: string, key: string, values: Record<string, unknown>;
   if (entity === 'organizations') {
-    table = 'clients'; key = 'client_id'; values = { ...base, client_name: row.name, url: row.website, properties: { phone: row.phone ?? null } };
+    table = 'clients'; key = 'client_id'; values = { ...base, client_name: row.name, url: row.website,
+      ...(context.targetPolicies?.transfer ? { ...clientBillingDefaults(row.extension_json), auto_invoice: false } : {}), properties: { phone: row.phone ?? null } };
   } else if (entity === 'locations') {
     table = 'client_locations'; key = 'location_id'; values = { ...base, client_id: await ref('organization_package_record_id', 'organizations'), location_name: row.name,
       address_line1: row.address_line1, address_line2: row.address_line2, city: row.city, state_province: row.region, postal_code: row.postal_code,
@@ -92,6 +94,7 @@ export async function applyQuietCore(trx: Knex.Transaction, context: ApplierCont
     await setAssetAssignee(trx, context.tenant, id, assigneeContactId, {
       actorUserId: context.actorUserId,
       source: 'import',
+      workspaceRestore: true,
     });
   }
   if (entity === 'contacts' && row.phone) {

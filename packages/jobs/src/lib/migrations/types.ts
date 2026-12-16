@@ -338,6 +338,8 @@ export interface PriceBookMigrationConfiguration {
 }
 
 export interface MigrationTargetPolicies {
+  // Only an installation-owned migration_jobs row can grant this scope.
+  transfer?: { target: string; digest: string; packageId: string; counts: Record<string, number> };
   createTargetTenant: true;
   deactivateImportedUsers: true;
   requireReauthForConnections: true;
@@ -800,9 +802,8 @@ export function migrationTargetPolicies(job: { created_target?: unknown; target_
 }
 
 /**
- * The outcome warning on a record whose entity AMP carries but the import
- * engine does not create: the billing domain added in AMP 2.2 travels in a
- * package so an export is complete, and is reported rather than applied.
+ * Ordinary partial imports report carried billing rows. A full transfer
+ * must instead create or reconcile every admitted financial record.
  *
  * A code, like every other outcome message: the server records what happened
  * and the browser chooses the language. Stored as the sentence it used to be,

@@ -140,7 +140,9 @@ export class ApplierContext {
       entityType,
       sourceRecordId: staged.source_record_id,
     });
-    const targetId = mapping?.targetEntityId ?? null;
+    const targetId = mapping && entityType === 'tax_regions'
+      ? (typeof staged.payload === 'string' ? JSON.parse(staged.payload) : staged.payload).code
+      : mapping?.targetEntityId ?? null;
     this.referenceCache.set(cacheKey, targetId);
     return targetId;
   }

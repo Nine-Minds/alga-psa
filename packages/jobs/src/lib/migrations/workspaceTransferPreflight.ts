@@ -1,10 +1,13 @@
+import { clientBillingDefaults, clientBillingFields } from './workspaceBillingSupport';
+import { creditProvenance } from './workspaceCredit';
+import { migrationTargetPolicies } from './types';
 import { stat } from 'node:fs/promises';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_COMPATIBILITY, AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
+import { AMP_COMPATIBILITY, AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_TABLE_COLUMNS, AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpManifest } from '@alga-psa/migration-spec';
 import { AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
 import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
-import { unsupportedWorkspaceBilling } from './workspaceBillingSupport';
+import { pricingRows, pricingTables } from './workspacePricing';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
 
 export interface WorkspaceTransferIssue {
@@ -18,11 +21,12 @@ export interface WorkspaceTransferIssue {
 export interface WorkspaceTransferPreflight {
   state: 'blocked' | 'ready';
   package: { sha256: string; bytes: number; manifest?: AmpManifest; rowCounts: Record<string, number | undefined> };
+  stagedCounts: Record<string, number | undefined>;
   destination: { targetTenant: string; reader: typeof AMP_COMPATIBILITY; resumeJobId?: string };
   limits: typeof AMP_LIMITS;
   /** Informational package claims; never used for authorization or admission. */
   declaredCapabilities: unknown;
-  capabilities: { financialHistoryTransport: true; fullBillingRestore: false; activation: false };
+  capabilities: { financialHistoryTransport: true; fullBillingRestore: boolean; activation: boolean };
   exclusions: { count: number; sample: Record<string, unknown>[] };
   issues: WorkspaceTransferIssue[];
 }
@@ -42,6 +46,7 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
   const report: WorkspaceTransferPreflight = {
     state: 'blocked',
     package: { sha256, bytes, manifest: validation.manifest, rowCounts: validation.rowCounts },
+    stagedCounts: { ...validation.rowCounts },
     destination: { targetTenant, reader: AMP_COMPATIBILITY }, limits: AMP_LIMITS,
     declaredCapabilities: null,
     capabilities: { financialHistoryTransport: true, fullBillingRestore: false, activation: false },
@@ -65,12 +70,17 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
     issue('TRANSFER_SOURCE_EQUALS_TARGET', 'The source and destination tenant identifiers are identical.', 'Provision a different, fresh destination.');
   }
   const own = tenantDb(knex, targetTenant);
-  const existing = await own.table('tenants').first('tenant');
+  const existing = await own.table('tenants').first('tenant', 'suspended_at', 'suspended_reason');
   if (existing) {
     const job = await own.table('migration_jobs').where({ package_sha256: sha256, created_target: true }).first();
     try {
       if (!job) throw new Error('No server-owned admission exists for this package and target');
       assertWorkspacePackageBinding(job, targetTenant, sha256, manifest);
+      const admission = migrationTargetPolicies(job)?.transfer;
+      if (existing.suspended_reason !== 'amp_workspace_review' || !existing.suspended_at || !admission ||
+        admission.target !== targetTenant || admission.digest !== sha256 || admission.packageId !== manifest.package_id) {
+        throw new Error('No matching transfer suspension');
+      }
       report.destination.resumeJobId = job.migration_job_id;
     } catch {
       issue('TRANSFER_TARGET_NOT_FRESH', 'The target exists and is not an admitted resume of this package.', 'Use the original package for an admitted resume, or provision a different fresh destination. Never clear or overwrite an unrelated tenant.');
@@ -83,14 +93,92 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       if (report.exclusions.sample.length < 100) report.exclusions.sample.push(exclusion);
       // Credential exclusion is expected; omitted business records or bytes are
       // not a successful full transfer. The package is descriptive, not authority.
-      if (exclusion.reason !== 'secret' && exclusion.package_record_id !== 'cross-tenant-stores-excluded') {
+      const expected = (exclusion.reason === 'secret' && ['credential-vault-excluded', 'provider-state-excluded'].includes(String(exclusion.package_record_id)))
+        || (exclusion.reason === 'msp_private' && exclusion.package_record_id === 'cross-tenant-stores-excluded');
+      if (!expected) {
         if (!report.issues.some(item => item.code === 'TRANSFER_EXCLUSIONS')) {
           issue('TRANSFER_EXCLUSIONS', 'The package declares business data or file exclusions.', 'Review the exclusion inventory. Re-export missing source records/files or use a release that supports those entities; do not remove the exclusions to claim a complete transfer.');
         }
       }
     }
+    const tables = new Set(reader.tableNames());
+    const workspace = validation.rowCounts.workspaces === 1 ? reader.allRows('workspaces')[0] : undefined;
+    const profile = JSON.parse(String(workspace?.extension_json ?? 'null'));
+    const complete = /^2\.5\./.test(manifest.format_version) && manifest.producer_name === 'alga-export'
+      && manifest.producer_version === '1.0.0' && manifest.source_instance_id && workspace?.source_record_id === manifest.source_instance_id
+      && profile?.profile === 'tenant_owner' && profile.files === true && [...AMP_BILLING_TABLES, 'services', 'time_records']
+        .every(entity => {
+          if (!tables.has(entity)) return false;
+          const columns = new Set(reader.columnNames(entity));
+          return AMP_TABLE_COLUMNS[entity as keyof typeof AMP_TABLE_COLUMNS].every(column => columns.has(column));
+        });
+    if (complete) {
+      const clients = await knex('clients').columnInfo();
+      const settings = await knex('default_billing_settings').columnInfo();
+      if (!settings.default_currency_code || clientBillingFields.some(field => !clients[field])) {
+        issue('TRANSFER_FIELDS_MISSING', 'Destination lacks billing defaults.', 'Migrate client and tenant billing settings.');
+      }
+      try {
+        if (profile.currency !== null && !/^[A-Z]{3}$/.test(String(profile.currency))) throw new Error('Invalid currency');
+        for (const row of reader.readRows('organizations')) clientBillingDefaults(row.extension_json);
+      } catch {
+        issue('TRANSFER_DEFAULTS_MISSING', 'Missing currency or client billing settings.', 'Re-export on a compatible source installation.');
+      }
+      report.capabilities.fullBillingRestore = true;
+      report.capabilities.activation = true;
+    }
+    if (tables.has('attachments')) {
+      for (const row of reader.readRows('attachments')) {
+        if (row.entity_type === 'files') continue;
+        report.stagedCounts.files = (report.stagedCounts.files ?? 0) + 1;
+        report.stagedCounts.attachment_links = (report.stagedCounts.attachment_links ?? 0) + 1;
+      }
+    }
+    if (tables.has('package_diagnostics') && reader.rowCount('package_diagnostics')) issue('TRANSFER_DIAGNOSTICS', 'Source diagnostics may indicate truncated data.', 'Resolve the export diagnostics and regenerate the package.');
+    for (const entity of AMP_ENTITY_TABLES) {
+      if (validation.rowCounts[entity] && ![...AMP_WORKSPACE_TABLES, 'organizations', 'locations', 'contacts', 'tickets', 'ticket_comments', 'assets'].includes(entity)) {
+        issue('TRANSFER_ENTITY_UNSUPPORTED', `No quiet workspace projection for ${entity}.`, 'Install a destination supporting this domain before retrying.', { entity });
+      }
+    }
+    for (const entity of ['tickets', 'contacts', 'assets'] as const) {
+      if (validation.rowCounts[entity] && reader.validationDatabase.prepare(`SELECT 1 FROM ${entity} WHERE organization_package_record_id IS NULL LIMIT 1`).get()) {
+        issue('TRANSFER_OWNER_MISSING', `Missing client for ${entity}.`, 'Assign the source records to their client and export again.', { entity });
+      }
+    }
+    if (validation.rowCounts.financial_transactions) {
+      try {
+        for (const row of reader.readRows('financial_transactions')) {
+          const metadata = creditProvenance(row.extension_json, (entity, id) => {
+            // entity is always a constant from the credit reference allowlist.
+            if (!reader.validationDatabase.prepare(`SELECT 1 FROM ${entity} WHERE package_record_id = ?`).get(id)) {
+              throw new Error('Missing credit reference');
+            }
+            return id;
+          });
+          if (row.kind === 'credit_application') {
+            const applied = metadata.applied_credits as { amount: number }[];
+            if (!applied?.length || applied.reduce((sum, item) => sum + BigInt(item.amount), 0n) !== -BigInt(String(row.amount_minor))) {
+              throw new Error('Unreconciled credit application');
+            }
+          }
+        }
+      } catch {
+        issue('TRANSFER_CREDIT_HISTORY', 'Credit allocations or reversal references are missing or inconsistent.', 'Repair the credit history at the source and re-export before proceeding.');
+      }
+    }
+    if (validation.rowCounts.contract_line_service_configs) {
+      for (const [table, fields] of Object.entries(pricingTables)) {
+        const columns = await knex(table).columnInfo();
+        if (['tenant', 'config_id', ...fields].some(field => !columns[field])) issue('TRANSFER_FIELDS_MISSING', `Incomplete ${table} schema.`, 'Migrate the destination pricing tables.');
+      }
+      try {
+        for (const row of reader.readRows('contract_line_service_configs')) pricingRows(row.extension_json);
+      } catch {
+        issue('TRANSFER_PRICING_MISSING', 'Service pricing details are incomplete.', 'Re-export the source using a compatible release.');
+      }
+    }
     for (const entity of AMP_WORKSPACE_TABLES) {
-      if (!validation.rowCounts[entity]) continue;
+      if (!validation.rowCounts[entity] && !(complete && AMP_BILLING_TABLES.includes(entity))) continue;
       const mapping = WORKSPACE_MAPPING[entity];
       if (!await knex.schema.hasTable(mapping.table)) {
         issue('TRANSFER_DOMAIN_MISSING', `The destination does not provision ${entity}.`, 'Install the required domain and migrations before retrying; product edition alone does not establish deployment or restore capability.', { entity });
@@ -101,13 +189,12 @@ export async function preflightWorkspaceTransfer(knex: Knex, packagePath: string
       if (missing.length) issue('TRANSFER_FIELDS_MISSING', `The destination lacks mapped fields for ${entity}.`, 'Upgrade and migrate the destination to a compatible schema before retrying.', { entity, fields: missing });
     }
   } finally { reader.close(); }
-  const unsupported = unsupportedWorkspaceBilling(validation.rowCounts);
-  for (const entity of unsupported) {
-    issue('TRANSFER_BILLING_NOT_APPLIED', `The destination carries ${entity} but cannot restore it.`, 'Keep the source and package. Use a destination release with billing appliers, balance reconciliation and activation controls.', { entity });
+  if (!report.capabilities.fullBillingRestore) {
+    for (const entity of AMP_BILLING_TABLES.filter(entity => validation.rowCounts[entity])) {
+      issue('TRANSFER_BILLING_NOT_APPLIED', `Cannot restore ${entity} from an incomplete package.`, 'Generate an AMP 2.5 tenant-owner export with files.', { entity });
+    }
+    issue('TRANSFER_CAPABILITY_MISSING', 'The package lacks the complete AMP 2.5 tenant-owner transfer schema.', 'Upgrade the source and download a new tenant-owner AMP export including files. Older packages remain readable for partial import.');
   }
-  // Older packages and empty financial tables do not prove zero balances or
-  // complete coverage. Current code cannot certify a full transfer at all.
-  issue('TRANSFER_CAPABILITY_MISSING', 'Full billing restoration, reconciliation and authorized activation are not implemented on this destination.', 'Do not execute a production transfer. Keep the source active and retain the downloaded package until a destination release supports the complete transfer.');
   report.state = report.issues.length ? 'blocked' : 'ready';
   return report;
 }

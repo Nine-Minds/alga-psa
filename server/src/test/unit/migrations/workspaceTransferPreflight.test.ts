@@ -77,7 +77,11 @@ describe('read-only full-transfer preflight', () => {
     const path = await pkg();
     const { db } = database({ tenant: target });
     expect((await preflightWorkspaceTransfer(db, path, target)).issues).toContainEqual(expect.objectContaining({ code: 'TRANSFER_TARGET_NOT_FRESH' }));
-    database({ tenant: target }, { migration_job_id: 'admitted-job', package_sha256: await workspacePackageDigest(path), created_target: true, target_policies: policies });
+    const digest = await workspacePackageDigest(path);
+    const packageId = (await preflightWorkspaceTransfer(db, path, target)).package.manifest!.package_id;
+    database({ tenant: target, suspended_reason: 'amp_workspace_review', suspended_at: new Date() },
+      { migration_job_id: 'admitted-job', package_sha256: digest, created_target: true,
+        target_policies: { ...policies, transfer: { digest, packageId, target } } });
     const result = await preflightWorkspaceTransfer(db, path, target);
     expect(result.destination.resumeJobId).toBe('admitted-job');
     expect(result.issues.some(issue => issue.code === 'TRANSFER_TARGET_NOT_FRESH')).toBe(false);
@@ -94,7 +98,7 @@ describe('read-only full-transfer preflight', () => {
   });
 
   it('refuses newer formats before any destination lookup', async () => {
-    const path = await pkg({ format_version: '2.5.0' });
+    const path = await pkg({ format_version: '2.6.0' });
     const { db, reads } = database();
     const result = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'AMP_UNSUPPORTED_VERSION' }));

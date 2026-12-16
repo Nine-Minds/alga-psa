@@ -1,3 +1,4 @@
+import { admittedTransferDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import knex, { type Knex } from 'knex';
 import { createHash, randomUUID } from 'node:crypto';
@@ -6,18 +7,30 @@ import { readFileSync } from 'node:fs';
 import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 import { Readable } from 'node:stream';
 import { AmpPackageBuilder, AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
 
 const objects = vi.hoisted(() => new Map<string, Buffer>());
 const reads = vi.hoisted(() => new Set<string>());
 const transport = vi.hoisted(() => ({ failAfterWrite: false }));
-vi.mock('@alga-psa/storage/StorageProviderFactory', () => ({ StorageProviderFactory: { createProvider: async () => ({
+let local: LocalStorageProvider | undefined;
+vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
+  ...await original<typeof import('@alga-psa/storage/StorageProviderFactory')>(),
+  StorageProviderFactory: { createProvider: async () => local ?? ({
   getReadStream: async (path: string) => { reads.add(path); const bytes = objects.get(path); if (!bytes) throw new Error('unreadable'); return Readable.from([bytes]); },
   upload: async (stream: AsyncIterable<Buffer>, path: string) => { const chunks: Buffer[] = []; for await (const bytes of stream) chunks.push(bytes); objects.set(path, Buffer.concat(chunks)); if (transport.failAfterWrite) { transport.failAfterWrite = false; throw new Error('provider lost response'); } return { path }; },
   delete: async (path: string) => { objects.delete(path); },
 }) } }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(() => { throw new Error('dispatch during import'); }) }));
+import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
+vi.mock('@alga-psa/db', async original => ({ ...await original<typeof import('@alga-psa/db')>(), getConnection: async () => db, createTenantKnex: async (tenant = source) => ({ knex: db, tenant }) }));
+const session = vi.hoisted(() => ({ allowed: false }));
+vi.mock('@alga-psa/auth', () => ({ hasPermission: async () => session.allowed }));
+vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () => ({ user_id: ids.person, user_type: 'internal', tenant: source }) }));
+import { handleTenantExportJob, TenantExportJobRepository } from './tenantExportJob';
+import { GET } from '@/app/api/migrations/exports/[exportJobId]/download/route';
 import { AmpExportService } from './AmpExportService';
 import { AMP_BILLING_TABLES } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
@@ -114,36 +127,105 @@ beforeAll(async () => {
 afterAll(async () => { if (directory) await rm(directory, { recursive: true, force: true }); await db?.('system_interaction_types').where({ type_id: ids.systemKind }).delete().catch(() => {}); await db?.destroy(); });
 
 describe('AMP workspace replacement', () => {
-  it('exports financial history and profile ownership without provider metadata or rounding', async () => {
+  it('restores financial history and profile ownership through the apply worker without dispatch', async () => {
     const invoice = randomUUID(), payment = randomUUID(), transaction = randomUUID(), credit = randomUUID();
     const profile = randomUUID(), allocation = randomUUID(), link = randomUUID(), otherTransaction = randomUUID();
     await db('client_billing_profiles').insert({ tenant: source, billing_profile_id: profile, client_id: ids.client, name: 'Billing partition', is_default: true });
-    await db('invoices').insert({ tenant: source, invoice_id: invoice, invoice_number: 'AMP-HISTORY-1', client_id: ids.client,
+    const rate = randomUUID(), type = randomUUID(), serviceId = randomUUID(), contract = randomUUID();
+    const assignment = randomUUID(), line = randomUUID(), config = randomUUID(), charge = randomUUID(), quote = randomUUID();
+    const insert = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant: source });
+    await insert('default_billing_settings', { default_currency_code: 'EUR' });
+    await db('clients').where({ tenant: source, client_id: ids.client }).update({ default_currency_code: 'CAD', auto_invoice: true });
+    const auditId = randomUUID();
+    await insert('ticket_audit_logs', { audit_id: auditId, ticket_id: ids.ticket, event_type: 'ticket.updated',
+      entity_type: 'ticket', entity_id: ids.ticket, actor_type: 'system', source: 'migration', occurred_at: db.fn.now(),
+      changes: { title: { from: 'Original', to: 'Updated' } }, details: {} });
+    await insert('tax_regions', { region_code: 'AMP', region_name: 'Local' });
+    await insert('tax_rates', { tax_rate_id: rate, region_code: 'AMP', tax_percentage: 5, start_date: '2026-01-01', currency_code: 'USD' });
+    await insert('tax_components', { tax_component_id: randomUUID(), tax_rate_id: rate, name: 'State', sequence: 1, rate: 500 });
+    await insert('service_types', { id: type, name: 'Support' });
+    await insert('service_catalog', { service_id: serviceId, service_name: 'Support hour', custom_service_type_id: type, billing_method: 'hourly', tax_rate_id: rate });
+    await insert('service_prices', { service_id: serviceId, rate: 10000, currency_code: 'USD', effective_date: '2026-01-01' });
+    await insert('contracts', { contract_id: contract, contract_name: 'Support', currency_code: 'USD', owner_client_id: ids.client });
+    await insert('client_contracts', { client_contract_id: assignment, contract_id: contract, client_id: ids.client, billing_profile_id: profile, start_date: '2026-01-01', is_active: true });
+    await insert('contract_lines', { contract_line_id: line, contract_id: contract, contract_line_name: 'Hourly', contract_line_type: 'Hourly', billing_timing: 'arrears' });
+    await insert('contract_line_services', { contract_line_id: line, service_id: serviceId, quantity: 1 });
+    await insert('contract_line_service_configuration', { config_id: config, contract_line_id: line, service_id: serviceId, configuration_type: 'Hourly' });
+    await insert('contract_line_service_hourly_config', { config_id: config, minimum_billable_time: 15 });
+    await insert('quotes', { quote_id: quote, quote_number: 'Q-1', title: 'Support quote', client_id: ids.client, currency_code: 'USD', subtotal: 10000, tax: 500, total_amount: 10500 });
+    await insert('quote_items', { quote_id: quote, service_id: serviceId, description: 'Support', quantity: 1, unit_price: 10000, total_price: 10500, tax_amount: 500 });
+    await db('time_entries').where({ tenant: source, entry_id: ids.time }).update({ service_id: serviceId, billing_mode: 'commercial', billable_duration: 60, invoiced: true, contract_line_id: line, tax_rate_id: rate });
+    await db('invoices').insert({ tenant: source, invoice_id: invoice, client_contract_id: assignment, invoice_number: 'AMP-HISTORY-1', client_id: ids.client,
       billing_profile_id: profile, invoice_date: '2026-11-01', due_date: '2026-12-01', subtotal: 10000, tax: 500,
       total_amount: 10500, credit_applied: 1000, status: 'partially_paid', currency_code: 'USD' });
+    await insert('invoice_charges', { invoice_id: invoice, item_id: charge, service_id: serviceId, description: 'Support', quantity: 1, unit_price: 10000, net_amount: 10000, tax_amount: 500, total_price: 10500 });
+    await insert('invoice_charge_details', { item_id: charge, service_id: serviceId, config_id: config, quantity: 1, rate: 10000 });
     await db('invoice_payments').insert({ tenant: source, payment_id: payment, invoice_id: invoice, amount: 3500,
       status: 'completed', payment_method: 'check', metadata: { provider_token: 'NEVER-EXPORT-PAYMENT-TOKEN' } });
     await db('transactions').insert([{ tenant: source, transaction_id: transaction, client_id: ids.client, invoice_id: invoice,
       billing_profile_id: profile, amount: -1000, currency_code: 'USD', type: 'credit_application', balance_after: 1500,
-      metadata: { provider_token: 'NEVER-EXPORT-TRANSACTION-TOKEN' } },
+      metadata: { applied_credits: [{ creditId: credit, amount: 1000 }], provider_token: 'NEVER-EXPORT-TRANSACTION-TOKEN' } },
     { tenant: other, transaction_id: otherTransaction, client_id: ids.otherClient, amount: 99999, currency_code: 'USD', type: 'payment' }]);
     await db('credit_tracking').insert({ tenant: source, credit_id: credit, client_id: ids.client, transaction_id: transaction,
       billing_profile_id: profile, amount: '2500.00', remaining_amount: '1500.00', currency_code: 'USD', is_expired: false });
     await db('credit_allocations').insert({ tenant: source, allocation_id: allocation, transaction_id: transaction,
       invoice_id: invoice, billing_profile_id: profile, amount: '1000.00' });
-    await db('invoice_time_entries').insert({ tenant: source, invoice_time_entry_id: link, invoice_id: invoice, entry_id: ids.time });
+    await db('invoice_time_entries').insert({ tenant: source, invoice_time_entry_id: link, invoice_id: invoice, entry_id: ids.time, item_id: charge });
     try {
       const service = new AmpExportService(db, source);
       const path = join(directory, 'financial-history.amp');
-      await service.withTenantOwnerSnapshot({ includeFiles: true }, async snapshot => {
-        await saveExport(path, await service.writeAmpPackage(snapshot));
-      });
+      local = new LocalStorageProvider({ type: 'local', basePath: process.env.AMP_TRANSFER_TEST_STORAGE ?? join(directory, 'storage'), maxFileSize: 50_000_000,
+        allowedMimeTypes: ['*/*'], retentionDays: 7 });
+      vi.stubEnv('STORAGE_DEFAULT_PROVIDER', 'local');
+      for (const [key, content] of objects) await local.upload(Readable.from([content]), key, { size: content.length, mime_type: 'text/plain' });
+      const repo = new TenantExportJobRepository(db, source);
+      const { exportJobId } = await repo.create({ requestedBy: ids.person, formats: ['amp'], includeFiles: true });
+      await handleTenantExportJob({ id: randomUUID(), data: { tenantId: source, userId: ids.person, exportJobId } } as Parameters<typeof handleTenantExportJob>[0]);
+      const artifact = (await repo.get(exportJobId))?.artifacts[0];
+      expect(artifact?.kind).toBe('amp');
+      const download = () => GET(new Request(`https://source.invalid/api/migrations/exports/${exportJobId}/download?artifact=amp`,
+        { headers: { 'sec-fetch-site': 'same-origin' } }), { params: Promise.resolve({ exportJobId }) });
+      expect((await download()).status).toBe(403);
+      session.allowed = true;
+      const response = await download();
+      expect(response.status).toBe(200);
+      const content = Buffer.from(await response.arrayBuffer());
+      expect(createHash('sha256').update(content).digest('hex')).toBe(artifact?.sha256);
+      await writeFile(path, content);
+      expect(await db('tenant_export_downloads').where({ tenant: source, export_job_id: exportJobId })).toHaveLength(1);
+      // Exercise the destination's chunked source flow with the exact response
+      // body. The receiving account has no co-management relationship.
+      const { createUploadSession, receiveChunk, completeUploadSession } = await import('@alga-psa/documents/lib/documentUploadSessions');
+      const { handleMigrationPrepareJob } = await import('@alga-psa/jobs/handlers/migrationPrepareHandler');
+      const receivingTenant = randomUUID();
+      await db('tenants').insert({ tenant: receivingTenant, client_name: 'Receiving account', email: 'receiver@example.invalid', product_code: 'psa' });
+      const userId = randomUUID(), migrationJobId = randomUUID();
+      const [user] = await db('users').insert({ tenant: receivingTenant, user_id: userId, username: userId, email: userId + '@example.invalid',
+        hashed_password: 'not-a-login', user_type: 'internal', is_inactive: false }).returning('*');
+      const receiver = { knex: db, tenant: receivingTenant, user };
+      const upload = () => createUploadSession({ ...receiver, purpose: 'migration-source', fileName: 'transfer.amp',
+        mimeType: null, size: content.length, entityType: null, entityId: null });
+      session.allowed = false;
+      await expect(upload()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      session.allowed = true;
+      const { sessionId } = await upload();
+      await receiveChunk({ knex: db, tenant: receivingTenant, userId, sessionId, contentLength: String(content.length),
+        contentRange: `bytes 0-${content.length - 1}/${content.length}`, body: new Response(content).body });
+      const { runWithTenant, resumeTenant } = await import('@alga-psa/db');
+      const { file } = await runWithTenant(receivingTenant, () => completeUploadSession({ ...receiver, sessionId }));
+      await db('migration_jobs').insert({ tenant: receivingTenant, migration_job_id: migrationJobId, owner_user_id: userId, source_type: 'amp',
+        state: 'uploaded', source_file_name: 'transfer.amp', source_file_id: file!.file_id, source_file_ids: JSON.stringify([file!.file_id]) });
+      await handleMigrationPrepareJob(randomUUID(), { tenantId: receivingTenant, userId, migrationJobId });
+      const handoff = await db('migration_jobs').where({ tenant: receivingTenant, migration_job_id: migrationJobId }).first();
+      expect(handoff, handoff.error).toMatchObject({ created_target: false, failure_code: 'transfer_handoff', package_sha256: artifact?.sha256 });
+      expect(await db('migration_staged_records').where({ tenant: receivingTenant, migration_job_id: migrationJobId })).toHaveLength(0);
       const validation = validateAmpPackage(path);
-      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.4.0' } });
+      expect(validation).toMatchObject({ valid: true, manifest: { format_version: '2.5.0' } });
+      if (process.env.AMP_TRANSFER_REVIEW_PACKAGE) await copyFile(path, process.env.AMP_TRANSFER_REVIEW_PACKAGE);
       const proposedTarget = randomUUID();
       const preflight = await preflightWorkspaceTransfer(db, path, proposedTarget);
-      expect(preflight.state).toBe('blocked');
-      expect(preflight.issues).toContainEqual(expect.objectContaining({ code: 'TRANSFER_CAPABILITY_MISSING' }));
+      expect(preflight.issues).toEqual([]);
+      expect(preflight.state).toBe('ready');
       expect(preflight.issues.filter(issue => ['TRANSFER_FIELDS_MISSING', 'TRANSFER_DOMAIN_MISSING'].includes(issue.code)
         && AMP_BILLING_TABLES.includes(issue.entity as never))).toEqual([]);
       expect(await db('tenants').where({ tenant: proposedTarget }).first()).toBeUndefined();
@@ -161,9 +243,80 @@ describe('AMP workspace replacement', () => {
         expect(outstanding).toBe(6000);
         expect(JSON.stringify(rows)).not.toContain('NEVER-EXPORT');
         expect(JSON.stringify(rows)).not.toContain(otherTransaction);
-        // History transport must not imply that the missing restoration is supported.
-        expect(reader.allRows('exclusions').some(row => String(row.detail).includes('cannot restore tenant balances'))).toBe(true);
       } finally { reader.close(); }
+      const installer = new AmpWorkspaceImportService(db);
+      const input = { packagePath: path, targetTenant: proposedTarget, name: 'Isolated transfer', email: 'admin@example.invalid', transfer: true, expectedDigest: preflight.package.sha256 };
+      await expect(installer.importPackage({ ...input, targetTenant: other })).rejects.toThrow('TRANSFER_TARGET_NOT_FRESH');
+      await expect(installer.importPackage({ ...input, expectedDigest: '0'.repeat(64) })).rejects.toThrow('digest differs');
+      expect(await db('tenants').where({ tenant: proposedTarget }).first()).toBeUndefined();
+      const admitted = await installer.importPackage(input);
+      expect(admitted.state).toBe('ready');
+      expect(admitted.plan?.find(row => row.entityType === 'invoices')?.toCreate).toBe(1);
+      const jobId = admitted.migrationJobId;
+      expect((await installer.importPackage(input)).migrationJobId).toBe(jobId);
+      await expect(installer.importPackage({ ...input, packagePath })).rejects.toThrow('TRANSFER_TARGET_NOT_FRESH');
+      const own = (table: string) => db(table).where({ tenant: proposedTarget });
+      const dispatch = () => installer.dispatch(proposedTarget, jobId, preflight.package.sha256, async data => {
+        const id = randomUUID();
+        expect(await admittedTransferDelivery(db, proposedTarget, data)).toBe(true);
+        expect(await admittedTransferDelivery(db, proposedTarget, { ...data, userId: randomUUID() })).toBe(false);
+        await handleMigrationApplyJob({ id, data } as Parameters<typeof handleMigrationApplyJob>[0]);
+        return id;
+      });
+      vi.stubEnv('DB_HOST_ADMIN', String(db.client.connectionSettings.host));
+      vi.stubEnv('DB_PORT_ADMIN', String(db.client.connectionSettings.port));
+      vi.mocked(publishWorkflowEvent).mockClear();
+      try {
+        // Simulate a bad provider read after billing commits. Repeating the
+        // same admission must reconcile all rows without recreating them.
+        const read = vi.spyOn(local, 'getReadStream').mockResolvedValueOnce(Readable.from([Buffer.from('damaged')]));
+        try { await expect(dispatch()).rejects.toThrow('Restored file hash mismatch'); }
+        finally { read.mockRestore(); }
+        expect((await own('migration_jobs').first()).state).toBe('failed');
+        expect(await own('invoices')).toHaveLength(1);
+        expect(await own('migration_reports').where({ report_type: 'transfer' })).toHaveLength(0);
+        expect(await resumeTenant(db, proposedTarget, 'amp_workspace_review')).toBe(false);
+        expect(await installer.importPackage(input)).toMatchObject({ state: 'ready', migrationJobId: jobId });
+        await dispatch();
+        const job = await own('migration_jobs').where({ migration_job_id: jobId }).first();
+        const failures = await own('migration_record_outcomes').where({ action: 'failed' });
+        expect(failures.map(row => row.errors)).toEqual([]);
+        expect(job.state, job.error).toBe('completed');
+        expect(publishWorkflowEvent).not.toHaveBeenCalled();
+        for (const entity of AMP_BILLING_TABLES) expect(await own(WORKSPACE_MAPPING[entity].table), entity).toHaveLength(1);
+        const time = await own('time_entries').first();
+        expect(time).toMatchObject({ billing_mode: 'commercial', billable_duration: 60, invoiced: true,
+          contract_line_id: (await own('contract_lines').first()).contract_line_id, tax_rate_id: (await own('tax_rates').first()).tax_rate_id });
+        expect((await own('contract_line_service_hourly_config').first()).minimum_billable_time).toBe(15);
+        expect(await own('clients')).toHaveLength(1);
+        expect(await own('clients').first()).toMatchObject({ default_currency_code: 'CAD', auto_invoice: false });
+        expect((await own('default_billing_settings').first()).default_currency_code).toBe('EUR');
+        const history = await own('ticket_audit_logs').first();
+        expect(history.changes.title.to).toBe('Updated');
+        expect(await own('tickets').where({ ticket_id: history.ticket_id })).toHaveLength(1);
+        const restored = await own('invoices').first();
+        expect(restored.billing_profile_id).toBe((await own('client_billing_profiles').first()).billing_profile_id);
+        const paid = await own('invoice_payments').where({ invoice_id: restored.invoice_id }).first();
+        expect(Number(restored.total_amount) - Number(restored.credit_applied) - Number(paid.amount)).toBe(6000);
+        const restoredCredit = await own('credit_tracking').first();
+        expect(Number(restoredCredit.remaining_amount)).toBe(1500);
+        expect((await own('transactions').first()).metadata).toEqual({ applied_credits: [{ creditId: restoredCredit.credit_id, amount: 1000 }] });
+        expect((await installer.importPackage(input)).state).toBe('completed');
+        expect(await own('invoices')).toHaveLength(1);
+        expect(await own('users').where({ is_inactive: false })).toHaveLength(0);
+        expect(await own('tenants').first()).toMatchObject({ suspended_reason: 'amp_workspace_review' });
+        const summary = (await own('migration_reports').where({ report_type: 'transfer' }).first()).summary;
+        expect(summary.currencies.USD).toEqual({ total: '10500', tax: '500', paid: '3500', appliedCredit: '1000', outstanding: '6000' });
+        expect((await own('client_contracts').first()).is_active).toBe(false);
+        await expect(installer.activate(proposedTarget, jobId, '0'.repeat(64))).rejects.toThrow('Activation requires');
+        await own('invoices').update({ tax: 501 });
+        await expect(installer.activate(proposedTarget, jobId, preflight.package.sha256)).rejects.toThrow('invoices.tax_minor');
+        await own('invoices').update({ tax: 500 });
+        expect((await installer.activate(proposedTarget, jobId, preflight.package.sha256)).state).toBe('activated');
+        expect((await own('client_contracts').first()).is_active).toBe(true);
+        expect(await own('users').where({ is_inactive: false })).toHaveLength(0);
+        expect(publishWorkflowEvent).not.toHaveBeenCalled();
+      } finally { vi.unstubAllEnvs(); }
       const restricted = join(directory, 'financial-co-managed.amp');
       await saveExport(restricted, await service.exportWorkspace());
       const coManaged = new AmpSqliteReader(restricted);
@@ -173,16 +326,25 @@ describe('AMP workspace replacement', () => {
       await expect(service.withTenantOwnerSnapshot({ includeFiles: false }, async () => {}))
         .rejects.toThrow('Non-integral minor units: credits.remaining_minor');
     } finally {
+      local = undefined;
+      session.allowed = false;
+      vi.unstubAllEnvs();
+      await db('default_billing_settings').where({ tenant: source }).delete();
+      await db('clients').where({ tenant: source, client_id: ids.client }).update({ default_currency_code: 'USD', auto_invoice: false });
+      await db('ticket_audit_logs').where({ tenant: source, audit_id: auditId }).delete();
       await db('invoice_time_entries').where({ tenant: source, invoice_time_entry_id: link }).delete();
       await db('credit_allocations').where({ tenant: source, allocation_id: allocation }).delete();
       await db('credit_tracking').where({ tenant: source, credit_id: credit }).delete();
       await db('transactions').where({ tenant: source, transaction_id: transaction }).delete();
       await db('transactions').where({ tenant: other, transaction_id: otherTransaction }).delete();
       await db('invoice_payments').where({ tenant: source, payment_id: payment }).delete();
-      await db('invoices').where({ tenant: source, invoice_id: invoice }).delete();
+      await db('time_entries').where({ tenant: source, entry_id: ids.time }).update({ service_id: null, billing_mode: 'operational', billable_duration: 0, invoiced: false, contract_line_id: null, tax_rate_id: null });
+      for (const table of ['invoice_charge_details', 'invoice_charges', 'invoices', 'quote_items', 'quotes', 'contract_line_service_hourly_config',
+        'contract_line_service_configuration', 'contract_line_services', 'contract_lines', 'client_contracts', 'contracts', 'service_prices',
+        'service_catalog', 'service_types', 'tax_components', 'tax_rates', 'tax_regions']) await db(table).where({ tenant: source }).delete();
       await db('client_billing_profiles').where({ tenant: source, billing_profile_id: profile }).delete();
     }
-  });
+  }, 60000);
 
   it('maps tenant-owner billing projections to real migrated columns', async () => {
     for (const entity of AMP_BILLING_TABLES) {

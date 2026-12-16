@@ -1,0 +1,161 @@
+import { isDeepStrictEqual } from 'node:util';
+import { clientBillingDefaults } from '../workspaceBillingSupport';
+import { nativeCreditProvenance } from '../workspaceCredit';
+import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
+import { createHash } from 'node:crypto';
+import type { Knex } from 'knex';
+import { tenantDb } from '@alga-psa/db';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
+import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
+import { readPricing } from '../workspacePricing';
+import { WORKSPACE_MAPPING } from './workspaceMapping';
+import { stagedRecordBatches } from './stagedRecordBatches';
+import type { ApplierContext } from './context';
+
+const core: Record<string, { table: string; key: string; columns: Record<string, string> }> = {
+  organizations: { table: 'clients', key: 'client_id', columns: {} },
+  locations: { table: 'client_locations', key: 'location_id', columns: { organization_package_record_id: 'client_id' } },
+  contacts: { table: 'contacts', key: 'contact_name_id', columns: { organization_package_record_id: 'client_id' } },
+  tickets: { table: 'tickets', key: 'ticket_id', columns: {
+    board_package_record_id: 'board_id', status_package_record_id: 'status_id', priority_package_record_id: 'priority_id',
+    organization_package_record_id: 'client_id', requester_package_record_id: 'contact_name_id', category_package_record_id: 'category_id',
+    location_package_record_id: 'location_id', assignee_package_record_id: 'assigned_to',
+  } },
+  ticket_comments: { table: 'comments', key: 'comment_id', columns: {
+    ticket_package_record_id: 'ticket_id', thread_package_record_id: 'thread_id', parent_package_record_id: 'parent_comment_id',
+    author_package_record_id: 'contact_id', author_person_package_record_id: 'user_id', author_historical_package_record_id: 'actor_reference_id',
+  } },
+  assets: { table: 'assets', key: 'asset_id', columns: {
+    organization_package_record_id: 'client_id', assignee_package_record_id: 'contact_name_id',
+    location_package_record_id: 'location_id', notes_document_package_record_id: 'notes_document_id',
+  } },
+};
+
+function comparable(value: unknown, kind: string) {
+  if (value == null) return null;
+  if (kind === 'flag') return value === true || value === 1;
+  if (kind === 'timestamp') return (value instanceof Date ? value : new Date(String(value))).getTime();
+  if (kind === 'date') return calendarDateFromSqlDate(value);
+  if (kind === 'number') return Number(value);
+  if (kind === 'money' || kind === 'integer') {
+    if (!Number.isSafeInteger(Number(value))) throw new Error('Inexact financial amount');
+    return BigInt(String(value).replace(/\.0+$/, '')).toString();
+  }
+  return String(value);
+}
+
+/** Compare native rows with the immutable package projection, including on
+ * resume. A skip is only acceptable when this job already owns the identity. */
+export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierContext) {
+  const transfer = context.targetPolicies?.transfer;
+  if (!transfer) throw new Error('Transfer admission required');
+  const own = tenantDb(trx, context.tenant);
+  const job = { migration_job_id: context.migrationJobId };
+  const counts: Record<string, number> = {};
+  const balances = new Map<string, { total: bigint; tax: bigint; credit: bigint; paid: bigint }>();
+  const staged = (entity: string) => own.table('migration_staged_records').where({ ...job, entity_type: entity });
+  const mapped = (entity: string) => own.table('migration_identity_mappings').where({ ...job, entity_type: entity });
+  for (const entity of [...AMP_ENTITY_TABLES, 'attachment_links'] as const) {
+    const expected = transfer.counts[entity] ?? 0;
+    const count = Number((await mapped(entity).count('* as count').first())?.count);
+    if (count !== expected || Number((await staged(entity).count('* as count').first())?.count) !== expected) {
+      throw new Error(`Transfer row count mismatch for ${entity}: expected ${expected}, mapped ${count}`);
+    }
+    const financial = (AMP_BILLING_TABLES as readonly string[]).includes(entity);
+    if (financial && Number((await own.table(WORKSPACE_MAPPING[entity as AmpWorkspaceEntity].table).count('* as count').first())?.count) !== expected) {
+      throw new Error(`Unexpected native billing count for ${entity}`);
+    }
+    if (!count) continue;
+    counts[entity] = count;
+    for await (const batch of stagedRecordBatches(staged(entity))) {
+      for (const record of batch) {
+        const payload = record.payload;
+        const id = await context.resolveReference(trx, entity as AmpEntityType, record.package_record_id);
+        if (!id) throw new Error(`Missing transfer identity for ${entity}`);
+        if (entity === 'attachment_links') {
+          const file = await context.resolveReference(trx, 'files', payload.file_package_record_id);
+          const owner = await context.resolveReference(trx, payload.attachmentOwner.entityType, payload.attachmentOwner.packageRecordId);
+          if (!file || !owner || !await own.table('documents').where({ document_id: id, file_id: file }).first()
+            || (owner !== id && !await own.table('document_associations').where({ document_id: id, entity_id: owner }).first())) {
+            throw new Error('Missing attachment association');
+          }
+          continue;
+        }
+        if (entity === 'workflow_history' || entity === 'workflow_tasks') {
+          if (!await own.table('audit_logs').where({ audit_id: id }).first()) throw new Error('Missing workflow evidence');
+          continue;
+        }
+        const projection = core[entity] ?? WORKSPACE_MAPPING[entity as AmpWorkspaceEntity];
+        const key: Record<string, string> = { [projection.key]: id };
+        if (entity === 'handoff_activity') {
+          if (!await own.table('ticket_audit_logs').where({ audit_id: id }).first()) throw new Error('Missing handoff history');
+          continue;
+        }
+        const edges = AMP_ENTITY_REFERENCES[entity];
+        for (const edge of edges) {
+          if (payload[edge.column] == null) continue;
+          const value = await context.resolveReference(trx, edge.targetTable, payload[edge.column]);
+          if (!value) throw new Error(`Unresolved transfer reference ${entity}.${edge.column}`);
+          const column = projection.columns[edge.column];
+          if (column) key[column] = value;
+        }
+        const native = await own.table(projection.table).where(key).first();
+        if (!native) throw new Error(`Transfer relationship mismatch for ${entity} ${record.package_record_id}`);
+        if (entity === 'organizations') {
+          const defaults = clientBillingDefaults(payload.extension_json);
+          if (native.auto_invoice || Object.entries(defaults).some(([key, value]) => native[key] !== value)) {
+            throw new Error('Client billing settings mismatch');
+          }
+        }
+        if (entity === 'workspaces') {
+          const settings = await own.table('default_billing_settings').first('default_currency_code');
+          if ((settings?.default_currency_code ?? null) !== JSON.parse(String(payload.extension_json)).currency) {
+            throw new Error('Tenant currency mismatch');
+          }
+        }
+        if (entity === 'files') {
+          const provider = await StorageProviderFactory.createProvider();
+          const hash = createHash('sha256');
+          for await (const chunk of await provider.getReadStream(native.storage_path)) hash.update(chunk);
+          if (hash.digest('hex') !== payload.attachment.sha256) throw new Error('Restored file hash mismatch');
+        }
+        if (!financial && entity !== 'time_records' && entity !== 'services') continue;
+        for (const [column, target] of Object.entries(projection.columns)) {
+          const kind = entity === 'client_contracts' && ['starts_on', 'ends_on'].includes(column)
+            ? 'date' : workspaceFields(entity)[column].kind;
+          if (kind === 'reference' || payload[column] == null) continue;
+          const expectedValue = entity === 'client_contracts' && column === 'active' ? 0 : payload[column];
+          if (comparable(expectedValue, kind) !== comparable(native[target], kind)) {
+            throw new Error(`Transfer reconciliation failed for ${entity}.${column}`);
+          }
+        }
+        if (entity === 'financial_transactions' && !isDeepStrictEqual(native.metadata, await nativeCreditProvenance(trx, context, payload.extension_json))) {
+          throw new Error('Credit history reconciliation failed');
+        }
+        if (entity === 'contract_line_service_configs' && await readPricing(trx, context.tenant, id) !== payload.extension_json) {
+          throw new Error('Service pricing reconciliation failed');
+        }
+        if (entity === 'invoices') {
+          const paid = await own.table('invoice_payments').where({ invoice_id: id, status: 'completed' }).sum('amount as paid').first();
+          const source = await staged('invoice_payments').whereRaw("payload->>'invoice_package_record_id' = ? AND payload->>'state' = 'completed'", [record.package_record_id])
+            .select(trx.raw("sum((payload->>'amount_minor')::bigint) as paid")).first();
+          if (BigInt(paid?.paid ?? 0) !== BigInt(source?.paid ?? 0)) throw new Error('Invoice payment mismatch');
+          const balance = balances.get(native.currency_code) ?? { total: 0n, tax: 0n, credit: 0n, paid: 0n };
+          balance.total += BigInt(native.total_amount);
+          balance.tax += BigInt(native.tax ?? 0);
+          balance.credit += BigInt(native.credit_applied ?? 0);
+          balance.paid += BigInt(paid?.paid ?? 0);
+          balances.set(native.currency_code, balance);
+        }
+      }
+    }
+  }
+  const currencies = Object.fromEntries([...balances].map(([currency, b]) => [currency, {
+    total: String(b.total), tax: String(b.tax), paid: String(b.paid), appliedCredit: String(b.credit),
+    outstanding: String(b.total - b.credit - b.paid),
+  }]));
+  const summary = { sha256: transfer.digest, packageId: transfer.packageId, counts, currencies };
+  await own.table('migration_reports').where({ ...job, report_type: 'transfer' }).delete();
+  await own.table('migration_reports').insert({ ...job, tenant: context.tenant, report_type: 'transfer', summary: JSON.stringify(summary) });
+  return summary;
+}

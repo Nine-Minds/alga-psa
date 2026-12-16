@@ -94,6 +94,7 @@ const RETRYABLE_FAILURES = new Set<MigrationFailureCode>([
 const PACKAGE_MIME = 'application/vnd.alga.amp+zip';
 
 interface MigrationJobRow {
+  created_target?: boolean;
   migration_job_id: string;
   state: string;
   owner_user_id: string;
@@ -211,6 +212,16 @@ async function runPreparation(tenantId: string, userId: string, migrationJobId: 
         package_sha256: prepared.packageSha256,
         updated_at: knex.fn.now(),
       });
+      // An ordinary upload can validate and retain the bytes, never grant
+      // installation authority or create domain rows in the receiving tenant.
+      if (!job.created_target && job.source_type === 'amp' && prepared.validation.manifest?.source_system === 'alga-psa'
+        && prepared.validation.rowCounts.workspaces) {
+        await db().table('migration_jobs').where({ migration_job_id: migrationJobId, state: 'inspecting' }).update({
+          state: 'failed', failure_code: 'transfer_handoff', completed_at: knex.fn.now(), updated_at: knex.fn.now(),
+          error: `${tenantId} / ${migrationJobId} / SHA-256 ${prepared.packageSha256}`,
+        });
+        return;
+      }
       staging = true;
       logger.info('[migration_prepare] staging natively', {
         tenant: tenantId, migrationJobId, handler: 'handleMigrationPrepareJob',
