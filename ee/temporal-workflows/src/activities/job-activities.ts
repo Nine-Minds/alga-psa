@@ -57,6 +57,7 @@ const MIGRATION_PULL_JOB = 'migration_pull';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
+const STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB = 'store-checkout-acceptance-receipt';
 const QUOTE_DECISION_MSP_NOTIFICATION_JOB = 'quote-decision-msp-notification';
 const SYSTEM_TENANT_ID = '00000000-0000-0000-0000-000000000000';
 const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
@@ -75,6 +76,7 @@ const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
  */
 const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+  STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
   MIGRATION_PREPARE_JOB,
   MIGRATION_APPLY_JOB,
   // A pull rethrows only what another attempt could get further with, and a
@@ -469,6 +471,14 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerJobHandlerForActivities(
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
     forwardJobToServerAndAwait(FINALIZE_LINK_ACCEPTED_QUOTE_JOB),
+  );
+
+  // The stamped asset-checkout acceptance receipt renders a PDF and files a document through
+  // server-only billing and storage services. The server handler throws when no document was
+  // filed, so a failure must reach the activity retry (3 attempts, the generic job policy).
+  registerJobHandlerForActivities(
+    STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+    forwardJobToServerAndAwait(STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB),
   );
 
   // MSP quote-decision notifications are enqueued after a client accepts or
