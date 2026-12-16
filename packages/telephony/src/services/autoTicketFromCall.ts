@@ -77,6 +77,16 @@ export async function autoCreateTicketForCall(
       }
       return { status: 'skipped' as const, reason: 'already_ticketed' as const };
     }
+    // Clearing an interaction's ticket is deliberate. A receipt survives
+    // unlinking and applies to the whole call, even on a different delivery.
+    // An explicitly linked destination above can still receive new media.
+    if (voicemail || record.provider === 'zoom-phone') {
+      const receipts = await db.table('telephony_call_artifacts')
+        .where({ call_record_id: record.call_record_id }).select('filed_ticket_ids');
+      if (receipts.some(row => row.filed_ticket_ids?.length)) {
+        return { status: 'skipped' as const, reason: 'already_ticketed' as const };
+      }
+    }
     if (!input.defaults.boardId || !input.defaults.statusId || !input.defaults.priorityId) {
       return { status: 'skipped' as const, reason: 'no_defaults' as const };
     }

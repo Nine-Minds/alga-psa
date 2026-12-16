@@ -1017,6 +1017,38 @@ describe('autoCreateTicketForCall', () => {
     return { tenantId: TENANT, callRecordId: record.call_record_id, defaults, voicemailArtifactId: 'vm' };
   }
 
+  it('does not recreate a filed ticket after unlinking and replaying voicemail', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { provisional: true, mediaArtifactId: 'vm' } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const input = seedVoicemail();
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
+    table('interactions')[0].ticket_id = null;
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    expect(table('telephony_call_records')[0].ticket_id).toBeNull();
+    for (const voicemailArtifactId of ['vm', undefined]) {
+      expect(await autoCreateTicketForCall({ ...input, voicemailArtifactId })).toMatchObject({ reason: 'already_ticketed' });
+    }
+    expect(hoisted.createTicketWithRetry).toHaveBeenCalledOnce();
+    expect(table('interactions')[0].ticket_id).toBeNull();
+    expect(table('telephony_call_artifacts').map(row => row.filed_ticket_ids))
+      .toEqual([['ticket-created-1'], ['ticket-created-1']]);
+  });
+
+  it('schedules filing on assignment when the default priority is missing', async () => {
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...inboundCall, provider: 'zoom-phone' } });
+    const input = seedVoicemail();
+    table('telephony_providers')[0].status = 'active';
+    expect(await resolveCallMatch({
+      tenantId: TENANT, callRecordId: input.callRecordId, clientId: 'chosen',
+      getVoicemailTicketDefaults: async () => ({ ...defaults, priorityId: null }),
+    })).toMatchObject({ status: 'resolved' });
+    expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+    expect(table('telephony_call_records')[0].voicemail_ticket_due_at).toBeInstanceOf(Date);
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
+    expect(hoisted.createTicketWithRetry.mock.calls[0][0].client_id).toBe('chosen');
+  });
+
   it('tracks filing separately for each voicemail and destination ticket', async () => {
     knownContact();
     hoisted.createComment.mockClear();

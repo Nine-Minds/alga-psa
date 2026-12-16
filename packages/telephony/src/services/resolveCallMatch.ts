@@ -1,6 +1,7 @@
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { TelephonyCallRecordRow } from '../types';
+import { queueVoicemailTicket } from './voicemail';
 import { syncCallDocuments } from '../lib/callArtifactDocuments';
 import { autoCreateTicketForCall, type TicketCreationDefaults } from './autoTicketFromCall';
 import { createCallInteraction, interactionCallFields } from './ingestCanonicalCall';
@@ -101,9 +102,13 @@ export async function resolveCallMatch(input: ResolveCallMatchInput): Promise<Re
         const defaults = policy?.voicemail_create_tickets && await input.getVoicemailTicketDefaults(record.provider);
         if (defaults) {
           for (const voicemailArtifactId of voicemailIds) {
-            await autoCreateTicketForCall({
+            const outcome = await autoCreateTicketForCall({
               tenantId: input.tenantId, callRecordId: input.callRecordId, knex: trx, defaults, voicemailArtifactId,
             });
+            if (outcome.status === 'skipped' && outcome.reason === 'no_defaults') {
+              await queueVoicemailTicket(db, { ...record, matched_client_id: clientId });
+              break;
+            }
           }
         }
       }
