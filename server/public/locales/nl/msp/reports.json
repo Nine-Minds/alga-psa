@@ -495,10 +495,10 @@
         "uncostedMinutes": "{{hours}} uur zonder kostentarief",
         "unattributedMinutes": "{{hours}} niet-toegewezen uren",
         "unapprovedMinutes": "{{hours}} niet-goedgekeurde uren meegerekend",
-        "zeroDuration": "{{count}} registraties zonder duur",
-        "uncostedMaterials": "{{count}} materialen zonder kostprijs",
-        "unconvertedRevenue": "{{count}} niet-omgerekende omzetregels",
-        "materialCurrencyMismatch": "{{count}} valuta-afwijkingen bij materialen"
+        "zeroDuration": "{{formattedCount}} registraties zonder duur",
+        "uncostedMaterials": "{{formattedCount}} materialen zonder kostprijs",
+        "unconvertedRevenue": "{{formattedCount}} niet-omgerekende omzetregels",
+        "materialCurrencyMismatch": "{{formattedCount}} valuta-afwijkingen bij materialen"
       },
       "summary": {
         "revenue": "Omzet",
@@ -800,6 +800,13 @@
       "boardIds": "Borden",
       "categoryIds": "Categorieën"
     },
-    "amountUnits": "Bedragen zijn uitgedrukt in kleine valuta-eenheden (bijvoorbeeld centen)."
+    "amountUnits": "Bedragen zijn uitgedrukt in kleine valuta-eenheden (bijvoorbeeld centen).",
+    "labels": {
+      "unknown": "Onbekend",
+      "noPriority": "Geen prioriteit",
+      "unassigned": "Niet toegewezen",
+      "noService": "Geen dienst",
+      "noWorkType": "Geen werktype"
+    }
   }
 }

@@ -138,3 +138,13 @@ describe('spreadsheet formula protection', () => {
     expect(csv).toContain(',-12.5\n');
   });
 });
+
+it('localizes numeric PDF cells and metrics while preserving CSV numbers and names', () => {
+  const document: ReportDocument = { ...SEEDED, locale: 'de', metrics: [{ label: 'Hours', value: 1234.5 }],
+    tables: [{ title: 'Work', columns: ['Name', 'Hours'], rows: [['4.25 customer', 4.25]], emptyMessage: '' }] };
+  expect(renderReportHtml(document)).toContain('1.234,5');
+  expect(renderReportHtml(document)).toContain('<td>4,25</td>');
+  expect(renderReportHtml(document)).toContain('4.25 customer');
+  expect(renderReportCsv(document)).toContain('4.25 customer,4.25');
+  expect(renderReportCsv(document)).toContain('1234.5');
+});

@@ -495,10 +495,10 @@
         "uncostedMinutes": "{{hours}} horas sem custo definido",
         "unattributedMinutes": "{{hours}} horas não atribuídas",
         "unapprovedMinutes": "{{hours}} horas não aprovadas incluídas",
-        "zeroDuration": "{{count}} entradas com duração zero",
-        "uncostedMaterials": "{{count}} materiais sem custo definido",
-        "unconvertedRevenue": "{{count}} linhas de receita não convertidas",
-        "materialCurrencyMismatch": "{{count}} divergências de moeda em materiais"
+        "zeroDuration": "{{formattedCount}} entradas com duração zero",
+        "uncostedMaterials": "{{formattedCount}} materiais sem custo definido",
+        "unconvertedRevenue": "{{formattedCount}} linhas de receita não convertidas",
+        "materialCurrencyMismatch": "{{formattedCount}} divergências de moeda em materiais"
       },
       "summary": {
         "revenue": "Receita",
@@ -800,6 +800,13 @@
       "boardIds": "Quadros",
       "categoryIds": "Categorias"
     },
-    "amountUnits": "Os montantes são apresentados em unidades monetárias menores (por exemplo, cêntimos)."
+    "amountUnits": "Os montantes são apresentados em unidades monetárias menores (por exemplo, cêntimos).",
+    "labels": {
+      "unknown": "Desconhecido",
+      "noPriority": "Sem prioridade",
+      "unassigned": "Não atribuído",
+      "noService": "Sem serviço",
+      "noWorkType": "Sem tipo de trabalho"
+    }
   }
 }

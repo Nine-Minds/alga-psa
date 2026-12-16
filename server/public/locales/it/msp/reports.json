@@ -487,10 +487,10 @@
         "uncostedMinutes": "{{hours}} ore senza costo",
         "unattributedMinutes": "{{hours}} ore non attribuite",
         "unapprovedMinutes": "{{hours}} ore non approvate incluse",
-        "zeroDuration": "{{count}} voci a durata zero",
-        "uncostedMaterials": "{{count}} materiali senza costo",
-        "unconvertedRevenue": "{{count}} righe di ricavi non convertite",
-        "materialCurrencyMismatch": "{{count}} discrepanze di valuta nei materiali"
+        "zeroDuration": "{{formattedCount}} voci a durata zero",
+        "uncostedMaterials": "{{formattedCount}} materiali senza costo",
+        "unconvertedRevenue": "{{formattedCount}} righe di ricavi non convertite",
+        "materialCurrencyMismatch": "{{formattedCount}} discrepanze di valuta nei materiali"
       },
       "summary": {
         "revenue": "Ricavi",
@@ -800,6 +800,13 @@
       "boardIds": "Bacheche",
       "categoryIds": "Categorie"
     },
-    "amountUnits": "Gli importi sono espressi in unità monetarie minori (ad esempio, centesimi)."
+    "amountUnits": "Gli importi sono espressi in unità monetarie minori (ad esempio, centesimi).",
+    "labels": {
+      "unknown": "Sconosciuto",
+      "noPriority": "Nessuna priorità",
+      "unassigned": "Non assegnato",
+      "noService": "Nessun servizio",
+      "noWorkType": "Nessun tipo di lavoro"
+    }
   }
 }

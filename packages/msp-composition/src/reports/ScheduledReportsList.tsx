@@ -312,8 +312,9 @@ export default function ScheduledReportsList() {
                       ) : null}
                     </div>
 
-                    {schedule.canManage ? (
+                    {schedule.canManage || schedule.canDelete ? (
                       <div className="flex flex-wrap items-center gap-2">
+                        {schedule.canManage ? <>
                         <Button
                           id={`reports-schedule-sendnow-${schedule.scheduleId}`}
                           size="sm"
@@ -355,6 +356,7 @@ export default function ScheduledReportsList() {
                         >
                           {t('scheduledReports.actions.edit', { defaultValue: 'Edit' })}
                         </Button>
+                        </> : null}
                         {schedule.canDelete ? <Button
                           id={`reports-schedule-delete-${schedule.scheduleId}`}
                           size="sm"

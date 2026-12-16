@@ -77,14 +77,14 @@ it.each([
 
 it('keeps every profitability qualification in both German attachments', async () => {
   action.mockResolvedValueOnce({ ...zero, currencyCode: 'EUR', costRatesConfigured: false,
-    uncostedMinutes: 120, unattributedMinutes: 60, unapprovedMinutes: 180,
+    uncostedMinutes: 90, unattributedMinutes: 60, unapprovedMinutes: 180,
     zeroDurationEntryCount: 2, uncostedMaterialCount: 3, unconvertedRevenueCount: 4, materialCurrencyMismatchCount: 5,
   }).mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([]);
   const result = await runHostedReport('profitability', { ...context, locale: 'de', t: await translation('de', 'msp/reports') });
   if (!result.ok) throw new Error(result.reason);
   expect(result.document.notes).toHaveLength(8);
   for (const attachment of [renderReportHtml(result.document), renderReportCsv(result.document)]) {
-    expect(attachment).toContain('2.0 Stunden ohne Kostensatz');
+    expect(attachment).toContain('1,5 Stunden ohne Kostensatz');
     expect(attachment).toContain('4 nicht umgerechnete Umsatzzeilen');
     expect(attachment).toContain('Es sind keine Kostensätze konfiguriert');
     for (const note of result.document.notes!) expect(attachment).toContain(note);
@@ -134,8 +134,9 @@ it.each([true, false])('preserves write-off truncation=%s in both attachments, i
       quantity_delta: -1, value_cents: -200, movement_type: 'adjustment' })) });
   const result = await runHostedReport('inventory-write-offs', { ...context, locale: 'de', t: await translation('de', 'msp/reports') });
   if (!result.ok) throw new Error(result.reason);
+  expect(renderReportHtml(result.document)).toContain('987.654');
+  expect(renderReportCsv(result.document)).toContain('987654');
   for (const attachment of [renderReportHtml(result.document), renderReportCsv(result.document)]) {
-    expect(attachment).toContain('987654');
     expect(attachment.includes('Es werden die neuesten 500 Ereignisse angezeigt')).toBe(truncated);
     expect(attachment.includes('die Summen oben decken weiterhin den gesamten Zeitraum ab')).toBe(truncated);
   }
@@ -156,4 +157,19 @@ it('translates contract statuses in both attachments without translating custome
     expect(html).toContain(`<td>${status}</td>`);
   }
   expect(html).toContain('Aktive Verträge');
+});
+
+it.each([['JPY', 10000], ['KWD', 10], ['USD', 100]] as const)('scales all pipeline monetary columns for %s in both attachments', async (currency, amount) => {
+  action.mockResolvedValue({ quarter_label: 'Q4', by_currency: [{ currency_code: currency,
+    open_count: 1, open_mrr_cents: 10000, open_one_time_cents: 10000,
+    weighted_mrr_cents: 10000, weighted_one_time_cents: 10000, closing_30d_count: 2,
+    won_quarter_count: 3, won_quarter_mrr_cents: 10000,
+    by_stage: [{ stage: 'new', opportunity_count: 4, mrr_cents: 10000, one_time_cents: 10000 }],
+  }] });
+  const result = await runHostedReport('opportunity-pipeline', context);
+  if (!result.ok) throw new Error(result.reason);
+  expect(result.document.tables[0].rows[0]).toEqual([currency, 1, amount, amount, amount, amount, 2, 3, amount]);
+  expect(result.document.tables[1].rows[0].slice(2)).toEqual([4, amount, amount]);
+  expect(renderReportCsv(result.document)).toContain(`${currency},1,${amount},${amount},${amount},${amount},2,3,${amount}`);
+  expect(renderReportHtml(result.document).split(`<td>${new Intl.NumberFormat('en').format(amount)}</td>`)).toHaveLength(8);
 });

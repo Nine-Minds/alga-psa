@@ -495,10 +495,10 @@
         "uncostedMinutes": "{{hours}} h sonder berekende koste",
         "unattributedMinutes": "{{hours}} h nie toegereken nie",
         "unapprovedMinutes": "{{hours}} h ingesluit wat nie goedgekeur is nie",
-        "zeroDuration": "Inskrywings met ’n tydsduur van nul ({{count}})",
-        "uncostedMaterials": "Materiaalitems sonder berekende koste ({{count}})",
-        "unconvertedRevenue": "Inkomsterye met bedrae wat nie omgeskakel is nie ({{count}})",
-        "materialCurrencyMismatch": "Materiaalitems met ’n ander geldeenheid as dié van die verslag ({{count}})"
+        "zeroDuration": "Inskrywings met ’n tydsduur van nul ({{formattedCount}})",
+        "uncostedMaterials": "Materiaalitems sonder berekende koste ({{formattedCount}})",
+        "unconvertedRevenue": "Inkomsterye met bedrae wat nie omgeskakel is nie ({{formattedCount}})",
+        "materialCurrencyMismatch": "Materiaalitems met ’n ander geldeenheid as dié van die verslag ({{formattedCount}})"
       },
       "summary": {
         "revenue": "Inkomste",
@@ -800,6 +800,13 @@
       "boardIds": "Borde",
       "categoryIds": "Kategorieë"
     },
-    "amountUnits": "Bedrae is in die kleinste geldeenhede (byvoorbeeld sent)."
+    "amountUnits": "Bedrae is in die kleinste geldeenhede (byvoorbeeld sent).",
+    "labels": {
+      "unknown": "Onbekend",
+      "noPriority": "Geen prioriteit",
+      "unassigned": "Ontoegewys",
+      "noService": "Geen diens",
+      "noWorkType": "Geen werktipe"
+    }
   }
 }

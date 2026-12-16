@@ -33,6 +33,7 @@ export type { ReportDateRange, ReportRangeDays, ReportRangeInput } from './repor
 
 export interface ReportBucket {
   label: string;
+  labelKey?: string;
   count: number;
 }
 
@@ -280,23 +281,24 @@ export const getTicketWorkloadReport = withAuth(
         .limit(8),
       withPriority(withStatus(scopedDb.table('tickets as t')))
         .where('s.is_closed', false)
-        .select(knex.raw("COALESCE(p.priority_name, 'No priority') as label"))
+        .select('p.priority_name as label')
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('p.priority_name')
         .orderBy('count', 'desc')
         .limit(8),
       withAssignee(withStatus(scopedDb.table('tickets as t')))
         .where('s.is_closed', false)
-        .select(knex.raw("COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), 'Unassigned') as label"))
+        .select(knex.raw("NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') as label"))
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('u.first_name', 'u.last_name')
         .orderBy('count', 'desc')
         .limit(8),
     ]);
 
-    const mapBuckets = (rows: Array<{ label: string | null; count: string }>): ReportBucket[] =>
+    const mapBuckets = (rows: Array<{ label: string | null; count: string }>, fallback = 'Unknown', labelKey = 'scheduledReports.labels.unknown'): ReportBucket[] =>
       rows.map((row) => ({
-        label: row.label || 'Unknown',
+        label: row.label || fallback,
+        ...(!row.label ? { labelKey } : {}),
         count: toCount(row.count),
       }));
 
@@ -311,8 +313,8 @@ export const getTicketWorkloadReport = withAuth(
           awaitingInternal: toCount(awaitingInternalRow?.count),
         },
         byStatus: mapBuckets(statusRows),
-        byPriority: mapBuckets(priorityRows),
-        byAssignee: mapBuckets(assigneeRows),
+        byPriority: mapBuckets(priorityRows, 'No priority', 'scheduledReports.labels.noPriority'),
+        byAssignee: mapBuckets(assigneeRows, 'Unassigned', 'scheduledReports.labels.unassigned'),
       };
     } catch (error) {
       const expected = reportingActionErrorFrom(error);
@@ -358,13 +360,13 @@ export const getTimeUtilizationReport = withAuth(
         .orderBy('total_minutes', 'desc')
         .limit(10),
       withinWorkDays(ownAliasedRows(withService(scopedDb.table('time_entries as te'))), 'te', reportWindow)
-        .select(knex.raw("COALESCE(sc.service_name, 'No service') as label"))
+        .select('sc.service_name as label')
         .sum<{ label: string | null; count: string }[]>({ count: 'te.billable_duration' })
         .groupBy('sc.service_name')
         .orderBy('count', 'desc')
         .limit(8),
       withinWorkDays(ownRows(scopedDb.table('time_entries')), '', reportWindow)
-        .select(knex.raw("COALESCE(NULLIF(work_item_type, ''), 'No work type') as label"))
+        .select(knex.raw("NULLIF(work_item_type, '') as label"))
         .count<{ label: string | null; count: string }[]>('* as count')
         .groupBy('work_item_type')
         .orderBy('count', 'desc')
@@ -395,10 +397,12 @@ export const getTimeUtilizationReport = withAuth(
         })),
         byService: serviceRows.map((row) => ({
           label: row.label || 'No service',
+          ...(!row.label ? { labelKey: 'scheduledReports.labels.noService' } : {}),
           count: minutesToHours(row.count),
         })),
         byWorkType: workTypeRows.map((row) => ({
           label: row.label || 'No work type',
+          ...(!row.label ? { labelKey: 'scheduledReports.labels.noWorkType' } : {}),
           count: toCount(row.count),
         })),
       };

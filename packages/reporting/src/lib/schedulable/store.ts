@@ -95,7 +95,7 @@ export function mapScheduleRow(
     lastError: row.last_error,
     consecutiveFailures: Number(row.consecutive_failures ?? 0),
     canManage: extras.canManage,
-    canDelete: extras.canManage && Boolean(extras.canDelete),
+    canDelete: Boolean(extras.canDelete),
     lastRunWarnings: extras.canManage ? extras.lastRunWarnings ?? [] : [],
   };
 }

@@ -138,7 +138,7 @@ function agingBuckets(buckets: Array<{ label: string; count: number }>, t: Trans
 /** The "label / count" tables the hub draws as bar charts. */
 function bucketTable(
   title: string,
-  buckets: Array<{ label: string; count: number }>,
+  buckets: Array<{ label: string; labelKey?: string; count: number }>,
   t: Translate,
 ): ReportTable {
   return {
@@ -147,7 +147,7 @@ function bucketTable(
       t('reportsPage.table.label', { defaultValue: 'Label' }),
       t('reportsPage.table.count', { defaultValue: 'Count' }),
     ],
-    rows: buckets.map((bucket) => [bucket.label, bucket.count]),
+    rows: buckets.map((bucket) => [bucket.labelKey ? t(bucket.labelKey, { defaultValue: bucket.label }) : bucket.label, bucket.count]),
     emptyMessage: emptyText(t),
   };
 }

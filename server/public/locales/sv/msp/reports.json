@@ -495,10 +495,10 @@
         "uncostedMinutes": "{{hours}} h utan beräknad kostnad",
         "unattributedMinutes": "{{hours}} h utan hänföring",
         "unapprovedMinutes": "{{hours}} h utan godkännande ingår",
-        "zeroDuration": "Tidposter med noll varaktighet: {{count}}",
-        "uncostedMaterials": "Materialposter utan beräknad kostnad: {{count}}",
-        "unconvertedRevenue": "Intäktsrader utan valutaomräkning: {{count}}",
-        "materialCurrencyMismatch": "Valutaavvikelser för material: {{count}}"
+        "zeroDuration": "Tidposter med noll varaktighet: {{formattedCount}}",
+        "uncostedMaterials": "Materialposter utan beräknad kostnad: {{formattedCount}}",
+        "unconvertedRevenue": "Intäktsrader utan valutaomräkning: {{formattedCount}}",
+        "materialCurrencyMismatch": "Valutaavvikelser för material: {{formattedCount}}"
       },
       "summary": {
         "revenue": "Intäkter",
@@ -800,6 +800,13 @@
       "boardIds": "Tavlor",
       "categoryIds": "Kategorier"
     },
-    "amountUnits": "Beloppen anges i valutans mindre enheter (till exempel ören)."
+    "amountUnits": "Beloppen anges i valutans mindre enheter (till exempel ören).",
+    "labels": {
+      "unknown": "Okänd",
+      "noPriority": "Ingen prioritet",
+      "unassigned": "Ej tilldelad",
+      "noService": "Ingen tjänst",
+      "noWorkType": "Ingen arbetstyp"
+    }
   }
 }

@@ -162,3 +162,11 @@ it('offers per-client scheduling before a client is chosen and validates the cli
     parameters: { rangeToken: 'previousMonth', clientId: '22222222-2222-4222-8222-222222222222', filters: { compare: true } },
   })).toMatchObject({ success: true });
 });
+
+it('allows the owner to list and delete with read/delete but no update permission', async () => {
+  state.denied.add('reports:update');
+  expect(await listReportSchedules()).toMatchObject([{ canManage: false, canDelete: true, lastRunWarnings: [] }]);
+  expect(await deleteReportSchedule('schedule')).toEqual({ success: true });
+  expect(state.remove).toHaveBeenCalled();
+  expect(await sendReportScheduleNow('schedule')).toHaveProperty('permissionError');
+});

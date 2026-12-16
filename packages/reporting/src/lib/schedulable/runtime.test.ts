@@ -294,3 +294,22 @@ it('translates email processing and channel status values in both attachment for
     expect(rendered).not.toContain('connected');
   }
 });
+
+it('translates only marked missing-value labels, preserving identical customer names', async () => {
+  getTicketWorkloadReport.mockResolvedValue({ summary: {}, byStatus: [],
+    byPriority: [{ label: 'No priority', labelKey: 'scheduledReports.labels.noPriority', count: 1 }, { label: 'No priority', count: 2 }],
+    byAssignee: [{ label: 'Unassigned', labelKey: 'scheduledReports.labels.unassigned', count: 3 }],
+  });
+  getTimeUtilizationReport.mockResolvedValue({ summary: {}, byUser: [],
+    byService: [{ label: 'No service', labelKey: 'scheduledReports.labels.noService', count: 4.25 }, { label: 'No service', count: 1 }],
+    byWorkType: [{ label: 'No work type', labelKey: 'scheduledReports.labels.noWorkType', count: 5 }],
+  });
+  for (const [id, expected] of [['ticket-workload', ['Keine Priorität', 'Nicht zugewiesen', 'No priority']],
+    ['time-utilization', ['Kein Service', 'Kein Arbeitstyp', 'No service']]] as const) {
+    const result = await findReportRunner(id)!.run(translatedContext('de'));
+    if (!result.ok) throw new Error(result.reason);
+    for (const output of [renderReportCsv(result.document), renderReportHtml(result.document)]) {
+      for (const label of expected) expect(output).toContain(label);
+    }
+  }
+});

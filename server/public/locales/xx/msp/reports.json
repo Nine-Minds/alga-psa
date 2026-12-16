@@ -495,10 +495,10 @@
         "uncostedMinutes": "⟦{{hours}} ŭƞƈȯşŧḗḓ ħȯŭřş⟧",
         "unattributedMinutes": "⟦{{hours}} ŭƞȧŧŧřīƀŭŧḗḓ ħȯŭřş⟧",
         "unapprovedMinutes": "⟦{{hours}} ŭƞȧƥƥřȯṽḗḓ ħȯŭřş īƞƈŀŭḓḗḓ⟧",
-        "zeroDuration": "⟦{{count}} ẑḗřȯ-ḓŭřȧŧīȯƞ ḗƞŧřīḗş⟧",
-        "uncostedMaterials": "⟦{{count}} ŭƞƈȯşŧḗḓ ḿȧŧḗřīȧŀş⟧",
-        "unconvertedRevenue": "⟦{{count}} ŭƞƈȯƞṽḗřŧḗḓ řḗṽḗƞŭḗ řȯẇş⟧",
-        "materialCurrencyMismatch": "⟦{{count}} ḿȧŧḗřīȧŀ ƈŭřřḗƞƈẏ ḿīşḿȧŧƈħḗş⟧"
+        "zeroDuration": "⟦{{formattedCount}} ẑḗřȯ-ḓŭřȧŧīȯƞ ḗƞŧřīḗş⟧",
+        "uncostedMaterials": "⟦{{formattedCount}} ŭƞƈȯşŧḗḓ ḿȧŧḗřīȧŀş⟧",
+        "unconvertedRevenue": "⟦{{formattedCount}} ŭƞƈȯƞṽḗřŧḗḓ řḗṽḗƞŭḗ řȯẇş⟧",
+        "materialCurrencyMismatch": "⟦{{formattedCount}} ḿȧŧḗřīȧŀ ƈŭřřḗƞƈẏ ḿīşḿȧŧƈħḗş⟧"
       },
       "summary": {
         "revenue": "⟦Řḗṽḗƞŭḗ⟧",
@@ -800,6 +800,13 @@
       "boardIds": "⟦Ɓȯȧřḓş⟧",
       "categoryIds": "⟦Ƈȧŧḗɠȯřīḗş⟧"
     },
-    "amountUnits": "⟦Ȧḿȯŭƞŧş ȧřḗ īƞ ƈŭřřḗƞƈẏ ḿīƞȯř ŭƞīŧş (ƒȯř ḗẋȧḿƥŀḗ, ƈḗƞŧş).⟧"
+    "amountUnits": "⟦Ȧḿȯŭƞŧş ȧřḗ īƞ ƈŭřřḗƞƈẏ ḿīƞȯř ŭƞīŧş (ƒȯř ḗẋȧḿƥŀḗ, ƈḗƞŧş).⟧",
+    "labels": {
+      "unknown": "⟦Ŭƞķƞȯẇƞ⟧",
+      "noPriority": "⟦Ƞȯ ƥřīȯřīŧẏ⟧",
+      "unassigned": "⟦Ŭƞȧşşīɠƞḗḓ⟧",
+      "noService": "⟦Ƞȯ şḗřṽīƈḗ⟧",
+      "noWorkType": "⟦Ƞȯ ẇȯřķ ŧẏƥḗ⟧"
+    }
   }
 }

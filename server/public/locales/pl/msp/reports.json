@@ -487,10 +487,10 @@
         "uncostedMinutes": "Godziny bez wyceny: {{hours}}",
         "unattributedMinutes": "{{hours}} godz. nieprzypisanych",
         "unapprovedMinutes": "Uwzględnione godziny niezatwierdzone: {{hours}}",
-        "zeroDuration": "Wpisy o zerowym czasie trwania: {{count}}",
-        "uncostedMaterials": "Materiały bez wyceny: {{count}}",
-        "unconvertedRevenue": "Nieprzeliczone wiersze przychodu: {{count}}",
-        "materialCurrencyMismatch": "Niezgodności walut materiałów: {{count}}"
+        "zeroDuration": "Wpisy o zerowym czasie trwania: {{formattedCount}}",
+        "uncostedMaterials": "Materiały bez wyceny: {{formattedCount}}",
+        "unconvertedRevenue": "Nieprzeliczone wiersze przychodu: {{formattedCount}}",
+        "materialCurrencyMismatch": "Niezgodności walut materiałów: {{formattedCount}}"
       },
       "summary": {
         "revenue": "Przychód",
@@ -800,6 +800,13 @@
       "boardIds": "Tablice",
       "categoryIds": "Kategorie"
     },
-    "amountUnits": "Kwoty są podane w mniejszych jednostkach waluty (na przykład w groszach)."
+    "amountUnits": "Kwoty są podane w mniejszych jednostkach waluty (na przykład w groszach).",
+    "labels": {
+      "unknown": "Nieznany",
+      "noPriority": "Brak priorytetu",
+      "unassigned": "Nieprzypisany",
+      "noService": "Brak usługi",
+      "noWorkType": "Brak typu pracy"
+    }
   }
 }

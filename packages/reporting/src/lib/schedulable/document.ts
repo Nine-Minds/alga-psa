@@ -58,13 +58,13 @@ export function renderReportHtml(document: ReportDocument): string {
   const displayCell = (cell: string | number | ReportMoneyCell): string | number =>
     typeof cell === 'object'
       ? new Intl.NumberFormat(document.locale ?? 'en', { style: 'currency', currency: cell.currencyCode }).format(Number(cell.amount))
-      : cell;
+      : typeof cell === 'number' ? new Intl.NumberFormat(document.locale === 'xx' || document.locale === 'yy' ? 'en' : document.locale ?? 'en', { maximumFractionDigits: 20 }).format(cell) : cell;
   const metrics = document.metrics
     .map(
       (metric) => `
         <td class="metric">
           <span class="metric-label">${escapeHtml(metric.label)}</span>
-          <span class="metric-value">${escapeHtml(metric.value)}</span>
+          <span class="metric-value">${escapeHtml(displayCell(metric.value))}</span>
         </td>`,
     )
     .join('');

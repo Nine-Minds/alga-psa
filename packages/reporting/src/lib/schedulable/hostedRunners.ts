@@ -73,7 +73,7 @@ async function documentFor(id: ReportId, c: ReportRunContext): Promise<HostedRep
       ]);
       const data = { summary: payload(summary), clients: payload(clients),
         agreements: payload(agreements), tickets: payload(tickets) };
-      const notes = profitabilityWarningItems(data.summary, c.t);
+      const notes = profitabilityWarningItems(data.summary, c.t, c.locale);
       if (!data.summary.costRatesConfigured) {
         notes.push(c.t('contractReports.profitability.empty.costRates', {
           defaultValue: 'Cost rates are not configured. Labor hours are shown as uncosted until a tenant default or user rate exists.',

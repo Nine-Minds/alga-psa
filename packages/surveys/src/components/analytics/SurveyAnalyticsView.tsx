@@ -18,7 +18,9 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import FilterPanel from './FilterPanel';
+import ResponseFilters, { type ResponseFilterState } from '../responses/ResponseFilters';
+import { getSurveyFilterOptions, type SurveyFilterOptions } from '../../actions/survey-actions/surveyResponseFilterActions';
+import { format, parseISO } from 'date-fns';
 import ResponseAnalyticsChart from './ResponseAnalyticsChart';
 import ExportOptions from './ExportOptions';
 import SurveyPrintReport from '../SurveyPrintReport';
@@ -42,11 +44,27 @@ export default function SurveyAnalyticsView({ hostedRange, filters }: HostedRepo
   const hostedFrom = hostedRange?.from;
   const hostedTo = hostedRange?.to;
 
+  const [appliedFilters, setAppliedFilters] = useState<SurveyDashboardFilters>(filters ?? {});
+  const [filterOptions, setFilterOptions] = useState<SurveyFilterOptions>({ templates: [], technicians: [] });
+  useEffect(() => { setAppliedFilters(filters ?? {}); }, [filters?.technicianId, filters?.templateId, filters?.clientId, filters?.startDate, filters?.endDate]);
+  useEffect(() => {
+    let active = true;
+    getSurveyFilterOptions().then(options => { if (active) setFilterOptions(options); }).catch(console.error);
+    return () => { active = false; };
+  }, []);
+  const initialFilters = useMemo<ResponseFilterState>(() => ({
+    ...appliedFilters,
+    dateRange: {
+      from: appliedFilters.startDate ? parseISO(appliedFilters.startDate) : undefined,
+      to: appliedFilters.endDate ? parseISO(appliedFilters.endDate) : undefined,
+    },
+  }), [appliedFilters]);
+
   useEffect(() => {
     let active = true;
     setLoading(true);
     const reportFilters: SurveyDashboardFilters =
-      hostedFrom && hostedTo ? { ...filters, startDate: hostedFrom, endDate: hostedTo } : { ...filters };
+      hostedFrom && hostedTo ? { ...appliedFilters, startDate: hostedFrom, endDate: hostedTo } : { ...appliedFilters };
 
     getSurveyDashboardData(reportFilters)
       .then((result) => {
@@ -73,7 +91,7 @@ export default function SurveyAnalyticsView({ hostedRange, filters }: HostedRepo
     return () => {
       active = false;
     };
-  }, [hostedFrom, hostedTo, filters?.technicianId, filters?.templateId, filters?.clientId, t]);
+  }, [hostedFrom, hostedTo, appliedFilters, t]);
 
   const chartData = useMemo(
     () =>
@@ -114,7 +132,17 @@ export default function SurveyAnalyticsView({ hostedRange, filters }: HostedRepo
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <FilterPanel />
+          <ResponseFilters
+            options={filterOptions}
+            initialFilters={initialFilters}
+            hideDateRange={hosted}
+            onApply={({ templateId, technicianId, clientId, dateRange }) => setAppliedFilters({
+              templateId, technicianId, clientId,
+              startDate: dateRange?.from ? format(dateRange.from, 'yyyy-MM-dd') : undefined,
+              endDate: dateRange?.to ? format(dateRange.to, 'yyyy-MM-dd') : undefined,
+            })}
+            onReset={() => setAppliedFilters({})}
+          />
         </CardContent>
       </Card>
 

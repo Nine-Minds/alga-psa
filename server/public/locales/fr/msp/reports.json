@@ -487,10 +487,10 @@
         "uncostedMinutes": "{{hours}} heures non valorisées",
         "unattributedMinutes": "{{hours}} heures non attribuées",
         "unapprovedMinutes": "{{hours}} heures non approuvées incluses",
-        "zeroDuration": "{{count}} saisies à durée nulle",
-        "uncostedMaterials": "{{count}} matériaux non valorisés",
-        "unconvertedRevenue": "{{count}} lignes de chiffre d'affaires non converties",
-        "materialCurrencyMismatch": "{{count}} incohérences de devise sur les matériaux"
+        "zeroDuration": "{{formattedCount}} saisies à durée nulle",
+        "uncostedMaterials": "{{formattedCount}} matériaux non valorisés",
+        "unconvertedRevenue": "{{formattedCount}} lignes de chiffre d'affaires non converties",
+        "materialCurrencyMismatch": "{{formattedCount}} incohérences de devise sur les matériaux"
       },
       "summary": {
         "revenue": "Chiffre d'affaires",
@@ -800,6 +800,13 @@
       "boardIds": "Tableaux",
       "categoryIds": "Catégories"
     },
-    "amountUnits": "Les montants sont exprimés en unités monétaires mineures (par exemple, en centimes)."
+    "amountUnits": "Les montants sont exprimés en unités monétaires mineures (par exemple, en centimes).",
+    "labels": {
+      "unknown": "Inconnu",
+      "noPriority": "Aucune priorité",
+      "unassigned": "Non attribué",
+      "noService": "Aucun service",
+      "noWorkType": "Aucun type de travail"
+    }
   }
 }

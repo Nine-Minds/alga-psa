@@ -100,7 +100,7 @@ function attributionLabel(value: TicketProfitabilityRow['attribution'], t: Trans
 
 const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
   const { t } = useTranslation('msp/reports');
-  const { formatCurrency, formatDate } = useFormatters();
+  const { formatCurrency, formatDate, locale } = useFormatters();
   const defaultRange = useMemo(() => getLastCompleteMonthRange(), []);
   // Hosted in the reports hub the window is the hub's, so the Start/End/Apply form steps aside: one
   // range control on screen, and it is the one the URL carries.
@@ -267,7 +267,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
         {hasWarnings(record) && (
           <span
             className="inline-flex"
-            title={warningItems(record, t).join(t('contractReports.profitability.formats.listSeparator', { defaultValue: ', ' }))}
+            title={warningItems(record, t, locale).join(t('contractReports.profitability.formats.listSeparator', { defaultValue: ', ' }))}
           >
             <AlertCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
           </span>
@@ -467,7 +467,7 @@ const ProfitabilityReport: React.FC<HostedReportProps> = ({ hostedRange }) => {
     !selectedAgreementKey || ticket.clientContractId === selectedAgreementKey
   ));
 
-  const summaryWarnings = summary ? warningItems(summary, t) : [];
+  const summaryWarnings = summary ? warningItems(summary, t, locale) : [];
 
   const expandedAgreementRows = agreements.filter(
     (agreement) => expandedAgreements.has(agreement.clientContractId ?? agreement.rowType)

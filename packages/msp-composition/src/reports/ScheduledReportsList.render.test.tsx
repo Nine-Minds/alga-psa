@@ -167,7 +167,7 @@ describe('ScheduledReportsList', () => {
   });
 
   it('offers no controls on a schedule the caller may not manage', async () => {
-    listReportSchedules.mockResolvedValue([schedule({ canManage: false })]);
+    listReportSchedules.mockResolvedValue([schedule({ canManage: false, canDelete: false })]);
     render(<ScheduledReportsList />);
 
     await waitFor(() => expect(screen.getByText('Weekly workload')).toBeTruthy());
@@ -239,4 +239,11 @@ it('deletes only after confirmation', async () => {
   expect(confirm).toBeTruthy();
   await userEvent.click(confirm as HTMLElement);
   expect(deleteReportSchedule).toHaveBeenCalledWith('schedule-1');
+});
+
+it('offers delete independently when the owner lacks update permission', async () => {
+  listReportSchedules.mockResolvedValue([schedule({ canManage: false, canDelete: true })]);
+  render(<ScheduledReportsList />);
+  await waitFor(() => expect(document.getElementById('reports-schedule-delete-schedule-1')).toBeTruthy());
+  for (const action of ['sendnow', 'pause', 'edit']) expect(document.getElementById(`reports-schedule-${action}-schedule-1`)).toBeNull();
 });

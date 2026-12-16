@@ -495,10 +495,10 @@
         "uncostedMinutes": "{{hours}} uncosted hours",
         "unattributedMinutes": "{{hours}} unattributed hours",
         "unapprovedMinutes": "{{hours}} unapproved hours included",
-        "zeroDuration": "{{count}} zero-duration entries",
-        "uncostedMaterials": "{{count}} uncosted materials",
-        "unconvertedRevenue": "{{count}} unconverted revenue rows",
-        "materialCurrencyMismatch": "{{count}} material currency mismatches"
+        "zeroDuration": "{{formattedCount}} zero-duration entries",
+        "uncostedMaterials": "{{formattedCount}} uncosted materials",
+        "unconvertedRevenue": "{{formattedCount}} unconverted revenue rows",
+        "materialCurrencyMismatch": "{{formattedCount}} material currency mismatches"
       },
       "summary": {
         "revenue": "Revenue",
@@ -800,6 +800,13 @@
       "boardIds": "Boards",
       "categoryIds": "Categories"
     },
-    "amountUnits": "Amounts are in currency minor units (for example, cents)."
+    "amountUnits": "Amounts are in currency minor units (for example, cents).",
+    "labels": {
+      "unknown": "Unknown",
+      "noPriority": "No priority",
+      "unassigned": "Unassigned",
+      "noService": "No service",
+      "noWorkType": "No work type"
+    }
   }
 }

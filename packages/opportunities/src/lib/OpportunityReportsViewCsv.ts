@@ -1,3 +1,4 @@
+import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import type { IOpportunityPipelineReport } from '../actions/reportActions';
 import type { OpportunityStage } from '@alga-psa/types';
@@ -35,13 +36,13 @@ export function buildPipelineCsv(
         rows: report.by_currency.map((currency) => [
           currency.currency_code,
           currency.open_count,
-          currency.open_mrr_cents / 100,
-          currency.open_one_time_cents / 100,
-          currency.weighted_mrr_cents / 100,
-          currency.weighted_one_time_cents / 100,
+          currency.open_mrr_cents / 10 ** currencyFractionDigits(currency.currency_code),
+          currency.open_one_time_cents / 10 ** currencyFractionDigits(currency.currency_code),
+          currency.weighted_mrr_cents / 10 ** currencyFractionDigits(currency.currency_code),
+          currency.weighted_one_time_cents / 10 ** currencyFractionDigits(currency.currency_code),
           currency.closing_30d_count,
           currency.won_quarter_count,
-          currency.won_quarter_mrr_cents / 100,
+          currency.won_quarter_mrr_cents / 10 ** currencyFractionDigits(currency.currency_code),
         ]),
       },
       {
@@ -59,8 +60,8 @@ export function buildPipelineCsv(
             // Stage labels are translated, so the file reads the way the screen does.
             stageLabel(stage.stage, t),
             stage.opportunity_count,
-            stage.mrr_cents / 100,
-            stage.one_time_cents / 100,
+            stage.mrr_cents / 10 ** currencyFractionDigits(currency.currency_code),
+            stage.one_time_cents / 10 ** currencyFractionDigits(currency.currency_code),
           ]),
         ),
       },

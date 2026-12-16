@@ -196,7 +196,7 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
   const canChange = await hasPermission(user, 'reports', 'update', knex);
   const canDelete = await hasPermission(user, 'reports', 'delete', knex);
 
-  const visible: Array<{ row: ReportScheduleRow & { owner_name: string | null }; canManage: boolean }> = [];
+  const visible: Array<{ row: ReportScheduleRow & { owner_name: string | null }; canManage: boolean; canDelete: boolean }> = [];
   for (const row of rows) {
     const report = findSchedulableReport(row.report_id);
     if (!report) continue;
@@ -211,9 +211,11 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
       caches,
     });
     if (!access.ok) continue;
+    const ownsOrAdmin = await canManageSchedule(knex, tenant, row, user);
     visible.push({
       row,
-      canManage: canChange && (await canManageSchedule(knex, tenant, row, user)),
+      canManage: canChange && ownsOrAdmin,
+      canDelete: canDelete && ownsOrAdmin,
     });
   }
   // Run data is manage-only, exactly like `listReportScheduleRuns`: a skipped
@@ -224,10 +226,10 @@ async function visibleSchedules(knex: Knex, tenant: string, user: IUserWithRoles
     tenant,
     visible.filter(({ canManage }) => canManage).map(({ row }) => row.schedule_id),
   );
-  return visible.map(({ row, canManage }) =>
+  return visible.map(({ row, canManage, canDelete }) =>
     mapScheduleRow(row, {
       canManage,
-      canDelete: canManage && canDelete,
+      canDelete,
       lastRunWarnings: canManage ? warnings.get(row.schedule_id) ?? [] : [],
     }),
   );
