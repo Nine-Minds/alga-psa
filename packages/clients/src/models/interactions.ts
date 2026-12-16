@@ -1,3 +1,4 @@
+import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
 import type { IInteraction, IInteractionType } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { Knex } from 'knex';
@@ -43,14 +44,8 @@ function tenantScopedTable<Row extends object = Record<string, any>>(
   return tenantDb(db, tenant).table<Row>(table);
 }
 
-// Citus cannot run validate_interaction_type_trigger on distributed interactions.
 async function assertInteractionType(db: DbOrTransaction, tenant: string, typeId: string) {
-  if (typeId) {
-    for (const table of ['system_interaction_types', 'interaction_types']) {
-      const type = await tenantScopedTable(db, tenant, table).where({ type_id: typeId }).first('type_id');
-      if (type) return;
-    }
-  }
+  if (await isValidInteractionType(db, tenant, typeId)) return;
   throw Object.assign(new Error('Invalid interaction type'), { code: 'INVALID_INTERACTION_TYPE' });
 }
 

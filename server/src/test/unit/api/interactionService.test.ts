@@ -121,7 +121,7 @@ describe('InteractionService', () => {
   it('returns a validation error before scheduling an interaction with an unknown type', async () => {
     mocks.createInteractionWithSideEffects.mockRejectedValue({ code: 'INVALID_INTERACTION_TYPE' });
     await expect(new InteractionService().create(scheduleInput, context))
-      .rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('type_id') });
+      .rejects.toMatchObject({ statusCode: 400, details: { reason: 'INVALID_INTERACTION_TYPE' } });
     expect(mocks.createInteractionScheduleEntry).not.toHaveBeenCalled();
   });
 
@@ -299,13 +299,18 @@ describe('InteractionService', () => {
     const interactionsTable = {
       where: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
-      first: vi.fn().mockResolvedValue({ interaction_id: 'interaction-1' }),
+      first: vi.fn().mockResolvedValue({ interaction_id: 'interaction-1', type_id: 'call' }),
       update: vi.fn().mockResolvedValue(1),
     };
     const statusesTable = { where: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(), first: vi.fn().mockResolvedValue({ status_id: 'status-closed' }) };
     const hydrated = queryResolving(undefined);
     hydrated.first.mockResolvedValue({ interaction_id: 'interaction-1', type_name: 'Call', status_name: 'Done' });
-    const table = vi.fn((name: string) => (name === 'statuses' ? statusesTable : name === 'interactions as i' ? hydrated : interactionsTable));
+    const types = queryResolving(undefined);
+    types.first.mockResolvedValue({ type_id: 'call' });
+    const table = vi.fn((name: string) => {
+      if (name === 'system_interaction_types') return types;
+      return name === 'statuses' ? statusesTable : name === 'interactions as i' ? hydrated : interactionsTable;
+    });
     mocks.tenantDb.mockReturnValue({ table, tenantJoin: vi.fn((q: unknown) => q) });
 
     const result = await new InteractionService().updateStatusOrNotes('interaction-1', { status_id: 'status-closed', notes: 'done' }, context);
@@ -321,6 +326,18 @@ describe('InteractionService', () => {
     interactionsTable.first.mockResolvedValue(undefined);
     await expect(new InteractionService().updateStatusOrNotes('missing', { notes: 'x' }, context))
       .rejects.toThrow('Interaction not found');
+  });
+
+  it.each([null, 'stale-type'])('rejects edits when the stored type is invalid (%s)', async (type_id) => {
+    const interactions = queryResolving(undefined);
+    interactions.first.mockResolvedValue({ interaction_id: 'interaction-1', type_id });
+    interactions.update = vi.fn();
+    const table = vi.fn((name: string) => name === 'interactions' ? interactions : queryResolving(undefined));
+    mocks.tenantDb.mockReturnValue({ table });
+
+    await expect(new InteractionService().updateStatusOrNotes('interaction-1', { notes: 'changed' }, context))
+      .rejects.toMatchObject({ statusCode: 400, details: { reason: 'INVALID_INTERACTION_TYPE' } });
+    expect(interactions.update).not.toHaveBeenCalled();
   });
 
   it('lists interaction statuses in display order', async () => {

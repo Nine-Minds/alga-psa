@@ -1,3 +1,4 @@
+import { isValidInteractionType } from '@alga-psa/shared/lib/interactions/interactionType';
 import type { Knex } from 'knex';
 import { hasApiContextPermission } from '../middleware/apiContextPermission';
 import { assertHumanWorkOwner } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
@@ -24,6 +25,12 @@ import type {
   InteractionTypeResponse,
   UpdateInteractionApi,
 } from '../schemas/interactionSchemas';
+
+function invalidInteractionType() {
+  return new ValidationError('type_id is not a valid interaction type for this tenant', {
+    reason: 'INVALID_INTERACTION_TYPE',
+  });
+}
 
 export interface InteractionListOptions extends ListOptions {
   client_id?: string;
@@ -245,7 +252,7 @@ export class InteractionService extends BaseService<InteractionApiRow> {
         interactionData,
       }).catch(error => {
         if (error?.code === 'INVALID_INTERACTION_TYPE') {
-          throw new ValidationError('type_id is not a valid interaction type for this tenant');
+          throw invalidInteractionType();
         }
         throw error;
       });
@@ -308,9 +315,13 @@ export class InteractionService extends BaseService<InteractionApiRow> {
     // An interaction outside the caller's scope is indistinguishable from a missing one.
     const existingQuery = scopedDb.table('interactions').where({ interaction_id: interactionId });
     (await resolveInteractionReadScope(knex, context.tenant, subjectFromServiceContext(context))).apply(existingQuery);
-    const existing = await existingQuery.select('interaction_id').first();
+    const existing = await existingQuery.select('interaction_id', 'type_id').first();
     if (!existing) {
       throw new NotFoundError('Interaction not found');
+    }
+
+    if (!await isValidInteractionType(knex, context.tenant, existing.type_id)) {
+      throw invalidInteractionType();
     }
 
     if (data.status_id) {
@@ -326,7 +337,9 @@ export class InteractionService extends BaseService<InteractionApiRow> {
     const patch: Record<string, unknown> = {};
     if (data.status_id !== undefined) patch.status_id = data.status_id;
     if (data.notes !== undefined) patch.notes = data.notes;
-    await scopedDb.table('interactions').where({ interaction_id: interactionId }).update(patch);
+    const updated = await scopedDb.table('interactions')
+      .where({ interaction_id: interactionId, type_id: existing.type_id }).update(patch);
+    if (!updated) throw new NotFoundError('Interaction not found');
 
     const row = await buildHydratedInteractionQuery(knex, context.tenant)
       .where('i.interaction_id', interactionId)
