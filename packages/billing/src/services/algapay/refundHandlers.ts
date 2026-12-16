@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import type {
+  AlgapayCommandOutboxRow,
+  AlgapayTransactionIdentityRow,
+} from '@alga-psa/db';
 import {
   AlgaPayValidationError,
   CreateRefundRequestSchema,
@@ -38,10 +42,89 @@ export const RefundCreateCommandPayloadSchema = z
     currency: CurrencyCodeSchema,
     reason: z.string().trim().min(1).max(500),
     initiator_reference: OpaqueReferenceSchema.optional(),
+    remote_refund_id: OpaqueReferenceSchema.optional(),
+    remote_transaction_id: OpaqueReferenceSchema.optional(),
   })
   .strict();
 
 export type RefundCreateCommandPayload = z.infer<typeof RefundCreateCommandPayloadSchema>;
+
+export interface ReconciledRefundIndex {
+  transactionIds: Set<string>;
+  refundIds: Set<string>;
+}
+
+/**
+ * Indexes all refund outcomes already ingested into `algapay_transaction_identities`
+ * (applied `'refund'` rows and `'refund_failed'` rows) so succeeded `refund.create`
+ * outbox commands are neither dropped before `pollEvents()` nor double-counted afterward.
+ */
+export function buildReconciledRefundIndex(
+  transactions: ReadonlyArray<Pick<AlgapayTransactionIdentityRow, 'transaction_id' | 'transaction_kind' | 'applied_at' | 'metadata'>>,
+): ReconciledRefundIndex {
+  const transactionIds = new Set<string>();
+  const refundIds = new Set<string>();
+
+  for (const txn of transactions) {
+    const isReconciledRefund =
+      (txn.transaction_kind === 'refund' && Boolean(txn.applied_at)) ||
+      txn.transaction_kind === 'refund_failed';
+    if (!isReconciledRefund) continue;
+
+    transactionIds.add(txn.transaction_id);
+    if (txn.metadata && typeof txn.metadata === 'object' && !Array.isArray(txn.metadata)) {
+      const meta = txn.metadata as Record<string, unknown>;
+      for (const key of ['refund_id', 'algapay_refund_id'] as const) {
+        const val = meta[key];
+        if (typeof val === 'string' && val.trim().length > 0) {
+          refundIds.add(val.trim());
+        }
+      }
+    }
+  }
+
+  return { transactionIds, refundIds };
+}
+
+/**
+ * Returns true if a `refund.create` outbox command is still reserving refundable balance:
+ *  - Always true for `'pending'` and `'in_flight'` commands.
+ *  - True for `'succeeded'` commands whose `remote_transaction_id` / `remote_refund_id`
+ *    has not yet been ingested into `algapay_transaction_identities` as an applied `'refund'`
+ *    or a `'refund_failed'` row.
+ */
+export function isRefundCommandAwaitingIngestion(
+  cmd: Pick<AlgapayCommandOutboxRow, 'operation' | 'status' | 'payload'>,
+  reconciled: ReconciledRefundIndex,
+): boolean {
+  if (cmd.operation !== ALGAPAY_OPERATION_REFUND_CREATE) return false;
+  if (cmd.status === 'pending' || cmd.status === 'in_flight') return true;
+  if (cmd.status !== 'succeeded') return false;
+
+  const payload =
+    cmd.payload && typeof cmd.payload === 'object' && !Array.isArray(cmd.payload)
+      ? (cmd.payload as Record<string, unknown>)
+      : {};
+  const remoteTxnId =
+    typeof payload.remote_transaction_id === 'string' && payload.remote_transaction_id.trim().length > 0
+      ? payload.remote_transaction_id.trim()
+      : null;
+  const remoteRefundId =
+    typeof payload.remote_refund_id === 'string' && payload.remote_refund_id.trim().length > 0
+      ? payload.remote_refund_id.trim()
+      : null;
+
+  if (!remoteTxnId && !remoteRefundId) {
+    return false;
+  }
+  if (remoteTxnId && reconciled.transactionIds.has(remoteTxnId)) {
+    return false;
+  }
+  if (remoteRefundId && reconciled.refundIds.has(remoteRefundId)) {
+    return false;
+  }
+  return true;
+}
 
 /**
  * Builds a bounded opaque `Idempotency-Key` for a staff-initiated refund request.
@@ -89,9 +172,19 @@ export function createAlgaPayRefundCreateHandler(): AlgaPayCommandHandler {
         ...(payload.initiator_reference ? { initiator_reference: payload.initiator_reference } : {}),
       });
 
-      await ctx.client.createRefund(requestBody, {
+      const refund = await ctx.client.createRefund(requestBody, {
         idempotencyKey: ctx.command.idempotency_key,
         writerGeneration: ctx.route.writerGeneration,
+      });
+
+      await ctx.store.connectionTransaction(ctx.tenant, ctx.connectionId, async (tx) => {
+        await tx.updateCommand(ctx.tenant, ctx.connectionId, ctx.command.command_id, {
+          payload: {
+            ...payload,
+            remote_refund_id: refund.refund_id,
+            remote_transaction_id: refund.transaction_id,
+          },
+        });
       });
 
       return { outcome: 'succeeded' };

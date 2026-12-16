@@ -170,6 +170,8 @@ function makeOverview(): AlgaPayOperationsOverview {
         disputeReason: null,
         disputeEvidenceDueBy: null,
         refundedAmountMinor: 0,
+        alreadyRefundedOrReversedMinor: 0,
+        pendingRefundMinor: 0,
         remainingRefundableMinor: 0,
         canRefund: false,
         canWithdraw: false,
@@ -199,7 +201,9 @@ function makeOverview(): AlgaPayOperationsOverview {
         disputeReason: null,
         disputeEvidenceDueBy: null,
         refundedAmountMinor: 20000,
-        remainingRefundableMinor: 100000,
+        alreadyRefundedOrReversedMinor: 25000,
+        pendingRefundMinor: 15000,
+        remainingRefundableMinor: 80000,
         canRefund: true,
         canWithdraw: false,
       },
@@ -228,6 +232,8 @@ function makeOverview(): AlgaPayOperationsOverview {
         disputeReason: null,
         disputeEvidenceDueBy: null,
         refundedAmountMinor: 0,
+        alreadyRefundedOrReversedMinor: 0,
+        pendingRefundMinor: 0,
         remainingRefundableMinor: 0,
         canRefund: false,
         canWithdraw: true,
@@ -308,6 +314,24 @@ function makeOverview(): AlgaPayOperationsOverview {
             note: 'Quarantined wrong-currency settlement event.',
           },
         ],
+      },
+      {
+        discrepancyId: '66666666-6666-4666-8666-666666666666',
+        status: 'open',
+        conflictKind: 'overpayment',
+        invoiceId: INV_2_UUID,
+        invoiceNumber: 'INV-2026-002',
+        clientName: 'Contoso GmbH',
+        transactionReference: 'txn_overpay_1',
+        expectedAmountMinor: 40000,
+        actualAmountMinor: 45000,
+        expectedCurrency: null,
+        actualCurrency: 'EUR',
+        detail: 'Incoming payment exceeded remaining balance.',
+        createdAt: '2026-12-16T11:30:00Z',
+        resolvedAt: null,
+        resolvedByName: null,
+        history: [],
       },
     ],
     summaryCounts: {
@@ -455,9 +479,12 @@ describe('S14: Billing -> Payments Staff Operations UI', () => {
       expect(container.textContent).not.toContain(uuid);
     }
 
-    // Issue partial refund from collections row
+    // Issue partial refund from collections row (verifying reversed + pending + remaining match Timeline dialog)
     fireEvent.click(screen.getByRole('button', { name: /^Refund$/i }));
     const refundDialog = await screen.findByRole('dialog');
+    expect(within(refundDialog).getByText(/€250\.00/)).toBeInTheDocument(); // alreadyRefundedOrReversedMinor
+    expect(within(refundDialog).getByText(/€150\.00/)).toBeInTheDocument(); // pendingRefundMinor
+    expect(within(refundDialog).getByText(/€800\.00/)).toBeInTheDocument(); // remainingRefundableMinor
     const amountInput = within(refundDialog).getByLabelText(/Refund amount \(EUR\)/i);
     fireEvent.change(amountInput, { target: { value: '400.00' } });
     const reasonInput = within(refundDialog).getByLabelText(/Reason/i);
@@ -500,8 +527,11 @@ describe('S14: Billing -> Payments Staff Operations UI', () => {
     expect(screen.getByText(/€500\.00 \(EUR\)/)).toBeInTheDocument();
     expect(screen.getByText(/£500\.00 \(GBP\)/)).toBeInTheDocument();
     expect(screen.getByText(/Quarantined wrong-currency settlement event/i)).toBeInTheDocument();
+    // Paired currency fallback when expectedCurrency is null but actualCurrency is present
+    expect(screen.getByText(/€400\.00 \(EUR\)/)).toBeInTheDocument();
+    expect(screen.getByText(/€450\.00 \(EUR\)/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /^Resolve$/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /^Resolve$/i })[0]);
     const resolveDialog = await screen.findByRole('dialog');
     fireEvent.change(within(resolveDialog).getByLabelText(/Resolution note/i), {
       target: { value: 'Verified GBP refund in merchant console' },

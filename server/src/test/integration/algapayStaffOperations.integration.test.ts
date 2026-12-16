@@ -1125,7 +1125,7 @@ describeDb('AlgaPay S14 staff operations, review queue, refunds & client scope (
     });
     expect('permissionError' in outScopeResolve).toBe(true);
 
-    // Overview for restrictedUser sees ONLY InScope Corp and ZERO OutOfScope LLC rows or discrepancies
+    // Overview for restrictedUser sees ONLY InScope Corp and ZERO OutOfScope LLC rows, discrepancies, or leaked syncHealth counts
     const scopedOverview = await getAlgaPayOperationsOverviewAction();
     expect('overview' in scopedOverview).toBe(true);
     if ('overview' in scopedOverview) {
@@ -1135,6 +1135,8 @@ describeDb('AlgaPay S14 staff operations, review queue, refunds & client scope (
       expect(
         scopedOverview.overview.reviewQueue.some((d) => d.discrepancyId === outDiscrepancy.discrepancy_id),
       ).toBe(false);
+      expect(scopedOverview.overview.syncHealth.openReviewDiscrepancies).toBe(0);
+      expect(scopedOverview.overview.syncHealth.reconciliationDiscrepancyCount).toBe(0);
     }
 
     // Confirm ZERO remote refund calls and ZERO state mutation happened during all unauthorized attempts!
@@ -1178,8 +1180,66 @@ describeDb('AlgaPay S14 staff operations, review queue, refunds & client scope (
       expect(validRefund.remainingRefundableMinor).toBe(65000);
     }
 
+    // Immediately AFTER refundAlgaPayPaymentAction returns and BEFORE pollEvents() ingests refund.succeeded:
+    // (a) Timeline and Overview read models must already reflect the reduced remainingRefundableMinor (65000)
+    const prePollTimeline = await getAlgaPayInvoiceTimelineAction(outSettledInv.invoiceId);
+    expect(prePollTimeline && 'timeline' in prePollTimeline).toBe(true);
+    if (prePollTimeline && 'timeline' in prePollTimeline) {
+      const prePollRefundable = prePollTimeline.timeline.refundablePayments.find(
+        (p) => p.paymentId === outPaymentId,
+      );
+      expect(prePollRefundable).toBeDefined();
+      expect(prePollRefundable?.pendingRefundMinor).toBe(35000);
+      expect(prePollRefundable?.remainingRefundableMinor).toBe(65000);
+    }
+
+    const prePollOverview = await getAlgaPayOperationsOverviewAction();
+    expect('overview' in prePollOverview).toBe(true);
+    if ('overview' in prePollOverview) {
+      const prePollSettled = prePollOverview.overview.collections.find(
+        (c) => c.status === 'settled' && c.paymentReference === outPaymentId,
+      );
+      expect(prePollSettled).toBeDefined();
+      expect(prePollSettled?.pendingRefundMinor).toBe(35000);
+      expect(prePollSettled?.remainingRefundableMinor).toBe(65000);
+    }
+
+    // (b) A second refund exceeding 65000 MUST be rejected BEFORE pollEvents() runs (no duplicate-refund race window)
+    const prePollOverRefund = await refundAlgaPayPaymentAction({
+      invoiceId: outSettledInv.invoiceId,
+      paymentId: outPaymentId,
+      amountMinor: 70000,
+      reason: 'Pre-poll duplicate/over-refund attempt',
+    });
+    expect('actionError' in prePollOverRefund).toBe(true);
+
     // Poll AlgaPay events so S11 ingests `refund.succeeded`
     await engine.pollEvents(tenantA, connectionId);
+
+    // (c) After pollEvents() ingests refund.succeeded, remainingRefundableMinor MUST stay 65000 (zero double-counting)
+    const postPollTimeline = await getAlgaPayInvoiceTimelineAction(outSettledInv.invoiceId);
+    expect(postPollTimeline && 'timeline' in postPollTimeline).toBe(true);
+    if (postPollTimeline && 'timeline' in postPollTimeline) {
+      const postPollRefundable = postPollTimeline.timeline.refundablePayments.find(
+        (p) => p.paymentId === outPaymentId,
+      );
+      expect(postPollRefundable).toBeDefined();
+      expect(postPollRefundable?.alreadyRefundedOrReversedMinor).toBe(35000);
+      expect(postPollRefundable?.pendingRefundMinor).toBe(0);
+      expect(postPollRefundable?.remainingRefundableMinor).toBe(65000);
+    }
+
+    const postPollOverview = await getAlgaPayOperationsOverviewAction();
+    expect('overview' in postPollOverview).toBe(true);
+    if ('overview' in postPollOverview) {
+      const postPollSettled = postPollOverview.overview.collections.find(
+        (c) => c.status === 'settled' && c.paymentReference === outPaymentId,
+      );
+      expect(postPollSettled).toBeDefined();
+      expect(postPollSettled?.alreadyRefundedOrReversedMinor).toBe(35000);
+      expect(postPollSettled?.pendingRefundMinor).toBe(0);
+      expect(postPollSettled?.remainingRefundableMinor).toBe(65000);
+    }
 
     // Verify original `invoice_payments` row is preserved untouched and offsetting reversal row exists
     const paymentRows = await db('invoice_payments')

@@ -288,26 +288,30 @@ export function AlgaPayReviewQueuePanel({
                 {(item.expectedAmountMinor !== null ||
                   item.actualAmountMinor !== null ||
                   item.expectedCurrency ||
-                  item.actualCurrency) ? (
-                  <div className="flex flex-wrap gap-4 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]">
-                    <span>
-                      {t('payments.reviewQueue.expected', { defaultValue: 'Expected:' })}{' '}
-                      <strong>
-                        {item.expectedAmountMinor !== null && item.expectedCurrency
-                          ? `${formatMinorAmount(item.expectedAmountMinor, item.expectedCurrency, locale)} (${item.expectedCurrency})`
-                          : item.expectedCurrency ?? '—'}
-                      </strong>
-                    </span>
-                    <span>
-                      {t('payments.reviewQueue.actual', { defaultValue: 'Actual:' })}{' '}
-                      <strong>
-                        {item.actualAmountMinor !== null && item.actualCurrency
-                          ? `${formatMinorAmount(item.actualAmountMinor, item.actualCurrency, locale)} (${item.actualCurrency})`
-                          : item.actualCurrency ?? '—'}
-                      </strong>
-                    </span>
-                  </div>
-                ) : null}
+                  item.actualCurrency) ? (() => {
+                  const expectedCurrency = item.expectedCurrency ?? item.actualCurrency;
+                  const actualCurrency = item.actualCurrency ?? item.expectedCurrency;
+                  return (
+                    <div className="flex flex-wrap gap-4 rounded border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] px-3 py-2 text-xs text-[rgb(var(--color-text-700))]">
+                      <span>
+                        {t('payments.reviewQueue.expected', { defaultValue: 'Expected:' })}{' '}
+                        <strong>
+                          {item.expectedAmountMinor !== null && expectedCurrency
+                            ? `${formatMinorAmount(item.expectedAmountMinor, expectedCurrency, locale)} (${expectedCurrency})`
+                            : item.expectedCurrency ?? '—'}
+                        </strong>
+                      </span>
+                      <span>
+                        {t('payments.reviewQueue.actual', { defaultValue: 'Actual:' })}{' '}
+                        <strong>
+                          {item.actualAmountMinor !== null && actualCurrency
+                            ? `${formatMinorAmount(item.actualAmountMinor, actualCurrency, locale)} (${actualCurrency})`
+                            : item.actualCurrency ?? '—'}
+                        </strong>
+                      </span>
+                    </div>
+                  );
+                })() : null}
 
                 {item.history.length > 0 ? (
                   <div className="space-y-1 border-t border-[rgb(var(--color-border-200))] pt-2">

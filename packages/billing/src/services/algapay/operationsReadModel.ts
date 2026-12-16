@@ -25,7 +25,11 @@ import {
 import type { Payout } from '@alga-psa/shared/lib/algapay';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import { normalizeCoordinationState, parseMinorAmount } from './delegationMutationGuard';
-import { ALGAPAY_OPERATION_REFUND_CREATE } from './refundHandlers';
+import {
+  ALGAPAY_OPERATION_REFUND_CREATE,
+  buildReconciledRefundIndex,
+  isRefundCommandAwaitingIngestion,
+} from './refundHandlers';
 import {
   getAlgaPaySyncObservabilityFromKnex,
   type AlgaPayConnectionSyncMetrics,
@@ -47,6 +51,8 @@ import { isAlgaPayConnectionUsable } from './types';
  */
 
 const DEFAULT_STALE_SYNC_THRESHOLD_MS = 15 * 60 * 1000; // 15 minutes
+const DEFAULT_EXPIRING_SOON_WINDOW_MS = 4 * 60 * 60 * 1000; // 4 hours (mirrors syncObservability)
+const TERMINAL_DELEGATION_STATES = new Set(['paid', 'withdrawn']);
 const REVERSAL_TRANSACTION_KINDS = new Set(['refund', 'payment_return', 'dispute_lost']);
 const ACTIVE_DELEGATION_STATES = new Set(['pending', 'open', 'partially_paid', 'expired']);
 
@@ -165,6 +171,8 @@ export interface AlgaPayCollectionItem {
   disputeReason: string | null;
   disputeEvidenceDueBy: string | null;
   refundedAmountMinor: number;
+  alreadyRefundedOrReversedMinor: number;
+  pendingRefundMinor: number;
   remainingRefundableMinor: number;
   canRefund: boolean;
   canWithdraw: boolean;
@@ -403,6 +411,43 @@ function toIso(value: Date | string | null | undefined): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+function toMs(value: Date | string | null | undefined): number | null {
+  if (!value) return null;
+  const ms = value instanceof Date ? value.getTime() : Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+async function resolveDefaultCurrencyCode(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  connections: ReadonlyArray<AlgapayConnectionRow | null | undefined>,
+): Promise<string> {
+  const settings = (await tenantDb(knex, tenant)
+    .table('default_billing_settings')
+    .first('default_currency_code')) as { default_currency_code?: string | null } | undefined;
+  const fromSettings = settings?.default_currency_code?.trim().toUpperCase();
+  if (fromSettings && /^[A-Z]{3}$/.test(fromSettings)) return fromSettings;
+
+  for (const connection of connections) {
+    const merchantCurrencies = connection?.capabilities?.merchant?.supported_currencies;
+    if (Array.isArray(merchantCurrencies) && merchantCurrencies.length > 0) {
+      const first = String(merchantCurrencies[0]).trim().toUpperCase();
+      if (/^[A-Z]{3}$/.test(first)) return first;
+    }
+  }
+  return '';
+}
+
+function pickCurrencyCode(...candidates: ReadonlyArray<string | null | undefined>): string {
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string') {
+      const trimmed = candidate.trim().toUpperCase();
+      if (trimmed.length > 0) return trimmed;
+    }
+  }
+  return '';
+}
+
 function toDateOnly(value: Date | string | null | undefined): string | null {
   if (!value) return null;
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) {
@@ -619,7 +664,7 @@ export async function getAlgaPayOperationsOverview(
     disputeRows,
     discrepancyRows,
     activeReservations,
-    pendingCommands,
+    refundCommands,
     activeAuthorizations,
   ] = await Promise.all([
     getAlgaPaySyncObservabilityFromKnex(knex, tenant, options),
@@ -632,9 +677,14 @@ export async function getAlgaPayOperationsOverview(
     tables.disputes().orderBy('opened_at', 'desc').orderBy('created_at', 'desc'),
     tables.reconciliationDiscrepancies().orderBy('created_at', 'desc'),
     tables.attemptReservations().whereIn('status', ['reserved', 'confirmed']),
-    tables.commandOutbox().whereIn('status', ['pending', 'in_flight']),
+    tables
+      .commandOutbox()
+      .where({ operation: ALGAPAY_OPERATION_REFUND_CREATE })
+      .whereIn('status', ['pending', 'in_flight', 'succeeded']),
     tables.billingProfileAuthorizations().where({ consent_status: 'active' }),
   ]);
+
+  const defaultCurrencyCode = await resolveDefaultCurrencyCode(knex, tenant, connections);
 
   const metricsByConn = new Map(observability.connections.map((m) => [m.connectionId, m]));
   const connById = new Map(connections.map((c) => [c.connection_id, c]));
@@ -696,18 +746,20 @@ export async function getAlgaPayOperationsOverview(
   const activeReservationDelegations = new Set(activeReservations.map((r) => r.delegation_id));
   const activeAuthClientIds = new Set(activeAuthorizations.map((a) => a.client_id));
 
-  // Pending refund commands indexed by payment_id and original_transaction_id.
-  const pendingRefundByPaymentId = new Map<string, number>();
-  const pendingRefundByOrigTxnId = new Map<string, number>();
-  for (const cmd of pendingCommands) {
-    if (cmd.operation !== ALGAPAY_OPERATION_REFUND_CREATE) continue;
-    const p = asMeta(cmd.payload);
-    const amt = toMinor(p.amount as number | string | null);
-    const pid = readStringField(p, 'payment_id');
-    const origTxn = readStringField(p, 'original_transaction_id');
-    if (pid) pendingRefundByPaymentId.set(pid, (pendingRefundByPaymentId.get(pid) ?? 0) + amt);
-    if (origTxn) pendingRefundByOrigTxnId.set(origTxn, (pendingRefundByOrigTxnId.get(origTxn) ?? 0) + amt);
-  }
+  // Refund commands still reserving refundable balance:
+  // all 'pending' and 'in_flight' commands, plus 'succeeded' commands not yet ingested
+  // into algapay_transaction_identities as an applied 'refund' or 'refund_failed' row.
+  const reconciledRefunds = buildReconciledRefundIndex(transactions);
+  const awaitingRefundCommands = refundCommands
+    .filter((cmd) => isRefundCommandAwaitingIngestion(cmd, reconciledRefunds))
+    .map((cmd) => {
+      const p = asMeta(cmd.payload);
+      return {
+        paymentId: readStringField(p, 'payment_id'),
+        originalTransactionId: readStringField(p, 'original_transaction_id'),
+        amountMinor: toMinor(p.amount as number | string | null),
+      };
+    });
 
   // Reversal sums per original_transaction_id.
   const reversedByOrigTxnId = new Map<string, number>();
@@ -765,6 +817,16 @@ export async function getAlgaPayOperationsOverview(
     }
   }
 
+  // Client-scoped discrepancies & reservations (computed before syncHealth so narrowed
+  // MSP callers never observe tenant-wide counts from out-of-scope clients).
+  const scopedDiscrepancies = discrepancyRows.filter((row) => {
+    if (!narrowed) return true;
+    return Boolean(row.invoice_id && invoicesById.has(row.invoice_id));
+  });
+  const scopedReservations = narrowed
+    ? activeReservations.filter((r) => delegationById.has(r.delegation_id))
+    : activeReservations;
+
   // ── 1. Sync health summary ────────────────────────────────────────────────
   const primaryConn =
     connections.find((c) => isAlgaPayConnectionUsable(c)) ??
@@ -772,8 +834,108 @@ export async function getAlgaPayOperationsOverview(
     connections[0] ??
     null;
 
+  const expiringSoonWindowMs = options.expiringSoonWindowMs ?? DEFAULT_EXPIRING_SOON_WINDOW_MS;
+  const stuckThresholdMs = options.stuckConfirmationThresholdMs;
+
+  let scopedTotalExpiredAuthority = 0;
+  let scopedTotalExpiringSoonAuthority = 0;
+  let scopedNearestExpiryMs: number | null = null;
+  let scopedTotalStuckConfirmations = 0;
+  let scopedOldestStuckAgeMs: number | null = null;
+  let scopedTotalReconciliationDiscrepancies = 0;
+
   const connSummaries: AlgaPayStaffConnectionSyncSummary[] = connections.map((conn) => {
     const m = metricsByConn.get(conn.connection_id);
+    const repairRequired = m?.reconciliationDiscrepancies.repairRequired ?? false;
+    const writerFenced = m?.reconciliationDiscrepancies.writerFenced ?? false;
+    const unknownFinancialSchemaBlocked =
+      m?.reconciliationDiscrepancies.unknownFinancialSchemaBlocked ?? false;
+    const remoteRevokeNeedsReconciliation =
+      m?.reconciliationDiscrepancies.remoteRevokeNeedsReconciliation ?? false;
+
+    let expiredAuthorityCount = m?.authorityExpiry.expiredCount ?? 0;
+    let expiringSoonAuthorityCount = m?.authorityExpiry.expiringSoonCount ?? 0;
+    let nearestAuthorityExpiresAt = m?.authorityExpiry.nearestExpiresAt ?? null;
+    let stuckConfirmationCount = m?.stuckConfirmations.count ?? 0;
+    let oldestStuckConfirmationAgeMs = m?.stuckConfirmations.oldestAgeMs ?? null;
+    let openReviewDiscrepancies = m?.reconciliationDiscrepancies.openReviewDiscrepancies ?? 0;
+    let quarantinedEvents = m?.reconciliationDiscrepancies.quarantinedEvents ?? 0;
+
+    if (narrowed) {
+      expiredAuthorityCount = 0;
+      expiringSoonAuthorityCount = 0;
+      let connNearestExpiryMs: number | null = null;
+      for (const del of scopedDelegations) {
+        if (del.connection_id !== conn.connection_id) continue;
+        if (TERMINAL_DELEGATION_STATES.has(del.state)) continue;
+        const expiryMs = toMs(del.authority_expires_at);
+        if (expiryMs === null) continue;
+        if (expiryMs <= nowMs) {
+          expiredAuthorityCount += 1;
+        } else {
+          if (connNearestExpiryMs === null || expiryMs < connNearestExpiryMs) {
+            connNearestExpiryMs = expiryMs;
+          }
+          if (expiryMs - nowMs <= expiringSoonWindowMs) {
+            expiringSoonAuthorityCount += 1;
+          }
+        }
+      }
+      nearestAuthorityExpiresAt =
+        connNearestExpiryMs === null ? null : new Date(connNearestExpiryMs).toISOString();
+      scopedTotalExpiredAuthority += expiredAuthorityCount;
+      scopedTotalExpiringSoonAuthority += expiringSoonAuthorityCount;
+      if (
+        connNearestExpiryMs !== null &&
+        (scopedNearestExpiryMs === null || connNearestExpiryMs < scopedNearestExpiryMs)
+      ) {
+        scopedNearestExpiryMs = connNearestExpiryMs;
+      }
+
+      stuckConfirmationCount = 0;
+      let connOldestStuckCreatedMs: number | null = null;
+      for (const res of scopedReservations) {
+        if (res.connection_id !== conn.connection_id) continue;
+        const expiresMs = toMs(res.expires_at);
+        const createdMs = toMs(res.created_at);
+        const pastExpiry = expiresMs !== null && expiresMs <= nowMs;
+        const pastThreshold =
+          stuckThresholdMs !== undefined &&
+          createdMs !== null &&
+          nowMs - createdMs >= stuckThresholdMs;
+        if (pastExpiry || pastThreshold) {
+          stuckConfirmationCount += 1;
+          if (
+            createdMs !== null &&
+            (connOldestStuckCreatedMs === null || createdMs < connOldestStuckCreatedMs)
+          ) {
+            connOldestStuckCreatedMs = createdMs;
+          }
+        }
+      }
+      oldestStuckConfirmationAgeMs =
+        connOldestStuckCreatedMs === null ? null : Math.max(0, nowMs - connOldestStuckCreatedMs);
+      scopedTotalStuckConfirmations += stuckConfirmationCount;
+      if (
+        oldestStuckConfirmationAgeMs !== null &&
+        (scopedOldestStuckAgeMs === null || oldestStuckConfirmationAgeMs > scopedOldestStuckAgeMs)
+      ) {
+        scopedOldestStuckAgeMs = oldestStuckConfirmationAgeMs;
+      }
+
+      openReviewDiscrepancies = scopedDiscrepancies.filter(
+        (d) => d.connection_id === conn.connection_id && d.status === 'open',
+      ).length;
+      quarantinedEvents = 0;
+
+      const connFlagDiscrepancies =
+        (repairRequired ? 1 : 0) +
+        (writerFenced ? 1 : 0) +
+        (remoteRevokeNeedsReconciliation ? 1 : 0) +
+        (unknownFinancialSchemaBlocked ? 1 : 0);
+      scopedTotalReconciliationDiscrepancies += openReviewDiscrepancies + connFlagDiscrepancies;
+    }
+
     return {
       status: conn.status,
       health: conn.health,
@@ -787,19 +949,17 @@ export async function getAlgaPayOperationsOverview(
       pendingCommands: m?.commands.pending ?? 0,
       inFlightCommands: m?.commands.inFlight ?? 0,
       parkedForCorrectionCommands: m?.commands.parkedForCorrection ?? 0,
-      expiredAuthorityCount: m?.authorityExpiry.expiredCount ?? 0,
-      expiringSoonAuthorityCount: m?.authorityExpiry.expiringSoonCount ?? 0,
-      nearestAuthorityExpiresAt: m?.authorityExpiry.nearestExpiresAt ?? null,
-      stuckConfirmationCount: m?.stuckConfirmations.count ?? 0,
-      oldestStuckConfirmationAgeMs: m?.stuckConfirmations.oldestAgeMs ?? null,
-      openReviewDiscrepancies: m?.reconciliationDiscrepancies.openReviewDiscrepancies ?? 0,
-      quarantinedEvents: m?.reconciliationDiscrepancies.quarantinedEvents ?? 0,
-      repairRequired: m?.reconciliationDiscrepancies.repairRequired ?? false,
-      writerFenced: m?.reconciliationDiscrepancies.writerFenced ?? false,
-      unknownFinancialSchemaBlocked:
-        m?.reconciliationDiscrepancies.unknownFinancialSchemaBlocked ?? false,
-      remoteRevokeNeedsReconciliation:
-        m?.reconciliationDiscrepancies.remoteRevokeNeedsReconciliation ?? false,
+      expiredAuthorityCount,
+      expiringSoonAuthorityCount,
+      nearestAuthorityExpiresAt,
+      stuckConfirmationCount,
+      oldestStuckConfirmationAgeMs,
+      openReviewDiscrepancies,
+      quarantinedEvents,
+      repairRequired,
+      writerFenced,
+      unknownFinancialSchemaBlocked,
+      remoteRevokeNeedsReconciliation,
       refundsCapabilityEnabled: connectionSupportsRefunds(conn),
     };
   });
@@ -823,12 +983,26 @@ export async function getAlgaPayOperationsOverview(
     pendingCommands: observability.totals.pendingCommands,
     inFlightCommands: observability.totals.inFlightCommands,
     parkedForCorrectionCommands: observability.totals.parkedForCorrectionCommands,
-    expiredAuthorityCount: observability.totals.expiredAuthorityCount,
-    expiringSoonAuthorityCount: observability.totals.expiringSoonAuthorityCount,
-    nearestAuthorityExpiresAt: observability.totals.nearestAuthorityExpiresAt,
-    stuckConfirmationCount: observability.totals.stuckConfirmationCount,
-    oldestStuckConfirmationAgeMs: observability.totals.oldestStuckConfirmationAgeMs,
-    reconciliationDiscrepancyCount: observability.totals.reconciliationDiscrepancyCount,
+    expiredAuthorityCount: narrowed
+      ? scopedTotalExpiredAuthority
+      : observability.totals.expiredAuthorityCount,
+    expiringSoonAuthorityCount: narrowed
+      ? scopedTotalExpiringSoonAuthority
+      : observability.totals.expiringSoonAuthorityCount,
+    nearestAuthorityExpiresAt: narrowed
+      ? scopedNearestExpiryMs === null
+        ? null
+        : new Date(scopedNearestExpiryMs).toISOString()
+      : observability.totals.nearestAuthorityExpiresAt,
+    stuckConfirmationCount: narrowed
+      ? scopedTotalStuckConfirmations
+      : observability.totals.stuckConfirmationCount,
+    oldestStuckConfirmationAgeMs: narrowed
+      ? scopedOldestStuckAgeMs
+      : observability.totals.oldestStuckConfirmationAgeMs,
+    reconciliationDiscrepancyCount: narrowed
+      ? scopedTotalReconciliationDiscrepancies
+      : observability.totals.reconciliationDiscrepancyCount,
     openReviewDiscrepancies: connSummaries.reduce((acc, c) => acc + c.openReviewDiscrepancies, 0),
     quarantinedEvents: connSummaries.reduce((acc, c) => acc + c.quarantinedEvents, 0),
     repairRequired: connSummaries.some((c) => c.repairRequired),
@@ -865,7 +1039,11 @@ export async function getAlgaPayOperationsOverview(
         method,
         amountMinor: coord.pending_payment.amount_minor,
         feeAmountMinor: feeAmountByTxnId.get(coord.pending_payment.transaction_id) ?? 0,
-        currencyCode: (coord.pending_payment.currency || inv.currency_code || 'USD').toUpperCase(),
+        currencyCode: pickCurrencyCode(
+          coord.pending_payment.currency,
+          inv.currency_code,
+          defaultCurrencyCode,
+        ),
         occurredAt: coord.pending_payment.started_at,
         dueDate: toDateOnly(inv.due_date),
         scheduledAutopay: activeAuthClientIds.has(inv.client_id),
@@ -879,6 +1057,8 @@ export async function getAlgaPayOperationsOverview(
         disputeReason: null,
         disputeEvidenceDueBy: null,
         refundedAmountMinor: 0,
+        alreadyRefundedOrReversedMinor: 0,
+        pendingRefundMinor: 0,
         remainingRefundableMinor: 0,
         canRefund: false,
         canWithdraw: false,
@@ -898,7 +1078,7 @@ export async function getAlgaPayOperationsOverview(
     const paymentId = readStringField(meta, 'payment_id');
     const method = readStringField(meta, 'method');
     const amountMinor = toMinor(txn.amount_minor);
-    const currencyCode = (txn.currency_code || inv.currency_code || 'USD').toUpperCase();
+    const currencyCode = pickCurrencyCode(txn.currency_code, inv.currency_code, defaultCurrencyCode);
     const occurredAt = toIso(txn.applied_at) ?? toIso(txn.created_at) ?? now.toISOString();
     const conn = connById.get(txn.connection_id);
     const feeMinor = feeAmountByTxnId.get(txn.transaction_id) ?? 0;
@@ -932,16 +1112,22 @@ export async function getAlgaPayOperationsOverview(
         disputeReason: null,
         disputeEvidenceDueBy: null,
         refundedAmountMinor: 0,
+        alreadyRefundedOrReversedMinor: 0,
+        pendingRefundMinor: 0,
         remainingRefundableMinor: 0,
         canRefund: false,
         canWithdraw: false,
       });
     } else if (txn.transaction_kind === 'payment' && txn.applied_at) {
       const reversedMinor = reversedByOrigTxnId.get(txn.transaction_id) ?? 0;
-      const pendingRefund =
-        (paymentId ? pendingRefundByPaymentId.get(paymentId) ?? 0 : 0) ||
-        (pendingRefundByOrigTxnId.get(txn.transaction_id) ?? 0);
-      const remainingRefundableMinor = Math.max(0, amountMinor - reversedMinor - pendingRefund);
+      const pendingRefundMinor = awaitingRefundCommands
+        .filter(
+          (cmd) =>
+            (paymentId !== null && cmd.paymentId === paymentId) ||
+            cmd.originalTransactionId === txn.transaction_id,
+        )
+        .reduce((acc, cmd) => acc + cmd.amountMinor, 0);
+      const remainingRefundableMinor = Math.max(0, amountMinor - reversedMinor - pendingRefundMinor);
       const refundedAmountMinor = refundedByOrigTxnId.get(txn.transaction_id) ?? 0;
       const linkedDispute = paymentId ? disputeByPaymentId.get(paymentId) : undefined;
       const hasOpenDispute = paymentId ? openDisputePaymentIds.has(paymentId) : false;
@@ -971,6 +1157,8 @@ export async function getAlgaPayOperationsOverview(
         disputeReason: linkedDispute?.reason ?? null,
         disputeEvidenceDueBy: toIso(linkedDispute?.evidence_due_by),
         refundedAmountMinor,
+        alreadyRefundedOrReversedMinor: reversedMinor,
+        pendingRefundMinor,
         remainingRefundableMinor,
         canRefund:
           Boolean(paymentId) &&
@@ -1021,6 +1209,8 @@ export async function getAlgaPayOperationsOverview(
         disputeReason: null,
         disputeEvidenceDueBy: null,
         refundedAmountMinor: 0,
+        alreadyRefundedOrReversedMinor: 0,
+        pendingRefundMinor: 0,
         remainingRefundableMinor: 0,
         canRefund: false,
         canWithdraw: Boolean(
@@ -1059,6 +1249,8 @@ export async function getAlgaPayOperationsOverview(
         disputeReason: null,
         disputeEvidenceDueBy: null,
         refundedAmountMinor: 0,
+        alreadyRefundedOrReversedMinor: 0,
+        pendingRefundMinor: 0,
         remainingRefundableMinor: 0,
         canRefund: false,
         canWithdraw: Boolean(
@@ -1095,6 +1287,8 @@ export async function getAlgaPayOperationsOverview(
         disputeReason: null,
         disputeEvidenceDueBy: null,
         refundedAmountMinor: amountMinor,
+        alreadyRefundedOrReversedMinor: amountMinor,
+        pendingRefundMinor: 0,
         remainingRefundableMinor: 0,
         canRefund: false,
         canWithdraw: false,
@@ -1128,7 +1322,7 @@ export async function getAlgaPayOperationsOverview(
       method: null,
       amountMinor: toMinor(disp.amount_minor),
       feeAmountMinor: feeMinor,
-      currencyCode: (disp.currency_code || inv.currency_code || 'USD').toUpperCase(),
+      currencyCode: pickCurrencyCode(disp.currency_code, inv.currency_code, defaultCurrencyCode),
       occurredAt: toIso(disp.opened_at) ?? toIso(disp.created_at) ?? now.toISOString(),
       dueDate: toDateOnly(inv.due_date),
       scheduledAutopay: false,
@@ -1141,6 +1335,8 @@ export async function getAlgaPayOperationsOverview(
       disputeReason: disp.reason,
       disputeEvidenceDueBy: toIso(disp.evidence_due_by),
       refundedAmountMinor: 0,
+      alreadyRefundedOrReversedMinor: 0,
+      pendingRefundMinor: 0,
       remainingRefundableMinor: 0,
       canRefund: false,
       canWithdraw: false,
@@ -1179,7 +1375,7 @@ export async function getAlgaPayOperationsOverview(
       method: null,
       amountMinor,
       feeAmountMinor: 0,
-      currencyCode: (inv.currency_code || 'USD').toUpperCase(),
+      currencyCode: pickCurrencyCode(inv.currency_code, defaultCurrencyCode),
       occurredAt: toIso(del.updated_at) ?? toIso(del.created_at) ?? now.toISOString(),
       dueDate: toDateOnly(inv.due_date),
       scheduledAutopay: activeAuthClientIds.has(inv.client_id),
@@ -1192,6 +1388,8 @@ export async function getAlgaPayOperationsOverview(
       disputeReason: null,
       disputeEvidenceDueBy: null,
       refundedAmountMinor: 0,
+      alreadyRefundedOrReversedMinor: 0,
+      pendingRefundMinor: 0,
       remainingRefundableMinor: 0,
       canRefund: false,
       canWithdraw:
@@ -1213,7 +1411,7 @@ export async function getAlgaPayOperationsOverview(
     if (narrowed && (!fee.invoice_id || !inv)) {
       continue;
     }
-    const currencyCode = (fee.currency_code || inv?.currency_code || 'USD').toUpperCase();
+    const currencyCode = pickCurrencyCode(fee.currency_code, inv?.currency_code, defaultCurrencyCode);
     const amountMinor = toMinor(fee.amount_minor);
     feeRecords.push({
       feeKey: `${fee.fee_kind}:${fee.transaction_id}:${fee.fee_id}`,
@@ -1255,7 +1453,7 @@ export async function getAlgaPayOperationsOverview(
   for (const payout of payoutRows) {
     const paymentIds = Array.isArray(payout.payment_ids) ? payout.payment_ids : [];
     const transactionIds = Array.isArray(payout.transaction_ids) ? payout.transaction_ids : [];
-    const currencyCode = (payout.currency_code || 'USD').toUpperCase();
+    const currencyCode = pickCurrencyCode(payout.currency_code, defaultCurrencyCode);
     const linkedPayments: AlgaPayPayoutLinkedPaymentView[] = [];
     const seenPaymentRefs = new Set<string>();
 
@@ -1307,11 +1505,6 @@ export async function getAlgaPayOperationsOverview(
   }
 
   // ── 5. Manual Review Queue (discrepancies) ────────────────────────────────
-  const scopedDiscrepancies = discrepancyRows.filter((row) => {
-    if (!narrowed) return true;
-    return Boolean(row.invoice_id && invoicesById.has(row.invoice_id));
-  });
-
   const openDiscrepancyCount = scopedDiscrepancies.filter((d) => d.status === 'open').length;
   const resolvedDiscrepancyCount = scopedDiscrepancies.filter((d) => d.status === 'resolved').length;
 
@@ -1590,7 +1783,8 @@ export async function getAlgaPayInvoiceTimeline(
       .orderBy('arrival_date', 'desc'),
   ]);
 
-  const currencyCode = (inv.currency_code || 'USD').toUpperCase();
+  const defaultCurrencyCode = await resolveDefaultCurrencyCode(knex, tenant, [connection]);
+  const currencyCode = pickCurrencyCode(inv.currency_code, defaultCurrencyCode);
   const coord = normalizeCoordinationState(delegation.coordination_state);
 
   // Resolve staff names for discrepancy actors
@@ -1623,20 +1817,18 @@ export async function getAlgaPayInvoiceTimeline(
     return pIds.some((id) => invoicePaymentIds.has(id)) || tIds.some((id) => invoiceTxnIds.has(id));
   });
 
-  // Compute pending refunds per payment_id
-  const pendingRefundByPaymentId = new Map<string, number>();
-  for (const cmd of commands) {
-    if (cmd.operation !== ALGAPAY_OPERATION_REFUND_CREATE) continue;
-    if (cmd.status !== 'pending' && cmd.status !== 'in_flight') continue;
-    const p = asMeta(cmd.payload);
-    const pid = readStringField(p, 'payment_id');
-    if (pid) {
-      pendingRefundByPaymentId.set(
-        pid,
-        (pendingRefundByPaymentId.get(pid) ?? 0) + toMinor(p.amount as number | string | null),
-      );
-    }
-  }
+  // Compute pending refunds across 'pending', 'in_flight', and unreconciled 'succeeded' commands
+  const reconciledRefunds = buildReconciledRefundIndex(transactions);
+  const awaitingRefundCommands = commands
+    .filter((cmd) => isRefundCommandAwaitingIngestion(cmd, reconciledRefunds))
+    .map((cmd) => {
+      const p = asMeta(cmd.payload);
+      return {
+        paymentId: readStringField(p, 'payment_id'),
+        originalTransactionId: readStringField(p, 'original_transaction_id'),
+        amountMinor: toMinor(p.amount as number | string | null),
+      };
+    });
 
   // Compute reversed/refunded totals per original_transaction_id
   const reversedByOrigTxnId = new Map<string, number>();
@@ -1664,7 +1856,12 @@ export async function getAlgaPayInvoiceTimeline(
 
     const grossAmountMinor = toMinor(txn.amount_minor);
     const alreadyReversed = reversedByOrigTxnId.get(txn.transaction_id) ?? 0;
-    const pendingRefundMinor = pendingRefundByPaymentId.get(paymentId) ?? 0;
+    const pendingRefundMinor = awaitingRefundCommands
+      .filter(
+        (cmd) =>
+          cmd.paymentId === paymentId || cmd.originalTransactionId === txn.transaction_id,
+      )
+      .reduce((acc, cmd) => acc + cmd.amountMinor, 0);
     const remainingRefundableMinor = Math.max(0, grossAmountMinor - alreadyReversed - pendingRefundMinor);
     const hasOpenDispute = openDisputePaymentIds.has(paymentId);
 

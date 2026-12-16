@@ -235,6 +235,16 @@ export function AlgaPayRefundDialog({
                     )}
                   </span>
                 ) : null}
+                {selectedPayment.pendingRefundMinor > 0 ? (
+                  <span>
+                    {t('payments.refund.pendingRefund', { defaultValue: 'Pending refund:' })}{' '}
+                    {formatMinorAmount(
+                      selectedPayment.pendingRefundMinor,
+                      selectedPayment.currencyCode,
+                      locale,
+                    )}
+                  </span>
+                ) : null}
                 <span>
                   {t('payments.refund.paymentRef', { defaultValue: 'Reference:' })}{' '}
                   {selectedPayment.paymentId}

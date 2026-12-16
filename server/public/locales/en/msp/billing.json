@@ -1220,6 +1220,7 @@
       "remainingLabel": "Remaining refundable:",
       "originalGross": "Original payment:",
       "alreadyRefunded": "Already refunded/reversed:",
+      "pendingRefund": "Pending refund:",
       "paymentRef": "Reference:",
       "paymentSelectLabel": "Settled payment",
       "amountLabel": "Refund amount ({{currency}})",

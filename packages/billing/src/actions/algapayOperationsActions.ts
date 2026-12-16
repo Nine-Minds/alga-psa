@@ -53,6 +53,8 @@ import { AlgaPayPublishGate } from '../services/algapay/publishGate';
 import {
   ALGAPAY_OPERATION_REFUND_CREATE,
   buildAlgaPayRefundIdempotencyKey,
+  buildReconciledRefundIndex,
+  isRefundCommandAwaitingIngestion,
 } from '../services/algapay/refundHandlers';
 import { sanitizeSyncDetail } from '../services/algapay/syncPolicy';
 import { createKnexAlgaPaySyncTx } from '../services/algapay/syncStore';
@@ -753,7 +755,7 @@ export const refundAlgaPayPaymentAction = withAuth(
         return;
       }
 
-      // Compute remaining refundable balance from settled reversals + in-flight/pending refund commands.
+      // Compute remaining refundable balance from settled reversals + pending/in-flight/unreconciled-succeeded refund commands.
       const grossMinor = parseMinorAmount(targetPayment.amount_minor) ?? 0;
       const alreadyReversedMinor = delegationTxns
         .filter(
@@ -764,18 +766,20 @@ export const refundAlgaPayPaymentAction = withAuth(
         )
         .reduce((acc, t) => acc + (parseMinorAmount(t.amount_minor) ?? 0), 0);
 
-      const pendingRefundCommands = await algapayTables(trx, tenant)
+      const reconciledRefunds = buildReconciledRefundIndex(delegationTxns);
+      const activeRefundCommands = await algapayTables(trx, tenant)
         .commandOutbox()
         .where({
           connection_id: delegation.connection_id,
           delegation_id: delegation.delegation_id,
           operation: ALGAPAY_OPERATION_REFUND_CREATE,
         })
-        .whereIn('status', ['pending', 'in_flight'])
+        .whereIn('status', ['pending', 'in_flight', 'succeeded'])
         .forUpdate();
 
-      const pendingRefundMinor = pendingRefundCommands
+      const pendingRefundMinor = activeRefundCommands
         .filter((cmd) => {
+          if (!isRefundCommandAwaitingIngestion(cmd, reconciledRefunds)) return false;
           const p = asMeta(cmd.payload);
           return (
             p.payment_id === paymentId ||
