@@ -52,6 +52,7 @@ export async function matchCallParty(input: MatchCallPartyInput): Promise<CallMa
     full_name: string | null;
     client_id: string | null;
   }> = await contactQuery
+    .where({ 'c.is_inactive': false })
     .distinct('c.contact_name_id')
     .select('c.full_name', 'c.client_id');
 
@@ -78,6 +79,7 @@ export async function matchCallParty(input: MatchCallPartyInput): Promise<CallMa
   // in SQL (same expression contact_phone_numbers materializes) and compared
   // against the same candidate keys.
   const locationRows: Array<{ client_id: string }> = await db.table('client_locations as cl')
+    .where({ 'cl.is_active': true })
     .whereNotNull('cl.phone')
     .whereIn(
       input.knex.raw(`regexp_replace(btrim(cl.phone), '[^0-9]+', '', 'g')`),

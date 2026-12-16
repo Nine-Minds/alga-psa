@@ -39,7 +39,7 @@ function date(value?: string) {
 export function mapZoomCall(event: string, element: ZoomElement, extensions: Record<string, string>): CanonicalCallRecord {
   if (!element.call_id) throw new Error('Missing Zoom call ID');
   const outbound = element.direction === 'outbound' || (!element.direction && event.startsWith('phone.caller_'));
-  const missed = event.startsWith('phone.voicemail_') || /missed|no.?answer|unanswered|voice.?mail|rejected|busy|abandoned|cancel/i.test(element.result ?? '');
+  const missed = event.startsWith('phone.voicemail_') || /missed|ring_timeout|unconnected|call_failed|no.?answer|unanswered|voice.?mail|rejected|busy|abandoned|cancel/i.test(element.result ?? '');
   const extension = outbound ? element.caller_ext_number : element.callee_ext_number ?? element.callee?.extension_number;
   const startedAt = date(element.start_time || element.date_time);
   const endedAt = date(element.end_time);

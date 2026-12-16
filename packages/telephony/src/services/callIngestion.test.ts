@@ -198,6 +198,7 @@ function knownContact(): void {
     contact_name_id: 'contact-dorothy',
     full_name: 'Dorothy Gale',
     client_id: 'client-oz',
+    is_inactive: false,
     normalized_phone_number: '15551234567',
     phone_number: '+1 (555) 123-4567',
   });
@@ -278,6 +279,7 @@ describe('ingestCanonicalCall', () => {
       contact_name_id: 'contact-london',
       full_name: 'London Contact',
       client_id: 'client-london',
+      is_inactive: false,
       normalized_phone_number: '442079460958',
       phone_number: '+44 20 7946 0958',
     });
@@ -325,6 +327,7 @@ describe('ingestCanonicalCall', () => {
       contact_name_id: 'contact-london',
       full_name: 'London Contact',
       client_id: 'client-london',
+      is_inactive: false,
       normalized_phone_number: '442079460958',
       phone_number: '+44 20 7946 0958',
     });
@@ -401,6 +404,7 @@ describe('ingestCanonicalCall', () => {
       contact_name_id: 'contact-orphan',
       full_name: 'Unaffiliated Munchkin',
       client_id: null,
+      is_inactive: false,
       normalized_phone_number: '15551234567',
       phone_number: '+1 (555) 123-4567',
     });
@@ -425,6 +429,7 @@ describe('ingestCanonicalCall', () => {
       contact_name_id: 'contact-toto',
       full_name: 'Toto',
       client_id: 'client-kansas',
+      is_inactive: false,
       normalized_phone_number: '15551234567',
       phone_number: '+1 (555) 123-4567',
     });
@@ -444,6 +449,7 @@ describe('ingestCanonicalCall', () => {
       contact_name_id: 'contact-scarecrow',
       full_name: 'Scarecrow',
       client_id: 'client-oz',
+      is_inactive: false,
       normalized_phone_number: '15557654321',
       phone_number: '+1 (555) 765-4321',
     });
@@ -547,7 +553,7 @@ describe('ingestCanonicalCall', () => {
   });
 
   it('T024: a client-only match still files the call on the client timeline', async () => {
-    table('client_locations').push({ tenant: TENANT, client_id: 'client-emerald', phone: '+1 (555) 123-4567' });
+    table('client_locations').push({ tenant: TENANT, client_id: 'client-emerald', is_active: true, phone: '+1 (555) 123-4567' });
 
     const outcome = await ingestCanonicalCall({ tenantId: TENANT, call: inboundCall });
 

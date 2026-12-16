@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface ContactPhoneRow {
+  is_inactive?: boolean;
   tenant: string;
   contact_name_id: string;
   full_name: string;
@@ -10,6 +11,7 @@ interface ContactPhoneRow {
 }
 
 interface LocationRow {
+  is_active?: boolean;
   tenant: string;
   client_id: string;
   phone: string | null;
@@ -27,7 +29,7 @@ const fixtures = vi.hoisted(() => ({
  */
 vi.mock('@alga-psa/db', () => {
   const build = (rows: any[], tenant: string) => {
-    let working = rows.filter((row) => row.tenant === tenant);
+    let working = rows.map(row => ({ is_active: true, is_inactive: false, ...row })).filter((row) => row.tenant === tenant);
     let take: number | null = null;
     let skip = 0;
     const page = () => working.slice(skip, take === null ? undefined : skip + take);
@@ -122,6 +124,17 @@ describe('matchCallParty', () => {
         { contactId: 'contact-1', clientId: 'client-1', contactName: 'Dorothy Gale', source: 'contact_phone' },
       ],
     });
+  });
+
+  it('ignores obsolete contacts and locations before deciding whether a number is ambiguous', async () => {
+    const contact = { tenant: 't1', contact_name_id: 'old', client_id: 'c', full_name: 'Old',
+      normalized_phone_number: '15551234567', phone_number: '+15551234567' };
+    fixtures.contactPhones.push({ ...contact, is_inactive: true });
+    fixtures.locations.push({ tenant: 't1', client_id: 'old', phone: contact.phone_number, is_active: false });
+    const match = () => matchCallParty({ knex, tenantId: 't1', phoneNumber: contact.phone_number });
+    expect(await match()).toMatchObject({ status: 'unmatched' });
+    fixtures.contactPhones.push({ ...contact, contact_name_id: 'current' });
+    expect(await match()).toMatchObject({ status: 'matched', contactId: 'current' });
   });
 
   it('T018: a client location phone match returns a client-only match', async () => {

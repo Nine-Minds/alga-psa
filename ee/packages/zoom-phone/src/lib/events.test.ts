@@ -4,6 +4,9 @@ import { mapZoomCall, zoomElements } from './events';
 it.each([
   ['callee', 'answered', 'inbound', 'agent'],
   ['callee', 'no_answer', 'missed', 'agent'],
+  ['callee', 'ring_timeout', 'missed', 'agent'],
+  ['callee', 'unconnected', 'missed', 'agent'],
+  ['callee', 'call_failed', 'missed', 'agent'],
   ['caller', 'answered', 'outbound', 'other'],
 ])('T003 maps %s %s call elements', (side, result, direction, organizerUserId) => {
   const event = `phone.${side}_call_element_completed`;
