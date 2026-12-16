@@ -174,6 +174,7 @@ function BreachDrill({
 
 export default function SlaBreachRateReport({ hostedRange }: HostedReportProps = {}) {
   const { t } = useTranslation('msp/reports');
+  const { formatCalendarDate } = useFormatters();
   const [dimension, setDimension] = useState<SlaBreachDimension>('technician');
   const [report, setReport] = useState<SlaBreachRateReportPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -252,7 +253,10 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
     useMemo(() => (report ? () => buildSlaBreachCsv(report, csvLabels) : null), [csvLabels, report]),
   );
 
-  const printRows = useMemo(() => (report ? report.rows : []), [report]);
+  const printRows = useMemo(() => report?.rows.length ? [
+    ...report.rows,
+    { ...report.totals, dimensionId: 'total', dimensionName: csvLabels.totalsRow },
+  ] : [], [report, csvLabels.totalsRow]);
   const printColumns: PrintableTableColumn<SlaBreachRateReportPayload['rows'][number]>[] = useMemo(
     () => [
       {
@@ -401,12 +405,20 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
         </div>
       )}
 
-      <div className="app-print-root app-print-only">
-        <header className="app-print-detail-header">
-          <h1>{t('slaBreach.title', { defaultValue: 'SLA breach rate' })}</h1>
-          <p className="app-print-detail-subtitle">{csvLabels.dimension}</p>
-        </header>
-        {report ? (
+      {report ? (
+        <div className="app-print-root app-print-only">
+          <header className="app-print-detail-header">
+            <h1>{t('slaBreach.title', { defaultValue: 'SLA breach rate' })}</h1>
+            <p className="app-print-detail-subtitle">
+              {report.range
+                ? t('reportsPage.dateRange.customRange', {
+                    defaultValue: '{{start}} to {{end}}',
+                    start: formatCalendarDate(report.range.from),
+                    end: formatCalendarDate(report.range.to),
+                  })
+                : t('reportsPage.dateRange.lastDays', { defaultValue: 'Last {{count}} days', count: report.rangeDays })}
+            </p>
+          </header>
           <PrintableTable
             title={t('slaBreach.printTable', { defaultValue: 'Breach rate by {{dimension}}', dimension: csvLabels.dimension })}
             rows={printRows}
@@ -414,8 +426,8 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
             getRowKey={(row) => row.dimensionId ?? 'none'}
             emptyMessage={emptyMessage}
           />
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

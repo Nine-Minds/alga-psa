@@ -46,6 +46,13 @@ const report = (overrides: Partial<SlaBreachRateReport> = {}): SlaBreachRateRepo
 });
 
 describe('buildSlaBreachCsv', () => {
+  it('names the dimension and resolved window in each export', () => {
+    expect(buildSlaBreachCsv(report(), LABELS).filename).toBe('sla-breach-technician-last-30d');
+    const range = { from: '2026-10-01', to: '2026-10-31' };
+    expect(buildSlaBreachCsv(report({ dimension: 'client', range }), LABELS).filename)
+      .toBe('sla-breach-client-2026-10-01-to-2026-10-31');
+  });
+
   it('keeps response and resolution in their own columns with the counts behind each rate', () => {
     const lines = toCsv(buildSlaBreachCsv(report(), LABELS)).split('\n');
 

@@ -45,9 +45,11 @@ export function buildSlaBreachCsv(report: SlaBreachRateReport, labels: SlaBreach
   ];
 
   return {
-    // The window is named by the hub in the file it saves; the dimension is what distinguishes one
-    // export of this report from another.
-    filename: csvFilename(['sla-breach', report.dimension]),
+    filename: csvFilename([
+      'sla-breach',
+      report.dimension,
+      report.range ? `${report.range.from}-to-${report.range.to}` : `last-${report.rangeDays}d`,
+    ]),
     sections: [
       {
         headers: [

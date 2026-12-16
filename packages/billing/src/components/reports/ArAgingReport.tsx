@@ -410,17 +410,17 @@ export default function ArAgingReport() {
         </>
       )}
 
-      <div className="app-print-root app-print-only">
-        <header className="app-print-detail-header">
-          <h1>{t('arAging.title', { defaultValue: 'AR aging' })}</h1>
-          <p className="app-print-detail-subtitle">
-            {t('arAging.asOfNote', {
-              defaultValue: 'Balances as of {{date}}.',
-              date: report ? formatDay(report.asOf) : '',
-            })}
-          </p>
-        </header>
-        {report ? (
+      {report ? (
+        <div className="app-print-root app-print-only">
+          <header className="app-print-detail-header">
+            <h1>{t('arAging.title', { defaultValue: 'AR aging' })}</h1>
+            <p className="app-print-detail-subtitle">
+              {t('arAging.asOfNote', {
+                defaultValue: 'Balances as of {{date}}.',
+                date: formatDay(report.asOf),
+              })}
+            </p>
+          </header>
           <PrintableTable
             title={t('arAging.printTable', { defaultValue: 'Outstanding balances by client' })}
             subtitle={formatDay(report.asOf)}
@@ -429,8 +429,8 @@ export default function ArAgingReport() {
             getRowKey={(row) => row.key}
             emptyMessage={emptyMessage}
           />
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

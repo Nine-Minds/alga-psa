@@ -19,6 +19,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/ui/lib/i18n/client')>()),
   useTranslation: () => ({ t: stubT, i18n: { language: 'en' } }),
   useFormatters: () => ({
+    locale: 'de',
     formatCalendarDate: (day: string) => day,
     formatDate: (day: string) => String(day),
     formatNumber: (value: number) => String(value),
@@ -95,6 +96,25 @@ describe('InventoryValueReport when there is nothing to show', () => {
     });
     expect(document.querySelector('#inventory-value-no-access')).toBeNull();
     expect(document.querySelector('#inventory-value-totals')).toBeNull();
+  });
+
+  it('uses currency-specific precision in localized totals and print', async () => {
+    const totals = [
+      { currency_code: 'JPY', quantity: 1, value_cents: 10000 },
+      { currency_code: 'KWD', quantity: 1, value_cents: 1500 },
+    ];
+    const rows = totals.map(total => ({
+      ...total, service_id: total.currency_code, service_name: 'Router', sku: null,
+      location_id: 'unassigned', location_name: 'unassigned', is_serialized: true, unit_cost: null,
+    }));
+    inventoryValueDetailReport.mockResolvedValue({ rows, totals });
+    render(<InventoryValueReport hostedRange={{ from: '2026-02-01', to: '2026-02-28' }} />);
+    await waitFor(() => {
+      for (const selector of ['#inventory-value-totals', '.app-print-table']) {
+        expect(document.querySelector(selector)?.textContent).toContain('10.000');
+        expect(document.querySelector(selector)?.textContent).toContain('1,500');
+      }
+    });
   });
 
   it('shows the valuation when there is stock', async () => {
