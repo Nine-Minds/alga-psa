@@ -29,6 +29,7 @@ vi.mock('@alga-psa/db', () => {
     const query: any = {
       where: () => query,
       andWhere: () => query,
+      whereRaw: () => query,
       whereNotNull: () => query,
       orderBy: () => query,
       orderByRaw: () => query,
