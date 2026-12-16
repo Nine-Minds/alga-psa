@@ -49,12 +49,12 @@ export async function resolveCallMatch(input: ResolveCallMatchInput): Promise<Re
       throw new Error('Resolving a call requires a contact or a client');
     }
 
-    // Candidate IDs are snapshots. Follow merges even for a picker opened
-    // before the merge, and use the contact's current client when present.
+    // The selected client is a snapshot. Only a verified merge can
+    // reconcile that snapshot with a different current contact owner.
     const contact = contactId ? await db.table('contacts').where({ contact_name_id: contactId })
       .forUpdate().first('client_id', 'is_inactive') : null;
     if (contactId && (!contact || contact.is_inactive)) throw new Error('Contact is no longer active.');
-    let clientId = contactId ? contact?.client_id : input.clientId;
+    let clientId = input.clientId ?? contact?.client_id;
     if (!clientId) {
       // An interaction with no client is invisible on every timeline, so say so
       // rather than record a "resolved" call that never appears anywhere.
@@ -69,7 +69,12 @@ export async function resolveCallMatch(input: ResolveCallMatchInput): Promise<Re
         .forUpdate().first('is_inactive', 'merged_into_client_id');
       if (!client || (client.is_inactive && !client.merged_into_client_id)) throw new Error('Client is no longer active.');
       if (!client.merged_into_client_id) break;
+      if (!client.is_inactive) throw new Error('Invalid client merge history.');
       clientId = client.merged_into_client_id;
+    }
+
+    if (contact && contact.client_id !== clientId) {
+      throw new Error('The contact’s client has changed. Choose the call attribution again.');
     }
 
     const interactionId = await createCallInteraction({

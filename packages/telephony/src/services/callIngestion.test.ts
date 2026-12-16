@@ -710,8 +710,9 @@ describe('ingestCanonicalCall', () => {
     if (linked.length) expect(table('telephony_call_intents')[0].call_record_id).toBe(linked[0].call_record_id);
   });
 
-  it.each([null, 'other-agent'])('keeps a Zoom intent pending without its mapped user (%s)', async organizerUserId => {
+  it.each([null, 'other-agent', 'agent'])('keeps a conflicting Zoom intent pending even with a mapped user (%s)', async organizerUserId => {
     knownContact();
+    table('tickets').push({ tenant: TENANT, ticket_id: 'other-ticket', client_id: 'client-other' });
     table('telephony_call_intents').push({
       tenant: TENANT, provider: 'zoom-phone', user_id: 'agent', provider_user_id: 'agent',
       ticket_id: 'other-ticket', client_id: 'client-other', contact_id: null,
@@ -1017,6 +1018,20 @@ describe('autoCreateTicketForCall', () => {
       block_data: [{ content: [{ text: 'Private voicemail' }] }] });
     return { tenantId: TENANT, callRecordId: record.call_record_id, defaults, voicemailArtifactId: 'vm' };
   }
+
+  it('rejects a stale contact candidate before filing voicemail on a different client', async () => {
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...inboundCall, provider: 'zoom-phone' } });
+    const { callRecordId } = seedVoicemail();
+    table('telephony_providers')[0].status = 'active';
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'moved', client_id: 'client-other' });
+    await expect(resolveCallMatch({
+      tenantId: TENANT, callRecordId, clientId: 'client-oz', contactId: 'moved',
+      getVoicemailTicketDefaults: async () => defaults,
+    })).rejects.toThrow('client has changed');
+    expect(table('interactions')).toHaveLength(0);
+    expect(table('document_associations')).toHaveLength(0);
+    expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
+  });
 
   it('does not recreate a filed ticket after unlinking and replaying voicemail', async () => {
     knownContact();

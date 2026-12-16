@@ -333,6 +333,7 @@ export async function ingestCanonicalCall(
       const ticket = await db.table('tickets').where({ ticket_id: callIntent.ticket_id })
         .forUpdate().first('client_id', 'contact_name_id');
       if (!callIntent.client_id || ticket?.client_id !== callIntent.client_id
+        || (call.provider === 'zoom-phone' && numberMatch.status !== 'unmatched' && numberMatch.clientId !== callIntent.client_id)
         || (hasMedia && existing?.matched_client_id && existing.matched_client_id !== callIntent.client_id)
         || (ticket.contact_name_id ?? null) !== callIntent.contact_id
         || !await isActiveCallClient(trx, input.tenantId, callIntent.client_id)

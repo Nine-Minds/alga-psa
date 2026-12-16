@@ -14,7 +14,7 @@ const hoisted = vi.hoisted(() => {
     ticket_id: string | null;
   };
 
-  type Interaction = { client_id?: string | null; tenant: string; interaction_id: string; ticket_id: string | null };
+  type Interaction = { contact_name_id?: string | null; client_id?: string | null; tenant: string; interaction_id: string; ticket_id: string | null };
   type Ticket = {
     tenant: string;
     ticket_id: string;
@@ -252,6 +252,7 @@ vi.mock('@alga-psa/db', () => ({
   buildTenantPortalSlug: (tenantId: string) => tenantId.replace(/-/g, '').slice(0, 12),
 }));
 
+const matchCallParty = vi.hoisted(() => vi.fn(async () => ({ clientId: 'client-1' })));
 const authorizeCreate = vi.hoisted(() => vi.fn());
 vi.mock('@alga-psa/tickets/lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: authorizeCreate }));
 
@@ -302,6 +303,7 @@ vi.mock('../../lib/telephonyAvailability', () => ({
 // only the DB-touching resolve is stubbed.
 vi.mock('@alga-psa/telephony', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
+  matchCallParty,
   resolveCallMatch: hoisted.resolveCallMatchMock,
   resolveTenantPhoneCountryCode: async () => 'US',
 }));
@@ -459,6 +461,14 @@ describe('telephony link-to-ticket', () => {
       expect(callIntents).toMatchObject([{ provider: 'zoom-phone', ticket_id: 'ticket-1', provider_user_id: 'user-1' }]);
     });
 
+    it('refuses a Zoom dial intent for another client’s phone number', async () => {
+      telephonyProviders.push({ tenant: 'tenant-1', provider: 'zoom-phone', status: 'active' });
+      matchCallParty.mockResolvedValueOnce({ clientId: 'client-2' });
+      const result = await createTelephonyCallIntent({ provider: 'zoom-phone', ticketId: 'ticket-1', phoneNumber: '+12025550100' });
+      expect(result.success).toBe(false);
+      expect(callIntents).toHaveLength(0);
+    });
+
     it('does not create an intent when Teams itself is inactive', async () => {
       telephonyProviders.push({ tenant: 'tenant-1', provider: 'teams-phone', status: 'active' });
 
@@ -590,10 +600,21 @@ describe('telephony link-to-ticket', () => {
       } as any;
       calls.push(record);
       if (record.interaction_id) {
-        interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, client_id: record.matched_client_id, ticket_id: null });
+        interactions.push({ tenant: 'tenant-1', interaction_id: record.interaction_id, client_id: record.matched_client_id,
+          contact_name_id: record.matched_contact_id, ticket_id: null });
       }
       return record;
     }
+
+    it('refuses to create a ticket after a same-client interaction contact correction', async () => {
+      addCallForTicket({ provider: 'zoom-phone' });
+      contacts.push(...['contact-1', 'contact-2'].map(contact_name_id => ({
+        tenant: 'tenant-1', client_id: 'client-1', contact_name_id, is_inactive: false, full_name: contact_name_id,
+      })));
+      interactions[0].contact_name_id = 'contact-2';
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: false });
+      expect(createTicketMock).not.toHaveBeenCalled();
+    });
 
     it('checks proposed placement and refuses out-of-scope creation', async () => {
       addCallForTicket();

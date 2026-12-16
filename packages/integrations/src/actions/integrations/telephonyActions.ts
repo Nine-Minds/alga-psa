@@ -258,11 +258,18 @@ export const createTelephonyCallIntent = withAuth(async (
     return { success: false, error: 'Set a client on the ticket before calling.' };
   }
 
-  const { normalizeToE164, resolveTenantPhoneCountryCode } = await import('@alga-psa/telephony');
+  const { matchCallParty, normalizeToE164, resolveTenantPhoneCountryCode } = await import('@alga-psa/telephony');
   const defaultCountryCode = await resolveTenantPhoneCountryCode(knex, tenant);
   const normalizedPhone = normalizeToE164(input.phoneNumber, { defaultCountryCode });
   if (!normalizedPhone) {
     return { success: false, error: 'Enter a valid phone number before calling.' };
+  }
+
+  if (provider === 'zoom-phone') {
+    const party = await matchCallParty({ knex, tenantId: tenant, phoneNumber: normalizedPhone, defaultCountryCode });
+    if (party.clientId !== ticket.client_id) {
+      return { success: false, error: 'Cannot verify this number for the ticket client.' };
+    }
   }
 
   if (provider === 'teams-phone') {
@@ -1273,8 +1280,9 @@ export const createTicketFromTelephonyCall = withAuth(async (
       const db = tenantDb(trx, tenant);
       if (record.interaction_id) {
         const interaction = await db.table('interactions').where({ interaction_id: record.interaction_id })
-          .forUpdate().first('ticket_id', 'client_id');
-        if (!interaction || interaction.ticket_id || interaction.client_id !== record.matched_client_id) {
+          .forUpdate().first('ticket_id', 'client_id', 'contact_name_id');
+        if (!interaction || interaction.ticket_id || interaction.client_id !== record.matched_client_id
+          || (interaction.contact_name_id ?? null) !== (record.matched_contact_id ?? null)) {
           return { success: false, error: 'failed' as const };
         }
       }
