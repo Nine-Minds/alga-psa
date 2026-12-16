@@ -5,7 +5,7 @@ import { inclusiveDayCount } from '../../actions/reportRange';
 import type { ReportRunContext, ReportRunResult } from './runtime';
 import { reportActionRefusal } from './actionRefusal';
 import { reportDocumentHeader } from './header';
-import type { ReportId } from '../../catalog/reportCatalog';
+import type { HostedReportId } from './catalog';
 
 interface HostedReportDocument extends CsvDocument {
   notes?: string[];
@@ -25,7 +25,7 @@ async function translator(context: ReportRunContext, namespace: string) {
   return (await getServerTranslation(context.locale, namespace)).t;
 }
 
-async function documentFor(id: ReportId, c: ReportRunContext): Promise<HostedReportDocument> {
+async function documentFor(id: HostedReportId, c: ReportRunContext): Promise<HostedReportDocument> {
   const window = c.range!;
   switch (id) {
     case 'sla': {
@@ -136,11 +136,10 @@ async function documentFor(id: ReportId, c: ReportRunContext): Promise<HostedRep
           t('ghostUsage.candidateCapNote', { defaultValue: ' (showing first {{cap}})', cap: data.candidate_cap })]
         : [] };
     }
-    default: throw new Error(`No delivery adapter for ${id}`);
   }
 }
 
-export async function runHostedReport(id: ReportId, context: ReportRunContext): Promise<ReportRunResult> {
+export async function runHostedReport(id: HostedReportId, context: ReportRunContext): Promise<ReportRunResult> {
   try {
     const csv = await documentFor(id, context);
     return { ok: true, document: {

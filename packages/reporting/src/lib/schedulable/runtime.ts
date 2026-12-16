@@ -27,8 +27,7 @@ import {
 import { getProjectHoursReport } from '../../actions/projectReportActions';
 import { getDeferredRevenueReport } from '../../actions/report-actions/getDeferredRevenueReport';
 import type { ReportDateRange, ReportRangeInput } from '../../actions/reportRange';
-import { SCHEDULABLE_REPORTS, findSchedulableReport } from './catalog';
-import type { ReportId } from '../../catalog/reportCatalog';
+import { SCHEDULABLE_REPORTS, isHostedDelivery, type NativeReportId } from './catalog';
 import { reportDocumentHeader } from './header';
 export { describeWindow, reportDocumentHeader } from './header';
 import type { ReportDocument, ReportTable } from './document';
@@ -165,9 +164,8 @@ function rosterNotes(scope: string | undefined, t: Translate): string[] {
   return [];
 }
 
-const RUNNERS: SchedulableReportRunner[] = [
-  {
-    reportId: 'ticket-workload',
+const RUNNERS: Record<NativeReportId, Pick<SchedulableReportRunner, 'run'>> = {
+  'ticket-workload': {
     async run(context) {
       const data = await getTicketWorkloadReport(rangeInput(context));
       const refusal = reportActionRefusal(data);
@@ -194,8 +192,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       };
     },
   },
-  {
-    reportId: 'ticket-aging',
+  'ticket-aging': {
     async run(context) {
       const data = await getTicketAgingReport(rangeInput(context));
       const refusal = reportActionRefusal(data);
@@ -235,8 +232,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       };
     },
   },
-  {
-    reportId: 'email-channel-health',
+  'email-channel-health': {
     async run(context) {
       const data = await getEmailChannelHealthReport(rangeInput(context));
       const refusal = reportActionRefusal(data);
@@ -282,8 +278,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       };
     },
   },
-  {
-    reportId: 'time-utilization',
+  'time-utilization': {
     async run(context) {
       const data = await getTimeUtilizationReport(rangeInput(context));
       const refusal = reportActionRefusal(data);
@@ -321,8 +316,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       };
     },
   },
-  {
-    reportId: 'team-performance',
+  'team-performance': {
     async run(context) {
       const data = await getTeamPerformanceReport(rangeInput(context));
       const refusal = reportActionRefusal(data);
@@ -366,8 +360,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       };
     },
   },
-  {
-    reportId: 'employee-utilization',
+  'employee-utilization': {
     async run(context) {
       const data = await getEmployeeUtilizationReport(rangeInput(context));
       const refusal = reportActionRefusal(data);
@@ -417,8 +410,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       };
     },
   },
-  {
-    reportId: 'project-hours',
+  'project-hours': {
     async run(context) {
       const data = await getProjectHoursReport();
       const refusal = reportActionRefusal(data);
@@ -490,8 +482,7 @@ const RUNNERS: SchedulableReportRunner[] = [
       };
     },
   },
-  {
-    reportId: 'deferred-revenue',
+  'deferred-revenue': {
     async run(context) {
       if (!context.month) return { ok: false, reason: 'Deferred revenue needs a month' };
       const data = await getDeferredRevenueReport({ month: context.month });
@@ -551,20 +542,22 @@ const RUNNERS: SchedulableReportRunner[] = [
       };
     },
   },
-];
+};
 
-const RUNNERS_BY_ID = new Map(RUNNERS.map((runner) => [runner.reportId, runner]));
+const RUNNERS_BY_ID = new Map<string, SchedulableReportRunner>(
+  Object.entries(RUNNERS).map(([reportId, runner]) => [reportId, { reportId, run: runner.run }]),
+);
 
 export function findReportRunner(reportId: string): SchedulableReportRunner | undefined {
   const runner = RUNNERS_BY_ID.get(reportId);
   if (runner) return runner;
-  if (!findSchedulableReport(reportId)) return undefined;
+  if (!isHostedDelivery(reportId)) return undefined;
   return { reportId, run: async (context) => {
     const { runHostedReport } = await import('./hostedRunners');
-    return runHostedReport(reportId as ReportId, context);
+    return runHostedReport(reportId, context);
   } };
 }
 
 export function listReportRunnerIds(): string[] {
-  return SCHEDULABLE_REPORTS.map((report) => report.reportId);
+  return SCHEDULABLE_REPORTS.map((report) => report.reportId).filter(id => findReportRunner(id));
 }

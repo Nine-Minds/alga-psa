@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { SCHEDULABLE_REPORTS } from './catalog';
 import { renderReportCsv, renderReportHtml } from './document';
 
 /**
@@ -118,6 +119,12 @@ describe('reportActionRefusal', () => {
 describe('every runner', () => {
   beforeEach(() => {
     for (const action of Object.values(ACTION_BY_REPORT)) action.mockReset();
+  });
+
+  it('requires a registered runner for every enabled schedule and rejects unknown IDs', () => {
+    expect(listReportRunnerIds()).toEqual(SCHEDULABLE_REPORTS.map(r => r.reportId));
+    expect(findReportRunner('unimplemented')).toBeUndefined();
+    expect(findReportRunner('constructor')).toBeUndefined();
   });
 
   it('has runners for the original action adapters', () => {

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   findSchedulableReport,
@@ -8,22 +7,6 @@ import {
 } from './catalog';
 import { findReport, REPORT_CATALOG } from '../../catalog/reportCatalog';
 import { RELATIVE_RANGE_TOKENS } from '../../actions/relativeRange';
-
-/**
- * The runners, read as source text rather than imported: runtime.ts pulls in the
- * 'use server' report actions and with them the whole auth/session graph, which
- * this unit lane deliberately does not load.
- */
-const RUNTIME_SOURCE = readFileSync(new URL('./runtime.ts', import.meta.url), 'utf8');
-
-function declaredRunnerIds(): string[] {
-  const start = RUNTIME_SOURCE.indexOf('const RUNNERS: SchedulableReportRunner[]');
-  expect(start).toBeGreaterThanOrEqual(0);
-  const block = RUNTIME_SOURCE.slice(start);
-  const native = [...block.matchAll(/^\s{4}reportId: '([^']+)',$/gm)].map((match) => match[1]);
-  const hosted = readFileSync(new URL('./hostedRunners.ts', import.meta.url), 'utf8');
-  return [...native, ...[...hosted.matchAll(/case '([^']+)':/g)].map((match) => match[1])];
-}
 
 describe('schedulable report catalog', () => {
   it('covers every report in the current hub', () => {
@@ -40,12 +23,6 @@ describe('schedulable report catalog', () => {
       expect(report.rangeTokens.length === 0).toBe(hub.rangeMode === 'none');
       expect(Boolean(report.monthly)).toBe(hub.rangeMode === 'monthly');
     }
-  });
-
-  it('has a runner for every declared report, and declares every runner', () => {
-    // The gap this closes: a catalog row with no runner would be offered in the
-    // dialog and then fail every send.
-    expect(declaredRunnerIds().sort()).toEqual(SCHEDULABLE_REPORTS.map((r) => r.reportId).sort());
   });
 
   it('carries every authoritative permission, including billing read', () => {

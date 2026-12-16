@@ -12,7 +12,7 @@
  * per-client, financial or shareable with a client's own contacts.
  */
 import { z } from 'zod';
-import { REPORT_IDS, findReport, type ReportCategory } from '../../catalog/reportCatalog';
+import { findReport, type ReportId, type ReportCategory } from '../../catalog/reportCatalog';
 import type { ProductCode, TenantTier } from '@alga-psa/types';
 import { RELATIVE_RANGE_TOKENS, type RelativeRangeToken } from '../../actions/relativeRange';
 
@@ -38,6 +38,7 @@ export interface SchedulableReportMeta {
   clientShareable: boolean;
   /** The report is scoped to one client, which the schedule must name. */
   perClient: boolean;
+  requiresBillingProfiles?: boolean;
   /** Products whose tenants may schedule it, mirroring the hub catalog. */
   products: readonly ProductCode[];
   /** Tier floor, mirroring the hub catalog. */
@@ -67,22 +68,62 @@ const CSAT_FILTERS: ScheduleFilterField[] = [
   { id: 'templateId', optionSource: 'survey_templates', type: 'uuid', labelKey: 'scheduledReports.filters.templateId', labelDefault: 'Survey template' },
 ];
 
-const FILTER_FIELDS: Record<string, ScheduleFilterField[]> = {
-  'csat-dashboard': CSAT_FILTERS,
-  'csat-analytics': CSAT_FILTERS,
-  'spend-by-billing-profile': [
-    { id: 'compare', type: 'boolean', labelKey: 'scheduledReports.filters.compare', labelDefault: 'Compare with the preceding period' },
-  ],
-  'inventory-ghost-usage': [
-    { id: 'boardIds', optionSource: 'boards', type: 'uuidList', labelKey: 'scheduledReports.filters.boardIds', labelDefault: 'Boards' },
-    { id: 'categoryIds', optionSource: 'categories', type: 'uuidList', labelKey: 'scheduledReports.filters.categoryIds', labelDefault: 'Categories' },
-  ],
-};
+interface DeliveryDeclaration {
+  runner: 'native' | 'hosted';
+  financial?: boolean;
+  perClient?: boolean;
+  requiresBillingProfiles?: boolean;
+  clientShareable?: boolean;
+  filterFields?: ScheduleFilterField[];
+}
 
-export const SCHEDULABLE_REPORTS: readonly SchedulableReportMeta[] = REPORT_IDS.map((id) => {
+// Hub membership alone never enables delivery. The native runner map and
+// hosted adapter switch must cover their respective declared IDs.
+const DELIVERY = {
+  'ticket-workload': { runner: 'native' },
+  'ticket-aging': { runner: 'native' },
+  'email-channel-health': { runner: 'native' },
+  'time-utilization': { runner: 'native' },
+  'team-performance': { runner: 'native' },
+  'employee-utilization': { runner: 'native' },
+  'project-hours': { runner: 'native' },
+  'sla': { runner: 'hosted' },
+  'csat-dashboard': { runner: 'hosted', filterFields: CSAT_FILTERS },
+  'csat-analytics': { runner: 'hosted', filterFields: CSAT_FILTERS },
+  'contract-reports': { runner: 'hosted', financial: true },
+  'profitability': { runner: 'hosted', financial: true },
+  'spend-by-billing-profile': {
+    runner: 'hosted', financial: true, perClient: true, requiresBillingProfiles: true,
+    filterFields: [
+      { id: 'compare', type: 'boolean', labelKey: 'scheduledReports.filters.compare', labelDefault: 'Compare with the preceding period' },
+    ],
+  },
+  'deferred-revenue': { runner: 'native', financial: true },
+  'opportunity-pipeline': { runner: 'hosted', financial: true },
+  'inventory-margin': { runner: 'hosted', financial: true },
+  'inventory-write-offs': { runner: 'hosted', financial: true },
+  'inventory-ghost-usage': {
+    runner: 'hosted', financial: true,
+    filterFields: [
+      { id: 'boardIds', optionSource: 'boards', type: 'uuidList', labelKey: 'scheduledReports.filters.boardIds', labelDefault: 'Boards' },
+      { id: 'categoryIds', optionSource: 'categories', type: 'uuidList', labelKey: 'scheduledReports.filters.categoryIds', labelDefault: 'Categories' },
+    ],
+  },
+} satisfies Partial<Record<ReportId, DeliveryDeclaration>>;
+
+type DeliveryId = keyof typeof DELIVERY;
+export type HostedReportId = {
+  [Id in DeliveryId]: typeof DELIVERY[Id]['runner'] extends 'hosted' ? Id : never
+}[DeliveryId];
+export type NativeReportId = Exclude<DeliveryId, HostedReportId>;
+
+export function isHostedDelivery(id: string): id is HostedReportId {
+  return Object.prototype.hasOwnProperty.call(DELIVERY, id) && DELIVERY[id as DeliveryId].runner === 'hosted';
+}
+
+function descriptor(id: string, declaration: DeliveryDeclaration): SchedulableReportMeta {
   const entry = findReport(id)!;
-  const perClient = id === 'spend-by-billing-profile';
-  const filterFields = FILTER_FIELDS[id] ?? [];
+  const { perClient = false, clientShareable = false, financial = false, filterFields = [] } = declaration;
   const filterSchema = z.object(Object.fromEntries(filterFields.map((field) => [field.id,
     (field.type === 'boolean' ? z.boolean() : field.type === 'uuidList' ? z.array(z.string().uuid()) : z.string().uuid()).optional(),
   ]))).strict();
@@ -97,10 +138,10 @@ export const SCHEDULABLE_REPORTS: readonly SchedulableReportMeta[] = REPORT_IDS.
     titleKey: entry.titleKey,
     titleDefault: entry.titleDefault,
     category: entry.category,
-    financial: entry.category === 'billing' || entry.category === 'inventory' || entry.category === 'sales',
-    // No current report opts in; the per-client spend report is financial.
-    clientShareable: false,
+    financial: financial || entry.category === 'billing',
+    clientShareable,
     perClient,
+    requiresBillingProfiles: declaration.requiresBillingProfiles,
     products: entry.products,
     minimumTier: entry.minimumTier,
     requiredPermissions: entry.requiredPermissions.map(({ resource, action }) => `${resource}:${action}`),
@@ -108,7 +149,10 @@ export const SCHEDULABLE_REPORTS: readonly SchedulableReportMeta[] = REPORT_IDS.
       ? ['previousMonth', 'monthToDate'] : RELATIVE_RANGE_TOKENS,
     monthly: entry.rangeMode === 'monthly',
   };
-});
+}
+
+export const SCHEDULABLE_REPORTS: readonly SchedulableReportMeta[] = Object.entries(DELIVERY)
+  .map(([id, declaration]) => descriptor(id, declaration));
 
 const BY_ID = new Map(SCHEDULABLE_REPORTS.map((report) => [report.reportId, report]));
 

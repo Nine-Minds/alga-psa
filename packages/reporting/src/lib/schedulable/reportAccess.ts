@@ -154,7 +154,7 @@ export async function checkScheduledReportAccess(
     if (!scope.narrowed && !(await db.table('clients').where({ client_id: clientId }).first('client_id'))) {
       return refuse('client_not_in_scope', 'That client no longer exists');
     }
-    if (report.reportId === 'spend-by-billing-profile') {
+    if (report.requiresBillingProfiles) {
       // Match the live comparison without creating a default profile during a permission check.
       const profiles = await db.table('client_billing_profiles')
         .where({ client_id: clientId, is_active: true }).limit(2).select('billing_profile_id');

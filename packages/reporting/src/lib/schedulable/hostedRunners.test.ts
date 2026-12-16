@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createInstance } from 'i18next';
 import { runHostedReport } from './hostedRunners';
 import { renderReportCsv, renderReportHtml } from './document';
-import type { ReportId } from '../../catalog/reportCatalog';
+import { SCHEDULABLE_REPORTS, isHostedDelivery, type HostedReportId } from './catalog';
 
 async function translation(locale: string, namespace: string) {
   const i18n = createInstance();
@@ -27,8 +27,7 @@ const context = {
   clientId: '11111111-1111-4111-8111-111111111111', filters: {}, locale: 'en' as const,
   t: (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key),
 };
-const ids: ReportId[] = ['sla', 'csat-dashboard', 'csat-analytics', 'contract-reports', 'profitability',
-  'spend-by-billing-profile', 'opportunity-pipeline', 'inventory-margin', 'inventory-write-offs', 'inventory-ghost-usage'];
+const ids = SCHEDULABLE_REPORTS.map(report => report.reportId).filter(isHostedDelivery);
 beforeEach(() => action.mockReset());
 it.each(ids)('%s stops the whole document when any underlying action refuses', async (id) => {
   action.mockResolvedValue({ permissionError: 'Permission revoked' });
@@ -65,7 +64,7 @@ it.each([
   ['opportunity-pipeline', [{ quarter_label: 'Q4', by_currency: [] }]],
   ['inventory-write-offs', [{ from: '2026-11-01', to: '2026-11-30', total_losses_cents: 0, total_gains_cents: 0, net_cents: 0, rows: [], by_user: [] }]],
   ['inventory-ghost-usage', [{ candidates: [], worklist: [], funnel: {} }]],
-] as Array<[ReportId, unknown[]]>)('%s renders the same document sections as its live export', async (id, values) => {
+] as Array<[HostedReportId, unknown[]]>)('%s renders the same document sections as its live export', async (id, values) => {
   values.forEach((value) => action.mockResolvedValueOnce(value));
   const result = await runHostedReport(id, context);
   expect(result.ok).toBe(true);
