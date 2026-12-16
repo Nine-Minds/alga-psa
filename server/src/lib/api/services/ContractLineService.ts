@@ -584,6 +584,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
         // Check if plan exists and get current state
         const existingPlan = await this.getExistingPlan(id, context, trx);
         
@@ -657,6 +658,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       const { knex } = await this.getKnex();
       
       return withTransaction(knex, async (trx) => {
+        await lockTenantBilling(trx, context.tenant);
         // Check if plan exists and get current state
         const existingPlan = await this.getExistingPlan(id, context, trx);
         
@@ -757,6 +759,7 @@ export class ContractLineService extends BaseService<IContractLine> {
   async delete(id: string, context: ServiceContext, trx?: Knex.Transaction): Promise<void> {
     const deleteInTransaction = async (conn: Knex.Transaction) => {
       await this.assertNotContractTemplateLine(id, context, conn);
+      await lockTenantBilling(conn, context.tenant);
 
       // Check if plan is in use
       const isInUse = await this.isPlanInUse(id, context, conn);
@@ -816,6 +819,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       // Verify plan exists and is Fixed type
       const plan = await this.getExistingPlan(planId, context, trx);
       if (plan.contract_line_type !== 'Fixed') {
@@ -2197,6 +2201,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       const assignment = await tenantDb(trx, context.tenant).table('contract_lines as cl')
         .modify((q) => tenantDb(trx, context.tenant).tenantJoin(q, 'contracts as c', 'cl.contract_id', 'c.contract_id'))
         .where('cl.contract_line_id', clientContractLineId)
@@ -2235,6 +2240,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
     
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       const plan = await this.getExistingPlan(planId, context, trx);
       
       // Validate deactivation is safe

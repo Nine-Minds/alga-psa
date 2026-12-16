@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * line must save, and must leave the stored frequency byte-identical.
  */
 
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 const withTransaction = vi.fn();
 const syncLinePeriods = vi.fn(async (..._args: any[]) => undefined);
 const syncLineIssuances = vi.fn(async (..._args: any[]) => undefined);

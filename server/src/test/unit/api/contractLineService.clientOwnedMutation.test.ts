@@ -135,6 +135,22 @@ describe('ContractLineService client-owned mutation paths', () => {
     expect(trx).not.toHaveBeenCalledWith('contract_line_services');
   });
 
+  it.each(['update', 'updatePlan', 'upsertFixedPlanConfig', 'setPlanActivation'] as const)(
+    'waits for the billing lock before %s reads or writes a live line',
+    async method => {
+      const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
+      const service = new ContractLineService();
+      const trx = Object.assign(vi.fn(), { raw: vi.fn().mockRejectedValue(new Error('billing lock timeout')) });
+      withTransaction.mockImplementation(async (_db, callback) => callback(trx));
+      vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: {} });
+
+      await expect(service[method]('line-1', {} as any, { tenant: 'tenant-1', userId: 'user-1' } as any))
+        .rejects.toThrow('billing lock timeout');
+      expect(trx.raw).toHaveBeenCalledWith(expect.stringContaining('pg_advisory_xact_lock'), ['tenant-1']);
+      expect(trx).not.toHaveBeenCalled();
+    },
+  );
+
   it('T044: attaches a template-only line to a client-owned contract and returns the cloned line', async () => {
     const knex = { scope: 'root-knex' };
     const trx = attachmentTransaction();
@@ -264,6 +280,7 @@ describe('ContractLineService client-owned mutation paths', () => {
       throw new Error(`Unexpected table ${table}`);
     }) as any;
 
+    trx.raw = vi.fn().mockResolvedValue(undefined);
     withTransaction.mockImplementation(async (receivedKnex, callback) => {
       expect(receivedKnex).toBe(knex);
       return callback(trx);
