@@ -47,6 +47,7 @@
     "daysRemaining": "{{count}} {{unit}} oor"
   },
   "features": {
+    "clientServiceSummary": "Opsomming van kliëntdienste",
     "integrations": "Integrasies — koppel u kalender, Teams, Entra en ander eksterne dienste",
     "extensions": "Uitbreidings — installeer en bestuur uitbreidings van die markplein vir u werkruimte",
     "sso": "Enkelaanmelding — stel SSO- en OAuth-identiteitsverskaffers vir u span op",
