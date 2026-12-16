@@ -2698,6 +2698,7 @@
       "definitionNotFound": "Herhalende ondersteuningskaartjie nie gevind nie.",
       "unknownTitleTokens": "Onbekende plekhouers in die titel: {{tokens}}. Beskikbare plekhouers: {{available}}",
       "subcategoryNeedsCategory": "’n Subkategorie vereis ’n kategorie.",
+      "skipNeedsAssetRule": "Om oor te slaan wanneer geen toestel voldoen nie, verg ’n batereël; daarsonder sou elke herhaling oorgeslaan word.",
       "definitionArchived": "Geargiveerde herhalende ondersteuningskaartjies is leesalleen.",
       "clientAlreadyAdded": "Daardie kliënt is reeds deel van hierdie herhalende ondersteuningskaartjie.",
       "invalidReferences": "{{problems}}"
@@ -2734,7 +2735,8 @@
       "schedule": "Skedule",
       "behaviour": "Gedrag",
       "overrides": "Afwykende instellings vir hierdie skedule",
-      "dispatch": "Tegnikusbeplanning"
+      "dispatch": "Tegnikusbeplanning",
+      "assets": "Bates"
     },
     "fields": {
       "board": "Bord",
@@ -2768,7 +2770,9 @@
       "empty": "Daar is nog niks gegenereer nie.",
       "reasons": {
         "clientInactive": "Die kliënt was onaktief.",
-        "previousOpen": "Ondersteuningskaartjie {{number}} van die vorige herhaling is nog oop."
+        "previousOpen": "Ondersteuningskaartjie {{number}} van die vorige herhaling is nog oop.",
+        "noMatchingAssets": "Geen toestel het aan hierdie kliënt se batereël voldoen nie.",
+        "invalidAssetRule": "Die batereël kon nie gelees word nie; wysig die skedule se bates: {{detail}}"
       },
       "status": {
         "created": "Geskep",
@@ -2957,6 +2961,61 @@
     },
     "overridesSection": {
       "intro": "Laat ’n groep afgeskakel om die sjabloon te gebruik. Elke kliënt kan weer van hierdie instellings afwyk."
+    },
+    "assetRule": {
+      "intro": "Elke kliënt se eie batelys word altyd geskakel. ’n Reël voeg die toestelle by wat daaraan voldoen, bepaal vir daardie kliënt wanneer die ondersteuningskaartjie geskep word — byvoorbeeld die toestelle met opdaterings wat wag, vir ’n maandelikse kaartjie om reglappe na te gaan. Onaktiewe of afgeskrewe toestelle voldoen nooit nie.",
+      "enable": "Skakel bates volgens ’n reël",
+      "enableHelp": "Sonder enige voorwaarde aan word elke toestel van die kliënt wat in diens is geskakel (tot 500).",
+      "allMustHold": "Elke voorwaarde wat u aanskakel moet geld voordat ’n toestel geskakel word. ’n Toestel wat niks vir ’n voorwaarde rapporteer nie, voldoen nooit daaraan nie.",
+      "skipWhenNone": "Slaan die herhaling oor wanneer geen toestel voldoen nie",
+      "skipWhenNoneHelp": "Die herhaling word met rede as oorgeslaan aangeteken in plaas daarvan om ’n kaartjie te skep. Die reël besluit: ’n herhaling word oorgeslaan wanneer die reël aan niks voldoen nie, selfs by ’n kliënt wie se eie batelys nie leeg is nie.",
+      "antivirusHelp": "Hoofletters maak nie saak nie. AlgaPSA stoor {{known}}, maar as ’n verskaffer sy eie woord rapporteer, word dit gestoor net soos dit aangekom het.",
+      "conditions": {
+        "pendingPatches": "Reglappe wat wag, minstens",
+        "notSeenForDays": "Langer as (dae) nie deur die RMM gesien nie",
+        "lastRebootOlderThanDays": "Laaste herbegin ouer as (dae)",
+        "warrantyEndsWithinDays": "Waarborg eindig binne (dae)",
+        "diskUtilization": "Skyfgebruik, minstens (%)",
+        "failedPatches": "Reglappe wat misluk het",
+        "agentStatus": "Die RMM-agent se status",
+        "antivirusStatus": "Antivirusstatus is",
+        "assetTypes": "Slegs hierdie batetipes",
+        "rmmManaged": "Slegs toestelle met ’n RMM-agent"
+      },
+      "failedPatches": {
+        "some": "Rapporteer reglappe wat misluk het",
+        "none": "Rapporteer nul reglappe wat misluk het"
+      },
+      "rmmManaged": {
+        "managed": "Slegs toestelle wat deur RMM bestuur word",
+        "unmanaged": "Slegs toestelle sonder ’n RMM-agent"
+      },
+      "preview": {
+        "heading": "Toestelle wat nou aan die batereël voldoen",
+        "note": "Word weer vir elke kliënt bepaal wanneer daardie kaartjie geskep word, so wat dan geskakel word kan verskil. U sien net toestelle wat u mag lees.",
+        "loading": "Tel toestelle wat voldoen …",
+        "count": "Toestelle wat nou voldoen: {{total}}",
+        "countTruncated": "Toestelle wat nou voldoen: ten minste {{total}}, en meer voldoen as wat hierdie voorskou lys",
+        "everyClientNote": "Getel oor alle kliënte heen, nie net die kliënte op hierdie skedule nie. Die afdeling Kliënte gee die getal vir elke kliënt waarvoor die skedule loop.",
+        "none": "Geen toestel voldoen nou nie"
+      },
+      "summary": {
+        "pendingPatches": "reglappe wat wag: {{value}}",
+        "failedPatches": "reglappe wat misluk het: {{value}}",
+        "agentStatus": "agentstatus: {{status}}",
+        "lastSeen": "laas gesien: {{date}}",
+        "lastReboot": "laaste herbegin: {{date}}",
+        "warrantyEnds": "waarborg eindig: {{date}}",
+        "diskUse": "skyfgebruik: {{percent}}%",
+        "antivirusStatus": "antivirusstatus: {{status}}"
+      },
+      "comment": {
+        "heading": "Toestelle wat hierdie skedule se batereël gekies het: {{total}}",
+        "moreLines": "en nog {{total}} wat aan hierdie kaartjie geskakel is",
+        "notLinked": "Voldoen maar nie geskakel nie, omdat die kliënt se eie batelys reeds hierdie kaartjie se {{cap}} skakels vul: {{total}}",
+        "moreNotLinked": "en nog {{total}} wat nie geskakel is nie",
+        "truncated": "Meer toestelle het voldoen as wat een kaartjie skakel ({{cap}}); vernou die reël as die res ook werk nodig het."
+      }
     }
   },
   "stopwatch": {
