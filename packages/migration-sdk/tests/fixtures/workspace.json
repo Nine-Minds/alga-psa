@@ -1738,5 +1738,71 @@
       "time_package_record_id": "time_records-example",
       "charge_package_record_id": "invoice_charges-example"
     }
+  ],
+  "client_tax_settings": [
+    {
+      "package_record_id": "client_tax_settings-example",
+      "source_record_id": "source-client_tax_settings",
+      "external_identifier_namespace": "example",
+      "organization_package_record_id": "org-acme",
+      "billing_profile_package_record_id": "billing_profiles-example",
+      "reverse_charge": 1
+    }
+  ],
+  "client_tax_rates": [
+    {
+      "package_record_id": "client_tax_rates-example",
+      "source_record_id": "source-client_tax_rates",
+      "external_identifier_namespace": "example",
+      "organization_package_record_id": "org-acme",
+      "rate_package_record_id": "tax_rates-example",
+      "default": 1
+    }
+  ],
+  "usage_records": [
+    {
+      "package_record_id": "usage_records-example",
+      "source_record_id": "source-usage_records",
+      "external_identifier_namespace": "example",
+      "organization_package_record_id": "org-acme",
+      "service_package_record_id": "services-example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "used_at": "2026-01-05T00:00:00.000Z",
+      "quantity_decimal": "2.50",
+      "invoiced": 1
+    }
+  ],
+  "invoice_usage_links": [
+    {
+      "package_record_id": "invoice_usage_links-example",
+      "source_record_id": "source-invoice_usage_links",
+      "external_identifier_namespace": "example",
+      "invoice_package_record_id": "invoices-example",
+      "usage_package_record_id": "usage_records-example"
+    }
+  ],
+  "recurring_periods": [
+    {
+      "package_record_id": "recurring_periods-example",
+      "source_record_id": "source-recurring_periods",
+      "external_identifier_namespace": "example",
+      "contract_line_package_record_id": "contract_lines-example",
+      "invoice_package_record_id": "invoices-example",
+      "charge_package_record_id": "invoice_charges-example",
+      "detail_package_record_id": "invoice_charge_details-example",
+      "linked_at": "2026-02-01T00:00:00.000Z",
+      "revision": 1,
+      "period_key": "period:2026-01-01:2026-02-01",
+      "charge_family": "hourly",
+      "cadence_owner": "contract",
+      "due_position": "arrears",
+      "state": "billed",
+      "service_period_start": "2026-01-01",
+      "service_period_end": "2026-02-01",
+      "invoice_window_start": "2026-02-01",
+      "invoice_window_end": "2026-03-01",
+      "provenance_kind": "generated",
+      "rule_version": "1"
+    }
   ]
 }

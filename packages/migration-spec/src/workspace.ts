@@ -18,6 +18,9 @@ export interface WorkspaceField {
 }
 export const AMP_WORKSPACE_FIELDS = {
   people: {
+    principal_type: { kind: 'text' },
+    contact_package_record_id: { kind: 'reference', target: 'contacts', deferred: true },
+    inactive: { kind: 'flag' },
     username: { kind: 'text' },
     first_name: { kind: 'text' },
     last_name: { kind: 'text' },
@@ -866,8 +869,7 @@ export const AMP_WORKSPACE_FIELDS = {
     custom: { kind: 'flag' },
     active: { kind: 'flag' },
     overtime_enabled: { kind: 'flag' },
-    // Stored as a decimal rate in currency units, not minor units: contracts
-    // carry no currency column, so this is not declared as money.
+    // Decimal currency units.
     overtime_rate: { kind: 'number' },
     overtime_threshold_hours: { kind: 'integer' },
     after_hours_enabled: { kind: 'flag' },
@@ -880,8 +882,8 @@ export const AMP_WORKSPACE_FIELDS = {
     // Minor units, and said so in the name: the same rate is stored in whole
     // currency units on `contract_line_service_configs.custom_rate`, and one
     // field name holding both would make 15000 and 150.00 indistinguishable.
-    // Not `money`: contracts carry no currency to denominate it in.
-    custom_rate_minor: { kind: 'integer' },
+    // A reusable template without a contract has no inherited currency.
+    custom_rate_minor: { kind: 'money' },
   },
   contract_line_service_configs: {
     contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
@@ -1111,6 +1113,60 @@ export const AMP_WORKSPACE_FIELDS = {
     billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles' },
     amount_minor: { kind: 'money', required: true },
   },
+  client_tax_settings: {
+    organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
+    billing_profile_package_record_id: { kind: 'reference', target: 'billing_profiles', required: true },
+    reverse_charge: { kind: 'flag' },
+    tax_source: { kind: 'text' },
+  },
+  client_tax_rates: {
+    organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
+    rate_package_record_id: { kind: 'reference', target: 'tax_rates', required: true },
+    location_package_record_id: { kind: 'reference', target: 'locations' },
+    default: { kind: 'flag', required: true },
+  },
+  usage_records: {
+    organization_package_record_id: { kind: 'reference', target: 'organizations' },
+    service_package_record_id: { kind: 'reference', target: 'services', required: true },
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines' },
+    used_at: { kind: 'timestamp', required: true },
+    quantity_decimal: { kind: 'text', required: true },
+    invoiced: { kind: 'flag' },
+    tax_region: { kind: 'text' },
+    contract_line_source: { kind: 'text' },
+    unresolved_reason: { kind: 'text' },
+    acknowledged_at: { kind: 'timestamp' },
+    acknowledged_by_package_record_id: { kind: 'reference', target: 'people' },
+    comments: { kind: 'text' },
+  },
+  invoice_usage_links: {
+    invoice_package_record_id: { kind: 'reference', target: 'invoices', required: true },
+    usage_package_record_id: { kind: 'reference', target: 'usage_records', required: true },
+  },
+  recurring_periods: {
+    contract_line_package_record_id: { kind: 'reference', target: 'contract_lines', required: true },
+    invoice_package_record_id: { kind: 'reference', target: 'invoices' },
+    charge_package_record_id: { kind: 'reference', target: 'invoice_charges' },
+    detail_package_record_id: { kind: 'reference', target: 'invoice_charge_details' },
+    supersedes_package_record_id: { kind: 'reference', target: 'recurring_periods' },
+    linked_at: { kind: 'timestamp' },
+    revision: { kind: 'integer', required: true },
+    period_key: { kind: 'text', required: true },
+    charge_family: { kind: 'text', required: true },
+    cadence_owner: { kind: 'text', required: true },
+    due_position: { kind: 'text', required: true },
+    state: { kind: 'text', required: true },
+    service_period_start: { kind: 'date', required: true },
+    service_period_end: { kind: 'date', required: true },
+    invoice_window_start: { kind: 'date', required: true },
+    invoice_window_end: { kind: 'date', required: true },
+    activity_window_start: { kind: 'date' },
+    activity_window_end: { kind: 'date' },
+    provenance_kind: { kind: 'text', required: true },
+    rule_version: { kind: 'text', required: true },
+    reason: { kind: 'text' },
+    timing: { kind: 'json' },
+  },
   invoice_time_links: {
     invoice_package_record_id: { kind: 'reference', target: 'invoices', required: true },
     time_package_record_id: { kind: 'reference', target: 'time_records', required: true },
@@ -1138,6 +1194,9 @@ export function workspaceFields(entity: string): Record<string, WorkspaceField> 
  * money field exists without one of the two.
  */
 export const AMP_MONEY_CURRENCY_SOURCES: Readonly<Record<string, { own?: string; through?: string }>> = Object.freeze({
+  contracts: { own: 'currency_code' },
+  contract_lines: { through: 'contract_package_record_id' },
+  contract_line_services: { through: 'contract_line_package_record_id' },
   service_prices: { own: 'currency_code' },
   invoices: { own: 'currency_code' },
   invoice_charges: { through: 'invoice_package_record_id' },
@@ -1177,6 +1236,11 @@ export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [
   'credits',
   'credit_allocations',
   'invoice_time_links',
+  'recurring_periods',
+  'client_tax_settings',
+  'client_tax_rates',
+  'usage_records',
+  'invoice_usage_links',
 ];
 
 /** Entity columns holding integer minor units, keyed by entity. */

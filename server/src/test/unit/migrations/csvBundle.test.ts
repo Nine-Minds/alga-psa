@@ -307,7 +307,8 @@ describe('CSV bundle money columns', () => {
       },
     ],
     invoice_charge_details: [{
-      package_record_id: 'detail-1', charge_package_record_id: 'invoice_charges-1', rate_minor: totalMinor,
+      package_record_id: 'detail-1', source_record_id: 'd1', external_identifier_namespace: 'alga:t',
+      charge_package_record_id: 'invoice_charges-1', rate_minor: totalMinor,
       service_period_start: '2026-11-01', service_period_end: '2026-12-01', billing_timing: 'arrears',
     }],
     invoice_charges: [
@@ -386,7 +387,7 @@ describe('CSV bundle contract lines', () => {
   const contractRows = (): AmpPackageRows => ({
     ...baseRows(),
     contracts: [
-      { package_record_id: 'contracts-1', source_record_id: 'k1', external_identifier_namespace: 'alga:t', name: 'Managed Services', created_at: null, updated_at: null },
+      { package_record_id: 'contracts-1', source_record_id: 'k1', external_identifier_namespace: 'alga:t', name: 'Managed Services', currency_code: 'USD', created_at: null, updated_at: null },
     ],
     contract_lines: [
       { package_record_id: 'lines-1', source_record_id: 'l1', external_identifier_namespace: 'alga:t', contract_package_record_id: 'contracts-1', name: 'Support block', created_at: null, updated_at: null },
@@ -413,14 +414,12 @@ describe('CSV bundle contract lines', () => {
     }
   });
 
-  // The rate is minor units with no currency to convert it with, so the column
-  // says so in its name and gets no decimal companion that would imply one.
-  it('writes the line service rate as named minor units with no decimal column', async () => {
+  it('denominates the service rate through its line and contract', async () => {
     const bundle = await writeCsvBundle({ rows: contractRows(), attachments: [], includeFiles: false, manifest });
     try {
       const [header, service] = parseCsv(await entryText(bundle.path, 'contract_line_services.csv'));
       expect(header).toContain('custom_rate_minor');
-      expect(header).not.toContain('custom_rate');
+      expect(service[header.indexOf('custom_rate')]).toBe('150.00');
       expect(service[header.indexOf('custom_rate_minor')]).toBe('15000');
     } finally {
       await bundle.dispose();

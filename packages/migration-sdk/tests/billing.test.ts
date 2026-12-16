@@ -99,14 +99,14 @@ describe('billing entities in the spec', () => {
       } else {
         const edge = AMP_ENTITY_REFERENCES[entity as AmpEntityType].find(candidate => candidate.column === source!.through);
         expect(edge?.required, `${entity} inherits its currency through a required reference`).toBe(true);
-        expect(moneyFields(edge!.targetTable).length, `${edge!.targetTable} is money-bearing`).toBeGreaterThan(0);
+        expect(AMP_MONEY_CURRENCY_SOURCES[edge!.targetTable]).toBeDefined();
         let parent = edge!.targetTable;
         const visited = new Set<string>([entity]);
         while (!AMP_MONEY_CURRENCY_SOURCES[parent]?.own) {
           expect(visited.has(parent), 'currency inheritance has no cycles').toBe(false);
           visited.add(parent);
           const next = AMP_ENTITY_REFERENCES[parent].find(candidate => candidate.column === AMP_MONEY_CURRENCY_SOURCES[parent]?.through);
-          expect(next?.required).toBe(true);
+          expect(next?.required).toBe(parent !== 'contract_lines');
           parent = next!.targetTable;
         }
         expect(workspaceFields(parent)[AMP_MONEY_CURRENCY_SOURCES[parent].own!].kind).toBe('currency');
@@ -123,7 +123,7 @@ describe('billing entities in the spec', () => {
   // they carry different names: one `custom_rate` for both would publish 15000
   // and 150.00 as the same field.
   it('names the contract rate columns by the units they travel in', () => {
-    expect(workspaceFields('contract_line_services').custom_rate_minor).toMatchObject({ kind: 'integer' });
+    expect(workspaceFields('contract_line_services').custom_rate_minor).toMatchObject({ kind: 'money' });
     expect(workspaceFields('contract_line_services').custom_rate).toBeUndefined();
     expect(workspaceFields('contract_line_service_configs').custom_rate).toMatchObject({ kind: 'number' });
   });
@@ -156,8 +156,8 @@ describe('billing values in a package', () => {
 });
 
 describe('format version after the billing addition', () => {
-  it('distinguishes transfer exports as 2.5.0', () => {
-    expect(AMP_FORMAT_VERSION).toBe('2.5.0');
+  it('distinguishes transfer exports as 2.6.0', () => {
+    expect(AMP_FORMAT_VERSION).toBe('2.6.0');
   });
 
   it('still accepts every 2.x package up to its own minor and refuses newer majors', () => {
@@ -167,7 +167,8 @@ describe('format version after the billing addition', () => {
     expect(isSupportedFormatVersion('2.3.0')).toBe(true);
     expect(isSupportedFormatVersion('2.4.0')).toBe(true);
     expect(isSupportedFormatVersion('2.5.0')).toBe(true);
-    expect(isSupportedFormatVersion('2.6.0')).toBe(false);
+    expect(isSupportedFormatVersion('2.6.0')).toBe(true);
+    expect(isSupportedFormatVersion('2.7.0')).toBe(false);
     expect(isSupportedFormatVersion('3.0.0')).toBe(false);
   });
 });

@@ -5,13 +5,13 @@
  * version is refused.
  */
 
-export const AMP_FORMAT_VERSION = '2.5.0';
+export const AMP_FORMAT_VERSION = '2.6.0';
 
 export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 5,
+  supportedMinor: 6,
 } as const;
 
 /**
@@ -21,6 +21,7 @@ export const AMP_COMPATIBILITY = {
  * select only the columns a file actually has.
  */
 export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  people: ['principal_type', 'contact_package_record_id', 'inactive'],
   contracts: ['currency_code', 'state', 'template', 'organization_package_record_id', 'starts_at', 'ends_at', 'renewal_of_package_record_id', 'system_default'],
   client_contracts: ['billing_profile_package_record_id', 'state', 'purchase_order_number', 'purchase_order_required', 'purchase_order_amount', 'credit_drawdown_opt_out', 'renewal_mode', 'renewal_term_months', 'notice_period_days'],
   contract_lines: ['billing_profile_package_record_id', 'location_package_record_id', 'category_package_record_id', 'billing_timing', 'cadence_owner', 'billing_cycle_alignment', 'enable_proration', 'custom_rate', 'minimum_billable_time', 'round_up_to_nearest', 'template', 'position', 'starts_on', 'ends_on'],
