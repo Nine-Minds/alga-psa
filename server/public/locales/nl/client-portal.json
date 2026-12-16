@@ -986,7 +986,7 @@
     "notAvailable": "n.v.t.",
     "holderProviderStaff": "Medewerker van de leverancier",
     "columns": {
-      "item": "Item",
+      "item": "Artikel",
       "kind": "Type",
       "quantity": "Aantal",
       "heldBy": "In bezit van",
