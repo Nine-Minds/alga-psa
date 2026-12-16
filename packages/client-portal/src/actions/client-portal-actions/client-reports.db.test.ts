@@ -293,12 +293,15 @@ describe('client portal site audit report', () => {
     const own = await addAudit({ clientId: clientA, shared: true });
     await addAudit({ clientId: clientA, shared: false });
     await addAudit({ clientId: clientA, shared: true, status: 'in_progress' });
-    await addAudit({ clientId: clientB, shared: true });
+    const other = await addAudit({ clientId: clientB, shared: true });
 
-    const page = unwrap(await listClientSharedAudits());
+    // A forged client filter cannot override the signed-in contact, even with a known audit ID.
+    const params = { page: 1, clientId: clientB };
+    const page = unwrap(await listClientSharedAudits(params));
 
     expect(page.audits.map((audit) => audit.audit_id)).toEqual([own]);
     expect(page.total).toBe(1);
+    expect(unwrap(await getClientSharedAudit(other))).toBeNull();
   });
 
   it('stops showing an audit the moment the MSP un-shares it', async () => {
@@ -458,10 +461,13 @@ describe('client portal site audit report', () => {
   });
 
   it('is refused for an internal user', async () => {
+    const auditId = await addAudit({ clientId: clientA, shared: true });
     holder.user = { user_id: randomUUID(), user_type: 'internal', tenant, roles: [] };
 
     const result = await listClientSharedAudits() as { permissionError?: string };
+    const detail = await getClientSharedAudit(auditId) as { permissionError?: string };
     expect(result.permissionError).toContain('Invalid user type for client portal');
+    expect(detail.permissionError).toContain('Invalid user type for client portal');
   });
 });
 
@@ -477,8 +483,12 @@ describe('portal report permissions in a provisioned tenant', () => {
     // Other suites can recreate the workspace database without development seeds.
     // Provision this transaction's tenant with every PSA default grant target.
     const require = createRequire(import.meta.url);
-    const { getDefaultRoles } = require('../../../../../server/migrations/utils/permissions/roleGrants.cjs');
-    const { syncPermissionCatalog } = require('../../../../../server/migrations/utils/permissions/syncPermissionCatalog.cjs');
+    // Keep these test-only migration helpers out of Nx's portal-to-server dependency graph.
+    const permissionsDir = '../../../../../server/migrations/utils/permissions';
+    const roleGrantsPath = `${permissionsDir}/roleGrants.cjs`;
+    const catalogPath = `${permissionsDir}/syncPermissionCatalog.cjs`;
+    const { getDefaultRoles } = require(roleGrantsPath);
+    const { syncPermissionCatalog } = require(catalogPath);
     const roles: Array<{ roleName: string; msp: boolean; client: boolean }> = getDefaultRoles('psa');
     await trx('roles').insert(roles.map(({ roleName, msp, client }) => ({
       tenant, role_name: roleName, msp, client,
