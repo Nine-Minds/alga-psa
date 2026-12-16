@@ -16,16 +16,24 @@
  * `allMsp` roles over `msp: true` entries, so no portal role — client:Admin
  * included — and no MSP role picks this up from seeding or reconciliation.
  *
- * Additive only: it inserts the missing permission and never deletes. A tenant
- * whose own shape blocks reconciliation is reported and skipped, never fatal.
- * See ./utils/permissions/reconcileTenants.cjs.
+ * Only insert the new identity. Full reconciliation would also restore
+ * unrelated default grants and overwrite customized descriptions.
  */
-
-const { reconcileAllTenants } = require('./utils/permissions/reconcileTenants.cjs');
+const { randomUUID } = require('node:crypto');
+const { tenantDb } = require('./utils/tenantDb.cjs');
+const { listTenantsForProduct } = require('./utils/permissions/syncPermissionCatalog.cjs');
+const { ACTIVE_PERMISSIONS } = require('./utils/permissions/catalog.cjs');
 
 exports.up = async function up(knex) {
-  // migration-lint: allow 8 - reconcileAllTenants is the repo-standard, additive, per-tenant-idempotent way to provision catalog permissions and their default grants (server/migrations/utils/permissions/README.md, "Adding a permission"); client_report:read is declared in catalog.cjs
-  await reconcileAllTenants(knex, { label: 'add_client_report_portal_permission' });
+  const identity = { resource: 'client_report', action: 'read', msp: false, client: true };
+  const { description } = ACTIVE_PERMISSIONS.find(entry =>
+    entry.resource === identity.resource && entry.action === identity.action && entry.client && !entry.msp);
+  for (const tenant of await listTenantsForProduct(knex, 'psa')) {
+    const db = tenantDb(knex, tenant);
+    if (await db.table('permissions').where(identity).first('permission_id')) continue;
+    // migration-lint: allow 8 - provision only the catalogued client_report:read permission without reconciling revoked grants
+    await db.table('permissions').insert({ tenant, permission_id: randomUUID(), ...identity, description });
+  }
 };
 
 exports.down = async function down() {

@@ -41,6 +41,7 @@ import {
 import { getClientContactVisibilityContext } from './visibilityResolver';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 import { hasClientProjectReadPermission } from './clientProjectPermissions';
+import { getPermittedBillingProfileIds } from './clientBillingProfileAccess';
 import { hasClientBillingReadPermission } from './clientBillingPermissions';
 import { getClientPortalFeatureSettingsForTenant } from '../../lib/clientPortalFeatureSettingsDb';
 
@@ -128,7 +129,13 @@ export const getClientPortalServiceSummary = withAuth(async (
         hasClientProjectReadPermission(trx, user, tenant),
       ]);
 
+      // Time entries and allowance pools cannot reliably be attributed to
+      // individual profiles. Never expose client totals to a restricted user.
+      const restrictedBilling = canReadBilling && featureSettings.serviceSummaryHoursEnabled
+        && (await getPermittedBillingProfileIds(trx, tenant, user, contact.client_id)) !== null;
+
       return {
+        restrictedBilling,
         clientId: contact.client_id as string,
         visibility,
         canReadTickets,
@@ -171,8 +178,8 @@ export const getClientPortalServiceSummary = withAuth(async (
       sections.push('csat');
     }
 
-    const hoursExposed = canReadBilling && featureSettings.serviceSummaryHoursEnabled;
-    const hoursReason: ClientServiceSummaryOmission['reason'] = canReadBilling ? 'setting' : 'permission';
+    const hoursExposed = canReadBilling && featureSettings.serviceSummaryHoursEnabled && !access.restrictedBilling;
+    const hoursReason: ClientServiceSummaryOmission['reason'] = !canReadBilling ? 'permission' : access.restrictedBilling ? 'scope' : 'setting';
     include('hours', hoursExposed, hoursReason);
     include('buckets', hoursExposed, hoursReason);
 

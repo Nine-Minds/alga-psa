@@ -106,6 +106,25 @@ describe('add_client_report_portal_permission migration integration', () => {
     expect(await holders(tenantId)).toEqual([]);
   }, HOOK_TIMEOUT);
 
+  it('preserves revoked default grants and tenant descriptions', async () => {
+    const tenantId = await seededTenant('client report customized tenant');
+    await withoutClientReport(tenantId);
+    const finance = await table(tenantId, 'roles').where({ role_name: 'Finance', client: true }).first();
+    const billing = await table(tenantId, 'permissions').where({ resource: 'billing', action: 'read', client: true }).first();
+    const grant = { role_id: finance.role_id, permission_id: billing.permission_id };
+    expect(await table(tenantId, 'role_permissions').where(grant).delete()).toBe(1);
+    const permission = { permission_id: billing.permission_id };
+    await table(tenantId, 'permissions').where(permission).update({ description: 'Tenant billing policy' });
+    const grants = await total(tenantId, 'role_permissions');
+
+    await migration.up(ctx.db);
+
+    expect(await clientReportRows(tenantId)).toHaveLength(1);
+    expect(await total(tenantId, 'role_permissions')).toBe(grants);
+    expect(await table(tenantId, 'role_permissions').where(grant)).toEqual([]);
+    expect(await table(tenantId, 'permissions').where(permission).first()).toMatchObject({ description: 'Tenant billing policy' });
+  }, HOOK_TIMEOUT);
+
   it('leaves a freshly seeded tenant with the row and no holders either', async () => {
     // Onboarding seeds run against the current catalog, so the row is already
     // there; what matters is that client:Admin still does not hold it.

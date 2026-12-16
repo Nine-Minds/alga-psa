@@ -13,6 +13,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 let currentUser: any;
 let granted: Set<string>;
 let billingGranted: boolean;
+let permittedProfiles: Set<string> | null;
+vi.mock('./clientBillingProfileAccess', () => ({
+  getPermittedBillingProfileIds: async () => permittedProfiles,
+}));
 let projectGranted: boolean;
 let tierAllowed: boolean;
 let featureSettings: Record<string, boolean>;
@@ -115,6 +119,7 @@ describe('getClientPortalServiceSummary access gates', () => {
     };
     granted = new Set(['client_report:read', 'ticket:read']);
     billingGranted = true;
+    permittedProfiles = null;
     projectGranted = true;
     tierAllowed = true;
     featureSettings = {
@@ -271,6 +276,15 @@ describe('getClientPortalServiceSummary access gates', () => {
     expect(sectionsOf()).not.toContain('buckets');
     expect(omissionReason('hours')).toBe('setting');
     expect(omissionReason('buckets')).toBe('setting');
+  });
+
+  it('omits client totals for users restricted to specific billing profiles', async () => {
+    permittedProfiles = new Set(['one-site']);
+    const { getClientPortalServiceSummary } = await import('./client-reports');
+    await getClientPortalServiceSummary(30);
+    expect(sectionsOf()).toEqual(['tickets', 'sla', 'csat', 'projects']);
+    expect(omissionReason('hours')).toBe('scope');
+    expect(omissionReason('buckets')).toBe('scope');
   });
 
   it('drops hours and buckets without portal billing access', async () => {
