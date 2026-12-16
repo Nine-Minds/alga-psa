@@ -1840,7 +1840,7 @@
           "displayName": "Nome de exibição do perfil",
           "microsoftTenant": "ID do tenant da Microsoft ou domínio verificado",
           "tenantId": "ID do tenant da Microsoft",
-          "redirectUri": "URI de redirecionamento a ser adicionada no Entra"
+          "redirectUri": "URI de redirecionamento a adicionar no Entra"
         },
         "manual": {
           "description": "Use um aplicativo Entra existente gerenciado pela sua organização.",
@@ -4573,7 +4573,7 @@
         },
         "zoomPhone": {
           "label": "Zoom Phone",
-          "description": "Registre chamadas do Zoom Phone, identifique quem liga e crie chamados a partir de mensagens de voz.",
+          "description": "Registre chamadas do Zoom Phone, identifique quem liga e crie tickets a partir de mensagens de voz.",
           "accountId": "ID da conta",
           "clientId": "ID do cliente",
           "clientSecret": "Segredo do cliente",
@@ -4581,15 +4581,15 @@
           "eventUrl": "URL de notificação de eventos",
           "copy": "Copiar",
           "copied": "URL copiada",
-          "scopes": "Permissões necessárias",
+          "scopes": "Escopos necessários",
           "test": "Testar",
           "connect": "Conectar",
           "save": "Salvar",
           "disconnect": "Desconectar",
-          "passed": "Conexão com o Zoom Phone bem-sucedida.",
-          "voicemail": "Criar chamados para mensagens de voz associadas",
-          "badCredentials": "Confira os IDs da conta e do cliente e os segredos.",
-          "missingScopes": "Conceda as permissões necessárias do Zoom Phone.",
+          "passed": "Conectado ao Zoom Phone.",
+          "voicemail": "Criar tickets para mensagens de voz identificadas",
+          "badCredentials": "Verifique o ID da conta, o ID do cliente e os segredos.",
+          "missingScopes": "Conceda os escopos necessários do Zoom Phone.",
           "requestFailed": "A solicitação falhou. Tente novamente.",
           "permission": "Você precisa de permissão para gerenciar as configurações do sistema."
         },
