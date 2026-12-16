@@ -36,24 +36,10 @@ export async function processZoomPhoneEvent({ tenantId, event }: ZoomPhoneEventJ
         const { knex } = await createTenantKnex(tenantId);
         const telephony = await import('@alga-psa/telephony');
         const defaultCountryCode = live.kind === 'ringing' ? await telephony.resolveTenantPhoneCountryCode(knex, tenantId) : null;
-        const lookups = createIncomingCallLookups({ knex, tenantId, defaultCountryCode, matchCallParty: telephony.matchCallParty });
-        if (live.kind === 'ringing') {
-          // Extension mappings are cached. Recheck the account and its current
-          // MSP permissions before even matching the number against the CRM.
-          const recipient = await tenantDb(knex, tenantId).table('users')
-            .where({ user_id: userId, user_type: 'internal', is_inactive: false })
-            .first('tenant', 'user_id', 'user_type');
-          if (!recipient) continue;
-          const { checkMultiplePermissions } = await import('@alga-psa/auth/rbac');
-          const permissions = await checkMultiplePermissions(recipient,
-            ['contact', 'client', 'ticket', 'interaction'].map(resource => ({ resource, action: 'read' })), knex);
-          const canRead = (resource: string) => permissions.some(p => p.resource === resource && p.granted);
-          if (!canRead('contact') || !canRead('client')) {
-            lookups.matchCallParty = async () => ({ status: 'unmatched', contactId: null, clientId: null, candidates: [] });
-          }
-          if (!canRead('ticket')) lookups.loadOpenTickets = async () => [];
-          if (!canRead('interaction')) lookups.loadRecentInteractions = async () => [];
-        }
+        const params = { knex, tenantId, defaultCountryCode, matchCallParty: telephony.matchCallParty };
+        const lookups = live.kind === 'ringing'
+          ? await recipientLookups(params, userId) : createIncomingCallLookups(params);
+        if (!lookups) continue;
         const message = await buildIncomingCallPayload(live, lookups, defaultCountryCode);
         await broadcastTelephonyIncomingCall(tenantId, userId, { event: message.event, call: { ...message.call } });
       } else if (event.event.endsWith('_call_element_completed')) {
@@ -65,6 +51,63 @@ export async function processZoomPhoneEvent({ tenantId, event }: ZoomPhoneEventJ
       }
     }
   });
+}
+
+async function recipientLookups(params: Parameters<typeof createIncomingCallLookups>[0], userId: string) {
+  // Extension mappings are cached. Recheck the current MSP account, role
+  // permissions and record scopes before exposing any CRM data.
+  const { knex, tenantId: tenant } = params;
+  const user = await tenantDb(knex, tenant).table('users')
+    .where({ user_id: userId, user_type: 'internal', is_inactive: false })
+    .first('tenant', 'user_id', 'user_type');
+  if (!user) return null;
+  const { checkMultiplePermissions } = await import('@alga-psa/auth/rbac');
+  const permissions = await checkMultiplePermissions(user,
+    ['contact', 'client', 'ticket', 'interaction'].map(resource => ({ resource, action: 'read' })), knex);
+  const { RequestLocalAuthorizationCache } = await import('@alga-psa/authorization/kernel');
+  const { resolveNarrowedReadScope, applyReadScope } = await import('@alga-psa/authorization/readScope');
+  const adapters = await import('@alga-psa/authorization/clientScopeSqlAdapters');
+  const requestCache = new RequestLocalAuthorizationCache();
+  const scopes = new Map<string, Awaited<ReturnType<typeof resolveNarrowedReadScope>>>();
+  for (const { resource, granted } of permissions) {
+    if (!granted) continue;
+    const scope = await resolveNarrowedReadScope(knex, { tenant, user, resourceType: resource, requestCache });
+    // These compact notifications have no field-redaction projection.
+    if (!scope?.bundleRules.some(rule => rule.redactedFields?.length || rule.constraintKey === 'hide_sensitive_fields')) {
+      scopes.set(resource, scope);
+    }
+  }
+  const lookups = createIncomingCallLookups({
+    ...params,
+    narrowHistory(query, resourceType) {
+      const scope = scopes.get(resourceType);
+      if (scope) applyReadScope(query, scope, { resourceType, adapter: resourceType === 'ticket'
+        ? adapters.createTicketRelationshipSqlAdapter('t') : adapters.createInteractionRelationshipSqlAdapter('i') });
+    },
+  });
+  const match = lookups.matchCallParty;
+  lookups.matchCallParty = async number => {
+    const hidden = { status: 'unmatched' as const, contactId: null, clientId: null, candidates: [] };
+    if (!scopes.has('contact') || !scopes.has('client')) return hidden;
+    const result = await match(number);
+    for (const resourceType of ['contact', 'client'] as const) {
+      const id = resourceType === 'contact' ? result.contactId : result.clientId;
+      const scope = scopes.get(resourceType);
+      if (!scope) continue;
+      if (result.status === 'ambiguous') return hidden;
+      if (!id) continue;
+      const query = resourceType === 'contact'
+        ? tenantDb(knex, tenant).table('contacts').where({ contact_name_id: id })
+        : tenantDb(knex, tenant).table('clients').where({ client_id: id });
+      applyReadScope(query, scope, { resourceType, adapter: resourceType === 'contact'
+        ? adapters.createContactRelationshipSqlAdapter() : adapters.createClientRelationshipSqlAdapter() });
+      if (!await query.first('tenant')) return hidden;
+    }
+    return result;
+  };
+  if (!scopes.has('ticket')) lookups.loadOpenTickets = async () => [];
+  if (!scopes.has('interaction')) lookups.loadRecentInteractions = async () => [];
+  return lookups;
 }
 
 async function processArtifact(tenantId: string, event: string, element: ZoomElement, extensions: Record<string, string>) {

@@ -4,6 +4,10 @@ import { processZoomPhoneEvent } from './zoomPhoneEventHandler';
 const { broadcast, match, recipient, allowed } = vi.hoisted(() => ({
   broadcast: vi.fn(), match: vi.fn(), recipient: vi.fn<() => { user_id: string } | undefined>(() => ({ user_id: 'agent' })), allowed: new Set<string>(),
 }));
+const scope = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));
+vi.mock('@alga-psa/authorization/readScope', () => ({ resolveNarrowedReadScope: scope, applyReadScope: vi.fn() }));
+vi.mock('@alga-psa/authorization/kernel', () => ({ RequestLocalAuthorizationCache: class {} }));
+vi.mock('@alga-psa/authorization/clientScopeSqlAdapters', () => ({}));
 vi.mock('@alga-psa/auth/rbac', () => ({
   checkMultiplePermissions: async (_user: unknown, checks: { resource: string }[]) =>
     checks.map(check => ({ ...check, granted: allowed.has(check.resource) })),
@@ -63,7 +67,10 @@ it('limits enrichment to permitted resources and drops stale mappings', async ()
   } } };
   await processZoomPhoneEvent(job);
   expect(broadcast.mock.calls[0][2].call).toMatchObject({ callerName: 'Restricted', tickets: [], interactions: [] });
+  scope.mockResolvedValueOnce({ bundleRules: [{ redactedFields: ['email'] }] });
+  await processZoomPhoneEvent(job);
+  expect(broadcast.mock.calls[1][2].call).toMatchObject({ contact: null, client: null, tickets: [], interactions: [] });
   recipient.mockReturnValueOnce(undefined);
   await processZoomPhoneEvent(job);
-  expect(broadcast).toHaveBeenCalledTimes(1);
+  expect(broadcast).toHaveBeenCalledTimes(2);
 });

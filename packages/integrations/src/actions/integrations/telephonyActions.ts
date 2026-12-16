@@ -239,8 +239,16 @@ export const createTelephonyCallIntent = withAuth(async (
   }
 
   const db = tenantDb(knex, tenant);
-  const ticket = await db.table('tickets')
-    .where({ ticket_id: input.ticketId })
+  const ticketQuery = db.table('tickets').where({ ticket_id: input.ticketId });
+  if (provider === 'zoom-phone') {
+    const { applyReadScope, resolveNarrowedReadScope } = await import('@alga-psa/authorization/readScope');
+    const scope = await resolveNarrowedReadScope(knex, { tenant, user, resourceType: 'ticket' });
+    if (scope) {
+      const { createTicketRelationshipSqlAdapter } = await import('@alga-psa/authorization/clientScopeSqlAdapters');
+      applyReadScope(ticketQuery, scope, { resourceType: 'ticket', adapter: createTicketRelationshipSqlAdapter('tickets') });
+    }
+  }
+  const ticket = await ticketQuery
     .first('ticket_id', 'client_id', 'contact_name_id');
   if (!ticket) {
     return { success: false, error: 'Ticket not found.' };

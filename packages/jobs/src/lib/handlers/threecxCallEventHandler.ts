@@ -65,6 +65,7 @@ export function createIncomingCallLookups(params: {
   tenantId: string;
   defaultCountryCode: string | null;
   matchCallParty: TelephonyModule['matchCallParty'];
+  narrowHistory?: (query: import('knex').Knex.QueryBuilder, resource: 'ticket' | 'interaction') => void;
 }): IncomingCallLookups {
   const { knex, tenantId, defaultCountryCode } = params;
   const db = tenantDb(knex, tenantId);
@@ -100,6 +101,7 @@ export function createIncomingCallLookups(params: {
 
     loadOpenTickets: async (scope) => {
       const query = db.table('tickets as t');
+      params.narrowHistory?.(query, 'ticket');
       db.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id');
       const rows: Array<{ ticket_id: string; ticket_number: string; title: string; status_name: string | null }> =
         await query
@@ -118,6 +120,7 @@ export function createIncomingCallLookups(params: {
 
     loadRecentInteractions: async (contactId) => {
       const query = db.table('interactions as i');
+      params.narrowHistory?.(query, 'interaction');
       db.tenantJoin(query, 'interaction_types as it', 'i.type_id', 'it.type_id', { type: 'left' });
       db.tenantJoin(query, 'system_interaction_types as sit', 'i.type_id', 'sit.type_id', { type: 'left' });
       const rows: Array<{ interaction_id: string; title: string | null; interaction_date: string | Date; type_name: string | null }> =

@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@alga-psa/authorization/readScope', () => ({
+  resolveNarrowedReadScope: async () => null, applyReadScope: vi.fn(),
+}));
+
 const hoisted = vi.hoisted(() => {
   type CallRecord = {
     tenant: string;
