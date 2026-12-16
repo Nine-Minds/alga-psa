@@ -42,7 +42,8 @@ jobs:
   regression:
     name: Probe regression selection against reproducible failures
     needs: images
-    runs-on: ubuntu-latest
+    # Match the integration Chromium lane. Locked Playwright lacks Ubuntu 26.04 dependencies.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
       postgres:
