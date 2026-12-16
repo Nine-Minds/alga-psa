@@ -817,78 +817,124 @@ export async function revokeMspAlgaPayBillingProfileConsent(input: {
       throw new MspAlgaPayProfileError('profile_not_found', 'Billing profile not found.');
     }
 
-    const authz = (await algapayTables(trx, tenant)
+    const authzRows = (await algapayTables(trx, tenant)
       .billingProfileAuthorizations()
       .where({ billing_profile_id: billingProfileId, client_id: clientId })
-      .orderBy('updated_at', 'desc')
-      .forUpdate()
-      .first()) as AlgapayBillingProfileAuthorizationRow | undefined;
+      .orderBy('connection_id', 'asc')
+      .forUpdate()) as AlgapayBillingProfileAuthorizationRow[];
 
-    if (!authz) {
+    if (authzRows.length === 0) {
       throw new MspAlgaPayProfileError(
         'authorization_inactive',
         'No AlgaPay authorization exists for this billing profile.',
       );
     }
 
-    const [updated] = (await algapayTables(trx, tenant)
-      .billingProfileAuthorizations()
-      .where({ connection_id: authz.connection_id, billing_profile_id: billingProfileId })
-      .update({
-        consent_status: 'revoked',
-        revoked_at: authz.revoked_at ?? now,
-        revoked_reason: authz.revoked_reason ?? reason,
-        revoked_by_user_id: authz.revoked_by_user_id ?? actorUserId,
-        next_attempt_at: null,
-        updated_at: now,
-      } as never)
-      .returning('*')) as AlgapayBillingProfileAuthorizationRow[];
+    const nonRevokedRows = authzRows.filter((row) => row.consent_status !== 'revoked');
+    const rowsToRevoke = nonRevokedRows.length > 0 ? nonRevokedRows : authzRows;
+    const initiatorReference = deriveInitiatorRef(actorUserId);
 
-    await algapayTables(trx, tenant)
-      .invoiceCapApprovals()
-      .where({
-        connection_id: authz.connection_id,
-        billing_profile_id: billingProfileId,
-        status: 'active',
-      })
-      .update({
-        status: 'revoked',
-        invalidated_at: now,
-        invalidation_reason: 'consent_revoked',
-        updated_at: now,
-      } as never);
+    const updatedByConnection = new Map<string, AlgapayBillingProfileAuthorizationRow>();
+    const previouslyActiveConnectionIds = new Set<string>();
 
-    if (authz.authorization_reference) {
-      const idempotencyKey = `authz:revoke:${billingProfileId}:${authz.authorization_reference}`;
-      await algapayTables(trx, tenant)
-        .commandOutbox()
-        .insert({
-          tenant,
-          connection_id: authz.connection_id,
-          delegation_id: null,
-          operation: 'authorization.revoke',
-          idempotency_key: idempotencyKey,
-          payload: {
-            version: 1,
-            billing_profile_id: billingProfileId,
-            authorization_reference: authz.authorization_reference,
-            reason,
-            initiator_reference: deriveInitiatorRef(actorUserId),
-          },
-          status: 'pending',
-          attempt_count: 0,
-          next_attempt_at: now,
-          created_at: now,
+    for (const row of rowsToRevoke) {
+      if (row.consent_status === 'active') {
+        previouslyActiveConnectionIds.add(row.connection_id);
+      }
+
+      const [updatedRow] = (await algapayTables(trx, tenant)
+        .billingProfileAuthorizations()
+        .where({ connection_id: row.connection_id, billing_profile_id: billingProfileId })
+        .update({
+          consent_status: 'revoked',
+          revoked_at: row.revoked_at ?? now,
+          revoked_reason: row.revoked_reason ?? reason,
+          revoked_by_user_id: row.revoked_by_user_id ?? actorUserId,
+          next_attempt_at: null,
           updated_at: now,
         } as never)
-        .onConflict(['tenant', 'connection_id', 'idempotency_key'])
-        .ignore();
+        .returning('*')) as AlgapayBillingProfileAuthorizationRow[];
+
+      updatedByConnection.set(row.connection_id, updatedRow ?? {
+        ...row,
+        consent_status: 'revoked',
+        revoked_at: row.revoked_at ?? now,
+        revoked_reason: row.revoked_reason ?? reason,
+        revoked_by_user_id: row.revoked_by_user_id ?? actorUserId,
+        next_attempt_at: null,
+        updated_at: now,
+      });
+
+      await algapayTables(trx, tenant)
+        .invoiceCapApprovals()
+        .where({
+          connection_id: row.connection_id,
+          billing_profile_id: billingProfileId,
+          status: 'active',
+        })
+        .update({
+          status: 'revoked',
+          invalidated_at: now,
+          invalidation_reason: 'consent_revoked',
+          updated_at: now,
+        } as never);
+
+      if (row.authorization_reference) {
+        const idempotencyKey = `authz:revoke:${billingProfileId}:${row.authorization_reference}`;
+        await algapayTables(trx, tenant)
+          .commandOutbox()
+          .insert({
+            tenant,
+            connection_id: row.connection_id,
+            delegation_id: null,
+            operation: 'authorization.revoke',
+            idempotency_key: idempotencyKey,
+            payload: {
+              version: 1,
+              billing_profile_id: billingProfileId,
+              authorization_reference: row.authorization_reference,
+              reason,
+              initiator_reference: initiatorReference,
+            },
+            status: 'pending',
+            attempt_count: 0,
+            next_attempt_at: now,
+            created_at: now,
+            updated_at: now,
+          } as never)
+          .onConflict(['tenant', 'connection_id', 'idempotency_key'])
+          .ignore();
+      }
     }
 
-    const connection = (await algapayTables(trx, tenant)
-      .connections()
-      .where({ connection_id: authz.connection_id })
-      .first()) as AlgapayConnectionRow | undefined;
+    const usable = await findUsableConnection(trx, tenant);
+    const defaultConnection = usable?.connection ?? null;
+    const allPostRevokeRows = authzRows.map(
+      (row) => updatedByConnection.get(row.connection_id) ?? row,
+    );
+    const sortByRecencyDesc = (rows: AlgapayBillingProfileAuthorizationRow[]) =>
+      [...rows].sort((a, b) => {
+        const aMs = new Date(a.updated_at).getTime();
+        const bMs = new Date(b.updated_at).getTime();
+        return (Number.isFinite(bMs) ? bMs : 0) - (Number.isFinite(aMs) ? aMs : 0);
+      });
+
+    const primaryUpdated =
+      (defaultConnection ? updatedByConnection.get(defaultConnection.connection_id) : undefined) ??
+      sortByRecencyDesc(
+        [...updatedByConnection.values()].filter((row) =>
+          previouslyActiveConnectionIds.has(row.connection_id),
+        ),
+      )[0] ??
+      sortByRecencyDesc([...updatedByConnection.values()])[0] ??
+      sortByRecencyDesc(allPostRevokeRows)[0];
+
+    const connection =
+      defaultConnection ??
+      ((await algapayTables(trx, tenant)
+        .connections()
+        .where({ connection_id: primaryUpdated.connection_id })
+        .first()) as AlgapayConnectionRow | undefined);
     const defaultCurrency = await resolveDefaultCurrencyCode(trx, tenant, connection ?? null);
     const enabledCaps = connection?.capabilities?.enabled ?? {};
     const hasDirect = await hasDirectMandateForProfile(trx, tenant, billingProfileId);
@@ -896,7 +942,7 @@ export async function revokeMspAlgaPayBillingProfileConsent(input: {
     return formatOverview({
       billingProfileId: profile.billing_profile_id,
       profileName: profile.name,
-      authz: updated,
+      authz: primaryUpdated,
       hasDirectMandate: hasDirect,
       defaultCurrency,
       connectionUsable: Boolean(

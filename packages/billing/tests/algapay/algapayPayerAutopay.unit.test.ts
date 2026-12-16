@@ -9,6 +9,8 @@ import type {
 } from '@alga-psa/db';
 import {
   ALGAPAY_OPERATION_AUTHORIZATION_REVOKE,
+  AlgaPayPayerServiceError,
+  approveAlgaPayAboveCapInvoice,
   buildAlgaPayAuthorizationRevokeIdempotencyKey,
   buildCreatePaymentRequestBody,
   createAlgaPayAuthorizationCreatedEventHandler,
@@ -18,6 +20,7 @@ import {
   findActiveDefaultAlgaPayConnection,
   registerAlgaPayAuthorizationHandlers,
   createAlgaPaySyncHandlerRegistry,
+  revokeAlgaPayPayerConsent,
   startAlgaPayPayerSession,
 } from '../../src/services/algapay';
 
@@ -204,7 +207,23 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
         ...baseInput,
         profileAuthorization: makeProfileAuthz({ billing_profile_id: 'bp-other' }),
       }),
-    ).toMatchObject({ decision: 'defer', reason: 'authorization_mismatch' });
+    ).toMatchObject({ decision: 'defer', reason: 'authorization_mismatch', recordDiscrepancy: true });
+
+    // 3b. Authorization belongs to a different client -> defer with discrepancy
+    expect(
+      evaluateAlgaPayConfirmationPreconditions({
+        ...baseInput,
+        profileAuthorization: makeProfileAuthz({ client_id: 'client-other' }),
+      }),
+    ).toMatchObject({ decision: 'defer', reason: 'authorization_mismatch', recordDiscrepancy: true });
+
+    // 3c. Invoice missing effective billing_profile_id when matched by reference -> defer with discrepancy
+    expect(
+      evaluateAlgaPayConfirmationPreconditions({
+        ...baseInput,
+        liveInvoice: { ...baseInput.liveInvoice, billing_profile_id: null },
+      }),
+    ).toMatchObject({ decision: 'defer', reason: 'authorization_mismatch', recordDiscrepancy: true });
 
     // 4. Above cap without payer approval -> defer
     expect(
@@ -465,7 +484,75 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
     expect(replayRes).toEqual({ status: 'ignored' });
     expect(updateProfileAuthorization).not.toHaveBeenCalled();
 
-    // A distinct NEW authorization_reference DOES activate consent and clears revoked_at!
+    // Late out-of-order `authorization.created` with a DIFFERENT reference whose occurred_at is
+    // before or equal to `revoked_at` MUST be ignored even when `consent_status` is 'pending'.
+    for (const staleOccurredAt of ['2027-01-09T23:59:59.000Z', revokedAt.toISOString(), 'not-a-date']) {
+      const lateRes = await createdHandler({
+        tenant: 'tenant-1',
+        connectionId: 'conn-1',
+        tx,
+        clock: () => NOW,
+        event: {
+          event_id: `evt_late_${staleOccurredAt}`,
+          sequence: 10,
+          schema_version: '1.0',
+          occurred_at: staleOccurredAt,
+          type: 'authorization.created',
+          external_reference: 'cus_bp1',
+          request_id: null,
+          revision: null,
+          payload: {
+            authorization_reference: 'authz_stale_other_ref',
+            customer_reference: 'cus_bp1',
+            method: 'card',
+            masked_label: 'Visa ••••1111',
+            currency: 'USD',
+            status: 'active',
+          },
+        },
+      });
+      expect(lateRes).toEqual({ status: 'ignored' });
+    }
+    expect(updateProfileAuthorization).not.toHaveBeenCalled();
+
+    // Even with a newer occurred_at and distinct reference, a row still in `consent_status: 'revoked'`
+    // (no new pending authorization session started) MUST NOT re-activate.
+    tx.findProfileAuthorizationByCustomerRef.mockResolvedValueOnce(
+      makeProfileAuthz({
+        consent_status: 'revoked',
+        authorization_reference: 'authz_revoked_1',
+        revoked_at: revokedAt,
+      }),
+    );
+    const noPendingSessionRes = await createdHandler({
+      tenant: 'tenant-1',
+      connectionId: 'conn-1',
+      tx,
+      clock: () => NOW,
+      event: {
+        event_id: 'evt_no_pending_session',
+        sequence: 11,
+        schema_version: '1.0',
+        occurred_at: NOW.toISOString(),
+        type: 'authorization.created',
+        external_reference: 'cus_bp1',
+        request_id: null,
+        revision: null,
+        payload: {
+          authorization_reference: 'authz_unsolicited_new',
+          customer_reference: 'cus_bp1',
+          method: 'card',
+          masked_label: 'Visa ••••4242',
+          currency: 'USD',
+          status: 'active',
+        },
+      },
+    });
+    expect(noPendingSessionRes).toEqual({ status: 'ignored' });
+    expect(updateProfileAuthorization).not.toHaveBeenCalled();
+
+    // A distinct NEW authorization_reference with occurred_at > revoked_at after a new pending session
+    // DOES activate consent and clears revoked_at!
     const freshRes = await createdHandler({
       tenant: 'tenant-1',
       connectionId: 'conn-1',
@@ -760,5 +847,275 @@ describe('AlgaPay Slice S13 — payer autopay policy, publish, confirmation & sy
       expect(content, `${rel} must not import @enterprise`).not.toMatch(/['"]@enterprise\//);
       expect(content, `${rel} must not import ee/`).not.toMatch(/['"](?:\.\.\/)+ee\//);
     }
+  });
+
+  it('revokeAlgaPayPayerConsent revokes all non-revoked rows across connections (older active + newer pending), invalidates cap approvals, and enqueues remote revoke for active reference', async () => {
+    const connOld: AlgapayConnectionRow = {
+      ...makeConnection(),
+      connection_id: 'conn-old',
+      status: 'offline',
+    };
+    const connNew: AlgapayConnectionRow = {
+      ...makeConnection(),
+      connection_id: 'conn-new',
+      status: 'ready',
+    };
+    const authzRows: AlgapayBillingProfileAuthorizationRow[] = [
+      makeProfileAuthz({
+        connection_id: 'conn-old',
+        authorization_reference: 'authz_old_active',
+        consent_status: 'active',
+        updated_at: new Date('2027-01-05T00:00:00.000Z'),
+      }),
+      makeProfileAuthz({
+        connection_id: 'conn-new',
+        authorization_reference: null,
+        method: null,
+        masked_label: null,
+        consent_status: 'pending',
+        next_attempt_at: null,
+        authorized_at: null,
+        updated_at: new Date('2027-01-12T00:00:00.000Z'),
+      }),
+    ];
+
+    const capApprovalUpdates: Array<{ filters: Record<string, unknown>; patch: Record<string, unknown> }> = [];
+    const outboxRows: Array<Record<string, unknown>> = [];
+
+    const makeBuilder = (table: string) => {
+      const filters: Record<string, unknown> = {};
+      const builder: any = {
+        where(arg: any, val?: any) {
+          if (typeof arg === 'string') filters[arg] = val;
+          else Object.assign(filters, arg);
+          return builder;
+        },
+        orderBy() {
+          return builder;
+        },
+        forUpdate() {
+          if (table === 'algapay_billing_profile_authorizations') {
+            return Promise.resolve(
+              authzRows.filter(
+                (r) =>
+                  (!filters.billing_profile_id || r.billing_profile_id === filters.billing_profile_id) &&
+                  (!filters.client_id || r.client_id === filters.client_id),
+              ),
+            );
+          }
+          return builder;
+        },
+        async first() {
+          if (table === 'client_billing_profiles') {
+            return { billing_profile_id: 'bp-1', name: 'Main', is_default: true };
+          }
+          if (table === 'algapay_merchant_mappings') {
+            return { connection_id: 'conn-new', is_default: true, status: 'active', writer_generation: 1 };
+          }
+          if (table === 'algapay_connections') {
+            if (filters.connection_id === 'conn-new') return connNew;
+            if (filters.connection_id === 'conn-old') return connOld;
+          }
+          if (table === 'default_billing_settings') {
+            return { default_currency_code: 'USD' };
+          }
+          if (table === 'algapay_command_outbox') {
+            return outboxRows.find(
+              (r) =>
+                r.connection_id === filters.connection_id &&
+                r.idempotency_key === filters.idempotency_key,
+            );
+          }
+          return undefined;
+        },
+        update(patch: Record<string, unknown>) {
+          if (table === 'algapay_billing_profile_authorizations') {
+            const matched = authzRows.filter(
+              (r) =>
+                r.connection_id === filters.connection_id &&
+                r.billing_profile_id === filters.billing_profile_id,
+            );
+            const updated = matched.map((r) => {
+              Object.assign(r, patch);
+              return { ...r };
+            });
+            return { returning: async () => updated };
+          }
+          if (table === 'algapay_invoice_cap_approvals') {
+            capApprovalUpdates.push({ filters: { ...filters }, patch });
+            return Promise.resolve(1);
+          }
+          return Promise.resolve(1);
+        },
+        insert(row: Record<string, unknown>) {
+          if (table === 'algapay_command_outbox') {
+            const inserted = { command_id: `cmd-${outboxRows.length + 1}`, ...row };
+            outboxRows.push(inserted);
+            return {
+              onConflict: () => ({
+                ignore: () => ({ returning: async () => [inserted] }),
+              }),
+            };
+          }
+          return { returning: async () => [row] };
+        },
+      };
+      return builder;
+    };
+
+    const knex: any = (table: string) => makeBuilder(table);
+    knex.raw = async () => ({ rows: [{ exists: false }] });
+    knex.transaction = async (cb: any) => {
+      const trx: any = (table: string) => makeBuilder(table);
+      trx.raw = knex.raw;
+      trx.commit = vi.fn();
+      trx.rollback = vi.fn();
+      return cb(trx);
+    };
+
+    const view = await revokeAlgaPayPayerConsent({
+      knex,
+      tenant: 'tenant-1',
+      clientId: 'client-1',
+      billingProfileId: 'bp-1',
+      actorUserId: 'payer-1',
+      reason: 'Stopping autopay across connections',
+      now: NOW,
+    });
+
+    expect(view.consentStatus).toBe('revoked');
+    expect(authzRows.every((r) => r.consent_status === 'revoked')).toBe(true);
+    expect(authzRows.find((r) => r.connection_id === 'conn-old')?.next_attempt_at).toBeNull();
+    expect(capApprovalUpdates.map((u) => u.filters.connection_id).sort()).toEqual(['conn-new', 'conn-old']);
+    expect(outboxRows).toHaveLength(1);
+    expect(outboxRows[0]).toMatchObject({
+      connection_id: 'conn-old',
+      operation: ALGAPAY_OPERATION_AUTHORIZATION_REVOKE,
+      idempotency_key: buildAlgaPayAuthorizationRevokeIdempotencyKey('bp-1', 'authz_old_active'),
+    });
+  });
+
+  it('approveAlgaPayAboveCapInvoice rejects without mutating approvals when no cap is set or balanceDue <= cap, and succeeds when balanceDue > cap', async () => {
+    const runApproval = async (opts: { balanceDueMinor: number; maxAmountMinor: number | null }) => {
+      const capMutations: Array<{ kind: 'update' | 'insert'; payload: Record<string, unknown> }> = [];
+      const makeBuilder = (table: string) => {
+        const builder: any = {
+          where() {
+            return builder;
+          },
+          forUpdate() {
+            return builder;
+          },
+          sum() {
+            return builder;
+          },
+          async first() {
+            if (table === 'invoices') {
+              return {
+                invoice_id: 'inv-1',
+                client_id: 'client-1',
+                billing_profile_id: 'bp-1',
+                status: 'sent',
+                finalized_at: '2027-01-01T00:00:00.000Z',
+                invoice_type: 'standard',
+                total_amount: opts.balanceDueMinor,
+                credit_applied: 0,
+                currency_code: 'USD',
+              };
+            }
+            if (table === 'invoice_payments') {
+              return { total: 0 };
+            }
+            if (table === 'algapay_invoice_delegations') {
+              return makeDelegation({ revision: 2 });
+            }
+            if (table === 'algapay_billing_profile_authorizations') {
+              return makeProfileAuthz({
+                consent_status: 'active',
+                max_amount_minor: opts.maxAmountMinor,
+                currency_code: 'USD',
+              });
+            }
+            return undefined;
+          },
+          async update(patch: Record<string, unknown>) {
+            if (table === 'algapay_invoice_cap_approvals') {
+              capMutations.push({ kind: 'update', payload: patch });
+            }
+            return 1;
+          },
+          insert(row: Record<string, unknown>) {
+            if (table === 'algapay_invoice_cap_approvals') {
+              capMutations.push({ kind: 'insert', payload: row });
+              return {
+                returning: async () => [
+                  {
+                    approval_id: 'appr-created-1',
+                    ...row,
+                  },
+                ],
+              };
+            }
+            return { returning: async () => [row] };
+          },
+        };
+        return builder;
+      };
+
+      const knex: any = (table: string) => makeBuilder(table);
+      knex.transaction = async (cb: any) => {
+        const trx: any = (table: string) => makeBuilder(table);
+        trx.commit = vi.fn();
+        trx.rollback = vi.fn();
+        return cb(trx);
+      };
+
+      return {
+        capMutations,
+        exec: () =>
+          approveAlgaPayAboveCapInvoice({
+            knex,
+            tenant: 'tenant-1',
+            clientId: 'client-1',
+            invoiceId: 'inv-1',
+            actorUserId: 'user-1',
+            permittedProfileIds: null,
+            now: NOW,
+          }),
+      };
+    };
+
+    // 1. No cap configured -> rejected with cap_not_applicable, zero DB mutations
+    const noCap = await runApproval({ balanceDueMinor: 75_000, maxAmountMinor: null });
+    await expect(noCap.exec()).rejects.toSatisfy(
+      (err: unknown) => err instanceof AlgaPayPayerServiceError && err.code === 'cap_not_applicable',
+    );
+    expect(noCap.capMutations).toHaveLength(0);
+
+    // 2. Balance strictly below cap -> rejected with cap_not_applicable, zero DB mutations
+    const belowCap = await runApproval({ balanceDueMinor: 40_000, maxAmountMinor: 50_000 });
+    await expect(belowCap.exec()).rejects.toSatisfy(
+      (err: unknown) => err instanceof AlgaPayPayerServiceError && err.code === 'cap_not_applicable',
+    );
+    expect(belowCap.capMutations).toHaveLength(0);
+
+    // 3. Balance equal to cap -> rejected with cap_not_applicable, zero DB mutations
+    const equalCap = await runApproval({ balanceDueMinor: 50_000, maxAmountMinor: 50_000 });
+    await expect(equalCap.exec()).rejects.toSatisfy(
+      (err: unknown) => err instanceof AlgaPayPayerServiceError && err.code === 'cap_not_applicable',
+    );
+    expect(equalCap.capMutations).toHaveLength(0);
+
+    // 4. Balance strictly above cap -> supersedes stale approvals and records new approval
+    const aboveCap = await runApproval({ balanceDueMinor: 75_000, maxAmountMinor: 50_000 });
+    const created = await aboveCap.exec();
+    expect(created).toMatchObject({
+      approvalId: 'appr-created-1',
+      invoiceId: 'inv-1',
+      approvedRevision: 2,
+      approvedAmountMinor: 75_000,
+      currencyCode: 'USD',
+    });
+    expect(aboveCap.capMutations.map((m) => m.kind)).toEqual(['update', 'insert']);
   });
 });

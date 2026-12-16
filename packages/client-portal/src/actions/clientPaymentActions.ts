@@ -111,7 +111,7 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
         .first();
 
       let allowed = true;
-      if (contactResult?.client_id && invoiceResult && invoiceResult.client_id === contactResult.client_id && typeof scopedDb.tenantJoin === 'function') {
+      if (contactResult?.client_id && invoiceResult && invoiceResult.client_id === contactResult.client_id) {
         const permitted = await getPermittedBillingProfileIds(trx, tenantId, user, contactResult.client_id);
         if (permitted) {
           let effectiveProfileId: string | null = invoiceResult.billing_profile_id ?? null;
@@ -297,7 +297,7 @@ export const verifyClientPortalPayment = withAuth(async (
         .first();
 
       let allowed = true;
-      if (contactResult?.client_id && invoiceResult && invoiceResult.client_id === contactResult.client_id && typeof scopedDb.tenantJoin === 'function') {
+      if (contactResult?.client_id && invoiceResult && invoiceResult.client_id === contactResult.client_id) {
         const permitted = await getPermittedBillingProfileIds(trx, tenantId, user, contactResult.client_id);
         if (permitted) {
           let effectiveProfileId: string | null = invoiceResult.billing_profile_id ?? null;

@@ -49,9 +49,6 @@ export async function getPermittedBillingProfileIdsForPortalUser(
   clientId: string,
 ): Promise<Set<string> | null> {
   const db = tenantDb(connection, tenant);
-  if (typeof db.tenantJoin !== 'function') {
-    return null;
-  }
   const query = db.table('client_portal_user_billing_profiles as access');
   db.tenantJoin(
     query,

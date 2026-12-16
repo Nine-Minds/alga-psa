@@ -101,7 +101,7 @@ export function createAlgaPayAuthorizationCreatedEventHandler(): AlgaPayEventHan
 
     // Never re-activate an authorization that was already revoked for the exact same reference,
     // even if a subsequent autopay_authorization session moved consent_status to 'pending' while
-    // preserving revoked_at. Only a distinct new authorization_reference may activate consent.
+    // preserving revoked_at.
     if (
       (existing.consent_status === 'revoked' || existing.revoked_at !== null) &&
       existing.authorization_reference === payload.authorization_reference
@@ -109,7 +109,29 @@ export function createAlgaPayAuthorizationCreatedEventHandler(): AlgaPayEventHan
       return { status: 'ignored' };
     }
 
+    // Never re-activate revoked consent unless a new autopay_authorization session has moved
+    // the row back to 'pending'.
+    if (existing.consent_status === 'revoked') {
+      return { status: 'ignored' };
+    }
+
     const occurredAt = new Date(event.occurred_at);
+    const occurredAtMs = occurredAt.getTime();
+    if (!Number.isFinite(occurredAtMs)) {
+      return { status: 'ignored' };
+    }
+
+    // Reject late out-of-order authorization.created events whose occurred_at is at or before
+    // the recorded revocation timestamp, even when authorization_reference differs.
+    if (existing.revoked_at !== null && existing.revoked_at !== undefined) {
+      const revokedAtMs =
+        existing.revoked_at instanceof Date
+          ? existing.revoked_at.getTime()
+          : Date.parse(String(existing.revoked_at));
+      if (!Number.isFinite(revokedAtMs) || occurredAtMs <= revokedAtMs) {
+        return { status: 'ignored' };
+      }
+    }
     const nextMaxAmount =
       payload.max_amount !== undefined
         ? payload.max_amount

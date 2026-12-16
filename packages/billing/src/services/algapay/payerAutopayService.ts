@@ -683,75 +683,119 @@ export async function revokeAlgaPayPayerConsent(input: {
       throw new AlgaPayPayerServiceError('profile_not_found', 'Billing profile not found.');
     }
 
-    const authz = (await algapayTables(trx, tenant)
+    const authzRows = (await algapayTables(trx, tenant)
       .billingProfileAuthorizations()
       .where({ billing_profile_id: billingProfileId, client_id: clientId })
-      .orderBy('updated_at', 'desc')
-      .forUpdate()
-      .first()) as AlgapayBillingProfileAuthorizationRow | undefined;
+      .orderBy('connection_id', 'asc')
+      .forUpdate()) as AlgapayBillingProfileAuthorizationRow[];
 
-    if (!authz) {
+    if (authzRows.length === 0) {
       throw new AlgaPayPayerServiceError(
         'authorization_inactive',
         'No AlgaPay authorization exists for this billing profile.',
       );
     }
 
-    const [updated] = (await algapayTables(trx, tenant)
-      .billingProfileAuthorizations()
-      .where({ connection_id: authz.connection_id, billing_profile_id: billingProfileId })
-      .update({
+    const nonRevokedRows = authzRows.filter((row) => row.consent_status !== 'revoked');
+    const rowsToRevoke = nonRevokedRows.length > 0 ? nonRevokedRows : authzRows;
+    const syncTx = createKnexAlgaPaySyncTx(trx, () => now);
+    const initiatorRef = deriveAlgaPayInitiatorRef(actorUserId);
+
+    const updatedByConnection = new Map<string, AlgapayBillingProfileAuthorizationRow>();
+    const previouslyActiveConnectionIds = new Set<string>();
+
+    for (const row of rowsToRevoke) {
+      if (row.consent_status === 'active') {
+        previouslyActiveConnectionIds.add(row.connection_id);
+      }
+
+      const [updatedRow] = (await algapayTables(trx, tenant)
+        .billingProfileAuthorizations()
+        .where({ connection_id: row.connection_id, billing_profile_id: billingProfileId })
+        .update({
+          consent_status: 'revoked',
+          revoked_at: row.revoked_at ?? now,
+          revoked_reason: row.revoked_reason ?? reason,
+          revoked_by_user_id: row.revoked_by_user_id ?? actorUserId,
+          next_attempt_at: null,
+          updated_at: now,
+        } as never)
+        .returning('*')) as AlgapayBillingProfileAuthorizationRow[];
+
+      updatedByConnection.set(row.connection_id, updatedRow ?? {
+        ...row,
         consent_status: 'revoked',
-        revoked_at: authz.revoked_at ?? now,
-        revoked_reason: authz.revoked_reason ?? reason,
-        revoked_by_user_id: authz.revoked_by_user_id ?? actorUserId,
+        revoked_at: row.revoked_at ?? now,
+        revoked_reason: row.revoked_reason ?? reason,
+        revoked_by_user_id: row.revoked_by_user_id ?? actorUserId,
         next_attempt_at: null,
         updated_at: now,
-      } as never)
-      .returning('*')) as AlgapayBillingProfileAuthorizationRow[];
-
-    // Invalidate any active above-cap approvals for this billing profile.
-    await algapayTables(trx, tenant)
-      .invoiceCapApprovals()
-      .where({
-        connection_id: authz.connection_id,
-        billing_profile_id: billingProfileId,
-        status: 'active',
-      })
-      .update({
-        status: 'revoked',
-        invalidated_at: now,
-        invalidation_reason: 'consent_revoked',
-        updated_at: now,
-      } as never);
-
-    // Enqueue outbound remote revocation when an authorization reference exists.
-    if (authz.authorization_reference) {
-      const syncTx = createKnexAlgaPaySyncTx(trx, () => now);
-      const initiatorRef = deriveAlgaPayInitiatorRef(actorUserId);
-      await syncTx.insertCommand(tenant, {
-        connectionId: authz.connection_id,
-        delegationId: null,
-        operation: ALGAPAY_OPERATION_AUTHORIZATION_REVOKE,
-        idempotencyKey: buildAlgaPayAuthorizationRevokeIdempotencyKey(
-          billingProfileId,
-          authz.authorization_reference,
-        ),
-        payload: {
-          version: 1,
-          billing_profile_id: billingProfileId,
-          authorization_reference: authz.authorization_reference,
-          reason,
-          ...(initiatorRef ? { initiator_reference: initiatorRef } : {}),
-        },
-        nextAttemptAt: now,
       });
+
+      // Invalidate any active above-cap approvals for every affected connection + billing profile.
+      await algapayTables(trx, tenant)
+        .invoiceCapApprovals()
+        .where({
+          connection_id: row.connection_id,
+          billing_profile_id: billingProfileId,
+          status: 'active',
+        })
+        .update({
+          status: 'revoked',
+          invalidated_at: now,
+          invalidation_reason: 'consent_revoked',
+          updated_at: now,
+        } as never);
+
+      // Enqueue outbound remote revocation for every affected row that has an authorization reference.
+      if (row.authorization_reference) {
+        await syncTx.insertCommand(tenant, {
+          connectionId: row.connection_id,
+          delegationId: null,
+          operation: ALGAPAY_OPERATION_AUTHORIZATION_REVOKE,
+          idempotencyKey: buildAlgaPayAuthorizationRevokeIdempotencyKey(
+            billingProfileId,
+            row.authorization_reference,
+          ),
+          payload: {
+            version: 1,
+            billing_profile_id: billingProfileId,
+            authorization_reference: row.authorization_reference,
+            reason,
+            ...(initiatorRef ? { initiator_reference: initiatorRef } : {}),
+          },
+          nextAttemptAt: now,
+        });
+      }
     }
 
-    const connection = (await algapayTables(trx, tenant)
-      .connections()
-      .where({ connection_id: authz.connection_id })
-      .first()) as AlgapayConnectionRow | undefined;
+    const defaultConnection = await findActiveDefaultAlgaPayConnection(trx, tenant);
+    const allPostRevokeRows = authzRows.map(
+      (row) => updatedByConnection.get(row.connection_id) ?? row,
+    );
+    const sortByRecencyDesc = (rows: AlgapayBillingProfileAuthorizationRow[]) =>
+      [...rows].sort((a, b) => {
+        const aMs = new Date(a.updated_at).getTime();
+        const bMs = new Date(b.updated_at).getTime();
+        return (Number.isFinite(bMs) ? bMs : 0) - (Number.isFinite(aMs) ? aMs : 0);
+      });
+
+    const primaryUpdated =
+      (defaultConnection ? updatedByConnection.get(defaultConnection.connection_id) : undefined) ??
+      sortByRecencyDesc(
+        [...updatedByConnection.values()].filter((row) =>
+          previouslyActiveConnectionIds.has(row.connection_id),
+        ),
+      )[0] ??
+      sortByRecencyDesc([...updatedByConnection.values()])[0] ??
+      sortByRecencyDesc(allPostRevokeRows)[0];
+
+    const connection =
+      defaultConnection ??
+      ((await algapayTables(trx, tenant)
+        .connections()
+        .where({ connection_id: primaryUpdated.connection_id })
+        .first()) as AlgapayConnectionRow | undefined);
     const defaultCurrency = await resolveDefaultCurrencyCode(trx, tenant, connection ?? null);
     const enabledCaps = connection?.capabilities?.enabled ?? {};
     const hasDirect = await hasDirectAutopayMandateForProfile(trx, tenant, billingProfileId);
@@ -762,7 +806,7 @@ export async function revokeAlgaPayPayerConsent(input: {
         name: profile.name,
         isDefault: profile.is_default,
       },
-      authz: updated,
+      authz: primaryUpdated,
       hasDirectMandate: hasDirect,
       defaultCurrency,
       connectionUsable: Boolean(
@@ -1101,6 +1145,21 @@ export async function approveAlgaPayAboveCapInvoice(input: {
       throw new AlgaPayPayerServiceError(
         'invoice_not_eligible',
         'Invoice currency does not match the auto-pay authorization currency.',
+      );
+    }
+
+    const capEval = evaluateAlgaPayApprovalCap({
+      amountMinor: balanceDueMinor,
+      currency: currencyCode,
+      revision: delegation.revision,
+      maxAmountMinor: authz.max_amount_minor,
+      authorizationCurrency: authz.currency_code,
+      activeApproval: null,
+    });
+    if (!capEval.exceedsCap) {
+      throw new AlgaPayPayerServiceError(
+        'cap_not_applicable',
+        'This invoice does not exceed the billing profile auto-pay approval cap.',
       );
     }
 

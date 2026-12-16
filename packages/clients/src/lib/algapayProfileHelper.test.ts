@@ -21,6 +21,7 @@ import {
   MspAlgaPayProfileError,
   deriveMspAlgaPayInstallationRef,
   findUsableConnection,
+  revokeMspAlgaPayBillingProfileConsent,
   startMspAlgaPayBillingProfileSession,
 } from './algapayProfileHelper';
 
@@ -359,5 +360,165 @@ describe('MSP algapayProfileHelper (S13 / S4 publish-gate & replay hardening)', 
     expect(reauthUpdates.authz[0]).toMatchObject({ consent_status: 'pending' });
     expect(reauthUpdates.authz[0]).not.toHaveProperty('revoked_at');
     expect(reauthUpdates.authz[0]).not.toHaveProperty('authorization_reference');
+  });
+
+  it('revokes all non-revoked authorization rows across connections (older active + newer pending), invalidates cap approvals, and enqueues remote revoke for active reference', async () => {
+    const connOld = makeConnection({ connection_id: 'conn-old', status: 'offline' });
+    const connNew = makeConnection({ connection_id: 'conn-new', status: 'ready' });
+    const authzRows: AlgapayBillingProfileAuthorizationRow[] = [
+      {
+        tenant: 'tenant-1',
+        connection_id: 'conn-old',
+        billing_profile_id: 'bp-1',
+        client_id: 'client-1',
+        customer_reference: 'cus_old',
+        authorization_reference: 'authz_old_active',
+        method: 'ach_debit',
+        masked_label: 'Checking ••••4821',
+        consent_status: 'active',
+        max_amount_minor: 50_000,
+        currency_code: 'USD',
+        schedule_timing: 'due_date',
+        advance_notice_days: 3,
+        next_attempt_at: new Date('2027-01-20T00:00:00.000Z'),
+        authorized_at: new Date('2027-01-01T00:00:00.000Z'),
+        revoked_at: null,
+        revoked_reason: null,
+        revoked_by_user_id: null,
+        created_at: new Date('2027-01-01T00:00:00.000Z'),
+        updated_at: new Date('2027-01-05T00:00:00.000Z'),
+      },
+      {
+        tenant: 'tenant-1',
+        connection_id: 'conn-new',
+        billing_profile_id: 'bp-1',
+        client_id: 'client-1',
+        customer_reference: 'cus_new',
+        authorization_reference: null,
+        method: null,
+        masked_label: null,
+        consent_status: 'pending',
+        max_amount_minor: null,
+        currency_code: 'USD',
+        schedule_timing: 'due_date',
+        advance_notice_days: 3,
+        next_attempt_at: null,
+        authorized_at: null,
+        revoked_at: null,
+        revoked_reason: null,
+        revoked_by_user_id: null,
+        created_at: new Date('2027-01-10T00:00:00.000Z'),
+        updated_at: new Date('2027-01-12T00:00:00.000Z'),
+      },
+    ];
+
+    const capApprovalUpdates: Array<{ filters: Record<string, unknown>; patch: Record<string, unknown> }> = [];
+    const outboxInserts: Array<Record<string, unknown>> = [];
+
+    const makeMultiBuilder = (table: string) => {
+      const filters: Record<string, unknown> = {};
+      const builder: any = {
+        where(arg: any, val?: any) {
+          if (typeof arg === 'string') filters[arg] = val;
+          else Object.assign(filters, arg);
+          return builder;
+        },
+        orderBy() {
+          return builder;
+        },
+        forUpdate() {
+          if (table === 'algapay_billing_profile_authorizations') {
+            return Promise.resolve(
+              authzRows.filter(
+                (r) =>
+                  (!filters.billing_profile_id || r.billing_profile_id === filters.billing_profile_id) &&
+                  (!filters.client_id || r.client_id === filters.client_id),
+              ),
+            );
+          }
+          return builder;
+        },
+        async first() {
+          if (table === 'client_billing_profiles') {
+            return { billing_profile_id: 'bp-1', name: 'Main' };
+          }
+          if (table === 'algapay_merchant_mappings') {
+            return { connection_id: 'conn-new', is_default: true, status: 'active', writer_generation: 1 };
+          }
+          if (table === 'algapay_connections') {
+            if (filters.connection_id === 'conn-new') return connNew;
+            if (filters.connection_id === 'conn-old') return connOld;
+          }
+          if (table === 'default_billing_settings') {
+            return { default_currency_code: 'USD' };
+          }
+          return undefined;
+        },
+        update(patch: Record<string, unknown>) {
+          if (table === 'algapay_billing_profile_authorizations') {
+            const matched = authzRows.filter(
+              (r) =>
+                r.connection_id === filters.connection_id &&
+                r.billing_profile_id === filters.billing_profile_id,
+            );
+            const updated = matched.map((r) => {
+              Object.assign(r, patch);
+              return { ...r };
+            });
+            return { returning: async () => updated };
+          }
+          if (table === 'algapay_invoice_cap_approvals') {
+            capApprovalUpdates.push({ filters: { ...filters }, patch });
+            return Promise.resolve(1);
+          }
+          return Promise.resolve(1);
+        },
+        insert(row: Record<string, unknown>) {
+          if (table === 'algapay_command_outbox') {
+            outboxInserts.push(row);
+          }
+          return {
+            onConflict: () => ({ ignore: async () => [] }),
+          };
+        },
+      };
+      return builder;
+    };
+
+    const knex: any = (table: string) => makeMultiBuilder(table);
+    knex.raw = async () => ({ rows: [{ exists: false }] });
+    knex.transaction = async (cb: any) => {
+      const trx: any = (table: string) => makeMultiBuilder(table);
+      trx.raw = knex.raw;
+      trx.commit = vi.fn();
+      trx.rollback = vi.fn();
+      return cb(trx);
+    };
+
+    const view = await revokeMspAlgaPayBillingProfileConsent({
+      knex,
+      tenant: 'tenant-1',
+      clientId: 'client-1',
+      billingProfileId: 'bp-1',
+      actorUserId: 'admin-1',
+      reason: 'Client requested stop',
+      now: NOW,
+    });
+
+    expect(view.consentStatus).toBe('revoked');
+    expect(authzRows.every((r) => r.consent_status === 'revoked')).toBe(true);
+    expect(authzRows.find((r) => r.connection_id === 'conn-old')?.next_attempt_at).toBeNull();
+    expect(capApprovalUpdates.map((u) => u.filters.connection_id).sort()).toEqual(['conn-new', 'conn-old']);
+    expect(outboxInserts).toHaveLength(1);
+    expect(outboxInserts[0]).toMatchObject({
+      connection_id: 'conn-old',
+      operation: 'authorization.revoke',
+      idempotency_key: 'authz:revoke:bp-1:authz_old_active',
+      payload: expect.objectContaining({
+        billing_profile_id: 'bp-1',
+        authorization_reference: 'authz_old_active',
+        reason: 'Client requested stop',
+      }),
+    });
   });
 });

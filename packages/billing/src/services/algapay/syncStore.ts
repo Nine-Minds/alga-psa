@@ -264,6 +264,10 @@ export interface AlgaPaySyncReads extends AlgaPayConnectionReads {
     connectionId: string,
     delegationId: string,
   ): Promise<AlgapayDeliveryRecordRow[]>;
+  findDefaultBillingProfileId?(
+    tenant: string,
+    clientId: string,
+  ): Promise<string | null>;
   findProfileAuthorizationByProfileId?(
     tenant: string,
     connectionId: string,
@@ -638,6 +642,13 @@ function syncReadsFor(
         .orderBy('created_at', 'asc');
       return rows as AlgapayDeliveryRecordRow[];
     },
+    async findDefaultBillingProfileId(tenant, clientId) {
+      const def = (await tenantDb(conn, tenant)
+        .table('client_billing_profiles')
+        .where({ client_id: clientId, is_default: true })
+        .first('billing_profile_id')) as { billing_profile_id?: string | null } | undefined;
+      return def?.billing_profile_id ?? null;
+    },
     async findProfileAuthorizationByProfileId(tenant, connectionId, billingProfileId) {
       const row = await maybeLock(
         algapayTables(conn, tenant)
@@ -720,6 +731,7 @@ function buildSyncTx(
     findDeliveryRecordBySendReference: reads.findDeliveryRecordBySendReference,
     findDeliveryRecordByProviderMessageId: reads.findDeliveryRecordByProviderMessageId,
     listDeliveryRecordsByDelegation: reads.listDeliveryRecordsByDelegation,
+    findDefaultBillingProfileId: reads.findDefaultBillingProfileId,
     findProfileAuthorizationByProfileId: reads.findProfileAuthorizationByProfileId,
     findProfileAuthorizationByCustomerRef: reads.findProfileAuthorizationByCustomerRef,
     findProfileAuthorizationByReference: reads.findProfileAuthorizationByReference,

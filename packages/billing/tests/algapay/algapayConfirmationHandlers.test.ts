@@ -10,6 +10,7 @@ import {
 } from '@alga-psa/shared/lib/algapay';
 import type {
   AlgapayAttemptReservationRow,
+  AlgapayBillingProfileAuthorizationRow,
   AlgapayCommandOutboxRow,
   AlgapayConnectionRow,
   AlgapayInvoiceDelegationRow,
@@ -590,6 +591,247 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
       expect(h.commands[0].idempotency_key).toBe(
         buildAlgaPayConfirmationDeferIdempotencyKey(DEL_ID, 'att_1'),
       );
+    });
+
+    it('resolves default billing profile for null-profile invoices and approves matching default-profile authorization', async () => {
+      const defaultProfileId = '66666666-6666-4666-8666-666666666666';
+      const clientId = '77777777-7777-4777-8777-777777777777';
+      const authz: AlgapayBillingProfileAuthorizationRow = {
+        tenant: TENANT,
+        connection_id: CONN_ID,
+        billing_profile_id: defaultProfileId,
+        client_id: clientId,
+        customer_reference: 'cus_default_1',
+        authorization_reference: 'authz_default_profile_1',
+        method: 'ach_debit',
+        masked_label: 'Checking ••••1234',
+        consent_status: 'active',
+        max_amount_minor: 200_000,
+        currency_code: 'EUR',
+        schedule_timing: 'finalization',
+        advance_notice_days: 0,
+        next_attempt_at: NOW,
+        authorized_at: new Date('2027-01-01T00:00:00.000Z'),
+        revoked_at: null,
+        revoked_reason: null,
+        revoked_by_user_id: null,
+        created_at: NOW,
+        updated_at: NOW,
+      };
+
+      const h = createHarness({
+        liveInvoice: makeLiveInvoice({
+          client_id: clientId,
+          billing_profile_id: null,
+        }),
+      });
+      h.tx.findDefaultBillingProfileId = vi.fn(async (_t, cid) =>
+        cid === clientId ? defaultProfileId : null,
+      );
+      h.tx.findProfileAuthorizationByProfileId = vi.fn(async (_t, _cid, bpId) =>
+        bpId === defaultProfileId ? authz : null,
+      );
+      h.tx.findProfileAuthorizationByReference = vi.fn(async (_t, _cid, ref) =>
+        ref === authz.authorization_reference ? authz : null,
+      );
+
+      const handler = createAlgaPayConfirmationRequestedEventHandler();
+      const outcome = await handler({
+        tenant: TENANT,
+        connectionId: CONN_ID,
+        event: makeConfirmationEvent({ authorization_reference: authz.authorization_reference }),
+        tx: h.tx,
+        clock: () => NOW,
+      });
+
+      expect(outcome).toEqual({ status: 'applied' });
+      expect(h.reservations).toHaveLength(1);
+      expect(h.commands).toHaveLength(1);
+      expect(h.commands[0].operation).toBe(ALGAPAY_OPERATION_CONFIRMATION_APPROVE);
+    });
+
+    it('defers with authorization_mismatch and records discrepancy when authorization_reference belongs to another client, another billing profile, or invoice lacks an effective profile', async () => {
+      const clientA = '77777777-7777-4777-8777-777777777777';
+      const clientB = '88888888-8888-4888-8888-888888888888';
+      const profileA = '66666666-6666-4666-8666-666666666666';
+      const profileB = '99999999-9999-4999-8999-999999999999';
+
+      const baseAuthz: AlgapayBillingProfileAuthorizationRow = {
+        tenant: TENANT,
+        connection_id: CONN_ID,
+        billing_profile_id: profileB,
+        client_id: clientB,
+        customer_reference: 'cus_b',
+        authorization_reference: 'authz_other_client',
+        method: 'ach_debit',
+        masked_label: 'Checking ••••9999',
+        consent_status: 'active',
+        max_amount_minor: null,
+        currency_code: 'EUR',
+        schedule_timing: 'finalization',
+        advance_notice_days: 0,
+        next_attempt_at: NOW,
+        authorized_at: new Date('2027-01-01T00:00:00.000Z'),
+        revoked_at: null,
+        revoked_reason: null,
+        revoked_by_user_id: null,
+        created_at: NOW,
+        updated_at: NOW,
+      };
+
+      const cases: Array<{
+        label: string;
+        liveInvoice: AlgaPayLiveInvoiceState;
+        authzByProfile: AlgapayBillingProfileAuthorizationRow | null;
+        authzByRef: AlgapayBillingProfileAuthorizationRow | null;
+      }> = [
+        {
+          label: 'different client matched by reference',
+          liveInvoice: makeLiveInvoice({ client_id: clientA, billing_profile_id: profileA }),
+          authzByProfile: null,
+          authzByRef: baseAuthz,
+        },
+        {
+          label: 'different billing profile same client matched by reference',
+          liveInvoice: makeLiveInvoice({ client_id: clientA, billing_profile_id: profileA }),
+          authzByProfile: null,
+          authzByRef: { ...baseAuthz, client_id: clientA, billing_profile_id: profileB },
+        },
+        {
+          label: 'null billing profile with no default profile matched by reference',
+          liveInvoice: makeLiveInvoice({ client_id: clientA, billing_profile_id: null }),
+          authzByProfile: null,
+          authzByRef: { ...baseAuthz, client_id: clientA, billing_profile_id: profileB },
+        },
+      ];
+
+      const handler = createAlgaPayConfirmationRequestedEventHandler();
+      for (const tc of cases) {
+        const h = createHarness({ liveInvoice: tc.liveInvoice });
+        h.tx.findDefaultBillingProfileId = vi.fn(async () => null);
+        h.tx.findProfileAuthorizationByProfileId = vi.fn(async () => tc.authzByProfile);
+        h.tx.findProfileAuthorizationByReference = vi.fn(async () => tc.authzByRef);
+
+        const outcome = await handler({
+          tenant: TENANT,
+          connectionId: CONN_ID,
+          event: makeConfirmationEvent({ authorization_reference: 'authz_other_client' }),
+          tx: h.tx,
+          clock: () => NOW,
+        });
+
+        expect(outcome, tc.label).toEqual({ status: 'applied' });
+        expect(h.reservations, tc.label).toHaveLength(0);
+        expect(h.commands, tc.label).toHaveLength(1);
+        expect(h.commands[0], tc.label).toMatchObject({
+          operation: ALGAPAY_OPERATION_CONFIRMATION_DEFER,
+          payload: expect.objectContaining({ reason: 'authorization_mismatch' }),
+        });
+        expect(
+          h.getConnection()?.capabilities?.sync?.discrepancies?.some(
+            (d) => d.code === 'confirmation_deferred_authorization_mismatch',
+          ),
+          tc.label,
+        ).toBe(true);
+      }
+    });
+
+    it('does not bypass profile authorization checks when authorization_reference is authz_default', async () => {
+      const clientId = '77777777-7777-4777-8777-777777777777';
+      const profileId = '66666666-6666-4666-8666-666666666666';
+
+      const h = createHarness({
+        liveInvoice: makeLiveInvoice({
+          client_id: clientId,
+          billing_profile_id: profileId,
+        }),
+      });
+      h.tx.findProfileAuthorizationByProfileId = vi.fn(async () => null);
+      h.tx.findProfileAuthorizationByReference = vi.fn(async () => null);
+
+      const handler = createAlgaPayConfirmationRequestedEventHandler();
+      const outcome = await handler({
+        tenant: TENANT,
+        connectionId: CONN_ID,
+        event: makeConfirmationEvent({ authorization_reference: 'authz_default' }),
+        tx: h.tx,
+        clock: () => NOW,
+      });
+
+      expect(outcome).toEqual({ status: 'applied' });
+      expect(h.reservations).toHaveLength(0);
+      expect(h.commands).toHaveLength(1);
+      expect(h.commands[0]).toMatchObject({
+        operation: ALGAPAY_OPERATION_CONFIRMATION_DEFER,
+        payload: expect.objectContaining({ reason: 'authorization_not_found' }),
+      });
+
+      // Verify TOCTOU in confirmation.approve also refuses authz_default without an authorization row.
+      const res: AlgapayAttemptReservationRow = {
+        tenant: TENANT,
+        connection_id: CONN_ID,
+        reservation_id: 'res_authz_default',
+        delegation_id: DEL_ID,
+        attempt_ref: 'att_authz_default',
+        revision: 2,
+        amount_minor: 125_000,
+        currency_code: 'EUR',
+        status: 'reserved',
+        expires_at: new Date(FUTURE_DEADLINE),
+        resolved_at: null,
+        created_at: NOW,
+        updated_at: NOW,
+      };
+      const h2 = createHarness({
+        reservations: [res],
+        liveInvoice: makeLiveInvoice({
+          client_id: clientId,
+          billing_profile_id: profileId,
+        }),
+      });
+      h2.tx.findProfileAuthorizationByProfileId = vi.fn(async () => null);
+      h2.tx.findProfileAuthorizationByReference = vi.fn(async () => null);
+
+      const submitConfirmation = vi.fn();
+      const approveHandler = createAlgaPayConfirmationApproveHandler();
+      const approveResult = await approveHandler.execute({
+        tenant: TENANT,
+        connectionId: CONN_ID,
+        command: {
+          tenant: TENANT,
+          connection_id: CONN_ID,
+          command_id: 'cmd_approve_authz_default',
+          delegation_id: DEL_ID,
+          operation: ALGAPAY_OPERATION_CONFIRMATION_APPROVE,
+          idempotency_key: buildAlgaPayConfirmationApproveIdempotencyKey(DEL_ID, 'att_authz_default'),
+          payload: {
+            version: 1,
+            reservation_id: res.reservation_id,
+            invoice_id: INV_ID,
+            attempt_id: 'att_authz_default',
+            request_id: 'pr_100',
+            amount: 125_000,
+            currency: 'EUR',
+            revision: 2,
+            deadline: FUTURE_DEADLINE,
+            authorization_reference: 'authz_default',
+          },
+          status: 'in_flight',
+          attempt_count: 0,
+          next_attempt_at: NOW,
+          last_error_code: null,
+          completed_at: null,
+          created_at: NOW,
+          updated_at: NOW,
+        },
+        client: { submitConfirmation },
+        route: { writerGeneration: 1, delegation: makeDelegation() },
+        store: h2.store,
+        clock: () => NOW,
+      } as unknown as AlgaPayCommandHandlerContext);
+
+      expect(approveResult).toEqual({ outcome: 'cancelled', errorCode: 'authorization_not_found' });
+      expect(submitConfirmation).not.toHaveBeenCalled();
     });
   });
 
