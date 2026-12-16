@@ -3,12 +3,17 @@ import {
   algapayTables,
   tenantDb,
   type AlgapayAttemptReservationRow,
+  type AlgapayBillingProfileAuthorizationRow,
   type AlgapayCommandOutboxRow,
   type AlgapayCommandStatus,
   type AlgapayCommunicationKind,
+  type AlgapayConsentStatus,
   type AlgapayDeliveryRecordRow,
   type AlgapayEventInboxRow,
+  type AlgapayInvoiceCapApprovalRow,
   type AlgapayInvoiceDelegationRow,
+  type AlgapayOnlinePaymentMethod,
+  type AlgapayScheduleTiming,
 } from '@alga-psa/db';
 import { computeBalanceDue } from '../../lib/balanceDue';
 import {
@@ -102,6 +107,9 @@ export interface AlgapayAttemptReservationUpdatePatch {
 
 export interface AlgaPayLiveInvoiceState {
   invoice_id: string;
+  client_id?: string | null;
+  billing_profile_id?: string | null;
+  due_date?: Date | string | null;
   status: string | null;
   finalized_at: Date | string | null;
   invoice_type: string | null;
@@ -110,6 +118,22 @@ export interface AlgaPayLiveInvoiceState {
   credit_applied: number;
   total_paid: number;
   balance_due: number;
+}
+
+export interface AlgapayProfileAuthorizationPatch {
+  authorization_reference?: string | null;
+  method?: AlgapayOnlinePaymentMethod | null;
+  masked_label?: string | null;
+  consent_status?: AlgapayConsentStatus;
+  max_amount_minor?: number | null;
+  currency_code?: string | null;
+  schedule_timing?: AlgapayScheduleTiming;
+  advance_notice_days?: number;
+  next_attempt_at?: Date | null;
+  authorized_at?: Date | null;
+  revoked_at?: Date | null;
+  revoked_reason?: string | null;
+  revoked_by_user_id?: string | null;
 }
 
 const TERMINAL_RESERVATION_STATUSES = new Set<AlgapayAttemptReservationStatus>([
@@ -240,6 +264,35 @@ export interface AlgaPaySyncReads extends AlgaPayConnectionReads {
     connectionId: string,
     delegationId: string,
   ): Promise<AlgapayDeliveryRecordRow[]>;
+  findDefaultBillingProfileId?(
+    tenant: string,
+    clientId: string,
+  ): Promise<string | null>;
+  findProfileAuthorizationByProfileId?(
+    tenant: string,
+    connectionId: string,
+    billingProfileId: string,
+  ): Promise<AlgapayBillingProfileAuthorizationRow | null>;
+  findProfileAuthorizationByCustomerRef?(
+    tenant: string,
+    connectionId: string,
+    customerReference: string,
+  ): Promise<AlgapayBillingProfileAuthorizationRow | null>;
+  findProfileAuthorizationByReference?(
+    tenant: string,
+    connectionId: string,
+    authorizationReference: string,
+  ): Promise<AlgapayBillingProfileAuthorizationRow | null>;
+  findActiveInvoiceCapApproval?(
+    tenant: string,
+    connectionId: string,
+    delegationId: string,
+    revision: number,
+  ): Promise<AlgapayInvoiceCapApprovalRow | null>;
+  hasDirectAutopayMandateForProfile?(
+    tenant: string,
+    billingProfileId: string,
+  ): Promise<boolean>;
 }
 
 export interface AlgaPaySyncTx extends AlgaPayConnectionTx, Omit<AlgaPaySyncReads, 'latest'> {
@@ -295,6 +348,18 @@ export interface AlgaPaySyncTx extends AlgaPayConnectionTx, Omit<AlgaPaySyncRead
     deliveryId: string,
     patch: AlgapayDeliveryRecordPatch,
   ): Promise<AlgapayDeliveryRecordRow>;
+  updateProfileAuthorization?(
+    tenant: string,
+    connectionId: string,
+    billingProfileId: string,
+    patch: AlgapayProfileAuthorizationPatch,
+  ): Promise<AlgapayBillingProfileAuthorizationRow | null>;
+  invalidateInvoiceCapApprovals?(
+    tenant: string,
+    connectionId: string,
+    delegationId: string,
+    reason: string,
+  ): Promise<number>;
   publishInvoiceDocuments?(tenant: string, invoiceId: string): Promise<number>;
 }
 
@@ -464,6 +529,9 @@ function syncReadsFor(
         .where({ invoice_id: invoiceId })
         .select(
           'invoice_id',
+          'client_id',
+          'billing_profile_id',
+          'due_date',
           'status',
           'finalized_at',
           'invoice_type',
@@ -474,6 +542,9 @@ function syncReadsFor(
       const invoice = (await maybeLock(invoiceQuery).first()) as
         | {
             invoice_id: string;
+            client_id?: string | null;
+            billing_profile_id?: string | null;
+            due_date?: Date | string | null;
             status: string | null;
             finalized_at: Date | string | null;
             invoice_type: string | null;
@@ -483,6 +554,15 @@ function syncReadsFor(
           }
         | undefined;
       if (!invoice) return null;
+
+      let effectiveBillingProfileId = invoice.billing_profile_id ?? null;
+      if (!effectiveBillingProfileId && invoice.client_id) {
+        const def = (await db
+          .table('client_billing_profiles')
+          .where({ client_id: invoice.client_id, is_default: true })
+          .first('billing_profile_id')) as { billing_profile_id?: string | null } | undefined;
+        effectiveBillingProfileId = def?.billing_profile_id ?? null;
+      }
 
       const paymentSumRow = (await db
         .table('invoice_payments')
@@ -501,6 +581,9 @@ function syncReadsFor(
 
       return {
         invoice_id: invoice.invoice_id,
+        client_id: invoice.client_id ?? null,
+        billing_profile_id: effectiveBillingProfileId,
+        due_date: invoice.due_date ?? null,
         status: invoice.status ?? null,
         finalized_at: invoice.finalized_at ?? null,
         invoice_type: invoice.invoice_type ?? null,
@@ -559,6 +642,62 @@ function syncReadsFor(
         .orderBy('created_at', 'asc');
       return rows as AlgapayDeliveryRecordRow[];
     },
+    async findDefaultBillingProfileId(tenant, clientId) {
+      const def = (await tenantDb(conn, tenant)
+        .table('client_billing_profiles')
+        .where({ client_id: clientId, is_default: true })
+        .first('billing_profile_id')) as { billing_profile_id?: string | null } | undefined;
+      return def?.billing_profile_id ?? null;
+    },
+    async findProfileAuthorizationByProfileId(tenant, connectionId, billingProfileId) {
+      const row = await maybeLock(
+        algapayTables(conn, tenant)
+          .billingProfileAuthorizations()
+          .where({ connection_id: connectionId, billing_profile_id: billingProfileId }),
+      ).first();
+      return (row as AlgapayBillingProfileAuthorizationRow | undefined) ?? null;
+    },
+    async findProfileAuthorizationByCustomerRef(tenant, connectionId, customerReference) {
+      const row = await maybeLock(
+        algapayTables(conn, tenant)
+          .billingProfileAuthorizations()
+          .where({ connection_id: connectionId, customer_reference: customerReference }),
+      ).first();
+      return (row as AlgapayBillingProfileAuthorizationRow | undefined) ?? null;
+    },
+    async findProfileAuthorizationByReference(tenant, connectionId, authorizationReference) {
+      const row = await maybeLock(
+        algapayTables(conn, tenant)
+          .billingProfileAuthorizations()
+          .where({ connection_id: connectionId, authorization_reference: authorizationReference }),
+      ).first();
+      return (row as AlgapayBillingProfileAuthorizationRow | undefined) ?? null;
+    },
+    async findActiveInvoiceCapApproval(tenant, connectionId, delegationId, revision) {
+      const row = await algapayTables(conn, tenant)
+        .invoiceCapApprovals()
+        .where({
+          connection_id: connectionId,
+          delegation_id: delegationId,
+          approved_revision: revision,
+          status: 'active',
+        })
+        .first();
+      return (row as AlgapayInvoiceCapApprovalRow | undefined) ?? null;
+    },
+    async hasDirectAutopayMandateForProfile(tenant, billingProfileId) {
+      if (typeof conn.raw === 'function') {
+        const reg = await conn.raw<{ rows?: Array<{ exists?: boolean }> }>(
+          "SELECT to_regclass('public.billing_profile_autopay') IS NOT NULL AS exists",
+        );
+        if (!reg?.rows?.[0]?.exists) return false;
+      }
+      const row = await tenantDb(conn, tenant)
+        .table('billing_profile_autopay')
+        .where({ billing_profile_id: billingProfileId, is_enabled: true })
+        .first('billing_profile_id');
+      return Boolean(row);
+    },
   };
 }
 
@@ -592,6 +731,12 @@ function buildSyncTx(
     findDeliveryRecordBySendReference: reads.findDeliveryRecordBySendReference,
     findDeliveryRecordByProviderMessageId: reads.findDeliveryRecordByProviderMessageId,
     listDeliveryRecordsByDelegation: reads.listDeliveryRecordsByDelegation,
+    findDefaultBillingProfileId: reads.findDefaultBillingProfileId,
+    findProfileAuthorizationByProfileId: reads.findProfileAuthorizationByProfileId,
+    findProfileAuthorizationByCustomerRef: reads.findProfileAuthorizationByCustomerRef,
+    findProfileAuthorizationByReference: reads.findProfileAuthorizationByReference,
+    findActiveInvoiceCapApproval: reads.findActiveInvoiceCapApproval,
+    hasDirectAutopayMandateForProfile: reads.hasDirectAutopayMandateForProfile,
 
     async insertCommand(tenant, input) {
       const existing = await reads.findCommandByIdempotencyKey(
@@ -912,6 +1057,56 @@ function buildSyncTx(
         throw new Error(`AlgaPay delivery record ${deliveryId} not found for connection ${connectionId}.`);
       }
       return row as AlgapayDeliveryRecordRow;
+    },
+
+    async updateProfileAuthorization(tenant, connectionId, billingProfileId, patch) {
+      const updatePayload: Record<string, unknown> = {
+        updated_at: now(),
+      };
+      if (patch.authorization_reference !== undefined) {
+        updatePayload.authorization_reference = patch.authorization_reference;
+      }
+      if (patch.method !== undefined) updatePayload.method = patch.method;
+      if (patch.masked_label !== undefined) updatePayload.masked_label = patch.masked_label;
+      if (patch.consent_status !== undefined) updatePayload.consent_status = patch.consent_status;
+      if (patch.max_amount_minor !== undefined) updatePayload.max_amount_minor = patch.max_amount_minor;
+      if (patch.currency_code !== undefined) updatePayload.currency_code = patch.currency_code;
+      if (patch.schedule_timing !== undefined) updatePayload.schedule_timing = patch.schedule_timing;
+      if (patch.advance_notice_days !== undefined) {
+        updatePayload.advance_notice_days = patch.advance_notice_days;
+      }
+      if (patch.next_attempt_at !== undefined) updatePayload.next_attempt_at = patch.next_attempt_at;
+      if (patch.authorized_at !== undefined) updatePayload.authorized_at = patch.authorized_at;
+      if (patch.revoked_at !== undefined) updatePayload.revoked_at = patch.revoked_at;
+      if (patch.revoked_reason !== undefined) updatePayload.revoked_reason = patch.revoked_reason;
+      if (patch.revoked_by_user_id !== undefined) {
+        updatePayload.revoked_by_user_id = patch.revoked_by_user_id;
+      }
+
+      const [row] = await algapayTables(trx, tenant)
+        .billingProfileAuthorizations()
+        .where({ connection_id: connectionId, billing_profile_id: billingProfileId })
+        .update(updatePayload as never)
+        .returning('*');
+      return (row as AlgapayBillingProfileAuthorizationRow | undefined) ?? null;
+    },
+
+    async invalidateInvoiceCapApprovals(tenant, connectionId, delegationId, reason) {
+      const timestamp = now();
+      const updated = await algapayTables(trx, tenant)
+        .invoiceCapApprovals()
+        .where({
+          connection_id: connectionId,
+          delegation_id: delegationId,
+          status: 'active',
+        })
+        .update({
+          status: 'invalidated',
+          invalidated_at: timestamp,
+          invalidation_reason: reason,
+          updated_at: timestamp,
+        } as never);
+      return Number(updated ?? 0);
     },
 
     ...(options?.publishInvoiceDocuments

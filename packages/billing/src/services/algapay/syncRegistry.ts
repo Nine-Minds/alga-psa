@@ -8,6 +8,7 @@ import type {
   PaymentRequest,
 } from '@alga-psa/shared/lib/algapay';
 import type { AlgapayCommandOutboxRow, AlgapayInvoiceDelegationRow } from '@alga-psa/db';
+import { registerAlgaPayAuthorizationHandlers } from './authorizationHandlers';
 import { registerAlgaPayConfirmationHandlers } from './confirmationHandlers';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import { registerAlgaPayDelegationMutationHandlers } from './delegationMutationHandlers';
@@ -293,6 +294,7 @@ export function getAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
     registerAlgaPayDeliveryHandlers(defaultServerRegistry);
     registerAlgaPayDelegationMutationHandlers(defaultServerRegistry);
     registerAlgaPayConfirmationHandlers(defaultServerRegistry);
+    registerAlgaPayAuthorizationHandlers(defaultServerRegistry);
   }
   return defaultServerRegistry;
 }
