@@ -504,13 +504,14 @@ describe('ingestCanonicalCall', () => {
     expect(table('interactions')[0].title).toBe('Outbound call to +1 (555) 765-4321');
   });
 
-  it('uses a matching outbound call intent to file the call on its originating ticket', async () => {
+  it.each(['teams-phone', 'zoom-phone'])('files a %s outbound call on its originating ticket', async provider => {
+    const providerUserId = provider === 'zoom-phone' ? 'user-agent' : 'entra-agent-1';
     table('telephony_call_intents').push({
       tenant: TENANT,
       intent_id: 'intent-ticket-1',
-      provider: 'teams-phone',
+      provider,
       user_id: 'user-agent',
-      provider_user_id: 'entra-agent-1',
+      provider_user_id: providerUserId,
       ticket_id: 'ticket-1',
       client_id: 'client-oz',
       contact_id: 'contact-scarecrow',
@@ -520,13 +521,19 @@ describe('ingestCanonicalCall', () => {
       expires_at: '2026-08-22T17:00:00.000Z',
     });
 
+    if (provider === 'zoom-phone') {
+      knownContact();
+      await ingestCanonicalCall({ tenantId: TENANT, call: {
+        ...inboundCall, provider, providerCallId: 'call-intent', raw: { provisional: true },
+      } });
+    }
     const outcome = await ingestCanonicalCall({
       tenantId: TENANT,
       call: {
         ...inboundCall,
-        providerCallId: 'graph-call-intent',
+        provider, providerCallId: 'call-intent',
         direction: 'outbound',
-        organizerUserId: 'entra-agent-1',
+        organizerUserId: providerUserId,
         callerNumber: { raw: '+15559998888', e164: '+15559998888' },
         calleeNumber: { raw: '+1 (555) 765-4321', e164: '+15557654321' },
       },

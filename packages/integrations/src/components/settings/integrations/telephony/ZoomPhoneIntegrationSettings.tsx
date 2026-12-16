@@ -42,9 +42,10 @@ export function ZoomPhoneIntegrationSettings({ canManage, onChange }: { canManag
       const result = await action();
       if (!result.success) {
         setMessage(['badCredentials', 'missingScopes', 'permission'].includes(result.error ?? '') ? result.error! : 'requestFailed');
+        // A secret cleanup failure can occur after the status change commits.
+        if (connectionChange && result.error === 'requestFailed') await Promise.all([load(), onChange()]);
       } else if (notice) {
         setMessage(notice);
-        if (connectionChange && result.error === 'requestFailed') await load();
       } else {
         await Promise.all([load(), onChange()]);
       }
