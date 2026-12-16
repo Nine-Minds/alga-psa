@@ -265,14 +265,22 @@ export async function ingestCanonicalCall(
       || row.provider_artifact_id?.startsWith('voicemail:'));
     const sameMedia = provisional && call.raw?.mediaArtifactId &&
       media.some(row => row.provider_artifact_id === call.raw?.mediaArtifactId);
-    const leg = existing?.raw?.callElementId;
+    // The latest completed element drives the timeline. Once media exists,
+    // only its originating element can vouch for a numberless delivery.
+    const leg = existing?.raw?.mediaCallElementId ?? existing?.raw?.callElementId;
     const sameLeg = leg && leg === call.raw?.callElementId;
     // Without a party, keep the original leg intact until that leg (or
     // another delivery of the same media) supplies the missing number.
     // An unrelated completion must not supersede even a timestamp-less leg.
     const conflictingLeg = leg && call.raw?.callElementId && !sameLeg;
     const missingProof = !sameLeg && !sameMedia && (!nextParty || (hasMedia && !previousParty));
-    if (existing && (provisional || hasMedia) && (conflictingLeg || missingProof || differentParty || differentClient)) {
+    const sameCallerCompletion = !provisional && previousParty && previousParty === nextParty
+      && !differentParty && !differentClient;
+    // A ticket or manual resolution also locks the originating leg before
+    // media arrives. Never let a transfer vouch for a numberless voicemail.
+    const lockedParty = previousParty && (lockedMatch || moved || (existing?.interaction_id && !numberMatch.clientId));
+    if (multiElement && existing && (provisional || hasMedia || lockedParty) && !sameCallerCompletion
+      && (conflictingLeg || missingProof || differentParty || differentClient)) {
       return { status: 'skipped' as const, reason: 'conflicting_media' as const };
     }
     // Remember even an unmatched caller on a sparse leg. Otherwise later
@@ -298,11 +306,14 @@ export async function ingestCanonicalCall(
     }
 
     const preserveElement = existing && (superseded || (provisional && (!wasProvisional || moved)));
-    if (existing && !preserveElement && (!wasProvisional || hasMedia) && existing.raw?.callElementId) {
+    if (multiElement && existing && !preserveElement && (!wasProvisional || hasMedia) && existing.raw?.callElementId) {
       const previous = existing.raw.callElementId;
       const element = hasMedia && !call.raw?.callElementId ? previous : call.raw?.callElementId;
-      columns.raw = JSON.stringify({ ...call.raw, callElementId: element, previousElementIds:
-        previous === element ? priorElements : [...priorElements, previous] });
+      columns.raw = JSON.stringify({
+        ...call.raw, callElementId: element,
+        ...(hasMedia && leg !== element && { mediaCallElementId: leg }),
+        previousElementIds: previous === element ? priorElements : [...priorElements, previous],
+      });
     }
 
     const protectMedia = hasMedia && (existing?.matched_client_id || (previousParty && !nextParty));
@@ -372,6 +383,9 @@ export async function ingestCanonicalCall(
       || attribution.matched_contact_id !== existing.matched_contact_id);
     // A transfer leg or partial element must not put a different party's
     // number on an already assigned ticket or human-resolved interaction.
+    if (multiElement && existing && (keepMatch || moved) && !previousParty && !sameLeg) {
+      columns.raw = JSON.stringify({ ...existing.raw, provisional });
+    }
     if (existing && (keepMatch || moved) && (previousParty !== nextParty || differentParty)) {
       columns.direction = existing.direction;
       columns.caller_number_raw = existing.caller_number_raw;

@@ -1090,6 +1090,41 @@ describe('autoCreateTicketForCall', () => {
     expect(table('document_associations')).toHaveLength(0);
   });
 
+  it('keeps a ticketed caller’s leg when a transfer completes before numberless voicemail', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'origin' } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const [record] = table('telephony_call_records');
+    await autoCreateTicketForCall({ tenantId: TENANT, callRecordId: record.call_record_id, defaults });
+    table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });
+    await ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...call, callerNumber: { raw: '+15557654321' }, raw: { callElementId: 'transfer' },
+    } });
+    expect(JSON.parse(record.raw).callElementId).toBe('origin');
+    expect(record).toMatchObject({ ticket_id: 'ticket-created-1', matched_client_id: 'client-oz' });
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...call, callerNumber: undefined, raw: { provisional: true, callElementId: 'transfer' },
+    } })).toEqual({ status: 'skipped', reason: 'conflicting_media' });
+  });
+
+  it('updates same-caller history after voicemail without changing the media leg', async () => {
+    knownContact();
+    const call = { ...inboundCall, provider: 'zoom-phone', durationSeconds: 8,
+      endedAt: '2026-08-22T15:00:08Z', raw: { callElementId: 'origin' } };
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    seedVoicemail();
+    const later = { ...call, durationSeconds: 80, endedAt: '2026-08-22T15:01:20Z', raw: { callElementId: 'later' } };
+    expect(await ingestCanonicalCall({ tenantId: TENANT, call: later })).toMatchObject({ status: 'ingested' });
+    await ingestCanonicalCall({ tenantId: TENANT, call });
+    const media = (callElementId: string) => ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...call, callerNumber: undefined, raw: { provisional: true, callElementId },
+    } });
+    expect(await media('origin')).toMatchObject({ status: 'ingested' });
+    expect(await media('later')).toMatchObject({ reason: 'conflicting_media' });
+    expect(table('telephony_call_records')).toMatchObject([{ duration_seconds: 80 }]);
+    expect(new Date(table('interactions')[0].end_time).getTime()).toBe(Date.parse(later.endedAt));
+  });
+
   it('rejects numberless media without proof of the matched leg', async () => {
     knownContact();
     const call = { ...inboundCall, provider: 'zoom-phone', raw: { callElementId: 'leg-b' } };
