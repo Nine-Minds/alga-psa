@@ -64,7 +64,7 @@ vi.mock('../lib/schedulable/store', async (original) => ({
 import {
   createReportSchedule, updateReportSchedule, deleteReportSchedule, getReportSchedule,
   listReportSchedules, listReportScheduleRuns, sendReportScheduleNow, setReportSchedulePaused,
-  getReportScheduleCapabilities, listReportScheduleFilterOptions,
+  getReportScheduleCapabilities, listReportScheduleFilterOptions, listReportScheduleRecipientOptions,
 } from './reportScheduleActions';
 
 const input = {
@@ -91,6 +91,16 @@ beforeEach(() => {
 });
 
 describe('schedule lifecycle under the hub access policy', () => {
+  it('requires schedule read access even when the inventory report itself only requires inventory read', async () => {
+    const reportId = 'inventory-write-offs';
+    expect(await getReportScheduleCapabilities(reportId)).toEqual({ canRead: true, canCreate: true });
+    state.denied.add('reports:read');
+    expect(await getReportScheduleCapabilities(reportId)).toEqual({ canRead: false, canCreate: false });
+    expect(await listReportScheduleRecipientOptions(reportId)).toHaveProperty('permissionError');
+    expect(await createReportSchedule({ ...input, reportId })).toHaveProperty('permissionError');
+    expect(state.insert).not.toHaveBeenCalled();
+  });
+
   it('creates, updates, pauses, resumes, queues and deletes for the owner', async () => {
     expect(await createReportSchedule(input)).toMatchObject({ success: true });
     expect(await updateReportSchedule('schedule', { ...input, name: 'Renamed' })).toEqual({ success: true });

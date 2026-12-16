@@ -81,7 +81,7 @@ describe('reportScheduleActions permission verbs', () => {
     const body = actionBody('getReportScheduleCapabilities');
     expect(body).toContain("hasPermission(user, 'reports', 'create', knex)");
     expect(body).toContain('checkScheduledReportAccess(knex,');
-    expect(body).toContain('canCreate: canCreate && (!reportId || Boolean(access?.ok))');
+    expect(body).toContain('canCreate: canRead && canCreate && (!reportId || Boolean(access?.ok))');
   });
 });
 

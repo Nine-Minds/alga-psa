@@ -266,7 +266,7 @@ export const getReportScheduleCapabilities = withAuth(async (user, { tenant }, r
     const access = report ? await checkScheduledReportAccess(knex, {
       tenant, user, report, selectingClient: true, entitlement: await resolveTenantEntitlement(knex, tenant),
     }) : null;
-    return { canRead, canCreate: canCreate && (!reportId || Boolean(access?.ok)) };
+    return { canRead, canCreate: canRead && canCreate && (!reportId || Boolean(access?.ok)) };
   } catch (error) {
     const expected = reportingActionErrorFrom(error);
     if (expected) return expected;
@@ -311,7 +311,8 @@ export const getReportSchedule = withAuth(async (user, { tenant }, scheduleId: s
 export const createReportSchedule = withAuth(async (user, { tenant }, input: unknown) => {
   try {
     const { knex } = await createTenantKnex();
-    const refused = await reportVerbRefusal(user, knex, 'create');
+    const refused = await reportVerbRefusal(user, knex, 'create')
+      ?? await reportVerbRefusal(user, knex, 'read');
     if (refused) return refused;
     const validated = await validateWrite(knex, tenant, user, input);
     if (!validated.ok) return validated.error;
