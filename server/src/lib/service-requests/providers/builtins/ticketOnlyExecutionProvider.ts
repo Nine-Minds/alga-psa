@@ -22,6 +22,8 @@ import {
   getFieldElementKind,
   groupFormElementsBySection,
 } from '../../formSchema';
+import { getFieldType } from '@alga-psa/ui/form-fields';
+import { resolveLookupLabels } from '../../lookupFields';
 
 function getStringConfig(config: Record<string, unknown>, key: string): string | undefined {
   const value = config[key];
@@ -62,17 +64,25 @@ export function buildTicketTitle(
   }
 
   // An Equipment answer is an item reference (`asset:<id>`); a subject only ever shows its name.
+  // A lookup answer is an id: it reads as its resolved label as a configured subject field, and is
+  // never the "first answer" fallback, whatever its position in the payload.
   const itemNames = readEquipmentNames(payload);
   const fieldByKey = new Map<string, FormFieldSnapshot>(
     (Array.isArray(text.formSchema?.fields) ? (text.formSchema.fields as FormFieldSnapshot[]) : [])
       .filter((field) => typeof field?.key === 'string')
       .map((field) => [field.key as string, field])
   );
-  const subjectFor = (key: string, value: unknown): string => {
-    if (key === EQUIPMENT_NAMES_PAYLOAD_KEY || typeof value !== 'string') {
+  const subjectFor = (key: string, value: unknown, allowReference: boolean): string => {
+    if (key === EQUIPMENT_NAMES_PAYLOAD_KEY) {
       return '';
     }
     const field = fieldByKey.get(key);
+    if (getFieldType(field?.type)?.valueIsReference) {
+      return allowReference ? normalizeTicketSubject(text.format.referenceLabels?.[key] ?? '') : '';
+    }
+    if (typeof value !== 'string') {
+      return '';
+    }
     const trimmed = value.trim();
     if (field?.type === 'equipment') {
       return normalizeTicketSubject(itemNames[trimmed] ?? '');
@@ -88,14 +98,14 @@ export function buildTicketTitle(
 
   const configuredFieldKey = getStringConfig(config, 'titleFieldKey');
   if (configuredFieldKey) {
-    const configured = subjectFor(configuredFieldKey, payload[configuredFieldKey]);
+    const configured = subjectFor(configuredFieldKey, payload[configuredFieldKey], true);
     if (configured.length > 0) {
       return configured;
     }
   }
 
   for (const [key, value] of Object.entries(payload)) {
-    const subject = subjectFor(key, value);
+    const subject = subjectFor(key, value, false);
     if (subject.length > 0) {
       return subject;
     }
@@ -364,7 +374,16 @@ export const ticketOnlyExecutionProvider: ServiceRequestExecutionProvider = {
         const text: TicketTextContext = {
           formSchema: context.formSchema,
           payload: context.payload,
-          format: { locale, yes: t('yes', { defaultValue: 'Yes' }), no: t('no', { defaultValue: 'No' }) },
+          format: {
+            locale,
+            yes: t('yes', { defaultValue: 'Yes' }),
+            no: t('no', { defaultValue: 'No' }),
+            // Snapshot at execution time: the ticket keeps saying "Manager: Jane Doe" even if Jane is renamed.
+            referenceLabels: await resolveLookupLabels(trx, context.tenant, context.formSchema?.fields, context.payload, {
+              clientId: context.clientId,
+              contactId: context.contactId ?? null,
+            }),
+          },
         };
         const title = buildTicketTitle(text, context.definitionId, context.config);
         const description = buildTicketDescription(text, context.config);

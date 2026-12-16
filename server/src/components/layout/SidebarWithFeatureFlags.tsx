@@ -34,6 +34,7 @@ import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 const CO_MANAGED_ROOT_HREF = '/msp/co-managed';
 const CO_MANAGED_ADMINISTRATION_HREF = '/msp/co-management/administration';
 const ALGA_PAY_BILLING_HREF = '/msp/billing?tab=payments';
+const ASSET_CHECKOUTS_HREF = '/msp/assets/checkouts';
 /** Menu rows that exist only while the co-managed capability is served. */
 export const CO_MANAGED_GATED_HREFS: ReadonlySet<string> = new Set([CO_MANAGED_ADMINISTRATION_HREF, '/msp/tickets/customer']);
 
@@ -200,6 +201,9 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
   const algaPayFlag = useFeatureFlag('alga-pay', { defaultValue: false });
   const algaPayEnabled =
     typeof algaPayFlag === 'boolean' ? algaPayFlag : algaPayFlag?.enabled ?? false;
+  const assetCheckoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
+  const assetCheckoutEnabled =
+    typeof assetCheckoutFlag === 'boolean' ? assetCheckoutFlag : assetCheckoutFlag?.enabled ?? false;
   const [userPermissions, setUserPermissions] = useState<string[]>([]);
   const [selfHostMode, setSelfHostMode] = useState(false);
   const { hasFeature } = useTier();
@@ -290,6 +294,10 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
         .map((item) => (!coManagedServed && item.subItems?.some((sub) => sub.href && CO_MANAGED_GATED_HREFS.has(sub.href))
           ? { ...item, subItems: item.subItems.filter((sub) => !sub.href || !CO_MANAGED_GATED_HREFS.has(sub.href)) }
           : item))
+        // Assets → Checkouts (S38) is hidden unless `asset-checkout` is on; with the flag off the menu is unchanged.
+        .map((item) => (!assetCheckoutEnabled && item.subItems?.some((sub) => sub.href === ASSET_CHECKOUTS_HREF)
+          ? { ...item, subItems: item.subItems.filter((sub) => sub.href !== ASSET_CHECKOUTS_HREF) }
+          : item))
         .filter((item) => item.name !== 'Marketing' || marketingEnabled)
         .filter((item) => item.name !== 'Passwords' || credentialsVaultEnabled)
         .map((item) => {
@@ -326,7 +334,7 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
           : subItem)
         : [item]),
     }));
-  }, [canWorkflowAdmin, userPermissions, useNavigationSections, hasFeature, productCode, surfaceKind, edition, marketingEnabled, credentialsVaultEnabled, coManagedServed, contributedSections, purchaseNavigation]);
+  }, [canWorkflowAdmin, userPermissions, useNavigationSections, hasFeature, productCode, surfaceKind, edition, marketingEnabled, assetCheckoutEnabled, credentialsVaultEnabled, coManagedServed, contributedSections, purchaseNavigation]);
 
   const settingsSections = useMemo<NavigationSection[]>(() => {
     const editionSections = filterNavigationSectionsByEdition(settingsNavigationSections, edition);

@@ -2092,6 +2092,7 @@
       "otherClient": "Ese perfil de facturación pertenece a otro cliente.",
       "archived": "Ese perfil de facturación está archivado.",
       "selectionNotThisClient": "Uno de los perfiles de facturación seleccionados no pertenece a este cliente.",
+      "ignoredPaymentTerm": "Se ha ignorado el plazo de pago desconocido «{{value}}».",
       "invalidPaymentTerms": "Elija uno de los plazos de pago de la lista.",
       "invalidPaymentMethod": "Elija uno de los métodos de pago de la lista."
     },
@@ -2232,5 +2233,52 @@
     "loadError": "No se pudo cargar el inventario de software.",
     "moreAssets": "y {{count}} más (se muestran los primeros {{limit}} por nombre)",
     "searchPlaceholder": "Buscar software..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "El aviso previo debe estar entre 0 y 30 días.",
+    "linkCopied": "Enlace alojado de configuración de AlgaPay copiado",
+    "policySaved": "Política de pago automático de AlgaPay guardada",
+    "revoked": "Consentimiento de pago automático de AlgaPay revocado",
+    "title": "Métodos guardados y pago automático de AlgaPay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Copiar enlace alojado de configuración",
+      "revokeConsent": "Revocar consentimiento",
+      "savePolicy": "Guardar política"
+    },
+    "controls": {
+      "cap": "Límite de aprobación (opcional)",
+      "noticeDays": "Aviso previo (días)",
+      "timing": "Momento del cobro"
+    },
+    "fields": {
+      "cap": "Límite de aprobación",
+      "method": "Método guardado",
+      "nextAttempt": "Próximo intento",
+      "noAttempt": "Ninguno programado",
+      "noCap": "Sin límite",
+      "noMethod": "Ninguno guardado",
+      "schedule": "Programación y aviso"
+    },
+    "revokeDialog": {
+      "body": "Revocar el consentimiento de pago automático para {{profile}} detiene de inmediato los débitos automáticos futuros.",
+      "title": "Revocar consentimiento de pago automático de AlgaPay"
+    },
+    "setupDialog": {
+      "body": "Comparta este enlace alojado revocable de AlgaPay para que su cliente pueda administrar métodos guardados y autorizar el pago automático.",
+      "open": "Abrir enlace",
+      "title": "Enlace alojado de configuración de AlgaPay"
+    },
+    "status": {
+      "active": "Activo",
+      "none": "No inscrito",
+      "pending": "Autorización pendiente",
+      "revoked": "Revocado"
+    },
+    "timing": {
+      "dueDate": "En la fecha de vencimiento",
+      "dueDateSummary": "En la fecha de vencimiento (aviso de {{days}} d)",
+      "finalization": "Al finalizar",
+      "finalizationSummary": "Al finalizar (aviso de {{days}} d)"
+    }
   }
 }

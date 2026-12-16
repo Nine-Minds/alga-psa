@@ -19,7 +19,7 @@
       "F012"
     ],
     "description": "Finalize on an Essentials appliance with no public origin. Roll back a failed transaction, retry after a lost response and verify a single published balance and usable guest URL. Exclude drafts, checks, transfers, zero balances and nonconsented fields.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T003",
@@ -28,7 +28,7 @@
       "F008"
     ],
     "description": "Exercise localized single and batch sends with a local sender, authorized remote delivery and disabled PDF sharing. Lose the remote acknowledgement and verify no duplicate, correct recipient and publication, explicit resend and bounce status.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T004",
@@ -38,7 +38,7 @@
       "F010"
     ],
     "description": "Race a credit, checkout, payment by check and void with a scheduled debit. Verify stale confirmations never charge, reservations block conflicting changes, and unresolved outside payments enter review.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T005",
@@ -59,7 +59,7 @@
       "F012"
     ],
     "description": "Enroll a permitted payer, deny another profile, exceed the approval cap, revoke consent and replay a confirmation. Verify no new debit and no direct Stripe scheduler overlap.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T007",

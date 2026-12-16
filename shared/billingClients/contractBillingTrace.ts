@@ -28,7 +28,7 @@ import {
   type InvoiceProfileScope,
 } from './invoiceProfileScope';
 import { dueDateForPaymentTerms } from './paymentDueDate';
-import { paymentTermDays, type PaymentTerms } from './paymentPreferences';
+import { paymentTermDays } from './paymentPreferences';
 
 /**
  * Contract billing traceability: which billing profile(s) bill a contract, the
@@ -237,13 +237,6 @@ function requireIdentity(input: Pick<BuildContractBillingTraceInput, 'identities
   return identity;
 }
 
-// The trace's terms vocabulary and the engine's must be the same set, in both
-// directions: a term the engine bills under must be representable here, and the
-// trace must not name a term the engine cannot bill.
-type Equals<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-const TRACE_TERMS_MATCH_ENGINE: Equals<ContractBillingTraceTerms['value'], PaymentTerms> = true;
-void TRACE_TERMS_MATCH_ENGINE;
-
 /** The engine's terms tier, in the trace's vocabulary (`system` is the Net 30 fallback). */
 const TERMS_SOURCE: Record<PaymentTermsSource, ContractBillingTraceTermsSource> = {
   profile: 'profile',
@@ -259,10 +252,13 @@ function buildTerms(identity: EffectiveBillingIdentity, asOf: ISO8601String): Co
   return {
     value: identity.paymentTerms,
     source: TERMS_SOURCE[identity.paymentTermsSource],
-    days: paymentTermDays(identity.paymentTerms),
+    ...(identity.paymentTerm && { name: identity.paymentTerm.name }),
+    days: identity.paymentTerm
+      ? identity.paymentTerm.rule.kind === 'days' ? identity.paymentTerm.rule.days : null
+      : paymentTermDays(identity.paymentTerms),
     dueDateExample: {
       invoiceDate: asOf,
-      dueDate: dueDateForPaymentTerms(asOf, identity.paymentTerms),
+      dueDate: dueDateForPaymentTerms(asOf, identity.paymentTerm?.rule ?? identity.paymentTerms),
     },
   };
 }

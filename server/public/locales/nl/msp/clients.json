@@ -2119,6 +2119,7 @@
       "otherClient": "Dat facturatieprofiel hoort bij een andere klant.",
       "archived": "Dat facturatieprofiel is gearchiveerd.",
       "selectionNotThisClient": "Een van de geselecteerde facturatieprofielen hoort niet bij deze klant.",
+      "ignoredPaymentTerm": "De onbekende betalingstermijn ‘{{value}}’ is genegeerd.",
       "invalidPaymentTerms": "Kies een van de vermelde betalingstermijnen.",
       "invalidPaymentMethod": "Kies een van de vermelde betaalmethoden."
     },
@@ -2232,5 +2233,52 @@
     "loadError": "Softwareinventaris kon niet worden geladen.",
     "moreAssets": "en {{count}} meer (de eerste {{limit}} op naam)",
     "searchPlaceholder": "Software zoeken..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "De vooraankondiging moet tussen 0 en 30 dagen liggen.",
+    "linkCopied": "Gehoste AlgaPay-instellingslink gekopieerd",
+    "policySaved": "AlgaPay-beleid voor automatische betaling opgeslagen",
+    "revoked": "AlgaPay-toestemming voor automatische betaling ingetrokken",
+    "title": "Opgeslagen AlgaPay-methoden en automatische betaling · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Gehoste instellingslink kopiëren",
+      "revokeConsent": "Toestemming intrekken",
+      "savePolicy": "Beleid opslaan"
+    },
+    "controls": {
+      "cap": "Goedkeuringsmaximum (optioneel)",
+      "noticeDays": "Vooraankondiging (dagen)",
+      "timing": "Moment van afschrijving"
+    },
+    "fields": {
+      "cap": "Goedkeuringsmaximum",
+      "method": "Opgeslagen methode",
+      "nextAttempt": "Volgende poging",
+      "noAttempt": "Geen gepland",
+      "noCap": "Geen maximum",
+      "noMethod": "Geen opgeslagen",
+      "schedule": "Planning en vooraankondiging"
+    },
+    "revokeDialog": {
+      "body": "Het intrekken van de toestemming voor automatische betaling voor {{profile}} stopt toekomstige automatische afschrijvingen onmiddellijk.",
+      "title": "AlgaPay-toestemming voor automatische betaling intrekken"
+    },
+    "setupDialog": {
+      "body": "Deel deze intrekbare gehoste AlgaPay-link zodat uw klant opgeslagen methoden kan beheren en automatische betaling kan machtigen.",
+      "open": "Link openen",
+      "title": "Gehoste AlgaPay-instellingslink"
+    },
+    "status": {
+      "active": "Actief",
+      "none": "Niet aangemeld",
+      "pending": "In afwachting van machtiging",
+      "revoked": "Ingetrokken"
+    },
+    "timing": {
+      "dueDate": "Op vervaldatum",
+      "dueDateSummary": "Op vervaldatum ({{days}} d vooraankondiging)",
+      "finalization": "Bij definitief maken",
+      "finalizationSummary": "Bij definitief maken ({{days}} d vooraankondiging)"
+    }
   }
 }

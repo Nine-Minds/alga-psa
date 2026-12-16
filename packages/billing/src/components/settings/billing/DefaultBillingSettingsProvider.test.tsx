@@ -20,11 +20,13 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { builtInTerms } from '@alga-psa/shared/billingClients/paymentTermRules';
 
 const getDefaultBillingSettings = vi.fn();
 const updateDefaultBillingSettings = vi.fn();
 
 vi.mock('../../../actions/billingSettingsActions', () => ({
+  getBillingPaymentTerms: async () => builtInTerms,
   getDefaultBillingSettings: (...args: unknown[]) => getDefaultBillingSettings(...(args as [])),
   updateDefaultBillingSettings: (...args: unknown[]) => updateDefaultBillingSettings(...(args as [])),
 }));

@@ -20,8 +20,10 @@ import {
   assertValidTenantDefaultTimeEntryService,
   InvalidDefaultTimeEntryServiceError,
 } from '@shared/billingClients/defaultTimeEntryServiceValidation';
-import { isPaymentTerms, type PaymentTerms } from '@shared/billingClients/paymentPreferences';
-import { readTenantDefaultPaymentTerms } from '@shared/billingClients/tenantPaymentTerms';
+import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { paymentTermDefinitionSchema, paymentTermIdSchema, type PaymentTermRule } from '@shared/billingClients/paymentTermRules';
+import { isPaymentTerms } from '@shared/billingClients/paymentPreferences';
+import { listPaymentTerms, readTenantDefaultPaymentTerms } from '@shared/billingClients/tenantPaymentTerms';
 import type { CadenceOwner } from '@alga-psa/types';
 import { DEFAULT_QUOTE_VALIDITY_DAYS, isValidQuoteValidityDays } from '../constants/billing';
 
@@ -87,7 +89,7 @@ export interface BillingSettings {
   defaultNoticePeriodDays?: number;
   defaultQuoteValidityDays?: number;
   /** undefined = leave unchanged; a known term = tenant default; null = clear (not set, resolves to Net 30). */
-  defaultPaymentTerms?: PaymentTerms | null;
+  defaultPaymentTerms?: string | null;
   renewalDueDateActionPolicy?: RenewalDueDateActionPolicy;
   renewalTicketBoardId?: string;
   renewalTicketStatusId?: string;
@@ -219,10 +221,6 @@ export const updateDefaultBillingSettings = withAuth(async (
     return actionError('Default quote validity must be between 1 and 365 days', 'msp/billing-settings:general.quotes.errors.range');
   }
 
-  if (has('defaultPaymentTerms') && data.defaultPaymentTerms != null && !isPaymentTerms(data.defaultPaymentTerms)) {
-    return actionError('Default payment terms must be a recognised term', 'msp/billing-settings:general.paymentTerms.errors.invalid');
-  }
-
   try {
     propagation = await withTransaction(knex, async (trx: Knex.Transaction) => {
       // Lock the settings row so concurrent currency saves cannot both decide
@@ -230,6 +228,10 @@ export const updateDefaultBillingSettings = withAuth(async (
       const existingSettings = await tenantScopedTable(trx, tenant, 'default_billing_settings')
         .forUpdate()
         .first();
+
+      if (has('defaultPaymentTerms')) {
+        await assertPaymentTermAssignment(trx, tenant, data.defaultPaymentTerms, existingSettings?.default_payment_terms);
+      }
 
       // A tenant currency change propagates to client currency snapshots that
       // still equal the previous tenant default; clients on any other currency
@@ -301,7 +303,7 @@ export const updateDefaultBillingSettings = withAuth(async (
       if (has('defaultRenewalMode')) columnValues.default_renewal_mode = renewalMode;
       if (has('defaultNoticePeriodDays')) columnValues.default_notice_period_days = noticePeriodDays;
       if (has('defaultQuoteValidityDays')) columnValues.default_quote_validity_days = data.defaultQuoteValidityDays;
-      if (has('defaultPaymentTerms')) columnValues.default_payment_terms = data.defaultPaymentTerms ?? null;
+      if (has('defaultPaymentTerms')) columnValues.default_payment_terms = data.defaultPaymentTerms || null;
       if (has('renewalDueDateActionPolicy')) columnValues.renewal_due_date_action_policy = renewalDueDateActionPolicy;
       if (has('renewalTicketBoardId')) columnValues.renewal_ticket_board_id = data.renewalTicketBoardId ?? null;
       if (has('renewalTicketStatusId')) columnValues.renewal_ticket_status_id = data.renewalTicketStatusId ?? null;
@@ -361,7 +363,7 @@ export const updateDefaultBillingSettings = withAuth(async (
           default_renewal_mode: renewalMode,
           default_notice_period_days: noticePeriodDays,
           default_quote_validity_days: data.defaultQuoteValidityDays ?? DEFAULT_QUOTE_VALIDITY_DAYS,
-          default_payment_terms: data.defaultPaymentTerms ?? null,
+          default_payment_terms: data.defaultPaymentTerms || null,
           renewal_due_date_action_policy: renewalDueDateActionPolicy,
           renewal_ticket_board_id: data.renewalTicketBoardId ?? null,
           renewal_ticket_status_id: data.renewalTicketStatusId ?? null,
@@ -386,6 +388,9 @@ export const updateDefaultBillingSettings = withAuth(async (
   } catch (error) {
     if (error instanceof Error && error.name === 'BoardScopedTicketStatusSelectionError') {
       return actionError(error.message);
+    }
+    if (error instanceof InvalidPaymentTermError) {
+      return actionError(error.message, 'msp/billing-settings:general.paymentTerms.errors.invalid');
     }
     if (error instanceof InvalidDefaultTimeEntryServiceError) {
       return actionError(error.message);
@@ -491,4 +496,45 @@ export const updateClientContractLineSettings = withAuth(async (
   }
 
   return { success: true };
+});
+
+export const getBillingPaymentTerms = withAuth(async (user, { tenant }) => {
+  if (!await hasPermission(user as any, 'billing_settings', 'read')) {
+    return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.readSettings');
+  }
+  const { knex } = await createTenantKnex();
+  return listPaymentTerms(knex, tenant, true);
+});
+
+type TermChange = { id?: string; name: string; rule: PaymentTermRule } | { id: string; archive: true };
+
+export const saveBillingPaymentTerm = withAuth(async (user, { tenant }, input: TermChange) => {
+  const denied = await requireBillingSettingsUpdatePermission(user);
+  if (denied) return denied;
+  const invalid = () => actionError('Choose a valid, unique term name and rule.', 'features/billing:namedTerms.invalid');
+  const id = input.id;
+  if (id !== undefined && (isPaymentTerms(id) || !paymentTermIdSchema.safeParse(id).success)) return invalid();
+  const archive = 'archive' in input && input.archive === true;
+  const definition = paymentTermDefinitionSchema.safeParse(input);
+  if (archive ? !id : !definition.success) return invalid();
+  const { knex } = await createTenantKnex();
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const table = tenantDb(trx, tenant).table('tenant_payment_terms');
+      const values = archive ? { is_active: false } : {
+        name: definition.data!.name, ...definition.data!.rule,
+      };
+      if (id) {
+        const changed = await table.where({ payment_term_id: id, is_active: true })
+          .update({ ...values, updated_at: new Date() });
+        if (!changed) return invalid();
+      } else {
+        await table.insert({ tenant, ...values });
+      }
+      return listPaymentTerms(trx, tenant, true);
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === '23505') return invalid();
+    throw error;
+  }
 });

@@ -20,7 +20,11 @@ import {
   type VisibilityContext,
 } from './formVisibility';
 import { collectFormFieldIssues, type FormFieldIssue } from './formValidation';
-import { describeFieldValidationIssue, formatEquipmentRef } from '@alga-psa/ui/form-fields';
+import {
+  describeFieldValidationIssue,
+  formatEquipmentRef,
+  isUnsupportedFieldType,
+} from '@alga-psa/ui/form-fields';
 import { EQUIPMENT_NAMES_PAYLOAD_KEY } from './formSchema';
 import {
   getEquipmentFields,
@@ -35,6 +39,7 @@ import type {
 import { publishServiceRequestSubmissionSearchEvent } from './searchEvents';
 import { recordServiceRequestSubmissionAudit } from './submissionAudit';
 import { isUniqueViolationOnIndex } from './pgUniqueConstraint';
+import { findInvalidLookupAnswers } from './lookupFields';
 import type { ServiceRequestRequester } from './requester';
 
 export interface ServiceRequestSubmissionAttachmentInput {
@@ -486,13 +491,21 @@ export async function submitPortalServiceRequest(
     clientId,
     contactId,
   });
-  const visibleFieldKeySet = new Set(visibleFieldKeys);
+  // An unsupported-type question is an inert row in the portal: nothing can be answered there, so a
+  // value posted for it is dropped like a hidden answer rather than stored as if it were free text.
+  const formFields = Array.isArray((definitionDetail.formSchema as any)?.fields)
+    ? ((definitionDetail.formSchema as any).fields as any[])
+    : [];
+  const unsupportedFieldKeys = new Set(
+    formFields
+      .filter((field) => typeof field?.key === 'string' && isUnsupportedFieldType(field?.type))
+      .map((field) => field.key as string)
+  );
+  const visibleFieldKeySet = new Set(visibleFieldKeys.filter((key) => !unsupportedFieldKeys.has(key)));
   // S41: with `asset-checkout` off an Equipment field is not part of the form at all — it is not
   // required, not validated and no answer to it is stored, however the request arrived.
   const equipmentFields = getEquipmentFields(
-    Array.isArray((definitionDetail.formSchema as any)?.fields)
-      ? ((definitionDetail.formSchema as any).fields as Array<{ type?: unknown; key?: unknown; label?: unknown }>)
-      : []
+    formFields as Array<{ type?: unknown; key?: unknown; label?: unknown }>
   );
   const equipmentEnabled =
     equipmentFields.length === 0 ? true : await isEquipmentFieldEnabled(tenant);
@@ -523,6 +536,25 @@ export async function submitPortalServiceRequest(
     throw new ServiceRequestSubmissionValidationError(
       `Submission validation failed: ${validationErrors.join('; ')}`,
       collectSubmissionValidationIssues(validationInput)
+    );
+  }
+
+  // The one async step. Every visible lookup answer must resolve inside its own field's option set
+  // for THIS requester (clientId is the session's, never the request's). It runs after schema
+  // validation and before the insert, so a refused submission leaves no row; hidden lookups were
+  // already dropped from visiblePayload and are not validated.
+  const invalidLookups = await findInvalidLookupAnswers(
+    knex,
+    tenant,
+    formFields,
+    visiblePayload,
+    { clientId, contactId },
+    visibleFieldKeySet
+  );
+  if (invalidLookups.length > 0) {
+    throw new ServiceRequestSubmissionValidationError(
+      `Submission validation failed: ${invalidLookups.map((entry) => entry.message).join('; ')}`,
+      invalidLookups.map(({ fieldKey, label }) => ({ fieldKey, label, issue: { rule: 'type' as const } }))
     );
   }
 

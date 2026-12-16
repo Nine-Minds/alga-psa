@@ -419,6 +419,7 @@
       "INVALID_QUANTITY": "Die hoeveelheid moet groter as nul wees.",
       "NO_TAX_RATE": "Geen aktiewe belastingtarief is vir {{region}} op {{date}} gevind nie.",
       "DISCOUNT_TARGET_NOT_FOUND": "Diens {{serviceId}} kon nie vir hierdie afslag gevind word nie.",
+      "INVALID_PAYMENT_TERM": "Hierdie betalingsvoorwaarde is nie beskikbaar nie. Verfris die bladsy en kies ’n aktiewe voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Hierdie faktuurnommer is reeds in gebruik.",
       "PERMISSION_DENIED": "U het nie toestemming om hierdie faktuur te skep of by te werk nie.",
       "UNEXPECTED": "Iets het verkeerd geloop toe die faktuur gegenereer is. Meld verwysing {{ref}} wanneer u ondersteuning kontak.",
@@ -535,7 +536,8 @@
       "dueDate": "Uiterste betaaldatum",
       "status": "Status",
       "actions": "Aksies",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finaliseer",
@@ -607,6 +609,7 @@
       "status": "Status",
       "actions": "Aksies",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Outomatiese betaling"
     },
     "actions": {
@@ -864,13 +867,14 @@
       "unfinalize": "Heropen",
       "viewSourceQuote": "Bekyk oorspronklike kwotasie",
       "applyCredit": "Pas krediet toe",
-      "driftAccept": "Aanvaar QuickBooks-weergawe",
-      "driftReexport": "Voer weer na QuickBooks uit",
-      "syncNow": "Sinchroniseer met QuickBooks",
+      "driftAccept": "Aanvaar {{provider}}-weergawe",
+      "driftReexport": "Voer weer na {{provider}} uit",
+      "syncNow": "Sinchroniseer met {{provider}}",
       "viewInQbo": "Bekyk in QuickBooks",
       "voidInvoice": "Verklaar faktuur nietig",
       "delegateTax": "Gebruik die rekeningkundige stelsel se belasting",
-      "viewInXero": "Bekyk in Xero"
+      "viewInXero": "Bekyk in Xero",
+      "driftAcceptTax": "Aanvaar {{provider}}-belasting"
     },
     "loading": "Voorskou word gelaai…",
     "empty": "Kies ’n faktuur om ’n voorskou te sien",
@@ -917,10 +921,13 @@
       "ops": {
         "invoice_finalized": "Gefinaliseer",
         "invoice_unfinalized": "Heropen",
-        "invoice_deleted": "Geskrap"
+        "invoice_deleted": "Geskrap",
+        "invoice_tax_refreshed_external": "Belasting bygewerk"
       },
       "change": "{{from}} → {{to}}",
-      "none": "geen"
+      "none": "geen",
+      "taxUpdated": "Belasting bygewerk vanaf {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "rekeningkundige stelsel"
     },
     "syncFeedback": {
       "synced": "Die faktuur is met {{provider}} gesinchroniseer.",
@@ -937,7 +944,14 @@
       "refusedPaid": "Betaalde fakture word nie met {{provider}} gesinchroniseer nie.",
       "refusedCancelled": "Fakture wat nietig verklaar of gekanselleer is, word nie met {{provider}} gesinchroniseer nie.",
       "cycleFailed": "Sinchronisasie met {{provider}} het misluk: {{reason}} Die faktuur is nie gestuur nie. Dit bly in die tou vir ’n nuwe poging met die volgende sinchronisasie.",
-      "cycleFailedNoReason": "Sinchronisasie met {{provider}} het misluk. Die faktuur is nie gestuur nie. Dit bly in die tou vir ’n nuwe poging met die volgende sinchronisasie."
+      "cycleFailedNoReason": "Sinchronisasie met {{provider}} het misluk. Die faktuur is nie gestuur nie. Dit bly in die tou vir ’n nuwe poging met die volgende sinchronisasie.",
+      "driftReexportQueued": "Heruitvoer na {{provider}} is in die tou geplaas.",
+      "driftAccepted": "{{provider}}-weergawe aanvaar.",
+      "acceptTaxApplied": "{{provider}}-belasting is op hierdie faktuur toegepas.",
+      "acceptTaxRefused": "Belasting is nie verander nie. Gaan die faktuur in {{provider}} na en probeer weer.",
+      "acceptTaxRefusedPayments": "Belasting is nie verander nie: ’n betaling is op hierdie faktuur aangeteken.",
+      "acceptTaxRefusedCredit": "Belasting is nie verander nie: krediet is op hierdie faktuur toegepas.",
+      "acceptTaxRefusedExport": "Belasting is nie verander nie: ’n rekeningkundige uitvoer van hierdie faktuur is aan die gang. Probeer weer wanneer dit klaar is."
     },
     "paymentLink": {
       "copy": "Kopieer betalingskakel",
@@ -953,8 +967,49 @@
         "offline-payment-method": "Die betaalmetode vir hierdie faktuur maak nie vir aanlyn betaling voorsiening nie. Daar is dus geen betalingskakel nie.",
         "online-payments-off": "Aanlyn betalings is nie vir hierdie rekening geaktiveer nie. Daar is dus geen betalingskakel nie.",
         "no-public-origin": "Geen openbare webadres is vir die kliënteportaal ingestel nie. ’n Betalingskakel kan dus nie geskep word nie.",
-        "link-unavailable": "Die betalingskakel kon nie nou geskep word nie. Probeer weer."
-      }
+        "link-unavailable": "Die betalingskakel kon nie nou geskep word nie. Probeer weer.",
+        "algapay-provisioning-pending": "Die AlgaPay-betalingskakel word nog voorberei. Probeer asseblief oor ’n oomblik weer."
+      },
+      "retry": "Probeer weer"
+    },
+    "algapay": {
+      "title": "AlgaPay-invordering",
+      "effectiveBalance": "Effektiewe balans (AlgaPay):",
+      "pendingBalance": "Hangende balans (AlgaPSA):",
+      "awaitingConfirmation": "Wag op bevestiging",
+      "activeReservation": "'n AlgaPay-invorderingspoging is aan die gang. Krediete, nietigverklarings, wysigings en onttrekkings word geblokkeer totdat die poging voltooi en gerekonsilieer is. Eksterne betalings kan steeds aangeteken word en sal vir hersiening gemerk word.",
+      "reconciliationRequired": "Rekonsiliasie word vereis voordat invorderingsmagtiging hernu kan word.",
+      "authorityExpired": "AlgaPay-invorderingsmagtiging het verval. Nuwe invorderings en balanswysigings is gepauseer; slegs statustoetse en lopende voltooiings word toegelaat totdat dit gerekonsilieer en hernu is.",
+      "withdrawPending": "Onttrekking van AlgaPay wag op bevestiging. Plaaslike aksies wat voltooide herroeping vereis bly gepauseer totdat AlgaPay bevestig.",
+      "amendPending": "'n Balansopdatering is in die tou om met AlgaPay te sinchroniseer. Die effektiewe balans wys wat AlgaPay tans hou totdat sinchronisasie voltooi.",
+      "authorityUpdatePending": "Plaaslike balans het verander terwyl invorderingsmagtiging verval of onbeskikbaar was. Onttrek of herbelyn invordering voordat magtiging hernu word.",
+      "refreshStatus": "Verfris status",
+      "refreshing": "Verfris tans...",
+      "statusRefreshed": "AlgaPay-statusverfrissing is in die tou geplaas.",
+      "markReconciled": "Merk as gerekonsilieer",
+      "reconciling": "Stoor tans...",
+      "reconciled": "AlgaPay-verskil is as gerekonsilieer gemerk.",
+      "renewAuthority": "Hernu magtiging",
+      "renewing": "Hernu tans...",
+      "renewQueued": "Hernuwing van AlgaPay-invorderingsmagtiging is in die tou geplaas.",
+      "withdraw": "Onttrek van AlgaPay",
+      "withdrawing": "Onttrek tans...",
+      "withdrawQueued": "AlgaPay-onttrekking is in die tou geplaas.",
+      "withdrawDialogTitle": "Onttrek faktuur van AlgaPay",
+      "withdrawDialogBody": "Onttrekking stop AlgaPay-invordering vir hierdie faktuur. Die faktuur bly in AlgaPSA vir handmatige of alternatiewe invordering.",
+      "withdrawReasonLabel": "Rede",
+      "withdrawReasonPlaceholder": "bv. Kliënt betaal per bankoorplasing",
+      "confirmWithdraw": "Bevestig onttrekking",
+      "reconcileDialogTitle": "Merk AlgaPay-verskil as gerekonsilieer",
+      "reconcileDialogBody": "Bevestig dat eksterne betalings en AlgaPay-rekords nagegaan en gerekonsilieer is. Dit verwyder die hernuwingsblokkering sonder outomatiese terugbetalings of afskrywings.",
+      "reconcileNoteLabel": "Oplossingsnota",
+      "reconcileNotePlaceholder": "bv. Tjekbetaling teen AlgaPay-grootboek geverifieer",
+      "confirmReconcile": "Bevestig rekonsiliasie"
+    },
+    "acceptTaxDialog": {
+      "title": "Aanvaar {{provider}}-belasting",
+      "message": "{{provider}} het {{tax}} belasting vir hierdie faktuur bereken. Die kliënt het dit reeds ontvang, dus verander die toepassing van hierdie belasting die faktuurtotaal. Die verandering word in die faktuurgeskiedenis aangeteken.",
+      "confirm": "Pas {{provider}}-belasting toe"
     }
   },
   "templateEditor": {
@@ -1213,7 +1268,30 @@
       "scheduleFailed": "Die versending van die faktuur per e-pos kon nie geskeduleer word nie."
     },
     "invoiceCancelledRefusal": "Hierdie faktuur is nietig verklaar en kan dus nie per e-pos gestuur word nie.",
-    "paidReceiptNotice": "Hierdie faktuur is betaal. Die e-posboodskap word as ’n betalingsbewys gestuur."
+    "paidReceiptNotice": "Hierdie faktuur is betaal. Die e-posboodskap word as ’n betalingsbewys gestuur.",
+    "deliveryMode": {
+      "label": "Afleweringsmetode",
+      "automatic": "Outomaties (verkies plaaslike afsender)",
+      "local": "Plaaslike e-posafsender",
+      "delegated": "AlgaPay-gedelegeerde aflewering",
+      "nonpayment": "Plaaslike e-pos sonder betalingskakel"
+    },
+    "resend": {
+      "label": "Stuur as opsetlike herversending (skep ’n nuwe aflewering)",
+      "hint": "Laat ongemerk om veilig weer te probeer sonder om ’n reeds gestuurde faktuur te dupliseer.",
+      "previousDelivery": "Vorige afleweringstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Geen opgestelde plaaslike e-posafsender is vir hierdie huurder beskikbaar nie. Stel uitgaande e-posinstellings op of kies AlgaPay-gedelegeerde aflewering.",
+      "connectionUnusable": "AlgaPay-gedelegeerde aflewering is nie beskikbaar nie omdat die AlgaPay-verbinding nie aktief en gereed is nie.",
+      "missingDeliveryGrants": "AlgaPay-gedelegeerde aflewering vereis deliveries:write- en deliveries:read-toekennings op die AlgaPay-verbinding.",
+      "delegatedDeliveryUnsupported": "AlgaPay-gedelegeerde aflewering is nie op hierdie handelaarsverbinding geaktiveer nie.",
+      "delegationNotPublished": "Hierdie faktuur word nog in AlgaPay opgestel. Wag totdat publikasie voltooi is, probeer sinkronisering weer, of kies plaaslike of nie-betalingsaflewering.",
+      "delegationNotFound": "AlgaPay-gedelegeerde aflewering vereis ’n aktiewe AlgaPay-delegasie vir hierdie faktuur.",
+      "pdfTransferProhibited": "AlgaPay-gedelegeerde aflewering kan nie die faktuur-PDF aanheg nie omdat toestemming vir PDF-deling of die pdf_transfer-vermoë gedeaktiveer is.",
+      "contactSharingProhibited": "AlgaPay-gedelegeerde aflewering vereis toestemming om die ontvanger se kontakinligting te deel voordat dit gestuur word.",
+      "communicationOwnerConflict": "Hierdie faktuurkommunikasie behoort reeds aan ’n ander afleweringskanaal en kan nie van eienaar verander nie."
+    }
   },
   "generateTab": {
     "fields": {

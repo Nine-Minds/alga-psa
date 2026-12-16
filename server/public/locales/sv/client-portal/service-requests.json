@@ -31,6 +31,7 @@
       "maxSelected": "Välj högst {{maxSelected}}.",
       "equipment": "Den här artikeln kan inte längre begäras."
     },
+    "unsupportedField": "Den här frågan är inte tillgänglig.",
     "equipment": {
       "none": "Inget är tillgängligt att begära.",
       "available": "Tillgänglig",
@@ -77,7 +78,8 @@
       "service_request_submission_execution_failed": "Behandlingen av förfrågan misslyckades",
       "service_request_submission_cancelled": "Förfrågan har avbrutits"
     },
-    "unnamedAttachment": "Bilaga"
+    "unnamedAttachment": "Bilaga",
+    "lookupUnavailable": "(inte längre tillgänglig)"
   },
   "recent": {
     "title": "Dina senaste förfrågningar",

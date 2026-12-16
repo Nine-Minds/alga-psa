@@ -568,19 +568,20 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
     throw new Error(`Job in state ${job.state} cannot be preflighted.`);
   }
 
+  // Preserve PostgreSQL microseconds: pg's default Date parser truncates
+  // updated_at to milliseconds, which is not a safe compare-and-swap token.
+  const reservedUpdatedAt = await databaseTimestampToken(knex);
   const reserved = await db
     .table('migration_jobs')
     .where({ migration_job_id: migrationJobId, state: job.state })
-    .update({ state: 'preflighting', reviewed_preview_fingerprint: null, reviewed_catalog_snapshot: null, reviewed_impact_snapshot: null, updated_at: knex.fn.now() })
-    // Preserve PostgreSQL microseconds: pg's default Date parser truncates
-    // updated_at to milliseconds, which is not a safe compare-and-swap token.
-    .returning(knex.raw('updated_at::text as updated_at'));
+    .update({ state: 'preflighting', reviewed_preview_fingerprint: null, reviewed_catalog_snapshot: null, reviewed_impact_snapshot: null, updated_at: reservedUpdatedAt })
+    .returning('migration_job_id');
   if (reserved.length === 0) {
     throw new Error('The migration job changed while preflight was starting. Reopen it and try again.');
   }
   try {
     const planner = new MigrationPlanner(knex, tenant);
-    return await planner.preflight(migrationJobId, { reservationUpdatedAt: reserved[0].updated_at });
+    return await planner.preflight(migrationJobId, { reservationUpdatedAt: reservedUpdatedAt });
   } catch (error) {
     // The planner resets per-record blocks before it can fail, so any prior
     // plan is no longer trustworthy; send the job back to be preflighted again
@@ -588,13 +589,20 @@ export async function preflightMigrationJob(migrationJobId: string): Promise<Pre
     try {
       await db
         .table('migration_jobs')
-        .where({ migration_job_id: migrationJobId, state: 'preflighting', updated_at: reserved[0].updated_at })
+        .where({ migration_job_id: migrationJobId, state: 'preflighting', updated_at: reservedUpdatedAt })
         .update({ state: 'needs_configuration', preflighted_at: null, updated_at: knex.fn.now() });
     } catch (revertError) {
       console.error('[migrations] failed to revert job state after preflight failure', revertError);
     }
     throw error;
   }
+}
+
+/** The database clock as text, microseconds intact, to write and later compare as a token.
+ * Citus refuses a cast in RETURNING on a distributed table, so it is read first. */
+async function databaseTimestampToken(knex: Knex): Promise<string> {
+  const result = await knex.raw('select now()::text as token');
+  return result.rows[0].token as string;
 }
 
 export async function executeMigrationJob(migrationJobId: string, reviewedFingerprint?: string): Promise<{ jobId: string }> {
@@ -683,11 +691,11 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
     .whereNull('job_id')
     .whereNull('cancel_requested_at');
   if (job.price_book_id) reservation.where({ reviewed_preview_fingerprint: reviewedFingerprint });
+  const reservedQueuedAt = await databaseTimestampToken(knex);
   const reserved = await reservation
-    .update({ state: 'queued', queued_at: knex.fn.now(), started_at: null, completed_at: null, error: null, updated_at: knex.fn.now() })
-    .returning(knex.raw('queued_at::text as queued_at'));
+    .update({ state: 'queued', queued_at: reservedQueuedAt, started_at: null, completed_at: null, error: null, updated_at: knex.fn.now() })
+    .returning('migration_job_id');
   if (reserved.length === 0) throw new Error('The migration job changed while dispatch was starting. Check its saved status before retrying.');
-  const reservedQueuedAt = reserved[0].queued_at;
 
   const markDispatchFailure = async (errorMessage: string): Promise<void> => {
     const failed = await db.table('migration_jobs')

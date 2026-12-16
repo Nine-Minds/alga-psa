@@ -82,6 +82,9 @@ describe('invoice inbound webhook actions', () => {
         if (table === 'prepaid_balance_alerts') {
           return alertsQuery;
         }
+        if (table === 'algapay_invoice_delegations') {
+          return alertsQuery;
+        }
         throw new Error(`Unexpected table ${table}`);
       }),
       {

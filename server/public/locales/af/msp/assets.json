@@ -167,7 +167,12 @@
       "model": "Model",
       "group": "Groep",
       "importSource": "Invoerbron",
-      "moreImportSources": "Nog {{count}}"
+      "moreImportSources": "Nog {{count}}",
+      "heldBy": "In besit van",
+      "heldVia": "Effektiewe kontak: {{name}}",
+      "due": "Verval",
+      "noDueDate": "—",
+      "overdue": "Agterstallig"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Nie in die afgelope 90 dae geoudit nie"
       },
       "sourceIdPlaceholder": "Bron-ID",
-      "sourceIdLabel": "Filtreer volgens bron-ID"
+      "sourceIdLabel": "Filtreer volgens bron-ID",
+      "holderKind": {
+        "any": "Enige houer"
+      },
+      "overdue": {
+        "any": "Enige vervaldatum",
+        "overdue": "Agterstallig"
+      },
+      "acceptance": {
+        "any": "Enige aanvaarding"
+      }
     },
     "activeFilters": {
       "status": "Status: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "kliëntnaam",
       "location": "ligging",
       "actions": "aksies",
-      "import_source": "invoerbron"
+      "import_source": "invoerbron",
+      "held_by": "In besit van",
+      "due": "Verval"
     },
     "print": {
       "title": "Bates",
@@ -290,7 +307,9 @@
         "assignContact": "Wys aan kontakpersoon toe",
         "addToGroup": "Voeg by groep",
         "printLabels": "Druk etikette",
-        "printLabelsLimit": "U kan hoogstens {{max}} etikette op ’n slag druk."
+        "printLabelsLimit": "U kan hoogstens {{max}} etikette op ’n slag druk.",
+        "checkOut": "Reik uit",
+        "checkIn": "Neem terug"
       },
       "actions": {
         "apply": "Pas toe",
@@ -299,7 +318,9 @@
         "deleting": "Skrap tans...",
         "updateLocation": "Bywerking van ligging",
         "updateStatus": "Statusbywerking",
-        "assignContact": "Toewysing"
+        "assignContact": "Toewysing",
+        "checkOut": "Reik uit",
+        "checkIn": "Neem terug"
       },
       "deleteDialog": {
         "description": "Skrap die geselekteerde bates ({{count}}). Bates met afhanklikhede kan oorgeslaan word.",
@@ -309,7 +330,9 @@
         "deleteFailed": "Die geselekteerde bates kon nie geskrap word nie.",
         "updateLocationFailed": "Die liggings van die geselekteerde bates kon nie bygewerk word nie.",
         "updateStatusFailed": "Die geselekteerde bates kon nie bygewerk word nie.",
-        "assignFailed": "Die geselekteerde bates kon nie toegewys word nie."
+        "assignFailed": "Die geselekteerde bates kon nie toegewys word nie.",
+        "checkOutFailed": "Kon nie die geselekteerde bates uitreik nie.",
+        "checkInFailed": "Kon nie die geselekteerde bates terugneem nie."
       },
       "locationDialog": {
         "clearLocation": "Vee ligging uit",
@@ -336,6 +359,15 @@
         "title": "Voeg by groep",
         "description": "Voeg die geselekteerde bates ({{count}}) by een van hierdie kliënt se groepe of skep ’n nuwe groep.",
         "newGroup": "Skep ’n nuwe groep"
+      },
+      "checkInNoneOpen": "Geen van die geselekteerde bates is uitgereik nie.",
+      "checkOutDialog": {
+        "title": "Reik geselekteerde bates uit",
+        "summary": "Reik {{count}} geselekteerde bate(s) aan een houer uit."
+      },
+      "checkInDialog": {
+        "title": "Neem geselekteerde bates terug",
+        "message": "Neem elke geselekteerde bate met n oop uitreiking terug ({{count}} geselekteer). Bates wat nie uitgereik is nie, word oorgeslaan."
       }
     }
   },
@@ -2067,7 +2099,8 @@
       "removeDocuments": "Toegang geweier. U kan nie dokumente van bates verwyder nie.",
       "readAssetStatuses": "Toegang geweier. U kan nie batestatusse lees nie.",
       "manageAssetStatuses": "Toegang geweier. U kan nie batestatusse bestuur nie.",
-      "updateAssets": "Toegang geweier. U kan nie bates bywerk nie."
+      "updateAssets": "Toegang geweier. U kan nie bates bywerk nie.",
+      "readCheckouts": "Toestemming geweier: kan nie uitreikings lees nie"
     },
     "asset": {
       "tagAlreadyExists": "Hierdie bate-etiket is reeds in gebruik of gereserveer. Skandeer dit om die bestaande bate te vind of voer ’n ander etiket in.",
@@ -3021,5 +3054,99 @@
         "help": "Het u hulp nodig? Antwoord op die e-pos waarin u hierdie skakel ontvang het."
       }
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Bewaringsketting",
+    "empty": "Geen bewaringsaktiwiteit is nog vir hierdie bate aangeteken nie.",
+    "loadError": "Die bewaringsketting kon nie gelaai word nie.",
+    "showAll": "Wys almal ({{count}})",
+    "showLess": "Wys minder",
+    "holder": "Houer: {{name}}",
+    "location": "Ligging: {{name}}",
+    "ticket": "Kaartjie {{number}}",
+    "by": "Deur {{name}}",
+    "sources": {
+      "approval": "Goedkeuring",
+      "checkout": "Uitreiking",
+      "acceptance": "Aanvaarding",
+      "receiving": "Ontvangs",
+      "custody": "Bewaring",
+      "delivery": "Aflewering",
+      "staging": "Voorbereiding"
+    },
+    "kinds": {
+      "checkout_requested": "Uitreiking aangevra",
+      "checkout_approved": "Uitreiking goedgekeur",
+      "checkout_rejected": "Uitreiking afgekeur",
+      "checked_out": "Uitgereik",
+      "checked_in": "Terugontvang",
+      "checkin_requested": "Terugbesorging aangevra",
+      "acceptance_requested": "Aanvaarding aangevra",
+      "acceptance_accepted": "Aanvaarding bevestig",
+      "acceptance_declined": "Aanvaarding geweier",
+      "acceptance_cancelled": "Aanvaardingsversoek gekanselleer",
+      "received": "In bewaring ontvang",
+      "custody_opened": "Bewaring geopen",
+      "custody_closed": "Bewaring gesluit",
+      "custody_moved": "Verskuif",
+      "custody_handed_off": "Oorhandig",
+      "custody_shipped": "Versend",
+      "custody_returned": "Teruggestuur",
+      "delivered": "Afgelewer",
+      "deployed": "Ontplooi",
+      "staging_reserved": "Vir projekvoorbereiding gereserveer",
+      "staging_staged": "Voorberei",
+      "staging_installed": "Vanuit voorbereiding geïnstalleer",
+      "staging_released": "Uit voorbereiding vrygestel"
+    }
+  },
+  "checkoutLedger": {
+    "title": "Uitreikings",
+    "description": "Alle uitreikings van bates, lisensies en voorraad: wie wat het, wanneer dit terugbesorg moet word en of dit aanvaar is.",
+    "filters": {
+      "itemKind": "Artikelsoort",
+      "holderKind": "Houersoort",
+      "client": "Kliënt",
+      "status": "Status",
+      "acceptance": "Aanvaarding",
+      "from": "Uitgereik vanaf",
+      "to": "Uitgereik tot",
+      "clear": "Maak filters skoon",
+      "allItemKinds": "Alle itemsoorte",
+      "allHolderKinds": "Alle houersoorte",
+      "allClients": "Alle kliënte",
+      "allStatuses": "Alle statusse",
+      "allAcceptance": "Alle aanvaardingstoestande"
+    },
+    "itemKinds": {
+      "asset": "Bate",
+      "license": "Lisensie",
+      "product": "Produk"
+    },
+    "statuses": {
+      "open": "Oop",
+      "overdue": "Agterstallig",
+      "closed": "Gesluit"
+    },
+    "columns": {
+      "item": "Item",
+      "holder": "Houer",
+      "client": "Kliënt",
+      "checkedOut": "Uitgereik",
+      "due": "Verval",
+      "checkedIn": "Teruggeneem",
+      "acceptance": "Aanvaarding",
+      "source": "Bron",
+      "note": "Nota",
+      "quantity": "Hoeveelheid",
+      "checkedOutBy": "Uitgereik deur"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Nog geen uitreikings is aangeteken nie.",
+    "emptyFiltered": "Geen uitreikings stem met hierdie filters ooreen nie.",
+    "loading": "Laai tans uitreikings…",
+    "loadError": "Kan nie die uitreikingsregister laai nie.",
+    "exportFailed": "Kan nie die uitreikingsregister uitvoer nie.",
+    "exportTruncated": "Slegs die eerste {{cap}} van {{total}} uitreikings is uitgevoer. Vernou die filters om die res uit te voer."
   }
 }

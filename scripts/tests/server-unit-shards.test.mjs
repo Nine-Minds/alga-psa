@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -13,14 +14,14 @@ const repository = fileURLToPath(new URL('../../', import.meta.url));
 // Drives the real shard runner, merge script, `vitest --merge-reports` and both
 // verifiers over an isolated fixture repository, the same sequence the
 // server-unit and server-unit-complete CI jobs execute.
-test('server unit shards partition, reunite and verify as one full-selection bundle', { timeout: 180000 }, (t) => {
+test('server unit shards partition, reunite and verify for full and selected runs', { timeout: 180000 }, (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'alga-server-unit-shards-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const directory of ['scripts/lib', 'server/src/test/unit']) mkdirSync(path.join(root, directory), { recursive: true });
   for (const file of [
     'scripts/run-server-unit-shard.mjs', 'scripts/merge-server-unit-shards.mjs',
     'scripts/verify-server-unit-execution.mjs', 'scripts/verify-server-unit-aggregate.mjs',
-    'scripts/lib/test-execution-evidence.mjs', 'scripts/lib/test-sharding.mjs', 'scripts/lib/test-revision.mjs',
+    'scripts/lib/impact-ranking.mjs', 'scripts/lib/server-unit-plan.mjs', 'scripts/lib/test-execution-evidence.mjs', 'scripts/lib/test-sharding.mjs', 'scripts/lib/test-revision.mjs',
     'scripts/lib/vitest-progress-reporter.mjs', 'scripts/lib/vitest-flaky-reporter.mjs',
     'scripts/lib/flaky-policy.mjs', 'scripts/lib/flaky-error.mjs', 'scripts/lib/test-discovery.mjs',
     'scripts/lib/candidate-execution-artifacts.mjs', 'scripts/lib/candidate-execution-gate.mjs',
@@ -118,6 +119,7 @@ test('server unit shards partition, reunite and verify as one full-selection bun
     SKIP_DB_TESTS: '1', DB_USER_ADMIN: '', DB_PASSWORD_ADMIN: '',
     SERVER_UNIT_SHARD_TOTAL: '2', SERVER_UNIT_WORKERS: '2',
     TEST_IMPACT_JOURNAL: '../test-results/server-coverage/impact.jsonl' };
+  delete env.SERVER_UNIT_PLAN_SHA;
   const node = (args, extra = {}, timeout = 60000) => spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout, env: { ...env, ...extra } });
   const shards = path.join(root, 'test-results/server-unit-shards');
   const readJson = file => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
@@ -225,10 +227,11 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   assert.equal(readJson('test-results/server-coverage/source-before.json').revision, revision);
 
   const vitest = path.join(root, 'node_modules/vitest/vitest.mjs');
-  const replay = spawnSync(process.execPath, [vitest, 'run', '--merge-reports', '../test-results/server-unit-blobs',
+  const mergeReports = environment => spawnSync(process.execPath, [vitest, 'run', '--merge-reports', '../test-results/server-unit-blobs',
     '--coverage.enabled=true', ...coverageProviderArgs(root),
     '--coverage.reporter=json-summary', '--reporter=json', '--outputFile.json=./test-results.json'],
-  { cwd: path.join(root, 'server'), encoding: 'utf8', timeout: 60000, env });
+  { cwd: path.join(root, 'server'), encoding: 'utf8', timeout: 60000, env: environment });
+  const replay = mergeReports(env);
   assert.equal(replay.status, 0, replay.stdout + replay.stderr);
   const report = readJson('server/test-results.json');
   assert.equal(report.numTotalTests, 5);
@@ -288,6 +291,59 @@ test('server unit shards partition, reunite and verify as one full-selection bun
   restore();
   rmSync(path.join(shards, 'server-unit-shard-1/blob.json'));
   assert.ok(failures().some(message => message.includes('no blob report')));
+
+  // A second revision only touches the policy. Plan before running the two
+  // partitions, prove the aggregate and retain the other tests' runtime edges.
+  writeFileSync(path.join(root, 'server/policy.json'), '{"allowed":true,"version":2}');
+  git('-c', 'user.name=Test fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+    '-c', 'core.hooksPath=/dev/null', 'commit', '-am', 'Change a subprocess input');
+  const next = git('rev-parse', 'HEAD');
+  const planner = path.join(repository, 'scripts/server-unit-impact.mjs');
+  const runEnv = { GITHUB_SHA: next, IMPACT_BASE: revision, GITHUB_STEP_SUMMARY: '',
+    GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main' };
+  const ok = result => assert.equal(result.status, 0, result.stdout + result.stderr);
+  ok(node([planner, 'plan'], runEnv));
+  const planPath = 'test-results/test-impact/prediction.json';
+  const plan = readJson(planPath);
+  assert.equal(plan.rows.length, 4);
+  assert.equal(plan.plans.combined.length, 2);
+  assert.ok(plan.plans.budget5.includes('server/src/test/unit/creates.test.ts'));
+  runEnv.SERVER_UNIT_PLAN_SHA = createHash('sha256').update(readFileSync(path.join(root, planPath))).digest('hex');
+  for (const index of [1, 2]) {
+    ok(node(['scripts/run-server-unit-shard.mjs'], { ...runEnv, SERVER_UNIT_SHARD_INDEX: String(index) }));
+    const ev = readJson('test-results/server-coverage/evidence.json');
+    assert.equal(ev.selection.mode, 'impact');
+    assert.equal(ev.executedFiles.length, 1);
+    cpSync(path.join(root, 'test-results/server-coverage'), path.join(shards, 'server-unit-shard-' + index), { recursive: true });
+  }
+  ok(merge(runEnv));
+  ok(mergeReports({ ...env, ...runEnv, SERVER_UNIT_COVERAGE_SCOPE: 'impact' }));
+  assert.equal(readJson('test-results/server-coverage/collected-all.json').length, 4);
+  assert.equal(readJson('test-results/server-coverage/collected.json').length, 2);
+  assert.ok(!Object.keys(readJson('server/coverage/coverage-summary.json')).some(k => k.endsWith('/src/untested.ts')));
+  ok(node(['scripts/verify-server-unit-execution.mjs'], { ...runEnv, SERVER_UNIT_RUN_OUTCOME: 'success' }));
+  const gateEnv = { ...runEnv, SERVER_UNIT_JOB_RESULT: 'success', SERVER_UNIT_INPUT_DIR: '.' };
+  ok(node(['scripts/verify-server-unit-aggregate.mjs'], gateEnv));
+  const verdict = readJson('test-results/server-unit-gate/aggregate.json');
+  assert.equal(verdict.selection.selected, 2);
+  assert.equal(verdict.selection.inventory, 4);
+  assert.equal(node(['scripts/verify-server-unit-aggregate.mjs'], { ...gateEnv, SERVER_UNIT_PLAN_SHA: 'bad' }).status, 1);
+  ok(node([planner, 'observe'], runEnv));
+  const sample = readJson('test-results/test-impact/observation.json');
+  assert.equal(sample.unknown, 2);
+  assert.equal(sample.reference, 'combined');
+  assert.equal(sample.results.budget5.files, 2);
+  const refreshed = readJson('test-results/test-impact/state.json');
+  assert.equal(refreshed.revision, next);
+  assert.equal(Object.keys(refreshed.hits).length, 4);
+  for (const { test } of plan.rows.filter(row => !plan.plans.combined.includes(row.test))) {
+    assert.deepEqual(refreshed.hits[test], state.hits[test]);
+    assert.deepEqual(refreshed.inputs[test], state.inputs[test]);
+    assert.equal(refreshed.durations[test], state.durations[test]);
+  }
+  change(1, 'collected-all', items => items.pop());
+  assert.ok(failures(runEnv).some(message => message.includes('inventory')));
+  writeFileSync(path.join(root, 'test-results/test-impact/state.json'), JSON.stringify(state));
 
   // Break only the JSON input. No test imports it or executes it as code.
   writeFileSync(path.join(root, 'server/policy.json'), '{"allowed":false}');

@@ -7,8 +7,13 @@ import type {
   EnabledCapabilities,
   PaymentRequest,
 } from '@alga-psa/shared/lib/algapay';
-import type { AlgapayCommandOutboxRow } from '@alga-psa/db';
+import type { AlgapayCommandOutboxRow, AlgapayInvoiceDelegationRow } from '@alga-psa/db';
+import { registerAlgaPayAuthorizationHandlers } from './authorizationHandlers';
+import { registerAlgaPayConfirmationHandlers } from './confirmationHandlers';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
+import { registerAlgaPayDelegationMutationHandlers } from './delegationMutationHandlers';
+import { registerAlgaPayDeliveryHandlers } from './deliveryHandlers';
+import { registerAlgaPayPublishHandlers } from './publishHandlers';
 import type { ResolvedAlgaPayRoute } from './routing';
 import type { AlgaPayCommandCategory } from './syncPolicy';
 import type { AlgaPaySyncStore, AlgaPaySyncTx } from './syncStore';
@@ -31,6 +36,10 @@ export interface AlgaPayCommandHandlerContext {
 }
 
 export interface AlgaPayCommandExecutionResult {
+  outcome?: 'succeeded' | 'defer' | 'park' | 'cancelled';
+  errorCode?: string;
+  delayMs?: number;
+  detail?: string;
   delegationPatch?: AlgapayDelegationReconciliationPatch;
 }
 
@@ -96,6 +105,8 @@ export interface AlgaPayEventHandlerContext {
   /** Active transaction shared with inbox insertion and cursor advancement. */
   tx: AlgaPaySyncTx;
   clock: () => Date;
+  /** Optional resolver mapping a local delegation row to its remote `external_reference`. */
+  externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
 }
 
 export type AlgaPayEventHandlerOutcome =
@@ -270,11 +281,20 @@ export function createAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
 }
 
 const defaultServerRegistry = new AlgaPaySyncHandlerRegistry();
+let defaultServerRegistryInitialized = false;
 
 /**
  * Process-wide AlgaPay sync handler registry used by the background job runner.
- * Empty in S5; later slices (S7–S11) register domain handlers into this registry.
+ * Automatically registers built-in domain handlers (S7 publish handlers and subsequent slices).
  */
 export function getAlgaPaySyncHandlerRegistry(): AlgaPaySyncHandlerRegistry {
+  if (!defaultServerRegistryInitialized) {
+    defaultServerRegistryInitialized = true;
+    registerAlgaPayPublishHandlers(defaultServerRegistry);
+    registerAlgaPayDeliveryHandlers(defaultServerRegistry);
+    registerAlgaPayDelegationMutationHandlers(defaultServerRegistry);
+    registerAlgaPayConfirmationHandlers(defaultServerRegistry);
+    registerAlgaPayAuthorizationHandlers(defaultServerRegistry);
+  }
   return defaultServerRegistry;
 }

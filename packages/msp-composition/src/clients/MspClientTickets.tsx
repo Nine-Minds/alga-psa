@@ -26,6 +26,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import { createTicketColumns } from '@alga-psa/tickets/lib';
+import { TICKET_DRAWER_WIDTH } from '@alga-psa/tickets/lib/ticketDrawer';
 import { getTicketingDisplaySettings, type TicketingDisplaySettings } from '@alga-psa/tickets/actions/ticketDisplaySettings';
 import { ITag } from '@alga-psa/types';
 import { findTagsByEntityIds } from '@alga-psa/tags/actions/tagActions';
@@ -230,7 +231,10 @@ const MspClientTickets: React.FC<ClientTicketsProps> = ({
           initialCategories={ticketData.categories}
           initialLocations={ticketData.locations}
           currentUser={currentUser}
-        />
+        />,
+        undefined,
+        undefined,
+        TICKET_DRAWER_WIDTH
       );
     } catch (error) {
       handleError(error, t('clientTabs.tickets.toasts.openTicketFailed', { defaultValue: 'Failed to open ticket' }));

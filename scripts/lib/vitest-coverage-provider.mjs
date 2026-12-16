@@ -116,7 +116,9 @@ export default {
     provider.mergeReports = async (coverageMaps) => {
       const coverageMap = provider.createCoverageMap();
       for (const coverage of coverageMaps) coverageMap.merge(coverage);
-      if (provider.options.include != null) {
+      // A partial run reports loaded sources only. Do not turn files outside
+      // the selected execution into thousands of zero-coverage observations.
+      if (process.env.SERVER_UNIT_COVERAGE_SCOPE !== 'impact' && provider.options.include != null) {
         coverageMap.merge(await provider.getCoverageMapForUncoveredFiles(coverageMap.files()));
       }
       coverageMap.filter((filename) => existsSync(filename)

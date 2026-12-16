@@ -105,6 +105,7 @@
         "text": "Instrukcje",
         "callout": "Wyróżniona notatka",
         "divider": "Separator",
+        "lookup": "Wyszukiwanie",
         "rating": "Ocena",
         "equipment": "Sprzęt"
       },
@@ -418,7 +419,11 @@
           "failed": "Niepowodzenie",
           "no_op": "Brak zmian"
         }
-      }
+      },
+      "answersTitle": "Przesłane odpowiedzi",
+      "noResponse": "Brak odpowiedzi",
+      "unnamedAttachment": "Załącznik",
+      "lookupUnavailable": "(już niedostępne)"
     },
     "answerMapping": {
       "title": "Mapowanie odpowiedzi",
@@ -598,7 +603,8 @@
         "choices": "Wybory",
         "datesAndNumbers": "Daty i liczby",
         "files": "Pliki",
-        "layout": "Układ"
+        "layout": "Układ",
+        "data": "Dane"
       }
     },
     "saveStatus": {
@@ -639,7 +645,8 @@
       "validationChip": "Odpowiedź jest sprawdzana",
       "datePlaceholder": "Wybierz datę",
       "emptyHint": "Jeszcze nic tu nie ma. Dodaj pierwsze pytanie z karty Dodaj po lewej stronie.",
-      "showTemplates": "Pokaż szablony"
+      "showTemplates": "Pokaż szablony",
+      "unsupportedField": "To pytanie jest niedostępne."
     },
     "outline": {
       "empty": "Formularz jest jeszcze pusty.",
@@ -714,6 +721,9 @@
       },
       "divider": {
         "description": "Linia między elementami"
+      },
+      "lookup": {
+        "description": "Osoba wybrana z listy rekordów"
       },
       "rating": {
         "description": "Wynik w skali, pokazany jako emoji, gwiazdki lub liczby"
@@ -824,6 +834,21 @@
       "renameBreaksTemplates": "Temat lub opis zgłoszenia nadal odwołuje się do „{{key}}”. Popraw to na stronie wniosku.",
       "renameKeyEmpty": "Klucz odpowiedzi nie może być pusty. Poprzedni klucz pozostaje w użyciu.",
       "renameKeyTaken": "Inne pytanie używa już klucza odpowiedzi „{{key}}”. Poprzedni klucz pozostaje w użyciu.",
+      "lookup": {
+        "title": "Wyszukiwanie",
+        "help": "Opcje to osoby z ewidencji, ustalane dla każdego zgłaszającego przy otwarciu formularza.",
+        "entity": "Wyszukaj",
+        "entities": {
+          "contact": "Kontakt",
+          "user": "Użytkownik MSP"
+        },
+        "scope": "Opcje pochodzą z",
+        "scopes": {
+          "requester-client": "Klient zgłaszającego",
+          "tenant": "Cała przestrzeń robocza"
+        }
+      },
+      "unsupportedType": "Nieobsługiwany typ pola „{{type}}”. Usuń to pole i dodaj je ponownie przed publikacją.",
       "rating": {
         "title": "Ocena",
         "description": "Skala, w której odpowiada się na to pytanie. Jej symbole i opisy pojawiają się też w e-mailu z zaproszeniem.",

@@ -167,7 +167,12 @@
       "model": "Modelo",
       "group": "Grupo",
       "importSource": "Origen de importación",
-      "moreImportSources": "+{{count}} más"
+      "moreImportSources": "+{{count}} más",
+      "heldBy": "En poder de",
+      "heldVia": "Contacto efectivo: {{name}}",
+      "due": "Vence",
+      "noDueDate": "—",
+      "overdue": "Vencido"
     },
     "metrics": {
       "totalAssets": {
@@ -232,7 +237,17 @@
         "stale": "Sin auditar en los últimos 90 días"
       },
       "sourceIdPlaceholder": "ID de origen",
-      "sourceIdLabel": "Filtrar por ID de origen"
+      "sourceIdLabel": "Filtrar por ID de origen",
+      "holderKind": {
+        "any": "Cualquier titular"
+      },
+      "overdue": {
+        "any": "Cualquier fecha de vencimiento",
+        "overdue": "Vencido"
+      },
+      "acceptance": {
+        "any": "Cualquier aceptación"
+      }
     },
     "activeFilters": {
       "status": "Estado: {{value}}",
@@ -259,7 +274,9 @@
       "client_name": "nombre del cliente",
       "location": "ubicación",
       "actions": "acciones",
-      "import_source": "origen de importación"
+      "import_source": "origen de importación",
+      "held_by": "En poder de",
+      "due": "Vence"
     },
     "print": {
       "title": "Activos",
@@ -290,7 +307,9 @@
         "assignContact": "Asignar a contacto",
         "addToGroup": "Añadir a grupo",
         "printLabels": "Imprimir etiquetas",
-        "printLabelsLimit": "Puede imprimir como máximo {{max}} etiquetas a la vez"
+        "printLabelsLimit": "Puede imprimir como máximo {{max}} etiquetas a la vez",
+        "checkOut": "Entregar",
+        "checkIn": "Devolver"
       },
       "actions": {
         "apply": "Aplicar",
@@ -299,7 +318,9 @@
         "deleting": "Eliminando...",
         "updateLocation": "Actualización de ubicación",
         "updateStatus": "Actualización de estado",
-        "assignContact": "Asignación"
+        "assignContact": "Asignación",
+        "checkOut": "Entregar",
+        "checkIn": "Devolver"
       },
       "deleteDialog": {
         "description": "Eliminar {{count}} activo(s) seleccionado(s). Los activos con dependencias pueden omitirse.",
@@ -309,7 +330,9 @@
         "deleteFailed": "No se pudieron eliminar los activos seleccionados.",
         "updateLocationFailed": "No se pudieron actualizar las ubicaciones de los activos seleccionados.",
         "updateStatusFailed": "No se pudieron actualizar los activos seleccionados.",
-        "assignFailed": "No se pudieron asignar los activos seleccionados."
+        "assignFailed": "No se pudieron asignar los activos seleccionados.",
+        "checkOutFailed": "No se pudieron entregar los activos seleccionados.",
+        "checkInFailed": "No se pudieron devolver los activos seleccionados."
       },
       "locationDialog": {
         "clearLocation": "Borrar ubicación",
@@ -336,6 +359,15 @@
         "title": "Añadir a grupo",
         "description": "Añadir {{count}} activo(s) seleccionado(s) a un grupo de este cliente, o crear uno nuevo.",
         "newGroup": "Crear un grupo nuevo"
+      },
+      "checkInNoneOpen": "Ninguno de los activos seleccionados está entregado.",
+      "checkOutDialog": {
+        "title": "Entregar activos seleccionados",
+        "summary": "Entregar {{count}} activo(s) seleccionado(s) a un titular."
+      },
+      "checkInDialog": {
+        "title": "Devolver activos seleccionados",
+        "message": "Devolver cada activo seleccionado que tenga una entrega abierta ({{count}} seleccionados). Los activos no entregados se omiten."
       }
     }
   },
@@ -2067,7 +2099,8 @@
       "updateAssets": "Permiso denegado: no se pueden actualizar los activos",
       "readUsers": "Permiso denegado: No se pueden leer usuarios",
       "readContacts": "Permiso denegado: No se pueden leer contactos",
-      "readClients": "Permiso denegado: No se pueden leer clientes"
+      "readClients": "Permiso denegado: No se pueden leer clientes",
+      "readCheckouts": "Permiso denegado: no se pueden leer las entregas"
     },
     "asset": {
       "tagAlreadyExists": "Esta etiqueta de activo ya está en uso o reservada. Escanéela para encontrar el activo existente o introduzca otra etiqueta.",
@@ -3021,5 +3054,99 @@
         "help": "¿Necesita ayuda? Responda al correo en el que recibió este enlace."
       }
     }
+  },
+  "assetCustodyHistory": {
+    "title": "Cadena de custodia",
+    "empty": "Aún no hay actividad de custodia registrada para este activo.",
+    "loadError": "No se pudo cargar la cadena de custodia.",
+    "showAll": "Mostrar todo ({{count}})",
+    "showLess": "Mostrar menos",
+    "holder": "Titular: {{name}}",
+    "location": "Ubicación: {{name}}",
+    "ticket": "Ticket {{number}}",
+    "by": "Por {{name}}",
+    "sources": {
+      "approval": "Aprobación",
+      "checkout": "Salida",
+      "acceptance": "Aceptación",
+      "receiving": "Recepción",
+      "custody": "Custodia",
+      "delivery": "Entrega",
+      "staging": "Preparación"
+    },
+    "kinds": {
+      "checkout_requested": "Salida solicitada",
+      "checkout_approved": "Salida aprobada",
+      "checkout_rejected": "Salida rechazada",
+      "checked_out": "Entregado en salida",
+      "checked_in": "Devuelto",
+      "checkin_requested": "Devolución solicitada",
+      "acceptance_requested": "Aceptación solicitada",
+      "acceptance_accepted": "Aceptación confirmada",
+      "acceptance_declined": "Aceptación rechazada",
+      "acceptance_cancelled": "Solicitud de aceptación cancelada",
+      "received": "Recibido en custodia",
+      "custody_opened": "Custodia abierta",
+      "custody_closed": "Custodia cerrada",
+      "custody_moved": "Movido",
+      "custody_handed_off": "Traspasado",
+      "custody_shipped": "Enviado",
+      "custody_returned": "Devuelto",
+      "delivered": "Entregado",
+      "deployed": "Desplegado",
+      "staging_reserved": "Reservado para preparación de proyecto",
+      "staging_staged": "Preparado",
+      "staging_installed": "Instalado desde preparación",
+      "staging_released": "Liberado de preparación"
+    }
+  },
+  "checkoutLedger": {
+    "title": "Entregas",
+    "description": "Todas las entregas de activos, licencias y existencias: quién tiene qué, cuándo vence y si se ha aceptado.",
+    "filters": {
+      "itemKind": "Tipo de elemento",
+      "holderKind": "Tipo de titular",
+      "client": "Cliente",
+      "status": "Estado",
+      "acceptance": "Aceptación",
+      "from": "Entregado desde",
+      "to": "Entregado hasta",
+      "clear": "Borrar filtros",
+      "allItemKinds": "Todos los tipos de elemento",
+      "allHolderKinds": "Todos los tipos de titular",
+      "allClients": "Todos los clientes",
+      "allStatuses": "Todos los estados",
+      "allAcceptance": "Todos los estados de aceptación"
+    },
+    "itemKinds": {
+      "asset": "Activo",
+      "license": "Licencia",
+      "product": "Producto"
+    },
+    "statuses": {
+      "open": "Abierto",
+      "overdue": "Vencido",
+      "closed": "Cerrado"
+    },
+    "columns": {
+      "item": "Elemento",
+      "holder": "Titular",
+      "client": "Cliente",
+      "checkedOut": "Entregado",
+      "due": "Vencimiento",
+      "checkedIn": "Devuelto",
+      "acceptance": "Aceptación",
+      "source": "Origen",
+      "note": "Nota",
+      "quantity": "Cantidad",
+      "checkedOutBy": "Entregado por"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Todavía no se ha registrado ninguna entrega.",
+    "emptyFiltered": "Ninguna entrega coincide con estos filtros.",
+    "loading": "Cargando entregas…",
+    "loadError": "No se pudo cargar el registro de entregas.",
+    "exportFailed": "No se pudo exportar el registro de entregas.",
+    "exportTruncated": "Solo se exportaron las primeras {{cap}} de {{total}} entregas. Acote los filtros para exportar el resto."
   }
 }

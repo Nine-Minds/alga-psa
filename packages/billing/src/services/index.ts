@@ -33,6 +33,7 @@ export {
   PDFGenerationService,
   createPDFGenerationService,
   publishGeneratedDocumentsToClient,
+  publishGeneratedDocumentsToClientWithDb,
   type StoredPdfResult,
 } from './pdfGenerationService';
 export {

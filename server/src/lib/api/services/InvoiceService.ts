@@ -47,6 +47,11 @@ import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditAc
 import { changeInvoiceTaxSourceInternal } from '@alga-psa/billing/actions/taxSourceActions';
 import { assertInvoiceNotExported, findInvoiceExportInProgress } from '@alga-psa/billing/services/accountingSync/invoiceExportGuards';
 import { findLocalVoidBlocker, voidInvoiceLocally } from '@alga-psa/billing/lib/invoiceVoidCore';
+import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationBlockedError,
+  isAlgaPayDelegationGuardBlocked,
+} from '@alga-psa/billing/services/algapay/delegationMutationGuard';
 import { computeBalanceDue, deriveInvoiceStatus } from '@alga-psa/billing/lib/balanceDue';
 import { hasConnectedQboRealm } from '@alga-psa/billing/services/accountingSync/accountingSyncSettings';
 import { enqueueInvoiceVoid } from '@alga-psa/billing/services/accountingSync/syncProducers';
@@ -63,6 +68,8 @@ import { NumberingService } from '@shared/services/numberingService';
 import { PDFGenerationService, createPDFGenerationService } from '@alga-psa/billing/services';
 import { notifyInvoiceTerminalStatus } from '@alga-psa/billing/services';
 import { StorageService } from '@alga-psa/storage/StorageService';
+import { InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { invoiceTermSnapshot, readInvoiceSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
 import { resolveInvoiceBillingTerms } from '@alga-psa/billing/lib/billing/invoiceDueDate';
 import InvoiceModel from '@alga-psa/billing/models/invoice';
 
@@ -693,7 +700,7 @@ export class InvoiceService extends BaseService<IInvoice> {
       {
         client_id: original.client_id,
         invoice_date: new Date().toISOString().split('T')[0],
-        due_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        billing_profile_id: original.billing_profile_id ?? null,
         items: original.invoice_charges || [],
       },
       context,
@@ -751,15 +758,12 @@ export class InvoiceService extends BaseService<IInvoice> {
       if (data.billing_profile_id) {
         await this.assertBillingProfileBelongsToClient(trx, context.tenant, data.client_id, data.billing_profile_id);
       }
-      const billingTerms = data.client_id
-        ? await resolveInvoiceBillingTerms(
-            trx,
-            context.tenant,
-            data.client_id,
-            invoiceDate,
-            data.billing_profile_id,
-          )
-        : null;
+      const billingTerms = await resolveInvoiceBillingTerms(
+        trx, context.tenant, data.client_id, invoiceDate, data.billing_profile_id, data.payment_term_id,
+      ).catch((error: unknown) => {
+        if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
+        throw error;
+      });
 
       // Prepare invoice data
       const invoiceData = await this.filterAuditFields(trx, {
@@ -768,7 +772,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         client_id: data.client_id,
         status: 'draft',
         invoice_date: invoiceDate,
-        due_date: data.due_date ?? billingTerms?.dueDate,
+        ...invoiceTermSnapshot(billingTerms, data.due_date),
         payment_method: data.payment_method ?? billingTerms?.paymentMethod ?? null,
         billing_profile_id: data.billing_profile_id ?? billingTerms?.billingProfileId ?? null,
         // Header totals are engine-derived from the charges below; never caller-supplied.
@@ -892,6 +896,14 @@ export class InvoiceService extends BaseService<IInvoice> {
         }
       }
 
+      if (data.due_date_overridden !== undefined && (data.due_date_overridden !== false || data.due_date !== undefined)) {
+        throw new ValidationError('To restore calculated terms send due_date_overridden=false and omit due_date');
+      }
+      if ((existing.status !== 'draft' || existing.finalized_at) &&
+          (data.payment_term_id !== undefined || data.due_date_overridden === false ||
+            (existing.finalized_at && existing.status === 'draft' && (data.due_date !== undefined || data.invoice_date !== undefined)))) {
+        throw new ConflictError('Payment terms and dates can only be changed on unfinalized draft invoices');
+      }
       // Invoice and due dates are draft-only billing terms, as in the editor.
       for (const dateField of ['invoice_date', 'due_date'] as const) {
         const next = data[dateField];
@@ -914,6 +926,11 @@ export class InvoiceService extends BaseService<IInvoice> {
       ) {
         throw new ConflictError('Payment method can only be changed on draft invoices');
       }
+      const billingProfileChanged = data.billing_profile_id !== undefined
+        && data.billing_profile_id !== existing.billing_profile_id;
+      if (billingProfileChanged && existing.status === 'draft' && existing.finalized_at) {
+        throw new ConflictError('Billing profiles cannot be changed on finalized drafts');
+      }
       if (data.billing_profile_id) {
         await this.assertBillingProfileBelongsToClient(
           trx,
@@ -922,10 +939,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           data.billing_profile_id,
         );
       }
-      if (
-        data.billing_profile_id !== undefined
-        && data.billing_profile_id !== existing.billing_profile_id
-      ) {
+      if (billingProfileChanged) {
         const recordedPayment = await tenantDb(trx, context.tenant).table('invoice_payments')
           .where({ invoice_id: id })
           .first('invoice_id');
@@ -968,15 +982,43 @@ export class InvoiceService extends BaseService<IInvoice> {
         }
       }
 
+      // Single canonical AlgaPay delegation guard for finalized header edits.
+      if (existing.status !== 'draft' && submittedKeys.length > 0) {
+        const incompatibleHeaderChange =
+          (data.billing_profile_id !== undefined &&
+            data.billing_profile_id !== existing.billing_profile_id) ||
+          (data.payment_method !== undefined &&
+            (data.payment_method ?? null) !== (existing.payment_method ?? null));
+        const paidRow = await tenantDb(trx, context.tenant)
+          .table('invoice_payments')
+          .where({ invoice_id: id })
+          .sum('amount as total')
+          .first();
+        const headerGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+          trx,
+          tenant: context.tenant,
+          invoiceId: id,
+          mutationKind: 'header_edit',
+          totalAmount: Number(existing.total_amount ?? 0),
+          creditApplied: Number(existing.credit_applied ?? 0),
+          totalPaid: Number(paidRow?.total ?? 0),
+          incompatibleHeaderChange,
+          actorUserId: context.userId,
+        });
+        if (isAlgaPayDelegationGuardBlocked(headerGuard)) {
+          throw new ConflictError(headerGuard.message);
+        }
+      }
+
       // Prepare update data. `items` and `tax_source` are handled separately.
-      const { items: _items, tax_source: _taxSource, ...headerData } = data;
+      const { items: _items, tax_source: _taxSource, payment_term_id: selection, due_date_overridden: override, ...headerData } = data;
       const updateData: any = await this.addUpdateAuditFields(trx, headerData, context, 'invoices');
 
       // Changing the billing profile of a draft re-resolves the profile-derived
       // terms (payment method, due date) and re-points header-following charges
       // unless line items are being replaced in the same request; caller-supplied
       // values win and clearing the profile (null) falls back to the client default.
-      if (existing.status === 'draft' && existing.client_id) {
+      if (existing.status === 'draft' && !existing.finalized_at && existing.client_id) {
         const rawInvoiceDate = data.invoice_date ?? existing.invoice_date;
         const termsInvoiceDate = rawInvoiceDate instanceof Date
           ? rawInvoiceDate.toISOString()
@@ -988,15 +1030,23 @@ export class InvoiceService extends BaseService<IInvoice> {
           invoiceDate: termsInvoiceDate,
           previousBillingProfileId: existing.billing_profile_id,
           requestedBillingProfileId: data.billing_profile_id,
+          termChanges: {
+            existing,
+            selection,
+            restore: override === false,
+            dueDate: data.due_date ?? undefined,
+            dateChanged: data.invoice_date !== undefined && data.invoice_date !== toIsoDateString(existing.invoice_date),
+          },
           explicitDueDateProvided: data.due_date !== undefined,
           explicitPaymentMethodProvided: data.payment_method !== undefined,
           repointCharges: !data.items,
+        }).catch((error: unknown) => {
+          if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
+          throw error;
         });
+        Object.assign(updateData, profileChange.termPatch);
         if (profileChange.changed) {
           updateData.billing_profile_id = profileChange.billingProfileId;
-          if (profileChange.dueDate !== undefined) {
-            updateData.due_date = profileChange.dueDate;
-          }
           if (profileChange.paymentMethod !== undefined) {
             updateData.payment_method = profileChange.paymentMethod;
           }
@@ -1669,6 +1719,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       const invoice = await tenantDb(trx, context.tenant).table('invoices')
         .where({ invoice_id: data.invoice_id })
+        .forUpdate()
         .first();
 
       if (!invoice) {
@@ -1688,7 +1739,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         payment_date: data.payment_date || new Date().toISOString().split('T')[0],
         reference_number: data.reference_number,
         notes: data.notes,
-        created_by: context.userId,
+        // invoice_payments has no created_by column; attribution goes in metadata
+        metadata: { recorded_by: context.userId },
         tenant: context.tenant,
         created_at: new Date()
       };
@@ -1765,6 +1817,24 @@ export class InvoiceService extends BaseService<IInvoice> {
       if (newStatus === 'paid') {
         await settlePrepaidReplenishmentInvoice(trx, context.tenant, data.invoice_id);
       }
+
+      // Real outside settlements are always accepted immediately; coordinate
+      // AlgaPay amend/withdraw or flag reconciliation mismatch atomically in `trx`.
+      await guardAlgaPayDelegatedInvoiceMutationInTx({
+        trx,
+        tenant: context.tenant,
+        invoiceId: data.invoice_id,
+        mutationKind: 'outside_payment',
+        totalAmount: Number(invoice.total_amount ?? 0),
+        creditApplied,
+        totalPaid: totalPayments,
+        outsidePayment: {
+          paymentId: paymentData.payment_id,
+          method: String(data.payment_method ?? 'manual'),
+          amountMinor: Number(data.payment_amount),
+        },
+        actorUserId: context.userId,
+      });
 
         const recurringProvenance = await this.getInvoiceRecurringProvenance(trx, context.tenant, data.invoice_id);
 
@@ -1886,6 +1956,9 @@ export class InvoiceService extends BaseService<IInvoice> {
         data.credit_amount
       ));
     } catch (error) {
+      if (isAlgaPayDelegationBlockedError(error)) {
+        throw new ConflictError(error.message);
+      }
       // The remote-affecting branch of credit application is gated by
       // accounting_integrations:remote_mutate inside the apply engine; surface
       // that denial as a 403 rather than an unhandled 500.
@@ -2031,6 +2104,7 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       const invoice = await tenantDb(trx, context.tenant).table('invoices')
         .where({ invoice_id: data.invoice_id })
+        .forUpdate()
         .first();
 
       if (!invoice) {
@@ -2050,6 +2124,23 @@ export class InvoiceService extends BaseService<IInvoice> {
 
       if (data.refund_amount > totalPayments) {
         throw new BadRequestError('Refund amount cannot exceed total payments');
+      }
+
+      // Single canonical AlgaPay delegation guard before recording the refund.
+      const projectedNetPaid = totalPayments - data.refund_amount;
+      const refundGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+        trx,
+        tenant: context.tenant,
+        invoiceId: data.invoice_id,
+        mutationKind: 'refund',
+        totalAmount: Number(invoice.total_amount ?? 0),
+        creditApplied: Number(invoice.credit_applied ?? 0),
+        totalPaid: projectedNetPaid,
+        reason: data.reason,
+        actorUserId: context.userId,
+      });
+      if (isAlgaPayDelegationGuardBlocked(refundGuard)) {
+        throw new ConflictError(refundGuard.message);
       }
 
       // Insert refund as negative payment
@@ -2192,6 +2283,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         try {
           const invoice = await tenantDb(trx, context.tenant).table('invoices')
             .where({ invoice_id: invoiceId })
+            .forUpdate()
             .first();
 
           if (!invoice) {
@@ -2204,6 +2296,20 @@ export class InvoiceService extends BaseService<IInvoice> {
           const blocked = describeStatusChangeBlock(invoice.status, data.status);
           if (blocked) {
             results.errors.push(`${blocked} (invoice ${invoiceId})`);
+            continue;
+          }
+
+          // Single canonical AlgaPay delegation guard per invoice.
+          const bulkStatusGuard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+            trx,
+            tenant: context.tenant,
+            invoiceId,
+            mutationKind: 'status_change',
+            targetStatus: data.status,
+            actorUserId: context.userId,
+          });
+          if (isAlgaPayDelegationGuardBlocked(bulkStatusGuard)) {
+            results.errors.push(`${bulkStatusGuard.message} (invoice ${invoiceId})`);
             continue;
           }
 
@@ -2524,6 +2630,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           data.clientId,
           currentDate,
           data.billingProfileId,
+          data.paymentTermId,
         );
 
         await tenantDb(trx, tenant).table('invoices').insert({
@@ -2532,7 +2639,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           client_id: data.clientId,
           invoice_number: invoiceNumber,
           invoice_date: currentDate,
-          due_date: billingTerms.dueDate,
+          ...invoiceTermSnapshot(billingTerms, data.dueDate),
           payment_method: billingTerms.paymentMethod,
           billing_profile_id: billingTerms.billingProfileId,
           status: 'draft',
@@ -2614,6 +2721,7 @@ export class InvoiceService extends BaseService<IInvoice> {
             address: ''
           },
           invoice_date: invoiceDate,
+          ...readInvoiceSnapshot(invoiceRecord),
           due_date: dueDate,
           status: invoiceRecord.status,
           subtotal: Number(invoiceRecord.subtotal ?? 0),
@@ -2646,6 +2754,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         };
       });
     } catch (error) {
+      if (error instanceof InvalidPaymentTermError) throw new ValidationError(error.message);
       if (error instanceof MissingManualInvoiceCurrencyError) {
         throw new ValidationError(error.message);
       }

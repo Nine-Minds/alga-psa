@@ -179,6 +179,31 @@ export function wire(router: Router, core: AlgaPayEmulatorCore): void {
     sendOrLoseResponse('POST /customers', res, result.status, result.body);
   }));
 
+  // ── Payer Sessions & Authorizations (S13) ────────────────────────────────
+
+  api.post('/payer-sessions', operation('POST /payer-sessions'), route((req: AuthedRequest, res) => {
+    const result = core.createPayerSession(
+      requireAuth(req),
+      req.body,
+      headerStr(req, ALGAPAY_HEADERS.idempotencyKey),
+    );
+    sendOrLoseResponse('POST /payer-sessions', res, result.status, result.body);
+  }));
+
+  api.post(
+    '/authorizations/:reference/revoke',
+    operation('POST /authorizations/:reference/revoke'),
+    route((req: AuthedRequest, res) => {
+      const result = core.revokeAuthorization(
+        requireAuth(req),
+        String(req.params.reference),
+        req.body,
+        headerStr(req, ALGAPAY_HEADERS.idempotencyKey),
+      );
+      sendOrLoseResponse('POST /authorizations/:reference/revoke', res, result.status, result.body);
+    }),
+  );
+
   // ── Payment Requests ─────────────────────────────────────────────────────
 
   api.post('/payment-requests', operation('POST /payment-requests'), route((req: AuthedRequest, res) => {
@@ -263,6 +288,20 @@ export function wire(router: Router, core: AlgaPayEmulatorCore): void {
     operation('GET /deliveries/:sendReference'),
     route((req: AuthedRequest, res) => {
       res.status(200).json(core.getDelivery(requireAuth(req), String(req.params.sendReference)));
+    }),
+  );
+
+  api.patch(
+    '/deliveries/:sendReference',
+    operation('PATCH /deliveries/:sendReference'),
+    route((req: AuthedRequest, res) => {
+      const result = core.updateDeliveryStatus(
+        requireAuth(req),
+        String(req.params.sendReference),
+        req.body,
+        headerStr(req, ALGAPAY_HEADERS.idempotencyKey),
+      );
+      sendOrLoseResponse('PATCH /deliveries/:sendReference', res, result.status, result.body);
     }),
   );
 
