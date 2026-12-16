@@ -123,7 +123,7 @@ export function createIncomingCallLookups(params: {
       params.narrowHistory?.(query, 'interaction');
       db.tenantJoin(query, 'interaction_types as it', 'i.type_id', 'it.type_id', { type: 'left' });
       db.tenantJoin(query, 'system_interaction_types as sit', 'i.type_id', 'sit.type_id', { type: 'left' });
-      const rows: Array<{ interaction_id: string; title: string | null; interaction_date: string | Date; type_name: string | null }> =
+      const rows: Array<{ interaction_id: string; title: string | null; interaction_date: string | Date; type_name: string | null; system_type: string | null }> =
         await query
           .where('i.contact_name_id', contactId)
           .orderBy('i.interaction_date', 'desc')
@@ -132,11 +132,12 @@ export function createIncomingCallLookups(params: {
             'i.interaction_id',
             'i.title',
             'i.interaction_date',
-            knex.raw('COALESCE(it.type_name, sit.type_name) as type_name'),
+            'it.type_name', 'sit.type_name as system_type',
           );
       return rows.map((row) => ({
         id: row.interaction_id,
-        type: row.type_name ?? null,
+        type: row.type_name ?? row.system_type ?? null,
+        ...(row.system_type && !row.type_name && { isSystemType: true }),
         title: row.title ?? '',
         date: row.interaction_date instanceof Date ? row.interaction_date.toISOString() : String(row.interaction_date),
       }));

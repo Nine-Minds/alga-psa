@@ -1,5 +1,6 @@
 import { tenantDb } from '@alga-psa/db';
 import type { CallDirection } from '../types';
+import { formatDuration } from './callDuration';
 import { formatCallNumber } from './phoneNumbers';
 
 /** The system interaction type every captured call is filed under. */
@@ -23,8 +24,9 @@ export async function resolveCallJournal(knex: any, tenant: string, provider: st
     ?? normalizeLocale(row?.settings?.mspPortal?.defaultLocale) ?? 'en';
   const { getServerTranslation } = await import('@alga-psa/ui/lib/i18n/serverOnly');
   const { t } = await getServerTranslation(locale, 'msp/clients');
-  return (key: string, defaultValue: string, number?: string) =>
+  const translate = (key: string, defaultValue: string, number?: string) =>
     t(`interactions.${key}`, { defaultValue, number, interpolation: { escapeValue: false } });
+  return Object.assign(translate, { locale });
 }
 
 export interface CallTitleInput {
@@ -71,7 +73,7 @@ export function buildCallInteractionNotes(input: CallTitleInput & {
       `${label('callJournal.to', 'To')}: ${number(input.calleeNumberE164, input.calleeNumberRaw)}`,
     ];
     if (typeof input.durationSeconds === 'number') {
-      lines.push(`${label('callJournal.duration', 'Duration')}: ${formatDuration(input.durationSeconds)}`);
+      lines.push(`${label('callJournal.duration', 'Duration')}: ${formatDuration(input.durationSeconds, label.locale)}`);
     }
     return lines.join('\n');
   }
@@ -89,12 +91,7 @@ export function buildCallInteractionNotes(input: CallTitleInput & {
   return lines.join('\n');
 }
 
-export function formatDuration(seconds: number): string {
-  const safe = Math.max(0, Math.round(seconds));
-  const minutes = Math.floor(safe / 60);
-  const remainder = safe % 60;
-  return `${minutes}m ${String(remainder).padStart(2, '0')}s`;
-}
+export { formatDuration };
 
 export async function resolveCallInteractionTypeId(knex: any, tenantId: string): Promise<string | null> {
   return resolveSystemInteractionTypeId(knex, tenantId, CALL_INTERACTION_TYPE_NAME);

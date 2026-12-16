@@ -7,6 +7,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { MessageSquare, PhoneMissed, PhoneIncoming, PhoneOutgoing } from 'lucide-react';
+import { formatDuration } from '@alga-psa/telephony/lib/callDuration';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   createTicketFromTelephonyCall,
@@ -28,12 +29,6 @@ function DirectionIcon({ direction }: { direction: string }) {
   if (direction === 'missed') return <PhoneMissed className="h-4 w-4 text-[rgb(var(--color-accent-500))]" />;
   if (direction === 'outbound') return <PhoneOutgoing className="h-4 w-4 text-muted-foreground" />;
   return <PhoneIncoming className="h-4 w-4 text-muted-foreground" />;
-}
-
-function formatDuration(seconds: number | null): string {
-  if (typeof seconds !== 'number') return '—';
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
 }
 
 // Legacy actions return messages. Translate known guidance without rendering
@@ -220,7 +215,7 @@ export function TelephonyCallsPanel({
                 <li key={call.callRecordId} className="flex items-center gap-3 py-2 text-sm" id={`telephony-call-row-${call.callRecordId}`}>
                   <DirectionIcon direction={call.direction} />
                   <span className="font-medium">{call.counterpartyNumber ?? t('integrations.telephony.unknownNumber', { defaultValue: 'Unknown number' })}</span>
-                  <span className="text-muted-foreground">{formatDuration(call.durationSeconds)}</span>
+                  <span className="text-muted-foreground">{call.durationSeconds == null ? '—' : formatDuration(call.durationSeconds, locale)}</span>
                   <span className="ml-auto text-xs text-muted-foreground">
                     {call.matchedContactName ?? call.matchedClientName ?? t(`integrations.telephony.matchStatus.${call.matchStatus}`, { defaultValue: call.matchStatus })}
                   </span>

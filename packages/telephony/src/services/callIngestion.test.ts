@@ -1294,7 +1294,7 @@ describe('autoCreateTicketForCall', () => {
     const result = await ingestCanonicalCall({ tenantId: TENANT, call });
     if (result.status !== 'ingested') throw new Error('Expected a call');
     expect(table('interactions')[0].title).toContain('Verpasster Anruf von');
-    expect(table('interactions')[0].notes).toContain('Dauer');
+    expect(table('interactions')[0].notes).toContain('Dauer: 3 Min. 30 Sek.');
     table('telephony_providers').push({ tenant: TENANT, provider: call.provider, voicemail_create_tickets: true });
     table('telephony_call_artifacts').push({ tenant: TENANT, call_record_id: result.callRecordId,
       artifact_type: 'voicemail', provider_artifact_id: 'vm', document_id: 'audio' });

@@ -253,6 +253,7 @@ describe('createIncomingCallLookups', () => {
   it('T050: recent interactions are the contact\'s last 3 by interaction_date with a type name', async () => {
     mocks.tables.set('interactions', [
       { interaction_id: 'i-1', title: 'Call', interaction_date: new Date('2026-09-14T09:00:00Z'), type_name: 'Phone' },
+      { interaction_id: 'i-2', title: 'Inbound', interaction_date: '2026-09-13', system_type: 'Call' },
     ]);
     const lookups = handler.createIncomingCallLookups({
       knex: mocks.knex,
@@ -263,7 +264,10 @@ describe('createIncomingCallLookups', () => {
 
     const interactions = await lookups.loadRecentInteractions('c-1');
 
-    expect(interactions).toEqual([{ id: 'i-1', type: 'Phone', title: 'Call', date: '2026-09-14T09:00:00.000Z' }]);
+    expect(interactions).toEqual([
+      { id: 'i-1', type: 'Phone', title: 'Call', date: '2026-09-14T09:00:00.000Z' },
+      { id: 'i-2', type: 'Call', isSystemType: true, title: 'Inbound', date: '2026-09-13' },
+    ]);
     const builder = mocks.builders.find((b) => b.calls.some(([m, args]) => m === 'limit' && args[0] === 3));
     expect(builder!.calls).toContainEqual(['where', ['i.contact_name_id', 'c-1']]);
     expect(builder!.calls).toContainEqual(['orderBy', ['i.interaction_date', 'desc']]);

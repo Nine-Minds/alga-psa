@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import type { TelephonyCallSummary, TelephonyOverview } from '../../actions/integrations/telephonyActions';
 
 const mocks = vi.hoisted(() => ({
+  locale: 'en',
   getOverview: vi.fn(),
   listChats: vi.fn(async () => ({ success: true, chats: [] as any[] })),
   resolveCall: vi.fn(async () => ({ success: true })),
@@ -26,7 +27,7 @@ vi.mock('../../actions/integrations/telephonyActions', () => ({
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key;
-  return { useTranslation: () => ({ t }), useFormatters: () => ({ locale: 'en' }) };
+  return { useTranslation: () => ({ t }), useFormatters: () => ({ locale: mocks.locale }) };
 });
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
   // The real picker searches on the server through the shell's searcher; this stand-in offers one client.
@@ -102,8 +103,16 @@ function operatorOverview(overrides: Partial<TelephonyOverview> = {}): Telephony
 describe('TelephonyCallsPanel', () => {
   beforeEach(() => {
     cleanup();
+    mocks.locale = 'en';
     vi.clearAllMocks();
     mocks.resolveCall.mockResolvedValue({ success: true });
+  });
+
+  it('uses the viewer locale for call durations', async () => {
+    mocks.locale = 'de';
+    mocks.getOverview.mockResolvedValue(operatorOverview());
+    render(<TelephonyCallsPanel />);
+    expect(await screen.findByText('3 Min. 30 Sek.')).toBeTruthy();
   });
 
   it('the operational panel lists recent calls and the attribution queue', async () => {

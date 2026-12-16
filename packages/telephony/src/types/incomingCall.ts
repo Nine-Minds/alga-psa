@@ -12,6 +12,7 @@ export interface IncomingCallTicket {
 export interface IncomingCallInteraction {
   id: string;
   type: string | null;
+  isSystemType?: boolean;
   title: string;
   date: string;
 }

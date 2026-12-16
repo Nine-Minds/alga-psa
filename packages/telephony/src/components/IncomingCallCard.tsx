@@ -47,6 +47,9 @@ export function IncomingCallCard({
   const client = call.client ?? null;
   const tickets = call.tickets ?? [];
   const interactions = call.interactions ?? [];
+  const interactionType = (type: string, isSystemType?: boolean) => isSystemType
+    ? t(`telephony.incomingCall.types.${type.replace(/[: ]/g, '')}`, { defaultValue: type })
+    : type;
   const callerName = call.callerName || contact?.name || null;
 
   return (
@@ -133,7 +136,7 @@ export function IncomingCallCard({
                     id={`incoming-call-interaction-${interaction.id}`}
                     className="truncate text-[rgb(var(--color-text-700))]"
                   >
-                    {interaction.type ? `${interaction.type}: ` : ''}
+                    {interaction.type ? `${interactionType(interaction.type, interaction.isSystemType)}: ` : ''}
                     {interaction.title}
                     <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
                       {formatDate(interaction.date, { dateStyle: 'medium' })}

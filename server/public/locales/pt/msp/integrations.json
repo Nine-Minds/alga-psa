@@ -4925,6 +4925,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Chamada",
+        "Email": "E-mail",
+        "Meeting": "Reunião",
+        "Note": "Nota",
+        "General": "Geral",
+        "Chat": "Chat",
+        "OnlineMeeting": "Reunião online",
+        "MarketingPostPublished": "Publicação de marketing divulgada",
+        "MarketingEmailSent": "E-mail de marketing enviado",
+        "MarketingEmailOpened": "E-mail de marketing aberto",
+        "MarketingEmailClicked": "Clique em e-mail de marketing",
+        "MarketingFormSubmitted": "Formulário de marketing enviado"
+      },
       "title": "Chamada recebida",
       "unknownCaller": "Chamador desconhecido",
       "noNumber": "Sem identificação de chamada",
