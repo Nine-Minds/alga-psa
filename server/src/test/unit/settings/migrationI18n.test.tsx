@@ -271,6 +271,16 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
   });
 });
 
+it('localizes missing parents in failed contract and time entry outcomes', async () => {
+  actions.records.mockResolvedValue([
+    { stagedRecordId: 'a', sourceRecordId: 'agreement', entityType: 'contracts', action: 'failed', errors: ['CONTRACT_OWNER_UNAVAILABLE'], warnings: [] },
+    { stagedRecordId: 'b', sourceRecordId: 'work', entityType: 'time_entries', action: 'failed', errors: ['TIME_ENTRY_TICKET_UNAVAILABLE'], warnings: [] },
+  ]);
+  render(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
+  expect(await screen.findByText(copy().messages.CONTRACT_OWNER_UNAVAILABLE)).toBeTruthy();
+  expect(screen.getByText(copy().messages.TIME_ENTRY_TICKET_UNAVAILABLE)).toBeTruthy();
+});
+
 it('updates result filter and target labels on a language switch without reloading records', async () => {
   const view = render(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
   await screen.findByText('SOURCE-123');
@@ -322,10 +332,18 @@ it('renders a rejected job\'s persisted findings with translated captions and pr
     ...details,
     state: 'rejected',
     failureCode: 'package_rejected',
-    failureDiagnostics: [{ code: 'AMP_UNKNOWN_TABLE', message: 'Table is not allowed', table: 'source_table', recordId: 'ROW-42' }],
+    failureDiagnostics: [
+      { code: 'AMP_UNKNOWN_TABLE', message: 'Table is not allowed', table: 'source_table', recordId: 'ROW-42' },
+      { code: 'AMP_INVALID_VALUE', messageCode: 'CONTRACT_DATE_ORDER', message: 'Contract ends before it starts.', table: 'contracts' },
+      { code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.', table: 'time_entries' },
+    ],
   });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
   await screen.findByText('AMP_UNKNOWN_TABLE');
+  const findings = screen.getByTestId('amp-job-findings').textContent;
+  expect(findings).toContain(copy().diagnostics.CONTRACT_DATE_ORDER);
+  expect(findings).toContain(copy().diagnostics.TIME_ENTRY_INTERVAL_INVALID);
+  expect(findings).not.toContain('Contract ends before it starts.');
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.tableCaption', { table: 'source_table' }));
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.recordCaption', { recordId: 'ROW-42' }));
 });

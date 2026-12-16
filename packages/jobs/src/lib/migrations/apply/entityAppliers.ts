@@ -2769,7 +2769,7 @@ export class ContractMigrationApplier implements EntityApplier {
   async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
     const record = payload as unknown as AmpContractRecord;
     const client = await context.resolveReference(trx, 'organizations', record.organization_package_record_id);
-    if (!client) throw new Error('Contract owner has not been applied.');
+    if (!client) throw new Error('CONTRACT_OWNER_UNAVAILABLE');
     const id = randomUUID();
     const currency = record.currency ?? await resolveConfiguredTenantCurrency(trx, context.tenant);
     // The wizard resumes drafts through their inactive client assignment. It
@@ -2805,7 +2805,7 @@ export class TimeEntryMigrationApplier implements EntityApplier {
       throw new UnmappedTechnicianError();
     }
     const ticket = await context.resolveReference(trx, 'tickets', record.ticket_package_record_id);
-    if (!ticket) throw new Error('Time entry ticket has not been applied.');
+    if (!ticket) throw new Error('TIME_ENTRY_TICKET_UNAVAILABLE');
     const id = randomUUID();
     const end = record.ends_at ?? new Date(Date.parse(record.starts_at) + (record.duration_minutes ?? 0) * 60000).toISOString();
     await db.table('time_entries').insert({

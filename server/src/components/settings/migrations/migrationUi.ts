@@ -1140,6 +1140,13 @@ export function migrationFieldKindLabel(kind: AssetTypeFieldKind, translate: Mig
 }
 
 const MIGRATION_DIAGNOSTIC_COPY = {
+  AMP_23_REQUIRED: 'This table requires AMP 2.3.0 or later.',
+  CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
+  CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
+  TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
+  TIME_ENTRY_INTERVAL_INVALID: 'Use valid UTC timestamps for the time entry. The end cannot precede the start.',
+  CONTRACT_OWNER_UNAVAILABLE: 'Resolve the organization for each contract before applying the import.',
+  TIME_ENTRY_TICKET_UNAVAILABLE: 'Resolve the ticket for each time entry before applying the import.',
   CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
   ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
   TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
@@ -1287,20 +1294,21 @@ const COUNTED_DIAGNOSTICS = new Set([
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
 export function migrationDiagnosticMessage(
-  diagnostic: { code: string; message: string; recordCount?: number; entityType?: string; table?: string },
+  diagnostic: { code: string; messageCode?: string; message: string; recordCount?: number; entityType?: string; table?: string },
   translate: MigrationTranslate
 ): string {
-  if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
-      (COUNTED_DIAGNOSTICS.has(diagnostic.code) && diagnostic.recordCount === undefined) ||
-      ((diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' || diagnostic.code === 'RECONCILIATION_CONFLICT' || diagnostic.code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
-      (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
+  const code = diagnostic.messageCode ?? diagnostic.code;
+  if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, code) ||
+      (COUNTED_DIAGNOSTICS.has(code) && diagnostic.recordCount === undefined) ||
+      ((code === 'ORPHAN_NO_DEFAULT_CLIENT' || code === 'RECONCILIATION_CONFLICT' || code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
+      (code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
     // A diagnostic without copy of its own may still carry a message code of
     // its own (CONFIG_TICKET_BOARD_MISMATCH carries BOARD_STATUS_INVALID and
     // friends); anything else is prose and passes through unchanged.
     return translateMigrationMessage(diagnostic.message, translate);
   }
-  return translate(`importExport.migration.diagnostics.${diagnostic.code}`, {
-    defaultValue: MIGRATION_DIAGNOSTIC_COPY[diagnostic.code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
+  return translate(`importExport.migration.diagnostics.${code}`, {
+    defaultValue: MIGRATION_DIAGNOSTIC_COPY[code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
     count: diagnostic.recordCount,
     entity: diagnostic.entityType ? migrationEntityLabel(diagnostic.entityType, translate) : undefined,
     table: diagnostic.table,

@@ -32,6 +32,8 @@ import { streamingContentSha256 } from './hash';
 
 export interface AmpDiagnostic {
   code: AmpErrorCode;
+  /** Specific rule for localized clients. Keep message readable for CLI consumers. */
+  messageCode?: string;
   message: string;
   table?: string;
   recordId?: string;
@@ -270,6 +272,7 @@ export function validateAmpPackage(
           for (const table of tablesRequiringAmp23(manifest.format_version)) {
             if (presentTables.includes(table)) diagnostics.push({
               code: 'AMP_INVALID_MANIFEST',
+              messageCode: 'AMP_23_REQUIRED',
               message: `Table "${table}" requires AMP 2.3.0 or later.`,
               field: 'format_version',
               table,
@@ -552,6 +555,7 @@ function validateEntityRow(
     if (value !== null && value !== undefined && (typeof value !== 'string' || !RFC3339_UTC.test(value))) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
+        ...(table === 'time_entries' ? { messageCode: 'TIME_ENTRY_INTERVAL_INVALID' } : {}),
         message: `"${field}" must be an RFC 3339 UTC timestamp (e.g. 2026-01-31T12:00:00Z).`,
         table,
         recordId,
@@ -597,18 +601,18 @@ function validateEntityRow(
 
   if (table === 'contracts' && typeof row.starts_on === 'string' && typeof row.ends_on === 'string'
     && row.ends_on < row.starts_on) {
-    diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'Contract ends before it starts.', table, recordId, field: 'ends_on' });
+    diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'CONTRACT_DATE_ORDER', message: 'Contract ends before it starts.', table, recordId, field: 'ends_on' });
   }
 
   if (table === 'time_entries') {
     const minutes = row.duration_minutes;
     if (minutes != null && (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes > 2147483647)) {
-      diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'Invalid time entry duration.', table, recordId, field: 'duration_minutes' });
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_DURATION_INVALID', message: 'Invalid time entry duration.', table, recordId, field: 'duration_minutes' });
     }
     const start = Date.parse(String(row.starts_at));
     const end = row.ends_at == null ? start : Date.parse(String(row.ends_at));
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
-      diagnostics.push({ code: 'AMP_INVALID_VALUE', message: 'Invalid time entry interval.', table, recordId, field: 'ends_at' });
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.', table, recordId, field: 'ends_at' });
     }
   }
 
@@ -712,6 +716,7 @@ function validateEntityRow(
     if (typeof value !== 'string' || !DATE_ONLY.test(value) || (table === 'contracts' && !isContractDate(value))) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
+        ...(table === 'contracts' ? { messageCode: 'CONTRACT_DATE_INVALID' } : {}),
         message: `"${field}" must be a YYYY-MM-DD date.`,
         table,
         recordId,
