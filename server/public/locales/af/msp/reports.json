@@ -411,7 +411,7 @@
       "adhocBlock": "Ad hoc",
       "remainingValue": "Oorblywende waarde",
       "validFrom": "Geldig vanaf",
-      "billingBasis": "Billing basis",
+      "billingBasis": "Faktureringsbasis",
       "fixedOnly": "Vas",
       "fixedPlusVariableUsage": "Vas + wisselende verbruik"
     },
@@ -524,11 +524,11 @@
       },
       "fallbacks": {
         "untitledTicket": "Ondersteuningskaartjie sonder titel",
-        "noClient": "No client",
-        "unknownClient": "Unknown client",
-        "adHocAgreement": "Ad-hoc / manual",
-        "unattributedAgreement": "Unattributed",
-        "unknownAgreement": "Unknown agreement"
+        "noClient": "Geen kliënt",
+        "unknownClient": "Onbekende kliënt",
+        "adHocAgreement": "Ad hoc / handmatig",
+        "unattributedAgreement": "Nie toegereken nie",
+        "unknownAgreement": "Onbekende ooreenkoms"
       }
     },
     "columnsMenu": {
@@ -831,7 +831,7 @@
       "interaction": "Interaksie",
       "appointment_request": "Afspraakversoek",
       "opportunity_step": "Stap in ’n verkoopsgeleentheid",
-      "co_managed": "Co-managed"
+      "co_managed": "Gesamentlik bestuur"
     }
   }
 }
