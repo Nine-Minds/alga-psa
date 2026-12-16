@@ -35,3 +35,68 @@ jobs:
           path: reports/mutation/impact/
           retention-days: 30
           if-no-files-found: error
+
+  images:
+    uses: ./.github/workflows/pinned-images.yml
+
+  regression:
+    name: Probe regression selection against reproducible failures
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: ${{ needs.images.outputs.pgvector }}
+        env:
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm install -g npm@11
+      - name: Install locked dependencies
+        run: node scripts/install-api-test-dependencies.mjs
+        env:
+          FFMPEG_STATIC_DOWNLOAD_RETRY: 'true'
+      - uses: ./.github/actions/prepare-apt
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Run isolated controls and synthetic regressions
+        env:
+          DB_HOST: localhost
+          DB_PORT: '5432'
+          DB_USER_ADMIN: postgres
+          DB_PASSWORD_ADMIN: test_password
+          DB_USER_SERVER: app_user
+          DB_PASSWORD_SERVER: test_password
+          TEST_DB_NAME: test_database
+          DB_NAME_SERVER: test_database
+          REDIS_HOST: localhost
+          REDIS_PORT: '6379'
+          ALGA_USAGE_STATS: 'false'
+        run: |
+          mkdir -p secrets
+          printf '%s' "$DB_PASSWORD_ADMIN" > secrets/postgres_password
+          printf '%s' "$DB_PASSWORD_SERVER" > secrets/db_password_server
+          node tools/mutation/run-regression.mjs
+      - name: Retain predictions and paired reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-mutations-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            reports/mutation/regression/**/predictions.json
+            reports/mutation/regression/**/report.json
+            reports/mutation/regression/**/results.json
+          retention-days: 30
+          if-no-files-found: error
