@@ -609,6 +609,37 @@ describe('AMP migration pipeline integration', () => {
     expect(await tenantTable(fixture.tenantId, 'migration_identity_mappings').where({ migration_job_id: jobId })).toHaveLength(identities.length);
   }, 180_000);
 
+  it('rejects a deleted interaction type when a resumed apply reuses its mapping', async () => {
+    const fixture = await createFixture();
+    const { tenantId: tenant, ownerUserId } = fixture;
+    const migration_job_id = await createJob(fixture);
+    await tenantTable(tenant, 'migration_jobs').where({ migration_job_id }).update({
+      created_target: true,
+      target_policies: { createTargetTenant: true, deactivateImportedUsers: true, requireReauthForConnections: true, pauseDispatch: true },
+    });
+    const staged = { tenant, migration_job_id, namespace: 'workspace', validation_state: 'valid' };
+    await tenantTable(tenant, 'migration_staged_records').insert({
+      ...staged, entity_type: 'interaction_kinds', package_record_id: 'call', source_record_id: 'call',
+      payload: { name: 'Imported call' },
+    });
+    const apply = () => new MigrationDomainApplier(db, tenant).applyJob(migration_job_id, ownerUserId);
+    expect(await apply()).toMatchObject({ created: 1, failed: 0 });
+    const mapping = await tenantTable(tenant, 'migration_identity_mappings')
+      .where({ migration_job_id, entity_type: 'interaction_kinds' }).first();
+    expect(await tenantTable(tenant, 'interaction_types').where({ type_id: mapping.target_entity_id }).del()).toBe(1);
+
+    const migration_staged_record_id = uuidv4();
+    await tenantTable(tenant, 'migration_staged_records').insert({
+      ...staged, migration_staged_record_id, entity_type: 'interactions', package_record_id: 'note', source_record_id: 'note',
+      payload: { title: 'Call notes', kind_package_record_id: 'call' },
+    });
+    expect(await apply()).toMatchObject({ skipped: 1, created: 0, failed: 1 });
+    expect(await tenantTable(tenant, 'migration_record_outcomes').where({ migration_staged_record_id }).first())
+      .toMatchObject({ action: 'failed', errors: ['The mapped interaction type no longer exists in this tenant.'] });
+    expect(await tenantTable(tenant, 'interactions').where({ type_id: mapping.target_entity_id })).toHaveLength(0);
+    expect(await tenantTable(tenant, 'migration_identity_mappings').where({ migration_job_id, entity_type: 'interactions' })).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
   it('T015 honors cancel_requested_at through the native package handler', async () => {
     const fixture = await createFixture();
     const jobId = await stageAndConfigure(fixture, buildPackage('native-cancel-mc3'));
