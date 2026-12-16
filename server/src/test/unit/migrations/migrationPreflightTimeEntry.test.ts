@@ -22,13 +22,15 @@ it('previews a repeat import from staged data without reading the live time entr
     await fixture.db('migration_jobs').insert(job);
     await fixture.db('migration_staged_records').insert({
       ...job, entity_type: 'time_entries', migration_staged_record_id: randomUUID(),
-      package_record_id: 'time-1', source_record_id: '1', planned_outcome: 'matched',
+      package_record_id: 'time-1', source_record_id: '1',
+      planned_outcome: 'skipped', planned_match_key: 'identity_mapping',
       planned_target_entity_type: 'time_entry', planned_target_entity_id: entryId,
       payload: JSON.stringify({ starts_at: '2026-02-01T09:00:00Z', notes: 'From package' }),
     });
     const page = await loadMigrationPreflightRecords(fixture.db, job.tenant, job.migration_job_id, {});
     expect(page.records).toMatchObject([{
       recordLabel: '2026-02-01T09:00:00Z', recordSubtitle: 'From package',
+      plannedOutcome: 'skipped', plannedMatchKey: 'identity_mapping',
       plannedTargetEntityId: entryId, targetDisplayName: null, targetSubtitle: null,
     }]);
   } finally {
