@@ -1,4 +1,4 @@
-import { MigrationReportService, preflightExclusionRows } from '@/lib/migrations/MigrationReportService';
+import { MigrationReportService, preflightRecordCsvFormatter } from '@/lib/migrations/MigrationReportService';
 import { missingPricePermission, safeMigrationError, sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
 import { NextResponse } from 'next/server';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -15,13 +15,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
   const format = new URL(request.url).searchParams.get('format') ?? 'json';
   if (format === 'csv') {
     const report = await new MigrationReportService(knex, user.tenant).getPreflightReport(jobId);
-    const excluded = await preflightExclusionRows(report);
+    const { excluded, validationErrors } = await preflightRecordCsvFormatter(report);
     // Keep the record CSV's five columns. Type-level rows have no record IDs.
     const line = (values: unknown[]) => values.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',');
     const csv = [
       'entity_type,package_record_id,source_record_id,validation_state,validation_errors',
       ...rows.map(row => line([row.entity_type, row.package_record_id, row.source_record_id,
-        row.validation_state, JSON.stringify(row.validation_errors)])),
+        row.validation_state, JSON.stringify(validationErrors(row.entity_type, row.validation_errors))])),
       ...excluded.map(row => line([row.entity_type, '', '', 'excluded',
         JSON.stringify([{ code: row.code, message: row.message, atSource: row.record_count }])])),
     ].join('\n');

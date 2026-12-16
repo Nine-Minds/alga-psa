@@ -7,6 +7,7 @@ import { GET } from '@/app/api/migrations/[jobId]/report/route';
 
 const fixture = vi.hoisted(() => ({
   hasPermission: vi.fn(async (_user: unknown, _resource: string, _action: string) => true),
+  validationErrors: [] as unknown,
   jobFields: {} as Record<string, unknown>,
   sourceFiles: [
     { file_id: 'tickets', original_name: 'service_tickets.csv.part0001', file_size: 300 },
@@ -45,7 +46,7 @@ vi.mock('@alga-psa/db', async importOriginal => ({
       distinct: async () => fixture.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')
         ? [{ entity_type: 'catalog_prices' }] : [],
       select: async (column: string) => name === 'external_files' ? fixture.sourceFiles : column === 'payload' ? fixture.prices() : [{ entity_type: 'tickets', package_record_id: 't1', source_record_id: '42',
-        validation_state: 'valid', validation_errors: [] }],
+        validation_state: 'valid', validation_errors: fixture.validationErrors }],
       async first() {
         if (name !== 'migration_reports') return {
           migration_job_id: 'job', price_book_id: null, source_system: 'connectwise-psa',
@@ -228,6 +229,29 @@ describe('preflight CSV', () => {
     } finally {
       fixture.issues = [];
       fixture.reports.clear();
+    }
+  });
+
+  it.each([false, true])('translates structured record errors alongside exclusions (serialized=%s)', async serialized => {
+    const settings = JSON.parse(readFileSync(new URL('../../../../public/locales/fr/msp/settings.json', import.meta.url), 'utf8'));
+    const i18n = createInstance();
+    await i18n.init({ lng: 'fr', resources: { fr: { translation: settings } }, interpolation: { escapeValue: false } });
+    const codes = ['CONTRACT_OWNER_UNAVAILABLE', 'TIME_ENTRY_TICKET_UNAVAILABLE'];
+    const errors = [...codes.map(code => ({ code, message: 'English planner fallback' })),
+      { code: 'CUSTOM', message: 'Custom message', field: 'custom_field' }];
+    fixture.validationErrors = serialized ? JSON.stringify(errors) : errors;
+    try {
+      await fixture.translate.withImplementation((key, options) => i18n.t(key, options), async () => {
+        const response = await GET(new Request('https://example.org/report?format=csv'), { params: Promise.resolve({ jobId: 'job' }) });
+        const csv = await response.text();
+        for (const code of codes) expect(csv).toContain(settings.importExport.migration.diagnostics[code]);
+        expect(csv).toContain(settings.importExport.migration.pull.feedState.excluded);
+        expect(csv).toContain('Custom message');
+        expect(csv).toContain('custom_field');
+        expect(csv).not.toContain('English planner fallback');
+      });
+    } finally {
+      fixture.validationErrors = [];
     }
   });
 

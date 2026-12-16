@@ -26,10 +26,23 @@ export async function preflightCsvRows(report: PreflightResult) {
 }
 
 /** The record CSV also includes exclusions, but has its own per-record columns. */
-export async function preflightExclusionRows(report: PreflightResult | null) {
-  if (!report?.excludedRecordTypes?.length) return [];
+export async function preflightRecordCsvFormatter(report: PreflightResult | null) {
   const { t } = await getServerTranslation(undefined, 'msp/settings');
-  return exclusionRows(report, t);
+  return {
+    excluded: report ? exclusionRows(report, t) : [],
+    validationErrors(entityType: string, raw: unknown) {
+      let errors = raw;
+      if (typeof raw === 'string') {
+        try { errors = JSON.parse(raw); } catch { return raw; }
+      }
+      if (!Array.isArray(errors)) return errors;
+      return errors.map(issue => {
+        if (typeof issue?.code !== 'string' || typeof issue.message !== 'string') return issue;
+        const message = migrationDiagnosticMessage({ entityType, recordCount: 1, ...issue }, t);
+        return { ...issue, message };
+      });
+    },
+  };
 }
 
 function exclusionRows(report: PreflightResult, t: Awaited<ReturnType<typeof getServerTranslation>>['t']) {
