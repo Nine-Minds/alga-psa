@@ -4591,7 +4591,7 @@
           "badCredentials": "Comprueba el ID de cuenta, el ID de cliente y los secretos.",
           "missingScopes": "Concede los permisos necesarios de Zoom Phone.",
           "requestFailed": "La solicitud falló. Inténtalo de nuevo.",
-          "permission": "Necesitas permiso para administrar la configuración del sistema."
+          "permission": "Necesita permiso para administrar la configuración del sistema."
         },
         "threecx": {
           "label": "3CX",
