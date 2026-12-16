@@ -16,6 +16,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { connectWiseRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import {
   UploadSessionClientError,
   uploadFileInSession,
@@ -303,8 +304,11 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     return () => { active = false; };
   }, [isOpen]);
 
-  // The descriptors come from the server as data, so the dialog has no
-  // per-source code and the browser never loads the puller package.
+  // Uploads can use the connectors' data-only rosters even while pull
+  // discovery is pending or unavailable.
+  const uploadRoster = source === 'connectwise-psa-csv' ? connectWiseRecordTypes
+    : source === 'mspmanager-odata' ? mspManagerRecordTypes : undefined;
+
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
@@ -726,7 +730,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             </>
           )}
 
-          <MigrationRecordTypePicker roster={pullSource?.recordTypes} excluded={excludeRecordTypes}
+          <MigrationRecordTypePicker roster={pullSource?.recordTypes ?? uploadRoster} excluded={excludeRecordTypes}
             pullSourceType={tab === 'connect' ? pullSource?.sourceType : undefined}
             onChange={setExcludeRecordTypes} disabled={isUploading || isConnecting} />
           {pullSource && (
