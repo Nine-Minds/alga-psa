@@ -114,6 +114,14 @@ it('T006 completes an unknown party on a later element and tickets it once with 
   expect(await table('tickets').where({ source: 'telephony', contact_name_id: fixture.contactId })).toHaveLength(1);
 });
 
+it('does not journal or ticket an active contact of an archived client', async () => {
+  await table('clients').where({ client_id: fixture.clientId }).update({ is_inactive: true });
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ auto_create_tickets: true });
+  await send('phone.callee_call_element_completed', call);
+  expect(await table('telephony_call_records').where({ provider_call_id: call.call_id }).first())
+    .toMatchObject({ match_status: 'unmatched', interaction_id: null, ticket_id: null, matched_client_id: null });
+});
+
 it('stores both a recording and its independently delivered transcript', async () => {
   await send('phone.callee_call_element_completed', { call_elements: [{ ...call, result: 'answered' }] });
   const recording = { ...call, id: 'recording' };
@@ -134,6 +142,10 @@ it.each([true, false])('T007/T008 stores voicemail and respects voicemail_create
   const audio = await table('telephony_call_artifacts').where({ artifact_type: 'voicemail' }).first();
   expect(await table('documents').where({ document_id: audio.document_id }).first()).toMatchObject({ file_id: audio.file_id });
   const row = await table('telephony_call_records').where({ call_record_id: audio.call_record_id }).first();
+  const { readableCallArtifacts } = await import('@alga-psa/clients/lib/callArtifactAccess');
+  const readable = await ctx.db.transaction(trx =>
+    readableCallArtifacts(trx, ctx.tenantId, ctx.user, { artifactId: audio.artifact_id }));
+  expect(readable).toMatchObject([{ file_id: audio.file_id, document_id: audio.document_id }]);
   if (!enabled) {
     expect(row.ticket_id).toBeNull();
     return;
@@ -163,7 +175,8 @@ it('recovers failed voicemail uploads without publishing or leaking a file, then
     expect(await table('external_files').where('original_name', 'like', 'voicemail-%')).toHaveLength(0);
     expect(storage.publish).not.toHaveBeenCalledWith(expect.objectContaining({ eventType: 'FILE_UPLOADED' }));
     expect(storage.publish).not.toHaveBeenCalledWith(expect.objectContaining({ eventType: 'DOCUMENT_UPLOADED' }));
-    await send('phone.voicemail_received', voicemail);
+    // Competing retries must lock on independent transactions.
+    await Promise.all([send('phone.voicemail_received', voicemail), send('phone.voicemail_received', voicemail)]);
     expect(storage.objects.size).toBe(1);
     expect(await table('external_files').where('original_name', 'like', 'voicemail-%')).toHaveLength(1);
     expect(storage.publish.mock.calls.filter(([event]) => event.eventType === 'FILE_UPLOADED')).toHaveLength(1);
@@ -181,10 +194,13 @@ it('recovers failed voicemail uploads without publishing or leaking a file, then
   }
 });
 
-it('serializes simultaneous voicemail deliveries and tickets the completed call once', async () => {
+it('deduplicates matched voicemail and tickets the completed call once', async () => {
   await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ auto_create_tickets: true });
   const voicemail = { ...call, duration: 4, id: 'duplicate', download_url: 'https://zoom.us/audio' };
-  await Promise.all([send('phone.voicemail_received', voicemail), send('phone.voicemail_received', voicemail)]);
+  // This fixture uses a single shared transaction. Independent workers
+  // exercise the row lock in the recovery test above.
+  await send('phone.voicemail_received', voicemail);
+  await send('phone.voicemail_received', voicemail);
   const [audio] = await table('telephony_call_artifacts').where({ artifact_type: 'voicemail' });
   expect(await table('external_files').where('original_name', 'like', 'voicemail-%')).toHaveLength(1);
   expect(await table('document_associations').where({ document_id: audio.document_id, entity_type: 'interaction' })).toHaveLength(1);

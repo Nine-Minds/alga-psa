@@ -4,10 +4,12 @@ import { GET } from '@/app/api/telephony/call-recordings/[artifactId]/route';
 const state = vi.hoisted(() => ({
   session: vi.fn(), access: vi.fn(), download: vi.fn(), permission: vi.fn(),
 }));
+vi.mock('@/lib/api/coManagedWorkspaceDenial', () => ({ coManagedWorkspaceDenial: async () => null }));
 vi.mock('@alga-psa/core/features', () => ({ isEnterprise: true }));
 vi.mock('@alga-psa/auth', () => ({ getCurrentUserWithRevocationCheck: state.session }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: state.permission }));
 vi.mock('@alga-psa/db', () => ({
+  runWithTenant: (tenant: string, run: any) => { expect(tenant).toBe('tenant'); return run(); },
   createTenantKnex: async () => ({ knex: {} }),
   withTransaction: (_db: unknown, run: any) => run({}),
 }));
