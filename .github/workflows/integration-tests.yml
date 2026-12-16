@@ -172,8 +172,20 @@ jobs:
       # devServerStartup.integration.test.ts exercises real browser hydration.
       # Install on every shard: suite selection can move it between shards.
       - uses: ./.github/actions/prepare-apt
-      - name: Install Chromium for integration browser assertions
-        run: npx --no-install playwright install --with-deps chromium
+      - name: Install Chromium and build shared libraries
+        id: integration_prerequisites
+        shell: bash
+        run: |
+          # Native imports from the onboarding seeds need built package exports.
+          # Nx and Playwright read the same completed install. Join both before
+          # proceeding to the remaining apt work or starting any tests.
+          NX_DAEMON=false NODE_OPTIONS=--max-old-space-size=8192 \
+            npx nx run-many -t build --projects=@alga-psa/db,@alga-psa/core,@alga-psa/shared,@alga-psa/types,@alga-psa/event-bus,@alga-psa/event-schemas,@alga-psa/validation,@alga-psa/formatting,@alga-psa/search --parallel=3 &
+          build=$!
+          status=0
+          npx --no-install playwright install --with-deps chromium || status=$?
+          wait "$build" || status=$?
+          exit "$status"
 
       - name: Install PDF comparison tools
         # poppler-utils provides pdftotext, a hard dependency of the invoice PDF
@@ -208,17 +220,6 @@ jobs:
 
       - name: Install locked collaboration server for integration tests
         run: npm ci --prefix hocuspocus --ignore-scripts
-
-      # Same step as unit-tests.yml: vitest aliases @alga-psa/* to src for test
-      # files, but code loaded natively at runtime resolves package "exports" ->
-      # dist. The onboarding seeds (ee/server/seeds/onboarding/psa/*.cjs) do
-      # `await import('@alga-psa/db')` when tests invoke them, which dies with
-      # "Cannot find module .../dist/index.js" unless the dists are built.
-      - name: Build shared libraries
-        run: npx nx run-many -t build --projects=@alga-psa/db,@alga-psa/core,@alga-psa/shared,@alga-psa/types,@alga-psa/event-bus,@alga-psa/event-schemas,@alga-psa/validation,@alga-psa/formatting,@alga-psa/search --parallel=3
-        env:
-          NX_DAEMON: 'false'
-          NODE_OPTIONS: '--max-old-space-size=8192'
 
       - name: Wait for Postgres to be ready
         run: |
