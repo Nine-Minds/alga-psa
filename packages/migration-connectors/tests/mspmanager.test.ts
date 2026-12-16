@@ -497,6 +497,36 @@ describe('mspmanager-odata', () => {
     expect(result.rowCounts).toEqual({ organizations: 2, contacts: 2, locations: 2, tickets: 2 });
   });
 
+  it('clears excluded links across spreadsheet spellings without losing unrelated custom fields', async () => {
+    const inputDir = join(workDir, 'link-headers');
+    await writeWorkbook(inputDir, { omit: ['TicketsView', 'AssetsView', 'TicketsNotes', 'TicketsResponses'] });
+    await writeFile(join(inputDir, 'TicketsView.csv'), [
+      'TicketId,CustomerId,TicketTitle,Asset ID,ASSETID,Asset Label',
+      'ticket,11111111-1111-4111-8111-111111111111,Printer jam,asset-a,asset-b,Printer',
+    ].join('\n'));
+    await writeFile(join(inputDir, 'TicketTimeEntriesView.csv'), [
+      'TicketTimeEntryId,TicketId,UserId,StartTime,TimeActualHrs,Service Item ID,ServiceItemRateID,service_item-rate_id',
+      'time,ticket,u1111111-1111-4111-8111-111111111111,2026-03-02T15:00:00Z,1,contract,rate-a,rate-b',
+    ].join('\n'));
+    const outputPath = join(workDir, 'link-headers.amp');
+    const result = await mspManagerODataConnector.produce({
+      inputDir, outputPath, namespace: 'fixture.example', excludeRecordTypes: ['assets', 'contracts', 'ticket_comments'],
+    });
+    expect(result.rowCounts).toMatchObject({ tickets: 1, time_entries: 1 });
+    const columns = ['Asset ID', 'ASSETID', 'Service Item ID', 'ServiceItemRateID', 'service_item-rate_id'];
+    expect(result.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED')).toMatchObject(
+      columns.map(column => ({ severity: 'warning', params: { column } })),
+    );
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const names = reader.allRows('custom_field_values').map(row => row.field_name);
+      expect(names).toContain('Asset Label');
+      expect(names.filter(name => columns.includes(String(name)))).toEqual([]);
+    } finally {
+      reader.close();
+    }
+  });
+
   it('reads all feeds from one workbook whose worksheets are named after them', async () => {
     const dir = join(workDir, 'workbook-named');
     await writeWorkbook(dir, { sheetName: (feed) => feed.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase() });

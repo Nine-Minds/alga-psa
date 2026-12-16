@@ -7,6 +7,11 @@
 
 import { decimalTextToMinorUnits, isSupportedCurrency, MoneyInputError } from '@alga-psa/core/formatters';
 
+/** Spreadsheet exports vary the case and separators of source identifiers. */
+export function spreadsheetKey(key: string): string {
+  return key.trim().toLowerCase().replace(/[\s_-]+/g, '');
+}
+
 const RFC3339_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME_NO_OFFSET = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?(\.\d+)?$/;

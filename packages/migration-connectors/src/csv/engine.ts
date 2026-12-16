@@ -18,6 +18,7 @@ import {
   normalizeTimestamp,
   normalizeWholeNumber,
   parseMoneyToMinorUnits,
+  spreadsheetKey,
   type MoneyParseFailure,
 } from './values';
 
@@ -415,33 +416,37 @@ function createRowConsumer(
   validateMapping(input);
   const { entityType, label, mapping } = input;
   const excluded = input.excludeRecordTypes ?? [];
-  const cleared = new Map<string, string>();
+  const excludedLinks = new Map<string, string>();
   for (const ref of AMP_ENTITY_REFERENCES[entityType]) {
-    if (excluded.includes(ref.targetTable)) cleared.set(ref.column, ref.targetTable);
+    if (excluded.includes(ref.targetTable)) excludedLinks.set(spreadsheetKey(ref.column), ref.targetTable);
   }
   // Export-only links would otherwise be preserved as arbitrary custom fields.
   if (entityType === 'tickets' && excluded.includes('assets')) {
-    for (const key of ['Config_RecID', 'AssetId', 'asset_package_record_id']) cleared.set(key, 'assets');
+    for (const key of ['Config_RecID', 'AssetId', 'asset_package_record_id']) excludedLinks.set(spreadsheetKey(key), 'assets');
   }
   if (entityType === 'time_entries' && excluded.includes('contracts')) {
     for (const key of ['AGR_Header_RecID', 'AGR_Detail_RecID', 'ServiceItemId', 'ServiceItemRateId', 'contract_line_package_record_id']) {
-      cleared.set(key, 'contracts');
+      excludedLinks.set(spreadsheetKey(key), 'contracts');
     }
   }
-    // Name every header that did not map, once per file, so the operator can
-    // see a dropped client column before apply instead of after.
-    for (const header of input.headers) {
-      if (cleared.has(header) || Object.prototype.hasOwnProperty.call(mapping, header) || input.extensionColumns?.includes(header)) {
-        continue;
-      }
-      diagnostics.push({
-        severity: 'info',
-        code: 'CSV_UNMAPPED_COLUMN',
-        message: `${label}: column "${header}" was preserved as a custom field value and can be mapped to an asset-type field during configuration.`,
-        entityType,
-        params: { feed: label, column: header },
-      });
+  // Match once per header and retain the export's spelling in diagnostics.
+  const cleared = new Map<string, string>();
+  for (const header of input.headers) {
+    const mapped = Object.prototype.hasOwnProperty.call(mapping, header);
+    const target = excludedLinks.size && excludedLinks.get(spreadsheetKey(mapped ? mapping[header] : header));
+    if (target) {
+      cleared.set(header, target);
+      continue;
     }
+    if (mapped || input.extensionColumns?.includes(header)) continue;
+    diagnostics.push({
+      severity: 'info',
+      code: 'CSV_UNMAPPED_COLUMN',
+      message: `${label}: column "${header}" was preserved as a custom field value and can be mapped to an asset-type field during configuration.`,
+      entityType,
+      params: { feed: label, column: header },
+    });
+  }
 
     let derivedRowIds = 0;
 
@@ -485,7 +490,7 @@ function createRowConsumer(
       for (const [header, value] of values) {
         diagnosticColumn = header;
         const target = Object.prototype.hasOwnProperty.call(mapping, header) ? mapping[header] : undefined;
-        const dropped = cleared.get(target ?? header);
+        const dropped = cleared.get(header);
         if (dropped) {
           warn('EXCLUDED_REFERENCE_CLEARED', `Cleared "${header}" because ${dropped} was excluded.`, { target: dropped });
           continue;

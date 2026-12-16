@@ -1,5 +1,6 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { spreadsheetKey as normalizeKey } from '../csv/values';
 import { streamSpreadsheet, parseXlsxSheets, type ParsedSheet, type StreamingSheet, type ParsedWorksheet } from '../csv/index';
 
 /**
@@ -266,10 +267,6 @@ function canonicalizeSheet(sheet: { headers: string[]; rows: Iterable<Record<str
 
 function canonicalColumnLookup(expectedColumns: readonly string[]): Map<string, string> {
   return new Map(expectedColumns.map((column) => [normalizeKey(column), column]));
-}
-
-function normalizeKey(key: string): string {
-  return key.trim().toLowerCase().replace(/[\s_-]+/g, '');
 }
 
 function cellText(value: unknown): string {
