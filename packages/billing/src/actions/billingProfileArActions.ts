@@ -2,6 +2,7 @@
 
 import type { Knex } from 'knex';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone, withTransaction } from '@alga-psa/db';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { actionError, type ActionMessageError } from '@alga-psa/ui/lib/errorHandling';
@@ -49,6 +50,9 @@ export const getClientArSummary = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!(await scope.permits('client', clientId))) return permissionDenied();
+
     const db = (await import('@alga-psa/db')).tenantDb(trx, tenant);
 
     // Outstanding balance per invoice, net of recorded payments and applied
@@ -124,6 +128,9 @@ export const getBillingProfileStatement = withAuth(async (
 
   const { knex } = await createTenantKnex();
   return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const scope = await createClientScopeContext(trx, tenant, user);
+    if (!(await scope.permits('client', input.clientId))) return permissionDenied();
+
     const profiles = await listClientBillingProfiles(trx, tenant, input.clientId, {
       includeInactive: true,
     });
