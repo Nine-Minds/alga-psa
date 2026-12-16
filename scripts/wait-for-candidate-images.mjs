@@ -49,9 +49,32 @@ export function verifyRecord(bytes, digest, service, env) {
   return record;
 }
 
+// Keep retries at the transport boundary. execFileSync errors for a nonzero
+// exit have status and stderr but need not have a command or path property.
+// The Actions list can expose a record seconds before its ZIP is readable.
+export async function transfer(command, args, run = execFileSync, wait = sleep) {
+  const archive = command === 'gh' && /\/artifacts\/\d+\/zip$/.test(args.at(-1));
+  const delays = [2000, 6000, 12000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return run(command, args, {
+        timeout: command === 'gh' ? 30000 : 0,
+        maxBuffer: 16 * 1024 * 1024,
+        stdio: 'pipe',
+      });
+    } catch (error) {
+      const message = String(error.stderr ?? '');
+      const transient = /context deadline exceeded|timed out|timeout|connection reset|unexpected EOF|HTTP (?:429|50[0234])\b/i.test(message)
+        || (archive && /HTTP 404\b/.test(message));
+      if (attempt === delays.length || error.signal || error.status !== 1 || !transient) throw error;
+      console.warn(`Retrying ${command} transfer in ${delays[attempt]}ms after a temporary failure`);
+      await wait(delays[attempt]);
+    }
+  }
+}
+
 function api(path, ...options) {
-  return execFileSync('gh', ['api', ...options, 'repos/' + process.env.GITHUB_REPOSITORY + '/actions/' + path],
-    { timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
+  return transfer('gh', ['api', ...options, 'repos/' + process.env.GITHUB_REPOSITORY + '/actions/' + path]);
 }
 
 async function waitForImages(service) {
@@ -65,31 +88,24 @@ async function waitForImages(service) {
   // Service pulls take several minutes. Avoid eleven immediate lookups
   // for an artifact the initial download has just found to be absent.
   if (service) await sleep(60000);
-  let errors = 0;
   while (Date.now() < deadline) {
-    try {
-      if (!service) {
-        const pages = JSON.parse(api(run + '/attempts/' + env.GITHUB_RUN_ATTEMPT + '/jobs?per_page=100', '--paginate', '--slurp'));
-        const phase = buildPhase(pages.flatMap(page => page.jobs), env.IMAGE_TRANSPORT);
-        console.log('Candidate images: ' + phase);
-        if (phase !== 'building') return;
-      } else {
-        const name = 'fresh-install-build-record-' + service;
-        const { artifacts } = JSON.parse(api(run + '/artifacts?name=' + name));
-        if (artifacts.length > 1) throw new Error('Ambiguous build record ' + name);
-        if (artifacts.length === 1) {
-          const artifact = artifacts[0];
-          if (artifact.name !== name || artifact.expired || !Number.isSafeInteger(artifact.id)) throw new Error('Invalid artifact ' + name);
-          const record = verifyRecord(api('artifacts/' + artifact.id + '/zip'), artifact.digest, service, env);
-          writeFileSync(join(env.BUILD_RECORD_DIRECTORY, service + '-build.json'), JSON.stringify(record), { flag: 'wx' });
-          console.log('Received ' + name + ' after ' + Math.round((Date.now() - start) / 1000) + 's');
-          return;
-        }
+    if (!service) {
+      const pages = JSON.parse(await api(run + '/attempts/' + env.GITHUB_RUN_ATTEMPT + '/jobs?per_page=100', '--paginate', '--slurp'));
+      const phase = buildPhase(pages.flatMap(page => page.jobs), env.IMAGE_TRANSPORT);
+      console.log('Candidate images: ' + phase);
+      if (phase !== 'building') return;
+    } else {
+      const name = 'fresh-install-build-record-' + service;
+      const { artifacts } = JSON.parse(await api(run + '/artifacts?name=' + name));
+      if (artifacts.length > 1) throw new Error('Ambiguous build record ' + name);
+      if (artifacts.length === 1) {
+        const artifact = artifacts[0];
+        if (artifact.name !== name || artifact.expired || !Number.isSafeInteger(artifact.id)) throw new Error('Invalid artifact ' + name);
+        const record = verifyRecord(await api('artifacts/' + artifact.id + '/zip'), artifact.digest, service, env);
+        writeFileSync(join(env.BUILD_RECORD_DIRECTORY, service + '-build.json'), JSON.stringify(record), { flag: 'wx' });
+        console.log('Received ' + name + ' after ' + Math.round((Date.now() - start) / 1000) + 's');
+        return;
       }
-      errors = 0;
-    } catch (error) {
-      if (error.path !== 'gh' && !error.cmd?.startsWith('gh api ')) throw error;
-      if (++errors >= 3) throw error;
     }
     // Check less often during the long compilation and any extended
     // registry stall. Keep the usual packaging window responsive.
@@ -100,4 +116,12 @@ async function waitForImages(service) {
   throw new Error('Timed out waiting for ' + (service || 'candidate image builders'));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await waitForImages(process.argv[2]);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [, , operation, image] = process.argv;
+  if (operation === '--pull') {
+    if (!/^ghcr\.io\/[^@]+@sha256:[a-f0-9]{64}$/.test(image)) throw new Error('Expected a pinned candidate image');
+    await transfer('docker', ['pull', '--quiet', image]);
+  } else {
+    await waitForImages(operation);
+  }
+}

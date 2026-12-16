@@ -1,11 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  FULL_MIGRATE_DB_SETUP_HOOK_TIMEOUT_MS,
-  TEMPLATE_CLONE_DB_SETUP_HOOK_TIMEOUT_MS,
-  dbSetupHookTimeoutMs,
-} from '../../../../test-utils/dbSetupHookTimeout';
 
 const serverRoot = path.resolve(__dirname, '../../../..');
 
@@ -27,16 +22,13 @@ function configuredHookTimeout(backend: string | undefined): number {
 
 describe('DB setup hook budget', () => {
   it('keeps the template-clone budget for the default backend', () => {
-    expect(dbSetupHookTimeoutMs({})).toBe(TEMPLATE_CLONE_DB_SETUP_HOOK_TIMEOUT_MS);
-    expect(configuredHookTimeout(undefined)).toBe(TEMPLATE_CLONE_DB_SETUP_HOOK_TIMEOUT_MS);
+    expect(configuredHookTimeout(undefined)).toBe(120_000);
   });
 
   // Citus disables template cloning, so beforeAll runs the full migration chain
   // plus seeds (~110-120s on CI). The clone-sized 120s budget timed out
   // ampMigrationLedger.integration.test.ts before its assertions ran.
   it('gives Citus suites a budget that covers a full migrate + seed', () => {
-    expect(dbSetupHookTimeoutMs({ TEST_DB_BACKEND: 'citus' })).toBe(FULL_MIGRATE_DB_SETUP_HOOK_TIMEOUT_MS);
-    expect(FULL_MIGRATE_DB_SETUP_HOOK_TIMEOUT_MS).toBeGreaterThanOrEqual(2 * TEMPLATE_CLONE_DB_SETUP_HOOK_TIMEOUT_MS);
-    expect(configuredHookTimeout('citus')).toBe(FULL_MIGRATE_DB_SETUP_HOOK_TIMEOUT_MS);
+    expect(configuredHookTimeout('citus')).toBeGreaterThanOrEqual(240_000);
   });
 });

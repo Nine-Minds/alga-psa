@@ -2099,7 +2099,8 @@
       "updateAssets": "Zugriff verweigert: Assets können nicht aktualisiert werden",
       "readUsers": "Zugriff verweigert: Benutzer können nicht gelesen werden",
       "readContacts": "Zugriff verweigert: Kontakte können nicht gelesen werden",
-      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden"
+      "readClients": "Zugriff verweigert: Kunden können nicht gelesen werden",
+      "readCheckouts": "Zugriff verweigert: Ausgaben können nicht gelesen werden"
     },
     "asset": {
       "tagAlreadyExists": "Dieses Asset-Tag wird bereits verwendet oder ist reserviert. Scannen Sie es, um das vorhandene Asset zu finden, oder geben Sie ein anderes Tag ein.",
@@ -3045,5 +3046,54 @@
       "staging_installed": "Aus Bereitstellung installiert",
       "staging_released": "Aus Bereitstellung freigegeben"
     }
+  },
+  "checkoutLedger": {
+    "title": "Ausgaben",
+    "description": "Alle Ausgaben von Assets, Lizenzen und Lagerbestand: wer was hält, wann die Rückgabe fällig ist und ob die Annahme erfolgt ist.",
+    "filters": {
+      "itemKind": "Artikelart",
+      "holderKind": "Empfängerart",
+      "client": "Kunde",
+      "status": "Status",
+      "acceptance": "Annahme",
+      "from": "Ausgegeben ab",
+      "to": "Ausgegeben bis",
+      "clear": "Filter zurücksetzen",
+      "allItemKinds": "Alle Artikelarten",
+      "allHolderKinds": "Alle Empfängerarten",
+      "allClients": "Alle Kunden",
+      "allStatuses": "Alle Status",
+      "allAcceptance": "Alle Annahmestatus"
+    },
+    "itemKinds": {
+      "asset": "Asset",
+      "license": "Lizenz",
+      "product": "Produkt"
+    },
+    "statuses": {
+      "open": "Offen",
+      "overdue": "Überfällig",
+      "closed": "Abgeschlossen"
+    },
+    "columns": {
+      "item": "Artikel",
+      "holder": "Empfänger",
+      "client": "Kunde",
+      "checkedOut": "Ausgegeben",
+      "due": "Fällig",
+      "checkedIn": "Zurückgenommen",
+      "acceptance": "Annahme",
+      "source": "Quelle",
+      "note": "Notiz",
+      "quantity": "Menge",
+      "checkedOutBy": "Ausgegeben von"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Es wurden noch keine Ausgaben erfasst.",
+    "emptyFiltered": "Keine Ausgaben entsprechen diesen Filtern.",
+    "loading": "Ausgaben werden geladen…",
+    "loadError": "Das Ausgabenbuch konnte nicht geladen werden.",
+    "exportFailed": "Das Ausgabenbuch konnte nicht exportiert werden.",
+    "exportTruncated": "Nur die ersten {{cap}} von {{total}} Ausgaben wurden exportiert. Schränken Sie die Filter ein, um den Rest zu exportieren."
   }
 }

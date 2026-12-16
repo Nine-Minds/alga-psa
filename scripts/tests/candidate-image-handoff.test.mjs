@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import yaml from 'js-yaml';
-import { buildPhase, verifyRecord } from '../wait-for-candidate-images.mjs';
+import { buildPhase, transfer, verifyRecord } from '../wait-for-candidate-images.mjs';
 
 const matrix = yaml.load(readFileSync('.github/workflows/e2e-fresh-install-tests.yaml', 'utf8')).jobs['build-images'].strategy.matrix.include;
 function jobs() {
@@ -58,5 +58,43 @@ test('late server records require the exact archive, edition, run, attempt and r
   for (const change of [{ service: 'server' }, { kind: 'docker-archive-build' }, { revision: 'b'.repeat(40) },
     { build: { runId: '456', attempt: 1 } }, { build: { runId: '123', attempt: 2 } }]) {
     assert.throws(() => verifyRecord(...archive({ ...record, ...change }), 'server-ee', env), /Wrong candidate/);
+  }
+});
+
+test('a just-published record and a timed-out registry pull retry the same immutable input', async () => {
+  const image = 'ghcr.io/test/e2e-server@sha256:' + 'a'.repeat(64);
+  for (const [command, args, message] of [
+    ['gh', ['api', 'repos/test/app/actions/artifacts/123/zip'], 'gh: Not Found (HTTP 404)'],
+    ['docker', ['pull', '--quiet', image], 'context deadline exceeded (Client.Timeout exceeded while awaiting headers)'],
+  ]) {
+    const calls = [], delays = [];
+    const bytes = Buffer.from([0, 1, 255]);
+    const result = await transfer(command, args, (program, argv, options) => {
+      calls.push([program, ...argv]);
+      if (calls.length === 1) {
+        // Reproduce the real execFileSync error shape, including piped stderr.
+        return execFileSync(process.execPath, ['-e', 'console.error(process.argv[1]); process.exit(1)', message], options);
+      }
+      return bytes;
+    }, ms => delays.push(ms));
+    assert.deepEqual(calls, [[command, ...args], [command, ...args]]);
+    assert.deepEqual(delays, [2000]);
+    assert.deepEqual(result, bytes);
+  }
+});
+
+test('image transfers bound persistent outages and reject permanent errors immediately', async () => {
+  for (const [command, path, stderr, attempts] of [
+    ['gh', 'actions/artifacts/123/zip', 'gh: Not Found (HTTP 404)', 4],
+    ['gh', 'actions/runs/123/jobs', 'gh: Not Found (HTTP 404)', 1],
+    ['gh', 'actions/artifacts/123/zip', 'gh: Forbidden (HTTP 403)', 1],
+    ['docker', 'image', 'manifest unknown', 1],
+    ['docker', 'image', 'payload digest mismatch', 1],
+    ['docker', 'image', 'connection reset by peer', 4],
+  ]) {
+    const failure = Object.assign(new Error(stderr), { status: 1, stderr: Buffer.from(stderr) });
+    let count = 0;
+    await assert.rejects(transfer(command, [path], () => { count++; throw failure; }, () => {}), failure);
+    assert.equal(count, attempts);
   }
 });

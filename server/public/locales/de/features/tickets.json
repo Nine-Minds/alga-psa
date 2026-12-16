@@ -333,6 +333,7 @@
     "updatedAtBy": "Aktualisiert {{time}} von {{name}}",
     "byName": "von {{name}}",
     "openInNewTab": "In neuem Tab öffnen",
+    "openFullTicketInNewTab": "Vollständiges Ticket in neuem Tab öffnen",
     "actions": "Aktionen",
     "linkedAssets": "Verknüpfte Assets",
     "assetName": "Name",

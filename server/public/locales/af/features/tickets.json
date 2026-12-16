@@ -365,6 +365,7 @@
     "updatedAtBy": "{{time}} deur {{name}} bygewerk",
     "byName": "deur {{name}}",
     "openInNewTab": "Maak in ’n nuwe oortjie oop",
+    "openFullTicketInNewTab": "Maak die volledige kaartjie in ’n nuwe oortjie oop",
     "actions": "Aksies",
     "linkedAssets": "Gekoppelde bates",
     "assetName": "Naam",

@@ -2099,7 +2099,8 @@
       "updateAssets": "Permiso denegado: no se pueden actualizar los activos",
       "readUsers": "Permiso denegado: No se pueden leer usuarios",
       "readContacts": "Permiso denegado: No se pueden leer contactos",
-      "readClients": "Permiso denegado: No se pueden leer clientes"
+      "readClients": "Permiso denegado: No se pueden leer clientes",
+      "readCheckouts": "Permiso denegado: no se pueden leer las entregas"
     },
     "asset": {
       "tagAlreadyExists": "Esta etiqueta de activo ya está en uso o reservada. Escanéela para encontrar el activo existente o introduzca otra etiqueta.",
@@ -3045,5 +3046,54 @@
       "staging_installed": "Instalado desde preparación",
       "staging_released": "Liberado de preparación"
     }
+  },
+  "checkoutLedger": {
+    "title": "Entregas",
+    "description": "Todas las entregas de activos, licencias y existencias: quién tiene qué, cuándo vence y si se ha aceptado.",
+    "filters": {
+      "itemKind": "Tipo de elemento",
+      "holderKind": "Tipo de titular",
+      "client": "Cliente",
+      "status": "Estado",
+      "acceptance": "Aceptación",
+      "from": "Entregado desde",
+      "to": "Entregado hasta",
+      "clear": "Borrar filtros",
+      "allItemKinds": "Todos los tipos de elemento",
+      "allHolderKinds": "Todos los tipos de titular",
+      "allClients": "Todos los clientes",
+      "allStatuses": "Todos los estados",
+      "allAcceptance": "Todos los estados de aceptación"
+    },
+    "itemKinds": {
+      "asset": "Activo",
+      "license": "Licencia",
+      "product": "Producto"
+    },
+    "statuses": {
+      "open": "Abierto",
+      "overdue": "Vencido",
+      "closed": "Cerrado"
+    },
+    "columns": {
+      "item": "Elemento",
+      "holder": "Titular",
+      "client": "Cliente",
+      "checkedOut": "Entregado",
+      "due": "Vencimiento",
+      "checkedIn": "Devuelto",
+      "acceptance": "Aceptación",
+      "source": "Origen",
+      "note": "Nota",
+      "quantity": "Cantidad",
+      "checkedOutBy": "Entregado por"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Todavía no se ha registrado ninguna entrega.",
+    "emptyFiltered": "Ninguna entrega coincide con estos filtros.",
+    "loading": "Cargando entregas…",
+    "loadError": "No se pudo cargar el registro de entregas.",
+    "exportFailed": "No se pudo exportar el registro de entregas.",
+    "exportTruncated": "Solo se exportaron las primeras {{cap}} de {{total}} entregas. Acote los filtros para exportar el resto."
   }
 }
