@@ -5,6 +5,7 @@ import { createInstance } from 'i18next';
 import { GET } from '@/app/api/migrations/[jobId]/report/route';
 
 const fixture = vi.hoisted(() => ({
+  reports: new Map<string, unknown>(),
   issues: [] as { severity: string; code: string; message: string; recordCount: number }[],
   translate: vi.fn((key: string, options: { defaultValue: string }) => options.defaultValue),
 }));
@@ -23,16 +24,21 @@ vi.mock('@alga-psa/db', async importOriginal => ({
   createTenantKnex: async () => ({ knex: {} }),
   tenantDb: () => ({
     table: (name: string) => ({
-      where() { return this; },
+      reportType: '',
+      where(criteria: { report_type?: string }) {
+        if (criteria.report_type) this.reportType = criteria.report_type;
+        return this;
+      },
       whereIn() { return this; },
       distinct: async () => [],
       select: async () => [{ entity_type: 'tickets', package_record_id: 't1', source_record_id: '42',
         validation_state: 'valid', validation_errors: [] }],
-      first: async () => name === 'migration_reports'
-        ? { summary: { issues: fixture.issues, excludedRecordTypes: [
+      async first() {
+        if (name !== 'migration_reports') return { migration_job_id: 'job', price_book_id: null };
+        return { summary: fixture.reports.get(this.reportType) ?? { issues: fixture.issues, excludedRecordTypes: [
           { type: 'assets', atSource: 12 }, { type: 'contracts', atSource: null }, { type: 'products', atSource: 0 },
-        ] } }
-        : { migration_job_id: 'job', price_book_id: null },
+        ] } };
+      },
     }),
   }),
 }));
@@ -62,6 +68,35 @@ describe('preflight CSV', () => {
       });
     } finally {
       fixture.issues = [];
+    }
+  });
+
+  it.each([false, true])('localizes attachment metadata and preserves unrelated details (paged=%s)', async paged => {
+    const settings = JSON.parse(readFileSync(new URL('../../../../public/locales/fr/msp/settings.json', import.meta.url), 'utf8'));
+    const i18n = createInstance();
+    await i18n.init({ lng: 'fr', resources: { fr: { translation: settings } }, interpolation: { escapeValue: false } });
+    const params = { ticket: '42', name: 'A, B & C.txt', size: '0' };
+    const exclusions = [
+      JSON.stringify({ code: 'ATTACHMENT_UNREADABLE', params }),
+      'Ticket 43 — report.txt (128 bytes). File contents unavailable.',
+      'Custom export description',
+    ].map((detail, id) => ({ package_record_id: id, reason: 'attachment_unreadable', detail }));
+    fixture.issues = [{ severity: 'warning', code: 'ATTACHMENT_FILES_EXCLUDED', message: '', recordCount: 3 }];
+    fixture.reports.set('inspection', paged ? { exclusionPages: 2 } : { exclusions });
+    fixture.reports.set('inspection:exclusions:0', JSON.stringify({ exclusions: exclusions.slice(0, 1) }));
+    fixture.reports.set('inspection:exclusions:1', { exclusions: exclusions.slice(1) });
+    try {
+      await fixture.translate.withImplementation((key, options) => i18n.t(key, options), async () => {
+        expect((await getMigrationReportCsv('job', 'exclusions')).split('\n')).toEqual([
+          'package_record_id,entity_package_record_id,reason,detail',
+          '0,,attachment_unreadable,"Ticket 42 — A, B & C.txt (0 octets). Contenu du fichier indisponible."',
+          '1,,attachment_unreadable,Ticket 43 — report.txt (128 octets). Contenu du fichier indisponible.',
+          '2,,attachment_unreadable,Custom export description',
+        ]);
+      });
+    } finally {
+      fixture.issues = [];
+      fixture.reports.clear();
     }
   });
 

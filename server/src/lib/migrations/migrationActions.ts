@@ -30,7 +30,7 @@ import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
-import { MigrationReportService, preflightCsvRows } from './MigrationReportService';
+import { MigrationReportService, attachmentCsvFormatter, preflightCsvRows } from './MigrationReportService';
 import {
   selectionPreview,
   loadMigrationPreflightRecords,
@@ -940,7 +940,8 @@ export async function getMigrationReportCsv(
         .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
       const summary = typeof row?.summary === 'string' ? JSON.parse(row.summary) : row?.summary;
       const fields = ['package_record_id', 'entity_package_record_id', 'reason', 'detail'];
-      if (!summary?.exclusionPages) return unparseCSV(summary?.exclusions ?? [], fields);
+      const format = await attachmentCsvFormatter();
+      if (!summary?.exclusionPages) return unparseCSV((summary?.exclusions ?? []).map(format), fields);
       const header = unparseCSV([], fields);
       const parts = [header];
       for (let page = 0; page < summary.exclusionPages; page++) {
@@ -949,7 +950,7 @@ export async function getMigrationReportCsv(
         }).first('summary');
         if (!chunk) throw new Error('Missing attachment exclusion report page.');
         const data = typeof chunk.summary === 'string' ? JSON.parse(chunk.summary) : chunk.summary;
-        parts.push(unparseCSV(data.exclusions, fields).slice(header.length));
+        parts.push(unparseCSV(data.exclusions.map(format), fields).slice(header.length));
       }
       return parts.join('');
     }

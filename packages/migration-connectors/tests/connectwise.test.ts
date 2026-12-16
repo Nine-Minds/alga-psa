@@ -69,8 +69,11 @@ describe('connectwise-psa-csv', () => {
         expect(JSON.parse(String(agreement.extension_json))).toMatchObject({ rate_minor: '2025', Hour_Limit: '30' });
         expect(reader.allRows('time_entries')[0]).toMatchObject({ ticket_package_record_id: 'tickets-401',
           technician_external_identifier: '42', technician_email: 'a@example.org', technician_name: 'Ada', duration_minutes: 75, billable: 1 });
-        expect(reader.allRows('exclusions')).toMatchObject([{ entity_package_record_id: 'tickets-401',
-          reason: 'attachment_unreadable', detail: expect.stringContaining('result.txt (128 bytes)') }]);
+        const [exclusion] = reader.allRows('exclusions');
+        expect(exclusion).toMatchObject({ entity_package_record_id: 'tickets-401', reason: 'attachment_unreadable' });
+        expect(JSON.parse(String(exclusion.detail))).toEqual({
+          code: 'ATTACHMENT_UNREADABLE', params: { ticket: '401', name: 'result.txt', size: '128' },
+        });
         expect(reader.rowCount('attachments')).toBe(0);
       } finally { reader.close(); }
     }

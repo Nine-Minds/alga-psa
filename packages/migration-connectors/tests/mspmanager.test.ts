@@ -126,8 +126,11 @@ describe('mspmanager-odata', () => {
       expect(reader.allRows('catalog_prices')[0]).toMatchObject({ item_kind: 'service', name: 'Travel', currency: 'EUR', rate_minor: 1250 });
       expect(reader.allRows('time_entries')[0]).toMatchObject({ ticket_package_record_id: 'tickets-' + TicketId, technician_external_identifier: UserId,
         technician_email: 'tech1@example-msp.example', technician_name: 'Alex Burke', starts_at: '2026-02-01T10:00:00Z', duration_minutes: 90, billable: 1 });
-      expect(reader.allRows('exclusions')).toMatchObject([{ entity_package_record_id: 'tickets-' + TicketId,
-        reason: 'attachment_unreadable', detail: expect.stringContaining('report.txt (200 bytes)') }]);
+      const [exclusion] = reader.allRows('exclusions');
+      expect(exclusion).toMatchObject({ entity_package_record_id: 'tickets-' + TicketId, reason: 'attachment_unreadable' });
+      expect(JSON.parse(String(exclusion.detail))).toEqual({
+        code: 'ATTACHMENT_UNREADABLE', params: { ticket: TicketId, name: 'report.txt', size: '200' },
+      });
       expect(reader.rowCount('attachments')).toBe(0);
     } finally { reader.close(); }
   });
