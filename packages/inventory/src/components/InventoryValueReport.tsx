@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
@@ -37,7 +38,7 @@ import { buildInventoryValueCsv, type InventoryValueCsvLabels } from './inventor
 
 export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
   const { t } = useTranslation('features/inventory');
-  const { formatCurrency } = useFormatters();
+  const { locale } = useFormatters();
   const [report, setReport] = useState<InventoryValueDetailReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -45,8 +46,8 @@ export function InventoryValueReport({ hostedRange }: HostedReportProps = {}) {
   const hosted = hostedRange !== undefined;
 
   const money = useCallback(
-    (cents: number, currency: string) => formatCurrency(cents / 100, currency),
-    [formatCurrency],
+    (cents: number, currency: string) => formatCurrencyFromMinorUnits(cents, locale, currency),
+    [locale],
   );
 
   const run = useCallback(async () => {

@@ -54,6 +54,16 @@ const report = (overrides: Partial<InventoryValueDetailReport> = {}): InventoryV
 });
 
 describe('buildInventoryValueCsv', () => {
+  it.each([['JPY', 10000, '10000'], ['KWD', 1500, '1.500']] as const)(
+    'uses the %s exponent for unit cost, value and totals', (currency_code, value_cents, text) => {
+      const total = { currency_code, value_cents, quantity: 1 };
+      const rows = [{ ...report().rows[0], ...total, unit_cost: value_cents }];
+      const lines = toCsv(buildInventoryValueCsv({ rows, totals: [total] }, LABELS)).split('\n');
+      expect(lines[1]).toContain(`,1,${text},${text},${currency_code}`);
+      expect(lines[2]).toBe(`Total,,,,1,,${text},${currency_code}`);
+    },
+  );
+
   it('writes a row per product and location, then one totals row per currency', () => {
     const lines = toCsv(buildInventoryValueCsv(report(), LABELS)).split('\n');
 

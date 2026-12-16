@@ -1,5 +1,6 @@
 'use client';
 
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronRight } from 'lucide-react';
@@ -238,15 +239,15 @@ interface PrintRow {
 
 export default function ArAgingReport() {
   const { t } = useTranslation('msp/reports');
-  const { formatCurrency, formatCalendarDate } = useFormatters();
+  const { locale, formatCalendarDate } = useFormatters();
   const [asOf, setAsOf] = useState<string>('');
   const [report, setReport] = useState<ArAgingReportPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const money = useCallback(
-    (cents: number, currency: string) => formatCurrency(cents / 100, currency),
-    [formatCurrency],
+    (cents: number, currency: string) => formatCurrencyFromMinorUnits(cents, locale, currency),
+    [locale],
   );
 
   // Due dates and the as-of day are calendar days, formatted the way every

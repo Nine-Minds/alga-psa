@@ -1,3 +1,4 @@
+import { minorUnitsToPlainDecimalText } from '@alga-psa/core/formatters';
 import { csvFilename, type CsvDocument } from '@alga-psa/ui/lib/csv';
 import type { ArAgingCurrencySection } from '@alga-psa/shared/billingClients/arAgingReport';
 
@@ -27,11 +28,6 @@ export interface ArAgingCsvLabels {
   sectionTitle: (currencyCode: string) => string;
 }
 
-/** Cents as a plain decimal string: a spreadsheet reads 1234.56, not "$1,234.56". */
-function amount(cents: number): string {
-  return (cents / 100).toFixed(2);
-}
-
 export function buildArAgingCsv(
   sections: readonly ArAgingCurrencySection[],
   asOf: string,
@@ -49,34 +45,29 @@ export function buildArAgingCsv(
     labels.invoices,
   ];
 
+  const row = (
+    name: string,
+    currency: string,
+    buckets: ArAgingCurrencySection['totals'],
+    total: number,
+    count: number,
+  ) => [
+    name,
+    currency,
+    ...[buckets.current, buckets.d1To30, buckets.d31To60, buckets.d61To90, buckets.d90Plus, total]
+      .map(value => minorUnitsToPlainDecimalText(value, 'en-US', currency)),
+    count,
+  ];
+
   return {
     filename: csvFilename(['ar-aging', asOf]),
     sections: sections.map((section) => ({
       title: labels.sectionTitle(section.currencyCode),
       headers,
       rows: [
-        ...section.clients.map((client) => [
-          client.clientName,
-          section.currencyCode,
-          amount(client.buckets.current),
-          amount(client.buckets.d1To30),
-          amount(client.buckets.d31To60),
-          amount(client.buckets.d61To90),
-          amount(client.buckets.d90Plus),
-          amount(client.total),
-          client.invoiceCount,
-        ]),
-        [
-          labels.totalsRow,
-          section.currencyCode,
-          amount(section.totals.current),
-          amount(section.totals.d1To30),
-          amount(section.totals.d31To60),
-          amount(section.totals.d61To90),
-          amount(section.totals.d90Plus),
-          amount(section.total),
-          section.invoiceCount,
-        ],
+        ...section.clients.map(client =>
+          row(client.clientName, section.currencyCode, client.buckets, client.total, client.invoiceCount)),
+        row(labels.totalsRow, section.currencyCode, section.totals, section.total, section.invoiceCount),
       ],
     })),
   };

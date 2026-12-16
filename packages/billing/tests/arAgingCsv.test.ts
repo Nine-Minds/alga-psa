@@ -42,6 +42,18 @@ const linesOf = (sections: ArAgingCurrencySection[], labels: ArAgingCsvLabels = 
   toCsv(buildArAgingCsv(sections, asOf, labels)).split('\n');
 
 describe('buildArAgingCsv', () => {
+  it.each([['JPY', 10000, '10000'], ['KWD', 1500, '1.500']] as const)(
+    'uses the %s exponent for both clients and totals', (currencyCode, total, text) => {
+      const buckets = { current: total, d1To30: 0, d31To60: 0, d61To90: 0, d90Plus: 0 };
+      const client = { ...section().clients[0], currencyCode, buckets, total };
+      const lines = linesOf([section({ currencyCode, clients: [client], totals: buckets, total })]);
+      for (const line of lines.slice(2)) {
+        expect(line.split(',')[2]).toBe(text);
+        expect(line.split(',')[7]).toBe(text);
+      }
+    },
+  );
+
   it('writes the translated header, one row per client, and a totals row per currency', () => {
     const lines = linesOf([section()]);
 
