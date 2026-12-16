@@ -1130,7 +1130,7 @@
             "description": "O Alga comunica com o Microsoft Graph através da sua relação de parceiro.",
             "label": "Parceiro Microsoft direto",
             "prerequisites": {
-              "appRegistration": "Um registro de aplicativo Microsoft escolhido abaixo — a conexão direta sempre usa o aplicativo da sua própria organização.",
+              "appRegistration": "Selecione abaixo um registro de aplicativo no Microsoft Entra. A conexão direta sempre usa um aplicativo da sua própria organização.",
               "globalAdmin": "Um administrador global que possa aprovar as permissões.",
               "partnerRelationship": "Uma relação de parceiro (GDAP) com os tenants que você gerencia.",
               "lighthouse": "Microsoft 365 Lighthouse integrado no seu tenant de parceiro."
@@ -1751,7 +1751,7 @@
         "sync": {
           "title": "Sincronização e automação",
           "description": "Importe ativos de todos os clientes mapeados de uma só vez e mantenha-os atualizados automaticamente. Mapear uma empresa ou layout apenas configura a integração — os ativos só aparecem após uma importação.",
-          "summary": "{{created}} criados · {{updated}} atualizados · {{skipped}} ignorados · {{failed}} com falha",
+          "summary": "Criados: {{created}} · Atualizados: {{updated}} · Ignorados: {{skipped}} · Com falha: {{failed}}",
           "toastErrorTitle": "Erro de sincronização do Hudu",
           "importDoneTitle": "Importação do Hudu concluída",
           "syncDoneTitle": "Sincronização do Hudu concluída",
@@ -1763,7 +1763,7 @@
           "autoSyncLabel": "Sincronização automática diária",
           "autoSyncHint": "Importa automaticamente novos ativos e atualiza os existentes uma vez por dia para cada cliente mapeado.",
           "neverRun": "Nenhuma execução em todo o locatário ainda.",
-          "lastRun": "Última execução {{at}}: {{created}} criados · {{updated}} atualizados · {{skipped}} ignorados · {{failed}} com falha",
+          "lastRun": "Última execução em {{at}} · Criados: {{created}} · Atualizados: {{updated}} · Ignorados: {{skipped}} · Com falha: {{failed}}",
           "status": {
             "syncing": "Em execução…",
             "completed": "Concluída",
@@ -1840,7 +1840,7 @@
           "displayName": "Nome de exibição do perfil",
           "microsoftTenant": "ID do tenant da Microsoft ou domínio verificado",
           "tenantId": "ID do tenant da Microsoft",
-          "redirectUri": "URI de redirecionamento a ser adicionada no Entra"
+          "redirectUri": "URI de redirecionamento para adicionar ao Entra"
         },
         "manual": {
           "description": "Use um aplicativo Entra existente gerenciado pela sua organização.",
@@ -4587,8 +4587,8 @@
           "save": "Salvar",
           "disconnect": "Desconectar",
           "passed": "Conectado ao Zoom Phone.",
-          "voicemail": "Criar tickets para mensagens de voz identificadas",
-          "badCredentials": "Verifique o ID da conta, o ID do cliente e os segredos.",
+          "voicemail": "Criar tickets para mensagens de voz associadas a um cliente",
+          "badCredentials": "Verifique o ID da conta, o ID do cliente, o segredo do cliente e o token secreto do webhook.",
           "missingScopes": "Conceda os escopos necessários do Zoom Phone.",
           "requestFailed": "A solicitação falhou. Tente novamente.",
           "permission": "Você precisa de permissão para gerenciar as configurações do sistema.",
@@ -4696,14 +4696,14 @@
         "title": "Chamadas",
         "errors": {
           "chooseClient": "Este contato não está associado a um cliente. Selecione um cliente.",
-          "assignToLink": "Atribua a chamada a um cliente antes de vincular um chamado.",
-          "ticketClient": "Escolha um chamado do mesmo cliente da chamada.",
+          "assignToLink": "Atribua a chamada a um cliente antes de vincular um ticket.",
+          "ticketClient": "Escolha um ticket do cliente ao qual a chamada foi atribuída.",
           "actionDenied": "Você não tem permissão para executar esta ação.",
           "changed": "O registro não está mais disponível. Atualize a lista e tente novamente.",
           "failed": "A solicitação falhou. Tente novamente.",
-          "permission": "Você não tem permissão para criar chamados.",
-          "assign": "Atribua a chamada a um cliente antes de criar um chamado.",
-          "board": "Defina um quadro padrão e um status aberto para os chamados.",
+          "permission": "Você não tem permissão para criar tickets.",
+          "assign": "Atribua a chamada a um cliente antes de criar um ticket.",
+          "board": "Defina um quadro padrão e um status aberto para os tickets.",
           "priority": "Defina uma prioridade padrão para o quadro padrão."
         }
       },
@@ -4927,21 +4927,21 @@
     "incomingCall": {
       "types": {
         "Call": "Chamada",
-        "Email": "E-mail",
+        "Email": "Email",
         "Meeting": "Reunião",
         "Note": "Nota",
         "General": "Geral",
         "Chat": "Chat",
         "OnlineMeeting": "Reunião online",
-        "MarketingPostPublished": "Publicação de marketing divulgada",
-        "MarketingEmailSent": "E-mail de marketing enviado",
-        "MarketingEmailOpened": "E-mail de marketing aberto",
-        "MarketingEmailClicked": "Clique em e-mail de marketing",
+        "MarketingPostPublished": "Post de marketing publicado",
+        "MarketingEmailSent": "Email de marketing enviado",
+        "MarketingEmailOpened": "Email de marketing aberto",
+        "MarketingEmailClicked": "Clique em email de marketing",
         "MarketingFormSubmitted": "Formulário de marketing enviado"
       },
       "title": "Chamada recebida",
-      "unknownCaller": "Chamador desconhecido",
-      "noNumber": "Sem identificação de chamada",
+      "unknownCaller": "Nome desconhecido",
+      "noNumber": "Número indisponível",
       "extension": "Tocando no ramal {{dn}}",
       "openTickets": "Tickets abertos",
       "recentInteractions": "Interações recentes",
@@ -4949,7 +4949,7 @@
       "openClient": "Abrir cliente",
       "newTicket": "Novo ticket",
       "createContact": "Criar contato",
-      "dismiss": "Dispensar",
+      "dismiss": "Fechar aviso",
       "answer": "Atender",
       "answerFailed": "O PBX não conseguiu atender a chamada"
     }
