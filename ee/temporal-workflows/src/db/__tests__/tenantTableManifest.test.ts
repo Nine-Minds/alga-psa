@@ -42,10 +42,12 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 673 unique ordered names, including catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables and tenant payment terms', () => {
+  it('has 675 unique ordered names, including catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(673);
-    expect(new Set(order).size).toBe(673);
+    expect(order).toHaveLength(675);
+    expect(new Set(order).size).toBe(675);
+    expect(order).toContain('project_task_description_upload_sessions');
+    expect(order).toContain('project_template_task_images');
     expect(order).toContain('tenant_payment_terms');
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('telephony_call_ticket_claims');
