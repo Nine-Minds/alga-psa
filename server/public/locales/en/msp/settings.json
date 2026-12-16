@@ -3082,7 +3082,7 @@
       },
       "connectWise": {
         "instructions": "Select all six ConnectWise CSV exports together: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use the documented column headers. Ticket dates, source numbers, comment dates, contact references and visibility are preserved. Optional files include products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Contracts arrive as inactive drafts. Map technicians to import nonbillable time. Attachment metadata lists excluded files. Invoices, documents, boards, technicians and workflow rules are excluded.",
+        "omissions": "Invoices, documents, boards, technicians and workflow rules are excluded.",
         "accountHelp": "Reuse this key for every export from the same ConnectWise account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
       },
       "mspManager": {
@@ -3090,7 +3090,7 @@
         "generic": "AMP package or generic CSV/XLSX",
         "instructions": "Select all eight MSP Manager feed files together: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses and Users. Use their original names with .csv, .xlsx or .json extensions. Dates, ticket numbers, comment authors and visibility are preserved. Optional files include ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "You can also select a single Excel workbook that holds them as separate worksheets. Worksheets are matched by name, or by their columns when they have generic names.",
-        "omissions": "Contracts arrive as inactive drafts. Map technicians to import nonbillable time. Attachment metadata lists excluded files. Users supplies identities without creating accounts. Knowledge base items, bills, invoices, projects, queues and technician assignments are excluded.",
+        "omissions": "Users supplies identities without creating accounts. Knowledge base items, bills, invoices, projects, queues and technician assignments are excluded.",
         "accountLabel": "Source account key",
         "accountHelp": "Reuse this key for every export from the same MSP Manager account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
       },
@@ -3521,6 +3521,9 @@
         "excludedCount": "{{name}} — Excluded by operator ({{atSource}} at source)",
         "leftOut": "Excluded types — {{names}}",
         "upload": "Upload the files for the selected types. You can omit files for excluded types.",
+        "contractDrafts": "Contracts arrive as inactive drafts.",
+        "technicians": "Map technicians to import nonbillable time.",
+        "attachmentMetadata": "Attachment metadata lists excluded files.",
         "limit": "Leave out record types to reduce the selection, then update the counts.",
         "omit": {
           "tickets": "If omitted — No tickets or ticket history.",

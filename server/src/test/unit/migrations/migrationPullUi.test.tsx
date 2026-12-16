@@ -96,12 +96,6 @@ vi.mock('@alga-psa/ui/components/Table', () => ({
   TableHeader: ({ children }: any) => <thead>{children}</thead>,
   TableRow: ({ children, ...props }: any) => <tr {...props}>{children}</tr>,
 }));
-vi.mock('@alga-psa/ui/components/Tabs', () => ({
-  Tabs: ({ children }: any) => <div>{children}</div>,
-  TabsList: ({ children }: any) => <div role="tablist">{children}</div>,
-  TabsTrigger: ({ children, value, ...props }: any) => <button role="tab" data-value={value} {...props}>{children}</button>,
-  TabsContent: ({ children }: any) => <div>{children}</div>,
-}));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   __esModule: true,
   default: ({ id, value, onValueChange, options = [] }: any) => (
@@ -217,6 +211,20 @@ describe('the Connect tab', () => {
     expect(screen.getByLabelText(/API address/)).toHaveValue('https://api.mspmanager.com/odata');
   });
 
+  it.each(['mspmanager-odata', 'connectwise-psa-csv'])('shows upload guidance only for selected %s types', async sourceType => {
+    mocks.capabilities = capabilities({ sources: [{ ...capabilities().sources[0], sourceType,
+      recordTypes: sourceType === 'mspmanager-odata' ? mspManagerRecordTypes : connectWiseRecordTypes }] });
+    await openDialog();
+    fireEvent.change(screen.getByLabelText('Import source'), { target: { value: sourceType } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Upload files' }));
+    expect(screen.getByText(/Contracts arrive as inactive drafts/)).toHaveTextContent('Attachment metadata');
+    fireEvent.click(screen.getByText('Tickets and time entries only'));
+    expect(screen.queryByText(/Contracts arrive|Attachment metadata/)).toBeNull();
+    expect(screen.getByText(/Map technicians/)).toHaveTextContent(/excluded/);
+    fireEvent.click(document.getElementById('amp-record-type-time_entries')!);
+    expect(screen.queryByText(/Map technicians/)).toBeNull();
+  });
+
   it('never echoes a secret back, and keeps it out of the markup', async () => {
     await openDialog();
     await act(async () => {
@@ -285,7 +293,7 @@ describe('the Connect tab', () => {
     expect(screen.getByTestId('amp-pull-outbound-addresses-unknown').textContent).toMatch(/has not reported/i);
   });
 
-  it('creates a pull job from what was typed, and nothing else', async () => {
+  it('sends exclusions with the connection before the first source check', async () => {
     await openDialog();
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Import source'), { target: { value: 'mspmanager-odata' } });
@@ -294,6 +302,9 @@ describe('the Connect tab', () => {
       fireEvent.change(screen.getByLabelText('Name for this connection'), { target: { value: 'Northwind' } });
       fireEvent.change(screen.getByLabelText(/API key/), { target: { value: 'mspm-key-0123456789' } });
     });
+    expect(screen.getByRole('tab', { name: 'Connect' })).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(document.getElementById('amp-record-type-assets')!);
+    fireEvent.click(document.getElementById('amp-record-type-ticket_comments')!);
     await act(async () => { fireEvent.click(screen.getByText('Connect and continue')); });
 
     expect(mocks.fetch).toHaveBeenCalledTimes(1);
@@ -303,6 +314,7 @@ describe('the Connect tab', () => {
     expect(body).toMatchObject({
       sourceType: 'mspmanager-odata',
       connectionName: 'Northwind',
+      excludeRecordTypes: ['assets', 'ticket_comments'],
       connection: { baseUrl: 'https://api.mspmanager.com/odata', apiKey: 'mspm-key-0123456789' },
     });
     // Files and a connection never travel together (FR20).

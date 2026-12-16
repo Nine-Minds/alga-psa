@@ -101,7 +101,8 @@ never silently discarded. See [cli.md](cli.md) for exit codes.
 
 ### Choosing record types
 
-Choose record types during pull review or before uploading an export.
+Choose record types before connecting or uploading an export. You can
+change the selection during pull review and update the counts.
 **Tickets and time entries only** keeps tickets, comments and time entries
 along with organizations, locations and contacts. These three core types are
 always required. MSP Manager also needs the `Users` lookup. Map technicians
@@ -114,7 +115,7 @@ in Configure to import their time.
 | `products` | products.csv, including unit prices | Unavailable |
 | `attachments` | attachments.csv | TicketsAttachments |
 | `time_entries` | time_entries.csv | TicketTimeEntriesView |
-| `ticket_comments` | ticket_notes.csv | TicketsNotes and TicketsResponses |
+| `ticket_comments` | ticket_notes.csv and the first problem note used as the description on direct pulls | TicketsNotes and TicketsResponses |
 | `tickets` | service_tickets.csv | TicketsView |
 
 To clear tickets, first clear comments, time entries and attachments. Contract

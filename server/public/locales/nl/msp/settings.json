@@ -3082,7 +3082,7 @@
       },
       "connectWise": {
         "instructions": "Selecteer alle zes ConnectWise CSV-exports tegelijk: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik de gedocumenteerde kolomkoppen. Ticketdatums, oorspronkelijke nummers, reactiedatums, contactverwijzingen en zichtbaarheid blijven behouden. Optionele bestanden zijn products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Contracten worden als inactieve concepten geïmporteerd. Koppel technici om niet-factureerbare tijd te importeren. De metadata van bijlagen vermelden de uitgesloten bestanden. Facturen, documenten, borden, technici en workflowregels zijn uitgesloten.",
+        "omissions": "Facturen, documenten, borden, technici en workflowregels zijn uitgesloten.",
         "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde ConnectWise-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
       },
       "mspManager": {
@@ -3090,7 +3090,7 @@
         "generic": "AMP-pakket of algemene CSV/XLSX",
         "instructions": "Selecteer alle acht MSP Manager-bestanden samen: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses en Users. Behoud de originele namen met .csv, .xlsx of .json. Datums, ticketnummers, auteurs en zichtbaarheid van opmerkingen blijven behouden. Optionele bestanden zijn ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Eén Excel-werkmap die ze als afzonderlijke werkbladen bevat, kan ook worden geselecteerd. Werkbladen worden herkend aan hun naam of, bij algemene namen, aan hun kolommen.",
-        "omissions": "Contracten worden als inactieve concepten geïmporteerd. Koppel technici om niet-factureerbare tijd te importeren. De metadata van bijlagen vermelden de uitgesloten bestanden. Users maakt geen accounts aan. Kennisbankitems, facturen, projecten, wachtrijen en technicustoewijzingen zijn uitgesloten.",
+        "omissions": "Users maakt geen accounts aan. Kennisbankitems, facturen, projecten, wachtrijen en technicustoewijzingen zijn uitgesloten.",
         "accountLabel": "Sleutel van bronaccount",
         "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde MSP Manager-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
       },
@@ -3521,6 +3521,9 @@
         "excludedCount": "{{name}} — Uitgesloten door de gebruiker ({{atSource}} in de bron)",
         "leftOut": "Uitgesloten typen — {{names}}",
         "upload": "Upload de bestanden voor de geselecteerde typen. Bestanden voor uitgesloten typen kunt u weglaten.",
+        "contractDrafts": "Contracten worden als inactieve concepten geïmporteerd.",
+        "technicians": "Koppel technici om niet-factureerbare tijd te importeren.",
+        "attachmentMetadata": "De metadata van bijlagen vermelden de uitgesloten bestanden.",
         "limit": "Sluit recordtypen uit om de selectie te verkleinen en werk de aantallen bij.",
         "omit": {
           "tickets": "Bij uitsluiting — Geen tickets of ticketgeschiedenis.",

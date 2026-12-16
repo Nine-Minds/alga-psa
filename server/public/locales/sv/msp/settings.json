@@ -3082,7 +3082,7 @@
       },
       "connectWise": {
         "instructions": "Välj alla sex CSV-exporter från ConnectWise tillsammans: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Använd de dokumenterade kolumnrubrikerna. Ärendedatum, ursprungliga nummer, kommentarsdatum, kontaktreferenser och synlighet bevaras. Du kan även ta med products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Avtal importeras som inaktiva utkast. Koppla tekniker för att importera ej debiterbar tid. Bilagornas metadata visar vilka filer som utelämnas. Fakturor, dokument, tavlor, tekniker och arbetsflödesregler utelämnas.",
+        "omissions": "Fakturor, dokument, tavlor, tekniker och arbetsflödesregler utelämnas.",
         "accountHelp": "Återanvänd nyckeln för varje export från samma ConnectWise-konto, även korrigerade exporter. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."
       },
       "mspManager": {
@@ -3090,7 +3090,7 @@
         "generic": "AMP-paket eller generell CSV/XLSX",
         "instructions": "Välj alla åtta MSP Manager-filer tillsammans: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses och Users. Behåll originalnamnen med .csv, .xlsx eller .json. Datum, ärendenummer, kommentarsförfattare och synlighet bevaras. Du kan även ta med ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Du kan också välja en enda Excel-arbetsbok som innehåller dem som separata kalkylblad. Kalkylbladen identifieras efter namn eller, om de har generiska namn, efter sina kolumner.",
-        "omissions": "Avtal importeras som inaktiva utkast. Koppla tekniker för att importera ej debiterbar tid. Bilagornas metadata visar vilka filer som utelämnas. Users skapar inga konton. Kunskapsbasinnehåll, fakturor, projekt, köer och teknikertilldelningar utelämnas.",
+        "omissions": "Users skapar inga konton. Kunskapsbasinnehåll, fakturor, projekt, köer och teknikertilldelningar utelämnas.",
         "accountLabel": "Nyckel för källkonto",
         "accountHelp": "Återanvänd nyckeln för varje export från samma MSP Manager-konto, även korrigerade exporter. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."
       },
@@ -3521,6 +3521,9 @@
         "excludedCount": "{{name}} — Uteslutet av operatören ({{atSource}} i källan)",
         "leftOut": "Uteslutna typer — {{names}}",
         "upload": "Ladda upp filerna för de valda typerna. Du kan utelämna filer för uteslutna typer.",
+        "contractDrafts": "Avtal importeras som inaktiva utkast.",
+        "technicians": "Koppla tekniker för att importera ej debiterbar tid.",
+        "attachmentMetadata": "Bilagornas metadata visar vilka filer som utelämnas.",
         "limit": "Uteslut posttyper för att minska urvalet och uppdatera sedan antalen.",
         "omit": {
           "tickets": "Om typen utelämnas — Inga ärenden eller ärendehistorik.",

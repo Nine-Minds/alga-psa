@@ -3098,7 +3098,7 @@
       },
       "connectWise": {
         "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane. Możesz też dołączyć products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Umowy są importowane jako nieaktywne wersje robocze. Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu. Metadane załączników wskazują pominięte pliki. Pomijane są faktury, dokumenty, tablice, technicy i reguły workflow.",
+        "omissions": "Pomijane są faktury, dokumenty, tablice, technicy i reguły workflow.",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta ConnectWise, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "mspManager": {
@@ -3106,7 +3106,7 @@
         "generic": "Pakiet AMP lub standardowy plik CSV/XLSX",
         "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane. Możesz też dołączyć ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Możesz też wybrać jeden skoroszyt programu Excel, który zawiera je w osobnych arkuszach. Arkusze są rozpoznawane po nazwie, a jeśli mają ogólne nazwy, po kolumnach.",
-        "omissions": "Umowy są importowane jako nieaktywne wersje robocze. Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu. Metadane załączników wskazują pominięte pliki. Plik Users dostarcza dane tożsamości, ale nie tworzy kont. Pomijane są elementy bazy wiedzy, rachunki, faktury, projekty, kolejki i przypisania techników.",
+        "omissions": "Plik Users dostarcza dane tożsamości, ale nie tworzy kont. Pomijane są elementy bazy wiedzy, rachunki, faktury, projekty, kolejki i przypisania techników.",
         "accountLabel": "Klucz konta źródłowego",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta MSP Manager, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
@@ -3537,6 +3537,9 @@
         "excludedCount": "{{name}} — Wykluczono przez operatora ({{atSource}} w źródle)",
         "leftOut": "Wykluczone typy — {{names}}",
         "upload": "Prześlij pliki dla wybranych typów. Pliki dla wykluczonych typów można pominąć.",
+        "contractDrafts": "Umowy są importowane jako nieaktywne wersje robocze.",
+        "technicians": "Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu.",
+        "attachmentMetadata": "Metadane załączników wskazują pominięte pliki.",
         "limit": "Wyklucz typy rekordów, aby ograniczyć wybór, a następnie odśwież liczniki.",
         "omit": {
           "tickets": "Po pominięciu — Bez zgłoszeń i ich historii.",

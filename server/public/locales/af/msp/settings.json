@@ -3082,7 +3082,7 @@
       },
       "connectWise": {
         "instructions": "Kies al ses CSV-lêers uit ConnectWise gelyktydig: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik die gedokumenteerde kolomopskrifte. Datums van ondersteuningskaartjies, bronnommers, datums van opmerkings, verwysings na kontakpersone en sigbaarheid bly behoue. Opsionele lêers sluit die volgende in products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Kontrakte word as onaktiewe konsepte ingevoer. Koppel tegnici om nie-faktureerbare tyd in te voer. Aanhegselmetadata lys uitgeslote lêers. Fakture, dokumente, borde, tegnici en werkvloeireëls word uitgesluit.",
+        "omissions": "Fakture, dokumente, borde, tegnici en werkvloeireëls word uitgesluit.",
         "accountHelp": "Hergebruik hierdie sleutel vir elke uitvoer uit dieselfde ConnectWise-rekening, ook vir reggestelde uitvoere. Gebruik net vir ’n ander rekening ’n ander sleutel. Rekords wat reeds ingevoer is, word oorgeslaan en nie bygewerk nie."
       },
       "mspManager": {
@@ -3090,7 +3090,7 @@
         "generic": "AMP-pakket of generiese CSV/XLSX",
         "instructions": "Kies al agt toevoerlêers van MSP Manager saam: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses en Users. Gebruik die oorspronklike name met die lêeruitbreidings .csv, .xlsx of .json. Datums, ondersteuningskaartjienommers, skrywers van opmerkings en sigbaarheid bly behoue. Opsionele lêers sluit die volgende in ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "U kan ook een Excel-werkboek kies wat die toevoere as afsonderlike werkblaaie bevat. Werkblaaie word volgens naam uitgeken of volgens hul kolomme as hulle generiese name het.",
-        "omissions": "Kontrakte word as onaktiewe konsepte ingevoer. Koppel tegnici om nie-faktureerbare tyd in te voer. Aanhegselmetadata lys uitgeslote lêers. Users skep geen rekeninge nie. Kennisbasisitems, rekeninge, fakture, projekte, toue en tegnikustoewysings word uitgesluit.",
+        "omissions": "Users skep geen rekeninge nie. Kennisbasisitems, rekeninge, fakture, projekte, toue en tegnikustoewysings word uitgesluit.",
         "accountLabel": "Bronrekeningsleutel",
         "accountHelp": "Hergebruik hierdie sleutel vir elke uitvoer uit dieselfde MSP Manager-rekening, ook vir reggestelde uitvoere. Gebruik net vir ’n ander rekening ’n ander sleutel. Rekords wat reeds ingevoer is, word oorgeslaan en nie bygewerk nie."
       },
@@ -3521,6 +3521,9 @@
         "excludedCount": "{{name}} — Deur operateur uitgesluit ({{atSource}} by die bron)",
         "leftOut": "Uitgeslote tipes — {{names}}",
         "upload": "Laai die lêers vir die gekose tipes op. Jy kan lêers vir uitgeslote tipes uitlaat.",
+        "contractDrafts": "Kontrakte word as onaktiewe konsepte ingevoer.",
+        "technicians": "Koppel tegnici om nie-faktureerbare tyd in te voer.",
+        "attachmentMetadata": "Aanhegselmetadata lys uitgeslote lêers.",
         "limit": "Laat rekordtipes uit om die keuse te verklein en werk dan die tellings by.",
         "omit": {
           "tickets": "Indien weggelaat — Geen kaartjies of kaartjiegeskiedenis nie.",

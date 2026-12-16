@@ -3082,7 +3082,7 @@
       },
       "connectWise": {
         "instructions": "Selecione juntos os seis arquivos CSV exportados do ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use os cabeçalhos de coluna documentados. As datas e os números originais dos chamados, as datas dos comentários, as referências a contatos e a visibilidade são preservados. Você também pode incluir products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Os contratos são importados como rascunhos inativos. Mapeie os técnicos para importar horas não faturáveis. Os metadados dos anexos indicam os arquivos excluídos. Faturas, documentos, quadros, técnicos e regras de fluxo de trabalho ficam de fora.",
+        "omissions": "Faturas, documentos, quadros, técnicos e regras de fluxo de trabalho ficam de fora.",
         "accountHelp": "Reutilize esta chave em cada exportação da mesma conta do ConnectWise, incluindo correções. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."
       },
       "mspManager": {
@@ -3090,7 +3090,7 @@
         "generic": "Pacote AMP ou CSV/XLSX genérico",
         "instructions": "Selecione juntos os oito arquivos do MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses e Users. Mantenha os nomes originais com .csv, .xlsx ou .json. Datas, números dos tickets, autores e visibilidade dos comentários são preservados. Você também pode incluir ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Você também pode selecionar uma única pasta de trabalho do Excel que os contenha em planilhas separadas. As planilhas são identificadas pelo nome ou, se tiverem nomes genéricos, pelas colunas.",
-        "omissions": "Os contratos são importados como rascunhos inativos. Mapeie os técnicos para importar horas não faturáveis. Os metadados dos anexos indicam os arquivos excluídos. Users não cria contas. Itens da base de conhecimento, faturas, projetos, filas e atribuições de técnicos ficam de fora.",
+        "omissions": "Users não cria contas. Itens da base de conhecimento, faturas, projetos, filas e atribuições de técnicos ficam de fora.",
         "accountLabel": "Chave da conta de origem",
         "accountHelp": "Reutilize esta chave em cada exportação da mesma conta do MSP Manager, incluindo correções. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."
       },
@@ -3521,6 +3521,9 @@
         "excludedCount": "{{name}} — Excluído pelo operador ({{atSource}} na origem)",
         "leftOut": "Tipos excluídos — {{names}}",
         "upload": "Envie os arquivos dos tipos selecionados. Você pode omitir os arquivos dos tipos excluídos.",
+        "contractDrafts": "Os contratos são importados como rascunhos inativos.",
+        "technicians": "Mapeie os técnicos para importar horas não faturáveis.",
+        "attachmentMetadata": "Os metadados dos anexos indicam os arquivos excluídos.",
         "limit": "Exclua tipos de registro para reduzir a seleção e atualize as contagens.",
         "omit": {
           "tickets": "Se omitido — Sem tickets nem histórico de tickets.",

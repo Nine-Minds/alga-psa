@@ -509,6 +509,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
         body: JSON.stringify({
           sourceType: pullSource.sourceType,
           sourceAccountKey: sourceAccount,
+          ...(excludeRecordTypes.length ? { excludeRecordTypes } : {}),
           ...(connectionId
             ? { connectionId }
             : { connectionName, connection: connectionValues }),
@@ -522,13 +523,14 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
       // The secret leaves browser state the moment the job exists.
       setConnectionValues(connectionDefaults(pullSource));
       setConnectionName('');
+      setExcludeRecordTypes([]);
       onCreated(result.migrationJobId);
     } catch {
       setUploadError(migrationUploadErrorCopy('AMP_UPLOAD_FAILED'));
     } finally {
       setIsConnecting(false);
     }
-  }, [connectionId, connectionName, connectionValues, onCreated, pullSource, sourceAccount]);
+  }, [connectionId, connectionName, connectionValues, excludeRecordTypes, onCreated, pullSource, sourceAccount]);
 
   const canConnect = Boolean(pullSource) && (
     connectionId !== ''
@@ -548,13 +550,16 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   const uploadBody = (
     <>
       {source !== 'generic' && source !== 'snipeit' && <>
-        <MigrationRecordTypePicker roster={pullSource?.recordTypes} excluded={excludeRecordTypes}
-          onChange={setExcludeRecordTypes} disabled={isUploading} />
         <p className="text-sm">{excludeRecordTypes.length > 0
           ? t('importExport.migration.selection.upload')
           : t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.instructions' : 'importExport.migration.mspManager.instructions')}</p>
         {source === 'mspmanager-odata' && <p className="text-sm">{t('importExport.migration.mspManager.workbook')}</p>}
-        <p className="text-xs text-muted-foreground">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.omissions' : 'importExport.migration.mspManager.omissions')}</p>
+        <p className="text-xs text-muted-foreground">
+          {!excludeRecordTypes.includes('contracts') && t('importExport.migration.selection.contractDrafts')}{' '}
+          {!excludeRecordTypes.includes('time_entries') && t('importExport.migration.selection.technicians')}{' '}
+          {!excludeRecordTypes.includes('attachments') && t('importExport.migration.selection.attachmentMetadata')}{' '}
+          {t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.omissions' : 'importExport.migration.mspManager.omissions')}
+        </p>
       </>}
           <div className="space-y-2">
             <Label htmlFor="amp-package-file-input">{t('importExport.migration.upload.fileLabel', { defaultValue: 'Package or spreadsheet' })}</Label>
@@ -721,6 +726,8 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
             </>
           )}
 
+          <MigrationRecordTypePicker roster={pullSource?.recordTypes} excluded={excludeRecordTypes}
+            onChange={setExcludeRecordTypes} disabled={isUploading || isConnecting} />
           {pullSource && (
             <Tabs value={tab} onValueChange={(next) => setTab(next as 'connect' | 'upload')}>
               <TabsList>

@@ -3082,7 +3082,7 @@
       },
       "connectWise": {
         "instructions": "Seleziona insieme tutti e sei gli export CSV di ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Usa le intestazioni di colonna documentate. Vengono conservati date e numeri originali dei ticket, date dei commenti, riferimenti ai contatti e visibilità. Puoi includere anche products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "I contratti vengono importati come bozze inattive. Associa i tecnici per importare le ore non fatturabili. I metadati degli allegati elencano i file esclusi. Sono esclusi fatture, documenti, bacheche, tecnici e regole del flusso di lavoro.",
+        "omissions": "Sono esclusi fatture, documenti, bacheche, tecnici e regole del flusso di lavoro.",
         "accountHelp": "Riutilizzare questa chiave per ogni esportazione dello stesso account ConnectWise, incluse le correzioni. Usare una chiave diversa solo per un altro account. I record già importati vengono saltati, non aggiornati."
       },
       "mspManager": {
@@ -3090,7 +3090,7 @@
         "generic": "Pacchetto AMP o CSV/XLSX generico",
         "instructions": "Seleziona insieme gli otto file MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses e Users. Mantieni i nomi originali con estensione .csv, .xlsx o .json. Date, numeri dei ticket, autori e visibilità dei commenti vengono conservati. Puoi includere anche ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Puoi anche selezionare un'unica cartella di lavoro Excel che li contenga in fogli separati. I fogli vengono riconosciuti dal nome oppure, se hanno nomi generici, dalle colonne.",
-        "omissions": "I contratti vengono importati come bozze inattive. Associa i tecnici per importare le ore non fatturabili. I metadati degli allegati elencano i file esclusi. Users non crea account. Sono esclusi elementi della knowledge base, fatture, progetti, code e assegnazioni dei tecnici.",
+        "omissions": "Users non crea account. Sono esclusi elementi della knowledge base, fatture, progetti, code e assegnazioni dei tecnici.",
         "accountLabel": "Chiave dell’account di origine",
         "accountHelp": "Riutilizzare questa chiave per ogni esportazione dello stesso account MSP Manager, incluse le correzioni. Usare una chiave diversa solo per un altro account. I record già importati vengono saltati, non aggiornati."
       },
@@ -3521,6 +3521,9 @@
         "excludedCount": "{{name}} — Escluso dall’operatore ({{atSource}} all’origine)",
         "leftOut": "Tipi esclusi — {{names}}",
         "upload": "Carica i file per i tipi selezionati. Puoi omettere i file per i tipi esclusi.",
+        "contractDrafts": "I contratti vengono importati come bozze inattive.",
+        "technicians": "Associa i tecnici per importare le ore non fatturabili.",
+        "attachmentMetadata": "I metadati degli allegati elencano i file esclusi.",
         "limit": "Escludi alcuni tipi di record per ridurre la selezione, poi aggiorna i conteggi.",
         "omit": {
           "tickets": "Se escluso — Nessun ticket né relativa cronologia.",

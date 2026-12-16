@@ -3082,7 +3082,7 @@
       },
       "connectWise": {
         "instructions": "Wählen Sie alle sechs ConnectWise-CSV-Exporte zusammen aus: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Verwenden Sie die dokumentierten Spaltenüberschriften. Ticketdaten, ursprüngliche Nummern, Kommentardaten, Kontaktverweise und Sichtbarkeit bleiben erhalten. Optional sind products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Verträge werden als inaktive Entwürfe importiert. Ordnen Sie Techniker zu, um nicht abrechenbare Zeiten zu importieren. Die Metadaten der Anhänge listen ausgeschlossene Dateien auf. Rechnungen, Dokumente, Boards, Techniker und Workflow-Regeln sind ausgeschlossen.",
+        "omissions": "Rechnungen, Dokumente, Boards, Techniker und Workflow-Regeln sind ausgeschlossen.",
         "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben ConnectWise-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
       },
       "mspManager": {
@@ -3090,7 +3090,7 @@
         "generic": "AMP-Paket oder generische CSV/XLSX-Datei",
         "instructions": "Wählen Sie alle acht MSP-Manager-Dateien zusammen aus: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses und Users. Behalten Sie die Originalnamen mit .csv, .xlsx oder .json bei. Datum, Ticketnummern, Kommentarautoren und Sichtbarkeit bleiben erhalten. Optional sind ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Sie können auch eine einzelne Excel-Arbeitsmappe auswählen, die sie als separate Arbeitsblätter enthält. Arbeitsblätter werden anhand ihres Namens zugeordnet oder, bei allgemeinen Namen, anhand ihrer Spalten.",
-        "omissions": "Verträge werden als inaktive Entwürfe importiert. Ordnen Sie Techniker zu, um nicht abrechenbare Zeiten zu importieren. Die Metadaten der Anhänge listen ausgeschlossene Dateien auf. Users erstellt keine Konten. Wissensdatenbankeinträge, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen sind ausgeschlossen.",
+        "omissions": "Users erstellt keine Konten. Wissensdatenbankeinträge, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen sind ausgeschlossen.",
         "accountLabel": "Schlüssel des Quellkontos",
         "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben MSP Manager-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
       },
@@ -3521,6 +3521,9 @@
         "excludedCount": "{{name}} — Vom Benutzer ausgeschlossen ({{atSource}} in der Quelle)",
         "leftOut": "Ausgeschlossene Typen — {{names}}",
         "upload": "Laden Sie die Dateien für die ausgewählten Typen hoch. Dateien für ausgeschlossene Typen können Sie weglassen.",
+        "contractDrafts": "Verträge werden als inaktive Entwürfe importiert.",
+        "technicians": "Ordnen Sie Techniker zu, um nicht abrechenbare Zeiten zu importieren.",
+        "attachmentMetadata": "Die Metadaten der Anhänge listen ausgeschlossene Dateien auf.",
         "limit": "Schließen Sie Datensatztypen aus und aktualisieren Sie dann die Anzahl.",
         "omit": {
           "tickets": "Bei Ausschluss — Keine Tickets oder Ticketverläufe.",

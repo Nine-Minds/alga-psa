@@ -3082,7 +3082,7 @@
       },
       "connectWise": {
         "instructions": "Seleccione juntos los seis archivos CSV exportados de ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use los encabezados de columna documentados. Se conservan las fechas y los números originales de los tickets, las fechas de los comentarios, las referencias a contactos y la visibilidad. También puede incluir products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Los contratos se importan como borradores inactivos. Asigne los técnicos para importar tiempo no facturable. Los metadatos de los adjuntos indican qué archivos se excluyeron. Se excluyen las facturas, los documentos, los tableros, los técnicos y las reglas de flujo de trabajo.",
+        "omissions": "Se excluyen las facturas, los documentos, los tableros, los técnicos y las reglas de flujo de trabajo.",
         "accountHelp": "Reutilice esta clave para cada exportación de la misma cuenta de ConnectWise, incluidas las correcciones. Use otra clave solo para otra cuenta. Los registros ya importados se omiten, no se actualizan."
       },
       "mspManager": {
@@ -3090,7 +3090,7 @@
         "generic": "Paquete AMP o CSV/XLSX genérico",
         "instructions": "Seleccione juntos los ocho archivos de MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses y Users. Conserve sus nombres y las extensiones .csv, .xlsx o .json. Se conservan las fechas, números de ticket, autores y visibilidad de los comentarios. También puede incluir ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "También puede seleccionar un único libro de Excel que los contenga como hojas separadas. Las hojas se identifican por su nombre o, si tienen nombres genéricos, por sus columnas.",
-        "omissions": "Los contratos se importan como borradores inactivos. Asigne los técnicos para importar tiempo no facturable. Los metadatos de los adjuntos indican qué archivos se excluyeron. Users no crea cuentas. Se excluyen los artículos de conocimiento, las facturas, los proyectos, las colas y las asignaciones de técnicos.",
+        "omissions": "Users no crea cuentas. Se excluyen los artículos de conocimiento, las facturas, los proyectos, las colas y las asignaciones de técnicos.",
         "accountLabel": "Clave de la cuenta de origen",
         "accountHelp": "Reutilice esta clave para cada exportación de la misma cuenta de MSP Manager, incluidas las correcciones. Use otra clave solo para otra cuenta. Los registros ya importados se omiten, no se actualizan."
       },
@@ -3521,6 +3521,9 @@
         "excludedCount": "{{name}} — Excluido por el operador ({{atSource}} en el origen)",
         "leftOut": "Tipos excluidos — {{names}}",
         "upload": "Cargue los archivos de los tipos seleccionados. Puede omitir los archivos de los tipos excluidos.",
+        "contractDrafts": "Los contratos se importan como borradores inactivos.",
+        "technicians": "Asigne los técnicos para importar tiempo no facturable.",
+        "attachmentMetadata": "Los metadatos de los adjuntos indican qué archivos se excluyeron.",
         "limit": "Excluya tipos de registros para reducir la selección y actualice los recuentos.",
         "omit": {
           "tickets": "Si lo omite — Se omitirán los tickets y su historial.",
