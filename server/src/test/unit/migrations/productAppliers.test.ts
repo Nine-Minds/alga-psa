@@ -23,6 +23,7 @@ import {
   ProductMigrationApplier,
   VendorProductMigrationApplier,
 } from '../../../lib/migrations/appliers/entityAppliers';
+import { catalogImportPolicy } from '../../../lib/migrations/priceBookJobIdentity';
 import { isSkuMatchWarning } from '../../../lib/migrations/types';
 
 const trx = {} as never;
@@ -44,6 +45,21 @@ describe('ProductMigrationApplier', () => {
     mocks.resolveConfiguredTenantCurrency.mockResolvedValue('JPY');
     mocks.createProductCore.mockResolvedValue({ serviceId: 'svc-new' });
     mocks.findProductBySkuCore.mockResolvedValue(null);
+  });
+
+  it.each([false, true])('checks PSA product creation independently of prices (prices present %s)', async priced => {
+    const sourceSystem = 'connectwise-psa';
+    const staged = new Set(['products']);
+    if (priced) staged.add('catalog_prices');
+    expect(catalogImportPolicy({ source_system: sourceSystem, price_book_id: null }, staged))
+      .toEqual({ hasCatalogImports: true, requiresPriceBook: false, deferPrices: priced });
+
+    const requirePermission = vi.fn().mockRejectedValue(new Error('service:create denied'));
+    const ctx = context({ sourceSystem, requirePermission });
+    await expect(new ProductMigrationApplier().apply(trx, ctx, { ...base, name: 'Router' }))
+      .rejects.toThrow('service:create denied');
+    expect(requirePermission).toHaveBeenCalledWith(trx, 'service', 'create');
+    expect(mocks.createProductCore).not.toHaveBeenCalled();
   });
 
   it('matches an existing product by SKU without creating or modifying it', async () => {

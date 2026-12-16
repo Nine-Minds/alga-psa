@@ -88,6 +88,7 @@ import {
   lookupMappedCheckoutUserId,
 } from '../checkoutUserMapping';
 import { lookupMappedTechnicianUserId, UnmappedTechnicianError } from '../technicianUserMapping';
+import { isExternalPsaSource } from '../sourceTypes';
 import type { ApplierContext } from './context';
 import {
   asNonEmptyString,
@@ -1683,8 +1684,9 @@ export class ProductMigrationApplier implements EntityApplier {
       }
     }
 
-    // A price book import creates items on behalf of the operator: re-check the permission here.
-    if (context.configuration.priceBook) await context.requirePermission(trx, 'service', 'create');
+    if (context.configuration.priceBook || isExternalPsaSource(context.sourceSystem ?? null)) {
+      await context.requirePermission(trx, 'service', 'create');
+    }
 
     const serviceTypeId = context.configuration.products?.serviceTypeId;
     if (!serviceTypeId) {
