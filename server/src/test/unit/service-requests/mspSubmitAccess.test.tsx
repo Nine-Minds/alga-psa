@@ -60,6 +60,7 @@ vi.mock('@alga-psa/clients/actions/clientPulseActions', () => ({ getClientPulse:
 vi.mock('@alga-psa/clients/actions/clientTimelineActions', () => ({ listClientTimeline: async () => ({ events: [] }) }));
 vi.mock('@enterprise/lib/actions/integrations/huduDataActions', () => ({ getHuduClientContext: async () => ({ connected: false, mapped: false }) }));
 vi.mock('@enterprise/lib/actions/credentials/credentialActions', () => ({ getCredentialsContext: async () => ({ tierOk: false }) }));
+vi.mock('@enterprise/lib/actions/coManagedSeatTrialRecovery', () => ({ hasSeatTrialRecoveryAction: async () => false }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ isActionPermissionError: () => false }));
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientById: async () => ({ client_id: 'c1', client_name: 'Acme' }),

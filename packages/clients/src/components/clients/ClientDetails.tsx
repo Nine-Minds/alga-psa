@@ -236,6 +236,8 @@ interface ClientDetailsProps {
   initialHuduContext?: { connected: boolean; mapped: boolean } | PromiseLike<{ connected: boolean; mapped: boolean } | undefined>;
   initialCredentialsTierOk?: boolean | PromiseLike<boolean | undefined>;
   initialCanUpdateClient?: boolean | PromiseLike<boolean | undefined>;
+  /** Optional server-seeded seat-trial recovery eligibility for the co-managed integration seam. */
+  initialSeatTrialRecovery?: boolean | PromiseLike<boolean>;
   /** Server-started command-center tile data (un-awaited promises); full-page route only. */
   initialPulse?: Promise<any>;
   initialTimeline?: Promise<any>;
@@ -299,6 +301,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   initialHuduContext,
   initialCredentialsTierOk,
   initialCanUpdateClient,
+  initialSeatTrialRecovery,
   initialPulse,
   initialTimeline,
   initialSoftware,
@@ -2512,6 +2515,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       clientName: client.client_name,
       idPrefix: `${id}-co-managed`,
       relationshipId: searchParams?.get('relationshipId') ?? null,
+      initialSeatTrialRecovery,
       onOpenTab: requestOpenTab,
       children: renderClientBody,
     });

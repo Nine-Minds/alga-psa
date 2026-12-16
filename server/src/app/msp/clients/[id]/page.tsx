@@ -17,6 +17,7 @@ import { buildMspSubmitServiceRequestHref } from '@/lib/service-requests/mspSubm
 import { isEnterprise } from '@alga-psa/core/features';
 import { getHuduClientContext } from '@enterprise/lib/actions/integrations/huduDataActions';
 import { getCredentialsContext } from '@enterprise/lib/actions/credentials/credentialActions';
+import { hasSeatTrialRecoveryAction } from '@enterprise/lib/actions/coManagedSeatTrialRecovery';
 import type { Metadata } from 'next';
 
 // The landing view is the command center, so this page prefetches only what the
@@ -130,6 +131,9 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
     'client update permission',
     isBoolean,
   );
+  const seatTrialRecoveryPromise = eeProbes
+    ? hasSeatTrialRecoveryAction(id).catch(() => false)
+    : Promise.resolve(false);
   const submitServiceRequestHrefPromise = timed(
     'canSubmitServiceRequest',
     pageT0,
@@ -149,6 +153,7 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
         huduContextPromise,
         credentialsTierOkPromise,
         canUpdateClientPromise,
+        seatTrialRecoveryPromise,
       ]),
     ).catch(() => undefined);
   }
@@ -190,6 +195,7 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
             initialHuduContext={huduContextPromise}
             initialCredentialsTierOk={credentialsTierOkPromise}
             initialCanUpdateClient={canUpdateClientPromise}
+            initialSeatTrialRecovery={seatTrialRecoveryPromise}
             initialPulse={initialPulse}
             initialTimeline={initialTimeline}
             initialSoftware={initialSoftware}
