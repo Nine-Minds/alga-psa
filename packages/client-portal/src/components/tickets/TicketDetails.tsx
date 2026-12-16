@@ -333,7 +333,8 @@ export function TicketDetails({
         ticketId,
         JSON.stringify(newCommentContent),
         isInternal,
-        isResolution
+        // Resolution marking is MSP-only; never forward the caller's value.
+        false
       );
       if (isReturnedActionError(commentResult)) {
         handleReturnedActionError(commentResult);
