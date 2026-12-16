@@ -34,7 +34,14 @@ import {
 /** Configure and Preflight show the same source counts as the conversion notes. */
 export function selectionPreview(types: readonly string[], progress: MigrationPullProgress | null, notes: MigrationConversionNote[]) {
   const excludedRecordTypes = operatorExclusions(types, progress);
-  const conversionNotes = notes.map(note => {
+  // A rejected conversion returns only validator findings. Recover missing
+  // exclusions from the saved selection, including for older job reports.
+  const missing = excludedRecordTypes.filter(({ type }) => !notes.some(note =>
+    note.code === 'RECORD_TYPE_EXCLUDED' && note.params?.type === type
+  )).map(({ type }) => ({
+    code: 'RECORD_TYPE_EXCLUDED', severity: 'info', message: `${type}: Excluded by operator`, params: { type },
+  }));
+  const conversionNotes = [...missing, ...notes].map(note => {
     if (note.code !== 'RECORD_TYPE_EXCLUDED') return note;
     const count = excludedRecordTypes.find(item => item.type === note.params?.type)?.atSource;
     return count == null ? note : { ...note, params: { ...note.params, atSource: count } };

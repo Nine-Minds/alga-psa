@@ -307,14 +307,7 @@ const InspectPanel = ({ details }: { details: MigrationJobDetails }): React.JSX.
   );
 };
 
-/**
- * What the converter noticed about the source, as persisted by the prepare job.
- *
- * Not a refusal: this package is valid and about to be configured. The dialog
- * used to show exactly this list after a successful stage, so an ignored client
- * or name column was visible before apply; the conversion now outlives the
- * dialog, so the list belongs on the job.
- */
+/** Conversion findings and operator exclusions, including rejected jobs. */
 const ConversionNotes = ({ details }: { details: MigrationJobDetails }): React.JSX.Element | null => {
   const { t } = useTranslation('msp/settings');
   // Optional in practice as well as in type: a job prepared before this field
@@ -384,6 +377,7 @@ const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }):
         </AlertDescription>
       </Alert>
       <DiagnosticsList details={details} />
+      <ConversionNotes details={details} />
       {details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}</h4>

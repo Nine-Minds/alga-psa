@@ -236,13 +236,15 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
   const puller = getPuller(job.source_type);
   const pullProgress = withReviewGuidance(parsePullProgress(job.pull_progress), puller?.feeds ?? []);
   const notes = Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [];
+  const preview = selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, notes);
 
   return {
     ...toSummary(job, entities),
     sourceType: isMigrationSourceType(job.source_type) ? job.source_type : undefined,
     recordTypes: puller?.recordTypes,
-    ...selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, notes),
-    conversionNoteCount: typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0,
+    ...preview,
+    conversionNoteCount: Math.max(preview.conversionNotes.length,
+      typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0),
     failureDiagnostics: parseDiagnostics(job.failure_diagnostics),
     manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest,
     configuration: parseConfiguration(job.configuration),
