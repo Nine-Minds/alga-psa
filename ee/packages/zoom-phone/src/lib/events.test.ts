@@ -24,3 +24,26 @@ it.each([
     startedAt: '2026-12-05T10:00:00.000Z', endedAt: '2026-12-05T10:00:35.000Z',
   });
 });
+
+it.each([
+  'voicemail', 'hang_up', 'canceled', 'call_failed', 'unconnected', 'rejected', 'busy',
+  'ring_timeout', 'overflowed', 'no_answer', 'invalid_key', 'invalid_operation',
+  'abandoned', 'system_blocked', 'service_unavailable',
+])('classifies unsuccessful inbound result %s without reversing outbound calls', result => {
+  const element = { call_id: 'call', result };
+  expect(mapZoomCall('phone.callee_call_element_completed', element, {}).direction).toBe('missed');
+  expect(mapZoomCall('phone.caller_call_element_completed', element, {}).direction).toBe('outbound');
+});
+
+it.each(['answered', 'accepted', 'picked_up', 'connected', 'succeeded'])('keeps %s inbound', result => {
+  expect(mapZoomCall('phone.callee_call_element_completed', { call_id: 'call', result }, {}).direction).toBe('inbound');
+});
+
+it('separates a voicemail ID from its optional originating leg', () => {
+  const media = { call_id: 'call', id: 'message' };
+  expect(mapZoomCall('phone.voicemail_received', media, {}).raw).toMatchObject({
+    callElementId: undefined, mediaArtifactId: 'voicemail:message',
+  });
+  expect(mapZoomCall('phone.voicemail_received', { ...media, call_element_id: 'leg' }, {}).raw)
+    .toMatchObject({ callElementId: 'leg', mediaArtifactId: 'voicemail:message' });
+});

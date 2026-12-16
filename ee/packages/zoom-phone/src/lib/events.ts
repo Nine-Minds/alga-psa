@@ -36,10 +36,20 @@ function date(value?: string) {
   return value && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 }
 
+// Zoom call element results, including older webhook spellings.
+const missedResults = new Set([
+  'voicemail', 'hang_up', 'canceled', 'call_failed', 'unconnected', 'rejected', 'busy',
+  'ring_timeout', 'overflowed', 'no_answer', 'invalid_key', 'invalid_operation',
+  'abandoned', 'system_blocked', 'service_unavailable',
+  'missed', 'unanswered', 'cancelled', 'noanswer', 'voice_mail',
+]);
+
 export function mapZoomCall(event: string, element: ZoomElement, extensions: Record<string, string>, eventTimestamp?: number): CanonicalCallRecord {
   if (!element.call_id) throw new Error('Missing Zoom call ID');
   const outbound = element.direction === 'outbound' || (!element.direction && event.startsWith('phone.caller_'));
-  const missed = event.startsWith('phone.voicemail_') || /missed|ring_timeout|unconnected|call_failed|no.?answer|unanswered|voice.?mail|rejected|busy|abandoned|cancel/i.test(element.result ?? '');
+  const voicemail = event.startsWith('phone.voicemail_');
+  const provisional = !event.endsWith('_call_element_completed');
+  const missed = voicemail || missedResults.has(element.result?.trim().toLowerCase().replace(/[ -]/g, '_') ?? '');
   const extension = outbound ? element.caller_ext_number : element.callee_ext_number ?? element.callee?.extension_number;
   const startedAt = date(element.start_time || element.date_time);
   const endedAt = date(element.end_time);
@@ -56,8 +66,10 @@ export function mapZoomCall(event: string, element: ZoomElement, extensions: Rec
     durationSeconds: duration == null ? null : Math.max(0, Math.round(duration)),
     modality: 'audio',
     raw: {
-      eventTimestamp, callElementId: element.call_element_id ?? element.id, result: element.result, talkTimeSeconds: element.talk_time,
-      provisional: !event.endsWith('_call_element_completed'),
+      eventTimestamp, result: element.result, talkTimeSeconds: element.talk_time, provisional,
+      // A recording or voicemail ID identifies media, never the originating leg.
+      callElementId: element.call_element_id ?? (provisional ? undefined : element.id),
+      ...(provisional && element.id && { mediaArtifactId: voicemail ? `voicemail:${element.id}` : element.id }),
     },
   };
 }
