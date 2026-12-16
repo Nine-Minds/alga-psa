@@ -26,6 +26,7 @@ const env = {
   REQUIRE_DB: '1', SKIP_DB_TESTS: '', REAL_REDIS: '1',
   // These opt-in suites use an explicit connection contract rather than the
   // regular DB_* helpers. Point them at the same isolated migrated database.
+  TASK_DESCRIPTION_DB_TESTS: '1',
   HOUR_BLOCK_DB_TESTS: '1',
   HOUR_BLOCK_DB_HOST: process.env.DB_HOST || '127.0.0.1',
   HOUR_BLOCK_DB_PORT: process.env.DB_PORT || '5432',

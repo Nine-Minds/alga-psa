@@ -14,13 +14,14 @@ describe('AMP migration ledger (integration)', () => {
   let tenant: string;
   let otherTenant: string;
 
+  // Citus runs the full migration chain with database template cloning disabled.
   beforeAll(async () => {
     wireLocalTestDbEnv();
     knex = await createTestDbConnection({ runSeeds: true });
     const rows = await knex('tenants').select('tenant').limit(2);
     tenant = rows[0].tenant;
     otherTenant = rows[1]?.tenant ?? tenant;
-  });
+  }, process.env.TEST_DB_BACKEND === 'citus' ? 300_000 : undefined);
 
   afterAll(async () => { await knex?.destroy(); });
 

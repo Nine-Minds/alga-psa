@@ -1,4 +1,4 @@
-/** Isolated PostgreSQL only. Set TASK_DESCRIPTION_TEST_DATABASE_URL to a database named with mc15. */
+/** Use the workspace test database or an explicit, isolated mc15 database. */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import knexFactory, { type Knex } from 'knex';
 import { withTransaction } from '@alga-psa/db';
@@ -41,7 +41,7 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
 }));
 vi.mock('@alga-psa/auth', async () => ({
   withAuth: (fn: any) => (...args: any[]) => fn(auth.user, { tenant: auth.tenant }, ...args),
-  localizeActionError: (await import('@alga-psa/auth/lib/localizeActionError')).localizeActionError,
+  localizeActionError: (await import('@alga-psa/auth/localizeActionError')).localizeActionError,
   withOptionalAuth: (fn: any) => fn,
   hasPermission: async (_u: unknown, resource: string, action: string) => `${resource}:${action}` !== auth.denied,
 }));
@@ -120,7 +120,21 @@ import { canReadCommentAttachment, withdrawCommentAttachments } from '@shared/li
 
 const url = process.env.TASK_DESCRIPTION_TEST_DATABASE_URL;
 if (url && !new URL(url).pathname.includes('mc15')) throw new Error('Description test database name must contain mc15');
-const suite = url ? describe : describe.skip;
+// The workspace runner provisions a disposable database. This suite needs
+// schema creation privileges and keeps its tables in a unique search path.
+const workspaceDb = process.env.TASK_DESCRIPTION_DB_TESTS === '1';
+const database = process.env.TEST_DB_NAME;
+if (workspaceDb && !/(^|_)test(_|$)/i.test(database ?? '')) {
+  throw new Error('Description upload tests require an isolated test database');
+}
+const connection = workspaceDb ? {
+  host: process.env.DB_HOST || '127.0.0.1',
+  port: Number(process.env.DB_PORT || '5432'),
+  user: process.env.DB_USER_ADMIN || 'postgres',
+  password: process.env.DB_PASSWORD_ADMIN,
+  database,
+} : url;
+const suite = connection ? describe : describe.skip;
 suite('description upload transactions (isolated PostgreSQL)', () => {
   let db: Knex;
   const schema = `description_mc15_${randomUUID().replaceAll('-', '')}`;
@@ -139,14 +153,15 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
   ];
 
   beforeAll(async () => {
-    db = knexFactory({ client: 'pg', connection: url, searchPath: [schema], pool: { min: 0, max: 4 } });
+    db = knexFactory({ client: 'pg', connection, searchPath: [schema], pool: { min: 0, max: 4 } });
     await db.raw('CREATE SCHEMA ??', [schema]);
     auth.db = db;
     auth.tenant = randomUUID();
     auth.user = { user_id: randomUUID(), tenant: auth.tenant, user_type: 'internal' };
     const migration = createRequire(import.meta.url)('../../../migrations/20261211120000_task_description_upload_sessions.cjs');
     await migration.up(db);
-    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
+    // Workflow authorization looks up the actor’s direct reports on migrated databases.
+    await db.schema.createTable('users', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('reports_to'); t.text('user_type'); t.text('email'); t.boolean('seat_reader').defaultTo(false); t.boolean('is_inactive').defaultTo(false); });
     await db('users').insert(auth.user);
     await db.schema.createTable('user_roles', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('role_id'); });
     await db.schema.createTable('team_members', t => { t.uuid('tenant'); t.uuid('user_id'); t.uuid('team_id'); });
@@ -156,8 +171,10 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
       t.uuid('contact_name_id'); t.boolean('is_inactive').defaultTo(false); t.jsonb('client_portal_config');
     });
     await db.schema.createTable('project_phases', t => { t.uuid('tenant'); t.uuid('phase_id'); t.uuid('project_id'); t.text('phase_name').defaultTo('Phase'); t.text('order_key'); });
-    await db.schema.createTable('project_tasks', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('phase_id'); t.text('description'); t.text('description_rich_text'); t.text('task_name'); t.text('order_key'); t.uuid('project_status_mapping_id'); t.uuid('assigned_to'); t.text('task_type_key'); t.integer('estimated_hours'); t.date('start_date'); t.date('due_date'); t.timestamp('created_at'); t.timestamp('updated_at'); t.uuid('priority_id'); t.uuid('service_id'); });
-    await db.schema.createTable('project_status_mappings', t => { t.uuid('tenant'); t.uuid('project_status_mapping_id'); t.uuid('project_id'); t.uuid('phase_id'); t.uuid('status_id'); t.uuid('standard_status_id'); t.text('custom_name'); t.boolean('is_visible').defaultTo(true); });
+    await db.schema.createTable('project_tasks', t => { t.uuid('tenant'); t.uuid('task_id'); t.uuid('phase_id'); t.text('description'); t.text('description_rich_text'); t.text('task_name'); t.text('order_key');
+      t.uuid('assigned_team_id'); t.integer('actual_hours'); t.uuid('status_id'); t.text('wbs_code');
+      t.uuid('project_status_mapping_id'); t.uuid('assigned_to'); t.text('task_type_key'); t.integer('estimated_hours'); t.date('start_date'); t.date('due_date'); t.timestamp('created_at'); t.timestamp('updated_at'); t.uuid('priority_id'); t.uuid('service_id'); });
+    await db.schema.createTable('project_status_mappings', t => { t.uuid('tenant'); t.uuid('project_status_mapping_id'); t.uuid('project_id'); t.uuid('phase_id'); t.uuid('status_id'); t.uuid('standard_status_id'); t.text('custom_name'); t.integer('display_order'); t.boolean('is_visible').defaultTo(true); });
     for (const table of ['statuses', 'standard_statuses']) await db.schema.createTable(table, t => { t.uuid('tenant'); t.uuid(table === 'statuses' ? 'status_id' : 'standard_status_id'); t.text('name'); t.boolean('is_closed'); });
     await db.schema.createTable('documents', t => {
       t.uuid('tenant'); t.uuid('document_id'); t.uuid('file_id'); t.uuid('created_by'); t.text('mime_type');
@@ -1447,7 +1464,7 @@ suite('description upload transactions (isolated PostgreSQL)', () => {
         const destinationProject = randomUUID(); const destinationPhase = randomUUID(); const statusId = randomUUID();
         await db('projects').insert({ tenant: auth.tenant, project_id: destinationProject });
         await db('project_phases').insert({ tenant: auth.tenant, phase_id: destinationPhase, project_id: destinationProject });
-        await db('project_status_mappings').insert({ tenant: auth.tenant, project_status_mapping_id: statusId, custom_name: 'Open' });
+        await db('project_status_mappings').insert({ tenant: auth.tenant, project_id: destinationProject, phase_id: destinationPhase, project_status_mapping_id: statusId, custom_name: 'Open' });
         await db('project_tasks').where({ task_id: taskId }).update({ task_name: 'Source' });
         if (scenario.startsWith('document:')) auth.denied = scenario;
         if (scenario === 'record') auth.documentAllowed = false;

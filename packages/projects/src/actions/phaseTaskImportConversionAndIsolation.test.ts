@@ -92,7 +92,7 @@ function stubQuery(conn?: { aborted?: boolean }): any {
 }
 
 vi.mock('@alga-psa/auth', async () => ({
-  localizeActionError: (await import('@alga-psa/auth/lib/localizeActionError')).localizeActionError,
+  localizeActionError: (await import('@alga-psa/auth/localizeActionError')).localizeActionError,
   withAuth: (fn: any) => (...args: any[]) =>
     fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
 }));
