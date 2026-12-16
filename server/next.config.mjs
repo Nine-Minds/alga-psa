@@ -1370,6 +1370,9 @@ const nextConfig = {
     // three compilers stack in one process and a warm cache that a branch
     // partly invalidates pushed the EE build past CI's runner memory.
     webpackBuildWorker: true,
+    // Only trace the finished server bundle concurrently. Keep the webpack
+    // compilers sequential and the page-generation worker limit unchanged.
+    parallelServerBuildTraces: truthyEnv(process.env.NEXT_PARALLEL_SERVER_BUILD_TRACES),
     // Intern shared source strings and avoid keeping both strings and buffers.
     webpackMemoryOptimizations: true,
     // Disable server source maps (RSC + server actions). Build-only — does

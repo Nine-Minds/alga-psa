@@ -19,6 +19,7 @@ import type {
   AlgapayAttemptReservationRow,
   AlgapayCommandOutboxRow,
   AlgapayConnectionRow,
+  AlgapayDeliveryRecordRow,
   AlgapayEventInboxRow,
 } from '@alga-psa/db';
 import {
@@ -53,7 +54,8 @@ function createMemorySyncStore(now: () => Date) {
   const base = createMemoryStore(now);
   let commands = new Map<string, AlgapayCommandOutboxRow>();
   let inbox = new Map<string, AlgapayEventInboxRow>();
-  const reservations: AlgapayAttemptReservationRow[] = [];
+  let deliveries = new Map<string, AlgapayDeliveryRecordRow>();
+  let reservations: AlgapayAttemptReservationRow[] = [];
   let seq = 0;
 
   const inboxKey = (tenant: string, connectionId: string, eventId: string) =>
@@ -142,6 +144,22 @@ function createMemorySyncStore(now: () => Date) {
           authority_expires_at: d.authority_expires_at,
         }));
     },
+    async findDelegationByRemoteRequestId(
+      tenant: string,
+      connectionId: string,
+      remoteRequestId: string,
+    ) {
+      return (
+        base
+          .delegations()
+          .find(
+            (d) =>
+              d.tenant === tenant &&
+              d.connection_id === connectionId &&
+              d.remote_request_id === remoteRequestId,
+          ) ?? null
+      );
+    },
     async listEventCursorsByTenant(tenant: string) {
       return base
         .cursors()
@@ -158,6 +176,98 @@ function createMemorySyncStore(now: () => Date) {
         (r) => r.tenant === tenant && (r.status === 'reserved' || r.status === 'confirmed'),
       );
     },
+    async findAttemptReservationByAttemptRef(
+      tenant: string,
+      connectionId: string,
+      attemptRef: string,
+    ) {
+      return (
+        reservations.find(
+          (r) =>
+            r.tenant === tenant &&
+            r.connection_id === connectionId &&
+            r.attempt_ref === attemptRef,
+        ) ?? null
+      );
+    },
+    async listActiveAttemptReservationsByDelegation(
+      tenant: string,
+      connectionId: string,
+      delegationId: string,
+    ) {
+      return reservations.filter(
+        (r) =>
+          r.tenant === tenant &&
+          r.connection_id === connectionId &&
+          r.delegation_id === delegationId &&
+          (r.status === 'reserved' || r.status === 'confirmed'),
+      );
+    },
+    async listActiveAttemptReservationsByConnection(tenant: string, connectionId: string) {
+      return reservations.filter(
+        (r) =>
+          r.tenant === tenant &&
+          r.connection_id === connectionId &&
+          (r.status === 'reserved' || r.status === 'confirmed'),
+      );
+    },
+    async getLiveInvoiceState(_tenant: string, _invoiceId: string) {
+      return null;
+    },
+    async resolveExclusiveCollectionOwner(_tenant: string, _invoiceId: string) {
+      return { owner: 'algapay' as const, reason: 'delegated' as const };
+    },
+    async findDeliveryRecordByCommunication(
+      tenant: string,
+      connectionId: string,
+      delegationId: string,
+      communicationKey: string,
+    ) {
+      for (const d of deliveries.values()) {
+        if (
+          d.tenant === tenant &&
+          d.connection_id === connectionId &&
+          d.delegation_id === delegationId &&
+          d.communication_key === communicationKey
+        ) {
+          return d;
+        }
+      }
+      return null;
+    },
+    async findDeliveryRecordBySendReference(
+      tenant: string,
+      connectionId: string,
+      sendReference: string,
+    ) {
+      for (const d of deliveries.values()) {
+        if (
+          d.tenant === tenant &&
+          d.connection_id === connectionId &&
+          d.send_reference === sendReference
+        ) {
+          return d;
+        }
+      }
+      return null;
+    },
+    async findDeliveryRecordByProviderMessageId(tenant: string, providerMessageId: string) {
+      for (const d of deliveries.values()) {
+        if (d.tenant === tenant && d.provider_message_id === providerMessageId) {
+          return d;
+        }
+      }
+      return null;
+    },
+    async listDeliveryRecordsByDelegation(
+      tenant: string,
+      connectionId: string,
+      delegationId: string,
+    ) {
+      return [...deliveries.values()].filter(
+        (d) => d.tenant === tenant && d.connection_id === connectionId && d.delegation_id === delegationId,
+      );
+    },
   };
 
   const store: AlgaPaySyncStore = {
@@ -167,6 +277,8 @@ function createMemorySyncStore(now: () => Date) {
       return base.store.transaction(tenant, async (baseTx) => {
         const snapCommands = new Map(commands);
         const snapInbox = new Map(inbox);
+        const snapReservations = reservations.map((r) => ({ ...r }));
+        const snapDeliveries = new Map(deliveries);
         const tx: AlgaPaySyncTx = {
           ...baseTx,
           ...reads,
@@ -285,12 +397,131 @@ function createMemorySyncStore(now: () => Date) {
             inbox.set(key, next);
             return next;
           },
+          async insertAttemptReservation(t, values) {
+            const dup = reservations.find(
+              (r) =>
+                r.tenant === t &&
+                r.connection_id === values.connection_id &&
+                r.attempt_ref === values.attempt_ref,
+            );
+            if (dup) {
+              return { reservation: dup, created: false, conflictReason: 'duplicate_attempt' };
+            }
+            const targetStatus = values.status ?? 'reserved';
+            if (targetStatus === 'reserved' || targetStatus === 'confirmed') {
+              const active = reservations.find(
+                (r) =>
+                  r.tenant === t &&
+                  r.connection_id === values.connection_id &&
+                  r.delegation_id === values.delegation_id &&
+                  (r.status === 'reserved' || r.status === 'confirmed'),
+              );
+              if (active) {
+                return {
+                  reservation: active,
+                  created: false,
+                  conflictReason: 'active_reservation_exists',
+                };
+              }
+            }
+            const timestamp = now();
+            const row: AlgapayAttemptReservationRow = {
+              tenant: t,
+              connection_id: values.connection_id,
+              reservation_id: randomUUID(),
+              delegation_id: values.delegation_id,
+              attempt_ref: values.attempt_ref,
+              revision: values.revision,
+              amount_minor: values.amount_minor,
+              currency_code: values.currency_code.toUpperCase(),
+              status: targetStatus,
+              expires_at: values.expires_at,
+              resolved_at: values.resolved_at ?? null,
+              created_at: timestamp,
+              updated_at: timestamp,
+            };
+            reservations.push(row);
+            return { reservation: row, created: true, conflictReason: null };
+          },
+          async updateAttemptReservationStatus(t, connectionId, reservationId, patch) {
+            const idx = reservations.findIndex(
+              (r) =>
+                r.tenant === t &&
+                r.connection_id === connectionId &&
+                r.reservation_id === reservationId,
+            );
+            if (idx < 0) throw new Error('reservation not found');
+            const timestamp = now();
+            const isTerminal =
+              patch.status === 'resolved' ||
+              patch.status === 'released' ||
+              patch.status === 'expired';
+            const next: AlgapayAttemptReservationRow = {
+              ...reservations[idx],
+              status: patch.status,
+              resolved_at:
+                patch.resolved_at !== undefined
+                  ? patch.resolved_at
+                  : isTerminal
+                    ? timestamp
+                    : reservations[idx].resolved_at,
+              updated_at: timestamp,
+            };
+            reservations[idx] = next;
+            return next;
+          },
+          async insertDeliveryRecord(t, values) {
+            const timestamp = now();
+            const row: AlgapayDeliveryRecordRow = {
+              tenant: t,
+              connection_id: values.connection_id,
+              delivery_id: randomUUID(),
+              delegation_id: values.delegation_id,
+              communication_key: values.communication_key,
+              communication_kind: values.communication_kind,
+              owner: values.owner,
+              send_reference: values.send_reference,
+              resend_count: values.resend_count ?? 0,
+              status: values.status ?? 'pending',
+              acknowledged_at: values.acknowledged_at ?? null,
+              remote_delivery_id: values.remote_delivery_id ?? null,
+              provider_message_id: values.provider_message_id ?? null,
+              bounce_reason: values.bounce_reason ?? null,
+              delay_reason: values.delay_reason ?? null,
+              created_at: timestamp,
+              updated_at: timestamp,
+            };
+            deliveries.set(row.delivery_id, row);
+            return row;
+          },
+          async updateDeliveryRecord(t, connectionId, deliveryId, patch) {
+            const row = deliveries.get(deliveryId);
+            if (!row || row.tenant !== t || row.connection_id !== connectionId) {
+              throw new Error('delivery record not found');
+            }
+            const next: AlgapayDeliveryRecordRow = {
+              ...row,
+              ...(patch.send_reference !== undefined ? { send_reference: patch.send_reference } : {}),
+              ...(patch.resend_count !== undefined ? { resend_count: patch.resend_count } : {}),
+              ...(patch.status !== undefined ? { status: patch.status } : {}),
+              ...(patch.acknowledged_at !== undefined ? { acknowledged_at: patch.acknowledged_at } : {}),
+              ...(patch.remote_delivery_id !== undefined ? { remote_delivery_id: patch.remote_delivery_id } : {}),
+              ...(patch.provider_message_id !== undefined ? { provider_message_id: patch.provider_message_id } : {}),
+              ...(patch.bounce_reason !== undefined ? { bounce_reason: patch.bounce_reason } : {}),
+              ...(patch.delay_reason !== undefined ? { delay_reason: patch.delay_reason } : {}),
+              updated_at: now(),
+            };
+            deliveries.set(deliveryId, next);
+            return next;
+          },
         };
         try {
           return await fn(tx);
         } catch (err) {
           commands = snapCommands;
           inbox = snapInbox;
+          reservations = snapReservations;
+          deliveries = snapDeliveries;
           throw err;
         }
       });
@@ -709,6 +940,79 @@ describe('AlgaPaySyncEngine event poller & outbox unit behavior', () => {
     );
     expect(mem.inbox()).toHaveLength(0);
     expect(await mem.store.findEventCursor(tenant, conn.connection_id)).toBeNull();
+  });
+
+  it('scopes dispatchOutbox to requested operations without failing unrelated pending commands', async () => {
+    const now = new Date('2026-12-13T12:00:00Z');
+    const mem = createMemorySyncStore(() => now);
+    const secrets = createMemorySecrets();
+    const tenant = randomUUID();
+    const { conn } = await seedReadyConnection(mem, secrets, tenant, now);
+
+    const executed: string[] = [];
+    const publishOnlyRegistry = createAlgaPaySyncHandlerRegistry();
+    publishOnlyRegistry.registerCommandHandler({
+      operation: 'payment_request.publish',
+      execute: async (ctx) => {
+        executed.push(ctx.command.operation);
+      },
+    });
+
+    const deliveryCmdId = randomUUID();
+    const publishCmdId = randomUUID();
+    mem.setCommandRaw({
+      tenant,
+      connection_id: conn.connection_id,
+      command_id: deliveryCmdId,
+      delegation_id: null,
+      operation: 'delivery.create',
+      idempotency_key: 'idem_delivery_1',
+      payload: {},
+      status: 'pending',
+      attempt_count: 0,
+      next_attempt_at: new Date(now.getTime() - 1_000),
+      last_error_code: null,
+      completed_at: null,
+      created_at: now,
+      updated_at: now,
+    });
+    mem.setCommandRaw({
+      tenant,
+      connection_id: conn.connection_id,
+      command_id: publishCmdId,
+      delegation_id: null,
+      operation: 'payment_request.publish',
+      idempotency_key: 'idem_publish_1',
+      payload: {},
+      status: 'pending',
+      attempt_count: 0,
+      next_attempt_at: now,
+      last_error_code: null,
+      completed_at: null,
+      created_at: now,
+      updated_at: now,
+    });
+
+    const engine = new AlgaPaySyncEngine({
+      store: mem.store,
+      secrets: secrets.secrets,
+      config: CONFIG,
+      registry: publishOnlyRegistry,
+      clock: () => now,
+      clientFactory: () => ({}) as AlgaPayClient,
+    });
+
+    const summary = await engine.dispatchOutbox(tenant, conn.connection_id, {
+      limit: 5,
+      operations: ['payment_request.publish'],
+    });
+
+    expect(summary).toMatchObject({ claimed: 1, succeeded: 1, parked: 0, deferred: 0 });
+    expect(executed).toEqual(['payment_request.publish']);
+
+    const untouchedDelivery = await mem.store.findCommandById(tenant, conn.connection_id, deliveryCmdId);
+    expect(untouchedDelivery?.status).toBe('pending');
+    expect(untouchedDelivery?.last_error_code).toBeNull();
   });
 
   it('quarantines unknown financial schema_version with integer encoding and triggers snapshot repair', async () => {

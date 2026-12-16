@@ -365,6 +365,7 @@
     "updatedAtBy": "Aggiornato {{time}} da {{name}}",
     "byName": "da {{name}}",
     "openInNewTab": "Apri in una nuova scheda",
+    "openFullTicketInNewTab": "Apri il ticket completo in una nuova scheda",
     "actions": "Azioni",
     "linkedAssets": "Asset collegati",
     "assetName": "Nome",
@@ -651,6 +652,7 @@
     "clientPortal": "Creato tramite Portale Clienti",
     "inboundEmail": "Creato tramite e-mail in entrata",
     "api": "Creato tramite API",
+    "import": "Creato tramite importazione",
     "other": "Creato tramite altra origine",
     "recurring": "Creato da pianificazione ricorrente"
   },

@@ -553,7 +553,7 @@
   {
     "id": "F068",
     "description": "Assets > Checkouts ledger screen with filters (item kind, holder kind, client, open/overdue/closed, acceptance, date range)",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I1"
     ]
@@ -561,7 +561,7 @@
   {
     "id": "F069",
     "description": "Checkout ledger CSV export",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I1"
     ]
@@ -569,7 +569,7 @@
   {
     "id": "F070",
     "description": "REST POST /api/v1/checkouts, POST /api/v1/checkouts/{id}/checkin, PATCH /api/v1/checkouts/{id} and GET /api/v1/checkouts with OpenAPI docs",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I3"
     ]
@@ -577,7 +577,7 @@
   {
     "id": "F071",
     "description": "GET /api/v1/assets/{id}/assignments is served from the checkouts ledger with its existing response shape",
-    "implemented": false,
+    "implemented": true,
     "prdRefs": [
       "FR-I I3"
     ]

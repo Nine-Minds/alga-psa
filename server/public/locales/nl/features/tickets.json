@@ -365,6 +365,7 @@
     "updatedAtBy": "Bijgewerkt {{time}} door {{name}}",
     "byName": "door {{name}}",
     "openInNewTab": "Openen in nieuw tabblad",
+    "openFullTicketInNewTab": "Volledig ticket openen in nieuw tabblad",
     "actions": "Acties",
     "linkedAssets": "Gekoppelde apparaten",
     "assetName": "Naam",
@@ -651,6 +652,7 @@
     "clientPortal": "Aangemaakt via Klantenportaal",
     "inboundEmail": "Aangemaakt via inkomende e-mail",
     "api": "Aangemaakt via API",
+    "import": "Aangemaakt via import",
     "other": "Aangemaakt via andere bron",
     "recurring": "Aangemaakt door terugkerend schema"
   },

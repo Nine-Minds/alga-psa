@@ -28,6 +28,7 @@ import {
   deriveInstallationRef,
   type AlgaPayServerConfig,
 } from './connectionConfig';
+import { applyAlgaPayReservationEventUpdate } from './confirmationHandlers';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import {
   buildDelegationPatchFromLifecycleEvent,
@@ -382,7 +383,7 @@ export class AlgaPaySyncEngine {
   async dispatchOutbox(
     tenant: string,
     connectionId: string,
-    options: { limit?: number } = {},
+    options: { limit?: number; operations?: readonly string[] } = {},
   ): Promise<AlgaPayOutboxDispatchSummary> {
     const batchLimit = clampInt(
       options.limit ?? this.outboxPolicy.defaultBatchLimit,
@@ -416,7 +417,12 @@ export class AlgaPaySyncEngine {
     }
 
     const claimed = await this.deps.store.connectionTransaction(tenant, connectionId, (tx) =>
-      tx.claimDueCommands(tenant, connectionId, { now, limit: batchLimit, leaseCutoff }),
+      tx.claimDueCommands(tenant, connectionId, {
+        now,
+        limit: batchLimit,
+        leaseCutoff,
+        ...(options.operations ? { operations: options.operations } : {}),
+      }),
     );
     if (claimed.length === 0) return summary;
 
@@ -435,7 +441,10 @@ export class AlgaPaySyncEngine {
       firstPass.lastObservedStatus !== 'pending_authorization';
 
     if (canRunFollowUpReadReconcile) {
-      const readReconcileOperations = this.registry.listCommandOperationsByCategory('read_reconcile');
+      const allowedSet = options.operations ? new Set(options.operations) : null;
+      const readReconcileOperations = this.registry
+        .listCommandOperationsByCategory('read_reconcile')
+        .filter((op) => !allowedSet || allowedSet.has(op));
       if (readReconcileOperations.length > 0) {
         const followUpNow = this.clock();
         const followUpLeaseCutoff = new Date(
@@ -1408,6 +1417,13 @@ export class AlgaPaySyncEngine {
           connectionId,
           event,
         );
+        const reservationUpdated = await applyAlgaPayReservationEventUpdate(
+          tx,
+          tenant,
+          connectionId,
+          event,
+          now,
+        );
 
         const handler = this.registry.resolveEventHandler(event.type);
         if (handler) {
@@ -1440,7 +1456,7 @@ export class AlgaPaySyncEngine {
             await tx.updateEventInboxStatus(tenant, connectionId, event.event_id, 'applied', now);
             appliedCount += 1;
           }
-        } else if (delegationUpdated) {
+        } else if (delegationUpdated || reservationUpdated) {
           await tx.updateEventInboxStatus(tenant, connectionId, event.event_id, 'applied', now);
           appliedCount += 1;
         } else {

@@ -1,5 +1,7 @@
+import type { Knex } from 'knex';
 import type { AlgapayInvoiceDelegationRow } from '@alga-psa/db';
 import { createTenantKnex } from '@alga-psa/db';
+import type { AlgaPayRetryConfig } from '@alga-psa/shared/lib/algapay';
 import { loadAlgaPayServerConfig } from './connectionConfig';
 import { AlgaPayConnectionService } from './connectionService';
 import { createKnexAlgaPayConnectionStore } from './connectionStore';
@@ -36,14 +38,32 @@ export async function createServerAlgaPayConnectionService(): Promise<AlgaPayCon
   });
 }
 
-/** Server-only composition for the single canonical outbound publish gate (S5/S7). */
-export async function createServerAlgaPayPublishGate(): Promise<AlgaPayPublishGate> {
+export interface CreateServerAlgaPayPublishGateOptions {
+  /** Optional tenant scope for `createTenantKnex`. */
+  tenant?: string;
+  /**
+   * When true, configures the gate's `AlgaPayClient` with `retry: { maxAttempts: 1 }`
+   * so ambiguous transport/gateway failures surface immediately to GET-before-retry recovery.
+   */
+  singleAttempt?: boolean;
+  /** Explicit client retry configuration override. */
+  clientRetry?: AlgaPayRetryConfig;
+}
+
+/** Server-only composition for the single canonical outbound publish gate (S5/S7/S8). */
+export async function createServerAlgaPayPublishGate(
+  options?: CreateServerAlgaPayPublishGateOptions,
+): Promise<AlgaPayPublishGate> {
   const config = loadAlgaPayServerConfig();
-  const { knex } = await createTenantKnex();
+  const { knex } = await createTenantKnex(options?.tenant);
+  const clientRetry =
+    options?.clientRetry ?? (options?.singleAttempt ? { maxAttempts: 1 } : undefined);
   return new AlgaPayPublishGate({
     config,
     store: createKnexAlgaPayConnectionStore(knex),
     secrets: await createAlgaPaySecretStore(),
+    ...(options?.singleAttempt ? { singleAttempt: true } : {}),
+    ...(clientRetry ? { clientRetry } : {}),
   });
 }
 
@@ -52,6 +72,11 @@ export async function createServerAlgaPaySyncEngine(options?: {
   tenant?: string;
   registry?: AlgaPaySyncHandlerRegistry;
   externalReferenceResolver?: (delegation: AlgapayInvoiceDelegationRow) => string;
+  publishInvoiceDocuments?: (
+    trx: Knex.Transaction,
+    tenant: string,
+    invoiceId: string,
+  ) => Promise<number>;
 }): Promise<AlgaPaySyncEngine> {
   return createServerAlgaPaySyncEngineWithRegistry(getAlgaPaySyncHandlerRegistry, options);
 }

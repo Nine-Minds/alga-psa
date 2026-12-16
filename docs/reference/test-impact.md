@@ -121,8 +121,8 @@ full coverage. Changes to the browser harness retain both browser suites.
 
 Download `regression-shadow-comparison` for the per-lane results. Unmeasured
 lanes include the reason. A partial integration reference cannot establish
-what happened to the omitted files. Vitest file spans and Playwright attempts
-exclude setup, image builds and parallel scheduling. Measure time from workflow
+what happened to the omitted files. Vitest worker times include importing and executing each file. Playwright
+times sum attempts. Both exclude job setup, image builds and parallel scheduling. Measure time from workflow
 creation to required readiness separately. Workspace DB has no separate retry
 feed. A retry-only pass, an unchanged full run or a run without failures adds
 no evidence of regression detection. Compare distinct real regressions and
