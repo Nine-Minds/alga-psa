@@ -18,7 +18,7 @@ import {
   markAsReadAction,
   markAllAsReadAction,
 	} from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
-import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
+import { createIncomingCallFilter, reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
 	
 	// Choose the Hocuspocus URL from the build environment, never the hostname,
 	// so a dev server reached over a LAN/tailnet address still targets the
@@ -186,6 +186,7 @@ export function useInternalNotifications(
     setIncomingCall(null);
     if (!url || !tenant || !userId || !sessionId) return undefined;
 
+    const filterCall = createIncomingCallFilter();
     let disposed = false;
     let request: ReturnType<typeof requestNotificationLiveToken> | undefined;
     let unauthorized = false;
@@ -282,7 +283,8 @@ export function useInternalNotifications(
             // stateless channel. It is never merged into the inbox nor read back
             // from a document, so no later connection can replay it.
             if (signal?.type === 'telephony.incoming_call') {
-              setIncomingCall((current) => reduceIncomingCall(current, signal!.entry));
+              const entry = filterCall(signal.entry);
+              if (entry) setIncomingCall((current) => reduceIncomingCall(current, entry));
             }
           },
         });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { INCOMING_CALL_MAX_AGE_MS, reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
+import { createIncomingCallFilter, INCOMING_CALL_MAX_AGE_MS, reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
 
 const now = Date.parse('2026-09-15T10:00:30.000Z');
 
@@ -37,6 +37,19 @@ describe('reduceIncomingCall', () => {
   it('ignores a stale ringing replayed from the shared document', () => {
     const stale = { ...ringing, receivedAt: new Date(now - INCOMING_CALL_MAX_AGE_MS - 1).toISOString() };
     expect(reduceIncomingCall(null, stale, now)).toBeNull();
+  });
+
+  it.each(['connected', 'ended'])('drops a delayed ring after %s even with no visible card', event => {
+    const filter = createIncomingCallFilter();
+    expect(filter({ ...ringing, event }, now)).toBeTruthy();
+    expect(filter(ringing, now + 100)).toBeNull();
+    expect(filter({ ...ringing, call: { ...ringing.call, callId: 'another' } }, now + 101)).toBeTruthy();
+    expect(createIncomingCallFilter()(ringing, now + 102)).toBeTruthy();
+  });
+
+  it('uses the original ring time when enrichment delayed publication', () => {
+    const at = new Date(now - INCOMING_CALL_MAX_AGE_MS - 1).toISOString();
+    expect(reduceIncomingCall(null, { ...ringing, call: { ...ringing.call, at } }, now)).toBeNull();
   });
 
   it('ignores malformed entries', () => {

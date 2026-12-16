@@ -118,7 +118,6 @@ export function CallLink({
   const telHref = telHrefBase && formatted.extension ? `${telHrefBase};ext=${formatted.extension}` : telHrefBase;
   const teamsHref = teamsCallEnabled ? buildTeamsCallDeepLink(dialPhoneNumber) : null;
   const teamsCallLabel = t('callLink.teamsCall', { defaultValue: 'Call in Microsoft Teams' });
-  const zoomLabel = t('callLink.zoomPhoneCall', { defaultValue: 'Call via Zoom Phone' });
   const threecxCallLabel = t('callLink.threecxCall', { defaultValue: 'Call via 3CX' });
   const threecxEnabled = threecx.connected && Boolean(threecx.extension) && Boolean(placeThreecxCall);
 
@@ -148,22 +147,13 @@ export function CallLink({
           </button>
         </Tooltip>
       ) : null}
-      {zoomPhoneConnected && telHrefBase && (
-        <Tooltip content={zoomLabel}>
-          <a
-            id={`${id}-zoom-phone`}
-            href={`zoomphonecall://${telHrefBase.slice(4)}`}
-            aria-label={zoomLabel}
-            onClick={() => {
-              if (callIntent) {
-                void recordCallIntent?.({ ...callIntent, provider: 'zoom-phone', phoneNumber: telHrefBase.slice(4) });
-              }
-            }}
-            className="text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))]"
-          >
-            <PhoneOutgoing className="h-3.5 w-3.5" />
-          </a>
-        </Tooltip>
+      {zoomPhoneConnected && (
+        <ZoomPhoneCallLink
+          id={`${id}-zoom-phone`}
+          phoneNumber={dialPhoneNumber}
+          callIntent={callIntent}
+          className="text-[rgb(var(--color-text-500))] hover:text-[rgb(var(--color-primary-600))]"
+        />
       )}
       {teamsHref ? (
         <Tooltip content={teamsCallLabel}>
@@ -225,6 +215,29 @@ export function TeamsCallLink({
         }}
       >
         {children ?? <Phone className="h-3.5 w-3.5" />}
+      </a>
+    </Tooltip>
+  );
+}
+
+export function ZoomPhoneCallLink({ id, phoneNumber, className, callIntent, children }: React.ComponentProps<typeof TeamsCallLink>) {
+  const { t } = useTranslation('common');
+  const { zoomPhoneConnected, recordCallIntent } = useCallLinkContext();
+  const number = buildTelHref(phoneNumber)?.slice(4);
+  if (!zoomPhoneConnected || !number) return null;
+  const label = t('callLink.zoomPhoneCall', { defaultValue: 'Call via Zoom Phone' });
+  return (
+    <Tooltip content={label}>
+      <a
+        id={id}
+        href={`zoomphonecall://${number}`}
+        aria-label={label}
+        className={className}
+        onClick={() => {
+          if (callIntent) void recordCallIntent?.({ ...callIntent, provider: 'zoom-phone', phoneNumber: number });
+        }}
+      >
+        {children ?? <PhoneOutgoing className="h-3.5 w-3.5" />}
       </a>
     </Tooltip>
   );

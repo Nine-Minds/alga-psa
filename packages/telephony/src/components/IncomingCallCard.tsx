@@ -91,9 +91,9 @@ export function IncomingCallCard({
         </Button>
       </div>
 
-      {contact && (
+      {(contact || client) && (
         <div className="mt-3 space-y-3 border-t border-[rgb(var(--color-border-200))] pt-3 text-sm">
-          {contact.email && (
+          {contact?.email && (
             <p id="incoming-call-contact-email" className="truncate text-[rgb(var(--color-text-700))]">
               {contact.email}
             </p>

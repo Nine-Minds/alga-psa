@@ -18,7 +18,7 @@ export function reduceIncomingCall(
     return current;
   }
   if (entry.event === 'ringing') {
-    const receivedAt = Date.parse(entry.receivedAt);
+    const receivedAt = Date.parse(entry.call.at ?? entry.receivedAt);
     if (Number.isFinite(receivedAt) && now - receivedAt > INCOMING_CALL_MAX_AGE_MS) {
       return current;
     }
@@ -28,6 +28,25 @@ export function reduceIncomingCall(
     return null;
   }
   return current;
+}
+
+// Keep terminal events for the lifetime of a possible delayed ring. Each
+// socket gets its own history so identities never share call IDs.
+export function createIncomingCallFilter() {
+  const closed = new Map<string, number>();
+  return (value: unknown, now = Date.now()) => {
+    if (!isIncomingCallEntry(value)) return null;
+    for (const [id, expires] of closed) {
+      if (expires <= now) closed.delete(id);
+    }
+    const id = value.call.callId;
+    if (value.event === 'ringing') {
+      if (closed.has(id)) return null;
+    } else {
+      closed.set(id, now + INCOMING_CALL_MAX_AGE_MS);
+    }
+    return value;
+  };
 }
 
 function isIncomingCallEntry(value: unknown): value is IncomingCallEntry {

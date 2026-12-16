@@ -99,6 +99,12 @@ describe('IncomingCallCard', () => {
     expect(document.getElementById('incoming-call-create-contact')).toBeNull();
   });
 
+  it('shows open tickets when only the client matched', () => {
+    renderCard({ ...matched, contact: null, interactions: [] });
+    expect(screen.getByText('#1001 Printer offline')).toBeTruthy();
+    expect(document.getElementById('incoming-call-contact-email')).toBeNull();
+  });
+
   it('T058: renders Unknown caller and Create contact for an unmatched call', () => {
     const { onCreateContact } = renderCard(unknown);
 
