@@ -404,6 +404,20 @@ function rewriteReferences(
   }
 }
 
+// Export identifiers can occur on any retained feed as extra columns.
+// Mapped identifiers are checked by their AMP target so a source row's own
+// identity is never mistaken for an optional link.
+const EXPORT_REFERENCE_COLUMNS: Record<string, string[]> = {
+  assets: ['Config_RecID', 'AssetId', 'asset_package_record_id'],
+  contracts: ['AGR_Header_RecID', 'AGR_Detail_RecID', 'ServiceItemId', 'ServiceItemRateId',
+    'contract_package_record_id', 'contract_line_package_record_id'],
+  products: ['IV_Item_RecID', 'product_package_record_id'],
+  tickets: ['SR_Service_RecID', 'TicketId', 'ticket_package_record_id'],
+  ticket_comments: ['SR_Detail_RecID', 'TicketNoteId', 'TicketResponseId', 'ticket_comment_package_record_id'],
+  time_entries: ['Time_RecID', 'TicketTimeEntryId', 'time_entry_package_record_id'],
+  attachments: ['Doc_Attach_RecID', 'TicketAttachmentId', 'attachment_package_record_id'],
+};
+
 /** Shared normalization for the compatibility collector and streaming sink. */
 function createRowConsumer(
   input: Omit<EntityRowsInput, 'rows'>, namespace: string, diagnostics: CsvConversionDiagnostic[],
@@ -420,14 +434,8 @@ function createRowConsumer(
   for (const ref of AMP_ENTITY_REFERENCES[entityType]) {
     if (excluded.includes(ref.targetTable)) excludedLinks.set(spreadsheetKey(ref.column), ref.targetTable);
   }
-  // Export-only links would otherwise be preserved as arbitrary custom fields.
-  if (entityType === 'tickets' && excluded.includes('assets')) {
-    for (const key of ['Config_RecID', 'AssetId', 'asset_package_record_id']) excludedLinks.set(spreadsheetKey(key), 'assets');
-  }
-  if (entityType === 'time_entries' && excluded.includes('contracts')) {
-    for (const key of ['AGR_Header_RecID', 'AGR_Detail_RecID', 'ServiceItemId', 'ServiceItemRateId', 'contract_line_package_record_id']) {
-      excludedLinks.set(spreadsheetKey(key), 'contracts');
-    }
+  for (const target of excluded) {
+    for (const column of EXPORT_REFERENCE_COLUMNS[target] ?? []) excludedLinks.set(spreadsheetKey(column), target);
   }
   // Match once per header and retain the export's spelling in diagnostics.
   const cleared = new Map<string, string>();

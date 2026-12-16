@@ -501,8 +501,8 @@ describe('mspmanager-odata', () => {
     const inputDir = join(workDir, 'link-headers');
     await writeWorkbook(inputDir, { omit: ['TicketsView', 'AssetsView', 'TicketsNotes', 'TicketsResponses'] });
     await writeFile(join(inputDir, 'TicketsView.csv'), [
-      'TicketId,CustomerId,TicketTitle,Asset ID,ASSETID,Asset Label',
-      'ticket,11111111-1111-4111-8111-111111111111,Printer jam,asset-a,asset-b,Printer',
+      'TicketId,CustomerId,TicketTitle,Asset ID,ASSETID,Asset Label,ServiceItemId,Service Item Rate Id',
+      'ticket,11111111-1111-4111-8111-111111111111,Printer jam,asset-a,asset-b,Printer,agreement,rate',
     ].join('\n'));
     await writeFile(join(inputDir, 'TicketTimeEntriesView.csv'), [
       'TicketTimeEntryId,TicketId,UserId,StartTime,TimeActualHrs,Service Item ID,ServiceItemRateID,service_item-rate_id',
@@ -513,10 +513,12 @@ describe('mspmanager-odata', () => {
       inputDir, outputPath, namespace: 'fixture.example', excludeRecordTypes: ['assets', 'contracts', 'ticket_comments'],
     });
     expect(result.rowCounts).toMatchObject({ tickets: 1, time_entries: 1 });
-    const columns = ['Asset ID', 'ASSETID', 'Service Item ID', 'ServiceItemRateID', 'service_item-rate_id'];
+    const columns = ['Asset ID', 'ASSETID', 'ServiceItemId', 'Service Item Rate Id', 'Service Item ID', 'ServiceItemRateID', 'service_item-rate_id'];
     expect(result.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED')).toMatchObject(
       columns.map(column => ({ severity: 'warning', params: { column } })),
     );
+    expect(result.diagnostics?.filter(note => note.code === 'CSV_UNMAPPED_COLUMN'
+      && columns.some(column => note.message.includes(`"${column}"`)))).toEqual([]);
     const reader = new AmpSqliteReader(outputPath);
     try {
       const names = reader.allRows('custom_field_values').map(row => row.field_name);

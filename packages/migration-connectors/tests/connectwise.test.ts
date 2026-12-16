@@ -163,6 +163,29 @@ describe('connectwise-psa-csv', () => {
     }
   });
 
+  it('clears excluded agreement and product references on retained tickets', async () => {
+    const inputDir = join(workDir, 'ticket-links');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'service_tickets.csv'), [
+      'SR_Service_RecID,Company_RecID,Contact_RecID,Summary,Detail_Description,Status_Description,Urgency,SR_Board_Name,Date_Entered_UTC,Last_Update_UTC,Date_Closed_UTC,AGR_Header_RecID,IV_Item_RecID',
+      '401,101,,Router offline,,,,,,,,2,3',
+    ].join('\n'));
+    const outputPath = join(workDir, 'ticket-links.amp');
+    const result = await connectwisePsaCsvConnector.produce({
+      inputDir, outputPath, namespace: 'example', excludeRecordTypes: ['contracts', 'products', 'ticket_comments'],
+    });
+    expect(result.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED')).toMatchObject([
+      { severity: 'warning', params: { column: 'AGR_Header_RecID', target: 'contracts' } },
+      { severity: 'warning', params: { column: 'IV_Item_RecID', target: 'products' } },
+    ]);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      expect(reader.rowCount('tickets')).toBe(1);
+      expect(reader.allRows('custom_field_values').map(row => row.field_name))
+        .not.toContain('AGR_Header_RecID');
+    } finally { reader.close(); }
+  });
+
   it('accepts just the core files when the ticket tree and assets are excluded', async () => {
     const inputDir = join(workDir, 'core');
     await mkdir(inputDir);
