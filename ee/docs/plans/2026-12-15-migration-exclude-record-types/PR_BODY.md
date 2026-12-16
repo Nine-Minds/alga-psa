@@ -33,6 +33,21 @@ product setup and creation errors. Its upload errors assumed fixed file
 counts. This branch fixes those paths. Downloading rates requires import
 management and billing read access in addition to import read access.
 
+The existing source download route checked only import read access. The
+stacked expansion at `be14dba361` added files containing prices and costs.
+Job details now hide restricted links and the route checks the same grants
+as the price CSV before opening a stream. This covers multipart downloads,
+uploaded feeds and combined MSP Manager workbooks.
+
+That expansion also wrote contract drafts and time without the normal
+creation and scope checks. Dispatch and the worker now check `billing:create`
+and `time_entry:create` independently of catalog staging. Each write checks
+creation again. Time uses scheduling's delegation, technician assignment,
+creation scope and ticket access checks. Historical imports retain silent
+writes so inactive drafts and nonbillable time do not trigger live creation
+workflows. Permission failures and unresolved AMP references render in the
+operator's language, including failures stored by earlier workers.
+
 Partial selection edits preserve saved ticket filters. Recounts keep the
 certificate warning even if the new check fails or is cancelled. Uploads
 use the shared connector rosters when pull discovery is unavailable.
@@ -43,7 +58,12 @@ Focused tests cover both connectors, selection validation, permission
 checks for products without prices, deferred CSV permissions, concurrent
 recounts, upload discovery failures and localized validation messages.
 
-The Citus integration scenario covers a second import that adds assets
-without duplicating tickets or time entries. It passed in the earlier card
-run. The updated Citus assertions for price access and product counts have
-not been run locally.
+The latest review fixes passed 273 focused tests and the SDK typecheck.
+The changed files have no new TypeScript diagnostics compared with
+`0aa1ee790c`. Five existing errors remain in the pipeline integration test.
+
+The earlier Citus run passed the exclusion and duplicate-free reimport
+scenario. Its 45 price-book failures also reproduced at the main merge base
+`2af4ffc725`. The updated integration assertions for price access, product
+counts and worker permissions await the pipeline. No browser or live source
+was used in this review round.

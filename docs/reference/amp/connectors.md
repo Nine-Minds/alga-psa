@@ -136,7 +136,15 @@ their saved values. Set `since` to `null` to clear the date, or send an empty
 array to clear `excludeBoards` or `excludeRecordTypes`.
 
 Downloading deferred prices requires `import_export:read`, `import_export:manage`
-and `billing:read`, even when the migration has no price book.
+and `billing:read`, even when the migration has no price book. The same
+permissions protect the source files for ConnectWise products and agreements,
+MSP Manager service items and rates, and combined MSP Manager workbooks.
+
+Importing contract drafts requires `billing:create`. Importing time requires
+`time_entry:create`. The operator must be allowed to log time for the mapped
+technician on the destination ticket. Apply records a failed row when a scope
+check denies access. Historical time and inactive contract drafts do not
+trigger live time-entry or contract creation events.
 
 ### `connectwise-psa-csv`
 
