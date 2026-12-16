@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getMigrationReportCsv } from '@/lib/migrations/migrationActions';
+import { readFileSync } from 'node:fs';
+import { createInstance } from 'i18next';
 import { GET } from '@/app/api/migrations/[jobId]/report/route';
+
+const fixture = vi.hoisted(() => ({
+  issues: [] as { severity: string; code: string; message: string; recordCount: number }[],
+  translate: vi.fn((key: string, options: { defaultValue: string }) => options.defaultValue),
+}));
 
 vi.mock('@/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn() }));
 vi.mock('@/lib/jobs/JobRunnerFactory', () => ({ getJobRunner: vi.fn() }));
@@ -9,7 +16,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 }));
 vi.mock('@alga-psa/auth', () => ({ hasPermission: async () => true }));
 vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
-  getServerTranslation: async () => ({ t: (_key: string, options: { defaultValue: string }) => options.defaultValue }),
+  getServerTranslation: async () => ({ t: fixture.translate }),
 }));
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
@@ -22,7 +29,7 @@ vi.mock('@alga-psa/db', async importOriginal => ({
       select: async () => [{ entity_type: 'tickets', package_record_id: 't1', source_record_id: '42',
         validation_state: 'valid', validation_errors: [] }],
       first: async () => name === 'migration_reports'
-        ? { summary: { issues: [], excludedRecordTypes: [
+        ? { summary: { issues: fixture.issues, excludedRecordTypes: [
           { type: 'assets', atSource: 12 }, { type: 'contracts', atSource: null }, { type: 'products', atSource: 0 },
         ] } }
         : { migration_job_id: 'job', price_book_id: null },
@@ -38,6 +45,24 @@ describe('preflight CSV', () => {
       'info,RECORD_TYPE_EXCLUDED,contracts,,Excluded by operator',
       'info,RECORD_TYPE_EXCLUDED,products,0,Excluded by operator',
     ]);
+  });
+
+  it('renders planner warnings and exclusions in the same operator locale', async () => {
+    const settings = JSON.parse(readFileSync(new URL('../../../../public/locales/fr/msp/settings.json', import.meta.url), 'utf8'));
+    const i18n = createInstance();
+    await i18n.init({ lng: 'fr', resources: { fr: { translation: settings } }, interpolation: { escapeValue: false } });
+    const codes = ['CONTRACTS_IMPORTED_AS_DRAFTS', 'ATTACHMENT_FILES_EXCLUDED', 'CATALOG_PRICES_DEFERRED'];
+    fixture.issues = codes.map(code => ({ severity: 'warning', code, message: 'English planner fallback', recordCount: 3 }));
+    try {
+      await fixture.translate.withImplementation((key, options) => i18n.t(key, options), async () => {
+        const csv = await getMigrationReportCsv('job', 'preflight');
+        for (const code of codes) expect(csv).toContain(settings.importExport.migration.diagnostics[code]);
+        expect(csv).toContain(settings.importExport.migration.pull.feedState.excluded);
+        expect(csv).not.toContain('English planner fallback');
+      });
+    } finally {
+      fixture.issues = [];
+    }
   });
 
   it('includes the same exclusions alongside staged records in the REST CSV', async () => {
