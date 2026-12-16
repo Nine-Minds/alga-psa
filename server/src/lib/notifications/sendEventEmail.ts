@@ -1,5 +1,5 @@
 import { prepareCommentAttachmentEmail, recipientCanReceiveCommentFiles } from './ticketCommentAttachmentEmail';
-import { claimDelivery, finishDelivery, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
+import { claimDelivery, finishDelivery, readDelivery, recordCopyDeliveries, COMMENT_EMAIL_LEDGER, type DeliveryLedger, type DeliveryKey, type DeliveryFinishState } from '@shared/lib/deliveryLedger';
 import { isPublicAttachmentComment } from '@shared/lib/ticketCommentAttachments';
 import { randomUUID } from 'node:crypto';
 import { type TenantDb, tenantDb } from '@alga-psa/db';
@@ -15,12 +15,15 @@ import { SupportedLocale } from '@alga-psa/core/i18n/config';
 import Handlebars from 'handlebars';
 import { EmailAddress, EmailAttachment } from '../../types/email.types';
 import { normalizeTicketSubject } from './ticketSubject';
+import { htmlToVisibleText } from '@shared/lib/email/replyParser';
 import { AUTO_GENERATED_MAIL_HEADERS } from '@shared/lib/email/automatedMessage';
 import { coManagedDeliverySeam } from '@shared/lib/coManagedDelivery';
 import { projectCoManagedNotificationSnapshot } from '@alga-psa/co-managed/sharedWorkProjection';
 import { persistReplyToken } from './replyTokenPersistence';
 import { lookupEmailTemplate } from './emailTemplateLookup';
 import { isTicketEmailTemplate, templateVariablesHiddenFromClients } from '@alga-psa/notifications/lib/templateVariables/ticketEmailAudience';
+import { isInlineTicketImageCid, rewriteTicketImagesToCid } from '../eventBus/subscribers/ticketCommentInlineImageEmail';
+import { attachmentEmailProse } from './ticketCommentAttachmentProse';
 
 /** The comment email in either rendering: the internal template or its client counterpart. */
 const isTicketCommentTemplate = (template: string): boolean => isTicketEmailTemplate(template, 'ticket-comment-added');
@@ -55,6 +58,29 @@ function warnAboutVariablesHiddenFromClients(
     variables: hidden,
   });
 }
+/**
+ * An inline-only part is only worth sending if the rendered body shows it. A
+ * caller attaches the images of the variable it expects the template to print,
+ * but the template that actually renders is the tenant's if they have one: a
+ * Description box still printing `ticket.description` instead of
+ * `ticket.descriptionHtml` displays no image, and every unreferenced CID part
+ * then shows up as a stray attachment on the message.
+ *
+ * Only the ticket inline-image CIDs are inline-only. A part with any other CID —
+ * or none at all — is a file the recipient is meant to receive whether or not the
+ * body links to it, so it is always kept.
+ */
+export function retainReferencedInlineAttachments(
+  html: string,
+  attachments: EmailAttachment[] | undefined,
+): EmailAttachment[] | undefined {
+  if (!attachments?.length) return attachments;
+  const referenced = attachments.filter(
+    (attachment) => !isInlineTicketImageCid(attachment.cid) || html.includes(attachment.cid!),
+  );
+  return referenced.length === attachments.length ? attachments : referenced;
+}
+
 const EMAIL_SERVICE_DISABLED_MESSAGE = 'Email service is disabled or not configured';
 const DEFAULT_REPLY_TOKEN_LIFETIME_DAYS = 30;
 
@@ -87,6 +113,23 @@ export function extractProviderErrorLogFields(error: unknown): {
   const status = metadata && Number.isFinite(Number(metadata.status)) ? Number(metadata.status) : undefined;
   const requestId = typeof metadata?.requestId === 'string' ? metadata.requestId : undefined;
   return { errorCode, status, requestId };
+}
+
+/** Which context value a quoted comment's rendered body is read from by the template. */
+export type QuotedCommentTarget = 'comment' | 'ticket.resolution';
+
+/** Puts a prepared quoted body (and its withheld-file edits) where the template reads it from. */
+export function writeQuotedCommentBody(
+  context: Record<string, unknown>,
+  target: QuotedCommentTarget,
+  body: { html: string; text: string },
+): Record<string, unknown> {
+  if (target === 'ticket.resolution') {
+    const ticket = (context.ticket && typeof context.ticket === 'object' ? context.ticket : {}) as Record<string, unknown>;
+    return { ...context, ticket: { ...ticket, resolution: body.html } };
+  }
+  const comment = (context.comment && typeof context.comment === 'object' ? context.comment : {}) as Record<string, unknown>;
+  return { ...context, comment: { ...comment, content: body.html, html: body.html, text: body.text, plainText: body.text } };
 }
 
 interface ReplyMarkerPayload {
@@ -122,6 +165,13 @@ export interface SendEmailParams {
   notificationSubtypeId?: number;
   /** Source publication when a bundle notification replies to a different ticket. */
   commentSource?: { ticketId: string; commentId: string };
+  /**
+   * Which comment this message quotes, and which context value holds its rendered body. Set it
+   * and the send prepares that comment's files for this recipient — the comment email, the close
+   * email (whose `ticket.resolution` is a comment) and the board reply emails all quote one.
+   * Deliberately separate from `replyContext.commentId`, which decides reply threading.
+   */
+  quotedComment?: { ticketId: string; commentId: string; contextTarget: QuotedCommentTarget };
   replyContext?: {
     ticketId?: string;
     projectId?: string;
@@ -139,11 +189,19 @@ export interface SendEmailParams {
     tokenMetadata?: Record<string, unknown>;
   };
   /**
-   * Optional delivery-ledger claim for this single send (co-managed deliveries). When set, the
-   * send claims `key` in `ledger` before the provider call and finishes it after, with the same
-   * protocol base uses for comment attachments. Native sends never set it.
+   * Optional delivery-ledger claim for this single send (co-managed deliveries, Ticket Closed
+   * emails). When set, the send claims `key` in `ledger` before the provider call and finishes it
+   * after, with the same protocol base uses for comment attachments.
+   *
+   * `trackCopies` records this message's Cc/Bcc against the same identity (they are real
+   * recipients with no claim of their own); `copies` is filled in by the sending path, which is
+   * where the authorized envelope is known.
    */
-  delivery?: { ledger: DeliveryLedger; key: DeliveryKey; extra?: Record<string, unknown>; ledgerTenant?: string };
+  delivery?: {
+    ledger: DeliveryLedger; key: DeliveryKey; extra?: Record<string, unknown>; ledgerTenant?: string;
+    trackCopies?: boolean;
+    copies?: Array<{ key: DeliveryKey; extra?: Record<string, unknown> }>;
+  };
   /** Serializable identity used to reauthorize a sponsor recipient on every immediate or delayed send. */
   coManagedRecipient?: { tenant: string; ticketId: string; commentId: string; relationshipId: string; sponsorTenant: string; principalId: string };
   /** Routing delivery is retried from its ledger by routing recovery, never as rendered mail. */
@@ -221,6 +279,61 @@ function projectSponsorEmailContext(context: Record<string, unknown>, redactions
   return { ticket: safeTicket, comment: safeComment, ...(context.recipient ? { recipient: context.recipient } : {}) };
 }
 
+const PREHEADER_MAX_CHARS = 140;
+const HIDDEN_STYLE = 'display:none;max-height:0;overflow:hidden;';
+/**
+ * Invisible padding after the preheader excerpt. Mail clients build the preview from all text in
+ * order, hidden or not, so without it the preview reads the excerpt and then the same opening
+ * lines again from the visible body. The filler fills the preview width so the body is not reached.
+ */
+const PREHEADER_FILLER = '&zwnj;&nbsp;'.repeat(90);
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '\u00b7', copy: '\u00a9',
+  ndash: '\u2013', mdash: '\u2014', hellip: '\u2026',
+};
+
+/** htmlToVisibleText leaves most named entities encoded; decode them so escaping below is not double. */
+function decodeEntities(value: string): string {
+  return value.replace(/&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([a-zA-Z]+));/g, (match, dec, hex, name) => {
+    if (name) return NAMED_ENTITIES[name.toLowerCase()] ?? match;
+    const code = dec ? parseInt(dec, 10) : parseInt(hex, 16);
+    return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+  });
+}
+
+/**
+ * Inbox-preview excerpt: the first two non-empty lines of the rendered body,
+ * whitespace-collapsed and cut on a word boundary. Built only from rendered output
+ * (projection/suppression have already run), never from template variables.
+ */
+function buildPreheaderText(html: string, text: string): string {
+  // htmlToVisibleText keeps block line breaks (so "first two lines" is meaningful) and drops
+  // <style>/<script>; <head>/<title> text is dropped here. `text` is one collapsed line, so it
+  // is only a fallback.
+  const visible = htmlToVisibleText(html.replace(/<head\b[\s\S]*?<\/head>/gi, ' ').replace(/<title\b[\s\S]*?<\/title>/gi, ' '));
+  const source = visible.trim() ? visible : text;
+  const joined = decodeEntities(source)
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(' ');
+  if (joined.length <= PREHEADER_MAX_CHARS) return joined;
+  const cut = joined.slice(0, PREHEADER_MAX_CHARS);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd();
+}
+
 function applyReplyMarkers(
   html: string,
   text: string,
@@ -237,13 +350,30 @@ function applyReplyMarkers(
     .join(' ');
 
   const footerLines = [`[ALGA-REPLY-TOKEN ${payload.token}${payload.ticketId ? ` ticketId=${payload.ticketId}` : ''}${payload.projectId ? ` projectId=${payload.projectId}` : ''}${payload.commentId ? ` commentId=${payload.commentId}` : ''}${payload.threadId ? ` threadId=${payload.threadId}` : ''}]`];
-  const tokenString = footerLines[0];
 
-  const hiddenToken = `<div ${attrs} style="display:none;max-height:0;overflow:hidden;">${tokenString}</div>`;
-  const hiddenBoundary = `<div data-alga-reply-boundary="true" style="display:none;max-height:0;overflow:hidden;">${REPLY_BANNER_TEXT}</div>`;
+  // Token and boundary carry attributes only: any text in them would become the inbox preview.
+  // The token is also in the text part's bottom lines and the outbound Message-ID headers.
+  const hiddenToken = `<div ${attrs} style="${HIDDEN_STYLE}"></div>`;
+  const hiddenBoundary = `<div data-alga-reply-boundary="true" style="${HIDDEN_STYLE}"></div>`;
+  const preheaderText = buildPreheaderText(html, text);
+  const hiddenPreheader = preheaderText
+    ? `<div data-alga-preheader="true" style="${HIDDEN_STYLE}">${escapeHtmlText(preheaderText)}<span>${PREHEADER_FILLER}</span></div>`
+    : '';
   const visibleBanner = `<p style="margin:0 0 12px 0;color:#666;text-transform:uppercase;font-size:12px;letter-spacing:0.08em;">${REPLY_BANNER_TEXT}</p>`;
 
-  const augmentedHtml = `${hiddenToken}${hiddenBoundary}${visibleBanner}${html}`;
+  const hiddenBlock = `${hiddenPreheader}${hiddenToken}${hiddenBoundary}`;
+
+  // Full documents (wrapEmailLayout): hidden block right after <body …> so it precedes all
+  // content, banner just before the last </body> so it stays inside the card document.
+  // Fragments: prepend the block, append the banner.
+  const bodyOpen = /<body\b[^>]*>/i.exec(html);
+  const withHidden = bodyOpen
+    ? `${html.slice(0, bodyOpen.index + bodyOpen[0].length)}${hiddenBlock}${html.slice(bodyOpen.index + bodyOpen[0].length)}`
+    : `${hiddenBlock}${html}`;
+  const bodyCloseIndex = withHidden.toLowerCase().lastIndexOf('</body>');
+  const augmentedHtml = bodyCloseIndex >= 0
+    ? `${withHidden.slice(0, bodyCloseIndex)}${visibleBanner}${withHidden.slice(bodyCloseIndex)}`
+    : `${withHidden}${visibleBanner}`;
 
   if (payload.ticketId) {
     footerLines.push(`ALGA-TICKET-ID:${payload.ticketId}`);
@@ -317,6 +447,37 @@ export function resolveDeliveryClaim(
   return null;
 }
 
+/** The locale an event email is rendered in; exported so callers can format values to match. */
+export async function resolveEventEmailLocale(
+  params: Pick<SendEmailParams, 'tenantId' | 'to' | 'locale' | 'recipientUserId' | 'recipientClientId'>,
+): Promise<SupportedLocale> {
+  if (params.locale) {
+    logger.debug('[SendEventEmail] Using explicitly provided locale:', { locale: params.locale });
+    return params.locale;
+  }
+
+  // Get recipient information for locale resolution
+  const baseInfo = params.recipientUserId
+    ? { email: params.to, userId: params.recipientUserId }
+    : await getUserInfoForEmail(params.tenantId, params.to) || { email: params.to };
+
+  // Merge in clientId if provided (for contacts without user accounts yet)
+  const recipientInfo = {
+    ...baseInfo,
+    ...(params.recipientClientId && { clientId: params.recipientClientId })
+  };
+
+  const recipientLocale = await resolveEmailLocale(params.tenantId, recipientInfo);
+  logger.debug('[SendEventEmail] Resolved recipient locale:', {
+    locale: recipientLocale,
+    email: params.to,
+    userId: recipientInfo.userId,
+    userType: recipientInfo.userType,
+    clientId: recipientInfo.clientId
+  });
+  return recipientLocale;
+}
+
 export async function sendEventEmail(params: SendEmailParams): Promise<void> {
   try {
     let sponsorRedactions: readonly string[] | null = null;
@@ -342,31 +503,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     });
 
     // Resolve recipient locale for language-aware email templates
-    let recipientLocale: SupportedLocale;
-    if (params.locale) {
-      recipientLocale = params.locale;
-      logger.debug('[SendEventEmail] Using explicitly provided locale:', { locale: recipientLocale });
-    } else {
-      // Get recipient information for locale resolution
-      const baseInfo = params.recipientUserId
-        ? { email: params.to, userId: params.recipientUserId }
-        : await getUserInfoForEmail(params.tenantId, params.to) || { email: params.to };
-
-      // Merge in clientId if provided (for contacts without user accounts yet)
-      const recipientInfo = {
-        ...baseInfo,
-        ...(params.recipientClientId && { clientId: params.recipientClientId })
-      };
-
-      recipientLocale = await resolveEmailLocale(params.tenantId, recipientInfo);
-      logger.debug('[SendEventEmail] Resolved recipient locale:', {
-        locale: recipientLocale,
-        email: params.to,
-        userId: recipientInfo.userId,
-        userType: recipientInfo.userType,
-        clientId: recipientInfo.clientId
-      });
-    }
+    const recipientLocale = await resolveEventEmailLocale(params);
 
     // Get the template content using tenant-aware connection
     const knex = await getConnection(params.tenantId);
@@ -432,10 +569,13 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
     // correct for the HTML body only.
     const subjectTemplate = Handlebars.compile(emailSubject, { noEscape: true });
 
-    const attachmentCommentId = isTicketCommentTemplate(params.template)
-      ? params.commentSource?.commentId || params.replyContext?.commentId : undefined;
-    const attachmentTicketId = params.commentSource?.ticketId || params.replyContext?.ticketId;
-    if (isTicketCommentTemplate(params.template) && params.commentSource) {
+    const commentTemplate = isTicketCommentTemplate(params.template);
+    const quotedTarget: QuotedCommentTarget = params.quotedComment?.contextTarget ?? 'comment';
+    const attachmentCommentId = params.quotedComment?.commentId
+      ?? (commentTemplate ? params.commentSource?.commentId || params.replyContext?.commentId : undefined);
+    const attachmentTicketId = params.quotedComment?.ticketId
+      ?? params.commentSource?.ticketId ?? params.replyContext?.ticketId;
+    if (commentTemplate && params.commentSource) {
       const destinationTicketId = params.replyContext?.ticketId;
       // Bundling shares public updates, not document permissions. Recheck the
       // destination and source on every retry before preparing source files.
@@ -460,31 +600,59 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       managedCommentDelivery = Boolean(await db.table('ticket_comment_attachments').where({ comment_id: attachmentCommentId }).first());
       if (managedCommentDelivery) {
         // Recheck persisted visibility on each queued attempt, never trust an old event payload.
+        let quotable = true;
         if (!await isPublicAttachmentComment(knex, params.tenantId, attachmentCommentId, attachmentTicketId)) {
           const current = await db.table('comments').where({ comment_id: attachmentCommentId, ticket_id: attachmentTicketId }).first();
           const staffRecipient = await db.table('users').where({ user_type: 'internal', is_inactive: false })
             .whereRaw('lower(email) = ?', [params.to.trim().toLowerCase()]).first();
           // Preserve staff text notifications; never send private files or stale
           // public-event content to a customer after a visibility change.
-          if (!current || current.deleted_at || current.publish_state !== 'published' || !staffRecipient) return;
+          if (!current || current.deleted_at || current.publish_state !== 'published' || !staffRecipient) quotable = false;
+          // A comment email IS the quoted comment, so there is nothing left to send. A close or
+          // board notification is a message in its own right: it loses the quote, not the send.
+          if (!quotable && commentTemplate) return;
         }
-        const service = TenantEmailService.getInstance(params.tenantId);
-        const capabilities = await service.getAttachmentCapabilities();
-        const prepared = await prepareCommentAttachmentEmail({
-          db: knex, tenant: params.tenantId, ticketId: attachmentTicketId,
-          commentId: attachmentCommentId, recipient: params.to,
-          supportsAttachments: capabilities.supportsAttachments,
-          blockedAttachmentExtensions: capabilities.blockedAttachmentExtensions,
-          maxAttachmentBytes: capabilities.maxAttachmentSize || 0,
-          // LEVERAGE: pattern tenant-link-context — hand-built tenant-facing base URL; recipient may be MSP or client, so surface is not known here (left canonical).
-          baseUrl: process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || '',
-        });
-        if (prepared.downloadLinks.length) attachmentDownloadText = '\nDownload attachments within one hour (verify the recipient email; no portal account required):\n' + prepared.downloadLinks.join('\n');
-        params = { ...params, attachments: prepared.attachments, context: {
-          ...params.context,
-          comment: { ...(params.context.comment as Record<string, unknown> || {}),
-            content: prepared.html, html: prepared.html, text: prepared.text, plainText: prepared.text },
-        } };
+        if (quotable) {
+          try {
+            const service = TenantEmailService.getInstance(params.tenantId);
+            const capabilities = await service.getAttachmentCapabilities();
+            const prepared = await prepareCommentAttachmentEmail({
+              db: knex, tenant: params.tenantId, ticketId: attachmentTicketId,
+              commentId: attachmentCommentId, recipient: params.to,
+              supportsAttachments: capabilities.supportsAttachments,
+              blockedAttachmentExtensions: capabilities.blockedAttachmentExtensions,
+              maxAttachmentBytes: capabilities.maxAttachmentSize || 0,
+              locale: recipientLocale,
+              // LEVERAGE: pattern tenant-link-context — hand-built tenant-facing base URL; recipient may be MSP or client, so surface is not known here (left canonical).
+              baseUrl: process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_APP_URL || '',
+            });
+            // A pasted image is not a tracked attachment, so the rebuilt body still points at its
+            // authenticated URL. Re-inline those here (tracked documents are already CID parts and
+            // this rewrite skips them), or the body the caller had rendered loses its images.
+            const inlined = await rewriteTicketImagesToCid({
+              db: knex, tenantId: params.tenantId, ticketId: attachmentTicketId,
+              html: prepared.html, cidScope: 'comment',
+            });
+            if (prepared.downloadLinks.length) attachmentDownloadText = `\n${(await attachmentEmailProse(recipientLocale)).downloadPreamble}\n` + prepared.downloadLinks.join('\n');
+            // The prepared body is rebuilt from the comment row, never from the queued payload, so
+            // it supersedes the caller's own rendering of the same text and its inline parts.
+            params = { ...params, attachments: [...inlined.attachments, ...prepared.attachments],
+              context: writeQuotedCommentBody(params.context, quotedTarget, { html: inlined.html, text: prepared.text }) };
+          } catch (error) {
+            // Storage or the provider lookup failed, not a policy decision. A comment email is the
+            // files, so it waits for a retry; a close or board notification must not be lost over
+            // them — it goes out with the caller's own rendering, which carries no managed file.
+            if (commentTemplate) throw error;
+            logger.error('[SendEventEmail] Quoted comment files could not be prepared; sending the notification without them', {
+              tenantId: params.tenantId, template: params.template, ticketId: attachmentTicketId,
+              commentId: attachmentCommentId, error: error instanceof Error ? error.message : String(error),
+            });
+            attachmentDownloadText = '';
+          }
+        } else {
+          params = { ...params, attachments: [],
+            context: writeQuotedCommentBody(params.context, quotedTarget, { html: '', text: '' }) };
+        }
       }
     }
 
@@ -502,7 +670,10 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       const projectedTicket = params.context.ticket as Record<string, unknown> | undefined;
       if (isTicketCommentTemplate(params.template) && projectedTicket?.title) params = { ...params, subject: `New Comment on Ticket: ${projectedTicket.title}` };
       if (projectCoManagedNotificationSnapshot(sponsorRedactions, { commentContent: '', commentPreview: '' }).conversationSuppressed) {
-        params = { ...params, attachments: [], context: { ...params.context, comment: { content: '', html: '', text: '', plainText: '', rawContent: null, author: 'A team member' } } };
+        // A suppressed conversation keeps no quoted body and no files of it, wherever it sat.
+        params = { ...params, attachments: [], context: writeQuotedCommentBody(
+          { ...params.context, comment: { content: '', html: '', text: '', plainText: '', rawContent: null, author: 'A team member' } },
+          quotedTarget, { html: '', text: '' }) };
         attachmentDownloadText = '';
       }
     }
@@ -531,8 +702,15 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
 
     // Plain-text fall-back: strip tags AND decode common HTML entities so
     // literal characters like `"` and `&` don't leak through as `&quot;` /
-    // `&amp;` in clients that show the text/plain alternative.
+    // `&amp;` in clients that show the text/plain alternative. Block and table-cell
+    // boundaries become spaces first so adjacent cells (an HTML table description)
+    // do not run together ("HostServer01StateDOWN").
+    // LEVERAGE: pattern html-to-text — same block-break set as htmlToVisibleText (shared/lib/email/replyParser.ts) plus td/th; one shared HTML-to-text helper would serve both.
     let text = html
+      // Collapse HTML source whitespace first so only authored <br> breaks become newlines.
+      .replace(/\s+/g, ' ')
+      .replace(/<br\b[^>]*>/gi, '\n')
+      .replace(/<(?:\/p|\/div|\/li|\/tr|\/td|\/th|\/h[1-6]|\/blockquote|\/table)\b[^>]*>/gi, ' ')
       .replace(/<[^>]*>/g, '')
       .replace(/&quot;/g, '"')
       .replace(/&#39;/g, "'")
@@ -541,7 +719,8 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       .replace(/&gt;/g, '>')
       .replace(/&nbsp;/g, ' ')
       .replace(/&amp;/g, '&')
-      .replace(/\s+/g, ' ')
+      .replace(/ +/g, ' ')
+      .replace(/ *\n */g, '\n')
       .trim();
 
     text += attachmentDownloadText;
@@ -569,19 +748,38 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       text = augmented.text;
     }
 
+    // The body is final here (template, projection and reply markers all applied),
+    // so this is where an inline part nothing displays can be told apart.
+    const attachments = retainReferencedInlineAttachments(html, params.attachments);
+    if (attachments !== params.attachments) {
+      logger.info('[SendEventEmail] Dropped inline attachments the rendered body does not reference', {
+        tenantId: params.tenantId,
+        template: params.template,
+        templateSource,
+        dropped: (params.attachments?.length ?? 0) - (attachments?.length ?? 0),
+      });
+    }
+
     // Send via TenantEmailService (handles tenant provider and EE fallback)
     const service = TenantEmailService.getInstance(params.tenantId);
     const processor = new StaticTemplateProcessor(subject, html, text);
     // One claim protocol, two ledgers: base's comment-attachment ledger, or the ledger a co-managed
     // caller named in `params.delivery`.
-    const claim = resolveDeliveryClaim(params, managedCommentDelivery ? attachmentCommentId : undefined);
+    // Only a comment email claims a comment's delivery row. A close or board email that quotes the
+    // same comment must not: an already-`sent` row would silently drop it (a resolution mailed
+    // first and the ticket closed later, or a ticket reopened and closed again).
+    const claim = resolveDeliveryClaim(params, commentTemplate && managedCommentDelivery ? attachmentCommentId : undefined);
     const ledgered = claim !== null;
-    const finishLedger = (state: DeliveryFinishState, outcome?: { error?: string; errorCode?: string }) =>
-      finishDelivery(knex, claim!.ledger, claim!.tenant, claim!.key, state, outcome);
+    const finishLedger = async (state: DeliveryFinishState, outcome?: { error?: string; errorCode?: string }) => {
+      await finishDelivery(knex, claim!.ledger, claim!.tenant, claim!.key, state, outcome);
+      // The Cc/Bcc of this one message share its outcome: they are recipients of the delivery the
+      // claimed row owns, never deliveries that can be retried on their own.
+      if (params.delivery?.copies?.length) {
+        await recordCopyDeliveries(knex, claim!.ledger, claim!.tenant, params.delivery.copies, state);
+      }
+    };
     if (claim && !await claimDelivery(knex, claim.ledger, claim.tenant, claim.key, params.delivery?.extra)) {
-      const { ledger, key } = claim;
-      const normalizedKey = Object.fromEntries(Object.entries(key).map(([k, v]) => [k, ledger.normalized?.includes(k) ? v.trim().toLowerCase() : v]));
-      const delivery = await tenantDb(knex, claim.tenant).table(ledger.table).where(normalizedKey).first();
+      const delivery = await readDelivery<{ state?: string }>(knex, claim.ledger, claim.tenant, claim.key);
       if (delivery?.state === 'sent') return;
       throw new EmailProviderError('Comment email has an unresolved provider outcome; reconcile before retrying.',
         'unknown', 'unknown', false, 'COMMENT_DELIVERY_RECONCILIATION_REQUIRED', { requiresReconciliation: true });
@@ -606,7 +804,7 @@ export async function sendEventEmail(params: SendEmailParams): Promise<void> {
       // RFC 3834: mark event-driven notifications as auto-generated so compliant
       // recipient systems do not auto-reply (caller-supplied headers win on conflict).
       headers: { ...AUTO_GENERATED_MAIL_HEADERS, ...params.headers },
-      attachments: params.attachments,
+      attachments,
       providerId: params.providerId,
       from: params.from,
       userId: params.recipientUserId  // For rate limiting

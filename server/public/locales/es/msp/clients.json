@@ -330,7 +330,9 @@
       "loadFailed": "No se pudieron cargar las plantillas de listas de verificación",
       "retry": "Reintentar"
     },
-    "audits": "Auditorías"
+    "audits": "Auditorías",
+    "submitServiceRequest": "Enviar solicitud de servicio",
+    "editDetails": "Editar detalles"
   },
   "clientCommandCenter": {
     "cards": {
@@ -448,6 +450,7 @@
     "record": {
       "accountManager": "Responsable de cuenta",
       "additionalInfo": "Información adicional",
+      "clientName": "Nombre del cliente",
       "clientSince": "Cliente desde",
       "defaultContact": "Contacto predeterminado",
       "edit": "Editar",
@@ -751,7 +754,9 @@
       "periods": "Se reconstruirán {{count}} período(s) de cargo próximos en {{lines}} línea(s) de contrato para ajustarse al nuevo calendario.",
       "from": "Reconstruido a partir del {{date}}.",
       "billedPreserved": "Los cargos ya facturados se conservan y no cambiarán.",
-      "confirmHint": "Elija «Confirmar y guardar» para aplicar."
+      "confirmHint": "Elija «Confirmar y guardar» para aplicar.",
+      "perPeriodRates": "{{count}} línea(s) de contrato se facturan por período de facturación del cliente. Su tarifa no se prorratea: cada una cobrará ahora su importe completo en cada período {{cycle}}.",
+      "perPeriodExample": "Por ejemplo, una línea de {{amount}} cobrará {{amount}} en cada período {{cycle}}."
     }
   },
   "clientContractAssignment": {
@@ -1040,6 +1045,7 @@
   "clientQuickView": {
     "notFound": "Cliente no encontrado",
     "loadError": "No se pudieron cargar los detalles del cliente",
+    "contactsLoadError": "Error al cargar los contactos del cliente",
     "unknownError": "algo salió mal"
   },
   "clientServiceOverlapMatrix": {
@@ -1367,7 +1373,8 @@
         "unnamed": "Ubicación sin nombre",
         "contactCount_one": "1 contacto",
         "contactCount_other": "{{count}} contactos",
-        "contactPrimary": "Principal"
+        "contactPrimary": "Principal",
+        "equipment": "Equipamiento"
       },
       "dialog": {
         "addTitle": "Agregar nueva ubicación",
@@ -1743,7 +1750,8 @@
         "agent": "Agente",
         "patching": "Parches",
         "coverage": "Cobertura",
-        "assignedTo": "Asignado a"
+        "assignedTo": "Asignado a",
+        "heldBy": "En poder de"
       },
       "details": {
         "local": "Local",
@@ -2084,6 +2092,7 @@
       "otherClient": "Ese perfil de facturación pertenece a otro cliente.",
       "archived": "Ese perfil de facturación está archivado.",
       "selectionNotThisClient": "Uno de los perfiles de facturación seleccionados no pertenece a este cliente.",
+      "ignoredPaymentTerm": "Se ha ignorado el plazo de pago desconocido «{{value}}».",
       "invalidPaymentTerms": "Elija uno de los plazos de pago de la lista.",
       "invalidPaymentMethod": "Elija uno de los métodos de pago de la lista."
     },

@@ -1,0 +1,97 @@
+name: action1-endpoint-lifecycle
+description: >-
+  The full Action1 walk on one organization: two endpoints appear, a device
+  sync files them as assets, then the fleet drifts — one Windows workstation
+  goes offline past the 24h grace, picks up critical missing updates and a
+  critical vulnerability and asks for a reboot, while the Mac is renamed and
+  its software changes. Advancing the clock past the offline grace is what the
+  ENDPOINT_OFFLINE condition measures. Point Alga at http://localhost:4110 with
+  ACTION1_API_BASE_URL, connect with algasim-action1-client /
+  algasim-action1-secret, map "Wonderland Tea Co." to a client, then sync
+  endpoints, poll the alert reconciliation, and sync again after the recovery
+  step at the end.
+steps:
+  - reset: action1
+  - action: action1/configure
+    params:
+      clientId: algasim-action1-client
+      clientSecret: algasim-action1-secret
+      enterpriseId: algasim-enterprise
+      # 0 disables the ceiling; raise it to see the documented 429.
+      requestsPerMinute: 0
+  - seed: action1/organization
+    params:
+      id: a10001-0000-4000-8000-00000000f001
+      name: Wonderland Tea Co.
+      description: The organization this scenario maps to an Alga client
+  # A second organization that is deliberately never mapped: nothing from it
+  # may ever be written as an asset.
+  - seed: action1/organization
+    params:
+      id: a10001-0000-4000-8000-00000000f002
+      name: Looking Glass Ltd.
+  - seed: action1/endpoint
+    params:
+      id: a10002-0000-4000-8000-00000000e001
+      organization_id: a10001-0000-4000-8000-00000000f001
+      name: HATTER-WS01
+      platform: Windows
+      OS: Windows 11 Pro 24H2 (build 26100)
+      status: Connected
+      serial: A1SN900001
+      manufacturer: Dell Inc.
+      user: hatter@wonderland.test
+      RAM: 32Gb
+      disk: 954Gb SSD
+      reboot_required: false
+      missing_updates: { critical: 0, other: 2 }
+      vulnerabilities: { critical: 0, other: 1 }
+  - seed: action1/endpoint
+    params:
+      id: a10002-0000-4000-8000-00000000e002
+      organization_id: a10001-0000-4000-8000-00000000f001
+      name: DORMOUSE-MAC
+      platform: macOS
+      status: Connected
+      serial: A1SN900002
+      user: dormouse@wonderland.test
+  - seed: action1/endpoint
+    params:
+      id: a10002-0000-4000-8000-00000000e003
+      organization_id: a10001-0000-4000-8000-00000000f002
+      name: GLASS-WS01
+      platform: Windows
+  # First device sync happens here. Then the fleet drifts.
+  - advance: 2h
+  - action: action1/endpoint-offline
+    params: { endpointId: a10002-0000-4000-8000-00000000e001, minutesAgo: 2880 }
+  - action: action1/set-reboot-required
+    params: { endpointId: a10002-0000-4000-8000-00000000e001, rebootRequired: true }
+  - action: action1/set-patch-state
+    params:
+      endpointId: a10002-0000-4000-8000-00000000e001
+      missing_updates: { critical: 4, other: 7 }
+      vulnerabilities: { critical: 2, other: 5 }
+  - action: action1/update-endpoint
+    params:
+      endpointId: a10002-0000-4000-8000-00000000e002
+      patch: { name: DORMOUSE-MBP, user: dormouse@wonderland.test }
+  - seed: action1/software
+    params:
+      endpointId: a10002-0000-4000-8000-00000000e002
+      rows:
+        - { Name: Google Chrome, Vendor: Google LLC, Version: 131.0.6778.86 }
+        - { Name: 1Password, Vendor: AgileBits Inc., Version: '8.10.48' }
+  # Second sync and the first alert poll happen here: offline, reboot,
+  # missing updates and vulnerabilities should all be failing.
+  - advance: 25h
+  # Recovery: the next poll resolves everything the rule allows.
+  - action: action1/endpoint-online
+    params: { endpointId: a10002-0000-4000-8000-00000000e001 }
+  - action: action1/set-reboot-required
+    params: { endpointId: a10002-0000-4000-8000-00000000e001, rebootRequired: false }
+  - action: action1/set-patch-state
+    params:
+      endpointId: a10002-0000-4000-8000-00000000e001
+      missing_updates: { critical: 0, other: 1 }
+      vulnerabilities: { critical: 0, other: 1 }

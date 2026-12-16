@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -310,11 +310,12 @@ function PickerInline({
   const { t } = useTranslation('msp/integrations');
   return (
     <div className="flex flex-col gap-1">
-      <Input
+      <SearchInput
         placeholder={t('integrations.accounting.customerMapping.searchPlaceholder', { defaultValue: 'Search QBO customers…' })}
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
-        className="h-8 text-sm"
+        onClear={() => setSearchQuery('')}
+        className="h-8 text-sm w-full"
       />
       <div className="max-h-40 overflow-y-auto rounded border bg-background shadow-sm">
         {filtered.length === 0 ? (

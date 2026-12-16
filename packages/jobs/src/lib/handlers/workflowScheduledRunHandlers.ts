@@ -1,4 +1,4 @@
-import { WorkflowScheduleStateModel } from '@alga-psa/workflows/persistence';
+import { WorkflowDefinitionModelV2, WorkflowScheduleStateModel } from '@alga-psa/workflows/persistence';
 import { computeNextFireAtForSchedule } from '@alga-psa/workflows/lib/computeNextFireAt';
 import {
   isWorkflowOccurrenceEligible,
@@ -109,6 +109,26 @@ async function runScheduledWorkflow(
     cron: schedule.cron,
     timezone: schedule.timezone
   });
+
+  // Paused is a deliberate state, not a delivery failure: the launcher refuses a
+  // paused workflow, and letting that error out of the handler turns every tick
+  // into a failed job whose raw message lands in the schedule's Last Error. Skip
+  // the occurrence the way the event-stream worker does, so the schedule keeps
+  // its place and simply starts firing again when the workflow is resumed —
+  // including after the runtime paused it itself on too many failures.
+  const definition = await WorkflowDefinitionModelV2.getById(knex, tenant, schedule.workflow_id);
+  if (definition?.is_paused) {
+    await WorkflowScheduleStateModel.update(knex, schedule.id, {
+      last_fire_at: triggerMetadata.firedAt,
+      last_run_status: 'skipped',
+      last_error: null,
+      last_fire_key: fireKey,
+      ...(schedule.trigger_type === 'recurring'
+        ? { next_fire_at: computeNextFireAtForSchedule(schedule) }
+        : {})
+    }, schedule.tenant);
+    return;
+  }
 
   // Clock-pinned workflows launch with the strict synthetic clock payload the
   // WorkflowDesigner promises, resolved against the exact launched version;

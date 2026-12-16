@@ -12,6 +12,7 @@ import { findPendingInvitation } from '@alga-psa/licensing';
 import { checkInternalUserLicenseLimit, countPendingInvitationSeats, isInternalUserLicenseLimitRejected, lockInternalUserSeats } from '../../lib/internalUserLicenseGuard';
 import { assertCoManagedSeatAdmission, CoManagedAdmissionError } from '@alga-psa/licensing';
 import { isCoManagedInvitationServed, seatAssignmentOfInvitation, seatInvitationAcceptance } from '../../lib/coManagedInvitationCapability';
+import { resolveUserInvitationValidityDays } from '../../lib/userInvitationValidity';
 
 export type UserInvitationErrorCode =
   | 'PERMISSION_DENIED_INVITE'
@@ -122,6 +123,8 @@ export const sendUserInvitation = withAuth(async (
 
     const role = await tenantDb(knex, tenant).table('roles')
       .where({ role_id: params.roleId, msp: true })
+      // A capability-owned role (the seat role) is never offered by an ordinary invitation.
+      .whereNull('managed_by')
       .first();
     if (!role) {
       return { success: false, error: 'Invalid role selected', errorCode: 'INVALID_ROLE' };
@@ -159,6 +162,14 @@ export const sendUserInvitation = withAuth(async (
     if (!baseUrl) {
       return { success: false, error: 'Base URL is not configured for team invitations', errorCode: 'BASE_URL_NOT_CONFIGURED' };
     }
+
+    // How long this invitation lasts (Settings -> Users), read before the
+    // transaction opens so the stored expiry and the period the email states
+    // come from the same number. One resolver supplies the default and the
+    // allowed range for the whole product.
+    const tenantSettingsRow = await tenantDb(knex, tenant).table('tenant_settings').first('settings') as
+      { settings?: unknown } | undefined;
+    const validityDays = resolveUserInvitationValidityDays(tenantSettingsRow?.settings);
 
     // Same seat-limit enforcement addUser applies to a direct password-based
     // creation — an accepted invitation creates an internal user account just
@@ -198,11 +209,18 @@ export const sendUserInvitation = withAuth(async (
       if (licenseCheck.coManaged && !await isCoManagedInvitationServed(tenant)) {
         return { rejected: { success: false as const, error: 'This feature is not available.', errorCode: 'CAPABILITY_UNAVAILABLE' as const } };
       }
-      if (licenseCheck.coManaged) await assertCoManagedSeatAdmission(trx, tenant, { email: normalizedEmail, kind: 'invitation' });
+      const refreshedExisting = await tenantDb(trx, tenant).table('user_invitations')
+        .where({ email_normalized: normalizedEmail, used_at: null })
+        .where('expires_at', '>', trx.fn.now())
+        .first('invitation_id', 'email_normalized');
+      if (licenseCheck.coManaged) await assertCoManagedSeatAdmission(trx, tenant, {
+        email: normalizedEmail, kind: 'invitation', existingInvitationId: refreshedExisting?.invitation_id,
+      });
 
       const invitationResult = await UserInvitationService.createInvitationWithTransaction(
         { email: normalizedEmail, firstName: params.firstName, lastName: params.lastName, roleId: params.roleId },
-        trx
+        trx,
+        validityDays
       );
       if (!invitationResult.success) {
         throw new UserInvitationError(
@@ -246,7 +264,7 @@ export const sendUserInvitation = withAuth(async (
         roleName: role.role_name,
         invitedByName,
         inviteLink,
-        expirationTime: '24 hours',
+        validityDays,
         tenant
       });
     } catch (error) {
@@ -399,7 +417,8 @@ export async function completeUserInvitationSetup(
             const invitationRole = invitationRoleId
               ? await tenantDb(trx, tenant).table('roles').where({ role_id: invitationRoleId }).first()
               : undefined;
-            if (!invitationRole) {
+            // An invitation minted before ownership existed may still name a capability-owned role.
+            if (!invitationRole || invitationRole.managed_by) {
               return {
                 rejected: {
                   success: false,
@@ -437,6 +456,14 @@ export async function completeUserInvitationSetup(
             // Co-managed admission consumes the invitation token itself.
             const { user, coManaged } = await userService.createFromInvitation(userData, systemContext, trx, token);
             if (!coManaged) {
+              const acceptedInvitation = await tenantDb(trx, tenant).table('user_invitations')
+                .where({ token, used_at: null }).forUpdate()
+                .first('invitation_id', 'email_normalized');
+              if (!acceptedInvitation) throw new UserInvitationError('Invitation already used', 'INVALID_OR_EXPIRED_TOKEN');
+              await tenantDb(trx, tenant).table('user_invitations')
+                .where({ email_normalized: acceptedInvitation.email_normalized, used_at: null })
+                .whereNull('invited_user_id')
+                .update({ invited_user_id: user.user_id });
               const consumed = await tenantDb(trx, tenant).table('user_invitations')
                 .where({ token, used_at: null })
                 .update({ used_at: trx.fn.now() });

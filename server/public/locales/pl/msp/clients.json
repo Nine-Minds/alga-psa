@@ -360,7 +360,9 @@
       "loadFailed": "Nie udało się wczytać szablonów list kontrolnych",
       "retry": "Ponów"
     },
-    "audits": "Audyty"
+    "audits": "Audyty",
+    "submitServiceRequest": "Prześlij zgłoszenie usługi",
+    "editDetails": "Edytuj szczegóły"
   },
   "clientCommandCenter": {
     "cards": {
@@ -502,6 +504,7 @@
     "record": {
       "accountManager": "Opiekun klienta",
       "additionalInfo": "Dodatkowe informacje",
+      "clientName": "Nazwa klienta",
       "clientSince": "Klient od",
       "defaultContact": "Kontakt domyślny",
       "edit": "Edytuj",
@@ -807,7 +810,9 @@
       "periods": "{{count}} nadchodzących okresów rozliczeniowych w {{lines}} pozycjach umowy zostanie przebudowanych zgodnie z nowym harmonogramem.",
       "from": "Przebudowano od {{date}}.",
       "billedPreserved": "Już zafakturowane opłaty są zachowane i nie ulegną zmianie.",
-      "confirmHint": "Wybierz „Potwierdź i zapisz”, aby zastosować."
+      "confirmHint": "Wybierz „Potwierdź i zapisz”, aby zastosować.",
+      "perPeriodRates": "{{count}} pozycj(i) umowy jest rozliczanych za okres rozliczeniowy klienta. Ich stawka nie jest przeliczana: każda będzie teraz naliczać pełną kwotę w każdym okresie {{cycle}}.",
+      "perPeriodExample": "Na przykład pozycja o wartości {{amount}} naliczy {{amount}} w każdym okresie {{cycle}}."
     }
   },
   "clientContractAssignment": {
@@ -1098,6 +1103,7 @@
   "clientQuickView": {
     "notFound": "Nie znaleziono klienta",
     "loadError": "Nie udało się załadować szczegółów klienta",
+    "contactsLoadError": "Nie udało się załadować kontaktów klienta",
     "unknownError": "Coś poszło nie tak"
   },
   "clientServiceOverlapMatrix": {
@@ -1427,7 +1433,8 @@
         "contactCount_few": "{{count}} kontakty",
         "contactCount_many": "{{count}} kontaktów",
         "contactCount_other": "{{count}} kontaktów",
-        "contactPrimary": "Główny"
+        "contactPrimary": "Główny",
+        "equipment": "Sprzęt"
       },
       "dialog": {
         "addTitle": "Dodaj nową lokalizację",
@@ -1803,7 +1810,8 @@
         "agent": "Agent",
         "patching": "Poprawki",
         "coverage": "Zakres",
-        "assignedTo": "Przypisano do"
+        "assignedTo": "Przypisano do",
+        "heldBy": "Posiadacz"
       },
       "details": {
         "local": "Lokalny",
@@ -2144,6 +2152,7 @@
       "otherClient": "Ten profil rozliczeniowy należy do innego klienta.",
       "archived": "Ten profil rozliczeniowy jest zarchiwizowany.",
       "selectionNotThisClient": "Jeden z wybranych profili rozliczeniowych nie należy do tego klienta.",
+      "ignoredPaymentTerm": "Pominięto nieznany termin płatności „{{value}}”.",
       "invalidPaymentTerms": "Wybierz jeden z wymienionych terminów płatności.",
       "invalidPaymentMethod": "Wybierz jedną z wymienionych metod płatności."
     },

@@ -1,4 +1,35 @@
 {
+  "namedTerms": {
+    "title": "Condiciones de pago personalizadas",
+    "help": "Los cambios se aplican a futuras facturas. Las condiciones archivadas se mantienen donde ya se asignaron. Puede reutilizar un nombre archivado.",
+    "add": "Añadir condición",
+    "name": "Nombre",
+    "rule": "Regla de vencimiento",
+    "days": "Días después de la factura",
+    "month_day": "Día de este mes o del siguiente si ya pasó",
+    "next_month_day": "Día del mes siguiente",
+    "month_end": "Fin de este mes",
+    "next_month_end": "Fin del mes siguiente",
+    "after_month_end": "Días después de fin de mes",
+    "day": "Día del mes (1–31)",
+    "count": "Número de días (0–3650)",
+    "issue": "Fecha de factura",
+    "calculated": "Vencimiento calculado",
+    "edit": "Editar",
+    "archive": "Archivar",
+    "archived": "Archivada",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "invalid": "Elige un nombre único y una regla válida.",
+    "loadFailed": "No se pudieron cargar las condiciones de pago. Compruebe el cliente y el perfil de facturación e inténtelo de nuevo.",
+    "failed": "No se pudo guardar la condición de pago.",
+    "system": "Valor del sistema (30 días netos)",
+    "inherit": "Heredar condiciones de pago",
+    "restore": "Restaurar fecha calculada",
+    "term": "Condiciones de pago",
+    "partialMatch": "El plazo de pago se exporta cuando ambas reglas dan la misma fecha de vencimiento. En caso contrario, solo se exporta la fecha de vencimiento.",
+    "incompatible": "La regla asignada es distinta o desconocida. Solo se exportará la fecha de vencimiento. Compruebe que las reglas coincidan y vuelva a guardar la asignación."
+  },
   "title": "Facturación",
   "overview": "Resumen",
   "tabs": {
@@ -153,7 +184,8 @@
     "backToBilling": "Volver a facturación",
     "retryFailed": "Aún no pudimos iniciar el pago. Inténtelo de nuevo en un momento.",
     "loading": "Cargando...",
-    "offlinePaymentMethod": "Esta factura se paga con cheque o transferencia bancaria, por lo que no se puede pagar en línea. Siga las instrucciones de pago de la factura."
+    "offlinePaymentMethod": "Esta factura se paga con cheque o transferencia bancaria, por lo que no se puede pagar en línea. Siga las instrucciones de pago de la factura.",
+    "provisioningPending": "Su enlace de pago aún se está preparando. Inténtelo de nuevo en un momento."
   },
   "quotes": {
     "pendingQuotes": "Cotizaciones pendientes",
@@ -309,8 +341,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Semanal",
+      "bi-weekly": "Quincenal",
       "monthly": "Mensual",
       "quarterly": "Trimestral",
+      "semi-annually": "Semestral",
       "annually": "Anual"
     },
     "contractLineType": {
@@ -367,6 +401,7 @@
     },
     "billingPeriod": {
       "weekly": "por semana",
+      "bi-weekly": "por dos semanas",
       "monthly": "por mes",
       "quarterly": "por trimestre",
       "semi-annually": "por semestre",

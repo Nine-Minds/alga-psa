@@ -118,6 +118,7 @@ const COPY = {
   },
 };
 SUBJECTS.pt = 'Tarefa atualizada: {{task.name}}';
+SUBJECTS.af = 'Taak bygewerk: {{task.name}}';
 SUBJECTS.sv = 'Uppgift uppdaterad: {{task.name}}';
 COPY.pt = {
   headerLabel: 'Tarefa atualizada',
@@ -131,6 +132,19 @@ COPY.pt = {
   textHeader: 'Tarefa atualizada',
   textIntro: 'Uma tarefa foi atualizada no projeto {{project.name}}:',
   textView: 'Ver tarefa em',
+};
+COPY.af = {
+  headerLabel: 'Taak bygewerk',
+  intro: '’n Taak in die projek {{project.name}} is bygewerk:',
+  taskName: 'Taaknaam',
+  status: 'Status',
+  progress: 'Vordering',
+  updatedBy: 'Bygewerk deur',
+  viewButton: 'Bekyk taak',
+  footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
+  textHeader: 'Taak bygewerk',
+  textIntro: '’n Taak in die projek {{project.name}} is bygewerk:',
+  textView: 'Bekyk die taak hier',
 };
 COPY.sv = {
   headerLabel: 'Uppgift uppdaterad',

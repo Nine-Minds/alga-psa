@@ -51,7 +51,9 @@ describe('PaymentSuccessContent recurring service periods', () => {
     });
 
     expect(screen.getByText('Service Period Summary')).toBeInTheDocument();
-    expect(screen.getByText('2026-01-01 - 2026-02-01')).toBeInTheDocument();
+    // Written the way the rest of the portal writes a date, not raw ISO; no
+    // DateFormatProvider here, so the fixed system (US) shape applies.
+    expect(screen.getByText('01/01/2026 - 02/01/2026')).toBeInTheDocument();
     expect(
       screen.getByText(
         "This summary comes from the invoice's recurring detail periods, not from invoice-header billing dates alone."

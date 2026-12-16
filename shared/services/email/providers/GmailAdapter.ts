@@ -2,11 +2,12 @@ import axios, { AxiosInstance } from 'axios';
 import { BaseEmailAdapter, type AdapterConnectionTestResult } from './base/BaseEmailAdapter';
 import { EmailMessageDetails, EmailProviderConfig } from '../../../interfaces/inbound-email.interfaces';
 import { resolveGoogleMailboxOAuthClient, toActionableGoogleRefreshError } from './googleMailboxOAuthClient';
-import { google } from 'googleapis';
+import * as google from 'googleapis/build/src/apis/gmail/index.js';
 import { OAuth2Client } from 'google-auth-library';
 import { getAdminConnection } from '@alga-psa/db/admin';
 import { tenantDb } from '@alga-psa/db';
 import { parseEmailAddress, parseEmailAddressList } from '../../../lib/email/addressUtils';
+import { deriveReplyIdentity, repairUtf8Mojibake } from '../inboundEmailMimeHelpers';
 
 /**
  * Gmail API adapter for email processing
@@ -179,6 +180,9 @@ export class GmailAdapter extends BaseEmailAdapter {
   async connect(): Promise<void> {
     try {
       await this.loadCredentials();
+      // The constructor's OAuth2Client has no client ID, so an expired token must be
+      // refreshed through the tenant's client before any Gmail call.
+      await this.ensureValidToken();
       const connection = await this.testConnection();
       if (!connection.success) {
         // Preserve structured failure metadata (status, code, responseBody)
@@ -711,7 +715,16 @@ This indicates a problem with the OAuth token saving process.`;
       const parsedTo = parseEmailAddressList(toEmails);
       const parsedCc = parseEmailAddressList(ccEmails);
       
+      // Gmail's API threadId is the mailbox's own conversation id and is stable
+      // across a conversation, which is what tickets.email_metadata.threadId
+      // is compared against. Headers come from the same format:'full' response.
+      const replyIdentity = deriveReplyIdentity({
+        headers,
+        conversationId: message.data.threadId,
+      });
+
       return {
+        ...replyIdentity,
         id: message.data.id!,
         provider: 'google' as const,
         providerId: this.config.id,
@@ -723,7 +736,7 @@ This indicates a problem with the OAuth token saving process.`;
         },
         to: parsedTo,
         cc: parsedCc.length > 0 ? parsedCc : undefined,
-        subject: getHeader('Subject') || '',
+        subject: repairUtf8Mojibake(getHeader('Subject') || ''),
         body: {
           text: bodyContent,
           html: htmlContent

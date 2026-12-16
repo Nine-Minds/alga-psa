@@ -224,6 +224,13 @@
       "audits": {
         "title": "Platsgranskningar",
         "detailTitle": "Platsgranskning"
+      },
+      "licenses": {
+        "title": "Licenser",
+        "detailTitle": "Licens"
+      },
+      "checkouts": {
+        "title": "Utlämningar"
       }
     },
     "billing": {
@@ -452,7 +459,13 @@
       "detail": {
         "fallbackTitle": "Tjänsteförfrågan"
       },
-      "title": "Tjänsteförfrågningar"
+      "title": "Tjänsteförfrågningar",
+      "formBuilder": {
+        "title": "Formulärbyggare"
+      },
+      "submit": {
+        "title": "Skicka in servicebegäran"
+      }
     },
     "settings": {
       "extensions": {
@@ -507,7 +520,10 @@
       "settings": {
         "title": "Enkätinställningar"
       },
-      "title": "Enkäter"
+      "title": "Enkäter",
+      "formBuilder": {
+        "title": "Enkätens svarsformulär"
+      }
     },
     "technicianDispatch": {
       "title": "Resursplanering"

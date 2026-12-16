@@ -52,7 +52,8 @@
       "serviceTypes": "Typy usług",
       "serviceCategories": "Kategorie usług",
       "serviceCatalog": "Usługi",
-      "products": "Produkty"
+      "products": "Produkty",
+      "payments": "Płatności"
     }
   },
   "overview": {
@@ -253,6 +254,7 @@
       "creditUnit": "Kredyt na jednostkę ({{currencySymbol}})",
       "taxTreatment": "Traktowanie podatkowe",
       "nonTaxable": "Niepodlegające opodatkowaniu",
+      "accountingSystemTax": "Ustalane przez system księgowy",
       "location": "Lokalizacja",
       "clientDefaultLocation": "Domyślny klienta",
       "billingProfile": "Profil rozliczeniowy",
@@ -526,7 +528,8 @@
   "templateRenderer": {
     "loading": "Ładowanie podglądu szablonu...",
     "errorPrefix": "Błąd:",
-    "empty": "Wybierz fakturę i szablon do podglądu."
+    "empty": "Wybierz fakturę i szablon do podglądu.",
+    "frameTitle": "Podgląd faktury"
   },
   "templateDesigner": {
     "propertyEditor": {
@@ -590,6 +593,9 @@
     "comparePrevious": "Porównaj z poprzednim okresem",
     "defaultBadge": "Domyślny",
     "empty": "Brak zatwierdzonych opłat dla tego klienta w wybranym okresie.",
+    "singleProfile": "Wszystkie opłaty tego klienta są rozliczane w jego jedynym profilu {{profile}}, więc nie ma czego porównywać. Wybierz klienta rozliczanego w więcej niż jednym profilu.",
+    "noProfiles": "Ten klient nie ma jeszcze żadnego profilu rozliczeniowego, więc nie ma wydatków do rozbicia.",
+    "profilesFailed": "Nie udało się wczytać profili rozliczeniowych tego klienta, więc na razie nie ma czego porównywać.",
     "drillDownTitle": "Opłaty stojące za tą liczbą",
     "drillDownEmpty": "Nie znaleziono opłat.",
     "priorPeriod": "było {{amount}}",
@@ -685,7 +691,8 @@
       "duplicate": "To przypisanie umowy klienta już istnieje.",
       "missingField": "Brakuje wymaganego pola umowy klienta.",
       "missingFieldNamed": "Brakuje wymaganego pola umowy klienta: {{field}}.",
-      "alreadyActiveScheduled": "Ta umowa jest już aktywna i rozpoczyna się {{startDate}}; nie ma nic do aktywacji."
+      "alreadyActiveScheduled": "Ta umowa jest już aktywna i rozpoczyna się {{startDate}}; nie ma nic do aktywacji.",
+      "clientScopeDenied": "Brak uprawnień: nie można zmieniać przypisań umów tego klienta"
     },
     "cycle": {
       "cannotCreateNext": "Nie można teraz utworzyć następnego cyklu rozliczeniowego"
@@ -717,6 +724,7 @@
     "usage": {
       "notFoundRefresh": "Nie znaleziono rekordu zużycia. Mógł zostać usunięty. Odśwież stronę i spróbuj ponownie.",
       "bucketUpdateFailed": "Nie można zaktualizować zużycia pakietu godzin dla tego rekordu. Odśwież stronę i spróbuj ponownie.",
+      "bucketPeriodConflict": "Okres pakietu godzin nakłada się na już zarejestrowane zużycie. Sprawdź wcześniejsze okresy zużycia tego pakietu przed zarejestrowaniem kolejnego zużycia.",
       "invalidValue": "Wybrany rekord zużycia, klient, usługa lub linia umowy jest nieprawidłowy. Odśwież stronę i spróbuj ponownie.",
       "referenceMissing": "Wybrany klient, usługa lub linia umowy nie jest już prawidłowy. Odśwież stronę i spróbuj ponownie.",
       "duplicate": "Istnieje już sprzeczny rekord zużycia. Odśwież stronę i spróbuj ponownie.",
@@ -794,7 +802,9 @@
         "preview": "Odmowa uprawnień: nie można wyświetlać podglądu szablonów dokumentów",
         "readSalesOrders": "Brak uprawnień: nie można odczytać zamówień sprzedaży"
       },
-      "existingNotFound": "Nie znaleziono dokumentu."
+      "existingNotFound": "Nie znaleziono dokumentu.",
+      "labelQrContent": "Kod QR na etykiecie może zawierać wyłącznie link do rekordu; „{{node}}” zawiera coś innego.",
+      "labelQrContentProduct": "Kod QR na etykiecie produktu może zawierać wyłącznie link do rekordu lub SKU produktu; „{{node}}” zawiera coś innego."
     },
     "billingProfile": {
       "periodOrder": "Wybierz okres, którego początek nie jest późniejszy niż koniec.",
@@ -805,6 +815,236 @@
       "itemNotFound": "Ta pozycja już nie istnieje.",
       "alreadyInvoiced": "Ta pozycja została już zafakturowana.",
       "contractLineNotFound": "Ta linia umowy już nie istnieje."
+    }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} za okres {{cycle}}; wartość miesięczna {{billedMonthly}} (zapisana częstotliwość: {{authoredMonthly}}/miesiąc).",
+    "amountDormant": "Dziś nie rozlicza: pozycja umowy, jej umowa lub jej przypisanie do klienta jest nieaktywne albo jej daty nie obejmują dzisiejszego dnia. Gdy będzie aktywna, stawka zostanie naliczona raz na okres rozliczeniowy klienta.",
+    "amountUnavailable": "Kwota za okres jest niedostępna; otwórz pozycję umowy, aby zobaczyć szczegóły stawek.",
+    "loadError": "Nie udało się wczytać kolejnych pozycji umowy. Spróbuj ponownie.",
+    "initialLoadError": "Nie udało się wczytać przeglądu częstotliwości rozliczeń pozycji umowy. Spróbuj ponownie.",
+    "title": "Pozycje umowy rozliczane z inną częstotliwością niż zapisana",
+    "description": "{{count}} pozycj(i) umowy jest fakturowanych według harmonogramu rozliczeń klienta, ale wskazuje inną częstotliwość rozliczeń. Każda nalicza pełną stawkę raz na okres rozliczeniowy klienta, dopóki jest aktywna. Otwórz pozycję umowy i rozlicz ją według własnego harmonogramu umowy albo potwierdź stawkę za okres klienta.",
+    "row": "{{client}} — {{contract}} / {{line}}: zapisano jako {{frequency}}, rozlicza w każdym okresie {{cycle}}",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: zapisano jako {{frequency}}, rozliczałaby w każdym okresie {{cycle}}",
+    "more": "oraz {{count}} więcej"
+  },
+  "payments": {
+    "header": {
+      "title": "Płatności AlgaPay",
+      "description": "Zarządzaj połączeniem sprzedawcy AlgaPay, sprawdzaj dostępne funkcje i opłaty za przetwarzanie oraz wybierz domyślnego sprzedawcę dla przyszłych zobowiązań."
+    },
+    "states": {
+      "accessDeniedTitle": "Odmowa dostępu",
+      "accessDeniedDescription": "Nie masz uprawnień do zarządzania połączeniami płatniczymi AlgaPay."
+    },
+    "status": {
+      "ready": "Gotowe",
+      "pendingAuthorization": "Oczekuje na autoryzację",
+      "pendingRequirements": "Oczekuje na wymagania",
+      "restricted": "Ograniczone",
+      "offline": "Brak łączności",
+      "disconnected": "Rozłączone"
+    },
+    "verificationState": {
+      "unverified": "Niezweryfikowane",
+      "pending": "Weryfikacja w toku",
+      "verified": "Zweryfikowane",
+      "restricted": "Ograniczone",
+      "rejected": "Odrzucone"
+    },
+    "badges": {
+      "stale": "Nieaktualne"
+    },
+    "meta": {
+      "lastSync": "Ostatnia synchronizacja: {{date}}",
+      "neverSynced": "Jeszcze nie zsynchronizowano",
+      "revokedAt": "Rozłączono {{date}}",
+      "supportedCurrencies": "Waluty: {{currencies}}"
+    },
+    "actions": {
+      "startOnboarding": "Rozpocznij wdrożenie hostowane",
+      "connectAlgaPay": "Połącz AlgaPay",
+      "starting": "Rozpoczynanie wdrożenia...",
+      "checkStatus": "Sprawdź stan",
+      "checkTransferStatus": "Sprawdź stan transferu",
+      "restartOnboarding": "Uruchom wdrożenie ponownie",
+      "startNewOnboardingLink": "Wygeneruj nowy link zatwierdzający",
+      "refreshStatus": "Odśwież stan",
+      "openMerchantConsole": "Otwórz konsolę sprzedawcy",
+      "disconnect": "Rozłącz",
+      "resumeVerification": "Wznów weryfikację",
+      "resolveRequirements": "Ponownie autoryzuj i uzupełnij wymagania",
+      "reauthorize": "Ponownie autoryzuj połączenie",
+      "startWriterRotation": "Rozpocznij transfer / zmianę nadawcy zapisów",
+      "restartTransfer": "Uruchom transfer ponownie",
+      "reconcileTransfer": "Uzgodnij transfer",
+      "reconciling": "Uzgodnienie w toku..."
+    },
+    "onboarding": {
+      "title": "Połącz AlgaPay",
+      "reconnectTitle": "Połącz AlgaPay",
+      "subtitle": "Zapoznaj się z zakresem, udostępnianiem danych i metodami płatności przed rozpoczęciem wdrożenia hostowanego w AlgaPay.",
+      "terms": {
+        "title": "Warunki i zakres",
+        "body": "AlgaPay obsługuje pobieranie płatności po wystawieniu faktury, natomiast AlgaPSA pozostaje jedynym wystawcą faktur. Nie są wymagane klucze operatora płatności ani publiczny adres URL urządzenia. Aktywacja jest dobrowolna i nie obejmuje publikowania wcześniejszych faktur."
+      },
+      "dataSharing": {
+        "title": "Udostępnianie danych",
+        "body": "Domyślnie udostępniane jest wyłącznie minimalne podsumowanie faktury. Dane kontaktowe i opisy faktur konfiguruje się oddzielnie, przesyłanie plików PDF wymaga wyraźnej zgody, a pozycje strukturalne nigdy nie są udostępniane."
+      },
+      "methods": {
+        "title": "Metody płatności i opłaty",
+        "body": "Obsługuje polecenie zapłaty ACH online oraz płatności kartą. Indywidualne stawki sprzedawcy i obsługiwane waluty zostaną pobrane z AlgaPay po zatwierdzeniu połączenia."
+      }
+    },
+    "approval": {
+      "onboardingTitle": "Dokończ wdrożenie hostowane w AlgaPay",
+      "reauthorizeTitle": "Dokończ autoryzację w AlgaPay",
+      "transferTitle": "Zatwierdź transfer instalacji w AlgaPay",
+      "description": "Otwórz jednorazowy link zatwierdzający AlgaPay w nowej karcie, aby zatwierdzić to połączenie. Ten ekran automatycznie sprawdza aktualizacje.",
+      "expiresAt": "Link wygasa {{date}}",
+      "openLink": "Otwórz zatwierdzanie AlgaPay"
+    },
+    "pendingAuthorization": {
+      "title": "Wdrożenie AlgaPay",
+      "awaitingTitle": "Oczekiwanie na zatwierdzenie sprzedawcy",
+      "awaitingBody": "Zakończ zatwierdzanie połączenia w AlgaPay, a następnie wybierz Sprawdź stan, aby ukończyć konfigurację.",
+      "expiredTitle": "Link wdrożeniowy wygasł",
+      "expiredBody": "Poprzedni link zatwierdzający AlgaPay wygasł przed ukończeniem autoryzacji. Uruchom wdrożenie ponownie, aby wygenerować nowy jednorazowy link.",
+      "abandonedTitle": "Wdrożenie zostało anulowane",
+      "abandonedBody": "Poprzednia sesja wdrożeniowa została przerwana przed zatwierdzeniem. Uruchom wdrożenie ponownie, gdy będziesz gotowy do połączenia."
+    },
+    "pendingRequirements": {
+      "title": "Wymagana dodatkowa weryfikacja",
+      "description": "Uzupełnij pozostałe wymagania weryfikacyjne w AlgaPay, zanim rozpocznie się pobieranie płatności produkcyjnych."
+    },
+    "restricted": {
+      "title": "Konto sprzedawcy ograniczone",
+      "description": "Nowe próby pobrania płatności są wstrzymane, dopóki to połączenie sprzedawcy ma ograniczenia."
+    },
+    "offline": {
+      "title": "Połączenie AlgaPay jest niedostępne",
+      "description": "Ta instalacja nie może obecnie połączyć się z AlgaPay lub jej dane uwierzytelniające wymagają ponownej autoryzacji. Wyświetlane funkcje i opłaty są nieaktualne.",
+      "writerFencedTitle": "Instalacja zastąpiona nowszym nadawcą zapisów",
+      "writerFencedBody": "Ta instalacja została odizolowana, ponieważ dla tego sprzedawcy działa nowszy autoryzowany nadawca zapisów. Rozpocznij zmianę nadawcy i uzgodnij istniejące odniesienia przed publikacją nowych żądań."
+    },
+    "transfer": {
+      "awaitingApprovalTitle": "Transfer instalacji oczekuje na zatwierdzenie",
+      "awaitingApprovalBody": "Zatwierdź transfer instalacji w AlgaPay, a następnie sprawdź stan transferu, aby przejść do uzgodnienia.",
+      "reconciliationPendingTitle": "Wymagane uzgodnienie transferu",
+      "reconciliationPendingBody": "Zatwierdzenie transferu instalacji zostało zakończone. Uzgodnij istniejące żądania płatności z AlgaPay przed odblokowaniem zapisów wychodzących."
+    },
+    "disconnected": {
+      "title": "Połączenie AlgaPay",
+      "historyPreserved": "Nowe próby pobierania płatności przez AlgaPay są zablokowane. Istniejąca historia finansowa, faktury i rozliczenia pozostają zachowane."
+    },
+    "remoteRevoke": {
+      "pendingTitle": "Zdalne rozłączenie oczekuje na potwierdzenie",
+      "pendingBody": "Lokalny dostęp jest zablokowany do czasu potwierdzenia unieważnienia przez AlgaPay. Ponowne połączenie jest zablokowane do zakończenia rozłączania.",
+      "reconciliationTitle": "Zdalne rozłączenie wymaga uzgodnienia",
+      "reconciliationBody": "Lokalny dostęp jest zablokowany, ale zdalne unieważnienie w AlgaPay nie zostało potwierdzone. Ponowne połączenie pozostaje zablokowane do czasu uzgodnienia rozłączenia.",
+      "reconciliationGuidance": "Sprawdź stan połączenia w konsoli sprzedawcy AlgaPay jako uprawniony administrator, a następnie ponów weryfikację.",
+      "cleanupTitle": "Rozłączenie potwierdzone — oczekiwanie na usunięcie danych uwierzytelniających",
+      "cleanupBody": "Usługa AlgaPay potwierdziła unieważnienie tego połączenia. Zakończ usuwanie lokalnych danych uwierzytelniających przed ponownym połączeniem.",
+      "retryDisconnect": "Ponów rozłączanie",
+      "retryVerification": "Ponów weryfikację",
+      "finishCleanup": "Zakończ czyszczenie"
+    },
+    "revokeDetails": {
+      "remote_not_found": "AlgaPay nie rozpoznało identyfikatora połączenia podczas weryfikacji rozłączenia.",
+      "remote_refused_connection_revoked": "AlgaPay odmówiło dostępu, ponieważ połączenie wygląda na unieważnione, ale nie zwróciło podpisanego potwierdzenia.",
+      "credentials_missing": "Brakuje lokalnych danych uwierzytelniających, więc ta instalacja nie może automatycznie zweryfikować zdalnego unieważnienia.",
+      "refresh_failed": "Nie udało się odświeżyć zapisanych danych uwierzytelniających, aby potwierdzić rozłączenie z AlgaPay.",
+      "transport_failure": "Nie udało się połączyć z AlgaPay podczas potwierdzania rozłączenia.",
+      "malformed_response": "AlgaPay zwróciło nieoczekiwaną odpowiedź podczas weryfikacji rozłączenia.",
+      "identity_mismatch": "Zdalna odpowiedź rozłączenia nie zgadzała się z tożsamością tej instalacji i tego konta.",
+      "not_revoked": "AlgaPay nie potwierdziło stanu unieważnienia z prawidłowym znacznikiem czasu unieważnienia.",
+      "remote_rejected": "AlgaPay odrzuciło żądanie potwierdzenia rozłączenia.",
+      "unknown": "Nie udało się automatycznie potwierdzić zdalnego rozłączenia. Uzgodnij stan bezpośrednio w konsoli sprzedawcy przed ponowną próbą."
+    },
+    "degradedReasons": {
+      "stale_writer_generation": "Ta instalacja została zastąpiona nowszym autoryzowanym nadawcą zapisów.",
+      "credentials_rejected": "AlgaPay odrzuciło zapisane dane uwierzytelniające. Ponownie autoryzuj połączenie.",
+      "connection_revoked": "To połączenie zostało unieważnione w AlgaPay.",
+      "verification_required": "Wymagana jest dodatkowa weryfikacja sprzedawcy.",
+      "account_restricted": "Konto sprzedawcy jest obecnie ograniczone.",
+      "compliance_hold": "Konto sprzedawcy jest objęte przeglądem zgodności.",
+      "service_unavailable": "Usługa AlgaPay jest chwilowo niedostępna.",
+      "network_error": "Nie udało się połączyć z AlgaPay przez sieć."
+    },
+    "requirements": {
+      "bank_account": "Podłącz rachunek bankowy do rozliczeń",
+      "business_verification": "Ukończ weryfikację firmy",
+      "tax_id": "Zweryfikuj dane identyfikacji podatkowej",
+      "beneficial_owners": "Potwierdź beneficjentów rzeczywistych",
+      "identity_document": "Dostarcz weryfikację tożsamości",
+      "terms_acceptance": "Zaakceptuj zaktualizowane warunki sprzedawcy"
+    },
+    "capabilities": {
+      "title": "Włączone funkcje i warunki",
+      "achDebit": "Polecenie zapłaty ACH online",
+      "card": "Płatności kartą",
+      "autopay": "Płatności automatyczne",
+      "delegatedDelivery": "Delegowane dostarczanie faktur",
+      "pdfTransfer": "Przesyłanie pliku PDF faktury",
+      "refunds": "Zwroty",
+      "enabled": "Włączone",
+      "disabled": "Wyłączone"
+    },
+    "terms": {
+      "version": "Warunki {{version}}",
+      "acceptedAt": "Zaakceptowano {{date}}"
+    },
+    "fees": {
+      "title": "Tabela opłat",
+      "unavailable": "Opłaty niedostępne. Stawki pojawią się po opublikowaniu aktywnej tabeli opłat przez AlgaPay.",
+      "staleNotice": "Wyświetlana jest ostatnio zsynchronizowana tabela opłat. Odśwież widok po przywróceniu połączenia.",
+      "cardLabel": "Przetwarzanie kart",
+      "cardRateFormat": "{{percentage}} + {{fixed}}",
+      "achDebitLabel": "Polecenie zapłaty ACH",
+      "returnFeeLabel": "Opłata za zwrot",
+      "disputeFeeLabel": "Opłata za spór",
+      "zeroFeeFormatted": "{{amount}} (bez opłat)",
+      "version": "Cennik {{version}}",
+      "effectiveAt": "Obowiązuje od {{date}}"
+    },
+    "merchants": {
+      "title": "Domyślny sprzedawca",
+      "futureOnlyNote": "Zmiana domyślnego sprzedawcy dotyczy wyłącznie przyszłych zobowiązań. Istniejące delegowane faktury pozostają przypisane do swojego pierwotnego sprzedawcy i połączenia.",
+      "unnamedMerchant": "Połączony sprzedawca",
+      "defaultBadge": "Domyślny",
+      "selectorAriaLabel": "Wybierz domyślnego sprzedawcę AlgaPay",
+      "saveDefault": "Ustaw jako domyślnego sprzedawcę",
+      "status": {
+        "active": "Aktywny",
+        "transferring": "W trakcie transferu",
+        "retired": "Wycofany",
+        "unavailable": "Niedostępny"
+      }
+    },
+    "console": {
+      "independentNote": "Niezależna konsola sprzedawcy korzysta z własnego logowania i kontroli dostępu."
+    },
+    "disconnectDialog": {
+      "title": "Rozłączyć AlgaPay?",
+      "description": "Rozłączenie natychmiast blokuje nowe próby pobierania płatności AlgaPay z tej instalacji.",
+      "descriptionNamed": "Rozłączenie {{merchant}} natychmiast blokuje nowe próby pobierania płatności AlgaPay z tej instalacji.",
+      "historyPreserved": "Istniejąca historia finansowa, faktury i rozliczenia pozostają zachowane. Płatności w toku pozostają dostępne do uzgodnienia.",
+      "cancel": "Anuluj",
+      "confirm": "Rozłącz AlgaPay",
+      "disconnecting": "Rozłączanie..."
+    },
+    "notices": {
+      "refreshed": "Stan połączenia został odświeżony.",
+      "staleSnapshot": "Ostatnie odświeżenie nie powiodło się. Ostatnio zsynchronizowane funkcje i tabela opłat są oznaczone jako nieaktualne.",
+      "transferReconciled": "Transfer instalacji został uzgodniony. Pobieranie płatności wychodzących jest odblokowane.",
+      "disconnectCompleted": "Rozłączenie zostało potwierdzone, a lokalne dane uwierzytelniające usunięte.",
+      "defaultMerchantUpdated": "Zaktualizowano domyślnego sprzedawcę dla przyszłych zobowiązań."
+    },
+    "errors": {
+      "title": "Nie udało się wykonać czynności",
+      "generic": "Nie udało się wykonać czynności AlgaPay. Spróbuj ponownie."
     }
   }
 }

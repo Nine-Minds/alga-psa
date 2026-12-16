@@ -7,12 +7,12 @@ import { DataTable } from "@alga-psa/ui/components/DataTable";
 import { ColumnDefinition } from "server/src/interfaces/dataTable.interfaces";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
 import { Badge } from "@alga-psa/ui/components/Badge";
-import { Input } from "@alga-psa/ui/components/Input";
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from "@alga-psa/ui/components/Label";
 import { Checkbox } from "@alga-psa/ui/components/Checkbox";
 import { Tooltip } from "@alga-psa/ui/components/Tooltip";
 import Spinner from "@alga-psa/ui/components/Spinner";
-import { Loader2, Search } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useToast } from "server/src/hooks/use-toast";
 import ViewSwitcher from "@alga-psa/ui/components/ViewSwitcher";
 import { useTranslation } from "@alga-psa/ui/lib/i18n/client";
@@ -561,14 +561,14 @@ export default function SsoBulkAssignmentForm({ providerOptions }: SsoBulkAssign
               {t("ssoBulk.form.searchLabel")}
             </Label>
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
+              <SearchInput
                 id="sso-search"
                 placeholder={t("ssoBulk.form.searchPlaceholder")}
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
+                onClear={() => setSearchInput('')}
                 disabled={tableLoading && users.length === 0}
-                className="pl-9"
+                className="w-full h-9 text-sm"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

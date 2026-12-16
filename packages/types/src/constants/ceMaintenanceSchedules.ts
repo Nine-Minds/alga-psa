@@ -38,8 +38,11 @@ export const CE_SHARED_MAINTENANCE_JOBS: ReadonlyArray<string> = [
   'process-renewal-queue',
   'cleanup-temporary-workflow-forms',
   'cleanup-webhook-deliveries',
+  'cleanup-inbound-email-quarantine',
   'create-client-contract-line-cycles',
   'create-next-time-periods',
+  'board-unassigned-escalation-sweep',
+  'algapay-sync',
 ];
 
 export const CE_ONLY_MAINTENANCE_SCHEDULES: ReadonlyArray<{ jobName: string; cron: string }> = [

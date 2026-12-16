@@ -1,5 +1,9 @@
 'use server';
 
+import { ticketOriginSearch } from '@alga-psa/shared/lib/tickets/originSearch';
+import { canSearchTicketOrigins } from '@alga-psa/authorization/ticketSearchAuthorization';
+import { createTicketReadScope } from '@alga-psa/authorization/ticketScopeAuthorization';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
 import { createTenantKnex } from '@/lib/db';
@@ -75,14 +79,21 @@ export async function searchEntitiesForMention(
   };
 
   const [tickets, clients, contacts, projects, assets, users] = await Promise.all([
-    // Tickets: search by ticket_number and title
-    (() => {
+    // Origin numbers participate in each word's OR group, within ticket read scope.
+    (async () => {
+      if (!await hasPermission(user, 'ticket', 'read', knex)) return [];
+      const readable = await createTicketReadScope(knex, user.tenant, user);
+      const searchOrigins = await canSearchTicketOrigins(knex, user.tenant, user);
       const qb = db.table('tickets')
         .select('ticket_id', 'ticket_number', 'title', 'status_id');
-      applyWordFilters(qb, [
-        'LOWER(title) LIKE ?',
-        'CAST(ticket_number AS TEXT) LIKE ?',
-      ]);
+      readable.apply(qb, 'tickets');
+      for (const pattern of patterns) {
+        qb.andWhere(function() {
+          this.whereRaw('LOWER(title) LIKE ?', [pattern])
+            .orWhereRaw('CAST(ticket_number AS TEXT) LIKE ?', [pattern]);
+          if (searchOrigins) this.orWhereExists(ticketOriginSearch(knex, user.tenant, pattern, false, 'tickets'));
+        });
+      }
       return qb.orderBy('ticket_number', 'desc').limit(limit).catch(() => []);
     })(),
 

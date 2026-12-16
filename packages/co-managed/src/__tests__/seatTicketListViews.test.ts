@@ -6,7 +6,6 @@ vi.mock('@alga-psa/core/capability', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/core/capability')>()),
   isCapabilityServed: vi.fn(async () => true),
 }));
-vi.mock('./../seatNotifications', () => ({ coManagedSeatNotificationsServed: vi.fn(() => true) }));
 
 import { coManagedSeatListViewProvider, coManagedSeatTicketListViews } from '../seatTicketListViews';
 

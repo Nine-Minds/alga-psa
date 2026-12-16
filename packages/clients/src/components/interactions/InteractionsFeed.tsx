@@ -11,7 +11,7 @@ import { getAllInteractionTypes } from '@alga-psa/clients/actions';
 import { useDrawer } from '@alga-psa/ui';
 import InteractionDetails from './InteractionDetails';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -276,13 +276,14 @@ const InteractionsFeed: React.FC<InteractionsFeedProps> = ({
             </Button>
           </div>
           <div className="flex flex-wrap gap-4 mb-4">
-            <Input
+            <SearchInput
               {...searchInputProps}
-              type="text"
               value={searchTerm}
               onChange={handleSearchChange}
+              onClear={() => setSearchTerm('')}
               placeholder={t('interactions.feed.searchPlaceholder', { defaultValue: 'Search interactions' })}
-              className="flex-grow"
+              className="w-full h-9 text-sm"
+              containerClassName="flex-1"
             />
             <Button 
               {...filterButtonProps}

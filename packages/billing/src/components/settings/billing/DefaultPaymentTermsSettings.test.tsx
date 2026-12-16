@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const getDefaultBillingSettings = vi.fn();
@@ -11,11 +11,13 @@ const handleError = vi.fn();
 const toastSuccess = vi.fn();
 
 vi.mock('../../../actions/billingSettingsActions', () => ({
+  getBillingPaymentTerms: async () => (await import('@alga-psa/shared/billingClients/paymentTermRules')).builtInTerms,
   getDefaultBillingSettings: (...args: unknown[]) => getDefaultBillingSettings(...(args as [])),
   updateDefaultBillingSettings: (...args: unknown[]) => updateDefaultBillingSettings(...(args as [])),
 }));
 
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
+  useOptionalI18n: () => null,
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
   }),
@@ -57,6 +59,19 @@ describe('DefaultPaymentTermsSettings', () => {
     render(<DefaultPaymentTermsSettings />);
     await waitFor(() => expect(getDefaultBillingSettings).toHaveBeenCalled());
     expect((screen.getByTestId('default-payment-terms-select') as HTMLSelectElement).value).toBe('net_30');
+  });
+
+  it('previews calendar rules before saving', async () => {
+    getDefaultBillingSettings.mockResolvedValue({ defaultPaymentTerms: null });
+    render(<DefaultPaymentTermsSettings />);
+    await userEvent.click(screen.getByText('namedTerms.add'));
+    await userEvent.selectOptions(screen.getByTestId('payment-term-kind'), 'next_month_day');
+    const date = screen.getByRole('combobox', { name: 'namedTerms.issue' });
+    fireEvent.change(date, { target: { value: '02/15/2027' } });
+    fireEvent.blur(date);
+    expect(screen.getByText('namedTerms.calculated 2027-03-20')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText(/namedTerms.calculated/)).toBeNull();
   });
 
   it('ignores a load that resolves after unmount', async () => {

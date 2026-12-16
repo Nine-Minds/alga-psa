@@ -299,10 +299,8 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         return;
       }
     }
-    // The saved link must resolve to a clickable destination: an explicit URL,
-    // or a template with every placeholder it needs (e.g. a realm). This blocks
-    // a GitHub link with neither realm nor URL, same as the server.
-    if (selectedSystem && !previewHref) {
+    // Match the server destination contract, including retained text identities.
+    if (selectedSystem && !previewHref && !(selectedSystem.allowTextIdentity && !form.url.trim())) {
       setDialogError(
         t(
           'externalLinks.errors.urlRequired',
@@ -461,6 +459,7 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
         ) : (
           <div className="space-y-1">
             {ticketLevelLinks.map((link) => {
+              const systemLabel = link.system === 'psa_import' ? t('externalLinks.previousPsa', 'Previous PSA') : link.display.label;
               const labelText = link.realm
                 ? `${link.realm}/${link.external_id}`
                 : link.external_id;
@@ -478,12 +477,12 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                         href={link.display.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={`${link.title ?? link.display.label} · ${labelText}`}
+                        title={`${link.title ?? systemLabel} · ${labelText}`}
                         className="flex max-w-full flex-col text-sm text-primary-600 hover:underline dark:text-primary-400"
                       >
-                        <span className="truncate font-medium">{link.title ?? link.display.label}</span>
+                        <span className="truncate font-medium">{link.title ?? systemLabel}</span>
                         <span className="truncate text-[rgb(var(--color-text-600))]">
-                          {link.title ? `${link.display.label} · ${labelText}` : labelText}
+                          {link.title ? `${systemLabel} · ${labelText}` : labelText}
                         </span>
                       </a>
                     ) : (
@@ -494,9 +493,9 @@ const TicketExternalLinksSection: React.FC<TicketExternalLinksSectionProps> = ({
                           'No URL available for this reference',
                         )}
                       >
-                        <span className="truncate font-medium">{link.title ?? link.display.label}</span>
+                        <span className="truncate font-medium">{link.title ?? systemLabel}</span>
                         <span className="truncate text-[rgb(var(--color-text-600))]">
-                          {link.title ? `${link.display.label} · ${labelText}` : labelText}
+                          {link.title ? `${systemLabel} · ${labelText}` : labelText}
                         </span>
                       </span>
                     )}

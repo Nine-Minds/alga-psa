@@ -1,15 +1,23 @@
 'use server';
 
+import { TeamAssignmentError } from '@alga-psa/shared/services/tickets/teamAssignmentCore';
+import { ticketActionErrorFrom } from './ticketActionErrors';
 import { assertTicketCreateAllowed } from '../lib/ticketCreateAuthorization';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { Knex } from 'knex';
 import { queueContactCreated } from '@alga-psa/shared/lib/contacts/contactEvents';
+import { createContactAs } from '@alga-psa/shared/models/contactCreateCommand';
 import { createTenantKnex, tenantDb, withTransaction, admitOperationalWrite } from '@alga-psa/db';
 import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { unparseCSV } from '@alga-psa/core';
 import { createTagsForEntityWithTransaction } from '@alga-psa/tags/actions/tagActions';
 import { TicketModel, CreateTicketInput } from '@alga-psa/shared/models/ticketModel';
+import {
+  defaultPriorityForBoard,
+  prepareTicketCreateFields,
+  type PreparedTicketFields,
+} from '@alga-psa/shared/lib/tickets/boardFieldRules';
 import { createClientWithDefaults } from '@alga-psa/shared/models/clientCreation';
 import {
   TICKET_ACTIVITY_ACTOR,
@@ -43,12 +51,23 @@ import {
 type TicketImportActionError = ActionMessageError | ActionPermissionError;
 
 function ticketImportActionErrorFrom(error: unknown): TicketImportActionError | null {
+  if (error instanceof TeamAssignmentError ||
+      (error as { code?: string } | null)?.code === 'HUMAN_WORK_ASSIGNEE_INVALID') {
+    return ticketActionErrorFrom(error);
+  }
   if (error instanceof Error) {
     if (error.message.includes('Permission denied')) {
       return permissionError(error.message);
     }
+    if (error.message.startsWith('EMAIL_EXISTS:')) {
+      return actionError(error.message);
+    }
+    if (error.message.startsWith('VALIDATION_ERROR:')) {
+      return actionError(error.message.slice('VALIDATION_ERROR:'.length).trim());
+    }
     if (
       error.message === 'Cannot create custom priorities for an ITIL board. Map unmatched priorities to existing ITIL priorities or use the default.' ||
+      error.message.startsWith('Cannot create categories on a board that uses the standard ITIL categories') ||
       error.message === 'No ticket statuses found for the selected board. Please configure statuses first.' ||
       error.message === 'No ticket priorities found. Please configure priorities first.'
     ) {
@@ -81,35 +100,43 @@ function ticketImportActionErrorFrom(error: unknown): TicketImportActionError | 
   return null;
 }
 
+/**
+ * Localizes an `actionError(...)` payload down to a bare string. `ActionMessageError` is
+ * declared `never` (packages/ui/src/lib/errorHandling.ts), so the localized payload can only
+ * be read back through a cast; `fallback` covers the shapes that carry no `actionError`.
+ */
+async function localizedActionErrorText(payload: unknown, fallback: string): Promise<string> {
+  const candidate = (await localizeActionError(payload)) as unknown as {
+    actionError?: unknown;
+    permissionError?: unknown;
+  };
+  return typeof candidate.actionError === 'string'
+    ? candidate.actionError
+    : String(candidate.permissionError ?? fallback);
+}
+
 // Reported as a bare string rather than returned as a payload, so withAuth's
 // boundary never sees the messageKey. Localize before flattening.
+async function localizeTicketImportError(error: TicketImportActionError): Promise<string> {
+  const candidate = (await localizeActionError(error)) as unknown as {
+    actionError?: unknown;
+    permissionError?: unknown;
+  };
+  return typeof candidate.actionError === 'string'
+    ? candidate.actionError
+    : String(candidate.permissionError ?? 'Ticket import failed');
+}
+
 async function ticketImportRowErrorMessage(error: unknown): Promise<string> {
   const expected = ticketImportActionErrorFrom(error);
   if (expected) {
-    const candidate = (await localizeActionError(expected)) as unknown as {
-      actionError?: unknown;
-      permissionError?: unknown;
-    };
-    return typeof candidate.actionError === 'string'
-      ? candidate.actionError
-      : String(candidate.permissionError ?? 'Ticket import failed');
+    return localizeTicketImportError(expected);
   }
 
-  const dbError = error as { code?: string; column?: string; constraint?: string };
-  if (dbError?.code === '23505') {
-    return 'A matching record already exists.';
-  }
-  if (dbError?.code === '23503') {
-    return 'A referenced client, contact, board, status, priority, category, team, or user was not found.';
-  }
-  if (dbError?.code === '23502') {
-    return `Missing required value${dbError.column ? `: ${dbError.column}` : ''}.`;
-  }
-  if (dbError?.code === '23514') {
-    return 'One of the imported values is invalid for this field.';
-  }
-
-  return 'Unable to save this import row. Check required fields and mapped references.';
+  return localizeTicketImportError(actionError(
+    'Unable to save this import row. Check required fields and mapped references.',
+    'features/tickets:errors.import.saveRowFailed',
+  ));
 }
 
 // ---------------------------------------------------------------------------
@@ -333,10 +360,12 @@ export const getTicketImportReferenceData = withAuth(async (
       });
     }
 
-    // Group categories by board
+    // Group categories by board. A category with no board belongs to no board (R2), so it is
+    // offered for no row — there is no `_global` bucket any more.
     const categoriesByBoard: ITicketImportReferenceData['categoriesByBoard'] = {};
     allCategories.forEach((c: { category_id: string; category_name: string; board_id: string | null; parent_category: string | null }) => {
-      const boardId = c.board_id || '_global';
+      const boardId = c.board_id;
+      if (!boardId) return;
       if (!categoriesByBoard[boardId]) categoriesByBoard[boardId] = [];
       categoriesByBoard[boardId].push({
         category_id: c.category_id,
@@ -440,6 +469,21 @@ export const importTickets = withAuth(async (
       throw new Error('Cannot create custom priorities for an ITIL board. Map unmatched priorities to existing ITIL priorities or use the default.');
     }
 
+    // R2: a board with the standard ITIL categories owns exactly its copy of the standard set, so
+    // an unmatched category on such a board is reported for the row rather than created.
+    const itilCategoryBoardIds = new Set<string>(
+      await tenantScopedTable('boards').where({ category_type: 'itil' }).pluck('board_id')
+    );
+    const itilCategoryCreates = categoryResolutions.filter(
+      r => r.action === 'create' && r.boardId && itilCategoryBoardIds.has(r.boardId)
+    );
+    if (itilCategoryCreates.length > 0) {
+      const names = itilCategoryCreates.map(r => `"${r.originalCategoryName}"`).join(', ');
+      throw new Error(
+        `Cannot create categories on a board that uses the standard ITIL categories: ${names}. Map them to a standard category or skip them.`
+      );
+    }
+
     let ticketsCreated = 0;
     let ticketsSkipped = 0;
     const errors: string[] = [];     // Hard failures
@@ -447,7 +491,7 @@ export const importTickets = withAuth(async (
     const ticketNumbers: string[] = [];
 
     // Helper: run an insert inside a savepoint so a failure doesn't poison the transaction
-    async function safeInsert<T>(label: string, fn: () => Promise<T>): Promise<T | null> {
+    async function safeInsert<T>(label: string, fn: () => Promise<T>, ticketRow?: { rowNumber: number; title: string }): Promise<T | null> {
       const sp = `sp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       await trx.raw(`SAVEPOINT ${sp}`);
       try {
@@ -457,7 +501,13 @@ export const importTickets = withAuth(async (
       } catch (err) {
         await trx.raw(`ROLLBACK TO SAVEPOINT ${sp}`);
         const msg = await ticketImportRowErrorMessage(err);
-        errors.push(`${label}: ${msg}`);
+        errors.push(ticketRow
+          ? await localizeTicketImportError(actionError(
+            `${label}: ${msg}`,
+            'features/tickets:errors.import.rowCreateFailed',
+            { row: ticketRow.rowNumber, title: ticketRow.title, reason: msg },
+          ))
+          : `${label}: ${msg}`);
         return null;
       }
     }
@@ -582,16 +632,42 @@ export const importTickets = withAuth(async (
       throw new Error('No ticket statuses found for the selected board. Please configure statuses first.');
     }
 
-    // Get first priority as fallback
-    const firstPriority = await tenantScopedTable('priorities')
-      .where({ item_type: 'ticket' })
-      .orderBy('order_number')
-      .first();
-    const fallbackPriorityId = firstPriority?.priority_id;
+    // R7: the fallback priority is the destination board's default, not the tenant's first
+    // priority by order — on a board with ITIL priorities the two are of different families.
+    const boardDefaultPriorityIds = new Map<string, string | null>();
+    const boardDefaultPriorityId = async (boardId: string): Promise<string | null> => {
+      if (!boardDefaultPriorityIds.has(boardId)) {
+        boardDefaultPriorityIds.set(boardId, await defaultPriorityForBoard(trx, tenant, boardId));
+      }
+      return boardDefaultPriorityIds.get(boardId) ?? null;
+    };
 
-    if (!fallbackPriorityId) {
+    if (!(await boardDefaultPriorityId(defaultBoardId))) {
       throw new Error('No ticket priorities found. Please configure priorities first.');
     }
+
+    // The rule's answer depends only on the board, the priority and the category, and an import
+    // repeats those combinations row after row, so one answer is kept per distinct combination.
+    // Nothing between here and the end of the resolution loop writes a board, a priority or a
+    // category, so a kept answer cannot go stale.
+    const preparedFieldsByRowShape = new Map<string, PreparedTicketFields>();
+    const prepareRowFields = async (
+      boardId: string,
+      priorityId: string | null,
+      categoryId: string | null,
+    ): Promise<PreparedTicketFields> => {
+      const key = `${boardId}\u0000${priorityId ?? ''}\u0000${categoryId ?? ''}`;
+      const cached = preparedFieldsByRowShape.get(key);
+      if (cached) return cached;
+      const prepared = await prepareTicketCreateFields(trx, tenant, {
+        boardId,
+        priorityId,
+        categoryId,
+        policy: 'refuse',
+      });
+      preparedFieldsByRowShape.set(key, prepared);
+      return prepared;
+    };
 
     // Pre-load statuses to avoid per-ticket queries and resolve a closed
     // historical row to a status that belongs to its destination board.
@@ -627,7 +703,8 @@ export const importTickets = withAuth(async (
     // Imported-closed tickets, recorded for the close-rules bypass audit after creation.
     const closedUpdates: Array<{ ticket_id: string; board_id: string | null }> = [];
 
-    // Step 6: Pre-resolve all tickets (pure logic, no DB)
+    // Step 6: Pre-resolve all tickets. Reference resolution is pure; the board field rules (R2/R3)
+    // ask the database once per distinct board/priority/category combination.
     interface ResolvedTicket {
       ticket: IProcessedTicketData;
       clientId: string;
@@ -638,8 +715,24 @@ export const importTickets = withAuth(async (
       isClosed: boolean;
     }
     const resolvedTickets: ResolvedTicket[] = [];
+    const requestedTeamIds = [...new Set(processedTickets.map((ticket) => ticket.assigned_team_id).filter(Boolean))];
+    const teams = requestedTeamIds.length > 0
+      ? await tenantScopedTable('teams').whereIn('team_id', requestedTeamIds).select('team_id', 'team_name', 'manager_id')
+      : [];
+    const teamsById = new Map(teams.map((team) => [team.team_id, team]));
 
     for (const ticket of processedTickets) {
+      const team = ticket.assigned_team_id ? teamsById.get(ticket.assigned_team_id) : undefined;
+      if (team && !team.manager_id) {
+        ticketsSkipped++;
+        errors.push(await localizeTicketImportError(actionError(
+          `Row ${ticket.rowNumber}: team "${team.team_name}" has no team lead`,
+          'features/tickets:errors.import.teamLeadMissingRow',
+          { row: ticket.rowNumber, team: team.team_name },
+        )));
+        continue;
+      }
+
       if (!ticket.title) {
         ticketsSkipped++;
         warnings.push(`Row ${ticket.rowNumber}: Skipped — title is missing`);
@@ -702,12 +795,48 @@ export const importTickets = withAuth(async (
         finalStatusId = closedStatus.status_id;
       }
 
+      // R2/R3/R6 per row, against the row's own destination board: a value that does not fit is
+      // reported for that row and the row is skipped, so one bad row never stops the import. A row
+      // that named no priority takes the destination board's default (R7).
+      const rowPriorityId = resolvedPriorityId || (await boardDefaultPriorityId(destinationBoardId));
+      const prepared = await prepareRowFields(destinationBoardId, rowPriorityId, resolvedCategoryId || null);
+      if (prepared.problems.length > 0) {
+        const reasons = await Promise.all(prepared.problems.map((problem) => localizedActionErrorText(
+          actionError(problem.message, problem.messageKey, problem.messageParams),
+          problem.message,
+        )));
+        const reason = reasons.join('; ');
+        const fallback = `Row ${ticket.rowNumber}: Cannot import "${ticket.title}" — ${reason}`;
+        errors.push(await localizedActionErrorText(
+          actionError(fallback, 'features/tickets:errors.import.boardFieldRow', {
+            row: ticket.rowNumber,
+            title: ticket.title,
+            reason,
+          }),
+          fallback,
+        ));
+        ticketsSkipped++;
+        continue;
+      }
+      if (!prepared.priority_id) {
+        const fallback = `Row ${ticket.rowNumber}: Cannot import "${ticket.title}" — no priority fits the destination board`;
+        errors.push(await localizedActionErrorText(
+          actionError(fallback, 'features/tickets:errors.import.noBoardPriorityRow', {
+            row: ticket.rowNumber,
+            title: ticket.title,
+          }),
+          fallback,
+        ));
+        ticketsSkipped++;
+        continue;
+      }
+
       resolvedTickets.push({
         ticket,
         clientId: resolvedClientId,
         statusId: finalStatusId,
-        priorityId: resolvedPriorityId || fallbackPriorityId,
-        categoryId: resolvedCategoryId || undefined,
+        priorityId: prepared.priority_id,
+        categoryId: prepared.category_id ?? undefined,
         contactId: resolvedContactId,
         isClosed,
       });
@@ -720,8 +849,8 @@ export const importTickets = withAuth(async (
     // Contacts created during import, keyed by "contactName\0clientId" to deduplicate
     const createdContactMap = new Map<string, string>();
     const nowIso = new Date().toISOString();
-    // Rows to announce once the import is settled: createSingleTicket runs inside savepoints that
-    // can roll back, so a contact is only published if it still exists at the end.
+    // Contacts to announce once the import is settled: createSingleTicket runs inside raw SAVEPOINTs that can
+    // roll back, so a contact's `contact.created` is queued here, once, only if the row still exists at the end.
     const createdContactRows = new Map<string, any>();
 
     async function createSingleTicket(rt: ResolvedTicket): Promise<{ ticket_id: string; ticket_number: string } | null> {
@@ -744,18 +873,17 @@ export const importTickets = withAuth(async (
         if (createdContactMap.has(dedupeKey)) {
           contactId = createdContactMap.get(dedupeKey)!;
         } else {
-          const [newContact] = await tenantScopedTable('contacts')
-            .insert({
-              contact_name_id: trx.raw('gen_random_uuid()'),
-              tenant,
-              full_name: contactName,
-              client_id: clientId,
-              is_inactive: false,
-              is_client_admin: false,
-              created_at: trx.raw('now()'),
-              updated_at: trx.raw('now()'),
-            })
-            .returning(['contact_name_id', 'full_name', 'client_id', 'created_at']);
+          // The one contact create command (RBAC, record-create scope on this row's client, duplicate check, insert).
+          // Its own `contact.created` is switched off: this import rolls rows back with raw SAVEPOINT SQL, which does
+          // not unwind hooks queued on `trx`, so the event is queued once for the survivors after the loop below.
+          const newContact = await createContactAs(trx, {
+            tenant,
+            actor: user,
+            input: { full_name: contactName, client_id: clientId, is_inactive: false },
+            queueCreatedEvent: false,
+            // The CSV carries a contact name only; no other caller of the command may omit the email.
+            allowMissingEmail: true,
+          });
           contactId = newContact.contact_name_id as string;
           createdContactMap.set(dedupeKey, contactId);
           createdContactRows.set(contactId, newContact);
@@ -858,7 +986,8 @@ export const importTickets = withAuth(async (
 
           const created = await safeInsert(
             `Row ${rt.ticket.rowNumber}: Failed to create ticket "${rt.ticket.title}"`,
-            () => createSingleTicket(rt)
+            () => createSingleTicket(rt),
+            { rowNumber: rt.ticket.rowNumber, title: rt.ticket.title! },
           );
           if (created) {
             ticketsCreated++;

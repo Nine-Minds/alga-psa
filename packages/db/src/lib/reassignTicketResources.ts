@@ -16,7 +16,9 @@ function tenantScopedTable(
  * NO ACTION semantics, so `tickets.assigned_to` cannot be updated while rows
  * reference the old assignee. Call this before the update, then invoke the
  * returned finalizer afterwards to re-insert against the new assignee. Shared by
- * the server action and the REST API so both paths behave the same.
+ * the server action and the REST API so both paths behave the same. If the team
+ * core resolves an initially unknown principal, pass it to the finalizer;
+ * pre-existing resource roles take precedence over newly inserted team members.
  */
 export async function prepareTicketResourceReassignment(
   trx: Knex.Transaction,
@@ -24,7 +26,7 @@ export async function prepareTicketResourceReassignment(
   ticketId: string,
   currentAssignedTo: string | null | undefined,
   newAssignedTo: string | null | undefined
-): Promise<() => Promise<void>> {
+): Promise<(resolvedAssignedTo?: string | null) => Promise<void>> {
   const noop = async () => {};
 
   // The incoming primary assignee may already be an additional agent, which the
@@ -56,15 +58,25 @@ export async function prepareTicketResourceReassignment(
     .where({ ticket_id: ticketId, assigned_to: currentAssignedTo })
     .delete();
 
-  return async () => {
+  return async (resolvedAssignedTo = newAssignedTo) => {
     // Unassigning leaves nothing to key the rows to (`assigned_to` is NOT NULL),
     // so the additional agents go away with the assignment.
-    if (!newAssignedTo || resourcesToRecreate.length === 0) {
+    if (!resolvedAssignedTo || resourcesToRecreate.length === 0) {
       return;
     }
 
+    const resources = resourcesToRecreate.filter(resource => resource.additional_user_id !== resolvedAssignedTo);
+    if (resources.length === 0) return;
+    // A team core may have resolved the principal and inserted implicit members
+    // while the old resources were detached. Retain the original explicit roles.
+    if (resolvedAssignedTo !== newAssignedTo) {
+      await tenantScopedTable(trx, 'ticket_resources', tenant)
+        .where({ ticket_id: ticketId })
+        .whereIn('additional_user_id', resources.map(resource => resource.additional_user_id as string))
+        .delete();
+    }
     await tenantScopedTable(trx, 'ticket_resources', tenant).insert(
-      resourcesToRecreate.map((resource) => ({ ...resource, assigned_to: newAssignedTo }))
+      resources.map((resource) => ({ ...resource, assigned_to: resolvedAssignedTo }))
     );
   };
 }

@@ -10,8 +10,6 @@
   },
   "detail": {
     "submitted": "Demande soumise",
-    "requestIdLabel": "ID de la demande : ",
-    "ticketIdLabel": "ID du ticket : ",
     "unableToSubmit": "Impossible de soumettre la demande",
     "formTitle": "Formulaire de demande",
     "noFields": "Aucun champ configuré.",
@@ -19,7 +17,27 @@
     "datePlaceholder": "Sélectionner une date",
     "optionLabel": "Option {{index}}",
     "submit": "Soumettre la demande",
-    "requiredField": "Ce champ est obligatoire."
+    "requiredField": "Ce champ est obligatoire.",
+    "validation": {
+      "type": "Cette réponse n'a pas la forme attendue.",
+      "pattern": "Cette réponse n'a pas la forme attendue.",
+      "minLength": "Utilisez au moins {{minLength}} caractères.",
+      "maxLength": "Utilisez {{maxLength}} caractères au maximum.",
+      "min": "Saisissez {{min}} ou plus.",
+      "max": "Saisissez {{max}} ou moins.",
+      "minDate": "Choisissez le {{minDate}} ou après.",
+      "maxDate": "Choisissez le {{maxDate}} ou avant.",
+      "minSelected": "Choisissez-en au moins {{minSelected}}.",
+      "maxSelected": "Choisissez-en {{maxSelected}} au maximum.",
+      "equipment": "Cet article n'est plus disponible à la demande."
+    },
+    "unsupportedField": "Cette question n'est pas disponible.",
+    "equipment": {
+      "none": "Rien n'est disponible à la demande.",
+      "available": "Disponible",
+      "unavailable": "Non disponible",
+      "availableCount": "{{quantity}} disponible(s)"
+    }
   },
   "myRequests": {
     "title": "Mes demandes",
@@ -37,16 +55,15 @@
     "statuses": {
       "pending": "En attente",
       "succeeded": "Réussie",
-      "failed": "Échouée"
+      "failed": "Échouée",
+      "cancelled": "Annulée"
     },
     "noTicket": "Pas de ticket"
   },
   "submissionDetail": {
     "backToMyRequests": "Retour à Mes demandes",
-    "requestIdLabel": "ID de la demande :",
     "statusSection": "Statut",
     "submittedAt": "Soumise : {{date}}",
-    "ticketLabel": "Ticket :",
     "submittedAnswersTitle": "Réponses soumises",
     "noResponse": "Aucune réponse",
     "attachmentsTitle": "Pièces jointes",
@@ -58,9 +75,11 @@
     "historyOperations": {
       "service_request_submission_created": "Demande envoyée",
       "service_request_submission_execution_succeeded": "Traitement terminé",
-      "service_request_submission_execution_failed": "Échec du traitement"
+      "service_request_submission_execution_failed": "Échec du traitement",
+      "service_request_submission_cancelled": "Demande annulée"
     },
-    "unnamedAttachment": "Pièce jointe"
+    "unnamedAttachment": "Pièce jointe",
+    "lookupUnavailable": "(n'est plus disponible)"
   },
   "recent": {
     "title": "Vos demandes récentes",
@@ -71,5 +90,12 @@
   },
   "myRequestsAll": {
     "title": "Vos demandes"
+  },
+  "submittedBanner": {
+    "summary": "{{requestName}}, soumise le {{date}}"
+  },
+  "ticketReference": {
+    "label": "Ticket",
+    "viewTicket": "Voir le ticket"
   }
 }

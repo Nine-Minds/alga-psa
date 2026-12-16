@@ -39,6 +39,7 @@ export type ClientPaymentErrorCode =
   | 'no_amount_due'
   | 'offline_payment_method'
   | 'payment_not_configured'
+  | 'algapay_provisioning_pending'
   | 'payment_link_creation_failed'
   | 'invalid_session';
 
@@ -194,8 +195,10 @@ export const getClientPortalInvoicePaymentLink = withAuth(async (
         code,
         code === 'payment_not_configured'
           ? 'Online payment is not available for this invoice.'
-          : 'We could not start the payment. Please try again.',
-        code === 'payment_link_creation_failed'
+          : code === 'algapay_provisioning_pending'
+            ? 'Your payment link is still being prepared. Please try again in a moment.'
+            : 'We could not start the payment. Please try again.',
+        code === 'payment_link_creation_failed' || code === 'algapay_provisioning_pending'
       );
     }
 

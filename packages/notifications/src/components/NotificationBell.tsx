@@ -1,22 +1,37 @@
 'use client';
 
 
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'react-hot-toast';
 import { Bell } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Button } from '@alga-psa/ui/components/Button';
+import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { NotificationDropdown } from './NotificationDropdown';
 import { useSession } from 'next-auth/react';
-import { useInternalNotifications } from '../hooks/useInternalNotifications';
+import { useInternalNotifications, type InternalNotificationsSeed } from '../hooks/useInternalNotifications';
+import type { InternalNotification } from '../types/internalNotification';
+
+// The dropdown (and its item rows) load the first time the bell opens; Radix mounts the content only then.
+const NotificationDropdown = lazy(() =>
+  import('./NotificationDropdown').then((module) => ({ default: module.NotificationDropdown })));
 
 interface NotificationBellProps {
+  initialInbox?: InternalNotificationsSeed;
   className?: string;
 }
 
-function NotificationBellInner({ tenant, userId, className = '' }: { tenant: string; userId: string; className?: string }) {
+function NotificationBellInner({ tenant, userId, className = '', initialInbox, isClientPortal }: NotificationBellProps & {
+  tenant: string;
+  userId: string;
+  isClientPortal: boolean;
+}) {
   const [open, setOpen] = useState(false);
-  const { t } = useTranslation('client-portal');
+  const { t } = useTranslation(isClientPortal ? 'client-portal' : 'common');
+  const router = useRouter();
+  // Always-current handlers for toasts that outlive this render.
+  const markAsReadRef = React.useRef<(id: string) => Promise<void>>(undefined);
 
   // Use the internal notifications hook
   const {
@@ -33,8 +48,47 @@ function NotificationBellInner({ tenant, userId, className = '' }: { tenant: str
     tenant,
     userId,
     limit: 20,
-    enablePolling: true
+    initialInbox,
+    enablePolling: true,
+    // The bell is the single toast emitter: IncomingCallProvider opens a second
+    // socket on the same signal and must not report the same arrival again.
+    // LEVERAGE: friction dual-notification-sockets — two hook instances each open a socket; toast ownership is by opt-in option rather than a shared connection.
+    onArrival: (arrivals) => arrivals.forEach(showArrivalToast)
   });
+  markAsReadRef.current = markAsRead;
+
+  function showArrivalToast(notification: InternalNotification) {
+    const { internal_notification_id: id, title, message, link } = notification;
+    toast.custom(
+      (item) => (
+        <div
+          role="status"
+          className={`w-80 rounded-lg border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3 shadow-lg ${item.visible ? '' : 'opacity-0'}`}
+        >
+          <div className="text-sm font-medium text-[rgb(var(--color-text-900))]">{title}</div>
+          {message && <div className="mt-0.5 text-sm text-[rgb(var(--color-text-600))]">{message}</div>}
+          {link && (
+            <div className="mt-2 flex justify-end">
+              <Button
+                id={`notification-toast-open-${id}`}
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  toast.dismiss(item.id);
+                  void markAsReadRef.current?.(id);
+                  router.push(link);
+                }}
+              >
+                {t('notifications.toastOpen', 'Open')}
+              </Button>
+            </div>
+          )}
+        </div>
+      ),
+      // Keyed by notification so the same arrival can never stack.
+      { id: `notification-arrival-${id}`, position: 'bottom-right', duration: 10000 }
+    );
+  }
 
   // The badge counts unread *high* only (attention-red); when no high items are
   // unread but normal/low unread exist, a subtle neutral dot renders instead of
@@ -78,6 +132,7 @@ function NotificationBellInner({ tenant, userId, className = '' }: { tenant: str
           sideOffset={8}
           align="end"
         >
+          <Suspense fallback={<LoadingIndicator className="justify-center p-8" />}>
           <NotificationDropdown
             notifications={notifications}
             unreadCount={unreadCount}
@@ -89,13 +144,14 @@ function NotificationBellInner({ tenant, userId, className = '' }: { tenant: str
             onRefresh={refresh}
             onClose={() => setOpen(false)}
           />
+          </Suspense>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
 }
 
-export function NotificationBell({ className = '' }: NotificationBellProps) {
+export function NotificationBell({ className = '', initialInbox }: NotificationBellProps) {
   const { data: session } = useSession();
 
   // Get tenant and userId from session
@@ -107,5 +163,5 @@ export function NotificationBell({ className = '' }: NotificationBellProps) {
     return null;
   }
 
-  return <NotificationBellInner tenant={tenant} userId={userId} className={className} />;
+  return <NotificationBellInner tenant={tenant} userId={userId} className={className} initialInbox={initialInbox} isClientPortal={session.user.user_type === 'client'} />;
 }

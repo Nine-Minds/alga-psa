@@ -37,7 +37,7 @@ let tenant: string;
 let userId: string;
 
 vi.mock('@alga-psa/auth', () => ({
-  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal' }, { tenant }, ...args),
+  withAuth: (fn: any) => (...args: any[]) => fn({ user_id: userId, user_type: 'internal', tenant }, { tenant }, ...args),
   getSession: vi.fn(async () => ({ user: { id: userId } })),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: vi.fn(async () => true) }));
@@ -179,6 +179,30 @@ const rollover = (w: World, newCycleStart = '2027-01-01', endDate: unknown = nul
   }));
 
 describe.runIf(enabled)('Prepaid Block renewal cycle rollover', () => {
+  it('rechecks activation after waiting for the config lock', async () => {
+    const w = await setup({ endDate: null });
+    const lock = await db.transaction();
+    await lock('contract_line_prepaid_blocks').where({ tenant, contract_line_id: w.lineId }).forUpdate().first();
+    let renewal: Promise<unknown> | undefined;
+    let onQuery: (query: { sql: string }) => void;
+    const waiting = new Promise<void>((resolve) => {
+      onQuery = (query) => {
+        if (query.sql.includes('contract_line_prepaid_blocks') && query.sql.includes('for update')) resolve();
+      };
+      db.on('query', onQuery);
+    });
+    try {
+      renewal = rollover(w);
+      await waiting;
+      await db('contract_lines').where({ tenant, contract_line_id: w.lineId }).update({ is_active: false });
+    } finally {
+      db.off('query', onQuery!);
+      await lock.commit();
+    }
+    expect(await renewal).toEqual([{ contractLineId: w.lineId, action: 'skipped_inactive_line' }]);
+    expect(await issuancesOf(w.lineId)).toHaveLength(0);
+  });
+
   it('inserts exactly one renewal issuance due on the new cycle start, idempotently, leaving blocks untouched', async () => {
     const w = await setup({ endDate: null });
     const blockId = await insertBlock(w, w.lineId, w.clientContractId, { remaining: 90, expiration: '2027-06-30' });
@@ -224,12 +248,16 @@ describe.runIf(enabled)('Prepaid Block renewal cycle rollover', () => {
     expect(rows[0].trigger_kind).toBe('exhaustion');
   });
 
-  it('only continues past the new cycle start: a term ending on or before it issues nothing; one ending after it does', async () => {
-    const w = await setup({ endDate: '2027-01-01' });
-    expect(await rollover(w, '2027-01-01', '2027-01-01')).toEqual([]);
-    expect(await issuancesOf(w.lineId)).toHaveLength(0);
-    expect(await rollover(w, '2027-01-01', '2027-06-30')).toHaveLength(1);
-    expect(await issuancesOf(w.lineId)).toHaveLength(1);
+  it.each([
+    ['2026-12-31', 0],
+    ['2027-01-01', 1],
+    ['2027-06-30', 1],
+  ] as const)('respects the inclusive assignment end %s at the new cycle start', async (endDate, count) => {
+    const w = await setup({ endDate });
+    expect(await rollover(w, '2027-01-01', endDate)).toHaveLength(count);
+    expect(await issuancesOf(w.lineId)).toHaveLength(count);
+    await rollover(w, '2027-01-01', endDate);
+    expect(await issuancesOf(w.lineId)).toHaveLength(count);
   });
 });
 
@@ -422,7 +450,7 @@ describe.runIf(enabled)('Prepaid Block renewal draft activation', () => {
     expect(await db('hour_block_audit').where({ tenant, type: 'reassignment' })).toHaveLength(0);
   });
 
-  it('releases uninvoiced draws of source-line time from a re-owned block so it is billed normally, once', async () => {
+  it('preserves uninvoiced source-term draws after reownership', async () => {
     const w = await setup();
     const live = await insertBlock(w, w.lineId, w.clientContractId, { remaining: 540, expiration: '2027-06-30' });
     const entryId = uuidv4();
@@ -437,9 +465,8 @@ describe.runIf(enabled)('Prepaid Block renewal draft activation', () => {
     await db.transaction((trx) => reownBlocksForRenewalActivation(trx, tenant, {
       sourceClientContractId: w.clientContractId, renewalContractId: w.renewalContractId, userId,
     }));
-    // Contract A's time no longer draws a block owned by contract B; the block got the minutes back.
-    expect(await db('hour_block_time_allocations').where({ tenant, time_entry_id: entryId })).toHaveLength(0);
-    expect((await db('hour_blocks').where({ tenant, block_id: live }).first()).remaining_minutes).toBe(600);
+    expect(await db('hour_block_time_allocations').where({ tenant, time_entry_id: entryId })).toHaveLength(1);
+    expect((await db('hour_blocks').where({ tenant, block_id: live }).first()).remaining_minutes).toBe(540);
   });
 });
 

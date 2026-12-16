@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   migrationClaimLabel,
+  migrationStepsAvailable,
   migrationCreatedNothing,
   migrationOutcomeBadge,
   migrationSkipSentence,
@@ -108,4 +109,11 @@ describe('migration results UI helpers', () => {
     expect(sku).toContain('by SKU');
     expect(sku).not.toContain('this package');
   });
+});
+
+it('offers configuration and preflight recovery for failed jobs without unlocking active runs', () => {
+  expect(migrationStepsAvailable('failed')).toEqual(['configure', 'preflight', 'results']);
+  expect(migrationStepsAvailable('queued')).toEqual(['run']);
+  expect(migrationStepsAvailable('applying')).toEqual(['run']);
+  expect(migrationStepsAvailable('completed')).toEqual(['results']);
 });

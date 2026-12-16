@@ -30,6 +30,9 @@ jobs:
       full: ${{ steps.filter.outputs.full }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: scripts
 
       - uses: actions/setup-node@v4
         with:
@@ -48,7 +51,7 @@ jobs:
     name: Integration shard ${{ matrix.shard }}
     needs: [check-changes, images]
     # `needs` is skipped entirely on schedule; `always()` lets the nightly run proceed.
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
 
     # Pinned: `ubuntu-latest` rolled to ubuntu-26.04 on 2026-10-21 and the
     # Chromium install below dies with "Playwright does not support chromium
@@ -103,6 +106,12 @@ jobs:
       RUN_SLA_GREENMAIL_SMOKE: '1'
       DB_HOST: localhost
       DB_PORT: '5432'
+      # The migration-apply advisory lock refuses to run over a pooled
+      # connection (see server/src/lib/migrations/migrationApplyLock.ts); this
+      # service Postgres has no PgBouncer in front of it, so the direct admin
+      # endpoint is the same host/port as DB_HOST/DB_PORT.
+      DB_HOST_ADMIN: localhost
+      DB_PORT_ADMIN: '5432'
       DB_USER_ADMIN: postgres
       DB_PASSWORD_ADMIN: test_password
       DB_USER_SERVER: app_user
@@ -124,8 +133,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # The Tier-1 gate diffs against TIER1_BASE_SHA to pick affected suites.
-          fetch-depth: 0
+          # Full runs execute the entire directory. Keep history for
+          # Tier 1 because Vitest uses a three-dot diff against the base.
+          fetch-depth: ${{ env.INTEGRATION_SHARD_TOTAL > 1 && 2 || 0 }}
 
       - name: Configure isolated SMTP ports
         env:
@@ -157,7 +167,7 @@ jobs:
       # swapped vitest 3→4 and silently broke test-file serialization. Fail
       # loudly instead.
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/install-api-test-dependencies.mjs
 
       # devServerStartup.integration.test.ts exercises real browser hydration.
       # Install on every shard: suite selection can move it between shards.
@@ -181,7 +191,7 @@ jobs:
           set -uo pipefail
           sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
           update_log="$(mktemp)"
-          if ! sudo apt-get update >"$update_log" 2>&1; then
+          if ! { sudo apt-get update; } >"$update_log" 2>&1; then
             cat "$update_log"
             unexpected="$(grep -E '^E:' "$update_log" | grep -vE '403|Some index files failed to download' || true)"
             if [ -n "$unexpected" ] || ! grep -qE '403' "$update_log"; then
@@ -290,7 +300,7 @@ jobs:
   integration-execution-complete:
     name: Integration execution complete
     needs: [check-changes, integration-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -304,7 +314,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # Independent Tier-1 discovery needs the same merge base as the runner.
+          fetch-depth: ${{ env.INTEGRATION_FULL == 'true' && 2 || 0 }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -312,7 +323,7 @@ jobs:
         if: env.INTEGRATION_FULL != 'true' && needs.integration-tests.result == 'success'
         run: |
           npm install -g npm@11
-          npm ci
+          node scripts/install-api-test-dependencies.mjs
       - name: Download every integration shard
         if: always() && needs.integration-tests.result != 'skipped'
         uses: actions/download-artifact@v4
@@ -352,7 +363,7 @@ jobs:
   infrastructure-tests:
     name: Infrastructure shard ${{ matrix.shard }}
     needs: [check-changes, images]
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -426,7 +437,7 @@ jobs:
         run: npm install -g npm@11
 
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/install-api-test-dependencies.mjs
 
       - name: Build shared libraries
         run: npx nx run-many -t build --projects=@alga-psa/db,@alga-psa/core,@alga-psa/shared,@alga-psa/types,@alga-psa/event-bus,@alga-psa/event-schemas,@alga-psa/validation,@alga-psa/formatting,@alga-psa/search --parallel=3
@@ -481,10 +492,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      # Infrastructure shard 1 runs in both Tier 1 and full mode. It has
+      # the same workspace install and finishes well before integration
+      # shard 1, where collecting these six suites added up to 139s.
+      - name: Collect small manual suites without executing test bodies
+        if: always() && matrix.shard == 1
+        run: node scripts/collect-manual-vitest-inventory.mjs
+
+      - name: Preserve manual collection and review metadata
+        if: always() && matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-test-inventory
+          path: test-results/repository-discovery/manual-vitest/
+          if-no-files-found: error
+          retention-days: 30
+
   infrastructure-complete:
     name: Infrastructure execution complete
     needs: [check-changes, infrastructure-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -531,7 +558,7 @@ jobs:
   workspace-db-tests:
     name: Workspace database tests
     needs: [check-changes, images]
-    if: always() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success'
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
 
@@ -598,7 +625,7 @@ jobs:
         run: npm install -g npm@11
 
       - name: Install dependencies
-        run: npm ci
+        run: node scripts/install-api-test-dependencies.mjs
 
       - name: Verify discovery and selection against the installed Vitest runner
         run: node --test scripts/tests/test-discovery.vitest.test.mjs scripts/tests/integration-selection.vitest.test.mjs scripts/tests/infrastructure-runner.vitest.test.mjs scripts/tests/vitest-progress-reporter.test.mjs
@@ -629,19 +656,6 @@ jobs:
         env:
           NODE_OPTIONS: '--max-old-space-size=8192'
 
-      - name: Collect small manual suites without executing test bodies
-        if: always()
-        run: node scripts/collect-manual-vitest-inventory.mjs
-
-      - name: Preserve manual collection and review metadata
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: manual-test-inventory
-          path: test-results/repository-discovery/manual-vitest/
-          if-no-files-found: error
-          retention-days: 30
-
       - name: Upload workspace database execution evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -654,7 +668,7 @@ jobs:
   workspace-db-complete:
     name: Workspace database execution complete
     needs: [check-changes, workspace-db-tests]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -664,7 +678,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
+          # Git retains the complete tracked inventory in the index.
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

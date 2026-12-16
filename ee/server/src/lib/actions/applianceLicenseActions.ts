@@ -65,12 +65,12 @@ function getAppBaseUrl(): string {
  *
  * Context-driven: the caller supplies `knex`/`tenant` and the already-validated
  * order params (the SR submission has already authenticated the requester), so
- * this does NOT re-auth. Stamps the submission_id + order params into session
- * metadata so the `checkout.session.completed` webhook can correlate back and
- * fire issuance. Persistence of the session id onto the submission is the
- * caller's responsibility (the SR submit service overwrites
- * `workflow_execution_id` from the execution result, so the provider returns the
- * stamp rather than writing it here).
+ * this does NOT re-auth. Stamps the tenant, the submission_id and the order params
+ * into session metadata so the `checkout.session.completed` webhook can correlate
+ * back and fire issuance even if the submission row is removed in the meantime.
+ * Persistence of the session id onto the submission is the caller's responsibility
+ * (the SR submit service overwrites `workflow_execution_id` from the execution
+ * result, so the provider returns the stamp rather than writing it here).
  */
 export async function createApplianceLicenseCheckout(
   input: CreateApplianceLicenseCheckoutInput
@@ -112,6 +112,9 @@ export async function createApplianceLicenseCheckout(
     cancel_url:  `${baseUrl}/client-portal/licenses?checkout=cancelled`,
     metadata: {
       is_license_order: 'true',
+      // The tenant travels with the session so issuance never depends on the submission row
+      // still being there (an MSP user may delete a service request submission).
+      tenant: input.tenant,
       service_request_submission_id: submissionId,
       client_id: clientId,
       tier,
@@ -149,6 +152,7 @@ export async function purchaseApplianceLicense(
   if (!session?.user) throw new Error('Unauthorized');
 
   const { knex, tenant } = await createTenantKnex();
+  if (!tenant) throw new Error('Tenant not found');
   const { checkoutUrl, checkoutSessionId } = await createApplianceLicenseCheckout({
     knex,
     tenant,
