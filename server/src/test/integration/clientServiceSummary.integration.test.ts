@@ -736,6 +736,29 @@ describe('client service summary (real DB)', () => {
       } finally { deniedTierTenant = null; }
     });
 
+    it('omits client-wide detail and aggregates for assigned-only ticket and project readers', async () => {
+      await asMsp();
+      const { createAuthorizationBundle, upsertBundleRule, publishBundleRevision, createBundleAssignment } =
+        await import('@alga-psa/authorization/bundles/service');
+      const actor = { tenant: tenantId, actorUserId: internalUserId };
+      const bundle = await createAuthorizationBundle(db, { ...actor, name: `Assigned work ${randomUUID()}` });
+      for (const resourceType of ['ticket', 'project']) {
+        await upsertBundleRule(db, { ...actor, bundleId: bundle.bundleId, revisionId: bundle.revisionId,
+          resourceType, action: 'read', templateKey: 'own_or_assigned', config: {} });
+      }
+      await publishBundleRevision(db as any, { ...actor, bundleId: bundle.bundleId, revisionId: bundle.revisionId });
+      await createBundleAssignment(db, { ...actor, bundleId: bundle.bundleId, targetType: 'user', targetId: internalUserId });
+      try {
+        const report = await getClientServiceSummaryReport(clientA, RANGE);
+        for (const section of ['tickets', 'sla', 'csat', 'projects']) {
+          expect(report[section]).toBeNull();
+          expect(report.omittedSections).toContainEqual({ section, reason: 'scope' });
+        }
+      } finally {
+        await scoped().table('authorization_bundle_assignments').where('bundle_id', bundle.bundleId).delete();
+      }
+    });
+
     it('narrows the report, picker and client tab to the assigned portfolio', async () => {
       await asMsp();
       const { createAuthorizationBundle, upsertBundleRule, publishBundleRevision, createBundleAssignment } = await import('@alga-psa/authorization/bundles/service');
@@ -1439,6 +1462,10 @@ describe('client service summary (real DB)', () => {
         const report = await getClientPortalServiceSummary(RANGE);
         expect(report.hours).toBeNull();
         expect(report.buckets).toBeNull();
+        const metrics = await import('@alga-psa/client-portal/actions/client-portal-actions/client-billing-metrics');
+        expect(await metrics.getClientBucketUsage()).toMatchObject({ permissionError: expect.any(String) });
+        expect(await metrics.getClientHoursByService({ startDate: windowFrom, endDate: windowTo, groupByServiceType: false }))
+          .toMatchObject({ permissionError: expect.any(String) });
         expect(report.omittedSections).toEqual(expect.arrayContaining([
           { section: 'hours', reason: 'scope' }, { section: 'buckets', reason: 'scope' },
         ]));

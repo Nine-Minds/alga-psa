@@ -12,6 +12,8 @@
  */
 
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
+import { resolveNarrowedReadScope } from '@alga-psa/authorization/readScope';
+import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { assertReportAccess } from '../catalog/assertReportAccess';
 import { hasPermission, withAuth } from '@alga-psa/auth';
 import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone } from '@alga-psa/db';
@@ -108,20 +110,31 @@ export const getClientServiceSummaryReport = withAuth(
         tenantHasSurveys(tenant, user.user_id),
       ]);
 
+      // These aggregates span the entire client. A narrowed or redacted read
+      // cannot safely supply a complete section, even if the client is visible.
+      const requestCache = new RequestLocalAuthorizationCache();
+      const narrowed = async (resourceType: string, granted: boolean) =>
+        granted && !!(await resolveNarrowedReadScope(knex, { tenant, user, resourceType, requestCache }));
+      const [ticketsLimited, projectsLimited, timeLimited] = await Promise.all([
+        narrowed('ticket', canReadTickets),
+        narrowed('project', canReadProjects),
+        narrowed('time_entry', canReadBilling || canReadProjects),
+      ]);
+
       const sections: ClientServiceSummarySection[] = [];
       const omitted: ClientServiceSummaryOmission[] = [];
-      const include = (section: ClientServiceSummarySection, allowed: boolean) => {
-        if (allowed) sections.push(section);
-        else omitted.push({ section, reason: 'permission' });
+      const include = (section: ClientServiceSummarySection, allowed: boolean, limited: boolean) => {
+        if (allowed && !limited) sections.push(section);
+        else omitted.push({ section, reason: allowed ? 'scope' : 'permission' });
       };
 
-      include('tickets', canReadTickets);
-      include('sla', canReadTickets);
-      include('hours', canReadBilling);
-      include('buckets', canReadBilling);
-      include('projects', canReadProjects);
+      include('tickets', canReadTickets, ticketsLimited);
+      include('sla', canReadTickets, ticketsLimited);
+      include('hours', canReadBilling, timeLimited);
+      include('buckets', canReadBilling, timeLimited);
+      include('projects', canReadProjects, projectsLimited || timeLimited);
       // The Surveys catalog on main also requires ticket:read.
-      include('csat', hasSurveys && canReadTickets);
+      include('csat', hasSurveys && canReadTickets, ticketsLimited);
 
       return await buildClientServiceSummary(knex, tenant, clientId, reportWindow, timeZone, {
         sections,

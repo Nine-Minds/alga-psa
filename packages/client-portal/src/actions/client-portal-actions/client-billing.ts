@@ -49,6 +49,7 @@ import {
   getClientIdFromPortalUser as getClientIdFromUser,
   hasClientBillingReadPermission as hasBillingPermission,
 } from './clientBillingPermissions';
+import { getPermittedBillingProfileIds } from './clientBillingProfileAccess';
 import { selectJobArtifactFileId } from './jobArtifact';
 
 export type ClientBillingActionError =
@@ -1170,6 +1171,11 @@ export const getCurrentUsage = withAuth(async (user, { tenant }): Promise<Client
         return permissionError('Unauthorized', 'client-portal:errors.access.unauthorized');
       }
 
+      if (!(await hasBillingPermission(trx, user, tenant)) ||
+          (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
+        return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
+      }
+
       const currentDate = new Date().toISOString().slice(0, 10);
       const scopedDb = tenantDb(trx, tenant);
 
@@ -1422,7 +1428,7 @@ export const getClientHourBlocks = withAuth(async (user, { tenant }): Promise<Cl
       }
 
       const hasAccess = await hasBillingPermission(trx, user, tenant);
-      if (!hasAccess) {
+      if (!hasAccess || (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
@@ -1497,7 +1503,7 @@ export const getClientHourBlockBurnHistory = withAuth(async (user, { tenant }): 
       }
 
       const hasAccess = await hasBillingPermission(trx, user, tenant);
-      if (!hasAccess) {
+      if (!hasAccess || (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 

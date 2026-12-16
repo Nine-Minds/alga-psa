@@ -10,6 +10,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TIER_FEATURES } from '@alga-psa/types';
 
+let limitedResource: string | undefined;
+vi.mock('@alga-psa/authorization/readScope', () => ({
+  resolveNarrowedReadScope: async (_conn: unknown, { resourceType }: { resourceType: string }) =>
+    resourceType === limitedResource ? { bundleRules: [] } : null,
+}));
+
 let currentUser: any;
 let granted: Set<string>;
 let tierAllowed: boolean;
@@ -91,6 +97,7 @@ describe('getClientServiceSummaryReport access gates', () => {
     currentUser = { user_id: 'msp-user-1', user_type: 'internal', tenant: 'tenant-1', roles: [] };
     granted = new Set(['reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read']);
     tierAllowed = true;
+    limitedResource = undefined;
     clientInScope = true;
     psaTenant = true;
     buildCalls = [];
@@ -106,6 +113,18 @@ describe('getClientServiceSummaryReport access gates', () => {
     expect(omittedOf()).toEqual([]);
     // MSP staff get the handing-to-client detail; the portal never does.
     expect(buildCalls.at(-1)?.[5]?.detail).toBe(true);
+  });
+
+  it.each([
+    ['ticket', ['tickets', 'sla', 'csat']],
+    ['project', ['projects']],
+    ['time_entry', ['hours', 'buckets', 'projects']],
+  ] as const)('omits client-wide data for a narrowed %s read', async (resource, sections) => {
+    limitedResource = resource;
+    const { getClientServiceSummaryReport } = await import('./clientServiceSummaryActions');
+    await getClientServiceSummaryReport('client-a', 30);
+    expect(omittedOf()).toEqual(sections.map(section => ({ section, reason: 'scope' })));
+    for (const section of sections) expect(sectionsOf()).not.toContain(section);
   });
 
   it('refuses a portal user outright, whatever their role holds', async () => {
@@ -228,6 +247,7 @@ describe('hasClientServiceSummaryAccess probe', () => {
     currentUser = { user_id: 'msp-user-1', user_type: 'internal', tenant: 'tenant-1', roles: [] };
     granted = new Set(['reports:read', 'client:read']);
     tierAllowed = true;
+    limitedResource = undefined;
     clientInScope = true;
     psaTenant = true;
     buildCalls = [];

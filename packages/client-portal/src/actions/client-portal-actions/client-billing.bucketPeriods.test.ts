@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('./clientBillingProfileAccess', () => ({ getPermittedBillingProfileIds: async () => null }));
+
 let currentUser: any;
 
 const createTenantKnexMock = vi.fn();

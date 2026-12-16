@@ -8,6 +8,7 @@ import { toPlainDate, formatDateOnly } from '@alga-psa/core';
 import { withAuth } from '@alga-psa/auth';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { hasClientBillingReadPermission } from './clientBillingPermissions';
+import { getPermittedBillingProfileIds } from './clientBillingProfileAccess';
 import { clientPortalActionErrorFrom, type ClientPortalActionError } from './clientPortalActionErrors';
 // The hours-by-service and bucket-usage queries are shared with the client
 // service summary report, so the portal card and the printed report can never
@@ -87,7 +88,7 @@ export const getClientHoursByService = withAuth(async (
       const clientId = contact.client_id;
 
       const hasAccess = await hasClientBillingReadPermission(trx, user, tenant);
-      if (!hasAccess) {
+      if (!hasAccess || (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
@@ -197,7 +198,7 @@ export const getClientUsageMetrics = withAuth(async (
       const clientId = contact.client_id;
 
       const hasAccess = await hasClientBillingReadPermission(trx, user, tenant);
-      if (!hasAccess) {
+      if (!hasAccess || (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
@@ -298,7 +299,7 @@ export const getClientBucketUsageHistory = withAuth(async (
       const clientId = contact.client_id;
 
       const hasAccess = await hasClientBillingReadPermission(trx, user, tenant);
-      if (!hasAccess) {
+      if (!hasAccess || (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 
@@ -430,7 +431,7 @@ export const getClientBucketUsage = withAuth(async (user, { tenant }): Promise<C
       const clientId = contact.client_id;
 
       const hasAccess = await hasClientBillingReadPermission(trx, user, tenant);
-      if (!hasAccess) {
+      if (!hasAccess || (await getPermittedBillingProfileIds(trx, tenant, user, clientId)) !== null) {
         return permissionError('Unauthorized to access billing data', 'client-portal:errors.access.billingData');
       }
 

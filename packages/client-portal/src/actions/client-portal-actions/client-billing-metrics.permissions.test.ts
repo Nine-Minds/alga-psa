@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('./clientBillingProfileAccess', () => ({ getPermittedBillingProfileIds: async () => permittedProfiles }));
+
+let permittedProfiles: Set<string> | null;
 let currentUser: any;
 let billingPermissionGranted: boolean;
 
@@ -88,6 +91,7 @@ describe('client billing metrics permission hardening', () => {
       contact_id: 'contact-1',
       tenant: 'tenant-1',
     };
+    permittedProfiles = null;
     billingPermissionGranted = false;
 
     createTenantKnexMock.mockResolvedValue({ knex: vi.fn() });
@@ -138,6 +142,17 @@ describe('client billing metrics permission hardening', () => {
 
     expect(hasBillingReadPermissionMock).toHaveBeenCalledWith(expect.anything(), currentUser, 'tenant-1');
     expect(result).toEqual({ permissionError: 'Unauthorized to access billing data', messageKey: 'client-portal:errors.access.billingData' });
+  });
+
+  it('refuses client-wide totals when only one billing profile is visible', async () => {
+    billingPermissionGranted = true;
+    permittedProfiles = new Set(['north']);
+    const metrics = await import('./client-billing-metrics');
+    const range = { startDate: '2026-03-01', endDate: '2026-03-31' };
+    for (const result of [
+      await metrics.getClientHoursByService(range), await metrics.getClientUsageMetrics(range),
+      await metrics.getClientBucketUsage(), await metrics.getClientBucketUsageHistory(),
+    ]) expect(result).toMatchObject({ permissionError: expect.any(String) });
   });
 
   it('T153: each metrics action runs its query when billing read is granted', async () => {
