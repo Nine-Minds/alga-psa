@@ -27,7 +27,7 @@ import {
 import { getProjectHoursReport } from '../../actions/projectReportActions';
 import { getDeferredRevenueReport } from '../../actions/report-actions/getDeferredRevenueReport';
 import type { ReportDateRange, ReportRangeInput } from '../../actions/reportRange';
-import { SCHEDULABLE_REPORTS, isHostedDelivery, type NativeReportId } from './catalog';
+import { SCHEDULABLE_REPORTS, isHostedDelivery, type HostedReportId, type NativeReportId } from './catalog';
 import { reportDocumentHeader } from './header';
 export { describeWindow, reportDocumentHeader } from './header';
 import type { ReportDocument, ReportTable } from './document';
@@ -548,16 +548,15 @@ const RUNNERS_BY_ID = new Map<string, SchedulableReportRunner>(
   Object.entries(RUNNERS).map(([reportId, runner]) => [reportId, { reportId, run: runner.run }]),
 );
 
-export function findReportRunner(reportId: string): SchedulableReportRunner | undefined {
+type HostedRunner = (id: HostedReportId, context: ReportRunContext) => Promise<ReportRunResult>;
+
+export function findReportRunner(reportId: string, hosted?: HostedRunner): SchedulableReportRunner | undefined {
   const runner = RUNNERS_BY_ID.get(reportId);
   if (runner) return runner;
-  if (!isHostedDelivery(reportId)) return undefined;
-  return { reportId, run: async (context) => {
-    const { runHostedReport } = await import('./hostedRunners');
-    return runHostedReport(reportId, context);
-  } };
+  if (!hosted || !isHostedDelivery(reportId)) return undefined;
+  return { reportId, run: (context) => hosted(reportId, context) };
 }
 
-export function listReportRunnerIds(): string[] {
-  return SCHEDULABLE_REPORTS.map((report) => report.reportId).filter(id => findReportRunner(id));
+export function listReportRunnerIds(hosted?: HostedRunner): string[] {
+  return SCHEDULABLE_REPORTS.map((report) => report.reportId).filter(id => findReportRunner(id, hosted));
 }

@@ -13,9 +13,6 @@ export default defineConfig({
   },
   resolve: {
     alias: [
-      ...['sla', 'surveys', 'billing', 'opportunities', 'inventory'].map((name) => ({
-        find: new RegExp(`^@alga-psa/${name}/(.*)$`), replacement: path.resolve(__dirname, `../${name}/src/$1`),
-      })),
       // Resolve @alga-psa/core from source. Without this the specifier falls
       // through to the package's exports map, which points at core/dist/*.js —
       // absent in CI, where the unit-test job never builds it. Matches the

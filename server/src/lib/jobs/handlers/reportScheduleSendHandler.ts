@@ -39,6 +39,7 @@ import { reportMessage, translateReportMessage } from '@alga-psa/reporting/lib/s
 import { runWithReportExecutionClock } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { monthOfRelativeRange, resolveRelativeRange } from '@alga-psa/reporting/actions/relativeRange';
 import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
+import { runHostedReport } from './hostedRunners';
 import { findReportRunner } from '@alga-psa/reporting/lib/schedulable/runtime';
 import { serializeReportLinkContext } from '@alga-psa/reporting/lib/schedulable/reportLinkContext';
 import { reportDocumentHeader } from '@alga-psa/reporting/lib/schedulable/header';
@@ -250,7 +251,7 @@ export async function reportScheduleSendHandler(
       const month =
         report.monthly && parameters.rangeToken ? monthOfRelativeRange(parameters.rangeToken, today) : null;
 
-      const runner = findReportRunner(row.report_id);
+      const runner = findReportRunner(row.report_id, runHostedReport);
       if (!runner) {
         return await finish({
           error: say('scheduledReports.runError.noRunner', 'This report cannot be rendered for email yet ({{reportId}}).', { reportId: row.report_id }),

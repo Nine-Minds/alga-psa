@@ -2,12 +2,12 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createInstance } from 'i18next';
 import { runHostedReport } from './hostedRunners';
-import { renderReportCsv, renderReportHtml } from './document';
-import { SCHEDULABLE_REPORTS, isHostedDelivery, type HostedReportId } from './catalog';
+import { renderReportCsv, renderReportHtml } from '@alga-psa/reporting/lib/schedulable/document';
+import { SCHEDULABLE_REPORTS, isHostedDelivery, type HostedReportId } from '@alga-psa/reporting/lib/schedulable/catalog';
 
 async function translation(locale: string, namespace: string) {
   const i18n = createInstance();
-  const resource = JSON.parse(readFileSync(new URL(`../../../../../server/public/locales/${locale}/${namespace}.json`, import.meta.url), 'utf8'));
+  const resource = JSON.parse(readFileSync(new URL(`../../../../public/locales/${locale}/${namespace}.json`, import.meta.url), 'utf8'));
   await i18n.init({ lng: locale, resources: { [locale]: { translation: resource } }, interpolation: { escapeValue: false } });
   return (key: string, options?: Record<string, unknown>) => String(i18n.t(key, options));
 }

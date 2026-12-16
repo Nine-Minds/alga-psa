@@ -1,11 +1,11 @@
 /** Delivery adapters for the reports hosted by feature packages in ReportsHub. */
 import type { CsvDocument } from '@alga-psa/ui/lib/csv';
-import type { ReportingActionError } from '../../actions/report-actions/reportingActionErrors';
-import { inclusiveDayCount } from '../../actions/reportRange';
-import type { ReportRunContext, ReportRunResult } from './runtime';
-import { reportActionRefusal } from './actionRefusal';
-import { reportDocumentHeader } from './header';
-import type { HostedReportId } from './catalog';
+import type { ReportingActionError } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
+import { inclusiveDayCount } from '@alga-psa/reporting/actions/reportRange';
+import type { ReportRunContext, ReportRunResult } from '@alga-psa/reporting/lib/schedulable/runtime';
+import { reportActionRefusal } from '@alga-psa/reporting/lib/schedulable/actionRefusal';
+import { reportDocumentHeader } from '@alga-psa/reporting/lib/schedulable/header';
+import type { HostedReportId } from '@alga-psa/reporting/lib/schedulable/catalog';
 
 interface HostedReportDocument extends CsvDocument {
   notes?: string[];

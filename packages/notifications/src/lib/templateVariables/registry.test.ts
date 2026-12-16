@@ -59,8 +59,9 @@ describe("email template variable registry", () => {
   });
 
   it("previews the scheduled report with its delivery fields and optional link", () => {
-    const template = (require(path.join(repositoryRoot,
-      "server/migrations/utils/templates/email/reports/scheduledReport.cjs")) as TemplateModule).getTemplate();
+    const modulePath = path.join(repositoryRoot,
+      "server/migrations/utils/templates/email/reports/scheduledReport.cjs");
+    const template = (require(modulePath) as TemplateModule).getTemplate();
     const data = getNestedTemplateExampleData(template.templateName);
     expect(Object.keys(data).sort()).toEqual([
       "companyName", "currentYear", "recipientName", "reportLink", "reportTitle", "reportWindow", "scheduleName",

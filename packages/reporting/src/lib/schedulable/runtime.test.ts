@@ -122,7 +122,7 @@ describe('every runner', () => {
   });
 
   it('requires a registered runner for every enabled schedule and rejects unknown IDs', () => {
-    expect(listReportRunnerIds()).toEqual(SCHEDULABLE_REPORTS.map(r => r.reportId));
+    expect(listReportRunnerIds(vi.fn())).toEqual(SCHEDULABLE_REPORTS.map(r => r.reportId));
     expect(findReportRunner('unimplemented')).toBeUndefined();
     expect(findReportRunner('constructor')).toBeUndefined();
   });
