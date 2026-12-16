@@ -243,3 +243,34 @@ Both invoice detail FKs now use their parents' tenant-leading PKs.
 - T008 remains pending until the hosted job result and duration are known.
   The production export, FK inventory and pending-table query remain
   unverified. No production connection was made.
+
+## Review of remaining writers and the merged inventory
+
+- The workflow, web and REST paths now share the system and tenant interaction
+  type lookup. REST returns `details.reason = INVALID_INTERACTION_TYPE`.
+  The mobile log dialog translates that reason. The tax-rate deletion dialog
+  uses the localized action error when a concurrent mapping prevents deletion.
+- The web and REST membership paths acquire the same tenant billing lock as
+  invoice generation. Configuration creation also acquires it for direct
+  callers. In an isolated Citus 12.1 fixture a second transaction for the
+  same tenant timed out on that lock. A different tenant and a nested
+  configuration transaction could acquire their locks. The original tenant
+  could acquire the lock again after rollback.
+- The same fixture verified that tenant-company mutations reject foreign
+  clients, a removed membership cannot replace the current default, and
+  restoring a membership allows it to become the default. The picker allows
+  inactive clients. Ownership follows the original composite key, and the
+  membership itself must have a null `deleted_at` to become the default.
+- The merged runtime inventory contains all 19 files from main plus the AMP
+  pipeline, tax and shape suites. The runner, discovery, aggregate gate and
+  SQL guard tests passed locally. Main's staged price timestamp fix is used.
+  T008 and the decision on splitting the job await the hosted duration for
+  these 22 files. No production inventory or hosted run was accessed.
+- The merged seeded Citus 12.1 test applied the first 1,541 migrations,
+  then exercised all three alignment migrations. A legacy invoice link to
+  another tenant's time entry failed with SQLSTATE 23503. Both rows stayed
+  unchanged. Removing that test link allowed the upgrade and orphan repair
+  to complete. The checker reported both extra fixture tables and exited 1.
+  After their removal all 714 tables matched, including distributed
+  `tenant_payment_terms`. Knex replayed the three migrations, bringing the
+  total to 1,544 with the same 2,250 shard IDs and zero differences.

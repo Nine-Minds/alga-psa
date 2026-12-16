@@ -147,6 +147,21 @@ if (citus) {
     }
     await checkDistribution(simple, 82);
     expect((await db.raw("SELECT pg_relation_size('time_sheets')::int AS bytes")).rows[0].bytes).toBeGreaterThan(0);
+    // A legacy entry_id-only FK could link an invoice to another tenant's
+    // time. Refuse the upgrade without changing either side of that link.
+    const { entry_id } = await db('time_entries').where({ tenant }).first('entry_id');
+    const link = { tenant: randomUUID(), invoice_time_entry_id: randomUUID(), invoice_id: randomUUID(), entry_id };
+    await db.transaction(async trx => {
+      await trx.raw('SET LOCAL ROLE ??', [process.env.DB_USER_ADMIN || 'postgres']);
+      await trx.raw('SET LOCAL session_replication_role = replica');
+      await trx('invoice_time_entries').insert(link);
+    });
+    await expect(require(path.join(chain, special)).up(db)).rejects.toMatchObject({
+      code: '23503', constraint: 'invoice_time_entries_entry_id_foreign',
+    });
+    expect(await db('invoice_time_entries').where(link).first()).toMatchObject(link);
+    expect(await db('time_entries').where({ tenant, entry_id }).first('service_id')).toEqual({ service_id });
+    await db('invoice_time_entries').where(link).del();
     await checkDistribution(special, 16);
     await checkDistribution(simple, 0);
     await checkDistribution(special, 0);

@@ -191,7 +191,8 @@ async function repairOrphanedReferences(knex, table, removable = []) {
         );
       }
 
-      // Each batch commits on its own: the caller runs outside a transaction.
+      // The caller's transaction, if supplied, also covers these repairs.
+      // Without one, each batch commits independently.
       const orphans = 'SELECT ctid FROM ?? WHERE tenant = ? AND ?? = ANY(?::uuid[]) LIMIT ?';
       const statement = nullify
         ? `UPDATE ?? SET ?? = NULL WHERE ctid = ANY (ARRAY(${orphans}))`

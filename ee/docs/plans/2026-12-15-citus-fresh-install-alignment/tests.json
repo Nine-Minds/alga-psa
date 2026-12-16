@@ -34,7 +34,7 @@
   {
     "id": "T004",
     "commitGroup": "C04",
-    "description": "Citus DB: a seeded upgrade survives an interrupted cleanup and retry, preserves rows on shards, clears an orphan, drops triggers and empties coordinator heaps including time sheets, periods and quote templates",
+    "description": "Citus DB: a seeded upgrade survives an interrupted cleanup, refuses a cross-tenant invoice link without rewriting it, and on retry preserves rows on shards, clears an orphan, drops triggers and empties coordinator heaps including time sheets, periods and quote templates",
     "featureIds": [
       "F011",
       "F012",
