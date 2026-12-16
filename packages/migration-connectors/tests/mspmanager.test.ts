@@ -81,6 +81,15 @@ describe('mspmanager-odata', () => {
     } finally { reader.close(); }
   });
 
+  it('identifies the feed and required source column on missing agreement IDs', async () => {
+    const inputDir = join(workDir, 'missing-id');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'ServiceItems.json'), JSON.stringify({ value: [{ ServiceItemName: 'Support' }] }));
+    await expect(produce(inputDir, 'missing-id')).rejects.toMatchObject({
+      detail: { code: 'SOURCE_ID_MISSING', context: { feed: 'ServiceItems.json', column: 'ServiceItemId' } },
+    });
+  });
+
   it('skips an impossible offset start date instead of importing work in March', async () => {
     const inputDir = join(workDir, 'invalid-start');
     await cp(fixturesDir, inputDir, { recursive: true });

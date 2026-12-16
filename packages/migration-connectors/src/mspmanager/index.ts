@@ -2,7 +2,7 @@ import { selectedExclusions, mspManagerRecordTypes, mspManagerFeeds } from '../r
 import { AMP_FORMAT_SERIES } from '@alga-psa/migration-spec';
 import { parseMoneyToMinorUnits } from '../csv/values';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
-import { AmpConnectorValidationError } from '../validationError';
+import { AmpConnectorInputError, AmpConnectorValidationError } from '../validationError';
 import {
   runConversion,
   normalizeBooleanFlag,
@@ -339,7 +339,7 @@ async function prepareFeed(
   const sourceId = Object.keys(mapping).find(column => mapping[column] === 'source_record_id')!;
 
   const rows = { async *[Symbol.asyncIterator]() { for await (const row of file.rows) {
-    if (feed.optional && !row[sourceId]?.trim()) throw new Error(`${file.label} requires ${sourceId} for each record.`);
+    if (feed.optional && !row[sourceId]?.trim()) throw new AmpConnectorInputError({ code: 'SOURCE_ID_MISSING', context: { feed: file.label, column: sourceId } });
     const copy: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const [header, value] of Object.entries(row)) {
       if (!dropped.has(header)) copy[header] = value;

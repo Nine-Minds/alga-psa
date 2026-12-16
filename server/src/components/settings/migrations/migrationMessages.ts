@@ -1,5 +1,8 @@
 /** Machine codes cross the server boundary; language is chosen at rendering. */
 const messages: Record<string, string> = {
+  "SOURCE_ID_COLUMN_MISSING": "{{feed}} requires a source record ID column.",
+  "SOURCE_ID_MISSING": "Every record in {{feed}} must have a value in {{column}}.",
+  "ATTACHMENT_IDS_MISSING": "Each attachment must have a file ID and a ticket ID.",
   "CONTRACT_OWNER_NOT_APPLIED": "The client that owns this contract was not imported.",
   "TIME_ENTRY_TICKET_NOT_APPLIED": "The ticket for this time entry was not imported.",
   "TIME_ENTRY_TECHNICIAN_UNMAPPED": "The time entry was skipped because the technician has no active MSP user mapping.",
@@ -20,7 +23,7 @@ const messages: Record<string, string> = {
 };
 
 /** Context keys the messages above interpolate. */
-type MessageContext = Partial<Record<'locationId' | 'productName' | 'sku', string>>;
+type MessageContext = Partial<Record<'feed' | 'column' | 'locationId' | 'productName' | 'sku', string>>;
 
 /**
  * Outcomes written before the SKU match became a code hold one English
@@ -67,6 +70,14 @@ export function translateMigrationMessage(message: string, t: (key: string, opti
 function parameters(code: unknown, context: unknown): MessageContext | null {
   const values = (context ?? {}) as Record<string, unknown>;
   const text = (key: string): string | null => (typeof values[key] === 'string' && values[key] ? values[key] as string : null);
+  if (code === 'ATTACHMENT_IDS_MISSING') return {};
+  if (code === 'SOURCE_ID_COLUMN_MISSING' || code === 'SOURCE_ID_MISSING') {
+    const feed = text('feed');
+    const column = text('column');
+    if (!feed) return null;
+    if (code === 'SOURCE_ID_COLUMN_MISSING') return { feed };
+    return column ? { feed, column } : null;
+  }
   if (code === 'CONTACT_LOCATION_NOT_APPLIED') {
     const locationId = text('locationId');
     return locationId ? { locationId } : null;

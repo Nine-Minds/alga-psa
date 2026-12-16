@@ -13,6 +13,7 @@ import { appendEntityRows, type CsvConversionDiagnostic, type StreamingEntityRow
 import { streamSpreadsheet } from './parse';
 import { inferPriceBookMappingFromHeaders, isPriceBookTarget } from './mapping';
 import { streamPriceBookInputs } from './priceBook';
+import { AmpConnectorInputError } from '../validationError';
 import { toRfc3339Seconds } from './values';
 
 /** One source file in a conversion config. */
@@ -184,7 +185,7 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
       const batch: Record<string, unknown>[] = [];
       let count = 0;
       for await (const file of options.ticketAttachments) {
-        if (!file.id?.trim() || !file.ticket?.trim()) throw new Error('Attachment metadata requires file and ticket identifiers.');
+        if (!file.id?.trim() || !file.ticket?.trim()) throw new AmpConnectorInputError({ code: 'ATTACHMENT_IDS_MISSING' });
         const ticket = `tickets-${file.ticket.trim()}`;
         const detail = `Ticket ${file.ticket} — ${file.name} (${file.size} bytes). File contents unavailable.`;
         batch.push({

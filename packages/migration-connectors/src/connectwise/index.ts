@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { AMP_FORMAT_SERIES, type AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
-import { AmpConnectorValidationError } from '../validationError';
+import { AmpConnectorInputError, AmpConnectorValidationError } from '../validationError';
 import {
   runConversion,
   streamSpreadsheet,
@@ -261,7 +261,7 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       if (file.optional) {
         const mapping = Object.fromEntries(Object.entries(file.mapping).filter(([key]) => sheet.headers.includes(key)));
         const sourceId = Object.keys(mapping).find(column => mapping[column] === 'source_record_id');
-        if (!sourceId) throw new Error(`${file.fileName} requires a source record ID column.`);
+        if (!sourceId) throw new AmpConnectorInputError({ code: 'SOURCE_ID_COLUMN_MISSING', context: { feed: file.fileName } });
         const agreement = file.entityType === 'contracts';
         inputs.push({
           label: file.fileName, entityType: file.entityType, mapping, defaultCurrency,
@@ -270,7 +270,7 @@ export const connectwisePsaCsvConnector: AmpConnector = {
           transformValue: transformConnectWiseValue,
           rows: { async *[Symbol.asyncIterator]() {
             for await (const row of sheet.rows) {
-              if (!row[sourceId]?.trim()) throw new Error(`${file.fileName} requires ${sourceId} for each record.`);
+              if (!row[sourceId]?.trim()) throw new AmpConnectorInputError({ code: 'SOURCE_ID_MISSING', context: { feed: file.fileName, column: sourceId } });
               const currency = row.Currency?.trim().toUpperCase() || defaultCurrency;
               const rate = agreement && row.Rate && currency ? parseMoneyToMinorUnits(row.Rate, currency) : null;
               yield rate?.ok ? { ...row, rate_minor: String(rate.minor) } : row;

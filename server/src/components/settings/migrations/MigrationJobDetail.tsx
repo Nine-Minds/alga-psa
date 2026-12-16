@@ -381,7 +381,7 @@ const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }):
       {details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}</h4>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{translateMigrationMessage(details.error, t)}</p>
         </div>
       )}
     </div>

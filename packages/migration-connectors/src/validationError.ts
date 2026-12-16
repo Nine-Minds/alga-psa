@@ -13,3 +13,23 @@ export class AmpConnectorValidationError extends Error {
     this.name = 'AmpConnectorValidationError';
   }
 }
+
+type ConnectorInputFailure =
+  | { code: 'SOURCE_ID_COLUMN_MISSING'; context: { feed: string } }
+  | { code: 'SOURCE_ID_MISSING'; context: { feed: string; column: string } }
+  | { code: 'ATTACHMENT_IDS_MISSING' };
+
+/** The CLI reads the message. Migration jobs persist the translatable detail. */
+export class AmpConnectorInputError extends Error {
+  readonly detail: ConnectorInputFailure;
+
+  constructor(detail: ConnectorInputFailure) {
+    super(detail.code === 'SOURCE_ID_COLUMN_MISSING'
+      ? `${detail.context.feed} requires a source record ID column.`
+      : detail.code === 'SOURCE_ID_MISSING'
+        ? `${detail.context.feed} requires ${detail.context.column} for each record.`
+        : 'Attachment metadata requires file and ticket identifiers.');
+    this.name = 'AmpConnectorInputError';
+    this.detail = detail;
+  }
+}

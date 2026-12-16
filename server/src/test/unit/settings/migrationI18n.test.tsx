@@ -115,9 +115,13 @@ it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and e
   expect(Object.keys(pack.selection).sort()).toEqual(Object.keys(copy('en').selection).sort());
   expect(Object.keys(pack.selection.omit).sort()).toEqual(Object.keys(copy('en').selection.omit).sort());
   for (const value of [pack.errors.recordTypeInvalid, pack.errors.recordTypeRequired, pack.pull.feedState.excluded,
+    pack.conversion.noUsers, pack.messages.ATTACHMENT_IDS_MISSING,
     pack.conversion.excludedReference, pack.selection.connectWisePullComments,
     pack.diagnostics.CONTRACT_DATES_REVERSED, pack.diagnostics.TIME_ENTRY_DURATION_INVALID,
     pack.diagnostics.TIME_ENTRY_INTERVAL_INVALID, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
+  expect(pack.messages.SOURCE_ID_COLUMN_MISSING).toContain('{{feed}}');
+  expect(pack.messages.SOURCE_ID_MISSING).toContain('{{feed}}');
+  expect(pack.messages.SOURCE_ID_MISSING).toContain('{{column}}');
   expect(pack.diagnostics.CONTRACT_DATE_INVALID).toContain('{{field}}');
   expect(pack.diagnostics.TIME_ENTRY_TIMESTAMP_INVALID).toContain('{{field}}');
   expect(pack.pull.limit.unknownPackage).toContain('{{selected}}');
@@ -343,6 +347,36 @@ it('renders a rejected job\'s persisted findings with translated captions and pr
   await screen.findByText('AMP_UNKNOWN_TABLE');
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.tableCaption', { table: 'source_table' }));
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.recordCaption', { recordId: 'ROW-42' }));
+});
+
+it.each([
+  { code: 'SOURCE_ID_COLUMN_MISSING', context: { feed: 'products.csv' } },
+  { code: 'SOURCE_ID_MISSING', context: { feed: 'ServiceItems.json', column: 'ServiceItemId' } },
+  { code: 'ATTACHMENT_IDS_MISSING', context: undefined },
+])('translates the worker failure $code with its source fields', async detail => {
+  const error = JSON.stringify(detail);
+  actions.details.mockResolvedValue({
+    ...details, state: 'failed', failureCode: 'conversion_failed', failureDiagnostics: [], error,
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  const message = translator()(`importExport.migration.messages.${detail.code}`, detail.context);
+  expect(await screen.findByText(message)).toBeTruthy();
+  expect(document.body).not.toHaveTextContent(error);
+});
+
+it('translates historical MSP Manager notes on a rejected job alongside operator exclusions', async () => {
+  actions.details.mockResolvedValue({
+    ...details, state: 'rejected', failureCode: 'package_rejected', failureDiagnostics: [],
+    conversionNotes: [
+      { code: 'MSPM_NO_USERS_FEED', message: 'English fallback' },
+      { code: 'RECORD_TYPE_EXCLUDED', message: 'English fallback', params: { type: 'assets' } },
+    ],
+  });
+  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
+  const panel = await screen.findByTestId('amp-job-conversion-notes');
+  expect(panel).toHaveTextContent(copy().conversion.noUsers);
+  expect(panel).toHaveTextContent(translator()('importExport.migration.selection.excluded', { name: copy().entities.assets }));
+  expect(panel).not.toHaveTextContent('English fallback');
 });
 
 it('localizes invalid contracts and time entries without repeating the English rejection summary', async () => {
