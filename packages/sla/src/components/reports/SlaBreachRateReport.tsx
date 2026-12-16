@@ -11,7 +11,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import type { HostedReportProps } from '@alga-psa/ui/lib/reportHost';
 import { type ReportRangeInput } from '@alga-psa/reporting/actions/reportRange';
@@ -41,7 +41,14 @@ const DEFAULT_RANGE_DAYS = 30;
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
+function useRateFormatter() {
+  const { formatNumber } = useFormatters();
+  return useCallback((rate: number) =>
+    formatNumber(rate, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), [formatNumber]);
+}
+
 function RateCell({ outcome, t }: { outcome: SlaBreachOutcome; t: Translate }) {
+  const formatRate = useRateFormatter();
   if (outcome.breachRate === null) {
     return (
       <span className="text-[rgb(var(--color-text-500))]">
@@ -51,7 +58,7 @@ function RateCell({ outcome, t }: { outcome: SlaBreachOutcome; t: Translate }) {
   }
   return (
     <span className="tabular-nums">
-      {t('slaBreach.ratePercent', { defaultValue: '{{rate}}%', rate: outcome.breachRate.toFixed(1) })}
+      {t('slaBreach.ratePercent', { defaultValue: '{{rate}}%', rate: formatRate(outcome.breachRate) })}
       <span className="ml-1 text-xs text-[rgb(var(--color-text-500))]">
         {t('slaBreach.ofTickets', {
           defaultValue: '({{breached}} of {{total}})',
@@ -169,6 +176,7 @@ function BreachDrill({
 }
 
 export default function SlaBreachRateReport({ hostedRange }: HostedReportProps = {}) {
+  const formatRate = useRateFormatter();
   const { t } = useTranslation('msp/reports');
   const [dimension, setDimension] = useState<SlaBreachDimension>('technician');
   const [report, setReport] = useState<SlaBreachRateReportPayload | null>(null);
@@ -264,7 +272,7 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
         render: (row) =>
           row.response.breachRate === null
             ? csvLabels.notMeasured
-            : `${row.response.breachRate.toFixed(1)}% (${row.response.breached}/${row.response.total})`,
+            : `${formatRate(row.response.breachRate)}% (${row.response.breached}/${row.response.total})`,
       },
       {
         key: 'resolution',
@@ -273,10 +281,10 @@ export default function SlaBreachRateReport({ hostedRange }: HostedReportProps =
         render: (row) =>
           row.resolution.breachRate === null
             ? csvLabels.notMeasured
-            : `${row.resolution.breachRate.toFixed(1)}% (${row.resolution.breached}/${row.resolution.total})`,
+            : `${formatRate(row.resolution.breachRate)}% (${row.resolution.breached}/${row.resolution.total})`,
       },
     ],
-    [csvLabels, unnamedRow],
+    [csvLabels, unnamedRow, formatRate],
   );
 
   const emptyMessage = t('slaBreach.empty.noRows', { defaultValue: 'No SLA outcomes recorded in this window.' });

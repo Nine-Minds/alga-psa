@@ -1,5 +1,6 @@
 'use server';
 
+import { CodedError } from '@alga-psa/ui/lib/errorHandling';
 import { z } from 'zod';
 import type { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
@@ -112,7 +113,6 @@ const RangeSchema = z.union([
 const ReportInputSchema = z.object({
   dimension: DimensionSchema,
   range: RangeSchema.optional(),
-  rowScope: z.enum(['all', 'own']).optional(),
 });
 
 const DrillInputSchema = ReportInputSchema.extend({
@@ -133,6 +133,27 @@ export type GetSlaBreachedTicketsInput = z.infer<typeof DrillInputSchema>;
  * read how those tickets did. The `sla` entry this sits beside carries the same pair.
  */
 const SLA_BREACH_REPORT_ID = 'sla-breach' as const;
+
+// The catalog currently allows all readable tickets. Only server policy may narrow this to 'own'.
+async function restrictVisibleTickets(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  query: Knex.QueryBuilder,
+  rowScope: SlaBreachRowScope = 'all',
+): Promise<void> {
+  if (rowScope === 'own') query.where('t.assigned_to', user.user_id);
+  const readScope = await createTicketReadScope(trx, tenant, user);
+  // ID filtering cannot project redactions onto joined fields or aggregate outcomes.
+  if (readScope.rules.some(rule => rule.redactedFields?.length)) {
+    throw new CodedError(
+      'Permission denied: SLA reporting cannot project restricted ticket fields',
+      'PERMISSION_DENIED',
+      'msp/reports:errors.report.access.notPermitted',
+    );
+  }
+  await narrowTicketQueryToReadable(trx, readScope, query, 't');
+}
 
 async function windowForViewer(
   knex: Knex,
@@ -195,7 +216,7 @@ export const getSlaBreachRateReport = withAuth(
   ): Promise<SlaBreachRateReport | ReportingActionError> => {
     const parsed = ReportInputSchema.safeParse(input);
     if (!parsed.success) return reportingActionErrorFrom(parsed.error)!;
-    const { dimension, rowScope = 'all' } = parsed.data;
+    const { dimension } = parsed.data;
 
     try {
       const requestedWindow = resolveReportRange(parsed.data.range as ReportRangeInput | undefined);
@@ -214,7 +235,6 @@ export const getSlaBreachRateReport = withAuth(
         query.where(function withOutcome(this: Knex.QueryBuilder) {
           this.whereNotNull('t.sla_response_met').orWhereNotNull('t.sla_resolution_met');
         });
-        if (rowScope === 'own') query.where('t.assigned_to', user.user_id);
 
         if (dimension === 'technician') {
           scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
@@ -224,8 +244,7 @@ export const getSlaBreachRateReport = withAuth(
 
         // Ticket visibility before the aggregate: the count behind a rate and the
         // tickets the drill lists are then the same set.
-        const readScope = await createTicketReadScope(trx, tenant, user);
-        await narrowTicketQueryToReadable(trx, readScope, query, 't');
+        await restrictVisibleTickets(trx, tenant, user, query);
 
         const rows = (await query
           .select(
@@ -302,7 +321,7 @@ export const getSlaBreachedTickets = withAuth(
   ): Promise<SlaBreachedTickets | ReportingActionError> => {
     const parsed = DrillInputSchema.safeParse(input);
     if (!parsed.success) return reportingActionErrorFrom(parsed.error)!;
-    const { dimension, dimensionId, rowScope = 'all', limit = 100 } = parsed.data;
+    const { dimension, dimensionId, limit = 100 } = parsed.data;
 
     try {
       const requestedWindow = resolveReportRange(parsed.data.range as ReportRangeInput | undefined);
@@ -321,7 +340,6 @@ export const getSlaBreachedTickets = withAuth(
         query.where(function breachedOnly(this: Knex.QueryBuilder) {
           this.where('t.sla_response_met', false).orWhere('t.sla_resolution_met', false);
         });
-        if (rowScope === 'own') query.where('t.assigned_to', user.user_id);
 
         const dimensionColumn = dimension === 'technician' ? 't.assigned_to' : 't.client_id';
         if (dimensionId === null) query.whereNull(dimensionColumn);
@@ -331,8 +349,7 @@ export const getSlaBreachedTickets = withAuth(
         scopedDb.tenantJoin(query, 'priorities as p', 't.priority_id', 'p.priority_id', { type: 'left' });
         scopedDb.tenantJoin(query, 'users as u', 't.assigned_to', 'u.user_id', { type: 'left' });
 
-        const readScope = await createTicketReadScope(trx, tenant, user);
-        await narrowTicketQueryToReadable(trx, readScope, query, 't');
+        await restrictVisibleTickets(trx, tenant, user, query);
 
         const rows = (await query
           .select(

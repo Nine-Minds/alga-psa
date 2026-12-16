@@ -112,6 +112,7 @@ describe('SLA breach rate report (real DB)', () => {
   let policyId: string;
   /** A reader a published bundle limits to `boardId` only. */
   let boardRestrictedId: string;
+  let redactedId: string;
   /** A reader a published bundle limits to client One only. */
   let clientRestrictedId: string;
   let getSlaBreachRateReport: any;
@@ -275,6 +276,7 @@ describe('SLA breach rate report (real DB)', () => {
         resourceType,
         action: 'read',
         templateKey,
+        constraintKey: config.redactedFields ? 'hide_sensitive_fields' : undefined,
         config,
         actorUserId: readerId,
       });
@@ -295,6 +297,12 @@ describe('SLA breach rate report (real DB)', () => {
 
     // Ticket visibility (board restriction) and client scope are two different
     // rules on two different resources, so each gets its own subject.
+    redactedId = await createUser(db, tenantId, {
+      email: `sla-redacted-${randomUUID()}@example.com`, user_type: 'internal',
+    });
+    await publishRuleFor(redactedId, 'ticket', 'selected_boards', {
+      selectedBoardIds: [boardId], redactedFields: ['title'],
+    });
     await publishRuleFor(boardRestrictedId, 'ticket', 'selected_boards', { selectedBoardIds: [boardId] });
     await publishRuleFor(clientRestrictedId, 'client', 'selected_clients', { selectedClientIds: [clientOne] });
 
@@ -476,11 +484,17 @@ describe('SLA breach rate report (real DB)', () => {
     expect(tickets.rows).toHaveLength(0);
   });
 
-  it('counts only the reader\'s own tickets when the row scope says so', async () => {
+  it('refuses both reads when a readable board has a title redaction', async () => {
+    currentUser = { user_id: redactedId, tenant: tenantId, user_type: 'internal', roles: [] };
+    const input = { dimension: 'technician', range: 7, dimensionId: techOne, rowScope: 'all' };
+    expect(await getSlaBreachRateReport(input)).toMatchObject({ permissionError: expect.any(String) });
+    expect(await getSlaBreachedTickets(input)).toMatchObject({ permissionError: expect.any(String) });
+  });
+
+  it('does not take row scope from the request', async () => {
     currentUser = { user_id: techOne, tenant: tenantId, user_type: 'internal', roles: [] };
     const report = await getSlaBreachRateReport({ dimension: 'technician', range: 7, rowScope: 'own' });
-    expect(report.rows).toHaveLength(1);
-    expect(report.rows[0].dimensionId).toBe(techOne);
-    expect(report.rows[0].ticketCount).toBe(5);
+    expect(report.rows).toHaveLength(3);
+    expect(report.totals.ticketCount).toBe(8);
   });
 });
