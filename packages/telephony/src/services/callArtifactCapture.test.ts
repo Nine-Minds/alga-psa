@@ -194,7 +194,15 @@ describe('captureCallArtifacts', () => {
       storage_path: 'audio', file_size: 100,
     });
     const downloadRecording = vi.fn(async () => 'file');
+    const retained: string[] = [];
     const capture = () => captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
+      providerUploadTransactions: {
+        'zoom-phone': async (_knex, _tenant, run) => hoisted.transaction(async trx => {
+          const { value, fileIds } = await run(trx);
+          retained.push(...fileIds);
+          return value;
+        }) as any,
+      },
       fetchArtifacts: async () => [{ ...recording, artifactType: 'voicemail' }],
       loadSettings: async () => ({ downloadRecordings: true, exposeRecordingsInPortal: false }),
       downloadRecording,
@@ -202,6 +210,7 @@ describe('captureCallArtifacts', () => {
     });
     await Promise.all([capture(), capture()]);
     expect(downloadRecording).toHaveBeenCalledTimes(1);
+    expect(retained).toEqual(['file']);
     expect(table('documents')).toHaveLength(1);
     expect(table('document_associations')).toHaveLength(1);
     const [document] = table('documents');

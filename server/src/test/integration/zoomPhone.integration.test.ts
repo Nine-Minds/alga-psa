@@ -13,17 +13,27 @@ vi.mock('@alga-psa/ee-zoom-phone', async importActual => ({
   ...await importActual<typeof import('@alga-psa/ee-zoom-phone')>(),
   zoomClient: async () => ({ download: async () => Buffer.from('RIFF') }),
 }));
-vi.mock('@alga-psa/storage/StorageService', () => ({
-  StorageService: {
-    uploadFile: async (tenant: string, bytes: Buffer, name: string) => {
-      const file_id = randomUUID();
-      await table('external_files').insert({
-        tenant, file_id, original_name: name, file_name: name, file_size: bytes.length,
-        storage_path: file_id, mime_type: 'audio/wav', uploaded_by_id: ctx.userId,
-      });
-      return { file_id };
-    },
+// Exercise StorageService, the durable upload session and its event queue.
+// Only the external object provider and workflow delivery are in memory.
+const storage = vi.hoisted(() => ({ objects: new Set<string>(), publish: vi.fn() }));
+vi.mock('@alga-psa/storage/StorageProviderFactory', () => ({
+  generateStoragePath: () => randomUUID(),
+  StorageProviderFactory: {
+    createProvider: async () => ({
+      beginWrite: async (path: string) => ({ path }),
+      writePart: async () => ({}),
+      completeWrite: async ({ path }: { path: string }) => {
+        storage.objects.add(path);
+        return { path };
+      },
+      abortWrite: async () => {},
+      delete: async (path: string) => storage.objects.delete(path),
+    }),
   },
+}));
+vi.mock('@alga-psa/event-bus/publishers', async importActual => ({
+  ...await importActual<typeof import('@alga-psa/event-bus/publishers')>(),
+  publishWorkflowEvent: storage.publish,
 }));
 
 const helpers = TestContext.createHelpers();
@@ -36,6 +46,8 @@ const call = { call_id: 'zoom-call', caller_number: number, callee_number: '+120
 beforeAll(async () => { ctx = await helpers.beforeAll({ cleanupTables: [] }); }, 900000);
 afterAll(async () => { vi.unstubAllEnvs(); await helpers.afterAll(); }, 900000);
 beforeEach(async () => {
+  storage.objects.clear();
+  storage.publish.mockClear();
   ctx = await helpers.beforeEach();
   const tenant = ctx.tenantId;
   fixture = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
@@ -133,6 +145,40 @@ it.each([true, false])('T007/T008 stores voicemail and respects voicemail_create
   await send('phone.voicemail_transcript_completed', { ...voicemail, transcription: { content: 'Please call back' } });
   const comment = await table('comments').where({ ticket_id: row.ticket_id, is_internal: true }).first();
   expect(JSON.stringify(comment)).toContain('Please call back');
+});
+
+it('recovers failed voicemail uploads without publishing or leaking a file, then retries', async () => {
+  // The recovery registry must commit on a separate connection. A test
+  // savepoint would roll it back together with the document insert.
+  await ctx.finishTestTransaction();
+  await table('telephony_providers').insert({
+    tenant: ctx.tenantId, provider: 'zoom-phone', status: 'active', config: { account_id: 'account', extensions: {} },
+  });
+  const voicemail = { call_id: randomUUID(), id: 'rollback', download_url: 'https://zoom.us/audio' };
+  const documents = await import('@alga-psa/telephony/services/voicemail');
+  const insert = vi.spyOn(documents, 'createVoicemailDocument').mockRejectedValueOnce(new Error('document failure'));
+  try {
+    await expect(send('phone.voicemail_received', voicemail)).rejects.toThrow('document failure');
+    expect(storage.objects.size).toBe(0);
+    expect(await table('external_files').where('original_name', 'like', 'voicemail-%')).toHaveLength(0);
+    expect(storage.publish).not.toHaveBeenCalledWith(expect.objectContaining({ eventType: 'FILE_UPLOADED' }));
+    expect(storage.publish).not.toHaveBeenCalledWith(expect.objectContaining({ eventType: 'DOCUMENT_UPLOADED' }));
+    await send('phone.voicemail_received', voicemail);
+    expect(storage.objects.size).toBe(1);
+    expect(await table('external_files').where('original_name', 'like', 'voicemail-%')).toHaveLength(1);
+    expect(storage.publish.mock.calls.filter(([event]) => event.eventType === 'FILE_UPLOADED')).toHaveLength(1);
+  } finally {
+    insert.mockRestore();
+    const row = await table('telephony_call_records').where({ provider_call_id: voicemail.call_id }).first();
+    if (row) {
+      const audio = await table('telephony_call_artifacts').where({ call_record_id: row.call_record_id }).first();
+      await table('telephony_call_artifacts').where({ call_record_id: row.call_record_id }).delete();
+      if (audio?.document_id) await table('documents').where({ document_id: audio.document_id }).delete();
+      if (audio?.file_id) await table('external_files').where({ file_id: audio.file_id }).delete();
+      await table('telephony_call_records').where({ call_record_id: row.call_record_id }).delete();
+    }
+    await table('telephony_providers').where({ provider: 'zoom-phone' }).delete();
+  }
 });
 
 it('serializes simultaneous voicemail deliveries and tickets the completed call once', async () => {

@@ -1,6 +1,6 @@
 import { createVoicemailDocument } from './voicemail';
 import logger from '@alga-psa/core/logger';
-import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type {
   CallArtifactPayload,
   CallArtifactStatus,
@@ -62,6 +62,8 @@ export interface CaptureCallArtifactsDependencies {
    * here bypasses `fetchArtifacts` (and its Entra-organizer requirement).
    */
   providerFetchers?: Record<string, CallArtifactProviderFetcher>;
+  /** Push providers race with the sweep and need atomic file ownership. */
+  providerUploadTransactions?: Record<string, typeof import('@alga-psa/storage/fileUploadTransaction').withFileUploadTransaction>;
   /** Download and store a recording blob; returns the stored file id. */
   downloadRecording?: (input: {
     tenantId: string;
@@ -125,14 +127,18 @@ export async function captureCallArtifacts(
     return { status: 'skipped', reason: 'not_found' };
   }
 
-  if (call.provider === 'zoom-phone') {
+  const uploadTransaction = dependencies.providerUploadTransactions?.[call.provider];
+  if (uploadTransaction) {
     // Webhooks and the recovery sweep may see the same pending pointer.
     // Lock before fetching and re-read the committed state after waiting.
-    return withTransaction(knex, async trx => {
+    return uploadTransaction<CaptureCallArtifactsOutcome>(knex, input.tenantId, async trx => {
       const locked = await tenantDb(trx, input.tenantId).table('telephony_call_records')
         .where({ call_record_id: input.callRecordId }).forUpdate().first();
-      if (!locked) return { status: 'skipped', reason: 'not_found' } as const;
-      return capturePendingArtifacts(input, dependencies, trx, locked);
+      const fileIds: string[] = [];
+      const value: CaptureCallArtifactsOutcome = locked
+        ? await capturePendingArtifacts(input, dependencies, trx, locked, fileIds)
+        : { status: 'skipped', reason: 'not_found' };
+      return { value, fileIds };
     }).catch(async error => {
       // The transaction rolled back, including its attempt counter. Preserve
       // backoff unless another worker already replaced or settled this attempt.
@@ -155,6 +161,7 @@ async function capturePendingArtifacts(
   dependencies: CaptureCallArtifactsDependencies,
   knex: any,
   call: TelephonyCallRecordRow,
+  fileIds?: string[],
 ): Promise<CaptureCallArtifactsOutcome> {
   const db = tenantDb(knex, input.tenantId);
   const fetchArtifacts = dependencies.fetchArtifacts ?? noopFetchArtifacts;
@@ -261,8 +268,8 @@ async function capturePendingArtifacts(
           title,
           artifact,
           actorUserId: owner,
-          clientId: call.provider === 'zoom-phone' && call.raw?.provisional ? null : call.matched_client_id,
-          contactNameId: call.provider === 'zoom-phone' && call.raw?.provisional ? null : call.matched_contact_id,
+          clientId: call.raw?.provisional === true ? null : call.matched_client_id,
+          contactNameId: call.raw?.provisional === true ? null : call.matched_contact_id,
           interactionId: call.interaction_id,
           isClientVisible: settings.exposeRecordingsInPortal,
         });
@@ -318,6 +325,7 @@ async function capturePendingArtifacts(
         artifact,
         actorUserId: actorUserId ?? (await resolveCallDocumentOwner(db)) ?? '',
       });
+      if (fileId) fileIds?.push(fileId);
     }
 
     if (artifact.artifactType === 'voicemail' && fileId && !documentId) {

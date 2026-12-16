@@ -167,6 +167,10 @@ export async function buildTelephonyCallArtifactDeps(): Promise<CaptureCallArtif
 
   return {
     fetchArtifacts: (input) => eeModule.fetchTeamsCallArtifacts(input),
+    providerUploadTransactions: {
+      'zoom-phone': async (knex, tenant, run) =>
+        (await import('@alga-psa/storage/fileUploadTransaction')).withFileUploadTransaction(knex, tenant, run),
+    },
     providerFetchers: {
       ...(threecx ? { [THREECX_PROVIDER]: threecxFetcher(threecx) } : {}),
       'zoom-phone': fetchZoomArtifacts,
