@@ -301,8 +301,8 @@ export async function validateInteractionTypeId(
   throwActionError(ctx, {
     category: 'ValidationError',
     code: 'VALIDATION_ERROR',
-    message: `${fieldName} is not a valid interaction type id for this tenant`,
-    details: { [fieldName]: typeId },
+    message: 'The selected interaction type is unavailable. Choose another type.',
+    details: { reason: 'INVALID_INTERACTION_TYPE', [fieldName]: typeId },
   });
 }
 
