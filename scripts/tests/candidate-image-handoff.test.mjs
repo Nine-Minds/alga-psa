@@ -42,6 +42,29 @@ test('standalone workflows and uneven editions wait for complete archives', () =
   for (const transport of ['registry', 'artifact']) assert.equal(buildPhase(state, transport), 'complete');
 });
 
+test('one exporting edition can overlap the other compilation without releasing a partial matrix', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  for (const swap of [false, true]) {
+    const state = jobs();
+    const [first, second] = state.filter(job => !job.conclusion);
+    const [fast, slow] = swap ? [first, second] : [second, first];
+    const compile = { name: 'Build the production application on the runner', status: 'in_progress',
+      started_at: new Date(now - 720_000).toISOString() };
+    slow.steps = [compile];
+    assert.equal(buildPhase(state, 'registry', now - 1), 'building');
+    assert.equal(buildPhase(state, 'registry', now), 'packaging');
+    assert.equal(buildPhase(state, 'artifact', now), 'building');
+    fast.steps = [compile];
+    assert.equal(buildPhase(state, 'registry', now), 'building');
+    fast.conclusion = 'success';
+    assert.equal(buildPhase(state, 'registry', now), 'packaging');
+    compile.started_at = null;
+    assert.equal(buildPhase(state, 'registry', now), 'building');
+    slow.conclusion = 'failure';
+    assert.throws(() => buildPhase(state, 'registry', now), /build failure/);
+  }
+});
+
 test('late server records require the exact archive, edition, run, attempt and revision', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'image-handoff-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));

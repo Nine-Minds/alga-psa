@@ -286,10 +286,12 @@ jobs:
           resource_monitor_pid=$!
           trap 'kill "$resource_monitor_pid" 2>/dev/null || true' EXIT
           # Warm only this job's BuildKit cache, after npm has finished
-          # writing the lockfile. The final build still resolves the full
-          # Dockerfile and is the only build to export or publish an image.
+          # writing the lockfile. Compress the dependency layers locally at
+          # the final export's gzip level while Next builds. No tag or push.
+          # The full Dockerfile still produces the only published image.
           timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
-            --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --output type=cacheonly . &
+            --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --provenance=false \
+            --output type=image,push=false,compression=gzip,compression-level=1 . &
           deps_pid=$!
           scripts/build-production-server.sh "$EDITION_NAME"
           if ! wait "$deps_pid"; then
@@ -773,12 +775,48 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install Playwright npm packages
+        id: browser_packages
+        if: ${{ !cancelled() && steps.browser_node.outcome == 'success' && steps.shard.outputs.playwright == 'true' }}
+        working-directory: ./e2e-tests
+        run: npm ci
+        shell: bash
+
+      - name: Get Playwright version
+        if: ${{ !cancelled() && steps.browser_packages.outcome == 'success' }}
+        id: playwright_version
+        working-directory: ./e2e-tests
+        run: |
+          PLAYWRIGHT_VERSION=$(npx playwright --version | awk '{print $2}')
+          echo "version=$PLAYWRIGHT_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Playwright version: $PLAYWRIGHT_VERSION"
+        shell: bash
+
+      - name: Cache Playwright browsers
+        if: ${{ !cancelled() && steps.playwright_version.outcome == 'success' }}
+        id: playwright_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright_version.outputs.version }}
+
+      - name: Install Playwright browsers
+        id: browser_install
+        if: ${{ !cancelled() && steps.playwright_version.outcome == 'success' && steps.playwright_cache.outputs.cache-hit != 'true' }}
+        working-directory: ./e2e-tests
+        run: npx playwright install chromium
+        shell: bash
+
+      - uses: ./.github/actions/prepare-apt
+        if: ${{ !cancelled() && steps.browser_packages.outcome == 'success' }}
+
       - name: Acquire and verify candidate images
         id: candidate_images
         if: steps.install_docker_compose.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           WORKSPACE_DEPENDENCIES: ${{ steps.shard.outputs.workspace_dependencies }}
+          PLAYWRIGHT: ${{ steps.shard.outputs.playwright }}
           IMAGE_DIRECTORY: ${{ runner.temp }}/fresh-install-images
           BUILD_RECORD_DIRECTORY: ${{ runner.temp }}/fresh-install-build-records
           SERVER_ARCHIVE: ${{ matrix.server_archive }}
@@ -835,6 +873,13 @@ jobs:
           }
           # The image tooling uses Node built-ins. Overlap the root install with
           # transfers and join every process before starting any container.
+          # e2e-tests is a separate npm project. Its synthetic pages need
+          # Chromium and Xvfb only. Join the process even if an image fails.
+          browser_pid=""
+          if [ "$PLAYWRIGHT" = true ]; then
+            (cd e2e-tests && bash ../scripts/prepare-ci-browser.sh) > "$RUNNER_TEMP/prepare-chromium.log" 2>&1 &
+            browser_pid=$!
+          fi
           acquisitions=""
           if [ "$WORKSPACE_DEPENDENCIES" = true ]; then
             timeout --kill-after=15s 10m node scripts/install-api-test-dependencies.mjs > "$RUNNER_TEMP/acquire-workspace.log" 2>&1 &
@@ -853,6 +898,14 @@ jobs:
             fi
             cat "$RUNNER_TEMP/acquire-$service.log"
           done
+          if [ -n "$browser_pid" ]; then
+            if wait "$browser_pid"; then
+              echo "browser_policy=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::error::Chromium preparation or diagnostic checks failed"
+            fi
+            cat "$RUNNER_TEMP/prepare-chromium.log"
+          fi
           test "$acquisition_failed" = 0
           # Resolve explicit and Compose-generated tags so a configuration change cannot
           # accidentally run an old/pulled image instead of this run's build.
@@ -1269,109 +1322,21 @@ jobs:
           sleep 3
         shell: bash
 
-      - name: Install Playwright npm packages
-        id: browser_packages
-        if: ${{ !cancelled() && steps.wait_for_setup.outputs.status == 'success' && steps.browser_node.outcome == 'success' && steps.shard.outputs.playwright == 'true' }}
-        working-directory: ./e2e-tests
-        run: npm ci
-        shell: bash
-
-      - name: Get Playwright version
-        if: ${{ !cancelled() && steps.browser_packages.outcome == 'success' }}
-        id: playwright_version
-        working-directory: ./e2e-tests
-        run: |
-          PLAYWRIGHT_VERSION=$(npx playwright --version | awk '{print $2}')
-          echo "version=$PLAYWRIGHT_VERSION" >> "$GITHUB_OUTPUT"
-          echo "Playwright version: $PLAYWRIGHT_VERSION"
-        shell: bash
-
-      - name: Cache Playwright browsers
-        if: ${{ !cancelled() && steps.playwright_version.outcome == 'success' }}
-        id: playwright_cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright_version.outputs.version }}
-
-      - name: Install Playwright browsers
-        id: browser_install
-        if: ${{ !cancelled() && steps.playwright_version.outcome == 'success' && steps.playwright_cache.outputs.cache-hit != 'true' }}
-        working-directory: ./e2e-tests
-        run: npx playwright install chromium
-        shell: bash
-
-      - uses: ./.github/actions/prepare-apt
-        if: ${{ !cancelled() && steps.browser_packages.outcome == 'success' }}
-
-      - name: Install Playwright system dependencies
-        id: browser_system
-        if: ${{ !cancelled() && steps.browser_packages.outcome == 'success' }}
-        working-directory: ./e2e-tests
-        # Hard ceiling so this step can never again consume the whole job budget.
-        # The retry loop below must fit strictly inside this: 4 attempts of 240s
-        # plus 3 pauses of 10s is 990s, leaving 90s of headroom under 18 minutes.
-        # At 12 minutes the loop's own worst case (740s with 3 attempts) exceeded
-        # the ceiling, so the action killed the step mid-attempt instead of the
-        # loop ever reporting -- 18 minutes is still only 15% of the job's
-        # 120-minute budget, which has doubled since the 12 was chosen.
-        timeout-minutes: 18
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          # `npx playwright install-deps` shells out to `apt-get`, which has
-          # intermittently stalled for 30+ minutes on the GitHub runner (an
-          # apt/dpkg lock or a Debian mirror hang). prepare-apt above keeps a bad
-          # mirror from hanging the fetch; bound each attempt anyway, because
-          # without a timeout a single stall consumed the entire 60-minute job
-          # budget and the run was cancelled at "Install Playwright system
-          # dependencies" before the login e2e test ever executed -- even though
-          # the build and all services were up and healthy by ~T+29m. Good runs
-          # finish this step in 35-490s, so bound each attempt and retry: a
-          # transient stall self-heals instead of killing the job.
-          #
-          # apt resumes partial downloads, so attempts accumulate real progress
-          # rather than restarting: a throttled mirror (seen at ~35 KB/s for the
-          # 26 MB of archives) needs more cumulative download time than one
-          # attempt allows. Keep the attempt cap short so a genuine stall is cut
-          # off quickly, and spend the budget on attempt count instead.
-          set -x
-          attempt=1
-          max_attempts=4
-          until timeout 240 npx playwright install-deps chromium; do
-            code=$?
-            if [ "$attempt" -ge "$max_attempts" ]; then
-              echo "playwright install-deps failed after $attempt attempts (last exit $code)."
-              exit "$code"
-            fi
-            echo "Attempt $attempt failed/stalled (exit $code); clearing apt locks and retrying..."
-            # A timed-out attempt can leave apt/dpkg holding a lock; clear it so
-            # the retry is not guaranteed to stall the same way. The pattern is
-            # anchored so pkill does not match its own `sudo pkill ... apt-get`
-            # command line and kill itself before reaching apt.
-            sudo pkill -9 -f '^(/usr/bin/)?(apt-get|dpkg)( |$)' 2>/dev/null || true
-            sudo rm -f /var/lib/apt/lists/lock /var/cache/apt/archives/lock \
-              /var/lib/dpkg/lock /var/lib/dpkg/lock-frontend 2>/dev/null || true
-            sudo dpkg --configure -a 2>/dev/null || true
-            attempt=$((attempt+1))
-            sleep 10
-          done
-        shell: bash
-
-      - name: Verify installed browser can launch
+      # Report both joined results here, after service setup, so a diagnostic
+      # failure still permits the independent customer journeys to run.
+      - name: Check Chromium preparation and launch
         id: browser_ready
-        if: ${{ !cancelled() && steps.browser_system.outcome == 'success' && (steps.browser_install.outcome == 'success' || steps.playwright_cache.outputs.cache-hit == 'true') }}
-        working-directory: ./e2e-tests
-        timeout-minutes: 2
-        run: |
-          node --input-type=module -e 'import { chromium } from "@playwright/test"; const browser = await chromium.launch({ headless: true }); await browser.close();'
+        if: ${{ !cancelled() && steps.shard.outputs.playwright == 'true' && steps.candidate_images.outcome == 'success' }}
+        env:
+          READY: ${{ steps.candidate_images.outputs.browser_ready }}
+        run: test "$READY" = true
 
       - name: Verify browser retry and first-failure diagnostics policy
         id: browser_policy
         if: ${{ !cancelled() && steps.browser_ready.outcome == 'success' }}
-        working-directory: ./e2e-tests
-        timeout-minutes: 7
-        run: xvfb-run --auto-servernum npm run test:harness
+        env:
+          PASSED: ${{ steps.candidate_images.outputs.browser_policy }}
+        run: test "$PASSED" = true
 
       - name: Run Playwright E2E tests
         # A diagnostic-policy failure must still fail the job, but should not
@@ -1985,6 +1950,19 @@ jobs:
             echo "docker-compose command not found, skipping cleanup."
           fi
         shell: bash
+
+      - name: Measure Teams compiler cache after shutdown
+        if: ${{ always() && steps.teams_development_server.outcome == 'success' && !env.ACT }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          # Only measure disk usage. Never transfer the development output.
+          cache=server/.next/teams-development/dev/cache/turbopack
+          if sudo test -d "$cache"; then
+            sudo du -sk "$cache"
+          else
+            echo "No persistent Teams compiler cache"
+          fi
 
       - name: Restore root docker-compose.yaml
         if: always() && env.ACT
