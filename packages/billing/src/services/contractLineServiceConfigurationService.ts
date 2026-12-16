@@ -282,6 +282,7 @@ export class ContractLineServiceConfigurationService {
     
     // Use transaction to ensure all operations succeed or fail together
     return await this.knex.transaction(async (trx) => {
+      await lockTenantBilling(trx, this.tenant);
       // Create models with transaction
       const planServiceConfigModel = new ContractLineServiceConfiguration(trx, this.tenant);
       const fixedConfigModel = new ContractLineServiceFixedConfig(trx, this.tenant);

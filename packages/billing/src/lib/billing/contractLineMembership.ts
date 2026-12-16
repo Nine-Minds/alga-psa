@@ -1,6 +1,7 @@
 // Not a 'use server' module: these helpers take a caller-owned transaction and a
 // tenant id, so they must never be reachable as action endpoints. The actions in
 // ../../actions/contractLineServiceActions.ts own auth and wrap these.
+import { lockTenantBilling } from './billingMutationLock';
 import { tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { Knex } from 'knex';
@@ -369,6 +370,7 @@ async function removeServiceFromLiveContractLine(
   contractLineId: string,
   serviceId: string,
 ): Promise<void> {
+  await lockTenantBilling(trx, tenant);
   await assertLiveContractLineIsAuthorable(trx, tenant, contractLineId);
   const configurationService = new ContractLineServiceConfigurationService(trx, tenant);
   const configurations = await configurationService.getConfigurationsForPlan(contractLineId);
@@ -473,8 +475,11 @@ export async function addServiceToContractLineInTransaction(
   >,
   rateTiers?: IContractLineServiceRateTier[],
 ): Promise<string> {
+  const templateLine = await tenantScopedTable(trx, tenant, 'contract_template_lines')
+    .where({ template_line_id: contractLineId }).forUpdate().first();
+  // Match the line editor's lock order before authorization locks the live line.
+  if (!templateLine) await lockTenantBilling(trx, tenant);
   await authorizeMembershipWrite(trx, tenant, user, contractLineId, serviceId);
-  const templateLine = await findTemplateLine(trx, tenant, contractLineId);
   if (templateLine) {
     return addServiceToTemplateLine(
       trx,

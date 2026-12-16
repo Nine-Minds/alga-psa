@@ -1,3 +1,4 @@
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 /**
  * Contract Line Service
  * Comprehensive service layer for contract line operations with validation, business logic, and API integration
@@ -883,6 +884,7 @@ export class ContractLineService extends BaseService<IContractLine> {
       
       return withTransaction(knex, async (trx) => {
         await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
+        await lockTenantBilling(trx, context.tenant);
         // Validate plan exists
         const plan = await this.getExistingPlan(planId, context, trx);
         
@@ -903,7 +905,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         }
         
         // Create service configuration
-        this.planServiceConfigService = new ContractLineServiceConfigurationService(trx, context.tenant);
+        const configurationService = new ContractLineServiceConfigurationService(trx, context.tenant);
 
         const configurationType = data.configuration_type || plan.contract_line_type;
         const requestedTypeConfig = (data.type_config || {}) as Record<string, any>;
@@ -972,13 +974,13 @@ export class ContractLineService extends BaseService<IContractLine> {
           tenant: context.tenant
         };
 
-        const configId = await this.planServiceConfigService.createConfiguration(
+        const configId = await configurationService.createConfiguration(
           baseConfigData,
           typeConfig
         ).catch(throwPlanServiceConfigurationApiError);
         
         // Return the created configuration
-        return await this.planServiceConfigService.getConfigurationWithDetails(configId);
+        return await configurationService.getConfigurationWithDetails(configId);
       });
     }
 
