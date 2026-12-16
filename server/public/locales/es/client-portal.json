@@ -37,6 +37,7 @@
     "newRequest": "Nueva solicitud",
     "schedule": "Agenda",
     "myDevices": "Mis dispositivos",
+    "myEquipment": "Mi equipo",
     "helpCenter": "Centro de ayuda",
     "organization": "Organización",
     "supportCard": {
@@ -100,6 +101,75 @@
     "createTicket": "Crear ticket",
     "createTicketForDevice": "Crear ticket para este dispositivo",
     "rowActionsLabel": "Acciones de fila"
+  },
+  "equipment": {
+    "pageTitle": "Mi equipo",
+    "loading": "Cargando su equipo…",
+    "loadFailed": "No se pudo cargar su equipo. Inténtelo de nuevo en un momento.",
+    "retry": "Reintentar",
+    "empty": {
+      "title": "Aún no hay equipo",
+      "body": "Aquí aparecerán los equipos, puestos de licencia y accesorios que se le hayan asignado."
+    },
+    "pending": {
+      "title": "Esperando su respuesta",
+      "subtitle": "Revise y acepte el equipo que se le ha asignado.",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "dueBy": "Devolver antes del {{date}}"
+    },
+    "sections": {
+      "assets": "Activos",
+      "licenseSeats": "Puestos de licencia",
+      "accessories": "Accesorios"
+    },
+    "columns": {
+      "name": "Nombre",
+      "heldBy": "En poder de",
+      "dueDate": "Devolución",
+      "acceptance": "Aceptación",
+      "quantity": "Cantidad"
+    },
+    "heldBy": {
+      "you": "Usted",
+      "via": "A través de {{name}}"
+    },
+    "noDueDate": "Sin fecha de devolución",
+    "overdue": "Vencido",
+    "loaner": "Préstamo",
+    "acceptanceStates": {
+      "not_required": "No requerida",
+      "pending": "Esperándole a usted",
+      "pendingOther": "Aceptación pendiente",
+      "accepted": "Aceptada",
+      "declined": "Rechazada"
+    },
+    "dialog": {
+      "acceptTitle": "Aceptar {{item}}",
+      "declineTitle": "Rechazar {{item}}",
+      "agreementLabel": "Acuerdo",
+      "signerLabel": "Escriba su nombre completo para firmar",
+      "signerPlaceholder": "Su nombre completo",
+      "commentLabel": "Comentario",
+      "commentPlaceholder": "Indique a su proveedor por qué lo rechaza (opcional)",
+      "confirmAccept": "Aceptar equipo",
+      "confirmDecline": "Rechazar equipo",
+      "cancel": "Cancelar",
+      "saving": "Guardando…"
+    },
+    "toast": {
+      "accepted": "Gracias, ha aceptado este equipo.",
+      "declined": "Ha rechazado este equipo. Se ha avisado a su proveedor."
+    },
+    "errors": {
+      "portalOnly": "Solo los usuarios del portal de clientes pueden ver su equipo.",
+      "permissionDenied": "No tiene permiso para ver el equipo ni responder a él.",
+      "notFound": "No se encontró esta solicitud.",
+      "agreementChanged": "El acuerdo ha cambiado. Recargue la página y revíselo de nuevo.",
+      "noLongerPending": "Esta solicitud ya no está pendiente de decisión.",
+      "invalidInput": "Revise lo que ha introducido e inténtelo de nuevo.",
+      "decisionFailed": "No se pudo guardar su respuesta. Inténtelo de nuevo."
+    }
   },
   "dashboard": {
     "title": "Panel",

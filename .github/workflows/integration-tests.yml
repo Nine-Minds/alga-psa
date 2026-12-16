@@ -30,6 +30,9 @@ jobs:
       full: ${{ steps.filter.outputs.full }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: scripts
 
       - uses: actions/setup-node@v4
         with:
@@ -130,8 +133,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # The Tier-1 gate diffs against TIER1_BASE_SHA to pick affected suites.
-          fetch-depth: 0
+          # Full runs execute the entire directory. Keep history for
+          # Tier 1 because Vitest uses a three-dot diff against the base.
+          fetch-depth: ${{ env.INTEGRATION_SHARD_TOTAL > 1 && 2 || 0 }}
 
       - name: Configure isolated SMTP ports
         env:
@@ -293,21 +297,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      # Both Tier 1 and full runs have shard 1. Use its existing database
-      # environment for the single manual inventory while workspace DB runs.
-      - name: Collect small manual suites without executing test bodies
-        if: always() && matrix.shard == 1
-        run: node scripts/collect-manual-vitest-inventory.mjs
-
-      - name: Preserve manual collection and review metadata
-        if: always() && matrix.shard == 1
-        uses: actions/upload-artifact@v4
-        with:
-          name: manual-test-inventory
-          path: test-results/repository-discovery/manual-vitest/
-          if-no-files-found: error
-          retention-days: 30
-
   integration-execution-complete:
     name: Integration execution complete
     needs: [check-changes, integration-tests]
@@ -325,7 +314,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          # Independent Tier-1 discovery needs the same merge base as the runner.
+          fetch-depth: ${{ env.INTEGRATION_FULL == 'true' && 2 || 0 }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -502,6 +492,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      # Infrastructure shard 1 runs in both Tier 1 and full mode. It has
+      # the same workspace install and finishes well before integration
+      # shard 1, where collecting these six suites added up to 139s.
+      - name: Collect small manual suites without executing test bodies
+        if: always() && matrix.shard == 1
+        run: node scripts/collect-manual-vitest-inventory.mjs
+
+      - name: Preserve manual collection and review metadata
+        if: always() && matrix.shard == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: manual-test-inventory
+          path: test-results/repository-discovery/manual-vitest/
+          if-no-files-found: error
+          retention-days: 30
+
   infrastructure-complete:
     name: Infrastructure execution complete
     needs: [check-changes, infrastructure-tests]
@@ -673,6 +679,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+          # Git retains the complete tracked inventory in the index.
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

@@ -13,6 +13,9 @@
     "devices": {
       "title": "Meine Geräte"
     },
+    "equipment": {
+      "title": "Meine Ausrüstung"
+    },
     "licenses": {
       "title": "Lizenzen"
     },
@@ -391,6 +394,9 @@
       "licenses": {
         "title": "Lizenzen",
         "detailTitle": "Lizenz"
+      },
+      "checkouts": {
+        "title": "Ausgaben"
       }
     },
     "chat": {

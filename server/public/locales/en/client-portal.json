@@ -37,6 +37,7 @@
     "newRequest": "New request",
     "schedule": "Schedule",
     "myDevices": "My devices",
+    "myEquipment": "My equipment",
     "helpCenter": "Help center",
     "organization": "Organization",
     "supportCard": {
@@ -59,6 +60,75 @@
     "needHelp": {
       "title": "Need help?",
       "trigger": "Show support contact"
+    }
+  },
+  "equipment": {
+    "pageTitle": "My equipment",
+    "loading": "Loading your equipment…",
+    "loadFailed": "We couldn't load your equipment. Try again in a moment.",
+    "retry": "Try again",
+    "empty": {
+      "title": "No equipment yet",
+      "body": "Equipment, license seats and accessories checked out to you will appear here."
+    },
+    "pending": {
+      "title": "Waiting for your response",
+      "subtitle": "Review and accept the equipment checked out to you.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "dueBy": "Due back {{date}}"
+    },
+    "sections": {
+      "assets": "Assets",
+      "licenseSeats": "License seats",
+      "accessories": "Accessories"
+    },
+    "columns": {
+      "name": "Name",
+      "heldBy": "Held by",
+      "dueDate": "Due back",
+      "acceptance": "Acceptance",
+      "quantity": "Quantity"
+    },
+    "heldBy": {
+      "you": "You",
+      "via": "Through {{name}}"
+    },
+    "noDueDate": "No due date",
+    "overdue": "Overdue",
+    "loaner": "Loaner",
+    "acceptanceStates": {
+      "not_required": "Not required",
+      "pending": "Waiting for you",
+      "pendingOther": "Awaiting acceptance",
+      "accepted": "Accepted",
+      "declined": "Declined"
+    },
+    "dialog": {
+      "acceptTitle": "Accept {{item}}",
+      "declineTitle": "Decline {{item}}",
+      "agreementLabel": "Agreement",
+      "signerLabel": "Type your full name to sign",
+      "signerPlaceholder": "Your full name",
+      "commentLabel": "Comment",
+      "commentPlaceholder": "Tell your provider why you are declining (optional)",
+      "confirmAccept": "Accept equipment",
+      "confirmDecline": "Decline equipment",
+      "cancel": "Cancel",
+      "saving": "Saving…"
+    },
+    "toast": {
+      "accepted": "Thanks, you have accepted this equipment.",
+      "declined": "You have declined this equipment. Your provider has been told."
+    },
+    "errors": {
+      "portalOnly": "Only client portal users can view their equipment.",
+      "permissionDenied": "You don't have permission to view or respond to equipment.",
+      "notFound": "This request could not be found.",
+      "agreementChanged": "The agreement has changed. Reload the page and review it again.",
+      "noLongerPending": "This request is no longer awaiting a decision.",
+      "invalidInput": "Check what you entered and try again.",
+      "decisionFailed": "We couldn't save your response. Try again."
     }
   },
   "devices": {

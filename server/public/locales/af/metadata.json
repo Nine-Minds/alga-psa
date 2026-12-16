@@ -130,6 +130,9 @@
     "devices": {
       "title": "My toestelle"
     },
+    "equipment": {
+      "title": "My toerusting"
+    },
     "documents": {
       "title": "Dokumente"
     },
@@ -228,6 +231,9 @@
       "licenses": {
         "title": "Lisensies",
         "detailTitle": "Lisensie"
+      },
+      "checkouts": {
+        "title": "Uitreikings"
       }
     },
     "billing": {

@@ -536,7 +536,8 @@
       "dueDate": "Fälligkeitsdatum",
       "status": "Status",
       "actions": "Aktionen",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Abschließen",
@@ -608,6 +609,7 @@
       "status": "Status",
       "actions": "Aktionen",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Automatische Zahlung"
     },
     "actions": {
@@ -865,13 +867,14 @@
       "unfinalize": "Abschließen aufheben",
       "viewSourceQuote": "Quellzitat anzeigen",
       "applyCredit": "Guthaben anwenden",
-      "driftAccept": "QuickBooks-Version übernehmen",
-      "driftReexport": "Erneut nach QuickBooks exportieren",
-      "syncNow": "Mit QuickBooks synchronisieren",
+      "driftAccept": "{{provider}}-Version übernehmen",
+      "driftReexport": "Erneut nach {{provider}} exportieren",
+      "syncNow": "Mit {{provider}} synchronisieren",
       "viewInQbo": "In QuickBooks anzeigen",
       "voidInvoice": "Rechnung stornieren",
       "delegateTax": "Steuer aus dem Buchhaltungssystem verwenden",
-      "viewInXero": "In Xero anzeigen"
+      "viewInXero": "In Xero anzeigen",
+      "driftAcceptTax": "{{provider}}-Steuer übernehmen"
     },
     "loading": "Vorschau wird geladen...",
     "empty": "Wählen Sie eine Rechnung zur Vorschau aus",
@@ -918,10 +921,13 @@
       "ops": {
         "invoice_finalized": "Abgeschlossen",
         "invoice_unfinalized": "Wieder geöffnet",
-        "invoice_deleted": "Gelöscht"
+        "invoice_deleted": "Gelöscht",
+        "invoice_tax_refreshed_external": "Steuer aktualisiert"
       },
       "change": "{{from}} → {{to}}",
-      "none": "keine"
+      "none": "keine",
+      "taxUpdated": "Steuer aus {{provider}} aktualisiert: {{from}} → {{to}}",
+      "accountingSystem": "Buchhaltungssystem"
     },
     "syncFeedback": {
       "synced": "Rechnung mit {{provider}} synchronisiert.",
@@ -938,7 +944,14 @@
       "refusedPaid": "Bezahlte Rechnungen werden nicht mit {{provider}} synchronisiert.",
       "refusedCancelled": "Stornierte Rechnungen werden nicht mit {{provider}} synchronisiert.",
       "cycleFailed": "{{provider}}-Synchronisierung fehlgeschlagen: {{reason}} Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht.",
-      "cycleFailedNoReason": "{{provider}}-Synchronisierung fehlgeschlagen. Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht."
+      "cycleFailedNoReason": "{{provider}}-Synchronisierung fehlgeschlagen. Die Rechnung wurde nicht gesendet; sie bleibt in der Warteschlange und wird bei der nächsten Synchronisierung erneut versucht.",
+      "driftReexportQueued": "Erneuter Export nach {{provider}} in die Warteschlange gestellt.",
+      "driftAccepted": "{{provider}}-Version übernommen.",
+      "acceptTaxApplied": "{{provider}}-Steuer auf diese Rechnung angewendet.",
+      "acceptTaxRefused": "Die Steuer wurde nicht geändert. Prüfen Sie die Rechnung in {{provider}} und versuchen Sie es erneut.",
+      "acceptTaxRefusedPayments": "Die Steuer wurde nicht geändert: Für diese Rechnung ist eine Zahlung erfasst.",
+      "acceptTaxRefusedCredit": "Die Steuer wurde nicht geändert: Auf diese Rechnung wurde Guthaben angewendet.",
+      "acceptTaxRefusedExport": "Die Steuer wurde nicht geändert: Ein Buchhaltungsexport dieser Rechnung läuft. Versuchen Sie es nach dessen Abschluss erneut."
     },
     "paymentLink": {
       "copy": "Zahlungslink kopieren",
@@ -992,6 +1005,11 @@
       "reconcileNoteLabel": "Lösungsnotiz",
       "reconcileNotePlaceholder": "z. B. Scheckzahlung mit dem AlgaPay-Kontobuch abgeglichen",
       "confirmReconcile": "Abstimmung bestätigen"
+    },
+    "acceptTaxDialog": {
+      "title": "{{provider}}-Steuer übernehmen",
+      "message": "{{provider}} hat für diese Rechnung {{tax}} Steuer berechnet. Der Kunde hat die Rechnung bereits erhalten, daher ändert sich durch die Übernahme der Rechnungsbetrag. Die Änderung wird im Rechnungsverlauf festgehalten.",
+      "confirm": "{{provider}}-Steuer anwenden"
     }
   },
   "templateEditor": {

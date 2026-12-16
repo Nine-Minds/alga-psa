@@ -269,7 +269,7 @@
   {
     "id": "T029",
     "description": "Playwright (portal): contact sees My equipment with an effectively held asset, an MSP-owned loaner checked out to them and a pending acceptance, accepts inline; a contact-scope peer cannot see it; a client-scope user also sees location-held items",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F062",
       "F063"
@@ -297,7 +297,7 @@
   {
     "id": "T032",
     "description": "Playwright: Checkouts ledger filters to overdue and exports CSV with display names only",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F068",
       "F069"
