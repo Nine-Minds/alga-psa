@@ -1439,7 +1439,6 @@ export class TimeEntryService extends BaseService<any> {
     if (delegated.handled) return delegated.value;
     const stats = await this.getStatistics(context, filters);
     return {
-      total_hours: stats.total_billable_hours + stats.total_non_billable_hours,
       billable_hours: stats.total_billable_hours,
       non_billable_hours: stats.total_non_billable_hours,
       total_entries: stats.total_entries,
@@ -1858,8 +1857,9 @@ export class TimeEntryService extends BaseService<any> {
     const stats = await query
       .select([
         knex.raw('COUNT(*) as total_entries'),
-        knex.raw('SUM(CASE WHEN billable_duration > 0 THEN billable_duration ELSE 0 END) / 60.0 as total_billable_hours'),
-        knex.raw('SUM(CASE WHEN billable_duration = 0 THEN EXTRACT(EPOCH FROM (end_time - start_time)) / 3600 ELSE 0 END) as total_non_billable_hours'),
+        knex.raw(`SUM(${WORKED_MINUTES}) / 60.0 as total_hours`),
+        knex.raw('SUM(GREATEST(billable_duration, 0)) / 60.0 as total_billable_hours'),
+        knex.raw(`SUM(GREATEST((${WORKED_MINUTES}) - GREATEST(billable_duration, 0), 0)) / 60.0 as total_non_billable_hours`),
         knex.raw(`AVG(${WORKED_MINUTES}) as average_entry_duration`),
         knex.raw(`COUNT(CASE WHEN start_time >= date_trunc('week', NOW()) THEN 1 END) as entries_this_week`),
         knex.raw(`COUNT(CASE WHEN start_time >= date_trunc('month', NOW()) THEN 1 END) as entries_this_month`)
@@ -1868,10 +1868,11 @@ export class TimeEntryService extends BaseService<any> {
 
     const totalBillableHours = parseFloat(stats?.total_billable_hours || '0');
     const totalNonBillableHours = parseFloat(stats?.total_non_billable_hours || '0');
-    const totalHours = totalBillableHours + totalNonBillableHours;
+    const totalHours = parseFloat(stats?.total_hours || '0');
 
     return {
       total_entries: parseInt(stats?.total_entries || '0'),
+      total_hours: totalHours,
       total_billable_hours: totalBillableHours,
       total_non_billable_hours: totalNonBillableHours,
       billable_percentage: totalHours > 0 ? Math.round((totalBillableHours / totalHours) * 100) : 0,
