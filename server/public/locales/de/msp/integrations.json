@@ -4721,6 +4721,7 @@
         "title": "Anrufe ohne Zuordnung",
         "description": "Nummern, die wir nicht zuordnen konnten, und Nummern, die mehrere Kontakte teilen. Das Klären eines Anrufs legt ihn in der richtigen Chronik ab.",
         "empty": "Jeder erfasste Anruf ist zugeordnet.",
+        "restricted": "Sie haben keine Berechtigung, Anrufe ohne Zuordnung anzuzeigen.",
         "assignTo": "Zuordnen zu",
         "searchPlaceholder": "Kontakte und Kunden suchen…",
         "noTargets": "Keine passenden Kontakte oder Kunden.",

@@ -75,6 +75,7 @@ function operatorOverview(overrides: Partial<TelephonyOverview> = {}): Telephony
     available: true,
     canManage: false,
     canResolve: true,
+    canReadQueue: true,
     providers: [],
     recentCalls: [call()],
     unresolvedCalls: [
@@ -116,12 +117,20 @@ describe('TelephonyCallsPanel', () => {
     expect(screen.getByRole('button', { name: 'Assign to Toto' })).toBeTruthy();
   });
 
+  it.each([true, false])('distinguishes an empty queue from a restricted queue (read=%s)', async canReadQueue => {
+    mocks.getOverview.mockResolvedValue(operatorOverview({ canReadQueue, canResolve: false, unresolvedCalls: [] }));
+    render(<TelephonyCallsPanel />);
+    await screen.findByText('Calls needing attribution');
+    expect(Boolean(screen.queryByText('Every captured call is attributed.'))).toBe(canReadQueue);
+    expect(Boolean(screen.queryByText('You do not have permission to view calls needing attribution.'))).toBe(!canReadQueue);
+  });
+
   it('keeps chat assignment available without unrestricted call queue access', async () => {
     mocks.listChats.mockResolvedValueOnce({ success: true, chats: [{
       chatRecordId: 'chat', matchStatus: 'unmatched', partyName: 'Lion', candidates: [],
     }] });
     render(<TelephonyCallsPanel initialOverview={operatorOverview({
-      canResolve: false, canResolveChats: true, unresolvedCalls: [],
+      canReadQueue: false, canResolve: false, canResolveChats: true, unresolvedCalls: [],
     })} />);
     const picker = await screen.findByRole('combobox');
     expect(picker.hasAttribute('disabled')).toBe(false);

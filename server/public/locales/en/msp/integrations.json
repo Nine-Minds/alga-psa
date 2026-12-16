@@ -4721,6 +4721,7 @@
         "title": "Calls needing attribution",
         "description": "Numbers we could not match, and numbers shared by more than one contact. Resolving a call files it on the right timeline.",
         "empty": "Every captured call is attributed.",
+        "restricted": "You do not have permission to view calls needing attribution.",
         "assignTo": "Assign to",
         "searchPlaceholder": "Search contacts and clients…",
         "noTargets": "No matching contacts or clients.",

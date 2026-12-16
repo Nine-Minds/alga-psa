@@ -4721,6 +4721,7 @@
         "title": "Chiamate da attribuire",
         "description": "Numeri che non siamo riusciti a riconoscere e numeri condivisi da più contatti. Risolvere una chiamata la archivia nella cronologia giusta.",
         "empty": "Tutte le chiamate acquisite sono attribuite.",
+        "restricted": "Non hai il permesso di visualizzare le chiamate da attribuire.",
         "assignTo": "Assegna a",
         "searchPlaceholder": "Cerca contatti e clienti…",
         "noTargets": "Nessun contatto o cliente corrispondente.",

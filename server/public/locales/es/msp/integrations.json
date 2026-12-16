@@ -4721,6 +4721,7 @@
         "title": "Llamadas pendientes de atribución",
         "description": "Números que no pudimos identificar y números compartidos por más de un contacto. Resolver una llamada la archiva en la cronología correcta.",
         "empty": "Todas las llamadas capturadas están atribuidas.",
+        "restricted": "No tiene permiso para ver las llamadas pendientes de atribución.",
         "assignTo": "Asignar a",
         "searchPlaceholder": "Buscar contactos y clientes…",
         "noTargets": "No hay contactos ni clientes coincidentes.",

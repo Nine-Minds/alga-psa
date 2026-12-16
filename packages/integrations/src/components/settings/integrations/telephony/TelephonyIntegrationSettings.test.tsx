@@ -56,6 +56,7 @@ function overview(overrides: Partial<TelephonyOverview> = {}): TelephonyOverview
     available: true,
     canManage: true,
     canResolve: true,
+    canReadQueue: true,
     providers: [teamsPhone()],
     recentCalls: [],
     unresolvedCalls: [],

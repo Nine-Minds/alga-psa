@@ -4721,6 +4721,7 @@
         "title": "Samtal som behöver kopplas",
         "description": "Nummer som vi inte kunde matcha och nummer som delas av flera kontakter. När du kopplar ett samtal placeras det på rätt tidslinje.",
         "empty": "Alla registrerade samtal har kopplats.",
+        "restricted": "Du har inte behörighet att visa samtal som behöver kopplas.",
         "assignTo": "Tilldela till",
         "searchPlaceholder": "Sök kontakter och kunder…",
         "noTargets": "Inga matchande kontakter eller kunder.",

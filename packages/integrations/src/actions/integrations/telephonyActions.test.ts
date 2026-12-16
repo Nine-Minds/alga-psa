@@ -694,7 +694,7 @@ describe('telephony link-to-ticket', () => {
       vi.mocked(resolveNarrowedReadScope).mockImplementation(async (_, { resourceType }) =>
         resourceType === 'interaction' ? { bundleRules: [] } as any : null);
       vi.mocked(applyReadScope).mockImplementation(query => { query.where('interaction_id', 'other'); });
-      expect(await getTelephonyOverview()).toMatchObject({ recentCalls: [], unresolvedCalls: [], canResolve: false, canResolveChats: true });
+      expect(await getTelephonyOverview()).toMatchObject({ recentCalls: [], unresolvedCalls: [], canReadQueue: false, canResolve: false, canResolveChats: true });
       expect(await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).toMatchObject({ tickets: [] });
       expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: false });
       expect(createTicketMock).not.toHaveBeenCalled();
@@ -750,12 +750,12 @@ describe('telephony link-to-ticket', () => {
       addCall();
       hasPermissionMock.mockImplementation(
         async (_user: unknown, resource: string, ...rest: unknown[]) =>
-          resource === 'interaction' && rest[0] === 'read',
+          ['interaction', 'contact', 'client'].includes(resource) && rest[0] === 'read',
       );
 
       const result = await getTelephonyOverview();
 
-      expect(result).toMatchObject({ success: true, canManage: false, canResolve: false });
+      expect(result).toMatchObject({ success: true, canManage: false, canReadQueue: true, canResolve: false });
     });
 
     it('T016: returns one card per registry entry, each with providerAvailability', async () => {

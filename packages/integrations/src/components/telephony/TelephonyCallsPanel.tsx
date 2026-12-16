@@ -285,13 +285,17 @@ export function TelephonyCallsPanel({
             {t('integrations.telephony.unmatched.title', { defaultValue: 'Calls needing attribution' })}
           </CardTitle>
           <CardDescription>
-            {t('integrations.telephony.unmatched.description', {
-              defaultValue: 'Numbers we could not match, and numbers shared by more than one contact. Resolving a call files it on the right timeline.',
-            })}
+            {overview.canReadQueue
+              ? t('integrations.telephony.unmatched.description', {
+                  defaultValue: 'Numbers we could not match, and numbers shared by more than one contact. Resolving a call files it on the right timeline.',
+                })
+              : t('integrations.telephony.unmatched.restricted', {
+                  defaultValue: 'You do not have permission to view calls needing attribution.',
+                })}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {overview && overview.unresolvedCalls.length === 0 && chats.length === 0 ? (
+          {overview.unresolvedCalls.length === 0 && chats.length === 0 ? overview.canReadQueue && (
             <p className="text-sm text-muted-foreground" id="telephony-unmatched-empty">
               {t('integrations.telephony.unmatched.empty', { defaultValue: 'Every captured call is attributed.' })}
             </p>

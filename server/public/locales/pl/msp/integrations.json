@@ -4741,6 +4741,7 @@
         "title": "Rozmowy wymagające przypisania",
         "description": "Numery, których nie udało się dopasować, oraz numery używane przez kilka kontaktów. Rozstrzygnięcie rozmowy umieszcza ją na właściwej osi czasu.",
         "empty": "Każda zarejestrowana rozmowa jest przypisana.",
+        "restricted": "Nie masz uprawnień do wyświetlania rozmów wymagających przypisania.",
         "assignTo": "Przypisz do",
         "searchPlaceholder": "Szukaj kontaktów i klientów…",
         "noTargets": "Brak pasujących kontaktów lub klientów.",
