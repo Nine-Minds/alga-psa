@@ -1076,7 +1076,7 @@ const DEFINITIONS: Record<ProjectableResource, ResourceDefinition> = {
     fields: {
       user_name: ['user_name', 'user_id', 'users', 'users.first_name', 'users.last_name'],
       service_name: ['service_name', 'service_id', 'service_catalog', 'service_catalog.service_name'],
-      duration_hours: ['duration_hours', 'billable_duration'],
+      duration_hours: ['duration_hours', 'start_time', 'end_time', 'billable_duration'],
       is_billable: ['is_billable', 'billable_duration'],
     },
   },
