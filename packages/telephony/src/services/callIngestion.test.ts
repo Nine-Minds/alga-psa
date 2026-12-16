@@ -297,6 +297,21 @@ describe('ingestCanonicalCall', () => {
     expect(hoisted.publish).toHaveBeenCalledTimes(1);
   });
 
+  it.each([true, false])('ignores an unseen older element (with completion times=%s)', async timed => {
+    knownContact();
+    table('client_locations').push({ tenant: TENANT, client_id: 'client-other', phone: '+15557654321' });
+    const deliver = (later: boolean) => ingestCanonicalCall({ tenantId: TENANT, call: {
+      ...inboundCall, provider: 'zoom-phone', callerNumber: { raw: later ? '+15551234567' : '+15557654321' },
+      endedAt: timed ? (later ? '2026-08-22T15:03:00Z' : '2026-08-22T15:01:00Z') : null,
+      raw: { callElementId: later ? 'latest' : 'first', eventTimestamp: later === timed ? 100 : 200 },
+    } });
+    await deliver(true);
+    await deliver(false);
+    await deliver(true);
+    expect(table('telephony_call_records')[0].matched_client_id).toBe('client-oz');
+    expect(table('interactions')).toMatchObject([{ client_id: 'client-oz' }]);
+  });
+
   it('uses the actual time range and preserves a moved interaction and technician edits', async () => {
     knownContact();
     const call = { ...inboundCall, provider: 'zoom-phone', durationSeconds: 60, endedAt: '2026-08-22T15:03:00.000Z' };
@@ -309,7 +324,7 @@ describe('ingestCanonicalCall', () => {
     await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, endedAt: inboundCall.endedAt } });
     expect(interaction).toMatchObject(edits);
     interaction.client_id = 'survivor';
-    await ingestCanonicalCall({ tenantId: TENANT, call });
+    await ingestCanonicalCall({ tenantId: TENANT, call: { ...call, endedAt: '2026-08-22T15:04:00.000Z' } });
     expect(interaction.client_id).toBe('survivor');
     expect(table('telephony_call_records')[0].matched_client_id).toBe('survivor');
   });

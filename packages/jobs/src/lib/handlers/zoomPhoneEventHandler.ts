@@ -28,7 +28,36 @@ export async function processZoomPhoneEvent({ tenantId, event }: ZoomPhoneEventJ
     if (!provider || provider.config.account_id !== event.payload.account_id) return;
     const zoom = await import('@alga-psa/ee-zoom-phone');
     const { extensions } = provider.config;
-    for (const element of zoom.zoomElements(event)) {
+    const elements = zoom.zoomElements(event);
+    if (/^phone\.(voicemail_|recording_)/.test(event.event)) {
+      // Commit all pointers before attempting any download. Report errors to
+      // the job runner only after giving every item a chance to persist.
+      const calls = new Set<string>();
+      let failure: unknown;
+      for (const element of elements) {
+        try {
+          const id = await persistArtifact(tenantId, event.event, element, extensions);
+          if (id) calls.add(id);
+        } catch (error) {
+          failure ??= error;
+        }
+      }
+      for (const callRecordId of calls) {
+        try {
+          await captureTelephonyCallArtifacts({ tenantId, callRecordId });
+        } catch (error) {
+          failure ??= error;
+        }
+        try {
+          await applyZoomVoicemailPolicy(tenantId, callRecordId);
+        } catch (error) {
+          failure ??= error;
+        }
+      }
+      if (failure) throw failure;
+      return;
+    }
+    for (const element of elements) {
       const live = zoom.zoomLiveEvent(event, element);
       if (live) {
         const userId = extensions[live.dn];
@@ -45,9 +74,7 @@ export async function processZoomPhoneEvent({ tenantId, event }: ZoomPhoneEventJ
       } else if (event.event.endsWith('_call_element_completed')) {
         const detail = !element.call_id && element.call_element_id
           ? await (await zoom.zoomClient(tenantId)).callElement(element.call_element_id) : element;
-        await processTelephonyCanonicalCall({ tenantId, record: zoom.mapZoomCall(event.event, detail, extensions) });
-      } else if (/^phone\.(voicemail_|recording_)/.test(event.event)) {
-        await processArtifact(tenantId, event.event, element, extensions);
+        await processTelephonyCanonicalCall({ tenantId, record: zoom.mapZoomCall(event.event, detail, extensions, event.event_ts) });
       }
     }
   });
@@ -110,7 +137,7 @@ async function recipientLookups(params: Parameters<typeof createIncomingCallLook
   return lookups;
 }
 
-async function processArtifact(tenantId: string, event: string, element: ZoomElement, extensions: Record<string, string>) {
+async function persistArtifact(tenantId: string, event: string, element: ZoomElement, extensions: Record<string, string>) {
   const zoom = await import('@alga-psa/ee-zoom-phone');
   const voicemail = event.startsWith('phone.voicemail_');
   const transcript = event.endsWith('_transcript_completed');
@@ -153,7 +180,6 @@ async function processArtifact(tenantId: string, event: string, element: ZoomEle
           .update({ artifact_status: 'pending', last_artifact_fetch_at: null, artifact_fetch_attempts: 0 });
       }
     });
-    await captureTelephonyCallArtifacts({ tenantId, callRecordId });
   }
-  if (voicemail) await applyZoomVoicemailPolicy(tenantId, callRecordId);
+  return callRecordId;
 }

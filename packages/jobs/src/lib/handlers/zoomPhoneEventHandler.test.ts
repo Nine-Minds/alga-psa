@@ -4,6 +4,8 @@ import { processZoomPhoneEvent } from './zoomPhoneEventHandler';
 const { broadcast, match, recipient, allowed } = vi.hoisted(() => ({
   broadcast: vi.fn(), match: vi.fn(), recipient: vi.fn<() => { user_id: string } | undefined>(() => ({ user_id: 'agent' })), allowed: new Set<string>(),
 }));
+const batch = vi.hoisted(() => ({ pointers: [] as string[], capture: vi.fn() }));
+vi.mock('./telephonyCallArtifactHandler', () => ({ captureTelephonyCallArtifacts: batch.capture }));
 const scope = vi.hoisted(() => vi.fn(async (): Promise<unknown> => null));
 vi.mock('@alga-psa/authorization/readScope', () => ({ resolveNarrowedReadScope: scope, applyReadScope: vi.fn() }));
 vi.mock('@alga-psa/authorization/kernel', () => ({ RequestLocalAuthorizationCache: class {} }));
@@ -17,10 +19,14 @@ vi.mock('@alga-psa/notifications/realtime/internalNotificationBroadcaster', () =
 }));
 vi.mock('@alga-psa/db', () => ({
   runWithTenant: (_tenant: string, fn: () => Promise<void>) => fn(),
+  withTransaction: (_knex: unknown, run: (trx: object) => Promise<void>) => run({}),
   createTenantKnex: async () => ({ knex: {} }), tenantDb: () => ({
     table: (name: string) => ({
-      where() { return this; }, orderBy() { return this; },
+      where() { return this; }, orderBy() { return this; }, forUpdate() { return this; },
+      insert(row: { provider_artifact_id: string }) { batch.pointers.push(row.provider_artifact_id); return this; },
+      onConflict() { return this; }, merge() { return this; }, returning() { return [{}]; }, update() {},
       first: () => {
+        if (name === 'telephony_call_records') return {};
         if (name === 'users') return recipient();
         if (name === 'contacts') return { full_name: 'Restricted', contact_name_id: 'contact', client_id: 'client' };
         if (name === 'clients') return { client_id: 'client', client_name: 'Client' };
@@ -37,6 +43,8 @@ vi.mock('@alga-psa/ee-zoom-phone', async () => ({
   zoomProvider: async () => ({ row: { status: 'active' }, config: { account_id: 'account', extensions: { 123: 'agent' } } }),
 }));
 vi.mock('@alga-psa/telephony', () => ({
+  ingestCanonicalCall: async ({ call }: { call: { providerCallId: string } }) =>
+    ({ status: 'ingested', callRecordId: call.providerCallId }),
   resolveTenantPhoneCountryCode: async () => 'US',
   matchCallParty: match,
 }));
@@ -73,4 +81,19 @@ it('limits enrichment to permitted resources and drops stale mappings', async ()
   recipient.mockReturnValueOnce(undefined);
   await processZoomPhoneEvent(job);
   expect(broadcast).toHaveBeenCalledTimes(2);
+});
+
+it('queues all pointers before download and attempts other calls after a failure', async () => {
+  batch.capture.mockImplementationOnce(async () => {
+    expect(batch.pointers).toEqual(['one', 'two', 'three']);
+    throw new Error('failed download');
+  });
+  await expect(processZoomPhoneEvent({ tenantId: 'tenant', event: {
+    event: 'phone.recording_completed', payload: { account_id: 'account', object: {
+      recordings: ['one', 'two', 'three'].map(id => ({
+        id, call_id: id === 'three' ? 'other' : 'same', download_url: 'https://zoom.us/' + id,
+      })),
+    } },
+  } })).rejects.toThrow('failed download');
+  expect(batch.capture.mock.calls.map(([input]) => input.callRecordId)).toEqual(['same', 'other']);
 });

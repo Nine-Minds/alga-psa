@@ -36,7 +36,7 @@ function date(value?: string) {
   return value && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 }
 
-export function mapZoomCall(event: string, element: ZoomElement, extensions: Record<string, string>): CanonicalCallRecord {
+export function mapZoomCall(event: string, element: ZoomElement, extensions: Record<string, string>, eventTimestamp?: number): CanonicalCallRecord {
   if (!element.call_id) throw new Error('Missing Zoom call ID');
   const outbound = element.direction === 'outbound' || (!element.direction && event.startsWith('phone.caller_'));
   const missed = event.startsWith('phone.voicemail_') || /missed|ring_timeout|unconnected|call_failed|no.?answer|unanswered|voice.?mail|rejected|busy|abandoned|cancel/i.test(element.result ?? '');
@@ -56,7 +56,7 @@ export function mapZoomCall(event: string, element: ZoomElement, extensions: Rec
     durationSeconds: duration == null ? null : Math.max(0, Math.round(duration)),
     modality: 'audio',
     raw: {
-      callElementId: element.call_element_id, result: element.result, talkTimeSeconds: element.talk_time,
+      eventTimestamp, callElementId: element.call_element_id ?? element.id, result: element.result, talkTimeSeconds: element.talk_time,
       provisional: !event.endsWith('_call_element_completed'),
     },
   };

@@ -288,11 +288,15 @@ export async function telephonyCallArtifactSweepHandler(
 
     for (const call of due) {
       try {
-        await captureCallArtifacts(
-          { tenantId: data.tenantId, callRecordId: call.call_record_id },
-          deps,
-        );
-        if (call.provider === 'zoom-phone') await applyZoomVoicemailPolicy(data.tenantId, call.call_record_id);
+        try {
+          await captureCallArtifacts(
+            { tenantId: data.tenantId, callRecordId: call.call_record_id },
+            deps,
+          );
+        } finally {
+          // Another item may have committed even when a download failed.
+          if (call.provider === 'zoom-phone') await applyZoomVoicemailPolicy(data.tenantId, call.call_record_id);
+        }
       } catch (error) {
         logger.warn('[Telephony] Call artifact capture failed', {
           tenantId: data.tenantId,

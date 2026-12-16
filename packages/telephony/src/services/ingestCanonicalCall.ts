@@ -218,7 +218,10 @@ export async function ingestCanonicalCall(
     // An older element may be retried after its successor. Never let it
     // reverse attribution, but still allow a retry of the ticket policy.
     const priorElements = Array.isArray(existing?.raw?.previousElementIds) ? existing.raw.previousElementIds : [];
-    const superseded = multiElement && call.raw?.callElementId && priorElements.includes(call.raw.callElementId);
+    const superseded = multiElement && existing && !wasProvisional && (
+      (call.raw?.callElementId && priorElements.includes(call.raw.callElementId))
+      || isEarlierElement(call, existing)
+    );
     const lockedMatch = existing?.match_status === 'resolved' || Boolean(existing?.ticket_id);
     // Never let a late recording replace a completed call. An audio delivery
     // can still supply the number missing from an early inline transcript.
@@ -417,6 +420,19 @@ export async function resolveTenantPhoneCountryCode(
 ): Promise<string | null> {
   const country = await resolveTenantDefaultCountry(knex, tenantId);
   return normalizeCountryCode(country?.code) ?? null;
+}
+
+// Completion times describe the actual legs even if webhooks were delayed.
+// Use the provider event clock as a tie-breaker or for sparse elements.
+function isEarlierElement(call: CanonicalCallRecord, existing: TelephonyCallRecordRow) {
+  for (const [next, previous] of [[call.endedAt, existing.ended_at], [call.startedAt, existing.started_at]]) {
+    if (!next || !previous) continue;
+    const delta = new Date(next).getTime() - new Date(previous).getTime();
+    if (delta) return delta < 0;
+  }
+  const next = call.raw?.eventTimestamp;
+  const previous = existing.raw?.eventTimestamp;
+  return typeof next === 'number' && typeof previous === 'number' && next < previous;
 }
 
 export interface CreateCallInteractionInput {

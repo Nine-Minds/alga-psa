@@ -10,7 +10,7 @@ vi.mock('@alga-psa/integrations/lib/telephonyAvailability', () => ({
 }));
 vi.mock('@alga-psa/ee-zoom-phone', async () => ({
   ...await import('../../../../../ee/packages/zoom-phone/src/lib/webhook'),
-  zoomWebhookSecret: () => 'secret',
+  zoomWebhookSecret: () => state.active ? 'secret' : undefined,
   zoomProvider: () => ({ row: { status: state.active ? 'active' : 'disabled' }, config: { account_id: 'account' } }),
 }));
 
@@ -19,7 +19,7 @@ afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); state.enqueue.mockClear
 it.each([
   ['ce', 't', true, true, 501],
   ['ee', '', true, true, 404],
-  ['ee', 't', false, true, 403],
+  ['ee', 't', false, true, 401],
   ['ee', 't', true, false, 403],
   ['ee', 't', true, true, 200],
 ] as const)('T005 edition %s tenant %s active %s tier enabled %s', async (edition, tenant, active, allowed, status) => {

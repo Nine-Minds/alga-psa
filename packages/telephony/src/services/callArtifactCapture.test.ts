@@ -221,9 +221,43 @@ describe('captureCallArtifacts', () => {
     expect(table('document_associations')[0]).toMatchObject({ entity_type: 'interaction', entity_id: 'interaction-1' });
   });
 
+  it('commits healthy Zoom pointers independently and never invokes Teams annotation', async () => {
+    const callRecordId = seedCall({ provider: 'zoom-phone', updated_at: NOW.toISOString() });
+    for (const id of ['bad', 'good']) {
+      table('telephony_call_artifacts').push({
+        tenant: TENANT, artifact_id: id, call_record_id: callRecordId, artifact_type: 'transcript',
+        provider_artifact_id: id, content_url: 'https://zoom.us/' + id,
+      });
+    }
+    const annotate = vi.fn();
+    const commits: string[] = [];
+    await expect(captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
+      providerUploadTransactions: {
+        'zoom-phone': async (_knex, _tenant, run) => {
+          const { value } = await run(hoisted.knexMock);
+          commits.push('committed');
+          return value;
+        },
+      },
+      providerFetchers: {
+        'zoom-phone': async ({ pointer }) => {
+          if (pointer?.artifact_id === 'bad') throw new Error('unavailable');
+          return { status: 'fetched', artifacts: [{ ...transcript, providerArtifactId: pointer!.provider_artifact_id }] };
+        },
+      },
+      createTranscriptDocument: async () => 'document',
+      annotateTicketFromTranscript: annotate,
+      now: () => NOW,
+    })).rejects.toThrow('unavailable');
+    expect(commits).toHaveLength(1);
+    expect(table('telephony_call_artifacts')[1].document_id).toBe('document');
+    expect(table('telephony_call_records')[0]).toMatchObject({ artifact_status: 'pending', artifact_fetch_attempts: 1 });
+    expect(annotate).not.toHaveBeenCalled();
+  });
+
   it('T075: files a transcript as a document and summarizes it onto the call ticket', async () => {
     seedCall();
-    const annotate = vi.fn(async () => undefined);
+    const annotate = vi.fn(async () => table('telephony_call_artifacts')[0]?.document_id);
 
     const outcome = await captureCallArtifacts(
       { tenantId: TENANT, callRecordId: 'call-record-1' },
@@ -247,6 +281,7 @@ describe('captureCallArtifacts', () => {
       file_id: null,
     });
 
+    expect(await annotate.mock.results[0].value).toBe(document.document_id);
     expect(annotate).toHaveBeenCalledWith(expect.objectContaining({
       source: 'call',
       callRecordId: 'call-record-1',

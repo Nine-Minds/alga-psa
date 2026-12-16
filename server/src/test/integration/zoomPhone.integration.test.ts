@@ -11,7 +11,10 @@ vi.mock('@alga-psa/integrations/lib/telephonyAvailability', () => ({
 }));
 vi.mock('@alga-psa/ee-zoom-phone', async importActual => ({
   ...await importActual<typeof import('@alga-psa/ee-zoom-phone')>(),
-  zoomClient: async () => ({ download: async () => Buffer.from('RIFF') }),
+  zoomClient: async () => ({ download: async (url: string) => {
+    if (url.endsWith('/failed')) throw new Error('Download failed');
+    return Buffer.from('RIFF');
+  } }),
 }));
 // Exercise StorageService, the durable upload session and its event queue.
 // Only the external object provider and workflow delivery are in memory.
@@ -120,6 +123,19 @@ it('does not journal or ticket an active contact of an archived client', async (
   await send('phone.callee_call_element_completed', call);
   expect(await table('telephony_call_records').where({ provider_call_id: call.call_id }).first())
     .toMatchObject({ match_status: 'unmatched', interaction_id: null, ticket_id: null, matched_client_id: null });
+});
+
+it('persists every batched pointer and captures healthy siblings across calls', async () => {
+  await expect(send('phone.recording_completed', { recordings: [
+    { ...call, id: 'failed', download_url: 'https://zoom.us/failed' },
+    { ...call, id: 'same', download_url: 'https://zoom.us/good' },
+    { ...call, call_id: 'other', id: 'other', download_url: 'https://zoom.us/other' },
+  ] })).rejects.toThrow('Download failed');
+  const rows = await table('telephony_call_artifacts').where({ artifact_type: 'recording' });
+  expect(rows).toHaveLength(3);
+  expect(rows.filter(row => row.file_id).map(row => row.provider_artifact_id).sort()).toEqual(['other', 'same']);
+  expect(await table('telephony_call_records').where({ provider_call_id: call.call_id }).first())
+    .toMatchObject({ artifact_status: 'pending' });
 });
 
 it('stores both a recording and its independently delivered transcript', async () => {

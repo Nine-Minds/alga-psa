@@ -1,6 +1,5 @@
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { CallArtifactProviderFetcher, CaptureCallArtifactsDependencies } from '@alga-psa/telephony';
-import type { CallArtifactPayload, TelephonyCallArtifactRow } from '@alga-psa/telephony/types';
 
 export async function activeZoomProvider(tenantId: string) {
   const { getTelephonyProviderAvailability } = await import('@alga-psa/integrations/lib/telephonyAvailability');
@@ -12,26 +11,18 @@ export async function activeZoomProvider(tenantId: string) {
 
 // Zoom pushes individual URLs. Pending artifact rows let the existing sweep
 // recover failed downloads without polling the API for every completed call.
-export const fetchZoomArtifacts: CallArtifactProviderFetcher = async ({ tenantId, call }) => {
-  const { knex } = await createTenantKnex(tenantId);
-  const rows: TelephonyCallArtifactRow[] = await tenantDb(knex, tenantId).table('telephony_call_artifacts')
-    .where({ call_record_id: call.call_record_id }).whereNotNull('content_url');
-  const pending = rows.filter(row => !row.document_id && !row.file_id);
-  if (!pending.length || !await activeZoomProvider(tenantId)) return { status: 'unsupported' };
+export const fetchZoomArtifacts: CallArtifactProviderFetcher = async ({ tenantId, pointer }) => {
+  if (!pointer?.content_url || !await activeZoomProvider(tenantId)) return { status: 'unsupported' };
+  const transcript = pointer.artifact_type === 'transcript';
   const zoom = await import('@alga-psa/ee-zoom-phone');
-  const client = await zoom.zoomClient(tenantId);
-  const artifacts: CallArtifactPayload[] = [];
-  for (const row of pending) {
-    const transcript = row.artifact_type === 'transcript';
-    artifacts.push({
-      artifactType: row.artifact_type,
-      providerArtifactId: row.provider_artifact_id,
-      contentUrl: row.content_url,
-      createdDateTime: row.created_date_time ? new Date(row.created_date_time).toISOString() : null,
-      transcriptContent: transcript ? (await client.download(row.content_url!)).toString('utf8') : undefined,
-    });
-  }
-  return { status: 'fetched', artifacts };
+  return { status: 'fetched', artifacts: [{
+    artifactType: pointer.artifact_type,
+    providerArtifactId: pointer.provider_artifact_id,
+    contentUrl: pointer.content_url,
+    createdDateTime: pointer.created_date_time ? new Date(pointer.created_date_time).toISOString() : null,
+    transcriptContent: transcript
+      ? (await (await zoom.zoomClient(tenantId)).download(pointer.content_url)).toString('utf8') : undefined,
+  }] };
 };
 
 export const downloadZoomAudio: NonNullable<CaptureCallArtifactsDependencies['downloadRecording']> =
