@@ -1,3 +1,4 @@
+import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 
@@ -11,9 +12,25 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/*.db.test.{ts,tsx}'],
     sequence: { concurrent: false, shuffle: false },
     coverage: { enabled: false },
+    // Inline next-auth/@auth/core/next so vite transforms them and the
+    // next/server alias below applies to next-auth's internal `import
+    // "next/server"`. Without it any suite in this package that reaches
+    // @alga-psa/auth unmocked — the report views import their server actions —
+    // fails to collect with "Cannot find module next/server". Mirrors the
+    // clients/billing/client-portal package configs.
+    server: {
+      deps: {
+        inline: ['next-auth', '@auth/core', 'next'],
+      },
+    },
   },
   resolve: {
     alias: [
+      serverOnlyAlias,
+      { find: /^next\/server$/, replacement: path.resolve(__dirname, '../../node_modules/next/server.js') },
+      // Subpath-only package whose bare specifier has no runtime entry; the
+      // edition-neutral OSS entry is what the other package configs resolve.
+      { find: /^@alga-psa\/product-extension-actions$/, replacement: path.resolve(__dirname, '../product-extension-actions/oss/entry.ts') },
       // The clients context subpath's package exports point its "import"
       // condition at a dist build this package's test runs do not produce;
       // resolve it to source like the other aliased workspace packages.
@@ -21,6 +38,12 @@ export default defineConfig({
       // Server loaders import single clients action modules (never the /actions barrel, which lint
       // forbids); the exports map lists only a few, so resolve them to source as tsconfig paths do.
       { find: /^@alga-psa\/clients\/actions\/(.*)$/, replacement: path.resolve(__dirname, '../clients/src/actions/$1') },
+      // @alga-psa/types resolves to its dist build, which a run of this
+      // package's tests does not produce: a constant added to the package
+      // (WARRANTY_AGING_MINIMUM_TIER) reads as undefined against a stale dist,
+      // which locks the report card nothing else would explain. Source, like
+      // every other workspace package aliased here.
+      { find: /^@alga-psa\/types$/, replacement: path.resolve(__dirname, '../types/src/index.ts') },
       { find: /^@alga-psa\/ui$/, replacement: path.resolve(__dirname, '../ui/src/index.ts') },
       { find: /^@alga-psa\/ui\/(.*)$/, replacement: path.resolve(__dirname, '../ui/src/$1') },
       { find: /^@alga-psa\/scheduling$/, replacement: path.resolve(__dirname, '../scheduling/src/index.ts') },

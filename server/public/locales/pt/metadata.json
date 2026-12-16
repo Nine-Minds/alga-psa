@@ -105,6 +105,17 @@
     "layout": {
       "titleTemplate": "%s | Portal do cliente",
       "defaultTitle": "Painel | Portal do cliente"
+    },
+    "reports": {
+      "title": "Relatórios",
+      "description": "Relatórios que seu provedor disponibilizou para você",
+      "warranty": {
+        "title": "Vencimento da garantia"
+      },
+      "audits": {
+        "title": "Auditorias no local",
+        "detailTitle": "Auditoria no local"
+      }
     }
   },
   "msp": {

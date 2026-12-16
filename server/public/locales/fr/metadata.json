@@ -105,6 +105,17 @@
     "layout": {
       "titleTemplate": "%s | Portail client",
       "defaultTitle": "Tableau de bord | Portail client"
+    },
+    "reports": {
+      "title": "Rapports",
+      "description": "Les rapports que votre prestataire a mis à votre disposition",
+      "warranty": {
+        "title": "Expiration de la garantie"
+      },
+      "audits": {
+        "title": "Audits sur site",
+        "detailTitle": "Audit sur site"
+      }
     }
   },
   "msp": {

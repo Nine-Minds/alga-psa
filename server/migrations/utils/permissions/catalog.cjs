@@ -273,6 +273,14 @@ const ACTIVE_PERMISSIONS = [
   { resource: 'reports', action: 'read', msp: true, client: false, description: 'Read reports', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin', 'msp:Agent'], psa: ['msp:Admin', 'msp:Dispatcher', 'msp:Finance', 'msp:Manager', 'msp:Project Manager', 'msp:Technician'] } },
   { resource: 'reports', action: 'update', msp: true, client: false, description: 'Update reports', products: ['algadesk', 'psa'], defaultGrants: { algadesk: ['msp:Admin'], psa: ['msp:Admin'] } },
 
+  // Client-portal reports. Deliberately granted to NO role by default — not even
+  // client:Admin: each report is off until the MSP turns it on for a portal role
+  // (Settings > Roles, Client Portal view). The empty `defaultGrants` is the
+  // switch: synchronization provisions the permission row and no role_permissions
+  // row, so a tenant that upgrades gains the option, never the exposure.
+  { resource: 'warranty_report', action: 'read', msp: false, client: true, description: 'See the Warranty expiry report in the client portal', products: ['psa'], defaultGrants: {} },
+  { resource: 'audit_report', action: 'read', msp: false, client: true, description: 'See site audits the MSP has shared, in the client portal', products: ['psa'], defaultGrants: {} },
+
   { resource: 'rmm', action: 'execute_command', msp: true, client: false, description: 'Reboot, run scripts and open remote control on Datto RMM devices. Also needs Asset > Update.', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
 
   { resource: 'sales_order', action: 'create', msp: true, client: false, description: 'Create sales orders', products: ['psa'], defaultGrants: { psa: ['msp:Admin'] } },
