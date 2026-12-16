@@ -154,7 +154,7 @@
   {
     "id": "T017",
     "description": "Playwright: checkout with requires-acceptance sends an email (MailHog/emulator) whose link opens /accept/[token]; accepting sets accepted, stores the receipt document on asset and contact, and publishes CHECKOUT_ACCEPTED",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F033",
       "F034",
