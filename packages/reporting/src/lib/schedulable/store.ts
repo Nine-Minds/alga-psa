@@ -225,7 +225,7 @@ export async function deleteScheduleRow(
  * sets — the loser's UPDATE matches nothing, so nobody is mailed twice.
  */
 export async function claimDueSchedules(
-  knex: Knex | Knex.Transaction,
+  knex: Knex.Transaction,
   tenant: string,
   now: Date,
   nextRunFor: (row: ReportScheduleRow) => Date,
@@ -283,7 +283,7 @@ export async function recoverFailedScheduleEnqueue(
   const schedule = tenantDb(knex, tenant).table(REPORT_SCHEDULES_TABLE)
     .where({ schedule_id: row.schedule_id });
   if (claimedNextRun) schedule.where('is_paused', false).where('next_run_at', claimedNextRun);
-  await schedule.update({
+  const updated = await schedule.update({
     ...(claimedNextRun ? { next_run_at: new Date(now.getTime() + 60_000) } : {}),
     last_run_at: now,
     last_error: error,
@@ -295,6 +295,8 @@ export async function recoverFailedScheduleEnqueue(
     ),
     updated_at: knex.fn.now(),
   });
+  // Deleted, paused or rescheduled while the queue call was in flight.
+  if (!updated) return;
   await recordRun(knex, tenant, {
     scheduleId: row.schedule_id, startedAt: now, status: 'failed', error,
     recipientResults: [], formats: jsonValue(row.formats, { pdf: true, csv: false }),

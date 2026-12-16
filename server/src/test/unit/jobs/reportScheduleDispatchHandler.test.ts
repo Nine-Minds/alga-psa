@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   runWithTenant: vi.fn(async (_tenant: string, callback: () => Promise<unknown>) => callback()),
-  getConnection: vi.fn(async () => ({ fn: { now: () => 'now()' } })),
+  getConnection: vi.fn(),
+  transaction: vi.fn(async (run: Function) => run('transaction')),
   resolveEffectiveTimeZone: vi.fn(async () => 'America/New_York'),
   enqueueImmediateJob: vi.fn(async () => ({ jobId: 'job-1', scheduledJobId: null })),
   claimDueSchedules: vi.fn(),
@@ -46,7 +47,7 @@ function row(scheduleId: string, overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.runWithTenant.mockImplementation(async (_tenant: string, callback: () => Promise<unknown>) => callback());
-  mocks.getConnection.mockResolvedValue({ fn: { now: () => 'now()' } } as never);
+  mocks.getConnection.mockResolvedValue({ transaction: mocks.transaction });
   mocks.resolveEffectiveTimeZone.mockResolvedValue('America/New_York');
   mocks.computeNextRunAt.mockReturnValue(new Date('2026-03-18T11:00:00Z'));
 });
@@ -212,4 +213,24 @@ it('recovers rejected enqueues and still hands off every other claimed schedule'
     expect.anything(), TENANT, expect.objectContaining({ schedule_id: 's-1' }),
     new Date('2026-03-18T11:00:00Z'), expect.any(Date), expect.stringContaining('enqueueFailed'),
   );
+});
+
+it('keeps the batch in a transaction and does not enqueue on a later claim error', async () => {
+  mocks.claimDueSchedules.mockImplementationOnce(async (connection) => {
+    expect(connection).toBe('transaction');
+    throw new Error('second advance failed');
+  });
+  await expect(reportScheduleDispatchHandler({ tenantId: TENANT })).rejects.toThrow('second advance failed');
+  expect(mocks.transaction).toHaveBeenCalledTimes(1);
+  expect(mocks.enqueueImmediateJob).not.toHaveBeenCalled();
+});
+
+it('continues handing off claims even if recovery itself fails', async () => {
+  mocks.claimDueSchedules.mockResolvedValueOnce([row('gone'), row('next')]);
+  mocks.enqueueImmediateJob.mockRejectedValueOnce(new Error('queue unavailable'));
+  mocks.recoverFailedScheduleEnqueue.mockRejectedValueOnce(new Error('history write failed'));
+  await expect(reportScheduleDispatchHandler({ tenantId: TENANT })).resolves.toMatchObject({ claimed: 2 });
+  expect(mocks.enqueueImmediateJob).toHaveBeenLastCalledWith('report-schedule-send', {
+    tenantId: TENANT, scheduleId: 'next', reason: 'schedule',
+  });
 });

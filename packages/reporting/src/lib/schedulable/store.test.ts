@@ -458,7 +458,7 @@ describe('pruneScheduleRuns', () => {
 
 it('records a failed manual attempt on the schedule and in history without moving the cadence', async () => {
   const { recoverFailedScheduleEnqueue } = await import('./store');
-  const update = vi.fn();
+  const update = vi.fn().mockResolvedValue(1);
   const insert = vi.fn();
   const query = { where: () => query, orderBy: () => query, offset: () => query, limit: () => query,
     first: async () => undefined, update, insert };
@@ -471,4 +471,14 @@ it('records a failed manual attempt on the schedule and in history without movin
   expect(insert).toHaveBeenCalledWith(expect.objectContaining({
     tenant: TENANT, schedule_id: 'manual', status: 'failed', started_at: NOW, error: 'failed',
   }));
+});
+
+it('skips history when an in-flight claim has been deleted or replaced', async () => {
+  const { recoverFailedScheduleEnqueue } = await import('./store');
+  const query = { where: () => query, update: async () => 0 };
+  const table = vi.fn(() => query);
+  tenantDbMock.mockReturnValue({ table });
+  await recoverFailedScheduleEnqueue({ raw: vi.fn(), fn: { now: () => NOW } } as never, TENANT,
+    { schedule_id: 'gone' } as never, NEXT, NOW, 'failed');
+  expect(table.mock.calls).toEqual([['report_schedules']]);
 });

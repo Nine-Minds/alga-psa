@@ -63,7 +63,10 @@ export async function reportScheduleDispatchHandler(
         now,
       );
 
-    const claimed = await claimDueSchedules(knex, data.tenantId, now, nextRunFor, timeZone);
+    // Commit all advances together before handing work to the external queue.
+    // A later claim error must leave even the first occurrence due.
+    const claimed = await knex.transaction(trx =>
+      claimDueSchedules(trx, data.tenantId, now, nextRunFor, timeZone));
     for (const row of claimed) {
       try {
         await enqueueImmediateJob(REPORT_SCHEDULE_SEND_JOB, {
@@ -75,8 +78,16 @@ export async function reportScheduleDispatchHandler(
         logger.error('[reportScheduleDispatch] Could not enqueue report', {
           tenant: data.tenantId, scheduleId: row.schedule_id, error,
         });
-        await recoverFailedScheduleEnqueue(knex, data.tenantId, row, nextRunFor(row), now,
-          JSON.stringify({ messageKey: 'scheduledReports.runError.enqueueFailed', params: {} }));
+        try {
+          // Restore the occurrence before writing history. A history failure
+          // must neither roll back the retry nor strand the remaining claims.
+          await recoverFailedScheduleEnqueue(knex, data.tenantId, row, nextRunFor(row), now,
+            JSON.stringify({ messageKey: 'scheduledReports.runError.enqueueFailed', params: {} }));
+        } catch (recoveryError) {
+          logger.error('[reportScheduleDispatch] Could not record enqueue failure', {
+            tenant: data.tenantId, scheduleId: row.schedule_id, error: recoveryError,
+          });
+        }
       }
     }
 
