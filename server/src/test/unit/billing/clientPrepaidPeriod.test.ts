@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Temporal } from '@js-temporal/polyfill';
 import { queryClientPrepaidPeriod } from '../../../../../packages/reporting/src/lib/clientMetrics/clientPrepaidPeriod';
 
-const state = vi.hoisted(() => ({ rows: [] as any[], allowance: {} as any, cadence: 'monthly' }));
+const state = vi.hoisted(() => ({
+  rows: [] as any[], allowance: {} as any, cadence: 'monthly',
+  members: [] as { bucket_id: string; service_id: string; service_name: string }[],
+}));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: vi.fn(),
   tenantDb: () => ({ tenantJoin: vi.fn(), table: query }),
@@ -23,7 +26,8 @@ vi.mock('@alga-psa/shared/billingClients/bucketUsageService', async (original) =
 // reconciliation, including history outside the selected reporting interval.
 function query(table: string) {
   let rows = table.startsWith('bucket_usage') ? [...state.rows]
-    : table.startsWith('client_contracts') ? [state.allowance] : [];
+    : table.startsWith('client_contracts') ? [state.allowance]
+    : table.startsWith('contract_line_bucket_services') ? [...state.members] : [];
   const builder: any = {
     where: (key: any, op?: any, value?: any) => {
       if (typeof key === 'function') return builder;
@@ -39,13 +43,21 @@ function query(table: string) {
       return builder;
     },
     andWhere: (...args: any[]) => builder.where(...args),
+    whereIn: (key: string, values: string[]) => {
+      const column = key.split('.').at(-1)!;
+      rows = rows.filter(row => values.includes(row[column]));
+      return builder;
+    },
     whereNotNull: () => builder,
     leftJoin: () => builder,
-    orderBy: (column: string, direction: string) => {
+    orderBy: (key: string, direction = 'asc') => {
+      const column = key.split('.').at(-1)!;
       rows.sort((a, b) => String(a[column]).localeCompare(String(b[column])) * (direction === 'desc' ? -1 : 1));
       return builder;
     },
-    select: async () => rows.map(row => ({ ...row })),
+    select: () => builder,
+    then: (resolve: (value: any[]) => unknown, reject?: (reason: unknown) => unknown) =>
+      Promise.resolve(rows.map(row => ({ ...row }))).then(resolve, reject),
     first: async () => rows[0],
   };
   return builder;
@@ -64,9 +76,21 @@ beforeEach(() => {
   state.allowance = { client_id: 'client', bucket_id: 'bucket', contract_line_id: 'line',
     total_minutes: 600, allow_rollover: true, is_active: true, start_date: '2026-01-01' };
   state.rows = [retained()];
+  state.members = [];
 });
 
 describe('unused service-summary allowances', () => {
+  it('labels an unused unnamed pool with its first service by ID', async () => {
+    state.allowance.contract_line_name = 'Managed Support';
+    state.members = [
+      { bucket_id: 'bucket', service_id: '2', service_name: 'Backup' },
+      { bucket_id: 'bucket', service_id: '1', service_name: 'Help Desk' },
+    ];
+    expect(await report()).toEqual([expect.objectContaining({
+      label: 'Managed Support - Help Desk', serviceName: 'Help Desk', usedHours: 0,
+    })]);
+  });
+
   it('ignores foreign ledgers for reuse and legacy window conflicts on a shared contract', async () => {
     state.cadence = 'quarterly';
     state.rows.push(retained({ client_id: 'other', usage_id: 'foreign', rolled_over_minutes: 300,
