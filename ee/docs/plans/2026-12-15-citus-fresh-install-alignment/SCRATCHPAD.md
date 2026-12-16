@@ -219,3 +219,27 @@ Both invoice detail FKs now use their parents' tenant-leading PKs.
 - T008 is wired into the runtime inventory. The hosted result and duration
   belong to the CI stage and were not observed here. Prior timings above
   leave room under 45 minutes, so the job remains unsplit.
+
+## Review follow-up
+
+- The updated Citus 12.1 combined chain applied 1,543 migrations. All 714
+  public tables matched, including distributed `tenant_payment_terms`.
+  Replaying the three migrations preserved all 2,250 shard IDs. The seeded
+  test interrupted cleanup after distribution and verified that all 82
+  tables were still pending on retry. After the local children moved, the
+  time sheet, period and quote template heaps were empty. The pinned
+  PostgreSQL image retained the six triggers and four unique indexes.
+- The interaction model checks the system and tenant type tables before
+  writing. Usage deletion now takes the tenant billing lock before reading.
+  Mapping writers and component deletion hold conflicting row locks so
+  deletion can check committed mappings before removing components.
+- Two application statements failed on the new shape. Citus refused
+  correlated reads from local mappings to distributed rates, and mutations
+  of reference thresholds that read distributed rates. Parent ID subqueries
+  and separate ownership checks resolved these failures. All 24 tests in
+  the tax suite passed on both backends. The Citus run reused the disposable
+  combined database after replay. The runtime inventory now includes that
+  suite as well as AMP, the migration tests and all 14 original suites.
+- T008 remains pending until the hosted job result and duration are known.
+  The production export, FK inventory and pending-table query remain
+  unverified. No production connection was made.

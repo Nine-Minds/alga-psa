@@ -34,7 +34,7 @@
   {
     "id": "T004",
     "commitGroup": "C04",
-    "description": "Citus DB: a database migrated to just before these migrations, with rows in time_entries, contract_line_services and interactions including one orphaned reference, ends with the rows on the shards, the orphan handled, no trigger on the three tables and empty parent heaps",
+    "description": "Citus DB: a seeded upgrade survives an interrupted cleanup and retry, preserves rows on shards, clears an orphan, drops triggers and empties coordinator heaps including time sheets, periods and quote templates",
     "featureIds": [
       "F011",
       "F012",
@@ -79,6 +79,6 @@
       "F023",
       "F024"
     ],
-    "implemented": true
+    "implemented": false
   }
 ]
