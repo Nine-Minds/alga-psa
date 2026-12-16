@@ -623,6 +623,63 @@
         "unavailable": "Não foi possível abrir a página de pagamento neste momento. Tente novamente dentro de alguns minutos.",
         "viewInPortal": "Ver a fatura no portal do cliente",
         "contactProvider": "Contacte o seu fornecedor de faturação para obter um novo link."
+      },
+      "algapay": {
+        "cardTitle": "Métodos salvos e pagamento automático · {{profile}}",
+        "hostedNotice": "Os dados de pagamento são inseridos e armazenados exclusivamente na página hospedada segura do AlgaPay.",
+        "invalidNoticeDays": "O aviso prévio deve ser entre 0 e 30 dias.",
+        "loading": "Carregando configurações de pagamento do AlgaPay…",
+        "policyError": "Não foi possível atualizar as preferências de pagamento automático.",
+        "policySaved": "Preferências de pagamento automático atualizadas para {{profile}}.",
+        "revokedSuccess": "Consentimento de pagamento automático revogado para {{profile}}.",
+        "revokeError": "Não foi possível revogar o consentimento de pagamento automático.",
+        "sessionError": "Não foi possível abrir o gerenciamento hospedado de métodos de pagamento. Tente novamente.",
+        "actions": {
+          "manageHosted": "Gerenciar método salvo no AlgaPay",
+          "revokeConsent": "Revogar consentimento",
+          "savePolicy": "Salvar configurações de pagamento automático",
+          "setupHosted": "Configurar método salvo e pagamento automático"
+        },
+        "controls": {
+          "advanceNotice": "Aviso prévio (dias)",
+          "approvalCap": "Limite de aprovação (opcional)",
+          "approvalCapHelp": "Faturas acima deste valor exigem aprovação explícita do pagador.",
+          "scheduleTiming": "Momento da cobrança"
+        },
+        "fields": {
+          "approvalCap": "Limite de aprovação",
+          "nextAttempt": "Próxima tentativa agendada",
+          "noCap": "Sem limite",
+          "noMethod": "Nenhum salvo",
+          "noScheduledAttempt": "Nenhuma agendada",
+          "savedMethod": "Método salvo",
+          "schedule": "Agendamento e aviso"
+        },
+        "hostedDialog": {
+          "body": "Continue na página hospedada do AlgaPay para gerenciar métodos de pagamento salvos e a autorização de pagamento automático para {{profile}}.",
+          "open": "Abrir página hospedada",
+          "title": "Link hospedado de configuração do AlgaPay"
+        },
+        "method": {
+          "achDebit": "Débito bancário ACH",
+          "card": "Cartão"
+        },
+        "revokeDialog": {
+          "body": "Revogar o consentimento de pagamento automático para {{profile}} interrompe imediatamente os débitos automáticos futuros. Você ainda pode pagar faturas manualmente pelo link hospedado de pagamento.",
+          "title": "Revogar consentimento de pagamento automático"
+        },
+        "status": {
+          "active": "Ativo",
+          "none": "Não inscrito",
+          "pending": "Aguardando autorização",
+          "revoked": "Revogado"
+        },
+        "timing": {
+          "dueDate": "Na data de vencimento da fatura",
+          "dueDateSummary": "No vencimento (aviso de {{days}} d)",
+          "finalization": "Na finalização",
+          "finalizationSummary": "Na finalização (aviso de {{days}} d)"
+        }
       }
     }
   },
@@ -1293,6 +1350,15 @@
     "paymentMethods": "Métodos de pagamento e pagamento automático"
   },
   "invoice": {
-    "autopayWillCharge": "Será cobrado em {{date}} no {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Será cobrado em {{date}} no {{brand}} •••• {{last4}}",
+    "algapayApproved": "Pagamento automático aprovado para esta fatura.",
+    "algapayApproveFailed": "Não foi possível aprovar o pagamento automático. Tente novamente.",
+    "algapayCapApprovalNeeded": "Excede o limite de pagamento automático ({{cap}}) — aprovação do pagador necessária",
+    "algapayScheduledNotice": "Pagamento automático agendado para {{date}} via {{method}}",
+    "approvalRequiredBadge": "Aprovação necessária",
+    "approvedBadge": "Pagamento automático aprovado",
+    "approveAutopayAction": "Aprovar pagamento automático",
+    "algapayAboveCapDetail": "Esta fatura excede o seu limite de pagamento automático de {{cap}} ({{method}}). Aprove o pagamento automático para esta fatura ou pague agora pelo link hospedado.",
+    "algapayScheduledDetail": "Agendada para pagamento automático em {{date}} usando {{method}}."
   }
 }

@@ -3,7 +3,16 @@
     "paymentMethods": "Payment methods & auto-pay"
   },
   "invoice": {
-    "autopayWillCharge": "Will be charged on {{date}} to {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Will be charged on {{date}} to {{brand}} •••• {{last4}}",
+    "algapayApproved": "Automatic payment approved for this invoice.",
+    "algapayApproveFailed": "Could not approve automatic payment. Please try again.",
+    "algapayCapApprovalNeeded": "Exceeds auto-pay cap ({{cap}}) — payer approval required",
+    "algapayScheduledNotice": "Auto-pay scheduled for {{date}} via {{method}}",
+    "approvalRequiredBadge": "Approval required",
+    "approvedBadge": "Auto-pay approved",
+    "approveAutopayAction": "Approve automatic payment",
+    "algapayAboveCapDetail": "This invoice exceeds your auto-pay cap of {{cap}} ({{method}}). Approve automatic payment for this invoice or pay now via the hosted link.",
+    "algapayScheduledDetail": "Scheduled for automatic payment on {{date}} using {{method}}."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -629,6 +638,63 @@
         "expMonth": "Please enter a valid month (01-12)",
         "expYear": "Please enter a valid year (2024-2099)",
         "cvv": "Please enter a valid CVV"
+      },
+      "algapay": {
+        "cardTitle": "Saved methods & auto-pay · {{profile}}",
+        "hostedNotice": "Payment details are entered and stored exclusively on AlgaPay’s secure hosted surface.",
+        "invalidNoticeDays": "Advance notice must be between 0 and 30 days.",
+        "loading": "Loading AlgaPay payment settings…",
+        "policyError": "Could not update auto-pay preferences.",
+        "policySaved": "Auto-pay preferences updated for {{profile}}.",
+        "revokedSuccess": "Auto-pay consent revoked for {{profile}}.",
+        "revokeError": "Could not revoke auto-pay consent.",
+        "sessionError": "Could not open hosted payment method management. Please try again.",
+        "actions": {
+          "manageHosted": "Manage saved method on AlgaPay",
+          "revokeConsent": "Revoke consent",
+          "savePolicy": "Save auto-pay settings",
+          "setupHosted": "Set up saved method & auto-pay"
+        },
+        "controls": {
+          "advanceNotice": "Advance notice (days)",
+          "approvalCap": "Approval cap (optional)",
+          "approvalCapHelp": "Invoices above this amount require explicit payer approval.",
+          "scheduleTiming": "Charge timing"
+        },
+        "fields": {
+          "approvalCap": "Approval cap",
+          "nextAttempt": "Next scheduled attempt",
+          "noCap": "No cap",
+          "noMethod": "None saved",
+          "noScheduledAttempt": "None scheduled",
+          "savedMethod": "Saved method",
+          "schedule": "Schedule & notice"
+        },
+        "hostedDialog": {
+          "body": "Continue on AlgaPay’s hosted surface to manage saved payment methods and auto-pay authorization for {{profile}}.",
+          "open": "Open hosted page",
+          "title": "AlgaPay hosted setup link"
+        },
+        "method": {
+          "achDebit": "ACH bank debit",
+          "card": "Card"
+        },
+        "revokeDialog": {
+          "body": "Revoking auto-pay consent for {{profile}} stops future automatic debits immediately. You can still pay invoices manually through the hosted payment link.",
+          "title": "Revoke auto-pay consent"
+        },
+        "status": {
+          "active": "Active",
+          "none": "Not enrolled",
+          "pending": "Pending authorization",
+          "revoked": "Revoked"
+        },
+        "timing": {
+          "dueDate": "On invoice due date",
+          "dueDateSummary": "On due date ({{days}}d notice)",
+          "finalization": "Upon finalization",
+          "finalizationSummary": "On finalization ({{days}}d notice)"
+        }
       }
     }
   },

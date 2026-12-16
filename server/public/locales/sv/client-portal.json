@@ -3,7 +3,16 @@
     "paymentMethods": "Betalningsmetoder och automatisk betalning"
   },
   "invoice": {
-    "autopayWillCharge": "Debiteras {{date}} på {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Debiteras {{date}} på {{brand}} •••• {{last4}}",
+    "algapayApproved": "Automatisk betalning godkänd för den här fakturan.",
+    "algapayApproveFailed": "Det gick inte att godkänna automatisk betalning. Försök igen.",
+    "algapayCapApprovalNeeded": "Överskrider maxbeloppet för automatisk betalning ({{cap}}) — betalarens godkännande krävs",
+    "algapayScheduledNotice": "Automatisk betalning schemalagd till {{date}} via {{method}}",
+    "approvalRequiredBadge": "Godkännande krävs",
+    "approvedBadge": "Automatisk betalning godkänd",
+    "approveAutopayAction": "Godkänn automatisk betalning",
+    "algapayAboveCapDetail": "Den här fakturan överskrider ditt maxbelopp för automatisk betalning på {{cap}} ({{method}}). Godkänn automatisk betalning för fakturan eller betala nu via den värdbaserade länken.",
+    "algapayScheduledDetail": "Schemalagd för automatisk betalning den {{date}} med {{method}}."
   },
   "nav": {
     "dashboard": "Översikt",
@@ -629,6 +638,63 @@
         "expMonth": "Ange en giltig månad (01–12)",
         "expYear": "Ange ett giltigt år (2024–2099)",
         "cvv": "Ange en giltig CVV-kod"
+      },
+      "algapay": {
+        "cardTitle": "Sparade metoder och automatisk betalning · {{profile}}",
+        "hostedNotice": "Betalningsuppgifter anges och lagras uteslutande på AlgaPays säkra värdbaserade sida.",
+        "invalidNoticeDays": "Förvarning måste vara mellan 0 och 30 dagar.",
+        "loading": "Läser in betalningsinställningar för AlgaPay…",
+        "policyError": "Det gick inte att uppdatera inställningarna för automatisk betalning.",
+        "policySaved": "Inställningar för automatisk betalning uppdaterades för {{profile}}.",
+        "revokedSuccess": "Samtycke för automatisk betalning återkallades för {{profile}}.",
+        "revokeError": "Det gick inte att återkalla samtycket för automatisk betalning.",
+        "sessionError": "Det gick inte att öppna värdbaserad hantering av betalningsmetoder. Försök igen.",
+        "actions": {
+          "manageHosted": "Hantera sparad metod på AlgaPay",
+          "revokeConsent": "Återkalla samtycke",
+          "savePolicy": "Spara inställningar för automatisk betalning",
+          "setupHosted": "Konfigurera sparad metod och automatisk betalning"
+        },
+        "controls": {
+          "advanceNotice": "Förvarning (dagar)",
+          "approvalCap": "Maxbelopp för godkännande (valfritt)",
+          "approvalCapHelp": "Fakturor över det här beloppet kräver uttryckligt godkännande från betalaren.",
+          "scheduleTiming": "Debiteringstidpunkt"
+        },
+        "fields": {
+          "approvalCap": "Maxbelopp för godkännande",
+          "nextAttempt": "Nästa schemalagda försök",
+          "noCap": "Inget maxbelopp",
+          "noMethod": "Ingen sparad",
+          "noScheduledAttempt": "Inget schemalagt",
+          "savedMethod": "Sparad metod",
+          "schedule": "Schema och förvarning"
+        },
+        "hostedDialog": {
+          "body": "Fortsätt på AlgaPays värdbaserade sida för att hantera sparade betalningsmetoder och behörighet för automatisk betalning för {{profile}}.",
+          "open": "Öppna värdbaserad sida",
+          "title": "Värdbaserad installationslänk för AlgaPay"
+        },
+        "method": {
+          "achDebit": "ACH-bankdebitering",
+          "card": "Kort"
+        },
+        "revokeDialog": {
+          "body": "Om du återkallar samtycket för automatisk betalning för {{profile}} stoppas framtida automatiska debiteringar omedelbart. Du kan fortfarande betala fakturor manuellt via den värdbaserade betalningslänken.",
+          "title": "Återkalla samtycke för automatisk betalning"
+        },
+        "status": {
+          "active": "Aktiv",
+          "none": "Inte registrerad",
+          "pending": "Väntar på godkännande",
+          "revoked": "Återkallad"
+        },
+        "timing": {
+          "dueDate": "På fakturans förfallodag",
+          "dueDateSummary": "På förfallodagen ({{days}} dagars förvarning)",
+          "finalization": "Vid fastställande",
+          "finalizationSummary": "Vid fastställande ({{days}} dagars förvarning)"
+        }
       }
     }
   },

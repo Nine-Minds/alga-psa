@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   invoice: {
     invoice_id: 'invoice-algapay-1',
     client_id: 'client-1',
+    billing_profile_id: 'profile-a' as string | null,
     finalized_at: '2026-12-14T00:00:00Z',
     status: 'sent',
     invoice_type: 'standard',
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     credit_applied: 0,
     payment_method: 'ach_debit' as string | null,
   },
+  permittedProfiles: [] as Array<{ billing_profile_id: string }>,
 }));
 
 vi.mock('@alga-psa/auth', () => ({
@@ -34,10 +36,14 @@ vi.mock('@alga-psa/db', () => ({
   createTenantKnex: mocks.createTenantKnex,
   withTransaction: async (_knex: unknown, callback: (trx: unknown) => unknown) => callback({}),
   tenantDb: () => ({
+    tenantJoin: () => undefined,
     table: (tableName: string) => {
       const query: any = {
         where: () => query,
-        select: () => query,
+        select: () =>
+          tableName.startsWith('client_portal_user_billing_profiles')
+            ? Promise.resolve(mocks.permittedProfiles)
+            : query,
         sum: () => query,
         first: async () =>
           tableName === 'contacts'
@@ -68,6 +74,8 @@ describe('getClientPortalInvoicePaymentLink — AlgaPay hosted link & pending re
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.invoice.payment_method = 'ach_debit';
+    mocks.invoice.billing_profile_id = 'profile-a';
+    mocks.permittedProfiles = [];
   });
 
   it('returns the AlgaPay hosted_url for online ach_debit without requiring a public PSA origin', async () => {
@@ -79,6 +87,22 @@ describe('getClientPortalInvoicePaymentLink — AlgaPay hosted link & pending re
       success: true,
       data: { paymentUrl: hostedUrl },
     });
+  });
+
+  it('denies a portal user restricted to Profile A from retrieving the hosted pay link for Profile B', async () => {
+    mocks.invoice.billing_profile_id = 'profile-b';
+    mocks.permittedProfiles = [{ billing_profile_id: 'profile-a' }];
+
+    const result = await getClientPortalInvoicePaymentLink('invoice-algapay-1');
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: 'access_denied',
+        message: 'Access denied',
+        retryable: false,
+      },
+    });
+    expect(mocks.getOrCreateInvoicePaymentLinkUrl).not.toHaveBeenCalled();
   });
 
   it('returns a retryable algapay_provisioning_pending error when provisioning lags', async () => {

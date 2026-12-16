@@ -2233,5 +2233,52 @@
     "loadError": "Could not load software inventory.",
     "moreAssets": "and {{count}} more (showing the first {{limit}} by name)",
     "searchPlaceholder": "Search software..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Advance notice must be between 0 and 30 days.",
+    "linkCopied": "AlgaPay hosted setup link copied",
+    "policySaved": "AlgaPay auto-pay policy saved",
+    "revoked": "AlgaPay auto-pay consent revoked",
+    "title": "AlgaPay saved methods & auto-pay · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Copy hosted setup link",
+      "revokeConsent": "Revoke consent",
+      "savePolicy": "Save policy"
+    },
+    "controls": {
+      "cap": "Approval cap (optional)",
+      "noticeDays": "Advance notice (days)",
+      "timing": "Charge timing"
+    },
+    "fields": {
+      "cap": "Approval cap",
+      "method": "Saved method",
+      "nextAttempt": "Next attempt",
+      "noAttempt": "None scheduled",
+      "noCap": "No cap",
+      "noMethod": "None saved",
+      "schedule": "Schedule & notice"
+    },
+    "revokeDialog": {
+      "body": "Revoking auto-pay consent for {{profile}} stops future automatic debits immediately.",
+      "title": "Revoke AlgaPay auto-pay consent"
+    },
+    "setupDialog": {
+      "body": "Share this revocable AlgaPay hosted link so your client can manage saved methods and authorize auto-pay.",
+      "open": "Open link",
+      "title": "AlgaPay hosted setup link"
+    },
+    "status": {
+      "active": "Active",
+      "none": "Not enrolled",
+      "pending": "Pending authorization",
+      "revoked": "Revoked"
+    },
+    "timing": {
+      "dueDate": "On due date",
+      "dueDateSummary": "On due date ({{days}}d notice)",
+      "finalization": "Upon finalization",
+      "finalizationSummary": "On finalization ({{days}}d notice)"
+    }
   }
 }

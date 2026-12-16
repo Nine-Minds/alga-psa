@@ -3,7 +3,16 @@
     "paymentMethods": "Métodos de pago y pago automático"
   },
   "invoice": {
-    "autopayWillCharge": "Se cargará el {{date}} a {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Se cargará el {{date}} a {{brand}} •••• {{last4}}",
+    "algapayApproved": "Pago automático aprobado para esta factura.",
+    "algapayApproveFailed": "No se pudo aprobar el pago automático. Inténtelo de nuevo.",
+    "algapayCapApprovalNeeded": "Supera el límite de pago automático ({{cap}}) — se requiere la aprobación del pagador",
+    "algapayScheduledNotice": "Pago automático programado para el {{date}} mediante {{method}}",
+    "approvalRequiredBadge": "Aprobación requerida",
+    "approvedBadge": "Pago automático aprobado",
+    "approveAutopayAction": "Aprobar pago automático",
+    "algapayAboveCapDetail": "Esta factura supera su límite de pago automático de {{cap}} ({{method}}). Apruebe el pago automático para esta factura o pague ahora mediante el enlace alojado.",
+    "algapayScheduledDetail": "Programada para pago automático el {{date}} usando {{method}}."
   },
   "nav": {
     "dashboard": "Panel",
@@ -629,6 +638,63 @@
         "expMonth": "Introduzca un mes válido (01-12)",
         "expYear": "Introduzca un año válido (2024-2099)",
         "cvv": "Introduzca un CVV válido"
+      },
+      "algapay": {
+        "cardTitle": "Métodos guardados y pago automático · {{profile}}",
+        "hostedNotice": "Los datos de pago se ingresan y almacenan exclusivamente en la plataforma alojada segura de AlgaPay.",
+        "invalidNoticeDays": "El aviso previo debe estar entre 0 y 30 días.",
+        "loading": "Cargando configuración de pagos de AlgaPay…",
+        "policyError": "No se pudieron actualizar las preferencias de pago automático.",
+        "policySaved": "Preferencias de pago automático actualizadas para {{profile}}.",
+        "revokedSuccess": "Consentimiento de pago automático revocado para {{profile}}.",
+        "revokeError": "No se pudo revocar el consentimiento de pago automático.",
+        "sessionError": "No se pudo abrir la gestión alojada de métodos de pago. Inténtelo de nuevo.",
+        "actions": {
+          "manageHosted": "Administrar método guardado en AlgaPay",
+          "revokeConsent": "Revocar consentimiento",
+          "savePolicy": "Guardar configuración de pago automático",
+          "setupHosted": "Configurar método guardado y pago automático"
+        },
+        "controls": {
+          "advanceNotice": "Aviso previo (días)",
+          "approvalCap": "Límite de aprobación (opcional)",
+          "approvalCapHelp": "Las facturas que superen este monto requieren la aprobación explícita del pagador.",
+          "scheduleTiming": "Momento del cobro"
+        },
+        "fields": {
+          "approvalCap": "Límite de aprobación",
+          "nextAttempt": "Próximo intento programado",
+          "noCap": "Sin límite",
+          "noMethod": "Ninguno guardado",
+          "noScheduledAttempt": "Ninguno programado",
+          "savedMethod": "Método guardado",
+          "schedule": "Programación y aviso"
+        },
+        "hostedDialog": {
+          "body": "Continúe en la plataforma alojada de AlgaPay para administrar los métodos de pago guardados y la autorización de pago automático para {{profile}}.",
+          "open": "Abrir página alojada",
+          "title": "Enlace alojado de configuración de AlgaPay"
+        },
+        "method": {
+          "achDebit": "Débito bancario ACH",
+          "card": "Tarjeta"
+        },
+        "revokeDialog": {
+          "body": "Revocar el consentimiento de pago automático para {{profile}} detiene de inmediato los débitos automáticos futuros. Aún puede pagar facturas manualmente mediante el enlace de pago alojado.",
+          "title": "Revocar consentimiento de pago automático"
+        },
+        "status": {
+          "active": "Activo",
+          "none": "No inscrito",
+          "pending": "Autorización pendiente",
+          "revoked": "Revocado"
+        },
+        "timing": {
+          "dueDate": "En la fecha de vencimiento de la factura",
+          "dueDateSummary": "En la fecha de vencimiento (aviso de {{days}} d)",
+          "finalization": "Al finalizar",
+          "finalizationSummary": "Al finalizar (aviso de {{days}} d)"
+        }
       }
     }
   },

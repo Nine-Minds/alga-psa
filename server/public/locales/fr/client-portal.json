@@ -3,7 +3,16 @@
     "paymentMethods": "Moyens de paiement et prélèvement automatique"
   },
   "invoice": {
-    "autopayWillCharge": "Sera débité le {{date}} sur {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Sera débité le {{date}} sur {{brand}} •••• {{last4}}",
+    "algapayApproved": "Prélèvement automatique approuvé pour cette facture.",
+    "algapayApproveFailed": "Impossible d’approuver le prélèvement automatique. Veuillez réessayer.",
+    "algapayCapApprovalNeeded": "Dépasse le plafond de prélèvement automatique ({{cap}}) — approbation du payeur requise",
+    "algapayScheduledNotice": "Prélèvement automatique prévu le {{date}} via {{method}}",
+    "approvalRequiredBadge": "Approbation requise",
+    "approvedBadge": "Prélèvement automatique approuvé",
+    "approveAutopayAction": "Approuver le prélèvement automatique",
+    "algapayAboveCapDetail": "Cette facture dépasse votre plafond de prélèvement automatique de {{cap}} ({{method}}). Approuvez le prélèvement automatique pour cette facture ou payez maintenant via le lien hébergé.",
+    "algapayScheduledDetail": "Prévue pour un prélèvement automatique le {{date}} via {{method}}."
   },
   "nav": {
     "dashboard": "Tableau de bord",
@@ -629,6 +638,63 @@
         "expMonth": "Veuillez saisir un mois valide (01-12)",
         "expYear": "Veuillez saisir une année valide (2024-2099)",
         "cvv": "Veuillez saisir un code CVV valide"
+      },
+      "algapay": {
+        "cardTitle": "Moyens enregistrés et prélèvement automatique · {{profile}}",
+        "hostedNotice": "Les informations de paiement sont saisies et conservées exclusivement sur l’interface hébergée sécurisée d’AlgaPay.",
+        "invalidNoticeDays": "Le préavis doit être compris entre 0 et 30 jours.",
+        "loading": "Chargement des paramètres de paiement AlgaPay…",
+        "policyError": "Impossible de mettre à jour les préférences de prélèvement automatique.",
+        "policySaved": "Préférences de prélèvement automatique mises à jour pour {{profile}}.",
+        "revokedSuccess": "Consentement au prélèvement automatique révoqué pour {{profile}}.",
+        "revokeError": "Impossible de révoquer le consentement au prélèvement automatique.",
+        "sessionError": "Impossible d’ouvrir la gestion hébergée des moyens de paiement. Veuillez réessayer.",
+        "actions": {
+          "manageHosted": "Gérer le moyen enregistré sur AlgaPay",
+          "revokeConsent": "Révoquer le consentement",
+          "savePolicy": "Enregistrer les paramètres de prélèvement automatique",
+          "setupHosted": "Configurer un moyen enregistré et le prélèvement automatique"
+        },
+        "controls": {
+          "advanceNotice": "Préavis (jours)",
+          "approvalCap": "Plafond d’approbation (facultatif)",
+          "approvalCapHelp": "Les factures dépassant ce montant nécessitent une approbation explicite du payeur.",
+          "scheduleTiming": "Moment du prélèvement"
+        },
+        "fields": {
+          "approvalCap": "Plafond d’approbation",
+          "nextAttempt": "Prochaine tentative prévue",
+          "noCap": "Aucun plafond",
+          "noMethod": "Aucun enregistré",
+          "noScheduledAttempt": "Aucune prévue",
+          "savedMethod": "Moyen enregistré",
+          "schedule": "Échéancier et préavis"
+        },
+        "hostedDialog": {
+          "body": "Continuez sur l’interface hébergée d’AlgaPay pour gérer les moyens de paiement enregistrés et l’autorisation de prélèvement automatique pour {{profile}}.",
+          "open": "Ouvrir la page hébergée",
+          "title": "Lien de configuration hébergé AlgaPay"
+        },
+        "method": {
+          "achDebit": "Prélèvement bancaire ACH",
+          "card": "Carte"
+        },
+        "revokeDialog": {
+          "body": "La révocation du consentement au prélèvement automatique pour {{profile}} arrête immédiatement les futurs débits automatiques. Vous pouvez toujours régler vos factures manuellement via le lien de paiement hébergé.",
+          "title": "Révoquer le consentement au prélèvement automatique"
+        },
+        "status": {
+          "active": "Actif",
+          "none": "Non inscrit",
+          "pending": "Autorisation en attente",
+          "revoked": "Révoqué"
+        },
+        "timing": {
+          "dueDate": "À la date d’échéance de la facture",
+          "dueDateSummary": "À la date d’échéance (préavis de {{days}} j)",
+          "finalization": "À la finalisation",
+          "finalizationSummary": "À la finalisation (préavis de {{days}} j)"
+        }
       }
     }
   },

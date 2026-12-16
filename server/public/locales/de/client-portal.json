@@ -3,7 +3,16 @@
     "paymentMethods": "Zahlungsmethoden & automatische Zahlung"
   },
   "invoice": {
-    "autopayWillCharge": "Wird am {{date}} von {{brand}} •••• {{last4}} abgebucht"
+    "autopayWillCharge": "Wird am {{date}} von {{brand}} •••• {{last4}} abgebucht",
+    "algapayApproved": "Automatische Zahlung für diese Rechnung genehmigt.",
+    "algapayApproveFailed": "Automatische Zahlung konnte nicht genehmigt werden. Bitte versuchen Sie es erneut.",
+    "algapayCapApprovalNeeded": "Überschreitet das Limit für automatische Zahlungen ({{cap}}) – Genehmigung des Zahlers erforderlich",
+    "algapayScheduledNotice": "Automatische Zahlung geplant für {{date}} über {{method}}",
+    "approvalRequiredBadge": "Genehmigung erforderlich",
+    "approvedBadge": "Automatische Zahlung genehmigt",
+    "approveAutopayAction": "Automatische Zahlung genehmigen",
+    "algapayAboveCapDetail": "Diese Rechnung überschreitet Ihr Limit für automatische Zahlungen von {{cap}} ({{method}}). Genehmigen Sie die automatische Zahlung für diese Rechnung oder zahlen Sie jetzt über den gehosteten Link.",
+    "algapayScheduledDetail": "Geplant für die automatische Zahlung am {{date}} über {{method}}."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -629,6 +638,63 @@
         "expMonth": "Bitte gib einen gültigen Monat ein (01-12)",
         "expYear": "Bitte gib ein gültiges Jahr ein (2024-2099)",
         "cvv": "Bitte gib eine gültige Prüfziffer (CVV) ein"
+      },
+      "algapay": {
+        "cardTitle": "Gespeicherte Methoden & automatische Zahlung · {{profile}}",
+        "hostedNotice": "Zahlungsdaten werden ausschließlich auf der sicheren gehosteten Oberfläche von AlgaPay eingegeben und gespeichert.",
+        "invalidNoticeDays": "Die Vorankündigung muss zwischen 0 und 30 Tagen liegen.",
+        "loading": "AlgaPay-Zahlungseinstellungen werden geladen…",
+        "policyError": "Einstellungen für die automatische Zahlung konnten nicht aktualisiert werden.",
+        "policySaved": "Einstellungen für die automatische Zahlung für {{profile}} aktualisiert.",
+        "revokedSuccess": "Einwilligung zur automatischen Zahlung für {{profile}} widerrufen.",
+        "revokeError": "Einwilligung zur automatischen Zahlung konnte nicht widerrufen werden.",
+        "sessionError": "Die gehostete Zahlungsmethodenverwaltung konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.",
+        "actions": {
+          "manageHosted": "Gespeicherte Methode auf AlgaPay verwalten",
+          "revokeConsent": "Einwilligung widerrufen",
+          "savePolicy": "Einstellungen für automatische Zahlung speichern",
+          "setupHosted": "Gespeicherte Methode & automatische Zahlung einrichten"
+        },
+        "controls": {
+          "advanceNotice": "Vorankündigung (Tage)",
+          "approvalCap": "Genehmigungslimit (optional)",
+          "approvalCapHelp": "Rechnungen über diesem Betrag erfordern eine ausdrückliche Genehmigung durch den Zahler.",
+          "scheduleTiming": "Abbuchungszeitpunkt"
+        },
+        "fields": {
+          "approvalCap": "Genehmigungslimit",
+          "nextAttempt": "Nächster geplanter Versuch",
+          "noCap": "Kein Limit",
+          "noMethod": "Keine gespeichert",
+          "noScheduledAttempt": "Keiner geplant",
+          "savedMethod": "Gespeicherte Methode",
+          "schedule": "Zeitplan & Vorankündigung"
+        },
+        "hostedDialog": {
+          "body": "Fahren Sie auf der gehosteten Oberfläche von AlgaPay fort, um gespeicherte Zahlungsmethoden und die Autorisierung für automatische Zahlungen für {{profile}} zu verwalten.",
+          "open": "Gehostete Seite öffnen",
+          "title": "Gehosteter AlgaPay-Einrichtungslink"
+        },
+        "method": {
+          "achDebit": "ACH-Banklastschrift",
+          "card": "Karte"
+        },
+        "revokeDialog": {
+          "body": "Durch den Widerruf der Einwilligung zur automatischen Zahlung für {{profile}} werden künftige automatische Abbuchungen sofort gestoppt. Sie können Rechnungen weiterhin manuell über den gehosteten Zahlungslink bezahlen.",
+          "title": "Einwilligung zur automatischen Zahlung widerrufen"
+        },
+        "status": {
+          "active": "Aktiv",
+          "none": "Nicht angemeldet",
+          "pending": "Autorisierung ausstehend",
+          "revoked": "Widerrufen"
+        },
+        "timing": {
+          "dueDate": "Am Fälligkeitsdatum der Rechnung",
+          "dueDateSummary": "Am Fälligkeitsdatum ({{days}} Tage Vorlauf)",
+          "finalization": "Bei Abschluss",
+          "finalizationSummary": "Bei Abschluss ({{days}} Tage Vorlauf)"
+        }
       }
     }
   },

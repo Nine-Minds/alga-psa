@@ -16,6 +16,7 @@ export * from './clientLocationActions';
 export * from './clientLocaleActions';
 export * from './clientTaxRateActions';
 export * from './clientBillingProfileActions';
+export * from './algapayBillingProfileActions';
 export * from './portalBillingProfileAccessActions';
 export * from './billingProfileContactActions';
 export * from './clientMergeActions';
