@@ -13,15 +13,25 @@ export interface HuduClientTabGate {
  * edition-swapped probe — Hudu connected AND this client mapped. Any probe
  * failure resolves hidden.
  */
-export function useHuduClientTab(clientId: string): HuduClientTabGate {
+export function useHuduClientTab(
+  clientId: string,
+  initialContext?: { connected: boolean; mapped: boolean }
+): HuduClientTabGate {
   const enabled = isEnterprise;
+  const hasInitial = initialContext !== undefined;
 
-  const [context, setContext] = useState<{ connected: boolean; mapped: boolean } | null>(null);
+  const [context, setContext] = useState<{ connected: boolean; mapped: boolean } | null>(initialContext ?? null);
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (!enabled || !clientId) {
       setContext(null);
+      return;
+    }
+    if (hasInitial) {
+      // Server-resolved probe result; no client round trip needed.
+      setContext(initialContext ?? null);
+      setChecking(false);
       return;
     }
     let cancelled = false;
@@ -42,7 +52,8 @@ export function useHuduClientTab(clientId: string): HuduClientTabGate {
     return () => {
       cancelled = true;
     };
-  }, [enabled, clientId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, clientId, hasInitial, initialContext?.connected, initialContext?.mapped]);
 
   return {
     visible: enabled && context?.connected === true && context?.mapped === true,

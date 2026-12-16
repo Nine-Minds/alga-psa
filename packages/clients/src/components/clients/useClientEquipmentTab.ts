@@ -14,11 +14,17 @@ export interface ClientEquipmentTabGate {
  * than inferring from an empty list) keeps a permitted-but-empty client showing
  * the tab. Any probe failure resolves hidden.
  */
-export function useClientEquipmentTab(): ClientEquipmentTabGate {
-  const [visible, setVisible] = useState(false);
-  const [loading, setLoading] = useState(true);
+export function useClientEquipmentTab(initialAllowed?: boolean): ClientEquipmentTabGate {
+  const hasInitial = typeof initialAllowed === 'boolean';
+  const [visible, setVisible] = useState(hasInitial ? initialAllowed === true : false);
+  const [loading, setLoading] = useState(!hasInitial);
 
   useEffect(() => {
+    if (typeof initialAllowed === 'boolean') {
+      setVisible(initialAllowed);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     (async () => {
@@ -34,7 +40,7 @@ export function useClientEquipmentTab(): ClientEquipmentTabGate {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialAllowed]);
 
   return { visible, loading };
 }

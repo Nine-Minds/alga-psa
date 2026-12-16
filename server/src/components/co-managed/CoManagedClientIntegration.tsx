@@ -36,7 +36,6 @@ export default function ClientCoManagedIntegration({ clientId, clientName, idPre
   const [seatState, setSeatState] = useState<CoManagedSeatClientState | null>(null);
   const seatGeneration = useRef(0);
   // One read of the seat trial offer feeds both the trial card and the Enable chooser, so they tell one story.
-  const { offer: trialOffer, loading: trialLoading, reload: reloadTrial, story: trialStory } = useSeatTrialOffer(clientId);
   const [recoveryClient, setRecoveryClient] = useState<string>();
   useEffect(() => {
     let current = true;
@@ -45,6 +44,10 @@ export default function ClientCoManagedIntegration({ clientId, clientName, idPre
     }).catch(() => { if (current) setRecoveryClient(undefined); });
     return () => { current = false; };
   }, [clientId, seatOpen]);
+  // The offer is shown only in the seat tab/chooser or the recovery tab, so it is read only then; with the
+  // seat capability closed and no recovery to offer, nothing would display it.
+  const { offer: trialOffer, loading: trialLoading, reload: reloadTrial, story: trialStory } =
+    useSeatTrialOffer(clientId, seatOpen || recoveryClient === clientId);
   const [view, setView] = useState<View | null>(null);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [selectedRelationshipId, setSelectedRelationshipId] = useState<string | null>(relationshipId ?? null);

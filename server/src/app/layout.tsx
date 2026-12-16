@@ -32,11 +32,9 @@ import { generateBrandingStyles } from "@alga-psa/tenancy";
 import { resolveDeploymentCapabilities } from '@/lib/deployment/deploymentProfile';
 import { resolveRequestHost, resolveRequestOrigin } from '@/lib/deployment/requestHost';
 import '@mantine/core/styles.css';
-import 'reactflow/dist/style.css';
 // Vendor stylesheets are bundled from the installed packages rather than linked
 // from a CDN: a render-blocking third-party <link> in the root layout holds
 // first paint and the load event of every page hostage to that host.
-import 'react-big-calendar/lib/css/react-big-calendar.css';
 import '@radix-ui/themes/styles.css';
 // Loaded last so the Inter font-token overrides win over Mantine/Radix defaults.
 import './font-overrides.css';
@@ -46,15 +44,23 @@ import './pdf-template-fonts.css';
 
 // Self-hosted Inter (variable) — no build-time network fetch (font files live
 // in ./fonts and are read locally by next/font/local).
+// Only the upright face goes through next/font: it preloads every file in a
+// localFont call, and the 388 KB italic would then download on every page.
+// The italic is declared lazily under the same (hashed) family name instead —
+// see interItalicFace below — so browsers fetch it only when italics render.
 import localFont from 'next/font/local';
 const inter = localFont({
   src: [
     { path: './fonts/InterVariable.woff2', style: 'normal', weight: '100 900' },
-    { path: './fonts/InterVariable-Italic.woff2', style: 'italic', weight: '100 900' },
   ],
   variable: '--font-inter',
   display: 'swap',
 });
+// next/font only exposes the hashed family via style.fontFamily, e.g.
+// "'__Inter_abc123', '__Inter_Fallback_abc123'". Reuse the first name so the
+// italic @font-face joins the upright family (no preload link is emitted).
+const interFamily = inter.style.fontFamily.split(',')[0].trim();
+const interItalicFace = `@font-face{font-family:${interFamily};font-style:italic;font-weight:100 900;font-display:swap;src:url('/fonts/InterVariable-Italic.woff2') format('woff2')}`;
 // Self-hosted JetBrains Mono (variable) for tabular/number figures.
 const jetbrainsMono = localFont({
   src: [{ path: './fonts/JetBrainsMono.woff2', style: 'normal', weight: '100 800' }],
@@ -212,6 +218,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <style id="inter-italic-face" dangerouslySetInnerHTML={{ __html: interItalicFace }} />
         {/* Cascade order matters: the pair blocks in globals.css lose to the custom
             pair, which loses to the branding accents (they carry !important). */}
         {customThemeStyles && (

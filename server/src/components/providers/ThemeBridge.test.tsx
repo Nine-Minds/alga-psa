@@ -35,8 +35,8 @@ describe('ThemeBridge sign-in visibility', () => {
     expect(markup).not.toContain('visibility:hidden');
   });
 
-  it('paints both directory routes in the server response', () => {
-    for (const route of ['/msp/clients', '/msp/contacts']) {
+  it('paints both directory routes and client detail routes in the server response', () => {
+    for (const route of ['/msp/clients', '/msp/contacts', '/msp/clients/client-123']) {
       pathname.value = route;
       const markup = renderToString(<ThemeBridge><h1>Directory</h1></ThemeBridge>);
       expect(markup).toContain('<h1>Directory</h1>');

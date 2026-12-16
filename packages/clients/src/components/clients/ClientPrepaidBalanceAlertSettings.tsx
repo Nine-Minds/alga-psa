@@ -24,10 +24,13 @@ import {
   updatePrepaidReplenishmentContractOverrideAsync,
   type PrepaidBalanceAlertSettingsInput,
 } from '../../lib/billingHelpers';
+import { consumeInitial } from '../../lib/consumeInitial';
 
 interface ClientPrepaidBalanceAlertSettingsProps {
   clientId: string;
   defaultCurrencyCode?: string | null;
+  initialSettings?: Awaited<ReturnType<typeof getPrepaidBalanceAlertSettingsAsync>>;
+  initialContractOverrides?: Awaited<ReturnType<typeof getPrepaidReplenishmentContractOverridesAsync>>;
 }
 
 type SettingsLoadState = 'not-loaded' | 'loading' | 'loaded' | 'failed';
@@ -115,8 +118,12 @@ const isUsableSettingsResult = (value: unknown): value is {
 const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSettingsProps> = ({
   clientId,
   defaultCurrencyCode,
+  initialSettings,
+  initialContractOverrides,
 }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
+  const initialOverridesRef = React.useRef(initialContractOverrides);
 
   const [settingsLoadState, setSettingsLoadState] = useState<SettingsLoadState>('not-loaded');
   const [loadedClientId, setLoadedClientId] = useState<string | null>(null);
@@ -151,8 +158,8 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
     (async () => {
       try {
         const [result, contractResult] = await Promise.all([
-          getPrepaidBalanceAlertSettingsAsync(clientId),
-          getPrepaidReplenishmentContractOverridesAsync(clientId),
+          consumeInitial(initialSettingsRef, () => getPrepaidBalanceAlertSettingsAsync(clientId)),
+          consumeInitial(initialOverridesRef, () => getPrepaidReplenishmentContractOverridesAsync(clientId)),
         ]);
         if (cancelled) return;
         if (isReturnedActionError(result)) {

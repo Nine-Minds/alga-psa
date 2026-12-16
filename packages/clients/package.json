@@ -34,6 +34,11 @@
       "import": "./dist/components/index.js",
       "require": "./dist/components/index.js"
     },
+    "./components/clients/ClientDetails": {
+      "types": "./src/components/clients/ClientDetails.tsx",
+      "import": "./dist/components/clients/ClientDetails.js",
+      "require": "./dist/components/clients/ClientDetails.js"
+    },
     "./components/interactions/InteractionDetails": {
       "types": "./src/components/interactions/InteractionDetails.tsx",
       "import": "./dist/components/interactions/InteractionDetails.js",

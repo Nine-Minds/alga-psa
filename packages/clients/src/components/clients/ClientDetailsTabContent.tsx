@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import type { IClient, IContact, ISlaPolicy, ITag, SurveyClientSatisfactionSummary } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
 import { TagManager } from '@alga-psa/tags/components';
@@ -21,9 +22,12 @@ import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutoma
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Flex, Text } from '@radix-ui/themes';
 import { clientSinceInputValue } from '../../lib/clientSince';
-import QuickAddContact from '../contacts/QuickAddContact';
 import { ClientLanguagePreference } from './ClientLanguagePreference';
-import ClientLocations from './ClientLocations';
+
+const ClientLocations = dynamic(() => import('./ClientLocations'), {
+  loading: () => <div className="h-24 animate-pulse rounded-md bg-gray-100" aria-hidden="true" />,
+});
+const QuickAddContact = dynamic(() => import('../contacts/QuickAddContact'));
 
 const SwitchDetailItem: React.FC<{
   value: boolean;
@@ -249,6 +253,8 @@ export function ClientDetailsTabContent({
   renderSurveySummaryCard,
 }: ClientDetailsTabContentProps) {
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
+  const [hasOpenedQuickAddContact, setHasOpenedQuickAddContact] = useState(false);
+  if (isQuickAddContactOpen && !hasOpenedQuickAddContact) setHasOpenedQuickAddContact(true);
   const { t } = useTranslation('msp/clients');
 
   return (
@@ -309,6 +315,7 @@ export function ClientDetailsTabContent({
                 : t('clientDetails.noActiveContacts', { defaultValue: 'No active contacts' })}
               onAddNew={() => setIsQuickAddContactOpen(true)}
             />
+            {hasOpenedQuickAddContact && (
             <QuickAddContact
               isOpen={isQuickAddContactOpen}
               onClose={() => setIsQuickAddContactOpen(false)}
@@ -327,6 +334,7 @@ export function ClientDetailsTabContent({
               }}
               selectedClientId={editedClient.client_id}
             />
+            )}
           </FieldContainer>
 
           <FieldContainer

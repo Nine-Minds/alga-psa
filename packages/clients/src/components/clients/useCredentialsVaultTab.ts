@@ -15,15 +15,22 @@ export interface CredentialsVaultTabGate {
  * hidden. Gate closed ⇒ the legacy Hudu-only Passwords tab keeps its current
  * registration.
  */
-export function useCredentialsVaultTab(): CredentialsVaultTabGate {
+export function useCredentialsVaultTab(initialTierOk?: boolean): CredentialsVaultTabGate {
   const enabled = isEnterprise;
+  const hasInitial = typeof initialTierOk === 'boolean';
 
-  const [tierOk, setTierOk] = useState(false);
+  const [tierOk, setTierOk] = useState(hasInitial ? initialTierOk === true : false);
   const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (!enabled) {
       setTierOk(false);
+      return;
+    }
+    if (typeof initialTierOk === 'boolean') {
+      // Server-resolved probe result; no client round trip needed.
+      setTierOk(initialTierOk);
+      setChecking(false);
       return;
     }
     let cancelled = false;
@@ -44,7 +51,7 @@ export function useCredentialsVaultTab(): CredentialsVaultTabGate {
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, initialTierOk]);
 
   return {
     visible: enabled && tierOk,

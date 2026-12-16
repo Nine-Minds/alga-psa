@@ -2,6 +2,14 @@
 
 import React, { useMemo, useCallback, useRef, type ReactNode } from 'react';
 import {
+  LazyTicketDetails as TicketDetails,
+  LazyQuickAddTicket as QuickAddTicket,
+  LazyTaskEdit as TaskEdit,
+  LazyConvertAdHocToProjectTaskDialog as ConvertAdHocToProjectTaskDialog,
+  LazyEntryPopup as EntryPopup,
+  LazyTimeEntryDialog as TimeEntryDialog,
+} from '../lazy';
+import {
   ActivityCrossFeatureProvider,
 } from '@alga-psa/ui/context';
 import type {
@@ -15,9 +23,7 @@ import type {
 } from '@alga-psa/ui/context';
 
 // Ticket imports
-import TicketDetails from '@alga-psa/tickets/components/ticket/TicketDetails';
 import { ticketDetailsInitialProps } from '../tickets/ticketDetailsInitialProps';
-import { QuickAddTicket } from '@alga-psa/tickets/components/QuickAddTicket';
 import { renderQuickAddAssetPicker } from '../tickets/renderQuickAddAssetPicker';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 
@@ -25,16 +31,12 @@ import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTi
 import { getAllContacts } from '@alga-psa/clients/actions/queryActions';
 
 // Project imports
-import TaskEdit from '@alga-psa/projects/components/TaskEdit';
-import ConvertAdHocToProjectTaskDialog from '@alga-psa/projects/components/ConvertAdHocToProjectTaskDialog';
 import { getTaskWithDetails } from '@alga-psa/projects/actions/projectTaskActions';
 import { getProjects, getProjectsWithPhases } from '@alga-psa/projects/actions/projectActions';
 
 // Scheduling imports
 import { getScheduleEntries } from '@alga-psa/scheduling/actions/scheduleActions';
 import { getTimeEntryById, saveTimeEntry } from '@alga-psa/scheduling/actions/timeEntryActions';
-import EntryPopup from '@alga-psa/scheduling/components/schedule/EntryPopup';
-import TimeEntryDialog from '@alga-psa/scheduling/components/time-management/time-entry/time-sheet/TimeEntryDialog';
 
 // Document imports
 import { getBlockContent, updateBlockContent } from '@alga-psa/documents/actions/documentBlockContentActions';

@@ -15,6 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   addContact: vi.fn(),
+  bootstrap: vi.fn(),
   getClientLocations: vi.fn(),
   createTagsForEntity: vi.fn(),
   toast: vi.fn(),
@@ -43,6 +44,9 @@ vi.mock('@alga-psa/clients/actions/contactFormContextActions', () => ({
 }));
 vi.mock('@alga-psa/clients/actions/queryActions', () => ({
   findContactByEmailAddress: vi.fn().mockResolvedValue(null),
+}));
+vi.mock('../../actions/contactBootstrapActions', () => ({
+  getQuickAddContactBootstrap: hoisted.bootstrap,
 }));
 vi.mock('@alga-psa/clients/actions/clientPickerActions', () => ({
   searchClientsForPicker: vi.fn().mockResolvedValue({ clients: [], total: 0 }),
@@ -124,11 +128,35 @@ async function openLocationsFor(clientButtonId: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   hoisted.createTagsForEntity.mockResolvedValue([]);
+  hoisted.bootstrap.mockResolvedValue({
+    countries: [],
+    phoneTypeSuggestions: [],
+    tenantDefaultCountry: null,
+    failed: [],
+  });
   hoisted.getClientLocations.mockImplementation(async (clientId: string) =>
     clientId === 'acme' ? acmeLocations : globexLocations);
   hoisted.addContact.mockResolvedValue({
     success: true,
     contact: { contact_name_id: 'new-contact', full_name: 'New Contact', tags: [] },
+  });
+});
+
+describe('QuickAddContact bootstrap', () => {
+  it('loads reference data with one bootstrap call and no per-part fetches', async () => {
+    const countryActions = await import('@alga-psa/clients/actions/countryActions');
+    render(<QuickAddContact isOpen onClose={vi.fn()} onContactAdded={vi.fn()} />);
+    await waitFor(() => expect(hoisted.bootstrap).toHaveBeenCalledTimes(1));
+    expect(countryActions.getAllCountries).not.toHaveBeenCalled();
+    expect(countryActions.getTenantDefaultCountry).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the individual actions when the bootstrap fails', async () => {
+    hoisted.bootstrap.mockRejectedValue(new Error('boom'));
+    const countryActions = await import('@alga-psa/clients/actions/countryActions');
+    render(<QuickAddContact isOpen onClose={vi.fn()} onContactAdded={vi.fn()} />);
+    await waitFor(() => expect(countryActions.getAllCountries).toHaveBeenCalledTimes(1));
+    expect(countryActions.getTenantDefaultCountry).toHaveBeenCalledTimes(1);
   });
 });
 

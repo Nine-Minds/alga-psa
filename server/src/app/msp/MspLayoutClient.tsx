@@ -46,7 +46,6 @@ import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
 const AlgaDeskMspShell = dynamic(() => import("@/components/layout/AlgaDeskMspShell"));
 // Likewise the co-managed customer shell (its password-change form included).
 const CoManagedCustomerShell = dynamic(() => import('@/components/co-managed/CoManagedCustomerShell'));
-
 interface Props {
   children: React.ReactNode;
   /** Ended-relationship notice for a customer workspace; null for every other product. */

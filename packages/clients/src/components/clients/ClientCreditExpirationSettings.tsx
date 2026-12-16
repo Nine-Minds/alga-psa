@@ -7,10 +7,8 @@ import { Button } from '@alga-psa/ui/components/Button';
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  getClientContractLineSettingsAsync,
-  updateClientContractLineSettingsAsync
-} from "../../lib/billingHelpers";
+import { consumeInitial } from '../../lib/consumeInitial';
+import { getClientContractLineSettingsAsync, updateClientContractLineSettingsAsync } from "../../lib/clientContractLineSettingsClient";
 
 // Local type definition to avoid circular dependency
 interface BillingSettings {
@@ -23,10 +21,13 @@ interface BillingSettings {
 
 interface ClientCreditExpirationSettingsProps {
   clientId: string;
+  /** Preloaded by the billing-setup bundle (null = no client row); absent = fetch. */
+  initialSettings?: any | null;
 }
 
-const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsProps> = ({ clientId }) => {
+const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsProps> = ({ clientId, initialSettings }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
   const [settings, setSettings] = useState<BillingSettings | null>(null);
   const [useDefault, setUseDefault] = useState(true);
   const [notificationDays, setNotificationDays] = useState<string>('');
@@ -34,7 +35,7 @@ const ClientCreditExpirationSettings: React.FC<ClientCreditExpirationSettingsPro
   useEffect(() => {
     const loadSettings = async () => {
       try {
-        const clientSettings = await getClientContractLineSettingsAsync(clientId);
+        const clientSettings = await consumeInitial(initialSettingsRef, () => getClientContractLineSettingsAsync(clientId));
         if (clientSettings) {
           setSettings(clientSettings);
           setNotificationDays(clientSettings.creditExpirationNotificationDays?.join(', ') || '');

@@ -17,11 +17,18 @@ export interface ClientAuditsTabGate {
  * The probe arrives as a callback because it belongs to @alga-psa/assets, which
  * this package may not import — the same seam as `renderClientAudits`.
  */
-export function useClientAuditsTab(probe?: () => Promise<boolean>): ClientAuditsTabGate {
-  const [visible, setVisible] = useState(false);
-  const [loading, setLoading] = useState(Boolean(probe));
+export function useClientAuditsTab(probe?: () => Promise<boolean>, initialAllowed?: boolean): ClientAuditsTabGate {
+  const hasInitial = typeof initialAllowed === 'boolean';
+  const [visible, setVisible] = useState(hasInitial ? initialAllowed === true : false);
+  const [loading, setLoading] = useState(hasInitial ? false : Boolean(probe));
 
   useEffect(() => {
+    if (typeof initialAllowed === 'boolean') {
+      // Server-resolved probe result; no client round trip needed.
+      setVisible(initialAllowed);
+      setLoading(false);
+      return;
+    }
     if (!probe) {
       setVisible(false);
       setLoading(false);
@@ -42,7 +49,7 @@ export function useClientAuditsTab(probe?: () => Promise<boolean>): ClientAudits
     return () => {
       cancelled = true;
     };
-  }, [probe]);
+  }, [probe, initialAllowed]);
 
   return { visible, loading };
 }

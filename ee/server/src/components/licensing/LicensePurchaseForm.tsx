@@ -13,7 +13,7 @@ import {
   getPaymentMethodInfoAction,
   createCustomerPortalSessionAction,
 } from 'ee/server/src/lib/actions/license-actions';
-import { loadStripe, Stripe } from '@stripe/stripe-js';
+import { loadStripe, Stripe } from '@stripe/stripe-js/pure';
 import {
   EmbeddedCheckoutProvider,
   EmbeddedCheckout,

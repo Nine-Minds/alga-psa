@@ -17,7 +17,6 @@ import { productUsesWorkspaceOnboarding } from '@/lib/workspaceOnboardingPolicy'
 import { getTenantDefaultCurrencyCode } from "@alga-psa/billing/actions/billingCurrencyActions";
 import { getDateFormatPreference } from "@alga-psa/clients/actions/countryActions";
 import { SYSTEM_DATE_FORMAT } from "@alga-psa/core/i18n/countryDateFormat";
-import { isDirectoryListRoute } from '@alga-psa/core/i18n/config';
 import { preloadLocaleResources } from "@/lib/i18n/preloadLocaleResources";
 import { isSelfHostLicensingForRender } from "@/lib/getRenderLicenseState";
 import { isEnterprise } from "@alga-psa/core/features";
@@ -27,6 +26,20 @@ import { resolveMspBranding } from "@/components/layout/mspBranding";
 import type { Metadata } from 'next';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getDontNotifyCustomerDefaultAction } from '@alga-psa/notifications/actions/notification-actions/notificationActions';
+
+/**
+ * Opt-in diagnostics (ALGA_SERVER_TIMING=1): logs how long each main await in the layout takes. Off by default.
+ */
+const SERVER_TIMING = process.env.ALGA_SERVER_TIMING === '1';
+function timed<T>(label: string, promise: Promise<T>, t0: number): Promise<T> {
+  if (!SERVER_TIMING) return promise;
+  return promise.finally(() => console.log(`[server-timing] msp-layout ${label}: ${(performance.now() - t0).toFixed(1)}ms`));
+}
+
+/** The shell seed (inbox, stopwatch, identity, ...) is loaded for every MSP route so mount-time actions are skipped. */
+function isMspShellSeedRoute(pathname: string): boolean {
+  return pathname === '/msp' || pathname.startsWith('/msp/');
+}
 
 /**
  * Client-portal branding must never leak into the staff app by itself. The
@@ -95,9 +108,10 @@ export default async function MspLayout({
   surface: React.ReactNode;
 }>) {
   // Use full auth with revocation check so terminated sessions cannot keep browsing
-  const session =
+  const layoutT0 = performance.now();
+  const session = await timed('session', (async () =>
     (await getSessionWithRevocationCheck()) ??
-    (process.env.NODE_ENV !== 'production' ? await getSession() : null);
+    (process.env.NODE_ENV !== 'production' ? await getSession() : null))(), layoutT0);
 
   // If session is null, redirect to signin
   // Don't include error parameter to avoid redirect loops
@@ -118,8 +132,8 @@ export default async function MspLayout({
   // action guards all decide from this principal.
   // The date format needs only the session, so it starts beside the principal lookup rather than after it.
   // Its fallback is built in, and the route guard below still runs before anything is rendered.
-  const dateFormatRequest = getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT);
-  const principal = await getCurrentProductPrincipal();
+  const dateFormatRequest = timed('dateFormat', getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT), layoutT0);
+  const principal = await timed('principal', getCurrentProductPrincipal(), layoutT0);
   const productCode = principal.productCode;
 
   // A principal kind's surface is enforced here, before any page renders, on a hard load. Soft navigation does
@@ -138,7 +152,6 @@ export default async function MspLayout({
         .then((state) => (state.kind === 'ended' ? { kind: 'ended' as const, endedAt: state.endedAt, sponsorName: state.sponsorName } : null))
         .catch(() => null)
     : Promise.resolve(null);
-
   const cookieStore = await cookies();
   const sidebarCookie = cookieStore.get('sidebar_collapsed')?.value;
   const initialSidebarCollapsed = sidebarCookie === 'true';
@@ -173,7 +186,7 @@ export default async function MspLayout({
   })();
 
   const selfHostRequest = isSelfHostLicensingForRender();
-  const directoryShell = pathname && isDirectoryListRoute(pathname) &&
+  const directoryShell = pathname && isMspShellSeedRoute(pathname) &&
     productCode !== 'algadesk' && productCode !== 'co_managed' && session.user.id && session.user.tenant
       ? (await import('@/lib/loadDirectoryShell')).loadDirectoryShell(session.user.id, session.user.tenant, selfHostRequest)
       : undefined;
@@ -198,20 +211,21 @@ export default async function MspLayout({
     dontNotifyCustomerDefault,
     { mspWhiteLabel, tenantBranding },
   ] = await Promise.all([
-    workspaceNoticeRequest,
+    timed('workspaceNotice', workspaceNoticeRequest, layoutT0),
     canRunOnboardingRequest,
-    onboardingRequest,
-    localeRequest,
-    selfHostRequest,
-    getTenantDefaultCurrencyCode().catch(() => 'USD'),
+    timed('onboarding', onboardingRequest, layoutT0),
+    timed('locale', localeRequest, layoutT0),
+    timed('selfHostLicensing', selfHostRequest, layoutT0),
+    timed('currency', getTenantDefaultCurrencyCode().catch(() => 'USD'), layoutT0),
     dateFormatRequest,
-    getDontNotifyCustomerDefaultAction().catch(() => false),
-    tenantId
+    timed('dontNotifyDefault', getDontNotifyCustomerDefaultAction().catch(() => false), layoutT0),
+    timed('whiteLabel', tenantId
       ? loadMspWhiteLabel(tenantId)
-      : Promise.resolve({ mspWhiteLabel: false, tenantBranding: null }),
+      : Promise.resolve({ mspWhiteLabel: false, tenantBranding: null }), layoutT0),
   ]);
   const canRunOnboarding = productUsesWorkspaceOnboarding(productCode) && canRunOnboardingResolved;
   const needsOnboarding = needsOnboardingRaw && canRunOnboarding;
+  if (SERVER_TIMING) console.log(`[server-timing] msp-layout total-before-render: ${(performance.now() - layoutT0).toFixed(1)}ms`);
   const mspBranding = resolveMspBranding(tenantBranding, { isEnterprise, mspWhiteLabel });
 
   // The time-entry dialog's mode comes from the principal resolved above, exactly as `surfaceKind` does. It wraps

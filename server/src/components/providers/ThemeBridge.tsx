@@ -15,7 +15,10 @@ type ThemeBridgeProps = {
 export function ThemeBridge({ children }: ThemeBridgeProps) {
   const { resolvedTheme } = useTheme();
   const pathname = usePathname();
-  const showBeforeMount = pathname === '/auth/msp/signin' || isDirectoryListRoute(pathname ?? '');
+  const showBeforeMount =
+    pathname === '/auth/msp/signin' ||
+    isDirectoryListRoute(pathname ?? '') ||
+    Boolean(pathname?.startsWith('/msp/clients/'));
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => setMounted(true), []);
