@@ -33,6 +33,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Prestiti"
+    },
     "devices": {
       "title": "I miei dispositivi"
     },

@@ -51,6 +51,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Empréstimos"
+    },
     "clientSettings": {
       "description": "Gerencie as configurações da sua empresa",
       "title": "Configurações da empresa"
