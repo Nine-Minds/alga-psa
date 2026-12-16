@@ -141,7 +141,8 @@ const tenantsWithThreecxPhonebookSync: TenantSelector = (db) => db
 
 const tenantsWithZoomPhone: TenantSelector = (db) => db
   .unscoped<{ tenant: string }>('telephony_providers', 'refresh extensions for active Zoom Phone tenants')
-  .where({ provider: 'zoom-phone', status: 'active' })
+  .where('provider', 'zoom-phone')
+  .where('status', 'active')
   .distinct('tenant');
 
 const tenantsWithPendingCallArtifacts: TenantSelector = (db) => db

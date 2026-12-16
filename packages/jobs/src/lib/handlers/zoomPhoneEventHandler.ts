@@ -1,4 +1,4 @@
-import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
+import { createTenantKnex, runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
 import { broadcastTelephonyIncomingCall } from '@alga-psa/notifications/realtime/internalNotificationBroadcaster';
 import type { ZoomElement, ZoomEvent } from '@alga-psa/ee-zoom-phone';
 import { buildIncomingCallPayload, createIncomingCallLookups } from './threecxCallEventHandler';
@@ -79,20 +79,24 @@ async function processArtifact(tenantId: string, event: string, element: ZoomEle
   if (voicemail && transcript) {
     const transcription = element.transcription?.content;
     if (!transcription?.trim()) return;
-    await telephony.attachProvidedTranscript({ tenantId, callRecordId, transcription, providerArtifactId });
+    await telephony.attachProvidedTranscript({ tenantId, callRecordId, transcription, providerArtifactId, preservePendingDownloads: true });
   } else {
     const url = transcript ? element.transcript_download_url : element.download_url;
     if (!url) return;
-    const inserted = await db.table('telephony_call_artifacts').insert({
-      tenant: tenantId, call_record_id: callRecordId, provider_artifact_id: providerArtifactId,
-      artifact_type: transcript ? 'transcript' : voicemail ? 'voicemail' : 'recording',
-      content_url: url, created_date_time: element.date_time || new Date(),
-    }).onConflict(['tenant', 'call_record_id', 'artifact_type', 'provider_artifact_id']).ignore().returning('artifact_id');
-    // Re-open settled calls when a later recording or transcript arrives.
-    if (inserted.length) {
-      await db.table('telephony_call_records').where({ call_record_id: callRecordId })
-        .update({ artifact_status: 'pending', last_artifact_fetch_at: null, artifact_fetch_attempts: 0 });
-    }
+    await withTransaction(knex, async trx => {
+      const scoped = tenantDb(trx, tenantId);
+      const [artifact] = await scoped.table('telephony_call_artifacts').insert({
+        tenant: tenantId, call_record_id: callRecordId, provider_artifact_id: providerArtifactId,
+        artifact_type: transcript ? 'transcript' : voicemail ? 'voicemail' : 'recording',
+        content_url: url, created_date_time: element.date_time || new Date(),
+      }).onConflict(['tenant', 'call_record_id', 'artifact_type', 'provider_artifact_id'])
+        .merge(['content_url']).returning(['file_id', 'document_id']);
+      // Re-open a settled call for new media or a retry with a fresh URL.
+      if (!artifact.file_id && !artifact.document_id) {
+        await scoped.table('telephony_call_records').where({ call_record_id: callRecordId })
+          .update({ artifact_status: 'pending', last_artifact_fetch_at: null, artifact_fetch_attempts: 0 });
+      }
+    });
     await captureTelephonyCallArtifacts({ tenantId, callRecordId });
   }
   if (voicemail) await applyZoomVoicemailPolicy(tenantId, callRecordId);

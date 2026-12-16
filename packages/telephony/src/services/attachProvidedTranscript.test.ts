@@ -34,6 +34,14 @@ const hoisted = vi.hoisted(() => {
         }
         return query;
       },
+      whereNotNull(name: string) {
+        predicates.push(row => row[name] != null);
+        return query;
+      },
+      whereNull(name: string) {
+        predicates.push(row => row[name] == null);
+        return query;
+      },
       select() { return query; },
       orderBy() { return query; },
       limit() { return query; },
@@ -129,6 +137,21 @@ describe('attachProvidedTranscript', () => {
     for (const name of Object.keys(hoisted.tables)) {
       hoisted.tables[name].length = 0;
     }
+  });
+
+  it('keeps an outstanding voicemail download eligible for the sweep', async () => {
+    seedCall();
+    seedUser();
+    table('telephony_call_artifacts').push({
+      tenant: TENANT, call_record_id: 'call-record-1', artifact_type: 'voicemail',
+      content_url: 'https://audio.test/voicemail', provider_artifact_id: 'vm', file_id: null, document_id: null,
+    });
+    await attachProvidedTranscript({
+      tenantId: TENANT, callRecordId: 'call-record-1', transcription: 'Call me',
+      providerArtifactId: 'vm', preservePendingDownloads: true,
+    });
+    expect(table('telephony_call_records')[0].artifact_status).toBe('pending');
+    expect(table('telephony_call_artifacts')).toHaveLength(2);
   });
 
   it('T163: files the transcript on contact, client and interaction and marks the call ready', async () => {

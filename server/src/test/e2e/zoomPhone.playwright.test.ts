@@ -25,6 +25,12 @@ test('T010 connects Zoom Phone and shows the interaction and voicemail ticket', 
     }
     const fixture = await createCloseRulesFixture(db, tenant, data.adminUser.userId);
     const caller_number = '+12025550100';
+    if (!await table('statuses').where({ status_type: 'interaction', is_closed: false }).first()) {
+      await table('statuses').insert({
+        tenant, status_id: randomUUID(), name: 'Logged', status_type: 'interaction',
+        order_number: 10, is_closed: false, is_default: false, created_by: data.adminUser.userId,
+      });
+    }
     await table('contact_phone_numbers').insert({
       tenant, contact_phone_number_id: randomUUID(), contact_name_id: fixture.contactId,
       phone_number: caller_number, canonical_type: 'work', is_default: true, display_order: 0,

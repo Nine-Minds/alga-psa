@@ -39,6 +39,12 @@ beforeEach(async () => {
   ctx = await helpers.beforeEach();
   const tenant = ctx.tenantId;
   fixture = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
+  if (!await table('statuses').where({ status_type: 'interaction', is_closed: false }).first()) {
+    await table('statuses').insert({
+      tenant, status_id: randomUUID(), name: 'Logged', status_type: 'interaction',
+      order_number: 10, is_closed: false, is_default: false, created_by: ctx.userId,
+    });
+  }
   await table('contact_phone_numbers').insert({
     tenant, contact_name_id: fixture.contactId, contact_phone_number_id: randomUUID(),
     phone_number: number, canonical_type: 'work', is_default: true, display_order: 0,
@@ -78,6 +84,19 @@ it('T006 journals a matched interaction only once and updates it by call ID', as
   expect(interactions).toHaveLength(1);
   expect(interactions[0].interaction_id).toBe(rows[0].interaction_id);
   expect(await table('system_interaction_types').where({ type_id: interactions[0].type_id }).first()).toMatchObject({ type_name: 'Call' });
+});
+
+it('stores both a recording and its independently delivered transcript', async () => {
+  await send('phone.callee_call_element_completed', { call_elements: [{ ...call, result: 'answered' }] });
+  const recording = { ...call, id: 'recording' };
+  await send('phone.recording_completed', { recordings: [{ ...recording, download_url: 'https://zoom.us/audio' }] });
+  await send('phone.recording_transcript_completed', {
+    recordings: [{ ...recording, transcript_download_url: 'https://zoom.us/transcript' }],
+  });
+  const rows = await table('telephony_call_artifacts').where({ provider_artifact_id: recording.id });
+  expect(rows).toHaveLength(2);
+  expect(rows.find(row => row.artifact_type === 'recording')?.file_id).toBeTruthy();
+  expect(rows.find(row => row.artifact_type === 'transcript')?.document_id).toBeTruthy();
 });
 
 it.each([true, false])('T007/T008 stores voicemail and respects voicemail_create_tickets=%s', async enabled => {

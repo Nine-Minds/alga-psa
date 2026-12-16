@@ -35,3 +35,12 @@ it('classifies missing scopes and credential failure separately', async () => {
   await expect(client.testConnection()).rejects.toThrow('badCredentials');
   await expect(client.testConnection()).rejects.toThrow('missingScopes');
 });
+
+it('backs off on rate limiting and stops after three retries', async () => {
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json({ access_token: 'limited' }))
+    .mockImplementation(async () => new Response(null, { status: 429, headers: { 'retry-after': '0.001' } }));
+  vi.stubGlobal('fetch', fetcher);
+  const client = new ZoomPhoneClient({ accountId: 'limited', clientId: 'id', clientSecret: 'secret' });
+  await expect(client.users()).rejects.toThrow('requestFailed');
+  expect(fetcher).toHaveBeenCalledTimes(5);
+});

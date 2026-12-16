@@ -1,6 +1,6 @@
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import type { CallArtifactProviderFetcher, CaptureCallArtifactsDependencies } from '@alga-psa/telephony';
-import type { TelephonyCallArtifactRow } from '@alga-psa/telephony/types';
+import type { CallArtifactPayload, TelephonyCallArtifactRow } from '@alga-psa/telephony/types';
 
 export async function activeZoomProvider(tenantId: string) {
   const { getTelephonyProviderAvailability } = await import('@alga-psa/integrations/lib/telephonyAvailability');
@@ -20,7 +20,7 @@ export const fetchZoomArtifacts: CallArtifactProviderFetcher = async ({ tenantId
   if (!pending.length || !await activeZoomProvider(tenantId)) return { status: 'unsupported' };
   const zoom = await import('@alga-psa/ee-zoom-phone');
   const client = await zoom.zoomClient(tenantId);
-  const artifacts = [];
+  const artifacts: CallArtifactPayload[] = [];
   for (const row of pending) {
     const transcript = row.artifact_type === 'transcript';
     artifacts.push({

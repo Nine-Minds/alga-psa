@@ -15,6 +15,8 @@ export interface AttachProvidedTranscriptInput {
   summary?: string | null;
   /** Defaults to 'report-call': the transcript arrived with the call itself. */
   providerArtifactId?: string;
+  /** Voicemail transcripts may arrive while audio is still being fetched. */
+  preservePendingDownloads?: boolean;
   createdDateTime?: string | Date | null;
   actorUserId?: string | null;
   isClientVisible?: boolean;
@@ -136,13 +138,18 @@ export async function attachProvidedTranscript(
       now: timestamp,
     });
 
-    await db.table('telephony_call_records')
+    const pendingDownload = input.preservePendingDownloads && await db.table('telephony_call_artifacts')
       .where({ call_record_id: call.call_record_id })
-      .update({
-        artifact_status: 'ready',
-        last_artifact_fetch_at: timestamp,
-        updated_at: timestamp,
-      });
+      .whereNotNull('content_url').whereNull('file_id').whereNull('document_id').first('artifact_id');
+    if (!pendingDownload) {
+      await db.table('telephony_call_records')
+        .where({ call_record_id: call.call_record_id })
+        .update({
+          artifact_status: 'ready',
+          last_artifact_fetch_at: timestamp,
+          updated_at: timestamp,
+        });
+    }
 
     return {
       status: 'attached' as const,

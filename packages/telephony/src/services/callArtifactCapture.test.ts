@@ -175,6 +175,26 @@ describe('captureCallArtifacts', () => {
     seedUser();
   });
 
+  it('stores voicemail audio as a private file document on the call interaction', async () => {
+    const callRecordId = seedCall();
+    table('external_files').push({
+      tenant: TENANT, file_id: 'file', original_name: 'voicemail.wav', mime_type: 'audio/wav',
+      storage_path: 'audio', file_size: 100,
+    });
+    await captureCallArtifacts({ tenantId: TENANT, callRecordId }, {
+      fetchArtifacts: async () => [{ ...recording, artifactType: 'voicemail' }],
+      loadSettings: async () => ({ downloadRecordings: true, exposeRecordingsInPortal: false }),
+      downloadRecording: async () => 'file',
+      now: () => NOW,
+    });
+    const [document] = table('documents');
+    expect(document).toMatchObject({ file_id: 'file', is_client_visible: false, mime_type: 'audio/wav' });
+    expect(table('telephony_call_artifacts')[0]).toMatchObject({
+      artifact_type: 'voicemail', file_id: 'file', document_id: document.document_id,
+    });
+    expect(table('document_associations')[0]).toMatchObject({ entity_type: 'interaction', entity_id: 'interaction-1' });
+  });
+
   it('T075: files a transcript as a document and summarizes it onto the call ticket', async () => {
     seedCall();
     const annotate = vi.fn(async () => undefined);
