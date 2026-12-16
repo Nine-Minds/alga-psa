@@ -11,13 +11,23 @@ import type {
   ActivityCrossFeatureCallbacks,
   ActivityWorkflowTaskFormRenderProps,
 } from '@alga-psa/ui/context';
-import { TaskForm } from '@alga-psa/workflows/components';
+import dynamic from 'next/dynamic';
 import {
   getTaskDetails,
   dismissTask,
   hideTask,
   unhideTask,
 } from '@alga-psa/workflows/actions/workflow-actions/taskInboxActions';
+
+// Load the rjsf/ajv-heavy TaskForm lazily (direct path, not the components barrel) so it is
+// not part of the shared MSP provider bundle; it is fetched only when a task form renders.
+const TaskForm = dynamic(
+  () => import('@alga-psa/workflows/components/workflow/TaskForm').then((m) => m.TaskForm),
+  {
+    ssr: false,
+    loading: () => <div className="h-24 animate-pulse rounded bg-gray-100" aria-busy="true" />,
+  },
+);
 
 type WorkflowTaskCrossFeatureMembers = Pick<
   ActivityCrossFeatureCallbacks,

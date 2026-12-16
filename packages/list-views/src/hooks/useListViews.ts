@@ -72,6 +72,12 @@ export interface UseListViewsOptions<TLive, F> {
   ownsUrl?: boolean;
   /** Hold off first-load resolution until the list can apply a view (e.g. options loaded). */
   ready?: boolean;
+  /** When the route resolves the initial view, the screen also seeds its live state. */
+  initial?: {
+    collection: ListViewCollection<F>;
+    view: ListViewSummary<F> | null;
+    invalidView?: boolean;
+  };
 }
 
 export interface ListViewsController<F = Record<string, unknown>> {
@@ -133,14 +139,15 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   urlHasExplicitState = false,
   ownsUrl = false,
   ready = true,
+  initial,
 }: UseListViewsOptions<TLive, F>): ListViewsController<F> {
   const { t } = useTranslation('common');
-  const [collection, setCollection] = useState<ListViewCollection<F> | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [collection, setCollection] = useState<ListViewCollection<F> | null>(initial?.collection ?? null);
+  const [isLoading, setIsLoading] = useState(!initial);
   const [isSaving, setIsSaving] = useState(false);
-  const [activeViewId, setActiveViewId] = useState<string | null>(null);
+  const [activeViewId, setActiveViewId] = useState<string | null>(initial?.view?.view_id ?? null);
   /** The settings actually applied (post-sanitize) — what the dirty check compares against. */
-  const [appliedSettings, setAppliedSettings] = useState<ListViewSettings<F> | null>(null);
+  const [appliedSettings, setAppliedSettings] = useState<ListViewSettings<F> | null>(() => initial?.view ? adapter.sanitize(initial.view.settings).settings : null);
 
   const liveRef = useRef(live);
   liveRef.current = live;
@@ -148,7 +155,9 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   onApplyRef.current = onApply;
   const adapterRef = useRef(adapter);
   adapterRef.current = adapter;
-  const resolvedInitialRef = useRef(false);
+  const resolvedInitialRef = useRef(!!initial);
+  const initialRef = useRef(initial);
+  const hasInitialRef = useRef(!!initial);
   const urlHasExplicitStateRef = useRef(urlHasExplicitState);
   const ownsUrlRef = useRef(ownsUrl);
   ownsUrlRef.current = ownsUrl;
@@ -187,7 +196,7 @@ export function useListViews<TLive, F = Record<string, unknown>>({
   }, []);
 
   useEffect(() => {
-    void refresh();
+    if (!hasInitialRef.current) void refresh();
   }, [refresh]);
 
   const applySummary = useCallback((view: ListViewSummary<F> | null) => {
@@ -216,6 +225,18 @@ export function useListViews<TLive, F = Record<string, unknown>>({
     setActiveViewId(view.view_id);
     setAppliedSettings(settings);
     if (!listWritesUrl) writeViewParam(view.view_id);
+  }, [t]);
+
+  useEffect(() => {
+    const seed = initialRef.current;
+    if (!seed) return;
+    if (seed.invalidView) {
+      toast.error(t('listViews.errors.notFound', 'This view is private or no longer exists.'));
+      writeViewParam(null);
+    } else if (seed.view) {
+      writeViewParam(seed.view.view_id);
+    }
+    initialRef.current = undefined;
   }, [t]);
 
   // First-load resolution: `?view=` → personal default → baseline. Runs once.

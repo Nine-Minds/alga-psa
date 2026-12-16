@@ -31,6 +31,23 @@ export function ThemeActionsProvider({
   );
 }
 
+// Hook instances mounted together share one preference read (server actions run
+// serially per browser, so duplicate reads add queue depth). Entry lives only
+// while in flight.
+const inFlightPreferenceReads = new WeakMap<ThemeActions, Promise<ThemePreference | null>>();
+
+function readPreferenceShared(actions: ThemeActions): Promise<ThemePreference | null> {
+  const existing = inFlightPreferenceReads.get(actions);
+  if (existing) return existing;
+  const promise = actions.getPreference();
+  inFlightPreferenceReads.set(actions, promise);
+  const clear = () => {
+    if (inFlightPreferenceReads.get(actions) === promise) inFlightPreferenceReads.delete(actions);
+  };
+  promise.then(clear, clear);
+  return promise;
+}
+
 export function useAppTheme() {
   const themeApi = useTheme();
   const { theme, setTheme } = themeApi;
@@ -47,15 +64,19 @@ export function useAppTheme() {
 
     const loadPreference = async () => {
       try {
-        const preference = await actions.getPreference();
-        if (isThemePreference(preference) && preference !== theme) {
-          setTheme(preference);
+        const preference = await readPreferenceShared(actions);
+        if (isThemePreference(preference)) {
+          // The saved value is now the synced value: do not write it back.
+          lastSyncedTheme.current = preference;
+          if (preference !== theme) setTheme(preference);
         } else if (preference === null && theme !== 'system') {
           // No saved preference — default to system detection when themes are enabled
           setTheme('system');
         }
       } catch (error) {
         console.error('Failed to load theme preference:', error);
+        // Unknown saved value: do not overwrite it with the local theme.
+        if (isThemePreference(theme)) lastSyncedTheme.current = theme;
       } finally {
         setHasLoadedFromDb(true);
       }
@@ -66,7 +87,9 @@ export function useAppTheme() {
 
   useEffect(() => {
     if (!actions) return;
-    if (status !== 'authenticated') {
+    // Never write before the saved preference has loaded; a stale local value
+    // could otherwise overwrite it.
+    if (status !== 'authenticated' || !hasLoadedFromDb) {
       return;
     }
 
@@ -86,7 +109,7 @@ export function useAppTheme() {
     };
 
     persistPreference();
-  }, [actions, status, theme]);
+  }, [actions, status, theme, hasLoadedFromDb]);
 
   return {
     ...themeApi,

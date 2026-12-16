@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { signOut } from 'next-auth/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -30,7 +30,7 @@ import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import ContactAvatar from '@alga-psa/ui/components/ContactAvatar';
 import { NotificationBell } from '@alga-psa/notifications/components/NotificationBell';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { isLicensedUserType, type IUserWithRoles } from '@alga-psa/types';
+import { isLicensedUserType } from '@alga-psa/types';
 import { menuItems, bottomMenuItems, settingsNavigationSections, MenuItem } from '@/config/menuConfig';
 import { CO_MANAGED_BREADCRUMB_ONLY_ITEMS, CO_MANAGED_MENU_GROUP } from '@/config/coManagedMenu';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
@@ -53,9 +53,13 @@ import { useCatalogShortcut, useShortcutScope } from '@alga-psa/ui/keyboard-shor
 import { useActionPolling } from '@alga-psa/ui/hooks';
 import StopwatchHeaderIndicator from './StopwatchHeaderIndicator';
 
+import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
+
 export const QUICK_CREATE_OPEN_EVENT = 'alga:quick-create:open';
 
 interface HeaderProps {
+  directoryShell?: DirectoryShellSeed;
+  selfHostLicensing?: boolean;
   sidebarOpen: boolean;
   setSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>;
   rightSidebarOpen: boolean;
@@ -427,15 +431,21 @@ const ResourcesMenu: React.FC<{ t: HeaderTranslator; userEmail?: string }> = ({ 
 
 // NotificationMenu component removed - replaced with NotificationBell
 
-const JobActivityIndicator: React.FC<{ t: HeaderTranslator }> = ({ t }) => {
+const JobActivityIndicator: React.FC<{
+  t: HeaderTranslator;
+  initialMetrics?: PromiseLike<JobMetrics | null>;
+}> = ({ t, initialMetrics }) => {
   const router = useRouter();
+  const pendingInitialMetrics = useRef(initialMetrics);
   const [metrics, setMetrics] = useState<JobMetrics | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
   const fetchMetrics = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await getQueueMetricsAction();
+      const initial = pendingInitialMetrics.current;
+      pendingInitialMetrics.current = undefined;
+      const data = await (initial ?? getQueueMetricsAction());
       setMetrics(data);
     } finally {
       setLoading(false);
@@ -516,15 +526,17 @@ const JobActivityIndicator: React.FC<{ t: HeaderTranslator }> = ({ t }) => {
 export default function Header({
   sidebarOpen,
   setSidebarOpen,
+  directoryShell,
+  selfHostLicensing,
   rightSidebarOpen: _rightSidebarOpen,
   setRightSidebarOpen: _setRightSidebarOpen,
 }: HeaderProps) {
   const { t } = useTranslation('msp/core');
-  const [userData, setUserData] = useState<IUserWithRoles | null>(null);
+  const [userData, setUserData] = useState<Awaited<DirectoryShellSeed['identity']>>(null);
   const [canManageAccount, setCanManageAccount] = useState<boolean>(false);
   // Self-host/on-prem installs manage billing via the Nine Minds client portal,
   // not the in-app Stripe account page.
-  const [isOnPrem, setIsOnPrem] = useState<boolean>(false);
+  const [isOnPrem, setIsOnPrem] = useState<boolean>(selfHostLicensing ?? false);
   const router = useRouter();
   const { aiAssistantAvailable, openQuickAsk } = useQuickAsk();
 
@@ -542,22 +554,28 @@ export default function Header({
   const avatarUrl = userData?.user_type === 'client' ? contactAvatarUrl : userAvatarUrl;
 
   useEffect(() => {
-    const fetchUserData = async () => {
-      const user = await getCurrentUser();
-      if (user) {
+    let active = true;
+    async function fetchUserData() {
+      try {
+        const user = await (directoryShell?.identity ?? getCurrentUser());
+        if (!active || !user) return;
         setUserData(user);
-
         const [hasAccountPermission, onPrem] = await Promise.all([
-          checkAccountManagementPermission(),
-          isSelfHostLicensingAction(),
+          directoryShell?.canManageAccount ?? checkAccountManagementPermission(),
+          selfHostLicensing ?? isSelfHostLicensingAction(),
         ]);
-        setCanManageAccount(hasAccountPermission);
-        setIsOnPrem(onPrem);
+        if (active) {
+          setCanManageAccount(hasAccountPermission);
+          setIsOnPrem(onPrem);
+        }
+      } catch (error) {
+        if (active) console.error('Failed to load header user data:', error);
       }
-    };
+    }
 
-    fetchUserData();
-  }, []);
+    void fetchUserData();
+    return () => { active = false; };
+  }, [directoryShell, selfHostLicensing]);
 
   const handleSignOut = () => {
     signOut({ callbackUrl: '/auth/signin', redirect: true });
@@ -672,8 +690,8 @@ export default function Header({
           }}
         />
         <StopwatchHeaderIndicator />
-        <NotificationBell />
-        <JobActivityIndicator t={t} />
+        <NotificationBell initialInbox={directoryShell?.inbox} />
+        <JobActivityIndicator t={t} initialMetrics={directoryShell?.jobMetrics} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

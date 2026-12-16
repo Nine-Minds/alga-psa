@@ -1,16 +1,15 @@
 'use client';
 
 import React, { useMemo, useCallback, useRef, type ReactNode } from 'react';
+import { LazyQuickAddTicket as QuickAddTicket, LazyTicketDetails as TicketDetails } from '../lazy';
 import { AssetCrossFeatureProvider } from '@alga-psa/assets/context/AssetCrossFeatureContext';
 import type { AssetCrossFeatureCallbacks, AssetQuickAddTicketRenderProps, AssetTicketDetailsRenderProps } from '@alga-psa/assets/context/AssetCrossFeatureContext';
-import { QuickAddTicket } from '@alga-psa/tickets/components/QuickAddTicket';
 import { renderQuickAddAssetPicker } from '../tickets/renderQuickAddAssetPicker';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { createTicketFromAsset } from '@alga-psa/tickets/actions/ticketActions';
 import { getAllUsersBasic } from '@alga-psa/user-composition/actions/userQueryActions';
 import { getAllBoards } from '@alga-psa/reference-data/actions/boardActions';
 import { getAssetRmmData, refreshAssetRmmData, triggerRmmReboot, getAssetRemoteControlTypes, getAssetRemoteControlUrl } from '@alga-psa/integrations/actions/integrations/assetRmmActions';
-import TicketDetails from '@alga-psa/tickets/components/ticket/TicketDetails';
 import { ticketDetailsInitialProps } from '../tickets/ticketDetailsInitialProps';
 import { useDrawer } from '@alga-psa/ui';
 import { toast } from 'react-hot-toast';

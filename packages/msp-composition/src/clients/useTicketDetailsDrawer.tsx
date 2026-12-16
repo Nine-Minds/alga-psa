@@ -3,7 +3,7 @@
 import React, { useCallback } from 'react';
 import { useDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import TicketDetails from '@alga-psa/tickets/components/ticket/TicketDetails';
+import { LazyTicketDetails as TicketDetails } from '../lazyClients';
 import { ticketDetailsInitialProps } from '../tickets/ticketDetailsInitialProps';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';

@@ -174,9 +174,13 @@ export function mergeCoManagedPurchaseSection(
   }));
 }
 
-type SidebarWithFeatureFlagsProps = React.ComponentProps<typeof Sidebar>;
+import type { DirectoryShellSeed } from '@/lib/loadDirectoryShell';
 
-export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsProps) {
+type SidebarWithFeatureFlagsProps = React.ComponentProps<typeof Sidebar> & {
+  directoryShell?: DirectoryShellSeed;
+};
+
+export default function SidebarWithFeatureFlags({ directoryShell, ...props }: SidebarWithFeatureFlagsProps) {
   const { t } = useTranslation('msp/core');
   const navigationFlag = useFeatureFlag('ui-navigation-v2', { defaultValue: true });
   const useNavigationSections =
@@ -199,15 +203,13 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
 
   useEffect(() => {
     let isMounted = true;
-    getLicenseStatus()
-      .then((result) => {
-        if (isMounted && !isActionPermissionError(result)) {
-          setSelfHostMode(result.selfHostMode);
-        }
-      })
-      .catch(() => {});
+    const mode = directoryShell?.selfHostMode ?? getLicenseStatus()
+      .then((status) => !isActionPermissionError(status) && status.selfHostMode);
+    void Promise.resolve(mode).then((selfHost) => {
+      if (isMounted) setSelfHostMode(selfHost);
+    }).catch(() => {});
     return () => { isMounted = false; };
-  }, []);
+  }, [directoryShell]);
 
   useEffect(() => {
     if (!useNavigationSections) return;
@@ -219,9 +221,9 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
 
   useEffect(() => {
     let isMounted = true;
-    const loadPermissions = async () => {
+    const loadPermissions = async (initialSeed?: PromiseLike<string[]>) => {
       try {
-        const permissions = await getCurrentUserPermissions();
+        const permissions = await (initialSeed ?? getCurrentUserPermissions());
         if (isMounted) {
           setUserPermissions(permissions);
         }
@@ -233,14 +235,15 @@ export default function SidebarWithFeatureFlags(props: SidebarWithFeatureFlagsPr
       }
     };
 
-    loadPermissions();
+    void loadPermissions(directoryShell?.permissions);
+    const refreshPermissions = () => { void loadPermissions(); };
     // A verified purchase can change the permissions the server derives; re-read them, never infer them.
-    window.addEventListener(CO_MANAGED_ACCESS_CHANGED, loadPermissions);
+    window.addEventListener(CO_MANAGED_ACCESS_CHANGED, refreshPermissions);
     return () => {
       isMounted = false;
-      window.removeEventListener(CO_MANAGED_ACCESS_CHANGED, loadPermissions);
+      window.removeEventListener(CO_MANAGED_ACCESS_CHANGED, refreshPermissions);
     };
-  }, []);
+  }, [directoryShell]);
 
   const canWorkflowAdmin = userPermissions.includes('workflow:admin');
 

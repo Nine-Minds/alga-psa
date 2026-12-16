@@ -3,11 +3,6 @@
     src: url('/fonts/DigitalNumbers-Regular.ttf') format('truetype');
 }
 
-@font-face {
-    font-family: 'Inter';
-    src: url('/fonts/Inter-VariableFont_opsz,wght.ttf') format('truetype');
-}
-
 /* .digital-clock {
     font-family: 'Digital', monospace;
     background: rgba(138, 77, 234, 0.25);
@@ -46,7 +41,7 @@
 
 .panel-header {
     color: rgb(var(--color-text-600));
-    font-family: 'Inter';
+    font-family: var(--font-inter), 'Inter', sans-serif;
     font-size: 24px;
     font-style: normal;
     font-weight: 600;

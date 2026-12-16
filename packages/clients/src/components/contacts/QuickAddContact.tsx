@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { X } from 'lucide-react';
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog';
@@ -18,6 +18,7 @@ import { Switch } from '@alga-psa/ui/components/Switch';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { useToast } from '@alga-psa/ui';
 import { getAllCountries, getTenantDefaultCountry, ICountry } from '@alga-psa/clients/actions/countryActions';
+import { getQuickAddContactBootstrap } from '../../actions/contactBootstrapActions';
 import {
   validateContactNameField,
   validateEmailAddressField,
@@ -136,16 +137,34 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
     }
   }, [selectedClientId]);
 
+  // Keep the loaded list in a ref so the effect fetches once per open and does not
+  // re-run when the countries state is populated.
+  const countriesRef = useRef<ICountry[]>([]);
+  countriesRef.current = countries;
+
   useEffect(() => {
     if (isOpen) {
       const fetchFormMetadata = async () => {
+        // One round trip for the form's reference data; any part it could not
+        // load (or the whole call failing) falls back to the individual action.
+        let bootstrap: Awaited<ReturnType<typeof getQuickAddContactBootstrap>> | null = null;
+        try {
+          bootstrap = await getQuickAddContactBootstrap();
+        } catch (bootstrapError) {
+          console.error('Error fetching contact form bootstrap:', bootstrapError);
+        }
+        // A permission-error shape or malformed payload counts as a full miss.
+        const valid = !!bootstrap && Array.isArray(bootstrap.failed) && Array.isArray(bootstrap.countries);
+        const failed = new Set<string>(valid ? bootstrap!.failed : ['countries', 'phoneTypeSuggestions', 'tenantDefaultCountry']);
         try {
           // The preselected dial country is a nicety; it must not take the country
           // list and the phone types down with it.
           const [countriesData, suggestionLabels, tenantCountry] = await Promise.all([
-            countries.length > 0 ? Promise.resolve(countries) : getAllCountries(),
-            listContactPhoneTypeSuggestions(),
-            getTenantDefaultCountry().catch(() => null),
+            countriesRef.current.length > 0
+              ? Promise.resolve(countriesRef.current)
+              : failed.has('countries') ? getAllCountries() : Promise.resolve(bootstrap!.countries),
+            failed.has('phoneTypeSuggestions') ? listContactPhoneTypeSuggestions() : Promise.resolve(bootstrap!.phoneTypeSuggestions),
+            failed.has('tenantDefaultCountry') ? getTenantDefaultCountry().catch(() => null) : Promise.resolve(bootstrap!.tenantDefaultCountry),
           ]);
           setCountries(countriesData);
           setCustomPhoneTypeSuggestions(suggestionLabels);
@@ -156,7 +175,7 @@ const QuickAddContactContent: React.FC<QuickAddContactProps> = ({
       };
       fetchFormMetadata();
     }
-  }, [isOpen, countries.length]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {

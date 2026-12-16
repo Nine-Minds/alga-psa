@@ -216,7 +216,7 @@ export const TagProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-export const useTags = () => {
+export const useTags = (autoLoad = true) => {
   const { t } = useTranslation('common');
   const context = useContext(TagContext);
   if (context === undefined) {
@@ -226,10 +226,10 @@ export const useTags = () => {
   // Lazy load tags on first access
   useEffect(() => {
     // Only fetch if not already loaded and not currently loading
-    if (!context.tagsLoaded && !context.isLoading) {
+    if (autoLoad && !context.tagsLoaded && !context.isLoading) {
       context.refetchTags();
     }
-  }, [context]);
+  }, [autoLoad, context]);
 
   return context;
 };

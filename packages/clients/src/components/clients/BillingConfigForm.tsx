@@ -7,7 +7,7 @@ import { IInvoiceTemplate } from '@alga-psa/types';
 import { IContact } from '@alga-psa/types';
 import { ITaxRegion } from '@alga-psa/types'; // Added
 import { FileText, Settings } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import QuickAddContact from '../contacts/QuickAddContact';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -33,25 +33,39 @@ interface BillingConfigFormProps {
     handleSelectChange: (name: string) => (value: string) => void;
     clientId: string;
     contacts: IContact[];
+    /** Preloaded by the billing-setup bundle; each absent slice is fetched here. */
+    initialTenantDefaultTerms?: PaymentTerms;
+    initialTemplates?: IInvoiceTemplate[];
+    initialDefaultTemplate?: IInvoiceTemplate | null;
+    initialTaxRegions?: Pick<ITaxRegion, 'region_code' | 'region_name'>[];
 }
 
 const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
     billingConfig,
     handleSelectChange,
     clientId,
-    contacts
+    contacts,
+    initialTenantDefaultTerms,
+    initialTemplates,
+    initialDefaultTemplate,
+    initialTaxRegions,
 }) => {
     const { t } = useTranslation('msp/clients');
     // Option labels live in `features/billing`, shared with tenant billing settings.
     const { t: tBilling } = useTranslation('features/billing');
-    const [tenantDefaultTerms, setTenantDefaultTerms] = useState<PaymentTerms>(DEFAULT_PAYMENT_TERMS);
-    const [templates, setTemplates] = useState<IInvoiceTemplate[]>([]);
-    const [defaultTemplate, setDefaultTemplate] = useState<IInvoiceTemplate | null>(null);
+    const [tenantDefaultTerms, setTenantDefaultTerms] = useState<PaymentTerms>(initialTenantDefaultTerms ?? DEFAULT_PAYMENT_TERMS);
+    const [templates, setTemplates] = useState<IInvoiceTemplate[]>(initialTemplates ?? []);
+    const [defaultTemplate, setDefaultTemplate] = useState<IInvoiceTemplate | null>(initialDefaultTemplate ?? null);
     const [contactFilterState, setContactFilterState] = useState<'all' | 'active' | 'inactive'>('active');
-    const [isLoadingTemplates, setIsLoadingTemplates] = useState(true); // Renamed
-    const [taxRegions, setTaxRegions] = useState<Pick<ITaxRegion, 'region_code' | 'region_name'>[]>([]); // Added
-    const [isLoadingTaxRegions, setIsLoadingTaxRegions] = useState(true); // Added
+    const [isLoadingTemplates, setIsLoadingTemplates] = useState(!(initialTemplates && initialDefaultTemplate !== undefined)); // Renamed
+    const [taxRegions, setTaxRegions] = useState<Pick<ITaxRegion, 'region_code' | 'region_name'>[]>(initialTaxRegions ?? []); // Added
+    const [isLoadingTaxRegions, setIsLoadingTaxRegions] = useState(!initialTaxRegions); // Added
     const [errorTaxRegions, setErrorTaxRegions] = useState<string | null>(null); // Added
+    const preloadedRef = useRef({
+        terms: initialTenantDefaultTerms !== undefined,
+        templates: !!initialTemplates && initialDefaultTemplate !== undefined,
+        regions: !!initialTaxRegions,
+    });
     const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
     const [billingContacts, setBillingContacts] = useState<IContact[]>(contacts);
 
@@ -101,9 +115,12 @@ const BillingConfigForm: React.FC<BillingConfigFormProps> = ({
             }
         };
 
-        loadTenantDefaultTerms();
-        loadTemplateData(); // Call renamed function
-        loadTaxRegions(); // Call new function
+        // Slices preloaded by the billing-setup bundle skip their own (first) fetch.
+        const preloaded = preloadedRef.current;
+        preloadedRef.current = { terms: false, templates: false, regions: false };
+        if (!preloaded.terms) loadTenantDefaultTerms();
+        if (!preloaded.templates) loadTemplateData();
+        if (!preloaded.regions) loadTaxRegions();
     }, [t]);
 
     const templateOptions = templates.map(template => ({

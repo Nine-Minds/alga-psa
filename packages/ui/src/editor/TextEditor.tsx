@@ -14,7 +14,6 @@ import {
   getDefaultReactSlashMenuItems,
 } from "@blocknote/react";
 import { BlockNoteView } from '@blocknote/mantine';
-import '@blocknote/core/fonts/inter.css';
 import './blocknote-styles.css';
 import {
   BlockNoteEditor,

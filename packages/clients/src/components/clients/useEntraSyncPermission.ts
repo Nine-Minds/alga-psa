@@ -8,15 +8,21 @@ import { canManageEntraSync } from '../../actions/entraClientSyncActions';
  * tab probes inventory:read. Any probe failure resolves to "no": showing a
  * button that will be refused is the defect being fixed.
  */
-export function useEntraSyncPermission(): { canManage: boolean; loading: boolean } {
-  const [canManage, setCanManage] = useState(false);
-  const [loading, setLoading] = useState(true);
+export function useEntraSyncPermission(initialPermission?: boolean | PromiseLike<boolean>): { canManage: boolean; loading: boolean } {
+  const hasResolved = typeof initialPermission === 'boolean';
+  const [canManage, setCanManage] = useState(hasResolved ? initialPermission === true : false);
+  const [loading, setLoading] = useState(!hasResolved);
 
   useEffect(() => {
+    if (typeof initialPermission === 'boolean') {
+      setCanManage(initialPermission);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     (async () => {
       try {
-        const allowed = await canManageEntraSync();
+        const allowed = await (initialPermission ?? canManageEntraSync());
         if (!cancelled) setCanManage(allowed === true);
       } catch {
         if (!cancelled) setCanManage(false);
@@ -27,7 +33,7 @@ export function useEntraSyncPermission(): { canManage: boolean; loading: boolean
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialPermission]);
 
   return { canManage, loading };
 }

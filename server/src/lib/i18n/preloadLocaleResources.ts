@@ -2,7 +2,7 @@ import 'server-only';
 import { readFile } from 'fs/promises';
 import path from 'path';
 import { headers } from 'next/headers';
-import { getNamespacesForRoute } from '@alga-psa/core/i18n/config';
+import { getNamespacesForRoute, isDirectoryListRoute, LOCALE_CONFIG } from '@alga-psa/core/i18n/config';
 import type { PreloadedNamespaceResources } from '@alga-psa/ui/lib/i18n/client';
 
 /**
@@ -16,7 +16,7 @@ import type { PreloadedNamespaceResources } from '@alga-psa/ui/lib/i18n/client';
  */
 export async function preloadLocaleResources(
   locale: string,
-): Promise<PreloadedNamespaceResources> {
+): Promise<{ resources: PreloadedNamespaceResources; fallbackResources?: PreloadedNamespaceResources }> {
   let pathname = '/';
   try {
     const headerList = await headers();
@@ -39,9 +39,17 @@ export async function preloadLocaleResources(
     'msp/keyboard-shortcuts',
     'msp/surveys',
     'features/projects',
-    'features/documents',
+    ...(!isDirectoryListRoute(pathname) ? ['features/documents'] : []),
   ];
   const namespaces = Array.from(new Set([...SHELL_NAMESPACES, ...getNamespacesForRoute(pathname)]));
+  const [resources, fallbackResources] = await Promise.all([
+    readNamespaces(locale, namespaces),
+    locale === LOCALE_CONFIG.defaultLocale ? undefined : readNamespaces(LOCALE_CONFIG.defaultLocale, ['common']),
+  ]);
+  return { resources, fallbackResources };
+}
+
+async function readNamespaces(locale: string, namespaces: string[]): Promise<PreloadedNamespaceResources> {
   const localesDir = path.join(process.cwd(), 'public', 'locales', locale);
 
   const entries = await Promise.all(

@@ -33,7 +33,7 @@ export function IncomingCallCard({
   autoCloseMs = INCOMING_CALL_AUTO_CLOSE_MS,
 }: IncomingCallCardProps) {
   const canAnswer = call.directControl === true && Boolean(onAnswer);
-  const { t } = useTranslation('msp/integrations');
+  const { t } = useTranslation('msp/core');
   const { formatDate } = useFormatters();
 
   useEffect(() => {

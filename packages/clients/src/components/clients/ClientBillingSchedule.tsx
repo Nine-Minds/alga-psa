@@ -24,6 +24,7 @@ import {
   previewClientCadenceChangeAsync,
   updateClientBillingScheduleAsync
 } from '../../lib/billingHelpers';
+import { consumeInitial } from '../../lib/consumeInitial';
 
 type CadenceChangeImpact = Awaited<ReturnType<typeof previewClientCadenceChangeAsync>>;
 
@@ -71,8 +72,13 @@ function defaultAnchorDraftForCycle(billingCycle: BillingCycleType): AnchorDraft
   }
 }
 
-export function ClientBillingSchedule(props: { clientId: string }): React.JSX.Element {
+export function ClientBillingSchedule(props: {
+  clientId: string;
+  /** Preloaded by the billing-setup bundle; absent = fetch. */
+  initialConfig?: Awaited<ReturnType<typeof getClientBillingCycleAnchorAsync>>;
+}): React.JSX.Element {
   const { clientId } = props;
+  const initialConfigRef = React.useRef(props.initialConfig);
   const { t } = useTranslation('msp/clients');
 
   const [loading, setLoading] = useState(true);
@@ -178,7 +184,7 @@ export function ClientBillingSchedule(props: { clientId: string }): React.JSX.El
   const loadFromServer = async (): Promise<void> => {
     setLoading(true);
     try {
-      const config = await getClientBillingCycleAnchorAsync(clientId);
+      const config = await consumeInitial(initialConfigRef, () => getClientBillingCycleAnchorAsync(clientId));
 
       setBillingCycle(config.billingCycle);
       setCadenceContext(config.cadenceContext);

@@ -32,9 +32,26 @@ export function useCoManagedPurchaseNavigation(): NavigationSection | null {
         () => undefined,
       );
     };
-    load();
+    // The nav link is not needed for first paint, and server actions run serially per browser, so the
+    // initial read waits for an idle moment instead of queueing ahead of the page's own data.
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    let idleHandle: number | undefined;
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    if (typeof w.requestIdleCallback === 'function') {
+      idleHandle = w.requestIdleCallback(load, { timeout: 3000 });
+    } else {
+      timeoutHandle = setTimeout(load, 500);
+    }
     window.addEventListener(CO_MANAGED_ACCESS_CHANGED, load);
-    return () => { mounted = false; window.removeEventListener(CO_MANAGED_ACCESS_CHANGED, load); };
+    return () => {
+      mounted = false;
+      if (idleHandle !== undefined) w.cancelIdleCallback?.(idleHandle);
+      if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+      window.removeEventListener(CO_MANAGED_ACCESS_CHANGED, load);
+    };
   }, []);
   return eligible ? CO_MANAGED_PURCHASE_MENU_GROUP : null;
 }

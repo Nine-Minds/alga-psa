@@ -1,4 +1,4 @@
-import WorkspaceRouteLayout from '../_components/WorkspaceRouteLayout';
+import WorkspaceRouteLayout from '../../_components/WorkspaceRouteLayout';
 
 interface LayoutProps {
   children: React.ReactNode;

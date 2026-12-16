@@ -50,8 +50,58 @@ import { reduceIncomingCall, type IncomingCallEntry } from './incomingCall';
 	// Tokens live 300s (hocuspocus caps exp - iat at 300). Reconnect with a fresh
 	// one shortly before expiry: ~285s, not the 55s a 60s token would force.
 	const TOKEN_ROTATION_LEAD_MS = 15000;
+	// Stop trying to open the socket after this many consecutive token failures;
+	// the (slow) inbox poll keeps the bell fresh.
+	const MAX_TOKEN_FAILURES = 3;
+	// Concurrent consumers (bell + incoming-call provider) share one in-flight token fetch.
+
+	interface LiveTokenAccess {
+	  token: string;
+	  tenant: string;
+	  userId: string;
+	  expiresAt: number;
+	  expiresInMs: number;
+	}
+
+	class LiveTokenError extends Error {
+	  constructor(public status: number) {
+	    super('Notification stream authentication failed');
+	  }
+	}
+
+	const isTerminalTokenStatus = (status: number) => status === 401 || status === 403 || status === 503;
+
+	let sharedToken: { promise: Promise<LiveTokenAccess> } | null = null;
+
+	const fetchLiveToken = (): Promise<LiveTokenAccess> => {
+	  if (sharedToken) return sharedToken.promise;
+	  const entry = {
+		    promise: (async () => {
+	      // A fresh token per connection: the signer only mints for a live session.
+	      const response = await fetch('/api/notifications/live-token', {
+	        credentials: 'include',
+	        cache: 'no-store',
+	      });
+	      if (!response.ok) throw new LiveTokenError(response.status);
+	      return (await response.json()) as LiveTokenAccess;
+	    })(),
+	  };
+	  sharedToken = entry;
+	  const release = () => {
+	    if (sharedToken === entry) sharedToken = null;
+	  };
+	  entry.promise.then(release, release);
+	  return entry.promise;
+	};
+
+export interface InternalNotificationsSeed {
+  tenant: string;
+  userId: string;
+  response: PromiseLike<Pick<InternalNotificationListResponse, 'notifications' | 'unread_count' | 'unread_high'>>;
+}
 
 interface UseInternalNotificationsOptions {
+  initialInbox?: InternalNotificationsSeed;
   tenant: string;
   userId: string;
   limit?: number;
@@ -85,12 +135,13 @@ const EMPTY = { notifications: [] as InternalNotification[], unreadCount: 0, hig
 export function useInternalNotifications(
   options: UseInternalNotificationsOptions
 ): UseInternalNotificationsReturn {
-  const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true } = options;
+  const { tenant, userId, limit = 20, enablePolling = true, enableInbox = true, initialInbox } = options;
   const scope = `${tenant}:${userId}:${limit}`;
   const currentScope = useRef(scope);
   currentScope.current = scope;
   const requestId = useRef(0);
   const loadedScope = useRef<string | null>(null);
+  const pendingInbox = useRef(initialInbox);
 
   const [inbox, setInbox] = useState({ scope, ...EMPTY });
   const [isConnected, setIsConnected] = useState<boolean>(false);
@@ -113,12 +164,15 @@ export function useInternalNotifications(
     }
 
     try {
-      const response: InternalNotificationListResponse = await getNotificationsAction({
+      const seed = pendingInbox.current;
+      const matchesSeed = seed?.tenant === tenant && seed?.userId === userId && limit === 20;
+      const response = await (matchesSeed ? seed.response : getNotificationsAction({
         tenant,
         user_id: userId,
         limit,
-      });
+      }));
       if (!current()) return;
+      pendingInbox.current = undefined;
       loadedScope.current = scope;
       setInbox({
         scope,
@@ -177,6 +231,7 @@ export function useInternalNotifications(
     let disposed = false;
     let generation = 0;
     let delay = INITIAL_RECONNECT_DELAY;
+    let tokenFailures = 0;
     let provider: HocuspocusProvider | undefined;
     let ydoc: Y.Doc | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -210,19 +265,8 @@ export function useInternalNotifications(
       destroy();
       setIsConnected(false);
       try {
-        // A fresh token per connection: the signer only mints for a live session.
-        const response = await fetch('/api/notifications/live-token', {
-          credentials: 'include',
-          cache: 'no-store',
-        });
-        if (!response.ok) throw new Error('Notification stream authentication failed');
-        const access = (await response.json()) as {
-          token: string;
-          tenant: string;
-          userId: string;
-          expiresAt: number;
-          expiresInMs: number;
-        };
+        const access = await fetchLiveToken();
+        tokenFailures = 0;
         const receivedAt = Date.now();
         if (disposed || attempt !== generation) return;
         if (
@@ -283,10 +327,13 @@ export function useInternalNotifications(
         // only a request to refresh (inbox) or the transient ring.
         next.connect();
         schedule(Math.max(1000, receivedAt + access.expiresInMs - TOKEN_ROTATION_LEAD_MS - Date.now()));
-      } catch {
+      } catch (err) {
         if (!disposed && attempt === generation) {
-          backoff();
-          void refreshNow();
+          tokenFailures++;
+          const terminal = err instanceof LiveTokenError && isTerminalTokenStatus(err.status);
+          // Terminal auth/availability failures end socket attempts for this
+          // session; otherwise cap retries. Polling covers the inbox meanwhile.
+          if (!terminal && tokenFailures < MAX_TOKEN_FAILURES) backoff();
         }
       }
     };

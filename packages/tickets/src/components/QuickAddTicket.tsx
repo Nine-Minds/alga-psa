@@ -312,6 +312,8 @@ export function QuickAddTicket({
   // check resolves (and on failure), so a seat technician is never offered the control.
   const [canCreateCategory, setCanCreateCategory] = useState(false);
   useEffect(() => {
+    // Only check while the dialog is open (it is often mounted closed).
+    if (!open) return;
     let cancelled = false;
     checkCurrentUserPermissions([{ resource: 'ticket_settings', action: 'update' }])
       .then((results) => {
@@ -319,7 +321,7 @@ export function QuickAddTicket({
       })
       .catch(() => { /* stay hidden; the server remains the boundary */ });
     return () => { cancelled = true; };
-  }, []);
+  }, [open]);
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
   const [quickAddBoardFilterState, setQuickAddBoardFilterState] = useState<'active' | 'inactive' | 'all'>('active');
   const [pendingTags, setPendingTags] = useState<PendingTag[]>([]);
@@ -543,6 +545,8 @@ export function QuickAddTicket({
   }, [open, isLoading]);
 
   useEffect(() => {
+    // Skip while the dialog is closed (mounted-closed on client pages).
+    if (!open) return;
     const fetchClientData = async () => {
       if (!clientId) {
         // Clear both contacts and locations when no client is selected
@@ -585,7 +589,7 @@ export function QuickAddTicket({
     };
 
     fetchClientData();
-  }, [clientId, isPrefilledClient]);
+  }, [open, clientId, isPrefilledClient]);
 
   useEffect(() => {
     let isMounted = true;

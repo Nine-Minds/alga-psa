@@ -7,13 +7,13 @@ import { Button } from '@alga-psa/ui/components/Button';
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  getClientContractLineSettingsAsync,
-  updateClientContractLineSettingsAsync
-} from "../../lib/billingHelpers";
+import { consumeInitial } from '../../lib/consumeInitial';
+import { getClientContractLineSettingsAsync, updateClientContractLineSettingsAsync } from "../../lib/clientContractLineSettingsClient";
 
 interface ClientExternalCreditSettingsProps {
   clientId: string;
+  /** Preloaded by the billing-setup bundle (null = no client row); absent = fetch. */
+  initialSettings?: any | null;
 }
 
 /**
@@ -24,15 +24,16 @@ interface ClientExternalCreditSettingsProps {
  * credit. The flag and note render as a notice on the client portal billing
  * page.
  */
-const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> = ({ clientId }) => {
+const ClientExternalCreditSettings: React.FC<ClientExternalCreditSettingsProps> = ({ clientId, initialSettings }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
   const [hasExternalCredit, setHasExternalCredit] = useState(false);
   const [note, setNote] = useState('');
 
   useEffect(() => {
     const loadSettings = async () => {
       try {
-        const clientSettings = await getClientContractLineSettingsAsync(clientId);
+        const clientSettings = await consumeInitial(initialSettingsRef, () => getClientContractLineSettingsAsync(clientId));
         if (clientSettings) {
           setHasExternalCredit(Boolean(clientSettings.hasExternalCredit));
           setNote(clientSettings.externalCreditNote ?? '');

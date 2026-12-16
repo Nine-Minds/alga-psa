@@ -62,6 +62,10 @@ interface ClientCommandCenterProps {
   renderSurveySummaryCard: (props: { summary: SurveyClientSatisfactionSummary | null }) => React.ReactNode;
   /** AlgaDesk composes the command center without billing/inventory surfaces. */
   isAlgaDeskMode?: boolean;
+  /** Server-started first-paint data; each tile falls back to its client fetch when absent. */
+  initialPulse?: Promise<any>;
+  initialTimeline?: Promise<any>;
+  initialSoftware?: Promise<any>;
   t: TFn;
 }
 
@@ -97,6 +101,9 @@ export default function ClientCommandCenter({
   surveySummary,
   renderSurveySummaryCard,
   isAlgaDeskMode = false,
+  initialPulse,
+  initialTimeline,
+  initialSoftware,
   t,
 }: ClientCommandCenterProps) {
   const router = useRouter();
@@ -131,6 +138,7 @@ export default function ClientCommandCenter({
     () => getClientPulse(clientId),
     [clientId, pulseRefreshKey, refreshNonce],
     pulseFallback,
+    initialPulse,
   );
 
   const openContactQuickView = useContactQuickViewDrawer();
@@ -421,6 +429,7 @@ export default function ClientCommandCenter({
               getSummary={getSoftwareSummary}
               onOpen={focusOpener('software')}
               className={SPAN_HALF}
+              initial={initialSoftware}
               t={t}
             />
           )}
@@ -486,6 +495,7 @@ export default function ClientCommandCenter({
             formatMoney={formatMoney}
             onEventClick={handleTimelineEventClick}
             isAlgaDeskMode={isAlgaDeskMode}
+            initial={initialTimeline}
             t={t}
           />
         </div>

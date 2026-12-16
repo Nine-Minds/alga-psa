@@ -28,6 +28,20 @@ import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
 import { getDontNotifyCustomerDefaultAction } from '@alga-psa/notifications/actions/notification-actions/notificationActions';
 
 /**
+ * Opt-in diagnostics (ALGA_SERVER_TIMING=1): logs how long each main await in the layout takes. Off by default.
+ */
+const SERVER_TIMING = process.env.ALGA_SERVER_TIMING === '1';
+function timed<T>(label: string, promise: Promise<T>, t0: number): Promise<T> {
+  if (!SERVER_TIMING) return promise;
+  return promise.finally(() => console.log(`[server-timing] msp-layout ${label}: ${(performance.now() - t0).toFixed(1)}ms`));
+}
+
+/** The shell seed (inbox, stopwatch, identity, ...) is loaded for every MSP route so mount-time actions are skipped. */
+function isMspShellSeedRoute(pathname: string): boolean {
+  return pathname === '/msp' || pathname.startsWith('/msp/');
+}
+
+/**
  * Client-portal branding must never leak into the staff app by itself. The
  * dedicated Enterprise white-label setting is the explicit MSP opt-in.
  *
@@ -88,9 +102,10 @@ export default async function MspLayout({
   surface: React.ReactNode;
 }>) {
   // Use full auth with revocation check so terminated sessions cannot keep browsing
-  const session =
+  const layoutT0 = performance.now();
+  const session = await timed('session', (async () =>
     (await getSessionWithRevocationCheck()) ??
-    (process.env.NODE_ENV !== 'production' ? await getSession() : null);
+    (process.env.NODE_ENV !== 'production' ? await getSession() : null))(), layoutT0);
 
   // If session is null, redirect to signin
   // Don't include error parameter to avoid redirect loops
@@ -109,68 +124,104 @@ export default async function MspLayout({
 
   // One read answers the tenant's product and the user's principal kind: the route guard, the menu and the
   // action guards all decide from this principal.
-  const principal = await getCurrentProductPrincipal();
+  const principal = await timed('principal', getCurrentProductPrincipal(), layoutT0);
   const productCode = principal.productCode;
 
   // A principal kind's surface is enforced here, before any page renders, on a hard load. Soft navigation does
   // not re-run a layout; the @surface slot below re-runs on every navigation and applies the same gate.
+  const pathname = (await headers()).get('x-pathname');
   if (principal.surfaceKind) {
-    const pathname = (await headers()).get('x-pathname');
     if (pathname) assertPrincipalRouteOpen(principal, pathname);
   }
-
-  // Only a customer workspace has a relationship notice; psa and algadesk read nothing.
-  // A failed or gated read is no notice: the shell must never block on it.
-  const workspaceNotice: CoManagedWorkspaceNoticeState = productCode === 'co_managed'
-    ? await getCoManagedWorkspaceState()
-        .then((state) => (state.kind === 'ended' ? { kind: 'ended' as const, endedAt: state.endedAt, sponsorName: state.sponsorName } : null))
-        .catch(() => null)
-    : null;
 
   const cookieStore = await cookies();
   const sidebarCookie = cookieStore.get('sidebar_collapsed')?.value;
   const initialSidebarCollapsed = sidebarCookie === 'true';
-  let needsOnboarding = false;
-  let onboardingResolvedServerSide = false;
-  try {
-    if (!productUsesWorkspaceOnboarding(productCode)) {
-      onboardingResolvedServerSide = true;
-    } else if (!(await getWorkspaceSetupAccess().then(access => access.canRun).catch(() => false))) {
-      // Users who cannot run setup (e.g. co-managed seats without settings
-      // permission) are never sent to onboarding; don't read tenant settings.
-      onboardingResolvedServerSide = true;
-    } else {
-      const tenantSettings = await getTenantSettings();
-      if (tenantSettings) {
-        needsOnboarding = !tenantSettings.onboarding_completed && !tenantSettings.onboarding_skipped;
-        onboardingResolvedServerSide = true;
-      }
-    }
-  } catch (error) {
-    console.error('Failed to load tenant settings for onboarding check:', error);
-  }
+
+  // Only self-host installs carry a license_state row; gate the trial/expiry
+  // banner here so it never mounts (or calls getLicenseStatus) on hosted/SaaS.
+  // Started first: the directory shell seed below also consumes it.
+  const selfHostRequest = isSelfHostLicensing();
+
+  // Seed the shell's streamed promises as soon as session/principal/pathname exist;
+  // nothing below blocks on them.
+  const directoryShell = pathname && isMspShellSeedRoute(pathname) &&
+    productCode !== 'algadesk' && productCode !== 'co_managed' && session.user.id && session.user.tenant
+      ? (await import('@/lib/loadDirectoryShell')).loadDirectoryShell(session.user.id, session.user.tenant, selfHostRequest)
+      : undefined;
+
+  // Only a customer workspace has a relationship notice; psa and algadesk read nothing.
+  // A failed or gated read is no notice: the shell must never block on it.
+  const workspaceNoticePromise: Promise<CoManagedWorkspaceNoticeState> = productCode === 'co_managed'
+    ? getCoManagedWorkspaceState()
+        .then((state) => (state.kind === 'ended' ? { kind: 'ended' as const, endedAt: state.endedAt, sponsorName: state.sponsorName } : null))
+        .catch(() => null)
+    : Promise.resolve(null);
+
+  // Onboarding chain: setup access is read once; tenant settings only when the user can run setup.
   // Only an administrator is sent to workspace setup; other users work in the
   // workspace as configured so far instead of being stuck on a wizard they
   // cannot complete.
-  const canRunOnboarding = productUsesWorkspaceOnboarding(productCode) && await getWorkspaceSetupAccess().then(access => access.canRun).catch(() => false);
-  needsOnboarding = needsOnboarding && canRunOnboarding;
+  const onboardingPromise = (async () => {
+    let needsOnboarding = false;
+    let onboardingResolvedServerSide = false;
+    let canRunSetup = false;
+    try {
+      if (!productUsesWorkspaceOnboarding(productCode)) {
+        onboardingResolvedServerSide = true;
+      } else {
+        canRunSetup = await getWorkspaceSetupAccess().then(access => access.canRun).catch(() => false);
+        if (!canRunSetup) {
+          // Users who cannot run setup (e.g. co-managed seats without settings
+          // permission) are never sent to onboarding; don't read tenant settings.
+          onboardingResolvedServerSide = true;
+        } else {
+          const tenantSettings = await getTenantSettings();
+          if (tenantSettings) {
+            needsOnboarding = !tenantSettings.onboarding_completed && !tenantSettings.onboarding_skipped;
+            onboardingResolvedServerSide = true;
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load tenant settings for onboarding check:', error);
+    }
+    const canRunOnboarding = productUsesWorkspaceOnboarding(productCode) && canRunSetup;
+    return { needsOnboarding: needsOnboarding && canRunOnboarding, canRunOnboarding, onboardingResolvedServerSide };
+  })();
 
-  const locale = await getHierarchicalLocaleAction();
-  const preloadedLocaleResources = await preloadLocaleResources(locale).catch(() => undefined);
-  // Only self-host installs carry a license_state row; gate the trial/expiry
-  // banner here so it never mounts (or calls getLicenseStatus) on hosted/SaaS.
-  const selfHostLicensing = await isSelfHostLicensing();
-  const currencyCode = await getTenantDefaultCurrencyCode().catch(() => 'USD');
-  // Digit order / separator / clock follow the tenant's country, never the language.
-  const dateFormat = await getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT);
-  // Seeds every "Don't notify the customer" checkbox in the MSP portal. A
-  // failed read falls back to the unticked default rather than blocking the shell.
-  const dontNotifyCustomerDefault = await getDontNotifyCustomerDefaultAction().catch(() => false);
+  const localePromise = (async () => {
+    const resolvedLocale = await getHierarchicalLocaleAction();
+    const resources = await preloadLocaleResources(resolvedLocale).catch(() => undefined);
+    return { locale: resolvedLocale, preloadedLocaleResources: resources };
+  })();
 
   const tenantId = session.user.tenant;
-  const { mspWhiteLabel, tenantBranding } = tenantId
-    ? await loadMspWhiteLabel(tenantId)
-    : { mspWhiteLabel: false, tenantBranding: null };
+  const [
+    workspaceNotice,
+    { needsOnboarding, canRunOnboarding, onboardingResolvedServerSide },
+    { locale, preloadedLocaleResources },
+    selfHostLicensing,
+    currencyCode,
+    // Digit order / separator / clock follow the tenant's country, never the language.
+    dateFormat,
+    // Seeds every "Don't notify the customer" checkbox in the MSP portal. A
+    // failed read falls back to the unticked default rather than blocking the shell.
+    dontNotifyCustomerDefault,
+    { mspWhiteLabel, tenantBranding },
+  ] = await Promise.all([
+    timed('workspaceNotice', workspaceNoticePromise, layoutT0),
+    timed('onboarding', onboardingPromise, layoutT0),
+    timed('locale', localePromise, layoutT0),
+    timed('selfHostLicensing', Promise.resolve(selfHostRequest), layoutT0),
+    timed('currency', getTenantDefaultCurrencyCode().catch(() => 'USD'), layoutT0),
+    timed('dateFormat', getDateFormatPreference().catch(() => SYSTEM_DATE_FORMAT), layoutT0),
+    timed('dontNotifyDefault', getDontNotifyCustomerDefaultAction().catch(() => false), layoutT0),
+    timed('whiteLabel', tenantId
+      ? loadMspWhiteLabel(tenantId)
+      : Promise.resolve({ mspWhiteLabel: false, tenantBranding: null }), layoutT0),
+  ]);
+  if (SERVER_TIMING) console.log(`[server-timing] msp-layout total-before-render: ${(performance.now() - layoutT0).toFixed(1)}ms`);
   const mspBranding = resolveMspBranding(tenantBranding, { isEnterprise, mspWhiteLabel });
 
   // The time-entry dialog's mode comes from the principal resolved above, exactly as `surfaceKind` does. It wraps
@@ -180,6 +231,7 @@ export default async function MspLayout({
     <MspLayoutClient
       mspBranding={mspBranding}
       session={session}
+      directoryShell={directoryShell}
       currencyCode={currencyCode}
       dateFormat={dateFormat}
       dontNotifyCustomerDefault={dontNotifyCustomerDefault}
@@ -190,7 +242,8 @@ export default async function MspLayout({
       canRunOnboarding={canRunOnboarding}
       initialSidebarCollapsed={initialSidebarCollapsed}
       initialLocale={locale}
-      preloadedLocaleResources={preloadedLocaleResources}
+      preloadedLocaleResources={preloadedLocaleResources?.resources}
+      preloadedFallbackResources={preloadedLocaleResources?.fallbackResources}
       onboardingResolvedServerSide={onboardingResolvedServerSide}
       selfHostLicensing={selfHostLicensing}
     >

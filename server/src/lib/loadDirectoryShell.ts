@@ -1,0 +1,62 @@
+import 'server-only';
+
+import { checkAccountManagementPermission } from '@alga-psa/auth/actions/permission-actions';
+import { isExperimentalFeatureEnabled } from '@alga-psa/tenancy/actions/tenant-settings-actions/tenantSettingsActions';
+import { getCurrentUser, getCurrentUserPermissions, getUserPreferencesBatch } from '@alga-psa/user-composition/actions';
+import { KEYBOARD_SHORTCUTS_PREFERENCE_KEY, migrateShortcutPreferences } from '@alga-psa/ui/keyboard-shortcuts';
+import { DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY, type DataTablePageSizes } from '@alga-psa/ui/components/DataTablePreferences';
+import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import { getLicenseStatus } from '@/lib/actions/licenseManagementActions';
+
+import { getMyStopwatch } from '@alga-psa/scheduling/actions';
+import { getQueueMetricsAction } from '@alga-psa/jobs/actions/job-actions';
+import { getActivePlatformNotifications } from '@enterprise/lib/platformNotifications/actions';
+import { getIntegrationHealthAlerts } from '@alga-psa/integrations/actions';
+import { getNotificationsAction } from '@alga-psa/notifications/actions/internal-notification-actions/internalNotificationActions';
+
+export function loadDirectoryShell(userId: string, tenant: string, selfHost: Promise<boolean>) {
+  const preferences = getUserPreferencesBatch(userId, [
+    KEYBOARD_SHORTCUTS_PREFERENCE_KEY,
+    DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY,
+  ]).catch((): Record<string, unknown> => ({}));
+
+  return {
+    inbox: {
+      tenant,
+      userId,
+      response: getNotificationsAction({ tenant, user_id: userId, limit: 20 })
+        .catch(() => ({ notifications: [], unread_count: 0, unread_high: 0 })),
+    },
+    stopwatch: getMyStopwatch().catch(() => null),
+    jobMetrics: getQueueMetricsAction().catch(() => null),
+    platformNotices: getActivePlatformNotifications().catch(() => []),
+    integrationHealth: getIntegrationHealthAlerts().catch(() => []),
+    identity: getCurrentUser().then((user) => user && ({
+      user_id: user.user_id,
+      user_type: user.user_type,
+      tenant: user.tenant,
+      contact_id: user.contact_id,
+      email: user.email,
+      first_name: user.first_name,
+      last_name: user.last_name,
+    })).catch(() => null),
+    canManageAccount: checkAccountManagementPermission().catch(() => false),
+    permissions: getCurrentUserPermissions().catch(() => []),
+    selfHostMode: selfHost.then(async (isSelfHost) => {
+      if (!isSelfHost) return false;
+      const status = await getLicenseStatus();
+      return !isActionPermissionError(status) && status.selfHostMode;
+    }).catch(() => false),
+    aiAssistant: isExperimentalFeatureEnabled('aiAssistant').catch(() => false),
+    shortcuts: preferences.then((values) => {
+      const value = values[KEYBOARD_SHORTCUTS_PREFERENCE_KEY];
+      return value == null ? null : migrateShortcutPreferences(value);
+    }),
+    tablePageSizes: preferences.then((values) => {
+      const value: unknown = values[DATA_TABLE_PAGE_SIZES_PREFERENCE_KEY];
+      return value && typeof value === 'object' && !Array.isArray(value) ? value as DataTablePageSizes : null;
+    }),
+  };
+}
+
+export type DirectoryShellSeed = ReturnType<typeof loadDirectoryShell>;

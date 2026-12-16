@@ -1,14 +1,50 @@
 import { cache } from 'react';
-import { getDocumentByClientId } from '@alga-psa/documents/actions/documentActions';
-import { getContactsByClient } from '@alga-psa/clients/actions';
-import { getClientById } from '@alga-psa/clients/actions';
+import { getClientById, canManageEntraSync } from '@alga-psa/clients/actions';
+import { getClientPulse } from '@alga-psa/clients/actions/clientPulseActions';
+import { listClientTimeline } from '@alga-psa/clients/actions/clientTimelineActions';
+import { getClientSoftwareSummary } from '@alga-psa/assets/actions/softwareActions';
+import { hasInventoryReadAccess } from '@alga-psa/inventory/actions';
+import { hasAssetAuditReadAccess } from '@alga-psa/assets/actions/assetAuditActions';
 import { notFound } from 'next/navigation';
-import { ClientDetails } from '@alga-psa/clients';
+import ClientDetails from '@alga-psa/clients/components/clients/ClientDetails';
 import { getSurveyClientSummary } from '@alga-psa/surveys/actions/survey-actions/surveyDashboardActions';
 import { AIChatContextBoundary } from '@product/chat/context';
-import { getCurrentTenantProduct } from '@/lib/productAccess';
+import { getCurrentProductPrincipal } from '@/lib/productAccess';
 import { getServerTranslation } from '@alga-psa/ui/lib/i18n/serverOnly';
+import { isEnterprise } from '@alga-psa/core/features';
+import { getHuduClientContext } from '@enterprise/lib/actions/integrations/huduDataActions';
+import { getCredentialsContext } from '@enterprise/lib/actions/credentials/credentialActions';
 import type { Metadata } from 'next';
+
+// The landing view is the command center, so this page prefetches only what the
+// header, command-center cards and the rail-entry visibility probes need. Data
+// for the legacy tabs (users, tags, SLA, inbound email config, locations,
+// contacts, documents, ...) loads lazily when the matching focus view opens.
+// Optional prefetches: any failure or non-matching shape becomes `undefined`
+// so ClientDetails falls back to its own client-side probe for that item.
+// Optional single-value prefetch: failure or a non-matching shape becomes `undefined`.
+const optionalValue = <T,>(
+  promise: Promise<unknown>,
+  label: string,
+  guard: (value: unknown) => value is T
+): Promise<T | undefined> =>
+  promise
+    .then((value) => (guard(value) ? value : undefined))
+    .catch((error) => {
+      console.error(`[ClientPage] Failed to prefetch ${label}`, error);
+      return undefined;
+    });
+
+const isBoolean = (value: unknown): value is boolean => typeof value === 'boolean';
+const isPlainObject = (value: unknown): value is Record<string, any> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) && !('error' in value) && !('permissionError' in value);
+
+// Opt-in diagnostics (ALGA_SERVER_TIMING=1). Off by default.
+const SERVER_TIMING = process.env.ALGA_SERVER_TIMING === '1';
+const timed = <T,>(label: string, t0: number, promise: Promise<T>): Promise<T> =>
+  SERVER_TIMING
+    ? promise.finally(() => console.log(`[server-timing] client-page ${label}: ${(performance.now() - t0).toFixed(1)}ms`))
+    : promise;
 
 const getCachedClient = cache((id: string) => getClientById(id));
 
@@ -28,26 +64,71 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
-  const isAlgaDesk = (await getCurrentTenantProduct()) === 'algadesk';
+  const pageT0 = performance.now();
+  // Product and client row are independent: start both together. The principal is request-cached
+  // (msp/layout.tsx already resolved it), so this adds no query; productCode is the same value
+  // getCurrentTenantProduct() returned.
+  const productPromise = getCurrentProductPrincipal().then((principal) => principal.productCode);
+  const clientPromise = timed('client', pageT0, getCachedClient(id));
+  // Avoid an unhandled rejection if the other await throws first.
+  productPromise.catch(() => undefined);
+  clientPromise.catch(() => undefined);
+  const isAlgaDesk = (await productPromise) === 'algadesk';
+
+  // Command-center tile data: started now (before the client row is awaited), NOT awaited, so the first byte is not
+  // blocked. The tiles resolve these streamed promises via React use(); a failure
+  // becomes a returned action error (tile shows its error, no client refetch).
+  const tileFailure = (message: string) => (): { actionError: string } => ({ actionError: message });
+  const initialPulse = Promise.resolve(getClientPulse(id))
+    .catch(tileFailure('Could not load the client snapshot.'));
+  const initialTimeline = Promise.resolve(listClientTimeline(id, {
+    cursor: null,
+    types: isAlgaDesk ? ['ticket_opened', 'ticket_closed', 'interaction'] : undefined,
+    limit: 20,
+  })).catch(tileFailure('Could not load the timeline.'));
+  const initialSoftware = isAlgaDesk
+    ? undefined
+    : Promise.resolve(getClientSoftwareSummary({ clientId: id, page: 1, sortBy: 'assets', sortDir: 'desc' }))
+        .catch(tileFailure('Could not load software inventory.'));
+
+  // Landing-critical data in parallel: survey card + rail-entry visibility probes.
+  const eeProbes = isEnterprise && !isAlgaDesk;
+  const probesPromise = timed('probes', pageT0, Promise.all([
+    (isAlgaDesk ? Promise.resolve(null) : getSurveyClientSummary(id)).catch((error) => {
+      console.error('[ClientPage] Failed to load survey summary', error);
+      return null;
+    }),
+    optionalValue<boolean>(canManageEntraSync(), 'entra sync permission', isBoolean),
+    optionalValue<boolean>(hasInventoryReadAccess(), 'inventory access', isBoolean),
+    isAlgaDesk
+      ? Promise.resolve(undefined)
+      : optionalValue<boolean>(hasAssetAuditReadAccess(), 'audits access', isBoolean),
+    eeProbes
+      ? optionalValue<{ connected: boolean; mapped: boolean }>(
+          getHuduClientContext(id),
+          'hudu client context',
+          (v): v is { connected: boolean; mapped: boolean } =>
+            isPlainObject(v) && typeof v.connected === 'boolean' && typeof v.mapped === 'boolean'
+        )
+      : Promise.resolve(undefined),
+    eeProbes
+      ? optionalValue<boolean>(
+          getCredentialsContext().then((ctx: any) => (ctx && typeof ctx.tierOk === 'boolean' ? ctx.tierOk : undefined)),
+          'credentials context',
+          isBoolean
+        )
+      : Promise.resolve(undefined),
+  ]));
 
   try {
     // First check if client exists (uses React.cache — deduped with generateMetadata)
-    const client = await getCachedClient(id);
+    const client = await clientPromise;
 
     if (!client) {
       return notFound();
     }
 
-    // Fetch additional data in parallel
-    const [documentsResult, contacts, surveySummary] = await Promise.all([
-      isAlgaDesk ? Promise.resolve([]) : getDocumentByClientId(id),
-      getContactsByClient(id, 'all'),
-      (isAlgaDesk ? Promise.resolve(null) : getSurveyClientSummary(id)).catch((error) => {
-        console.error('[ClientPage] Failed to load survey summary', error);
-        return null;
-      })
-    ]);
-    const documents = Array.isArray(documentsResult) ? documentsResult : [];
+    const [surveySummary, canManageEntra, hasInventoryRead, hasAuditsAccess, huduContext, credentialsTierOk] = await probesPromise;
 
     return (
       <AIChatContextBoundary
@@ -66,11 +147,17 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
         <div className="w-full px-4">
           <ClientDetails
             client={client}
-            documents={documents}
-            contacts={contacts}
             isInDrawer={false}
             surveySummary={surveySummary}
             isAlgaDeskMode={isAlgaDesk}
+            initialCanManageEntraSync={canManageEntra}
+            initialHasInventoryRead={hasInventoryRead}
+            initialHasClientAuditsAccess={hasAuditsAccess}
+            initialHuduContext={huduContext}
+            initialCredentialsTierOk={credentialsTierOk}
+            initialPulse={initialPulse}
+            initialTimeline={initialTimeline}
+            initialSoftware={initialSoftware}
           />
         </div>
       </AIChatContextBoundary>
