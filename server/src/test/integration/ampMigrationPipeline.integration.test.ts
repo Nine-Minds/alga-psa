@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 
+import { featureFlags } from '@alga-psa/core/server';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getUploadPolicy, validateSystemArtifact } from '@alga-psa/storage/config/storage';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
@@ -16,6 +17,7 @@ import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/ap
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { withPackageFile } from '@alga-psa/jobs/lib/migrations/packageFile';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
+import { buildUnifiedTicketTimeline } from '@alga-psa/shared/lib/ticketActivity';
 import { isResponseStateTrackingEnabled } from '@alga-psa/shared/lib/tickets/responseState';
 import { createProductCore } from '@alga-psa/billing/lib/catalog/productCatalogCore';
 import { convertPriceBookSpreadsheet, convertSpreadsheets, inferPriceBookMapping, inferSpreadsheetMapping } from '@alga-psa/migration-connectors/csv';
@@ -25,6 +27,7 @@ import QuoteItem from '@alga-psa/billing/models/quoteItem';
 import { activateDuePriceBookItems, discardDraftPriceBook, findOrCreateDraftPriceBook, loadCatalogAsOf, withdrawScheduledPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
 import { downloadPriceBookCsvAction, makePriceBookActiveAgainAction, previewMakePriceBookActiveAgainAction } from '@alga-psa/billing/actions/priceBookActions';
+import { getTenantLocalToday } from '@alga-psa/shared/billingClients';
 import { buildSamplePackage, sampleEntityRows } from '@alga-psa/migration-sdk';
 import { runSearchPage } from '@alga-psa/search/query';
 import { upsertSearchDoc } from '@alga-psa/search/upsert';
@@ -33,7 +36,10 @@ import { AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY, type AmpPackageRows } from '@alg
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { grantUserPermissions } from '../../../test-utils/rbacTestHelpers';
 import { MigrationStager } from '../../lib/migrations/MigrationStager';
-import { loadMigrationConfigurationOptions } from '../../lib/migrations/migrationActions';
+import {
+  executeMigrationJob, getMigrationJobDetails, getMigrationReportCsv, loadMigrationConfigurationOptions,
+  preflightMigrationJob, saveMigrationConfiguration,
+} from '../../lib/migrations/migrationActions';
 import { MigrationPlanner } from '../../lib/migrations/MigrationPlanner';
 import { MigrationDomainApplier } from '../../lib/migrations/appliers/MigrationDomainApplier';
 import { ENTITY_APPLIERS } from '../../lib/migrations/appliers/entityAppliers';
@@ -58,17 +64,22 @@ const HOOK_TIMEOUT = 180_000;
 // permission answer is a per-test allow list rather than a seeded role graph.
 const permissionGrants = vi.hoisted(() => ({ allowed: new Set<string>(), asked: [] as string[] }));
 const sessionUser = vi.hoisted(() => ({ value: null as null | { user_id: string; tenant: string } }));
+const withSessionUser = vi.hoisted(() => vi.fn((handler: any) => async (...args: any[]) => {
+  if (!sessionUser.value) throw new Error('Test session user is not configured');
+  return handler(sessionUser.value, { tenant: sessionUser.value.tenant }, ...args);
+}));
 vi.mock('@alga-psa/user-composition/actions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/user-composition/actions')>()),
   getCurrentUser: vi.fn(async () => sessionUser.value),
 }));
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/auth')>()),
-  withAuth: vi.fn((handler: any) => async (...args: any[]) => {
-    if (!sessionUser.value) throw new Error('Test session user is not configured');
-    return handler(sessionUser.value, { tenant: sessionUser.value.tenant }, ...args);
-  }),
+  withAuth: withSessionUser,
   hasPermission: vi.fn(async (_user: unknown, resource: string, action: string) => permissionGrants.allowed.has(`${resource}:${action}`)),
+}));
+vi.mock('@alga-psa/auth/withAuth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@alga-psa/auth/withAuth')>()),
+  withAuth: withSessionUser,
 }));
 vi.mock('@alga-psa/core/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@alga-psa/core/server')>()),
@@ -165,6 +176,7 @@ async function cleanupTenant(tenantId: string): Promise<void> {
   await tenantTable(tenantId, 'collaboration_actor_references').del();
   await tenantTable(tenantId, 'external_entity_links').del();
   await tenantTable(tenantId, 'ticket_audit_logs').del();
+  await tenantTable(tenantId, 'time_entries').del();
   await tenantTable(tenantId, 'tickets').del();
   await tenantTable(tenantId, 'next_number').del();
   await tenantTable(tenantId, 'contact_phone_numbers').del();
@@ -709,6 +721,219 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 900_000);
 
+  it.each([
+    ['nable-msp-manager', true],
+    ['connectwise-psa', true],
+    ['connectwise-psa', false],
+  ] as const)('checks %s catalog access without Price Books and reports exclusions (prices present: %s)', async (source, hasPrices) => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const product = source === 'connectwise-psa';
+    const fileCount = product ? 1001 : 1;
+    const packagePath = path.join(packageDir, 'external-prices.amp');
+    const ns = { external_identifier_namespace: source };
+    const configuration = fullConfiguration(fixture);
+    if (product) {
+      const id = uuidv4();
+      await tenantTable(tenantId, 'service_types').insert({ tenant: tenantId, id, name: 'Hardware', is_active: true });
+      configuration.products = { serviceTypeId: id };
+    }
+    buildSamplePackage(packagePath, { source_system: source }, {
+      ...legacySampleRows(),
+      products: product ? [{ ...ns, package_record_id: 'router', source_record_id: '1', name: 'Router', sku: 'RTR', cost_currency: 'EUR' }] : [],
+      catalog_prices: hasPrices ? [{ ...ns, package_record_id: 'price', source_record_id: '1', rate_minor: 1250, currency: 'EUR',
+        ...(product ? { name: 'Router', item_kind: 'product' as const, product_package_record_id: 'router', sku: 'RTR' }
+          : { name: 'Travel', item_kind: 'service' as const }) }] : [],
+      exclusions: Array.from({ length: fileCount }, (_, index) => ({
+        package_record_id: `attachment-${index + 1}`, entity_type: 'tickets' as const, entity_package_record_id: 'ticket-1001',
+        reason: 'attachment_unreadable' as const, detail: `Ticket 1001 — report-${index + 1}.txt (100 bytes)`,
+      })),
+    });
+    const job = await createJob(fixture);
+    await new MigrationStager(db, tenantId).stage(job, packagePath);
+    const previous = permissionGrants.allowed;
+    sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
+    permissionGrants.allowed = new Set(['import_export:read', 'import_export:manage']);
+    vi.mocked(featureFlags.isEnabled).mockResolvedValue(false);
+    try {
+      await runWithTenant(tenantId, async () => {
+        expect((await getMigrationJobDetails(job)).state).toBe('needs_configuration');
+        await saveMigrationConfiguration(job, configuration);
+        const plan = await preflightMigrationJob(job);
+        expect(plan.state).toBe('ready');
+        expect(plan.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')).toBe(hasPrices);
+        if (hasPrices) {
+          await expect(getMigrationReportCsv(job, 'prices')).rejects.toThrow(/billing:read is required/);
+          permissionGrants.allowed.add('billing:read');
+          expect(await getMigrationReportCsv(job, 'prices')).toContain(product ? 'product,RTR,Router,12.50,EUR' : 'service,,Travel,12.50,EUR');
+          permissionGrants.allowed.delete('billing:read');
+        }
+        expect(plan.issues.find(issue => issue.code === 'ATTACHMENT_FILES_EXCLUDED')?.recordCount).toBe(fileCount);
+        const csv = await getMigrationReportCsv(job, 'exclusions');
+        expect(csv.split('\n')).toHaveLength(fileCount + 1);
+        expect(new Set(csv.match(/report-\d+\.txt/g)).size).toBe(fileCount);
+        const inspection = await tenantTable(tenantId, 'migration_reports')
+          .where({ migration_job_id: job, report_type: 'inspection' }).first();
+        expect(inspection.summary.exclusions).toHaveLength(product ? 0 : 1);
+        expect(inspection.summary.exclusionPages).toBe(product ? 3 : 0);
+        const applier = new MigrationDomainApplier(db, tenantId);
+        if (product) {
+          await expect(executeMigrationJob(job)).rejects.toThrow(/service:create/);
+          await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow(/service:create/);
+          permissionGrants.allowed.add('service:create');
+        }
+        // Exercise execute authorization without scheduling a runner.
+        await tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: job }).update({ state: 'applying' });
+        await expect(executeMigrationJob(job)).rejects.toThrow(/Only a ready job/);
+        expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ created: product ? 7 : 6, skipped: hasPrices ? 1 : 0, failed: 0 });
+        expect(await tenantTable(tenantId, 'service_prices').where({ rate: 1250 })).toHaveLength(0);
+        if (!hasPrices) return;
+        const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped' }).first();
+        expect(JSON.stringify(skipped.warnings)).toContain('CATALOG_PRICES_DEFERRED');
+      });
+    } finally {
+      vi.mocked(featureFlags.isEnabled).mockResolvedValue(true);
+      sessionUser.value = null;
+      permissionGrants.allowed = previous;
+    }
+  });
+
+  it('keeps ordinary price imports gated and distinguishes an operator skip from deferral', async () => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const job = await stageAndConfigure(fixture, buildPackage('ordinary-prices', {
+      catalog_prices: [{ package_record_id: 'price', source_record_id: '1', external_identifier_namespace: 'ordinary',
+        name: 'Travel', item_kind: 'service', rate_minor: 1250, currency: 'EUR' }],
+    }));
+    await tenantTable(tenantId, 'migration_staged_records').where({ migration_job_id: job })
+      .update({ planned_outcome: 'skipped', conflict_resolution: JSON.stringify({ action: 'skip' }) });
+    const previous = permissionGrants.allowed;
+    sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
+    permissionGrants.allowed = new Set(['import_export:read', 'import_export:manage', 'billing:read', 'service:update']);
+    const applier = new MigrationDomainApplier(db, tenantId);
+    try {
+      vi.mocked(featureFlags.isEnabled).mockResolvedValue(false);
+      await runWithTenant(tenantId, async () => {
+        await expect(getMigrationJobDetails(job)).rejects.toThrow(/Price books are not enabled/);
+        await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow(/Price books are not enabled/);
+        vi.mocked(featureFlags.isEnabled).mockResolvedValue(true);
+        expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ skipped: 1, failed: 0 });
+        const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job }).first();
+        expect(JSON.stringify(skipped.warnings)).not.toContain('CATALOG_PRICES_DEFERRED');
+      });
+    } finally {
+      vi.mocked(featureFlags.isEnabled).mockResolvedValue(true);
+      sessionUser.value = null;
+      permissionGrants.allowed = previous;
+    }
+  });
+
+  it.each([
+    { starts_on: '2025-02-03', ends_on: '2027-02-03' },
+    { starts_on: null, ends_on: null },
+  ])('stages draft agreements ($starts_on) and nonbillable MSP work and skips unmapped technicians', async ({ starts_on, ends_on }) => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const rows = legacySampleRows();
+    const identity = { external_identifier_namespace: 'support' };
+    rows.contracts = [{ ...identity, package_record_id: 'agreement', source_record_id: 'a1',
+      organization_package_record_id: 'org-acme', name: 'Support', status: 'active', currency: 'EUR',
+      starts_on, ends_on }];
+    rows.time_entries = ['tech', 'unmapped'].map(key => ({
+      ...identity, package_record_id: key, source_record_id: key, technician_external_identifier: key,
+      ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30, billable: 1, notes: 'Internal MSP notes',
+    }));
+    const job = await stageAndConfigure(fixture, buildPackage('external-support', rows));
+    const options = await loadMigrationConfigurationOptions(tenantDb(db, tenantId), db, job, tenantId);
+    expect(options.packageTechnicians.map(user => user.key)).toEqual(['tech', 'unmapped']);
+    const planner = new MigrationPlanner(db, tenantId);
+    const first = await planner.preflight(job);
+    expect(first.issues).toContainEqual(expect.objectContaining({ code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', recordCount: 2 }));
+    await configureJob(fixture, job, { ...fullConfiguration(fixture), technicians: { userMapping: { tech: ownerUserId } } });
+    const plan = await planner.preflight(job);
+    expect(plan.state).toBe('ready');
+    expect(plan.plan).toContainEqual(expect.objectContaining({ entityType: 'time_entries', toCreate: 1, toSkipIdentityMapped: 1 }));
+    expect(plan.issues).toContainEqual(expect.objectContaining({ code: 'TIME_ENTRY_TECHNICIAN_UNMAPPED', sampleRecordIds: ['unmapped'] }));
+    const applier = new MigrationDomainApplier(db, tenantId);
+    const priorGrants = permissionGrants.allowed;
+    try {
+      permissionGrants.allowed = new Set(['import_export:manage']);
+      await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:billing:create');
+      permissionGrants.allowed.add('billing:create');
+      await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:time_entry:create');
+      expect(await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job })).toHaveLength(0);
+      permissionGrants.allowed.add('time_entry:create');
+      expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 8, skipped: 1 });
+      expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ failed: 0, created: 0, skipped: 9 });
+    } finally {
+      permissionGrants.allowed = priorGrants;
+    }
+    const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped', attempt: 1 }).first();
+    expect(JSON.stringify(skipped.warnings)).toContain('TIME_ENTRY_TECHNICIAN_UNMAPPED');
+    const clientId = await migratedClientId(tenantId);
+    const contracts = await tenantTable(tenantId, 'contracts');
+    expect(contracts).toMatchObject([{
+      owner_client_id: clientId, status: 'draft', is_active: false, currency_code: 'EUR',
+    }]);
+    expect(contracts[0].start_date?.toISOString().slice(0, 10) ?? null).toBe(starts_on);
+    expect(contracts[0].end_date?.toISOString().slice(0, 10) ?? null).toBe(ends_on);
+    const contractId = contracts[0].contract_id;
+    expect(await tenantTable(tenantId, 'client_contracts')).toMatchObject([{
+      client_id: clientId, contract_id: contractId, is_active: false,
+    }]);
+    const previous = permissionGrants.allowed;
+    sessionUser.value = { user_id: ownerUserId, tenant: tenantId };
+    permissionGrants.allowed = new Set(['billing:create', 'billing:update']);
+    try {
+      await runWithTenant(tenantId, async () => {
+        const { getDraftContractForResume } = await import('@alga-psa/billing/actions/contractWizardActions');
+        expect(await getDraftContractForResume(contractId)).toMatchObject({
+          contract_id: contractId, client_id: clientId, contract_name: 'Support', is_draft: true,
+          start_date: starts_on ?? await getTenantLocalToday(db, tenantId), end_date: ends_on ?? undefined, currency_code: 'EUR',
+        });
+      });
+    } finally {
+      sessionUser.value = null;
+      permissionGrants.allowed = previous;
+    }
+    const ticket = await tenantTable(tenantId, 'tickets').first();
+    const work = await tenantTable(tenantId, 'time_entries');
+    expect(work).toMatchObject([{ user_id: ownerUserId, work_item_id: ticket.ticket_id, work_item_type: 'ticket',
+      billing_mode: 'commercial', billable_duration: 0, service_id: null, time_sheet_id: null, contract_line_id: null }]);
+    const timeline = (operationalTimeOnly: boolean) => buildUnifiedTicketTimeline(db, tenantId, ticket.ticket_id, {
+      includeTimeEntries: true, operationalTimeOnly,
+    });
+    expect((await timeline(false)).filter(row => row.type === 'time_entry')).toMatchObject([
+      { timeEntry: { user_id: ownerUserId, notes: 'Internal MSP notes', billable_duration: 0 } },
+    ]);
+    expect((await timeline(true)).filter(row => row.type === 'time_entry')).toEqual([]);
+    expect(new Date(work[0].end_time).toISOString()).toBe('2026-02-11T10:30:00.000Z');
+  });
+
+  it('blocks new time when a prior ticket mapping no longer points to a live ticket', async () => {
+    const fixture = await createFixture();
+    const rows = legacySampleRows();
+    rows.time_entries = [{
+      external_identifier_namespace: 'support', package_record_id: 'work', source_record_id: 'work',
+      technician_external_identifier: 'tech', ticket_package_record_id: 'ticket-1001',
+      starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30,
+    }];
+    const job = await stageAndConfigure(fixture, buildPackage('missing-ticket', rows));
+    await configureJob(fixture, job, { ...fullConfiguration(fixture), technicians: { userMapping: { tech: fixture.ownerUserId } } });
+    const source = await tenantTable(fixture.tenantId, 'migration_staged_records')
+      .where({ migration_job_id: job, entity_type: 'tickets', package_record_id: 'ticket-1001' })
+      .first('namespace', 'source_record_id');
+    await tenantTable(fixture.tenantId, 'migration_identity_mappings').insert({
+      ...source, tenant: fixture.tenantId, migration_job_id: job, entity_type: 'tickets',
+      target_entity_type: 'ticket', target_entity_id: uuidv4(),
+    });
+    const plan = await new MigrationPlanner(db, fixture.tenantId).preflight(job);
+    expect(plan.state).toBe('blocked');
+    expect(plan.issues).toContainEqual(expect.objectContaining({
+      code: 'TIME_ENTRY_TICKET_UNAVAILABLE', sampleRecordIds: ['work'],
+    }));
+  });
+
   it('stages, preflights ready, and applies every entity once', async () => {
     const fixture = await createFixture();
     const packagePath = buildPackage('happy-path');
@@ -731,6 +956,8 @@ describe('AMP migration pipeline integration', () => {
       licenses: 0,
       stock_locations: 0,
       product_stock: 0,
+      contracts: 0,
+      time_entries: 0,
     });
     expect(await stagedCountsByEntity(fixture.tenantId, migrationJobId)).toEqual({
       organizations: 1,
@@ -1459,6 +1686,10 @@ describe('AMP migration pipeline integration', () => {
     }
   }, HOOK_TIMEOUT);
   describe('products and vendor_products', () => {
+    beforeEach(() => {
+      permissionGrants.allowed = new Set(['import_export:manage', 'service:create']);
+    });
+
     const NS = 'fixture:instance-1';
 
     async function productFixture(fixture: Fixture, currency: string | null = 'JPY') {

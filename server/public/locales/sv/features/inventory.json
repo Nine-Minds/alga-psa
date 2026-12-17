@@ -2226,5 +2226,32 @@
       "rejected": "Begäran avvisad.",
       "failed": "Det går inte att uppdatera den här begäran just nu."
     }
+  },
+  "inventoryValue": {
+    "title": "Lagervärde",
+    "subtitle": "Lager i hand värderat till anskaffningsvärde, per produkt och lagerplats.",
+    "empty": "Inget lager i hand.",
+    "loading": "Läser in lagervärde…",
+    "runFailed": "Kunde inte köra lagervärderapporten.",
+    "totalsRow": "Totalt",
+    "perUnitCost": "Per enhet",
+    "unassignedLocation": "Ingen lagerplats",
+    "totalForCurrency": "Lagervärde ({{currency}})",
+    "unitsOnHand": "{{count}} i lager",
+    "serializedYes": "Ja",
+    "serializedNo": "Nej",
+    "actions": {
+      "csv": "Ladda ner CSV"
+    },
+    "columns": {
+      "product": "Produkt",
+      "sku": "SKU",
+      "location": "Lagerplats",
+      "serialized": "Serienummerhanterad",
+      "quantity": "I lager",
+      "unitCost": "Enhetskostnad",
+      "value": "Värde till kostnad",
+      "currency": "Valuta"
+    }
   }
 }

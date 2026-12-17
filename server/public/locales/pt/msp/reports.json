@@ -71,6 +71,8 @@
       "month": "Mês",
       "contractBook": "Carteira de contratos atual, receita no ano até à data",
       "pipelineSnapshot": "Pipeline aberto agora, ganhos neste trimestre, fechos nos próximos 30 dias",
+      "asOfDate": "Saldos à data escolhida abaixo",
+      "stockOnHandNow": "Existências atuais, valorizadas ao custo",
       "warrantyAsOfToday": "Todos os dispositivos gerenciados com data de garantia, contados a partir de hoje"
     },
     "units": {
@@ -225,6 +227,18 @@
       "opportunityPipeline": {
         "title": "Funil de vendas de oportunidades",
         "description": "Funil de vendas ponderado e previsão por estágio e moeda, com os negócios por trás de cada total."
+      },
+      "arAging": {
+        "title": "Idade de contas a receber",
+        "description": "Saldos de faturas em aberto por cliente, divididos em corrente, 1–30, 31–60, 61–90 e 90+ dias."
+      },
+      "slaBreach": {
+        "title": "Taxa de violação de SLA",
+        "description": "Taxas de violação de resposta e resolução por técnico e por cliente, com os tickets violados por trás de cada taxa."
+      },
+      "inventoryValue": {
+        "title": "Valor do estoque",
+        "description": "Estoque disponível valorizado ao custo, por produto e local, totalizado por moeda."
       },
       "warrantyAging": {
         "title": "Antiguidade das garantias",
@@ -667,6 +681,85 @@
         "planRequired": "Este relatório não está incluído no seu plano atual.",
         "notPermitted": "Não tem permissão para ver este relatório."
       }
+    }
+  },
+  "arAging": {
+    "title": "Idade de contas a receber",
+    "description": "Saldos de faturas em aberto por cliente, contados a partir da data de vencimento, líquidos de crédito aplicado e pagamentos recebidos. Reembolsos e estornos devolvem o valor ao saldo.",
+    "asOf": "Na data",
+    "asOfNote": "Saldos em {{date}}.",
+    "empty": "Nenhum saldo em aberto nesta data.",
+    "printTable": "Saldos em aberto por cliente",
+    "errors": {
+      "load": "Não foi possível carregar o relatório de idade de contas a receber."
+    },
+    "table": {
+      "client": "Cliente",
+      "currencyHeading": "Moeda",
+      "total": "Total em aberto",
+      "totalsRow": "Total em {{currency}}",
+      "invoices": "Faturas abertas"
+    },
+    "buckets": {
+      "current": "Corrente",
+      "d1To30": "1–30 dias",
+      "d31To60": "31–60 dias",
+      "d61To90": "61–90 dias",
+      "d90Plus": "90+ dias"
+    },
+    "detail": {
+      "invoice": "Fatura",
+      "dueDate": "Vencimento",
+      "bucket": "Idade",
+      "balance": "Saldo",
+      "noDueDate": "Sem data de vencimento"
+    },
+    "csv": {
+      "totalsRow": "Total",
+      "sectionTitle": "Idade de contas a receber ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "Taxa de violação de SLA",
+    "description": "Taxas de violação de resposta e resolução por técnico e por cliente, cada uma sobre os tickets cujo relógio realmente correu.",
+    "notMeasured": "Não medido",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} de {{total}})",
+    "unassigned": "Sem responsável",
+    "noClient": "Sem cliente",
+    "printTable": "Taxa de violação por {{dimension}}",
+    "columns": {
+      "technician": "Técnico",
+      "client": "Cliente",
+      "tickets": "Tickets",
+      "response": "Resposta",
+      "resolution": "Resolução",
+      "responseBreachRate": "Taxa de violação de resposta",
+      "resolutionBreachRate": "Taxa de violação de resolução"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Cliente",
+      "priority": "Prioridade",
+      "breached": "Violado",
+      "truncatedNotice": "A mostrar as {{count}} violações mais recentes — a contagem de tickets ao lado da taxa ainda cobre toda a janela. Reduza o intervalo de datas para ver todas."
+    },
+    "empty": {
+      "noRows": "Nenhum resultado de SLA registrado neste período.",
+      "noBreachedTickets": "Nenhum ticket violado neste período."
+    },
+    "errors": {
+      "load": "Não foi possível carregar o relatório de violação de SLA.",
+      "drill": "Não foi possível carregar os tickets violados."
+    },
+    "csv": {
+      "responseMeasured": "Resposta medida",
+      "responseBreached": "Resposta violada",
+      "responseRate": "% de violação de resposta",
+      "resolutionMeasured": "Resolução medida",
+      "resolutionBreached": "Resolução violada",
+      "resolutionRate": "% de violação de resolução",
+      "totalsRow": "Total"
     }
   }
 }

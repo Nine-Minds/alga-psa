@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import i18next from 'i18next';
 import en from '../../../../public/locales/en/msp/settings.json';
 import de from '../../../../public/locales/de/msp/settings.json';
+import { translateConversionDiagnostic } from '@/components/settings/migrations/migrationConversionMessages';
 import { MIGRATION_MESSAGE_CODES, translateMigrationMessage } from '@/components/settings/migrations/migrationMessages';
 
 async function german() {
@@ -36,6 +37,20 @@ it('renders a SKU match in the operator locale, from a code or from an older out
   // The English sentence older imports stored reads back into the same copy.
   expect(translateMigrationMessage(
     'sku_match: Matched existing product "Edge Firewall" by SKU FW-100; it was left unchanged.', t)).toBe(translated);
+});
+it('renders an unsupported contract frequency in the operator locale', async () => {
+  const t = await german();
+  const coded = JSON.stringify({ code: 'CONTRACT_BILLING_FREQUENCY_DEFAULTED', context: { frequency: 'Semi-Annual' } });
+  expect(translateMigrationMessage(coded, t)).toContain('Die Abrechnungshäufigkeit „Semi-Annual“ wird nicht unterstützt.');
+});
+it('names the unsupported source cadence in the conversion notice, and stays generic for older jobs', async () => {
+  const t = await german();
+  const note = { code: 'CSV_INVALID_BILLING_FREQUENCY', message: 'raw', sourceRow: 2 };
+  const params = { feed: 'agreements.csv', column: 'Billing_Frequency' };
+  expect(translateConversionDiagnostic({ ...note, params: { ...params, value: 'Semi-Annual' } }, t)).toBe(
+    'agreements.csv · Zeile 2: Die Abrechnungshäufigkeit „Semi-Annual“ wird nicht unterstützt. Der Vertragsentwurf wird auf monatlich gesetzt.');
+  expect(translateConversionDiagnostic({ ...note, params }, t)).toBe(
+    'agreements.csv · Zeile 2: Ungültiger Wert in Billing_Frequency; der Wert wurde ausgelassen.');
 });
 it.each(['legacy failure', '{invalid', '{"code":"UNKNOWN"}', '{"code":"CONTACT_LOCATION_NOT_APPLIED"}'])('preserves unknown legacy outcomes: %s', message => {
   expect(translateMigrationMessage(message, () => 'translated')).toBe(message);

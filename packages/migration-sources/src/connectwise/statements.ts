@@ -1,5 +1,5 @@
 /**
- * The six statements a ConnectWise PSA pull runs, and nothing else.
+ * The statements a ConnectWise PSA pull runs, and nothing else.
  *
  * They are constants. The only parts that vary are bound parameters: the
  * keyset position, the since date and the excluded board ids (FR44). No
@@ -31,7 +31,7 @@
  *    `CW_INVALID_DATE` warning per row.
  *  - **A note is internal when the internal-analysis flag is set.**
  *
- * The physical column names below come from that export. `check` runs every
+ * The original six column sets come from that export. `check` runs every
  * statement once before the review step, so a name this schema spells
  * differently is reported as an unreadable table while the operator is still
  * choosing options — not half way through a copy.
@@ -41,7 +41,7 @@ import type { PullSqlParameter, PullSqlStatement } from '../sql';
 /** Rows per keyset batch. Short queries, bounded memory (FR45/NFR1). */
 export const CONNECTWISE_BATCH_SIZE = 5_000;
 
-/** The six files the connector reads, and the table each one comes from. */
+/** The files the connector reads, and the table each one comes from. */
 export const CONNECTWISE_FEEDS = [
   { feed: 'Company', fileName: 'companies.csv', table: 'Company', key: 'Company_RecID' },
   { feed: 'Company_Address', fileName: 'sites.csv', table: 'Company_Address', key: 'Site_RecID' },
@@ -49,12 +49,21 @@ export const CONNECTWISE_FEEDS = [
   { feed: 'SR_Service', fileName: 'service_tickets.csv', table: 'SR_Service', key: 'SR_Service_RecID' },
   { feed: 'SR_Detail', fileName: 'ticket_notes.csv', table: 'SR_Detail', key: 'SR_Detail_RecID' },
   { feed: 'Config', fileName: 'configurations.csv', table: 'Config', key: 'Config_RecID' },
+  { feed: 'IV_Item', fileName: 'products.csv', table: 'IV_Item', key: 'IV_Item_RecID', optional: true },
+  { feed: 'AGR_Header', fileName: 'agreements.csv', table: 'AGR_Header', key: 'AGR_Header_RecID', optional: true },
+  { feed: 'Time_Entry', fileName: 'time_entries.csv', table: 'Time_Entry', key: 'Time_RecID', optional: true },
+  { feed: 'Doc_Attach', fileName: 'attachments.csv', table: 'Doc_Attach', key: 'Doc_Attach_RecID', optional: true },
 ] as const;
 
 export type ConnectWiseFeedName = (typeof CONNECTWISE_FEEDS)[number]['feed'];
 
 /** The CSV columns of each file, in the order the header declares them. */
 export const CONNECTWISE_COLUMNS: Record<ConnectWiseFeedName, readonly string[]> = {
+  IV_Item: ['IV_Item_RecID', 'Item_ID', 'Description', 'Long_Description', 'Unit_Cost', 'Unit_Price'],
+  AGR_Header: ['AGR_Header_RecID', 'Company_RecID', 'AGR_Name', 'Description', 'Date_Start', 'Date_End', 'Billing_Frequency', 'Status', 'Rate', 'Hour_Limit', 'Dollar_Limit'],
+  Time_Entry: ['Time_RecID', 'SR_Service_RecID', 'Member_RecID', 'Member_Email', 'Member_Name',
+    'Time_Start_UTC', 'Time_End_UTC', 'Hours_Actual', 'Notes', 'Billable_Flag'],
+  Doc_Attach: ['Doc_Attach_RecID', 'SR_Service_RecID', 'File_Name', 'File_Size'],
   Company: ['Company_RecID', 'Company_Name', 'Website_URL', 'PhoneNbr'],
   Company_Address: [
     'Site_RecID', 'Company_RecID', 'Site_Name', 'Address_Line1', 'Address_Line2',
@@ -258,6 +267,65 @@ export function configurationsStatement(options: ConnectWiseStatementOptions): P
   };
 }
 
+export function productsStatement(options: ConnectWiseStatementOptions): PullSqlStatement {
+  return {
+    sql: `SELECT TOP (@batchSize) i.IV_Item_RecID, i.Item_ID, i.Description, i.Long_Description,
+        i.Unit_Cost, i.Unit_Price
+      FROM IV_Item AS i
+      WHERE i.IV_Item_RecID > @lastKey
+      ORDER BY i.IV_Item_RecID`,
+    parameters: position(options),
+  };
+}
+
+export function agreementsStatement(options: ConnectWiseStatementOptions): PullSqlStatement {
+  return {
+    sql: `SELECT TOP (@batchSize) a.AGR_Header_RecID, a.Company_RecID, a.AGR_Name, a.Description,
+        ${isoDate('a.Date_Start', 'Date_Start')}, ${isoDate('a.Date_End', 'Date_End')}, a.Billing_Frequency,
+        a.Status, a.Rate, a.Hour_Limit, a.Dollar_Limit
+      FROM AGR_Header AS a
+      WHERE a.AGR_Header_RecID > @lastKey
+      ORDER BY a.AGR_Header_RecID`,
+    parameters: position(options),
+  };
+}
+
+// The count and keyset page share the same ticket join and filters. Metadata
+// never reads document content, paths or credentials from the file store.
+function ticketChildrenStatement(
+  feed: 'Time_Entry' | 'Doc_Attach',
+  options: Pick<ConnectWiseStatementOptions, 'since' | 'excludeBoards'>,
+  page?: ConnectWiseStatementOptions,
+): PullSqlStatement {
+  const boards = boardParameters(options.excludeBoards ?? []);
+  const parameters = [...(page ? position(page) : []), ...boards.parameters];
+  if (options.since) parameters.push({ name: 'since', type: 'datetime2', value: options.since });
+  const time = feed === 'Time_Entry';
+  const key = time ? 'r.Time_RecID' : 'r.Doc_Attach_RecID';
+  const columns = time
+    ? `r.Time_RecID, r.SR_Service_RecID, r.Member_RecID, m.Email_Address AS Member_Email,
+       CONCAT(m.First_Name, ' ', m.Last_Name) AS Member_Name,
+       ${utc('r.Time_Start_UTC', 'Time_Start_UTC')}, ${utc('r.Time_End_UTC', 'Time_End_UTC')},
+       r.Hours_Actual, r.Notes, r.Billable_Flag`
+    : 'r.Doc_Attach_RecID, r.SR_Service_RecID, r.File_Name, r.File_Size';
+  return {
+    sql: `SELECT ${page ? `TOP (@batchSize) ${columns}` : 'COUNT_BIG(*) AS total'}
+      FROM ${feed} AS r
+      INNER JOIN SR_Service AS s ON s.SR_Service_RecID = r.SR_Service_RecID
+      ${time && page ? 'LEFT JOIN Member AS m ON m.Member_RecID = r.Member_RecID' : ''}
+      WHERE ${page ? `${key} > @lastKey` : '1 = 1'}
+        ${options.since ? 'AND (s.Date_Entered_UTC >= @since OR s.Last_Update_UTC >= @since)' : ''}
+        ${boards.parameters.length ? `AND (s.Board_RecID IS NULL OR s.Board_RecID NOT IN (${boards.list}))` : ''}
+      ${page ? `ORDER BY ${key}` : ''}`,
+    parameters,
+  };
+}
+
+export const selectedTimeEntriesStatement = (options: Pick<ConnectWiseStatementOptions, 'since' | 'excludeBoards'>) =>
+  ticketChildrenStatement('Time_Entry', options);
+export const selectedAttachmentsStatement = (options: Pick<ConnectWiseStatementOptions, 'since' | 'excludeBoards'>) =>
+  ticketChildrenStatement('Doc_Attach', options);
+
 /** The statement for one feed; the only map from a feed name to SQL. */
 export const CONNECTWISE_STATEMENTS: Record<
   ConnectWiseFeedName,
@@ -269,6 +337,10 @@ export const CONNECTWISE_STATEMENTS: Record<
   SR_Service: serviceTicketsStatement,
   SR_Detail: ticketNotesStatement,
   Config: configurationsStatement,
+  IV_Item: productsStatement,
+  AGR_Header: agreementsStatement,
+  Time_Entry: options => ticketChildrenStatement('Time_Entry', options, options),
+  Doc_Attach: options => ticketChildrenStatement('Doc_Attach', options, options),
 };
 
 /** `COUNT(*)` for a feed's base table; what the review step shows (FR48). */
