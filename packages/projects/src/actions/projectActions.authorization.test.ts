@@ -286,6 +286,35 @@ describe('project action authorization boundaries', () => {
     expect(JSON.stringify(result)).not.toContain('SECRET');
   });
 
+  it('preserves the stored client name when a permitted field is updated under name redaction', async () => {
+    state.clientRows = [{
+      client_id: 'c1', client_name: 'Stored client name', client_type: 'company',
+      properties: { industry: 'Old industry' }, billing_contact_id: null, billing_email: null,
+    }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['client_name'] });
+    state.getQuickViewClient.mockImplementation(async () => ({
+      ...state.clientRows[0], properties: { ...state.clientRows[0].properties },
+    }));
+    state.updateQuickViewClient.mockImplementation(async (_id: string, patch: any) => {
+      state.clientRows[0] = { ...state.clientRows[0], ...patch,
+        properties: { ...state.clientRows[0].properties, ...patch.properties } };
+      return { client_id: 'c1' };
+    });
+
+    const initial = await getProjectClientQuickView('c1');
+    expect(initial).toMatchObject({ client_id: 'c1', client_name: null, properties: { industry: 'Old industry' } });
+    const saved = await updateProjectClientQuickView('c1', { properties: { industry: 'Updated industry' } } as any);
+
+    expect(state.updateQuickViewClient).toHaveBeenCalledWith('c1', expect.objectContaining({
+      properties: { industry: 'Updated industry' },
+    }));
+    expect(state.updateQuickViewClient.mock.calls[0][1]).not.toHaveProperty('client_name');
+    expect(state.clientRows[0].client_name).toBe('Stored client name');
+    expect(state.clientRows[0].properties).toEqual({ industry: 'Updated industry' });
+    expect(saved).toMatchObject({ client_id: 'c1', client_name: null, properties: { industry: 'Updated industry' } });
+    expect(JSON.stringify(saved)).not.toContain(state.clientRows[0].client_name);
+  });
+
   it.each([
     ['nested website path', ['properties.website']],
     ['url alias', ['url']],

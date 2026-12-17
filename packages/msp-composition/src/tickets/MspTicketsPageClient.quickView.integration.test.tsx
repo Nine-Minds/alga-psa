@@ -24,7 +24,7 @@ vi.mock('@alga-psa/sla/actions/slaActions', () => ({ getSlaPolicies: vi.fn(async
 vi.mock('@alga-psa/tickets/components/TicketingDashboardContainer', () => ({
   default: function TicketDashboardHarness(props: any) {
     const [drawer, setDrawer] = React.useState<React.ReactNode>(null);
-    return <><button onClick={() => setDrawer(props.renderClientDetails({ id: 'reflection-client-details', clientId: 'client-selected-by-ticket' }))}>Open ticket client</button>{drawer}</>;
+    return <><button onClick={() => setDrawer(props.renderClientDetails({ id: 'reflection-client-details', clientId: 'client-selected-by-ticket' }))}>Open ticket client</button><button onClick={() => setDrawer(null)}>Close ticket client</button>{drawer}</>;
   },
 }));
 
@@ -33,6 +33,7 @@ vi.mock('../../../clients/src/components/clients/ClientDetailsTabContent', () =>
   ClientDetailsTabContent: (props: any) => <section>
     <output data-testid="hydrated-client">{JSON.stringify(props.editedClient)}</output>
     <button onClick={() => props.onFieldChange('client_name', 'Authorized edit')}>Edit client</button>
+    <button onClick={() => props.onFieldChange('properties.industry', 'Updated industry')}>Edit industry</button>
     <button onClick={props.onSave}>Save client</button>
     <button onClick={props.onManageLocations}>Manage locations</button>
     <button onClick={props.onAddTicket}>Add ticket</button>
@@ -148,5 +149,37 @@ describe('MSP tickets client drawer integration', () => {
     expect(actions.mutateLocation).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Create location' })).toBeNull();
     expect(screen.queryByText('Ticket form')).toBeNull();
+  });
+
+  it('saves a permitted field through the Tickets host when client_name is redacted, then reopens masked', async () => {
+    actions.loadClient.mockResolvedValue({
+      client_id: 'client-selected-by-ticket', client_name: null, client_type: 'company', properties: { industry: 'Old industry' },
+      quickViewAccess: { redactedFields: ['client_name'], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true },
+    });
+    actions.updateClient.mockResolvedValue({
+      client_id: 'client-selected-by-ticket', client_name: null, client_type: 'company', properties: { industry: 'Updated industry' },
+      quickViewAccess: { redactedFields: ['client_name'], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true },
+    });
+    render(<MspTicketsPageClient {...({} as any)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open ticket client' }));
+
+    const hydratedClient = await screen.findByTestId('hydrated-client');
+    expect(hydratedClient.textContent).toContain('"client_name":null');
+    expect(document.getElementById('reflection-client-details-open-in-new-tab-button')).not.toBeNull();
+    await waitFor(() => expect(actions.loadClient).toHaveBeenCalledWith('client-selected-by-ticket', undefined));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit industry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save client' }));
+
+    await waitFor(() => expect(actions.updateClient).toHaveBeenCalledWith(
+      'client-selected-by-ticket', { properties: { industry: 'Updated industry' } }, undefined,
+    ));
+    expect(actions.updateClient.mock.calls[0][1]).not.toHaveProperty('client_name');
+    expect((await screen.findByTestId('hydrated-client')).textContent).toContain('"client_name":null');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close ticket client' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open ticket client' }));
+    await waitFor(() => expect(actions.loadClient).toHaveBeenCalledTimes(2));
+    expect((await screen.findByTestId('hydrated-client')).textContent).toContain('"client_name":null');
+    expect(screen.getByTestId('hydrated-client').textContent).not.toContain('Stored client name');
   });
 });

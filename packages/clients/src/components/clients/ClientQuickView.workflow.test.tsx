@@ -206,35 +206,6 @@ describe('ClientQuickView project drawer workflows', () => {
     await waitFor(() => expect(actions.updateClient).toHaveBeenCalledWith('client-1', expect.objectContaining({ client_name: 'Authorized change' }), 'project-1'));
   });
 
-  it('saves a permitted field from a Tickets drawer when the client name is redacted', async () => {
-    const storedClient = { client_id: 'client-1', client_name: 'Stored client name', client_type: 'company', properties: { industry: 'Old industry' } };
-    const maskedClient = () => ({ ...storedClient, client_name: null, properties: { ...storedClient.properties },
-      quickViewAccess: { redactedFields: ['client_name'], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
-    actions.loadClient.mockResolvedValueOnce(maskedClient());
-    actions.updateClient.mockImplementationOnce(async (_id: string, patch: any) => {
-      storedClient.properties = { ...storedClient.properties, ...patch.properties };
-      return maskedClient();
-    });
-    renderQuickView(maskedClient());
-
-    await screen.findByTestId('client-data');
-    expect(document.getElementById('client-name-field-input')).toBeDisabled();
-    expect((document.getElementById('client-name-field-input') as HTMLInputElement).value).toBe('');
-    const industry = document.getElementById('industry-field-input') as HTMLInputElement;
-    expect(industry).toBeEnabled();
-    fireEvent.change(industry, { target: { value: 'New industry' } });
-    fireEvent.blur(industry);
-    fireEvent.click(document.getElementById('save-client-changes-btn')!);
-
-    await waitFor(() => expect(actions.updateClient).toHaveBeenCalledTimes(1));
-    expect(actions.updateClient.mock.calls[0][1]).toEqual({ properties: { industry: 'New industry' } });
-    expect(actions.updateClient.mock.calls[0][1]).not.toHaveProperty('client_name');
-    expect(storedClient.properties.industry).toBe('New industry');
-    expect(storedClient.client_name).toBe('Stored client name');
-    expect(screen.getByTestId('client-data').textContent).toContain('"client_name":null');
-    expect(screen.getByTestId('client-data').textContent).not.toContain(storedClient.client_name);
-  });
-
   it('still requires a visible client name before saving', async () => {
     actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', client_type: 'company', properties: {},
       quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
