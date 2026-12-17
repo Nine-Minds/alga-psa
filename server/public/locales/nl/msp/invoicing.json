@@ -263,7 +263,8 @@
       "titleDelete": "Er zijn fouten opgetreden bij het verwijderen van facturen:",
       "titleReverse": "Er zijn fouten opgetreden bij het terugdraaien van facturen:",
       "loadReady": "Kan factureringsperioden niet laden. Probeer het opnieuw.",
-      "loadHistory": "Kan terugkerende factuurgeschiedenis niet laden. Probeer het opnieuw."
+      "loadHistory": "Kan terugkerende factuurgeschiedenis niet laden. Probeer het opnieuw.",
+      "noInvoicesCreated": "Er is geen factuur aangemaakt. Vernieuw de lijst en controleer of deze periode al is gefactureerd of geen factureerbare posten bevat."
     },
     "loading": {
       "billingData": "Factureringsgegevens laden",
@@ -339,6 +340,10 @@
       },
       "nextInvoice": "Wordt gefactureerd op de volgende factuur",
       "outsideLookback": "Buiten de terugkijkperiode — niet gefactureerd"
+    },
+    "billingProfile": {
+      "label": "Facturatieprofiel — {{client}}, factuur {{index}}",
+      "automatic": "Het profiel gebruiken dat aan het geselecteerde werk is toegewezen"
     }
   },
   "manualInvoices": {
@@ -414,6 +419,7 @@
       "INVALID_QUANTITY": "De hoeveelheid moet groter zijn dan nul.",
       "NO_TAX_RATE": "Er is geen actief belastingtarief gevonden voor {{region}} op {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} voor deze korting is niet gevonden.",
+      "INVALID_PAYMENT_TERM": "Deze betalingsvoorwaarde is niet beschikbaar. Vernieuw de pagina en kies een actieve voorwaarde.",
       "INVOICE_NUMBER_CONFLICT": "Dit factuurnummer is al in gebruik.",
       "PERMISSION_DENIED": "U bent niet gemachtigd om deze factuur te maken of bij te werken.",
       "UNEXPECTED": "Er is iets misgegaan bij het genereren van de factuur. Vermeld referentie {{ref}} wanneer u contact opneemt met ondersteuning.",
@@ -430,12 +436,14 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Voor de vastetariefregel {{lines}} is geen tarief ingesteld. Stel een tarief in op de contractregel (of een prijs voor de bijbehorende services in de contractvaluta) en probeer het opnieuw.",
       "FIXED_LINE_NO_SERVICES": "Vaste-tariefregel {{lines}} heeft een tarief maar geen dienst om het op te factureren. Voeg een dienst toe aan de contractregel en probeer het opnieuw.",
       "SOURCE_ALREADY_BILLED": "Sommige geselecteerde items zijn niet meer factureerbaar (al gefactureerd, niet goedgekeurd of verwijderd). Vernieuw en probeer opnieuw.",
+      "SOURCE_CHANGED": "Een product of service met een vast tarief is gewijzigd of al gefactureerd. Vernieuw de posten en probeer het opnieuw.",
       "SOURCE_NOT_ELIGIBLE": "Een geselecteerd item hoort niet bij dit ticket of is niet langer in aanmerking komend. Vernieuw en probeer opnieuw.",
       "SOURCE_CURRENCY_MISMATCH": "Sommige geselecteerde producten zijn geprijsd in een andere valuta dan de factuurvaluta van deze klant en kunnen niet worden toegevoegd. Factureer ze apart in hun eigen valuta.",
       "SERVICE_REQUIRED": "Wijs een dienst toe aan deze kostenpost voordat u opslaat.",
       "BILLING_PROFILE_NOT_FOUND": "Het geselecteerde facturatieprofiel is niet beschikbaar voor deze klant. Vernieuw de pagina en probeer het opnieuw.",
       "sessionExpired": "Uw sessie is verlopen. Uw wijzigingen staan hier nog, maar zijn niet opgeslagen. Meld u opnieuw aan in een nieuw tabblad en probeer daarna opnieuw op te slaan.",
-      "saveRefreshFailed": "Uw wijzigingen zijn opgeslagen, maar de factuurpagina kon niet volledig worden vernieuwd. Herlaad de pagina om de opgeslagen factuur te bekijken."
+      "saveRefreshFailed": "Uw wijzigingen zijn opgeslagen, maar de factuurpagina kon niet volledig worden vernieuwd. Herlaad de pagina om de opgeslagen factuur te bekijken.",
+      "BILLING_PROFILE_MISMATCH": "Het geselecteerde facturatieprofiel zou kostenposten uitsluiten. Aantal: {{count}}. Kies het facturatieprofiel dat aan dit werk is toegewezen of selecteer de regels van elk profiel afzonderlijk."
     },
     "warnings": {
       "noBillingEmail": "Deze klant heeft geen factuur-e-mailadres. De factuur kan worden gegenereerd, maar kan pas per e-mail worden verzonden of online worden betaald als u een factuurcontact, een factuur-e-mailadres van de klant of een e-mailadres op de factuur- of standaardlocatie instelt."
@@ -494,6 +502,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Services",
+    "excludedFixedFees_one": "{{count}} regel voor een service met een vast tarief is uitgesloten omdat de valuta afwijkt van de factuurvaluta.",
+    "excludedFixedFees_other": "{{count}} regels voor services met een vast tarief zijn uitgesloten omdat hun valuta afwijkt van de factuurvaluta.",
     "currencyExcluded": "{{count}} product(en) uitgesloten omdat hun valuta afwijkt van {{currency}}.",
     "action": "Snelfactuur",
     "title": "Dit ticket snel factureren",
@@ -525,7 +536,8 @@
       "dueDate": "Vervaldatum",
       "status": "Status",
       "actions": "Acties",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Voltooien",
@@ -597,6 +609,7 @@
       "status": "Status",
       "actions": "Acties",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Automatische betaling"
     },
     "actions": {
@@ -854,13 +867,14 @@
       "unfinalize": "Finaliseren ongedaan maken",
       "viewSourceQuote": "Broncitaat bekijken",
       "applyCredit": "Tegoed toepassen",
-      "driftAccept": "QuickBooks-versie accepteren",
-      "driftReexport": "Opnieuw exporteren naar QuickBooks",
-      "syncNow": "Synchroniseren met QuickBooks",
+      "driftAccept": "{{provider}}-versie accepteren",
+      "driftReexport": "Opnieuw exporteren naar {{provider}}",
+      "syncNow": "Synchroniseren met {{provider}}",
       "viewInQbo": "Bekijken in QuickBooks",
       "voidInvoice": "Factuur ongeldig maken",
       "delegateTax": "Belasting uit het boekhoudsysteem gebruiken",
-      "viewInXero": "Bekijken in Xero"
+      "viewInXero": "Bekijken in Xero",
+      "driftAcceptTax": "Belasting van {{provider}} accepteren"
     },
     "loading": "Voorbeeld laden...",
     "empty": "Selecteer een factuur waarvan u een voorbeeld wilt bekijken",
@@ -907,10 +921,13 @@
       "ops": {
         "invoice_finalized": "Definitief gemaakt",
         "invoice_unfinalized": "Heropend",
-        "invoice_deleted": "Verwijderd"
+        "invoice_deleted": "Verwijderd",
+        "invoice_tax_refreshed_external": "Belasting bijgewerkt"
       },
       "change": "{{from}} → {{to}}",
-      "none": "geen"
+      "none": "geen",
+      "taxUpdated": "Belasting bijgewerkt vanuit {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "boekhoudsysteem"
     },
     "syncFeedback": {
       "synced": "Factuur gesynchroniseerd met {{provider}}.",
@@ -927,7 +944,79 @@
       "refusedPaid": "Betaalde facturen worden niet met {{provider}} gesynchroniseerd.",
       "refusedCancelled": "Ongeldig gemaakte of geannuleerde facturen worden niet met {{provider}} gesynchroniseerd.",
       "cycleFailed": "Synchronisatie met {{provider}} mislukt: {{reason}} De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd.",
-      "cycleFailedNoReason": "Synchronisatie met {{provider}} mislukt. De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd."
+      "cycleFailedNoReason": "Synchronisatie met {{provider}} mislukt. De factuur is niet verzonden; deze blijft in de wachtrij en wordt bij de volgende synchronisatie opnieuw geprobeerd.",
+      "driftReexportQueued": "Herexport naar {{provider}} in de wachtrij geplaatst.",
+      "driftAccepted": "{{provider}}-versie geaccepteerd.",
+      "acceptTaxApplied": "Belasting van {{provider}} toegepast op deze factuur.",
+      "acceptTaxRefused": "De belasting is niet gewijzigd. Controleer de factuur in {{provider}} en probeer het opnieuw.",
+      "acceptTaxRefusedPayments": "De belasting is niet gewijzigd: er is een betaling geregistreerd op deze factuur.",
+      "acceptTaxRefusedCredit": "De belasting is niet gewijzigd: er is tegoed toegepast op deze factuur.",
+      "acceptTaxRefusedExport": "De belasting is niet gewijzigd: er loopt een boekhoudexport van deze factuur. Probeer het opnieuw zodra deze klaar is."
+    },
+    "paymentLink": {
+      "copy": "Betaallink kopiëren",
+      "copied": "Betaallink gekopieerd",
+      "manualCopy": "Uw browser heeft het kopiëren geblokkeerd. Kopieer de betaallink hier:",
+      "reasons": {
+        "invoice-not-found": "Deze factuur is niet gevonden.",
+        "invoice-voided": "Deze factuur is geannuleerd en heeft daarom geen betaallink.",
+        "invoice-paid": "Deze factuur is al betaald en heeft daarom geen betaallink.",
+        "invoice-not-finalized": "Deze factuur is nog niet definitief gemaakt en heeft daarom geen betaallink.",
+        "credit-note": "Bij een creditnota is niets te betalen, dus er is geen betaallink.",
+        "nothing-due": "Deze factuur heeft geen openstaand bedrag en heeft daarom geen betaallink.",
+        "offline-payment-method": "Deze factuur wordt gefactureerd met een methode die niet online wordt betaald en heeft daarom geen betaallink.",
+        "online-payments-off": "Online betalingen zijn niet ingeschakeld voor dit account, dus er is geen betaallink.",
+        "no-public-origin": "Er is geen openbaar webadres ingesteld voor het klantenportaal, dus er kan geen betaallink worden gemaakt.",
+        "link-unavailable": "De betaallink kon nu niet worden gemaakt. Probeer het opnieuw.",
+        "algapay-provisioning-pending": "De AlgaPay-betaallink wordt nog voorbereid. Probeer het zo meteen opnieuw."
+      },
+      "retry": "Opnieuw proberen"
+    },
+    "algapay": {
+      "title": "AlgaPay-incasso",
+      "effectiveBalance": "Effectief saldo (AlgaPay):",
+      "pendingBalance": "Openstaand saldo in wachtrij (AlgaPSA):",
+      "awaitingConfirmation": "Wacht op bevestiging",
+      "activeReservation": "Er loopt een AlgaPay-incassopoging. Kredieten, annuleringen, bewerkingen en intrekkingen zijn geblokkeerd totdat de poging is afgerond en afgestemd. Externe betalingen kunnen nog steeds worden vastgelegd en worden gemarkeerd voor controle.",
+      "reconciliationRequired": "Afstemming is vereist voordat de incassomachtiging kan worden verlengd.",
+      "authorityExpired": "De AlgaPay-incassomachtiging is verlopen. Nieuwe incasso’s en saldowijzigingen zijn gepauzeerd; tot na afstemming en verlenging zijn alleen statuscontroles en lopende afrondingen toegestaan.",
+      "withdrawPending": "Intrekking uit AlgaPay wacht op bevestiging. Lokale acties die een voltooide intrekking vereisen blijven gepauzeerd totdat AlgaPay bevestigt.",
+      "amendPending": "Een saldowijziging staat in de wachtrij om met AlgaPay te synchroniseren. Het effectieve saldo toont wat AlgaPay momenteel aanhoudt totdat de synchronisatie klaar is.",
+      "authorityUpdatePending": "Het lokale saldo is gewijzigd terwijl de incassomachtiging was verlopen of niet beschikbaar was. Trek de incasso in of breng deze in lijn voordat u de machtiging verlengt.",
+      "refreshStatus": "Status vernieuwen",
+      "refreshing": "Vernieuwen...",
+      "statusRefreshed": "AlgaPay-statusvernieuwing in wachtrij geplaatst.",
+      "markReconciled": "Als afgestemd markeren",
+      "reconciling": "Opslaan...",
+      "reconciled": "AlgaPay-verschil als afgestemd gemarkeerd.",
+      "renewAuthority": "Machtiging verlengen",
+      "renewing": "Verlengen...",
+      "renewQueued": "Verlenging van de AlgaPay-incassomachtiging is in de wachtrij geplaatst.",
+      "withdraw": "Intrekken uit AlgaPay",
+      "withdrawing": "Intrekken...",
+      "withdrawQueued": "AlgaPay-intrekking is in de wachtrij geplaatst.",
+      "withdrawDialogTitle": "Factuur intrekken uit AlgaPay",
+      "withdrawDialogBody": "Intrekken stopt de AlgaPay-incasso voor deze factuur. De factuur blijft in AlgaPSA beschikbaar voor handmatige of alternatieve incasso.",
+      "withdrawReasonLabel": "Reden",
+      "withdrawReasonPlaceholder": "bijv. Klant betaalt per bankoverschrijving",
+      "confirmWithdraw": "Intrekking bevestigen",
+      "reconcileDialogTitle": "AlgaPay-verschil als afgestemd markeren",
+      "reconcileDialogBody": "Bevestig dat externe betalingen en AlgaPay-gegevens zijn gecontroleerd en afgestemd. Hiermee wordt de verlengingsblokkade opgeheven zonder automatische terugbetalingen of afboekingen.",
+      "reconcileNoteLabel": "Oplossingsnotitie",
+      "reconcileNotePlaceholder": "bijv. Chequebetaling gecontroleerd met het AlgaPay-grootboek",
+      "confirmReconcile": "Afstemming bevestigen",
+      "timelineTitle": "AlgaPay-betalingsactiviteit en tijdlijn",
+      "feesLabel": "AlgaPay-kosten:",
+      "issueRefund": "Terugbetaling uitvoeren",
+      "payoutsLabel": "Gekoppelde uitbetalingen:",
+      "byActor": "Door:",
+      "evidenceDueBy": "Bewijs vereist:",
+      "refundQueued": "AlgaPay-terugbetalingsverzoek ingediend."
+    },
+    "acceptTaxDialog": {
+      "title": "Belasting van {{provider}} accepteren",
+      "message": "{{provider}} heeft {{tax}} belasting berekend voor deze factuur. De klant heeft de factuur al ontvangen, dus het toepassen van deze belasting wijzigt het factuurtotaal. De wijziging wordt vastgelegd in de factuurgeschiedenis.",
+      "confirm": "Belasting van {{provider}} toepassen"
     }
   },
   "templateEditor": {
@@ -1184,6 +1273,31 @@
       "loadRecipients": "Kan de gegevens van de ontvanger niet laden",
       "sendFailed": "Het verzenden van e-mails is niet gelukt",
       "scheduleFailed": "Factuure-mail inplannen mislukt"
+    },
+    "invoiceCancelledRefusal": "Deze factuur is geannuleerd en kan daarom niet per e-mail worden verzonden.",
+    "paidReceiptNotice": "Deze factuur is betaald: de e-mail wordt verzonden als betalingsbewijs.",
+    "deliveryMode": {
+      "label": "Bezorgmethode",
+      "automatic": "Automatisch (voorkeur voor lokale afzender)",
+      "local": "Lokale e-mailafzender",
+      "delegated": "Gedelegeerde bezorging via AlgaPay",
+      "nonpayment": "Lokale e-mail zonder betaallink"
+    },
+    "resend": {
+      "label": "Verzenden als opzettelijke herverzending (maakt een nieuwe bezorging aan)",
+      "hint": "Laat uitgeschakeld om veilig opnieuw te proberen zonder een reeds verzonden factuur te dupliceren.",
+      "previousDelivery": "Vorige bezorgstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Er is geen geconfigureerde lokale e-mailafzender beschikbaar voor deze tenant. Configureer de instellingen voor uitgaande e-mail of kies voor gedelegeerde bezorging via AlgaPay.",
+      "connectionUnusable": "Gedelegeerde bezorging via AlgaPay is niet beschikbaar omdat de AlgaPay-verbinding niet actief en gereed is.",
+      "missingDeliveryGrants": "Gedelegeerde bezorging via AlgaPay vereist de machtigingen deliveries:write en deliveries:read op de AlgaPay-verbinding.",
+      "delegatedDeliveryUnsupported": "Gedelegeerde bezorging via AlgaPay is niet ingeschakeld voor deze handelaarsverbinding.",
+      "delegationNotPublished": "Deze factuur wordt nog ingericht in AlgaPay. Wacht tot de publicatie is voltooid, probeer de synchronisatie opnieuw of kies voor lokale bezorging of bezorging zonder betaallink.",
+      "delegationNotFound": "Gedelegeerde bezorging via AlgaPay vereist een actieve AlgaPay-delegatie voor deze factuur.",
+      "pdfTransferProhibited": "Gedelegeerde bezorging via AlgaPay kan de factuur-PDF niet bijvoegen omdat toestemming voor PDF-deling of de mogelijkheid pdf_transfer is uitgeschakeld.",
+      "contactSharingProhibited": "Gedelegeerde bezorging via AlgaPay vereist vooraf toestemming om de contactgegevens van de ontvanger te delen.",
+      "communicationOwnerConflict": "Deze factuurcommunicatie behoort al tot een ander bezorgkanaal en kan niet van eigenaar wisselen."
     }
   },
   "generateTab": {
@@ -1402,7 +1516,9 @@
           "quote-totals": "Offertetotalen",
           "invoice": "Factuur",
           "customer": "Klant",
-          "tenant": "Tenant"
+          "tenant": "Tenant",
+          "work-tag": "Werklabel",
+          "asset": "Asset"
         }
       },
       "noFieldsMatch": "Geen velden gevonden.",
@@ -1461,6 +1577,11 @@
       "insertDataField": "+ Gegevensveld invoegen…",
       "searchDataFields": "Gegevensvelden zoeken…",
       "dataFields": "Gegevensvelden",
+      "bindingPathHint": "Voer een bindingspad in als het gewenste veld niet in de lijst staat.",
+      "useFieldPicker": "Veldkiezer gebruiken",
+      "currentField": "Huidig",
+      "unbound": "Niet gekoppeld",
+      "useCustomPath": "Aangepast pad gebruiken",
       "box": {
         "top": "Boven",
         "right": "Rechts",
@@ -2328,6 +2449,98 @@
       "tenantClient_address": {
         "label": "Tenant-adres",
         "description": "Het adres van uw bedrijf."
+      },
+      "label_recordUrl": {
+        "label": "Link naar record",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identificatie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Barcodewaarde",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_title": {
+        "label": "Titel",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Klantnaam",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detail / reden",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Secundaire identificatie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Einde serienummer",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Volledig serienummer van asset",
+        "description": "Volledig serienummer van het geselecteerde asset, alleen beschikbaar op klantenwerkbladen met een staande pagina van minstens 210 mm breed."
+      },
+      "label_ticketDescription": {
+        "label": "Ticketbeschrijving",
+        "description": "Ticketbeschrijving als platte tekst, alleen beschikbaar op klantenwerkbladen met een staande pagina van minstens 210 mm breed."
+      },
+      "label_contactName": {
+        "label": "Naam van contactpersoon",
+        "description": "Naam van de contactpersoon die aan het ticket is toegewezen."
+      },
+      "label_contactPhone": {
+        "label": "Telefoon van contactpersoon",
+        "description": "Primair telefoonnummer van de contactpersoon die aan het ticket is toegewezen."
+      },
+      "label_contactEmail": {
+        "label": "E-mail van contactpersoon",
+        "description": "E-mailadres van de contactpersoon die aan het ticket is toegewezen."
+      },
+      "label_custodyLocation": {
+        "label": "Bewaarlocatie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Volgende actie",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Assetnaam",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Fabrikant van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Assetmodel",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Besturingssysteem van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "CPU van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "RAM van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Opslag van asset",
+        "description": "Gegevenspad: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Bedrijfsnaam zonder logo",
+        "description": "Gegevenspad: {{path}}"
       }
     },
     "canvas": {
@@ -2842,6 +3055,8 @@
         "labelClass": "Labelklasse",
         "labelFields": "Velden die op het label worden getoond",
         "labelFieldsHint": "De recordlink (QR-code) en de identificatie worden altijd getoond.",
+        "worksheetPageHint": "Een ticketlabel met een staande pagina van minstens 210 mm breed (A4, Letter, Legal of geschikt aangepast papier) wordt als klantenwerkblad op een volledig vel afgedrukt, met velden voor het volledige serienummer van het asset en de ticketbeschrijving. Kleinere pagina’s worden als labels afgedrukt.",
+        "worksheetFieldsHint": "Als u het einde van het serienummer verbergt, wordt ook het volledige serienummer verborgen; als u het detail verbergt, ook de ticketbeschrijving.",
         "notSaved": "Nog niet opgeslagen",
         "savedAt": "Opgeslagen {{time}}",
         "version": "Versie"
@@ -2882,6 +3097,34 @@
       "workTag": "Werklabel / Label",
       "stagingManifest": "Paklijst",
       "rmaReturnSlip": "RMA-retourbon"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Ticketwerklabel",
+      "asset-identity": "Assetlabel",
+      "stock-unit-identity": "Voorraadlabel",
+      "staging-container": "Label voor verzamelcontainer",
+      "rma-work-tag": "RMA-label",
+      "product-identity": "Productlabel"
+    },
+    "labelFields": {
+      "clientName": "Klantnaam",
+      "title": "Titel",
+      "detail": "Detail / reden",
+      "secondaryIdentifier": "Secundaire identificatie",
+      "serialSuffix": "Einde serienummer",
+      "assetSerialNumber": "Volledig serienummer van asset",
+      "ticketDescription": "Ticketbeschrijving",
+      "custodyLocation": "Bewaarlocatie",
+      "nextAction": "Volgende actie",
+      "tenantLogo": "Bedrijfslogo",
+      "tenantName": "Bedrijfsnaam",
+      "productPrice": "Prijs",
+      "productStorageLocation": "Opslaglocatie",
+      "productForLine": "Voor (klant / order)",
+      "productManufacturerBarcode": "Streepjescode van de fabrikant",
+      "productVendor": "Leverancier",
+      "productCategory": "Productcategorie",
+      "productUnitOfMeasure": "Maateenheid"
     }
   },
   "errors": {
@@ -3065,5 +3308,9 @@
     "toasts": {
       "reversed": "Betaling teruggedraaid"
     }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Er zijn betalingen van {{amount}} geregistreerd voor deze factuur.",
+    "overpaidWarning": "Het totaal van het concept is lager dan het reeds betaalde bedrag ({{paid}}). Bij het definitief maken is deze factuur te veel betaald."
   }
 }

@@ -120,6 +120,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Utlåningar"
+    },
     "clientSettings": {
       "description": "Hantera företagets inställningar och konfigurationer",
       "title": "Företagsinställningar"
@@ -129,6 +132,9 @@
     },
     "devices": {
       "title": "Mina enheter"
+    },
+    "equipment": {
+      "title": "Min utrustning"
     },
     "documents": {
       "title": "Dokument"
@@ -181,6 +187,17 @@
     "layout": {
       "titleTemplate": "%s | Kundportal",
       "defaultTitle": "Översikt | Kundportal"
+    },
+    "reports": {
+      "title": "Rapporter",
+      "description": "Rapporter som din IT-leverantör har gjort tillgängliga för dig",
+      "warranty": {
+        "title": "Garantins slut"
+      },
+      "audits": {
+        "title": "Inventeringar på plats",
+        "detailTitle": "Inventering på plats"
+      }
     }
   },
   "msp": {
@@ -224,6 +241,13 @@
       "audits": {
         "title": "Platsgranskningar",
         "detailTitle": "Platsgranskning"
+      },
+      "licenses": {
+        "title": "Licenser",
+        "detailTitle": "Licens"
+      },
+      "checkouts": {
+        "title": "Utlämningar"
       }
     },
     "billing": {
@@ -455,6 +479,9 @@
       "title": "Tjänsteförfrågningar",
       "formBuilder": {
         "title": "Formulärbyggare"
+      },
+      "submit": {
+        "title": "Skicka in servicebegäran"
       }
     },
     "settings": {
@@ -510,7 +537,10 @@
       "settings": {
         "title": "Enkätinställningar"
       },
-      "title": "Enkäter"
+      "title": "Enkäter",
+      "formBuilder": {
+        "title": "Enkätens svarsformulär"
+      }
     },
     "technicianDispatch": {
       "title": "Resursplanering"

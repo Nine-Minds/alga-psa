@@ -20,6 +20,15 @@ const mockGetClientMaintenanceSummaries = vi.fn();
 const mockGetAssetTypes = vi.fn();
 const mockGetAssetCountsByType = vi.fn();
 
+vi.mock('@alga-psa/ui/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: () => ({ enabled: false, loading: false, error: null, resolved: true }),
+}));
+// S36: the dashboard imports the checkout actions and dialog; stub them so the server-action graph (next-auth) is not loaded.
+vi.mock('../actions/assetCheckoutActions', () => ({
+  bulkCheckOutAssets: vi.fn(),
+  bulkCheckInAssets: vi.fn(),
+}));
+vi.mock('./checkouts/CheckOutDialog', () => ({ CheckOutDialog: () => null }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 vi.mock('./custody/CustodyBadge', () => ({ useCustodyBadges: () => new Map(), CustodyBadge: () => null }));
@@ -429,7 +438,7 @@ describe('AssetDashboardClient custom types (T314)', () => {
     await waitFor(() => expect(mockListAssets).toHaveBeenCalled());
     mockListAssets.mockClear();
 
-    fireEvent.change(screen.getByLabelText('asset-search-input'), { target: { value: 'Door' } });
+    fireEvent.change(screen.getByPlaceholderText('Search by name, tag, serial number, or source ID'), { target: { value: 'Door' } });
 
     await waitFor(() => {
       expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'Door' }));
@@ -462,7 +471,7 @@ describe('AssetDashboardClient custom types (T314)', () => {
       throw new Error(`Unexpected asset search: ${params.search}`);
     });
 
-    const search = screen.getByLabelText('asset-search-input');
+    const search = screen.getByPlaceholderText('Search by name, tag, serial number, or source ID');
     fireEvent.change(search, { target: { value: 'slow' } });
     await waitFor(() => expect(mockListAssets).toHaveBeenCalledWith(expect.objectContaining({ search: 'slow' })));
     fireEvent.change(search, { target: { value: 'fast' } });

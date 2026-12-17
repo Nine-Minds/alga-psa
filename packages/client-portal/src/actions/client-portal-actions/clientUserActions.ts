@@ -17,7 +17,7 @@ import {
   CreatePortalUserInput
 } from '@shared/models/userModel';
 import { assertValidContactManager } from '@shared/models/contactModel';
-import { collectReportContactIds } from '@alga-psa/authorization/portal/visibility.server';
+import { collectReportContactIds, getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { IUser, IRole } from '@shared/interfaces/user.interfaces';
 import type { ContactWorkArrangement, IContactLocation, IUserWithRoles } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
@@ -824,12 +824,15 @@ export const checkClientPortalPermissions = withAuth(async (
 ): Promise<{
   hasBillingAccess: boolean;
   hasUserManagementAccess: boolean;
-  hasClientSettingsAccess: boolean;
+  hasClientReadAccess: boolean;
   hasAccountAccess: boolean;
   hasVisibilityGroupAccess: boolean;
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
+  hasWarrantyReportAccess: boolean;
+  hasAuditReportAccess: boolean;
   isLicenseDistributor: boolean;
+  hasClientAssetScope: boolean;
 }> => {
   try {
     const { knex } = await createTenantKnex();
@@ -843,13 +846,17 @@ export const checkClientPortalPermissions = withAuth(async (
       .catch(() => false);
 
     // Check permissions using the hasPermission function from rbac
-    const [hasBilling, hasUser, hasClient, hasSettings, hasProject, hasDocument] = await Promise.all([
+    // The two portal reports are off until the MSP grants them to a portal
+    // role, so each is its own resource rather than a flag on an existing one.
+    const [hasBilling, hasUser, hasClient, hasSettings, hasProject, hasDocument, hasWarrantyReport, hasAuditReport] = await Promise.all([
       hasPermission(currentUser, 'billing', 'read'),
       hasPermission(currentUser, 'user', 'read'),
       hasPermission(currentUser, 'client', 'read'),
       hasPermission(currentUser, 'settings', 'read'),
       hasPermission(currentUser, 'project', 'read'),
-      hasPermission(currentUser, 'document', 'read')
+      hasPermission(currentUser, 'document', 'read'),
+      hasPermission(currentUser, 'warranty_report', 'read'),
+      hasPermission(currentUser, 'audit_report', 'read')
     ]);
 
     let hasVisibilityGroupAccess = false;
@@ -863,6 +870,24 @@ export const checkClientPortalPermissions = withAuth(async (
       hasVisibilityGroupAccess = !!actorContact?.is_client_admin;
     }
 
+    // S40: the checkout-ledger nav link needs `asset_checkout:read` and the effective asset scope (forced to
+    // `client` for client admins), the same server-side gate as the ledger action. The portal flag is read
+    // client-side; any failure reads as "no".
+    let hasClientAssetScope = false;
+    if (currentUser.user_type === 'client' && currentUser.contact_id) {
+      try {
+        if (await hasPermission(currentUser, 'asset_checkout', 'read')) {
+          const contactId = currentUser.contact_id;
+          const visibility = await withTransaction(knex, (trx: Knex.Transaction) =>
+            getClientContactVisibilityContext(trx, tenant, contactId),
+          );
+          hasClientAssetScope = visibility.effectiveAssetScope === 'client';
+        }
+      } catch {
+        hasClientAssetScope = false;
+      }
+    }
+
     // Appliance-license distribution is Enterprise-only; resolved via the
     // @enterprise seam (no-op stub on CE), so no licensing logic ships in CE.
     const { isLicenseDistributionTenant } = await import('@enterprise/lib/license/distributionTenant');
@@ -870,7 +895,7 @@ export const checkClientPortalPermissions = withAuth(async (
     return {
       hasBillingAccess: hasBilling,
       hasUserManagementAccess: hasUser,
-      hasClientSettingsAccess: hasClient,
+      hasClientReadAccess: hasClient,
       // Account access requires both hosted tenant and settings permission
       hasAccountAccess: isHosted && hasSettings,
       hasVisibilityGroupAccess,
@@ -878,21 +903,27 @@ export const checkClientPortalPermissions = withAuth(async (
       // permissions server-side.
       hasProjectAccess: hasProject,
       hasDocumentAccess: hasDocument,
+      hasWarrantyReportAccess: hasWarrantyReport,
+      hasAuditReportAccess: hasAuditReport,
       // Only the Nine Minds distribution tenant (with distribution enabled) sees
       // the appliance-license surface.
-      isLicenseDistributor: isLicenseDistributionTenant(tenant)
+      isLicenseDistributor: isLicenseDistributionTenant(tenant),
+      hasClientAssetScope
     };
   } catch (error) {
     console.error('Error checking client portal permissions:', error);
     return {
       hasBillingAccess: false,
       hasUserManagementAccess: false,
-      hasClientSettingsAccess: false,
+      hasClientReadAccess: false,
       hasAccountAccess: false,
       hasVisibilityGroupAccess: false,
       hasProjectAccess: false,
       hasDocumentAccess: false,
-      isLicenseDistributor: false
+      hasWarrantyReportAccess: false,
+      hasAuditReportAccess: false,
+      isLicenseDistributor: false,
+      hasClientAssetScope: false
     };
   }
 });

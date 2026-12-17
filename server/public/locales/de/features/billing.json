@@ -1,4 +1,35 @@
 {
+  "namedTerms": {
+    "title": "Benannte Zahlungsbedingungen",
+    "help": "Änderungen gelten für künftige Rechnungen. Archivierte Bedingungen gelten weiterhin für bestehende Zuordnungen. Archivierte Namen können wiederverwendet werden.",
+    "add": "Bedingung hinzufügen",
+    "name": "Name",
+    "rule": "Fälligkeitsregel",
+    "days": "Tage nach Rechnungsdatum",
+    "month_day": "Tag im laufenden Monat, falls verstrichen im Folgemonat",
+    "next_month_day": "Tag im Folgemonat",
+    "month_end": "Ende des laufenden Monats",
+    "next_month_end": "Ende des Folgemonats",
+    "after_month_end": "Tage nach Monatsende",
+    "day": "Tag im Monat (1–31)",
+    "count": "Anzahl der Tage (0–3650)",
+    "issue": "Rechnungsdatum",
+    "calculated": "Berechnete Fälligkeit",
+    "edit": "Bearbeiten",
+    "archive": "Archivieren",
+    "archived": "Archiviert",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "invalid": "Wählen Sie einen eindeutigen Namen und eine gültige Regel.",
+    "loadFailed": "Die Zahlungsbedingungen konnten nicht geladen werden. Prüfen Sie den Kunden und das Abrechnungsprofil und versuchen Sie es erneut.",
+    "failed": "Die Zahlungsbedingung konnte nicht gespeichert werden.",
+    "system": "Systemstandard (Netto 30)",
+    "inherit": "Zahlungsbedingungen übernehmen",
+    "restore": "Berechnetes Datum wiederherstellen",
+    "term": "Zahlungsbedingungen",
+    "partialMatch": "Die Zahlungsbedingung wird exportiert, wenn beide Regeln dasselbe Fälligkeitsdatum ergeben. Andernfalls wird nur das Fälligkeitsdatum exportiert.",
+    "incompatible": "Die zugeordnete Regel ist abweichend oder unbekannt. Nur das Fälligkeitsdatum wird exportiert. Prüfen Sie, ob die Regeln übereinstimmen, und speichern Sie die Zuordnung erneut."
+  },
   "title": "Abrechnung",
   "overview": "Übersicht",
   "tabs": {
@@ -153,7 +184,8 @@
     "backToBilling": "Zurück zur Abrechnung",
     "retryFailed": "Die Zahlung konnte weiterhin nicht gestartet werden. Bitte versuchen Sie es gleich erneut.",
     "loading": "Wird geladen...",
-    "offlinePaymentMethod": "Diese Rechnung wird per Scheck oder Banküberweisung bezahlt, daher ist keine Online-Zahlung möglich. Bitte folgen Sie den Zahlungshinweisen auf der Rechnung."
+    "offlinePaymentMethod": "Diese Rechnung wird per Scheck oder Banküberweisung bezahlt, daher ist keine Online-Zahlung möglich. Bitte folgen Sie den Zahlungshinweisen auf der Rechnung.",
+    "provisioningPending": "Ihr Zahlungslink wird noch vorbereitet. Bitte versuchen Sie es gleich erneut."
   },
   "quotes": {
     "pendingQuotes": "Ausstehende Angebote",
@@ -309,8 +341,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Wöchentlich",
+      "bi-weekly": "Zweiwöchentlich",
       "monthly": "Monatlich",
       "quarterly": "Vierteljährlich",
+      "semi-annually": "Halbjährlich",
       "annually": "Jährlich"
     },
     "contractLineType": {
@@ -367,6 +401,7 @@
     },
     "billingPeriod": {
       "weekly": "pro Woche",
+      "bi-weekly": "pro zwei Wochen",
       "monthly": "pro Monat",
       "quarterly": "pro Quartal",
       "semi-annually": "pro Halbjahr",

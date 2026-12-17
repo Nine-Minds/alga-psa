@@ -536,7 +536,8 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{ticket.board}}` | string | Board/queue the ticket lives on. | `Help Desk` |
 | `{{ticket.categoryDetails}}` | string | Category / subcategory combined. | `Hardware / Printer` |
 | `{{ticket.locationSummary}}` | string | Client site name and address of the ticket location. | `Acme HQ • 100 Main St, Springfield, IL 62701 US` |
-| `{{{ticket.description}}}` | raw-html | Ticket description body (HTML-rendered via {{{ }}} in en/pt; plain {{ }} in fr/es/de/nl/it); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.description}}}` | raw-html | Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments. | `<p>Toner is jammed…</p>` |
 | `{{ticket.url}}` | string | MSP deep link to the ticket (the 'View Ticket' button). | `https://app.example.com/msp/tickets/sample-ticket-id` |
 | `{{ticket.requesterEmail}}` | string | Requester email in isolation; assembled but not referenced in this template. | `john.doe@acme.com` |
 | `{{ticket.requesterPhone}}` | string | Requester phone in isolation; assembled but not referenced. | `+1 (555) 010-1234` |
@@ -579,6 +580,7 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{{ticket.resolution}}}` | raw-html | HTML of the resolution comment shown in the 'Resolution' box (rendered via {{{ }}}). | `<p>Replaced printer toner cartridge.</p>` |
 | `{{ticket.url}}` | string | Deep link to the ticket (portal for the client, MSP for the assignee/resources). | `https://app.example.com/msp/tickets/sample-ticket-id` |
 | `{{{ticket.description}}}` | raw-html | Ticket description body; assembled into the closed context but not referenced by this template. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the closed context but not referenced by this template, so its inline ticket images are not attached either. | `<p>Toner is jammed…</p>` |
 | `{{{ticket.changes}}}` | raw-html | Rendered HTML change list; assembled (from payload.changes) but not referenced by ticket-closed. | `<ul>…</ul>` |
 | `{{ticket.requesterEmail}}` | string | Requester email in isolation; assembled but unused. | `john.doe@acme.com` |
 | `{{ticket.requesterPhone}}` | string | Requester phone in isolation; assembled but unused. | `+1 (555) 010-1234` |
@@ -637,6 +639,7 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{comment.author}}` | string | Display of who wrote the comment (from payload.comment.author; often an email). | `jane.smith@example.com` |
 | `{{{comment.content}}}` | raw-html | Rendered HTML of the comment body with inline images rewritten to CID references (rendered via {{{ }}}). | `<p>Toner cartridge has been ordered, ETA tomorrow.</p>` |
 | `{{{ticket.description}}}` | raw-html | Ticket description body; assembled into the comment context but not referenced by this template. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the comment context but not referenced by this template, so its inline ticket images are not attached either. | `<p>Toner is jammed…</p>` |
 | `{{ticket.requesterEmail}}` | string | Requester email in isolation; assembled but unused. | `john.doe@acme.com` |
 | `{{ticket.requesterPhone}}` | string | Requester phone in isolation; assembled but unused. | `+1 (555) 010-1234` |
 | `{{ticket.category}}` | string | Top-level category; template uses categoryDetails instead. | `Hardware` |
@@ -671,11 +674,11 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{ticket.board}}` | string | Board/queue the ticket lives on. | `Help Desk` |
 | `{{ticket.categoryDetails}}` | string | Category / subcategory combined. | `Hardware / Printer` |
 | `{{ticket.locationSummary}}` | string | Client site name and address. | `Acme HQ • 100 Main St, Springfield, IL 62701 US` |
-| `{{{ticket.description}}}` | raw-html | Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.description}}}` | raw-html | Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
 | `{{ticket.url}}` | string | MSP deep link to the ticket (the 'View Ticket' button). | `https://app.example.com/msp/tickets/sample-ticket-id` |
 | `{{ticket.createdDetails}}` | string | Combined '<createdAt> · <createdBy>' string; assembled but the template composes the parts itself. | `May 12, 2026, 3:04 PM EDT · John Doe` |
 | `{{ticket.descriptionText}}` | string | Plain-text version of the description; assembled but not referenced. | `Toner is jammed and red error light is on.` |
-| `{{ticket.descriptionHtml}}` | string | HTML version of the description; assembled separately but the template uses ticket.description. | `<p>Toner is jammed…</p>` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments. | `<p>Toner is jammed…</p>` |
 | `{{ticket.requesterEmail}}` | string | Requester email in isolation; assembled but unused. | `john.doe@acme.com` |
 | `{{ticket.requesterPhone}}` | string | Requester phone in isolation; assembled but unused. | `+1 (555) 010-1234` |
 | `{{ticket.category}}` | string | Top-level category; template uses categoryDetails instead. | `Hardware` |
@@ -704,11 +707,11 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{ticket.board}}` | string | Board/queue the ticket lives on. | `Help Desk` |
 | `{{ticket.categoryDetails}}` | string | Category / subcategory combined. | `Hardware / Printer` |
 | `{{ticket.locationSummary}}` | string | Client site name and address. | `Acme HQ • 100 Main St, Springfield, IL 62701 US` |
-| `{{{ticket.description}}}` | raw-html | Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.description}}}` | raw-html | Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
 | `{{ticket.url}}` | string | MSP deep link to the ticket (the 'View Ticket' button). | `https://app.example.com/msp/tickets/sample-ticket-id` |
 | `{{ticket.createdDetails}}` | string | Combined '<createdAt> · <createdBy>' string; assembled but the template composes the parts itself. | `May 12, 2026, 3:04 PM EDT · John Doe` |
 | `{{ticket.descriptionText}}` | string | Plain-text version of the description; assembled but not referenced. | `Toner is jammed and red error light is on.` |
-| `{{ticket.descriptionHtml}}` | string | HTML version of the description; assembled separately but the template uses ticket.description. | `<p>Toner is jammed…</p>` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments. | `<p>Toner is jammed…</p>` |
 | `{{ticket.requesterEmail}}` | string | Requester email in isolation; assembled but unused. | `john.doe@acme.com` |
 | `{{ticket.requesterPhone}}` | string | Requester phone in isolation; assembled but unused. | `+1 (555) 010-1234` |
 | `{{ticket.category}}` | string | Top-level category; template uses categoryDetails instead. | `Hardware` |
@@ -739,15 +742,52 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{ticket.board}}` | string | Board/queue the ticket lives on. | `Help Desk` |
 | `{{ticket.categoryDetails}}` | string | Category / subcategory combined. | `Hardware / Printer` |
 | `{{ticket.locationSummary}}` | string | Client site name and address. | `Acme HQ • 100 Main St, Springfield, IL 62701 US` |
-| `{{{ticket.description}}}` | raw-html | Ticket description body (HTML-rendered via {{{ }}}); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.description}}}` | raw-html | Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
 | `{{ticket.url}}` | string | MSP deep link to the ticket (the 'View Ticket' button). | `https://app.example.com/msp/tickets/sample-ticket-id` |
 | `{{ticket.createdDetails}}` | string | Combined '<createdAt> · <createdBy>' string; assembled but the template composes the parts itself. | `May 12, 2026, 3:04 PM EDT · John Doe` |
 | `{{ticket.descriptionText}}` | string | Plain-text version of the description; assembled but not referenced. | `Toner is jammed and red error light is on.` |
-| `{{ticket.descriptionHtml}}` | string | HTML version of the description; assembled separately but the template uses ticket.description. | `<p>Toner is jammed…</p>` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments. | `<p>Toner is jammed…</p>` |
 | `{{ticket.requesterEmail}}` | string | Requester email in isolation; assembled but unused. | `john.doe@acme.com` |
 | `{{ticket.requesterPhone}}` | string | Requester phone in isolation; assembled but unused. | `+1 (555) 010-1234` |
 | `{{ticket.category}}` | string | Top-level category; template uses categoryDetails instead. | `Hardware` |
 | `{{ticket.subcategory}}` | string | Subcategory; template uses categoryDetails instead. | `Printer` |
+| `{{recipient.isInternal}}` | boolean | True when this copy goes to MSP staff, false when it goes to the client side. Branch on it with {{#if recipient.isInternal}}…{{else}}…{{/if}}. | `true` |
+
+### ticket-board-client-reply-unassigned
+
+| Variable | Type | Description | Example |
+| --- | --- | --- | --- |
+| `{{ticket.title}}` | string | The ticket's subject/title line. | `Printer not working on 3rd floor` |
+| `{{ticket.metaLine}}` | string | One-line ticket#/priority/status summary. | `Ticket #TCK-1234 · High Priority · In Progress` |
+| `{{ticket.id}}` | string | Human-readable ticket number on the 'Ticket #' badge. | `TCK-1234` |
+| `{{ticket.clientName}}` | string | Client/company the ticket belongs to; shown in the intro. | `Acme Corporation` |
+| `{{ticket.priority}}` | string | Priority level name, shown in the priority badge. | `High` |
+| `{{ticket.priorityColor}}` | string | Hex color for the priority badge (defaults to #8A4DEA). | `#dc2626` |
+| `{{ticket.status}}` | string | Current workflow status name. | `In Progress` |
+| `{{ticket.assignedToName}}` | string | Full name of the assigned agent. | `Jane Smith` |
+| `{{ticket.assignedToEmail}}` | string | Email of the assigned agent (or 'Not assigned'). | `jane.smith@example.com` |
+| `{{ticket.assignedDetails}}` | string | Assigned agent name with email, for plain text. | `Jane Smith (jane.smith@example.com)` |
+| `{{ticket.requesterName}}` | string | Name of the requesting contact (also used in the pl layout). | `John Doe` |
+| `{{ticket.requesterContact}}` | string | Requester email and phone joined for the HTML contact block. | `john.doe@acme.com · +1 (555) 010-1234` |
+| `{{ticket.requesterDetails}}` | string | Requester name/email/phone joined for plain text. | `John Doe · john.doe@acme.com · +1 (555) 010-1234` |
+| `{{ticket.board}}` | string | Board/queue the ticket lives on. | `Help Desk` |
+| `{{ticket.categoryDetails}}` | string | Category / subcategory combined. | `Hardware / Printer` |
+| `{{ticket.locationSummary}}` | string | Client site name and address. | `Acme HQ • 100 Main St, Springfield, IL 62701 US` |
+| `{{ticket.url}}` | string | MSP deep link to the ticket (the View Ticket button); this message only goes to internal recipients. | `https://app.example.com/msp/tickets/sample-ticket-id` |
+| `{{comment.author}}` | string | Display of who wrote the comment (from payload.comment.author; often an email). | `jane.smith@example.com` |
+| `{{{comment.content}}}` | raw-html | Rendered HTML of the comment body with inline images rewritten to CID references (rendered via {{{ }}}). | `<p>Toner cartridge has been ordered, ETA tomorrow.</p>` |
+| `{{{ticket.description}}}` | raw-html | Ticket description body; assembled into the comment context but not referenced by this template. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the comment context but not referenced by this template, so its inline ticket images are not attached either. | `<p>Toner is jammed…</p>` |
+| `{{ticket.requesterEmail}}` | string | Requester email in isolation; assembled but unused. | `john.doe@acme.com` |
+| `{{ticket.requesterPhone}}` | string | Requester phone in isolation; assembled but unused. | `+1 (555) 010-1234` |
+| `{{ticket.category}}` | string | Top-level category; template uses categoryDetails instead. | `Hardware` |
+| `{{ticket.subcategory}}` | string | Subcategory; template uses categoryDetails instead. | `Printer` |
+| `{{comment.html}}` | string | Same as comment.content (rewritten HTML); duplicate field on the comment context, unused. | `<p>Toner cartridge has been ordered.</p>` |
+| `{{comment.text}}` | string | Plain-text extraction of the comment body; assembled but not referenced. | `Toner cartridge has been ordered, ETA tomorrow.` |
+| `{{comment.plainText}}` | string | Duplicate plain-text of the comment body; assembled but unused. | `Toner cartridge has been ordered, ETA tomorrow.` |
+| `{{comment.rawContent}}` | string | Original unprocessed comment content (BlockNote/raw) from the payload; assembled but unused. | `[{"type":"paragraph"}]` |
+| `{{comment.id}}` | string | Comment identifier from the payload; assembled onto the context via spread but unused in the template. | `cmt-98765` |
+| `{{comment.isInternal}}` | boolean | Whether the comment is internal-only; from the payload, used in JS gating (not the template). | `false` |
 | `{{recipient.isInternal}}` | boolean | True when this copy goes to MSP staff, false when it goes to the client side. Branch on it with {{#if recipient.isInternal}}…{{else}}…{{/if}}. | `true` |
 
 ### ticket-created-client
@@ -762,7 +802,7 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{ticket.priorityColor}}` | string | Hex color for the priority badge (defaults to #8A4DEA). | `#dc2626` |
 | `{{ticket.status}}` | string | Current workflow status name. | `New` |
 | `{{ticket.assignedToName}}` | string | Full name of the assigned agent (name only; email intentionally omitted for clients). | `Jane Smith` |
-| `{{{ticket.description}}}` | raw-html | Ticket description body shown in the description box (rendered via {{ }}). | `Toner is jammed and red error light is on.` |
+| `{{{ticket.description}}}` | raw-html | Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
 | `{{ticket.url}}` | string | Client-portal deep link to the ticket (the 'View Ticket' button). | `https://portal.example.com/client-portal/tickets/sample-ticket-id` |
 | `{{ticket.createdAt}}` | string | Formatted creation date/time; assembled but not shown to clients. | `May 12, 2026, 3:04 PM EDT` |
 | `{{ticket.createdBy}}` | string | Creator name; assembled but not shown to clients. | `John Doe` |
@@ -779,8 +819,8 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{ticket.category}}` | string | Top-level category; assembled but unused. | `Hardware` |
 | `{{ticket.subcategory}}` | string | Subcategory; assembled but unused. | `Printer` |
 | `{{ticket.locationSummary}}` | string | Client site/address; assembled but hidden from clients. | `Acme HQ • 100 Main St, Springfield, IL 62701 US` |
-| `{{ticket.descriptionText}}` | string | Plain-text description; assembled but unused. | `Toner is jammed and red error light is on.` |
-| `{{ticket.descriptionHtml}}` | string | HTML description; assembled but the template uses ticket.description. | `<p>Toner is jammed…</p>` |
+| `{{ticket.descriptionText}}` | string | Plain-text version of the description; assembled but not referenced. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments. | `<p>Toner is jammed…</p>` |
 | `{{recipient.isInternal}}` | boolean | True when this copy goes to MSP staff, false when it goes to the client side. Branch on it with {{#if recipient.isInternal}}…{{else}}…{{/if}}. | `false` |
 
 ### ticket-team-assigned
@@ -802,7 +842,8 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{ticket.board}}` | string | Board/queue the ticket lives on. | `Help Desk` |
 | `{{ticket.categoryDetails}}` | string | Category / subcategory combined. | `Hardware / Printer` |
 | `{{ticket.locationSummary}}` | string | Client site name and address. | `Acme HQ • 100 Main St, Springfield, IL 62701 US` |
-| `{{{ticket.description}}}` | raw-html | Ticket description body (HTML-rendered via {{{ }}}). | `Toner is jammed and red error light is on.` |
+| `{{{ticket.description}}}` | raw-html | Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, rendered unescaped ({{{ }}}) in the HTML body so a reader never sees Markdown source; its inline ticket images are sent as CID attachments. | `<p>Toner is jammed…</p>` |
 | `{{ticket.url}}` | string | Client-portal deep link to the ticket (the 'View Ticket' button). | `https://portal.example.com/client-portal/tickets/sample-ticket-id` |
 | `{{ticket.assignedToName}}` | string | Assigned individual agent name; present in context but not shown in the team-assigned template. | `Jane Smith` |
 | `{{ticket.assignedToEmail}}` | string | Assigned agent email; present but unused. | `jane.smith@example.com` |
@@ -844,6 +885,7 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{ticket.url}}` | string | MSP deep link to the ticket (the 'View Ticket' button). | `https://app.example.com/msp/tickets/sample-ticket-id` |
 | `{{ticket.updateCount}}` | number | Number of accumulated updates in this batch (accumulated path only); assembled but not referenced by the template. | `2` |
 | `{{{ticket.description}}}` | raw-html | Ticket description body; assembled into the updated context but not referenced. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the updated context but not referenced by this template, so its inline ticket images are not attached either. | `<p>Toner is jammed…</p>` |
 | `{{ticket.requesterEmail}}` | string | Requester email in isolation; assembled but unused. | `john.doe@acme.com` |
 | `{{ticket.requesterPhone}}` | string | Requester phone in isolation; assembled but unused. | `+1 (555) 010-1234` |
 | `{{ticket.category}}` | string | Top-level category; template uses categoryDetails instead. | `Hardware` |
@@ -873,6 +915,7 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{ticket.updatedBy}}` | string | Name of who updated; assembled but not shown to clients. | `John Doe` |
 | `{{ticket.updateCount}}` | number | Number of accumulated updates (accumulated path only); assembled but unused. | `2` |
 | `{{{ticket.description}}}` | raw-html | Ticket description body; assembled but not referenced. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the updated context but not referenced by this template, so its inline ticket images are not attached either. | `<p>Toner is jammed…</p>` |
 | `{{ticket.assignedToEmail}}` | string | Assigned agent email; assembled but hidden from clients. | `jane.smith@example.com` |
 | `{{ticket.assignedDetails}}` | string | Assigned agent name+email; assembled but unused. | `Jane Smith (jane.smith@example.com)` |
 | `{{ticket.requesterName}}` | string | Requesting contact name; assembled but unused. | `John Doe` |
@@ -911,6 +954,7 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{comment.author}}` | string | Display of who wrote the comment (from payload.comment.author; often an email). | `jane.smith@example.com` |
 | `{{{comment.content}}}` | raw-html | Rendered HTML of the comment body with inline images rewritten to CID references (rendered via {{{ }}}). | `<p>Toner cartridge has been ordered, ETA tomorrow.</p>` |
 | `{{{ticket.description}}}` | raw-html | Ticket description body; assembled into the comment context but not referenced by this template. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the comment context but not referenced by this template, so its inline ticket images are not attached either. | `<p>Toner is jammed…</p>` |
 | `{{ticket.requesterEmail}}` | string | Requester email in isolation; assembled but unused. | `john.doe@acme.com` |
 | `{{ticket.requesterPhone}}` | string | Requester phone in isolation; assembled but unused. | `+1 (555) 010-1234` |
 | `{{ticket.category}}` | string | Top-level category; template uses categoryDetails instead. | `Hardware` |
@@ -947,6 +991,7 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{{ticket.resolution}}}` | raw-html | The latest client-visible resolution as HTML (rendered via {{{ }}}); empty when there is none, which hides the Resolution box. | `<p>Replaced printer toner cartridge.</p>` |
 | `{{ticket.url}}` | string | Client-portal link to the ticket. | `https://portal.example.com/client-portal/tickets/sample-ticket-id` |
 | `{{{ticket.description}}}` | raw-html | Ticket description body; assembled into the closed context but not referenced by this template. | `Toner is jammed and red error light is on.` |
+| `{{{ticket.descriptionHtml}}}` | raw-html | Sanitised HTML rendition of the description, for an HTML body that shows it ({{{ }}}); assembled into the closed context but not referenced by this template, so its inline ticket images are not attached either. | `<p>Toner is jammed…</p>` |
 | `{{{ticket.changes}}}` | raw-html | Rendered HTML change list; assembled (from payload.changes) but not referenced by ticket-closed. | `<ul>…</ul>` |
 | `{{ticket.requesterEmail}}` | string | Requester email in isolation; assembled but unused. | `john.doe@acme.com` |
 | `{{ticket.requesterPhone}}` | string | Requester phone in isolation; assembled but unused. | `+1 (555) 010-1234` |

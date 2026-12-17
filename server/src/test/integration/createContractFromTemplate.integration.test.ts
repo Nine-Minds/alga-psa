@@ -8,8 +8,9 @@
 import { beforeAll, afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
+import { NextRequest } from 'next/server';
 
-import { tenantDb } from '@alga-psa/db';
+import { BaseService, tenantDb } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import { setupCommonMocks } from '../../../test-utils/testMocks';
 import {
@@ -29,6 +30,10 @@ let getDraftContractForResume: typeof import('@alga-psa/billing/actions/contract
 let addContractLine: typeof import('@alga-psa/billing/repositories/contractLineRepository').addContractLine;
 let sharedCloneTemplateContractLine: typeof import('@alga-psa/shared/billingClients/templateClone').cloneTemplateContractLine;
 let billingCloneTemplateContractLine: typeof import('@alga-psa/billing/lib/billing/utils/templateClone').cloneTemplateContractLine;
+
+vi.mock('@/lib/api/middleware/withApiKeyRouteAuth', () => ({
+  withApiKeyRouteAuth: (handler: unknown) => handler,
+}));
 
 const t = (table: string) => tenantDb(db, tenantId).table(table);
 
@@ -248,7 +253,10 @@ async function seedFullTemplate(templateCurrency = 'USD'): Promise<Seeded> {
   await insertTemplateMember(lineIds.fixedA, serviceIds.fixedA1, 'Fixed', { quantity: 2, rate: 100000, order: 0 });
   await insertTemplateMember(lineIds.fixedA, serviceIds.fixedA2, 'Fixed', { quantity: 1, rate: 50000, order: 1 });
 
-  // Fixed line B: quarterly, different name and rates, proration off.
+  // Fixed line B: quarterly, different name and rates, proration off. A
+  // quarterly rate is only ever billed quarterly on the contract's own
+  // schedule — on the client schedule the line bills once per client period —
+  // so that is the cadence this line is authored with.
   lineIds.fixedB = await insertTemplateLine(templateId, {
     template_line_name: 'Security Add-on Bundle',
     billing_frequency: 'quarterly',
@@ -256,7 +264,7 @@ async function seedFullTemplate(templateCurrency = 'USD'): Promise<Seeded> {
     display_order: 1,
     custom_rate: 90000,
     billing_timing: 'arrears',
-    cadence_owner: 'client',
+    cadence_owner: 'contract',
   });
   await t('contract_template_line_fixed_config').insert({
     tenant: tenantId,
@@ -550,14 +558,16 @@ describe('create a client contract from a template (alga-2026-0002371)', () => {
     const a1Fixed = await t('contract_line_service_fixed_config').where({ config_id: a1Config.config_id }).first();
     expect(Number(a1Fixed.base_rate)).toBe(100000);
 
-    // Fixed B: distinct name/frequency/rate, proration off.
+    // Fixed B: distinct name/frequency/rate, proration off. A quarterly rate on
+    // a monthly client only bills quarterly on the contract's own schedule,
+    // which is the answer this submission gave.
     const fixedB = lines.get('Security Add-on Bundle');
     expect(fixedB).toMatchObject({
       contract_line_type: 'Fixed',
       billing_frequency: 'quarterly',
       enable_proration: false,
       billing_timing: 'arrears',
-      cadence_owner: 'client',
+      cadence_owner: 'contract',
     });
     expect(Number(fixedB.custom_rate)).toBe(90000);
     const fixedBMembers = await memberRows(fixedB.contract_line_id);
@@ -791,6 +801,64 @@ describe('create a client contract from a template (alga-2026-0002371)', () => {
         template_id: draft,
       }),
     ).resolves.toMatchObject({ actionError: 'Template not found' });
+  });
+
+  it.each([
+    { minimum_billable_time: 30, round_up_to_nearest: 10 },
+    { minimum_billable_time: 0, round_up_to_nearest: 0 },
+  ])('keeps REST hourly terms $minimum_billable_time/$round_up_to_nearest through template draft finalization', async (terms) => {
+    const seeded = await seedFullTemplate();
+    const clientId = await insertClient('Hourly Resume Client', 'USD');
+    const templateConfigs = await t('contract_template_line_service_configuration')
+      .where({ template_line_id: seeded.lineIds.hourly }).select('config_id');
+    await t('contract_template_line_service_hourly_config')
+      .whereIn('config_id', templateConfigs.map((config) => config.config_id))
+      .update({ minimum_billable_time: 15, round_up_to_nearest: 15 });
+    const submission = {
+      contract_name: 'Hourly REST Resume', client_id: clientId, start_date: today(),
+      billing_frequency: 'monthly', currency_code: 'USD', enable_proration: false,
+      fixed_services: [], hourly_services: [], usage_services: [], template_id: seeded.templateId,
+    };
+    const draft = await createClientContractFromWizard(submission, { isDraft: true });
+    expect(draft).toHaveProperty('contract_id');
+    if (!('contract_id' in draft)) throw new Error(JSON.stringify(draft));
+    created.contractIds.push(draft.contract_id);
+    const originalLine = await t('contract_lines')
+      .where({ contract_id: draft.contract_id, display_order: 2 }).first();
+    expect(originalLine.contract_line_type).toBe('Hourly');
+
+    const knexSpy = vi.spyOn(BaseService.prototype as any, 'getKnex')
+      .mockResolvedValue({ knex: db, tenant: tenantId });
+    try {
+      const { PUT } = await import('@/app/api/v1/contract-lines/[id]/route');
+      const request = new NextRequest(`http://localhost:3110/api/v1/contract-lines/${originalLine.contract_line_id}`, {
+        method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(terms),
+      });
+      (request as any).context = { tenant: tenantId, userId: authRef.user.user_id };
+      const response = await PUT(request, { params: Promise.resolve({ id: originalLine.contract_line_id }) });
+      expect(response.status).toBe(200);
+      expect((await response.json()).data).toMatchObject(terms);
+    } finally {
+      knexSpy.mockRestore();
+    }
+
+    // These are real repository reads: service copies still say 15/15, but
+    // resume must carry the REST-persisted line values into the clone edits.
+    const resumed = await getDraftContractForResume(draft.contract_id);
+    expect(resumed).toHaveProperty('template_lines');
+    if (!('template_lines' in resumed)) throw new Error(JSON.stringify(resumed));
+    expect(resumed.template_lines?.find((line) => line.template_line_id === seeded.lineIds.hourly))
+      .toMatchObject(terms);
+    const finished = await createClientContractFromWizard({
+      ...submission, contract_id: draft.contract_id, template_lines: resumed.template_lines,
+    });
+    expect(finished).toHaveProperty('contract_id', draft.contract_id);
+    const replacement = await t('contract_lines')
+      .where({ contract_id: draft.contract_id, display_order: 2 }).first();
+    expect(replacement.contract_line_id).not.toBe(originalLine.contract_line_id);
+    expect(replacement).toMatchObject(terms);
+    expect(await t('contracts').where({ contract_id: draft.contract_id }).first())
+      .toMatchObject({ status: 'active' });
   });
 
   it('per-line view exposes per-field template/resolved/catalog amounts and per-line cadence; resume rebuilds the edits', async () => {

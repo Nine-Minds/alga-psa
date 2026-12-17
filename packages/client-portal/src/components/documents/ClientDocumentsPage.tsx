@@ -4,9 +4,9 @@ import React, { Component, useState, useEffect, useCallback, useRef } from 'reac
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Button } from '@alga-psa/ui/components/Button';
 import { CollapseToggleButton } from '@alga-psa/ui/components/CollapseToggleButton';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import Spinner from '@alga-psa/ui/components/Spinner';
-import { Search, ChevronRight, ChevronDown, Download, FileText, Image, File, Video, ChevronUp, FolderOpen, Eye } from 'lucide-react';
+import { ChevronRight, ChevronDown, Download, FileText, Image, File, Video, ChevronUp, FolderOpen, Eye } from 'lucide-react';
 import { Card, CardContent } from '@alga-psa/ui/components/Card';
 import type { IDocument, IFolderNode } from '@alga-psa/types';
 import { getClientDocuments, getClientDocumentFolders, getClientDocumentContent, ClientDocumentFilters } from '@alga-psa/client-portal/actions/client-portal-actions/client-documents';
@@ -421,12 +421,12 @@ export default function ClientDocumentsPage() {
           {/* Search and Filters */}
           <div className="flex items-center gap-4 mb-4">
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
+              <SearchInput
                 placeholder={t('portal.searchPlaceholder', 'Search documents...')}
                 value={searchTerm}
                 onChange={(e) => handleSearch(e.target.value)}
-                className="pl-9"
+                onClear={() => handleSearch('')}
+                className="w-full h-9 text-sm"
               />
             </div>
             <span className="text-sm text-muted-foreground">

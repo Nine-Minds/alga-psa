@@ -263,7 +263,8 @@
       "titleDelete": "Fel uppstod när fakturorna raderades:",
       "titleReverse": "Fel uppstod när fakturorna återfördes:",
       "loadReady": "Det gick inte att läsa in faktureringsperioderna. Försök igen.",
-      "loadHistory": "Det gick inte att läsa in historiken för återkommande fakturor. Försök igen."
+      "loadHistory": "Det gick inte att läsa in historiken för återkommande fakturor. Försök igen.",
+      "noInvoicesCreated": "Ingen faktura skapades. Uppdatera listan och kontrollera om perioden redan har fakturerats eller saknar debiterbara poster."
     },
     "loading": {
       "billingData": "Läser in faktureringsdata",
@@ -339,6 +340,10 @@
       },
       "nextInvoice": "Faktureras på nästa faktura",
       "outsideLookback": "Utanför tillbakablicksperioden — faktureras inte"
+    },
+    "billingProfile": {
+      "label": "Faktureringsprofil — {{client}}, faktura {{index}}",
+      "automatic": "Använd profilen som tilldelats det valda arbetet"
     }
   },
   "manualInvoices": {
@@ -414,6 +419,7 @@
       "INVALID_QUANTITY": "Antalet måste vara större än noll.",
       "NO_TAX_RATE": "Ingen aktiv skattesats hittades för {{region}} den {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Tjänsten {{serviceId}} för den här rabatten hittades inte.",
+      "INVALID_PAYMENT_TERM": "Det här betalningsvillkoret är inte tillgängligt. Uppdatera sidan och välj ett aktivt villkor.",
       "INVOICE_NUMBER_CONFLICT": "Det här fakturanumret används redan.",
       "PERMISSION_DENIED": "Du har inte behörighet att skapa eller uppdatera den här fakturan.",
       "UNEXPECTED": "Något gick fel när fakturan skapades. Ange referensen {{ref}} när du kontaktar supporten.",
@@ -430,12 +436,14 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Avtalsraden med fast avgift {{lines}} saknar avgift. Ange en avgift på avtalsraden (eller ett pris för dess tjänster i avtalsvalutan) och försök igen.",
       "FIXED_LINE_NO_SERVICES": "Avtalsraden med fast avgift {{lines}} har en avgift men ingen tjänst att debitera den på. Lägg till en tjänst på avtalsraden och försök igen.",
       "SOURCE_ALREADY_BILLED": "Vissa valda poster kan inte längre faktureras (redan fakturerade, inte godkända eller borttagna). Ladda om sidan och försök igen.",
+      "SOURCE_CHANGED": "En produkt eller tjänst med fast avgift har ändrats eller redan fakturerats. Uppdatera debiteringarna och försök igen.",
       "SOURCE_NOT_ELIGIBLE": "En vald post hör inte till det här ärendets debiterbara poster eller kan inte längre faktureras. Ladda om sidan och försök igen.",
       "SOURCE_CURRENCY_MISMATCH": "Vissa valda produkter är prissatta i en annan valuta än kundens faktureringsvaluta och kan därför inte läggas till. Fakturera dem separat i deras egen valuta.",
       "SERVICE_REQUIRED": "Tilldela en tjänst till avgiften innan du sparar.",
       "BILLING_PROFILE_NOT_FOUND": "Den valda faktureringsprofilen är inte tillgänglig för kunden. Ladda om sidan och försök igen.",
       "sessionExpired": "Din session har gått ut. Dina ändringar finns kvar här men har inte sparats. Logga in igen på en ny flik och försök sedan spara igen.",
-      "saveRefreshFailed": "Dina ändringar sparades, men fakturasidan kunde inte uppdateras helt. Läs in sidan igen för att visa den sparade fakturan."
+      "saveRefreshFailed": "Dina ändringar sparades, men fakturasidan kunde inte uppdateras helt. Läs in sidan igen för att visa den sparade fakturan.",
+      "BILLING_PROFILE_MISMATCH": "Den valda faktureringsprofilen skulle utelämna debiteringar. Antal: {{count}}. Välj faktureringsprofilen som tilldelats detta arbete eller välj raderna för varje profil separat."
     },
     "warnings": {
       "noBillingEmail": "Den här kunden saknar faktura-e-post. Fakturan kan skapas, men den kan inte skickas via e-post eller betalas online förrän du anger en fakturakontakt, en faktura-e-postadress för kunden eller en e-postadress på fakturerings- eller standardplatsen."
@@ -494,6 +502,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Tjänster",
+    "excludedFixedFees_one": "{{count}} post för en tjänst med fast avgift uteslöts eftersom valutan skiljer sig från fakturans valuta.",
+    "excludedFixedFees_other": "{{count}} poster för tjänster med fast avgift uteslöts eftersom valutan skiljer sig från fakturans valuta.",
     "currencyExcluded": "Produkter som undantas eftersom deras valuta skiljer sig från {{currency}}: {{count}}.",
     "action": "Snabbfakturering",
     "title": "Snabbfakturera det här ärendet",
@@ -525,7 +536,8 @@
       "dueDate": "Förfallodatum",
       "status": "Status",
       "actions": "Åtgärder",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Fastställ",
@@ -597,6 +609,7 @@
       "status": "Status",
       "actions": "Åtgärder",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Automatisk betalning"
     },
     "actions": {
@@ -854,13 +867,14 @@
       "unfinalize": "Återställ till utkast",
       "viewSourceQuote": "Visa ursprunglig offert",
       "applyCredit": "Avräkna tillgodohavande",
-      "driftAccept": "Godta QuickBooks-versionen",
-      "driftReexport": "Exportera till QuickBooks igen",
-      "syncNow": "Synkronisera med QuickBooks",
+      "driftAccept": "Godta {{provider}}-versionen",
+      "driftReexport": "Exportera till {{provider}} igen",
+      "syncNow": "Synkronisera med {{provider}}",
       "viewInQbo": "Visa i QuickBooks",
       "voidInvoice": "Makulera faktura",
       "delegateTax": "Använd skatt från bokföringssystemet",
-      "viewInXero": "Visa i Xero"
+      "viewInXero": "Visa i Xero",
+      "driftAcceptTax": "Godkänn skatt från {{provider}}"
     },
     "loading": "Läser in förhandsgranskning…",
     "empty": "Välj en faktura att förhandsgranska",
@@ -907,10 +921,13 @@
       "ops": {
         "invoice_finalized": "Slutförd",
         "invoice_unfinalized": "Återöppnad",
-        "invoice_deleted": "Borttagen"
+        "invoice_deleted": "Borttagen",
+        "invoice_tax_refreshed_external": "Skatt uppdaterad"
       },
       "change": "{{from}} → {{to}}",
-      "none": "ingen"
+      "none": "ingen",
+      "taxUpdated": "Skatt uppdaterad från {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "bokföringssystem"
     },
     "syncFeedback": {
       "synced": "Fakturan har synkroniserats med {{provider}}.",
@@ -927,7 +944,79 @@
       "refusedPaid": "Betalda fakturor synkroniseras inte med {{provider}}.",
       "refusedCancelled": "Makulerade eller annullerade fakturor synkroniseras inte med {{provider}}.",
       "cycleFailed": "Synkroniseringen med {{provider}} misslyckades: {{reason}} Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering.",
-      "cycleFailedNoReason": "Synkroniseringen med {{provider}} misslyckades. Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering."
+      "cycleFailedNoReason": "Synkroniseringen med {{provider}} misslyckades. Fakturan skickades inte; den står kvar i kön och försöks igen vid nästa synkronisering.",
+      "driftReexportQueued": "Ny export till {{provider}} köad.",
+      "driftAccepted": "{{provider}}-versionen godtogs.",
+      "acceptTaxApplied": "Skatt från {{provider}} tillämpad på den här fakturan.",
+      "acceptTaxRefused": "Skatten ändrades inte. Kontrollera fakturan i {{provider}} och försök igen.",
+      "acceptTaxRefusedPayments": "Skatten ändrades inte: en betalning är registrerad på den här fakturan.",
+      "acceptTaxRefusedCredit": "Skatten ändrades inte: kredit har tillämpats på den här fakturan.",
+      "acceptTaxRefusedExport": "Skatten ändrades inte: en bokföringsexport av den här fakturan pågår. Försök igen när den är klar."
+    },
+    "paymentLink": {
+      "copy": "Kopiera betalningslänk",
+      "copied": "Betalningslänk kopierad",
+      "manualCopy": "Webbläsaren blockerade kopieringen. Kopiera betalningslänken härifrån:",
+      "reasons": {
+        "invoice-not-found": "Fakturan hittades inte.",
+        "invoice-voided": "Fakturan har annullerats och har därför ingen betalningslänk.",
+        "invoice-paid": "Fakturan är redan betald och har därför ingen betalningslänk.",
+        "invoice-not-finalized": "Fakturan har inte slutförts ännu och har därför ingen betalningslänk.",
+        "credit-note": "En kreditnota har inget att betala och har därför ingen betalningslänk.",
+        "nothing-due": "Fakturan har inget utestående belopp och har därför ingen betalningslänk.",
+        "offline-payment-method": "Fakturan faktureras med en metod som inte betalas online och har därför ingen betalningslänk.",
+        "online-payments-off": "Onlinebetalningar är inte aktiverade för det här kontot, så det finns ingen betalningslänk.",
+        "no-public-origin": "Ingen offentlig webbadress är konfigurerad för kundportalen, så en betalningslänk kan inte skapas.",
+        "link-unavailable": "Betalningslänken kunde inte skapas just nu. Försök igen.",
+        "algapay-provisioning-pending": "Betalningslänken från AlgaPay förbereds fortfarande. Försök igen om en stund."
+      },
+      "retry": "Försök igen"
+    },
+    "algapay": {
+      "title": "AlgaPay-inkassering",
+      "effectiveBalance": "Effektivt saldo (AlgaPay):",
+      "pendingBalance": "Väntande saldo (AlgaPSA):",
+      "awaitingConfirmation": "Väntar på bekräftelse",
+      "activeReservation": "Ett AlgaPay-inkasseringsförsök pågår. Krediteringar, makuleringar, redigeringar och återkallelser är blockerade tills försöket avslutas och avstäms. Externa betalningar kan fortfarande registreras och flaggas för granskning.",
+      "reconciliationRequired": "Avstämning krävs innan inkasseringsbehörigheten kan förnyas.",
+      "authorityExpired": "AlgaPay-inkasseringsbehörigheten har löpt ut. Nya inkasseringar och saldoändringar är pausade; endast statuskontroller och pågående slutföranden tillåts tills avstämning och förnyelse skett.",
+      "withdrawPending": "Återkallelse från AlgaPay väntar på bekräftelse. Lokala åtgärder som kräver slutförd återkallelse förblir pausade tills AlgaPay bekräftar.",
+      "amendPending": "En saldouppdatering står i kö för synkronisering med AlgaPay. Effektivt saldo visar vad AlgaPay för närvarande håller tills synkroniseringen är klar.",
+      "authorityUpdatePending": "Det lokala saldot ändrades medan inkasseringsbehörigheten hade löpt ut eller var otillgänglig. Återkalla eller anpassa inkasseringen innan behörigheten förnyas.",
+      "refreshStatus": "Uppdatera status",
+      "refreshing": "Uppdaterar...",
+      "statusRefreshed": "Statusuppdatering för AlgaPay har köats.",
+      "markReconciled": "Markera som avstämd",
+      "reconciling": "Sparar...",
+      "reconciled": "AlgaPay-avvikelse markerad som avstämd.",
+      "renewAuthority": "Förnya behörighet",
+      "renewing": "Förnyar...",
+      "renewQueued": "Förnyelse av AlgaPay-inkasseringsbehörighet har köats.",
+      "withdraw": "Återkalla från AlgaPay",
+      "withdrawing": "Återkallar...",
+      "withdrawQueued": "Återkallelse från AlgaPay har köats.",
+      "withdrawDialogTitle": "Återkalla faktura från AlgaPay",
+      "withdrawDialogBody": "Återkallelse stoppar AlgaPay-inkassering för denna faktura. Fakturan finns kvar i AlgaPSA för manuell eller alternativ inkassering.",
+      "withdrawReasonLabel": "Orsak",
+      "withdrawReasonPlaceholder": "t.ex. Kunden betalar via banköverföring",
+      "confirmWithdraw": "Bekräfta återkallelse",
+      "reconcileDialogTitle": "Markera AlgaPay-avvikelse som avstämd",
+      "reconcileDialogBody": "Bekräfta att externa betalningar och AlgaPay-poster har granskats och stämts av. Detta häver förnyelsespärren utan automatiska återbetalningar eller avskrivningar.",
+      "reconcileNoteLabel": "Lösningsanteckning",
+      "reconcileNotePlaceholder": "t.ex. Checkbetalning verifierad mot AlgaPay-reskontran",
+      "confirmReconcile": "Bekräfta avstämning",
+      "timelineTitle": "AlgaPay-betalningsaktivitet och tidslinje",
+      "feesLabel": "AlgaPay-avgifter:",
+      "issueRefund": "Gör återbetalning",
+      "payoutsLabel": "Länkade utbetalningar:",
+      "byActor": "Av:",
+      "evidenceDueBy": "Underlag ska lämnas:",
+      "refundQueued": "Begäran om AlgaPay-återbetalning skickad."
+    },
+    "acceptTaxDialog": {
+      "title": "Godkänn skatt från {{provider}}",
+      "message": "{{provider}} har beräknat {{tax}} i skatt för den här fakturan. Kunden har redan fått fakturan, så om skatten tillämpas ändras fakturans totalbelopp. Ändringen registreras i fakturans historik.",
+      "confirm": "Tillämpa skatt från {{provider}}"
     }
   },
   "templateEditor": {
@@ -1184,6 +1273,31 @@
       "loadRecipients": "Det gick inte att läsa in mottagaruppgifterna",
       "sendFailed": "Det gick inte att skicka e-postmeddelandena",
       "scheduleFailed": "Det gick inte att schemalägga fakturamejlet"
+    },
+    "invoiceCancelledRefusal": "Den här fakturan har annullerats och kan därför inte skickas med e-post.",
+    "paidReceiptNotice": "Den här fakturan är betald – e-postmeddelandet skickas som kvitto.",
+    "deliveryMode": {
+      "label": "Leveransmetod",
+      "automatic": "Automatisk (föredra lokal avsändare)",
+      "local": "Lokal e-postavsändare",
+      "delegated": "Delegerad AlgaPay-leverans",
+      "nonpayment": "Lokal e-post utan betalningslänk"
+    },
+    "resend": {
+      "label": "Skicka som avsiktlig omsändning (skapar en ny leverans)",
+      "hint": "Lämna avmarkerat för att försöka igen på ett säkert sätt utan att duplicera en redan skickad faktura.",
+      "previousDelivery": "Tidigare leveransstatus: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Ingen konfigurerad lokal e-postavsändare är tillgänglig för den här organisationen. Konfigurera inställningarna för utgående e-post eller välj delegerad AlgaPay-leverans.",
+      "connectionUnusable": "Delegerad AlgaPay-leverans är inte tillgänglig eftersom AlgaPay-anslutningen inte är aktiv och redo.",
+      "missingDeliveryGrants": "Delegerad AlgaPay-leverans kräver behörigheterna deliveries:write och deliveries:read för AlgaPay-anslutningen.",
+      "delegatedDeliveryUnsupported": "Delegerad AlgaPay-leverans är inte aktiverad för den här handlarens anslutning.",
+      "delegationNotPublished": "Den här fakturan etableras fortfarande i AlgaPay. Vänta tills publiceringen är klar, försök synkronisera igen eller välj lokal leverans eller leverans utan betalningslänk.",
+      "delegationNotFound": "Delegerad AlgaPay-leverans kräver en aktiv AlgaPay-delegering för den här fakturan.",
+      "pdfTransferProhibited": "Delegerad AlgaPay-leverans kan inte bifoga fakturans PDF eftersom samtycke till PDF-delning eller funktionen pdf_transfer är inaktiverad.",
+      "contactSharingProhibited": "Delegerad AlgaPay-leverans kräver samtycke till att dela mottagarens kontaktuppgifter före utskick.",
+      "communicationOwnerConflict": "Den här fakturakommunikationen ägs redan av en annan leveranskanal och kan inte byta ägare."
     }
   },
   "generateTab": {
@@ -1402,7 +1516,9 @@
           "quote-totals": "Offertsummor",
           "invoice": "Faktura",
           "customer": "Kund",
-          "tenant": "Organisation"
+          "tenant": "Organisation",
+          "work-tag": "Arbetsetikett",
+          "asset": "Tillgång"
         }
       },
       "noFieldsMatch": "Inga fält matchar sökningen.",
@@ -1461,6 +1577,11 @@
       "insertDataField": "+ Infoga datafält…",
       "searchDataFields": "Sök datafält…",
       "dataFields": "Datafält",
+      "bindingPathHint": "Ange en bindningssökväg om fältet du behöver inte finns i listan.",
+      "useFieldPicker": "Använd fältväljaren",
+      "currentField": "Aktuellt",
+      "unbound": "Inte bundet",
+      "useCustomPath": "Använd egen sökväg",
       "box": {
         "top": "Överkant",
         "right": "Höger",
@@ -2328,6 +2449,98 @@
       "tenantClient_address": {
         "label": "Organisationens adress",
         "description": "Ditt företags adress."
+      },
+      "label_recordUrl": {
+        "label": "Länk till posten",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identifierare",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Streckkodsvärde",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_title": {
+        "label": "Titel",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Kundnamn",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detalj / orsak",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Sekundär identifierare",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Serienumrets slut",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Tillgångens fullständiga serienummer",
+        "description": "Fullständigt serienummer för vald tillgång, endast tillgängligt på kundarbetsblad med stående sida som är minst 210 mm bred."
+      },
+      "label_ticketDescription": {
+        "label": "Ärendebeskrivning",
+        "description": "Ärendebeskrivning som ren text, endast tillgänglig på kundarbetsblad med stående sida som är minst 210 mm bred."
+      },
+      "label_contactName": {
+        "label": "Kontaktpersonens namn",
+        "description": "Namnet på kontaktpersonen som är kopplad till ärendet."
+      },
+      "label_contactPhone": {
+        "label": "Kontaktpersonens telefon",
+        "description": "Det primära telefonnumret till kontaktpersonen som är kopplad till ärendet."
+      },
+      "label_contactEmail": {
+        "label": "Kontaktpersonens e-post",
+        "description": "E-postadressen till kontaktpersonen som är kopplad till ärendet."
+      },
+      "label_custodyLocation": {
+        "label": "Förvaringsplats",
+        "description": "Datasökväg: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Nästa åtgärd",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Tillgångens namn",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Tillgångens tillverkare",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Tillgångens modell",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Tillgångens operativsystem",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "Tillgångens CPU",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "Tillgångens RAM",
+        "description": "Datasökväg: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Tillgångens lagring",
+        "description": "Datasökväg: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Företagsnamn utan logotyp",
+        "description": "Datasökväg: {{path}}"
       }
     },
     "canvas": {
@@ -2842,6 +3055,8 @@
         "labelClass": "Etikettklass",
         "labelFields": "Fält som visas på etiketten",
         "labelFieldsHint": "Postlänken (QR-kod) och identifieraren visas alltid.",
+        "worksheetPageHint": "En ärendeetikett med stående sida som är minst 210 mm bred (A4, Letter, Legal eller lämpligt anpassat papper) skrivs ut som ett kundarbetsblad på en hel sida, med fälten för fullständigt serienummer och ärendebeskrivning. Mindre sidor skrivs ut som etiketter.",
+        "worksheetFieldsHint": "Om serienumrets slut döljs, döljs även hela serienumret; om detaljen döljs, döljs även ärendebeskrivningen.",
         "notSaved": "Inte sparad än",
         "savedAt": "Sparad {{time}}",
         "version": "Version"
@@ -2882,6 +3097,34 @@
       "workTag": "Arbetsetikett / Etikett",
       "stagingManifest": "Packlista",
       "rmaReturnSlip": "RMA-returfölje"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Ärendets arbetsetikett",
+      "asset-identity": "Tillgångsetikett",
+      "stock-unit-identity": "Lagerenhetsetikett",
+      "staging-container": "Etikett för plocklåda",
+      "rma-work-tag": "RMA-etikett",
+      "product-identity": "Produktetikett"
+    },
+    "labelFields": {
+      "clientName": "Kundnamn",
+      "title": "Titel",
+      "detail": "Detalj / orsak",
+      "secondaryIdentifier": "Sekundär identifierare",
+      "serialSuffix": "Serienumrets slut",
+      "assetSerialNumber": "Tillgångens fullständiga serienummer",
+      "ticketDescription": "Ärendebeskrivning",
+      "custodyLocation": "Förvaringsplats",
+      "nextAction": "Nästa åtgärd",
+      "tenantLogo": "Företagslogotyp",
+      "tenantName": "Företagsnamn",
+      "productPrice": "Pris",
+      "productStorageLocation": "Lagerplats",
+      "productForLine": "För (kund / order)",
+      "productManufacturerBarcode": "Tillverkarens streckkod",
+      "productVendor": "Leverantör",
+      "productCategory": "Produktkategori",
+      "productUnitOfMeasure": "Måttenhet"
     }
   },
   "errors": {
@@ -3065,5 +3308,9 @@
     "toasts": {
       "reversed": "Betalningen återfördes"
     }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Betalningar på {{amount}} är registrerade för den här fakturan.",
+    "overpaidWarning": "Utkastets totalsumma är lägre än det redan betalda beloppet ({{paid}}). Om du slutför fakturan blir den överbetald."
   }
 }

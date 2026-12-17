@@ -21,7 +21,9 @@ export function documentActionErrorFrom(error: unknown): DocumentActionError | n
   if (error && typeof error === 'object') {
     const candidate = error as { permissionError?: unknown; actionError?: unknown };
     if (typeof candidate.permissionError === 'string') {
-      return permissionError(candidate.permissionError);
+      return permissionError(candidate.permissionError, typeof (candidate as { messageKey?: unknown }).messageKey === 'string'
+        ? (candidate as { messageKey: string }).messageKey
+        : undefined);
     }
     if (typeof candidate.actionError === 'string') {
       return actionError(candidate.actionError);
@@ -45,7 +47,8 @@ export function documentActionErrorFrom(error: unknown): DocumentActionError | n
     const message = error.message;
 
     if (isAuthorizationThrow(error)) {
-      return permissionError(message);
+      const descriptionPermission = /description|Description|Cannot edit this (project|task)|Cannot read the saved task/.test(message);
+      return permissionError(message, descriptionPermission ? 'projects:errors.permissions.descriptionImages' : undefined);
     }
 
     if (message.startsWith('Document not found')) {

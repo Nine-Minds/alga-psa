@@ -90,6 +90,7 @@ import { CommentComposer } from "../features/ticketDetail/components/CommentComp
 import { CommentsSection } from "../features/ticketDetail/components/CommentsSection";
 import { DescriptionSection } from "../features/ticketDetail/components/DescriptionSection";
 import { DocumentsSection } from "../features/ticketDetail/components/DocumentsSection";
+import { ticketDocumentsPath } from "../api/documents";
 import { MaterialsSection } from "../features/ticketDetail/components/MaterialsSection";
 import { AssetsSection } from "../features/ticketDetail/components/AssetsSection";
 import { TimeEntriesSection } from "../features/ticketDetail/components/TimeEntriesSection";
@@ -280,7 +281,7 @@ export function TicketDetailBody({
       scrollRef.current?.scrollTo({ y: Math.max(0, columnsYRef.current + (twoColumn ? sideYRef.current : sectionsYRef.current) + checklistYRef.current - spacing.md), animated: true });
     },
   });
-  const priorityHook = useTicketPriority({ ...deps, fetchTicket, currentPriorityId: ticket?.priority_id ?? null });
+  const priorityHook = useTicketPriority({ ...deps, fetchTicket, currentPriorityId: ticket?.priority_id ?? null, boardId: boardId ?? null });
   const categoryHook = useTicketCategory({ ...deps, fetchTicket, boardId });
   const dueDateHook = useTicketDueDate({ ...deps, ticket, fetchTicket });
   const watchHook = useTicketWatch({ ...deps, ticket, fetchTicket });
@@ -900,7 +901,7 @@ export function TicketDetailBody({
             <DocumentsSection
               client={client}
               apiKey={session.accessToken}
-              ticketId={ticketId}
+              documentsPath={ticketDocumentsPath(ticketId)}
               baseUrl={config.ok ? config.baseUrl : null}
               initiallyCollapsed={sectionsStartCollapsed}
               canDelete={!operationalOnly}

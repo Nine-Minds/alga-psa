@@ -291,9 +291,9 @@ describeDb('co-managed seat bulk handoff and seat technician tagging (F064 / F06
     expect(await snapshot(mine)).toEqual(before);
   });
 
-  // The release posture
-  it('with the seat shape not released, both bulk actions are not available and nothing changes', async () => {
-    const mine = await ticket('flag-off', {});
+  // The kill-switch posture
+  it('with the seat shape killed, both bulk actions are not available and nothing changes', async () => {
+    const mine = await ticket('kill-switch', {});
     const before = await snapshot(mine);
     process.env.FORCE_CAPABILITIES = 'co-managed-seat:off';
     as(f.staff);

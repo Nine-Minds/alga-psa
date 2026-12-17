@@ -17,8 +17,10 @@
  * nothing falls back to an Alga identifier, and every invoice line names an item.
  */
 
+import { mappedInvoiceTerm } from './invoicePaymentTerm';
+import type { InvoiceTermSnapshot } from '@alga-psa/types';
 import logger from '@alga-psa/core/logger';
-import { AppError, minorUnitsToPlainDecimalText } from '@alga-psa/core';
+import { AppError, currencyFractionDigits, minorUnitsToPlainDecimalText, minorUnitsToUnitPriceText } from '@alga-psa/core';
 import { Knex } from 'knex';
 import { expandAccountingExportCharges } from '../../services/accountingExportChargeExpansion';
 import {
@@ -29,6 +31,7 @@ import {
   AccountingExportDocument,
   AccountingExportFileAttachment,
   AccountingExportTransformResult,
+  IServicePrice,
   AUTOMATIC_DISCOUNT_MAPPING_ID,
   DISCOUNT_MAPPING_ENTITY_TYPE
 } from '@alga-psa/types';
@@ -42,6 +45,7 @@ import { buildQuickBooksCsvMemo } from './quickBooksCSVAdapter';
 /** Desktop reads its own mappings (Settings → Integrations → QuickBooks Desktop). */
 const MAPPING_ADAPTER_TYPE = 'quickbooks_desktop';
 const IIF_MAX_QUANTITY_DECIMALS = 5;
+const IIF_MAX_UNIT_PRICE_DECIMALS = 5;
 // QuickBooks Desktop list-name limits, per ':'-separated segment.
 const MAX_CUSTOMER_NAME_LENGTH = 41;
 const MAX_ITEM_NAME_LENGTH = 31;
@@ -95,7 +99,7 @@ interface ListRecordEntity {
   algaEntityId: string;
 }
 
-type DbInvoice = {
+type DbInvoice = InvoiceTermSnapshot & {
   invoice_id: string;
   invoice_number: string;
   po_number?: string | null;
@@ -114,6 +118,7 @@ type DbCharge = {
   description?: string | null;
   quantity?: number | string | null;
   unit_price?: number | null;
+  seat_quantity_authoritative?: boolean;
   total_price: number;
   net_amount?: number | null;
   tax_amount?: number | null;
@@ -254,6 +259,9 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     const settings = this.readSettings(context.adapterSettings);
     const { knex } = await createTenantKnex();
     const resolver = await AccountingMappingResolver.create();
+    const getTerm = mappedInvoiceTerm(resolver, {
+      tenantId, adapterType: MAPPING_ADAPTER_TYPE, targetRealm: context.batch.target_realm,
+    });
 
     const invoicesById = await this.loadInvoices(knex, tenantId, context);
     const loadedCharges = await this.loadCharges(knex, tenantId, context);
@@ -262,7 +270,6 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     const expanded = await expandAccountingExportCharges(knex, tenantId, loadedCharges, context.lines);
     const chargesById = expanded.charges;
     context = { ...context, lines: expanded.lines };
-    await this.applyRecurringSeatQuantities(knex, tenantId, chargesById, context.lines);
     const clientsById = await this.loadClients(knex, tenantId, invoicesById, context);
 
     const linesByInvoice = new Map<string, typeof context.lines>();
@@ -301,16 +308,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
       this.assertListName(customerName, MAX_CUSTOMER_NAME_LENGTH, 'customer', invoiceNumber,
         'Add a Clients mapping with the exact QuickBooks Desktop customer name.');
 
-      const termMapping = client.payment_terms
-        ? await resolver.resolvePaymentTermMapping({
-            tenantId,
-            adapterType: MAPPING_ADAPTER_TYPE,
-            paymentTermId: client.payment_terms,
-            targetRealm: context.batch.target_realm
-          })
-        : null;
-      // Unmapped terms stay blank: an Alga term id would be created as a new QuickBooks term.
-      const terms = nonEmptyString(termMapping?.external_entity_id) ?? '';
+      const terms = await getTerm(invoice, client.payment_terms);
 
       const invoiceListNames = { customers: [] as string[], items: [] as string[] };
       const invoiceListEntities: ListRecordEntity[] = [];
@@ -413,7 +411,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
         if (itemFromPrompt) {
           if (!listRecords.items[itemName]) {
             listRecords.items[itemName] = await this.buildItemRecord(
-              knex, tenantId, itemName, incomeAccount, isServicelessDiscount ? null : charge.service_id!, charge, settings, invoiceNumber, currency
+              knex, tenantId, itemName, incomeAccount, isServicelessDiscount ? null : charge.service_id!, charge, settings, invoiceNumber, currency, Boolean(line.payload?.metadata?.allocation_detail_id)
             );
           }
           invoiceListEntities.push(
@@ -425,11 +423,14 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
         }
 
         const lineAmount = toCents(charge.net_amount ?? charge.total_price);
-        const { quantity, unitPriceCents } = reconcileExportLineQuantity({
+        const { quantity, unitPriceCents, strategy } = reconcileExportLineQuantity({
           quantity: charge.quantity,
           unitPriceCents: charge.unit_price ?? null,
           amountCents: lineAmount,
-          maxQuantityDecimals: IIF_MAX_QUANTITY_DECIMALS
+          maxQuantityDecimals: IIF_MAX_QUANTITY_DECIMALS,
+          authoritativeQuantity: charge.seat_quantity_authoritative,
+          maxUnitPriceFractionDigits: IIF_MAX_UNIT_PRICE_DECIMALS - currencyFractionDigits(currency),
+          lineAmountFractionDigits: 2 - currencyFractionDigits(currency)
         });
         const lineTax = excludeTax ? 0 : toCents(charge.tax_amount);
         const taxable = Boolean(charge.is_taxable) || toCents(charge.tax_amount) > 0;
@@ -454,7 +455,9 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
           DOCNUM: invoiceNumber,
           MEMO: line.notes ?? charge.description ?? '',
           QNTY: formatIifQuantity(-quantity),
-          PRICE: minorUnitsToPlainDecimalText(unitPriceCents, 'en-US', currency),
+          PRICE: strategy === 'repriced'
+            ? minorUnitsToUnitPriceText(unitPriceCents, currency, IIF_MAX_UNIT_PRICE_DECIMALS)
+            : minorUnitsToPlainDecimalText(unitPriceCents, 'en-US', currency),
           INVITEM: itemName,
           TAXABLE: taxable ? 'Y' : 'N',
           EXTRA: ''
@@ -762,7 +765,8 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     charge: DbCharge,
     settings: QuickBooksDesktopAdapterSettings,
     invoiceNumber: string,
-    currency: string
+    currency: string,
+    isAllocation: boolean
   ): Promise<string> {
     if (!serviceId) {
       return serializeRow('INVITEM', INVITEM_FIELDS, {
@@ -797,6 +801,18 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
       averageCost = inventory?.average_cost ?? null;
     }
 
+    // default_rate mirrors the primary catalog currency, which may differ from
+    // this invoice. Allocation rates are prorated, so use the current catalog
+    // price in the invoice currency, or leave the item default blank.
+    const allocationPrice = isAllocation
+      ? await tenantDb(knex, tenantId).table<IServicePrice>('service_prices')
+        .select('rate')
+        .where({ service_id: serviceId, currency_code: currency })
+        .where('effective_date', '<=', new Date().toISOString().slice(0, 10))
+        .orderBy('effective_date', 'desc')
+        .first()
+      : null;
+
     // Catalog rates and costs are stored in minor units; IIF list prices are plain decimals.
     const toDecimal = (cents: number | null | undefined) =>
       cents === null || cents === undefined ? '' : minorUnitsToPlainDecimalText(toCents(cents), 'en-US', currency);
@@ -808,7 +824,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
       ACCNT: incomeAccount,
       ASSETACCNT: asInventory ? settings.inventoryAssetAccount : '',
       COGSACCNT: asInventory ? settings.cogsAccount : '',
-      PRICE: toDecimal(charge.unit_price ?? service?.default_rate),
+      PRICE: toDecimal(isAllocation ? allocationPrice?.rate : charge.unit_price ?? service?.default_rate),
       COST: asInventory ? toDecimal(averageCost) : '',
       TAXABLE: charge.is_taxable ? 'Y' : 'N'
     });
@@ -919,6 +935,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
         'po_number',
         'invoice_date',
         'due_date',
+        'payment_term_id', 'payment_term_name', 'payment_term_rule', 'payment_term_source', 'due_date_overridden',
         'total_amount',
         'client_id',
         'currency_code',
@@ -927,50 +944,6 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
       .whereIn('invoice_id', invoiceIds);
 
     return new Map(rows.map((row) => [row.invoice_id, row]));
-  }
-
-  /**
-   * The shared allocation expansion exports every fixed-plan member as one unit
-   * at its allocated amount. The member's stored detail row keeps the billed
-   * quantity and per-unit rate regardless of pricing basis, so any member
-   * whose quantity × rate reproduces its allocation exactly exports at that
-   * quantity and rate; a prorated period, whose allocation no longer matches
-   * the product, keeps the single-unit line.
-   */
-  private async applyRecurringSeatQuantities(
-    knex: Knex,
-    tenantId: string,
-    charges: Map<string, DbCharge>,
-    lines: AccountingExportAdapterContext['lines']
-  ): Promise<void> {
-    const detailIds = new Set<string>();
-    for (const line of lines) {
-      const metadata = line.payload?.metadata as Record<string, unknown> | undefined;
-      if (typeof metadata?.allocation_detail_id === 'string'
-        && typeof metadata?.allocation_parent_charge_id === 'string') {
-        detailIds.add(metadata.allocation_detail_id);
-      }
-    }
-    if (detailIds.size === 0) {
-      return;
-    }
-
-    const details = await tenantDb(knex, tenantId).table('invoice_charge_details as d')
-      .whereIn('d.item_detail_id', Array.from(detailIds))
-      .select('d.item_detail_id', 'd.quantity', 'd.rate');
-
-    for (const detail of details) {
-      const charge = charges.get(detail.item_detail_id);
-      if (!charge) {
-        continue;
-      }
-      const quantity = Number(detail.quantity);
-      const rate = Number(detail.rate);
-      if (!(quantity > 0) || !Number.isFinite(rate) || Math.round(quantity * rate) !== Number(charge.net_amount)) {
-        continue;
-      }
-      charges.set(detail.item_detail_id, { ...charge, quantity, unit_price: rate });
-    }
   }
 
   private async loadCharges(
@@ -1023,7 +996,7 @@ export class QuickBooksDesktopAdapter implements AccountingExportAdapter {
     }
 
     const rows = await tenantDb(knex, tenantId).table<DbClient>('clients')
-      .select('client_id', 'client_name', 'payment_terms', 'billing_email')
+      .select('client_id', 'client_name', 'billing_email', 'payment_terms')
       .whereIn('client_id', clientIds);
 
     return new Map(rows.map((row) => [row.client_id, row]));

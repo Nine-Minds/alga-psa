@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { currentBillingCatalogContext, isCoManagedPurchaseSurfaceOpen } from '@alga-psa/licensing';
 import { loadBillingCatalogContext, resetLoggedContextLoadFailures, withBillingCatalogContext } from '../../../lib/stripe/offerCatalog/surfaceProbe';
+import { OfferUnavailableError } from '../../../lib/stripe/offerCatalog/types';
 
-const mocks = vi.hoisted(() => ({ setting: vi.fn(), resolve: vi.fn(), mode: vi.fn(), logError: vi.fn() }));
-vi.mock('@alga-psa/core/logger', () => ({ default: { error: mocks.logError, warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
+const mocks = vi.hoisted(() => ({ setting: vi.fn(), resolve: vi.fn(), mode: vi.fn(), logError: vi.fn(), logWarn: vi.fn() }));
+vi.mock('@alga-psa/core/logger', () => ({ default: { error: mocks.logError, warn: mocks.logWarn, info: vi.fn(), debug: vi.fn() } }));
 vi.mock('../../../lib/stripe/StripeService', () => ({ getStripeService: () => ({ getOfferCatalog: async () => ({
   resolveCurrentOffer: mocks.resolve,
   deploymentLivemode: async () => mocks.mode(),
@@ -78,6 +79,33 @@ describe('per-request billing catalog context', () => {
 
 describe('context load failures are observable', () => {
   class CodedError extends Error { constructor(readonly code: string, message: string) { super(message); } }
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('warns once per unavailable offer reason during development and keeps the gate closed', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    mocks.resolve.mockRejectedValue(new OfferUnavailableError('stripe_unavailable', 'Unable to load price_private'));
+
+    await expect(isCoManagedPurchaseSurfaceOpen('sponsor')).resolves.toBe(false);
+    await expect(isCoManagedPurchaseSurfaceOpen('sponsor')).resolves.toBe(false);
+    expect(mocks.logWarn).toHaveBeenCalledTimes(1);
+    expect(mocks.logWarn).toHaveBeenCalledWith(expect.stringContaining('code OFFER_UNAVAILABLE, reason stripe_unavailable'));
+    expect(mocks.logWarn.mock.calls[0][0]).not.toContain('price_private');
+
+    mocks.resolve.mockRejectedValue(new OfferUnavailableError('no_current_version', 'No current price'));
+    await expect(isCoManagedPurchaseSurfaceOpen('sponsor')).resolves.toBe(false);
+    expect(mocks.logWarn).toHaveBeenCalledTimes(2);
+    expect(mocks.logError).not.toHaveBeenCalled();
+  });
+
+  it('logs unavailable offers at error level in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    mocks.resolve.mockRejectedValue(new OfferUnavailableError('stripe_unavailable', 'Unable to validate price'));
+
+    await expect(isCoManagedPurchaseSurfaceOpen('sponsor')).resolves.toBe(false);
+    expect(mocks.logError).toHaveBeenCalledWith(expect.stringContaining('code OFFER_UNAVAILABLE, reason stripe_unavailable'));
+    expect(mocks.logWarn).not.toHaveBeenCalled();
+  });
 
   it('logs one tenant-free line per error code and still returns an unsellable context', async () => {
     mocks.setting.mockRejectedValue(new CodedError('ECONNREFUSED', 'connect failed for tenant-123 acct_secret'));

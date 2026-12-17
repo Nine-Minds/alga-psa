@@ -37,6 +37,19 @@ export interface AuthorizationSubject {
   resolverFacts?: Record<string, unknown>;
 }
 
+/**
+ * Complete role/team memberships resolved for one authorization request.
+ * Callers may pass this only when both sets were successfully loaded from the
+ * database; empty arrays are meaningful and must not stand in for placeholders.
+ */
+export interface TrustedAuthorizationMembershipSnapshot {
+  readonly complete: true;
+  readonly tenant: string;
+  readonly userId: string;
+  readonly roleIds: readonly string[];
+  readonly teamIds: readonly string[];
+}
+
 export interface AuthorizationResourceRef {
   type: string;
   action: string;
@@ -72,6 +85,14 @@ export interface AuthorizationRecord {
   /** Contact ids of the ticket's active contact watchers. */
   watcherContactIds?: string[];
   teamIds?: string[];
+  /**
+   * The record's own client restriction (`'all'` | `'restricted'`), for the
+   * `client_scope_in_scope` guard. A knowledge base article carries one; most
+   * resources do not, and the guard then passes.
+   */
+  clientScope?: string | null;
+  /** The clients a `restricted` record names. Absent on a restricted record is refused. */
+  restrictedClientIds?: string[];
   [key: string]: unknown;
 }
 
@@ -111,6 +132,7 @@ export interface AuthorizationEvaluationInput {
   selectedTeamIds?: string[];
   mutation?: AuthorizationMutationInput;
   requestCache?: AuthorizationRequestCache;
+  trustedMembershipSnapshot?: TrustedAuthorizationMembershipSnapshot;
   knex?: Knex | Knex.Transaction;
 }
 

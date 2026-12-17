@@ -391,6 +391,7 @@ const IDS = {
   member2: '00000000-0000-0000-0000-000000000017',
   userExtra: '00000000-0000-0000-0000-000000000018',
   team1: '00000000-0000-0000-0000-000000000019',
+  boardDefaultPriority: '00000000-0000-0000-0000-000000000020',
 };
 
 function activeInternalUser(userId: string): TableRow {
@@ -492,6 +493,44 @@ describe('workflow ticket assignment model runtime', () => {
     expect(result.ticket_id).toBe(IDS.ticket);
   });
 
+  it('tickets.create reports the priority the ticket was saved with, not the one the step asked for', async () => {
+    // The create runs with `boardFieldPolicy: 'fallback'` (D7/R6), so a priority of the family the
+    // board does not use becomes the board's default priority (R7) instead of dropping the ticket.
+    // A later step branching on this action's output has to see the priority the ticket has. The
+    // fall-back itself runs against Postgres in `itilCreateWriters.integration.test.ts` (T146);
+    // here the persistence seam is mocked and stands in for its result.
+    setTenantTx({ tickets: [] });
+    runtimeState.createWithEffectsMock.mockImplementation(async () => {
+      runtimeState.tables.tickets = [
+        {
+          tenant: 'tenant-1',
+          ticket_id: IDS.ticket,
+          status_id: 'status-1',
+          priority_id: IDS.boardDefaultPriority,
+          entered_at: '2026-04-20T00:00:00.000Z',
+        },
+      ];
+      return { ticketId: IDS.ticket, ticketNumber: 'T-1' };
+    });
+
+    const action = getAction('tickets.create');
+    const result = await action.handler(
+      {
+        client_id: IDS.client,
+        title: 'Workflow created ticket',
+        description: 'Created from workflow',
+        board_id: IDS.board,
+        priority_id: IDS.priority,
+      },
+      createActionContext()
+    );
+
+    expect(result.priority_id).toBe(IDS.boardDefaultPriority);
+    expect(result.priority_id).not.toBe(IDS.priority);
+    // The other fields the output carries come from the stored row for the same reason.
+    expect(result.status_id).toBe('status-1');
+  });
+
   it('T003: tickets.create rejects non-empty additional_user_ids when assignment.primary is null', () => {
     const action = getAction('tickets.create');
     const parse = action.inputSchema.safeParse({
@@ -508,6 +547,26 @@ describe('workflow ticket assignment model runtime', () => {
 
     expect(parse.success).toBe(false);
     expect(parse.error.issues.some((issue) => issue.message === 'additional_user_ids requires a primary assignment')).toBe(true);
+  });
+
+  it('clears a team and resources through model update when workflow primary is null', async () => {
+    setTenantTx({
+      tickets: [{ tenant: 'tenant-1', ticket_id: IDS.ticket, board_id: IDS.board,
+        title: 'Assigned', assigned_to: IDS.userOld, assigned_team_id: IDS.team1,
+        attributes: {}, updated_at: '2026-04-19T00:00:00.000Z' }],
+      ticket_resources: [{ tenant: 'tenant-1', ticket_id: IDS.ticket,
+        assigned_to: IDS.userOld, additional_user_id: IDS.userC, role: 'support' }],
+    });
+    const action = getAction('tickets.update_fields');
+    const input = action.inputSchema.parse({ ticket_id: IDS.ticket, patch: { assignment: { primary: null } } });
+    await action.handler(input, createActionContext());
+    expect(runtimeState.updateTicketMock).toHaveBeenCalledWith(IDS.ticket,
+      expect.objectContaining({ assigned_to: null, assigned_team_id: null }),
+      'tenant-1', expect.anything(), {}, undefined, undefined, expect.any(String));
+    expect(runtimeState.tables.tickets[0]).toMatchObject({ assigned_to: null, assigned_team_id: null });
+    expect(runtimeState.tables.ticket_resources).toEqual([]);
+    // tickets.assign requires a primary; its nullable assigned_to is an output field.
+    expect(getAction('tickets.assign').inputSchema.safeParse({ ticket_id: IDS.ticket, assignment: { primary: null } }).success).toBe(false);
   });
 
   it('T004: tickets.update_fields with patch.assignment atomically replaces both primary assignment and additional users', async () => {

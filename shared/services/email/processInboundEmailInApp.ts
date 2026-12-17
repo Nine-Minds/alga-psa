@@ -11,6 +11,7 @@ import type { InboundEmailExecutionOptions } from '../../workflow/actions/emailW
 import { createHash, randomUUID } from 'node:crypto';
 import { ticketStatusClockPatch } from '../../lib/ticketStatusClock';
 import { extractEmailDomain, normalizeEmailAddress } from '../../lib/email/addressUtils';
+import { analyzeForwardedSender, isForwardedSenderResolutionEnabled } from '../../lib/email/forwardedMessage';
 import {
   detectAutomatedInboundMessage,
   extractRelevantInboundHeaders,
@@ -20,11 +21,16 @@ import {
   checkInboundReopenRateLimit,
   type InboundReopenRateLimitResult,
 } from './inboundReopenRateLimiter';
-import { processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
+import { canArchiveOriginalEmail, processInboundEmailArtifactsBestEffort } from './processInboundEmailArtifacts';
 import {
   applyEmbeddedImageUrlMappingsToStoredBodies,
   blocksFromEmailBody,
 } from './inboundEmbeddedImageUrlRewrite';
+import {
+  hasSubstantiveReplyContent,
+  newTicketBodyForDescription,
+  replyBodyForComment,
+} from './inboundReplyBody';
 import {
   buildInboundWatchListRecipients,
   getActiveWatchListEmails,
@@ -89,11 +95,9 @@ async function logInboundSenderAuthFailure(input: {
   try {
     const { withAdminTransaction, tenantDb } = await import('@alga-psa/db');
     await withAdminTransaction(async (trx: any) => {
-      // audit_logs has a legacy trigger that derives tenant from this
-      // transaction-local GUC rather than from the insert payload.
-      await trx.raw("select set_config('app.current_tenant', ?, true)", [input.tenantId]);
       await tenantDb(trx, input.tenantId).table('audit_logs').insert({
         audit_id: randomUUID(),
+        tenant: input.tenantId,
         operation: 'inbound_email_internal_sender_auth_failed',
         table_name: 'email_providers',
         record_id: input.providerId,
@@ -409,30 +413,6 @@ function extractConversationToken(parsedEmail: any): string | undefined {
     return nested.trim();
   }
   return undefined;
-}
-
-function stripAutomatedReplyMarkers(text: string): string {
-  return text
-    .replace(/\\?\[ALGA-REPLY-TOKEN[^\]\n\r]*(?:\])?/gi, ' ')
-    .replace(/ALGA-REPLY-TOKEN:[^\n\r]*/gi, ' ')
-    .replace(/ALGA-(?:TICKET|PROJECT|COMMENT|THREAD)-ID:[^\n\r]*/gi, ' ')
-    .replace(/---\s*Please reply above this line\s*---/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function hasSubstantiveReplyContent(parsedEmail: any, emailData: EmailMessageDetails): boolean {
-  const candidateText =
-    parsedEmail?.sanitizedText ??
-    parsedEmail?.text ??
-    emailData.body?.text ??
-    '';
-
-  if (String(candidateText).trim()) return stripAutomatedReplyMarkers(String(candidateText)).length > 0;
-  // HTML-only mail has no sanitizedText in the reply parser. Use its existing
-  // HTML text projection, without reviving quoted HTML when a text part exists.
-  if (emailData.body?.text?.trim()) return false;
-  return stripAutomatedReplyMarkers(htmlToVisibleText(parsedEmail?.sanitizedHtml ?? emailData.body?.html ?? '')).length > 0;
 }
 
 function normalizePositiveInteger(value: unknown, fallback: number): number {
@@ -1275,7 +1255,10 @@ export async function processInboundEmailInApp(
     return withDiagnostics({ outcome: 'skipped', reason: 'notification_loop' }, diagnostics);
   }
 
-  if (conversationToken && !hasSubstantiveReplyContent(parsedEmail, emailData)) {
+  // Attachment submissions must reach the comment writer (response state and notifications)
+  // and artifact processing even when the parsed body is empty, as in the workflow path.
+  if (conversationToken && !emailData.attachments?.length
+    && !hasSubstantiveReplyContent(parsedEmail, emailData.body)) {
     console.info('processInboundEmailInApp: skipping token-only inbound email with no reply content', {
       tenantId,
       providerId,
@@ -1512,8 +1495,7 @@ export async function processInboundEmailInApp(
 
     const oneOffRecipients = await loadTicketOneOffRecipients(tenantId, params.ticketId);
 
-    const parsedHtml = parsedEmail?.sanitizedHtml ?? emailData.body?.html;
-    const parsedText = parsedEmail?.sanitizedText ?? emailData.body?.text;
+    const { html: parsedHtml, text: parsedText } = replyBodyForComment(parsedEmail, emailData.body);
     const blocks = await blocksFromEmailBody({
       html: parsedHtml,
       text: parsedText,
@@ -1524,6 +1506,24 @@ export async function processInboundEmailInApp(
     const matchedSenderIsInternalUser = senderContact?.user_type === 'internal';
     const matchedSenderContactId = senderContact?.contact_id || undefined;
     const senderKind = matchedSenderIsInternalUser ? 'internal' : 'client';
+    if (matchedSenderIsInternalUser && isForwardedSenderResolutionEnabled()) {
+      // Observability only: forwards into an existing thread keep the thread's client.
+      try {
+        const forwarded = await analyzeForwardedSender({
+          headers: emailData.headers,
+          text: emailData.body?.text,
+          html: emailData.body?.html,
+          attachments: emailData.attachments,
+        });
+        if (forwarded.status !== 'none') {
+          console.info('inbound_email_forwarded_sender_not_applied', {
+            tenantId, providerId, emailId: emailData.id, reason: 'thread-path',
+          });
+        }
+      } catch {
+        // log-only; never affects the reply path
+      }
+    }
 
     // Reply audience (S33). A seat technician's reply keeps the audience of the notification it
     // answers; out of scope they are an external party, so it is stored as `requester`. A token that recorded a narrower
@@ -2023,7 +2023,8 @@ export async function processInboundEmailInApp(
           // participant, never through the native writer, so the audience is stamped on the thread.
           const writer = await coManagedInboundCommentSeam.resolve(tenantId);
           if (!writer) throw new InboundRetryLaterError('co-managed inbound writer is not available in this process; leaving the message to retry');
-          const text = (parsedEmail?.sanitizedText ?? emailData.body?.text ?? htmlToVisibleText(parsedEmail?.sanitizedHtml ?? emailData.body?.html ?? '')).trim();
+          const commentBody = replyBodyForComment(parsedEmail, emailData.body);
+          const text = (commentBody.text ?? htmlToVisibleText(commentBody.html ?? '')).trim();
           const written = await writer.write({
             tenant: tenantId,
             ticketId: admission.ticketId,
@@ -2259,6 +2260,64 @@ export async function processInboundEmailInApp(
     defaultClientId: ruleAssignedClientId ?? providerDefaults?.client_id ?? null,
   });
 
+  // Forwarded-sender attribution. `authorContact` is the forwarder: an authenticated internal user
+  // who stays the author of the ticket's first comment. `destinationContact` is the client-side
+  // contact recovered from the forwarded content; it only chooses the ticket's client/contact.
+  // They must stay separate: the recovered address is unauthenticated text, so it may select a
+  // destination but must never supply an identity or authorship.
+  const authorContact = matchedSenderContact;
+  let destinationContact: NonNullable<typeof matchedSenderContact> | null = null;
+  if (authorContact?.user_type === 'internal' && isForwardedSenderResolutionEnabled()) {
+    const logNotApplied = (reason: string, extra: Record<string, unknown> = {}) =>
+      console.info('inbound_email_forwarded_sender_not_applied', {
+        tenantId, providerId, emailId: emailData.id, reason, ...extra,
+      });
+    try {
+      const forwarded = await analyzeForwardedSender({
+        headers: emailData.headers,
+        text: emailData.body?.text,
+        html: emailData.body?.html,
+        attachments: emailData.attachments,
+      });
+      if (forwarded.status === 'not-applied') {
+        logNotApplied(forwarded.reason);
+      } else if (forwarded.status === 'attributed') {
+        if (ruleAssignedClientId) {
+          logNotApplied('rule-assigned-client', { source: forwarded.source });
+        } else {
+          const candidate = await findContactByEmail(forwarded.sender.email, tenantId, {
+            defaultClientId: providerDefaults?.client_id ?? null,
+          });
+          if (!candidate) {
+            logNotApplied('no-contact-match', { source: forwarded.source });
+          } else if (candidate.user_type === 'internal') {
+            // A forward may hand the app a contact, never an identity.
+            logNotApplied('internal-match', { source: forwarded.source });
+          } else if (!candidate.contact_id || !candidate.client_id) {
+            logNotApplied('no-contact-match', { source: forwarded.source });
+          } else {
+            destinationContact = candidate;
+            console.info('inbound_email_forwarded_sender_attributed', {
+              tenantId,
+              providerId,
+              emailId: emailData.id,
+              source: forwarded.source,
+              original_contact_id: candidate.contact_id,
+              client_id: candidate.client_id,
+              forwarder_user_id: authorContact.user_id ?? null,
+            });
+          }
+        }
+      }
+    } catch (error) {
+      // Attribution is an enhancement: failing to read the forward falls back to today's behaviour.
+      console.warn('processInboundEmailInApp: forwarded sender detection failed (continuing)', {
+        tenantId, providerId, emailId: emailData.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   let domainMatchedClientId: string | null = null;
   let domainAutoCreateContacts = false;
   let domainMatchedContactId: string | null = null;
@@ -2276,6 +2335,10 @@ export async function processInboundEmailInApp(
 
   const matchedSenderClientId = matchedSenderContact?.client_id || undefined;
   const matchedSenderContactId = matchedSenderContact?.contact_id || undefined;
+  // Routing identity: the forwarded contact when attribution applied, else the sender's own match.
+  // Authorship below keeps using matchedSenderContact (the forwarder), never these.
+  const routingClientId = destinationContact?.client_id || matchedSenderClientId;
+  const routingContactId = destinationContact?.contact_id || matchedSenderContactId;
 
   // A rule-assigned client wins over sender-based matching: the sender is a
   // service mailbox, not the client the email is about. The sender contact is
@@ -2311,14 +2374,14 @@ export async function processInboundEmailInApp(
         ? ruleAssignedContactIdFromMatch ?? (senderContactInRuleClient
           ? matchedSenderContactId ?? null
           : null)
-        : matchedSenderContactId ?? null,
+        : routingContactId ?? null,
       matchedContactClientId: ruleAssignedClientId
         ? ruleAssignedContactIdFromMatch
           ? ruleAssignedClientId
           : senderContactInRuleClient
           ? ruleAssignedClientId
           : null
-        : matchedSenderClientId ?? null,
+        : routingClientId ?? null,
       domainMatchedClientId: ruleAssignedClientId
         ? senderContactInRuleClient
           ? null
@@ -2351,10 +2414,10 @@ export async function processInboundEmailInApp(
     source: destinationSource,
     fallbackReason: destinationFallbackReason,
   });
-  let targetClientId = ruleAssignedClientId ?? matchedSenderClientId ?? defaults.client_id;
+  let targetClientId = ruleAssignedClientId ?? routingClientId ?? defaults.client_id;
   let targetContactId = ruleAssignedClientId
     ? ruleAssignedContactId ?? undefined
-    : matchedSenderContactId;
+    : routingContactId;
 
   // Domain fallback: if no exact contact match, use explicitly configured inbound-domain client mapping.
   if (!ruleAssignedClientId && !matchedSenderContact && domainMatchedClientId) {
@@ -2377,7 +2440,9 @@ export async function processInboundEmailInApp(
   const clientMatchSource =
     ruleOutcome.kind === 'assign_client'
       ? ruleOutcome.matchSource
-      : matchedSenderContact?.contact_id
+      : destinationContact
+        ? 'forwarded_sender_match'
+        : matchedSenderContact?.contact_id
         ? 'email_match'
         : domainMatchedClientId
           ? 'domain_match'
@@ -2475,8 +2540,12 @@ export async function processInboundEmailInApp(
     }
   }
 
-  const parsedHtml = parsedEmail?.sanitizedHtml ?? emailData.body?.html;
-  const parsedText = parsedEmail?.sanitizedText ?? emailData.body?.text;
+  // A forward is trimmed in the description (and the opening comment, which reuses these blocks)
+  // only when the raw MIME will be archived as the `original_email` artifact. Durable execution
+  // archives it after commit through an `original_email` manifest row that is always written, and
+  // its artifact worker re-parses the same staged source, so the same payload check holds there.
+  const archiveConfirmed = await canArchiveOriginalEmail(emailData);
+  const { html: parsedHtml, text: parsedText } = newTicketBodyForDescription(parsedEmail, emailData.body, { archiveConfirmed });
   const blocks = await blocksFromEmailBody({
     html: parsedHtml,
     text: parsedText,
@@ -2526,6 +2595,9 @@ export async function processInboundEmailInApp(
           : {}),
       },
       attributes: seededAttributes ?? undefined,
+      // A forwarded ticket belongs to the original sender's contact, but that contact did not send
+      // this email: the internal forwarder did. Keep the recovered address out of the actor record.
+      ...(destinationContact ? { sender_contact_id: null } : {}),
     },
     tenantId,
     ...helperExtraArgs('ticket')

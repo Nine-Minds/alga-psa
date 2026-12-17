@@ -97,8 +97,9 @@ export function register(reg: ControlRegistry, core: StripeEmulatorCore): void {
       id: z.string().optional(),
       address: addressSchema.optional(),
       phone: z.string().optional(),
+      metadata: z.record(z.string(), z.string()).optional(),
     }),
-    run: ({ email, name, id, address, phone }) => core.createCustomer({ id, email, name, address, phone }),
+    run: ({ email, name, id, address, phone, metadata }) => core.createCustomer({ id, email, name, address, phone, metadata }),
   });
 
   reg.seeder({

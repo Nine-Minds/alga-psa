@@ -3,7 +3,9 @@
  * Handles bidirectional synchronization between Alga schedule entries and external calendars
  */
 
+import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import logger from '@alga-psa/core/logger';
 import type {
   CalendarProviderConfig,
   CalendarEventMapping,
@@ -26,7 +28,9 @@ import {
   convertRecurrenceLinesToPattern,
   isUnsupportedRecurrence,
 } from '../../utils/calendar/recurrenceConverter';
-import ScheduleEntry from '@alga-psa/shared/models/scheduleEntry';
+import ScheduleEntry, { scheduleSeriesHasRemainingOccurrence } from '@alga-psa/shared/models/scheduleEntry';
+import { addScheduleOccurrenceException, isScheduleOccurrenceExcepted, rezoneScheduleRecurrence } from '@alga-psa/shared/utils/recurrenceUtils';
+import type { ResolvedScheduleWeekStart, ScheduleWeekStartMappingSnapshot } from '@alga-psa/shared/utils/scheduleWeekStart';
 import { v4 as uuidv4 } from 'uuid';
 import { publishEvent } from '../../eventBus/publishers';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
@@ -113,12 +117,6 @@ function likePrefix(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
-function utcMidnight(value: Date): Date {
-  const date = new Date(value);
-  date.setUTCHours(0, 0, 0, 0);
-  return date;
-}
-
 /** `calendar_event_mappings.occurrence_index`, however the driver hands it over. */
 function parseOccurrenceIndex(value: unknown): Record<string, string> {
   const parsed = typeof value === 'string' ? safeJsonParse(value) : value;
@@ -152,16 +150,16 @@ function mergeSeriesExceptions(
 ): IRecurrencePattern | null | undefined {
   if (!incoming) return incoming;
   const previous = ScheduleEntry.parseRecurrencePattern((existing ?? null) as any);
-  if (!previous?.exceptions?.length) return incoming;
-
-  const byDay = new Map<number, Date>();
-  for (const value of [...(incoming.exceptions ?? []), ...previous.exceptions]) {
-    const date = utcMidnight(new Date(value));
-    if (!isNaN(date.getTime())) byDay.set(date.getTime(), date);
-  }
+  if (!previous) return incoming;
+  const legacyDays = [...(incoming.exceptions ?? []), ...(previous.exceptions ?? [])];
+  const exceptions = [...(incoming.occurrenceExceptions ?? []), ...(previous.occurrenceExceptions ?? [])];
   return {
     ...incoming,
-    exceptions: [...byDay.values()].sort((left, right) => left.getTime() - right.getTime()),
+    ...(legacyDays.length ? { exceptions: [...new Set(legacyDays.map((value) => new Date(value).getTime()))]
+      .filter(Number.isFinite).map((time) => new Date(time)) } : {}),
+    ...(exceptions.length ? { occurrenceExceptions: [...new Map(
+      exceptions.map((exception) => [`${exception.kind}:${exception.value}`, exception]),
+    ).values()] } : {}),
   };
 }
 
@@ -190,6 +188,109 @@ export class CalendarSyncService {
 
   constructor() {
     this.providerService = new CalendarProviderService();
+  }
+
+  /** Recover weekly boundaries that older Outlook imports omitted. */
+  async resolveOutlookWeekStarts(
+    db: Knex,
+    tenant: string,
+    entryIds: string[],
+    signal?: AbortSignal,
+  ): Promise<Map<string, ResolvedScheduleWeekStart | null>> {
+    const resolved = new Map<string, ResolvedScheduleWeekStart | null>();
+    const owner = tenantDb(db, tenant);
+    const mappingQuery = owner.table('calendar_event_mappings as mapping')
+      .whereIn('mapping.schedule_entry_id', entryIds);
+    owner.tenantJoin(mappingQuery, 'calendar_providers as outlook', 'outlook.id', 'mapping.calendar_provider_id');
+    const mappings: ScheduleWeekStartMappingSnapshot[] = await mappingQuery
+      .where('outlook.provider_type', 'microsoft')
+      .where('outlook.is_active', true)
+      .orderByRaw("CASE WHEN mapping.sync_direction = 'from_external' THEN 0 ELSE 1 END")
+      .orderBy('mapping.updated_at', 'desc')
+      .orderBy('mapping.id', 'asc')
+      .select(
+        'mapping.id',
+        'mapping.schedule_entry_id',
+        'mapping.calendar_provider_id',
+        'mapping.external_event_id',
+        'mapping.sync_direction',
+        db.raw('mapping.updated_at::text as updated_at'),
+      );
+    if (!mappings.length) return resolved;
+    const providerService = new CalendarProviderService(db);
+    const adapters = new Map<string, BaseCalendarAdapter>();
+    const skippedByEntry = new Map<string, ScheduleWeekStartMappingSnapshot[]>();
+    const recordSkipped = (snapshot: ScheduleWeekStartMappingSnapshot) => {
+      const list = skippedByEntry.get(snapshot.schedule_entry_id) ?? [];
+      list.push(snapshot);
+      skippedByEntry.set(snapshot.schedule_entry_id, list);
+    };
+
+    for (const mapping of mappings) {
+      if (signal?.aborted) break;
+      if (resolved.has(mapping.schedule_entry_id)) continue;
+      try {
+        let adapter = adapters.get(mapping.calendar_provider_id);
+        if (!adapter) {
+          const provider = await providerService.getProvider(mapping.calendar_provider_id, tenant);
+          if (!provider || provider.provider_type !== 'microsoft') continue;
+          adapter = await this.createAdapter(provider, signal);
+          await adapter.connect();
+          adapters.set(provider.id, adapter);
+        }
+        const master = await adapter.getEvent(mapping.external_event_id).catch((error) => {
+          if (error?.status === 404 && error.code === 'ErrorItemNotFound') return null;
+          throw error;
+        });
+        if (master === null) {
+          if (mapping.sync_direction === 'to_external') {
+            // Remove only the outbound copy we confirmed was gone. Matching
+            // the snapshot protects a copy that was synced again during the
+            // read. Other active mappings can still supply the native week.
+            const deleted = await owner.table('calendar_event_mappings')
+              .where({
+                id: mapping.id,
+                schedule_entry_id: mapping.schedule_entry_id,
+                calendar_provider_id: mapping.calendar_provider_id,
+                external_event_id: mapping.external_event_id,
+                sync_direction: mapping.sync_direction,
+              })
+              .whereRaw('updated_at::text = ?', [mapping.updated_at])
+              .delete();
+            if (deleted === 0) {
+              resolved.set(mapping.schedule_entry_id, null);
+              continue;
+            }
+          }
+          recordSkipped(mapping);
+          continue;
+        }
+        const pattern = convertRecurrenceLinesToPattern(master.recurrence, new Date());
+        if (pattern && !isUnsupportedRecurrence(pattern) && pattern.pattern.frequency === 'weekly') {
+          // The adapter supplies WKST for native Outlook weeks. A weekly
+          // AlgaRRULE paired with the old daily placeholder uses the RRULE
+          // default of Monday when WKST is absent.
+          resolved.set(mapping.schedule_entry_id, {
+            weekStartsOn: pattern.pattern.weekStartsOn ?? 0,
+            mapping,
+            skippedMappings: skippedByEntry.get(mapping.schedule_entry_id),
+          });
+        } else {
+          recordSkipped(mapping);
+        }
+      } catch (error) {
+        if (isProviderEventGone(error)) {
+          recordSkipped(mapping);
+          continue;
+        }
+        resolved.set(mapping.schedule_entry_id, null);
+        logger.warn('[CalendarSyncService] Could not recover Outlook recurrence week start', {
+          tenant, entryId: mapping.schedule_entry_id, providerId: mapping.calendar_provider_id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    return resolved;
   }
 
   /**
@@ -237,6 +338,12 @@ export class CalendarSyncService {
         return { success: false, error: authError };
       }
 
+      if (entry.is_recurring && entry.recurrence_pattern
+        && !scheduleSeriesHasRemainingOccurrence(entry, new Date(entry.scheduled_start))) {
+        await this.removeProviderCopy(entryId, calendarProviderId);
+        return { success: true, skipped: true, reason: 'Schedule series has no occurrences' };
+      }
+
       // Get or create adapter
       const adapter = await this.createAdapter(provider);
       await adapter.connect();
@@ -275,7 +382,32 @@ export class CalendarSyncService {
         const groupCalendar = entry.calendar_id
           ? await tenantDb(trx, tenant).table('calendars').where({ calendar_id: entry.calendar_id, calendar_type: 'group' }).first()
           : null;
-        const externalEvent = await mapScheduleEntryToExternalEvent(entry, provider.provider_type, undefined, groupCalendar?.name);
+        let exportEntry = entry;
+        if (existingMapping && entry.is_recurring && !entry.is_all_day && entry.recurrence_pattern && !entry.recurrence_pattern.timeZone) {
+          // Older local series have no stored zone. Keep the mapped series'
+          // recurrence calendar when serializing its bound and exceptions.
+          try {
+            const mappedEvent = await adapter.getEvent(existingMapping.external_event_id);
+            const timeZone = mappedEvent.recurrenceTimeZone ?? mappedEvent.start.timeZone;
+            if (mappedEvent.instanceType === 'master' && timeZone) {
+              const mapped = provider.provider_type === 'google'
+                ? convertRecurrenceLinesToPattern(mappedEvent.recurrence, new Date(entry.scheduled_start), timeZone)
+                : undefined;
+              // Calendar selectors such as BYMONTHDAY belong to the mapped
+              // calendar. Only the stored bounds and exceptions need rebasing.
+              const mappedPattern = mapped && !isUnsupportedRecurrence(mapped) &&
+                mapped.pattern.frequency === entry.recurrence_pattern.frequency &&
+                mapped.pattern.interval === entry.recurrence_pattern.interval ? mapped.pattern : undefined;
+              exportEntry = {
+                ...entry,
+                recurrence_pattern: rezoneScheduleRecurrence({ ...entry, recurrence_pattern: entry.recurrence_pattern }, timeZone, mappedPattern),
+              };
+            }
+          } catch (error) {
+            if (!isProviderEventGone(error)) throw error;
+          }
+        }
+        const externalEvent = await mapScheduleEntryToExternalEvent(exportEntry, provider.provider_type, undefined, groupCalendar?.name);
 
         if (existingMapping) {
           const updatedEvent = await this.updateProviderEventIfPresent(adapter, existingMapping.external_event_id, externalEvent);
@@ -1321,13 +1453,11 @@ export class CalendarSyncService {
     const pattern = ScheduleEntry.parseRecurrencePattern(masterEntry.recurrence_pattern ?? null);
     if (!pattern) return false;
 
-    const exceptionDate = utcMidnight(occurrenceStart);
-    const existing = (pattern.exceptions ?? []).map((value) => utcMidnight(new Date(value)).getTime());
-    if (existing.includes(exceptionDate.getTime())) return false;
+    if (isScheduleOccurrenceExcepted({ ...masterEntry, recurrence_pattern: pattern }, occurrenceStart)) return false;
 
     await ScheduleEntry.update(knex, tenant, masterEntry.entry_id, {
       ...masterEntry,
-      recurrence_pattern: { ...pattern, exceptions: [...(pattern.exceptions ?? []), exceptionDate] },
+      recurrence_pattern: addScheduleOccurrenceException(pattern, occurrenceStart),
     });
     return true;
   }
@@ -1411,7 +1541,7 @@ export class CalendarSyncService {
 
     // The virtual id tells the model which occurrence to except out of the
     // master before the standalone override is written.
-    const virtualId = `${masterEntry.entry_id}_${utcMidnight(occurrenceStart).getTime()}`;
+    const virtualId = `${masterEntry.entry_id}_${occurrenceStart.getTime()}`;
     const override = await ScheduleEntry.update(knex, tenant, virtualId, overrideFields, IEditScope.SINGLE);
     if (!override) {
       return { success: false, error: 'Failed to create series exception entry' };
@@ -1891,7 +2021,7 @@ export class CalendarSyncService {
   /**
    * Create adapter instance for provider
    */
-  private async createAdapter(provider: CalendarProviderConfig): Promise<BaseCalendarAdapter> {
+  private async createAdapter(provider: CalendarProviderConfig, signal?: AbortSignal): Promise<BaseCalendarAdapter> {
     const authError = this.providerAuthorizationError(provider);
     if (authError) {
       throw new Error(authError);
@@ -1900,7 +2030,7 @@ export class CalendarSyncService {
       case 'google':
         return new GoogleCalendarAdapter(provider);
       case 'microsoft':
-        return new MicrosoftCalendarAdapter(provider);
+        return new MicrosoftCalendarAdapter(provider, signal);
       default:
         throw new Error(`Unsupported provider type: ${provider.provider_type}`);
     }

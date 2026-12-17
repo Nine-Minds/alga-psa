@@ -241,6 +241,14 @@ interface RenderedPdf {
   renderedLocale: string;
 }
 
+export function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 /** Appended to the sent copy's file name to name the signed copy. */
 export const SIGNED_QUOTE_FILE_SUFFIX = '-signed';
 
@@ -1338,10 +1346,7 @@ export class PDFGenerationService {
       // templates can retain their trusted inline SVG barcodes and QR codes.
       htmlContent = (await sanitizeEmailHtml(htmlContent)) ?? '';
 
-      const escapedTitle = (document.document_name || 'Document')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+      const escapedTitle = escapeHtmlText(document.document_name || 'Document');
 
       return `<!DOCTYPE html>
 <html lang="en">
@@ -1424,6 +1429,33 @@ export function createPDFGenerationService(tenant: string): PDFGenerationService
 }
 
 /**
+ * Publish generated documents for an entity to the client portal using an
+ * existing Knex connection or transaction. Generated invoice/sales-order
+ * documents are filed MSP-only; they become client-visible at send/delivery
+ * acknowledgement time, not at generation time.
+ */
+export async function publishGeneratedDocumentsToClientWithDb(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  sourceType: 'invoice' | 'sales_order',
+  entityId: string
+): Promise<number> {
+  const db = tenantDb(conn, tenant);
+
+  const associations = await db.table('document_associations')
+    .where({ entity_id: entityId, entity_type: sourceType })
+    .pluck<string[]>('document_id');
+
+  if (associations.length === 0) {
+    return 0;
+  }
+
+  return db.table('documents')
+    .whereIn('document_id', associations)
+    .update({ is_client_visible: true });
+}
+
+/**
  * Publish generated documents for an entity to the client portal. Generated
  * invoice/sales-order documents are filed MSP-only; they become client-visible
  * at send time, not at generation time.
@@ -1435,18 +1467,6 @@ export async function publishGeneratedDocumentsToClient(
 ): Promise<number> {
   return runWithTenant(tenant, async () => {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenant);
-
-    const associations = await db.table('document_associations')
-      .where({ entity_id: entityId, entity_type: sourceType })
-      .pluck<string[]>('document_id');
-
-    if (associations.length === 0) {
-      return 0;
-    }
-
-    return db.table('documents')
-      .whereIn('document_id', associations)
-      .update({ is_client_visible: true });
+    return publishGeneratedDocumentsToClientWithDb(knex, tenant, sourceType, entityId);
   });
 }

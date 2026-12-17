@@ -7,7 +7,7 @@ import { MouseEvent } from 'react';
 import type { IClient, IClientWithLocation } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
-import { TagManager } from '@alga-psa/tags/components';
+import { TagManager, type SharedTagChoices, type TagManagerPermissions } from '@alga-psa/tags/components';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -20,7 +20,8 @@ interface ClientGridCardProps {
     handleDeleteClient: (client: IClient) => void;
     onQuickView?: (client: IClient) => void;
     tags?: ITag[];
-    allUniqueTags?: string[];
+    tagChoices?: SharedTagChoices;
+    tagPermissions?: TagManagerPermissions;
     onTagsChange?: (clientId: string, tags: ITag[]) => void;
     /** Out-of-band count; undefined while the batch is still in flight. */
     openTicketCount?: number;
@@ -42,7 +43,8 @@ const ClientGridCard = ({
     handleDeleteClient,
     onQuickView,
     tags = [],
-    allUniqueTags = [],
+    tagChoices,
+    tagPermissions,
     onTagsChange,
     openTicketCount
 }: ClientGridCardProps) => {
@@ -254,6 +256,8 @@ const ClientGridCard = ({
                     <TagManager
                         entityId={client.client_id}
                         entityType="client"
+                        sharedChoices={tagChoices}
+                        permissions={tagPermissions}
                         initialTags={tags}
                         onTagsChange={(updatedTags) => onTagsChange(client.client_id, updatedTags)}
                     />

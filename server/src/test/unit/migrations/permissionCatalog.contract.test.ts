@@ -45,8 +45,8 @@ const KNOWN_UNDECLARED = [
  * has no catalog entry, so the base checkPermission denies every caller. Found
  * when the contract test started scanning controller options; tracked as
  * follow-up and deliberately NOT provisioned alongside the API admin fix.
- * `permission` (GET/POST /api/v1/rbac/permissions) is the closest neighbour of
- * `role` and the most important of the four. Never extend this list: a new
+ * `permission` (the /api/v1/permissions endpoints) was the fourth entry and is
+ * now provisioned in the catalog for msp:Admin, like `role`. Never extend this list: a new
  * resource goes in the catalog. board, status, email_template, quote, stopwatch,
  * service_category and ticket_category are not here: the first two override
  * checkPermission onto `ticket`, the next three set permissionResource, and the
@@ -210,6 +210,31 @@ describe('permission catalog contract', () => {
     }
     expect(ACTIVE_PERMISSIONS.filter((permission: { resource: string }) => permission.resource === 'secrets')
       .map((permission: { action: string }) => permission.action).sort()).toEqual(['manage', 'view']);
+  });
+
+  it('declares the client-portal report permissions with no default grant at all', () => {
+    for (const resource of ['warranty_report', 'audit_report']) {
+      const entry = ACTIVE_PERMISSIONS.find(
+        (permission: { resource: string; action: string }) =>
+          permission.resource === resource && permission.action === 'read'
+      );
+      expect(entry, `${resource}:read is missing from the catalog`).toBeDefined();
+      // Portal-only: no MSP role may hold it, and the MSP Admin's ALL_MSP
+      // sentinel therefore cannot sweep it up either.
+      expect(entry.msp).toBe(false);
+      expect(entry.client).toBe(true);
+      expect(entry.products).toEqual(['psa']);
+      // The visibility switch: each report is off until the MSP grants it to a
+      // portal role. A default grant here would turn both reports on for every
+      // tenant's client Admins on deploy.
+      expect(entry.defaultGrants ?? {}).toEqual({});
+    }
+
+    const psa = compileLegacyRoleGrants('psa');
+    for (const role of Object.keys(psa.client)) {
+      expect(psa.client[role]).not.toContain('warranty_report:read:client');
+      expect(psa.client[role]).not.toContain('audit_report:read:client');
+    }
   });
 
   it('declares credential:audit with supervisory default grants (msp only)', () => {

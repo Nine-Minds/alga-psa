@@ -33,6 +33,18 @@ describe('tenantDb facade', () => {
     );
   });
 
+  it.each(['project_task_description_upload_sessions', 'project_template_task_images'])('scopes image lifecycle table %s to the current tenant', table => {
+    const query = tenantDb(knex, 'tenant-1')
+      .table(table)
+      .where({ tenant: 'tenant-1' })
+      .forUpdate()
+      .first();
+
+    expect(query.toSQL().bindings).toEqual(['tenant-1', 'tenant-1', 1]);
+    expect(query.toSQL().sql).toContain(`"${table}"."tenant" = ?`);
+    expect(query.toSQL().sql).toContain('for update');
+  });
+
   it('registers tenant deletion helper tables in metadata', () => {
     for (const table of [
       'vectors',
@@ -50,6 +62,7 @@ describe('tenantDb facade', () => {
       'email_rate_limits',
       'email_templates',
       'imap_oauth_states',
+      'project_staging_lines',
     ]) {
       expect(tenantTableMetadata[table], table).toEqual({ scope: 'tenant' });
     }

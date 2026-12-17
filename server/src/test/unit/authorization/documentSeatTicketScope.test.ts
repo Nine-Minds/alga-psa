@@ -38,3 +38,58 @@ describe('document adapter: tickets a document is attached to', () => {
     expect(bindings).toContainEqual([]);
   });
 });
+
+// Production runs on Citus, which plans a query on one shard only when every relation is visibly restricted to the
+// same tenant value. A seat's document list put these subqueries under an OR beside a NOT EXISTS, Citus could not
+// carry the `tenant = d.tenant` correlation into them, and the list failed with "complex joins are only supported
+// when all distributed tables are co-located and joined on their distribution columns". Given the tenant, the adapter
+// pins every subquery relation to it as a constant as well.
+describe('document adapter: tenant pinned in every subquery (Citus single-shard planning)', () => {
+  const tenant = '00000000-0000-0000-0000-0000000000aa';
+  const pinned = createDocumentRelationshipSqlAdapter({ documentAlias: 'd', tenant });
+  const render = (apply: (builder: ReturnType<typeof knex>) => void) => {
+    const builder = knex('documents as d').where('d.tenant', tenant);
+    apply(builder);
+    return builder.toString();
+  };
+  const pinOf = (alias: string) => `"${alias}"."tenant" = '${tenant}'`;
+
+  it('pins the attached-ticket subqueries, both quantifiers', () => {
+    for (const quantifier of ['some', 'every'] as const) {
+      const text = render((builder) => pinned.applyAttachedTickets!(builder, { clientIds: ['c1'], boardIds: ['b1'] }, quantifier));
+      expect(text).toContain(pinOf('scope_dt'));
+      expect(text).toContain(pinOf('t'));
+    }
+  });
+
+  it('pins the association and every record it may point at in the client clause', () => {
+    const text = render((builder) => pinned.applyClients!(builder, ['3ab97911-b302-435d-a978-95288a8c79de']));
+    expect(text).toContain(pinOf('scope_da'));
+    // One pin per resolver kind (client, contact, ticket, asset, contract, ...), each on that kind's record.
+    const kinds = text.match(/"scope_da"\."entity_type" = '/g)?.length ?? 0;
+    expect(kinds).toBeGreaterThan(5);
+    expect(text.split(pinOf('p0')).length - 1).toBe(kinds);
+  });
+
+  it('pins the user, team, published-parent and owner subqueries', () => {
+    expect(render((builder) => pinned.applyAssignedUsers!(builder, ['u1']))).toContain(pinOf('scope_assigned'));
+    expect(render((builder) => pinned.applyTeams!(builder, ['t1']))).toContain(pinOf('scope_team'));
+    const parent = render((builder) => pinned.applyReadableViaPublishedParent!(builder));
+    expect(parent).toContain(pinOf('scope_parent'));
+    expect(parent).toContain(pinOf('scope_kb'));
+    const owner = render((builder) => pinned.applyOwnerUsers!(builder, ['u1']));
+    expect(owner).toContain(pinOf('scope_owner'));
+    expect(owner).toContain(pinOf('scope_no_owner'));
+  });
+
+  it('adds no constant when no tenant is given (the correlation alone)', () => {
+    const text = (() => {
+      const builder = knex('documents as d');
+      adapter.applyClients!(builder, ['c1']);
+      adapter.applyAttachedTickets!(builder, { clientIds: ['c1'], boardIds: ['b1'] }, 'every');
+      return builder.toString();
+    })();
+    expect(text).not.toMatch(/"(scope_da|scope_dt|t|p0)"\."tenant" = '/);
+    expect(text).toContain('"scope_da"."tenant" = "d"."tenant"');
+  });
+});

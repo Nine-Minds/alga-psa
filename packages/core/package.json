@@ -1,6 +1,6 @@
 {
   "name": "@alga-psa/core",
-  "version": "1.6.20",
+  "version": "2.0.6",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -13,6 +13,10 @@
     "./capability": {
       "import": "./dist/lib/capability.js",
       "types": "./src/lib/capability.ts"
+    },
+    "./capability/keys": {
+      "import": "./dist/lib/capabilityKeys.js",
+      "types": "./src/lib/capabilityKeys.ts"
     },
     "./capability/server": {
       "import": "./dist/capability/server.js",
@@ -29,6 +33,10 @@
     "./logger": {
       "import": "./dist/lib/logger.js",
       "types": "./src/lib/logger.ts"
+    },
+    "./globalSlot": {
+      "import": "./dist/lib/globalSlot.js",
+      "types": "./src/lib/globalSlot.ts"
     },
     "./formatters": {
       "import": "./dist/lib/formatters.js",
@@ -50,6 +58,10 @@
       "import": "./dist/lib/fileNames.js",
       "types": "./src/lib/fileNames.ts"
     },
+    "./scheduleEntryLinks": {
+      "import": "./dist/lib/scheduleEntryLinks.js",
+      "types": "./src/lib/scheduleEntryLinks.ts"
+    },
     "./workSchedule": {
       "import": "./dist/lib/workSchedule.js",
       "types": "./src/lib/workSchedule.ts"
@@ -58,9 +70,25 @@
       "import": "./dist/lib/timeZones.js",
       "types": "./src/lib/timeZones.ts"
     },
+    "./calendarDate": {
+      "import": "./dist/lib/calendarDate.js",
+      "types": "./src/lib/calendarDate.ts"
+    },
     "./unitOfMeasure": {
       "import": "./dist/lib/unitOfMeasure.js",
       "types": "./src/lib/unitOfMeasure.ts"
+    },
+    "./assetCacheKeys": {
+      "import": "./dist/lib/assetCacheKeys.js",
+      "types": "./src/lib/assetCacheKeys.ts"
+    },
+    "./builtinAssetSpecs": {
+      "import": "./dist/lib/builtinAssetSpecs.js",
+      "types": "./src/lib/builtinAssetSpecs.ts"
+    },
+    "./numberInput": {
+      "import": "./dist/lib/numberInput.js",
+      "types": "./src/lib/numberInput.ts"
     },
     "./secrets": {
       "import": "./dist/lib/secrets/index.js",

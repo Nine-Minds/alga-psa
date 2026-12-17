@@ -27,9 +27,9 @@ import { BentoTile, BentoTileAddButton, BentoTileEmpty, BentoTileEmptyAction } f
 import { ContentCardVariantProvider } from '@alga-psa/ui/components/ContentCard';
 import { TagManager } from '@alga-psa/tags/components';
 import { useToast, useDrawer } from '@alga-psa/ui';
-import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
-import { updateContact, getInteractionsForEntity, getClientById } from '@alga-psa/clients/actions';
+import { updateContact, getInteractionsForEntity, getClientById, getContactPortalSummary } from '@alga-psa/clients/actions';
 import { useOptionalClientCrossFeature } from '../../../context/ClientCrossFeatureContext';
 import { QuickAddInteraction } from '../../interactions/QuickAddInteraction';
 import InteractionDetails from '../../interactions/InteractionDetails';
@@ -82,6 +82,8 @@ interface ContactBentoLayoutProps {
   portalSummary?: ContactPortalSummary | null;
   /** Prebuilt create-ticket route href (built by the page; clients can't depend on the tickets package). */
   newTicketHref?: string;
+  /** Prebuilt "submit a service request for this contact" route; the page only passes it when the user may read services. */
+  submitServiceRequestHref?: string;
   /**
    * FR-C6 / FR-E12: the contact's assigned assets and shared workspaces,
    * injected by the page because clients can't depend on the assets package.
@@ -94,13 +96,6 @@ interface ContactBentoLayoutProps {
   onContactUpdated?: () => Promise<void> | void;
   onChangesSaved?: () => void;
   onDocumentCreated?: () => Promise<void>;
-}
-
-function formatDate(value?: string | Date | null): string {
-  if (!value) return '—';
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString();
 }
 
 /** The slice of i18next's `t` the module-level formatters below need. */
@@ -235,8 +230,9 @@ export function ContactBentoLayout({
   stats,
   ticketsSummary,
   relatedWork,
-  portalSummary,
+  portalSummary: initialPortalSummary,
   newTicketHref,
+  submitServiceRequestHref,
   assetsSlot,
   userPermissions = { canInvite: false, canUpdateRoles: false, canRead: false },
   quickView = false,
@@ -245,6 +241,14 @@ export function ContactBentoLayout({
   onDocumentCreated,
 }: ContactBentoLayoutProps) {
   const { t } = useTranslation('msp/contacts');
+  const { formatDate: formatAppDate } = useFormatters();
+  function formatDate(value?: string | Date | null): string {
+    if (!value) return '—';
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return formatAppDate(value);
+  }
+
   // The loader reads the latest translator through a ref so a new `t` (namespace load,
   // language switch) never re-triggers the fetch.
   const tRef = useRef(t);
@@ -264,10 +268,25 @@ export function ContactBentoLayout({
   const [isPortalOpen, setIsPortalOpen] = useState(false);
   const [isDocumentsOpen, setIsDocumentsOpen] = useState(false);
   const [isInteractionOpen, setIsInteractionOpen] = useState(false);
+  const [portalSummary, setPortalSummary] = useState(initialPortalSummary);
+  useEffect(() => {
+    setPortalSummary(initialPortalSummary);
+  }, [initialPortalSummary]);
 
-  // The interactions list is owned here: server pages can't pass refresh
-  // callbacks across the RSC boundary, and quick-view callers don't pass
-  // interactions at all — so the tile refetches its own rows.
+  const handleInvitationChanged = async () => {
+    onChangesSaved?.();
+    // Full server-rendered contact pages cannot supply a refresh callback.
+    // Refresh our own tile and hero as well as notifying the quick-view opener.
+    try {
+      const summary = await getContactPortalSummary(contact.contact_name_id);
+      if (!isReturnedActionError(summary)) setPortalSummary(summary);
+    } catch (error) {
+      console.error('Failed to refresh contact portal summary:', error);
+    }
+  };
+
+  // The interactions tile owns its refresh after edits. Full-page callers can
+  // seed the rows, and the compact quick view never mounts that tile.
   const [interactions, setInteractions] = useState<IInteraction[]>(initialInteractions ?? []);
   const [interactionsErrorMessage, setInteractionsErrorMessage] = useState<string | null>(null);
   const refreshInteractions = useCallback(async () => {
@@ -286,13 +305,13 @@ export function ContactBentoLayout({
     }
   }, [contact.contact_name_id]);
   useEffect(() => {
-    if (initialInteractions === undefined) {
+    if (!quickView && initialInteractions === undefined) {
       void refreshInteractions();
     }
     // Seed-once semantics (same as the contact buffer above): only an absent
     // prop triggers a fetch, so server-provided lists are never double-loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshInteractions]);
+  }, [quickView, refreshInteractions]);
 
   const openInteractionDetails = (interaction: IInteraction) => {
     openDrawer(
@@ -353,7 +372,12 @@ export function ContactBentoLayout({
         ? t('contactBento.portalChip.signedIn', { defaultValue: 'Portal · signed in {{when}}', when: formatDate(portalSummary.lastSignIn) })
         : t('contactBento.portalChip.neverSignedIn', { defaultValue: 'Portal · never signed in' });
     }
-    if (portalSummary.invitedAt) return t('contactBento.portalChip.invited', { defaultValue: 'Portal · invited' });
+    if (portalSummary.invitationState === 'expired') {
+      return t('contactBento.portalChip.invitationExpired', { defaultValue: 'Portal · invitation expired' });
+    }
+    if (portalSummary.invitationState === 'pending') {
+      return t('contactBento.portalChip.invited', { defaultValue: 'Portal · invited' });
+    }
     return t('contactBento.portalChip.noAccess', { defaultValue: 'No portal access' });
   })();
 
@@ -542,6 +566,11 @@ export function ContactBentoLayout({
           <Button id={`${id}-edit-contact`} size="sm" variant="outline" onClick={openEditDrawer} className="mt-1">
             <Pencil className="mr-1 h-3.5 w-3.5" /> {t('contactBento.editContact', { defaultValue: 'Edit contact' })}
           </Button>
+          {submitServiceRequestHref ? (
+            <Button id={`${id}-submit-service-request`} size="sm" variant="outline" asChild className="mt-1">
+              <Link href={submitServiceRequestHref}>{t('contactBento.submitServiceRequest', { defaultValue: 'Submit service request' })}</Link>
+            </Button>
+          ) : null}
         </div>
       </div>
     </BentoTile>
@@ -613,7 +642,14 @@ export function ContactBentoLayout({
         ? { label: t('contactBento.portal.deactivated', { defaultValue: 'Deactivated' }), positive: false }
         : { label: t('contactBento.portal.activeAccount', { defaultValue: 'Active account' }), positive: true };
     }
-    if (portalSummary.invitedAt) return { label: t('contactBento.portal.invitationSent', { defaultValue: 'Invitation sent' }), positive: false };
+    // An invitation that lapsed unused is kept on the contact, so "Invitation
+    // sent" would otherwise stand for ever next to a dead link.
+    if (portalSummary.invitationState === 'expired') {
+      return { label: t('contactBento.portal.invitationExpired', { defaultValue: 'Invitation expired' }), positive: false };
+    }
+    if (portalSummary.invitationState === 'pending') {
+      return { label: t('contactBento.portal.invitationSent', { defaultValue: 'Invitation sent' }), positive: false };
+    }
     return { label: t('contactBento.portal.noAccess', { defaultValue: 'No access' }), positive: false };
   })();
 
@@ -1028,7 +1064,22 @@ export function ContactBentoLayout({
         className="max-w-3xl"
       >
         <DialogContent>
-          <ContactPortalTab contact={contact} currentUserPermissions={userPermissions} />
+          <ContactPortalTab
+            contact={contact}
+            currentUserPermissions={userPermissions}
+            // The portal tab is where the client 'Admin' role is added and
+            // removed, and the contact's portal-admin flag mirrors that role —
+            // so the "Role" line above follows it without a page reload
+            // (alga-2026-0003347).
+            onPortalAdminChanged={(isClientAdmin) => {
+              setContact((previous) => (
+                previous.is_client_admin === isClientAdmin
+                  ? previous
+                  : { ...previous, is_client_admin: isClientAdmin }
+              ));
+            }}
+            onInvitationChanged={handleInvitationChanged}
+          />
         </DialogContent>
       </Dialog>
     );

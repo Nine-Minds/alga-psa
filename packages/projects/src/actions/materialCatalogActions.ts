@@ -9,6 +9,7 @@ import type {
   IService,
   IServicePrice,
   IStockUnit,
+  AssetOwnership,
   IUserWithRoles,
   ProjectMaterialBillingDestination,
 } from '@alga-psa/types';
@@ -205,24 +206,30 @@ export const addProjectMaterial = withAuth(async (
     unit_id?: string | null; // serialized: the picked stock unit to deliver
     /** Set only after the user confirmed a stockConflict result with overrideable=true. */
     allow_reserved_override?: boolean;
+    /** Serialized: ownership for the created asset; omit to use the product default. */
+    asset_ownership?: AssetOwnership | null;
     billing_destination?: ProjectMaterialBillingDestination;
     billing_schedule_entry_id?: string | null;
   }
-): Promise<IProjectMaterial | ProjectMaterialActionError | StockConflictResult> => {
+): Promise<(IProjectMaterial & { warnings?: string[] }) | ProjectMaterialActionError | StockConflictResult> => {
   try {
     if (!await hasPermission(user, 'project', 'update')) {
       return permissionError('Permission denied: project update required', 'projects:errors.permissions.materialUpdate');
     }
     const { knex: db } = await createTenantKnex();
-    return await withTransaction(db, async (trx) => {
+    // Asset-link problems are recorded by an after-commit hook that has run once withTransaction resolves.
+    const assetWarnings: string[] = [];
+    const material = await withTransaction(db, async (trx) => {
       await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, input.project_id);
       return await addMaterial(
         trx,
         tenant,
         { ...input, parent_type: 'project', parent_id: input.project_id },
         (user as any)?.user_id ?? null,
+        { assetWarnings },
       ) as IProjectMaterial;
     });
+    return assetWarnings.length ? { ...material, warnings: assetWarnings } : material;
   } catch (error) {
     // Stock-level refusals travel as a structured, serializable result so the dialog can
     // show the refusal or the override prompt (thrown messages do not cross the boundary).

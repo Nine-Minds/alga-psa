@@ -442,40 +442,6 @@ export const getClientByIdForEmail = withAuth(async (
   });
 });
 
-/**
- * Create board from email data - wrapper for email workflows
- */
-export const createBoardFromEmail = withAuth(async (
-  _user,
-  { tenant },
-  boardData: {
-    board_name: string;
-    description?: string;
-    is_default?: boolean;
-  }
-): Promise<{ board_id: string; board_name: string }> => {
-  const { knex: db } = await createTenantKnex();
-
-  return await withTransaction(db, async (trx: Knex.Transaction) => {
-    const [board] = await tenantDb(trx, tenant).table('boards')
-      .insert({
-        tenant,
-        board_name: boardData.board_name,
-        description: boardData.description || '',
-        is_default: boardData.is_default || false,
-        is_active: true,
-        created_at: new Date(),
-        updated_at: new Date()
-      })
-      .returning(['board_id', 'board_name']);
-
-    return {
-      board_id: board.board_id,
-      board_name: board.board_name
-    };
-  });
-});
-
 // =============================================================================
 // HELPER FUNCTIONS
 // =============================================================================

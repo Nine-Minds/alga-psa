@@ -61,3 +61,6 @@ describe('categories settings quick-add refactor contract', () => {
     expect(source).toContain('await fetchCategories();');
   });
 });
+
+// T095–T096 run through the rendered Settings screen in
+// server/src/test/unit/itilCategorySettingsMutations.test.tsx.

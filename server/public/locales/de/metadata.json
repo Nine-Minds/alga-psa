@@ -13,6 +13,9 @@
     "devices": {
       "title": "Meine Geräte"
     },
+    "equipment": {
+      "title": "Meine Ausrüstung"
+    },
     "licenses": {
       "title": "Lizenzen"
     },
@@ -44,6 +47,9 @@
           "title": "Karteneinrichtung"
         }
       }
+    },
+    "checkouts": {
+      "title": "Ausleihen"
     },
     "clientSettings": {
       "description": "Verwalten Sie Ihre Unternehmenseinstellungen und -konfigurationen",
@@ -99,6 +105,17 @@
     "layout": {
       "titleTemplate": "%s | Kundenportal",
       "defaultTitle": "Dashboard | Kundenportal"
+    },
+    "reports": {
+      "title": "Berichte",
+      "description": "Berichte, die Ihr Dienstleister für Sie freigegeben hat",
+      "warranty": {
+        "title": "Garantieablauf"
+      },
+      "audits": {
+        "title": "Standortinventuren",
+        "detailTitle": "Standortinventur"
+      }
     }
   },
   "msp": {
@@ -242,6 +259,9 @@
       "title": "Serviceanfragen",
       "formBuilder": {
         "title": "Formular-Editor"
+      },
+      "submit": {
+        "title": "Serviceanfrage einreichen"
       }
     },
     "surveys": {
@@ -260,7 +280,10 @@
       "settings": {
         "title": "Umfrageeinstellungen"
       },
-      "title": "Umfragen"
+      "title": "Umfragen",
+      "formBuilder": {
+        "title": "Umfrage-Antwortformular"
+      }
     },
     "tickets": {
       "export": {
@@ -381,6 +404,13 @@
       "audits": {
         "title": "Standort-Audits",
         "detailTitle": "Standort-Audit"
+      },
+      "licenses": {
+        "title": "Lizenzen",
+        "detailTitle": "Lizenz"
+      },
+      "checkouts": {
+        "title": "Ausgaben"
       }
     },
     "chat": {

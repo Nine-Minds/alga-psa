@@ -32,6 +32,7 @@ import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/
 import { v4 as uuidv4 } from 'uuid';
 import { SharedNumberingService } from '@shared/services/numberingService';
 import { applyCreditToInvoiceInternal } from '@alga-psa/billing/actions/creditActions';
+import { isAlgaPayDelegationBlockedError } from '@alga-psa/billing/services/algapay/delegationMutationGuard';
 import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
 import { voidInvoice } from '@alga-psa/billing/actions/voidInvoiceActions';
 import {
@@ -130,7 +131,7 @@ import {
 } from '../../../interfaces/billing.interfaces';
 
 import { BillingEngine as BillingEngineClass } from '@alga-psa/billing/services';
-import { paymentTermOptions } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 
 /**
  * HATEOAS Link interface for API discoverability
@@ -423,6 +424,7 @@ export class FinancialService extends BaseService<ITransaction> {
 
       // Audit log
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'transaction_created',
@@ -747,6 +749,9 @@ export class FinancialService extends BaseService<ITransaction> {
         request.requested_amount
       ));
     } catch (error) {
+      if (isAlgaPayDelegationBlockedError(error)) {
+        throw new ConflictError(error.message);
+      }
       // The remote-affecting branch of credit application is gated by
       // accounting_integrations:remote_mutate inside the apply engine; surface
       // that denial as a 403 rather than an unhandled 500.
@@ -1133,6 +1138,7 @@ export class FinancialService extends BaseService<ITransaction> {
         .returning('*');
 
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'payment_method_created',
@@ -1689,6 +1695,7 @@ export class FinancialService extends BaseService<ITransaction> {
     // One summary audit row recording the canonical per-id outcomes. The
     // canonical engines wrote their own per-invoice rows already.
     await withTransaction(knex, (trx) => auditLog(trx, {
+      tenant: context.tenant,
       userId: context.userId,
       operation: 'bulk_invoice_operation',
       tableName: 'invoices',
@@ -1819,6 +1826,7 @@ export class FinancialService extends BaseService<ITransaction> {
       }
 
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'bulk_transaction_operation',
@@ -1960,6 +1968,7 @@ export class FinancialService extends BaseService<ITransaction> {
 
     await withTransaction(knex, async (trx) => {
       await auditLog(trx, {
+        tenant: context.tenant,
         userId: context.userId,
         viaPrincipalUserId: context.viaPrincipalUserId ?? null,
         operation: 'bulk_credit_operation',
@@ -2000,22 +2009,7 @@ export class FinancialService extends BaseService<ITransaction> {
   async getPaymentTerms(context?: ServiceContext): Promise<FinancialResponse<Array<{ id: string; name: string }>>> {
     const { knex, tenant } = await this.getKnex();
 
-    const hasPaymentTermsTable = await knex.schema.hasTable('payment_terms');
-    if (!hasPaymentTermsTable) {
-      return {
-        data: paymentTermOptions(),
-        links: []
-      };
-    }
-
-    const terms = await tenantDb(knex, tenant).unscoped(
-      'payment_terms',
-      'optional global payment terms reference table; clients store selected payment_terms as a column'
-    )
-      .select({ id: 'term_code', name: 'term_name' })
-      .where({ is_active: true })
-      .orderBy('sort_order', 'asc');
-
+    const terms = (await listPaymentTerms(knex, tenant)).map(({ id, name }) => ({ id, name }));
     return {
       data: terms,
       links: []

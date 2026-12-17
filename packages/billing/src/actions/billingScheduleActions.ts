@@ -3,6 +3,7 @@
 import type { Knex } from 'knex';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import type { BillingCycleType } from '@alga-psa/types';
+import { isMspPrincipalUserType } from '@alga-psa/types';
 import type { ISO8601String } from '@alga-psa/types';
 import {
   ensureUtcMidnightIsoDate,
@@ -12,6 +13,7 @@ import {
 } from '../lib/billing/billingCycleAnchors';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import {
   actionError,
   permissionError,
@@ -143,10 +145,19 @@ export const previewClientCadenceChange = withAuth(async (
   { tenant },
   input: PreviewClientCadenceChangeInput
 ): Promise<ClientCadenceChangePreview | BillingScheduleActionError> => {
-  if (!await hasPermission(user as any, 'billing', 'read')) {
+  // Portal billing permissions do not grant access to MSP contract rates.
+  if (!isMspPrincipalUserType(user.user_type) || !await hasPermission(user, 'billing', 'read')) {
     return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
   }
   const { knex } = await createTenantKnex();
+
+  // The preview reports how many of this client's contract lines follow the
+  // schedule and what one of them charges per period, so the actor's client
+  // scope has to reach the client: a client their bundle rules hide is not one
+  // whose contract amounts they may read.
+  if (!(await (await createClientScopeContext(knex, tenant, user as any)).permits('client', input.clientId))) {
+    return permissionError('Permission denied: you do not have access to this client’s billing.', 'msp/billing:errors.permissions.clientBillingAccess');
+  }
 
   return await withTransaction(knex, async (trx: Knex.Transaction) => {
     let anchorInput = input.anchor;

@@ -6,8 +6,8 @@ import { Badge } from "@alga-psa/ui/components/Badge";
 import { Button } from "@alga-psa/ui/components/Button";
 import CustomSelect from "@alga-psa/ui/components/CustomSelect";
 import { Dialog, DialogContent } from "@alga-psa/ui/components/Dialog";
-import { Input } from "@alga-psa/ui/components/Input";
-import { Check, Copy, ExternalLink, Search } from "lucide-react";
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { Check, Copy, ExternalLink } from "lucide-react";
 import {
   CLIENT_TICKET_EMAIL_TEMPLATES,
   templateVariableCategories,
@@ -192,13 +192,13 @@ export function TemplateVariablePanel({
           </div>
         )}
         <div className="relative mt-3">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-[rgb(var(--color-text-400))]" />
-          <Input
+          <SearchInput
             id={`template-variable-search-${templateName}`}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            onClear={() => setSearch('')}
             placeholder={t('notifications.templateVariables.fields.search.placeholder')}
-            className="pl-8"
+            className="w-full h-9 text-sm"
           />
         </div>
       </div>
@@ -297,11 +297,13 @@ export function VariableReferenceDialog({
           {t('notifications.templateVariables.description')}
         </p>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
-          <Input
+          <SearchInput
             id="global-template-variable-search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            onClear={() => setSearch('')}
             placeholder={t('notifications.templateVariables.fields.globalSearch.placeholder')}
+            className="w-full h-9 text-sm"
           />
           <CustomSelect
             id="global-template-variable-category"

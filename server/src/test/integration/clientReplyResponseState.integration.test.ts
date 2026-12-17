@@ -65,6 +65,13 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) =>
 vi.mock('@/lib/eventBus', async () =>
   (await import('../../../test-utils/webhookSinkHarness')).eventBusMockFactory(state));
 
+// The staged fixture replies carry no Authentication-Results, so the sender-auth gate would
+// discard every contact match. Stand in for a DKIM-aligned sender; this suite does not test the gate.
+vi.mock('@alga-psa/shared/lib/email/senderAuthVerification', async (importOriginal) => ({
+  ...(await importOriginal<any>()),
+  allowsContactSenderAttribution: () => true,
+}));
+
 vi.mock('@/lib/webhooks/autoDisable', () => ({ maybeAutoDisable: vi.fn(async () => undefined) }));
 vi.mock('@/lib/webhooks/WebhookDeliveryQueue', async (importOriginal) => {
   const actual = await importOriginal<any>();

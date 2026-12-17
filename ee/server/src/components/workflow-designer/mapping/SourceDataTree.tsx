@@ -1,21 +1,8 @@
 'use client';
 
 import React, { useState, useMemo, useCallback } from 'react';
-import {
-  ChevronRight,
-  ChevronDown,
-  Package,
-  Variable,
-  Hash,
-  ToggleLeft,
-  List,
-  Braces,
-  FileText,
-  AlertTriangle,
-  Tag,
-  Search,
-} from 'lucide-react';
-import { Input } from '@alga-psa/ui/components/Input';
+import { ChevronRight, ChevronDown, Package, Variable, Hash, ToggleLeft, List, Braces, FileText, AlertTriangle, Tag } from 'lucide-react';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -354,13 +341,13 @@ export const SourceDataTree: React.FC<SourceDataTreeProps> = ({
       {/* Search input */}
       <div className={`p-2 border-b border-gray-200 ${compact ? 'bg-gray-50/70' : ''}`}>
         <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-          <Input
+          <SearchInput
             id="source-data-tree-search"
             placeholder={t('sourceDataTree.searchPlaceholder', { defaultValue: 'Search fields...' })}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8 h-8 text-sm"
+            onClear={() => setSearchQuery('')}
+            className="h-8 text-sm w-full"
             disabled={disabled}
           />
         </div>

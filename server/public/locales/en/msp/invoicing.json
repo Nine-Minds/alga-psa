@@ -263,7 +263,8 @@
       "titleDelete": "Errors occurred while deleting invoices:",
       "titleReverse": "Errors occurred while reversing invoices:",
       "loadReady": "Failed to load billing periods. Please try again.",
-      "loadHistory": "Failed to load recurring invoice history. Please try again."
+      "loadHistory": "Failed to load recurring invoice history. Please try again.",
+      "noInvoicesCreated": "No invoice was created. Refresh the list and check whether this period was already invoiced or has nothing to bill."
     },
     "loading": {
       "billingData": "Loading billing data",
@@ -339,6 +340,10 @@
       },
       "nextInvoice": "Bills on next invoice",
       "outsideLookback": "Outside lookback — not billed"
+    },
+    "billingProfile": {
+      "label": "Billing profile — {{client}}, invoice {{index}}",
+      "automatic": "Use the profile assigned to the selected work"
     }
   },
   "manualInvoices": {
@@ -414,6 +419,7 @@
       "INVALID_QUANTITY": "Quantity must be greater than zero.",
       "NO_TAX_RATE": "No active tax rate was found for {{region}} on {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Service {{serviceId}} could not be found for this discount.",
+      "INVALID_PAYMENT_TERM": "This payment term is unavailable. Refresh and choose an active term.",
       "INVOICE_NUMBER_CONFLICT": "This invoice number is already in use.",
       "PERMISSION_DENIED": "You do not have permission to create or update this invoice.",
       "UNEXPECTED": "Something went wrong generating the invoice. Quote reference {{ref}} when contacting support.",
@@ -430,9 +436,11 @@
       "FIXED_LINE_RATE_UNRESOLVED": "Fixed fee line {{lines}} has no rate. Set a rate on the contract line (or a price for its services in the contract currency), then try again.",
       "FIXED_LINE_NO_SERVICES": "Fixed fee line {{lines}} has a rate but no service to bill it on. Add a service to the contract line, then try again.",
       "SOURCE_ALREADY_BILLED": "Some selected items are no longer billable (already invoiced, not approved, or removed). Refresh and try again.",
+      "SOURCE_CHANGED": "A product or fixed-fee service changed or was already billed. Refresh the charges and try again.",
       "SOURCE_NOT_ELIGIBLE": "A selected item is not one of this ticket's billable items, or it is no longer eligible. Refresh and try again.",
       "SOURCE_CURRENCY_MISMATCH": "Some selected products are priced in a different currency than this client invoices in, so they cannot be added. Invoice them separately in their own currency.",
       "SERVICE_REQUIRED": "Assign a service to this charge before saving.",
+      "BILLING_PROFILE_MISMATCH": "The selected billing profile would exclude {{count}} charge(s). Choose the billing profile assigned to this work, or select each profile’s lines separately.",
       "BILLING_PROFILE_NOT_FOUND": "The selected billing profile is not available for this client. Refresh and try again.",
       "sessionExpired": "Your session expired before this save completed. Your edits remain in this editor and were not saved. Sign in again in a new tab, then retry the save here.",
       "saveRefreshFailed": "Your changes were saved, but the invoice page could not finish refreshing. Reload to view the saved invoice."
@@ -494,6 +502,9 @@
     }
   },
   "quickInvoice": {
+    "fixedFeeServices": "Services",
+    "excludedFixedFees_one": "{{count}} fixed-fee service entry was excluded because its currency differs from the invoice currency.",
+    "excludedFixedFees_other": "{{count}} fixed-fee service entries were excluded because their currency differs from the invoice currency.",
     "currencyExcluded": "{{count}} product(s) excluded because their currency differs from {{currency}}.",
     "action": "Quick invoice",
     "title": "Quick invoice this ticket",
@@ -525,7 +536,8 @@
       "dueDate": "Due Date",
       "status": "Status",
       "actions": "Actions",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finalize",
@@ -597,6 +609,7 @@
       "status": "Status",
       "actions": "Actions",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Auto-pay"
     },
     "actions": {
@@ -854,13 +867,14 @@
       "unfinalize": "Unfinalize",
       "viewSourceQuote": "View Source Quote",
       "applyCredit": "Apply Credit",
-      "driftAccept": "Accept QuickBooks Version",
-      "driftReexport": "Re-export to QuickBooks",
-      "syncNow": "Sync to QuickBooks",
+      "driftAccept": "Accept {{provider}} Version",
+      "driftReexport": "Re-export to {{provider}}",
+      "syncNow": "Sync to {{provider}}",
       "viewInQbo": "View in QuickBooks",
       "voidInvoice": "Void Invoice",
       "delegateTax": "Use accounting system tax",
-      "viewInXero": "View in Xero"
+      "viewInXero": "View in Xero",
+      "driftAcceptTax": "Accept {{provider}} tax"
     },
     "loading": "Loading Preview...",
     "empty": "Select an invoice to preview",
@@ -907,10 +921,13 @@
       "ops": {
         "invoice_finalized": "Finalized",
         "invoice_unfinalized": "Unfinalized",
-        "invoice_deleted": "Deleted"
+        "invoice_deleted": "Deleted",
+        "invoice_tax_refreshed_external": "Tax updated"
       },
       "change": "{{from}} → {{to}}",
-      "none": "none"
+      "none": "none",
+      "taxUpdated": "Tax updated from {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "accounting system"
     },
     "syncFeedback": {
       "synced": "Invoice synced to {{provider}}.",
@@ -927,7 +944,79 @@
       "refusedPaid": "Paid invoices are not synced to {{provider}}.",
       "refusedCancelled": "Voided or cancelled invoices are not synced to {{provider}}.",
       "cycleFailed": "{{provider}} sync failed: {{reason}} The invoice was not sent; it stays queued and is retried on the next sync.",
-      "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync."
+      "cycleFailedNoReason": "{{provider}} sync failed. The invoice was not sent; it stays queued and is retried on the next sync.",
+      "driftReexportQueued": "Re-export to {{provider}} queued.",
+      "driftAccepted": "{{provider}} version accepted.",
+      "acceptTaxApplied": "{{provider}} tax applied to this invoice.",
+      "acceptTaxRefused": "Tax was not changed. Check the invoice in {{provider}} and try again.",
+      "acceptTaxRefusedPayments": "Tax was not changed: a payment has been recorded on this invoice.",
+      "acceptTaxRefusedCredit": "Tax was not changed: credit has been applied to this invoice.",
+      "acceptTaxRefusedExport": "Tax was not changed: an accounting export of this invoice is in progress. Try again when it finishes."
+    },
+    "paymentLink": {
+      "copy": "Copy payment link",
+      "copied": "Payment link copied",
+      "manualCopy": "Your browser blocked copying. Copy the payment link from here:",
+      "reasons": {
+        "invoice-not-found": "This invoice could not be found.",
+        "invoice-voided": "This invoice has been voided, so it has no payment link.",
+        "invoice-paid": "This invoice is already paid, so it has no payment link.",
+        "invoice-not-finalized": "This invoice has not been finalized yet, so it has no payment link.",
+        "credit-note": "A credit note has nothing to pay, so it has no payment link.",
+        "nothing-due": "This invoice has no balance due, so it has no payment link.",
+        "offline-payment-method": "This invoice is billed by a method that is not paid online, so it has no payment link.",
+        "online-payments-off": "Online payments are not enabled for this account, so there is no payment link.",
+        "no-public-origin": "No public web address is configured for the client portal, so a payment link cannot be built.",
+        "link-unavailable": "The payment link could not be created right now. Please try again.",
+        "algapay-provisioning-pending": "The AlgaPay payment link is still being prepared. Please retry in a moment."
+      },
+      "retry": "Retry"
+    },
+    "algapay": {
+      "title": "AlgaPay Collection",
+      "effectiveBalance": "Effective balance (AlgaPay):",
+      "pendingBalance": "Pending balance (AlgaPSA):",
+      "awaitingConfirmation": "Awaiting confirmation",
+      "activeReservation": "An AlgaPay collection attempt is in progress. Credits, voids, edits, and withdrawals are blocked until the attempt finishes and reconciles. Outside payments can still be recorded and will be flagged for review.",
+      "reconciliationRequired": "Reconciliation required before collection authority can be renewed.",
+      "authorityExpired": "AlgaPay collection authority has expired. New collections and balance amendments are paused; only status checks and in-flight completions are allowed until reconciled and renewed.",
+      "withdrawPending": "Withdrawal from AlgaPay is pending confirmation. Local actions that require completed revocation remain paused until AlgaPay confirms.",
+      "amendPending": "A balance update is queued to sync with AlgaPay. Effective balance reflects what AlgaPay currently holds until sync completes.",
+      "authorityUpdatePending": "Local balance changed while collection authority was expired or unavailable. Withdraw or realign collection before renewing authority.",
+      "refreshStatus": "Refresh Status",
+      "refreshing": "Refreshing...",
+      "statusRefreshed": "AlgaPay status refresh queued.",
+      "markReconciled": "Mark Reconciled",
+      "reconciling": "Saving...",
+      "reconciled": "AlgaPay discrepancy marked reconciled.",
+      "renewAuthority": "Renew Authority",
+      "renewing": "Renewing...",
+      "renewQueued": "AlgaPay collection authority renewal has been queued.",
+      "withdraw": "Withdraw from AlgaPay",
+      "withdrawing": "Withdrawing...",
+      "withdrawQueued": "AlgaPay withdrawal has been queued.",
+      "withdrawDialogTitle": "Withdraw Invoice from AlgaPay",
+      "withdrawDialogBody": "Withdrawing stops AlgaPay collection for this invoice. The invoice remains in AlgaPSA for manual or alternative collection.",
+      "withdrawReasonLabel": "Reason",
+      "withdrawReasonPlaceholder": "e.g. Customer paying by wire transfer",
+      "confirmWithdraw": "Confirm Withdrawal",
+      "reconcileDialogTitle": "Mark AlgaPay Discrepancy Reconciled",
+      "reconcileDialogBody": "Confirm that outside payments and AlgaPay records have been reviewed and reconciled. This clears the renewal hold without issuing automatic refunds or write-offs.",
+      "reconcileNoteLabel": "Resolution note",
+      "reconcileNotePlaceholder": "e.g. Verified check payment against AlgaPay ledger",
+      "confirmReconcile": "Confirm Reconciled",
+      "timelineTitle": "AlgaPay Payment Activity & Timeline",
+      "feesLabel": "AlgaPay fees:",
+      "issueRefund": "Issue Refund",
+      "payoutsLabel": "Linked payouts:",
+      "byActor": "By:",
+      "evidenceDueBy": "Evidence due:",
+      "refundQueued": "AlgaPay refund request submitted."
+    },
+    "acceptTaxDialog": {
+      "title": "Accept {{provider}} tax",
+      "message": "{{provider}} calculated {{tax}} tax for this invoice. The client has already received it, so applying this tax changes the invoice total. The change is recorded in the invoice history.",
+      "confirm": "Apply {{provider}} tax"
     }
   },
   "templateEditor": {
@@ -1184,6 +1273,31 @@
       "loadRecipients": "Failed to load recipient info",
       "sendFailed": "Failed to send emails",
       "scheduleFailed": "Failed to schedule invoice email"
+    },
+    "invoiceCancelledRefusal": "This invoice has been voided, so it cannot be emailed.",
+    "paidReceiptNotice": "This invoice is paid — the email will be sent as a paid receipt.",
+    "deliveryMode": {
+      "label": "Delivery Method",
+      "automatic": "Automatic (prefer local sender)",
+      "local": "Local email sender",
+      "delegated": "AlgaPay delegated delivery",
+      "nonpayment": "Local email without payment link"
+    },
+    "resend": {
+      "label": "Send as intentional resend (issues a new delivery)",
+      "hint": "Leave unchecked to safely retry without duplicating an already-sent invoice.",
+      "previousDelivery": "Previous delivery status: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "No configured local email sender is available for this tenant. Configure outbound email settings or choose AlgaPay delegated delivery.",
+      "connectionUnusable": "AlgaPay delegated delivery is unavailable because the AlgaPay connection is not active and ready.",
+      "missingDeliveryGrants": "AlgaPay delegated delivery requires deliveries:write and deliveries:read grants on the AlgaPay connection.",
+      "delegatedDeliveryUnsupported": "AlgaPay delegated delivery is not enabled on this merchant connection.",
+      "delegationNotPublished": "This invoice is still provisioning in AlgaPay. Wait for publication to finish, retry sync, or choose local/nonpayment delivery.",
+      "delegationNotFound": "AlgaPay delegated delivery requires an active AlgaPay delegation for this invoice.",
+      "pdfTransferProhibited": "AlgaPay delegated delivery cannot attach the invoice PDF because PDF sharing consent or the pdf_transfer capability is disabled.",
+      "contactSharingProhibited": "AlgaPay delegated delivery requires recipient contact sharing consent before sending.",
+      "communicationOwnerConflict": "This invoice communication is already owned by another delivery channel and cannot switch owners."
     }
   },
   "generateTab": {
@@ -1402,7 +1516,9 @@
           "quote-totals": "Quote Totals",
           "invoice": "Invoice",
           "customer": "Customer",
-          "tenant": "Tenant"
+          "tenant": "Tenant",
+          "work-tag": "Work Tag",
+          "asset": "Asset"
         }
       },
       "noFieldsMatch": "No fields match this search.",
@@ -1461,6 +1577,11 @@
       "insertDataField": "+ Insert data field…",
       "searchDataFields": "Search data fields…",
       "dataFields": "Data fields",
+      "bindingPathHint": "Type any binding path when the field you need is not listed.",
+      "useFieldPicker": "Use field picker",
+      "currentField": "Current",
+      "unbound": "Unbound",
+      "useCustomPath": "Use custom path",
       "box": {
         "top": "Top",
         "right": "Right",
@@ -2328,6 +2449,98 @@
       "tenantClient_address": {
         "label": "Tenant Address",
         "description": "Your company address."
+      },
+      "label_recordUrl": {
+        "label": "Record link",
+        "description": "Data path: {{path}}"
+      },
+      "label_identifier": {
+        "label": "Identifier",
+        "description": "Data path: {{path}}"
+      },
+      "label_code128Value": {
+        "label": "Barcode value",
+        "description": "Data path: {{path}}"
+      },
+      "label_title": {
+        "label": "Title",
+        "description": "Data path: {{path}}"
+      },
+      "label_clientName": {
+        "label": "Client name",
+        "description": "Data path: {{path}}"
+      },
+      "label_detail": {
+        "label": "Detail / reason",
+        "description": "Data path: {{path}}"
+      },
+      "label_secondaryIdentifier": {
+        "label": "Secondary identifier",
+        "description": "Data path: {{path}}"
+      },
+      "label_serialSuffix": {
+        "label": "Serial suffix",
+        "description": "Data path: {{path}}"
+      },
+      "label_assetSerialNumber": {
+        "label": "Full asset serial number",
+        "description": "Full serial of the selected asset, available on full-page customer worksheets."
+      },
+      "label_ticketDescription": {
+        "label": "Ticket description",
+        "description": "Ticket description as plain text, available on full-page customer worksheets."
+      },
+      "label_contactName": {
+        "label": "Contact Name",
+        "description": "Name of the contact assigned to the ticket."
+      },
+      "label_contactPhone": {
+        "label": "Contact Phone",
+        "description": "Primary phone number for the contact assigned to the ticket."
+      },
+      "label_contactEmail": {
+        "label": "Contact Email",
+        "description": "Email address for the contact assigned to the ticket."
+      },
+      "label_custodyLocation": {
+        "label": "Custody location",
+        "description": "Data path: {{path}}"
+      },
+      "label_nextAction": {
+        "label": "Next action",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_name": {
+        "label": "Asset name",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_manufacturer": {
+        "label": "Asset make",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_model": {
+        "label": "Asset model",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_osLine": {
+        "label": "Asset operating system",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_cpuLine": {
+        "label": "Asset CPU",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_ramLine": {
+        "label": "Asset RAM",
+        "description": "Data path: {{path}}"
+      },
+      "linkedAsset_storageLine": {
+        "label": "Asset storage",
+        "description": "Data path: {{path}}"
+      },
+      "tenant_brandText": {
+        "label": "Company name without logo",
+        "description": "Data path: {{path}}"
       }
     },
     "canvas": {
@@ -2842,6 +3055,8 @@
         "labelClass": "Label class",
         "labelFields": "Fields shown on the label",
         "labelFieldsHint": "The record link (QR code) and the identifier are always shown.",
+        "worksheetPageHint": "A ticket work tag with portrait paper at least 210 mm wide (A4, Letter, Legal or qualifying custom paper) prints as a full-page customer worksheet, adding the full asset serial and ticket description fields. Smaller pages print as tags.",
+        "worksheetFieldsHint": "Hiding the serial suffix also hides the full serial; hiding detail also hides the ticket description.",
         "notSaved": "Not saved yet",
         "savedAt": "Saved {{time}}",
         "version": "Version"
@@ -2882,6 +3097,34 @@
       "workTag": "Work Tag / Label",
       "stagingManifest": "Packing Manifest",
       "rmaReturnSlip": "RMA Return Slip"
+    },
+    "labelClasses": {
+      "ticket-work-tag": "Ticket work tag",
+      "asset-identity": "Asset label",
+      "stock-unit-identity": "Stock unit label",
+      "staging-container": "Staging box label",
+      "rma-work-tag": "RMA tag",
+      "product-identity": "Product label"
+    },
+    "labelFields": {
+      "clientName": "Client name",
+      "title": "Title",
+      "detail": "Detail / reason",
+      "secondaryIdentifier": "Secondary identifier",
+      "serialSuffix": "Serial suffix",
+      "assetSerialNumber": "Full asset serial number",
+      "ticketDescription": "Ticket description",
+      "custodyLocation": "Custody location",
+      "nextAction": "Next action",
+      "tenantLogo": "Company logo",
+      "tenantName": "Company name",
+      "productPrice": "Price",
+      "productStorageLocation": "Storage location",
+      "productForLine": "For (client / order)",
+      "productManufacturerBarcode": "Manufacturer barcode",
+      "productVendor": "Vendor",
+      "productCategory": "Product category",
+      "productUnitOfMeasure": "Unit of measure"
     }
   },
   "errors": {
@@ -3065,5 +3308,9 @@
     "toasts": {
       "reversed": "Payment reversed"
     }
+  },
+  "draftInvoicePayments": {
+    "amountPaid": "Payments of {{amount}} are recorded against this invoice.",
+    "overpaidWarning": "The draft total is below the amount already paid ({{paid}}). Finalizing will leave this invoice overpaid."
   }
 }

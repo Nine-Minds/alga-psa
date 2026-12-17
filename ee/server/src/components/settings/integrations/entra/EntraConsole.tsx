@@ -250,7 +250,7 @@ export function EntraConsole({
   const [reconnectDirectProfile, setReconnectDirectProfile] = React.useState<{
     id: string;
     name: string;
-  } | null>(null);
+  } | null>();
   const [mappingSummary, setMappingSummary] = React.useState<EntraMappingSummary>({
     mapped: 0,
     skipped: 0,
@@ -1192,7 +1192,7 @@ export function EntraConsole({
                 onChange={setReconnectMethod}
                 onContinue={handleReconnect}
                 busy={reconnectBusy || rotateBusy}
-                directProfileBound={Boolean(reconnectDirectProfile)}
+                directProfileBound={reconnectDirectProfile === undefined ? undefined : Boolean(reconnectDirectProfile)}
                 directProfilePicker={<MicrosoftAppRegistrationPicker onBound={setReconnectDirectProfile} />}
               />
             </div>

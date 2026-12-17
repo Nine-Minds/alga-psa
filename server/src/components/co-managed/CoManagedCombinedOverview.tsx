@@ -6,9 +6,11 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { BentoStat } from '@alga-psa/ui/components/bento';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import type { ColumnDefinition } from '@alga-psa/types';
 import { getCoManagedCombinedOverviewAction } from '@/lib/actions/coManagedSeatActions';
+import { CoManagedClientsEmpty } from './CoManagedClientsEmpty';
 
 type Page = Awaited<ReturnType<typeof getCoManagedCombinedOverviewAction>>;
 type Row = Page['rows'][number];
@@ -19,7 +21,12 @@ const PAGE_SIZE = 20;
  * the pool's totals beside it. Client name and link, never an id. It replaces the workspace-only table
  * and its pool line; with the seat capability closed the overview renders the original instead.
  */
-export default function CoManagedCombinedOverview({ search, admitted }: { search: string; admitted: boolean }) {
+export default function CoManagedCombinedOverview({ search, admitted, showPool = true, onClearSearch }: {
+  search: string; admitted: boolean;
+  onClearSearch?: () => void;
+  /** False when the page already shows the pool (the purchase panel): the totals are not repeated above the table. */
+  showPool?: boolean;
+}) {
   const { t } = useTranslation('msp/licensing');
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<Page | null>(null);
@@ -45,10 +52,13 @@ export default function CoManagedCombinedOverview({ search, admitted }: { search
       render: (_value, row) => admitted
         ? <Link id={`co-managed-overview-client-${row.key}`} className="font-semibold text-[rgb(var(--color-primary-700))] hover:underline" href={hrefFor(row)}>{name(row)}</Link>
         : <span className="font-semibold">{name(row)}</span> },
-    { title: t('coManaged.overview.shape', { defaultValue: 'Shape' }), dataIndex: 'shape', sortable: false,
-      render: (_value, row) => row.shape === 'seat'
-        ? t('coManaged.seat.chooser.seat', { defaultValue: 'Seat' })
-        : t('coManaged.seat.chooser.workspace', { defaultValue: 'Workspace' }) },
+    { title: t('coManaged.overview.accessType', { defaultValue: 'Access type' }), dataIndex: 'shape', sortable: false,
+      render: (_value, row) => <span className="inline-flex items-center gap-2">
+        {row.shape === 'seat'
+          ? t('coManaged.seat.chooser.seat', { defaultValue: 'Seat' })
+          : t('coManaged.seat.chooser.workspace', { defaultValue: 'Workspace' })}
+        {row.trial && <Badge variant="info" size="sm">{t('coManaged.overview.trialBadge', { defaultValue: 'Free trial' })}</Badge>}
+      </span> },
     { title: t('coManaged.overview.state', { defaultValue: 'State' }), dataIndex: 'state', sortable: false,
       render: (_value, row) => row.shape === 'seat'
         ? t(`coManaged.seat.states.${row.state}`, { defaultValue: row.state })
@@ -56,15 +66,17 @@ export default function CoManagedCombinedOverview({ search, admitted }: { search
     { title: t('coManaged.overview.seatsUsed', { defaultValue: 'Seats used' }), dataIndex: 'usedSeats', sortable: false,
       render: (_value, row) => row.usedSeats ?? '—' },
     { title: t('coManaged.overview.seatsAllocated', { defaultValue: 'Seats allocated' }), dataIndex: 'seats', sortable: false,
-      render: (_value, row) => row.seats },
+      render: (_value, row) => row.trial
+        ? t('coManaged.overview.trialSeats', { total: row.seats, defaultValue: '{{total}} (trial)' })
+        : row.seats },
     { title: t('coManaged.overview.actions', { defaultValue: 'Actions' }), dataIndex: 'key', id: 'actions', sortable: false, minWidth: '140px',
-      render: (_value, row) => admitted ? <Button id={`co-managed-overview-manage-${row.key}`} variant="outline" size="sm" asChild>
+      render: (_value, row) => admitted ? <Button id={`co-managed-overview-manage-${row.key}`} variant="outline" size="xs" className="!inline-flex items-center" asChild>
         <Link href={hrefFor(row)}>{t('coManaged.client.viewDetails', { defaultValue: 'View details' })}</Link></Button> : null },
   ];
 
   return (
     <div id="co-managed-combined-overview" className="space-y-4">
-      {result && (
+      {result && showPool && (
         <div id="co-managed-overview-pool" className="flex flex-wrap gap-x-8 gap-y-3">
           <BentoStat value={result.pool.purchased} label={t('coManaged.capacity', { defaultValue: 'Purchased' })} />
           <BentoStat value={result.pool.allocated} label={t('coManaged.allocated', { defaultValue: 'Allocated' })} />
@@ -74,7 +86,9 @@ export default function CoManagedCombinedOverview({ search, admitted }: { search
       {error && <Alert variant="destructive"><AlertDescription id="co-managed-overview-error">
         {t('coManaged.overview.loadError', { defaultValue: 'Could not load co-managed clients.' })}</AlertDescription></Alert>}
       {!result && !error && <p role="status">{t('coManaged.loading')}</p>}
-      {result && result.rows.length === 0 && <p>{t('coManaged.overview.empty', { defaultValue: 'No co-managed clients match this search.' })}</p>}
+      {result && result.rows.length === 0 && <CoManagedClientsEmpty search={search} onClearSearch={onClearSearch} />}
+      {result && result.rows.some(row => row.trial) && <p id="co-managed-overview-trial-note" className="text-xs text-[rgb(var(--color-text-500))]">
+        {t('coManaged.overview.trialNote', { defaultValue: 'Free-trial seats are not taken from your purchased seat pool.' })}</p>}
       {result && result.rows.length > 0 && <DataTable id="co-managed-client-overview" data={result.rows} columns={columns}
         pagination currentPage={page} onPageChange={setPage} pageSize={PAGE_SIZE} totalItems={result.totalCount} />}
     </div>

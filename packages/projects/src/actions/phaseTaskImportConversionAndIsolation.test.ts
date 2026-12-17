@@ -10,9 +10,30 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { createInstance } from 'i18next';
 import type { ITaskImportRow } from '@alga-psa/types';
 
+const imageState = vi.hoisted(() => ({ locale: 'en', failure: '' }));
+const localesRoot = path.resolve(__dirname, '../../../../server/public/locales');
+const messages = (locale: string) => JSON.parse(readFileSync(path.join(localesRoot, locale, 'projects.json'), 'utf8'));
+const locales = readdirSync(localesRoot).filter(locale => readdirSync(path.join(localesRoot, locale)).includes('projects.json'));
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async (_locale: unknown, namespace: string) => {
+    const i18n = createInstance();
+    await i18n.init({ lng: imageState.locale, fallbackLng: false, interpolation: { escapeValue: false },
+      resources: { [imageState.locale]: { projects: messages(imageState.locale) } } });
+    return { t: i18n.getFixedT(imageState.locale, namespace) };
+  },
+}));
+vi.mock('@shared/lib/taskDescriptionUploadSession', async original => ({
+  ...await original<any>(),
+  associateCopiedTaskDescriptionImages: async () => { if (imageState.failure) throw new Error(imageState.failure); },
+}));
+
 const hasPermissionMock = vi.hoisted(() => vi.fn());
+const authorizeMutationMock = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const withTransactionMock = vi.hoisted(() => vi.fn());
 const addPhaseMock = vi.hoisted(() => vi.fn());
@@ -70,7 +91,8 @@ function stubQuery(conn?: { aborted?: boolean }): any {
   return builder;
 }
 
-vi.mock('@alga-psa/auth', () => ({
+vi.mock('@alga-psa/auth', async () => ({
+  localizeActionError: (await import('@alga-psa/auth/localizeActionError')).localizeActionError,
   withAuth: (fn: any) => (...args: any[]) =>
     fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
 }));
@@ -122,14 +144,17 @@ vi.mock('@alga-psa/workflow-streams', async (importOriginal) => ({
   buildProjectTaskAssignedPayload: vi.fn(() => ({})),
   buildProjectTaskCreatedPayload: vi.fn(() => ({})),
 }));
-// The import gates on record-level project read authorization before it writes.
+// The import gates on record-level project read and mutation authorization before it writes.
 vi.mock('@alga-psa/authorization/kernel', () => ({
   BuiltinAuthorizationKernelProvider: class {},
   BundleAuthorizationKernelProvider: class {
     constructor(_options: unknown) {}
   },
   RequestLocalAuthorizationCache: class {},
-  createAuthorizationKernel: () => ({ authorizeResource: async () => ({ allowed: true }) }),
+  createAuthorizationKernel: () => ({
+    authorizeResource: async () => ({ allowed: true }),
+    authorizeMutation: authorizeMutationMock,
+  }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
   resolveBundleNarrowingRulesForEvaluation: async () => [],
@@ -144,7 +169,10 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  imageState.locale = 'en';
+  imageState.failure = '';
   hasPermissionMock.mockResolvedValue(true);
+  authorizeMutationMock.mockResolvedValue({ allowed: true });
   createTenantKnexMock.mockResolvedValue({ knex: {}, tenant: 'tenant-1' });
   withTransactionMock.mockImplementation(async (_db: unknown, cb: any) => cb(createFakeTrx()));
   addPhaseMock.mockImplementation(async (trx: FakeTrx, _tenant: string, phaseData: any) => {
@@ -339,6 +367,24 @@ describe('importPhasesAndTasks row isolation', () => {
     });
   });
 
+  it('writes no phases, tasks, tags, resources or events when a readable project denies updates', async () => {
+    authorizeMutationMock.mockResolvedValue({ allowed: false });
+
+    const result = await importPhasesAndTasks('project-1', groupedPhases as any);
+
+    expect(result).toMatchObject({
+      success: false,
+      phasesCreated: 0,
+      tasksCreated: 0,
+      errors: ['Permission denied: Cannot update project'],
+    });
+    expect(addPhaseMock).not.toHaveBeenCalled();
+    expect(addTaskMock).not.toHaveBeenCalled();
+    expect(createTagsMock).not.toHaveBeenCalled();
+    expect(addTaskResourceMock).not.toHaveBeenCalled();
+    expect(publishWorkflowEventMock).not.toHaveBeenCalled();
+  });
+
   it('persists the healthy rows and reports only the failing CSV row', async () => {
     const result = await importPhasesAndTasks('project-1', groupedPhases as any);
 
@@ -372,5 +418,51 @@ describe('importPhasesAndTasks row isolation', () => {
     expect(
       publishWorkflowEventMock.mock.calls.every(([event]) => event.eventType === 'PROJECT_TASK_CREATED'),
     ).toBe(true);
+  });
+});
+
+describe('CSV description image error localization', () => {
+  it.each(locales)('translates image errors and row wrappers in %s', async locale => {
+    imageState.locale = locale;
+    addTaskMock.mockResolvedValue({ task_id: 'imported-task' });
+    for (const failure of [
+      'Permission denied: Cannot share description images',
+      'Permission denied: Cannot share this description image',
+      'A description image is no longer available',
+    ]) {
+      imageState.failure = failure;
+      for (const rowNumber of [undefined, 7]) {
+        const phases = await groupRowsIntoPhases([row({ task_name: 'Screenshot', task_description: '![Shot](/api/documents/view/00000000-0000-4000-8000-000000000001)' })], {}, {}, {});
+        phases[0].tasks[0].csvRowNumber = rowNumber;
+        const result = await importPhasesAndTasks('project-1', phases);
+        const translations = messages(locale).errors;
+        const reason = failure.startsWith('Permission denied') ? translations.permissions.descriptionImages : translations.taskImport.imageUnavailable;
+        const wrapper = rowNumber ? translations.taskImport.rowFailed : translations.taskImport.taskFailed;
+        expect(result).toMatchObject({ success: false, tasksCreated: 0, errors: [
+          wrapper.replace('{{taskName}}', 'Screenshot').replace('{{row}}', '7').replace('{{error}}', reason),
+        ] });
+        if (locale !== 'en') expect(result.errors[0]).not.toContain('Failed to create task');
+        expect(result.errors[0]).not.toContain('Cannot share');
+      }
+    }
+  });
+});
+
+
+describe('CSV model error localization', () => {
+  it.each(locales)('translates expected failures and hides unexpected exceptions in %s', async locale => {
+    imageState.locale = locale;
+    for (const failure of ['Phase not found', 'Task not found', 'private database exception']) {
+      addTaskMock.mockRejectedValue(new Error(failure));
+      const phases = await groupRowsIntoPhases([row({ task_name: 'Screenshot' })], {}, {}, {});
+      phases[0].tasks[0].csvRowNumber = 7;
+      const result = await importPhasesAndTasks('project-1', phases);
+      const translations = messages(locale).errors;
+      const reason = failure.endsWith('not found') ? translations.task.referenceMissing : translations.taskImport.unexpected;
+      expect(result.errors).toEqual([
+        translations.taskImport.rowFailed.replace('{{taskName}}', 'Screenshot').replace('{{row}}', '7').replace('{{error}}', reason),
+      ]);
+      expect(result.errors[0]).not.toContain(failure);
+    }
   });
 });

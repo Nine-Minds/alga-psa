@@ -17,7 +17,7 @@ import type { IDocument } from 'server/src/interfaces/document.interface';
 import { ATTACHABLE_ENTITY_TYPES } from '../../schemas/documentAttach';
 import { hasPermission } from '../../../auth/rbac';
 import { hasApiContextPermission } from '../../middleware/apiContextPermission';
-import { projectApiResourceRead } from '../../controllers/authorizationKernel';
+import { projectApiResourceRead, type AuthorizedProjection } from '../../controllers/authorizationKernel';
 import { assertAssetRecordAccess } from '../../controllers/assetReadGuard';
 import { AssetService } from '../AssetService';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
@@ -241,6 +241,37 @@ const ticketAdapter: EntityAdapter = {
   },
 };
 
+/**
+ * The task is readable iff its parent project is (same rule as the project controller).
+ * Denied or suppressed => 404 for the task. Returns the project decision so the task's documents
+ * can be projected under it.
+ */
+export async function authorizeProjectTaskRead(
+  apiRequest: AuthenticatedApiRequest,
+  taskId: string,
+  knex: Knex,
+): Promise<AuthorizedProjection<Record<string, any>>> {
+  const db = tenantDb(knex, apiRequest.context.tenant);
+  const taskQuery = db.table('project_tasks as pt').where({ 'pt.task_id': taskId });
+  db.tenantJoin(taskQuery, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
+  db.tenantJoin(taskQuery, 'projects as p', 'pp.project_id', 'p.project_id');
+  const row = await taskQuery.first<Record<string, any>>('p.*');
+  const projection = row
+    ? await projectApiResourceRead({
+        knex,
+        tenant: apiRequest.context.tenant,
+        user: apiRequest.context.user,
+        apiKeyId: apiRequest.context.apiKeyId,
+        kind: 'project',
+        record: row,
+      })
+    : null;
+  if (!projection) {
+    throw new NotFoundError('Task not found');
+  }
+  return projection;
+}
+
 const projectTaskAdapter: EntityAdapter = {
   entityType: 'project_task',
   rbacResource: 'project',
@@ -249,27 +280,7 @@ const projectTaskAdapter: EntityAdapter = {
   documentOverrides: visibilityOverrides,
   async assertCanAttach(apiRequest, taskId, knex) {
     await assertRbacUpdate(apiRequest, 'project', knex);
-    const db = tenantDb(knex, apiRequest.context.tenant);
-    const taskQuery = db.table('project_tasks as pt').where({ 'pt.task_id': taskId });
-    db.tenantJoin(taskQuery, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
-    db.tenantJoin(taskQuery, 'projects as p', 'pp.project_id', 'p.project_id');
-    const row = await taskQuery.first<Record<string, any>>('p.*');
-    if (!row) {
-      throw new NotFoundError('Task not found');
-    }
-    // The task is readable iff its parent project is (same rule as the project controller).
-    // Gate only (the parent project is not serialized). Denied or suppressed => 404 for the task.
-    const projection = await projectApiResourceRead({
-      knex,
-      tenant: apiRequest.context.tenant,
-      user: apiRequest.context.user,
-      apiKeyId: apiRequest.context.apiKeyId,
-      kind: 'project',
-      record: row,
-    });
-    if (projection === null) {
-      throw new NotFoundError('Task not found');
-    }
+    await authorizeProjectTaskRead(apiRequest, taskId, knex);
   },
   resolveFolder: (knex, tenant, taskId) => firstEntityFolder(knex, tenant, 'project_task', taskId),
 };

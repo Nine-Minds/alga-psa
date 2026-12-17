@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 const getTenantDefaultPaymentTerms = vi.fn();
 
 vi.mock('../../actions/clientBillingProfileActions', () => ({
+  getClientPaymentTerms: async () => (await import('@alga-psa/shared/billingClients/paymentTermRules')).builtInTerms,
   getTenantDefaultPaymentTerms: (...args: unknown[]) => getTenantDefaultPaymentTerms(...(args as [])),
 }));
 

@@ -5,6 +5,10 @@ const actions = vi.hoisted(() => ({
   createExternalEntityMapping: vi.fn(async (data: Record<string, unknown>) => ({ id: 'map-new', ...data })),
   updateExternalEntityMapping: vi.fn(async (id: string, data: Record<string, unknown>) => ({ id, ...data })),
   deleteExternalEntityMapping: vi.fn(async () => undefined),
+  getMappingPaymentTerms: vi.fn().mockImplementation(async () => [
+    ...(await import('@alga-psa/shared/billingClients/paymentTermRules')).builtInTerms,
+    { id: 'c69d9da2-d2d8-49d2-810f-a1b6076aed14', name: 'Net 20', active: true, rule: { kind: 'days', days: 20 } },
+  ]),
   getExternalEntityMappings: vi.fn(async () => []),
   getServices: vi.fn(async () => ({ services: [] })),
   getTaxRegions: vi.fn(async () => [])
@@ -115,9 +119,18 @@ describe('QuickBooks Desktop mapping modules', () => {
     await expect(createClientAlgaSearch(undefined).resolve([])).resolves.toEqual([]);
   });
 
+  it('shows the translated catalog denial for Desktop and CSV term mappings', async () => {
+    const denied = { permissionError: 'Accès refusé' };
+    const csv = createCsvMappingModules().find(module => module.algaEntityType === 'payment_term')!;
+    for (const module of [createQuickBooksDesktopMappingModule('payment_term'), csv]) {
+      actions.getMappingPaymentTerms.mockResolvedValueOnce(denied);
+      await expect(module.load({ realmId: null })).rejects.toThrow(denied.permissionError);
+    }
+  });
+
   it('loads payment terms as the Alga side of their tab', async () => {
     const terms = await createQuickBooksDesktopMappingModule('payment_term').load({ realmId: null });
-    expect(terms.algaEntities.map((term) => term.id)).toEqual(['net_30', 'net_15', 'net_14', 'net_7', 'due_on_receipt']);
+    expect(terms.algaEntities.map((term) => term.id)).toEqual(['net_30', 'net_15', 'net_14', 'net_7', 'due_on_receipt', 'c69d9da2-d2d8-49d2-810f-a1b6076aed14']);
     expect(actions.getExternalEntityMappings).toHaveBeenCalledWith({
       integrationType: 'quickbooks_desktop', algaEntityType: 'payment_term', externalRealmId: null
     });

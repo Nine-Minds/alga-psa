@@ -1862,7 +1862,7 @@ describe('prepaid balance alert scan (DB-backed)', () => {
       expect(await invoiceCount(tenantId, clientId)).toBe(1);
     });
 
-    it('uses end_date for non-renewing contracts and decision_due_date for renewing contracts', async () => {
+    it('uses end_date for non-renewing contracts and never pauses replenishment for an unblocked auto-renewing contract', async () => {
       const tenantId = await createTenant('replenishment-renewal-modes');
       createdTenants.push(tenantId);
       const nonRenewingClient = await createClient(tenantId);
@@ -1912,8 +1912,12 @@ describe('prepaid balance alert scan (DB-backed)', () => {
 
       const nonRenewingSummary = await replenishOpenPrepaidBalanceAlerts(db, tenantId, nonRenewingClient);
       expect(nonRenewingSummary).toMatchObject({ created: 1, skipped: 0 });
+      // An unblocked auto-renewing assignment is never "terminating": the queue
+      // job extends it through the decision window with no gap, so a pending
+      // decision_due_date must not pause replenishment the way it does for
+      // manual mode.
       const autoRenewingSummary = await replenishOpenPrepaidBalanceAlerts(db, tenantId, autoRenewingClient);
-      expect(autoRenewingSummary).toMatchObject({ created: 0, skipped: 1 });
+      expect(autoRenewingSummary).toMatchObject({ created: 1, skipped: 0 });
     });
 
     it('keeps draft invoices pending and records auto-issued invoices as issued until payment', async () => {

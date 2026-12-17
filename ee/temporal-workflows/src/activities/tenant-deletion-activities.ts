@@ -12,7 +12,7 @@ import { Context } from '@temporalio/activity';
 import { Client, Connection } from '@temporalio/client';
 import crypto from 'crypto';
 import { getAdminConnection, refreshAdminConnection } from '@alga-psa/db/admin.js';
-import { getTenantTableScope, retryOnReadOnly, tenantDb, type TenantTableScope } from '@alga-psa/db';
+import { getTenantTableScope, retryOnReadOnly, runAsTenantTeardown, tenantDb, type TenantTableScope } from '@alga-psa/db';
 // Subpath import: the activity suites mock the '@alga-psa/db' barrel with a fixed export set.
 import { tenantDeletionOrder } from '@alga-psa/db/tenantTableManifest';
 import { TENANT_TABLE_MANIFEST } from '../db/tenantTableManifest.js';
@@ -58,6 +58,22 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'algapay_reconciliation_discrepancies',
+  'algapay_disputes',
+  'algapay_payouts',
+  'algapay_fee_records',
+  'algapay_allocation_identities',
+  'algapay_transaction_identities',
+  'algapay_attempt_reservations',
+  'algapay_invoice_cap_approvals',
+  'algapay_delivery_records',
+  'algapay_command_outbox',
+  'algapay_event_cursors',
+  'algapay_event_inbox',
+  'algapay_billing_profile_authorizations',
+  'algapay_invoice_delegations',
+  'algapay_merchant_mappings',
+  'algapay_connections',
   'email_sender_routes',
   'email_sender_addresses',
   // rma_cases has a NO ACTION FK to asset_custody (rma_cases_custody_fk) plus FKs to clients/assets/
@@ -133,13 +149,16 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'task_resources',
   'project_ticket_links',
   'project_task_comment_reactions',
+  'project_task_description_upload_sessions',
   'project_task_comments',
   'project_materials',
   'ticket_materials',
+  'ticket_fixed_fee_services',
   'project_template_checklist_items',
   'project_template_dependencies',
   'project_template_task_resources',
   'project_template_status_mappings',
+  'project_template_task_images',
   'project_template_tasks',
   'project_template_phases',
   'project_templates',
@@ -157,6 +176,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'opportunity_commitments',
   'opportunity_steps',
   'opportunity_step_templates',
+  'opportunity_evidence_citations',
   'opportunity_evidence',
   'opportunity_qbr_triggers',
   'opportunity_suggestions',
@@ -203,7 +223,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'ticket_bundle_mirrors',
   'ticket_comment_attachment_challenges',
   'ticket_comment_attachments',
+  'comment_attachment_drafts',
   'ticket_comment_email_deliveries',
+  'ticket_close_email_deliveries',
   'comment_reactions',
   'vectors',
   'email_reply_tokens',
@@ -226,6 +248,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'telephony_call_artifacts',
   'telephony_call_intents',
   'telephony_call_records',
+  'telephony_call_ticket_claims',
   'telephony_chat_records',
   'telephony_providers',
   'authorization_bundle_assignments',
@@ -242,6 +265,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'user_internal_notification_preferences',
   'user_preferences',
   'user_client_portfolios',
+  'managed_role_reconciliation_findings',
   'role_permissions',
   'user_roles',
   'user_auth_accounts',
@@ -268,6 +292,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'ticket_watchers',
   'document_fetch_hosts',
   'client_portal_visibility_group_boards',
+  'client_portal_notice_dismissals',
+  'client_portal_notice_targets',
+  'client_portal_notices',
   'import_job_items',
   'import_jobs',
   'migration_record_outcomes',
@@ -276,7 +303,9 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'migration_identity_mappings',
   'migration_reports',
   'migration_mapping_profiles',
+  'migration_staged_attachments',
   'migration_jobs',
+  'migration_source_connections',
   'job_details',
   'jobs',
   'audit_logs',
@@ -327,6 +356,12 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'asset_type_registry',
   'asset_statuses',
   'asset_assignments',
+  'checkouts',
+  'asset_checkout_settings',
+  'acceptance_requests',
+  'acceptance_links',
+  'acceptance_decisions',
+  'software_licenses',
   'asset_group_members',
   'asset_group_contacts',
   'asset_groups',
@@ -346,6 +381,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'survey_responses',
   'survey_invitations',
   'survey_triggers',
+  'survey_form_versions',
   'survey_templates',
   'online_meeting_artifacts',
   'online_meetings',
@@ -367,8 +403,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'stripe_subscriptions',
   'stripe_prices',
   'stripe_products',
-  'stripe_customer_bindings',
   'stripe_customers',
+  'stripe_customer_bindings',
   'stripe_accounts',
   'payment_webhook_events',
   'payment_provider_configs',
@@ -413,6 +449,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_catalog_mode_defaults',
   'service_rate_tiers',
   'service_prices',
+  'catalog_price_books',
+  'catalog_price_book_staged_prices',
   'contract_line_discounts',
   'contract_discount_assignments',
   'discounts',
@@ -493,8 +531,8 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_managed_provisioning_operations',
   'co_managed_purchase_operations',
   'co_managed_independent_upgrades',
-  'co_managed_upgrade_purchases',
   'portable_workspace_activations',
+  'co_managed_upgrade_purchases',
   'tenant_license_state',
   'co_managed_meeting_creation_operations',
   'co_management_relationship_events',
@@ -508,15 +546,17 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_management_private_command_receipts',
   // L4b: files -> drafts (FK), then transfer records and retained archive files.
   'co_management_conversation_attachments',
+  'conversation_files',
+  'conversation_file_publications',
   'co_management_conversation_drafts',
   'co_management_thread_transfers',
   'co_managed_archive_files',
   'co_managed_project_task_references',
   'collaboration_actor_references',
-  'co_managed_participation_evidence',
   'portable_restore_suspensions',
   'portable_workspace_restores',
   'portable_workspace_restore_uploads',
+  'co_managed_participation_evidence',
   // Handoffs FK to ticket work, which FKs to relationships: children first. References and
   // receipts reference the client/board/relationship rows deleted later.
   'co_management_ticket_handoffs',
@@ -529,6 +569,10 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'co_management_command_receipts',
   // Delivery ledger rows cite tickets/users only by soft id; leaf, before relationships.
   'co_management_deliveries',
+  // Schedule reminder ledger: soft ids only (entry/user), leaf.
+  'schedule_entry_reminder_deliveries',
+  // Quote decision notification ledger: soft ids only (decision/user), leaf.
+  'quote_decision_notification_deliveries',
   'co_management_relationships',
 
   // === LEVEL 3: Mid-level entities ===
@@ -537,6 +581,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   // KB import staging rows: a leaf (article_id / job_id are soft refs, no FK), so
   // it only has to precede tenants. Kept next to kb_articles for readability.
   'kb_import_files',
+  'kb_article_clients',
   'kb_article_relations',
   'kb_article_reviewers',
   'kb_article_templates',
@@ -584,6 +629,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'checklist_template_items',
   'checklist_templates',
   'board_close_rules',
+  'board_notification_rule_escalations',
   'board_notification_rule_recipients',
   'board_notification_rule_statuses',
   'board_notification_rules',
@@ -594,6 +640,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'tickets',
   'contact_locations',
   'client_locations',
+  'itil_category_remap',
   'categories',
   'boards',
   'statuses',
@@ -703,6 +750,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'tenant_extension_install',
   'extensions',
   'tenant_addons',
+  'tenant_payment_terms',
   'tenant_settings',
   'tax_rates',
   'tax_regions',
@@ -1898,8 +1946,10 @@ export async function deleteTenantData(
             }
 
             // Delete records with explicit tenant filter
+            // Teardown of this one tenant: the ownership guard admits these deletes (and only
+            // deletes) for managed roles, grants and memberships. See managedRoleOwnership.ts.
             const deleted = await withReadOnlyRetry(
-              (k) => explicitTenantDeletionTableQuery(k, tenantId, tableBoundary).delete(),
+              (k) => runAsTenantTeardown(tenantId, async () => await explicitTenantDeletionTableQuery(k, tenantId, tableBoundary).delete()),
               `delete:${tableName}`
             );
 

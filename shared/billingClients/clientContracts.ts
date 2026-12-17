@@ -7,6 +7,7 @@ import type { ClientContractAssignmentCreateInput } from './types';
 import { assertBoardScopedTicketStatusSelection } from '../lib/boardScopedTicketStatusValidation';
 import { deriveClientContractStatus } from './clientContractStatus';
 import { getTenantLocalToday } from './tenantLocalDate';
+import { lockTenantBilling } from './billingMutationLock';
 
 export type ClientContractErrorCode = 'NOT_FOUND' | 'CONFLICT' | 'INVALID';
 
@@ -21,6 +22,14 @@ export class ClientContractError extends Error {
     super(message);
     this.name = 'ClientContractError';
     this.code = code;
+  }
+}
+
+/** Generic field updates cannot perform the transactional renewal handoff. */
+export class RenewalAssignmentActivationRequiredError extends ClientContractError {
+  constructor() {
+    super('CONFLICT', 'Use Set to Active on the renewal draft assignment.');
+    this.name = 'RenewalAssignmentActivationRequiredError';
   }
 }
 
@@ -144,6 +153,154 @@ const createClampedUtcDate = (year: number, monthIndex: number, dayOfMonth: numb
   const lastDayOfMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
   const clampedDay = Math.min(dayOfMonth, lastDayOfMonth);
   return new Date(Date.UTC(year, monthIndex, clampedDay));
+};
+
+const addDaysToDateOnly = (dateOnly: string, days: number): string | undefined => {
+  const parsed = new Date(`${dateOnly}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return new Date(parsed.getTime() + days * MS_PER_DAY).toISOString().slice(0, 10);
+};
+
+/** The calendar day after `dateOnly` (the day a renewal term opens). */
+export const nextDayDateOnly = (dateOnly: string): string | undefined => {
+  const normalized = normalizeDateOnly(dateOnly);
+  return normalized ? addDaysToDateOnly(normalized, 1) : undefined;
+};
+
+const addMonthsToDateOnly = (dateOnly: string, months: number): string | undefined => {
+  const parsed = new Date(`${dateOnly}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return createClampedUtcDate(
+    parsed.getUTCFullYear(),
+    parsed.getUTCMonth() + months,
+    parsed.getUTCDate()
+  ).toISOString().slice(0, 10);
+};
+
+/**
+ * How long a term ran, as whole months when its dates are an exact month multiple
+ * (1 Jan–31 Dec = 12 months) and otherwise only as a day count: 31 Jan–28 Feb is NOT a
+ * month here, because 31 Jan + 1 month clamps to 28 Feb rather than to 1 Mar, so it
+ * repeats as its 29-day length. The fallback term length when a contract carries no
+ * `renewal_term_months`.
+ *
+ * A term authored as "the same day next year" (2 Jan 2026 – 2 Jan 2027) is 366 days and
+ * no whole number of months, so it repeats as 366 days and its end date walks forward a
+ * day each renewal. A contract that must renew on calendar months sets
+ * `renewal_term_months`, which always wins over this fallback.
+ */
+export const computeTermLength = (params: {
+  startDate: string;
+  endDate: string;
+}): { months: number | null; days: number } | undefined => {
+  const startDate = normalizeDateOnly(params.startDate);
+  const endDate = normalizeDateOnly(params.endDate);
+  if (!startDate || !endDate) return undefined;
+
+  const start = new Date(`${startDate}T00:00:00.000Z`);
+  const end = new Date(`${endDate}T00:00:00.000Z`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end.getTime() < start.getTime()) {
+    return undefined;
+  }
+
+  const days = Math.round((end.getTime() - start.getTime()) / MS_PER_DAY) + 1;
+  // A term [start, end] is N months long when start + N months is the day after end.
+  const exclusiveEnd = addDaysToDateOnly(endDate, 1);
+  if (!exclusiveEnd) return { months: null, days };
+  const exclusive = new Date(`${exclusiveEnd}T00:00:00.000Z`);
+  const months =
+    (exclusive.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+    (exclusive.getUTCMonth() - start.getUTCMonth());
+  if (months > 0 && addMonthsToDateOnly(startDate, months) === exclusiveEnd) {
+    return { months, days };
+  }
+  return { months: null, days };
+};
+
+/**
+ * The successor term of a fixed-term assignment, used identically by the renewal draft
+ * and by the auto-renew extension pass so a draft and an extension can never disagree:
+ * the new term starts the day after the old one ends and runs `renewal_term_months`,
+ * falling back to the length of the expiring term. The end date is
+ * (start + N months) − 1 day with clamped month addition, so a term ending 28 Feb
+ * renews to 31 Mar, not 28 Mar.
+ */
+export const computeRenewalTermEndDate = (params: {
+  /** The expiring term's dates. Start is the CURRENT term's start (see
+   * {@link resolveCurrentTermStartDate}), not the assignment's. */
+  currentStartDate: string;
+  currentEndDate: string;
+  /** `client_contracts.renewal_term_months`; null/undefined falls back to the term length. */
+  renewalTermMonths?: number | null;
+  /**
+   * Earliest day the successor may open. A term that already lapsed would otherwise
+   * produce a successor starting the day after an end date months in the past, and
+   * activating that would back-bill the whole gap; with this set the term of the same
+   * length opens on this day instead.
+   */
+  openOnOrAfter?: string | null;
+}): { startDate: string; endDate: string; termMonths: number | null } | undefined => {
+  const currentEndDate = normalizeDateOnly(params.currentEndDate);
+  const currentStartDate = normalizeDateOnly(params.currentStartDate);
+  if (!currentEndDate || !currentStartDate) return undefined;
+
+  const dayAfterCurrentTerm = addDaysToDateOnly(currentEndDate, 1);
+  if (!dayAfterCurrentTerm) return undefined;
+  const openOnOrAfter = normalizeDateOnly(params.openOnOrAfter);
+  const startDate =
+    openOnOrAfter && openOnOrAfter > dayAfterCurrentTerm ? openOnOrAfter : dayAfterCurrentTerm;
+
+  const termLength = computeTermLength({ startDate: currentStartDate, endDate: currentEndDate });
+  const requestedMonths = normalizePositiveInteger(params.renewalTermMonths);
+  const termMonths = requestedMonths ?? termLength?.months ?? null;
+
+  if (termMonths !== null) {
+    const afterTerm = addMonthsToDateOnly(startDate, termMonths);
+    const endDate = afterTerm ? addDaysToDateOnly(afterTerm, -1) : undefined;
+    if (!endDate) return undefined;
+    return { startDate, endDate, termMonths };
+  }
+
+  // No month figure anywhere: repeat the expiring term's day length.
+  const days = termLength?.days;
+  if (!days) return undefined;
+  const endDate = addDaysToDateOnly(startDate, days - 1);
+  if (!endDate) return undefined;
+  return { startDate, endDate, termMonths: null };
+};
+
+/**
+ * First day of the current term, recorded atomically by the extension with its end
+ * and fixed-term cycle key. Never infer past boundaries from the latest term's
+ * length: a day-based term can become an exact calendar month on its next renewal.
+ *
+ * Matching cycle identity distinguishes a rolled fixed term from a stale evergreen
+ * anniversary or an edited end date. Start-date edits invalidate that identity in
+ * the assignment writer. Legacy rows without a matching cycle use start_date.
+ * No audit label is required: later queue actions may overwrite last_action.
+ */
+export const resolveCurrentTermStartDate = (row: {
+  start_date?: unknown;
+  end_date?: unknown;
+  renewal_cycle_start?: unknown;
+  renewal_cycle_end?: unknown;
+  renewal_cycle_key?: unknown;
+}): string | undefined => {
+  const startDate = normalizeDateOnly(row.start_date);
+  const endDate = normalizeDateOnly(row.end_date);
+  const rolledCycleStart = normalizeDateOnly(row.renewal_cycle_start);
+  if (!startDate) return rolledCycleStart;
+  if (
+    rolledCycleStart &&
+    endDate &&
+    rolledCycleStart > startDate &&
+    rolledCycleStart <= endDate &&
+    normalizeDateOnly(row.renewal_cycle_end) === endDate &&
+    row.renewal_cycle_key === `fixed-term:${endDate}`
+  ) {
+    return rolledCycleStart;
+  }
+  return startDate;
 };
 
 export const computeNextEvergreenReviewAnchorDate = (params: {
@@ -298,6 +455,9 @@ export const normalizeClientContract = (
 
   const normalizedEndDate = normalizeDateOnly(normalized.end_date);
   const normalizedStartDate = normalizeDateOnly(normalized.start_date);
+  // Read from the raw row: `renewal_cycle_start` is re-derived below, and the renewal term
+  // length has to be measured from the current term, not from the whole assignment.
+  normalized.current_term_start_date = resolveCurrentTermStartDate(row);
   // start_date / end_date are DATE columns: pg returns them as a Date at server-local midnight,
   // and normalizeDateOnly reads that Date with local getters to emit YYYY-MM-DD, so every
   // consumer sees one representation whatever the server time zone.
@@ -311,7 +471,7 @@ export const normalizeClientContract = (
   const shouldSkipForLifecycleState = isInactiveAssignment;
   normalized.evergreen_review_anchor_date =
     !shouldSkipForLifecycleState && !normalizedEndDate && normalizedStartDate
-      ? computeNextEvergreenReviewAnchorDate({ startDate: normalizedStartDate })
+      ? computeNextEvergreenReviewAnchorDate({ startDate: normalizedStartDate, now: options.today })
       : undefined;
   const shouldSkipDecisionDueDate =
     shouldSkipForLifecycleState || (effectiveRenewalMode === 'none' && !normalized.evergreen_review_anchor_date);
@@ -324,13 +484,14 @@ export const normalizeClientContract = (
         ? computeEvergreenDecisionDueDate({
             startDate: normalizedStartDate,
             noticePeriodDays: effectiveNoticePeriodDays,
+            now: options.today,
           })
       : undefined;
   if (normalizedEndDate && normalizedStartDate) {
-    normalized.renewal_cycle_start = normalizedStartDate;
+    normalized.renewal_cycle_start = normalized.current_term_start_date;
     normalized.renewal_cycle_end = normalizedEndDate;
   } else if (!normalizedEndDate && normalizedStartDate && normalized.evergreen_review_anchor_date) {
-    const evergreenCycleBounds = computeEvergreenCycleBounds({ startDate: normalizedStartDate });
+    const evergreenCycleBounds = computeEvergreenCycleBounds({ startDate: normalizedStartDate, now: options.today });
     normalized.renewal_cycle_start = evergreenCycleBounds?.cycleStart;
     normalized.renewal_cycle_end = evergreenCycleBounds?.cycleEnd;
   } else {
@@ -347,7 +508,7 @@ export const normalizeClientContract = (
         : undefined
     : undefined;
   normalized.days_until_due = normalized.decision_due_date
-    ? computeDaysUntilDate({ targetDate: normalized.decision_due_date as string })
+    ? computeDaysUntilDate({ targetDate: normalized.decision_due_date as string, now: options.today })
     : undefined;
   normalized.assignment_status = deriveClientContractStatus({
     isActive: normalized.is_active === true,
@@ -571,6 +732,10 @@ export async function createClientContractAssignment(
     throw new ClientContractError('NOT_FOUND', `Contract ${input.contract_id} not found or inactive`);
   }
 
+  if (input.is_active && contractExists.renewal_of_contract_id) {
+    throw new RenewalAssignmentActivationRequiredError();
+  }
+
   if (input.is_active) {
     const targetCurrencyCode =
       typeof (contractExists as { currency_code?: string | null }).currency_code === 'string'
@@ -690,11 +855,22 @@ export async function updateClientContractAssignment(
   knexOrTrx: Knex | Knex.Transaction,
   tenant: string,
   clientContractId: string,
-  updateData: Partial<IClientContract>
+  updateData: Partial<IClientContract>,
+  options: { renewalActivationHandled?: boolean } = {}
 ): Promise<IClientContract> {
   const existing = await getClientContractById(knexOrTrx, tenant, clientContractId);
   if (!existing) {
     throw new ClientContractError('NOT_FOUND', `Client contract ${clientContractId} not found`);
+  }
+
+  // Generic field writers must not make a renewal bill without completing its source.
+  // Only the dedicated activation paths own that transaction and may opt in.
+  if (updateData.is_active === true && !existing.is_active && !options.renewalActivationHandled) {
+    const header = await tenantDb(knexOrTrx, tenant).table('contracts')
+      .where({ contract_id: existing.contract_id }).first('renewal_of_contract_id');
+    if (header?.renewal_of_contract_id) {
+      throw new RenewalAssignmentActivationRequiredError();
+    }
   }
 
   // Re-pointing a contract at another profile moves every charge it produces,
@@ -743,6 +919,9 @@ export async function updateClientContractAssignment(
     if (contract && contract.is_active) {
       throw new ClientContractError('CONFLICT', 'Start date cannot be changed for active contracts. Set the contract to draft first.');
     }
+    // The stored cycle describes the previous assignment dates, not this edited term.
+    sanitized.renewal_cycle_start = null;
+    sanitized.renewal_cycle_end = null;
   }
 
   const [updated] = await tenantDb(knexOrTrx, tenant).table<IClientContract>('client_contracts')
@@ -783,6 +962,7 @@ export async function activateClientContractAssignment(
   tenant: string,
   clientContractId: string
 ): Promise<IClientContract> {
+  await lockTenantBilling(knexOrTrx as Knex.Transaction, tenant);
   const existing = await getClientContractById(knexOrTrx, tenant, clientContractId);
   if (!existing) {
     throw new ClientContractError('NOT_FOUND', `Client contract ${clientContractId} not found`);
@@ -835,5 +1015,5 @@ export async function activateClientContractAssignment(
       });
   }
 
-  return updateClientContractAssignment(knexOrTrx, tenant, clientContractId, { is_active: true });
+  return updateClientContractAssignment(knexOrTrx, tenant, clientContractId, { is_active: true }, { renewalActivationHandled: true });
 }

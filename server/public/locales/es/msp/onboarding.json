@@ -590,6 +590,7 @@
         "empty": "Este tablero ya tiene todas las categorías estándar."
       },
       "errors": {
+        "import": "No se pudieron importar las categorías. Inténtelo de nuevo.",
         "missingParents": "No se pueden importar subcategorías sin sus categorías padre. Selecciona también: {{parents}}",
         "duplicate": "La categoría ya existe en este tablero",
         "create": "No se pudo crear la categoría. Inténtelo de nuevo.",
@@ -920,7 +921,7 @@
     "supportEmail": {
       "label": "Correo de soporte",
       "placeholder": "support@tuempresa.com",
-      "help": "Se guarda como su dirección de contacto de soporte: visible para los clientes en el portal y usada en los correos de citas. Para convertir automáticamente los correos entrantes en tickets, conecte un buzón más adelante en Configuración > Correo."
+      "help": "Se guarda como su dirección de contacto de soporte: se usa en los correos de citas y se muestra en el panel «¿Necesita ayuda?» del portal del cliente cuando la selecciona en Configuración > Portal de clientes > Marca. Para convertir automáticamente los correos entrantes en tickets, conecte un buzón más adelante en Configuración > Correo."
     },
     "finalRequirement": {
       "label": "Obligatorio:",

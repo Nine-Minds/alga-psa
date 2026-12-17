@@ -1,3 +1,6 @@
+import { Context } from '@temporalio/activity';
+import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
+import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
 import { randomUUID } from 'node:crypto';
 import { createLogger, format, transports } from 'winston';
 import { isTenantSuspended, tenantDb } from '@alga-psa/db';
@@ -26,6 +29,15 @@ import {
   recordForwardedJobExecutionOutcome,
   waitForForwardedJobCompletion,
 } from '@alga-psa/jobs/lib/forwardedJobCompletion';
+// AMP preparation runs here, not on a web pod: that is the whole point of the
+// job. It lives in @alga-psa/jobs, like every other handler this worker runs
+// natively, because nothing here may import the Next server tree. Its graph is
+// Node-ESM clean (@alga-psa/db, storage, migration-spec) and the conversion
+// itself happens in a worker thread this handler starts, so the activity thread
+// stays responsive while a large export converts.
+import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
+import { handleMigrationPullJob } from '@alga-psa/jobs/handlers/migrationPullHandler';
+import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
 // packages (@alga-psa/integrations, @alga-psa/billing) the plain-Node-ESM worker
@@ -36,14 +48,42 @@ import {
 const RMM_ALERT_RECONCILIATION_JOB = 'rmm-alert-reconciliation';
 const HUNTRESS_INCIDENT_POLL_JOB = 'huntress-incident-poll';
 const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
+const RMM_INVENTORY_SYNC_JOB = 'rmm-inventory-sync';
 const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
 const MIGRATION_APPLY_JOB = 'migration_apply';
+const MIGRATION_PREPARE_JOB = 'migration_prepare';
+const MIGRATION_PULL_JOB = 'migration_pull';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
+const STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB = 'store-checkout-acceptance-receipt';
+const QUOTE_DECISION_MSP_NOTIFICATION_JOB = 'quote-decision-msp-notification';
 const SYSTEM_TENANT_ID = '00000000-0000-0000-0000-000000000000';
 const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
+
+/**
+ * Jobs whose handler failure must reach Temporal's activity retry policy.
+ *
+ * `{ success: false }` fails the *workflow*, not the activity, so the per-job
+ * retry policy the workflow declares never applies to it. Quote finalization
+ * retries a failed server handoff that way; `migration_prepare` rethrows only
+ * the failures a second conversion could survive (a missing source, a timeout,
+ * a host with no worker file) and records every terminal one itself, so its
+ * declared two attempts are exactly what should happen here — and the pg-boss
+ * runner in CE already retries the same codes. Native apply rethrows only
+ * activity/session interruptions, preserving terminal domain failures.
+ */
+const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
+  FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+  STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+  MIGRATION_PREPARE_JOB,
+  MIGRATION_APPLY_JOB,
+  // A pull rethrows only what another attempt could get further with, and a
+  // retry is how it resumes: it continues from its checkpoint and re-downloads
+  // nothing already stored (FR24).
+  MIGRATION_PULL_JOB,
+]);
 
 // Configure logger
 const logger = createLogger({
@@ -67,6 +107,13 @@ type JobHandler = (
 
 const jobHandlers = new Map<string, JobHandler>();
 const forwardedJobHandlers = new Set<string>();
+/**
+ * Handlers that open their own tenant context and run far longer than a
+ * transaction should be held. They are invoked outside the activity's outer
+ * admin transaction, like forwarded ones, so a multi-minute conversion cannot
+ * hold a connection from the shared admin pool for its whole duration.
+ */
+const selfTenantedJobHandlers = new Set<string>();
 let jobHandlersInitialized = false;
 
 async function runWithTenant<T>(
@@ -76,6 +123,44 @@ async function runWithTenant<T>(
   return withAdminTransactionRetryReadOnly(async (trx) => {
     await trx.raw(`SELECT set_config('app.current_tenant', ?, true)`, [tenantId]);
     return callback(trx);
+  });
+}
+
+/**
+ * Say at boot when this worker cannot reach the files its native jobs read.
+ *
+ * `@alga-psa/storage` resolves its provider from the hosting process's own
+ * environment: `STORAGE_DEFAULT_PROVIDER` (`local` when unset) plus
+ * `EDITION=enterprise` for s3. A worker deployment that was given the database
+ * but not the server's storage configuration therefore looks for uploaded
+ * migration sources in an empty directory of its own container and fails every
+ * import — a configuration mistake that otherwise only shows up as an operator
+ * being told to upload their files again.
+ */
+function warnOnUnconfiguredFileStorage(): void {
+  const provider = process.env.STORAGE_DEFAULT_PROVIDER;
+  const enterprise =
+    process.env.EDITION === 'enterprise' || process.env.NEXT_PUBLIC_EDITION === 'enterprise';
+  if (!provider) {
+    logger.warn('No STORAGE_DEFAULT_PROVIDER: native jobs will read tenant files from the local provider', {
+      basePath: process.env.STORAGE_LOCAL_BASE_PATH ?? `${process.cwd()}/tmp/storage`,
+      action: 'set STORAGE_DEFAULT_PROVIDER (and EDITION=enterprise plus STORAGE_S3_* for s3) to the values the server uses',
+    });
+    return;
+  }
+  if (provider === 's3' && !enterprise) {
+    logger.warn('STORAGE_DEFAULT_PROVIDER=s3 without EDITION=enterprise: the storage provider will refuse to start', {
+      action: 'set EDITION=enterprise on this worker',
+    });
+  }
+}
+
+/** Execution provenance in the worker log, including its real task queue/namespace. */
+function logNativeMigration(activity: Context, handler: string, jobId: string): void {
+  logger.info('Executing native migration handler', {
+    handler, jobId, taskQueue: activity.info.taskQueue,
+    namespace: activity.info.workflowNamespace, attempt: activity.info.attempt,
+    stack: new Error(handler).stack,
   });
 }
 
@@ -251,11 +336,88 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // Device sync reaches provider clients under ee/server, so it forwards to the
   // server like the other RMM jobs rather than running in the worker.
   registerForwardedJobHandler(RMM_DEVICE_SYNC_JOB);
+  // On-demand whole-fleet software/patch inventory sync (Fleet Compliance panel).
+  // Same constraint as device sync: forwarded to the server's registered handler.
+  // LEVERAGE: friction forwarded-job-status — forwardJobToServer is fire-and-forget, so on Temporal the `jobs` row reads completed as soon as the event is published, not when the server-side walk ends; progress/stale-running logic cannot trust job status for forwarded jobs.
+  registerForwardedJobHandler(RMM_INVENTORY_SYNC_JOB);
   registerForwardedJobHandler(ACCOUNTING_SYNC_CYCLE_JOB);
   registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
-  // AMP apply uses server-bound migration appliers and the tenant database
-  // connection, so Temporal forwards it to the server's registered handler.
-  registerForwardedJobHandler(MIGRATION_APPLY_JOB, { strict: true });
+  selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
+  registerJobHandlerForActivities(MIGRATION_APPLY_JOB, async (jobId, data) => {
+    const activity = Context.current();
+    const controller = new AbortController();
+    const interrupt = () => controller.abort();
+    activity.cancellationSignal.addEventListener('abort', interrupt, { once: true });
+    if (activity.cancellationSignal.aborted) interrupt();
+    logNativeMigration(activity, 'handleMigrationApplyJob', jobId);
+    const heartbeat = () => {
+      try { activity.heartbeat({ migrationJobId: data.migrationJobId }); }
+      catch { interrupt(); }
+    };
+    heartbeat();
+    const timer = setInterval(heartbeat, 30_000);
+    timer.unref();
+    try {
+      await handleMigrationApplyJob({ id: jobId, data } as never, { signal: controller.signal });
+    } finally {
+      clearInterval(timer);
+      activity.cancellationSignal.removeEventListener('abort', interrupt);
+    }
+  });
+  // AMP preparation is native (FR15): conversion and validation happen in this
+  // worker's own process — in a thread with a memory ceiling — rather than
+  // being forwarded to a web pod, which is what blocked one in production.
+  // Running it here makes this worker a reader and writer of tenant files, and
+  // @alga-psa/storage picks its provider from this process's environment, not
+  // the server's: a worker deployment without the server's storage
+  // configuration reads an empty local directory and fails every import.
+  warnOnUnconfiguredFileStorage();
+  try {
+    selfTenantedJobHandlers.add(MIGRATION_PREPARE_JOB);
+    registerJobHandlerForActivities(MIGRATION_PREPARE_JOB, async (jobId, data) => {
+      logNativeMigration(Context.current(), 'handleMigrationPrepareJob', jobId);
+      await handleMigrationPrepareJob(jobId, data as never);
+    });
+  } catch (error) {
+    logger.error('Failed to register migration prepare handler', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+  // AMP pulling is native for the same reason preparation is, and one more:
+  // the connection target is the operator's, so a pull is outbound traffic to
+  // a customer-named address. It leaves from this worker, never from a web pod
+  // (FR23/NFR2), which is also why the addresses the operator allowlists are
+  // the worker's. The activity heartbeats with the checkpoint, so a lost worker
+  // is detected promptly and the retry resumes from it.
+  try {
+    selfTenantedJobHandlers.add(MIGRATION_PULL_JOB);
+    registerJobHandlerForActivities(MIGRATION_PULL_JOB, async (jobId, data) => {
+      const activity = Context.current();
+      logNativeMigration(activity, 'handleMigrationPullJob', jobId);
+      const heartbeat = () => {
+        try { activity.heartbeat({ migrationJobId: data.migrationJobId, phase: data.phase ?? 'check' }); }
+        catch { /* the activity is gone; the handler's own cancellation watch ends it */ }
+      };
+      heartbeat();
+      const timer = setInterval(heartbeat, 30_000);
+      timer.unref();
+      try {
+        await handleMigrationPullJob(jobId, data as never);
+      } finally {
+        clearInterval(timer);
+      }
+    });
+    // This worker is where a pull leaves from, so this worker is what the
+    // Connect tab must show the operator (FR34a). Silent when no echo endpoint
+    // is configured: the tab then says it does not know the address.
+    startPullRunnerAddressReporting({ runnerKind: 'temporal-worker' });
+  } catch (error) {
+    logger.error('Failed to register migration pull handler', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
   // Teams meeting Graph cleanup (cancel/decline): the handler imports
   // src-consumed vertical packages (@alga-psa/clients + EE Teams lib), so the
   // worker forwards it to the server like the polling jobs above. The
@@ -284,6 +446,12 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerForwardedJobHandler('process-threecx-chat');
   registerForwardedJobHandler('process-threecx-call-event');
   registerForwardedJobHandler('sync-threecx-phonebook-contact');
+  // Yeastar ring-time card events and the extension-map refresh, enqueued by
+  // the app's /api/telephony/yeastar/[tenantSlug]/events route. Same reason as
+  // the 3CX jobs above: the handlers reach the EE Yeastar lib and the
+  // telephony core, which are src-consumed, so they execute server-side.
+  registerForwardedJobHandler('process-yeastar-call-event');
+  registerForwardedJobHandler('refresh-yeastar-extensions');
   // Invoice bundling/delivery, enqueued from billing UI actions via the shared
   // enqueueImmediateJob seam. The handlers live server-side (StorageService,
   // PDF generation), so the worker forwards them like the jobs above.
@@ -304,6 +472,19 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
     forwardJobToServerAndAwait(FINALIZE_LINK_ACCEPTED_QUOTE_JOB),
   );
+
+  // The stamped asset-checkout acceptance receipt renders a PDF and files a document through
+  // server-only billing and storage services. The server handler throws when no document was
+  // filed, so a failure must reach the activity retry (3 attempts, the generic job policy).
+  registerJobHandlerForActivities(
+    STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+    forwardJobToServerAndAwait(STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB),
+  );
+
+  // MSP quote-decision notifications are enqueued after a client accepts or
+  // rejects a quote. The handler lives server-side (billing/notifications/db),
+  // so the worker forwards it over the event bus, like invoice_email.
+  registerForwardedJobHandler(QUOTE_DECISION_MSP_NOTIFICATION_JOB);
 
   // User-defined workflow schedules: after the pg-boss → Temporal cutover these
   // arrive as Temporal Schedules (TemporalJobRunner.scheduleJobAt /
@@ -441,7 +622,7 @@ export async function executeJobHandler(input: {
       }
       return undefined;
     };
-    const result = forwardedJobHandlers.has(jobName)
+    const result = forwardedJobHandlers.has(jobName) || selfTenantedJobHandlers.has(jobName)
       ? await invokeHandler()
       : await runWithTenant(tenantId, invokeHandler);
 
@@ -455,10 +636,8 @@ export async function executeJobHandler(input: {
       error: errorMessage,
       stack: error instanceof Error ? error.stack : undefined,
     });
-    // Quote finalization must use Temporal's activity retry policy when the
-    // server-side execution handoff fails. Returning success:false would fail
-    // the workflow without retrying this activity.
-    if (jobName === FINALIZE_LINK_ACCEPTED_QUOTE_JOB) {
+    if (ACTIVITY_RETRYING_JOBS.has(jobName)
+      && (jobName !== MIGRATION_APPLY_JOB || error instanceof MigrationApplyInterruptedError)) {
       throw error;
     }
     return { success: false, error: errorMessage };

@@ -1,0 +1,999 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Knex } from 'knex';
+import { EmulatorHost } from '@alga-psa/emulator-host';
+import algapay from '@alga-psa/emulator-algapay';
+import {
+  AlgaPayClient,
+  type AlgaPayRetryConfig,
+  type DeliveryRecord,
+  type PaymentRequest,
+} from '@alga-psa/shared/lib/algapay';
+import { featureFlags } from '@alga-psa/core/server';
+import { destroyTenantConnection, type AlgapayPreferencesJson } from '@alga-psa/db';
+
+const testRuntime = vi.hoisted(() => ({
+  tenant: '',
+  userId: '',
+  db: null as Knex | null,
+  sentEmails: [] as Array<Record<string, any>>,
+  sendEmailBehavior: vi.fn(async (_params: any) => ({
+    success: true,
+    queued: false,
+    providerMessageId: `re_msg_${Math.random().toString(36).slice(2, 10)}`,
+  })),
+  pdfGeneratedFor: [] as string[],
+  recipientLocaleByEmail: new Map<string, string>(),
+}));
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (action: (...args: any[]) => unknown) => (...args: any[]) =>
+    action({ user_id: testRuntime.userId }, { tenant: testRuntime.tenant }, ...args),
+  runWithApiKeyUser: (_user: unknown, fn: () => unknown) => fn(),
+  getSession: vi.fn(async () => null),
+  AuthenticationError: class AuthenticationError extends Error {},
+}));
+
+vi.mock('@alga-psa/auth/rbac', () => ({
+  hasPermission: vi.fn(async () => true),
+}));
+
+vi.mock('@alga-psa/email', () => ({
+  StaticTemplateProcessor: class {
+    constructor(public subject: string, public html: string, public text: string) {}
+  },
+  TenantEmailService: {
+    getInstance: vi.fn(() => ({
+      sendEmail: async (params: any) => {
+        testRuntime.sentEmails.push(params);
+        return testRuntime.sendEmailBehavior(params);
+      },
+    })),
+  },
+}));
+
+vi.mock('@alga-psa/storage/StorageService', () => ({
+  StorageService: {
+    downloadFile: vi.fn(async () => ({ buffer: Buffer.from('%PDF-1.4 synthetic-t003') })),
+  },
+}));
+
+vi.mock('@alga-psa/notifications/notifications/emailLocaleResolver', () => ({
+  resolveEmailLocale: vi.fn(async (_tenant: string, ctx: { email?: string }) => {
+    const email = (ctx?.email ?? '').toLowerCase();
+    return testRuntime.recipientLocaleByEmail.get(email) ?? 'en';
+  }),
+  getTenantDefaultLocale: vi.fn(async () => 'en'),
+}));
+
+vi.mock('server/src/services/job.service', () => ({
+  JobService: {
+    create: vi.fn(async () => ({
+      createJobDetail: vi.fn(async () => randomUUID()),
+      updateJobDetailRecord: vi.fn(async () => undefined),
+      updateJobStatus: vi.fn(async () => undefined),
+    })),
+  },
+}));
+
+vi.mock('@alga-psa/billing/services/pdfGenerationService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/billing/services/pdfGenerationService')>();
+  return {
+    ...actual,
+    createPDFGenerationService: (tenant: string) => ({
+      generateAndStore: async ({ invoiceId, invoiceNumber, userId }: any) => {
+        testRuntime.pdfGeneratedFor.push(invoiceId);
+        const db = testRuntime.db!;
+        const existingAssoc = await db('document_associations')
+          .where({ tenant, entity_id: invoiceId, entity_type: 'invoice' })
+          .first();
+        if (existingAssoc) {
+          return { file_id: randomUUID(), document_id: existingAssoc.document_id };
+        }
+        const docId = randomUUID();
+        const actorUserId =
+          userId && userId !== 'system' ? userId : testRuntime.userId;
+        await db('documents').insert({
+          tenant,
+          document_id: docId,
+          document_name: `Invoice_${invoiceNumber}.pdf`,
+          user_id: actorUserId,
+          created_by: actorUserId,
+          is_client_visible: false,
+        });
+        await db('document_associations').insert({
+          tenant,
+          association_id: randomUUID(),
+          document_id: docId,
+          entity_id: invoiceId,
+          entity_type: 'invoice',
+        });
+        return { file_id: randomUUID(), document_id: docId };
+      },
+    }),
+  };
+});
+
+vi.mock('@alga-psa/billing/actions/invoiceQueries', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/billing/actions/invoiceQueries')>();
+  return {
+    ...actual,
+    getInvoiceForRendering: async (invoiceId: string) => {
+      const db = testRuntime.db!;
+      const row = await db('invoices')
+        .where({ tenant: testRuntime.tenant, invoice_id: invoiceId })
+        .first();
+      if (!row) return null;
+      return {
+        ...row,
+        currencyCode: row.currency_code || 'USD',
+      };
+    },
+  };
+});
+
+import { publishGeneratedDocumentsToClientWithDb } from '@alga-psa/billing/services';
+import {
+  ALGAPAY_FEATURE_FLAG,
+  AlgaPayConnectionService,
+  AlgaPayPublishGate,
+  AlgaPaySyncEngine,
+  algaPayPollHandleSecretName,
+  createAlgaPayExternalReferenceResolver,
+  createAlgaPaySyncHandlerRegistry,
+  createKnexAlgaPayConnectionStore,
+  createKnexAlgaPaySyncStore,
+  registerAlgaPayDeliveryHandlers,
+  registerAlgaPayPublishHandlers,
+  reportLocalInvoiceDeliveryStatus,
+  setAlgaPayDeliveryRuntimeOverride,
+  type AlgaPaySecretStore,
+  type AlgaPayServerConfig,
+} from '@alga-psa/billing/services/algapay';
+import { finalizeInvoiceWithKnex } from '@alga-psa/billing/actions/invoiceModification';
+import { sendInvoiceEmailAction } from '@alga-psa/billing/actions/invoiceJobActions';
+import { InvoiceEmailHandler, type InvoiceEmailJobData } from 'server/src/lib/jobs/handlers/invoiceEmailHandler';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
+import { describeWithDb } from '../../../test-utils/requireDb';
+import { createClient, createTenant, createUser } from '../../../test-utils/testDataFactory';
+import { getSecret } from '../../lib/utils/getSecret';
+
+/**
+ * Migrated PostgreSQL + S1 AlgaPay sandbox simulator integration tests for Slice S8
+ * (plan pl-9b55ce36, feature F008, test T003).
+ *
+ * Run: npx vitest run --root server src/test/integration/algapayInvoiceDelivery.integration.test.ts
+ */
+
+wireLocalTestDbEnv();
+const describeDb = await describeWithDb();
+const databaseName = `algapay_s8_t003_${randomUUID().replaceAll('-', '')}`;
+let db: Knex;
+let host: EmulatorHost;
+let controlUrl: string;
+let apiBaseUrl: string;
+
+const CONFIG: AlgaPayServerConfig = {
+  environment: 'sandbox',
+  installationId: 's8-t003-delivery-appliance',
+};
+
+const savedEnv: Record<string, string | undefined> = {};
+
+function setEnv(key: string, value: string | undefined) {
+  if (!(key in savedEnv)) {
+    savedEnv[key] = process.env[key];
+  }
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+}
+
+function restoreEnv() {
+  for (const [key, value] of Object.entries(savedEnv)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+}
+
+async function control<T = any>(path: string, body: unknown = {}): Promise<T> {
+  const res = await fetch(`${controlUrl}/control/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const json = (await res.json()) as { ok: boolean; result?: T; error?: string };
+  if (!json.ok) throw new Error(`control ${path}: ${json.error}`);
+  return json.result as T;
+}
+
+async function stateView<T = any>(name: string): Promise<T> {
+  const res = await fetch(`${controlUrl}/control/algapay/state/${name}`);
+  const json = (await res.json()) as { ok: boolean; data?: T; result?: T; error?: string };
+  if (!json.ok) throw new Error(`state ${name}: ${json.error}`);
+  return (json.data ?? json.result) as T;
+}
+
+function memorySecrets() {
+  const data = new Map<string, string>();
+  const store: AlgaPaySecretStore = {
+    get: async (t, n) => data.get(`${t}/${n}`),
+    set: async (t, n, v) => void data.set(`${t}/${n}`, v),
+    delete: async (t, n) => void data.delete(`${t}/${n}`),
+  };
+  return { store, data };
+}
+
+async function seedTenantUser(tenant: string): Promise<string> {
+  return createUser(db, tenant, {
+    first_name: 'Billing',
+    last_name: 'Admin',
+    user_type: 'internal',
+  });
+}
+
+async function seedLocalSmtpSender(tenant: string): Promise<void> {
+  await db('tenant_email_settings').insert({
+    tenant,
+    default_from_domain: 'billing.msp.example',
+    email_provider: 'smtp',
+    provider_configs: JSON.stringify([
+      {
+        providerId: 'smtp-local-1',
+        providerType: 'smtp',
+        isEnabled: true,
+        config: { host: 'smtp.msp.example', port: 587, from: 'billing@billing.msp.example' },
+      },
+    ]),
+  });
+}
+
+async function seedDraftInvoice(
+  tenant: string,
+  opts: {
+    clientId?: string;
+    billingEmail?: string;
+    totalAmount?: number;
+    currencyCode?: string;
+    algapayPreferences?: AlgapayPreferencesJson | null;
+    invoiceNumber?: string;
+  } = {},
+): Promise<{ invoiceId: string; clientId: string; invoiceNumber: string }> {
+  const clientId =
+    opts.clientId ?? (await createClient(db, tenant, `T003 Client ${randomUUID().slice(0, 6)}`));
+  if (opts.billingEmail) {
+    await db('clients')
+      .where({ tenant, client_id: clientId })
+      .update({ billing_email: opts.billingEmail });
+  }
+  const invoiceId = randomUUID();
+  const invoiceNumber = opts.invoiceNumber ?? `INV-${invoiceId.slice(0, 8).toUpperCase()}`;
+  const totalAmount = opts.totalAmount ?? 24500;
+
+  await db('invoices').insert({
+    tenant,
+    invoice_id: invoiceId,
+    invoice_number: invoiceNumber,
+    invoice_date: host.clock.now(),
+    due_date: new Date(host.clock.now().getTime() + 14 * 24 * 60 * 60 * 1000),
+    subtotal: totalAmount,
+    tax: 0,
+    total_amount: totalAmount,
+    credit_applied: 0,
+    status: 'draft',
+    finalized_at: null,
+    is_manual: false,
+    is_prepayment: false,
+    invoice_type: 'standard',
+    client_id: clientId,
+    billing_profile_id: null,
+    currency_code: opts.currencyCode ?? 'USD',
+    tax_source: 'internal',
+    payment_method: null,
+    algapay_preferences: opts.algapayPreferences ? JSON.stringify(opts.algapayPreferences) : null,
+  });
+
+  return { invoiceId, clientId, invoiceNumber };
+}
+
+function buildJobData(tenant: string, userId: string, invoiceIds: string[], overrides: Partial<InvoiceEmailJobData> = {}): InvoiceEmailJobData {
+  return {
+    jobServiceId: randomUUID(),
+    tenantId: tenant,
+    invoiceIds,
+    steps: invoiceIds.flatMap((invoiceId) => [
+      { stepName: `PDF ${invoiceId}`, type: 'pdf_generation', metadata: { invoiceId, tenantId: tenant } },
+      { stepName: `Email ${invoiceId}`, type: 'email_sending', metadata: { invoiceId, tenantId: tenant } },
+    ]),
+    metadata: { user_id: userId, tenantId: tenant },
+    ...overrides,
+  };
+}
+
+async function isInvoiceDocumentClientVisible(tenant: string, invoiceId: string): Promise<boolean> {
+  const row = await db('document_associations as da')
+    .join('documents as d', function () {
+      this.on('d.tenant', '=', 'da.tenant').andOn('d.document_id', '=', 'da.document_id');
+    })
+    .where({ 'da.tenant': tenant, 'da.entity_id': invoiceId, 'da.entity_type': 'invoice' })
+    .first('d.is_client_visible');
+  return Boolean(row?.is_client_visible);
+}
+
+describeDb('AlgaPay Slice S8 / T003 — invoice delivery routing, ownership, ambiguous-timeout recovery, and bidirectional status (migrated PostgreSQL + S1 simulator)', () => {
+  const secrets = memorySecrets();
+  let connService: AlgaPayConnectionService;
+  let syncStore: ReturnType<typeof createKnexAlgaPaySyncStore>;
+
+  function makeClientFactory() {
+    return (
+      accessToken?: string,
+      opts?: { writerGeneration?: number; retry?: AlgaPayRetryConfig },
+    ) =>
+      new AlgaPayClient({
+        environment: 'sandbox',
+        baseUrl: apiBaseUrl,
+        accessToken,
+        writerGeneration: opts?.writerGeneration,
+        clock: () => host.clock.now(),
+        sleep: async () => undefined,
+        retry: { maxAttempts: 1, timeoutMs: 5_000, ...(opts?.retry ?? {}) },
+      });
+  }
+
+  function makePublishGate() {
+    return new AlgaPayPublishGate({
+      store: createKnexAlgaPayConnectionStore(db, () => host.clock.now()),
+      secrets: secrets.store,
+      config: CONFIG,
+      clock: () => host.clock.now(),
+      clientFactory: makeClientFactory(),
+    });
+  }
+
+  function makeEngine() {
+    const registry = createAlgaPaySyncHandlerRegistry();
+    registerAlgaPayPublishHandlers(registry);
+    registerAlgaPayDeliveryHandlers(registry, {
+      externalReferenceResolver: createAlgaPayExternalReferenceResolver(CONFIG),
+    });
+    return new AlgaPaySyncEngine({
+      store: syncStore,
+      secrets: secrets.store,
+      config: CONFIG,
+      registry,
+      clock: () => host.clock.now(),
+      rng: () => 0.5,
+      clientFactory: makeClientFactory(),
+      externalReferenceResolver: createAlgaPayExternalReferenceResolver(CONFIG),
+      outboxPolicy: {
+        baseDelayMs: 5_000,
+        maxDelayMs: 60_000,
+        jitterRatio: 0.25,
+        leaseDurationMs: 60_000,
+      },
+    });
+  }
+
+  async function connectTenant(
+    tenant: string,
+    enabledCapabilities?: Partial<{
+      ach_debit: boolean;
+      card: boolean;
+      delegated_delivery: boolean;
+      pdf_transfer: boolean;
+    }>,
+  ): Promise<{ connectionId: string; remoteConnectionId: string }> {
+    const started = await connService.start(tenant);
+    const connId = started.view.connectionId;
+    const handle = (await secrets.store.get(tenant, algaPayPollHandleSecretName(connId)))!;
+    await control('algapay/actions/approve-onboarding', {
+      pollHandle: handle,
+      merchant: { supported_currencies: ['USD', 'EUR'] },
+      ...(enabledCapabilities ? { enabledCapabilities } : {}),
+    });
+    await connService.poll(tenant, connId);
+    const row = await db('algapay_connections')
+      .where({ tenant, connection_id: connId })
+      .first();
+    return {
+      connectionId: connId,
+      remoteConnectionId: row.capabilities.remote_connection_id as string,
+    };
+  }
+
+  async function finalizeAndPublish(tenant: string, connectionId: string, invoiceId: string) {
+    await finalizeInvoiceWithKnex(invoiceId, db, tenant, null, { internalValidation: true });
+    const engine = makeEngine();
+    const summary = await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    expect(summary.succeeded).toBeGreaterThanOrEqual(1);
+    const del = await db('algapay_invoice_delegations')
+      .where({ tenant, invoice_id: invoiceId })
+      .first();
+    expect(del?.remote_request_id).toBeTruthy();
+    return del;
+  }
+
+  beforeAll(async () => {
+    db = await createTestDbConnection({ databaseName, runSeeds: false });
+    testRuntime.db = db;
+    host = new EmulatorHost({
+      emulators: [algapay],
+      controlPort: 0,
+      ports: { algapay: 0 },
+      seed: 803,
+    });
+    const started = await host.start();
+    controlUrl = `http://127.0.0.1:${started.controlPort}`;
+    apiBaseUrl = `http://127.0.0.1:${started.ports.algapay}/v1`;
+
+    setEnv('EDITION', 'community');
+    setEnv('NEXT_PUBLIC_EDITION', 'community');
+    setEnv('NEXTAUTH_URL', 'https://portal.msp.example');
+    setEnv('ALGAPAY_ENVIRONMENT', CONFIG.environment);
+    setEnv('ALGAPAY_INSTALLATION_ID', CONFIG.installationId);
+    setEnv('ALGAPAY_BASE_URL', apiBaseUrl);
+    setEnv('DB_NAME_SERVER', databaseName);
+    await destroyTenantConnection();
+
+    syncStore = createKnexAlgaPaySyncStore(db, () => host.clock.now(), {
+      publishInvoiceDocuments: (trx, t, invoiceId) =>
+        publishGeneratedDocumentsToClientWithDb(trx, t, 'invoice', invoiceId),
+    });
+    connService = new AlgaPayConnectionService({
+      store: createKnexAlgaPayConnectionStore(db, () => host.clock.now()),
+      secrets: secrets.store,
+      config: CONFIG,
+      clock: () => host.clock.now(),
+      clientFactory: makeClientFactory(),
+    });
+  }, 180_000);
+
+  beforeEach(async () => {
+    host.clock.resetOffset();
+    featureFlags.clearCache();
+    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, true);
+    testRuntime.sentEmails = [];
+    testRuntime.pdfGeneratedFor = [];
+    testRuntime.recipientLocaleByEmail.clear();
+    testRuntime.sendEmailBehavior.mockReset();
+    testRuntime.sendEmailBehavior.mockImplementation(async () => ({
+      success: true,
+      queued: false,
+      providerMessageId: `re_msg_${randomUUID().slice(0, 8)}`,
+    }));
+    setAlgaPayDeliveryRuntimeOverride({
+      config: CONFIG,
+      publishGate: makePublishGate(),
+      clock: () => host.clock.now(),
+    });
+    await control('algapay/faults/lost-response/disarm').catch(() => undefined);
+    await control('algapay/faults/operation-fault/disarm').catch(() => undefined);
+    await control('algapay/faults/event-anomaly/disarm').catch(() => undefined);
+  });
+
+  afterAll(async () => {
+    setAlgaPayDeliveryRuntimeOverride(null);
+    featureFlags.clearOverride(ALGAPAY_FEATURE_FLAG);
+    featureFlags.clearCache();
+    await destroyTenantConnection().catch(() => undefined);
+    if (host) await host.stop().catch(() => undefined);
+    if (db) await db.destroy().catch(() => undefined);
+    restoreEnv();
+
+    const adminPassword =
+      process.env.DB_PASSWORD_ADMIN ||
+      (await getSecret('postgres_password', 'DB_PASSWORD_ADMIN', 'postpass123'));
+    const { default: knexFactory } = await import('knex');
+    const admin = knexFactory({
+      client: 'pg',
+      connection: {
+        host: process.env.DB_HOST || '127.0.0.1',
+        port: Number(process.env.DB_PORT || 5432),
+        user: process.env.DB_USER_ADMIN || 'postgres',
+        password: adminPassword,
+        database: 'postgres',
+      },
+    });
+    try {
+      await admin.raw(
+        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ? AND pid <> pg_backend_pid()`,
+        [databaseName],
+      );
+      await admin.raw(`DROP DATABASE IF EXISTS "${databaseName}"`);
+    } finally {
+      await admin.destroy();
+    }
+  }, 60_000);
+
+  it('T003 local sender preferred + localized single/batch sends + local feedback reporting (delivered/bounced/delayed) + queued delay gating', async () => {
+    const tenant = await createTenant(db, `T003 Local ${randomUUID().slice(0, 6)}`);
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+
+    await seedLocalSmtpSender(tenant);
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+      ach_debit: true,
+      card: true,
+      delegated_delivery: true,
+      pdf_transfer: true,
+    });
+
+    // Recipient prefers German locale ('de')
+    testRuntime.recipientLocaleByEmail.set('buchhaltung@kunde.example', 'de');
+    testRuntime.recipientLocaleByEmail.set('batch-de@kunde.example', 'de');
+
+    const single = await seedDraftInvoice(tenant, {
+      billingEmail: 'buchhaltung@kunde.example',
+      totalAmount: 123456,
+      currencyCode: 'EUR',
+      algapayPreferences: { share_contact: true, share_pdf: true },
+    });
+    const batch = await seedDraftInvoice(tenant, {
+      billingEmail: 'batch-de@kunde.example',
+      totalAmount: 54321,
+      currencyCode: 'EUR',
+      algapayPreferences: { share_contact: true, share_pdf: true },
+    });
+
+    const singleDel = await finalizeAndPublish(tenant, connectionId, single.invoiceId);
+    const batchDel = await finalizeAndPublish(tenant, connectionId, batch.invoiceId);
+
+    // 1. Interactive single send in automatic mode prefers configured local sender
+    testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+      success: true,
+      queued: false,
+      providerMessageId: 're_local_single_1',
+    });
+    const singleResult: any = await sendInvoiceEmailAction([single.invoiceId]);
+    expect(singleResult.successCount).toBe(1);
+    expect(singleResult.results[0]).toMatchObject({
+      success: true,
+      deliveryOwner: 'psa',
+      deliveryStatus: 'sent',
+    });
+    expect(testRuntime.sentEmails).toHaveLength(1);
+    // German currency formatting (comma decimal separator) + hosted payment link
+    expect(testRuntime.sentEmails[0].html).toContain('1.234,56');
+    expect(testRuntime.sentEmails[0].html).toContain(singleDel.hosted_url);
+    expect(await isInvoiceDocumentClientVisible(tenant, single.invoiceId)).toBe(true);
+
+    const singleDeliveryRow = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: singleDel.delegation_id, communication_key: 'original' })
+      .first();
+    expect(singleDeliveryRow).toMatchObject({
+      owner: 'psa',
+      status: 'sent',
+      provider_message_id: 're_local_single_1',
+      resend_count: 0,
+    });
+    expect(singleDeliveryRow.acknowledged_at).toBeTruthy();
+
+    // 1b. Local retry (isResend omitted/false) on an already-acknowledged local send
+    // short-circuits cleanly with ZERO duplicate emails on both interactive and batch paths.
+    const localRetryRes: any = await sendInvoiceEmailAction([single.invoiceId]);
+    expect(localRetryRes.successCount).toBe(1);
+    expect(localRetryRes.results[0]).toMatchObject({
+      success: true,
+      deliveryOwner: 'psa',
+      sendReference: singleDeliveryRow.send_reference,
+      deliveryStatus: 'sent',
+    });
+    expect(testRuntime.sentEmails).toHaveLength(1);
+
+    await InvoiceEmailHandler.handle(
+      'pg-local-retry-1',
+      buildJobData(tenant, userId, [single.invoiceId]),
+    );
+    expect(testRuntime.sentEmails).toHaveLength(1);
+
+    // Dispatch outbox -> reports POST /deliveries (owner: 'psa') to simulator
+    const engine = makeEngine();
+    const outbox1 = await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+    expect(outbox1.succeeded).toBe(1);
+
+    const remoteDeliveries1 = (
+      await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries')
+    ).filter((d) => d.connection_id === remoteConnectionId && d.send_reference === singleDeliveryRow.send_reference);
+    expect(remoteDeliveries1).toHaveLength(1);
+    expect(remoteDeliveries1[0]).toMatchObject({ owner: 'psa', status: 'sent' });
+
+    // Report local feedback: delayed -> bounced -> delivered via billing seam (simulating Resend webhooks)
+    for (const step of [
+      { status: 'delayed' as const, reason: 'Recipient MX greylisting', eventRef: 'svix_1' },
+      { status: 'bounced' as const, reason: '550 5.1.1 Mailbox full', eventRef: 'svix_2' },
+      { status: 'delivered' as const, reason: null, eventRef: 'svix_3' },
+    ]) {
+      const rep = await reportLocalInvoiceDeliveryStatus({
+        knex: db,
+        tenant,
+        providerMessageId: 're_local_single_1',
+        status: step.status,
+        reason: step.reason,
+        eventRef: step.eventRef,
+      });
+      expect(rep.updated).toBe(true);
+      await engine.dispatchOutbox(tenant, connectionId, { limit: 10 });
+
+      const remoteState = (
+        await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries')
+      ).find((d) => d.send_reference === singleDeliveryRow.send_reference);
+      expect(remoteState?.status).toBe(step.status);
+    }
+
+    const finalRemotePr = (
+      await stateView<Array<PaymentRequest & { connection_id: string }>>('payment-requests')
+    ).find((r) => r.request_id === singleDel.remote_request_id);
+    expect(finalRemotePr?.delivery_status.original).toBe('delivered');
+
+    // 1c. Intentional local resend (`isResend: true`) DOES send a fresh email, allocates a new
+    // send_reference, increments resend_count to 1, and preserves owner 'psa'.
+    testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+      success: true,
+      queued: false,
+      providerMessageId: 're_local_single_resend_2',
+    });
+    const localResendRes: any = await sendInvoiceEmailAction([single.invoiceId], undefined, undefined, {
+      isResend: true,
+    });
+    expect(localResendRes.successCount).toBe(1);
+    expect(localResendRes.results[0]).toMatchObject({
+      success: true,
+      deliveryOwner: 'psa',
+      deliveryStatus: 'sent',
+    });
+    expect(localResendRes.results[0].sendReference).toBeTruthy();
+    expect(localResendRes.results[0].sendReference).not.toBe(singleDeliveryRow.send_reference);
+    expect(testRuntime.sentEmails).toHaveLength(2);
+
+    const singleAfterResend = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: singleDel.delegation_id, communication_key: 'original' })
+      .first();
+    expect(singleAfterResend).toMatchObject({
+      owner: 'psa',
+      send_reference: localResendRes.results[0].sendReference,
+      provider_message_id: 're_local_single_resend_2',
+      resend_count: 1,
+      status: 'sent',
+    });
+
+    // 2. Batch send via InvoiceEmailHandler respects recipient locale ('de') AND prefers local sender
+    testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+      success: true,
+      queued: false,
+      providerMessageId: 're_local_batch_1',
+    });
+    await InvoiceEmailHandler.handle(
+      'pg-batch-1',
+      buildJobData(tenant, userId, [batch.invoiceId]),
+    );
+    expect(testRuntime.sentEmails).toHaveLength(3);
+    expect(testRuntime.sentEmails[2].templateProcessor.html).toContain('543,21');
+    expect(testRuntime.sentEmails[2].templateProcessor.html).toContain(batchDel.hosted_url);
+    expect(await isInvoiceDocumentClientVisible(tenant, batch.invoiceId)).toBe(true);
+
+    const batchRow1 = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: batchDel.delegation_id, communication_key: 'original' })
+      .first();
+    expect(batchRow1).toMatchObject({ owner: 'psa', status: 'sent', resend_count: 0 });
+
+    // Batch intentional resend (`isResend: true`) allocates fresh send_reference and sends once
+    testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+      success: true,
+      queued: false,
+      providerMessageId: 're_local_batch_resend_2',
+    });
+    await InvoiceEmailHandler.handle(
+      'pg-batch-resend-2',
+      buildJobData(tenant, userId, [batch.invoiceId], { isResend: true }),
+    );
+    expect(testRuntime.sentEmails).toHaveLength(4);
+    const batchRow2 = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: batchDel.delegation_id, communication_key: 'original' })
+      .first();
+    expect(batchRow2).toMatchObject({
+      owner: 'psa',
+      status: 'sent',
+      resend_count: 1,
+      provider_message_id: 're_local_batch_resend_2',
+    });
+    expect(batchRow2.send_reference).not.toBe(batchRow1.send_reference);
+
+    // 3. Queued/rate-limited local send does NOT publish documents and reports `delayed` to AlgaPay
+    const queuedInv = await seedDraftInvoice(tenant, {
+      billingEmail: 'queued@kunde.example',
+      totalAmount: 9900,
+    });
+    const queuedDel = await finalizeAndPublish(tenant, connectionId, queuedInv.invoiceId);
+    testRuntime.sendEmailBehavior.mockResolvedValueOnce({
+      success: true,
+      queued: true,
+      error: 'Rate limit exceeded',
+    });
+    const queuedRes: any = await sendInvoiceEmailAction([queuedInv.invoiceId]);
+    expect(queuedRes.failureCount).toBe(1);
+    expect(await isInvoiceDocumentClientVisible(tenant, queuedInv.invoiceId)).toBe(false);
+    const queuedRow = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: queuedDel.delegation_id, communication_key: 'original' })
+      .first();
+    expect(queuedRow).toMatchObject({
+      owner: 'psa',
+      status: 'delayed',
+      delay_reason: 'local_rate_limited_queued',
+    });
+    expect(queuedRow.acknowledged_at).toBeNull();
+  });
+
+  it('T003 authorized remote AlgaPay delivery when local sender absent, disabled PDF sharing refusal, and explicit nonpayment mode', async () => {
+    const tenant = await createTenant(db, `T003 Remote ${randomUUID().slice(0, 6)}`);
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+
+    // Deliberately NO local sender configured for this tenant!
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+      ach_debit: true,
+      card: true,
+      delegated_delivery: true,
+      pdf_transfer: true,
+    });
+
+    testRuntime.recipientLocaleByEmail.set('facturation@client.example', 'fr');
+
+    // 1. Disabled PDF sharing (`share_pdf: false`) -> surfaces `pdf_transfer_prohibited` cleanly BEFORE dispatch
+    const noPdfInv = await seedDraftInvoice(tenant, {
+      billingEmail: 'facturation@client.example',
+      totalAmount: 15000,
+      algapayPreferences: { share_contact: true, share_pdf: false },
+    });
+    await finalizeAndPublish(tenant, connectionId, noPdfInv.invoiceId);
+
+    const noPdfRes: any = await sendInvoiceEmailAction([noPdfInv.invoiceId]);
+    expect(noPdfRes.successCount).toBe(0);
+    expect(noPdfRes.results[0]).toMatchObject({
+      success: false,
+      ok: false,
+      reason: 'pdf_transfer_prohibited',
+    });
+    expect(testRuntime.pdfGeneratedFor).not.toContain(noPdfInv.invoiceId);
+    expect(testRuntime.sentEmails).toHaveLength(0);
+    expect(await isInvoiceDocumentClientVisible(tenant, noPdfInv.invoiceId)).toBe(false);
+
+    // 2. Authorized delegated delivery (`share_contact: true, share_pdf: true`) with no local sender -> routes to AlgaPay
+    const delegatedInv = await seedDraftInvoice(tenant, {
+      billingEmail: 'facturation@client.example',
+      totalAmount: 22000,
+      algapayPreferences: { share_contact: true, share_pdf: true },
+    });
+    const delegatedDel = await finalizeAndPublish(tenant, connectionId, delegatedInv.invoiceId);
+
+    const delRes: any = await sendInvoiceEmailAction([delegatedInv.invoiceId]);
+    expect(delRes.successCount).toBe(1);
+    expect(delRes.results[0]).toMatchObject({
+      success: true,
+      deliveryOwner: 'algapay',
+      deliveryStatus: 'sent',
+      recipientEmail: 'facturation@client.example',
+    });
+    expect(testRuntime.sentEmails).toHaveLength(0);
+    expect(await isInvoiceDocumentClientVisible(tenant, delegatedInv.invoiceId)).toBe(true);
+
+    const remoteDeliveries = (
+      await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries')
+    ).filter((d) => d.connection_id === remoteConnectionId && d.request_id === delegatedDel.remote_request_id);
+    expect(remoteDeliveries).toHaveLength(1);
+    expect(remoteDeliveries[0]).toMatchObject({ owner: 'algapay', status: 'sent' });
+
+    // 3. Explicit nonpayment mode (once local sender configured) omits paymentUrl while preserving portalUrl & PDF
+    await seedLocalSmtpSender(tenant);
+    const nonpayInv = await seedDraftInvoice(tenant, {
+      billingEmail: 'nonpay@client.example',
+      totalAmount: 18000,
+    });
+    const nonpayDel = await finalizeAndPublish(tenant, connectionId, nonpayInv.invoiceId);
+
+    const nonpayRes: any = await sendInvoiceEmailAction(
+      [nonpayInv.invoiceId],
+      undefined,
+      undefined,
+      { deliveryMode: 'nonpayment' },
+    );
+    expect(nonpayRes.successCount).toBe(1);
+    expect(testRuntime.sentEmails).toHaveLength(1);
+    expect(testRuntime.sentEmails[0].html).not.toContain(nonpayDel.hosted_url);
+    expect(testRuntime.sentEmails[0].html).toContain('/client-portal/billing');
+    expect(testRuntime.sentEmails[0].attachments).toHaveLength(1);
+    expect(await isInvoiceDocumentClientVisible(tenant, nonpayInv.invoiceId)).toBe(true);
+  });
+
+  it('T003 lost remote acknowledgement recovery (zero duplicates), retry vs explicit resend, owner pinning, and inbound bounce/delay events', async () => {
+    const tenant = await createTenant(db, `T003 Fault ${randomUUID().slice(0, 6)}`);
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+
+    // No local sender -> automatic selects delegated AlgaPay delivery
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+      ach_debit: true,
+      card: true,
+      delegated_delivery: true,
+      pdf_transfer: true,
+    });
+
+    const inv = await seedDraftInvoice(tenant, {
+      billingEmail: 'ap-fault@client.example',
+      totalAmount: 31000,
+      algapayPreferences: { share_contact: true, share_pdf: true },
+    });
+    const del = await finalizeAndPublish(tenant, connectionId, inv.invoiceId);
+
+    // Arm lost-response (`destroy`) on POST /payment-requests/:id/deliveries
+    await control('algapay/faults/lost-response/arm', {
+      operation: 'POST /payment-requests/:id/deliveries',
+      mode: 'destroy',
+      remaining: 1,
+    });
+
+    // Send via InvoiceEmailHandler (batch path) -> POST commits then TCP drops ->
+    // handler immediately probes GET /deliveries/{send_reference}, adopts committed delivery,
+    // publishes documents, and NEVER issues a duplicate POST or falls back to local mail!
+    await InvoiceEmailHandler.handle(
+      'pg-fault-1',
+      buildJobData(tenant, userId, [inv.invoiceId]),
+    );
+
+    expect(testRuntime.sentEmails).toHaveLength(0);
+    expect(await isInvoiceDocumentClientVisible(tenant, inv.invoiceId)).toBe(true);
+
+    const remoteAfterFault = (
+      await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries')
+    ).filter((d) => d.connection_id === remoteConnectionId && d.request_id === del.remote_request_id);
+    expect(remoteAfterFault).toHaveLength(1);
+    const firstSendRef = remoteAfterFault[0].send_reference;
+
+    const localRow1 = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: del.delegation_id, communication_key: 'original' })
+      .first();
+    expect(localRow1).toMatchObject({
+      owner: 'algapay',
+      send_reference: firstSendRef,
+      resend_count: 0,
+      status: 'sent',
+    });
+    expect(localRow1.acknowledged_at).toBeTruthy();
+
+    // Retry (isResend omitted/false) -> idempotent no-op, same send_reference, resend_count stays 0, ZERO duplicate deliveries
+    const retryRes: any = await sendInvoiceEmailAction([inv.invoiceId]);
+    expect(retryRes.successCount).toBe(1);
+    expect(retryRes.results[0].sendReference).toBe(firstSendRef);
+    const remoteAfterRetry = (
+      await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries')
+    ).filter((d) => d.connection_id === remoteConnectionId && d.request_id === del.remote_request_id);
+    expect(remoteAfterRetry).toHaveLength(1);
+
+    // Explicit resend (`isResend: true`) -> allocates fresh send_reference, increments resend_count to 1, preserves owner 'algapay'
+    const resendRes: any = await sendInvoiceEmailAction([inv.invoiceId], undefined, undefined, {
+      isResend: true,
+    });
+    expect(resendRes.successCount).toBe(1);
+    const secondSendRef = resendRes.results[0].sendReference;
+    expect(secondSendRef).toBeTruthy();
+    expect(secondSendRef).not.toBe(firstSendRef);
+
+    const localRow2 = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: del.delegation_id, communication_key: 'original' })
+      .first();
+    expect(localRow2).toMatchObject({
+      owner: 'algapay',
+      send_reference: secondSendRef,
+      resend_count: 1,
+      status: 'sent',
+    });
+
+    const remoteAfterResend = (
+      await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries')
+    ).filter((d) => d.connection_id === remoteConnectionId && d.request_id === del.remote_request_id);
+    expect(remoteAfterResend).toHaveLength(2);
+
+    // Attempting to switch owner to local ('psa') on the same communication is rejected cleanly
+    await seedLocalSmtpSender(tenant);
+    const switchRes: any = await sendInvoiceEmailAction([inv.invoiceId], undefined, undefined, {
+      deliveryMode: 'local',
+      isResend: true,
+    });
+    expect(switchRes.successCount).toBe(0);
+    expect(switchRes.results[0]).toMatchObject({
+      success: false,
+      ok: false,
+      reason: 'communication_owner_conflict',
+    });
+
+    // Inbound delay and bounce events from simulator reconcile into PostgreSQL via AlgaPaySyncEngine
+    await control('algapay/actions/emit-delivery-feedback', {
+      connectionId: remoteConnectionId,
+      sendReference: secondSendRef,
+      status: 'delayed',
+      reason: 'Recipient MX temporary deferral',
+    });
+    const engine = makeEngine();
+    await engine.pollEvents(tenant, connectionId);
+
+    const afterDelay = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: del.delegation_id, communication_key: 'original' })
+      .first();
+    expect(afterDelay).toMatchObject({
+      status: 'delayed',
+      delay_reason: 'Recipient MX temporary deferral',
+    });
+
+    await control('algapay/actions/emit-delivery-feedback', {
+      connectionId: remoteConnectionId,
+      sendReference: secondSendRef,
+      status: 'bounced',
+      reason: '550 5.1.1 Mailbox unavailable',
+    });
+    await engine.pollEvents(tenant, connectionId);
+
+    const afterBounce = await db('algapay_delivery_records')
+      .where({ tenant, delegation_id: del.delegation_id, communication_key: 'original' })
+      .first();
+    expect(afterBounce).toMatchObject({
+      status: 'bounced',
+      bounce_reason: '550 5.1.1 Mailbox unavailable',
+    });
+  });
+
+  it('T003 feature flag OFF preserves exact pre-S8 send path and additive CE migration runs down/up idempotently', async () => {
+    const tenant = await createTenant(db, `T003 FlagOff ${randomUUID().slice(0, 6)}`);
+    const userId = await seedTenantUser(tenant);
+    testRuntime.tenant = tenant;
+    testRuntime.userId = userId;
+
+    const { connectionId, remoteConnectionId } = await connectTenant(tenant, {
+      ach_debit: true,
+      card: true,
+      delegated_delivery: true,
+      pdf_transfer: true,
+    });
+
+    // Finalize & publish while flag ON so a delegation exists, then turn flag OFF
+    const inv = await seedDraftInvoice(tenant, {
+      billingEmail: 'flagoff@client.example',
+      totalAmount: 14000,
+      algapayPreferences: { share_contact: true, share_pdf: true },
+    });
+    await finalizeAndPublish(tenant, connectionId, inv.invoiceId);
+
+    featureFlags.setOverride(ALGAPAY_FEATURE_FLAG, false);
+
+    // Even with NO local SMTP settings configured, flag OFF executes pre-S8 local TenantEmailService path
+    const res: any = await sendInvoiceEmailAction([inv.invoiceId]);
+    expect(res.successCount).toBe(1);
+    expect(testRuntime.sentEmails).toHaveLength(1);
+    expect(await isInvoiceDocumentClientVisible(tenant, inv.invoiceId)).toBe(true);
+
+    // Zero algapay_delivery_records rows written and zero simulator deliveries created
+    expect(await db('algapay_delivery_records').where({ tenant })).toHaveLength(0);
+    const remoteDeliveries = (
+      await stateView<Array<DeliveryRecord & { connection_id: string }>>('deliveries')
+    ).filter((d) => d.connection_id === remoteConnectionId);
+    expect(remoteDeliveries).toHaveLength(0);
+
+    // Verify additive CE migration runs cleanly down and idempotently up
+    const migration = await import(
+      '../../../migrations/20261214140000_add_algapay_delivery_metadata_columns.cjs'
+    );
+    await migration.down(db);
+    expect(await db.schema.hasColumn('algapay_delivery_records', 'remote_delivery_id')).toBe(false);
+    expect(await db.schema.hasColumn('algapay_delivery_records', 'provider_message_id')).toBe(false);
+    expect(await db.schema.hasColumn('algapay_delivery_records', 'bounce_reason')).toBe(false);
+    expect(await db.schema.hasColumn('algapay_delivery_records', 'delay_reason')).toBe(false);
+
+    await migration.up(db);
+    await migration.up(db); // idempotent re-run
+    expect(await db.schema.hasColumn('algapay_delivery_records', 'remote_delivery_id')).toBe(true);
+    expect(await db.schema.hasColumn('algapay_delivery_records', 'provider_message_id')).toBe(true);
+    expect(await db.schema.hasColumn('algapay_delivery_records', 'bounce_reason')).toBe(true);
+    expect(await db.schema.hasColumn('algapay_delivery_records', 'delay_reason')).toBe(true);
+  });
+});

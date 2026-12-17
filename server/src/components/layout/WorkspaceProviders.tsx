@@ -25,9 +25,10 @@ import { MspActivityCrossFeatureProvider } from '@alga-psa/msp-composition/workf
 
 interface WorkspaceProvidersProps {
   children: React.ReactNode;
+  includeDrawerOutlet?: boolean;
 }
 
-export default function WorkspaceProviders({ children }: WorkspaceProvidersProps) {
+export default function WorkspaceProviders({ children, includeDrawerOutlet = true }: WorkspaceProvidersProps) {
   const { isAlgaDesk } = useProduct();
   // App-owned co-managed client integration, injected through the composition
   // seam so packages/clients never imports server or enterprise code.
@@ -60,7 +61,7 @@ export default function WorkspaceProviders({ children }: WorkspaceProvidersProps
                         <QuickAddClientProviderWithCallbacks>
                           <CoManagedProjectEffortProvider>
                             {children}
-                            <DrawerOutlet />
+                            {includeDrawerOutlet && <DrawerOutlet />}
                           </CoManagedProjectEffortProvider>
                         </QuickAddClientProviderWithCallbacks>
                       </MspActivityCrossFeatureProvider>

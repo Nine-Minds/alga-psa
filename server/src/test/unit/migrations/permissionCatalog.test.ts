@@ -125,6 +125,21 @@ describe('permission catalog structure', () => {
     expect(collectCatalogErrors()).toEqual([]);
   });
 
+  it.each(['algadesk', 'psa', 'co_managed'])('keeps permission administration unique and Admin-only in %s', (product) => {
+    const entries = catalog.getProductPermissions(product)
+      .filter((entry: any) => entry.resource === 'permission');
+    expect(entries.map((entry: any) => entry.action).sort()).toEqual(['create', 'delete', 'read', 'update']);
+    const identities = entries.map(catalog.permissionIdentity);
+    for (const entry of entries) {
+      expect(entry.msp).toBe(true);
+      expect(entry.client).toBe(false);
+    }
+    for (const [role, grants] of roleGrants.compileRoleGrants(product)) {
+      const administration = grants.identities.filter((identity: string) => identities.includes(identity));
+      expect(administration.sort(), `${product} ${role}`).toEqual(role === 'msp:Admin' ? [...identities].sort() : []);
+    }
+  });
+
   it.each([
     ['duplicate identity', [
       { resource: 'ticket', action: 'read', msp: true, client: false, description: 'd', products: ['psa'], defaultGrants: {} },
@@ -298,6 +313,29 @@ describe('permission catalog synchronization', () => {
     expect(second.updatedDescriptions).toEqual([]);
     expect(tables.role_permissions).toHaveLength(before);
     expect(statements.filter((statement) => statement.startsWith('insert') || statement.startsWith('update'))).toEqual([]);
+  });
+
+  // The two client-portal report permissions are the feature's visibility
+  // switch: they are provisioned so an MSP can grant them from the Client
+  // Portal permissions matrix, and granted to nobody until one does — not even
+  // the client-portal Admin, which no tenant can be without.
+  it('provisions the portal report permissions without granting them to any role', async () => {
+    const { knex, tables } = makeKnex(tenantFixture('psa'));
+    await syncPermissionCatalog(knex, TENANT, 'psa');
+
+    const reportPermissions = tables.permissions.filter((row) =>
+      row.resource === 'warranty_report' || row.resource === 'audit_report');
+    expect(reportPermissions.map((row) => `${row.resource}:${row.action}`).sort())
+      .toEqual(['audit_report:read', 'warranty_report:read']);
+    expect(reportPermissions.every((row) => row.msp === false && row.client === true)).toBe(true);
+
+    const reportPermissionIds = new Set(reportPermissions.map((row) => row.permission_id));
+    expect(tables.role_permissions.filter((grant) => reportPermissionIds.has(grant.permission_id))).toEqual([]);
+    // Re-running on an existing tenant adds no grant either.
+    const before = tables.role_permissions.length;
+    await syncPermissionCatalog(knex, TENANT, 'psa');
+    expect(tables.role_permissions).toHaveLength(before);
+    expect(tables.role_permissions.filter((grant) => reportPermissionIds.has(grant.permission_id))).toEqual([]);
   });
 
   it('never issues a DELETE', async () => {

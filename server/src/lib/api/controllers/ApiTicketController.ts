@@ -1771,17 +1771,26 @@ export class ApiTicketController extends ApiBaseController {
         const apiRequest = await this.authenticate(req);
         const validatedData = await this.validateData(apiRequest, createTicketMaterialSchema);
 
-        return await runWithTenant(apiRequest.context!.tenant, async () => {
+        // runWithApiKeyContext (not bare runWithTenant): the delivered asset for a serialized product is
+        // created after commit by the createAsset server action, which resolves its caller via getCurrentUser().
+        return await this.runWithApiKeyContext(apiRequest, async () => {
           await this.checkPermission(apiRequest, this.options.permissions?.update || 'update');
 
           const ticketId = await this.extractIdFromPath(apiRequest);
           const knex = await getConnection(apiRequest.context!.tenant);
           const ticketGate = await this.assertTicketMutationAllowed(apiRequest, ticketId, 'update', knex);
           const material = await this.ticketService.addTicketMaterial(ticketId, validatedData, apiRequest.context!);
+          const { warnings, ...record } = material;
 
-          const projection = reprojectUnderDecision(ticketGate, material, TICKET_MATERIAL_SOURCE);
+          const projection = reprojectUnderDecision(ticketGate, record, TICKET_MATERIAL_SOURCE);
 
-          return createSuccessResponse(projection, 201, undefined, apiRequest);
+          // Warnings are not record data, so they are attached after reprojection rather than passed through redaction.
+          return createSuccessResponse(
+            warnings?.length && projection ? { ...projection, warnings } : projection,
+            201,
+            undefined,
+            apiRequest,
+          );
         });
       } catch (error) {
         return handleApiError(error);

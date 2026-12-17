@@ -38,6 +38,16 @@ const holder = vi.hoisted(() => ({
   permissionCalls: [] as Array<[string | undefined, string | undefined]>,
 }));
 
+// The reports hub's access gate (internal-only, product, tier, permissions) and its client-scope
+// narrowing resolve from the request and are covered by their own tests in `packages/reporting`. This
+// suite pins the report arithmetic against a real database, so the gate is stubbed open. The report's
+// own `billing:read` check runs before it and is untouched, which is what the permission test below
+// asserts.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  assertReportAccess: vi.fn(async () => undefined),
+  reportAccessRefusal: vi.fn(async () => null),
+}));
+
 vi.mock('@alga-psa/auth', () => {
   const getCurrentUser = vi.fn(async () => ({ user_id: holder.userId, tenant: holder.tenantId }));
   const hasPermission = vi.fn(async () => holder.permissionGranted);
@@ -638,6 +648,47 @@ describe('Profitability Reporting Integration', () => {
     // summary grain shows up here as +5000.
     const summary = await getProfitabilitySummary(RANGE);
     expect(summary.revenue).toBe(EXPECTED_REVENUE);
+  });
+
+  // Restock returns reduce COGS whichever sign the movement stored for cogs_cost.
+  it.each([
+    ['negative', -3000],
+    ['positive', 3000],
+  ])('nets consumption and a %s-signed restock-return cost without changing material revenue', async (_sign, returnCost) => {
+    const material = await table('ticket_materials')
+      .where({ ticket_id: ticketId, billed_invoice_id: invoiceId })
+      .first('ticket_material_id', 'service_id');
+    expect(material).toBeDefined();
+    const before = await getProfitabilitySummary(RANGE);
+    // stock_movements is append-only (DELETE is blocked) and tests run shuffled,
+    // so the movements live in a transaction that is rolled back afterwards.
+    const trx = await db.transaction();
+    holder.db = trx;
+    try {
+      await tenantDb(trx, tenantId).table('stock_movements').insert([
+        {
+          tenant: tenantId, movement_id: uuidv4(), movement_type: 'consume',
+          service_id: material.service_id, quantity: 3, cogs_cost: 9000,
+          cost_currency: before.currencyCode, source_doc_type: 'ticket_material',
+          source_doc_id: material.ticket_material_id, performed_by: userId,
+        },
+        {
+          tenant: tenantId, movement_id: uuidv4(), movement_type: 'return_restock',
+          service_id: material.service_id, quantity: 1, cogs_cost: returnCost,
+          cost_currency: before.currencyCode, source_doc_type: 'ticket_material',
+          source_doc_id: material.ticket_material_id, performed_by: userId,
+        },
+      ]);
+      const summary = await getProfitabilitySummary(RANGE);
+      expect(summary.materialCost).toBe(before.materialCost - BILLED_MATERIAL_COST + 6000);
+      expect(summary.revenue).toBe(before.revenue);
+      const tickets = await getTicketProfitability(RANGE);
+      expect(tickets.find((ticket) => ticket.ticketId === ticketId)?.materialCost)
+        .toBe(EXPECTED_MATERIAL_COST - BILLED_MATERIAL_COST + 6000);
+    } finally {
+      holder.db = db;
+      await trx.rollback();
+    }
   });
 
   it('allocates arrears-billed fixed revenue to tickets worked in the charge window (D8)', async () => {

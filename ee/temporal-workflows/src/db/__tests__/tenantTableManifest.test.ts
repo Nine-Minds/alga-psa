@@ -9,6 +9,10 @@ import {
 import { TENANT_TABLE_MANIFEST } from '../tenantTableManifest';
 
 describe('Enterprise tenant lifecycle manifest', () => {
+  it('includes description upload sessions in the deletion activity order', () => {
+    expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toContain('project_task_description_upload_sessions');
+    expect(parseActivityLiteral()).toContain('project_task_description_upload_sessions');
+  });
   it('deletes service identities before users while preserving the shared order', () => {
     const sharedOrder = tenantDeletionOrder(SHARED_TENANT_TABLE_MANIFEST);
     const enterpriseOrder = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
@@ -38,10 +42,79 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 633 unique ordered names', () => {
+  it('has 679 unique ordered names, including catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(633);
-    expect(new Set(order).size).toBe(633);
+    expect(order).toHaveLength(679);
+    expect(new Set(order).size).toBe(679);
+    expect(order).toContain('project_task_description_upload_sessions');
+    expect(order).toContain('project_template_task_images');
+    expect(order).toContain('tenant_payment_terms');
+    expect(order).toContain('catalog_price_books');
+    expect(order).toContain('telephony_call_ticket_claims');
+    expect(order).toContain('catalog_price_book_staged_prices');
+    expect(order).toContain('board_notification_rule_escalations');
+    expect(order.indexOf('board_notification_rule_escalations')).toBeLessThan(order.indexOf('board_notification_rules'));
+  });
+
+  it('deletes every AlgaPay child before the connection, delegation, transaction and invoice rows it references', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    const before = (child: string, parent: string) =>
+      expect(order.indexOf(child), `${child} before ${parent}`).toBeLessThan(order.indexOf(parent));
+    for (const child of [
+      'algapay_merchant_mappings',
+      'algapay_invoice_delegations',
+      'algapay_command_outbox',
+      'algapay_event_inbox',
+      'algapay_event_cursors',
+      'algapay_delivery_records',
+      'algapay_attempt_reservations',
+      'algapay_transaction_identities',
+      'algapay_allocation_identities',
+      'algapay_fee_records',
+      'algapay_payouts',
+      'algapay_disputes',
+      'algapay_reconciliation_discrepancies',
+    ]) {
+      before(child, 'algapay_connections');
+    }
+    before('algapay_invoice_delegations', 'algapay_merchant_mappings');
+    for (const child of [
+      'algapay_command_outbox',
+      'algapay_delivery_records',
+      'algapay_attempt_reservations',
+      'algapay_transaction_identities',
+      'algapay_fee_records',
+      'algapay_disputes',
+      'algapay_reconciliation_discrepancies',
+    ]) {
+      before(child, 'algapay_invoice_delegations');
+    }
+    before('algapay_allocation_identities', 'algapay_transaction_identities');
+    before('algapay_transaction_identities', 'algapay_event_inbox');
+    before('algapay_invoice_delegations', 'invoices');
+    before('algapay_allocation_identities', 'invoices');
+    before('algapay_fee_records', 'invoices');
+    before('algapay_disputes', 'invoices');
+    before('algapay_reconciliation_discrepancies', 'invoices');
+  });
+
+  it('deletes acceptance requests before their append-only decisions, so decisions leave only through the request cascade', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    for (const table of ['acceptance_requests', 'acceptance_links', 'acceptance_decisions']) expect(order).toContain(table);
+    // The acceptance_decisions trigger refuses a direct DELETE while the parent request exists.
+    expect(order.indexOf('acceptance_requests')).toBeLessThan(order.indexOf('acceptance_decisions'));
+    expect(order.indexOf('acceptance_requests')).toBeLessThan(order.indexOf('acceptance_links'));
+  });
+
+  it('keeps deleting the retired portable restore tables until their contract drop, and AMP staged attachments before their jobs', () => {
+    const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
+    // The tables survive this release for N-1 (blue/green) compatibility, so tenant deletion must still clear them.
+    for (const retired of ['portable_workspace_activations', 'portable_restore_suspensions', 'portable_workspace_restores', 'portable_workspace_restore_uploads']) {
+      expect(order).toContain(retired);
+    }
+    expect(order.indexOf('portable_workspace_activations')).toBeLessThan(order.indexOf('portable_workspace_restores'));
+    expect(order).toContain('migration_staged_attachments');
+    expect(order.indexOf('migration_staged_attachments')).toBeLessThan(order.indexOf('migration_jobs'));
   });
 
   it('deletes stopwatch session entry links before their sessions and time entries', () => {

@@ -70,20 +70,24 @@ export async function clearContactLinksBeforeDelete(
   await scoped.table('contacts')
     .where({ manager_contact_id: contactId })
     .update({ manager_contact_id: null });
-  await scoped.table('assets')
-    .where({ contact_name_id: contactId })
-    .update({ contact_name_id: null });
   // quote_decisions.contact_id is a NO ACTION composite FK on Citus; the signer name
   // and email stay on the row, so the acceptance audit trail survives the contact.
   await scoped.table('quote_decisions')
     .where({ contact_id: contactId })
     .update({ contact_id: null });
-  // FR-C5: the assignments the contact held are closed, not deleted — "who had
-  // this laptop in March" must survive the person leaving.
-  await closeOpenAssignmentsForContact(db, tenant, contactId);
   // FR-E6: the contact stops being a workspace user; a deleted bundle owner
-  // leaves its members unassigned.
+  // leaves its members unassigned through the checkout engine.
   await clearGroupContactLinksForContact(db, tenant, contactId);
+  // FR-C5 / F011: the checkouts and assignments the contact held are closed
+  // through the engine (preserving asset status and clearing descendant effective
+  // contacts), not deleted — "who had this laptop in March" must survive the
+  // person leaving.
+  await closeOpenAssignmentsForContact(db, tenant, contactId);
+  // Clear any legacy drifted assets rows that still reference the deleted
+  // contact without an open checkout so the NO ACTION composite FK never blocks deletion.
+  await scoped.table('assets')
+    .where({ contact_name_id: contactId })
+    .update({ contact_name_id: null });
 }
 
 export interface DeleteContactCascadeOptions {
@@ -912,15 +916,19 @@ export class ContactModel {
   static async createContact(
     input: CreateContactInput,
     tenant: string,
-    trx: Knex.Transaction
+    trx: Knex.Transaction,
+    options: { allowMissingEmail?: boolean } = {}
   ): Promise<IContact> {
-    if (!input.full_name?.trim() && !input.email?.trim()) {
+    // Only the ticket CSV import (a contact name and no email) passes allowMissingEmail. It skips the
+    // email-required check and nothing else; a supplied email is still validated and checked for duplicates.
+    const allowMissingEmail = options.allowMissingEmail === true;
+    if (!input.full_name?.trim() && !input.email?.trim() && !allowMissingEmail) {
       throw new Error('VALIDATION_ERROR: Full name and email address are required');
     }
     if (!input.full_name?.trim()) {
       throw new Error('VALIDATION_ERROR: Full name is required');
     }
-    if (!input.email?.trim()) {
+    if (!input.email?.trim() && !allowMissingEmail) {
       throw new Error('VALIDATION_ERROR: Email address is required');
     }
 
@@ -934,18 +942,20 @@ export class ContactModel {
       additional_email_addresses: PreparedEmailAddressInput[];
       primary_email_custom_type?: string | null;
     };
-    const normalizedEmail = input.email.trim().toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(normalizedEmail)) {
-      throw new Error('VALIDATION_ERROR: Please enter a valid email address');
-    }
+    const normalizedEmail = input.email?.trim().toLowerCase() || null;
+    if (normalizedEmail) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(normalizedEmail)) {
+        throw new Error('VALIDATION_ERROR: Please enter a valid email address');
+      }
 
-    const existingContact = await tenantScopedTable(trx, 'contacts', tenant)
-      .where('email', normalizedEmail)
-      .first();
+      const existingContact = await tenantScopedTable(trx, 'contacts', tenant)
+        .where('email', normalizedEmail)
+        .first();
 
-    if (existingContact) {
-      throw new Error('EMAIL_EXISTS: A contact with this email address already exists in the system');
+      if (existingContact) {
+        throw new Error('EMAIL_EXISTS: A contact with this email address already exists in the system');
+      }
     }
 
     if (input.client_id) {

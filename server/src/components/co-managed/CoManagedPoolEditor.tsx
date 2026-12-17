@@ -22,7 +22,9 @@ const GHOST_ACTION = 'inline-flex items-center gap-0.5 text-xs font-semibold tex
  * route to License Management instead. Renders nothing while the server reports the purchase surface
  * closed (kill switch, release flag, price id unset, or not a PSA workspace).
  */
-export default function CoManagedPoolEditor({ showTotals = false, className, refreshVersion = 0, onChanged, explainer, clientsHref }: {
+export default function CoManagedPoolEditor({ showTotals = false, className, refreshVersion = 0, onChanged, explainer, clientsHref, trialSeats = 0 }: {
+  /** Seats in use through the free seat trial: shown beside the totals, never counted in them. */
+  trialSeats?: number;
   showTotals?: boolean; className?: string; refreshVersion?: number; onChanged?: () => Promise<void>;
   /** Shown beside the purchase box before the first purchase (what co-managed IT is, how it works). Account Management omits it. */
   explainer?: React.ReactNode;
@@ -122,7 +124,9 @@ export default function CoManagedPoolEditor({ showTotals = false, className, ref
               <Progress value={state.allocated} max={state.capacity} size="md"
                 aria-label={t('coManaged.usage', { allocated: state.allocated, purchased: state.capacity })} />
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-[rgb(var(--color-text-600))]">
-                <p id="co-managed-free-seats">{state.available > 0 ? t('coManaged.freeToAllocate', { count: state.available }) : t('coManaged.noneFree')}</p>
+                <p id="co-managed-free-seats">{state.available > 0 ? t('coManaged.freeToAllocate', { count: state.available }) : t('coManaged.noneFree')}
+                  {trialSeats > 0 && <span id="co-managed-trial-seats" className="text-[rgb(var(--color-text-500))]">
+                    {' '}{t('coManaged.trialSeatsNote', { total: trialSeats, defaultValue: 'Your free-trial seat is extra and not counted here.' })}</span>}</p>
                 {clientsHref && <Link id="co-managed-clients-link" href={clientsHref} className={GHOST_ACTION}>
                   {t('coManaged.goToClients')}
                   <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
@@ -130,7 +134,7 @@ export default function CoManagedPoolEditor({ showTotals = false, className, ref
               </div>
             </div>}
             {action && <section id="co-managed-change-seats" className="space-y-3 border-t border-[rgb(var(--color-border-100))] pt-4">
-              <h3 className="text-base font-semibold text-[rgb(var(--color-text-900))]">{t('coManaged.changeTitle')}</h3>
+              <h3 className="text-sm font-medium text-[rgb(var(--color-text-700))]">{t('coManaged.changeTitle')}</h3>
               {action}
             </section>}
           </>}
