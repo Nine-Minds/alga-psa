@@ -4,7 +4,7 @@ import {
   type EffectivePriceRow,
 } from './publishedPriceBookRows';
 
-export interface EffectiveCatalogRateInput<T extends EffectivePriceRow & { rate: unknown }> {
+export interface EffectiveCatalogRateInput<T extends EffectivePriceRow & { rate?: unknown }> {
   serviceId: string;
   /** Published `service_prices` rows; rows of other items and future rows are ignored. */
   priceRows: ReadonlyArray<T>;
@@ -27,7 +27,7 @@ export interface EffectiveCatalogRateInput<T extends EffectivePriceRow & { rate:
  * safe only while no effective primary row assigns it to a different currency.
  * Missing applicability stays missing: callers must never read it as zero.
  */
-export function selectEffectiveCatalogRate<T extends EffectivePriceRow & { rate: unknown }>(
+export function selectEffectiveCatalogRate<T extends EffectivePriceRow & { rate?: unknown }>(
   input: EffectiveCatalogRateInput<T>,
 ): number | null {
   const { serviceId, currencyCode, tenantCurrency, defaultRate, createdByPriceBook, today } = input;
