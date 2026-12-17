@@ -1373,7 +1373,6 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
   });
 
   const handleImportComplete = async () => {
-    setIsImportDialogOpen(false);
     tagChoices.invalidate();
     await refreshClients();
     router.refresh();
@@ -1840,7 +1839,7 @@ const Clients: React.FC<{ initial?: ClientsPageData; loadPageAction?: ClientPage
           <ClientsImportDialog
             isOpen={isImportDialogOpen}
             onClose={() => setIsImportDialogOpen(false)}
-            onImportComplete={() => void handleImportComplete()}
+            onImportComplete={handleImportComplete}
           />
         </Suspense>
       )}

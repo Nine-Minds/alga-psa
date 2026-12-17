@@ -1192,7 +1192,20 @@
     "updateExistingMessage": "{{count}} Clients sind bereits vorhanden. Möchten Sie sie mit den neuen Daten aktualisieren?",
     "invalidRowsBlocked": "Korrigieren Sie {{count}} ungültige Zeilen oder aktivieren Sie „Ungültige Datensätze überspringen“, bevor Sie importieren.",
     "noValidRows": "Es sind keine gültigen Kundenzeilen zum Importieren vorhanden.",
-    "serverFailures": "{{failed}} von {{total}} Kunden konnten nicht importiert werden. Prüfen Sie die nachstehenden Zeilenprobleme."
+    "serverFailures": "{{failed}} von {{total}} Kunden konnten nicht importiert werden. Prüfen Sie die nachstehenden Zeilenprobleme.",
+    "rows": {
+      "nameRequired": "Der Kundenname ist erforderlich",
+      "alreadyExists": "Ein Kunde mit dem Namen {{name}} ist bereits vorhanden",
+      "created": "Kunde erstellt",
+      "updated": "Kunde aktualisiert",
+      "phoneInvalid": "Bitte geben Sie eine gültige Telefonnummer ein",
+      "extensionInvalid": "Bitte geben Sie eine gültige Durchwahl ein",
+      "unknownCountry": "Unbekanntes Land: {{value}}",
+      "clientSinceInvalid": "„Kunde seit“ muss ein Datum im Format JJJJ-MM-TT sein",
+      "clientTypeInvalid": "Der Kundentyp muss „company“ oder „individual“ sein",
+      "nameTaken": "Dieser Kundenname wird bereits verwendet",
+      "invalidData": "Diese Zeile enthält einen Wert, der nicht gespeichert werden kann"
+    }
   },
   "clientsList": {
     "name": "Name",

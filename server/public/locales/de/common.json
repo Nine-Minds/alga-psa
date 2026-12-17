@@ -2357,5 +2357,55 @@
       "enter": "Fokusmodus",
       "exit": "Fokusmodus beenden"
     }
+  },
+  "csvImport": {
+    "rowNotPermitted": "Sie sind nicht berechtigt, diese Zeile zu importieren.",
+    "tagsNotPermitted": "Sie sind nicht berechtigt, diese Tags zu ändern. Die Zeile wurde nicht importiert.",
+    "tagsNotSaved": "Die Tags konnten nicht gespeichert werden.",
+    "rowFailed": "Diese Zeile konnte wegen eines unerwarteten Fehlers nicht importiert werden.",
+    "rowNotProcessed": "Nicht importiert: Der Import endete vor dieser Zeile.",
+    "startFailed": "Der Import konnte nicht gestartet werden. Bitte versuchen Sie es erneut.",
+    "statusUnavailable": "Der Fortschritt konnte nicht geladen werden. Der Import selbst ist davon nicht betroffen.",
+    "resultsUnavailable": "Die Ergebnisse konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "uploading": "Zeilen werden gesendet: {{done}} von {{total}}",
+    "uploadingHint": "Lassen Sie diese Seite geöffnet, bis alle Zeilen gesendet sind.",
+    "queued": "Wartet auf den Start: {{total}} Zeilen",
+    "running": "Import läuft: {{done}} von {{total}} Zeilen",
+    "stopping": "Wird gestoppt...",
+    "backgroundHint": "Sie können dieses Fenster schließen oder die Seite verlassen. Der Import läuft weiter, und beim erneuten Öffnen dieses Fensters sehen Sie den Fortschritt.",
+    "stop": "Import stoppen",
+    "completed": "Import abgeschlossen",
+    "completedWithErrors": "Import mit Fehlern abgeschlossen",
+    "cancelled": "Import gestoppt",
+    "failed": "Der Import konnte nicht abgeschlossen werden",
+    "summary": "{{created}} erstellt, {{updated}} aktualisiert, {{skipped}} bereits vorhanden, {{failed}} fehlgeschlagen",
+    "notProcessed": "Nicht verarbeitete Zeilen: {{rows}}",
+    "skippedHint": "Bereits vorhandene Datensätze wurden nicht geändert. Um sie zu ändern, importieren Sie die Datei erneut und aktivieren Sie die Aktualisierung vorhandener Datensätze.",
+    "resultsExpired": "Die Zeilendetails dieses Imports sind nicht mehr gespeichert.",
+    "another": "Weitere Datei importieren",
+    "showPrevious": "Ergebnisse des letzten Imports anzeigen",
+    "failure": {
+      "requester_unavailable": "Der Benutzer, der ihn gestartet hat, ist nicht mehr aktiv.",
+      "permission_denied": "Der Benutzer, der ihn gestartet hat, darf diese Datensätze nicht mehr importieren.",
+      "interrupted": "Er wurde zu oft unterbrochen. Importieren Sie die verbleibenden Zeilen erneut.",
+      "unsupported": "Diese Art von Import wird nicht unterstützt."
+    },
+    "errors": {
+      "permission": "Sie sind nicht berechtigt, diese Datensätze zu importieren.",
+      "not_found": "Dieser Import ist nicht mehr vorhanden.",
+      "empty": "Es sind keine Zeilen zum Importieren vorhanden.",
+      "too_many_rows": "Eine Datei darf höchstens 100.000 Zeilen enthalten.",
+      "row_too_large": "Eine Zeile in dieser Datei ist zu groß für den Import.",
+      "incomplete": "Einige Zeilen sind nicht angekommen. Bitte versuchen Sie es erneut.",
+      "already_running": "Ein anderer Import dieser Art läuft noch. Bitte warten Sie, bis er abgeschlossen ist."
+    },
+    "table": {
+      "status": "Status",
+      "imported": "Importiert",
+      "notImported": "Nicht importiert",
+      "name": "Name",
+      "email": "E-Mail",
+      "message": "Meldung"
+    }
   }
 }

@@ -50,7 +50,7 @@ vi.mock('@alga-psa/formatting/avatarUtils', () => {
   };
 });
 
-import { findClientsByNames } from '@alga-psa/clients/actions/clientActions';
+import { checkExistingClients } from '@alga-psa/clients/actions/clientActions';
 import { getAllContacts, getContactsByClient } from '@alga-psa/clients/actions/queryActions';
 import { getClientByIdForBillingRecoverable } from '@alga-psa/billing/actions/billingClientsActions';
 import { getUsageRecords } from '@alga-psa/billing/actions/usageActions';
@@ -123,24 +123,17 @@ afterAll(async () => {
   finally { await admin.destroy(); }
 });
 
-describe('findClientsByNames', () => {
-  it('matches exact, case-sensitive names and returns only id and name', async () => {
-    const rows = await findClientsByNames(['Acme Widgets', 'acme widgets', 'Dormant Co', 'Nope']);
-    expect(rows.map((r) => r.client_name).sort()).toEqual(['Acme Widgets', 'Dormant Co']);
-    expect(Object.keys(rows[0]).sort()).toEqual(['client_id', 'client_name']);
+describe('checkExistingClients', () => {
+  it('matches exact, case-sensitive names in the caller\'s tenant and returns only names', async () => {
+    const names = await checkExistingClients(['Acme Widgets', 'acme widgets', 'Dormant Co', 'Nope']);
+    expect([...(names as string[])].sort()).toEqual(['Acme Widgets', 'Dormant Co']);
   });
 
-  it('is tenant scoped: a same-named client in another tenant never resolves', async () => {
-    const rows = await findClientsByNames(['Acme Widgets']);
-    expect(rows).toEqual([{ client_id: ids.acme, client_name: 'Acme Widgets' }]);
-    expect(rows.map((r) => r.client_id)).not.toContain(ids.foreign);
-  });
-
-  it('returns [] for no names and rejects callers without client:read', async () => {
-    expect(await findClientsByNames([])).toEqual([]);
+  it('returns [] for no names and refuses callers without client:read', async () => {
+    expect(await checkExistingClients([])).toEqual([]);
     context.allowed = false;
     try {
-      await expect(findClientsByNames(['Acme Widgets'])).rejects.toThrow(/Permission denied/);
+      expect(await checkExistingClients(['Acme Widgets'])).toMatchObject({ permissionError: expect.stringMatching(/Permission denied/) });
     } finally {
       context.allowed = true;
     }

@@ -27,7 +27,7 @@ describe('client_locations write-path publisher coverage', () => {
   });
 
   it.each([
-    ['CSV client import', 'packages/clients/src/actions/clientActions.ts', 'queueClientLocationCreated'],
+    ['CSV client import', 'packages/clients/src/lib/csvImport/clientRowImporter.ts', 'queueClientLocationCreated'],
     ['Xero CSV client import', 'packages/integrations/src/services/xeroCsvClientSyncService.ts', 'CLIENT_LOCATION_CREATED'],
     ['Xero CSV client import (update)', 'packages/integrations/src/services/xeroCsvClientSyncService.ts', 'CLIENT_LOCATION_UPDATED'],
     ['onboarding saveClientInfo/createClient', 'packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts', 'queueClientLocationCreated'],
@@ -58,7 +58,7 @@ describe('client_locations write-path publisher coverage', () => {
  */
 const PUBLISHED_WRITERS: Record<string, string> = {
   'packages/clients/src/models/clientLocation.ts': 'queueClientLocationUpdated',
-  'packages/clients/src/actions/clientActions.ts': 'queueClientLocationCreated',
+  'packages/clients/src/lib/csvImport/clientRowImporter.ts': 'queueClientLocationCreated',
   'packages/clients/src/lib/clientMergeEngine.ts': 'queueClientLocationUpdated',
   'packages/integrations/src/services/xeroCsvClientSyncService.ts': 'CLIENT_LOCATION_UPDATED',
   'packages/onboarding/src/actions/onboarding-actions/onboardingActions.ts': 'queueClientLocationUpdated',
@@ -66,6 +66,8 @@ const PUBLISHED_WRITERS: Record<string, string> = {
 };
 
 const SILENT_WRITERS: Record<string, string> = {
+  'packages/clients/src/actions/clientActions.ts':
+    'only deleteClient writes here now, removing the locations with the client (a cascade, silent by design). The CSV import moved to csvImport/clientRowImporter.ts',
   'ee/temporal-workflows/src/db/tenant-operations.ts':
     'tenant creation seeds the first location of a brand-new tenant; no webhook can exist yet',
   'packages/clients/src/actions/inboundActions.ts':

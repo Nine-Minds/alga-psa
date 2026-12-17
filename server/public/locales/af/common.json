@@ -2359,5 +2359,55 @@
       "enter": "Fokusmodus",
       "exit": "Verlaat fokusmodus"
     }
+  },
+  "csvImport": {
+    "rowNotPermitted": "U het nie toestemming om hierdie ry in te voer nie.",
+    "tagsNotPermitted": "U het nie toestemming om hierdie merkers te verander nie. Die ry is nie ingevoer nie.",
+    "tagsNotSaved": "Die merkers kon nie gestoor word nie.",
+    "rowFailed": "Hierdie ry kon weens 'n onverwagte fout nie ingevoer word nie.",
+    "rowNotProcessed": "Nie ingevoer nie: die invoer het voor hierdie ry geëindig.",
+    "startFailed": "Die invoer kon nie begin word nie. Probeer weer.",
+    "statusUnavailable": "Die vordering kon nie gelaai word nie. Dit raak nie die invoer self nie.",
+    "resultsUnavailable": "Die resultate kon nie gelaai word nie. Probeer weer.",
+    "uploading": "Stuur tans rye: {{done}} van {{total}}",
+    "uploadingHint": "Hou hierdie bladsy oop totdat alle rye gestuur is.",
+    "queued": "Wag om te begin: {{total}} rye",
+    "running": "Voer tans in: {{done}} van {{total}} rye",
+    "stopping": "Stop tans...",
+    "backgroundHint": "U kan hierdie venster toemaak of die bladsy verlaat. Die invoer gaan voort, en wanneer u hierdie venster weer oopmaak, sien u die vordering.",
+    "stop": "Stop invoer",
+    "completed": "Invoer voltooi",
+    "completedWithErrors": "Invoer met foute voltooi",
+    "cancelled": "Invoer gestop",
+    "failed": "Die invoer kon nie voltooi word nie",
+    "summary": "{{created}} geskep, {{updated}} bygewerk, {{skipped}} het reeds bestaan, {{failed}} het misluk",
+    "notProcessed": "Rye nie verwerk nie: {{rows}}",
+    "skippedHint": "Rekords wat reeds bestaan, is nie verander nie. Om dit te verander, voer die lêer weer in met die bywerking van bestaande rekords geaktiveer.",
+    "resultsExpired": "Die rybesonderhede van hierdie invoer word nie meer gestoor nie.",
+    "another": "Voer nog 'n lêer in",
+    "showPrevious": "Wys die resultate van die laaste invoer",
+    "failure": {
+      "requester_unavailable": "Die gebruiker wat dit begin het, is nie meer aktief nie.",
+      "permission_denied": "Die gebruiker wat dit begin het, het nie meer toestemming om hierdie rekords in te voer nie.",
+      "interrupted": "Dit is te veel keer onderbreek. Voer die oorblywende rye weer in.",
+      "unsupported": "Hierdie soort invoer word nie ondersteun nie."
+    },
+    "errors": {
+      "permission": "U het nie toestemming om hierdie rekords in te voer nie.",
+      "not_found": "Hierdie invoer bestaan nie meer nie.",
+      "empty": "Daar is geen rye om in te voer nie.",
+      "too_many_rows": "'n Lêer kan hoogstens 100 000 rye bevat.",
+      "row_too_large": "'n Ry in hierdie lêer is te groot om in te voer.",
+      "incomplete": "Sommige rye het nie aangekom nie. Probeer weer.",
+      "already_running": "'n Ander invoer van hierdie soort loop nog. Wag totdat dit klaar is."
+    },
+    "table": {
+      "status": "Status",
+      "imported": "Ingevoer",
+      "notImported": "Nie ingevoer nie",
+      "name": "Naam",
+      "email": "E-pos",
+      "message": "Boodskap"
+    }
   }
 }

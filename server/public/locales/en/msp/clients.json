@@ -1192,7 +1192,20 @@
     "updateExistingMessage": "{{count}} clients already exist. Do you want to update them with the new data?",
     "invalidRowsBlocked": "Fix {{count}} invalid rows or enable \"Skip invalid records\" before importing.",
     "noValidRows": "There are no valid client rows to import.",
-    "serverFailures": "{{failed}} of {{total}} clients failed to import. Review the row issues below."
+    "serverFailures": "{{failed}} of {{total}} clients failed to import. Review the row issues below.",
+    "rows": {
+      "nameRequired": "Client name is required",
+      "alreadyExists": "Client with name {{name}} already exists",
+      "created": "Client created",
+      "updated": "Client updated",
+      "phoneInvalid": "Please enter a valid phone number",
+      "extensionInvalid": "Please enter a valid phone extension",
+      "unknownCountry": "Unknown country: {{value}}",
+      "clientSinceInvalid": "Client since must be a date in YYYY-MM-DD form",
+      "clientTypeInvalid": "Client type must be 'company' or 'individual'",
+      "nameTaken": "This client name is already in use",
+      "invalidData": "This row contains a value that cannot be saved"
+    }
   },
   "clientsList": {
     "name": "Name",

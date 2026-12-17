@@ -1192,7 +1192,20 @@
     "updateExistingMessage": "Aantal kliënte wat reeds bestaan: {{count}}. Wil u die kliëntdata met die nuwe inligting bywerk?",
     "invalidRowsBlocked": "Stel die ongeldige rye ({{count}}) reg of aktiveer “Slaan ongeldige rekords oor” voordat u die data invoer.",
     "noValidRows": "Daar is geen geldige kliëntrye om in te voer nie.",
-    "serverFailures": "Kliënte wat nie ingevoer kon word nie: {{failed}} van {{total}}. Gaan die probleme met die rye hieronder na."
+    "serverFailures": "Kliënte wat nie ingevoer kon word nie: {{failed}} van {{total}}. Gaan die probleme met die rye hieronder na.",
+    "rows": {
+      "nameRequired": "Die kliëntnaam is verpligtend",
+      "alreadyExists": "'n Kliënt met die naam {{name}} bestaan reeds",
+      "created": "Kliënt geskep",
+      "updated": "Kliënt bygewerk",
+      "phoneInvalid": "Voer 'n geldige telefoonnommer in",
+      "extensionInvalid": "Voer 'n geldige telefoonuitbreiding in",
+      "unknownCountry": "Onbekende land: {{value}}",
+      "clientSinceInvalid": "“Kliënt sedert” moet 'n datum in die formaat JJJJ-MM-DD wees",
+      "clientTypeInvalid": "Die kliënttipe moet “company” of “individual” wees",
+      "nameTaken": "Hierdie kliëntnaam is reeds in gebruik",
+      "invalidData": "Hierdie ry bevat 'n waarde wat nie gestoor kan word nie"
+    }
   },
   "clientsList": {
     "name": "Naam",

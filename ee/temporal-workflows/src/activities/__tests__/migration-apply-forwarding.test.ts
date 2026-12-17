@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   prepare: vi.fn(async () => undefined),
   pull: vi.fn(async (..._args: any[]) => undefined),
   apply: vi.fn(async (..._args: any[]) => undefined),
+  csvImport: vi.fn(async (..._args: any[]) => undefined),
   heartbeat: vi.fn(),
   cancellation: new AbortController(),
 }));
@@ -23,6 +24,7 @@ vi.mock('@alga-psa/jobs/handlers/migrationPrepareHandler', () => ({ handleMigrat
 // Same reason as prepare: the pull runs natively here, and what is under test
 // is which side of the execution boundary it is on.
 vi.mock('@alga-psa/jobs/handlers/migrationPullHandler', () => ({ handleMigrationPullJob: mocks.pull }));
+vi.mock('@alga-psa/jobs/handlers/csvImportHandler', () => ({ CSV_IMPORT_JOB: 'csv-import', csvImportHandler: mocks.csvImport }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishEvent: mocks.publish, publishWorkflowEvent: vi.fn(async () => undefined), publishNonCatalogWorkflowEvent: vi.fn(async () => undefined), publishStoredWorkflowEvent: vi.fn(async () => undefined), publishBuiltWorkflowPayload: vi.fn(async () => undefined), publishNonCatalogEventByName: vi.fn(async () => undefined), publishUnregisteredEventType: vi.fn(async () => undefined) }));
 vi.mock('@alga-psa/jobs/lib/forwardedJobCompletion', () => ({
   beginForwardedJobExecution: (metadata: Record<string, unknown>, executionId: string) => ({
@@ -90,6 +92,29 @@ describe('migration_apply native Temporal execution', () => {
     await expect(executeJobHandler(input())).rejects.toBeInstanceOf(MigrationApplyInterruptedError);
     mocks.apply.mockRejectedValueOnce(new Error('terminal domain error'));
     expect(await executeJobHandler(input())).toEqual({ success: false, error: 'terminal domain error' });
+  });
+});
+
+describe('csv-import in the Temporal worker', () => {
+  afterEach(() => { vi.clearAllMocks(); mocks.cancellation = new AbortController(); });
+  const input = () => ({ jobName: 'csv-import', jobId: randomUUID(), tenantId: randomUUID(), jobExecutionId: randomUUID(), data: { importRunId: randomUUID() } });
+
+  it('runs natively with a heartbeat and the cancellation signal, never on a web server', async () => {
+    await initializeJobHandlersForWorker();
+    const request = input();
+    expect(await executeJobHandler(request)).toEqual({ success: true });
+    expect(mocks.csvImport).toHaveBeenCalledWith(
+      request.jobId, expect.objectContaining({ ...request.data, tenantId: request.tenantId }), { signal: expect.any(AbortSignal) },
+    );
+    expect(mocks.heartbeat).toHaveBeenCalledWith({ importRunId: request.data.importRunId });
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.wait).not.toHaveBeenCalled();
+  });
+
+  it('lets an interruption reach the activity retry policy', async () => {
+    await initializeJobHandlersForWorker();
+    mocks.csvImport.mockRejectedValueOnce(new Error('CSV import interrupted'));
+    await expect(executeJobHandler(input())).rejects.toThrow('CSV import interrupted');
   });
 });
 

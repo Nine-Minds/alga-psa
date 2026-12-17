@@ -11,6 +11,7 @@
 export * from './clientActions';
 export { loadClientsPage, loadClientListPage } from './clientListPageActions';
 export { loadContactsPage, exportContactsList } from './contactListPageActions';
+export * from './csvImportActions';
 export * from './clientLifecycleActions';
 export * from './clientLocationActions';
 export * from './clientLocaleActions';

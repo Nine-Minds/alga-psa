@@ -46,6 +46,7 @@ import { cleanupTemporaryFormsJob } from './handlers/cleanupTemporaryFormsJob';
 import { cleanupWebhookDeliveriesJob } from './handlers/cleanupWebhookDeliveriesJob';
 import { cleanupInboundEmailQuarantineJob } from './handlers/cleanupInboundEmailQuarantineJob';
 import { inboundEmailRecoveryHandler } from './handlers/inboundEmailRecoveryHandler';
+import { csvImportMaintenanceHandler, CSV_IMPORT_MAINTENANCE_JOB, tenantsWithCsvImportWork } from './handlers/csvImportMaintenanceHandler';
 import { providerDisconnectRetryHandler } from './handlers/providerDisconnectRetryHandler';
 
 const RENEWAL_HORIZON_DAYS = 90;
@@ -199,6 +200,7 @@ const MAINTENANCE_JOBS: Record<string, MaintenanceJobDef> = {
   'cleanup-webhook-deliveries': { scope: 'system', run: () => cleanupWebhookDeliveriesJob() },
   'cleanup-inbound-email-quarantine': { scope: 'system', run: () => cleanupInboundEmailQuarantineJob() },
   'inbound-email-recovery': { scope: 'tenant', run: (tenantId) => inboundEmailRecoveryHandler({ tenantId }), tenants: tenantsWithInboundEmail, concurrency: 3 },
+  [CSV_IMPORT_MAINTENANCE_JOB]: { scope: 'tenant', run: (tenantId) => csvImportMaintenanceHandler({ tenantId }), tenants: tenantsWithCsvImportWork, concurrency: 3 },
   'provider-disconnect-retry': { scope: 'tenant', run: (tenantId) => providerDisconnectRetryHandler({ tenantId }) },
   // The sweep owns tenant enumeration and per-tenant advisory locking itself,
   // so it runs once as a system job rather than being fanned out twice. Its

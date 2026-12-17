@@ -23,6 +23,7 @@ import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
 } from '@alga-psa/jobs/handlers/kbArticleImportHandler';
+import { CSV_IMPORT_JOB, csvImportHandler } from '@alga-psa/jobs/handlers/csvImportHandler';
 import { publishEvent } from '@alga-psa/event-bus/publishers';
 import {
   beginForwardedJobExecution,
@@ -83,6 +84,8 @@ const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   // retry is how it resumes: it continues from its checkpoint and re-downloads
   // nothing already stored (FR24).
   MIGRATION_PULL_JOB,
+  // A CSV import throws only when its host is in trouble; the retry continues at the first unfinished row.
+  CSV_IMPORT_JOB,
 ]);
 
 // Configure logger
@@ -156,12 +159,40 @@ function warnOnUnconfiguredFileStorage(): void {
 }
 
 /** Execution provenance in the worker log, including its real task queue/namespace. */
-function logNativeMigration(activity: Context, handler: string, jobId: string): void {
-  logger.info('Executing native migration handler', {
+function logNativeHandler(activity: Context, handler: string, jobId: string): void {
+  logger.info('Executing native handler', {
     handler, jobId, taskQueue: activity.info.taskQueue,
     namespace: activity.info.workflowNamespace, attempt: activity.info.attempt,
     stack: new Error(handler).stack,
   });
+}
+
+/** Runs a long native handler with a 30-second heartbeat; `signal` aborts when Temporal cancels the activity. */
+async function runWithHeartbeat(
+  handler: string,
+  jobId: string,
+  details: Record<string, unknown>,
+  work: (signal: AbortSignal) => Promise<void>,
+): Promise<void> {
+  const activity = Context.current();
+  const controller = new AbortController();
+  const interrupt = () => controller.abort();
+  activity.cancellationSignal.addEventListener('abort', interrupt, { once: true });
+  if (activity.cancellationSignal.aborted) interrupt();
+  logNativeHandler(activity, handler, jobId);
+  const heartbeat = () => {
+    try { activity.heartbeat(details); }
+    catch { interrupt(); }
+  };
+  heartbeat();
+  const timer = setInterval(heartbeat, 30_000);
+  timer.unref();
+  try {
+    await work(controller.signal);
+  } finally {
+    clearInterval(timer);
+    activity.cancellationSignal.removeEventListener('abort', interrupt);
+  }
 }
 
 /**
@@ -344,25 +375,15 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
   selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
   registerJobHandlerForActivities(MIGRATION_APPLY_JOB, async (jobId, data) => {
-    const activity = Context.current();
-    const controller = new AbortController();
-    const interrupt = () => controller.abort();
-    activity.cancellationSignal.addEventListener('abort', interrupt, { once: true });
-    if (activity.cancellationSignal.aborted) interrupt();
-    logNativeMigration(activity, 'handleMigrationApplyJob', jobId);
-    const heartbeat = () => {
-      try { activity.heartbeat({ migrationJobId: data.migrationJobId }); }
-      catch { interrupt(); }
-    };
-    heartbeat();
-    const timer = setInterval(heartbeat, 30_000);
-    timer.unref();
-    try {
-      await handleMigrationApplyJob({ id: jobId, data } as never, { signal: controller.signal });
-    } finally {
-      clearInterval(timer);
-      activity.cancellationSignal.removeEventListener('abort', interrupt);
-    }
+    await runWithHeartbeat('handleMigrationApplyJob', jobId, { migrationJobId: data.migrationJobId }, (signal) =>
+      handleMigrationApplyJob({ id: jobId, data } as never, { signal }));
+  });
+  // Clients and Contacts CSV imports are native too: forwarding them would put the row work back on a web
+  // server, which is what moving them to a job was for.
+  selfTenantedJobHandlers.add(CSV_IMPORT_JOB);
+  registerJobHandlerForActivities(CSV_IMPORT_JOB, async (jobId, data) => {
+    await runWithHeartbeat('csvImportHandler', jobId, { importRunId: data.importRunId }, (signal) =>
+      csvImportHandler(jobId, data as never, { signal }));
   });
   // AMP preparation is native (FR15): conversion and validation happen in this
   // worker's own process — in a thread with a memory ceiling — rather than
@@ -375,7 +396,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   try {
     selfTenantedJobHandlers.add(MIGRATION_PREPARE_JOB);
     registerJobHandlerForActivities(MIGRATION_PREPARE_JOB, async (jobId, data) => {
-      logNativeMigration(Context.current(), 'handleMigrationPrepareJob', jobId);
+      logNativeHandler(Context.current(), 'handleMigrationPrepareJob', jobId);
       await handleMigrationPrepareJob(jobId, data as never);
     });
   } catch (error) {
@@ -394,7 +415,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     selfTenantedJobHandlers.add(MIGRATION_PULL_JOB);
     registerJobHandlerForActivities(MIGRATION_PULL_JOB, async (jobId, data) => {
       const activity = Context.current();
-      logNativeMigration(activity, 'handleMigrationPullJob', jobId);
+      logNativeHandler(activity, 'handleMigrationPullJob', jobId);
       const heartbeat = () => {
         try { activity.heartbeat({ migrationJobId: data.migrationJobId, phase: data.phase ?? 'check' }); }
         catch { /* the activity is gone; the handler's own cancellation watch ends it */ }

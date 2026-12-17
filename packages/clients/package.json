@@ -93,6 +93,10 @@
     "./providers/*": {
       "import": "./src/providers/*.tsx",
       "types": "./src/providers/*.tsx"
+    },
+    "./lib/csvImport/*": {
+      "types": "./src/lib/csvImport/*.ts",
+      "import": "./src/lib/csvImport/*.ts"
     }
   },
   "scripts": {

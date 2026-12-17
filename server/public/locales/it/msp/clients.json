@@ -1183,7 +1183,20 @@
     "updateExistingMessage": "I client {{count}} esistono già. Vuoi aggiornarli con i nuovi dati?",
     "invalidRowsBlocked": "Correggi {{count}} righe non valide oppure abilita \"Ignora record non validi\" prima dell'importazione.",
     "noValidRows": "Non ci sono righe cliente valide da importare.",
-    "serverFailures": "Importazione non riuscita per {{failed}} clienti su {{total}}. Esamina i problemi delle righe riportati di seguito."
+    "serverFailures": "Importazione non riuscita per {{failed}} clienti su {{total}}. Esamina i problemi delle righe riportati di seguito.",
+    "rows": {
+      "nameRequired": "Il nome del cliente è obbligatorio",
+      "alreadyExists": "Esiste già un cliente con il nome {{name}}",
+      "created": "Cliente creato",
+      "updated": "Cliente aggiornato",
+      "phoneInvalid": "Inserisci un numero di telefono valido",
+      "extensionInvalid": "Inserisci un interno telefonico valido",
+      "unknownCountry": "Paese sconosciuto: {{value}}",
+      "clientSinceInvalid": "\"Cliente dal\" deve essere una data nel formato AAAA-MM-GG",
+      "clientTypeInvalid": "Il tipo di cliente deve essere \"company\" o \"individual\"",
+      "nameTaken": "Questo nome cliente è già in uso",
+      "invalidData": "Questa riga contiene un valore che non può essere salvato"
+    }
   },
   "clientsList": {
     "name": "Nome",

@@ -2359,5 +2359,55 @@
       "enter": "Focus mode",
       "exit": "Exit focus mode"
     }
+  },
+  "csvImport": {
+    "rowNotPermitted": "You do not have permission to import this row.",
+    "tagsNotPermitted": "You do not have permission to change these tags. The row was not imported.",
+    "tagsNotSaved": "The tags could not be saved.",
+    "rowFailed": "This row could not be imported because of an unexpected error.",
+    "rowNotProcessed": "Not imported: the import ended before this row.",
+    "startFailed": "The import could not be started. Please try again.",
+    "statusUnavailable": "The progress could not be loaded. The import itself is not affected.",
+    "resultsUnavailable": "The results could not be loaded. Please try again.",
+    "uploading": "Sending rows: {{done}} of {{total}}",
+    "uploadingHint": "Keep this page open until all rows are sent.",
+    "queued": "Waiting to start: {{total}} rows",
+    "running": "Importing: {{done}} of {{total}} rows",
+    "stopping": "Stopping...",
+    "backgroundHint": "You can close this window or leave the page. The import continues, and opening this window again shows its progress.",
+    "stop": "Stop import",
+    "completed": "Import complete",
+    "completedWithErrors": "Import completed with errors",
+    "cancelled": "Import stopped",
+    "failed": "The import could not finish",
+    "summary": "{{created}} created, {{updated}} updated, {{skipped}} already existed, {{failed}} failed",
+    "notProcessed": "Rows not processed: {{rows}}",
+    "skippedHint": "Records that already exist were left unchanged. To change them, import the file again with \"update existing\" turned on.",
+    "resultsExpired": "The row details of this import are no longer stored.",
+    "another": "Import another file",
+    "showPrevious": "Show the results of the last import",
+    "failure": {
+      "requester_unavailable": "The user who started it is no longer active.",
+      "permission_denied": "The user who started it no longer has permission to import these records.",
+      "interrupted": "It was interrupted too many times. Import the remaining rows again.",
+      "unsupported": "This kind of import is not supported."
+    },
+    "errors": {
+      "permission": "You do not have permission to import these records.",
+      "not_found": "This import no longer exists.",
+      "empty": "There are no rows to import.",
+      "too_many_rows": "A file can hold at most 100,000 rows.",
+      "row_too_large": "A row in this file is too large to import.",
+      "incomplete": "Some rows did not arrive. Please try again.",
+      "already_running": "Another import of this kind is still running. Please wait until it has finished."
+    },
+    "table": {
+      "status": "Status",
+      "imported": "Imported",
+      "notImported": "Not imported",
+      "name": "Name",
+      "email": "Email",
+      "message": "Message"
+    }
   }
 }

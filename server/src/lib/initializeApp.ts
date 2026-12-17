@@ -562,6 +562,12 @@ async function initializeJobScheduler() {
     } catch (error) {
       logger.error('Failed to reconcile scheduled comment publications:', error);
     }
+    // Continue CSV imports the previous process left behind. Their 90-second leases must run out first.
+    setTimeout(() => {
+      void import('@alga-psa/jobs/fanout')
+        .then(({ runMaintenanceJob }) => runMaintenanceJob('csv-import-maintenance'))
+        .catch((error) => logger.error('Failed to recover CSV imports at startup:', error));
+    }, 2 * 60 * 1000).unref();
 
     if (isEnterprise) {
       try {

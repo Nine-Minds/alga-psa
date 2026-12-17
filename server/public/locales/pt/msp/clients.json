@@ -1183,7 +1183,20 @@
     "updateExistingMessage": "Os clientes {{count}} já existem. Deseja atualizá-los com os novos dados?",
     "invalidRowsBlocked": "Corrija {{count}} linhas inválidas ou ative \"Ignorar registros inválidos\" antes de importar.",
     "noValidRows": "Não há linhas de clientes válidas para importar.",
-    "serverFailures": "Falha ao importar {{failed}} de {{total}} clientes. Revise abaixo os problemas de cada linha."
+    "serverFailures": "Falha ao importar {{failed}} de {{total}} clientes. Revise abaixo os problemas de cada linha.",
+    "rows": {
+      "nameRequired": "O nome do cliente é obrigatório",
+      "alreadyExists": "Já existe um cliente com o nome {{name}}",
+      "created": "Cliente criado",
+      "updated": "Cliente atualizado",
+      "phoneInvalid": "Insira um número de telefone válido",
+      "extensionInvalid": "Insira um ramal de telefone válido",
+      "unknownCountry": "País desconhecido: {{value}}",
+      "clientSinceInvalid": "\"Cliente desde\" deve ser uma data no formato AAAA-MM-DD",
+      "clientTypeInvalid": "O tipo de cliente deve ser \"company\" ou \"individual\"",
+      "nameTaken": "Este nome de cliente já está em uso",
+      "invalidData": "Esta linha contém um valor que não pode ser salvo"
+    }
   },
   "clientsList": {
     "name": "Nome",

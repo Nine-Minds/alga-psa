@@ -1241,7 +1241,20 @@
     "updateExistingMessage": "Klienci {{count}} już istnieją. Chcesz je zaktualizować o nowe dane?",
     "invalidRowsBlocked": "Przed importem popraw {{count}} nieprawidłowych wierszy lub włącz opcję „Pomiń nieprawidłowe rekordy”.",
     "noValidRows": "Brak prawidłowych wierszy klientów do zaimportowania.",
-    "serverFailures": "Nie udało się zaimportować {{failed}} z {{total}} klientów. Sprawdź poniższe problemy z wierszami."
+    "serverFailures": "Nie udało się zaimportować {{failed}} z {{total}} klientów. Sprawdź poniższe problemy z wierszami.",
+    "rows": {
+      "nameRequired": "Nazwa klienta jest wymagana",
+      "alreadyExists": "Klient o nazwie {{name}} już istnieje",
+      "created": "Utworzono klienta",
+      "updated": "Zaktualizowano klienta",
+      "phoneInvalid": "Wprowadź prawidłowy numer telefonu",
+      "extensionInvalid": "Wprowadź prawidłowy numer wewnętrzny",
+      "unknownCountry": "Nieznany kraj: {{value}}",
+      "clientSinceInvalid": "„Klient od” musi być datą w formacie RRRR-MM-DD",
+      "clientTypeInvalid": "Typ klienta musi mieć wartość „company” lub „individual”",
+      "nameTaken": "Ta nazwa klienta jest już używana",
+      "invalidData": "Ten wiersz zawiera wartość, której nie można zapisać"
+    }
   },
   "clientsList": {
     "name": "Nazwa",
