@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ClientLocationMutation, DeletionValidationResult, IClient, IClientLocation, IClientWithLocation, IContact, ISlaPolicy, ITag } from '@alga-psa/types';
+import { isClientQuickViewFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
 import { findTagsByEntityId } from '@alga-psa/tags/actions/tagActions';
 import { isTagActionError } from '@alga-psa/tags/actions/tagActionErrors';
 import { getAllUsersBasicAsync } from '../../lib/usersHelpers';
@@ -604,7 +605,11 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     setHasAttemptedSubmit(true);
 
     const clientName = editedClientRef.current.client_name?.trim() || '';
-    if (!clientName) {
+    const clientNameIsRedacted = isClientQuickViewFieldHidden(
+      editedClientRef.current.quickViewAccess?.redactedFields ?? [],
+      'client_name',
+    );
+    if (!clientName && !clientNameIsRedacted) {
       setFieldErrors({ client_name: t('clientDetails.clientNameRequired', { defaultValue: 'Client name is required' }) });
       return;
     }
