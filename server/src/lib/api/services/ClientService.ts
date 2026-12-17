@@ -3,6 +3,7 @@
  * Business logic for client-related operations
  */
 
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import {
   CLIENT_BILLING_COLUMNS,
@@ -555,7 +556,7 @@ export class ClientService extends BaseService<IClient> {
       );
     }
 
-    const result = await deleteEntityWithValidation('client', id, knex, context.tenant, async (trx, tenantId) => {
+    const removeClient = async (trx: Knex.Transaction, tenantId: string) => {
       await this.cleanupClientDeleteArtifacts(trx, tenantId, id);
       await this.cleanupClientNotesDocument(trx, tenantId, id);
       await cleanupEntraReferencesBeforeClientDelete(trx, tenantId, id);
@@ -566,6 +567,12 @@ export class ClientService extends BaseService<IClient> {
       if (!deleted) {
         throw new NotFoundError('Client not found');
       }
+    };
+    const result = await withTransaction(knex, async (trx) => {
+      // Deletion locks the client row. Billing writers lock billing before they
+      // reference the client, so take the locks in that order too.
+      await lockTenantBilling(trx, context.tenant);
+      return deleteEntityWithValidation('client', id, trx, context.tenant, removeClient);
     });
 
     if (!result.deleted) {
