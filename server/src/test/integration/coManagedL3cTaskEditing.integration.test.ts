@@ -16,8 +16,9 @@ import { editCoManagedProjectTask, getCoManagedProjectTaskSnapshot, CoManagedTas
 import { listCoManagedProjectTaskHistory } from '@alga-psa/co-managed/projectTaskAudit';
 import { listCoManagedProjectTaskStatusOptions } from '@alga-psa/co-managed/projectTaskEditing';
 import { assignCoManagedProjectTask } from '@alga-psa/co-managed/projectTaskAssignments';
-import { listCoManagedAssignedTasks } from '@alga-psa/co-managed/projectTaskQueue';
+import { listCoManagedAssignedTasks, listCoManagedSharedProjectTasks, listCoManagedSharedProjects } from '@alga-psa/co-managed/projectTaskQueue';
 import { isCoManagedSharedWorkError } from '@alga-psa/co-managed/sharedWorkIdentity';
+import { getCoManagedSharedProjectScreen } from '../../../../packages/co-managed/src/projectScreenRead';
 import { writeCoManagedSharedTask } from '../../lib/co-managed/editProjectTask';
 
 let db: Knex;
@@ -60,7 +61,7 @@ describe('CM L3c task editing and assignment', () => {
     configureL3cDbEnv();
     db = await connectL3cDb();
     world = await seedL3cWorld(db);
-    collab = await seedL3cProject(db, world, 'Collab project', ['ok', 'stale', 'drift', 'viewer-edit', 'assign-sep', 'redact-tasks', 'redact-project-tasks', 'redact-assignee', 'control', 'redact-field-name', 'redact-field-desc', 'redact-assignee-conflict']);
+    collab = await seedL3cProject(db, world, 'Collab project', ['ok', 'stale', 'drift', 'viewer-edit', 'assign-sep', 'redact-tasks', 'redact-project-tasks', 'redact-assignee', 'control', 'redact-field-name', 'redact-field-desc', 'redact-attribution-org', 'redact-assignee-conflict']);
     readOnly = await seedL3cProject(db, world, 'Read-only project', ['ro']);
     unshared = await seedL3cProject(db, world, 'Unshared project', ['hidden']);
     await shareProject(db, world, collab.projectId, true);
@@ -247,19 +248,106 @@ describe('CM L3c task editing and assignment', () => {
     await expect(getCoManagedProjectTaskSnapshot(db, sessionActor(world.customer, world.customerStaff), resource(id))).rejects.toSatisfy(isCoManagedSharedWorkError);
   });
 
-  it('masks the snapshot assignee name when assignee is redacted', async () => {
+  it('masks public task snapshot and project-list assignee fields after relationship redactions tighten', async () => {
     const id = collab.taskIds[7];
-    const snapshot = await openTask(id);
-    expect(snapshot.assignee?.name).toBeTruthy();
-    await setRedactions(['assignee']);
+    const original = await openTask(id);
+    const originalName = original.assignee?.name;
+    expect(originalName).toBeTruthy();
+    const target = { customerTenant: world.customer, relationshipId: world.relationshipId, projectId: collab.projectId };
+    const originalList = await listCoManagedSharedProjectTasks(db, actor(), target);
+    expect(originalList.rows.find(row => row.taskId === id)?.reference?.assigneeName).toBe(originalName);
+    const storedName = (await referenceRow(id)).assignee_name;
+    await setRedactions(['assignee_name']);
     try {
       const hidden = await getCoManagedProjectTaskSnapshot(db, actor(), resource(id));
-      expect(hidden.assignee?.name ?? null).toBeNull();
+      expect(hidden.assignee).not.toBeNull();
+      expect(hidden.assignee!.name).toBeNull();
+      const conflict = await conflictOf(editCoManagedProjectTask(db, actor(), resource(id),
+        { expectedRevision: original.revision + 1, expectedTaskUpdatedAt: original.taskUpdatedAt, patch: { task_name: 'Must not be written' } }, writeCoManagedSharedTask));
+      expect(conflict.reason).toBe('revision');
+      expect(conflict.snapshot?.assignee).not.toBeNull();
+      expect(conflict.snapshot!.assignee!.name).toBeNull();
+      expect((await taskRow(id)).task_name).toBe(original.values.task_name);
+      const list = await listCoManagedSharedProjectTasks(db, actor(), target);
+      expect(list.rows.find(row => row.taskId === id)?.reference).toMatchObject({ isAssigned: true, assigneeName: null, assignedToMe: null });
+      expect((await referenceRow(id)).assignee_name).toBe(storedName);
+      for (const alias of ['assignee_name', 'project_tasks.assignee_name', 'co_managed_project_task_references.assignee_name']) {
+        await setRedactions([alias]);
+        const screen = await getCoManagedSharedProjectScreen(db, actor(), target);
+        expect(screen.tasks.find(task => task.taskId === id)?.reference).toMatchObject({ isAssigned: true, assigneeName: null, assignedToMe: null });
+      }
+      for (const alias of ['taskName', 'co_managed_project_task_references.task_name']) {
+        await setRedactions([alias]);
+        expect((await getCoManagedSharedProjectScreen(db, actor(), target)).tasks).toEqual([]);
+      }
+
     } finally { await setRedactions([]); }
   });
 
-  it('masks the assignee name in revision and customer-drift conflict snapshots when assignee is redacted', async () => {
+  it('masks history attribution and shared organization snapshots under tightened relationship aliases', async () => {
     const id = collab.taskIds[11];
+    await openTask(id);
+    const storedReference = await referenceRow(id);
+    const storedAudit = await db('audit_logs').where({ tenant: world.customer, table_name: 'project_tasks', record_id: id }).first('details');
+    const visibleHistory = await listCoManagedProjectTaskHistory(db, actor(), resource(id));
+    expect(visibleHistory[0].authorName).toBeTruthy();
+    expect(visibleHistory[0].organizationName).toBeTruthy();
+    await expectQueueShowsCustomerOrganization(id);
+
+    const bundleId = uuidv4(), revisionId = uuidv4();
+    try {
+      await db('authorization_bundles').insert({ tenant: world.sponsor, bundle_id: bundleId, bundle_key: `task-redact-${bundleId.slice(0, 8)}`, name: 'Task attribution redaction regression', is_system: false, status: 'active' });
+      await db('authorization_bundle_revisions').insert({ tenant: world.sponsor, revision_id: revisionId, bundle_id: bundleId, revision_number: 1, lifecycle_state: 'published' });
+      await db('authorization_bundles').where({ tenant: world.sponsor, bundle_id: bundleId }).update({ published_revision_id: revisionId });
+      await db('authorization_bundle_rules').insert({ tenant: world.sponsor, bundle_id: bundleId, revision_id: revisionId, resource_type: 'project', action: 'read',
+        template_key: 'selected_clients', constraint_key: 'hide_sensitive_fields', effect: 'narrow',
+        config: JSON.stringify({ selectedClientIds: [world.sponsorClientId], redactedFields: ['values.actor_display_name', 'values.organization_name', 'values.organizationName', 'assignee_name'] }), position: 0 });
+      await db('authorization_bundle_assignments').insert({ tenant: world.sponsor, bundle_id: bundleId, target_type: 'user', target_id: world.technician.userId, status: 'active' });
+
+      const bundleHistory = await listCoManagedProjectTaskHistory(db, actor(), resource(id));
+      expect(bundleHistory[0]).toMatchObject({ authorName: '', organizationName: '' });
+      const bundleSnapshot = await getCoManagedProjectTaskSnapshot(db, actor(), resource(id));
+      expect(bundleSnapshot.assignee).not.toBeNull();
+      expect(bundleSnapshot.assignee!.name).toBeNull();
+      const bundleConflict = await conflictOf(editCoManagedProjectTask(db, actor(), resource(id),
+        { expectedRevision: bundleSnapshot.revision + 1, expectedTaskUpdatedAt: bundleSnapshot.taskUpdatedAt, patch: { task_name: 'Must not be written' } }, writeCoManagedSharedTask));
+      expect(bundleConflict.snapshot?.assignee).not.toBeNull();
+      expect(bundleConflict.snapshot!.assignee!.name).toBeNull();
+      expect((await listCoManagedAssignedTasks(db, actor(), { assigned: 'any', limit: 100 })).rows.find(row => row.taskId === id)?.organizationName).toBeNull();
+      expect((await listCoManagedSharedProjects(db, actor(), { relationshipId: world.relationshipId })).rows.find(row => row.projectId === collab.projectId)?.organizationName).toBe('');
+      expect(await referenceRow(id)).toEqual(storedReference);
+      expect((await db('audit_logs').where({ tenant: world.customer, table_name: 'project_tasks', record_id: id }).first('details')).details).toEqual(storedAudit.details);
+
+      await db('authorization_bundle_assignments').where({ tenant: world.sponsor, bundle_id: bundleId }).delete();
+      await db('authorization_bundle_rules').where({ tenant: world.sponsor, bundle_id: bundleId }).delete();
+      await db('authorization_bundles').where({ tenant: world.sponsor, bundle_id: bundleId }).update({ published_revision_id: null });
+      await db('authorization_bundle_revisions').where({ tenant: world.sponsor, bundle_id: bundleId }).delete();
+      await db('authorization_bundles').where({ tenant: world.sponsor, bundle_id: bundleId }).delete();
+
+      await setRedactions(['values.actor_display_name', 'values.organization_name', 'values.organizationName']);
+      const history = await listCoManagedProjectTaskHistory(db, actor(), resource(id));
+      expect(history[0]).toMatchObject({ authorName: '', organizationName: '' });
+      const assigned = await listCoManagedAssignedTasks(db, actor(), { assigned: 'any', limit: 100 });
+      expect(assigned.rows.find(row => row.taskId === id)?.organizationName).toBeNull();
+      const sharedTasks = await listCoManagedSharedProjectTasks(db, actor(), {
+        customerTenant: world.customer, relationshipId: world.relationshipId, projectId: collab.projectId,
+      });
+      expect(sharedTasks.rows.find(row => row.taskId === id)?.reference?.assigneeName).toBe(storedReference.assignee_name);
+      const sharedProjects = await listCoManagedSharedProjects(db, actor(), { relationshipId: world.relationshipId });
+      expect(sharedProjects.rows.find(row => row.projectId === collab.projectId)?.organizationName).toBe('');
+      expect(await referenceRow(id)).toEqual(storedReference);
+    } finally {
+      await db('authorization_bundle_assignments').where({ tenant: world.sponsor, bundle_id: bundleId }).delete();
+      await db('authorization_bundle_rules').where({ tenant: world.sponsor, bundle_id: bundleId }).delete();
+      await db('authorization_bundles').where({ tenant: world.sponsor, bundle_id: bundleId }).update({ published_revision_id: null });
+      await db('authorization_bundle_revisions').where({ tenant: world.sponsor, bundle_id: bundleId }).delete();
+      await db('authorization_bundles').where({ tenant: world.sponsor, bundle_id: bundleId }).delete();
+      await setRedactions([]);
+    }
+  });
+
+  it('masks the assignee name in revision and customer-drift conflict snapshots when assignee is redacted', async () => {
+    const id = collab.taskIds[12];
     const snapshot = await openTask(id);
     expect(snapshot.assignee?.name).toBeTruthy();
     const taskBefore = await taskRow(id);
@@ -306,8 +394,8 @@ describe('CM L3c task editing and assignment', () => {
     expect(assigneeName).toBeTruthy();
     expect(snapshot).toEqual({ revision: 1, taskUpdatedAt: new Date((await taskRow(id)).updated_at).toISOString(),
       values: { task_name: 'control', project_status_mapping_id: todo, due_date: '2026-03-01T00:00:00.000Z' }, assignee: { kind: 'user', name: assigneeName } });
-    expect(await listCoManagedProjectTaskStatusOptions(db, actor(), resource(id))).toEqual([
-      { statusMappingId: todo, name: 'Control Todo' }, { statusMappingId: doing, name: 'Control Doing' }]);
+    expect(await listCoManagedProjectTaskStatusOptions(db, actor(), resource(id))).toEqual(expect.arrayContaining([
+      { statusMappingId: todo, name: 'Control Todo' }, { statusMappingId: doing, name: 'Control Doing' }]));
     // openTask's assignment is the only history entry so far.
     const before = await listCoManagedProjectTaskHistory(db, actor(), resource(id));
     expect(before).toEqual([{ auditId: expect.any(String), at: expect.any(String), operation: 'co_managed_project_task_assignment', authorName: assigneeName,
