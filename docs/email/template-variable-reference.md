@@ -819,6 +819,7 @@ The customer-facing guide is in the website docs: [Customize Email Templates wit
 | `{{ticket.priorityColor}}` | string | Hex color for the priority badge (defaults to #8A4DEA). | `#dc2626` |
 | `{{ticket.status}}` | string | Current workflow status name. | `New` |
 | `{{ticket.assignedToName}}` | string | Full name of the assigned agent (name only; email intentionally omitted for clients). | `Jane Smith` |
+| `{{ticket.fromEmail}}` | boolean | Whether the ticket was created from inbound email; the client confirmation omits the description when true. | `false` |
 | `{{{ticket.description}}}` | raw-html | Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'. | `Toner is jammed and red error light is on.` |
 | `{{ticket.url}}` | string | Client-portal deep link to the ticket (the 'View Ticket' button). | `https://portal.example.com/client-portal/tickets/sample-ticket-id` |
 | `{{ticket.createdAt}}` | string | Formatted creation date/time; assembled but not shown to clients. | `May 12, 2026, 3:04 PM EDT` |

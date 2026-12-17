@@ -5049,10 +5049,10 @@
      "templateName": "ticket-created-client",
      "sourceFile": "server/migrations/utils/templates/email/tickets/ticketCreatedClient.cjs",
      "subject": "Your Ticket Has Been Created \u2022 {{ticket.title}}",
-     "conditionals": [],
+     "conditionals": ["ticket.fromEmail"],
      "uncertainties": [
       "Shares the SAME assembled context as ticket-created (full created baseTicketContext), but this client-facing template intentionally references only a small subset; the rest are available-unused.",
-      "The description box here always uses {{ticket.description}} (no pl {{ticket.summary}} variance).",
+      "The description uses ticket.descriptionHtml for HTML and ticket.description for text, and is omitted for inbound-email tickets.",
       "Sent to the primary contact/client and external watchers; the ticket.url is the client-portal link."
      ],
      "variables": [
@@ -5110,6 +5110,13 @@
        "type": "string",
        "description": "Full name of the assigned agent (name only; email intentionally omitted for clients).",
        "example": "Jane Smith",
+       "availability": "used"
+      },
+      {
+       "path": "ticket.fromEmail",
+       "type": "boolean",
+       "description": "Whether the ticket was created from inbound email; the client confirmation omits the description when true.",
+       "example": "false",
        "availability": "used"
       },
       {

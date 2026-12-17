@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import inventory from "../../../../../docs/plans/2026-07-17-email-template-variables-inventory.json";
 import {
   getSampleDataForPreview,
+  previewConditionPredicate,
   replaceTemplateSampleVariables,
 } from "../templateSampleData";
 import { getNestedTemplateExampleData } from "./exampleData";
@@ -186,8 +187,7 @@ describe("email template variable registry", () => {
         require(path.join(repositoryRoot, inventoryTemplate.sourceFile)) as TemplateModule
       ).getTemplate();
       for (const translation of template.translations) {
-        // The preview and the test send build their sample data the same way;
-        // the test send additionally gates {{#if}} on the sample keys.
+        // The test send additionally gates conditionals on the sample keys.
         const sampleData = getSampleDataForPreview(
           template.templateName,
           `${translation.htmlContent}\n${translation.textContent}`,
@@ -199,8 +199,8 @@ describe("email template variable registry", () => {
           translation.textContent,
         ];
         for (const show of [
-          undefined,
-          (condition: string) => Object.hasOwn(sampleData, condition),
+          previewConditionPredicate(template.templateName),
+          previewConditionPredicate(template.templateName, sampleData),
         ]) {
           const rendered = pieces
             .map((piece) => replaceTemplateSampleVariables(piece, sampleData, show))
@@ -211,6 +211,28 @@ describe("email template variable registry", () => {
           ).toEqual([]);
         }
       }
+    }
+  });
+
+  it("shows a sample ticket description but omits it when the ticket came from email", () => {
+    const templateName = "ticket-created-client";
+    const template = (
+      require(path.join(repositoryRoot, "server/migrations/utils/templates/email/tickets/ticketCreatedClient.cjs")) as TemplateModule
+    ).getTemplate();
+    const preview = template.translations.find((translation) => translation.language === "en")!;
+    const sampleData = getSampleDataForPreview(templateName, `${preview.htmlContent}\n${preview.textContent}`);
+    for (const [source, descriptionKey] of [
+      [preview.htmlContent, "ticket.descriptionHtml"],
+      [preview.textContent, "ticket.description"],
+    ]) {
+      for (const show of [
+        previewConditionPredicate(templateName),
+        previewConditionPredicate(templateName, sampleData),
+      ]) {
+        expect(replaceTemplateSampleVariables(source, sampleData, show)).toContain(sampleData[descriptionKey]);
+      }
+      const emailOrigin = (condition: string) => condition === "ticket.fromEmail";
+      expect(replaceTemplateSampleVariables(source, sampleData, emailOrigin)).not.toContain(sampleData[descriptionKey]);
     }
   });
 });

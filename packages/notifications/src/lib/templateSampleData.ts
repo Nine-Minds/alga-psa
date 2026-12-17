@@ -99,11 +99,11 @@ function expandEachItem(
   return blockContent
     .replace(FIRST_ITEM_GUARD, (_match, guarded: string) => (options.first ? '' : guarded))
     .replace(
-      /(\{{2,3})((?:#if|else\s+if)\s+)?(this\.)?([^\s{}]+)\s*(\}{2,3})/g,
+      /(\{{2,3})((?:#if|#unless|else\s+if)\s+)?(this\.)?([^\s{}]+)\s*(\}{2,3})/g,
       (inner, open: string, ifTag: string | undefined, thisPrefix: string | undefined, key: string, close: string) => {
         if (!ifTag && !thisPrefix && (key === 'else' || /^[#/@]/.test(key))) return inner;
         // A row answers for its own fields; a condition keeps the qualified
-        // path, which is what gates the {{#if}} pass that follows.
+        // path, which is what gates the conditional pass that follows.
         if (!ifTag && options.row && Object.hasOwn(options.row, key)) return options.row[key];
         const samplePath = [`${path}[].${key}`, `${path}.${key}`].find(
           (candidate) => Object.hasOwn(data, candidate),
@@ -139,7 +139,7 @@ export function expandEachBlocksForPreview(
 }
 
 /**
- * The `{{#if}}` answer a preview owes a template that branches on a flag.
+ * The condition predicate for a preview that branches on a flag.
  *
  * Handlebars tests the value, so a boolean the registry documents as `false`
  * belongs in the else branch: the survey email's compact ten-point rating row
