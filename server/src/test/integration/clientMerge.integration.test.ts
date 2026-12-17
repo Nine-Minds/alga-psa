@@ -717,9 +717,11 @@ describe('client merge into a billing profile (TM010, TM011, TM012, TM016)', () 
       tenant: tenantId, provider: 'zoom-phone', provider_call_id: source,
       direction: 'inbound', match_status: 'matched', matched_client_id: source,
     });
-    await db.transaction(trx => executeClientMerge(trx, tenantId, userId, {
-      sourceClientId: source, targetClientId: target,
-    }));
+    const input = { sourceClientId: source, targetClientId: target };
+    const { counts } = await db.transaction(trx => previewClientMerge(trx, tenantId, input));
+    expect(Object.entries(counts).filter(([label]) => label.endsWith('call record')))
+      .toEqual([['telephony call record', 1]]);
+    await db.transaction(trx => executeClientMerge(trx, tenantId, userId, input));
     expect(await table('telephony_call_records').where({ provider_call_id: source }).first())
       .toMatchObject({ matched_client_id: target });
   }, HOOK_TIMEOUT);

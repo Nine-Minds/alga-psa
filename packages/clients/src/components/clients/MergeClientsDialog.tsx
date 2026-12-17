@@ -843,7 +843,7 @@ export const MergeClientsDialog: React.FC<MergeClientsDialogProps> = ({
             .filter(([, count]) => count > 0)
             .map(([label, count]) => (
               <li key={label} className="flex justify-between">
-                <span>{label === 'call record' ? t('mergeClients.callRecords', { defaultValue: 'Call records' }) : label}</span>
+                <span>{label === 'telephony call record' ? t('mergeClients.callRecords', { defaultValue: 'Call records' }) : label}</span>
                 <span className="font-medium">{count}</span>
               </li>
             ))}
