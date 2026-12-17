@@ -1126,3 +1126,64 @@ through the mocked publisher.
 - These checks leave F081's unsupported pricing and usage variants blocked
   at preflight. F085 and F086 still require separate Settings walkthroughs
   on paired installations. Neither runtime was provisioned for this round.
+
+## 2026-12-17 — Review follow-up on the unfinished 2.7 round
+
+The previous commit (`dc450396a6`) was interrupted before its own checks. Its
+work was reviewed against each open finding and then run.
+
+Already addressed there, and now proven: payment-reversal identity (spec,
+export, apply, reconciliation and the `reversal:` marker), the client billing
+cadence (`client_billing_cycles`, `invoices.billing_cycle_package_record_id`),
+numbering sequences and inherited tax policy in `workspaces.extension_json`,
+price-book ownership and scheduled catalog availability, location billing
+details and the client billing contact, the ad-hoc and interaction work-item
+kinds, the `REFERENCE_CLEARED` exclusion message with its unknown-code
+fallback, audited handoff-archive downloads, and the fenced recovery of a
+dispatch abandoned with no runner ID (exercised in the database fixture with a
+one-hour-old `queued` row and a rejected late delivery).
+
+Open findings closed in this round:
+
+- Per-client billing policy now travels as `client_billing_settings`: the cycle
+  anchor the window reader normalizes against, zero-dollar handling, credit
+  expiration and drawdown, prepaid thresholds and the default time-entry
+  service. Provider publishing preferences on the same native row are excluded
+  as an external account binding. Restored and reconciled through the ordinary
+  worker; the integer-array notification days are bound as an array, not JSON.
+- The attachments-only package shape is restorable. The staging guard compared
+  `validation.rowCounts.attachments`, which the validator never sets — it
+  counts entity tables only — so the synthetic-file path stayed unreachable.
+  The stager now counts non-file attachments from the reader, and a new
+  database case imports a package with no native file rows at all.
+- A refused whole-tenant handoff no longer keeps its archive for ever. The
+  maintenance sweep deletes the package itself once the source retention window
+  closes and clears `source_file_id`, so the audited download route stops
+  serving it. An ordinary failed import still keeps its package for retry.
+- The estimate no longer charges the package total for files the writer will
+  exclude, and it counts the CSV bundle's own entries (one per entity plus the
+  manifest, README, exclusion list and file index) against the ZIP-entry limit
+  instead of the file count alone.
+
+### Verification
+
+- Workspace DB suite `src/lib/migrations/ampWorkspace.db.test.ts`: 19 passed,
+  19 total, on the disposable `amp_mc4_test` database in container
+  `amp-review-mc4` (removed afterwards). Includes the full transfer through the
+  apply worker with the new settings entity reconciled.
+- `src/test/unit/migrations`: 967 passed, 0 failed, 21 skipped across 143 files
+  (the two data-dictionary parity cases this change broke were fixed in it).
+  Five `*.db.test.ts` files in that directory fail to load with `password
+  authentication failed for user "postgres"` against the shared dev database;
+  that is an environment gap predating this branch, not a code failure.
+- `packages/migration-sdk`: 90 passed, 11 files. `npm run lint:migrations`: 0
+  violations, 1 file scanned (no new migration this round). `server` `tsc
+  --noEmit`: clean. `npm run test:i18n`: 87 passed, 0 errors, 0 forbidden.
+- Not verified: F085 self-hosted → hosted and F086 hosted → self-hosted still
+  have no paired runtime and no browser walkthrough; F060's external guide is
+  still outside this repository; T023's bounded-heap proof is still pending.
+  F081 stays incomplete for the pricing and aggregate-usage variants AMP cannot
+  represent — a package declaring them is blocked at preflight before any
+  destination is provisioned, never carried as a complete transfer.
+  The ledger now records 82 of 86 features and 67 of 109 test entries
+  implemented (T106–T109 added for this round's cases).

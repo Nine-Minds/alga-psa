@@ -467,3 +467,30 @@ and generated exports in both profiles. Ignore unused file tombstones.
 Reject dangling live references. An accepted cancellation precludes a
 completed export. Ordinary partial imports may stage billing with an
 explicit carried outcome. Full workspace admission remains operator-only.
+
+## Transfer acceptance update for AMP 2.7 (2026-12-17)
+
+AMP 2.7 is the first format a full transfer may read, and it is defined here: it
+has never shipped in an earlier release, so its table set is exactly the one the
+reader requires. Beyond the 2.6 coverage it carries price-book ownership of
+catalog rates and scheduled item availability, the client billing cadence an
+invoice settled, the per-client billing policy and cycle anchor those windows are
+counted from (`client_billing_settings`, less the provider publishing
+preferences, which bind an external payment account), payment-reversal identity,
+tenant tax policy and number sequences, the client billing contact and location
+billing details, and the ad-hoc and interaction work-item kinds of billable time.
+A 2.6 or older package stays readable for a partial import and is refused for a
+full transfer, with recovery naming the re-export.
+
+A package whose only files are attachments of other entities — every document
+hanging off a comment, a ticket or a project — is a valid shape and must restore:
+the staging files phase opens for the synthetic file rows those attachments need,
+counted from the package rather than from entity row counts.
+
+The archive a refused whole-tenant handoff retains is the source tenant's entire
+book of business. It is served only to an internal principal holding
+`import_export:manage`, every read is audited, and the maintenance sweep removes
+the archive itself once the source retention window closes.
+
+The estimate must measure what the writer will actually produce: bytes of the
+files that travel, and the CSV bundle's own archive entries alongside its files.

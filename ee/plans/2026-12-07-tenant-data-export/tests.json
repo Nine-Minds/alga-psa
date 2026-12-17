@@ -983,5 +983,44 @@
       "F084"
     ],
     "commitGroup": "transfer-safety"
+  },
+  {
+    "id": "T106",
+    "description": "On PostgreSQL, restore a client's own billing policy in a full transfer: cycle anchor, zero-dollar handling, credit expiration and drawdown, prepaid thresholds and default time-entry service, reconciled against the source and with provider publishing preferences excluded.",
+    "implemented": true,
+    "featureIds": [
+      "F081",
+      "F082",
+      "F083"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T107",
+    "description": "On PostgreSQL, import a package whose only files are attachments of other entities and no native file rows: the synthetic file row, its document and its stored bytes are created.",
+    "implemented": true,
+    "featureIds": [
+      "F080",
+      "F082"
+    ],
+    "commitGroup": "transfer-compatibility"
+  },
+  {
+    "id": "T108",
+    "description": "Unit: the maintenance sweep deletes the archive of a refused whole-tenant handoff once the source retention window closes and clears source_file_id, while an ordinary failed import keeps its package for retry.",
+    "implemented": true,
+    "featureIds": [
+      "F079"
+    ],
+    "commitGroup": "transfer-admission"
+  },
+  {
+    "id": "T109",
+    "description": "Unit: the estimate excludes the bytes of files the writer will omit and counts the CSV bundle's own archive entries against the ZIP-entry limit.",
+    "implemented": true,
+    "featureIds": [
+      "F021"
+    ],
+    "commitGroup": "export-api"
   }
 ]

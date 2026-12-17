@@ -181,7 +181,7 @@
   },
   {
     "id": "F021",
-    "description": "Bundle is streamed to disk; rows and file bytes are never buffered whole in memory",
+    "description": "File bytes are streamed to disk and never buffered whole; row memory is bounded by the per-entity export budget. Whole-snapshot heap growth is not yet proven (T023)",
     "implemented": true,
     "commitGroup": "csv-bundle",
     "prdRefs": [
@@ -721,7 +721,7 @@
   },
   {
     "id": "F081",
-    "description": "Carry payments and refunds, project deposits, credits, allocations, transactions, client taxes, usage, recurring periods, billing-profile ownership, invoice/time links and complete billing references/configuration needed for balances without rounding amounts",
+    "description": "Carry payments and refunds, project deposits, credits, allocations, transactions, client taxes and billing policy, usage, recurring periods, billing-profile ownership, invoice/time links and complete billing references/configuration needed for balances without rounding amounts. Pricing and aggregate-usage variants AMP cannot represent are blocked at preflight before any destination is provisioned, never carried",
     "implemented": false,
     "commitGroup": "transfer-billing-spec",
     "prdRefs": [
