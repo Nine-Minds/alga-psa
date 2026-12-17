@@ -6,7 +6,7 @@ on:
       edition:
         description: Compiler edition or standalone experiment
         type: choice
-        options: [enterprise, community, replay-only, dependencies]
+        options: [enterprise, community, replay-only, dependencies, profile]
         default: enterprise
       runs:
         description: Optional space-separated green production run IDs for timing replay
@@ -18,6 +18,55 @@ permissions:
   actions: read
 
 jobs:
+  profile:
+    if: inputs.edition == 'profile'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+    env:
+      NEXT_BUILD_CPUS: '1'
+      NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
+      NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
+      NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: OpTnSkDAbqi/eI+2i8Tg20NhJwnUrrgPdz4I4p/3N+0=
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.1.0'
+      - name: Prepare isolated production dependencies
+        run: |
+          sudo fallocate -l 8G /swapfile-alga-benchmark
+          sudo chmod 600 /swapfile-alga-benchmark
+          sudo mkswap /swapfile-alga-benchmark
+          sudo swapon /swapfile-alga-benchmark
+          npm install --include=optional --prefer-offline
+      - name: Profile the unmodified Enterprise Webpack build
+        env:
+          NEXT_CPU_PROF: '1'
+          NEXT_CPU_PROF_DIR: ${{ runner.temp }}/cpu
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$NEXT_CPU_PROF_DIR"
+          scripts/build-production-server.sh enterprise > "$RUNNER_TEMP/production.log" 2>&1 || {
+            tail -40 "$RUNNER_TEMP/production.log"
+            exit 1
+          }
+          grep '^==' "$RUNNER_TEMP/production.log"
+      - name: Summarize stage timings and stack samples
+        run: node scripts/benchmark-profile.mjs
+      - name: Save only the aggregate measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webpack-profile-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/profile-summary.json
+          if-no-files-found: error
+          retention-days: 7
+
   dependencies:
     if: inputs.edition == 'dependencies'
     runs-on: ubuntu-24.04
@@ -56,7 +105,7 @@ jobs:
           retention-days: 30
 
   benchmark:
-    if: inputs.edition != 'dependencies'
+    if: inputs.edition != 'dependencies' && inputs.edition != 'profile'
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
