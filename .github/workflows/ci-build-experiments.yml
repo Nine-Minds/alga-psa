@@ -6,7 +6,7 @@ on:
       edition:
         description: Compiler edition or standalone experiment
         type: choice
-        options: [enterprise, community, replay-only, dependencies]
+        options: [enterprise, community, replay-only, dependencies, host-restore]
         default: enterprise
       runs:
         description: Optional space-separated green production run IDs for timing replay
@@ -96,9 +96,22 @@ jobs:
           sudo chmod 600 /swapfile-alga-benchmark
           sudo mkswap /swapfile-alga-benchmark
           sudo swapon /swapfile-alga-benchmark
-          npm install --include=optional --prefer-offline
+      - name: Measure restored and clean Enterprise Webpack builds
+        if: inputs.edition == 'host-restore'
+        run: bash scripts/benchmark-host-restore.sh
+      - name: Preserve local comparison measurements
+        if: always() && inputs.edition == 'host-restore'
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-restore-measurements-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/host-times.jsonl
+          retention-days: 30
+          if-no-files-found: error
+      - name: Install compiler dependencies
+        if: inputs.edition == 'community' || inputs.edition == 'enterprise'
+        run: npm install --include=optional --prefer-offline
       - name: Measure the production Webpack control
-        if: inputs.edition != 'replay-only'
+        if: (inputs.edition == 'community' || inputs.edition == 'enterprise')
         env:
           BENCHMARK_EDITION: ${{ inputs.edition }}
         shell: bash
@@ -118,7 +131,7 @@ jobs:
           done
           echo "BUILD_NODE_OPTIONS=$NODE_OPTIONS" >> "$GITHUB_ENV"
       - name: Checkpoint the control before starting Turbopack
-        if: inputs.edition != 'replay-only'
+        if: (inputs.edition == 'community' || inputs.edition == 'enterprise')
         uses: actions/upload-artifact@v4
         with:
           name: build-control-${{ inputs.edition }}-${{ github.run_attempt }}
@@ -126,10 +139,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Measure the isolated candidate on the same checkout
-        if: inputs.edition != 'replay-only'
+        if: (inputs.edition == 'community' || inputs.edition == 'enterprise')
         run: NODE_OPTIONS="$BUILD_NODE_OPTIONS" node scripts/benchmark-compiler.mjs candidate
       - name: Preserve measurements only
-        if: always() && inputs.edition != 'replay-only'
+        if: always() && (inputs.edition == 'community' || inputs.edition == 'enterprise')
         uses: actions/upload-artifact@v4
         with:
           name: build-experiment-${{ inputs.edition }}-${{ github.run_attempt }}
