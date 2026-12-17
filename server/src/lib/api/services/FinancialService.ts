@@ -30,6 +30,7 @@ import {
 import {
   whereInvoiceIsFinalized,
   whereInvoiceIsReceivable,
+  whereInvoiceIsUnpaid,
   whereSettledPayment,
 } from '@alga-psa/shared/billingClients/billingProfileAr';
 import { auditLog } from '../../logging/auditLog';
@@ -1378,7 +1379,7 @@ export class FinancialService extends BaseService<ITransaction> {
    * `shared/billingClients/arAgingReport.ts`): a finalized, non-prepayment
    * invoice whose total, less applied credit and less net payments (refunds and
    * reversals included, since they are negative rows), is still above zero, and
-   * which has not been voided. Reading
+   * which has not been voided or marked paid. Reading
    * `status IN ('sent','overdue')` and ignoring payments reported money as owed
    * that had already been paid, which is not a number a collector can act on;
    * dropping the status gate entirely would admit voided invoices, which keep
@@ -1408,6 +1409,7 @@ export class FinancialService extends BaseService<ITransaction> {
         this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
       });
     query = whereInvoiceIsReceivable(query, 'i');
+    query = whereInvoiceIsUnpaid(query, 'i');
     // Finalized means stamped OR no longer a draft, the same rule the invoice
     // tabs and the AR aging screen read. `finalized_at IS NOT NULL` alone hid
     // every invoice finalized by a path that never stamped the column, so this

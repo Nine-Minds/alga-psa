@@ -13,6 +13,7 @@ import {
 } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
 import {
   invoiceCreditEvents,
+  unrecordedSettlement,
   whereReceivableBy,
   whereInvoiceIsFinalized,
   whereInvoiceIsReceivable,
@@ -20,6 +21,7 @@ import {
 } from '@alga-psa/shared/billingClients/billingProfileAr';
 import {
   buildArAgingSections,
+  isArPaidStatus,
   type ArAgingCurrencySection,
   type ArAgingReportInvoice,
 } from '@alga-psa/shared/billingClients/arAgingReport';
@@ -78,6 +80,7 @@ async function loadAgeableInvoices(
   tenant: string,
   user: IUserWithRoles,
   asOf: string,
+  today: string,
   timeZone: string,
 ): Promise<ArAgingReportInvoice[]> {
   const scopedDb = await clientScopedTenantDb(knex, tenant, user, {
@@ -120,6 +123,8 @@ async function loadAgeableInvoices(
       knex.raw("to_char(i.due_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') as due_date"),
       'i.total_amount',
       'i.credit_applied',
+      'i.status',
+      'i.custom_fields',
     )) as Array<Record<string, unknown>>;
 
   if (invoices.length === 0) return [];
@@ -150,6 +155,28 @@ async function loadAgeableInvoices(
         String(payment.invoice_id),
         (paidByInvoice.get(String(payment.invoice_id)) ?? 0) + toNumber(payment.paid_amount),
       );
+    }
+  }
+
+  // An invoice marked paid by webhook has no payment row, so its settlement is
+  // dated from the webhook: still owed before that day, settled from it on.
+  const paidInvoices = invoices.filter((invoice) => isArPaidStatus(invoice.status as string | null));
+  for (let index = 0; index < paidInvoices.length; index += CHUNK) {
+    const chunk = paidInvoices.slice(index, index + CHUNK);
+    const recorded = (await tenantDb(knex, tenant)
+      .table('invoice_payments')
+      .whereIn('invoice_id', chunk.map((invoice) => String(invoice.invoice_id)))
+      .modify(whereSettledPayment, today, timeZone)
+      .groupBy('invoice_id')
+      .select('invoice_id')
+      .sum({ paid_amount: 'amount' })) as Array<{ invoice_id: string; paid_amount: string | number | null }>;
+    const recordedPaid = new Map(recorded.map((row) => [String(row.invoice_id), toNumber(row.paid_amount)]));
+    for (const invoice of chunk) {
+      const invoiceId = String(invoice.invoice_id);
+      const settled = unrecordedSettlement(invoice, recordedPaid.get(invoiceId) ?? 0, today, timeZone);
+      if (settled && (!settled.day || settled.day <= asOf)) {
+        paidByInvoice.set(invoiceId, (paidByInvoice.get(invoiceId) ?? 0) + settled.amountCents);
+      }
     }
   }
 
@@ -189,7 +216,7 @@ export const getArAgingReport = withAuth(
       // ledger has not reached; today is the furthest the data can speak for.
       const asOf = parsed.data.asOf && parsed.data.asOf <= today ? parsed.data.asOf : today;
 
-      const invoices = await loadAgeableInvoices(knex, tenant, user, asOf, timeZone);
+      const invoices = await loadAgeableInvoices(knex, tenant, user, asOf, today, timeZone);
 
       return { asOf, sections: buildArAgingSections(invoices, Date.parse(`${asOf}T00:00:00Z`)) };
     } catch (error) {

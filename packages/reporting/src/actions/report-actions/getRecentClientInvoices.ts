@@ -9,7 +9,7 @@ import { withAuth } from '@alga-psa/auth';
 import { tenantDb } from '@alga-psa/db';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
 import { whereSettledPayment } from '@alga-psa/shared/billingClients/billingProfileAr';
-import { isArNonReceivableStatus } from '@alga-psa/shared/billingClients/arAgingReport';
+import { isArNonReceivableStatus, isArPaidStatus } from '@alga-psa/shared/billingClients/arAgingReport';
 import { clientOutOfScopeError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
 // Removed safe-action import as it's not the standard pattern here
 // Define the schema for the input parameters
@@ -127,7 +127,8 @@ export const getRecentClientInvoices = withAuth(async (
           currency_code: row.currency_code,
           balance_due: isDraft || isVoided
             ? null
-            : Math.max(0, Number(row.total_amount ?? 0) - Number(row.credit_applied ?? 0) - Number(row.paid_amount ?? 0)),
+            // Marked paid by webhook: settled, with no payment row to subtract.
+            : isArPaidStatus(row.status) ? 0 : Math.max(0, Number(row.total_amount ?? 0) - Number(row.credit_applied ?? 0) - Number(row.paid_amount ?? 0)),
         };
       });
     });

@@ -122,6 +122,19 @@ const INVOICE_ROWS = [
     finalized_at: '2026-01-06T00:00:00.000Z',
     paid_amount: null,
   },
+  // Partly paid, then marked paid by webhook, which records no payment row.
+  {
+    invoice_id: 'inv-webhook-paid',
+    invoice_number: 'INV-007',
+    invoice_date: '2026-01-07',
+    due_date: '2026-02-06',
+    total_amount: 9000,
+    credit_applied: 0,
+    status: 'paid',
+    currency_code: 'USD',
+    finalized_at: '2026-01-07T00:00:00.000Z',
+    paid_amount: 2000,
+  },
 ];
 
 async function balancesByInvoiceNumber(): Promise<Record<string, number | null>> {
@@ -156,5 +169,10 @@ describe('getRecentClientInvoices balance due', () => {
     const balances = await balancesByInvoiceNumber();
     expect(balances['INV-005']).toBeNull();
     expect(balances['INV-006']).toBe(0);
+  });
+
+  it('shows nothing left to pay on an invoice marked paid without a payment row', async () => {
+    const balances = await balancesByInvoiceNumber();
+    expect(balances['INV-007']).toBe(0);
   });
 });

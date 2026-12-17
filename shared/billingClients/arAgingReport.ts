@@ -43,6 +43,13 @@ export const isArNonReceivableStatus = (status: string | null | undefined): bool
   (AR_NON_RECEIVABLE_STATUSES as readonly string[]).includes(status.trim().toLowerCase());
 
 /**
+ * True when an invoice is marked paid. That settles it even with no payment
+ * row: the inbound webhook actions set the status and record nothing else.
+ */
+export const isArPaidStatus = (status: string | null | undefined): boolean =>
+  typeof status === 'string' && status.trim().toLowerCase() === 'paid';
+
+/**
  * The five buckets a collections-grade aging report needs. The four-bucket ager
  * in `billingProfileAr.ts` stays as it is: the client command centre's AR card
  * is a summary beside a balance, while a receivables report is read down a

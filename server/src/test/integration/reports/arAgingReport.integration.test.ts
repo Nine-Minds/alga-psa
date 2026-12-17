@@ -708,6 +708,84 @@ describe('AR aging report (real DB)', () => {
     });
   });
 
+  describe('invoices marked paid by the inbound webhook, with no payment row', () => {
+    let webhookClient: string;
+    let webhookProfile: string;
+
+    beforeAll(async () => {
+      const scopedDb = tenantDb(db, tenantId);
+      webhookClient = randomUUID();
+      await scopedDb.table('clients').insert({ tenant: tenantId, client_id: webhookClient, client_name: 'AR webhook' });
+      webhookProfile = await createBillingProfile({ db, tenantId }, webhookClient, 'Webhook');
+
+      const seedPaid = async (key: string, total: number, customFields: Record<string, unknown>, credit = 0) => {
+        const invoiceId = await seedInvoice({
+          key, clientId: webhookClient, daysPastDue: 40, total, credit, status: 'paid',
+        });
+        await scopedDb.table('invoices').where({ invoice_id: invoiceId })
+          .update({ custom_fields: JSON.stringify(customFields), billing_profile_id: webhookProfile });
+      };
+      // Settled on 10 June by "Mark Invoice Paid by External ID".
+      await seedPaid('w-dated', 9000, {
+        inbound_webhook_paid_at: '2026-06-10T12:00:00.000Z', inbound_webhook_payment_reference: 'pay-99',
+      });
+      // 4000 recorded on 1 June and 1000 credit; the webhook settled the other 5000 on 10 June.
+      await seedPaid('w-partial', 10000, { inbound_webhook_paid_at: '2026-06-10' }, 1000);
+      await seedPayment('w-partial', 4000, '2026-06-01T00:00:00Z');
+      // Stored by "Update Invoice Status" before it kept a date, and one with an unreadable date.
+      await seedPaid('w-undated', 3000, { inbound_webhook_status_delivery_id: 'delivery-1' });
+      await seedPaid('w-unreadable', 2000, { inbound_webhook_paid_at: 'last Tuesday' });
+      // Paid through the ledger: the payment row alone dates it.
+      await seedPaid('w-ledger', 6000, {});
+      await seedPayment('w-ledger', 6000, '2026-06-20T00:00:00Z');
+      // Still owed, so the client has a row to compare.
+      const open = await seedInvoice({ key: 'w-open', clientId: webhookClient, daysPastDue: 40, total: 700 });
+      await scopedDb.table('invoices').where({ invoice_id: open }).update({ billing_profile_id: webhookProfile });
+    });
+
+    const balancesAsOf = async (asOf?: string) => Object.fromEntries(
+      clientRow(await getArAgingReport(asOf ? { asOf } : {}), 'USD', webhookClient)
+        .invoices.map((invoice: any) => [invoice.invoiceNumber, invoice.balance]),
+    );
+
+    it('owes nothing on them today, on the screen, in REST and in the profile summary', async () => {
+      expect(await balancesAsOf()).toEqual({ 'AR-w-open': 700 });
+
+      const { runWithTenant } = await import('@alga-psa/db');
+      const { data } = await runWithTenant(tenantId, () =>
+        new FinancialService().getAgingReport(webhookClient, { userId, tenant: tenantId, user: currentUser }));
+      expect(data.summary.grand_total).toBe(700);
+
+      grantedPermissions.add('invoice.read');
+      const { getClientArSummary } = await import('@alga-psa/billing/actions/billingProfileArActions');
+      expect(await getClientArSummary(webhookClient)).toMatchObject({ outstandingTotalCents: 700, unpaidInvoiceCount: 1 });
+    });
+
+    it('still owes them before the day the webhook settled them', async () => {
+      // An undated settlement cannot be placed, so it is never shown as debt.
+      expect(await balancesAsOf('2026-05-31')).toEqual({
+        'AR-w-open': 700, 'AR-w-dated': 9000, 'AR-w-partial': 9000, 'AR-w-ledger': 6000,
+      });
+      expect(await balancesAsOf('2026-06-09')).toEqual({
+        'AR-w-open': 700, 'AR-w-dated': 9000, 'AR-w-partial': 5000, 'AR-w-ledger': 6000,
+      });
+      expect(await balancesAsOf('2026-06-10')).toEqual({ 'AR-w-open': 700, 'AR-w-ledger': 6000 });
+      expect(await balancesAsOf('2026-06-20')).toEqual({ 'AR-w-open': 700 });
+    });
+
+    it('settles them on the profile statement, on the webhook day', async () => {
+      const { buildProfileStatement } = await import('@alga-psa/shared/billingClients/billingProfileAr');
+      const statement = await buildProfileStatement(db, tenantId, webhookClient, webhookProfile, {
+        start: '2026-06-01T00:00:00.000Z', end: '2026-07-01T00:00:00.000Z',
+      }, '2026-07-01', 'UTC');
+      expect(statement.openingBalanceCents).toBe(700 + 9000 + 9000 + 6000);
+      expect(statement.closingBalanceCents).toBe(700);
+      expect(statement.lines).toContainEqual({
+        kind: 'payment', occurredAt: '2026-06-10T00:00:00.000Z', reference: 'pay-99', description: null, amountCents: -9000,
+      });
+    });
+  });
+
   it('never ages a future as-of date past today', async () => {
     const future = new Date(Date.now() + 30 * DAY_MS).toISOString().slice(0, 10);
     const report = await getArAgingReport({ asOf: future });

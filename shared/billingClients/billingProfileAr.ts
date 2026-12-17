@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { localDateForInstant, tenantDb } from '@alga-psa/db';
-import { AR_NON_RECEIVABLE_STATUSES } from './arAgingReport';
+import { AR_NON_RECEIVABLE_STATUSES, isArPaidStatus } from './arAgingReport';
 
 /**
  * Accounts receivable, per billing profile, with a client-level rollup
@@ -328,6 +328,8 @@ export async function buildProfileStatement(
     'i.finalized_at',
     'i.credit_applied',
     'i.currency_code',
+    'i.status',
+    'i.custom_fields',
   );
 
   const payments = await db
@@ -360,14 +362,24 @@ export async function buildProfileStatement(
     const date = value instanceof Date ? value : new Date(String(value));
     return Number.isFinite(date.getTime()) ? date.toISOString() : period.start;
   };
-  // Same day rule as whereSettledPayment, so a statement and the aging report
-  // struck at its last day include the same payments.
   const toPaymentDay = (value: unknown): string => {
-    const iso = toIso(value);
-    return !value || iso.endsWith('T00:00:00.000Z')
-      ? iso
-      : `${localDateForInstant(new Date(iso), zone).toString()}T00:00:00.000Z`;
+    const day = settlementDay(value, zone);
+    return day ? `${day}T00:00:00.000Z` : period.start;
   };
+  const recordedPaid = new Map<string, number>();
+  for (const payment of payments) {
+    recordedPaid.set(payment.invoice_id, (recordedPaid.get(payment.invoice_id) ?? 0) + toNumber(payment.amount));
+  }
+  const unrecorded = invoices.flatMap((invoice: any) => {
+    const settled = unrecordedSettlement(invoice, recordedPaid.get(invoice.invoice_id) ?? 0, today, zone);
+    return settled ? [{
+      invoice_id: invoice.invoice_id,
+      amount: settled.amountCents,
+      // With no date it lands with its invoice, like undated credit above.
+      payment_date: settled.day ?? invoice.invoice_date ?? invoice.finalized_at,
+      reference_number: settled.reference,
+    }] : [];
+  });
   const inPeriod = (iso: string) => iso >= period.start && iso < period.end;
 
   const currencyByInvoice = new Map<string, string>(invoices.map(row => [row.invoice_id, row.currency_code || 'USD']));
@@ -384,7 +396,7 @@ export async function buildProfileStatement(
         description: null,
         amountCents: toNumber(invoice.total_amount),
       })),
-      ...payments.filter(inCurrency).map((payment: any): ProfileStatementLine => ({
+      ...[...payments, ...unrecorded].filter(inCurrency).map((payment: any): ProfileStatementLine => ({
         kind: 'payment',
         occurredAt: toPaymentDay(payment.payment_date),
         reference: payment.reference_number ?? null,
@@ -441,6 +453,15 @@ export function whereInvoiceIsReceivable<T extends Knex.QueryBuilder>(query: T, 
 }
 
 /**
+ * Adds "and it is not marked paid" to an invoice query, on `alias`, for readers
+ * of today's balance. Readers of an earlier day keep paid invoices and date the
+ * settlement with `unrecordedSettlement`.
+ */
+export function whereInvoiceIsUnpaid<T extends Knex.QueryBuilder>(query: T, alias = 'i'): T {
+  return query.whereRaw(`lower(trim(coalesce(??, ''))) <> 'paid'`, [`${alias}.status`]) as T;
+}
+
+/**
  * Adds "and it has been finalized" to an invoice query, on `alias`.
  *
  * `finalized_at IS NOT NULL` is NOT the rule. The product's own definition of a
@@ -488,4 +509,42 @@ export function whereSettledPayment(query: Knex.QueryBuilder, day: string, zone:
         this.whereIn('status', ['refunded', 'reversed']).where('amount', '<', 0);
       });
     });
+}
+
+/** The calendar day a settlement counts on, by the rule `whereSettledPayment` applies in SQL. */
+function settlementDay(value: unknown, zone: string): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(String(value));
+  if (!Number.isFinite(date.getTime())) return null;
+  const iso = date.toISOString();
+  return iso.endsWith('T00:00:00.000Z') ? iso.slice(0, 10) : localDateForInstant(date, zone).toString();
+}
+
+/**
+ * What a `paid` invoice still shows as owed once its recorded payments are
+ * counted: the inbound webhook actions mark an invoice paid without writing an
+ * `invoice_payments` row. Null when the ledger already covers the invoice.
+ *
+ * `recordedPaidCents` is the net of payments settled by `today`. `day` is when
+ * the webhook said it was paid, never later than today because the invoice is
+ * already marked paid; null when no usable date was stored, in which case no
+ * day can be shown as owing it.
+ */
+export function unrecordedSettlement(
+  invoice: { status?: string | null; total_amount?: unknown; credit_applied?: unknown; custom_fields?: unknown },
+  recordedPaidCents: number,
+  today: string,
+  zone: string,
+): { amountCents: number; day: string | null; reference: string | null } | null {
+  if (!isArPaidStatus(invoice.status)) return null;
+  const amountCents = toNumber(invoice.total_amount) - toNumber(invoice.credit_applied) - recordedPaidCents;
+  if (amountCents <= 0) return null;
+  const fields = (invoice.custom_fields ?? {}) as Record<string, unknown>;
+  const day = settlementDay(fields.inbound_webhook_paid_at, zone);
+  const reference = fields.inbound_webhook_payment_reference;
+  return {
+    amountCents,
+    day: day && day > today ? today : day,
+    reference: reference ? String(reference) : null,
+  };
 }

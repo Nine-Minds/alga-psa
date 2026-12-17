@@ -12,6 +12,7 @@ import {
   buildProfileStatement,
   whereInvoiceIsFinalized,
   whereInvoiceIsReceivable,
+  whereInvoiceIsUnpaid,
   whereSettledPayment,
   type CurrencyArSummary,
   type ProfileStatement,
@@ -80,6 +81,7 @@ export const getClientArSummary = withAuth(async (
     // applied credit, so without this it carries a full balance here while the
     // AR aging report leaves it out — one client, two different figures.
     whereInvoiceIsReceivable(query, 'i');
+    whereInvoiceIsUnpaid(query, 'i');
     // Finalized means stamped OR no longer a draft — the rule the command
     // centre's AR card and the AR aging report read. Taking `finalized_at` as
     // the whole test left a client's per-profile balance at 0 while both of

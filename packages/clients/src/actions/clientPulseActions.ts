@@ -43,6 +43,7 @@ import { listClientBillingProfiles } from '@alga-psa/shared/billingClients/billi
 import {
   clientArByCurrency,
   whereInvoiceIsReceivable,
+  whereInvoiceIsUnpaid,
   whereSettledPayment,
 } from '@alga-psa/shared/billingClients/billingProfileAr';
 import {
@@ -709,6 +710,7 @@ async function fetchMoney(
       // without this the card dunned for money the business had written off,
       // and disagreed with the AR aging report about the same client.
       .modify((builder) => whereInvoiceIsReceivable(builder, 'i'))
+      .modify((builder) => whereInvoiceIsUnpaid(builder, 'i'))
       .andWhere(function nonPrepaymentPredicate() {
         this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
       })

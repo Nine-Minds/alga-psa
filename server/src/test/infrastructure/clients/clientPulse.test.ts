@@ -631,6 +631,15 @@ describe('client pulse infrastructure', () => {
       finalized: true,
       status: 'cancelled',
     });
+    // Marked paid by webhook, which records no payment row: nothing is owed.
+    await seedInvoice(context, {
+      invoiceNumber: `INV-WEBHOOK-${id}`,
+      totalCents: 70000,
+      dueOffsetDays: -20,
+      createdOffsetDays: -1,
+      finalized: true,
+      status: 'paid',
+    });
     await seedPayment(context, d30InvoiceId, 5000, 'completed');
     // Paid in full, then refunded in full: the refund is a negative row stamped
     // 'refunded' beside the original, so the money is owed again and this
