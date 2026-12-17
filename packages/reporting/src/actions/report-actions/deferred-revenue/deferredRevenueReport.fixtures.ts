@@ -56,6 +56,7 @@ export async function seedDeferredRevenueFixtures(trx: Knex.Transaction, tenant:
     { client_id: clientAId, client_name: 'Acme Corp' },
     { client_id: clientBId, client_name: 'Globex' },
   ]) {
+    // write-admission: exempt — database test fixture, seeds a throwaway tenant and never runs in the product
     await trx('clients').insert({
       tenant: tenant,
       client_id: client.client_id,
