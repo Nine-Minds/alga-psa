@@ -3205,6 +3205,7 @@
       "email@example.com, another@example.com",
       "portal.example.com",
       "smtp.example.com",
+      "mx.example.net",
       "support@{{domain}}",
       "John Smith",
       "Doe",
