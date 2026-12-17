@@ -625,3 +625,26 @@ Other older problems found while doing this:
 - Not run this round: the other files in the Citus inventory and the seeded
   upgrade. No migration, manifest or checker file changed. T008 still needs
   hosted results and duration.
+
+## December 17 tenant rollback on distributed roles
+
+The Citus CI step "Run tenant creation and product upgrade behavior on migrated
+Citus" failed on this branch. `rollbackTenantInDB` did not delete `permissions`,
+`role_permissions` or `roles`. origin/main leaves those tables local on a fresh
+Citus, so their tenant keys did not block the delete. This branch distributes
+them and the keys are enforced, as they already were on PostgreSQL. The rollback
+now deletes all three. The layout did not change.
+
+- The full `temporal-database` suite passes on Citus 12.1 and PostgreSQL 15:
+  8 files, 30 tests each.
+- Without the fix, the tenant creation test and the new AlgaDesk rollback test
+  both fail on both databases.
+- The workflow does not roll back by itself after the tenant row exists. An
+  operator starts the rollback from Temporal.
+
+For a separate card, same on origin/main: `rollbackTenantInDB`
+(`ee/temporal-workflows/src/db/tenant-operations.ts:701`) cannot remove a PSA
+tenant after its onboarding seeds have run. It does not delete the seeded
+`statuses`, `boards`, project templates and similar rows, whose tenant keys were
+enforced before this branch. The tenant creation test deletes them itself. An
+AlgaDesk tenant has none of these seeds, so its rollback completes.
