@@ -33,7 +33,17 @@ export function wire(router: Router, core: ZoomPhoneCore) {
     else res.sendStatus(404);
   });
   router.get('/audio/:id', (_req, res) => { res.type('audio/wav').send(audio()); });
-  router.get('/transcript/:id', (_req, res) => {
-    res.type('text/vtt').send('WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nPlease call back.\n');
+  // Zoom redirects transcript downloads to a JSON file.
+  router.get('/transcript/:id', (req, res) => { res.redirect(302, `/files/transcript/${encodeURIComponent(req.params.id)}`); });
+  router.get('/files/transcript/:id', (req, res) => {
+    res.json({
+      type: 'zoom_transcript', ver: 1, recording_id: req.params.id, account_id: credentials.accountId,
+      timeline: [
+        { text: 'Please call back.', raw_text: 'please call back', ts: '00:00:00.000', end_ts: '00:00:01.000',
+          users: [], userId: '101', userIds: [], channelMark: 'L' },
+        { text: 'Will do.', raw_text: 'will do', ts: '00:00:01.200', end_ts: '00:00:02.000',
+          users: [], userIds: [], channelMark: 'R' },
+      ],
+    });
   });
 }

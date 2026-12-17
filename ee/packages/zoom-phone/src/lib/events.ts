@@ -88,6 +88,15 @@ export function mapZoomCall(event: string, element: ZoomElement, extensions: Rec
   };
 }
 
+// Recording transcripts download as JSON, one timeline entry per phrase.
+// https://developers.zoom.us/docs/api/phone/ (phone/recording_transcript/download)
+export function zoomTranscriptText(body: string): string {
+  const { timeline } = JSON.parse(body) as { timeline?: { text?: string; ts?: string; userId?: string }[] };
+  if (!Array.isArray(timeline)) throw new Error('Unrecognized Zoom transcript');
+  return timeline.filter(entry => entry.text?.trim()).map(({ text, ts, userId }) =>
+    `${ts ? `[${ts.slice(0, 8)}] ` : ''}${userId ? `${userId}: ` : ''}${text!.trim()}`).join('\n');
+}
+
 const liveEvents: Record<string, IncomingCallEventKind> = {
   'phone.callee_ringing': 'ringing',
   'phone.callee_answered': 'connected',

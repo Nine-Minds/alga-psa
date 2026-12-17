@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { fetchPublicBytes } from '@alga-psa/core/net/safeFetch';
 import { emulatorOrigin, zoomToken, ZoomError, type ZoomCredentials } from './token';
 
 export interface ZoomUser {
@@ -6,20 +7,37 @@ export interface ZoomUser {
   extension_number: string | number;
 }
 
+const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+const maxRedirects = 3;
+const storedMedia = {
+  accept: '*/*',
+  // Storage hosts often omit the type or send a generic one. HTML is never media.
+  allowedContentTypes: ['audio/', 'application/json', 'application/octet-stream', 'binary/octet-stream', 'text/plain', ''],
+  maxBytes: 500 * 1024 * 1024,
+  timeoutMs: 60000,
+};
+
+// Only these hosts may receive the account token.
+function isZoomHost(target: URL) {
+  const emulator = emulatorOrigin();
+  return emulator ? target.origin === emulator :
+    target.protocol === 'https:' && !target.port && /(^|\.)zoom\.us$/.test(target.hostname);
+}
+
 export class ZoomPhoneClient {
   constructor(private readonly credentials: ZoomCredentials) {}
 
-  private async get(url: string, forceToken = false) {
+  private async get(url: string, forceToken = false, allowRedirect = false) {
     let token = await zoomToken(this.credentials, forceToken);
     let refreshed = false;
     let retries = 0;
     for (;;) {
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(60000),
       });
-      if (response.ok) return response;
+      if (response.ok || (allowRedirect && redirectStatuses.has(response.status))) return response;
       if (response.status === 401 && !refreshed) {
         refreshed = true;
         token = await zoomToken(this.credentials, true);
@@ -73,14 +91,27 @@ export class ZoomPhoneClient {
     return this.phone(`voice_mails/${encodeURIComponent(id)}`);
   }
 
+  // Zoom answers transcript downloads with a redirect to the stored file.
   async download(url: string) {
-    // A signed event still must not be able to forward our token to another host.
-    const target = new URL(url);
-    const emulator = emulatorOrigin();
-    const trusted = emulator ? target.origin === emulator :
-      target.protocol === 'https:' && !target.port && /(^|\.)zoom\.us$/.test(target.hostname);
-    if (!trusted || target.username || target.password) throw new ZoomError('requestFailed');
-    const response = await this.get(target.href);
-    return Buffer.from(await response.arrayBuffer());
+    let target = new URL(url);
+    for (let hop = 0; hop <= maxRedirects; hop++) {
+      if (target.username || target.password) throw new ZoomError('requestFailed');
+      if (!isZoomHost(target)) {
+        // Only Zoom itself may send us elsewhere, and never with our token.
+        if (!hop || target.protocol !== 'https:') throw new ZoomError('requestFailed');
+        return (await fetchPublicBytes(target.href, storedMedia)).bytes;
+      }
+      const response = await this.get(target.href, false, true);
+      if (response.ok) {
+        // A sign-in page is not media.
+        if (response.headers.get('content-type')?.startsWith('text/html')) throw new ZoomError('requestFailed');
+        return Buffer.from(await response.arrayBuffer());
+      }
+      await response.body?.cancel();
+      const location = response.headers.get('location');
+      if (!location) throw new ZoomError('requestFailed');
+      target = new URL(location, target);
+    }
+    throw new ZoomError('requestFailed');
   }
 }

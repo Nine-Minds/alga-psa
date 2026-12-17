@@ -22,7 +22,8 @@ export const fetchZoomArtifacts: CallArtifactProviderFetcher = async ({ tenantId
     contentUrl: pointer.content_url,
     createdDateTime: pointer.created_date_time ? new Date(pointer.created_date_time).toISOString() : null,
     transcriptContent: transcript
-      ? (await (await zoom.zoomClient(tenantId)).download(pointer.content_url)).toString('utf8') : undefined,
+      ? zoom.zoomTranscriptText((await (await zoom.zoomClient(tenantId)).download(pointer.content_url)).toString('utf8'))
+      : undefined,
   }] };
 };
 

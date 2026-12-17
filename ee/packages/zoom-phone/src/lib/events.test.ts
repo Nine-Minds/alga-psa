@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isInternalZoomCall, mapZoomCall, zoomElements } from './events';
+import { isInternalZoomCall, mapZoomCall, zoomElements, zoomTranscriptText } from './events';
 
 it.each([
   ['callee', 'answered', 'inbound', 'agent'],
@@ -63,4 +63,13 @@ it.each([
   ['phone.recording_completed', {}, false],
 ])('tells internal traffic apart for %s %o', (event, element, internal) => {
   expect(isInternalZoomCall(event, element)).toBe(internal);
+});
+
+it('renders transcript JSON as readable lines and rejects anything else', () => {
+  expect(zoomTranscriptText(JSON.stringify({ type: 'zoom_transcript', timeline: [
+    { text: 'Hello. ', raw_text: 'hello', ts: '00:00:00.000', end_ts: '00:00:00.600', userId: '101' },
+    { text: ' ' }, { text: 'My printer is on fire.', ts: '00:01:02.500' }, { text: 'Again.' },
+  ] }))).toBe('[00:00:00] 101: Hello.\n[00:01:02] My printer is on fire.\nAgain.');
+  expect(zoomTranscriptText('{"timeline":[]}')).toBe('');
+  for (const body of ['WEBVTT', '{"code":12002}']) expect(() => zoomTranscriptText(body)).toThrow();
 });

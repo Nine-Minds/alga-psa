@@ -15,6 +15,9 @@ vi.mock('@alga-psa/ee-zoom-phone', async importActual => ({
   ...await importActual<typeof import('@alga-psa/ee-zoom-phone')>(),
   zoomClient: async () => ({ download: async (url: string) => {
     if (url.endsWith('/failed')) throw new Error('Download failed');
+    if (url.endsWith('/transcript') || url.endsWith('/text')) {
+      return Buffer.from(JSON.stringify({ timeline: [{ text: 'Please call back.', ts: '00:00:01.000', userId: '101' }] }));
+    }
     return Buffer.from('RIFF');
   } }),
 }));
@@ -197,7 +200,10 @@ it('stores both a recording and its independently delivered transcript', async (
   const rows = await table('telephony_call_artifacts').where({ provider_artifact_id: recording.id });
   expect(rows).toHaveLength(2);
   expect(rows.find(row => row.artifact_type === 'recording')?.file_id).toBeTruthy();
-  expect(rows.find(row => row.artifact_type === 'transcript')?.document_id).toBeTruthy();
+  const { document_id } = rows.find(row => row.artifact_type === 'transcript');
+  const { block_data } = await table('document_block_content').where({ document_id }).first();
+  const [block] = typeof block_data === 'string' ? JSON.parse(block_data) : block_data;
+  expect(block.content[0].text).toBe('[00:00:01] 101: Please call back.');
 });
 
 it.each(['voicemail', 'recording'])('retains early %s until the second same-caller leg completes', async kind => {

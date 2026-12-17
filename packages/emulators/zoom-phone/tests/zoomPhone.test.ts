@@ -4,6 +4,8 @@ import { createHmac } from 'node:crypto';
 import { EmulatorHost } from '@alga-psa/emulator-host';
 import { expect, it, vi } from 'vitest';
 import { ZoomPhoneClient } from '../../../../ee/packages/zoom-phone/src/lib/client';
+import { zoomTranscriptText } from '../../../../ee/packages/zoom-phone/src/lib/events';
+import { zoomToken } from '../../../../ee/packages/zoom-phone/src/lib/token';
 import { handleZoomWebhook } from '../../../../ee/packages/zoom-phone/src/lib/webhook';
 import emulator, { credentials } from '../src';
 
@@ -56,7 +58,11 @@ it('T010 connects the adapter to the emulator, validates, signs events and serve
     expect(await client.voicemail('vm')).toEqual(voicemail);
     expect((await fetch(voicemail.download_url)).status).toBe(401);
     expect((await client.download(voicemail.download_url)).toString('ascii', 0, 4)).toBe('RIFF');
-    expect((await client.download(origin + '/transcript/recording')).toString()).toContain('Please call back.');
+    const transcript = origin + '/transcript/recording';
+    const authorization = 'Bearer ' + await zoomToken(credentials);
+    expect((await fetch(transcript, { headers: { authorization }, redirect: 'manual' })).status).toBe(302);
+    expect(zoomTranscriptText((await client.download(transcript)).toString()))
+      .toBe('[00:00:00] 101: Please call back.\n[00:00:01] Will do.');
   } finally {
     vi.unstubAllEnvs();
     receiver.close();

@@ -24,6 +24,7 @@
 - `phone.voicemail_transcript_completed`: inline `object.transcription.{status,content}`.
 - `phone.recording_completed`: `recordings[].download_url`. `phone.recording_transcript_completed`: `recordings[].transcript_download_url`.
 - Download auth: REST docs say `Authorization: Bearer`; event docs mention `?access_token=`. Use Bearer; confirm on a real account.
+- Media downloads (rechecked 2026-12-17): recordings and voicemails are documented as 200. `/phone/recording_transcript/download/{id}` is documented as a 302 to a JSON file: `timeline[].{text,raw_text,ts,end_ts,users,userId,userIds,channelMark}`, where `userId` is a phone extension. The destination host is not documented, so the token stays on `zoom.us` hosts.
 - REST: `/phone/users`, `/phone/call_element/{id}`, `/phone/call_element/{id}/voice_mail`, `/phone/voice_mails/{id}`, `/phone/call_history`. `/phone/call_logs*` deprecated.
 - No dial API. `zoomphonecall://{number}` scheme; Smart Embed is the iframe alternative (out of scope).
 - Rate limits (Pro): Light 20/s, Medium 10/s, Heavy 5/s; Heavy shares a 15,000/day cap.

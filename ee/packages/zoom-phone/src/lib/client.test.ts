@@ -1,5 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { fetchPublicBytes } from '@alga-psa/core/net/safeFetch';
 import { ZoomPhoneClient } from './client';
+
+vi.mock('@alga-psa/core/net/safeFetch', async importActual => ({
+  fetchPublicBytes: vi.fn((await importActual<typeof import('@alga-psa/core/net/safeFetch')>()).fetchPublicBytes),
+}));
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
@@ -43,4 +48,50 @@ it('backs off on rate limiting and stops after three retries', async () => {
   const client = new ZoomPhoneClient({ accountId: 'limited', clientId: 'id', clientSecret: 'secret' });
   await expect(client.users()).rejects.toThrow('requestFailed');
   expect(fetcher).toHaveBeenCalledTimes(5);
+});
+
+const redirect = (location?: string) => new Response(null, { status: 302, headers: location ? { location } : {} });
+
+function downloader(id: string, respond: (url: string) => Response) {
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith('/oauth/token')) return Response.json({ access_token: id });
+    expect(new URL(url).hostname).toMatch(/zoom\.us$/);
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer ' + id);
+    return respond(url);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  return { fetcher, client: new ZoomPhoneClient({ accountId: id, clientId: 'id', clientSecret: 'secret' }) };
+}
+
+it('follows Zoom redirects and drops the token outside Zoom', async () => {
+  vi.mocked(fetchPublicBytes).mockClear();
+  const { client } = downloader('follow', url => url.endsWith('/stored') ? new Response('audio')
+    : redirect(url.endsWith('/relative') ? '/stored' : 'https://files.example.org/signed?key=1'));
+  expect((await client.download('https://api.zoom.us/relative')).toString()).toBe('audio');
+  expect(fetchPublicBytes).not.toHaveBeenCalled();
+  vi.mocked(fetchPublicBytes).mockResolvedValueOnce({ bytes: Buffer.from('stored'), contentType: '', finalUrl: '' });
+  expect((await client.download('https://zoom.us/external')).toString()).toBe('stored');
+  expect(fetchPublicBytes).toHaveBeenCalledTimes(1);
+  const [url, options] = vi.mocked(fetchPublicBytes).mock.calls[0];
+  expect(url).toBe('https://files.example.org/signed?key=1');
+  expect(JSON.stringify(options)).not.toContain('follow');
+});
+
+it.each([
+  ['a private address', 'https://127.0.0.1/secret'],
+  ['plain HTTP', 'http://files.example.org/audio'],
+  ['embedded credentials', 'https://user:pass@zoom.us/audio'],
+  ['no destination', undefined],
+])('refuses a redirect to %s', async (name, location) => {
+  const { client, fetcher } = downloader('refuse ' + name, () => redirect(location));
+  await expect(client.download('https://zoom.us/audio')).rejects.toThrow();
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it('stops redirect loops and refuses a sign-in page', async () => {
+  const loop = downloader('loop', () => redirect('https://zoom.us/audio'));
+  await expect(loop.client.download('https://zoom.us/audio')).rejects.toThrow('requestFailed');
+  expect(loop.fetcher).toHaveBeenCalledTimes(5);
+  const page = downloader('page', () => new Response('<html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+  await expect(page.client.download('https://zoom.us/audio')).rejects.toThrow('requestFailed');
 });
