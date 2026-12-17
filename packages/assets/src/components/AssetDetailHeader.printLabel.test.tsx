@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 
 import { AssetDetailHeader } from './AssetDetailHeader';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('swr', () => ({ useSWRConfig: () => ({ mutate: vi.fn() }) }));
 vi.mock('@alga-psa/ui/lib/i18n/client', () => {
   const t = (key: string, options?: Record<string, unknown>) => String(options?.defaultValue ?? key);

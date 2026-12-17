@@ -64,6 +64,7 @@ import { Text } from '@radix-ui/themes';
 import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUIComponent';
 import { useClientDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { assetDetailHref } from '../lib/assetListUrlState';
 
 interface AssetFormProps {
   assetId?: string;
@@ -86,6 +87,11 @@ interface AssetFormProps {
    */
   hideActions?: boolean;
   onSavingChange?: (saving: boolean) => void;
+  /**
+   * Raw (already decoded once) Assets list query string the user came from.
+   * Edit save and Cancel return to the detail page with it intact.
+   */
+  returnFilters?: string;
 }
 
 type AssetFormData = Omit<CreateAssetRequest, 'workstation' | 'network_device' | 'server' | 'mobile_device' | 'printer'> & {
@@ -110,7 +116,7 @@ function emptyBuiltinTypeFields(type: string): Partial<AssetFormData> {
 
 
 
-export default function AssetForm({ assetId, createMode = false, onSaved, onCancel, hideActions, onSavingChange }: AssetFormProps) {
+export default function AssetForm({ assetId, createMode = false, onSaved, onCancel, hideActions, onSavingChange, returnFilters }: AssetFormProps) {
   const { t } = useTranslation('msp/assets');
   const [asset, setAsset] = useState<Asset | null>(null);
   const [loading, setLoading] = useState(true);
@@ -1531,7 +1537,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         onSaved();
         router.refresh();
       } else {
-        router.push(`/msp/assets/${assetId}`);
+        router.push(assetDetailHref(assetId!, { returnFilters }));
         router.refresh();
       }
     } catch (error) {
@@ -2100,7 +2106,15 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
               id="cancel-button"
               type="button"
               variant="outline"
-              onClick={() => (onCancel ? onCancel() : router.back())}
+              onClick={() => {
+                if (onCancel) {
+                  onCancel();
+                } else if (returnFilters && !createMode && assetId) {
+                  router.push(assetDetailHref(assetId, { returnFilters }));
+                } else {
+                  router.back();
+                }
+              }}
               disabled={saving}
             >
               {t('common.actions.cancel', { defaultValue: 'Cancel' })}

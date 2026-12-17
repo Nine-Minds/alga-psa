@@ -4300,7 +4300,7 @@ const handleClose = () => {
                 <div className="sticky top-0 z-10 bg-[rgb(var(--color-app-ground))] py-2 flex items-start gap-2">
                     {!isInDrawer && (
                         <div className="flex-shrink-0 self-start">
-                            <BackNav href={ticketsListHref} variant="ghost" size="sm">← {t('navigation.tickets', 'Tickets')}</BackNav>
+                            <BackNav href={ticketsListHref} restoreReturnFilters variant="ghost" size="sm">← {t('navigation.tickets', 'Tickets')}</BackNav>
                         </div>
                     )}
                     <div className="min-w-0 flex-1 space-y-1">
