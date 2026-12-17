@@ -64,6 +64,28 @@ const SESSION_ERROR_CODES = {
   unknown: 'AMP_UPLOAD_FAILED',
 } as const;
 
+/** What the upload form says and accepts for each source with files of its own. */
+const SOURCE_UPLOAD: Partial<Record<MigrationSourceType, { accept: string; instructions: string; omissions: string; accountHelp: string }>> = {
+  'mspmanager-odata': {
+    accept: '.csv,.xlsx,.json',
+    instructions: 'importExport.migration.mspManager.instructions',
+    omissions: 'importExport.migration.mspManager.omissions',
+    accountHelp: 'importExport.migration.mspManager.accountHelp',
+  },
+  'connectwise-psa-csv': {
+    accept: '.csv',
+    instructions: 'importExport.migration.connectWise.instructions',
+    omissions: 'importExport.migration.connectWise.omissions',
+    accountHelp: 'importExport.migration.connectWise.accountHelp',
+  },
+  'halopsa-rest': {
+    accept: '.csv',
+    instructions: 'importExport.migration.haloPsa.instructions',
+    omissions: 'importExport.migration.haloPsa.omissions',
+    accountHelp: 'importExport.migration.haloPsa.accountHelp',
+  },
+};
+
 const AMP_DOCS_URL = 'https://github.com/nine-minds/alga-psa/tree/main/docs/reference/amp';
 
 interface MigrationJobsHomeProps {
@@ -532,6 +554,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
     ))
   );
 
+  const sourceUpload = SOURCE_UPLOAD[source];
   const spreadsheetSelected = source === 'generic' && selected.length === 1 && /\.(csv|xlsx)$/i.test(selected[0].name);
 
   /**
@@ -542,10 +565,10 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
    */
   const uploadBody = (
     <>
-      {source !== 'generic' && source !== 'snipeit' && <>
-        <p className="text-sm">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.instructions' : 'importExport.migration.mspManager.instructions')}</p>
+      {sourceUpload && <>
+        <p className="text-sm">{t(sourceUpload.instructions)}</p>
         {source === 'mspmanager-odata' && <p className="text-sm">{t('importExport.migration.mspManager.workbook')}</p>}
-        <p className="text-xs text-muted-foreground">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.omissions' : 'importExport.migration.mspManager.omissions')}</p>
+        <p className="text-xs text-muted-foreground">{t(sourceUpload.omissions)}</p>
       </>}
           <div className="space-y-2">
             <Label htmlFor="amp-package-file-input">{t('importExport.migration.upload.fileLabel', { defaultValue: 'Package or spreadsheet' })}</Label>
@@ -554,7 +577,7 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
               type="file"
               key={`${source}-${snipeItMode}`}
               multiple={source !== 'generic'}
-              accept={source === 'connectwise-psa-csv' ? '.csv' : source === 'snipeit' ? '.json' : source === 'mspmanager-odata' ? '.csv,.xlsx,.json' : '.amp,.csv,.xlsx'}
+              accept={sourceUpload?.accept ?? (source === 'snipeit' ? '.json' : '.amp,.csv,.xlsx')}
               disabled={isUploading}
               onChange={(event) => {
                 setSelected(Array.from(event.target.files ?? []));
@@ -703,12 +726,12 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
                 })}
               </p>
             </div>
-          ) : source !== 'generic' && (
+          ) : sourceUpload && (
             <>
               <Label htmlFor="amp-source-account">{t('importExport.migration.mspManager.accountLabel')}</Label>
               <Input id="amp-source-account" value={sourceAccount} maxLength={80} disabled={isUploading || isConnecting}
                 onChange={(event) => setSourceAccount(event.target.value)} />
-              <p className="text-xs text-muted-foreground">{t(source === 'connectwise-psa-csv' ? 'importExport.migration.connectWise.accountHelp' : 'importExport.migration.mspManager.accountHelp')}</p>
+              <p className="text-xs text-muted-foreground">{t(sourceUpload.accountHelp)}</p>
             </>
           )}
 

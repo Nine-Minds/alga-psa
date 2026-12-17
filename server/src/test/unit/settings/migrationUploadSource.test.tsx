@@ -176,6 +176,30 @@ it('lets a prebuilt package past the conversion ceiling', async () => {
   expect(uploads.upload).toHaveBeenCalledTimes(1);
 });
 
+it('uploads the files of a HaloPSA pull under their source account', async () => {
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'job-halo', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  const onSelectJob = vi.fn();
+  render(<MigrationJobsHome onSelectJob={onSelectJob} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  expect(screen.getByRole('option', { name: 'HaloPSA' })).toBeInTheDocument();
+  selectSource('halopsa-rest');
+  expect(screen.getByText(/CSV files of one HaloPSA pull/)).toBeInTheDocument();
+  expect(screen.getByText(/Opportunities, quotes, orders, stock levels/)).toBeInTheDocument();
+  expect(screen.getByText(/every import from the same HaloPSA account/)).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/MSP Manager feed/);
+  expect(document.getElementById('amp-package-file-input')).toHaveAttribute('accept', '.csv');
+
+  fireEvent.change(document.getElementById('amp-source-account')!, { target: { value: 'halo-main' } });
+  chooseFiles(['Clients', 'Tickets'].map((name) => new File(['id'], `${name}.csv`, { type: 'text/csv' })));
+  fireEvent.click(screen.getByRole('button', { name: 'Upload', exact: true }));
+  await waitFor(() => expect(onSelectJob).toHaveBeenCalledWith('job-halo'));
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+    fileIds: ['file-1', 'file-2'], sourceType: 'halopsa-rest', sourceAccountKey: 'halo-main',
+  });
+});
+
 it('shows a localized refusal from the job endpoint without opening a job', async () => {
   storingFiles();
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({

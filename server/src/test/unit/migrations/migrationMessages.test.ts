@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import i18next from 'i18next';
 import en from '../../../../public/locales/en/msp/settings.json';
 import de from '../../../../public/locales/de/msp/settings.json';
+import { HALOPSA_FIELDS } from '@alga-psa/migration-sources';
 import { translateConversionDiagnostic } from '@/components/settings/migrations/migrationConversionMessages';
 import { MIGRATION_MESSAGE_CODES, translateMigrationMessage } from '@/components/settings/migrations/migrationMessages';
 
@@ -57,5 +58,29 @@ it.each(readdirSync(localesDir))('carries every migration message code in %s', l
   const copy = JSON.parse(readFileSync(file, 'utf8')).importExport.migration.messages;
   for (const code of MIGRATION_MESSAGE_CODES) {
     expect(typeof copy[code], `${locale} is missing importExport.migration.messages.${code}`).toBe('string');
+  }
+});
+
+it.each(readdirSync(localesDir))('carries the HaloPSA form, upload and conversion copy in %s', async locale => {
+  const copy = JSON.parse(readFileSync(path.join(localesDir, locale, 'msp', 'settings.json'), 'utf8'));
+  const i18n = i18next.createInstance();
+  await i18n.init({ lng: locale, resources: { [locale]: { translation: copy } }, interpolation: { escapeValue: false } });
+  const t = i18n.t.bind(i18n);
+  const keys = [
+    ...HALOPSA_FIELDS.flatMap(field => [field.labelKey, ...('helpKey' in field ? [field.helpKey] : [])]),
+    'importExport.migration.pull.connect.permission.halopsa-rest',
+    ...['instructions', 'omissions', 'accountHelp'].map(name => `importExport.migration.haloPsa.${name}`),
+    'importExport.migration.errors.haloFilesInvalid', 'importExport.migration.errors.haloFeedUnknown',
+  ];
+  for (const key of keys) expect(i18n.exists(key), `${locale} ${key}`).toBe(true);
+  for (const [code, params] of [
+    ['HALO_REFERENCE_MISSING', { column: 'client_id', value: '999' }], ['HALO_INVALID_DATE', { column: 'end_date' }],
+    ['HALO_VISIBILITY_UNKNOWN', {}], ['HALO_RICH_TEXT_FLATTENED', {}],
+  ] as const) {
+    const text = translateConversionDiagnostic({ code, message: 'raw english', sourceRow: 3, params: { feed: 'Actions.csv', ...params } }, t);
+    expect(text).toContain('Actions.csv');
+    expect(text).not.toContain('raw english');
+    expect(text).not.toContain('importExport.');
+    for (const value of Object.values(params)) expect(text).toContain(value);
   }
 });

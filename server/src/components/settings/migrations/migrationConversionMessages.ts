@@ -12,6 +12,8 @@ const keys: Record<string, string> = {
   CW_INVALID_TIMESTAMP: 'invalidValue', CW_INVALID_DATE: 'invalidValue',
   MSPM_INVALID_TIMESTAMP: 'invalidValue', MSPM_INVALID_DATE: 'invalidValue',
   MSPM_EMPTY_RICH_TEXT: 'emptyRichText', MSPM_RICH_TEXT_FLATTENED: 'richText',
+  HALO_REFERENCE_MISSING: 'referenceMissing', HALO_INVALID_DATE: 'invalidValue',
+  HALO_VISIBILITY_UNKNOWN: 'visibilityUnknown', HALO_RICH_TEXT_FLATTENED: 'richText',
   CSV_EMPTY_ROW: 'emptyRow', CSV_MISSING_REQUIRED: 'missingRequired',
   CSV_DUPLICATE_RECORD: 'duplicate', CSV_UNMAPPED_COLUMN: 'unmapped',
   CSV_UNRESOLVED_REFERENCE: 'unresolved', CSV_ROW_NUMBER_IDS: 'rowIds',

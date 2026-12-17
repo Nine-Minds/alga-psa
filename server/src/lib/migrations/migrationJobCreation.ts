@@ -20,6 +20,7 @@ import { UPLOAD_SESSION_TABLE } from '@alga-psa/documents/lib/documentUploadSess
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
 import { validateConnectWiseFiles } from '@alga-psa/jobs/lib/migrations/connectWiseUpload';
+import { validateHaloPsaFiles } from '@alga-psa/jobs/lib/migrations/haloPsaUpload';
 import { SNIPEIT_EXPORT_FILES, validateSnipeItFiles } from '@alga-psa/jobs/lib/migrations/snipeItUpload';
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { loadPullConnectionRow } from '@alga-psa/jobs/lib/migrations/pullConnections';
@@ -74,6 +75,7 @@ const SOURCE_DISPLAY_NAMES: Record<MigrationSourceType, string | null> = {
   'mspmanager-odata': 'MSP-Manager',
   'connectwise-psa-csv': 'ConnectWise-PSA',
   snipeit: 'Snipe-IT',
+  'halopsa-rest': 'HaloPSA',
 };
 
 /**
@@ -134,6 +136,10 @@ function validateFileSet(sourceType: MigrationSourceType, files: SourceFile[], e
     validateSnipeItFiles(files.map(({ name, size }) => ({ name, size })), bounds);
     return;
   }
+  if (sourceType === 'halopsa-rest') {
+    validateHaloPsaFiles(files.map(({ name, size }) => ({ name, size })), bounds);
+    return;
+  }
   if (files.length !== 1) throw new MspManagerUploadError('AMP_SPREADSHEET_INVALID');
   const name = files[0].name.toLowerCase();
   if (sourceType === 'amp') {
@@ -170,7 +176,8 @@ export async function createMigrationJob(
   const sourceExport =
     sourceType === 'mspmanager-odata' ||
     sourceType === 'connectwise-psa-csv' ||
-    sourceType === 'snipeit';
+    sourceType === 'snipeit' ||
+    sourceType === 'halopsa-rest';
   // Validated here rather than at conversion time, so an unusable account key is
   // refused while the operator is still looking at the dialog. Throws
   // AMP_MSP_ACCOUNT_INVALID.
