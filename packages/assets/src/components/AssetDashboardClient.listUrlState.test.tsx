@@ -389,7 +389,7 @@ describe('AssetDashboardClient list URL state', () => {
     const select = screen.getByLabelText('ownership-filter-select') as HTMLSelectElement;
     await act(async () => { fireEvent.change(select, { target: { value: 'msp' } }); });
     await waitFor(() => expect(replaceState).toHaveBeenCalled());
-    const written = replaceState.mock.calls.map((call) => String(call[2]));
+    const written = replaceState.mock.calls.map((call: unknown[]) => String(call[2]));
     expect(written).toHaveLength(1);
     const url = new URL(written[0], 'http://localhost');
     expect(url.pathname).toBe('/msp/assets');
@@ -429,7 +429,7 @@ describe('AssetDashboardClient list URL state', () => {
       );
     });
     await act(async () => { await Promise.resolve(); });
-    const written = replaceState.mock.calls.map((call) => String(call[2]));
+    const written = replaceState.mock.calls.map((call: unknown[]) => String(call[2]));
     expect(written).toHaveLength(1);
     const url = new URL(written[0], 'http://localhost');
     expect(url.searchParams.get('view')).toBe('view-9');

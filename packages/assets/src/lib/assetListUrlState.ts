@@ -276,7 +276,8 @@ export function assetDetailHref(
   assetId: string,
   options: { edit?: boolean; returnFilters?: string | null } = {},
 ): string {
-  const base = `/msp/assets/${assetId}${options.edit ? '/edit' : ''}`;
+  // Two literal paths (not a computed suffix) so the route link-graph contract sees the edit page.
+  const base = options.edit ? `/msp/assets/${assetId}/edit` : `/msp/assets/${assetId}`;
   return options.returnFilters ? `${base}?${RETURN_FILTERS_PARAM}=${encodeReturnFilters(options.returnFilters)}` : base;
 }
 
