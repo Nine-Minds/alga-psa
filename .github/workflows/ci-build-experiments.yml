@@ -60,12 +60,13 @@ jobs:
           test -z "$(git status --porcelain)"
           if [[ $PROFILE != control ]]; then
             test "$(git config core.sparseCheckout)" = true
-            test "$(git config core.sparseCheckoutCone)" = false
+            test "$(git config --type=bool --default=false core.sparseCheckoutCone)" = false
             test ! -e README.md
           else
             test -s README.md
           fi
-          git ls-files --stage | sha256sum
+          git ls-files --stage | sha256sum | tee "$RUNNER_TEMP/index.sha256"
+          grep -q '^4489a0f2f0a6089d7d5c9aee2489c8c31e0e1f1f97c9db980479f05e2586233c ' "$RUNNER_TEMP/index.sha256"
           git ls-files -t | awk '/^H / {n++} END {print n, "materialized of", NR; if (NR != 28849) exit 1}'
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
