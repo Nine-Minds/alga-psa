@@ -1,0 +1,37 @@
+name: salesbuildr-first-connection
+description: >-
+  A Salesbuildr account that already holds data from a previous PSA: one
+  company that a migration's ConnectWise id identifies, one that only its name
+  does, two that share a name (shown for review, never picked), a contact, and
+  products that match by manufacturer number and by internal id. Point AlgaPSA
+  at http://localhost:4140 with SALESBUILDR_API_BASE_URL, connect with any
+  https://*.salesbuildr.com address and the key algasim-salesbuildr-key, then
+  review the proposed matches and finish setup. The 429 armed last is what the
+  first sync has to wait out.
+steps:
+  - reset: salesbuildr
+  - action: salesbuildr/clear-records
+  - seed: salesbuildr/category
+    params: { id: cat-hardware, name: Hardware }
+  - seed: salesbuildr/category
+    params: { id: cat-software, name: Software }
+  - seed: salesbuildr/company
+    params:
+      id: com-wonderland
+      name: Wonderland Tea Company (old name)
+      type: customer
+      externalIdentifiers: { connectwise: '250' }
+  - seed: salesbuildr/company
+    params: { id: com-emerald, name: Emerald City, type: customer }
+  - seed: salesbuildr/company
+    params: { id: com-twin-1, name: Tweedle Partners, type: customer }
+  - seed: salesbuildr/company
+    params: { id: com-twin-2, name: Tweedle Partners, type: customer }
+  - seed: salesbuildr/contact
+    params: { id: con-hatter, firstName: Mad, lastName: Hatter, email: hatter@wonderland.test, companyId: com-wonderland }
+  - seed: salesbuildr/product
+    params: { id: pro-dock, name: Docking station, mpn: DOCK-1, categoryId: cat-hardware, price: 180, listed: true }
+  - seed: salesbuildr/product
+    params: { id: pro-switch, name: Switch 24 port, internalProductId: SW-24, categoryId: cat-hardware, price: 410, listed: true }
+  - arm: salesbuildr/rate-limit
+    params: { remaining: 1, retryAfterSeconds: 2 }
