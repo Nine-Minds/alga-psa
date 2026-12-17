@@ -1004,7 +1004,14 @@
       "reconcileDialogBody": "Bestätigen Sie, dass externe Zahlungen und AlgaPay-Datensätze geprüft und abgestimmt wurden. Dadurch wird die Verlängerungssperre ohne automatische Erstattungen oder Abschreibungen aufgehoben.",
       "reconcileNoteLabel": "Lösungsnotiz",
       "reconcileNotePlaceholder": "z. B. Scheckzahlung mit dem AlgaPay-Kontobuch abgeglichen",
-      "confirmReconcile": "Abstimmung bestätigen"
+      "confirmReconcile": "Abstimmung bestätigen",
+      "timelineTitle": "AlgaPay-Zahlungsaktivität & Zeitachse",
+      "feesLabel": "AlgaPay-Gebühren:",
+      "issueRefund": "Erstattung ausstellen",
+      "payoutsLabel": "Verknüpfte Auszahlungen:",
+      "byActor": "Von:",
+      "evidenceDueBy": "Nachweis fällig:",
+      "refundQueued": "AlgaPay-Erstattungsanfrage übermittelt."
     },
     "acceptTaxDialog": {
       "title": "{{provider}}-Steuer übernehmen",

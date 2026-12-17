@@ -96,6 +96,8 @@ export interface MenuItem {
   requiresSelfHost?: boolean;
   /** One `resource:action`, or several that must all be held. */
   requiredPermission?: string | readonly string[];
+  /** Several `resource:action` keys where holding any one grants visibility. */
+  requiredAnyPermission?: readonly string[];
 }
 
 export interface NavigationSection {
@@ -516,7 +518,13 @@ export const billingNavigationSections: NavigationSection[] = [
         translationKey: 'nav.billing.payments',
         icon: CreditCard,
         href: '/msp/billing?tab=payments',
-        requiredPermission: 'algapay:manage_connection',
+        requiredAnyPermission: [
+          'algapay:manage_connection',
+          'algapay:refund',
+          'algapay:withdraw',
+          'invoice:read',
+          'billing:read',
+        ],
       },
     ]
   },
@@ -557,7 +565,7 @@ export const billingNavigationSections: NavigationSection[] = [
   }
 ];
 
-/** Every `requiredPermission` key in the menu tree (plus `extra`), de-duplicated and sorted. */
+/** Every `requiredPermission` and `requiredAnyPermission` key in the menu tree (plus `extra`), de-duplicated and sorted. */
 export function collectRequiredPermissionKeys(
   sections: readonly NavigationSection[],
   extra: readonly string[] = [],
@@ -565,6 +573,7 @@ export function collectRequiredPermissionKeys(
   const keys = new Set<string>(extra);
   const visit = (items: readonly MenuItem[]) => items.forEach((item) => {
     if (item.requiredPermission !== undefined) [item.requiredPermission].flat().forEach((key) => keys.add(key));
+    if (item.requiredAnyPermission !== undefined) item.requiredAnyPermission.forEach((key) => keys.add(key));
     if (item.subItems) visit(item.subItems);
   });
   sections.forEach((section) => visit(section.items));

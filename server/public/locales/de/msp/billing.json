@@ -832,11 +832,18 @@
   "payments": {
     "header": {
       "title": "AlgaPay-Zahlungen",
-      "description": "Verwalten Sie Ihre AlgaPay-Händlerverbindung, prüfen Sie Funktionen und Bearbeitungsgebühren und legen Sie den Standardhändler für künftige Verpflichtungen fest."
+      "description": "Überwachen Sie Einzüge, Auszahlungen, Synchronisierungsstatus und Prüfkonflikte und verwalten Sie Ihre AlgaPay-Händlerverbindung.",
+      "staffDescription": "Überwachen Sie AlgaPay-Einzüge, Auszahlungen, Synchronisierungsstatus und Abstimmungskonflikte."
+    },
+    "tabs": {
+      "collections": "Einzüge",
+      "payouts": "Auszahlungen",
+      "reviewQueue": "Prüfwarteschlange",
+      "connection": "Verbindung"
     },
     "states": {
       "accessDeniedTitle": "Zugriff verweigert",
-      "accessDeniedDescription": "Sie haben keine Berechtigung zur Verwaltung von AlgaPay-Zahlungsverbindungen."
+      "accessDeniedDescription": "Sie haben keine Berechtigung für den Zugriff auf AlgaPay-Zahlungen."
     },
     "status": {
       "ready": "Bereit",
@@ -1045,6 +1052,185 @@
     "errors": {
       "title": "Aktion konnte nicht abgeschlossen werden",
       "generic": "Die AlgaPay-Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut."
+    },
+    "alerts": {
+      "openReviewQueue": "Prüfwarteschlange öffnen",
+      "viewPayouts": "Auszahlungen anzeigen",
+      "viewConnection": "Verbindung prüfen",
+      "viewCollections": "Einzüge anzeigen"
+    },
+    "syncHealth": {
+      "title": "AlgaPay-Synchronisierungsstatus",
+      "repairRequired": "Reparatur erforderlich",
+      "stale": "Veraltete Synchronisierung",
+      "healthy": "Fehlerfrei",
+      "notConnected": "Nicht verbunden",
+      "refresh": "Aktualisieren",
+      "refreshing": "Wird aktualisiert...",
+      "lastSync": "Letzte Synchronisierung / Abfrage",
+      "never": "Nie",
+      "lastPoll": "Abgefragt:",
+      "outboxQueue": "Postausgangswarteschlange",
+      "queued": "eingereiht",
+      "parked": "zurückgestellt",
+      "oldestPending": "Ältester ausstehend:",
+      "authorityExpiry": "Einzugsberechtigung",
+      "expired": "abgelaufen",
+      "expiringSoon": "läuft bald ab",
+      "nearestExpiry": "Nächster Ablauf:",
+      "stuckConfirmations": "Feststeckende Bestätigungen",
+      "oldestStuck": "Höchstes Alter:",
+      "discrepancies": "Abweichungen",
+      "openReview": "in Prüfung offen",
+      "quarantinedEvents": "isolierte Ereignisse"
+    },
+    "feeLedger": {
+      "title": "Getrennte AlgaPay-Gebührensummen",
+      "description": "Bearbeitungs-, Rückbuchungs-, Streitfall- und Auszahlungsgebühren werden getrennt von Bruttorechnungsforderungen erfasst.",
+      "processing": "Bearbeitung:",
+      "return": "Rückbuchung:",
+      "dispute": "Streitfall:",
+      "payout": "Auszahlung:"
+    },
+    "collections": {
+      "title": "Einzüge & Zahlungsstatus",
+      "description": "Überwachen Sie anstehende Einzüge, ausstehende ACH-Abrechnungen, abgerechnete Zahlungen, Fehlschläge, Rückläufer, Streitfälle und Erstattungen.",
+      "empty": "Keine AlgaPay-Einzugsaktivität entspricht diesem Filter.",
+      "autopayScheduled": "Automatische Zahlung",
+      "recovered": "Wiederhergestellt",
+      "needsRecovery": "Wiederherstellung erforderlich",
+      "achSuppressed": "Ausstehendes ACH — Erinnerungen und Checkout unterdrückt",
+      "evidenceDue": "Nachweis fällig:",
+      "refundedPartial": "Erstattet:",
+      "withdrawError": "Rechnung konnte nicht von AlgaPay zurückgezogen werden.",
+      "withdrawSuccess": "Rückzugsanfrage für AlgaPay eingereiht.",
+      "withdrawDialogTitle": "Rechnung von AlgaPay zurückziehen",
+      "withdrawDialogBody": "Durch das Zurückziehen wird der Online-Einzug bei AlgaPay beendet und Ihr Grund im Audit-Protokoll gespeichert.",
+      "withdrawReasonLabel": "Grund (protokolliert)",
+      "withdrawReasonPlaceholder": "z. B. Kunde zahlt direkt per Banküberweisung",
+      "withdrawing": "Wird zurückgezogen...",
+      "confirmWithdraw": "Rückzug bestätigen",
+      "filters": {
+        "all": "Alle",
+        "upcoming": "Anstehend",
+        "processing": "In Bearbeitung",
+        "settled": "Abgerechnet",
+        "failed": "Fehlgeschlagen",
+        "returned": "Zurückgegeben",
+        "disputed": "Angefochten",
+        "refunded": "Erstattet"
+      },
+      "status": {
+        "upcoming": "Anstehend",
+        "processing": "In Bearbeitung",
+        "settled": "Abgerechnet",
+        "failed": "Fehlgeschlagen",
+        "returned": "Zurückgegeben",
+        "disputed": "Angefochten",
+        "refunded": "Erstattet"
+      },
+      "dispute": {
+        "opened": "Streitfall offen",
+        "won": "Streitfall gewonnen",
+        "lost": "Streitfall verloren"
+      },
+      "columns": {
+        "invoice": "Rechnung & Kunde",
+        "status": "Status",
+        "method": "Methode & Ref.",
+        "amount": "Betrag",
+        "fees": "Gebühren",
+        "updated": "Zeitstempel",
+        "actions": "Aktionen"
+      },
+      "actions": {
+        "refund": "Erstatten",
+        "withdraw": "Zurückziehen"
+      }
+    },
+    "payouts": {
+      "title": "Händlerauszahlungen",
+      "description": "Abrechnungsauszahlungen mit Brutto-, Gebühren- und Nettoaufschlüsselung verknüpft mit abgerechneten Rechnungen.",
+      "refresh": "Auszahlungen aktualisieren",
+      "refreshing": "Wird aktualisiert...",
+      "empty": "Es wurden noch keine Auszahlungen erfasst.",
+      "paidAt": "Ausgezahlt:",
+      "arrivalDate": "Eingangsdatum:",
+      "viewDetail": "Details anzeigen",
+      "drawerTitle": "Auszahlungsdetails",
+      "close": "Schließen",
+      "includedPayments": "Enthaltene Rechnungen & Zahlungen",
+      "noLinkedPayments": "Keine verknüpften Rechnungszahlungen für diese Auszahlung gefunden.",
+      "invoiceColumn": "Rechnung",
+      "clientColumn": "Kunde",
+      "paymentRefColumn": "Zahlungsref.",
+      "amountColumn": "Betrag",
+      "status": {
+        "pending": "Ausstehend",
+        "inTransit": "Unterwegs",
+        "paid": "Ausgezahlt",
+        "failed": "Fehlgeschlagen",
+        "canceled": "Storniert"
+      },
+      "columns": {
+        "reference": "Auszahlung",
+        "status": "Status",
+        "arrival": "Eingang / Ausgezahlt",
+        "gross": "Brutto",
+        "fees": "Gebühren",
+        "net": "Netto",
+        "payments": "Zahlungen",
+        "details": "Details"
+      }
+    },
+    "reviewQueue": {
+      "title": "Manuelle Prüfwarteschlange",
+      "description": "Isolierte Währungs-, Identitäts-, Salden-, Überzahlungs- und Abrechnungskonflikte mit unveränderlichem Lösungsverlauf.",
+      "empty": "Keine Abstimmungskonflikte entsprechen den ausgewählten Filtern.",
+      "resolve": "Lösen",
+      "expected": "Erwartet:",
+      "actual": "Tatsächlich:",
+      "historyTitle": "Lösungsverlauf",
+      "resolveError": "Abstimmungskonflikt konnte nicht gelöst werden.",
+      "resolveSuccess": "Konflikt gelöst und dem Audit-Verlauf hinzugefügt.",
+      "resolveDialogTitle": "Abstimmungskonflikt lösen",
+      "resolveDialogBody": "Dokumentieren Sie, wie dieser Konflikt geprüft und gelöst wurde. Frühere Verlaufs- und Finanzbuchungsdaten bleiben unveränderlich.",
+      "resolveNoteLabel": "Lösungsnotiz",
+      "resolveNotePlaceholder": "z. B. Erstattung der Zahlung in falscher Währung in der Händlerkonsole geprüft",
+      "resolving": "Wird gespeichert...",
+      "confirmResolve": "Als gelöst markieren",
+      "filters": {
+        "open": "Offen",
+        "resolved": "Gelöst",
+        "all": "Alle"
+      },
+      "status": {
+        "open": "Offen",
+        "resolved": "Gelöst"
+      },
+      "kinds": {
+        "all": "Alle Konfliktarten"
+      }
+    },
+    "refund": {
+      "title": "AlgaPay-Erstattung ausstellen",
+      "cancel": "Abbrechen",
+      "confirm": "Erstattung bestätigen",
+      "submitting": "Erstattung wird übermittelt...",
+      "remainingLabel": "Verbleibend erstattungsfähig:",
+      "originalGross": "Ursprüngliche Zahlung:",
+      "alreadyRefunded": "Bereits erstattet/storniert:",
+      "pendingRefund": "Ausstehende Erstattung:",
+      "paymentRef": "Referenz:",
+      "paymentSelectLabel": "Abgerechnete Zahlung",
+      "amountLabel": "Erstattungsbetrag ({{currency}})",
+      "fullAmount": "Voller Restbetrag",
+      "exceedsRemaining": "Der Betrag überschreitet das verbleibende erstattungsfähige Guthaben.",
+      "reasonLabel": "Grund (protokolliert)",
+      "reasonPlaceholder": "z. B. Teilweise SLA-Gutschrift für Kunden genehmigt",
+      "ledgerNotice": "Ursprüngliche Zahlungsdatensätze bleiben erhalten. Eine Gegenbuchung für die Erstattung erfolgt, sobald AlgaPay die Abrechnung bestätigt.",
+      "queued": "Erstattungsanfrage an AlgaPay übermittelt.",
+      "error": "Erstattungsanfrage konnte nicht übermittelt werden."
     }
   }
 }

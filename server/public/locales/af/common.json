@@ -730,6 +730,8 @@
     "totalItems": "{{count}} {{itemLabel}} in totaal",
     "totalRecordsInline": "(rekords: {{count}})",
     "pageOf": "Bladsy {{current}} van {{total}}",
+    "pageNumber": "Bladsy {{current}}",
+    "totalCountIncomplete": "Totale telling onvolledig",
     "itemsLabel_few": "items",
     "itemsLabel_many": "items"
   },
