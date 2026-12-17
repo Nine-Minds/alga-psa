@@ -1421,6 +1421,19 @@ describe('client service summary (real DB)', () => {
       expect(report.hours.totalHours).toBe(3.5 + project.actualHours);
     });
 
+    it('shows the same billable hours on the client page card as in the summary', async () => {
+      await asMsp();
+      const { getHoursByServiceType } = await import('@alga-psa/reporting/actions/report-actions/getHoursByServiceType');
+      const { queryClientHoursByService } = await import('@alga-psa/reporting/lib/clientMetrics');
+
+      const card: any = await getHoursByServiceType({ clientId: clientA, startDate: RANGE.from, endDate: RANGE.to, groupByServiceType: false });
+      const shared = await queryClientHoursByService(db, tenantId, clientA, { startDate: RANGE.from, endDate: RANGE.to });
+
+      expect(card.length).toBeGreaterThan(0);
+      expect(card.map((row: any) => [row.service_id, row.total_duration]))
+        .toEqual(shared.map((row) => [row.service_id, row.billable_minutes]));
+    });
+
     it('returns all project details and no SLA percentage without measured outcomes', async () => {
       await asMsp();
 
@@ -1524,6 +1537,7 @@ describe('client service summary (real DB)', () => {
       await asPortalUser(['service_summary_report:read', 'reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read']);
 
       const helpdesk = await import('@alga-psa/reporting/actions/helpdeskReportActions');
+      const { getHoursByServiceType } = await import('@alga-psa/reporting/actions/report-actions/getHoursByServiceType');
       for (const action of [getTicketWorkloadReport, helpdesk.getTimeUtilizationReport, helpdesk.getTeamPerformanceReport, helpdesk.getEmailChannelHealthReport, helpdesk.getTicketAgingReport, helpdesk.getEmployeeUtilizationReport]) {
         const result = await action(30);
         expect(result.permissionError ?? result.actionError).toContain('internal users only');
@@ -1537,6 +1551,8 @@ describe('client service summary (real DB)', () => {
 
       for (const clientId of [clientA, clientB]) {
         expect(await readBalance(clientId)).toMatchObject({ permissionError: expect.stringContaining('internal users only') });
+        expect(await getHoursByServiceType({ clientId, startDate: RANGE.from, endDate: RANGE.to, groupByServiceType: false }))
+          .toMatchObject({ permissionError: expect.stringContaining('internal users only') });
       }
 
       const ownClient = await getClientServiceSummaryReport(clientA, RANGE);
