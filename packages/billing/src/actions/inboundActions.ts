@@ -4,6 +4,10 @@ import type { InvoiceStatus } from '@alga-psa/types';
 import { registerAction, type InboundActionDefinition } from '@alga-psa/shared/inboundWebhooks/actions/registry';
 import { lookupAlgaEntityByExternalId } from '@alga-psa/shared/inboundWebhooks/externalEntityMappings';
 import { settlePrepaidReplenishmentInvoice } from './invoiceModification';
+import {
+  guardAlgaPayDelegatedInvoiceMutationInTx,
+  isAlgaPayDelegationGuardBlocked,
+} from '../services/algapay/delegationMutationGuard';
 
 interface MarkInvoicePaidByExternalIdMappedValues extends Record<string, unknown> {
   external_id: string;
@@ -38,7 +42,7 @@ const markInvoicePaidByExternalIdAction: InboundActionDefinition<MarkInvoicePaid
     { name: 'payment_reference', type: 'string', required: false, description: 'External payment reference' },
   ],
   async handle(ctx, mappedValues) {
-    const invoice = await updateMappedInvoice(ctx.tenant, ctx.webhookSlug, mappedValues.external_id, {
+    const result = await updateMappedInvoice(ctx.tenant, ctx.webhookSlug, mappedValues.external_id, {
       status: 'paid',
       custom_fields_patch: {
         inbound_webhook_paid_at: mappedValues.paid_at ?? new Date().toISOString(),
@@ -47,17 +51,26 @@ const markInvoicePaidByExternalIdAction: InboundActionDefinition<MarkInvoicePaid
       },
     });
 
-    if (!invoice) {
+    if (!result) {
       return lookupMiss(ctx.webhookSlug, mappedValues.external_id);
+    }
+    if ('blocked' in result) {
+      return {
+        success: false,
+        entityType: 'invoice',
+        entityId: result.invoice_id,
+        externalId: mappedValues.external_id,
+        message: result.error,
+      };
     }
 
     return {
       success: true,
       entityType: 'invoice',
-      entityId: invoice.invoice_id,
+      entityId: result.invoice_id,
       externalId: mappedValues.external_id,
       metadata: {
-        status: invoice.status,
+        status: result.status,
       },
     };
   },
@@ -79,24 +92,33 @@ const updateInvoiceStatusByExternalIdAction: InboundActionDefinition<UpdateInvoi
     },
   ],
   async handle(ctx, mappedValues) {
-    const invoice = await updateMappedInvoice(ctx.tenant, ctx.webhookSlug, mappedValues.external_id, {
+    const result = await updateMappedInvoice(ctx.tenant, ctx.webhookSlug, mappedValues.external_id, {
       status: mappedValues.status,
       custom_fields_patch: {
         inbound_webhook_status_delivery_id: ctx.deliveryId,
       },
     });
 
-    if (!invoice) {
+    if (!result) {
       return lookupMiss(ctx.webhookSlug, mappedValues.external_id);
+    }
+    if ('blocked' in result) {
+      return {
+        success: false,
+        entityType: 'invoice',
+        entityId: result.invoice_id,
+        externalId: mappedValues.external_id,
+        message: result.error,
+      };
     }
 
     return {
       success: true,
       entityType: 'invoice',
-      entityId: invoice.invoice_id,
+      entityId: result.invoice_id,
       externalId: mappedValues.external_id,
       metadata: {
-        status: invoice.status,
+        status: result.status,
       },
     };
   },
@@ -112,7 +134,7 @@ async function updateMappedInvoice(
   webhookSlug: string,
   externalId: string,
   input: { status: InvoiceStatus; custom_fields_patch: Record<string, unknown> },
-): Promise<{ invoice_id: string; status: string } | null> {
+): Promise<{ invoice_id: string; status: string } | { blocked: true; invoice_id: string; error: string } | null> {
   const { knex } = await createTenantKnex(tenant);
 
   return withTransaction(knex, async (trx) => {
@@ -124,7 +146,14 @@ async function updateMappedInvoice(
     const db = tenantDb(trx, tenant);
     const current = await db.table('invoices')
       .where({ invoice_id: lookup.algaEntityId })
-      .first<{ invoice_id: string; status: string; custom_fields: Record<string, unknown> | null }>();
+      .forUpdate()
+      .first<{
+        invoice_id: string;
+        status: string;
+        total_amount: number | null;
+        credit_applied: number | null;
+        custom_fields: Record<string, unknown> | null;
+      }>();
 
     if (!current) {
       return null;
@@ -138,6 +167,38 @@ async function updateMappedInvoice(
         await settlePrepaidReplenishmentInvoice(trx, tenant, lookup.algaEntityId);
       }
       return current;
+    }
+
+    if (input.status === 'paid') {
+      const totalAmount = Number(current.total_amount ?? 0);
+      const creditApplied = Number(current.credit_applied ?? 0);
+      const outsideAmount = Math.max(0, totalAmount - creditApplied);
+      await guardAlgaPayDelegatedInvoiceMutationInTx({
+        trx,
+        tenant,
+        invoiceId: lookup.algaEntityId,
+        mutationKind: 'outside_payment',
+        totalAmount,
+        creditApplied,
+        totalPaid: outsideAmount,
+        outsidePayment: {
+          method: 'inbound_webhook',
+          amountMinor: outsideAmount,
+        },
+        reason: 'inbound_webhook_paid',
+      });
+    } else {
+      const guard = await guardAlgaPayDelegatedInvoiceMutationInTx({
+        trx,
+        tenant,
+        invoiceId: lookup.algaEntityId,
+        mutationKind: 'status_change',
+        targetStatus: input.status,
+        reason: `inbound_webhook_status_${input.status}`,
+      });
+      if (isAlgaPayDelegationGuardBlocked(guard)) {
+        return { blocked: true, invoice_id: lookup.algaEntityId, error: guard.message };
+      }
     }
 
     const [updated] = await db.table('invoices')

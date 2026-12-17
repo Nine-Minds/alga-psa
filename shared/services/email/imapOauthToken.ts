@@ -1,3 +1,4 @@
+import { assertImapOauthCredentialIssuerBound, isImapOauthCredentialIssuerBound, getImapOauthSecretNames } from './imapOutboundTarget';
 /**
  * IMAP OAuth token refresh, shared by the inbound queue processor and the
  * provider lifecycle recovery path. Extracted so both callers use the same
@@ -7,7 +8,7 @@
 import { tenantDb } from '@alga-psa/db';
 import type { getAdminConnection } from '@alga-psa/db/admin';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { postValidatedOutboundForm } from '../net/outboundAddressPolicy';
+import { assertSafeOutboundUrl, postValidatedOutboundForm } from '../net/outboundAddressPolicy';
 import { getImapCredentialSecret } from './imapCredentialSecrets';
 
 function asNonEmptyString(value: unknown): string | null {
@@ -24,17 +25,35 @@ export async function postImapOAuthToken(url: string, body: URLSearchParams) {
   return postValidatedOutboundForm(url, body);
 }
 
-export async function getImapOauthSecrets(provider: {
+type ImapOauthCredentialConfig = {
   id: string;
   tenant: string;
   credential_generation?: string | null;
-}): Promise<{ clientSecret: string | null; refreshToken: string | null }> {
+  oauth_token_url?: string | null;
+  oauth_credentials_token_url?: string | null;
+  oauth_credentials_secret_version?: number | null;
+  oauth_client_secret?: string | null;
+  refresh_token?: string | null;
+};
+
+export async function getImapOauthAuthorizationCredentials(provider: ImapOauthCredentialConfig) {
+  if (!isImapOauthCredentialIssuerBound(provider)) {
+    return { clientSecret: provider.oauth_credentials_token_url == null ? provider.oauth_client_secret || null : null, refreshToken: null };
+  }
   const secretProvider = await getSecretProviderInstance();
-  const clientSecret =
-    (await getImapCredentialSecret(secretProvider, provider.tenant, provider.id, 'oauth_client_secret', provider.credential_generation)) ?? null;
-  const refreshToken =
-    (await getImapCredentialSecret(secretProvider, provider.tenant, provider.id, 'refresh_token', provider.credential_generation)) ?? null;
-  return { clientSecret, refreshToken };
+  const names = getImapOauthSecretNames(provider);
+  const clientSecret = provider.credential_generation
+    ? await getImapCredentialSecret(secretProvider, provider.tenant, provider.id, 'oauth_client_secret', provider.credential_generation)
+    : await secretProvider.getTenantSecret(provider.tenant, names.clientSecret);
+  const refreshToken = provider.credential_generation
+    ? await getImapCredentialSecret(secretProvider, provider.tenant, provider.id, 'refresh_token', provider.credential_generation)
+    : await secretProvider.getTenantSecret(provider.tenant, names.refreshToken);
+  return { clientSecret: clientSecret || provider.oauth_client_secret || null, refreshToken: refreshToken || provider.refresh_token || null };
+}
+
+export async function getImapOauthSecrets(provider: ImapOauthCredentialConfig) {
+  assertImapOauthCredentialIssuerBound(provider);
+  return getImapOauthAuthorizationCredentials(provider);
 }
 
 export async function refreshImapAccessToken(params: {
@@ -42,6 +61,8 @@ export async function refreshImapAccessToken(params: {
     id: string;
     tenant: string;
     oauth_token_url?: string | null;
+    oauth_credentials_token_url?: string | null;
+    oauth_credentials_secret_version?: number | null;
     oauth_client_id?: string | null;
     oauth_client_secret?: string | null;
     refresh_token?: string | null;
@@ -56,26 +77,24 @@ export async function refreshImapAccessToken(params: {
     throw new Error('IMAP OAuth token URL or client ID missing');
   }
 
-  const { clientSecret, refreshToken } = await getImapOauthSecrets({
-    id: provider.id,
-    tenant: provider.tenant,
-    credential_generation: provider.credential_generation,
-  });
-  const effectiveRefreshToken = refreshToken || provider.refresh_token;
-  const effectiveClientSecret = clientSecret || provider.oauth_client_secret;
-  if (!effectiveRefreshToken) {
+  assertImapOauthCredentialIssuerBound(provider);
+  await assertSafeOutboundUrl(provider.oauth_token_url);
+  const { clientSecret, refreshToken } = await getImapOauthSecrets(provider);
+  if (!refreshToken) {
     throw new Error('IMAP OAuth refresh token missing');
   }
 
   const paramsBody = new URLSearchParams();
   paramsBody.append('grant_type', 'refresh_token');
-  paramsBody.append('refresh_token', effectiveRefreshToken);
+  paramsBody.append('refresh_token', refreshToken);
   paramsBody.append('client_id', provider.oauth_client_id);
-  if (effectiveClientSecret) {
-    paramsBody.append('client_secret', effectiveClientSecret);
+  if (clientSecret) {
+    paramsBody.append('client_secret', clientSecret);
   }
 
-  const response = await postImapOAuthToken(provider.oauth_token_url, paramsBody);
+  let response;
+  try { response = await postImapOAuthToken(provider.oauth_token_url, paramsBody); }
+  catch { throw new Error('IMAP OAuth token refresh failed'); }
   const accessToken = asNonEmptyString(response?.data?.access_token);
   if (!accessToken) {
     throw new Error('IMAP OAuth refresh returned no access token');

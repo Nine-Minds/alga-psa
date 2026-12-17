@@ -26,10 +26,9 @@ import {
   getImapCredentialSecret,
   imapCredentialSecretKey,
 } from '@alga-psa/shared/services/email/imapCredentialSecrets';
-import { postImapOAuthToken } from '@alga-psa/shared/services/email/imapOauthToken';
+import { postImapOAuthToken, getImapOauthAuthorizationCredentials } from '@alga-psa/shared/services/email/imapOauthToken';
 import { setupPubSub } from './setupPubSub';
 import { ImapFlow } from 'imapflow';
-import axios from 'axios';
 import { EmailProviderService } from '../../services/email/EmailProviderService';
 import { configureGmailProvider, type ConfigureGmailProviderResult } from './configureGmailProvider';
 import { EmailWebhookMaintenanceService } from '@alga-psa/shared/services/email/EmailWebhookMaintenanceService';
@@ -43,6 +42,7 @@ import {
 } from '@alga-psa/ui/lib/errorHandling';
 import { MicrosoftGraphAdapter } from '@alga-psa/shared/services/email/providers/MicrosoftGraphAdapter';
 import type { Microsoft365DiagnosticsReport } from '@alga-psa/shared/interfaces/microsoft365-diagnostics.interfaces';
+import { kindFromMicrosoftOAuthErrorCode } from '@alga-psa/shared/services/email/microsoftOAuthErrors';
 import { buildMicrosoftEmailProviderConfig } from '@alga-psa/shared/services/email/microsoftEmailProviderConfig';
 import { resolveMicrosoft365DiagnosticsReport } from '../../lib/microsoft365DiagnosticsResult';
 import {
@@ -54,6 +54,11 @@ import {
 } from '../../lib/microsoftEmailIssuerSelection';
 import { getMicrosoftSenderDeleteBlockMessage } from './microsoftSenderDeleteGuard';
 import { getMicrosoftEmailSetupMetadataInternal } from '../integrations/microsoftActions';
+import {
+  assertImapOauthCredentialIssuerBound,
+  getImapOauthSecretNames,
+  isImapOauthCredentialIssuerBound,
+} from '@alga-psa/shared/services/email/imapOutboundTarget';
 
 type EmailProviderActionError = ActionMessageError;
 /** Server-internal setup result; sanitized by toPublicProvider() before returning. */
@@ -238,6 +243,7 @@ const PROVIDER_COLUMNS = [
   'created_at as createdAt',
   'updated_at as updatedAt'
 ];
+
 
 type ProviderRow = EmailProvider;
 
@@ -602,7 +608,9 @@ async function persistGoogleConfig(
     })
     .onConflict(['email_provider_id', 'tenant'])
     .merge({
-      client_id: configPayload.client_id,
+      // client_id is deliberately not merged: the OAuth callback records the
+      // client that issued the refresh token there, and a settings save must
+      // not erase it.
       client_secret: configPayload.client_secret,
       project_id: configPayload.project_id,
       redirect_uri: configPayload.redirect_uri,
@@ -666,7 +674,7 @@ async function persistImapConfig(
   }
 
   try {
-    await validateOutboundHost(config.host);
+    await validateOutboundHost(config.host, Number(config.port));
   } catch (error) {
     if (error instanceof UnsafeOutboundAddressError) {
       throwExpectedEmailProviderError(`IMAP destination is not allowed: ${error.message}`);
@@ -698,6 +706,15 @@ async function persistImapConfig(
       return value;
     }
   };
+  const oldOauth = existing
+    ? await getImapOauthAuthorizationCredentials({ ...existing, id: providerId, tenant })
+    : { clientSecret: null, refreshToken: null };
+  const issuerChanged = Boolean(existing && (
+    normalizeOAuthUrl(existing.oauth_token_url) !== normalizeOAuthUrl(config.oauth_token_url) ||
+    normalizeOAuthUrl(existing.oauth_authorize_url) !== normalizeOAuthUrl(config.oauth_authorize_url) ||
+    (existing.oauth_client_id ?? null) !== (config.oauth_client_id || null)
+  ));
+  const acceptedClientSecret = issuerChanged ? null : incomingClientSecret;
   const credentialScopeChanged = Boolean(existing && (
     normalizeHost(existing.host) !== normalizeHost(config.host) ||
     Number(existing.port) !== Number(config.port) ||
@@ -708,14 +725,21 @@ async function persistImapConfig(
     normalizeOAuthUrl(existing.oauth_token_url) !== normalizeOAuthUrl(config.oauth_token_url) ||
     normalizeOAuthUrl(existing.oauth_authorize_url) !== normalizeOAuthUrl(config.oauth_authorize_url) ||
     (existing.oauth_client_id ?? null) !== (config.oauth_client_id || null) ||
-    (incomingClientSecret !== null && incomingClientSecret !== (existing.oauth_client_secret ?? null))
+    (incomingClientSecret !== null && incomingClientSecret !== oldOauth.clientSecret)
   ));
+  const tokenEndpointChanged = credentialScopeChanged;
+  const credentialsInvalidated = credentialScopeChanged || Boolean(existing?.oauth_reauthorization_required && !config.refresh_token);
+  const credentialsWillBeIssuerBound = !credentialsInvalidated && Boolean(
+    (existing && isImapOauthCredentialIssuerBound(existing)) || config.refresh_token
+  );
+  const credentialsTokenUrl = credentialsWillBeIssuerBound ? config.oauth_token_url ?? null : null;
+  const credentialsSecretVersion = credentialsWillBeIssuerBound ? Number(existing?.oauth_credentials_secret_version || 0) : 0;
   const explicitPasswordReplacement = typeof config.password === 'string' && config.password.length > 0;
   const explicitRefreshTokenReplacement = typeof config.refresh_token === 'string' && config.refresh_token.length > 0;
-  const replaceClientSecret = incomingClientSecret !== null &&
-    (!existing || credentialScopeChanged || incomingClientSecret !== (existing.oauth_client_secret ?? null));
+  const replaceClientSecret = acceptedClientSecret !== null &&
+    (!existing || credentialScopeChanged || acceptedClientSecret !== oldOauth.clientSecret);
   const credentialReplacement = explicitPasswordReplacement || explicitRefreshTokenReplacement;
-  const rotateGeneration = !existing || credentialScopeChanged || credentialReplacement;
+  const rotateGeneration = !existing || credentialScopeChanged || credentialReplacement || replaceClientSecret;
   const credentialGeneration = rotateGeneration
     ? randomUUID()
     : existing.credential_generation ?? null;
@@ -734,7 +758,9 @@ async function persistImapConfig(
       if ((kind === 'password' && explicitPasswordReplacement) ||
           (kind === 'refresh_token' && explicitRefreshTokenReplacement) ||
           (kind === 'oauth_client_secret' && replaceClientSecret)) continue;
-      const value = await getImapCredentialSecret(secretProvider, tenant, providerId, kind, existing.credential_generation);
+      const value = kind === 'password'
+        ? await getImapCredentialSecret(secretProvider, tenant, providerId, kind, existing.credential_generation)
+        : kind === 'refresh_token' ? oldOauth.refreshToken : oldOauth.clientSecret;
       if (value) secretWrites.push({ key: imapCredentialSecretKey(kind, providerId, credentialGeneration), value });
     }
   }
@@ -742,7 +768,7 @@ async function persistImapConfig(
     secretWrites.push({ key: imapCredentialSecretKey('password', providerId, credentialGeneration), value: config.password });
   }
   if (replaceClientSecret) {
-    secretWrites.push({ key: imapCredentialSecretKey('oauth_client_secret', providerId, credentialGeneration), value: incomingClientSecret });
+    secretWrites.push({ key: imapCredentialSecretKey('oauth_client_secret', providerId, credentialGeneration), value: acceptedClientSecret! });
   }
   if (!credentialScopeChanged && config.refresh_token && typeof config.refresh_token === 'string') {
     secretWrites.push({ key: imapCredentialSecretKey('refresh_token', providerId, credentialGeneration), value: config.refresh_token });
@@ -767,14 +793,21 @@ async function persistImapConfig(
       max_emails_per_sync: maxEmailsPerSync,
       folder_filters: JSON.stringify(folderFiltersArray),
       oauth_authorize_url: config.oauth_authorize_url || null,
-      oauth_token_url: config.oauth_token_url || null,
+      oauth_token_url: config.oauth_token_url ?? existing?.oauth_token_url ?? null,
+      oauth_credentials_token_url: credentialsTokenUrl,
+      oauth_credentials_secret_version: credentialsSecretVersion,
+      oauth_reauthorization_required: tokenEndpointChanged
+        ? true
+        : credentialsWillBeIssuerBound
+          ? false
+          : Boolean(existing?.oauth_reauthorization_required),
       oauth_client_id: config.oauth_client_id || null,
       credential_generation: credentialGeneration,
-      oauth_client_secret: incomingClientSecret,
+      oauth_client_secret: acceptedClientSecret,
       oauth_scopes: config.oauth_scopes || null,
-      access_token: config.access_token || null,
-      refresh_token: config.refresh_token || null,
-      token_expires_at: config.token_expires_at || null,
+      access_token: credentialsInvalidated ? null : (config.access_token || null),
+      refresh_token: credentialsInvalidated ? null : (config.refresh_token || null),
+      token_expires_at: credentialsInvalidated ? null : (config.token_expires_at || null),
       uid_validity: config.uid_validity || null,
       last_uid: config.last_uid || null,
       last_seen_at: config.last_seen_at || null,
@@ -797,26 +830,37 @@ async function persistImapConfig(
       max_emails_per_sync: maxEmailsPerSync,
       folder_filters: JSON.stringify(folderFiltersArray),
       oauth_authorize_url: config.oauth_authorize_url || null,
-      oauth_token_url: config.oauth_token_url || null,
+      oauth_token_url: config.oauth_token_url ?? existing?.oauth_token_url ?? null,
+      oauth_credentials_token_url: credentialsInvalidated
+        ? null
+        : credentialsTokenUrl ?? trx.raw('COALESCE(EXCLUDED.oauth_credentials_token_url, imap_email_provider_config.oauth_credentials_token_url)'),
+      oauth_credentials_secret_version: credentialsInvalidated
+        ? 0
+        : trx.raw('GREATEST(EXCLUDED.oauth_credentials_secret_version, imap_email_provider_config.oauth_credentials_secret_version)'),
+      oauth_reauthorization_required: tokenEndpointChanged
+        ? true
+        : credentialsWillBeIssuerBound
+          ? false
+          : trx.raw('imap_email_provider_config.oauth_reauthorization_required'),
       oauth_client_id: config.oauth_client_id || null,
       credential_generation: credentialGeneration,
       // A blank/undefined secret means "keep the stored one" only for the same
       // credential scope.
       oauth_client_secret: credentialScopeChanged
-        ? incomingClientSecret
+        ? acceptedClientSecret
         : trx.raw('COALESCE(EXCLUDED.oauth_client_secret, imap_email_provider_config.oauth_client_secret)'),
       oauth_scopes: config.oauth_scopes || null,
       connection_timeout_ms: trx.raw('COALESCE(EXCLUDED.connection_timeout_ms, imap_email_provider_config.connection_timeout_ms)'),
       socket_keepalive: trx.raw('COALESCE(EXCLUDED.socket_keepalive, imap_email_provider_config.socket_keepalive)'),
       // Scope changed: tokens are discarded outright (no COALESCE) so they can
       // never be replayed against the new destination or issuer.
-      access_token: credentialScopeChanged
+      access_token: credentialsInvalidated
         ? null
         : trx.raw('COALESCE(EXCLUDED.access_token, imap_email_provider_config.access_token)'),
-      refresh_token: credentialScopeChanged
+      refresh_token: credentialsInvalidated
         ? null
         : trx.raw('COALESCE(EXCLUDED.refresh_token, imap_email_provider_config.refresh_token)'),
-      token_expires_at: credentialScopeChanged
+      token_expires_at: credentialsInvalidated
         ? null
         : trx.raw('COALESCE(EXCLUDED.token_expires_at, imap_email_provider_config.token_expires_at)'),
       uid_validity: trx.raw('COALESCE(EXCLUDED.uid_validity, imap_email_provider_config.uid_validity)'),
@@ -933,20 +977,15 @@ export const getEmailProviders = withAuth(async (
             'email_provider_id',
             'tenant',
             'client_id',
-            'client_secret',
             'microsoft_profile_id',
-            'client_secret_ref',
             'tenant_id',
             'redirect_uri',
             'auto_process_emails',
             'max_emails_per_sync',
             'folder_filters',
-            'access_token',
-            'refresh_token',
             'token_expires_at',
             'webhook_subscription_id',
             'webhook_expires_at',
-            'webhook_verification_token',
             'last_subscription_renewal',
             'delivery_mode',
             'last_webhook_delivery_at',
@@ -969,7 +1008,6 @@ export const getEmailProviders = withAuth(async (
             'email_provider_id',
             'tenant',
             'client_id',
-            'client_secret',
             'project_id',
             'redirect_uri',
             'pubsub_topic_name',
@@ -977,8 +1015,6 @@ export const getEmailProviders = withAuth(async (
             'auto_process_emails',
             'max_emails_per_sync',
             'label_filters',
-            'access_token',
-            'refresh_token',
             'token_expires_at',
             'history_id',
             'watch_expiration',
@@ -1009,8 +1045,11 @@ export const getEmailProviders = withAuth(async (
             'folder_filters',
             'oauth_authorize_url',
             'oauth_token_url',
+            'oauth_credentials_token_url',
+            'oauth_credentials_secret_version',
+            'credential_generation',
+            'oauth_reauthorization_required',
             'oauth_client_id',
-            'oauth_client_secret',
             'oauth_scopes',
             'access_token',
             'refresh_token',
@@ -1034,6 +1073,15 @@ export const getEmailProviders = withAuth(async (
 
         if (imapConfig) {
           imapConfig.folder_filters = imapConfig.folder_filters || [];
+          if (
+            imapConfig.oauth_credentials_token_url === imapConfig.oauth_token_url &&
+            imapConfig.oauth_token_url
+          ) {
+            const names = getImapOauthSecretNames(imapConfig);
+            const secrets = await getSecretProviderInstance();
+            const storedRefreshToken = await secrets.getTenantSecret(tenant, names.refreshToken);
+            if (storedRefreshToken) imapConfig.refresh_token = storedRefreshToken;
+          }
           provider.imapConfig = imapConfig;
         }
       }
@@ -1081,6 +1129,7 @@ export const upsertEmailProvider = withAuth(async (
   let publishedImapGeneration: string | null = null;
   let imapProviderId: string | null = null;
 
+  const imapState = { oauthTokenEndpointChanged: false };
   try {
     const provider = await knex.transaction(async (trx): Promise<EmailProvider> => {
       const base = await getOrCreateProvider(trx, tenant, data);
@@ -1103,8 +1152,9 @@ export const upsertEmailProvider = withAuth(async (
         publishedImapGeneration = imap.credentialGeneration;
         retiredImapGeneration = imap.retiredCredentialGeneration;
         await applyImapSecretWrites(tenant, imap.secretWrites);
-        if (imap.reconnectRequired) result.reconnectRequired = true;
+        if (imap.reconnectRequired) { result.reconnectRequired = true; imapState.oauthTokenEndpointChanged = true; }
         await auditLog(trx, {
+          tenant: tenant,
           userId: user.user_id,
           operation: 'upsert',
           tableName: 'imap_email_provider_config',
@@ -1127,7 +1177,8 @@ export const upsertEmailProvider = withAuth(async (
     await retireImapCredentialsAfterCommit(tenant, provider.id, retiredImapGeneration, publishedImapGeneration, imapGenerationToDiscard !== null);
     imapGenerationToDiscard = null;
     result.provider = provider;
-    if (result.reconnectRequired) {
+    if (imapState.oauthTokenEndpointChanged) {
+      result.reconnectRequired = true;
       result.setupWarnings = [
         ...(result.setupWarnings || []),
         'The IMAP destination or authentication settings changed, so stored credentials were cleared. Reconnect the mailbox by re-entering the password or reconnecting OAuth.',
@@ -1262,6 +1313,7 @@ export const updateEmailProvider = withAuth(async (
   let retiredImapGeneration: string | null = null;
   let publishedImapGeneration: string | null = null;
 
+  const imapState = { oauthTokenEndpointChanged: false };
   try {
     const provider = await knex.transaction(async (trx): Promise<EmailProvider> => {
       const base = await getOrCreateProvider(trx, tenant, data, providerId);
@@ -1283,8 +1335,9 @@ export const updateEmailProvider = withAuth(async (
         publishedImapGeneration = imap.credentialGeneration;
         retiredImapGeneration = imap.retiredCredentialGeneration;
         await applyImapSecretWrites(tenant, imap.secretWrites);
-        if (imap.reconnectRequired) result.reconnectRequired = true;
+        if (imap.reconnectRequired) { result.reconnectRequired = true; imapState.oauthTokenEndpointChanged = true; }
         await auditLog(trx, {
+          tenant: tenant,
           userId: user.user_id,
           operation: 'update',
           tableName: 'imap_email_provider_config',
@@ -1307,7 +1360,8 @@ export const updateEmailProvider = withAuth(async (
     await retireImapCredentialsAfterCommit(tenant, provider.id, retiredImapGeneration, publishedImapGeneration, imapGenerationToDiscard !== null);
     imapGenerationToDiscard = null;
     result.provider = provider;
-    if (result.reconnectRequired) {
+    if (imapState.oauthTokenEndpointChanged) {
+      result.reconnectRequired = true;
       result.setupWarnings = [
         ...(result.setupWarnings || []),
         'The IMAP destination or authentication settings changed, so stored credentials were cleared. Reconnect the mailbox by re-entering the password or reconnecting OAuth.',
@@ -1681,7 +1735,7 @@ export const testEmailProviderConnection = withAuth(async (
 
       let imapDestination;
       try {
-        imapDestination = await validateOutboundHost(config.host);
+        imapDestination = await validateOutboundHost(config.host, Number(config.port));
       } catch (policyError) {
         console.warn('IMAP destination rejected by outbound policy:', policyError);
         return emailProviderOperationError(
@@ -1694,6 +1748,17 @@ export const testEmailProviderConnection = withAuth(async (
       let accessToken = config.access_token;
 
       if (config.auth_type === 'oauth2') {
+        try {
+          assertImapOauthCredentialIssuerBound(config);
+        } catch {
+          return emailProviderOperationError(
+            'IMAP OAuth credentials must be reauthorized for the configured token endpoint.',
+            'missing_config'
+          );
+        }
+      }
+
+      if (config.auth_type === 'oauth2') {
         if (!accessToken || (config.token_expires_at && new Date(config.token_expires_at).getTime() < Date.now() + 5 * 60 * 1000)) {
           if (!config.oauth_token_url || !config.oauth_client_id) {
             return emailProviderOperationError(
@@ -1701,28 +1766,13 @@ export const testEmailProviderConnection = withAuth(async (
               'missing_config'
             );
           }
-          const secretRefreshToken = await getImapCredentialSecret(
-            secretProvider,
-            tenant,
-            providerId,
-            'refresh_token',
-            config.credential_generation
-          );
-          const refreshToken = secretRefreshToken || config.refresh_token;
+          try { await assertSafeOutboundUrl(config.oauth_token_url); }
+          catch { return emailProviderOperationError('The IMAP OAuth token URL is not allowed. Update the OAuth settings and reconnect the mailbox.', 'missing_config'); }
+          const { clientSecret, refreshToken } = await getImapOauthAuthorizationCredentials({ ...config, id: providerId, tenant });
           if (!refreshToken) {
-            return emailProviderOperationError(
-              'Credentials were cleared because the IMAP destination or authentication settings changed. Reconnect the mailbox to authorize OAuth again.',
-              'missing_credentials'
-            );
+            return emailProviderOperationError('Credentials were cleared because the IMAP destination or authentication settings changed. Reconnect the mailbox to authorize OAuth again.', 'missing_credentials');
           }
 
-          const clientSecret = await getImapCredentialSecret(
-            secretProvider,
-            tenant,
-            providerId,
-            'oauth_client_secret',
-            config.credential_generation
-          );
           const params = new URLSearchParams();
           params.append('grant_type', 'refresh_token');
           params.append('refresh_token', refreshToken as string);
@@ -1741,7 +1791,7 @@ export const testEmailProviderConnection = withAuth(async (
           try {
             response = await postImapOAuthToken(config.oauth_token_url, params);
           } catch (oauthError) {
-            console.warn('IMAP OAuth token refresh failed:', oauthError);
+            console.warn('IMAP OAuth token refresh failed');
             return emailProviderOperationError(
               'IMAP OAuth token refresh failed. Reconnect the mailbox and try again.',
               'oauth_refresh_failed'
@@ -1837,7 +1887,7 @@ export const testEmailProviderConnection = withAuth(async (
           ? vendorConfig.folder_filters[0] || 'Inbox'
           : 'Inbox',
         active: provider.is_active,
-        webhook_notification_url: `${getWebhookBaseUrl()}/api/email/webhooks/microsoft`,
+        webhook_notification_url: `${getWebhookBaseUrl(undefined, 'https://algapsa.com')}/api/email/webhooks/microsoft`,
         webhook_subscription_id: vendorConfig.webhook_subscription_id || undefined,
         webhook_verification_token: vendorConfig.webhook_verification_token || undefined,
         webhook_expires_at: vendorConfig.webhook_expires_at || undefined,
@@ -1853,8 +1903,13 @@ export const testEmailProviderConnection = withAuth(async (
           error_message: result.error || 'Microsoft connection test failed',
           updated_at: knex.fn.now(),
         });
+        // A mapped AADSTS failure from the token refresh carries an actionable,
+        // already-sanitized message; show it instead of the generic wrapper.
+        const mappedKind = kindFromMicrosoftOAuthErrorCode(result.error?.split(':', 1)[0]);
         return emailProviderOperationError(
-          'Microsoft 365 authentication failed. Reconnect the mailbox and try again.',
+          mappedKind && result.error
+            ? result.error
+            : 'Microsoft 365 authentication failed. Reconnect the mailbox and try again.',
           'connection_failed'
         );
       }
@@ -1933,7 +1988,6 @@ export const retryMicrosoftSubscriptionRenewal = withAuth(async (
     const { knex } = await createTenantKnex();
     const access = await requireOutboundEmailAdmin(user, knex);
     if (!access.allowed) return { success: false, message: access.message };
-
     const service = new EmailWebhookMaintenanceService();
     const results = await service.renewMicrosoftWebhooks({
       tenantId: tenant,
@@ -1974,12 +2028,9 @@ export const runGmailDiagnostics = withAuth(async (
 ): Promise<{ success: boolean; report?: GmailDiagnosticsReport; error?: string }> => {
   try {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenant);
-
     const access = await requireOutboundEmailAdmin(user, knex);
-    if (!access.allowed) {
-      return { success: false, error: access.message };
-    }
+    if (!access.allowed) return { success: false, error: access.message };
+    const db = tenantDb(knex, tenant);
 
     const provider = await db.table('email_providers')
       .where({ id: providerId })
@@ -2020,12 +2071,9 @@ export const runMicrosoft365Diagnostics = withAuth(async (
 ): Promise<{ success: boolean; report?: Microsoft365DiagnosticsReport; error?: string }> => {
   try {
     const { knex } = await createTenantKnex();
-    const db = tenantDb(knex, tenant);
-
     const access = await requireOutboundEmailAdmin(user, knex);
-    if (!access.allowed) {
-      return { success: false, error: access.message };
-    }
+    if (!access.allowed) return { success: false, error: access.message };
+    const db = tenantDb(knex, tenant);
 
     const provider = await db.table('email_providers')
       .where({ id: providerId })
@@ -2043,7 +2091,7 @@ export const runMicrosoft365Diagnostics = withAuth(async (
       .where({ email_provider_id: providerId })
       .first();
 
-    const baseUrl = getWebhookBaseUrl();
+    const baseUrl = getWebhookBaseUrl(undefined, 'https://algapsa.com');
     const webhookUrl = `${baseUrl}/api/email/webhooks/microsoft`;
 
     const adapterConfig = {

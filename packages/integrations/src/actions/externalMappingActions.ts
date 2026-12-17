@@ -1,7 +1,10 @@
 'use server';
 
 import logger from '@alga-psa/core/logger';
-import { PAYMENT_TERMS } from '@alga-psa/shared/billingClients/paymentPreferences';
+import { BILLING_PROFILE_ENTITY_TYPE } from '@alga-psa/shared/billingClients/billingProfileExternalMapping';
+import { findPaymentTerm, listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
+import { paymentTermIdSchema } from '@alga-psa/shared/billingClients/paymentTermRules';
+import { quickBooksTermRule, fileTermRule, paymentRuleCompatibility, type QuickBooksTermFields } from '@alga-psa/shared/billingClients/paymentTermMapping';
 import {
   auditLog,
   ACCOUNTING_EXPORT_INVOICE_CANCELLED,
@@ -12,9 +15,10 @@ import {
   tenantDb,
   withTransaction,
   writeAccountingAudit,
+  lockQboItemTargets,
 } from '@alga-psa/db';
 import type { AccountingAuditProvider } from '@alga-psa/db';
-import { withAuth } from '@alga-psa/auth';
+import { localizeActionError, withAuth } from '@alga-psa/auth';
 import { Knex } from 'knex';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { IUserWithRoles } from '@alga-psa/types';
@@ -25,6 +29,7 @@ import {
 } from '../lib/externalMappingWorkflowEvents';
 import {
   actionError,
+  getActionErrorMessageKey,
   isActionMessageError,
   permissionError,
   type ActionMessageError,
@@ -51,6 +56,7 @@ import {
 import {
   AUTOMATIC_DISCOUNT_MAPPING_ID,
   DISCOUNT_MAPPING_ENTITY_TYPE,
+  isSharedMappingTarget,
 } from '@alga-psa/types';
 
 const MAPPING_CACHE_TTL_MS = 30_000;
@@ -164,10 +170,16 @@ const CATALOG_ENTITY_TYPES = new Set([
 /**
  * Entity types accepted by the mutation actions. Invoice mappings are also
  * written by onboarding/reconciliation callers through this shared action, so
- * they remain supported here under the invoice-row lock. The catalog UI does
- * not expose them, and payment/credit mappings remain rejected.
+ * they remain supported here under the invoice-row lock; billing-profile
+ * (QuickBooks sub-customer) mappings are written by the reconciliation wizard
+ * through the same retarget path as client mappings. The catalog UI does not
+ * expose either, and payment/credit mappings remain rejected.
  */
-const MUTABLE_MAPPING_ENTITY_TYPES = new Set([...CATALOG_ENTITY_TYPES, 'invoice']);
+const MUTABLE_MAPPING_ENTITY_TYPES = new Set([
+  ...CATALOG_ENTITY_TYPES,
+  'invoice',
+  BILLING_PROFILE_ENTITY_TYPE,
+]);
 
 /** Realms are meaningful for these providers and must name a connected realm. */
 const REALM_BASED_INTEGRATION_TYPES = new Set(['quickbooks_online', 'xero']);
@@ -179,8 +191,6 @@ const KNOWN_INTEGRATION_TYPES = new Set([
   ...REALM_BASED_INTEGRATION_TYPES,
   ...CSV_INTEGRATION_TYPES,
 ]);
-
-const PAYMENT_TERM_IDS = new Set<string>(PAYMENT_TERMS);
 
 function cloneMapping(mapping: ExternalEntityMapping): ExternalEntityMapping {
   return {
@@ -278,7 +288,7 @@ async function assertLocalEntityOwnership(
       return;
     }
     case 'payment_term': {
-      if (!PAYMENT_TERM_IDS.has(entityId)) {
+      if (!(await findPaymentTerm(trx, tenant, entityId))) {
         throw new ExpectedExternalMappingError(
           `Cannot map payment term ${entityId}: unknown payment term.`
         );
@@ -298,6 +308,18 @@ async function assertLocalEntityOwnership(
       if (!row) {
         throw new ExpectedExternalMappingError(
           `Cannot map client ${entityId}: it does not exist for this tenant.`
+        );
+      }
+      return;
+    }
+    case BILLING_PROFILE_ENTITY_TYPE: {
+      const row = await db
+        .table('client_billing_profiles')
+        .where({ billing_profile_id: entityId })
+        .first('billing_profile_id');
+      if (!row) {
+        throw new ExpectedExternalMappingError(
+          `Cannot map billing profile ${entityId}: it does not exist for this tenant.`
         );
       }
       return;
@@ -405,6 +427,9 @@ const QBO_REMOTE_ENTITY_TYPE: Record<string, string> = {
   tax_code: 'TaxCode',
   payment_term: 'Term',
   client: 'Customer',
+  // A separately-billing profile is a QuickBooks sub-customer: still a Customer
+  // record, so existence is proven by the same read-by-id.
+  [BILLING_PROFILE_ENTITY_TYPE]: 'Customer',
   invoice: 'Invoice',
   [DISCOUNT_MAPPING_ENTITY_TYPE]: 'Item',
 };
@@ -457,6 +482,24 @@ interface RemoteCatalogs {
     realm: string,
     kind: 'item' | 'account' | 'tax_rate'
   ): Promise<any[]>;
+}
+
+async function paymentMappingMetadata(
+  trx: Knex.Transaction, tenant: string, id: string, adapter: string, external: string,
+  realm: string | null, metadata?: Record<string, unknown> | null, catalogs = createRemoteCatalogs(),
+) {
+  const term = await findPaymentTerm(trx, tenant, id);
+  if (!term) throw new ExpectedExternalMappingError('Choose a payment term that exists for this tenant.');
+  const remote = adapter === 'quickbooks_online'
+    ? realm && quickBooksTermRule(await (await catalogs.qboClient(tenant, realm)).read<QuickBooksTermFields>('Term', external))
+    : fileTermRule(external, term.rule);
+  if (!external.trim() || paymentTermIdSchema.safeParse(external.trim()).success || paymentRuleCompatibility(term.rule, remote) === 'none') {
+    throw new MappingConflictError(actionError(
+      'The mapped term has a different or unknown rule. Only the due date will be exported. Check that the rules match, then save the mapping again.',
+      'features/billing:namedTerms.incompatible',
+    ));
+  }
+  return { ...metadata, paymentTermRule: term.rule };
 }
 
 function createRemoteCatalogs(memoize = false): RemoteCatalogs {
@@ -666,9 +709,6 @@ async function writeMappingAudit(
   trx: Knex.Transaction,
   { tenant, userId, operation, mapping, before, details }: MappingAuditParams
 ): Promise<void> {
-  // The auditLog helper reads app.current_tenant to stamp the row; make it
-  // resolvable for the duration of this transaction.
-  await trx.raw("SELECT set_config('app.current_tenant', ?, true)", [tenant]);
   const realm = mapping.external_realm_id ?? null;
   const changedData: Record<string, unknown> = {
     integration_type: mapping.integration_type,
@@ -707,6 +747,7 @@ async function writeMappingAudit(
   };
 
   await auditLog(trx, {
+    tenant: tenant,
     userId,
     operation,
     tableName: 'tenant_external_entity_mappings',
@@ -718,6 +759,21 @@ async function writeMappingAudit(
 
 // ─── Read ────────────────────────────────────────────────────────────────────
 
+function mappingViewPermissionError() {
+  return permissionError(
+    'Permission denied: You do not have permission to view accounting mappings.',
+    'msp/integrations:errors.mappings.viewPermission'
+  );
+}
+
+export const getMappingPaymentTerms = withAuth(async (user, { tenant }) => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'accounting_integrations', 'catalog_read', knex)) {
+    return mappingViewPermissionError();
+  }
+  return listPaymentTerms(knex, tenant, true);
+});
+
 export const getExternalEntityMappings = withAuth(async (
   user,
   { tenant },
@@ -726,10 +782,7 @@ export const getExternalEntityMappings = withAuth(async (
   const { knex } = await createTenantKnex();
   const allowed = await hasPermission(user, 'accounting_integrations', 'catalog_read', knex);
   if (!allowed) {
-    return permissionError(
-      'Permission denied: You do not have permission to view accounting mappings.',
-      'msp/integrations:errors.mappings.viewPermission'
-    );
+    return mappingViewPermissionError();
   }
 
   // A mapping read is always scoped to one integration, one local entity type,
@@ -873,39 +926,21 @@ export const createExternalEntityMapping = withAuth(async (
 });
 
 /**
- * QuickBooks Desktop stores the posting *account* name as the target of these
- * entity types (the named item lives in metadata), and many services or tax
- * regions post to one account.
- */
-const QBD_SHARED_TARGET_ENTITY_TYPES = new Set<string>([
-  'service',
-  DISCOUNT_MAPPING_ENTITY_TYPE,
-  'tax_code',
-]);
-
-/**
  * Whether this row's external target is one several entities may legitimately
- * share. Mirrors the WHERE predicate of idx_unique_external_mapping: Xero
- * revenue-account targets, the QuickBooks Desktop account targets above and
- * QuickBooks Online tax codes sit outside the index and reserve nothing. A US
- * Automated Sales Tax company has only TAX and NON, so every taxable region
- * maps to TAX; a catalog rate likewise serves every region it applies to.
+ * share. Delegates to the shared policy, which mirrors the WHERE predicate of
+ * idx_unique_external_mapping.
  */
 function sharesExternalTarget(
   integrationType: string,
   algaEntityType: string,
   metadata: Record<string, unknown> | null
 ): boolean {
-  if (integrationType === 'xero') {
-    return (metadata?.[XERO_TARGET_KIND_METADATA_KEY] ?? 'item') === 'account';
-  }
-  if (integrationType === 'quickbooks_desktop') {
-    return QBD_SHARED_TARGET_ENTITY_TYPES.has(algaEntityType);
-  }
-  if (integrationType === 'quickbooks_online') {
-    return algaEntityType === 'tax_code';
-  }
-  return false;
+  return isSharedMappingTarget(integrationType, algaEntityType, metadata);
+}
+
+/** QBO service mappings are the rows QBO item import reasons about as a set. */
+function isQboServiceMapping(row: { integration_type?: string; alga_entity_type?: string }): boolean {
+  return row.integration_type === 'quickbooks_online' && row.alga_entity_type === 'service';
 }
 
 /**
@@ -939,7 +974,7 @@ async function createMappingRow({
     alga_entity_id,
     external_entity_id,
     external_realm_id,
-    metadata,
+    metadata: suppliedMetadata,
   } = mappingData;
 
   if (!external_entity_id || !alga_entity_id) {
@@ -980,7 +1015,19 @@ async function createMappingRow({
           ? external_realm_id.trim()
           : null;
 
-      if (normalizedRealm) {
+      // QBO item import decides over the SET of services on an item, so
+      // serialize with it before reading or writing that set.
+      if (isQboServiceMapping({ integration_type, alga_entity_type })) {
+        await lockQboItemTargets(trx, tenant, [
+          { realm: normalizedRealm, itemId: external_entity_id },
+        ]);
+      }
+
+      let metadata = suppliedMetadata;
+      if (alga_entity_type === 'payment_term' && integration_type.startsWith('quickbooks_')) {
+        metadata = await paymentMappingMetadata(trx, tenant, alga_entity_id, integration_type,
+          external_entity_id, normalizedRealm, suppliedMetadata, catalogs);
+      } else if (normalizedRealm) {
         await assertRemoteEntityExists(
           tenant,
           integration_type,
@@ -1251,6 +1298,7 @@ export interface BulkCreateMappingRowResult {
   ok: boolean;
   mapping?: ExternalEntityMapping;
   error?: string;
+  messageKey?: string;
 }
 
 /**
@@ -1324,7 +1372,13 @@ export const createExternalEntityMappings = withAuth(async (
         catalogs,
       });
       if (isActionMessageError(result)) {
-        results.push({ alga_entity_id: row.alga_entity_id, ok: false, error: result.actionError });
+        // withAuth only localizes a top-level error. Translate each rejected
+        // row before the bulk grid receives its error string.
+        const localized = await localizeActionError(result);
+        results.push({
+          alga_entity_id: row.alga_entity_id, ok: false,
+          error: localized.actionError, messageKey: getActionErrorMessageKey(localized),
+        });
       } else {
         results.push({ alga_entity_id: row.alga_entity_id, ok: true, mapping: result });
       }
@@ -1405,6 +1459,26 @@ export const updateExternalEntityMapping = withAuth(async (
         alga_entity_type: before.alga_entity_type,
       };
 
+      // Old and new item targets are locked together in sorted order, then the
+      // row is re-read so the decision below uses the locked state.
+      if (isQboServiceMapping(before)) {
+        await lockQboItemTargets(trx, tenant, [
+          { realm: before.external_realm_id, itemId: before.external_entity_id },
+          { realm: before.external_realm_id, itemId: updatePayload.external_entity_id },
+        ]);
+        const locked = await db
+          .table<ExternalEntityMapping>('tenant_external_entity_mappings')
+          .where({ id: mappingId })
+          .first();
+        if (
+          !locked ||
+          locked.deleted_at ||
+          locked.external_entity_id !== before.external_entity_id
+        ) {
+          throw new ExpectedExternalMappingError('Mapping changed while saving. Refresh mappings and try again.');
+        }
+      }
+
       // Realm, provider and entity-type fields are not editable here. The
       // persisted entity type determines whether the invoice lock is required.
       assertMutableMappingEntityType(before.alga_entity_type);
@@ -1429,7 +1503,13 @@ export const updateExternalEntityMapping = withAuth(async (
       // update is what must exist remotely.
       const externalIdChanged = updatePayload.external_entity_id !== undefined;
       const metadataChanged = updatePayload.metadata !== undefined;
-      if (
+      if (before.alga_entity_type === 'payment_term' && before.integration_type.startsWith('quickbooks_')) {
+        updatePayload.metadata = await paymentMappingMetadata(
+          trx, tenant, updatePayload.alga_entity_id ?? before.alga_entity_id, before.integration_type,
+          updatePayload.external_entity_id ?? before.external_entity_id, before.external_realm_id ?? null,
+          metadataChanged ? updatePayload.metadata : before.metadata,
+        );
+      } else if (
         before.external_realm_id &&
         (externalIdChanged || (metadataChanged && before.integration_type === 'xero'))
       ) {
@@ -1537,6 +1617,7 @@ export const updateExternalEntityMapping = withAuth(async (
 
     return cloneMapping(after);
   } catch (error: unknown) {
+    if (error instanceof MappingConflictError) return error.conflict;
     logger.error('Failed to update external mapping', {
       tenantId: tenant,
       mappingId,
@@ -1609,6 +1690,19 @@ export const deleteExternalEntityMapping = withAuth(async (
 
       if (before.deleted_at) {
         return { before, after: before };
+      }
+
+      if (isQboServiceMapping(before)) {
+        await lockQboItemTargets(trx, tenant, [
+          { realm: before.external_realm_id, itemId: before.external_entity_id },
+        ]);
+        const locked = await db
+          .table<ExternalEntityMapping>('tenant_external_entity_mappings')
+          .where({ id: mappingId })
+          .first();
+        if (!locked || locked.external_entity_id !== before.external_entity_id) {
+          throw new ExpectedExternalMappingError('Mapping changed while unlinking. Refresh mappings and try again.');
+        }
       }
 
       const now = new Date().toISOString();

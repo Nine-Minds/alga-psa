@@ -17,12 +17,10 @@ import type { InboundTicketDefaults, TicketFieldOptions } from '@alga-psa/types'
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { PrioritySelect } from '@alga-psa/ui/components';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
-import { getAllPriorities } from '@alga-psa/reference-data/actions';
+import { getAllPriorities, getPrioritiesByBoardType } from '@alga-psa/reference-data/actions';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
 import type { IPriority } from '@alga-psa/types';
-import type { IClient } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
-import { getIntegrationClients } from '../../../actions/clientLookupActions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -65,7 +63,6 @@ export function InboundTicketDefaultsForm({
     statuses: [],
     priorities: [],
     categories: [],
-    clients: [],
     users: [],
     locations: []
   });
@@ -75,8 +72,11 @@ export function InboundTicketDefaultsForm({
   const [loadingStatuses, setLoadingStatuses] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [clients, setClients] = useState<IClient[]>([]);
   const [priorities, setPriorities] = useState<IPriority[]>([]);
+  // The priorities the selected board offers (R3). `null` until a board is chosen, when the whole
+  // ticket list is shown — there is no board yet to fit, and the board is required to save.
+  const [boardPriorities, setBoardPriorities] = useState<IPriority[] | null>(null);
+  const [priorityWarning, setPriorityWarning] = useState<string | null>(null);
   const [usersWithRoles, setUsersWithRoles] = useState<IUser[]>([]);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('all');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
@@ -166,6 +166,76 @@ export function InboundTicketDefaultsForm({
     };
   }, [formData.board_id]);
 
+  /**
+   * A board offers one family of priorities (R3), and inbound email creates its tickets with the
+   * priority stored here, so a row holding the other family's priority makes every email land with
+   * the board's default instead. Load the board's own list, clear a selection the new board does
+   * not offer, and warn — rather than clear — when it is the stored value, so the admin can see
+   * what was configured before choosing again.
+   */
+  useEffect(() => {
+    let active = true;
+
+    const loadPrioritiesForBoard = async () => {
+      if (!formData.board_id) {
+        setBoardPriorities(null);
+        setPriorityWarning(null);
+        return;
+      }
+
+      try {
+        const offered = (await getPrioritiesByBoardType(formData.board_id, 'ticket')) as IPriority[];
+        if (!active) return;
+        setBoardPriorities(offered || []);
+      } catch (_err) {
+        if (!active) return;
+        // Keep the list empty rather than offering priorities the board may refuse.
+        setBoardPriorities([]);
+      }
+    };
+
+    loadPrioritiesForBoard();
+
+    return () => {
+      active = false;
+    };
+  }, [formData.board_id]);
+
+  useEffect(() => {
+    if (!formData.board_id || boardPriorities === null) {
+      setPriorityWarning(null);
+      return;
+    }
+    if (!formData.priority_id || boardPriorities.some((priority) => priority.priority_id === formData.priority_id)) {
+      setPriorityWarning(null);
+      return;
+    }
+
+    const isStoredValue =
+      Boolean(defaults) &&
+      defaults?.board_id === formData.board_id &&
+      defaults?.priority_id === formData.priority_id;
+
+    if (!isStoredValue) {
+      setPriorityWarning(null);
+      setFormData(prev => (prev.priority_id ? { ...prev, priority_id: '' } : prev));
+      return;
+    }
+
+    const stillExists = priorities.some((priority) => priority.priority_id === formData.priority_id);
+    setPriorityWarning(
+      stillExists
+        ? t('inboundDefaultsForm.validation.priorityBoardMismatch', {
+            defaultValue:
+              'The saved priority is not one this board offers, so emails use the board’s default priority. Choose a priority for this board.',
+          })
+        : t('inboundDefaultsForm.validation.priorityMissing', {
+            defaultValue:
+              'The saved priority no longer exists, so emails use the board’s default priority. Choose a priority for this board.',
+          })
+    );
+  }, [formData.board_id, formData.priority_id, boardPriorities, priorities, defaults, t]);
+
   // Populate form when editing
   useEffect(() => {
     if (defaults) {
@@ -202,12 +272,10 @@ export function InboundTicketDefaultsForm({
       });
 
       // Hydrate dedicated pickers with richer datasets
-      const [allClients, allPriorities, allUsers] = await Promise.all([
-        getIntegrationClients(true),
+      const [allPriorities, allUsers] = await Promise.all([
         getAllPriorities('ticket'),
         getAllUsersBasic(true, 'internal')
       ]);
-      setClients(allClients || []);
       setPriorities((allPriorities as IPriority[]) || []);
       setUsersWithRoles(allUsers || []);
     } catch (err: any) {
@@ -473,15 +541,20 @@ export function InboundTicketDefaultsForm({
               id="priority_id"
               value={formData.priority_id}
               onValueChange={(value) => handleDefaultChange('priority_id', value)}
-              options={priorities.map(p => ({ 
-                value: p.priority_id, 
-                label: p.priority_name, 
-                color: p.color 
+              options={(boardPriorities ?? priorities).map(p => ({
+                value: p.priority_id,
+                label: p.priority_name,
+                color: p.color
               }))}
               placeholder={t('inboundDefaultsForm.fields.priority.placeholder', {
                 defaultValue: 'Select priority',
               })}
             />
+            {priorityWarning && (
+              <p id="priority-board-mismatch-warning" className="text-xs text-warning mt-1">
+                {priorityWarning}
+              </p>
+            )}
           </div>
 
           {/* Optional Fields */}
@@ -491,7 +564,6 @@ export function InboundTicketDefaultsForm({
             })}</Label>
             <ClientPicker
               id="client_id"
-              clients={clients}
               selectedClientId={formData.client_id || null}
               onSelect={(clientId) => handleDefaultChange('client_id', clientId || '')}
               filterState={clientFilterState}

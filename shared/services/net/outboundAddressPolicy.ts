@@ -1,3 +1,5 @@
+import { isBlockedOutboundAddress as isBlockedSharedTargetAddress } from '../../lib/net/outboundTarget';
+import { assertSafeImapHost } from '../email/imapOutboundTarget';
 import dns from 'node:dns/promises';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
 
@@ -33,6 +35,7 @@ blocked.addSubnet('64:ff9b::', 96, 'ipv6');
 blocked.addSubnet('2001:db8::', 32, 'ipv6');
 
 export function isBlockedOutboundAddress(address: string): boolean {
+  if (isBlockedSharedTargetAddress(address)) return true;
   const family = isIP(address);
   if (family === 4) return blocked.check(address, 'ipv4');
   if (family === 6) {
@@ -86,7 +89,14 @@ export interface ValidatedOutboundDestination {
   addresses: Array<{ address: string; family: 4 | 6 }>;
 }
 
-export async function validateOutboundHost(rawHost: string): Promise<ValidatedOutboundDestination> {
+export async function validateOutboundHost(rawHost: string, port?: number): Promise<ValidatedOutboundDestination> {
+  if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new UnsafeOutboundAddressError('IMAP target port is invalid');
+  if (port !== undefined && process.env.EMAIL_PROVIDER_IMAP_PRIVATE_TARGET_ALLOWLIST) {
+    try {
+      const target = await assertSafeImapHost(rawHost, port);
+      return { hostname: normalizeOutboundHostname(rawHost), addresses: [{ address: target.pin.address, family: target.pin.family as 4 | 6 }] };
+    } catch { /* Apply the stricter public policy or exact development fixture exception below. */ }
+  }
   return validateOutboundHostWithResolver(rawHost, async (hostname) =>
     dns.lookup(hostname, { all: true, verbatim: true }));
 }
@@ -95,6 +105,9 @@ export async function validateOutboundHostWithResolver(
   rawHost: string,
   lookup: (hostname: string) => Promise<Array<{ address: string }>>,
 ): Promise<ValidatedOutboundDestination> {
+  if (!rawHost.trim() || /[\/\\?#@%\s]/.test(rawHost.trim())) {
+    throw new UnsafeOutboundAddressError('IMAP target host is invalid');
+  }
   const host = normalizeOutboundHostname(rawHost.trim());
   const allowedAddresses = developmentDestinations().get(host);
   if (!host || (!allowedAddresses && (host === 'localhost' || host.endsWith('.localhost')))) {
@@ -156,6 +169,7 @@ export function createPinnedImapTransportOptions<T extends Record<string, any>>(
   options: T,
   destination: ValidatedOutboundDestination,
 ): T {
+  if (!Number.isInteger(Number(options.port)) || Number(options.port) < 1 || Number(options.port) > 65535) throw new UnsafeOutboundAddressError('IMAP target port is invalid');
   if (options.proxy) throw new UnsafeOutboundAddressError('IMAP proxies cannot guarantee a policy-bound destination');
   const lookup = createOutboundPinnedLookup(destination);
   const tls = options.tls && typeof options.tls === 'object' ? options.tls : {};
@@ -182,6 +196,9 @@ export async function validateOutboundUrl(rawUrl: string): Promise<ValidatedOutb
   if (url.protocol !== 'https:') {
     throw new UnsafeOutboundUrlError('URL must use https');
   }
+  if (url.port && url.port !== '443' && !developmentDestinations().has(normalizeOutboundHostname(url.hostname))) {
+    throw new UnsafeOutboundUrlError('OAuth endpoint port is not allowed');
+  }
   if (url.username || url.password) throw new UnsafeOutboundUrlError('URL must not contain credentials');
   try {
     return await validateOutboundHost(url.hostname);
@@ -203,5 +220,7 @@ export async function postValidatedOutboundForm(rawUrl: string, body: string | U
     maxRedirects: 0,
     lookup: createOutboundPinnedLookup(destination) as any,
     proxy: false,
+    timeout: 5000,
+    maxContentLength: 5 * 1024 * 1024,
   });
 }

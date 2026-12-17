@@ -1,6 +1,7 @@
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import { INBOUND_MIME_PARSE_OPTIONS } from '@alga-psa/shared/services/email/inboundMimeParseOptions';
+import { repairUtf8Mojibake } from '@alga-psa/shared/services/email/inboundEmailMimeHelpers';
 import { v4 as uuidv4 } from 'uuid';
 import { createHash } from 'crypto';
 import logger from '@alga-psa/core/logger';
@@ -19,6 +20,10 @@ import {
 } from '@alga-psa/shared/services/email/inboundEmailAuthOutcomeRecorder';
 import { resolveImapSyncStartUid } from '@alga-psa/shared/services/email/imapSyncCursor';
 import { classifyInboundAuthFailure } from '@alga-psa/shared/services/email/InboundEmailAuthFailurePolicy';
+import { refreshImapAccessToken } from '@alga-psa/shared/services/email/imapOauthToken';
+import {
+  assertImapOauthCredentialIssuerBound,
+} from '@alga-psa/shared/services/email/imapOutboundTarget';
 import {
   recordImapListenerError,
   recordImapWebhookDispatchRetry,
@@ -29,7 +34,6 @@ import {
   createPinnedImapTransportOptions,
 } from '@alga-psa/shared/services/net/outboundAddressPolicy';
 import { getImapCredentialSecret } from '@alga-psa/shared/services/email/imapCredentialSecrets';
-import { refreshImapAccessToken } from '@alga-psa/shared/services/email/imapOauthToken';
 
 const DEFAULT_REFRESH_MS = 60_000;
 const DEFAULT_RECONNECT_BASE_MS = 2_000;
@@ -454,6 +458,8 @@ interface ImapProviderRow {
   folder_filters: string[];
   oauth_authorize_url?: string | null;
   oauth_token_url?: string | null;
+  oauth_credentials_token_url?: string | null;
+  oauth_credentials_secret_version?: number | null;
   oauth_client_id?: string | null;
   oauth_client_secret?: string | null;
   oauth_scopes?: string | null;
@@ -705,11 +711,11 @@ class ImapFolderListener {
     try {
       await refreshImapAccessToken({ provider: this.provider, db });
     } catch (error: any) {
-      const message = error?.response?.data?.error || error?.message || 'OAuth token refresh failed';
-      if (!/stale|missing|not allowed/i.test(message)) {
+      const message = 'OAuth token refresh failed';
+      if (!/stale|missing|not allowed/i.test(error?.message || '')) {
         await this.updateProviderStatus('error', message);
       }
-      throw error;
+      throw new Error(message);
     }
 
     logger.info('[IMAP] Refreshed OAuth access token', {
@@ -733,8 +739,9 @@ class ImapFolderListener {
   }
 
   private async buildClient(): Promise<ImapFlow> {
-    const imapDestination = await validateOutboundHost(this.provider.host);
+    const imapDestination = await validateOutboundHost(this.provider.host, Number(this.provider.port));
     if (this.provider.auth_type === 'oauth2') {
+      assertImapOauthCredentialIssuerBound(this.provider);
       if (this.isTokenExpired()) {
         await this.refreshAccessToken();
       }
@@ -998,7 +1005,7 @@ class ImapFolderListener {
         email: entry.address || '',
         name: entry.name,
       })) : undefined,
-      subject: parsed.subject || '',
+      subject: repairUtf8Mojibake(parsed.subject || ''),
       body: {
         text: parsed.text || '',
         html: parsed.html || undefined,
@@ -1313,6 +1320,13 @@ class ImapProviderWorker {
       credential_generation: this.provider.credential_generation,
       folder_filters: this.provider.folder_filters,
       max_emails_per_sync: this.provider.max_emails_per_sync,
+      oauth_token_url: this.provider.oauth_token_url,
+      oauth_credentials_token_url: this.provider.oauth_credentials_token_url,
+      oauth_credentials_secret_version: this.provider.oauth_credentials_secret_version,
+      oauth_client_id: this.provider.oauth_client_id,
+      oauth_client_secret: this.provider.oauth_client_secret,
+      refresh_token: this.provider.refresh_token,
+      oauth_scopes: this.provider.oauth_scopes,
     });
 
     const folders = this.provider.folder_filters?.length
@@ -1364,6 +1378,13 @@ class ImapProviderWorker {
       credential_generation: nextProvider.credential_generation,
       folder_filters: nextProvider.folder_filters,
       max_emails_per_sync: nextProvider.max_emails_per_sync,
+      oauth_token_url: nextProvider.oauth_token_url,
+      oauth_credentials_token_url: nextProvider.oauth_credentials_token_url,
+      oauth_credentials_secret_version: nextProvider.oauth_credentials_secret_version,
+      oauth_client_id: nextProvider.oauth_client_id,
+      oauth_client_secret: nextProvider.oauth_client_secret,
+      refresh_token: nextProvider.refresh_token,
+      oauth_scopes: nextProvider.oauth_scopes,
     });
     return nextSignature !== this.configSignature;
   }
@@ -1503,6 +1524,8 @@ export class EmailService {
         'ic.folder_filters',
         'ic.oauth_authorize_url',
         'ic.oauth_token_url',
+        'ic.oauth_credentials_token_url',
+        'ic.oauth_credentials_secret_version',
         'ic.oauth_client_id',
         'ic.oauth_client_secret',
         'ic.oauth_scopes',

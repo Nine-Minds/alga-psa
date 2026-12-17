@@ -17,6 +17,10 @@ const helperAndRecurrenceSection = sectionBetween(
   'getAssignedUserIds: async',
   'getRecurringEntriesWithAssignments: async'
 );
+const recurrenceHolidaySection = sectionBetween(
+  'export async function getScheduleRecurrenceHolidays',
+  'export default ScheduleEntry;'
+);
 const basicRetrievalSection = sectionBetween(
   'getAll: async',
   'create: async'
@@ -42,11 +46,14 @@ describe('schedule entry model tenant-scoped query contract', () => {
     expect(helperAndRecurrenceSection).toContain("tenantScopedTable(knexOrTrx, 'schedule_entries', tenant)");
     expect(helperAndRecurrenceSection).toContain("tenantScopedTable(knexOrTrx, 'schedule_entry_assignees', tenant)");
     expect(helperAndRecurrenceSection).toContain("tenantScopedTable(knexOrTrx, 'users', tenant)");
-    expect(helperAndRecurrenceSection).toContain("tenantScopedTable(knexOrTrx, 'holidays', tenant)");
+    expect(helperAndRecurrenceSection).toContain('getScheduleRecurrenceHolidays(knexOrTrx, tenant, start, end)');
+    expect(recurrenceHolidaySection).toContain("tenantScopedTable(knexOrTrx, 'holidays', tenant)");
     expect(helperAndRecurrenceSection).not.toContain(".where('schedule_entries.tenant', tenant)");
     expect(helperAndRecurrenceSection).not.toContain(".where('schedule_entry_assignees.tenant', tenant)");
     expect(helperAndRecurrenceSection).not.toContain(".where('users.tenant', tenant)");
     expect(helperAndRecurrenceSection).not.toContain(".where('tenant', tenant)");
+    expect(recurrenceHolidaySection).not.toContain(".where('holidays.tenant', tenant)");
+    expect(recurrenceHolidaySection).not.toContain(".where('tenant', tenant)");
   });
 
   it('uses structural tenant scoping for basic schedule entry retrieval roots', () => {

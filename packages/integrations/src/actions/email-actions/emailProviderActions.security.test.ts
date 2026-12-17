@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 type TableSeed = { rows?: any[]; first?: any; returned?: any };
 
 const mocks = vi.hoisted(() => ({
+  UnsafeUrlError: class UnsafeUrlError extends Error {},
   hasPermission: vi.fn(),
   tables: {} as Record<string, { rows?: any[]; first?: any; returned?: any }>,
   tableCalls: [] as string[],
@@ -28,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   failCommit: false,
   staleCredentialUpdate: false,
   axiosPost: vi.fn(),
+  postSafeOutboundForm: vi.fn(),
+  assertPublicHttpsUrl: vi.fn(),
   imapConnect: vi.fn(),
   imapConstructorOptions: [] as any[],
   lookup: vi.fn(),
@@ -220,6 +223,7 @@ const imapPayload = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const storedImapRow = {
+  oauth_credentials_token_url: 'https://idp.example.test/token',
   host: 'imap.example.test',
   port: 993,
   secure: true,
@@ -243,6 +247,17 @@ beforeEach(() => {
   mocks.sessionUser.user_type = 'internal';
   grant('ticket_settings:read', 'ticket_settings:update');
   mocks.lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
+  mocks.assertPublicHttpsUrl.mockImplementation(async (raw: string) => {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:' || url.username || url.password || url.hostname === 'localhost' ||
+      url.hostname === '127.0.0.1' || url.hostname === '169.254.169.254' || url.hostname.startsWith('10.') ||
+      url.hostname.startsWith('[')) throw new mocks.UnsafeUrlError('Unsafe URL');
+    const answers = await mocks.lookup(url.hostname);
+    if (answers.some((answer: any) => answer.address.startsWith('192.168.') || answer.address.startsWith('127.'))) {
+      throw new mocks.UnsafeUrlError('Unsafe URL');
+    }
+    return { url, address: answers[0].address, family: answers[0].family };
+  });
   mocks.secrets.getTenantSecret.mockResolvedValue(undefined);
   for (const key of Object.keys(mocks.secretValues)) delete mocks.secretValues[key];
   mocks.secrets.getTenantSecret.mockImplementation(async (_tenant: string, key: string) => mocks.secretValues[key]);
@@ -257,6 +272,7 @@ beforeEach(() => {
   mocks.staleCredentialUpdate = false;
   mocks.secretProviderOverride = null;
   mocks.axiosPost.mockResolvedValue({ data: { access_token: 'at', expires_in: 3600 } });
+  mocks.postSafeOutboundForm.mockResolvedValue({ status: 200, data: { access_token: 'at', expires_in: 3600 } });
   mocks.imapConnect.mockResolvedValue(undefined);
   mocks.imapConstructorOptions.length = 0;
   mocks.renewWebhooks.mockResolvedValue([]);
@@ -291,7 +307,7 @@ describe.each<Actor>(['client user', 'MSP user without ticket_settings:update'])
       expect(mocks.initializeProviderWebhook).not.toHaveBeenCalled();
       expect(mocks.renewWebhooks).not.toHaveBeenCalled();
       expect(mocks.recoverAuthPaused).not.toHaveBeenCalled();
-      expect(mocks.axiosPost).not.toHaveBeenCalled();
+      expect(mocks.postSafeOutboundForm).not.toHaveBeenCalled();
       expect(mocks.secrets.setTenantSecret).not.toHaveBeenCalled();
       expect(mocks.secrets.deleteTenantSecret).not.toHaveBeenCalled();
       expect(mocks.updates).toEqual([]);
@@ -664,6 +680,7 @@ describe('IMAP OAuth credentials are bound to their issuer', () => {
     expect(deletesAtGeneration).not.toContainEqual({ key: `imap_password_prov-1_${generation}`, generation });
     expect(deletesAtGeneration.every(({ key, generation: selected }) => !key.endsWith(`_${selected}`))).toBe(true);
 
+    mocks.secrets.getTenantSecret.mockClear();
     const tested = await testEmailProviderConnection('prov-1');
     expect(tested).toMatchObject({ success: false, errorCode: 'missing_credentials' });
     expect(mocks.secretValues[`imap_password_prov-1_${firstGeneration}`]).toBeUndefined();
@@ -693,6 +710,7 @@ describe('IMAP OAuth credentials are bound to their issuer', () => {
       refresh_token: null,
       token_expires_at: null,
     };
+    mocks.secrets.getTenantSecret.mockClear();
     const tested = await testEmailProviderConnection('prov-1');
     expect(tested).toMatchObject({ success: false, errorCode: 'missing_credentials' });
     expect(Object.keys(mocks.secretValues)).toEqual([]);
@@ -700,6 +718,31 @@ describe('IMAP OAuth credentials are bound to their issuer', () => {
     expect(mocks.secrets.getTenantSecret).not.toHaveBeenCalledWith('tenant-123', 'imap_refresh_token_prov-1');
     expect(mocks.axiosPost).not.toHaveBeenCalled();
     expect(mocks.imapConnect).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('copies legacy issuer secrets only into a committed new generation (rollback=%s)', async (failCommit) => {
+    const { getImapOauthSecretNames } = await import('@alga-psa/shared/services/email/imapOutboundTarget');
+    const row = { ...storedImapRow, oauth_client_secret: null, oauth_credentials_secret_version: 1, credential_generation: null };
+    const names = getImapOauthSecretNames({ ...row, id: 'prov-1' });
+    mocks.secretValues[names.clientSecret] = 'legacy-client';
+    mocks.secretValues[names.refreshToken] = 'legacy-refresh';
+    seed({ email_providers: { first: providerRow, returned: providerRow }, imap_email_provider_config: { first: row, returned: { ...row } } });
+    mocks.failCommit = failCommit;
+    const { updateEmailProvider } = await import('./emailProviderActions');
+    const result: any = await updateEmailProvider('prov-1', imapPayload({ password: 'explicit-replacement' }));
+    expect(mocks.secretValues[names.clientSecret]).toBe('legacy-client');
+    expect(mocks.secretValues[names.refreshToken]).toBe('legacy-refresh');
+    if (failCommit) {
+      expect(result.actionError).toBeTruthy();
+      expect(mocks.tables.imap_email_provider_config.first.credential_generation).toBeNull();
+      expect(Object.keys(mocks.secretValues).sort()).toEqual([names.clientSecret, names.refreshToken].sort());
+    } else {
+      expect(result.actionError).toBeUndefined();
+      const generation = mocks.tables.imap_email_provider_config.first.credential_generation;
+      expect(generation).toBeTruthy();
+      expect(mocks.secretValues[`imap_oauth_client_secret_prov-1_${generation}`]).toBe('legacy-client');
+      expect(mocks.secretValues[`imap_refresh_token_prov-1_${generation}`]).toBe('legacy-refresh');
+    }
   });
 
   it('cannot reuse a stored password after a host change with the password field omitted', async () => {
@@ -717,6 +760,7 @@ describe('IMAP OAuth credentials are bound to their issuer', () => {
       ...previousRow, host: 'mail.new.example.test', auth_type: 'password', access_token: null, refresh_token: null,
     };
 
+    mocks.secrets.getTenantSecret.mockClear();
     const tested = await testEmailProviderConnection('prov-1');
     expect(tested).toMatchObject({ success: false, errorCode: 'missing_credentials' });
     expect(Object.keys(mocks.secretValues)).toEqual([]);
@@ -948,8 +992,9 @@ describe('testEmailProviderConnection re-validates stored token URLs', () => {
       email_providers: { first: { id: 'prov-1', provider_type: 'imap' } },
       imap_email_provider_config: {
         first: {
-          auth_type: 'oauth2', username: 'u', host: 'imap.example.test', port: 993, secure: true,
+          email_provider_id: 'prov-1', auth_type: 'oauth2', username: 'u', host: 'imap.example.test', port: 993, secure: true,
           access_token: null, oauth_token_url: tokenUrl, oauth_client_id: 'client-1',
+          oauth_credentials_token_url: tokenUrl, oauth_credentials_secret_version: 0,
         },
       },
     });
@@ -969,7 +1014,7 @@ describe('testEmailProviderConnection re-validates stored token URLs', () => {
     const { testEmailProviderConnection } = await import('./emailProviderActions');
     const result = await testEmailProviderConnection('prov-1');
     expect(result.success).toBe(false);
-    expect(mocks.axiosPost).not.toHaveBeenCalled();
+    expect(mocks.postSafeOutboundForm).not.toHaveBeenCalled();
     expect(mocks.imapConnect).not.toHaveBeenCalled();
   });
 
@@ -1025,8 +1070,8 @@ describe('testEmailProviderConnection re-validates stored token URLs', () => {
     mocks.secrets.getTenantSecret.mockResolvedValue(undefined);
     const { testEmailProviderConnection } = await import('./emailProviderActions');
     const result = await testEmailProviderConnection('prov-1');
-    expect(result).toMatchObject({ success: false, errorCode: 'missing_credentials' });
-    expect(result.error).toMatch(/credentials were cleared/i);
+    expect(result).toMatchObject({ success: false, errorCode: 'missing_config' });
+    expect(result.error).toMatch(/reauthorized/i);
     expect(mocks.axiosPost).not.toHaveBeenCalled();
     expect(mocks.imapConnect).not.toHaveBeenCalled();
   });

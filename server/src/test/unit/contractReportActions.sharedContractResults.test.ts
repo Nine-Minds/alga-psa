@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createTenantKnex = vi.fn();
+const reportAccessRefusal = vi.fn(async () => null);
 
 vi.mock('@alga-psa/db', () => ({
   tenantDb: (conn: any, _tenant: string) => ({
@@ -28,6 +29,21 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/auth/rbac', () => ({
   hasPermission: vi.fn(async () => true),
 }));
+
+// The reports hub's access gate (internal-only, product, tier, permissions) and its client-scope
+// narrowing are DB-backed and covered by their own contract tests in `packages/reporting`. These suites
+// pin the contract-report arithmetic against a stubbed knex, so the gate is stubbed open and the report
+// gets the plain tenant handle a subject nothing narrows is given.
+vi.mock('@alga-psa/reporting/catalog/assertReportAccess', () => ({
+  reportAccessRefusal: (...args: any[]) => reportAccessRefusal(...args),
+}));
+
+vi.mock('@alga-psa/reporting/lib/reports/clientScope', async () => {
+  const { tenantDb } = await import('@alga-psa/db');
+  return {
+    clientScopedTenantDb: async (conn: any, tenant: string) => tenantDb(conn, tenant),
+  };
+});
 
 function buildThenableQuery(result: any[]) {
   const builder: any = {};
@@ -176,6 +192,10 @@ describe('contractReportActions shared contract results', () => {
       if (table === 'contract_line_service_configuration') return buildThenableQuery([]);
       // The cadence-block pass reads each line's prepaid block configuration; none here.
       if (table === 'contract_line_prepaid_blocks') return buildThenableQuery([]);
+      // Pricing schedules and recurring contract discounts are part of the
+      // shared valuation; neither applies to these fixtures.
+      if (table === 'contract_pricing_schedules') return buildThenableQuery([]);
+      if (table === 'client_contracts') return buildThenableQuery([]);
       throw new Error(`Unexpected table ${table}`);
     });
     knex.raw = vi.fn((sql: string) => sql);

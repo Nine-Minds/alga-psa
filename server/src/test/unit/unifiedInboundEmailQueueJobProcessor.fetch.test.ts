@@ -21,13 +21,16 @@ const imapCloseMock = vi.fn();
 const imapOnMock = vi.fn();
 const getTenantSecretMock = vi.fn();
 const imapClientOptionsMock: any[] = [];
-
-vi.mock('node:dns/promises', () => ({
-  default: { lookup: vi.fn(async () => [{ address: '93.184.216.34', family: 4 }]) },
-}));
+const dnsLookupMock = vi.fn();
+const imapOptionsMock = vi.fn();
 
 vi.mock('@alga-psa/db/admin', () => ({
   getAdminConnection: (...args: any[]) => getAdminConnectionMock(...args),
+}));
+
+vi.mock('node:dns/promises', () => ({
+  default: { lookup: (...args: any[]) => dnsLookupMock(...args) },
+  lookup: (...args: any[]) => dnsLookupMock(...args),
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -86,7 +89,7 @@ vi.mock('mailparser', () => ({
 
 vi.mock('imapflow', () => ({
   ImapFlow: class ImapFlow {
-    constructor(options: any) { imapClientOptionsMock.push(options); }
+    constructor(options: any) { imapClientOptionsMock.push(options); imapOptionsMock(options); }
     connect(...args: any[]) {
       return imapConnectMock(...args);
     }
@@ -245,6 +248,7 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
     gmailGetMessageDetailsMock.mockReset();
     simpleParserMock.mockReset();
     imapConnectMock.mockReset();
+    imapOptionsMock.mockReset();
     imapGetMailboxLockMock.mockReset();
     imapFetchMock.mockReset();
     imapLogoutMock.mockReset();
@@ -252,6 +256,8 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
     imapOnMock.mockReset();
     getTenantSecretMock.mockReset();
     imapClientOptionsMock.length = 0;
+    dnsLookupMock.mockReset();
+    dnsLookupMock.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
 
     processInboundEmailInAppMock.mockResolvedValue({
       outcome: 'created',
@@ -423,6 +429,27 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
       }),
       { collectDiagnostics: true }
     );
+  });
+
+  it('repairs sender-side double-encoded UTF-8 subjects before processing', async () => {
+    const { db } = createDbMock({
+      microsoftRow: { id: 'provider-ms-1', tenant: 'tenant-1', mailbox: 'support@example.com', is_active: true },
+    });
+    getAdminConnectionMock.mockResolvedValue(db);
+    microsoftDownloadMessageSourceMock.mockResolvedValue(Buffer.from('raw mime with mojibake subject'));
+    simpleParserMock.mockResolvedValue({
+      messageId: '<mojibake@example.com>', date: new Date('2026-03-01T00:00:00.000Z'),
+      from: { value: [{ address: 'sender@example.com' }] }, to: { value: [] }, cc: { value: [] },
+      subject: '[MICT Support] Claude fÃ¼r mich', text: 'Body', attachments: [],
+    });
+
+    const { processUnifiedInboundEmailQueueJob } = await import('../../services/email/unifiedInboundEmailQueueJobProcessor');
+    await processUnifiedInboundEmailQueueJob({
+      jobId: 'job-mojibake', schemaVersion: 1, tenantId: 'tenant-1', providerId: 'provider-ms-1', provider: 'microsoft',
+      pointer: { subscriptionId: 'sub-1', messageId: 'ms-msg-mojibake' }, enqueuedAt: new Date().toISOString(), attempt: 0, maxAttempts: 5,
+    } as UnifiedInboundEmailQueueJob);
+
+    expect(processInboundEmailInAppMock.mock.calls[0][0].emailData.subject).toBe('[MICT Support] Claude für mich');
   });
 
   it('binds the V1 processing record to provider identity and raw MIME bytes, not the RFC Message-ID', async () => {
@@ -614,6 +641,9 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
       subject: 'Google Subject',
       body: { text: 'Body', html: '<p>Body</p>' },
       attachments: [],
+      inReplyTo: '<parent@example.com>',
+      references: ['<root@example.com>', '<parent@example.com>'],
+      threadId: 'gmail-thread-1',
     } as any);
 
     const { processUnifiedInboundEmailQueueJob } = await import(
@@ -650,6 +680,9 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
         emailData: expect.objectContaining({
           id: 'g-msg-1',
           subject: 'Google Subject',
+          inReplyTo: '<parent@example.com>',
+          references: ['<root@example.com>', '<parent@example.com>'],
+          threadId: 'gmail-thread-1',
         }),
       }),
       { collectDiagnostics: true }
@@ -784,6 +817,8 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
       expect(result).toMatchObject({ outcome: 'processed', processedCount: 1, dedupedCount: 0 });
       expect(imapConnectMock).toHaveBeenCalledTimes(1);
       expect(imapClientOptionsMock.at(-1).auth.pass).toBe(password);
+      const pinned = await new Promise((resolve, reject) => imapClientOptionsMock.at(-1).tls.lookup('imap.example.com', { all: true }, (error: Error | null, addresses: unknown) => error ? reject(error) : resolve(addresses)));
+      expect(pinned).toEqual([{ address: '93.184.216.34', family: 4 }]);
       expect(simpleParserMock).toHaveBeenCalledTimes(1);
     } else {
       expect(result).toMatchObject({ outcome: 'skipped', reason: 'source_unavailable:imap_credentials_missing' });
@@ -801,6 +836,9 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
           emailData: expect.objectContaining({
             id: '<imap-msg-300@example.com>',
             subject: 'IMAP Subject',
+            threadId: '<thread-1@example.com>',
+            references: ['<thread-1@example.com>', '<reply-1@example.com>'],
+            inReplyTo: '<reply-1@example.com>',
             rawMimeBase64: expect.any(String),
           }),
         }),
@@ -809,6 +847,30 @@ describe('unified inbound queue processor consume-time provider fetch', () => {
     } else {
       expect(processInboundEmailInAppMock).not.toHaveBeenCalled();
     }
+  });
+
+  it('rejects a prohibited IMAP host before the worker constructs a socket', async () => {
+    const { db } = createDbMock({
+      imapRow: {
+        id: 'provider-imap-private', tenant: 'tenant-1', mailbox: 'support@example.com',
+        host: '127.0.0.1', port: 993, secure: true, allow_starttls: false,
+        auth_type: 'password', username: 'imap-user', access_token: null,
+      },
+    });
+    getAdminConnectionMock.mockResolvedValue(db);
+    const { fetchImapMessageForPointer } = await import(
+      '../../services/email/unifiedInboundEmailQueueJobProcessor'
+    );
+
+    await expect(fetchImapMessageForPointer({
+      jobId: 'job-imap-private', schemaVersion: 1, tenantId: 'tenant-1',
+      providerId: 'provider-imap-private', provider: 'imap',
+      pointer: { mailbox: 'INBOX', uid: '77', messageId: 'msg-private' },
+      enqueuedAt: new Date().toISOString(), attempt: 0, maxAttempts: 5,
+    } as UnifiedInboundEmailQueueJob)).rejects.toThrow(/non-public address/);
+
+    expect(imapConnectMock).not.toHaveBeenCalled();
+    expect(getTenantSecretMock).not.toHaveBeenCalled();
   });
 
   it('T015: first consume processes and persists consume-time idempotency marker', async () => {

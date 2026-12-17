@@ -1,5 +1,7 @@
 'use server';
 
+import { assertContractLineClientScope } from '../lib/billing/contractLineClientScope';
+
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { IContractLineServiceRateTier, IUserTypeRate, IContractLineServiceConfiguration, IContractLineServiceFixedConfig, IContractLineServiceHourlyConfig, IContractLineServiceUsageConfig, IContractLineServiceBucketConfig } from '@alga-psa/types';
 import { IContractLineService } from '@alga-psa/types';
@@ -26,6 +28,7 @@ import {
   isActionMessageError,
   isActionPermissionError,
   permissionError,
+  getActionErrorMessageKey,
 } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 
@@ -78,7 +81,7 @@ function isReturnedActionError(value: unknown): value is ContractLineServiceActi
 
 function contractLineServiceActionErrorFrom(error: unknown): ContractLineServiceActionError | null {
   if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message);
+    return permissionError(error.message, getActionErrorMessageKey(error));
   }
 
   if (error instanceof Error) {
@@ -284,15 +287,16 @@ export const addServiceToContractLine = withAuth(async (
   rateTiers?: IContractLineServiceRateTier[]
 ): Promise<string | ContractLineServiceActionError> => {
   try {
-    if (!await hasPermission(user, 'billing', 'create')) {
-      return permissionError('Permission denied: billing create required', 'msp/billing:errors.permissions.billingCreate');
-    }
+    // No declared permission check here: the required permission depends on the rows the
+    // write creates or changes, which addServiceToContractLineInTransaction classifies
+    // under a line lock (authorizeMembershipWrite). One authority.
     const { knex: db } = await createTenantKnex();
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return await withTransaction(db, (trx: Knex.Transaction) =>
-      addServiceToContractLineInTransaction(
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
+      return addServiceToContractLineInTransaction(
         trx,
         tenant,
         user,
@@ -303,8 +307,8 @@ export const addServiceToContractLine = withAuth(async (
         configType,
         typeConfig,
         rateTiers,
-      )
-    );
+      );
+    });
   } catch (error) {
     console.error(`Error adding service ${serviceId} to contract line ${contractLineId}:`, error);
     const expected = contractLineServiceActionErrorFrom(error);
@@ -338,11 +342,12 @@ export const updateContractLineService = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       // LEVERAGE: pattern template-vs-live-branch — template lines write to contract_template_* tables.
       if (await findTemplateLine(trx, tenant, contractLineId)) {
         if (rateTiers && rateTiers.length > 0) {
-          // Returned (not thrown): this promise is returned un-awaited, so a throw would bypass the catch.
+          // Return the expected authoring refusal without attempting a template update.
           return actionError(TEMPLATE_RATE_TIERS_UNSUPPORTED);
         }
         const templateService = new ContractLineServiceConfigurationService(trx, tenant);
@@ -374,7 +379,7 @@ export const updateContractLineService = withAuth(async (
         throw new Error(`Configuration for service ${serviceId} in contract line ${contractLineId} not found`);
       }
 
-      const baseUpdates: Partial<IContractLineServiceConfiguration> = {};
+      const baseUpdates: Pick<IContractLineServiceConfiguration, 'quantity' | 'custom_rate'> = {};
       if (updates.quantity !== undefined) {
         baseUpdates.quantity = updates.quantity;
       }
@@ -485,6 +490,7 @@ export const applyContractLineServiceMembershipChanges = withAuth(async (
 
     const { knex: db } = await createTenantKnex();
     return await withTransaction(db, async (trx: Knex.Transaction) => {
+      await assertContractLineClientScope(trx, tenant, user, contractLineId);
       await applyContractLineServiceMembershipChangesInTransaction(trx, tenant, user, contractLineId, changes);
       return true;
     });

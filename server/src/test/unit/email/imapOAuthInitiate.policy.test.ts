@@ -1,3 +1,4 @@
+vi.mock('@/lib/email/providerMutationAuthority', () => ({ assertProviderMutationAuthority: async () => undefined, ProviderMutationForbiddenError: class extends Error {} }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -19,12 +20,14 @@ vi.mock('@/lib/productAccess', () => ({
   toProductAccessDeniedResponse: vi.fn(),
 }));
 vi.mock('@/lib/db', () => ({
-  createTenantKnex: async () => ({ knex: {}, tenant: 'tenant-1' }),
+  createTenantKnex: async () => ({ knex: { fn: { now: () => new Date() } }, tenant: 'tenant-1' }),
 }));
 vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({
     table: (name: string) => ({
+      insert: async (row: any) => { if (name === 'imap_oauth_states') mocks.storeNonce(row); },
       where: () => ({
+        delete: async () => undefined,
         first: async () => name === 'email_providers'
           ? { id: 'provider-1', provider_type: 'imap' }
           : {
@@ -41,10 +44,7 @@ vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: async () => ({ getAppSecret: async () => null }),
 }));
 vi.mock('@/utils/email/imapOAuthState', () => ({
-  createImapOAuthStateToken: () => ({ token: 'signed-state', payload: { nonce: 'nonce-1' } }),
-  getImapOAuthStateSigningSecret: async () => 'signing-secret',
-  IMAP_OAUTH_STATE_TTL_SECONDS: 600,
-  storeImapOAuthStateNonce: mocks.storeNonce,
+  createImapOAuthState: async () => ({ token: 'signed-state', state: { nonce: 'nonce-1', expiresAt: Date.now() + 600000 } }),
 }));
 vi.mock('@alga-psa/shared/services/net/outboundAddressPolicy', () => ({
   assertSafeOutboundUrl: mocks.assertSafeOutboundUrl,

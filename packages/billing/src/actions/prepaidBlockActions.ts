@@ -26,6 +26,8 @@ import {
   type PrepaidBlockConfigInput,
   type PrepaidBlockConfigWarning,
 } from '../services/prepaidBlockConfigService';
+import { blockOwnerAtDate } from '@alga-psa/shared/billingClients/hourBlockService';
+import { resolvePrepaidBlockBusinessDate } from '../lib/prepaidBlockDates';
 import { supersedeScheduledExpiryForManualIssue } from '../services/prepaidBlockLifecycleService';
 
 /**
@@ -273,12 +275,12 @@ export const getContractLinePrepaidBlockSummary = withAuth(async (
         .first() as IContractLinePrepaidBlock | undefined;
       const displayKinds = await resolveContractLineDisplayKinds(trx, tenant, [line]);
 
-      const today = new Date().toISOString().slice(0, 10);
+      const today = await resolvePrepaidBlockBusinessDate(trx, tenant);
       const blockQuery = db.table('hour_blocks as hb');
       db.tenantJoin(blockQuery, 'invoices as inv', 'inv.invoice_id', 'hb.source_invoice_id', { type: 'left' });
       db.tenantJoin(blockQuery, 'contract_line_block_issuances as iss', 'iss.issuance_id', 'hb.issuance_id', { type: 'left' });
       const blocks = await (blockQuery as any)
-        .where('hb.contract_line_id', contractLineId)
+        .whereRaw('? = ?', [blockOwnerAtDate(trx, tenant, today, 'contract_line_id'), contractLineId])
         .orderBy('hb.created_at', 'desc')
         .select(
           'hb.block_id', 'hb.status', 'hb.total_minutes', 'hb.remaining_minutes', 'hb.purchase_amount',

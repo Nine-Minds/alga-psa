@@ -33,6 +33,42 @@
       "types": "./src/lib/catalog/serviceCatalogPricing.ts",
       "import": "./dist/lib/catalog/serviceCatalogPricing.mjs"
     },
+    "./lib/catalog/serviceCatalogCore": {
+      "types": "./src/lib/catalog/serviceCatalogCore.ts",
+      "import": "./dist/lib/catalog/serviceCatalogCore.mjs"
+    },
+    "./lib/catalog/catalogItemKey": {
+      "types": "./src/lib/catalog/catalogItemKey.ts",
+      "import": "./dist/lib/catalog/catalogItemKey.mjs"
+    },
+    "./lib/catalog/catalogItemIndex": {
+      "types": "./src/lib/catalog/catalogItemIndex.ts",
+      "import": "./dist/lib/catalog/catalogItemIndex.mjs"
+    },
+    "./lib/catalog/previewCatalogPriceChanges": {
+      "types": "./src/lib/catalog/previewCatalogPriceChanges.ts",
+      "import": "./dist/lib/catalog/previewCatalogPriceChanges.mjs"
+    },
+    "./lib/catalog/priceBooks": {
+      "types": "./src/lib/catalog/priceBooks.ts",
+      "import": "./dist/lib/catalog/priceBooks.mjs"
+    },
+    "./lib/catalog/publishedPriceBookRows": {
+      "types": "./src/lib/catalog/publishedPriceBookRows.ts",
+      "import": "./dist/lib/catalog/publishedPriceBookRows.mjs"
+    },
+    "./lib/catalog/catalogPricePlannerRuntime": {
+      "types": "./src/lib/catalog/catalogPricePlannerRuntime.ts",
+      "import": "./dist/lib/catalog/catalogPricePlannerRuntime.mjs"
+    },
+    "./lib/catalog/tenantDefaultCurrency": {
+      "types": "./src/lib/catalog/tenantDefaultCurrency.ts",
+      "import": "./dist/lib/catalog/tenantDefaultCurrency.mjs"
+    },
+    "./lib/catalog/priceBookFlag": {
+      "types": "./src/lib/catalog/priceBookFlag.ts",
+      "import": "./dist/lib/catalog/priceBookFlag.mjs"
+    },
     "./lib/catalog/productCatalogCore": {
       "types": "./src/lib/catalog/productCatalogCore.ts",
       "import": "./dist/lib/catalog/productCatalogCore.mjs"
@@ -40,6 +76,10 @@
     "./lib/payments/invoicePaymentUrls": {
       "types": "./src/lib/payments/invoicePaymentUrls.ts",
       "import": "./dist/lib/payments/invoicePaymentUrls.mjs"
+    },
+    "./lib/billing/timeEntryWorkContext": {
+      "types": "./src/lib/billing/timeEntryWorkContext.ts",
+      "import": "./dist/lib/billing/timeEntryWorkContext.mjs"
     },
     "./services": {
       "types": "./src/services/index.ts",
@@ -51,9 +91,11 @@
     }
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsup --config tsup.catalogPlannerRuntime.config.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && npm run typecheck:tooling-tests",
+    "typecheck:tooling-tests": "tsc --noEmit -p tsconfig.tooling-tests.json",
+    "generate:pdf-fonts": "node scripts/generate-pdf-fonts.mjs"
   },
   "dependencies": {
     "@alga-psa/authorization": "*",
@@ -65,6 +107,7 @@
     "@alga-psa/licensing": "*",
     "@alga-psa/notifications": "*",
     "@alga-psa/opportunities": "*",
+    "@alga-psa/reporting": "*",
     "@alga-psa/shared": "*",
     "@alga-psa/storage": "*",
     "@alga-psa/tenancy": "*",
@@ -77,7 +120,10 @@
     "@alga-psa/workflow-streams": "*",
     "@alga-psa/workflows": "*",
     "bwip-js": "^4.11.4",
+    "pagedjs": "0.4.3",
+    "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4",
+    "rate-limiter-flexible": "^5.0.5",
     "zod": "^4.6.7",
     "@alga-psa/sla": "*"
   },

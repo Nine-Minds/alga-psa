@@ -1,0 +1,1050 @@
+{
+  "common": {
+    "back": "Terug",
+    "cancel": "Kanselleer",
+    "close": "Sluit",
+    "confirm": "Bevestig",
+    "create": "Skep",
+    "delete": "Skrap",
+    "edit": "Wysig",
+    "error": "Fout",
+    "loading": "Laai tans...",
+    "new": "Nuut",
+    "next": "Volgende",
+    "notAvailable": "Nie beskikbaar nie",
+    "openMenu": "Maak kieslys oop",
+    "processing": "Verwerk tans...",
+    "refresh": "Verfris",
+    "remove": "Verwyder",
+    "reset": "Stel terug",
+    "save": "Stoor",
+    "saving": "Stoor tans...",
+    "success": "Sukses",
+    "update": "Werk by",
+    "yes": "Ja",
+    "no": "Nee",
+    "export": "Voer uit"
+  },
+  "dashboard": {
+    "title": "Rekeningadministrasie",
+    "beta": {
+      "title": "Betaweergawe",
+      "description": "Ons opgeknapte stelsel vir rekeningadministrasie is tans in die betafase. U kan probleme ondervind en sommige funksies is dalk nog onvolledig. Ons waardeer u geduld terwyl ons die stelsel verder verbeter."
+    },
+    "errorPrefix": "Fout:",
+    "backToPresets": "Terug na voorafinstellings vir kontrakreëls",
+    "quoteTemplatesHeading": "Kwotasiesjablone",
+    "tabs": {
+      "quotes": "Kwotasies",
+      "quoteLayouts": "Kwotasie-uitlegte",
+      "quoteTemplates": "Kwotasiesjablone",
+      "clientContracts": "Kliëntkontrakte",
+      "accountingExports": "Uitvoer van rekeningkundige data",
+      "contractTemplates": "Kontraksjablone",
+      "invoicing": "Fakturering",
+      "invoiceLayouts": "Faktuuruitlegte",
+      "taxRates": "Belasting",
+      "contractLinePresets": "Voorafinstellings vir kontrakreëls",
+      "billingCycles": "Faktureringsiklusse",
+      "servicePeriods": "Dienstydperke",
+      "usageTracking": "Verbruiksmonitering",
+      "reports": "Verslae",
+      "serviceTypes": "Dienstipes",
+      "serviceCategories": "Dienskategorieë",
+      "serviceCatalog": "Dienste",
+      "products": "Produkte",
+      "payments": "Betalings"
+    }
+  },
+  "overview": {
+    "errors": {
+      "loadTitle": "Kan nie die data vir rekeningadministrasie laai nie",
+      "loadData": "Die data vir rekeningadministrasie kon nie gelaai word nie."
+    },
+    "metrics": {
+      "activeContractLines": {
+        "title": "Aktiewe kontrakreëls",
+        "subtitle": "Aktiewe kontrakreëls"
+      },
+      "billingClients": {
+        "title": "Kliënte wat gefaktureer word",
+        "subtitle": "Totale aantal kliënte"
+      },
+      "monthlyRevenue": {
+        "title": "Maandelikse inkomste",
+        "subtitle": "Huidige maand"
+      },
+      "activeServices": {
+        "title": "Aktiewe dienste",
+        "subtitle": "In die katalogus"
+      },
+      "outstandingAmount": {
+        "title": "Uitstaande bedrag",
+        "subtitle": "Onbetaalde fakture"
+      },
+      "creditBalance": {
+        "title": "Kredietsaldo",
+        "subtitle": "Totale krediete"
+      },
+      "pendingApprovals": {
+        "title": "Hangende goedkeurings",
+        "subtitle": "Tydinskrywings"
+      }
+    },
+    "states": {
+      "ellipsis": "...",
+      "error": "Fout",
+      "zero": "0",
+      "zeroHours": "0 ure"
+    },
+    "sections": {
+      "monthlyActivity": {
+        "title": "Maandelikse aktiwiteit",
+        "subtitle": "Faktureerbare ure hierdie maand"
+      },
+      "serviceCatalog": {
+        "title": "Bestuur van die dienskatalogus",
+        "description": "Bestuur u diensaanbod, pryse en instellings vir rekeningadministrasie.",
+        "activeServicesLabel": "Aktiewe dienste",
+        "button": "Bestuur dienskatalogus"
+      }
+    },
+    "features": {
+      "paymentProcessing": {
+        "title": "Betalingsverwerking",
+        "description": "Volg en bestuur kliëntebetalings, verwerk terugbetalings en hanteer betalingsgeskille."
+      },
+      "billingCycles": {
+        "title": "Faktureringsiklusse",
+        "description": "Bestuur kliënte se faktureringskedules, verstekintervalle en instellings vir faktureringsfrekwensie."
+      },
+      "servicePeriods": {
+        "title": "Dienstydperke",
+        "description": "Gaan herhalende dienstydperke na en kyk hoe dit in faktureringsvensters gegroepeer word."
+      },
+      "invoiceManagement": {
+        "title": "Faktuurbestuur",
+        "description": "Genereer faktureringsvensters vir herhalende dienstydperke. Skep handmatige dokumente of vooruitbetalingsdokumente wanneer die finansiële verwerking verskil van dié vir herhalende dienste."
+      },
+      "overduePayments": {
+        "title": "Agterstallige betalings",
+        "description": "Hou agterstallige betalings en betalingsherinnerings dop en volg dit op."
+      },
+      "serviceCatalog": {
+        "title": "Dienskatalogus",
+        "description": "Bestuur u diensaanbod, pryse en kontrakte."
+      }
+    },
+    "debug": {
+      "reportExecuted": "Verslag uitgevoer:",
+      "executionTime": "Uitvoeringstyd:",
+      "reportVersion": "Verslagweergawe:"
+    }
+  },
+  "usage": {
+    "bucketLoadError": "Die urepoelsaldo’s kon nie gelaai word nie. Probeer weer om die huidige saldo’s te sien.",
+    "retryBucketBalances": "Laai urepoelsaldo’s weer",
+    "bucketHoursOverview": "Oorsig van urepoele",
+    "usageRecords": "Verbruiksrekords",
+    "actions": {
+      "addUsage": "Voeg verbruik by",
+      "updateUsage": "Werk verbruik by",
+      "edit": "Wysig",
+      "delete": "Skrap",
+      "resetFilters": "Stel terug"
+    },
+    "filters": {
+      "client": "Kliënt",
+      "service": "Diens",
+      "clientPlaceholder": "Filtreer volgens kliënt",
+      "servicePlaceholder": "Filtreer volgens diens",
+      "allClients": "Alle kliënte",
+      "allServices": "Alle dienste"
+    },
+    "table": {
+      "client": "Kliënt",
+      "service": "Diens",
+      "quantity": "Hoeveelheid",
+      "usageDate": "Verbruiksdatum",
+      "contractLine": "Kontrakreël",
+      "actions": "Aksies",
+      "defaultContractLine": "Verstekkontrakreël",
+      "contractLineLabel": "Kontrakreël: {{id}}..."
+    },
+    "states": {
+      "loadingRecords": "Laai tans verbruiksrekords",
+      "noActiveBucketPlans": "Geen aktiewe urepoelplanne gevind nie."
+    },
+    "dialog": {
+      "addTitle": "Voeg verbruiksrekord by",
+      "editTitle": "Wysig verbruiksrekord",
+      "fields": {
+        "client": "Kliënt",
+        "service": "Diens",
+        "quantity": "Hoeveelheid",
+        "usageDate": "Verbruiksdatum",
+        "comments": "Opmerkings (opsioneel)",
+        "contractLine": "Kontrakreël"
+      },
+      "servicePlaceholder": "Kies diens"
+    },
+    "contractLineGuidance": {
+      "multipleLines": "Hierdie diens kom op meer as een kontrakreël voor. Kies die kontrakreël waarvolgens die verbruik gefaktureer moet word.",
+      "tooltipNoClient": "Kliëntinligting is nie beskikbaar nie. Die verbruik word aan die verstekkontrak toegewys wat deur die stelsel bestuur word.",
+      "tooltipMultiple": "Hierdie diens kom op meer as een kontrakreël voor. Kies watter kontrakreël u wil gebruik. As net een van die kontrakreëls ’n urepoel het, word dié reël by verstek gekies.",
+      "tooltipSingle": "Hierdie verbruik sal volgens die kontrakreël “{{name}}” gefaktureer word.",
+      "tooltipNone": "Geen geskikte kontrakreëls vir hierdie diens gevind nie.",
+      "placeholderNoClient": "Die stelsel se verstekkontrak word gebruik",
+      "placeholderNone": "Geen geskikte kontrakreëls nie",
+      "placeholderSingle": "{{name}} word gebruik",
+      "placeholderSelect": "Kies ’n kontrakreël",
+      "wrongContractLineWarning": "As u die verkeerde kontrakreël kies, kan die verbruik verkeerd gefaktureer word.",
+      "noClientNotice": "Kliëntinligting is nie beskikbaar nie. Die verbruik word aan die verstekkontrak toegewys wat deur die stelsel bestuur word.",
+      "noEligibleNotice": "Geen geskikte kontrakreëls vir hierdie diens gevind nie."
+    },
+    "deleteDialog": {
+      "title": "Skrap verbruiksrekord",
+      "message": "Is u seker u wil hierdie verbruiksrekord skrap? U kan hierdie aksie nie ongedaan maak nie."
+    },
+    "toast": {
+      "loadClientsError": "Die kliënte kon nie gelaai word nie.",
+      "loadUsageError": "Die verbruiksrekords kon nie gelaai word nie.",
+      "createSuccess": "Die verbruiksrekord is suksesvol geskep.",
+      "createError": "Die verbruiksrekord kon nie geskep word nie.",
+      "updateSuccess": "Die verbruiksrekord is suksesvol bygewerk.",
+      "updateError": "Die verbruiksrekord kon nie bygewerk word nie.",
+      "deleteSuccess": "Die verbruiksrekord is suksesvol geskrap.",
+      "deleteError": "Die verbruiksrekord kon nie geskrap word nie."
+    },
+    "periodReport": "Verbruiksverslag vir die tydperk",
+    "periodAlreadyInvoiced": "Hierdie tydperk is reeds gefaktureer. Gebruik die proses vir faktuuraanpassings om dit reg te stel.",
+    "periodFilter": {
+      "notice": "Verbruik vir die dienstydperk van {{start}} tot {{end}}",
+      "clear": "Vee uit"
+    }
+  },
+  "lineItem": {
+    "collapsed": {
+      "itemDiscount": "Afslag op item",
+      "invoiceDiscount": "Afslag op faktuur",
+      "appliedTo": "Toegepas op: {{description}}",
+      "selectService": "Kies diens",
+      "taxable": "(Belasbaar)",
+      "nonTaxable": "(Niebelasbaar)",
+      "calculatedOnSave": "(word bereken wanneer u stoor)",
+      "credit": "Krediet"
+    },
+    "expanded": {
+      "discount": "Afslag",
+      "item": "Reëlitem {{number}}",
+      "markedForRemoval": "Vir verwydering gemerk",
+      "credit": "Krediet"
+    },
+    "fields": {
+      "service": "Diens",
+      "quantity": "Hoeveelheid",
+      "discountType": "Tipe afslag",
+      "percentage": "Persentasie",
+      "amount": "Bedrag ({{currencySymbol}})",
+      "discountDescription": "Beskrywing van afslag",
+      "applyDiscountTo": "Pas afslag toe op",
+      "entireInvoice": "Hele faktuur",
+      "rate": "Tarief ({{currencySymbol}})",
+      "description": "Beskrywing",
+      "creditUnit": "Krediet per eenheid ({{currencySymbol}})",
+      "taxTreatment": "Belastinghantering",
+      "nonTaxable": "Niebelasbaar",
+      "accountingSystemTax": "Deur rekeningkundige stelsel bepaal",
+      "location": "Ligging",
+      "clientDefaultLocation": "Kliënt se verstekligging",
+      "billingProfile": "Faktureringsprofiel",
+      "clientDefaultProfile": "Kliënt se verstekprofiel"
+    },
+    "placeholders": {
+      "discountDescription": "bv. afslag vir vroeë betaling",
+      "creditDescription": "bv. krediet as gebaar van welwillendheid"
+    },
+    "actions": {
+      "add": "Voeg by",
+      "remove": "Verwyder",
+      "restore": "Herstel"
+    },
+    "hints": {
+      "removed": "Hierdie item sal verwyder word wanneer u die wysigings stoor."
+    },
+    "summary": {
+      "percentageDiscount": "Afslag as persentasie",
+      "fixedDiscount": "Vaste afslag",
+      "itemTotal": "{{percentage}}% van die itemtotaal",
+      "invoiceTotal": "{{percentage}}% van die faktuurtotaal",
+      "amount": "Bedrag: -{{currencySymbol}}{{amount}}",
+      "appliedTo": "Toegepas op: {{description}}",
+      "subtotal": "Subtotaal: {{currencySymbol}}{{amount}}",
+      "credit": "Krediet"
+    },
+    "options": {
+      "percentage": "Persentasie",
+      "fixedAmount": "Vaste bedrag"
+    },
+    "errors": {
+      "serviceRequired": "Wys ’n diens aan hierdie heffing toe voordat u stoor."
+    }
+  },
+  "contractLineServices": {
+    "table": {
+      "serviceName": "Diensnaam",
+      "category": "Kategorie",
+      "billingMethod": "Faktureringsmetode",
+      "quantity": "Hoeveelheid",
+      "defaultRate": "Verstektarief",
+      "actions": "Aksies"
+    },
+    "billingMethods": {
+      "fixed": "Vaste prys",
+      "hourly": "Per uur",
+      "usageBased": "Verbruiksgebaseer",
+      "usage": "Verbruik"
+    },
+    "badges": {
+      "product": "Produk",
+      "service": "Diens"
+    },
+    "actions": {
+      "editQuantity": "Wysig hoeveelheid",
+      "remove": "Verwyder",
+      "addSelectedServices": "Voeg gekose dienste by",
+      "addSelectedServicesWithCount": "Voeg gekose dienste by ({{count}})"
+    },
+    "tooltip": {
+      "defaultRate": "Vir interne berekeninge en verslagdoening bepaal die diens se standaardtarief watter deel van die plan se vaste totaal aan die diens toegereken word. U kan die tarief nie hier direk wysig nie."
+    },
+    "states": {
+      "loading": "Laai tans dienste...",
+      "emptyAssociated": "Daar is tans geen dienste aan hierdie kontrakreël gekoppel nie.",
+      "emptyAvailable": "Alle beskikbare dienste is reeds aan hierdie kontrakreël gekoppel.",
+      "missingPrice": "Prys in {{currency}} ontbreek"
+    },
+    "addSection": {
+      "title": "Voeg dienste by kontrakreël",
+      "serviceType": "Dienstipe: {{value}}",
+      "method": "Metode: {{value}}",
+      "rate": "Tarief: {{value}}",
+      "catalogPrice": "Prys in {{currency}}: {{value}}",
+      "catalogPriceMissing": "Prys in {{currency}}: ontbreek",
+      "customRate": "Pasgemaakte tarief in {{currency}}",
+      "productMissingPrice": "Die produk “{{name}}” het geen prys in {{currency}} nie. Voer ’n pasgemaakte tarief in voordat u die produk byvoeg."
+    },
+    "errors": {
+      "loadData": "Die diensdata kon nie gelaai word nie.",
+      "addServices": "Die dienste kon nie bygevoeg word nie.",
+      "removeService": "Die diens kon nie verwyder word nie."
+    },
+    "unknownService": "Onbekende diens"
+  },
+  "presetServices": {
+    "warnings": {
+      "unsavedChanges": "U het wysigings wat nog nie gestoor is nie. Klik op “Stoor wysigings” om dit toe te pas."
+    },
+    "table": {
+      "serviceName": "Diensnaam",
+      "category": "Kategorie",
+      "billingMethod": "Faktureringsmetode",
+      "quantity": "Hoeveelheid",
+      "defaultRate": "Verstektarief",
+      "actions": "Aksies",
+      "pricing": "Prysbepaling"
+    },
+    "tooltip": {
+      "defaultRate": "Vir interne berekeninge en verslagdoening bepaal die diens se standaardtarief watter deel van die plan se vaste totaal aan die diens toegereken word."
+    },
+    "states": {
+      "loading": "Laai tans dienste...",
+      "emptyAssociated": "Daar is tans geen dienste aan hierdie kontrakreël gekoppel nie.",
+      "emptyAvailable": "Alle beskikbare dienste is reeds aan hierdie kontrakreël gekoppel."
+    },
+    "addSection": {
+      "title": "Voeg dienste by kontrakreël",
+      "serviceType": "Dienstipe: {{value}}",
+      "method": "Metode: {{value}}",
+      "rate": "Tarief: ${{value}}"
+    },
+    "actions": {
+      "remove": "Verwyder",
+      "addSelectedServices": "Voeg gekose dienste by",
+      "addSelectedServicesWithCount": "Voeg gekose dienste by ({{count}})",
+      "saveChanges": "Stoor wysigings",
+      "saveChangesDirty": "Stoor wysigings *",
+      "saving": "Stoor tans...",
+      "reset": "Stel terug"
+    },
+    "navigationDialog": {
+      "title": "Wysigings wat nog nie gestoor is nie",
+      "message": "U het wysigings wat nog nie gestoor is nie. Is u seker u wil hierdie bladsy verlaat? As u die bladsy verlaat, sal al u wysigings verlore gaan.",
+      "confirmLabel": "Verlaat bladsy",
+      "cancelLabel": "Bly op hierdie bladsy"
+    },
+    "toast": {
+      "saveSuccess": "Die dienste in die voorafinstelling vir kontrakreëls is suksesvol gestoor.",
+      "saveError": "Die dienste kon nie gestoor word nie."
+    },
+    "unknownService": "Onbekende diens",
+    "pricing": {
+      "product": "Volgens die aantal eenhede gefaktureer",
+      "bundle": "Deel van die reëltotaal",
+      "unit": "Per gebruiker / eenheid",
+      "unitRate": "Eenheidstarief",
+      "unitRatePlaceholder": "Katalogusprys"
+    },
+    "errors": {
+      "recurringQuantityInvalid": "{{name}}: die herhalende hoeveelheid moet ’n heelgetal van nul of meer wees."
+    }
+  },
+  "accountingExports": {
+    "title": "Uitvoer van rekeningkundige data",
+    "description": "Skep uitvoerbondels, valideer karterings en lewer lêers af wat u handmatig in u rekeningkundige stelsel kan invoer.",
+    "table": {
+      "batch": "Bondel",
+      "adapter": "Uitvoeradapter",
+      "status": "Status",
+      "created": "Geskep",
+      "updated": "Bygewerk",
+      "actions": "Aksies"
+    },
+    "actions": {
+      "refresh": "Verfris",
+      "newExport": "Nuwe uitvoer",
+      "open": "Maak oop",
+      "execute": "Verwerk bondel",
+      "createBatch": "Skep bondel",
+      "creating": "Skep tans...",
+      "cancelBatch": "Kanselleer bondel",
+      "retry": "Probeer weer",
+      "resolveUnmapped": "Karteer ongekarteerde items"
+    },
+    "states": {
+      "loadingBatches": "Laai tans bondels...",
+      "empty": "Nog geen uitvoerbondels nie.",
+      "loadingDetails": "Laai tans besonderhede van die bondel...",
+      "batchNotFound": "Die bondel is nie gevind nie.",
+      "checkingAccess": "Kontroleer tans toegang...",
+      "accessDeniedTitle": "Toegang geweier",
+      "accessDeniedDescription": "U het nie toegang tot die uitvoer van rekeningkundige data nie."
+    },
+    "createDialog": {
+      "title": "Nuwe uitvoer van rekeningkundige data",
+      "fields": {
+        "adapter": "Uitvoeradapter",
+        "startDate": "Begindatum",
+        "endDate": "Einddatum",
+        "clientSearch": "Soek kliënt",
+        "invoiceStatuses": "Faktuurstatusse",
+        "notes": "Notas",
+        "realm": "Teikenmaatskappy (Realm)"
+      },
+      "placeholders": {
+        "clientSearch": "Kliëntnaam (opsioneel)",
+        "invoiceStatuses": "Geskei deur kommas (opsioneel), bv. finalized,posted",
+        "notes": "Opsionele notas"
+      },
+      "defaultRealmLabel": "{{realmId}} (verstek)",
+      "loadingConnections": "Laai tans verbindings met rekeningkundige stelsels...",
+      "connectionLoadError": "Die verbindings met rekeningkundige stelsels kon nie gelaai word nie. Gaan u verbindingsinstellings na en probeer weer.",
+      "ambiguousRealm": "Meer as een verbinding gebruik die organisasie wat u as verstek vir rekeningkunde gestoor het. Kies ’n verbinding om voort te gaan.",
+      "noXeroConnection": "Geen Xero-verbinding is beskikbaar nie. Koppel Xero in die rekeningkunde-instellings om data uit te voer.",
+      "noQboConnection": "Geen verbinding met QuickBooks Online is beskikbaar nie. Koppel dit in die rekeningkunde-instellings om data uit te voer."
+    },
+    "detailDialog": {
+      "title": "Uitvoerbondel vir rekeningkundige data",
+      "fields": {
+        "batchId": "Bondel-ID",
+        "adapter": "Uitvoeradapter",
+        "status": "Status",
+        "created": "Geskep",
+        "lines": "Reëls",
+        "errors": "Foute",
+        "delivered": "Afgelewer",
+        "notes": "Notas"
+      },
+      "errorDetails": "Foutbesonderhede"
+    },
+    "toast": {
+      "created": "Die uitvoerbondel vir rekeningkundige data is geskep.",
+      "executing": "Die bondel word nou verwerk.",
+      "loadBatchesError": "Die uitvoerbondels vir rekeningkundige data kon nie gelaai word nie.",
+      "loadDetailError": "Die besonderhede van die bondel kon nie gelaai word nie.",
+      "createError": "Die uitvoerbondel kon nie geskep word nie.",
+      "executeError": "Die bondel kon nie verwerk word nie.",
+      "cancelled": "Die bondel is gekanselleer.",
+      "cancelError": "Die bondel kon nie gekanselleer word nie.",
+      "realmRequired": "Kies ’n gekoppelde maatskappy in die rekeningkundige stelsel voordat u die uitvoer skep.",
+      "artifactDownloadError": "Hierdie uitvoerlêer kon nie afgelaai word nie."
+    },
+    "status": {
+      "pending": "Hangende",
+      "validating": "Word gevalideer",
+      "ready": "Gereed",
+      "delivered": "Afgelewer",
+      "posted": "Geboek",
+      "failed": "Misluk",
+      "cancelled": "Gekanselleer",
+      "needsAttention": "Verg aandag"
+    },
+    "artifacts": {
+      "title": "Afgelewerde lêers",
+      "download": "Laai af",
+      "unavailable": "Geen lêer is vir hierdie bondel gestoor nie. Voer die data weer uit om die lêer te herskep.",
+      "storageFallback": "Rugsteunkopie in die databasis gestoor"
+    },
+    "unmapped": {
+      "title": "Ongekarteerde QuickBooks-items",
+      "descriptionDesktop": "Elke item moet aan ’n kliënt of item in QuickBooks Desktop gekoppel wees voordat u dit kan uitvoer. Skep nuwe inskrywings (die IIF-lêer voeg dit by QuickBooks Desktop) of koppel elke item aan ’n bestaande QuickBooks-inskrywing met presies dieselfde naam. U keuses word as karterings vir QuickBooks Desktop gestoor sodat u dit nie met toekomstige uitvoere hoef te herhaal nie.",
+      "descriptionCsv": "Hierdie items is nog nie in QuickBooks gekarteer nie. Voer dit onder die naam hieronder uit (QuickBooks voeg nuwe name by wanneer u die CSV-lêer invoer) of koppel elke item aan ’n bestaande QuickBooks-inskrywing met presies dieselfde naam. U keuses word as karterings gestoor sodat u dit nie met toekomstige uitvoere hoef te herhaal nie.",
+      "permissionNotice": "Om QuickBooks-karterings te stoor, het u die toestemming manage-mappings nodig. Vra ’n administrateur om hulp of karteer hierdie items in die QuickBooks-instellings.",
+      "kinds": {
+        "client": "Kliënt",
+        "service": "Diens",
+        "product": "Produk",
+        "discount": "Afslag"
+      },
+      "modes": {
+        "create": "Skep nuwe inskrywing",
+        "existing": "Reeds in QuickBooks"
+      },
+      "nameAria": "QuickBooks-naam vir {{name}}",
+      "desktopNote": "Nuwe produkte gebruik die itemtipe wat in die instellings vir QuickBooks Desktop gekies is. Kies “Reeds in QuickBooks” vir enige inskrywing wat reeds in u maatskappylêer voorkom sodat die besonderhede daarvan nie oorskryf word nie.",
+      "actions": {
+        "cancel": "Kanselleer",
+        "goToMappings": "Gaan na QuickBooks-karterings",
+        "save": "Stoor karterings en voer uit"
+      },
+      "toast": {
+        "saved": "Die QuickBooks-karterings is gestoor.",
+        "saveError": "Die QuickBooks-karterings kon nie gestoor word nie."
+      },
+      "postsTo": "Word op {{account}} geboek",
+      "postsToDefault": "Word op die verstekinkomsterekening geboek"
+    }
+  },
+  "templateRenderer": {
+    "loading": "Laai tans die sjabloonvoorskou...",
+    "errorPrefix": "Fout:",
+    "empty": "Kies ’n faktuur en ’n sjabloon vir die voorskou.",
+    "frameTitle": "Faktuurvoorskou"
+  },
+  "templateDesigner": {
+    "propertyEditor": {
+      "selectField": "Kies ’n veld",
+      "content": "Inhoud",
+      "dataField": "Dataveld",
+      "width": "Breedte",
+      "height": "Hoogte",
+      "fontSize": "Lettergrootte",
+      "color": "Kleur",
+      "columns": "Aantal kolomme: {{count}}",
+      "rows": "Aantal rye: {{count}}"
+    },
+    "conditionalRules": {
+      "title": "Reëls vir voorwaardelike vertoning",
+      "selectAction": "Kies aksie",
+      "show": "Wys",
+      "hide": "Versteek",
+      "format": "Formateer",
+      "conditionPlaceholder": "Voorwaarde",
+      "targetPlaceholder": "Teiken",
+      "addRule": "Voeg reël by"
+    }
+  },
+  "contractsHub": {
+    "title": "Kontrakte",
+    "tabs": {
+      "templates": "Sjablone",
+      "clientContracts": "Kliëntkontrakte"
+    }
+  },
+  "editQuantityDialog": {
+    "title": "Wysig hoeveelheid vir {{serviceName}}",
+    "fields": {
+      "quantity": "Hoeveelheid"
+    },
+    "validation": {
+      "empty": "Voer ’n hoeveelheid in.",
+      "positiveWholeNumber": "Die hoeveelheid moet ’n positiewe heelgetal wees."
+    },
+    "actions": {
+      "cancel": "Kanselleer",
+      "saveQuantity": "Stoor hoeveelheid",
+      "saving": "Stoor tans..."
+    },
+    "errors": {
+      "saveFailed": "Die hoeveelheid kon nie bygewerk word nie. Probeer weer."
+    }
+  },
+  "templateRendererCore": {
+    "notAvailable": "Nie beskikbaar nie",
+    "unknownValue": "Onbekende waarde",
+    "noDataForList": "Geen data vir die lys “{{name}}” nie.",
+    "uncategorized": "Sonder kategorie"
+  },
+  "spendByProfile": {
+    "title": "Besteding per faktureringsprofiel",
+    "description": "Kyk wat elke vestiging of entiteit van hierdie kliënt gedurende die tydperk gekos het. Maak ’n ry oop om te sien watter heffings by die bedrag ingesluit is.",
+    "from": "Vanaf",
+    "to": "Tot",
+    "comparePrevious": "Vergelyk met die vorige tydperk",
+    "defaultBadge": "Verstek",
+    "empty": "Geen heffings is in die gekose tydperk vir hierdie kliënt gefinaliseer nie.",
+    "singleProfile": "Alle heffings vir hierdie kliënt word via die enigste profiel, {{profile}}, gefaktureer. Daar is dus niks om te vergelyk nie. Kies ’n kliënt wat via meer as een profiel gefaktureer word.",
+    "noProfiles": "Hierdie kliënt het nog geen faktureringsprofiel nie. Die besteding kan dus nie per profiel getoon word nie.",
+    "profilesFailed": "Hierdie kliënt se faktureringsprofiele kon nie gelaai word nie. Daar is dus nog niks om te vergelyk nie.",
+    "drillDownTitle": "Heffings wat die bedrag uitmaak",
+    "drillDownEmpty": "Geen heffings gevind nie.",
+    "priorPeriod": "voorheen {{amount}}",
+    "unattributedHint": "Geen kontrak, kontrakreël of werkitem het hierdie heffings aan ’n profiel gekoppel nie. Die stelsel het dus die verstekprofiel gebruik.",
+    "columns": {
+      "profile": "Faktureringsprofiel",
+      "charges": "Heffings",
+      "net": "Netto",
+      "tax": "Belasting",
+      "total": "Totaal",
+      "unattributed": "Verstekprofiel (geen toewysing)",
+      "priorTotal": "Vorige tydperk se totaal",
+      "change": "Verskil"
+    }
+  },
+  "attribution": {
+    "profile": {
+      "explicit": "Die heffing is op {{profile}} gefaktureer omdat dié profiel direk vir die heffing gekies is.",
+      "contractLine": "Die heffing is op {{profile}} gefaktureer omdat die kontrakreël aan dié profiel toegewys is.",
+      "contractLineNamed": "Die heffing is op {{profile}} gefaktureer omdat die kontrakreël “{{line}}” aan dié profiel toegewys is.",
+      "contract": "Die heffing is op {{profile}} gefaktureer omdat die kontrak aan dié profiel toegewys is.",
+      "contractNamed": "Die heffing is op {{profile}} gefaktureer omdat die kontrak “{{contract}}” aan dié profiel toegewys is.",
+      "workItem": "Die heffing is op {{profile}} gefaktureer omdat die ondersteuningskaartjie of projek aan dié profiel toegewys is. Geen kontraktoewysing is van toepassing nie.",
+      "workItemNamed": "Die heffing is op {{profile}} gefaktureer omdat “{{workItem}}” aan dié profiel toegewys is. Geen kontraktoewysing is van toepassing nie.",
+      "clientDefault": "Die heffing is op {{profile}}, die kliënt se verstekprofiel, gefaktureer omdat geen ander toewysing van toepassing was nie.",
+      "unknown": "Geen toewysing is vir hierdie heffing aangeteken nie."
+    },
+    "line": {
+      "explicit": "Iemand het {{line}} vir hierdie inskrywing gekies.",
+      "autoUniqueService": "{{line}} was die enigste kontrakreël wat hierdie diens gedek het.",
+      "autoBucketOverlay": "Verskeie kontrakreëls het hierdie diens gedek. Net {{line}} het ’n urepoel gehad.",
+      "autoBillingProfile": "Verskeie kontrakreëls het hierdie diens gedek. {{line}} is gekies omdat dit by die werkitem se faktureringsprofiel hoort.",
+      "reconciled": "{{line}} is aan hierdie inskrywing gekoppel toe die faktuur gegenereer is.",
+      "unresolved": "Geen kontrakreël kon vir hierdie inskrywing gekies word nie.",
+      "unknown": "Daar is nie aangeteken hoe hierdie kontrakreël gekies is nie."
+    },
+    "limitation": {
+      "contractGranular": "Vir hierdie tipe heffing is daar geen afsonderlike rekord per item nie. Die heffing kan dus net aan die kontrak toegeskryf word. Die spesifieke vestiging of werk waaruit dit spruit, kan nie bepaal word nie."
+    }
+  },
+  "unresolvedReview": {
+    "title": "Items sonder ’n kontrakreël",
+    "description": "Hierdie items is nog nie aan ’n kontrakreël gekoppel nie en sou dus teen die tarief in die dienskatalogus gefaktureer word.",
+    "catalogPricingCaveat": "By kataloguspryse word die kontraktarief, afronding, minimum faktureerbare tyd, oortyd en enige prysskedule buite rekening gelaat.",
+    "ambiguousBlocked": "Aantal items wat deur ’n kontrak gedek word en by meer as een kontrakreël pas: {{count}}. Voordat ’n item gefaktureer kan word, moet u ’n kontrakreël daaraan toewys of die katalogusprys kies.",
+    "unknownService": "Onbekende diens",
+    "timeEntry": "Tydinskrywing · {{minutes}} min",
+    "usageRecord": "Verbruiksrekord · {{quantity}}",
+    "assignLine": "Wys ’n kontrakreël toe",
+    "assigned": "Toegewys — hierdie item sal teen die kontrakprys gefaktureer word.",
+    "useCatalogPricing": "Gebruik katalogusprys",
+    "undoCatalogPricing": "Maak ongedaan",
+    "catalogPricingChosen": "Katalogusprys gekies",
+    "catalogPricingAccepted": "Die katalogusprys is vir hierdie item gekies.",
+    "catalogPricingRevoked": "Die katalogusprys is nie meer vir hierdie item gekies nie.",
+    "uncoveredExplanation": "Geen kontrak dek hierdie diens nie. Die katalogustarief is die enigste beskikbare tarief en geld sonder aanpassing.",
+    "ambiguousExplanation": "’n Kontrak dek hierdie diens teen ’n onderhandelde tarief. Kies die kontrakreël waaronder die diens val.",
+    "reason": {
+      "uncovered": "Geen kontrak dek die diens nie",
+      "ambiguous": "Meer as een kontrakreël pas"
+    }
+  },
+  "errors": {
+    "duplicateRecurringInvoice": "Daar is reeds ’n faktuur vir hierdie herhalende faktureringstydperk.",
+    "permissions": {
+      "billingRead": "Toegang geweier. U het leestoestemming vir rekeningadministrasie nodig.",
+      "billingUpdate": "Toegang geweier. U het toestemming nodig om rekords in rekeningadministrasie by te werk.",
+      "billingCreate": "Toegang geweier. U het toestemming nodig om rekords in rekeningadministrasie te skep.",
+      "billingDelete": "Toegang geweier. U het toestemming nodig om rekords in rekeningadministrasie te skrap.",
+      "clientRead": "Toegang geweier. U het toestemming nodig om kliëntrekords te lees.",
+      "otherClientLocations": "Toegang geweier. U het nie toegang tot ’n ander kliënt se liggings nie.",
+      "clientPortalUnavailable": "Toegang geweier. Hierdie handeling is nie in die kliënteportaal beskikbaar nie.",
+      "resolveCurrency": "Toegang geweier. Die kliënt se geldeenheid vir fakturering kan nie bepaal word nie.",
+      "clientBillingAccess": "Toegang geweier. U het nie toegang tot hierdie kliënt se rekeningadministrasie nie."
+    },
+    "context": {
+      "tenantNotFound": "Huurder nie gevind nie.",
+      "tenantContextNotFound": "Huurderkonteks nie gevind nie.",
+      "noTenantContext": "Geen huurderkonteks nie. Verfris en probeer weer.",
+      "clientContextNotFound": "Kliëntkonteks nie gevind nie.",
+      "notAuthenticated": "Toegang geweier. Geen geverifieerde gebruiker is gevind nie.",
+      "notLoggedIn": "Die gebruiker is nie aangemeld nie."
+    },
+    "client": {
+      "notFound": "Kliënt nie gevind nie.",
+      "notFoundRefresh": "Die kliënt is nie gevind nie. Die kliëntrekord is moontlik bygewerk of geskrap. Verfris en probeer weer.",
+      "idRequired": "Kliënt-ID word vereis."
+    },
+    "clientContract": {
+      "notFound": "Die toewysing van die kontrak aan die kliënt is nie gevind nie. Dit is moontlik bygewerk of geskrap. Verfris en probeer weer.",
+      "invalidValue": "Een van die gekose waardes vir die kliëntkontrak is ongeldig. Verfris en probeer weer.",
+      "referenceMissing": "Die gekose kliënt, kontrak of faktureringsrekord bestaan nie meer nie. Verfris en probeer weer.",
+      "duplicate": "Hierdie kontrak is reeds aan hierdie kliënt toegewys.",
+      "missingField": "’n Verpligte veld vir die kliëntkontrak ontbreek.",
+      "missingFieldNamed": "’n Verpligte veld vir die kliëntkontrak ontbreek: {{field}}.",
+      "alreadyActiveScheduled": "Hierdie kontrak is reeds aktief en begin op {{startDate}}. Daar is niks om te aktiveer nie.",
+      "clientScopeDenied": "Toegang geweier. U mag nie hierdie kliënt se kontraktoewysings verander nie."
+    },
+    "cycle": {
+      "cannotCreateNext": "Die volgende faktureringsiklus kan nie tans geskep word nie."
+    },
+    "currency": {
+      "multipleActive": "Die kliënt het aktiewe kontrakte in verskeie geldeenhede ({{currencies}})."
+    },
+    "bucketOverlay": {
+      "invalidValue": "Een van die gekose waardes vir die diens se urepoel is ongeldig. Verfris en probeer weer.",
+      "recordInvalid": "Een van die gekose rekords vir die diens se urepoel is nie meer geldig nie. Verfris en probeer weer.",
+      "duplicate": "Daar is reeds ’n urepoel vir hierdie diens opgestel.",
+      "notAllowed": "Een van die waardes vir die diens se urepoel word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte veld vir die diens se urepoel ontbreek.",
+      "missingFieldNamed": "’n Verpligte veld vir die diens se urepoel ontbreek: {{field}}."
+    },
+    "bucketPool": {
+      "duplicate": "’n Urepoel of ’n diens in ’n urepoel met hierdie opstelling bestaan reeds. Verfris en probeer weer.",
+      "recordInvalid": "Een van die gekose urepoelrekords is nie meer geldig nie. Verfris en probeer weer.",
+      "notAllowed": "Een van die urepoelwaardes word nie toegelaat nie. Gaan die vorm na en probeer weer."
+    },
+    "material": {
+      "invalidValue": "Een van die gekose materiaalwaardes is ongeldig. Verfris en probeer weer.",
+      "recordInvalid": "Een van die gekose materiaalrekords is nie meer geldig nie. Verfris en probeer weer.",
+      "duplicate": "Hierdie materiaalrekord bestaan reeds.",
+      "notAllowed": "Een van die materiaalwaardes word nie toegelaat nie. Gaan die vorm na en probeer weer.",
+      "missingField": "’n Verpligte materiaalveld ontbreek.",
+      "missingFieldNamed": "’n Verpligte materiaalveld ontbreek: {{field}}."
+    },
+    "usage": {
+      "notFoundRefresh": "Die verbruiksrekord is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
+      "bucketUpdateFailed": "Die urepoel se verbruik kon nie vir hierdie verbruiksrekord bygewerk word nie. Verfris en probeer weer.",
+      "bucketPeriodConflict": "Die urepoel se tydperk bots met die aangetekende verbruik. Gaan die urepoel se vorige verbruikstydperke na voordat u nog verbruik aanteken.",
+      "invalidValue": "Die gekose verbruiksrekord, kliënt, diens of kontrakreël is ongeldig. Verfris en probeer weer.",
+      "referenceMissing": "Die gekose kliënt, diens of kontrakreël is nie meer geldig nie. Verfris en probeer weer.",
+      "duplicate": "Daar bestaan reeds ’n verbruiksrekord wat hiermee bots. Verfris en probeer weer.",
+      "alreadyDeleted": "Die verbruiksrekord is nie gevind nie. Dit is moontlik reeds geskrap.",
+      "missingField": "’n Verpligte verbruiksveld ontbreek.",
+      "missingFieldNamed": "’n Verpligte verbruiksveld ontbreek: {{field}}."
+    },
+    "projectBilling": {
+      "validation": {
+        "triggerDateInvalid": "trigger_date moet ’n geldige kalenderdatum wees.",
+        "thresholdsAscending": "Die drempelwaardes vir kennisgewings moet in streng stygende volgorde wees.",
+        "amountOrPercentage": "Vul net een veld in, óf die bedrag (amount) óf die persentasie (percentage).",
+        "increaseTotalAmountOnly": "U kan die totaal net verhoog vir inskrywings wat op bedrae gebaseer is.",
+        "amountAndPercentageTogether": "Werk die bedrag (amount) en die persentasie (percentage) saam by en stel presies een van die twee op null."
+      },
+      "invalidValue": "Een van die gekose waardes vir projekfakturering is ongeldig. Verfris en probeer weer.",
+      "referenceMissing": "Die gekose projek, faktuur, fase, diens of faktureringsrekord bestaan nie meer nie. Verfris en probeer weer.",
+      "duplicate": "Daar bestaan reeds ’n rekord vir projekfakturering wat hiermee bots. Verfris en probeer weer.",
+      "ruleViolation": "Die waardes vir projekfakturering voldoen nie aan ’n datareël nie. Gaan die vorm na en probeer weer.",
+      "requestFailed": "Die versoek vir projekfakturering kon nie afgehandel word nie. Verfris en probeer weer.",
+      "missingField": "’n Verpligte veld vir projekfakturering ontbreek.",
+      "missingFieldNamed": "’n Verpligte veld vir projekfakturering ontbreek: {{field}}."
+    },
+    "profitability": {
+      "dateRangeRequired": "Die begindatum en einddatum word vereis."
+    },
+    "recurringRun": {
+      "selectPeriods": "Kies minstens een herhalende faktureringstydperk waarvoor u fakture wil genereer.",
+      "invoicePermission": "Toegang geweier. U het toestemming nodig om fakture te skep of te genereer.",
+      "monthEndCloseNotMaterialized": "Die stelsel het geen herhalende dienstydperke vir hierdie uitvoeringsvenster geskep nie.",
+      "monthEndCloseNotEligible": "Die tydperk {{servicePeriod}} kan net aan die einde van die maand op {{finalCalendarDay}} afgesluit word. Slegs dienstydperke wat ’n kalendermaand dek en agterna gefaktureer word, kan op hul laaste kalenderdag vervroeg afgesluit word."
+    },
+    "recurringServicePeriod": {
+      "scheduleKeyRequiredInspect": "’n Skedulesleutel word vereis om herhalende dienstydperke na te gaan.",
+      "scheduleKeyRequiredRepair": "’n Skedulesleutel word vereis om herhalende dienstydperke te herstel."
+    },
+    "accountingExport": {
+      "clientPortalForbidden": "Gebruikers van die kliënteportaal mag nie die uitvoer van rekeningkundige data bestuur nie.",
+      "permissions": {
+        "create": "Toegang geweier. U mag nie uitvoerbondels vir rekeningkundige data skep nie.",
+        "read": "Toegang geweier. U het nie toegang tot uitvoerbondels vir rekeningkundige data nie.",
+        "update": "Toegang geweier. U mag nie uitvoerbondels vir rekeningkundige data wysig nie.",
+        "execute": "Toegang geweier. U mag nie uitvoerbondels vir rekeningkundige data verwerk nie.",
+        "createMappings": "Om QuickBooks-karterings tydens uitvoer te skep, het u die toestemmings export en manage-mappings nodig."
+      },
+      "quickbooksMapping": {
+        "noDecisions": "Kies hoe u minstens een ongekarteerde item wil hanteer.",
+        "stale": "Een van die gekose items is intussen vir hierdie bondel gekarteer. Verfris en probeer weer.",
+        "duplicateSubmission": "“{{algaName}}” is twee keer ingedien.",
+        "invalidMode": "Kies of u vir “{{algaName}}” ’n nuwe inskrywing wil skep (create) of ’n bestaande een wil gebruik (existing).",
+        "nameRequired": "Voer ’n QuickBooks-naam vir “{{algaName}}” in.",
+        "nameInvalidCharacters": "Die QuickBooks-naam vir “{{algaName}}” mag geen tabkarakters, reëlbreuke of dubbele aanhalingstekens bevat nie.",
+        "nameTooLong": "Die QuickBooks-naam vir “{{algaName}}” is te lank. Maksimum aantal karakters: {{maxLength}}.",
+        "duplicateNewName": "“{{qbName}}” word vir meer as een nuwe QuickBooks-inskrywing gebruik.",
+        "duplicateClientName": "“{{qbName}}” is vir meer as een kliënt gekies. Elke QuickBooks-naam kan net aan een kliënt gekarteer word.",
+        "duplicateItemName": "“{{qbName}}” is vir meer as een item gekies. Elke QuickBooks-naam kan net aan een item gekarteer word.",
+        "nameTakenByClient": "“{{qbName}}” is reeds aan ’n ander kliënt gekarteer en kan dus nie ook vir “{{algaName}}” gebruik word nie. Kies ’n ander QuickBooks-naam of wysig die bestaande kartering onder QuickBooks-karterings.",
+        "nameTakenByItem": "“{{qbName}}” is reeds aan ’n ander item gekarteer en kan dus nie ook vir “{{algaName}}” gebruik word nie. Kies ’n ander QuickBooks-naam of wysig die bestaande kartering onder QuickBooks-karterings.",
+        "unsupportedBatch": "Hierdie bondel is nie ’n uitvoer vir QuickBooks Desktop of QuickBooks CSV nie.",
+        "nameTakenConcurrently": "Een van hierdie QuickBooks-name is pas aan ’n ander inskrywing gekarteer. Verfris die lys en kies ’n ander naam.",
+        "desktopIncomeAccountRequired": "Kies die verstekinkomsterekening in die instellings vir QuickBooks Desktop voordat u items uit ’n uitvoer karteer."
+      }
+    },
+    "vendorBill": {
+      "notFoundRefresh": "Die verskaffersfaktuur is nie gevind nie. Dit is moontlik bygewerk of geskrap. Verfris en probeer weer."
+    },
+    "documentTemplate": {
+      "unknownType": "Onbekende dokumenttipe: {{documentType}}",
+      "permissions": {
+        "read": "Toegang geweier. U mag nie dokumentsjablone lees nie.",
+        "modify": "Toegang geweier. U mag nie dokumentsjablone wysig nie.",
+        "setDefault": "Toegang geweier. U mag nie die verstekdokumentsjabloon instel nie.",
+        "clearOverride": "Toegang geweier. U mag nie die instelling wat die verstekdokumentsjabloon vervang, verwyder nie.",
+        "delete": "Toegang geweier. U mag nie dokumentsjablone skrap nie.",
+        "preview": "Toegang geweier. U mag nie ’n voorskou van dokumentsjablone bekyk nie.",
+        "readSalesOrders": "Toegang geweier. U mag nie verkoopsbestellings lees nie."
+      },
+      "existingNotFound": "Dokument nie gevind nie.",
+      "labelQrContent": "’n QR-kode op ’n etiket mag net die skakel na die rekord kodeer. “{{node}}” kodeer iets anders.",
+      "labelQrContentProduct": "’n QR-kode op ’n produketiket mag net die skakel na die rekord of die produk se SKU kodeer. “{{node}}” kodeer iets anders."
+    },
+    "billingProfile": {
+      "periodOrder": "Kies ’n tydperk waarvan die begindatum op of voor die einddatum val.",
+      "comparisonPeriodOrder": "Kies ’n vergelykingstydperk waarvan die begindatum op of voor die einddatum val.",
+      "notThisClient": "Daardie faktureringsprofiel behoort nie aan hierdie kliënt nie."
+    },
+    "unresolvedCharge": {
+      "itemNotFound": "Daardie item bestaan nie meer nie.",
+      "alreadyInvoiced": "Daardie item is reeds gefaktureer.",
+      "contractLineNotFound": "Daardie kontrakreël bestaan nie meer nie."
+    }
+  },
+  "cadenceFrequencyAudit": {
+    "amount": "{{amount}} per tydperk ({{cycle}}). Dit kom neer op {{billedMonthly}} per maand, teenoor {{authoredMonthly}} per maand volgens die ingestelde frekwensie.",
+    "amountDormant": "Hierdie kontrakreël word nie vandag gefaktureer nie. Die kontrakreël, die kontrak of die toewysing aan die kliënt is onaktief, of vandag val buite die geldigheidstydperk. Sodra die reël van krag is, word die tarief een keer per faktureringstydperk van die kliënt gehef.",
+    "amountUnavailable": "Die bedrag per tydperk is nie beskikbaar nie. Maak die kontrakreël oop vir besonderhede oor die tarief.",
+    "loadError": "Meer kontrakreëls kon nie gelaai word nie. Probeer weer.",
+    "initialLoadError": "Die oudit van kontrakte se faktureringsfrekwensies kon nie gelaai word nie. Probeer weer.",
+    "title": "Kontrakreëls met afwykende faktureringsfrekwensies",
+    "description": "Aantal kontrakreëls wat die kliënt se faktureringskedule volg, al is ’n ander frekwensie ingestel: {{count}}. Vir elke aktiewe reël word die volle tarief een keer per faktureringstydperk van die kliënt gehef. Maak die kontrakreël oop en kies die kontrak se eie skedule of bevestig die tarief per faktureringstydperk van die kliënt.",
+    "row": "{{client}} — {{contract}} / {{line}}: ingestel op {{frequency}}, word een keer per tydperk ({{cycle}}) gefaktureer",
+    "rowDormant": "{{client}} — {{contract}} / {{line}}: ingestel op {{frequency}}, sou een keer per tydperk ({{cycle}}) gefaktureer word",
+    "more": "Laai meer ({{count}} oor)"
+  },
+  "payments": {
+    "header": {
+      "title": "AlgaPay-betalings",
+      "description": "Bestuur u AlgaPay-handelaarsverbinding, gaan die beskikbare funksies en verwerkingsfooie na en kies die verstekhandelaar vir toekomstige betalingsverpligtinge."
+    },
+    "states": {
+      "accessDeniedTitle": "Toegang geweier",
+      "accessDeniedDescription": "U het nie toestemming om AlgaPay-betalingsverbindings te bestuur nie."
+    },
+    "status": {
+      "ready": "Gereed",
+      "pendingAuthorization": "Magtiging hangende",
+      "pendingRequirements": "Uitstaande vereistes",
+      "restricted": "Beperk",
+      "offline": "Vanlyn",
+      "disconnected": "Ontkoppel"
+    },
+    "verificationState": {
+      "unverified": "Ongeverifieer",
+      "pending": "Verifikasie hangende",
+      "verified": "Geverifieer",
+      "restricted": "Beperk",
+      "rejected": "Afgekeur"
+    },
+    "badges": {
+      "stale": "Verouderd"
+    },
+    "meta": {
+      "lastSync": "Laas gesinchroniseer op {{date}}",
+      "neverSynced": "Nog nie gesinchroniseer nie",
+      "revokedAt": "Ontkoppel op {{date}}",
+      "supportedCurrencies": "Geldeenhede: {{currencies}}"
+    },
+    "actions": {
+      "startOnboarding": "Begin aanboordneming by AlgaPay",
+      "connectAlgaPay": "Koppel AlgaPay",
+      "starting": "Begin tans met aanboordneming…",
+      "checkStatus": "Gaan status na",
+      "checkTransferStatus": "Gaan oordragstatus na",
+      "restartOnboarding": "Begin aanboordneming van voor af",
+      "startNewOnboardingLink": "Genereer nuwe goedkeuringskakel",
+      "refreshStatus": "Verfris status",
+      "openMerchantConsole": "Maak die handelaarskonsole oop",
+      "disconnect": "Ontkoppel",
+      "resumeVerification": "Hervat verifikasie",
+      "resolveRequirements": "Magtig weer en voldoen aan die vereistes",
+      "reauthorize": "Magtig verbinding weer",
+      "startWriterRotation": "Begin oordrag / wissel die installasie met skryfregte",
+      "restartTransfer": "Begin oordrag van voor af",
+      "reconcileTransfer": "Rekonsilieer oordrag",
+      "reconciling": "Rekonsilieer tans…"
+    },
+    "onboarding": {
+      "title": "Koppel AlgaPay",
+      "reconnectTitle": "Koppel AlgaPay",
+      "subtitle": "Gaan die omvang, datadeling en betaalmetodes na voordat u met aanboordneming by AlgaPay begin.",
+      "terms": {
+        "title": "Voorwaardes en omvang",
+        "body": "Slegs AlgaPSA stel fakture op. AlgaPay vorder die betalings in nadat die fakture uitgereik is. Geen sleutels vir die betalingsverwerker of openbare URL vir die toestel word vereis nie. Deelname is vrywillig en vorige fakture word nie terugwerkend gepubliseer nie."
+      },
+      "dataSharing": {
+        "title": "Datadeling",
+        "body": "By verstek word slegs die noodsaaklikste inligting uit die faktuuropsomming gedeel. U stel die deel van kontakbesonderhede en faktuurbeskrywings afsonderlik op en moet uitdruklik tot PDF-oordrag instem. Gestruktureerde lynitems word nooit gedeel nie."
+      },
+      "methods": {
+        "title": "Betaalmetodes en fooie",
+        "body": "AlgaPay kan betalings aanlyn per ACH-debiet of kaart invorder. Sodra u verbinding goedgekeur is, word die handelaar se verwerkingstariewe en ondersteunde geldeenhede vanaf AlgaPay gelaai."
+      }
+    },
+    "approval": {
+      "onboardingTitle": "Voltooi aanboordneming by AlgaPay",
+      "reauthorizeTitle": "Voltooi magtiging in AlgaPay",
+      "transferTitle": "Keur die installasieoordrag in AlgaPay goed",
+      "description": "Maak die eenmalige AlgaPay-goedkeuringskakel in ’n nuwe oortjie oop om hierdie verbinding goed te keur. Hierdie skerm kyk outomaties of daar opdaterings is.",
+      "expiresAt": "Skakel verval op {{date}}",
+      "openLink": "Maak die AlgaPay-goedkeuringsblad oop"
+    },
+    "pendingAuthorization": {
+      "title": "Aanboordneming by AlgaPay",
+      "awaitingTitle": "Wag op die handelaar se goedkeuring",
+      "awaitingBody": "Keur die verbinding in AlgaPay goed en kies dan “Gaan status na” om die opstelling te voltooi.",
+      "expiredTitle": "Aanboordnemingskakel het verval",
+      "expiredBody": "Die vorige AlgaPay-goedkeuringskakel het verval voordat magtiging voltooi is. Begin die aanboordneming van voor af om ’n nuwe eenmalige skakel te genereer.",
+      "abandonedTitle": "Aanboordneming is gekanselleer",
+      "abandonedBody": "Die vorige aanboordnemingsessie is voor goedkeuring gestaak. Begin die aanboordneming van voor af wanneer u gereed is om te koppel."
+    },
+    "pendingRequirements": {
+      "title": "Bykomende verifikasie vereis",
+      "description": "Voldoen aan die oorblywende verifikasievereistes in AlgaPay voordat u werklike betalings kan begin invorder."
+    },
+    "restricted": {
+      "title": "Handelaarsrekening beperk",
+      "description": "Nuwe pogings om betalings in te vorder, word opgeskort solank hierdie handelaarsverbinding beperk is."
+    },
+    "offline": {
+      "title": "Die AlgaPay-verbinding is vanlyn",
+      "description": "Hierdie installasie kan AlgaPay tans nie bereik nie of die aanmeldbewyse moet weer gemagtig word. Die inligting oor funksies en fooie wat u sien, is verouderd.",
+      "writerFencedTitle": "’n Nuwer installasie het die skryfregte oorgeneem",
+      "writerFencedBody": "Skryftoegang vir hierdie installasie is geblokkeer omdat ’n nuwer installasie met skryfregte vir hierdie handelaar aktief is. Begin die oordrag van skryfregte en rekonsilieer bestaande verwysings voordat u nuwe versoeke publiseer."
+    },
+    "transfer": {
+      "awaitingApprovalTitle": "Installasieoordrag wag op goedkeuring",
+      "awaitingApprovalBody": "Keur die installasieoordrag in AlgaPay goed en gaan dan die oordragstatus na om met rekonsiliasie voort te gaan.",
+      "reconciliationPendingTitle": "Rekonsiliasie van oordrag vereis",
+      "reconciliationPendingBody": "Die installasieoordrag is goedgekeur. Rekonsilieer bestaande betalingsversoeke vanaf AlgaPay voordat u toelaat dat hierdie installasie data na AlgaPay skryf."
+    },
+    "disconnected": {
+      "title": "AlgaPay-verbinding",
+      "historyPreserved": "Nuwe invorderingspogings via AlgaPay word geblokkeer. Bestaande finansiële geskiedenis, fakture en toewysings bly behoue."
+    },
+    "remoteRevoke": {
+      "pendingTitle": "Wag op bevestiging van ontkoppeling by AlgaPay",
+      "pendingBody": "Plaaslike toegang is geblokkeer totdat AlgaPay bevestig dat die magtiging ingetrek is. U kan eers weer koppel wanneer die ontkoppeling voltooi is.",
+      "reconciliationTitle": "Ontkoppeling by AlgaPay moet gerekonsilieer word",
+      "reconciliationBody": "Plaaslike toegang is geblokkeer, maar AlgaPay het nog nie bevestig dat die magtiging ingetrek is nie. U kan eers weer koppel nadat die ontkoppeling gerekonsilieer is.",
+      "reconciliationGuidance": "Meld as ’n gemagtigde administrateur by die AlgaPay-handelaarskonsole aan, gaan die verbindingstatus na en probeer dan weer om die ontkoppeling te verifieer.",
+      "cleanupTitle": "Ontkoppeling bevestig — verwydering van aanmeldbewyse hangende",
+      "cleanupBody": "AlgaPay het bevestig dat die magtiging vir hierdie verbinding ingetrek is. Verwyder die oorblywende plaaslike aanmeldbewyse voordat u weer koppel.",
+      "retryDisconnect": "Probeer weer ontkoppel",
+      "retryVerification": "Probeer weer verifieer",
+      "finishCleanup": "Voltooi verwydering"
+    },
+    "revokeDetails": {
+      "remote_not_found": "AlgaPay het nie die verbinding se identifiseerder tydens die verifikasie van die ontkoppeling herken nie.",
+      "remote_refused_connection_revoked": "AlgaPay het toegang geweier omdat die magtiging vir die verbinding blykbaar ingetrek is, maar het geen ondertekende bevestiging gestuur nie.",
+      "credentials_missing": "Plaaslike aanmeldbewyse ontbreek. Hierdie installasie kan dus nie outomaties verifieer of die magtiging by AlgaPay ingetrek is nie.",
+      "refresh_failed": "Die gestoorde aanmeldbewyse kon nie verfris word om die ontkoppeling by AlgaPay te bevestig nie.",
+      "transport_failure": "AlgaPay kon nie bereik word om die ontkoppeling te bevestig nie.",
+      "malformed_response": "AlgaPay het ’n onverwagte antwoord gestuur tydens die verifikasie van die ontkoppeling.",
+      "identity_mismatch": "Die antwoord oor die ontkoppeling by AlgaPay het nie met die identiteit van hierdie installasie en huurder ooreengestem nie.",
+      "not_revoked": "AlgaPay het nie met ’n geldige tydstempel bevestig dat die magtiging ingetrek is nie.",
+      "remote_rejected": "AlgaPay het die versoek om bevestiging van die ontkoppeling verwerp.",
+      "unknown": "Die ontkoppeling by AlgaPay kon nie outomaties bevestig word nie. Rekonsilieer die ontkoppeling direk in die handelaarskonsole voordat u weer probeer."
+    },
+    "degradedReasons": {
+      "stale_writer_generation": "’n Nuwer installasie met skryfregte het hierdie installasie vervang.",
+      "credentials_rejected": "AlgaPay het die gestoorde aanmeldbewyse verwerp. Magtig die verbinding weer.",
+      "connection_revoked": "Magtiging vir hierdie verbinding is by AlgaPay ingetrek.",
+      "verification_required": "Die handelaar moet bykomende verifikasie voltooi.",
+      "account_restricted": "Die handelaarsrekening is tans beperk.",
+      "compliance_hold": "Die handelaarsrekening word tans vir nakoming nagegaan.",
+      "service_unavailable": "AlgaPay is tydelik nie beskikbaar nie.",
+      "network_error": "AlgaPay kon nie oor die netwerk bereik word nie."
+    },
+    "requirements": {
+      "bank_account": "Koppel ’n bankrekening vir vereffening",
+      "business_verification": "Voltooi die verifikasie van die onderneming",
+      "tax_id": "Verifieer belastingidentifikasiebesonderhede",
+      "beneficial_owners": "Bevestig die voordelige eienaars",
+      "identity_document": "Verskaf bewys van identiteit",
+      "terms_acceptance": "Aanvaar die bygewerkte handelaarsvoorwaardes"
+    },
+    "capabilities": {
+      "title": "Geaktiveerde funksies en voorwaardes",
+      "achDebit": "Aanlyn ACH-debiet",
+      "card": "Kaartbetalings",
+      "autopay": "Outomatiese betaling",
+      "delegatedDelivery": "Gedelegeerde faktuuraflewering",
+      "pdfTransfer": "Oordrag van fakture in PDF-formaat",
+      "refunds": "Terugbetalings",
+      "enabled": "Geaktiveer",
+      "disabled": "Gedeaktiveer"
+    },
+    "terms": {
+      "version": "Voorwaardes {{version}}",
+      "acceptedAt": "Aanvaar op {{date}}"
+    },
+    "fees": {
+      "title": "Fooiskedule",
+      "unavailable": "Fooie is nie beskikbaar nie. Tariewe sal verskyn sodra AlgaPay ’n aktiewe fooiskedule publiseer.",
+      "staleNotice": "Die laaste gesinchroniseerde fooiskedule word gewys. Verfris dit wanneer die verbinding weer aanlyn is.",
+      "cardLabel": "Verwerking van kaartbetalings",
+      "cardRateFormat": "{{percentage}} + {{fixed}}",
+      "achDebitLabel": "ACH-debiet",
+      "returnFeeLabel": "Fooi vir teruggestuurde betaling",
+      "disputeFeeLabel": "Dispuutfooi",
+      "zeroFeeFormatted": "{{amount}} (geen fooi nie)",
+      "version": "Skedule {{version}}",
+      "effectiveAt": "Van krag vanaf {{date}}"
+    },
+    "merchants": {
+      "title": "Verstekhandelaar",
+      "futureOnlyNote": "’n Verandering van verstekhandelaar geld slegs vir toekomstige betalingsverpligtinge. Bestaande gedelegeerde fakture bly aan die oorspronklike handelaar en verbinding gekoppel.",
+      "unnamedMerchant": "Gekoppelde handelaar",
+      "defaultBadge": "Verstek",
+      "selectorAriaLabel": "Kies die verstekhandelaar vir AlgaPay",
+      "saveDefault": "Stel as verstekhandelaar",
+      "status": {
+        "active": "Aktief",
+        "transferring": "Oordrag aan die gang",
+        "retired": "Uit diens gestel",
+        "unavailable": "Nie beskikbaar nie"
+      }
+    },
+    "console": {
+      "independentNote": "Die afsonderlike handelaarskonsole het sy eie aanmeldproses en toegangskontroles."
+    },
+    "disconnectDialog": {
+      "title": "Ontkoppel AlgaPay?",
+      "description": "Ontkoppeling blokkeer onmiddellik nuwe invorderingspogings via AlgaPay vanaf hierdie installasie.",
+      "descriptionNamed": "As u {{merchant}} ontkoppel, word nuwe invorderingspogings via AlgaPay vanaf hierdie installasie onmiddellik geblokkeer.",
+      "historyPreserved": "Bestaande finansiële geskiedenis, faktuurrekords en toewysings bly behoue. Betalings wat nog verwerk word, bly beskikbaar vir rekonsiliasie.",
+      "cancel": "Kanselleer",
+      "confirm": "Ontkoppel AlgaPay",
+      "disconnecting": "Ontkoppel tans…"
+    },
+    "notices": {
+      "refreshed": "Verbindingstatus verfris.",
+      "staleSnapshot": "Die laaste verfrissing het misluk. Die funksies en fooiskedule van die laaste sinchronisasie word as verouderd aangedui.",
+      "transferReconciled": "Installasieoordrag gerekonsilieer. Hierdie installasie kan weer invorderingsversoeke stuur.",
+      "disconnectCompleted": "Ontkoppeling bevestig en plaaslike aanmeldbewyse verwyder.",
+      "defaultMerchantUpdated": "Verstekhandelaar vir toekomstige betalingsverpligtinge bygewerk."
+    },
+    "errors": {
+      "title": "Die aksie kon nie voltooi word nie",
+      "generic": "Die AlgaPay-aksie kon nie voltooi word nie. Probeer asseblief weer."
+    }
+  }
+}

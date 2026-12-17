@@ -18,6 +18,10 @@
       "import": "./dist/lib/tenantDb.js",
       "types": "./src/lib/tenantDb.ts"
     },
+    "./userRoleFloor": {
+      "import": "./dist/lib/userRoleFloor.js",
+      "types": "./src/lib/userRoleFloor.ts"
+    },
     "./writeAdmission": {
       "import": "./dist/writeAdmission.js",
       "types": "./src/writeAdmission.ts"
@@ -37,6 +41,10 @@
     "./models/userPreferences": {
       "import": "./dist/models/userPreferences.js",
       "types": "./src/models/userPreferences.ts"
+    },
+    "./models/scheduleReminderPreferences": {
+      "import": "./dist/models/scheduleReminderPreferences.js",
+      "types": "./src/models/scheduleReminderPreferences.ts"
     },
     "./models/tenant": {
       "import": "./dist/models/tenant.js",
@@ -79,6 +87,7 @@
     "lint": "eslint src/"
   },
   "dependencies": {
+    "@alga-psa/types": "file:../types",
     "@alga-psa/core": "file:../core",
     "dotenv": "^16.4.5",
     "knex": "^3.1.0",

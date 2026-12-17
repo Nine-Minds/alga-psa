@@ -1,132 +1,71 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { createClient, type RedisClientType } from 'redis';
-import logger from '@alga-psa/core/logger';
 import { getSecretProviderInstance } from '@alga-psa/core/secrets';
-import { getRedisConfig } from '@alga-psa/event-bus';
 
-export const IMAP_OAUTH_STATE_TTL_SECONDS = 10 * 60;
-const STATE_NAMESPACE = 'imap:oauth_state';
+const STATE_TTL_MS = 10 * 60 * 1000;
+const PURPOSE = 'imap-oauth';
 
-export interface ImapOAuthStatePayload {
-  purpose: 'imap-reconnect';
+export interface ImapOAuthState {
   tenant: string;
   userId: string;
   providerId: string;
-  credentialGeneration: string | null;
+  credentialGeneration?: string | null;
   redirectUri: string;
-  nonce: string;
+  purpose: typeof PURPOSE;
   issuedAt: number;
   expiresAt: number;
+  nonce: string;
 }
 
-let redisClientPromise: Promise<RedisClientType> | null = null;
-
-export async function getImapOAuthStateSigningSecret(): Promise<string | null> {
-  const fromEnv = process.env.NEXTAUTH_SECRET?.trim();
-  if (fromEnv) return fromEnv;
-
+async function getSigningKey(): Promise<string> {
   const secretProvider = await getSecretProviderInstance();
-  const fromAppSecret = (await secretProvider.getAppSecret('NEXTAUTH_SECRET'))?.trim();
-  return fromAppSecret || null;
+  const key = process.env.OAUTH_STATE_SIGNING_KEY ||
+    await secretProvider.getAppSecret('OAUTH_STATE_SIGNING_KEY');
+  if (!key) throw new Error('IMAP OAuth state signing key is not configured');
+  return key;
 }
 
-function encodeBase64Url(value: Buffer | string): string {
-  return Buffer.from(value).toString('base64url');
+function signature(payload: string, key: string): Buffer {
+  return createHmac('sha256', key).update(`imap-oauth-state:v1:${payload}`).digest();
 }
 
-function signPayload(payload: string, secret: string): string {
-  return encodeBase64Url(createHmac('sha256', secret).update(payload).digest());
-}
-
-export function createImapOAuthStateToken(input: {
+export async function createImapOAuthState(input: {
   tenant: string;
   userId: string;
   providerId: string;
-  credentialGeneration: string | null;
+  credentialGeneration?: string | null;
   redirectUri: string;
-  secret: string;
-  ttlSeconds?: number;
-}): { token: string; payload: ImapOAuthStatePayload } {
-  if (!input.secret.trim()) throw new Error('IMAP OAuth state signing secret is not configured');
-
-  const issuedAt = Math.floor(Date.now() / 1000);
-  const payload: ImapOAuthStatePayload = {
-    purpose: 'imap-reconnect',
-    tenant: input.tenant,
-    userId: input.userId,
-    providerId: input.providerId,
-    credentialGeneration: input.credentialGeneration,
-    redirectUri: new URL(input.redirectUri).toString(),
-    nonce: randomBytes(24).toString('hex'),
+  now?: number;
+}): Promise<{ state: ImapOAuthState; token: string }> {
+  const issuedAt = input.now ?? Date.now();
+  const { now: _now, ...bindings } = input;
+  const state: ImapOAuthState = {
+    ...bindings,
+    purpose: PURPOSE,
     issuedAt,
-    expiresAt: issuedAt + (input.ttlSeconds ?? IMAP_OAUTH_STATE_TTL_SECONDS),
+    expiresAt: issuedAt + STATE_TTL_MS,
+    nonce: randomBytes(32).toString('base64url'),
   };
-  const encodedPayload = encodeBase64Url(JSON.stringify(payload));
-  return { token: `${encodedPayload}.${signPayload(encodedPayload, input.secret)}`, payload };
+  const payload = Buffer.from(JSON.stringify(state)).toString('base64url');
+  const token = `${payload}.${signature(payload, await getSigningKey()).toString('base64url')}`;
+  return { state, token };
 }
 
-export function validateImapOAuthStateToken(input: {
-  token: string | null | undefined;
-  secret: string | null | undefined;
-  now?: number;
-}): ImapOAuthStatePayload | null {
-  if (!input.token || !input.secret) return null;
-
-  const [encodedPayload, signature, extra] = input.token.split('.');
-  if (!encodedPayload || !signature || extra) return null;
-
-  const expected = Buffer.from(signPayload(encodedPayload, input.secret));
-  const received = Buffer.from(signature);
-  if (expected.length !== received.length || !timingSafeEqual(expected, received)) return null;
-
+export async function verifyImapOAuthState(token: string, now = Date.now()): Promise<ImapOAuthState | null> {
   try {
-    const value = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as Partial<ImapOAuthStatePayload>;
-    if (
-      value.purpose !== 'imap-reconnect' ||
-      typeof value.tenant !== 'string' ||
-      typeof value.userId !== 'string' ||
-      typeof value.providerId !== 'string' ||
-      !(value.credentialGeneration === null || typeof value.credentialGeneration === 'string') ||
-      typeof value.redirectUri !== 'string' ||
-      typeof value.nonce !== 'string' ||
-      typeof value.issuedAt !== 'number' ||
-      typeof value.expiresAt !== 'number'
-    ) return null;
+    const [payload, encodedSignature, extra] = token.split('.');
+    if (!payload || !encodedSignature || extra !== undefined) return null;
+    const expected = signature(payload, await getSigningKey());
+    const supplied = Buffer.from(encodedSignature, 'base64url');
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null;
 
-    new URL(value.redirectUri);
-    const now = input.now ?? Math.floor(Date.now() / 1000);
-    if (value.issuedAt > now + 60 || value.expiresAt <= now || value.expiresAt <= value.issuedAt) return null;
-    return value as ImapOAuthStatePayload;
+    const state = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as ImapOAuthState;
+    if (!(state.credentialGeneration == null || typeof state.credentialGeneration === 'string')) return null;
+    if (state.purpose !== PURPOSE || !state.tenant || !state.userId || !state.providerId ||
+      !state.redirectUri || !state.nonce || !Number.isSafeInteger(state.issuedAt) ||
+      !Number.isSafeInteger(state.expiresAt) || state.issuedAt > now || state.expiresAt <= now ||
+      state.expiresAt - state.issuedAt !== STATE_TTL_MS) return null;
+    return state;
   } catch {
     return null;
   }
-}
-
-async function getRedisClient(): Promise<RedisClientType> {
-  if (!redisClientPromise) {
-    redisClientPromise = (async () => {
-      const config = getRedisConfig();
-      const secretProvider = await getSecretProviderInstance();
-      const password = (await secretProvider.getAppSecret('redis_password')) || process.env.REDIS_PASSWORD || undefined;
-      const client = createClient({ url: config.url, password });
-      client.on('error', (error) => logger.error('[ImapOAuthState] Redis client error', error));
-      await client.connect();
-      return client as RedisClientType;
-    })().catch((error) => {
-      redisClientPromise = null;
-      throw error;
-    });
-  }
-  return redisClientPromise;
-}
-
-export async function storeImapOAuthStateNonce(nonce: string, ttlSeconds = IMAP_OAUTH_STATE_TTL_SECONDS): Promise<void> {
-  const result = await (await getRedisClient()).set(`${STATE_NAMESPACE}:${nonce}`, '1', { EX: ttlSeconds, NX: true });
-  if (result !== 'OK') throw new Error('IMAP OAuth state nonce collision');
-}
-
-/** Atomically consume an initiated nonce; missing, expired, and replayed state fails closed. */
-export async function consumeImapOAuthStateNonce(nonce: string): Promise<boolean> {
-  const deleted = await (await getRedisClient()).del(`${STATE_NAMESPACE}:${nonce}`);
-  return deleted === 1;
 }

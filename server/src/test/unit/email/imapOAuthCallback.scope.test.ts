@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   getTenantSecret: vi.fn(),
   updateWhere: null as Record<string, unknown> | null,
   providerUpdates: [] as any[],
-  nonces: new Map<string, string>(),
+  nonces: new Map<string, any>(),
+  grants: new Map<string, any>(),
 }));
 
 vi.mock('next/server', () => ({
@@ -16,93 +17,62 @@ vi.mock('next/server', () => ({
     redirect: (url: string | URL) => ({ status: 302, headers: { location: String(url) } }),
   },
 }));
+vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () => ({ tenant: 'tenant-1', user_id: 'user-1' }) }));
+vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/integrations/actions/email-actions/mspOutboundEmailAccess', () => ({ requireOutboundEmailAdmin: async () => ({ allowed: true }) }));
 vi.mock('@/lib/productAccess', () => ({
   assertTenantProductAccess: vi.fn(async () => undefined),
   isProductAccessError: () => false,
   toProductAccessDeniedResponse: vi.fn(),
 }));
 vi.mock('@/lib/db', () => ({
-  createTenantKnex: async () => ({ knex: { fn: { now: () => 'NOW' }, raw: vi.fn() }, tenant: 'tenant-1' }),
+  createTenantKnex: async () => ({ knex: { fn: { now: () => new Date() }, raw: vi.fn() }, tenant: 'tenant-1' }),
 }));
 vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: async () => ({
-    getAppSecret: async () => null,
+    getAppSecret: async () => 'imap-oauth-state-test-signing-secret',
     getTenantSecret: mocks.getTenantSecret,
     setTenantSecret: mocks.setTenantSecret,
     deleteTenantSecret: vi.fn(),
   }),
 }));
 vi.mock('@alga-psa/db', () => ({
-  tenantDb: () => ({
-    table: (name: string) => ({
-      where: (filter: Record<string, unknown>) => ({
-        first: async () => name === 'email_providers'
-          ? { id: 'provider-1', provider_type: 'imap', inbound_paused_at: null }
-          : {
-              email_provider_id: 'provider-1',
-              host: 'imap.example.test',
-              port: 993,
-              secure: true,
-              allow_starttls: false,
-              auth_type: 'oauth2',
-              username: 'mailbox@example.test',
-              oauth_token_url: 'https://idp.example.test/token',
-              oauth_client_id: 'client-id',
-              credential_generation: mocks.currentGeneration,
-            },
-        update: async (values: any) => {
-          if (name === 'imap_email_provider_config') mocks.updateWhere = filter;
-          else mocks.providerUpdates.push(values);
-          return name === 'imap_email_provider_config' &&
-            filter.credential_generation !== mocks.currentGeneration ? 0 : 1;
-        },
-      }),
-    }),
-  }),
+  tenantDb: () => ({ table: (name: string) => {
+    let filter: any = {};
+    const query: any = {
+      where: (value: any) => { if (typeof value === 'object') filter = { ...filter, ...value }; return query; },
+      first: async () => name === 'email_providers' ? { id: 'provider-1', provider_type: 'imap' }
+        : name === 'users' ? { user_id: 'user-1', user_type: 'internal' }
+        : { email_provider_id: 'provider-1', oauth_token_url: 'https://idp.example.test/token', oauth_client_id: 'client-id', oauth_client_secret: 'old-client-secret', credential_generation: mocks.currentGeneration },
+      delete: () => { const row = mocks.nonces.get(filter.nonce); mocks.nonces.delete(filter.nonce); return { returning: async () => row ? [row] : [] }; },
+      update: (values: any) => {
+        if (name === 'email_oauth_grants') {
+          const grant = mocks.grants.get(filter.nonce); mocks.grants.delete(filter.nonce);
+          return { returning: async () => grant ? [grant] : [] };
+        }
+        if (name === 'imap_email_provider_config') mocks.updateWhere = filter;
+        else mocks.providerUpdates.push(values);
+        return Promise.resolve(name === 'imap_email_provider_config' && filter.credential_generation !== mocks.currentGeneration ? 0 : 1);
+      },
+    };
+    return query;
+  } }),
 }));
 vi.mock('axios', () => ({ default: { post: mocks.axiosPost } }));
 vi.mock('node:dns/promises', () => ({ default: { lookup: vi.fn(async () => [{ address: '93.184.216.34', family: 4 }]) } }));
-vi.mock('@alga-psa/event-bus', () => ({ getRedisConfig: () => ({ url: 'redis://localhost:6379' }) }));
-vi.mock('redis', () => ({
-  createClient: () => ({
-    on: vi.fn(),
-    connect: vi.fn(async () => undefined),
-    set: async (key: string, value: string, options: { NX?: boolean }) => {
-      if (options.NX && mocks.nonces.has(key)) return null;
-      mocks.nonces.set(key, value);
-      return 'OK';
-    },
-    del: async (key: string) => mocks.nonces.delete(key) ? 1 : 0,
-  }),
-}));
 vi.mock('@alga-psa/core/logger', () => ({ default: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 import { GET } from '@/app/api/email/oauth/imap/callback/route';
-import {
-  createImapOAuthStateToken,
-  storeImapOAuthStateNonce,
-} from '@/utils/email/imapOAuthState';
-
-const SIGNING_SECRET = 'imap-oauth-state-test-signing-secret';
-const previousNextAuthSecret = process.env.NEXTAUTH_SECRET;
-process.env.NEXTAUTH_SECRET = SIGNING_SECRET;
-
-afterAll(() => {
-  if (previousNextAuthSecret === undefined) delete process.env.NEXTAUTH_SECRET;
-  else process.env.NEXTAUTH_SECRET = previousNextAuthSecret;
-});
+import { createImapOAuthState } from '@/utils/email/imapOAuthState';
 
 async function makeState(credentialGeneration: string | null, ttlSeconds?: number): Promise<string> {
-  const { token, payload } = createImapOAuthStateToken({
-    tenant: 'tenant-1',
-    userId: 'user-1',
-    providerId: 'provider-1',
-    credentialGeneration,
+  const { token, state } = await createImapOAuthState({
+    tenant: 'tenant-1', userId: 'user-1', providerId: 'provider-1', credentialGeneration,
     redirectUri: 'https://app.example.test/api/email/oauth/imap/callback',
-    secret: SIGNING_SECRET,
-    ttlSeconds,
+    now: ttlSeconds === -1 ? Date.now() - 11 * 60 * 1000 : undefined,
   });
-  await storeImapOAuthStateNonce(payload.nonce);
+  mocks.nonces.set(state.nonce, { state });
+  mocks.grants.set(state.nonce, { tenant: state.tenant, provider_id: state.providerId, initiated_by_user_id: state.userId, redirect_uri: state.redirectUri, purpose: state.purpose });
   return token;
 }
 
@@ -116,6 +86,7 @@ describe('IMAP OAuth callback credential generation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.nonces.clear();
+    mocks.grants.clear();
     mocks.currentGeneration = 'generation-old';
     mocks.axiosPost.mockResolvedValue({ data: { access_token: 'access-token', refresh_token: 'refresh-token', expires_in: 3600 } });
     mocks.getTenantSecret.mockResolvedValue('old-client-secret');

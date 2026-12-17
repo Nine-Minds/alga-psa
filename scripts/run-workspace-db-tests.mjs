@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { reconcileExecution } from './lib/test-execution-evidence.mjs';
+import { planTestPartition } from './lib/test-sharding.mjs';
+import { normalizeTestFile, reconcileExecution } from './lib/test-execution-evidence.mjs';
 import { isWorkspaceDbTest, reconcileDiscovery, repositoryTestFiles } from './lib/test-discovery.mjs';
+import { collectedTestsFromJournal } from './lib/vitest-progress-reporter.mjs';
 import { testRevision } from './lib/test-revision.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -14,16 +16,18 @@ mkdirSync(output, { recursive: true });
 const collectedPath = path.join(output, 'collected.json');
 const reportPath = path.join(output, 'results.json');
 const testsPath = path.join(output, 'collected-tests.json');
+const progressPath = path.join(output, 'progress.jsonl');
 const evidencePath = path.join(output, 'evidence.json');
 const discoveryPath = path.join(output, 'discovery.json');
 const databaseName = process.env.TEST_DB_NAME || process.env.DB_NAME_SERVER || 'test_database';
 // Remove stale evidence even if the next process cannot start.
-for (const file of [collectedPath, testsPath, reportPath, evidencePath, discoveryPath]) writeFileSync(file, 'null\n');
+for (const file of [collectedPath, testsPath, progressPath, reportPath, evidencePath, discoveryPath]) writeFileSync(file, 'null\n');
 const env = {
   ...process.env,
   REQUIRE_DB: '1', SKIP_DB_TESTS: '', REAL_REDIS: '1',
   // These opt-in suites use an explicit connection contract rather than the
   // regular DB_* helpers. Point them at the same isolated migrated database.
+  TASK_DESCRIPTION_DB_TESTS: '1',
   HOUR_BLOCK_DB_TESTS: '1',
   HOUR_BLOCK_DB_HOST: process.env.DB_HOST || '127.0.0.1',
   HOUR_BLOCK_DB_PORT: process.env.DB_PORT || '5432',
@@ -36,7 +40,10 @@ const env = {
   TEST_DB_NAME: databaseName,
   DB_NAME_SERVER: databaseName,
   // App-credential opt-in suites share one connection contract under their own prefix.
-  ...Object.fromEntries(['ACCOUNTING_SYNC', 'OUTBOUND_DIAG', 'INVOICE_LIFECYCLE', 'CONTRACT_LINE_SAVE'].flatMap((prefix) => [
+  ...Object.fromEntries([
+    'ACCOUNTING_SYNC', 'OUTBOUND_DIAG', 'INVOICE_LIFECYCLE', 'CONTRACT_LINE_SAVE',
+    'BILLING_FREQUENCY_CADENCE',
+  ].flatMap((prefix) => [
     [`${prefix}_DB_TESTS`, '1'],
     [`${prefix}_DB_HOST`, process.env.DB_HOST || '127.0.0.1'],
     [`${prefix}_DB_PORT`, process.env.DB_PORT || '5432'],
@@ -45,9 +52,15 @@ const env = {
     [`${prefix}_DB_NAME`, databaseName],
   ])),
 };
-const args = ['--config', 'vitest.workspace-db.config.ts', ...process.argv.slice(2)];
 const run = (args) => spawnSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'), ...args], { cwd, env, stdio: 'inherit' });
-const filters = process.argv.slice(2);
+const requestedFilters = process.argv.slice(2);
+const filters = requestedFilters.map((filter) => {
+  if (filter.startsWith('-')) return filter;
+  const repositoryPath = path.resolve(root, filter);
+  return existsSync(repositoryPath) ? path.relative(cwd, repositoryPath) : filter;
+});
+const args = ['--config', 'vitest.workspace-db.config.ts', ...filters];
+let selection = { mode: requestedFilters.length ? 'filtered' : 'full', filters: requestedFilters };
 let before;
 let evidence;
 let phase = 'Revision inspection';
@@ -56,7 +69,7 @@ try {
   phase = 'File collection';
   const collection = run(['list', ...args, '--filesOnly', `--json=${collectedPath}`]);
   if (collection.status !== 0) throw new Error(`Collection failed (exit ${collection.status})`);
-  const collected = JSON.parse(readFileSync(collectedPath, 'utf8'));
+  let collected = JSON.parse(readFileSync(collectedPath, 'utf8'));
   if (!Array.isArray(collected) || !collected.length) throw new Error('Workspace DB suite collected no files');
   // A full invocation checks the repository independently of the runner's
   // globs. A developer's explicit file filter is recorded as partial coverage.
@@ -67,20 +80,31 @@ try {
   const discovery = reconcileDiscovery({ root, candidates, collections: [{ runner: 'workspace-db', status: 'passed', files: collected }] });
   writeFileSync(discoveryPath, JSON.stringify(discovery, null, 2) + '\n');
   if (discovery.status !== 'passed') throw new Error(discovery.failures.join('\n'));
-  phase = 'Test collection';
-  const testCollection = run(['list', ...args, `--json=${testsPath}`]);
-  if (testCollection.status !== 0) throw new Error(`Test collection failed (exit ${testCollection.status})`);
-  const collectedTests = JSON.parse(readFileSync(testsPath, 'utf8'));
+  if (process.env.DB_TEST_SHARD !== undefined) {
+    if (requestedFilters.length) throw new Error('Cannot combine a database shard with file filters');
+    const plan = planTestPartition(candidates, process.env.DB_TEST_SHARD);
+    selection = plan.selection;
+    const assigned = new Set(plan.files);
+    collected = collected.filter(entry => assigned.has(normalizeTestFile(typeof entry === 'string' ? entry : entry.file, root)));
+    writeFileSync(collectedPath, JSON.stringify(collected, null, 2) + '\n');
+    args.push(...plan.files.map(file => path.resolve(root, file)));
+  }
+  // Keep independent file discovery. Capture names as each module registers
+  // with Vitest before execution, avoiding a second import of every DB suite.
   console.log(`Workspace DB suite: ${collected.length} required files`);
   phase = 'Execution';
-  const result = run(['run', ...args, '--reporter=default', '--reporter=json', `--outputFile.json=${reportPath}`]);
+  env.TEST_PROGRESS_PATH = progressPath;
+  const result = run(['run', ...args, '--reporter=default', '--reporter=json', `--outputFile.json=${reportPath}`,
+    `--reporter=${path.join(root, 'scripts/lib/vitest-progress-reporter.mjs')}`]);
+  const collectedTests = collectedTestsFromJournal(readFileSync(progressPath, 'utf8'), { root: cwd });
+  writeFileSync(testsPath, JSON.stringify(collectedTests, null, 2) + '\n');
   let report;
   try { report = JSON.parse(readFileSync(reportPath, 'utf8')); } catch { report = null; }
   evidence = reconcileExecution({ collected, collectedTests, report, root, suite: 'workspace-db', revision: before.revision, exitCode: result.status });
 } catch (error) {
   evidence = { schemaVersion: 1, suite: 'workspace-db', revision: before?.revision, status: 'failed', failures: [`${phase}: ${error.message}`] };
 }
-evidence.selection = { mode: filters.length ? 'filtered' : 'full', filters };
+evidence.selection = selection;
 try {
   const after = testRevision(root);
   evidence.source = { before, after };

@@ -5,7 +5,31 @@
 
 import { IBoard } from '@alga-psa/types';
 import { BaseService, ServiceContext, ListResult, ListOptions } from '@alga-psa/db';
-import { publishEvent } from 'server/src/lib/eventBus/publishers';
+import {
+  createBoardInputSchema,
+  updateBoardInputSchema,
+} from '@alga-psa/tickets/actions/board-actions/boardInputSchema';
+import {
+  createBoardCore,
+  deleteBoardCore,
+  isBoardLifecycleError,
+  updateBoardCore,
+} from '@alga-psa/tickets/services/boardLifecycle';
+import { ConflictError, NotFoundError, ValidationError } from '../middleware/apiMiddleware';
+
+/**
+ * A refused board shape is the caller's to fix: 400, not 500 (R1/R3); a board this tenant does not
+ * have is the 404 the published contract promises. Both come out of the one lifecycle as a coded
+ * refusal, so the REST answer matches the readable `actionError` the settings screen gets.
+ */
+function rethrowBoardLifecycleRefusal(error: unknown): never {
+  if (isBoardLifecycleError(error)) {
+    throw error.refusal === 'not_found'
+      ? new NotFoundError(error.message)
+      : new ValidationError(error.message);
+  }
+  throw error;
+}
 
 export class BoardService extends BaseService<IBoard> {
   constructor() {
@@ -19,60 +43,64 @@ export class BoardService extends BaseService<IBoard> {
     });
   }
 
-  async create(data: Partial<IBoard>, context: ServiceContext): Promise<IBoard> {
-    const board = await super.create(data, context);
-    if (!board.board_id) {
-      throw new Error('Created board is missing board_id');
+  /**
+   * Project caller data onto the writable columns shared with the board server
+   * actions. Unknown keys (tenant, board_id, made-up columns) are rejected here
+   * too, so a direct service caller cannot mass-assign past the controller schema.
+   */
+  private parseWritable<T extends typeof createBoardInputSchema | typeof updateBoardInputSchema>(
+    schema: T,
+    data: unknown
+  ): Record<string, unknown> {
+    const parsed = schema.safeParse(data);
+    if (!parsed.success) {
+      const detail = parsed.error.issues
+        .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
+        .join('; ');
+      // A payload the caller can fix, like every other refusal here: 400, not a server fault.
+      throw new ValidationError(`Invalid board input: ${detail}`);
     }
+    return Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value !== undefined));
+  }
 
-    await publishEvent({
-      eventType: 'BOARD_CREATED',
-      payload: {
-        tenantId: context.tenant,
-        boardId: board.board_id,
-        userId: context.userId,
-        changes: { after: board },
-        timestamp: new Date().toISOString(),
-      },
-    });
-
-    return board;
+  async create(data: Partial<IBoard>, context: ServiceContext): Promise<IBoard> {
+    const writable = this.parseWritable(createBoardInputSchema, data);
+    // F104: the same function the settings screen calls, so a board created through the API has
+    // the same statuses, categories, default priority and SLA assignment. It publishes
+    // BOARD_CREATED itself, with the row as it is after setup (F110).
+    return this.mutationTransaction(context, (trx, tenant) =>
+      createBoardCore(trx, tenant, { userId: context.userId }, writable as never)
+    ).catch(rethrowBoardLifecycleRefusal);
   }
 
   async update(id: string, data: Partial<IBoard>, context: ServiceContext): Promise<IBoard> {
-    const board = await super.update(id, data, context);
-
-    await publishEvent({
-      eventType: 'BOARD_UPDATED',
-      payload: {
-        tenantId: context.tenant,
-        boardId: id,
-        userId: context.userId,
-        changes: { after: board },
-        timestamp: new Date().toISOString(),
-      },
-    });
-
-    return board;
+    const writable = this.parseWritable(updateBoardInputSchema, data);
+    return this.mutationTransaction(context, (trx, tenant) =>
+      updateBoardCore(trx, tenant, { userId: context.userId }, id, writable as never)
+    ).catch(rethrowBoardLifecycleRefusal);
   }
 
   async delete(id: string, context: ServiceContext): Promise<void> {
-    await super.delete(id, context);
+    // F112: every check the web delete runs — the default board, inbound defaults, a sender route,
+    // settings that point at the board, tickets — and the same cleanup afterwards. `force` is on
+    // because an API caller cannot answer a second prompt; the blocking checks still block.
+    const { knex } = await this.getKnex();
+    const result = await this.mutationTransaction(context, (trx, tenant) =>
+      deleteBoardCore({ db: knex, trx }, tenant, { userId: context.userId }, id, {
+        force: true,
+        cleanupItil: false,
+        confirmLastItilBoard: true,
+      })
+    );
 
-    await publishEvent({
-      eventType: 'BOARD_DELETED',
-      payload: {
-        tenantId: context.tenant,
-        boardId: id,
-        userId: context.userId,
-        timestamp: new Date().toISOString(),
-      },
-    });
+    if (!result.success) {
+      if (result.code === 'NOT_FOUND') {
+        throw new NotFoundError(result.message ?? 'Board not found');
+      }
+      throw new ConflictError(result.message ?? 'Cannot delete board');
+    }
   }
 
-  /**
-   * List boards with optional inactive filtering
-   */
   async list(options: ListOptions, context: ServiceContext): Promise<ListResult<IBoard>> {
     const { knex } = await this.getKnex();
 

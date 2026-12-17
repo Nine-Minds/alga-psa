@@ -52,6 +52,7 @@ describe('shared IMAP OAuth refresh generation guard', () => {
       tenant: 'tenant-1',
       credential_generation: 'generation-old',
       oauth_token_url: 'https://idp.example.test/token',
+      oauth_credentials_token_url: 'https://idp.example.test/token',
       oauth_client_id: 'client-id',
       access_token: null,
       token_expires_at: null,
@@ -77,6 +78,7 @@ describe('shared IMAP OAuth refresh generation guard', () => {
       tenant: 'tenant-1',
       credential_generation: 'generation-new',
       oauth_token_url: 'https://idp.example.test/token',
+      oauth_credentials_token_url: 'https://idp.example.test/token',
       oauth_client_id: 'client-id',
       access_token: null,
       token_expires_at: null,
@@ -87,7 +89,7 @@ describe('shared IMAP OAuth refresh generation guard', () => {
     }));
 
     await expect(refreshImapAccessToken({ provider, db: { fn: { now: () => 'NOW' } } as any }))
-      .rejects.toThrow(/redirected/i);
+      .rejects.toThrow('IMAP OAuth token refresh failed');
 
     expect(mocks.filters).toEqual({});
     expect(provider.access_token).toBeNull();

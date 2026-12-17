@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoreVertical, Plus, Search } from 'lucide-react';
+import { MoreVertical, Plus } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -474,17 +475,16 @@ const AssetTypesManager: React.FC = () => {
       )}
       <div className="mb-3 flex items-center gap-3">
         <div className="relative p-0.5">
-          <Input
+          <SearchInput
             id="assets-types-search"
-            type="text"
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
+            onClear={() => handleSearchChange('')}
             placeholder={t('settings.assetTypes.table.searchPlaceholder', {
               defaultValue: 'Search asset types…',
             })}
-            className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md pl-10 pr-4 py-2 w-64 outline-none bg-white"
+            className="border-2 border-gray-200 focus:border-[rgb(var(--color-primary-500))] rounded-md py-2 w-64 outline-none bg-white h-9 text-sm"
           />
-          <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
         </div>
       </div>
       <DataTable

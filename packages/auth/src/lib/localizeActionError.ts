@@ -25,6 +25,7 @@ import {
   getActionErrorMessageKey,
   getActionErrorMessageParams,
   isActionMessageError,
+  isActionMessageParamTranslation,
   isActionPermissionError,
   isActionResultError,
   type ActionMessageParams,
@@ -45,7 +46,7 @@ function splitNamespacedKey(messageKey: string): { namespace: string; key: strin
 async function translate(
   messageKey: string,
   fallback: string,
-  params: ActionMessageParams | undefined,
+  params: Record<string, string | number> | undefined,
 ): Promise<string> {
   const { namespace, key } = splitNamespacedKey(messageKey);
   try {
@@ -59,6 +60,35 @@ async function translate(
 }
 
 /**
+ * Resolves `{ messageKey, defaultValue }` label params to translated scalars.
+ *
+ * The resolved bag goes back onto the payload, because a returned action error
+ * crosses to the browser and several screens re-translate it there with
+ * `t(messageKey, { ...messageParams })` (ContractLines, BoardsSettings,
+ * CategoriesSettings …). i18next interpolates whatever it is handed, so a nested
+ * param left on the payload renders as `[object Object]` on those screens. Only
+ * this boundary can resolve it — the client has no server translator — so it
+ * hands on scalars and nothing downstream has to know the nested shape exists.
+ *
+ * Idempotent: a scalar resolves to itself, so a second pass reproduces the same
+ * bag and the same message.
+ */
+async function localizeMessageParams(
+  params: ActionMessageParams | undefined,
+): Promise<Record<string, string | number> | undefined> {
+  if (!params) {
+    return undefined;
+  }
+  const resolved: Record<string, string | number> = {};
+  for (const [name, value] of Object.entries(params)) {
+    resolved[name] = isActionMessageParamTranslation(value)
+      ? await translate(value.messageKey, value.defaultValue, undefined)
+      : value;
+  }
+  return resolved;
+}
+
+/**
  * Rewrites an action-error payload's message into the caller's locale.
  * Anything that is not a keyed action error is returned as-is.
  */
@@ -67,20 +97,23 @@ export async function localizeActionError<T>(result: T): Promise<T> {
   if (!messageKey) {
     return result;
   }
-  const messageParams = getActionErrorMessageParams(result);
+  const messageParams = await localizeMessageParams(getActionErrorMessageParams(result));
+  // Written back only when there were params, so a keyed payload without them
+  // does not grow an empty bag.
+  const resolvedParams = messageParams ? { messageParams } : {};
 
   if (isActionMessageError(result)) {
-    return { ...result, actionError: await translate(messageKey, result.actionError, messageParams) } as T;
+    return { ...result, ...resolvedParams, actionError: await translate(messageKey, result.actionError, messageParams) } as T;
   }
 
   if (isActionPermissionError(result)) {
-    return { ...result, permissionError: await translate(messageKey, result.permissionError, messageParams) } as T;
+    return { ...result, ...resolvedParams, permissionError: await translate(messageKey, result.permissionError, messageParams) } as T;
   }
 
   // The `{ success: false, error }` channel. Same contract as above: keyless payloads
   // never reach here, and the key survives so a re-wrap translates once.
   if (isActionResultError(result)) {
-    return { ...result, error: await translate(messageKey, result.error, messageParams) } as T;
+    return { ...result, ...resolvedParams, error: await translate(messageKey, result.error, messageParams) } as T;
   }
 
   return result;

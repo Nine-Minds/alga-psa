@@ -91,6 +91,7 @@ function provider(overrides: Record<string, unknown> = {}) {
     max_emails_per_sync: 5,
     folder_filters: ['INBOX'],
     oauth_token_url: 'https://login.example.test/token',
+      oauth_credentials_token_url: 'https://login.example.test/token',
     oauth_client_id: 'client-id',
     access_token: 'access-token-old',
     token_expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),

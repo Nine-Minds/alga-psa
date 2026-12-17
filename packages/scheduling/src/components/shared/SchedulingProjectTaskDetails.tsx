@@ -1,5 +1,7 @@
 'use client';
 
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+
 import React from 'react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Flex, Heading, Text } from '@radix-ui/themes';
@@ -43,9 +45,7 @@ export function SchedulingProjectTaskDetails({
 
         <div>
           <Text size="2" weight="bold">{t('projectTaskDetails.fields.description.label')}</Text>
-          <Text size="2" className="block mt-1 whitespace-pre-wrap">
-            {task.task_description || t('projectTaskDetails.noDescription')}
-          </Text>
+          <RichTextViewer className="text-sm mt-1" content={task.task_description || t('projectTaskDetails.noDescription')} />
         </div>
 
         <div>

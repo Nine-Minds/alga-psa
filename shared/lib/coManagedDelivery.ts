@@ -18,7 +18,10 @@ export interface DeliveryRecipient {
   principalId: string;
   /** Email address for email delivery; absent for in-app only recipients. */
   email?: string;
+  /** Ephemeral recipient-specific authorization projection; never stored in an outbox. */
+  redactedFields?: readonly string[];
 }
+
 
 export interface CommentDeliveryPlan {
   /** Audience of the comment's thread (L4a `resolveCommentAudience`), never `is_internal`. */
@@ -42,8 +45,23 @@ export interface InboundCommentActor {
 export type InboundAdmission =
   | { admitted: true; audience: CommentAudience; relationshipId: string; threadId: string | null; ticketId: string; parentCommentId: string | null;
       /** Set for shared_it / organization_private: the participant to write as. Absent = requester thread (native writer). */
-      actor?: InboundCommentActor }
-  | { admitted: false; reason: 'legacy_token' | 'stale_generation' | 'grant_revoked' | 'not_served' | 'not_participant' | 'audience_forbidden'; acknowledge: boolean };
+      actor?: InboundCommentActor;
+      /** Set for requester replies: the active contact authorized by admission. */
+      requesterContactId?: string;
+      /** Ticket client at admission, checked again at the native write boundary. */
+      requesterClientId?: string }
+  | { admitted: false; reason: 'legacy_token' | 'stale_generation' | 'grant_revoked' | 'not_served' | 'not_participant' | 'audience_forbidden' | 'sender_unauthenticated'; acknowledge: boolean };
+
+/**
+ * The inbound sender as the caller has verified it. `internalAttributionTrusted` is the caller's
+ * `allowsInternalSenderAttribution(senderAuthResults)`: without it the From address is only a claim and
+ * must never resolve to an internal user.
+ */
+export interface InboundSender {
+  email: string | null;
+  internalAttributionTrusted: boolean;
+  contactAttributionTrusted: boolean;
+}
 
 export interface InboundCommentWrite {
   tenant: string;
@@ -101,6 +119,8 @@ export interface CoManagedDeliveryProvider {
   flagStaleRoutingSending(tenant: string, olderThanMs: number): Promise<number>;
   /** Null when the ticket is not shared (or its grant is revoked); the native recipient step then runs unchanged. */
   planTicketComment(tenant: string, ticketId: string, commentId: string): Promise<CommentDeliveryPlan | null>;
+  /** Rebuild sponsor authorization for one delayed comment send; projections are returned only in memory. */
+  reauthorizeCommentRecipient?(input: { tenant: string; ticketId: string; commentId: string; relationshipId: string; sponsorTenant: string; principalId: string }): Promise<DeliveryRecipient | null>;
   /**
    * Audience of a native project-task comment's thread (`projectTaskAudience`: only explicit, consistent
    * metadata makes a task comment shared; everything else is organization_private). Null when the tenant
@@ -111,8 +131,8 @@ export interface CoManagedDeliveryProvider {
   /** Claim a ledger row; true = this caller owns the send. */
   claim(tenant: string, kind: string, sourceId: string, recipient: DeliveryRecipient): Promise<boolean>;
   finish(tenant: string, kind: string, sourceId: string, recipient: DeliveryRecipient, state: 'sent' | 'failed' | 'sending', outcome?: { error?: string; code?: string }): Promise<void>;
-  /** Inbound reply-token admission for a `cm2:`/`cm1:` token (metadata from email_reply_tokens) and a sender address. */
-  admitReplyToken(tenant: string, token: string, metadata: unknown, senderEmail: string | null): Promise<InboundAdmission>;
+  /** Inbound reply-token admission for a `cm2:`/`cm1:` token (metadata from email_reply_tokens) and the verified sender. */
+  admitReplyToken(tenant: string, token: string, metadata: unknown, sender: InboundSender): Promise<InboundAdmission>;
 }
 
 /**
@@ -176,7 +196,58 @@ export const coManagedDeliverySeam = sharedWorkSeam<CoManagedDeliveryProvider>('
  * lives in shared/ and cannot import the co-managed package, so it asks this seam: not served / not
  * registered answers null with 0 SQL and the native action runs unchanged.
  */
+export interface WorkflowTicketAuthorizationInput {
+  tenant: string;
+  workflowRunId: string;
+  actorUserId: string;
+  operation: 'read' | 'create' | 'update';
+  ticketId?: string;
+  prospective?: { clientId: string; boardId: string; assignedUserIds: string[]; teamIds: string[] };
+  fields: string[];
+  readFields?: string[];
+  /** Selector fields must be authorized before their values affect result matching. */
+  predicateFields?: string[];
+  assignment?: { assignedUserIds: string[]; teamIds: string[] };
+}
+
+export interface WorkflowTicketSelectorInput {
+  tenant: string;
+  workflowRunId: string;
+  actorUserId: string;
+  selector: { ticketId?: string; ticketNumber?: string; externalRef?: string; responseState?: string };
+  predicateFields: string[];
+}
+
+/** Canonical ticket-field provenance shared by result redaction and selector authorization. */
+export const WORKFLOW_TICKET_DERIVED_SOURCES: Readonly<Record<string, readonly string[]>> = {
+  attributes: ['description', 'custom_fields', 'tags', 'due_date', 'resolution_code', 'resolution_text'],
+  client_id: ['company_id', 'client', 'clients'], company_id: ['client_id', 'client', 'clients'],
+  client_name: ['client_id', 'company_id', 'client', 'clients', 'clients.client_name'],
+  board_id: ['board', 'boards'], board_name: ['board_id', 'board', 'boards', 'boards.board_name'],
+  contact_id: ['contact_name_id', 'contact_name', 'requester', 'contact', 'contacts', 'contacts.contact_name_id'],
+  contact_name_id: ['contact_id', 'contact_name', 'requester', 'contact', 'contacts', 'contacts.contact_name_id'],
+  contact_name: ['contact_id', 'contact_name_id', 'requester', 'contact', 'contacts', 'contacts.contact_name_id'],
+  status_id: ['status', 'statuses'], status_name: ['status_id', 'status', 'statuses', 'statuses.name'],
+  priority_id: ['priority', 'priorities'], priority_name: ['priority_id', 'priority', 'priorities', 'priorities.priority_name'],
+  category_id: ['category', 'categories'], category_name: ['category_id', 'category', 'categories', 'categories.category_name'],
+  subcategory_id: ['subcategory', 'categories'], subcategory_name: ['subcategory_id', 'subcategory', 'categories', 'categories.category_name'],
+  assigned_to: ['assignment', 'assignee', 'users'], assigned_to_name: ['assigned_to', 'assignment', 'assignee', 'users', 'users.first_name', 'users.last_name', 'users.username'],
+  assigned_team_id: ['assignment', 'assignee', 'teams'],
+  is_closed: ['status_id', 'status', 'statuses'], closed_at: ['status_id', 'status', 'statuses'],
+  response_state: ['status_id', 'status', 'statuses'],
+  due_date: ['attributes.due_date'], recurrence: ['ticket_origin', 'attributes.due_date'],
+  comments: ['conversation', 'note', 'markdown_content'],
+  attachments: ['documents', 'document_associations', 'file_id', 'storage_ref'],
+};
+
+export function workflowTicketFieldSources(field: string): string[] {
+  return [field, ...(field.startsWith('attributes.') ? [field.slice('attributes.'.length)] : []), ...(WORKFLOW_TICKET_DERIVED_SOURCES[field] ?? [])];
+}
+
 export interface CoManagedWorkflowTicketAuthority {
+  authorize?(trx: unknown, input: WorkflowTicketAuthorizationInput): Promise<{ redactedFields: string[] }>;
+  findCandidates?(trx: unknown, input: WorkflowTicketSelectorInput): Promise<string[]>;
+
   retain(trx: unknown, input: { tenant: string; ticketId: string; workflowRunId: string; actorUserId: string; fields: string[]; readFields: string[] }): Promise<void>;
 }
 export const coManagedWorkflowTicketSeam = sharedWorkSeam<CoManagedWorkflowTicketAuthority>('workflow-ticket');

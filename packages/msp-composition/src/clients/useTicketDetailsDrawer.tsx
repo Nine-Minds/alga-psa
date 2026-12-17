@@ -4,6 +4,7 @@ import React, { useCallback } from 'react';
 import { useDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import TicketDetails from '@alga-psa/tickets/components/ticket/TicketDetails';
+import { TICKET_DRAWER_WIDTH } from '@alga-psa/tickets/lib/ticketDrawer';
 import { ticketDetailsInitialProps } from '../tickets/ticketDetailsInitialProps';
 import { getConsolidatedTicketData } from '@alga-psa/tickets/actions/optimizedTicketActions';
 import { getCurrentUser } from '@alga-psa/user-composition/actions/userQueryActions';
@@ -21,7 +22,10 @@ export function useTicketDetailsDrawer(): (ticketId: string) => Promise<void> {
     openDrawer(
       <div className="p-4 text-sm text-gray-600">
         {t('clientTabs.tickets.loading', { defaultValue: 'Loading tickets...' })}
-      </div>
+      </div>,
+      undefined,
+      undefined,
+      TICKET_DRAWER_WIDTH
     );
     try {
       const [ticketData, currentUser] = await Promise.all([
@@ -33,7 +37,9 @@ export function useTicketDetailsDrawer(): (ticketId: string) => Promise<void> {
         replaceDrawer(
           <div className="p-4 text-sm text-gray-600">
             {t('clientTabs.tickets.toasts.loadTicketFailed', { defaultValue: 'Failed to load ticket' })}
-          </div>
+          </div>,
+          undefined,
+          TICKET_DRAWER_WIDTH
         );
         return;
       }
@@ -57,16 +63,17 @@ export function useTicketDetailsDrawer(): (ticketId: string) => Promise<void> {
           boardOptions={ticketData.options.board}
           priorityOptions={ticketData.options.priority}
           initialCategories={ticketData.categories}
-          initialClients={ticketData.clients}
           initialLocations={ticketData.locations}
           currentUser={currentUser}
-        />
+        />,
+        undefined,
+        TICKET_DRAWER_WIDTH
       );
     } catch (error) {
       const message = error instanceof Error
         ? error.message
         : t('clientTabs.tickets.toasts.loadTicketFailed', { defaultValue: 'Failed to load ticket' });
-      replaceDrawer(<div className="p-4 text-sm text-red-600">{message}</div>);
+      replaceDrawer(<div className="p-4 text-sm text-red-600">{message}</div>, undefined, TICKET_DRAWER_WIDTH);
     }
   }, [openDrawer, replaceDrawer, t]);
 }

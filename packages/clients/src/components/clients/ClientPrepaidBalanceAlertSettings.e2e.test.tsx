@@ -21,6 +21,13 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   useTranslation: () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
   }),
+  // BillingConfiguration renders ClientBillingSchedule, which formats the
+  // cycle-change example amount through the locale formatters.
+  useFormatters: () => ({
+    formatNumber: (value: number, options?: Intl.NumberFormatOptions) =>
+      new Intl.NumberFormat('en-US', options).format(value),
+    formatCurrency: (value: number, currency: string = 'USD') => `${currency} ${value.toFixed(2)}`,
+  }),
 }));
 
 const getTaxRatesMock = vi.fn(async (..._args: unknown[]) => []);
