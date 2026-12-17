@@ -1,6 +1,6 @@
 # Set up Zoom Phone
 
-Use one Server-to-Server OAuth app per Zoom account. You need Zoom Phone, permission to manage account apps in Zoom Marketplace, and system settings access in an Alga PSA Enterprise tenant with the Pro telephony entitlement. The Alga endpoint must be reachable from Zoom over HTTPS.
+Use one Server-to-Server OAuth app per Zoom account. You need Zoom Phone, permission to manage account apps in Zoom Marketplace, and system settings access in an AlgaPSA Enterprise tenant with the Pro telephony entitlement. The Alga endpoint must be reachable from Zoom over HTTPS.
 
 ## 1. Create the Zoom app
 
@@ -20,7 +20,7 @@ Use one Server-to-Server OAuth app per Zoom account. You need Zoom Phone, permis
 
 4. Activate the OAuth app so Alga can request an account token. Follow Zoom's [Server-to-Server OAuth guide](https://developers.zoom.us/docs/internal-apps/s2s-oauth/) if activation is unavailable.
 
-## 2. Connect Alga PSA
+## 2. Connect AlgaPSA
 
 In **Settings → Integrations → Communication → Telephony**, configure **Zoom Phone**. Enter all four values and choose **Test**. This checks token issuance and phone user access. Select **Connect** to save the credentials and load extensions. Alga stores secrets in the tenant secret store. When rotating one secret, leave the unchanged secret blank and choose **Save**.
 
