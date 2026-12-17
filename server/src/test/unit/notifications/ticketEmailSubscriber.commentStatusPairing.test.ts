@@ -128,6 +128,16 @@ vi.mock('@alga-psa/notifications/actions', () => ({
     state.alerts.push(params);
   }),
 }));
+vi.mock('@alga-psa/scheduling/actions', () => ({
+  formatDate: vi.fn(),
+  formatTime: vi.fn(),
+}));
+vi.mock('../../../lib/notifications/mentionEmailDelivery', () => ({
+  deliverUserMentionEmail: vi.fn(),
+  lazyMentionRecipients: vi.fn(),
+  prefetchMentionRecipients: vi.fn(),
+  renderMentionComment: vi.fn(),
+}));
 vi.mock('@alga-psa/shared/lib/tickets/boardNotificationRules', () => {
   const boardAgent = { userId: 'board-agent', email: 'board-agent@example.com', displayName: 'Board Agent' };
   const boardAddress = { email: 'board-list@example.com' };

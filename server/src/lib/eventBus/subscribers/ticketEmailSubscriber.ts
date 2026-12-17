@@ -4189,13 +4189,17 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
   }
 }
 
+type TicketCommentMentionPayload = Omit<TicketCommentAddedEvent['payload'], 'comment'> & {
+  comment?: Omit<NonNullable<TicketCommentAddedEvent['payload']['comment']>, 'content'> & { content: unknown };
+};
+
 /**
  * `deliveries` is this event's ledger state from the post handler: addresses already
  * reached (including sends made in this run) and claims awaiting reconciliation.
  * Both are excluded so a mention never duplicates or races a post email.
  */
 async function handleTicketCommentMentionEmails(
-  payload: TicketCommentAddedEvent['payload'],
+  payload: TicketCommentMentionPayload,
   deliveries: TicketEmailEventDeliveries,
   eventId: string,
 ): Promise<void> {
