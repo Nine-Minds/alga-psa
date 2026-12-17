@@ -2506,7 +2506,8 @@
       "expected": "Oczekiwane",
       "present": "Obecne",
       "missing": "Brakujące",
-      "unexpected": "Nieoczekiwane"
+      "unexpected": "Nieoczekiwane",
+      "portalShared": "Udostępniony"
     },
     "filters": {
       "client": "Klient",
@@ -2593,6 +2594,15 @@
       "createTicket": "Utwórz zgłoszenie",
       "ticketTitle": "Brak podczas audytu lokalizacji: {{asset}}",
       "ticketDescription": "Nie znaleziono podczas audytu lokalizacji rozpoczętego {{date}}."
+    },
+    "portalShare": {
+      "shared": "Udostępniony w portalu",
+      "listShared": "Tak",
+      "share": "Udostępnij w portalu klienta",
+      "unshare": "Przestań udostępniać klientowi",
+      "label": "Portal klienta",
+      "sharedOn": "Udostępniono {{date}}",
+      "notShared": "Nieudostępniony"
     }
   },
   "scanLookup": {

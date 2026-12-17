@@ -33,6 +33,7 @@ const ENFORCED_IN: Record<ReportId, string> = {
   'inventory-margin': 'packages/inventory/src/actions/inventoryReportingActions.ts',
   'inventory-write-offs': 'packages/inventory/src/actions/inventoryReportingActions.ts',
   'inventory-ghost-usage': 'packages/inventory/src/actions/ghostUsageActions.ts',
+  'warranty-aging': 'packages/reporting/src/actions/assetReportActions.ts',
 };
 
 describe('every catalog report is enforced in its data action', () => {
@@ -102,6 +103,9 @@ describe('client-scope narrowing per the catalog declaration', () => {
     'packages/inventory/src/actions/inventoryDashboardActions.ts': 'ghostTicketNarrowing',
     // Spend takes one client id, so narrowing it is the per-client scope check.
     'packages/billing/src/actions/billingProfileReportActions.ts': 'clientOutOfScopeError',
+    // Warranty aging reads `assets`, which is client-keyed, so it narrows through the scoped handle
+    // and refuses an out-of-scope client id rather than answering with an empty fleet.
+    'packages/reporting/src/actions/assetReportActions.ts': 'clientScopedTenantDb',
   } as const;
 
   it.each(Object.entries(NARROWED_BY))('%s narrows reads to the viewer\'s clients', (relativePath, marker) => {

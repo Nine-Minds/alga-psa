@@ -1004,7 +1004,14 @@
       "reconcileDialogBody": "Confirme que os pagamentos externos e os registros do AlgaPay foram revisados e conciliados. Isso remove o bloqueio de renovação sem emitir reembolsos ou baixas automáticas.",
       "reconcileNoteLabel": "Nota de resolução",
       "reconcileNotePlaceholder": "ex.: Pagamento em cheque verificado no razão do AlgaPay",
-      "confirmReconcile": "Confirmar conciliação"
+      "confirmReconcile": "Confirmar conciliação",
+      "timelineTitle": "Atividade e linha do tempo de pagamentos AlgaPay",
+      "feesLabel": "Taxas do AlgaPay:",
+      "issueRefund": "Emitir reembolso",
+      "payoutsLabel": "Repasses vinculados:",
+      "byActor": "Por:",
+      "evidenceDueBy": "Prazo para evidências:",
+      "refundQueued": "Solicitação de reembolso do AlgaPay enviada."
     },
     "acceptTaxDialog": {
       "title": "Aceitar imposto do {{provider}}",

@@ -2502,7 +2502,8 @@
       "expected": "Esperados",
       "present": "Presentes",
       "missing": "Faltantes",
-      "unexpected": "No esperados"
+      "unexpected": "No esperados",
+      "portalShared": "Compartida"
     },
     "filters": {
       "client": "Cliente",
@@ -2585,6 +2586,15 @@
       "createTicket": "Crear ticket",
       "ticketTitle": "Faltante en la auditoría de sitio: {{asset}}",
       "ticketDescription": "No se encontró durante la auditoría de sitio iniciada el {{date}}."
+    },
+    "portalShare": {
+      "shared": "Compartida en el portal",
+      "listShared": "Sí",
+      "share": "Compartir con el portal del cliente",
+      "unshare": "Dejar de compartir con el cliente",
+      "label": "Portal del cliente",
+      "sharedOn": "Compartida el {{date}}",
+      "notShared": "No compartida"
     }
   },
   "scanLookup": {

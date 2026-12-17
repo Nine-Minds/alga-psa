@@ -36,7 +36,8 @@
       "more": "Meer",
       "apps": "Apps"
     },
-    "licenses": "Licenties"
+    "licenses": "Licenties",
+    "reports": "Rapporten"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1351,7 +1352,9 @@
       "invoiceData": "Geen toegang tot factuurgegevens",
       "billingData": "Geen toegang tot facturatiegegevens",
       "settingsUpdate": "U hebt geen rechten om deze instellingen te wijzigen.",
-      "billingSegment": "Geen toegang tot dat facturatiesegment"
+      "billingSegment": "Geen toegang tot dat facturatiesegment",
+      "warrantyReport": "Geen toegang: het rapport over het einde van de garantie is niet ingeschakeld voor uw account",
+      "auditReport": "Geen toegang: het rapport over controles op locatie is niet ingeschakeld voor uw account"
     },
     "billing": {
       "quoteNotFound": "Offerte niet gevonden of toegang geweigerd",
@@ -1402,5 +1405,73 @@
     "approveAutopayAction": "Automatische betaling goedkeuren",
     "algapayAboveCapDetail": "Deze factuur overschrijdt uw maximum voor automatische betaling van {{cap}} ({{method}}). Keur automatische betaling voor deze factuur goed of betaal nu via de gehoste link.",
     "algapayScheduledDetail": "Gepland voor automatische betaling op {{date}} via {{method}}."
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "CSV exporteren"
+    },
+    "errors": {
+      "load": "Dit rapport kon niet worden geladen. Probeer het opnieuw."
+    },
+    "warranty": {
+      "title": "Einde van de garantie",
+      "description": "Uw apparaten gegroepeerd naar de garantie die ze nog hebben.",
+      "asOf": "Resterende garantie op {{date}}",
+      "empty": "Voor geen van uw apparaten is al een garantiedatum vastgelegd.",
+      "truncated": "De {{count}} apparaten met de eerstvolgende einddatum worden getoond; de aantallen hierboven dekken alle apparaten.",
+      "buckets": {
+        "expired": "Verlopen",
+        "d30": "Binnen 30 dagen",
+        "d60": "Binnen 60 dagen",
+        "d90": "Binnen 90 dagen",
+        "y1": "Binnen 1 jaar",
+        "m18": "Binnen 18 maanden",
+        "later": "Over meer dan 18 maanden"
+      },
+      "columns": {
+        "device": "Apparaat",
+        "serial": "Serienummer / tag",
+        "expiry": "Garantie eindigt",
+        "timeRemaining": "Resterende tijd",
+        "devices": "Apparaten"
+      },
+      "metrics": {
+        "total": "Apparaten met garantie",
+        "within90": "Binnen 90 dagen",
+        "withoutWarranty": "Geen garantiedatum vastgelegd"
+      },
+      "sections": {
+        "buckets": "Apparaten per resterende tijd",
+        "devices": "Apparaten per einde van de garantie"
+      }
+    },
+    "audits": {
+      "title": "Controles op locatie",
+      "description": "Wat een ronde langs uw locatie heeft aangetroffen, wat niet, en wat daar niet werd verwacht.",
+      "detailTitle": "Controle op locatie",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Elke controle noemt de apparaten die op een locatie zijn aangetroffen, en die niet.",
+      "empty": "Uw provider heeft nog geen controle op locatie met u gedeeld.",
+      "emptyRestricted": "Een controle op locatie omvat alle apparaten op een locatie en wordt daarom alleen getoond aan mensen die al uw apparaten kunnen zien. Uw toegang is beperkt tot een deel ervan.",
+      "truncated": "Er worden {{count}} apparaten weergegeven, ontbrekende en onverwachte eerst; de aantallen hierboven gelden voor de hele controle.",
+      "noLocation": "Alle locaties",
+      "auditedOn": "Gecontroleerd op {{date}}",
+      "backToList": "Terug naar controles op locatie",
+      "unavailable": "Deze controle op locatie is niet langer beschikbaar.",
+      "sectionEmpty": "Niets in deze lijst.",
+      "redactedDevice": "Een apparaat dat niet in uw inventaris staat",
+      "sections": {
+        "present": "Aangetroffen apparaten",
+        "missing": "Niet aangetroffen apparaten",
+        "unexpected": "Hier niet verwachte apparaten"
+      },
+      "metrics": {
+        "expected": "Verwachte apparaten"
+      },
+      "columns": {
+        "result": "Resultaat",
+        "audited": "Gecontroleerd op"
+      }
+    }
   }
 }

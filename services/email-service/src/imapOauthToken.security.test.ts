@@ -7,9 +7,9 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
 }));
 
-vi.mock('@alga-psa/core/net/safeFetch', () => ({
-  assertPublicHttpsUrl: mocks.assertPublicHttpsUrl,
-  postSafeOutboundForm: mocks.postSafeOutboundForm,
+vi.mock('@alga-psa/shared/services/net/outboundAddressPolicy', () => ({
+  assertSafeOutboundUrl: mocks.assertPublicHttpsUrl,
+  postValidatedOutboundForm: mocks.postSafeOutboundForm,
 }));
 vi.mock('@alga-psa/shared/services/email/imapOutboundTarget', async (importOriginal) => ({
   ...await importOriginal<any>(),
@@ -19,7 +19,7 @@ vi.mock('@alga-psa/core/secrets', () => ({
   getSecretProviderInstance: async () => ({ getTenantSecret: mocks.getTenantSecret }),
 }));
 vi.mock('@alga-psa/db', () => ({
-  tenantDb: () => ({ table: () => ({ where: () => ({ update: mocks.update }) }) }),
+  tenantDb: () => ({ table: () => ({ where: () => ({ andWhere: () => ({ update: mocks.update }) }) }) }),
 }));
 
 import { refreshImapAccessToken } from '@alga-psa/shared/services/email/imapOauthToken';

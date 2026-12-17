@@ -214,6 +214,10 @@ export const PORTAL_ROUTE_RULES: readonly RouteRule[] = [
       '/client-portal/appointments',
       '/client-portal/request-services',
       '/client-portal/extensions',
+      // The portal's fixed asset reports (warranty expiry, site audit result).
+      // Same boundary as /client-portal/devices: they report on managed
+      // devices, which only the PSA product has.
+      '/client-portal/reports',
     ],
     behaviorByProduct: { psa: 'allowed', algadesk: 'upgrade_boundary', co_managed: 'not_found' },
   },
