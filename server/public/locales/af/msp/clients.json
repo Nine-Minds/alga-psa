@@ -1684,6 +1684,7 @@
         "status": "Status"
       },
       "empty": "Geen interaksies stem met hierdie filters ooreen nie.",
+      "incompleteEmpty": "Nog interaksies bly oor om te deursoek.",
       "loading": "Laai tans interaksies…",
       "openClient": "Maak kliënt {{name}} oop",
       "openContact": "Maak kontakpersoon {{name}} oop",

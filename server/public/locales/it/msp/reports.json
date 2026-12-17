@@ -34,7 +34,8 @@
       "billing": "Fatturazione",
       "inventory": "Inventario",
       "service": "Livelli di servizio",
-      "sales": "Vendite"
+      "sales": "Vendite",
+      "assets": "Asset"
     },
     "actions": {
       "viewReport": "Visualizza report",
@@ -69,7 +70,10 @@
       "selectRange": "Seleziona intervallo di date",
       "month": "Mese",
       "contractBook": "Portafoglio contratti attuale, ricavi da inizio anno",
-      "pipelineSnapshot": "Pipeline aperta ora, trattative vinte in questo trimestre, chiusure nei prossimi 30 giorni"
+      "pipelineSnapshot": "Pipeline aperta ora, trattative vinte in questo trimestre, chiusure nei prossimi 30 giorni",
+      "asOfDate": "Saldi alla data scelta qui sotto",
+      "stockOnHandNow": "Giacenze attuali, valorizzate al costo",
+      "warrantyAsOfToday": "Tutti i dispositivi gestiti con una data di garanzia, calcolati da oggi"
     },
     "units": {
       "daysWithCount": "{{count}} giorni"
@@ -223,6 +227,22 @@
       "opportunityPipeline": {
         "title": "Pipeline delle opportunità",
         "description": "Pipeline ponderata e previsione per fase e valuta, con le trattative che compongono ogni totale."
+      },
+      "arAging": {
+        "title": "Scadenzario crediti",
+        "description": "Saldi delle fatture non incassate per cliente, suddivisi in corrente, 1–30, 31–60, 61–90 e 90+ giorni."
+      },
+      "slaBreach": {
+        "title": "Tasso di violazione SLA",
+        "description": "Tassi di violazione di presa in carico e risoluzione per tecnico e per cliente, con i ticket violati dietro ogni tasso."
+      },
+      "inventoryValue": {
+        "title": "Valore di magazzino",
+        "description": "Giacenze valorizzate al costo, per prodotto e ubicazione, totalizzate per valuta."
+      },
+      "warrantyAging": {
+        "title": "Anzianità delle garanzie",
+        "description": "Dispositivi gestiti raggruppati in base alla garanzia che resta, da già scaduta a 18 mesi."
       }
     },
     "table": {
@@ -319,6 +339,46 @@
       "client": "Cliente",
       "pickClient": "Scegli un cliente",
       "chooseClientHint": "Scegli un cliente per confrontare la spesa tra i suoi profili di fatturazione. Solo i clienti fatturati con più di un profilo hanno qualcosa da confrontare."
+    },
+    "warrantyAging": {
+      "asOf": "Garanzia residua al {{date}}",
+      "truncated": "Sono mostrate le {{count}} scadenze più vicine; i totali sopra coprono tutti i dispositivi.",
+      "buckets": {
+        "expired": "Scaduta",
+        "d30": "Entro 30 giorni",
+        "d60": "Entro 60 giorni",
+        "d90": "Entro 90 giorni",
+        "y1": "Entro 1 anno",
+        "m18": "Entro 18 mesi",
+        "later": "Più avanti"
+      },
+      "metrics": {
+        "withWarranty": "Dispositivi con garanzia",
+        "expired": "Scaduta",
+        "within90Days": "Scaduta o entro 90 giorni",
+        "clients": "Clienti coperti"
+      },
+      "sections": {
+        "buckets": "Dispositivi per tempo rimanente",
+        "devices": "Dispositivi per fine della garanzia"
+      },
+      "table": {
+        "device": "Dispositivo",
+        "type": "Tipo",
+        "serial": "Numero di serie / tag",
+        "location": "Sede",
+        "expiry": "Fine della garanzia",
+        "daysRemaining": "Giorni rimanenti",
+        "bucket": "Tempo rimanente",
+        "devices": "Dispositivi"
+      },
+      "assetTypes": {
+        "workstation": "Stazione di lavoro",
+        "server": "Server",
+        "network_device": "Dispositivo di rete",
+        "mobile_device": "Dispositivo mobile",
+        "printer": "Stampante"
+      }
     }
   },
   "contractReports": {
@@ -621,6 +681,85 @@
         "planRequired": "Questo report non è incluso nel tuo piano attuale.",
         "notPermitted": "Non hai il permesso di visualizzare questo report."
       }
+    }
+  },
+  "arAging": {
+    "title": "Scadenzario crediti",
+    "description": "Saldi delle fatture non incassate per cliente, calcolati dalla data di scadenza, al netto dei crediti applicati e dei pagamenti ricevuti. Rimborsi e storni riportano l’importo nel saldo.",
+    "asOf": "Alla data",
+    "asOfNote": "Saldi al {{date}}.",
+    "empty": "Nessun saldo aperto a questa data.",
+    "printTable": "Saldi aperti per cliente",
+    "errors": {
+      "load": "Impossibile caricare lo scadenzario crediti."
+    },
+    "table": {
+      "client": "Cliente",
+      "currencyHeading": "Valuta",
+      "total": "Totale aperto",
+      "totalsRow": "Totale ({{currency}})",
+      "invoices": "Fatture aperte"
+    },
+    "buckets": {
+      "current": "Corrente",
+      "d1To30": "1–30 giorni",
+      "d31To60": "31–60 giorni",
+      "d61To90": "61–90 giorni",
+      "d90Plus": "90+ giorni"
+    },
+    "detail": {
+      "invoice": "Fattura",
+      "dueDate": "Scadenza",
+      "bucket": "Anzianità",
+      "balance": "Saldo",
+      "noDueDate": "Senza data di scadenza"
+    },
+    "csv": {
+      "totalsRow": "Totale",
+      "sectionTitle": "Scadenzario crediti ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "Tasso di violazione SLA",
+    "description": "Tassi di violazione di presa in carico e risoluzione per tecnico e per cliente, ciascuno sui ticket il cui timer è davvero partito.",
+    "notMeasured": "Non misurato",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} su {{total}})",
+    "unassigned": "Non assegnato",
+    "noClient": "Nessun cliente",
+    "printTable": "Tasso di violazione per {{dimension}}",
+    "columns": {
+      "technician": "Tecnico",
+      "client": "Cliente",
+      "tickets": "Ticket",
+      "response": "Presa in carico",
+      "resolution": "Risoluzione",
+      "responseBreachRate": "Tasso di violazione presa in carico",
+      "resolutionBreachRate": "Tasso di violazione risoluzione"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Cliente",
+      "priority": "Priorità",
+      "breached": "Violato",
+      "truncatedNotice": "Sono mostrate le {{count}} violazioni più recenti — il numero di ticket accanto al tasso copre ancora l'intera finestra. Restringi l'intervallo di date per vederle tutte."
+    },
+    "empty": {
+      "noRows": "Nessun esito SLA registrato in questo periodo.",
+      "noBreachedTickets": "Nessun ticket violato in questo periodo."
+    },
+    "errors": {
+      "load": "Impossibile caricare il report sulle violazioni SLA.",
+      "drill": "Impossibile caricare i ticket violati."
+    },
+    "csv": {
+      "responseMeasured": "Presa in carico misurata",
+      "responseBreached": "Presa in carico violata",
+      "responseRate": "% violazione presa in carico",
+      "resolutionMeasured": "Risoluzione misurata",
+      "resolutionBreached": "Risoluzione violata",
+      "resolutionRate": "% violazione risoluzione",
+      "totalsRow": "Totale"
     }
   }
 }

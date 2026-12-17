@@ -101,11 +101,11 @@ function post(body: unknown): Request {
 }
 
 async function connectWiseSet(): Promise<string[]> {
-  const { CONNECTWISE_EXPORT_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
-  CONNECTWISE_EXPORT_FILES.forEach((name, index) => {
+  const { CONNECTWISE_REQUIRED_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
+  CONNECTWISE_REQUIRED_FILES.forEach((name, index) => {
     hoisted.sessions.set(FILE_IDS[index], { file_id: FILE_IDS[index], file_name: name, declared_size: 2048 });
   });
-  return FILE_IDS.slice(0, CONNECTWISE_EXPORT_FILES.length);
+  return FILE_IDS.slice(0, CONNECTWISE_REQUIRED_FILES.length);
 }
 
 describe('migration job creation endpoint', () => {
@@ -204,8 +204,8 @@ describe('migration job creation endpoint', () => {
 
   it('rejects an incomplete ConnectWise set, naming what is missing', async () => {
     const fileIds = await connectWiseSet();
-    const { CONNECTWISE_EXPORT_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
-    const dropped = CONNECTWISE_EXPORT_FILES[4];
+    const { CONNECTWISE_REQUIRED_FILES } = await import('@alga-psa/jobs/lib/migrations/connectWiseUpload');
+    const dropped = CONNECTWISE_REQUIRED_FILES[4];
     hoisted.sessions.delete(fileIds[4]);
     const { POST } = await import('@/app/api/migrations/jobs/route');
     const response = await POST(post({ fileIds: fileIds.filter((_, index) => index !== 4), sourceType: 'connectwise-psa-csv' }));

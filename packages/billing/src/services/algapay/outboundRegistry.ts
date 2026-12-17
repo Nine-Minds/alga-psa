@@ -1,6 +1,7 @@
 import { registerAlgaPayAuthorizationHandlers } from './authorizationHandlers';
 import { registerAlgaPayDelegationMutationHandlers } from './delegationMutationHandlers';
 import { registerAlgaPayPublishHandlers } from './publishHandlers';
+import { registerAlgaPayRefundHandlers } from './refundHandlers';
 import { AlgaPaySyncHandlerRegistry } from './syncRegistryCore';
 
 const outboundServerRegistry = new AlgaPaySyncHandlerRegistry();
@@ -16,6 +17,7 @@ export function getAlgaPayOutboundSyncHandlerRegistry(): AlgaPaySyncHandlerRegis
     registerAlgaPayPublishHandlers(outboundServerRegistry);
     registerAlgaPayDelegationMutationHandlers(outboundServerRegistry);
     registerAlgaPayAuthorizationHandlers(outboundServerRegistry);
+    registerAlgaPayRefundHandlers(outboundServerRegistry);
   }
   return outboundServerRegistry;
 }

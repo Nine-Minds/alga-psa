@@ -1004,7 +1004,14 @@
       "reconcileDialogBody": "Confirm that outside payments and AlgaPay records have been reviewed and reconciled. This clears the renewal hold without issuing automatic refunds or write-offs.",
       "reconcileNoteLabel": "Resolution note",
       "reconcileNotePlaceholder": "e.g. Verified check payment against AlgaPay ledger",
-      "confirmReconcile": "Confirm Reconciled"
+      "confirmReconcile": "Confirm Reconciled",
+      "timelineTitle": "AlgaPay Payment Activity & Timeline",
+      "feesLabel": "AlgaPay fees:",
+      "issueRefund": "Issue Refund",
+      "payoutsLabel": "Linked payouts:",
+      "byActor": "By:",
+      "evidenceDueBy": "Evidence due:",
+      "refundQueued": "AlgaPay refund request submitted."
     },
     "acceptTaxDialog": {
       "title": "Accept {{provider}} tax",

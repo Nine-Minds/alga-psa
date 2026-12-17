@@ -32,7 +32,7 @@ const read = (over: Partial<CoManagedSharedProjectRead> = {}): CoManagedSharedPr
   statusesByPhase: {},
   tasks: [
     { taskId: 't1', taskName: 'Patch', phaseId: PH, statusMappingId: 'm1', dueDate: '2026-10-20T00:00:00.000Z', wbsCode: '1.1', orderKey: 'a', taskCreatedAt: '2026-09-01T08:00:00.000Z', taskUpdatedAt: '2026-10-01T10:00:00.000Z',
-      reference: { revision: 3, assigneeName: 'Quinn', assignedToMe: true } },
+      reference: { revision: 3, isAssigned: true, assigneeName: 'Quinn', assignedToMe: true } },
     { taskId: 't2', taskName: 'Unassigned', phaseId: PH, statusMappingId: 'm1', dueDate: null, wbsCode: '1.2', orderKey: 'b', taskCreatedAt: '2026-09-01T08:00:00.000Z', taskUpdatedAt: '2026-10-01T10:00:00.000Z', reference: null },
   ],
   redactedFields: [], hiddenTaskFields: [],
@@ -51,6 +51,14 @@ const build = (over: Partial<CoManagedSharedProjectRead> = {}, edit = vi.fn()) =
 beforeEach(() => { nativeCalls.n = 0; });
 
 describe('shared project data source contract', () => {
+  it('preserves assignment presence independently of masked names and reference existence', () => {
+    for (const isAssigned of [true, false]) {
+      const data = read();
+      data.tasks[0].reference = { revision: 3, isAssigned, assigneeName: null, assignedToMe: null };
+      expect(build(data).baselineOf('t1')).toMatchObject({ isAssigned, assigneeName: null, assignedToMe: false });
+    }
+  });
+
   it('exposes exactly the native surface', () => {
     const { source } = build();
     for (const path of PROJECT_DATA_SOURCE_METHODS) {

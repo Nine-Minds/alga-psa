@@ -56,6 +56,7 @@ vi.mock("../network/useNetworkStatus", () => ({ useNetworkStatus: () => ({ isCon
 vi.mock("../api/users", () => ({ listUsers: vi.fn(), getUserDisplayName: () => "" }));
 vi.mock("../api/priorities", () => ({ listPriorities: (...args: unknown[]) => mocks.listPriorities(...args) }));
 vi.mock("../features/ticketDetail/components/CommentsSection", () => ({ CommentsSection: (props: Record<string, unknown>) => React.createElement("MockCommentsSection", props) }));
+vi.mock("../features/ticketDetail/components/DocumentsSection", () => ({ DocumentsSection: (props: Record<string, unknown>) => React.createElement("MockDocumentsSection", props) }));
 vi.mock("../features/ticketDetail/components/CommentComposer", () => ({ CommentComposer: (props: Record<string, unknown>) => React.createElement("MockCommentComposer", props) }));
 vi.mock("../features/ticketDetail/hooks/useCommentDraft", () => ({
   useCommentDraft: () => ({ commentsVisibleCount: 20, setCommentsVisibleCount: vi.fn(), commentDraft: "", commentDraftPlainText: "", commentSending: false, commentSendError: null, commentEditorRef: { current: null }, sendComment: vi.fn(), submitReply: vi.fn(), setCommentDraft: vi.fn(), setCommentDraftPlainText: vi.fn() }),
@@ -162,6 +163,17 @@ describe("ProjectTaskDetailScreen", () => {
     expect(viewer.props.loadingLabel).toBe('Chargement de la description…');
     expect(texts(renderer)).toContain('Chargement de la description…');
     expect(texts(renderer)).not.toContain('Loading editor...');
+  });
+
+  it("lets a technician attach photos to the task", async () => {
+    const renderer = await renderScreen();
+    const section = renderer.root.findByType("MockDocumentsSection" as never);
+    expect(section.props).toMatchObject({
+      documentsPath: "/api/v1/projects/tasks/task-1/documents",
+      canAttach: true,
+      canDelete: false,
+      hideIfUnavailable: true,
+    });
   });
 
   it("loads the task by id and shows project, estimate and logged time", async () => {

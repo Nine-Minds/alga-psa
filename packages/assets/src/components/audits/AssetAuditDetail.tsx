@@ -35,6 +35,7 @@ import {
   cancelAssetAudit,
   completeAssetAudit,
   markAssetAuditItem,
+  setAssetAuditPortalShared,
   unmarkAssetAuditItem,
 } from '../../actions/assetAuditActions';
 import { listAssets } from '../../actions/assetActions';
@@ -124,6 +125,7 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [ticketFor, setTicketFor] = useState<AssetAuditItemRecord | null>(null);
 
   const { data: assetTypes } = useSWR<AssetTypeRegistryEntry[]>([id, 'asset-types'], async () => {
@@ -140,6 +142,10 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
   const items = audit?.items ?? [];
   const isOpenRun = audit?.status === 'in_progress';
   const mayAct = Boolean(isOpenRun && canUpdate);
+  // Sharing is the closed run's affordance: only a completed audit can be put
+  // in front of the client, and taking it back is the same switch.
+  const maySharePortal = Boolean(canUpdate && audit?.status === 'completed');
+  const sharedToPortal = Boolean(audit?.portal_shared_at);
   const segment = effectiveAuditSegment(segmentChoice, isOpenRun);
   // "Remaining" is a question only an open run can answer, so a closed one is
   // not offered it at all.
@@ -437,6 +443,26 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
             <Download className="mr-1 h-4 w-4" />
             {t('assetAudits.detail.exportCsv', { defaultValue: 'Export CSV' })}
           </Button>
+          {maySharePortal ? (
+            <Button
+              id={`${id}-portal-share-button`}
+              variant="outline"
+              size="sm"
+              disabled={sharing}
+              onClick={async () => {
+                setSharing(true);
+                try {
+                  await runAction(null, () => setAssetAuditPortalShared(auditId, !sharedToPortal));
+                } finally {
+                  setSharing(false);
+                }
+              }}
+            >
+              {sharedToPortal
+                ? t('assetAudits.portalShare.unshare', { defaultValue: 'Stop sharing with client' })
+                : t('assetAudits.portalShare.share', { defaultValue: 'Share with client portal' })}
+            </Button>
+          ) : null}
           {mayAct ? (
             <>
               <Button id={`${id}-add-unexpected-button`} variant="outline" size="sm" onClick={() => setAddOpen(true)}>
@@ -462,7 +488,16 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
         id={`${id}-header`}
         title={audit.client_name || t('assetAudits.detail.untitledClient', { defaultValue: 'Client' })}
         icon={<ClipboardCheck className="h-4 w-4" />}
-        action={<BentoChip tone={auditStatusTone(audit.status)}>{auditStatusLabel(t, audit.status)}</BentoChip>}
+        action={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <BentoChip tone={auditStatusTone(audit.status)}>{auditStatusLabel(t, audit.status)}</BentoChip>
+            {sharedToPortal ? (
+              <BentoChip id={`${id}-portal-shared-chip`} tone="success">
+                {t('assetAudits.portalShare.shared', { defaultValue: 'Shared to portal' })}
+              </BentoChip>
+            ) : null}
+          </div>
+        }
       >
         <div className="mb-4 flex flex-wrap gap-6">
           <BentoStat
@@ -542,6 +577,18 @@ export function AssetAuditDetail({ auditId, id = 'asset-audit' }: AssetAuditDeta
             id={`${id}-completed-at`}
             label={t('assetAudits.detail.completed', { defaultValue: 'Completed' })}
             value={audit.completed_at ? formatAuditDateTime(audit.completed_at, i18n?.language) : '—'}
+          />
+          <BentoLabelValue
+            id={`${id}-portal-shared-at`}
+            label={t('assetAudits.portalShare.label', { defaultValue: 'Client portal' })}
+            value={
+              audit.portal_shared_at
+                ? t('assetAudits.portalShare.sharedOn', {
+                    defaultValue: 'Shared on {{date}}',
+                    date: formatAuditDateTime(audit.portal_shared_at, i18n?.language),
+                  })
+                : t('assetAudits.portalShare.notShared', { defaultValue: 'Not shared' })
+            }
           />
           <BentoLabelValue
             id={`${id}-scope-statuses`}

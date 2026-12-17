@@ -105,6 +105,17 @@
     "layout": {
       "titleTemplate": "%s | Portal klienta",
       "defaultTitle": "Pulpit | Portal klienta"
+    },
+    "reports": {
+      "title": "Raporty",
+      "description": "Raporty udostępnione przez dostawcę",
+      "warranty": {
+        "title": "Wygaśnięcie gwarancji"
+      },
+      "audits": {
+        "title": "Audyty lokalizacji",
+        "detailTitle": "Audyt lokalizacji"
+      }
     }
   },
   "msp": {
@@ -197,6 +208,9 @@
       "title": "Magazyn",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Wartość zapasów"
       }
     },
     "jobs": {

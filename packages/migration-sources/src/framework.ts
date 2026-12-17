@@ -511,12 +511,15 @@ export class PullError extends Error {
   /** True when another attempt could plausibly get further. */
   readonly retryable: boolean;
 
-  constructor(code: PullFailureCode, message: string, options: { address?: string | null; retryable?: boolean } = {}) {
+  readonly httpStatus?: number;
+
+  constructor(code: PullFailureCode, message: string, options: { address?: string | null; retryable?: boolean; httpStatus?: number } = {}) {
     super(message);
     this.name = 'PullError';
     this.code = code;
     this.address = options.address ?? null;
     this.retryable = options.retryable ?? false;
+    this.httpStatus = options.httpStatus;
   }
 }
 

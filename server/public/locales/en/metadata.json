@@ -187,6 +187,17 @@
     "layout": {
       "titleTemplate": "%s | Client Portal",
       "defaultTitle": "Dashboard | Client Portal"
+    },
+    "reports": {
+      "title": "Reports",
+      "description": "Reports your provider has made available to you",
+      "warranty": {
+        "title": "Warranty expiry"
+      },
+      "audits": {
+        "title": "Site audits",
+        "detailTitle": "Site audit"
+      }
     }
   },
   "msp": {
@@ -361,6 +372,9 @@
       },
       "writeOffs": {
         "title": "Write-offs"
+      },
+      "value": {
+        "title": "Inventory Value"
       }
     },
     "invoices": {

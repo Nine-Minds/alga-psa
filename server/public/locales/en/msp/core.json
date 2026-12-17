@@ -55,6 +55,7 @@
     "inventoryWriteOffs": "Write-offs",
     "inventoryMargin": "Margin",
     "inventoryGhostUsage": "Ghost Usage",
+    "inventoryValue": "Inventory Value",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Loaners",
     "inventoryKits": "Kits",

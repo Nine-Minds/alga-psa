@@ -51,7 +51,8 @@
       "more": "Mer",
       "apps": "Appar"
     },
-    "licenses": "Licenser"
+    "licenses": "Licenser",
+    "reports": "Rapporter"
   },
   "sidebar": {
     "goToDashboard": "Gå till översikten",
@@ -1366,7 +1367,9 @@
       "invoiceData": "Du har inte behörighet att komma åt fakturauppgifterna",
       "billingData": "Du har inte behörighet att komma åt faktureringsuppgifterna",
       "settingsUpdate": "Du har inte behörighet att uppdatera de här inställningarna.",
-      "billingSegment": "Du har inte behörighet att komma åt det faktureringssegmentet"
+      "billingSegment": "Du har inte behörighet att komma åt det faktureringssegmentet",
+      "warrantyReport": "Åtkomst nekad: rapporten om garantins slut är inte aktiverad för ditt konto",
+      "auditReport": "Åtkomst nekad: rapporten om inventeringar på plats är inte aktiverad för ditt konto"
     },
     "billing": {
       "quoteNotFound": "Offerten hittades inte eller åtkomst nekades",
@@ -1401,6 +1404,74 @@
     "roles": {
       "lastMspAdmin": "En organisation måste behålla minst en aktiv användare med rollen MSP Admin.",
       "lastRole": "En användare måste behålla minst en roll. Tilldela en annan roll först och ta sedan bort den här."
+    }
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "Exportera CSV"
+    },
+    "errors": {
+      "load": "Rapporten kunde inte läsas in. Försök igen."
+    },
+    "warranty": {
+      "title": "Garantins slut",
+      "description": "Dina enheter grupperade efter hur mycket garanti som återstår.",
+      "asOf": "Återstående garanti per {{date}}",
+      "empty": "Ingen av dina enheter har något garantidatum registrerat än.",
+      "truncated": "Visar de {{count}} enheter som löper ut först; siffrorna ovan omfattar alla enheter.",
+      "buckets": {
+        "expired": "Utgången",
+        "d30": "Inom 30 dagar",
+        "d60": "Inom 60 dagar",
+        "d90": "Inom 90 dagar",
+        "y1": "Inom 1 år",
+        "m18": "Inom 18 månader",
+        "later": "Senare"
+      },
+      "columns": {
+        "device": "Enhet",
+        "serial": "Serienummer / inventarienummer",
+        "expiry": "Garantin slutar",
+        "timeRemaining": "Återstående tid",
+        "devices": "Enheter"
+      },
+      "metrics": {
+        "total": "Enheter med garanti",
+        "within90": "Inom 90 dagar",
+        "withoutWarranty": "Inget garantidatum registrerat"
+      },
+      "sections": {
+        "buckets": "Enheter efter återstående tid",
+        "devices": "Enheter efter garantins slut"
+      }
+    },
+    "audits": {
+      "title": "Inventeringar på plats",
+      "description": "Vad en rundvandring på din plats hittade, vad den inte hittade och vad som inte hörde dit.",
+      "detailTitle": "Inventering på plats",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Varje inventering listar enheterna som hittades på en plats, och de som inte hittades.",
+      "empty": "Din IT-leverantör har inte delat någon inventering på plats med dig än.",
+      "emptyRestricted": "En inventering på plats omfattar alla enheter på en plats och visas därför bara för personer som kan se alla dina enheter. Din åtkomst är begränsad till en del av dem.",
+      "truncated": "Visar {{count}} enheter, saknade och oväntade först; antalen ovan omfattar hela inventeringen.",
+      "noLocation": "Alla platser",
+      "auditedOn": "Inventerad {{date}}",
+      "backToList": "Tillbaka till inventeringar på plats",
+      "unavailable": "Den här inventeringen på plats är inte längre tillgänglig.",
+      "sectionEmpty": "Inget i den här listan.",
+      "redactedDevice": "En enhet som inte finns i ditt register",
+      "sections": {
+        "present": "Hittade enheter",
+        "missing": "Enheter som inte hittades",
+        "unexpected": "Enheter som inte hörde dit"
+      },
+      "metrics": {
+        "expected": "Förväntade enheter"
+      },
+      "columns": {
+        "result": "Resultat",
+        "audited": "Inventerad"
+      }
     }
   }
 }

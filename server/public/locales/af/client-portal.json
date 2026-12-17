@@ -51,7 +51,8 @@
       "more": "Meer",
       "apps": "Toepassings"
     },
-    "licenses": "Lisensies"
+    "licenses": "Lisensies",
+    "reports": "Verslae"
   },
   "sidebar": {
     "goToDashboard": "Gaan na die kontrolepaneel",
@@ -1366,7 +1367,9 @@
       "invoiceData": "U het nie toegang tot die faktuurdata nie.",
       "billingData": "U het nie toegang tot die data vir rekeningadministrasie nie.",
       "settingsUpdate": "U het nie toestemming om hierdie instellings by te werk nie.",
-      "billingSegment": "U het nie toegang tot daardie segment van die rekeningadministrasie nie."
+      "billingSegment": "U het nie toegang tot daardie segment van die rekeningadministrasie nie.",
+      "warrantyReport": "Toegang geweier: Die waarborgverslag is nie vir u rekening geaktiveer nie.",
+      "auditReport": "Toegang geweier: Die vestigingsouditverslag is nie vir u rekening geaktiveer nie."
     },
     "billing": {
       "quoteNotFound": "Die kwotasie is nie gevind nie of toegang is geweier.",
@@ -1401,6 +1404,74 @@
     "roles": {
       "lastMspAdmin": "’n Huurder moet minstens een aktiewe gebruiker met die rol van MSP-administrateur behou.",
       "lastRole": "’n Gebruiker moet minstens een rol behou. Wys eers ’n ander rol toe en verwyder dan hierdie een."
+    }
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "Voer CSV uit"
+    },
+    "errors": {
+      "load": "Hierdie verslag kon nie gelaai word nie. Probeer asseblief weer."
+    },
+    "warranty": {
+      "title": "Waarborgverval",
+      "description": "U toestelle gegroepeer volgens hul oorblywende waarborgdekking.",
+      "asOf": "Oorblywende waarborgdekking op {{date}}",
+      "empty": "Daar is nog geen waarborgdatum vir enige van u toestelle aangeteken nie.",
+      "truncated": "Die {{count}} toestelle waarvan die waarborge eerste verval, word gewys; die getalle hierbo sluit elke toestel in.",
+      "buckets": {
+        "expired": "Verval",
+        "d30": "Binne 30 dae",
+        "d60": "Binne 60 dae",
+        "d90": "Binne 90 dae",
+        "y1": "Binne 1 jaar",
+        "m18": "Binne 18 maande",
+        "later": "Later"
+      },
+      "columns": {
+        "device": "Toestel",
+        "serial": "Reeksnommer / bate-etiket",
+        "expiry": "Waarborg eindig",
+        "timeRemaining": "Oorblywende tyd",
+        "devices": "Toestelle"
+      },
+      "metrics": {
+        "total": "Toestelle met ’n waarborg",
+        "within90": "Binne 90 dae",
+        "withoutWarranty": "Geen waarborgdatum aangeteken nie"
+      },
+      "sections": {
+        "buckets": "Toestelle volgens oorblywende tyd",
+        "devices": "Toestelle volgens waarborgeinddatum"
+      }
+    },
+    "audits": {
+      "title": "Vestigingsoudits",
+      "description": "Wat tydens ’n rondgang by u vestiging gevind is, wat nie gevind is nie en wat nie daar verwag is nie.",
+      "detailTitle": "Vestigingsoudit",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Elke oudit lys die toestelle wat by ’n vestiging gevind is en dié wat nie gevind is nie.",
+      "empty": "U verskaffer het nog nie ’n vestigingsoudit met u gedeel nie.",
+      "emptyRestricted": "’n Vestigingsoudit dek elke toestel by ’n ligging en word dus slegs gewys aan mense wat al u toestelle kan sien. U toegang is tot sommige van hulle beperk.",
+      "truncated": "{{count}} toestelle word gewys, met enige ontbrekende of onverwagte toestelle eerste; die getalle hierbo dek die hele oudit.",
+      "noLocation": "Alle liggings",
+      "auditedOn": "Geoudit op {{date}}",
+      "backToList": "Terug na vestigingsoudits",
+      "unavailable": "Hierdie vestigingsoudit is nie meer beskikbaar nie.",
+      "sectionEmpty": "Niks in hierdie lys nie.",
+      "redactedDevice": "’n Toestel wat nie in u batelys is nie",
+      "sections": {
+        "present": "Toestelle gevind",
+        "missing": "Toestelle nie gevind nie",
+        "unexpected": "Toestelle wat nie hier verwag is nie"
+      },
+      "metrics": {
+        "expected": "Verwagte toestelle"
+      },
+      "columns": {
+        "result": "Resultaat",
+        "audited": "Geoudit"
+      }
     }
   }
 }
