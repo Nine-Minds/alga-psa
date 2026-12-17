@@ -49,7 +49,7 @@ describe('migration source downloads', () => {
   ])('protects %s rates in %s before opening storage', async (source, name) => {
     fixture.job.source_type = source;
     fixture.metadata.mockResolvedValue({ original_name: name });
-    for (const denied of ['import_export:read', 'import_export:manage', 'billing:read']) {
+    for (const denied of ['import_export:read', 'billing:read']) {
       fixture.denied = denied;
       expect((await download()).status).toBe(403);
     }

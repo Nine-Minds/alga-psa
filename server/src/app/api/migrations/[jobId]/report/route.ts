@@ -1,5 +1,4 @@
-import { MigrationReportService, preflightRecordCsvFormatter } from '@/lib/migrations/MigrationReportService';
-import { missingPricePermission, safeMigrationError, sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
+import { MigrationReportService, exclusionCsvRows } from '@/lib/migrations/MigrationReportService';
 import { NextResponse } from 'next/server';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
@@ -15,23 +14,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
   const format = new URL(request.url).searchParams.get('format') ?? 'json';
   if (format === 'csv') {
     const report = await new MigrationReportService(knex, user.tenant).getPreflightReport(jobId);
-    const { excluded, validationErrors } = await preflightRecordCsvFormatter(report);
-    // Keep the record CSV's five columns. Type-level rows have no record IDs.
-    const line = (values: unknown[]) => values.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',');
-    const csv = [
-      'entity_type,package_record_id,source_record_id,validation_state,validation_errors',
-      ...rows.map(row => line([row.entity_type, row.package_record_id, row.source_record_id,
-        row.validation_state, JSON.stringify(validationErrors(row.entity_type, row.validation_errors))])),
-      ...excluded.map(row => line([row.entity_type, '', '', 'excluded',
-        JSON.stringify([{ code: row.code, message: row.message, atSource: row.record_count }])])),
-    ].join('\n');
+    // Type-level exclusions have no record IDs, but keep the same five columns.
+    const csv = ['entity_type,package_record_id,source_record_id,validation_state,validation_errors', ...[
+      ...rows.map(row => [row.entity_type, row.package_record_id, row.source_record_id, row.validation_state, JSON.stringify(row.validation_errors)]),
+      ...exclusionCsvRows(report).map(row => [row.entity_type, '', '', 'excluded',
+        JSON.stringify([{ code: row.code, message: row.message, atSource: row.record_count === '' ? null : row.record_count }])]),
+    ].map(line => line.map(value => `"${String(value).replaceAll('"', '""')}"`).join(','))].join('\n');
     return new Response(csv, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="amp-preflight-${jobId}.csv"` } });
   }
-  // The raw ID list has no feed names to distinguish tickets from rates.
-  // Readers can still obtain individual permitted links from job details.
-  const hideFiles = sourceContainsPrices(job) && await missingPricePermission(user);
-  return NextResponse.json({
-    job: { ...job, error: safeMigrationError(job.error), ...(hideFiles ? { source_file_id: null, source_file_ids: [] } : {}) },
-    records: rows,
-  });
+  return NextResponse.json({ job, records: rows });
 }

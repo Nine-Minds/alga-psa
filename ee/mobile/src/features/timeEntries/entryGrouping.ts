@@ -5,7 +5,6 @@ export type GroupableTimeEntry = {
   work_date?: string | null;
   start_time?: string | null;
   end_time?: string | null;
-  duration_hours?: number | null;
   billable_duration?: number | null;
 };
 
@@ -20,10 +19,6 @@ export function entryDurationMinutes(entry: GroupableTimeEntry): number {
   const end = entry.end_time ? new Date(entry.end_time).getTime() : NaN;
   if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
     return Math.round((end - start) / 60_000);
-  }
-  const hours = entry.duration_hours;
-  if (typeof hours === "number" && Number.isFinite(hours) && hours > 0) {
-    return Math.round(hours * 60);
   }
   const billable = entry.billable_duration;
   if (typeof billable === "number" && Number.isFinite(billable) && billable > 0) {

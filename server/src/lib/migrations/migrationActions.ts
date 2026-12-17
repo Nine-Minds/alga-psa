@@ -2,8 +2,8 @@
 
 import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
-import { missingPricePermission, sourceContainsPrices, safeMigrationError, visibleConversionNotes } from './migrationPriceAccess';
 import { hasPermission } from '@alga-psa/auth';
+import { canReadPrices, sourceContainsPrices, visibleConversionNotes } from './migrationPriceAccess';
 import { featureFlags } from '@alga-psa/core/server';
 import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { AMP_ASSUMED_CURRENCY_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
@@ -19,7 +19,7 @@ import type { AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import type { AssetTypeField } from '@alga-psa/types';
-import { isLicensedUserType, isMspPrincipalUserType } from '@alga-psa/types';
+import { isLicensedUserType } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { listSourceConnections } from './sourceConnections';
@@ -27,12 +27,12 @@ import { getPuller, listPullers } from '@alga-psa/migration-sources';
 import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
 import { withReviewGuidance } from '@alga-psa/jobs/lib/migrations/pullReview';
 import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
-import { MIGRATION_CREATE_RESOURCES, MigrationPermissionError } from '@alga-psa/jobs/lib/migrations/applyPermissions';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
-import { extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
+import { MIGRATION_CREATE_RESOURCES } from '@alga-psa/jobs/lib/migrations/applyPermissions';
+import { activeMspTechnicians, extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
-import { MigrationReportService, attachmentCsvFormatter, outcomeCsvFormatter, preflightCsvRows } from './MigrationReportService';
+import { MigrationReportService, exclusionCsvRows } from './MigrationReportService';
 import {
   selectionPreview,
   loadMigrationPreflightRecords,
@@ -64,7 +64,7 @@ import {
   type SetMigrationImporterWinsResult,
 } from './types';
 
-async function requirePermission(action: 'read' | 'manage') {
+async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: string; userId: string }> {
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     throw new Error('No authenticated user found');
@@ -76,56 +76,50 @@ async function requirePermission(action: 'read' | 'manage') {
   if (!currentUser.tenant) {
     throw new Error('No tenant found');
   }
-  return { tenant: currentUser.tenant, userId: currentUser.user_id, user: currentUser };
+  return { tenant: currentUser.tenant, userId: currentUser.user_id };
 }
 
-async function requirePriceReadAccess(user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>) {
-  const missing = await missingPricePermission(user);
-  if (missing) throw new Error(`Permission denied: ${missing} is required for price book imports.`);
-}
-
-class CatalogCreatePermissionError extends Error {}
-
-/** Generic AMP entry points can also receive a price book job id directly. */
-async function requireMigrationJobAccess(tenant: string, migrationJobId: string, applyActor?: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>): Promise<void> {
+/** Protect price book jobs on every entry point and check domain creation rights before dispatch. */
+async function requirePriceBookJobAccess(tenant: string, migrationJobId: string, applying = false): Promise<void> {
   const dbConn = await createTenantKnex(tenant);
   const job = await tenantDb(dbConn.knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
   if (!job) return;
+  const workspace = migrationTargetPolicies(job);
+  if (workspace && !applying) return;
   const db = tenantDb(dbConn.knex, tenant);
   const stagedTypes = new Set<string>((await db.table('migration_staged_records')
     .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices', 'products', ...Object.keys(MIGRATION_CREATE_RESOURCES)])
     .distinct('entity_type')).map(row => String(row.entity_type)));
-  if (applyActor) {
-    for (const [entity, resources] of Object.entries(MIGRATION_CREATE_RESOURCES)) {
-      if (!stagedTypes.has(entity)) continue;
-      if (entity === 'contracts' && !isMspPrincipalUserType(applyActor.user_type)) {
-        throw new MigrationPermissionError('billing', 'create');
-      }
-      for (const resource of resources) {
-        if (!(await hasPermission(applyActor, resource, 'create'))) throw new MigrationPermissionError(resource, 'create');
-      }
+  if (!workspace) await configurationForPriceBookJob(dbConn.knex, tenant, job);
+  const { hasCatalogImports, requiresPriceBookAccess } = catalogImportPolicy(job, stagedTypes);
+  const checkCatalog = !workspace && hasCatalogImports && (requiresPriceBookAccess || applying);
+  const createResources = applying
+    ? Object.entries(MIGRATION_CREATE_RESOURCES).filter(([entity]) => stagedTypes.has(entity))
+    : [];
+  if (!checkCatalog && !createResources.length) return;
+  const user = await getCurrentUser();
+  if (!user) throw new Error('No authenticated user found');
+  for (const [, resource] of createResources) {
+    if (!(await hasPermission(user, resource, 'create'))) {
+      throw new Error(`AMP_PERMISSION_DENIED:${resource}:create`);
     }
   }
-  if (migrationTargetPolicies(job)) return;
-  await configurationForPriceBookJob(dbConn.knex, tenant, job);
-  const { hasCatalogImports, requiresPriceBook } = catalogImportPolicy(job, stagedTypes);
-  if (!hasCatalogImports || (!requiresPriceBook && !applyActor)) return;
-  const user = applyActor ?? await getCurrentUser();
-  if (!user) throw new Error('No authenticated user found');
-  if (requiresPriceBook) {
+  if (!checkCatalog) return;
+  if (requiresPriceBookAccess) {
     if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
       throw new Error('Price books are not enabled for this account.');
     }
-    await requirePriceReadAccess(user);
-    if (!applyActor) return;
+    if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
+    if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
+    if (!applying) return;
     if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
       throw new Error('Permission denied: service:update is required for price book imports.');
     }
   }
-  // A product can be new even if its price is deferred or absent.
+  // Products can be new even when no rates will be written.
   const reports = new MigrationReportService(dbConn.knex, tenant);
   const [plan, preflight] = await Promise.all([
-    requiresPriceBook
+    requiresPriceBookAccess
       ? reports.getCatalogPricePlan(migrationJobId)
       : Promise.resolve(null),
     reports.getPreflightReport(migrationJobId),
@@ -138,7 +132,7 @@ async function requireMigrationJobAccess(tenant: string, migrationJobId: string,
     : plannedItemCreates > 0)
     || (plan?.rows ?? []).some((row) => row.outcome === 'create' && !row.matchedItemId);
   if (createsItems) {
-    if (!(await hasPermission(user, 'service', 'create'))) throw new CatalogCreatePermissionError('Permission denied: service:create is required for new catalog items.');
+    if (!(await hasPermission(user, 'service', 'create'))) throw new Error('Permission denied: service:create is required for new catalog items.');
   }
 }
 
@@ -233,8 +227,8 @@ export async function getMigrationUploadLimit(): Promise<{ maxFileSize: number }
 }
 
 export async function getMigrationJobDetails(migrationJobId: string): Promise<MigrationJobDetails> {
-  const { tenant, user } = await requirePermission('read');
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -255,6 +249,7 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
   const pullOptions = parsePullOptionsRecord(job.pull_options);
   const puller = getPuller(job.source_type);
   const pullProgress = withReviewGuidance(parsePullProgress(job.pull_progress), puller?.feeds ?? []);
+  const user = await getCurrentUser();
   const notes = Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [];
   const preview = selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, await visibleConversionNotes(user, notes));
 
@@ -268,7 +263,7 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     failureDiagnostics: parseDiagnostics(job.failure_diagnostics),
     manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest,
     configuration: parseConfiguration(job.configuration),
-    error: safeMigrationError(job.error),
+    error: job.error ?? null,
     preflightedAt: job.preflighted_at ? new Date(job.preflighted_at).toISOString() : null,
     startedAt: job.started_at ? new Date(job.started_at).toISOString() : null,
     sourceConnectionId: (job.source_connection_id as string | null) ?? null,
@@ -298,7 +293,7 @@ function parsePullProgress(raw: unknown): MigrationPullProgress | null {
 async function migrationJobSourceFiles(
   db: TenantDb,
   job: Record<string, unknown>,
-  user: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>,
+  user: Awaited<ReturnType<typeof getCurrentUser>>,
 ): Promise<MigrationJobSourceFile[]> {
   if (job.source_origin !== 'pull') return [];
   const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
@@ -310,7 +305,7 @@ async function migrationJobSourceFiles(
     .where({ is_deleted: false })
     .select('file_id', 'original_name', 'file_size');
   const sensitive = new Set(rows.filter(row => sourceContainsPrices(job, row.original_name)));
-  const visible = sensitive.size && await missingPricePermission(user)
+  const visible = sensitive.size && !(await canReadPrices(user))
     ? rows.filter(row => !sensitive.has(row)) : rows;
   const stored = new Map(visible.map((row: { file_id: string; original_name: string; file_size: string | number }) => (
     [row.file_id, row]
@@ -337,6 +332,7 @@ export interface MigrationConfigurationOptions {
   packageAssetTypeNames: string[];
   packageAssetStatuses: Array<{ name: string; statusKind: string | null }>;
   packageAssetVendorNames: string[];
+  technicianUserIds: string[];
   packageTechnicians: Array<{ key: string; name: string | null }>;
   packageCheckoutUsers: Array<{ key: string; email: string | null; name: string | null }>;
   packageAssetCustomFields: Array<{ assetTypeName: string; fieldName: string; sampleValue: string | null; recordCount: number }>;
@@ -347,7 +343,7 @@ export async function getMigrationConfigurationOptions(
   migrationJobId: string
 ): Promise<MigrationConfigurationOptions> {
   const { tenant } = await requirePermission('read');
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -507,6 +503,7 @@ export async function loadMigrationConfigurationOptions(
     packageAssetTypeNames,
     packageAssetStatuses,
     packageAssetVendorNames,
+    technicianUserIds: technicians.size ? await activeMspTechnicians(db).pluck('user_id') : [],
     packageTechnicians: [...technicians.values()].sort((a, b) => a.key.localeCompare(b.key)),
     packageCheckoutUsers,
     packageAssetCustomFields: (customFieldQuery.rows ?? customFieldQuery).map((row: any) => ({
@@ -524,7 +521,7 @@ export async function saveMigrationConfiguration(
   configuration: MigrationJobConfiguration
 ): Promise<void> {
   const { tenant } = await requirePermission('manage');
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -571,7 +568,7 @@ export async function saveMigrationConfiguration(
 
 export async function preflightMigrationJob(migrationJobId: string): Promise<PreflightResult> {
   const { tenant } = await requirePermission('manage');
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -656,20 +653,9 @@ async function databaseTimestampToken(knex: Knex): Promise<string> {
   return result.rows[0].token as string;
 }
 
-/** Return expected refusals as data because production masks thrown server action messages. */
-export async function executeMigrationFromPreflight(migrationJobId: string) {
-  try {
-    return await executeMigrationJob(migrationJobId);
-  } catch (error) {
-    if (error instanceof MigrationPermissionError) return { error: error.message };
-    if (error instanceof CatalogCreatePermissionError) return { error: 'CATALOG_CREATE_DENIED' as const };
-    throw error;
-  }
-}
-
 export async function executeMigrationJob(migrationJobId: string, reviewedFingerprint?: string): Promise<{ jobId: string }> {
-  const { tenant, userId, user } = await requirePermission('manage');
-  await requireMigrationJobAccess(tenant, migrationJobId, user);
+  const { tenant, userId } = await requirePermission('manage');
+  await requirePriceBookJobAccess(tenant, migrationJobId, true);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
 
@@ -823,7 +809,7 @@ export async function executeMigrationJob(migrationJobId: string, reviewedFinger
 
 export async function cancelMigrationJob(migrationJobId: string): Promise<void> {
   const { tenant } = await requirePermission('manage');
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   await withTransaction(knex, async (trx) => {
     const db = tenantDb(trx, tenant);
@@ -850,7 +836,7 @@ export async function getMigrationInspectionDiagnostics(
   migrationJobId: string
 ): Promise<unknown[]> {
   const { tenant } = await requirePermission('read');
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   const db = tenantDb(knex, tenant);
   const row = await db
@@ -868,7 +854,7 @@ export async function getMigrationPreflightReport(
   migrationJobId: string
 ): Promise<PreflightResult | null> {
   const { tenant } = await requirePermission('read');
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getPreflightReport(migrationJobId);
 }
@@ -924,7 +910,7 @@ export async function getMigrationOutcomeSummary(
   migrationJobId: string
 ): Promise<MigrationOutcomeSummary[]> {
   const { tenant } = await requirePermission('read');
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getOutcomeSummary(migrationJobId);
 }
@@ -938,7 +924,7 @@ export async function getMigrationOutcomeRecords(
   } = {}
 ): Promise<MigrationOutcomeRecord[]> {
   const { tenant } = await requirePermission('read');
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getOutcomeRecords(migrationJobId, options);
 }
@@ -951,7 +937,7 @@ export async function getMigrationSkipProvenance(
   migrationJobId: string
 ): Promise<MigrationSkipProvenance> {
   const { tenant } = await requirePermission('read');
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  await requirePriceBookJobAccess(tenant, migrationJobId);
   const { knex } = await createTenantKnex(tenant);
   return new MigrationReportService(knex, tenant).getSkipProvenance(migrationJobId);
 }
@@ -961,10 +947,15 @@ export async function getMigrationReportCsv(
   migrationJobId: string,
   reportType: 'preflight' | 'outcome' | 'prices' | 'exclusions'
 ): Promise<string> {
-  const { tenant, user } = await requirePermission('read');
-  // Deferred PSA prices have no price book, but the CSV still discloses rates.
-  if (reportType === 'prices') await requirePriceReadAccess(user);
-  await requireMigrationJobAccess(tenant, migrationJobId);
+  const { tenant } = await requirePermission('read');
+  await requirePriceBookJobAccess(tenant, migrationJobId);
+  // Deferred prices skip the price book check above, but the file still lists rates.
+  if (reportType === 'prices') {
+    const user = await getCurrentUser();
+    if (!user || !(await hasPermission(user, 'billing', 'read'))) {
+      throw new Error('Permission denied: billing:read is required to download prices.');
+    }
+  }
   const { knex } = await createTenantKnex(tenant);
   const reports = new MigrationReportService(knex, tenant);
 
@@ -977,8 +968,7 @@ export async function getMigrationReportCsv(
         .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
       const summary = typeof row?.summary === 'string' ? JSON.parse(row.summary) : row?.summary;
       const fields = ['package_record_id', 'entity_package_record_id', 'reason', 'detail'];
-      const format = await attachmentCsvFormatter();
-      if (!summary?.exclusionPages) return unparseCSV((summary?.exclusions ?? []).map(format), fields);
+      if (!summary?.exclusionPages) return unparseCSV(summary?.exclusions ?? [], fields);
       const header = unparseCSV([], fields);
       const parts = [header];
       for (let page = 0; page < summary.exclusionPages; page++) {
@@ -987,7 +977,7 @@ export async function getMigrationReportCsv(
         }).first('summary');
         if (!chunk) throw new Error('Missing attachment exclusion report page.');
         const data = typeof chunk.summary === 'string' ? JSON.parse(chunk.summary) : chunk.summary;
-        parts.push(unparseCSV(data.exclusions.map(format), fields).slice(header.length));
+        parts.push(unparseCSV(data.exclusions, fields).slice(header.length));
       }
       return parts.join('');
     }
@@ -1012,11 +1002,19 @@ export async function getMigrationReportCsv(
     if (!report) {
       return '';
     }
-    return reports.toCsv(await preflightCsvRows(report));
+    return reports.toCsv([
+      ...report.issues.map((issue) => ({
+        severity: issue.severity,
+        code: issue.code,
+        entity_type: issue.entityType ?? '',
+        record_count: issue.recordCount ?? '',
+        message: issue.message,
+      })),
+      ...exclusionCsvRows(report),
+    ]);
   }
 
   const records = await reports.getOutcomeRecords(migrationJobId, { limit: 100_000 });
-  const formatMessages = await outcomeCsvFormatter();
   return reports.toCsv(
     records.map((record) => ({
       entity_type: record.entityType,
@@ -1026,8 +1024,8 @@ export async function getMigrationReportCsv(
       action: record.action,
       target_entity_type: record.targetEntityType ?? '',
       target_entity_id: record.targetEntityId ?? '',
-      errors: formatMessages(record.errors),
-      warnings: formatMessages(record.warnings),
+      errors: record.errors.join('; '),
+      warnings: record.warnings.join('; '),
       created_at: record.createdAt,
     }))
   );

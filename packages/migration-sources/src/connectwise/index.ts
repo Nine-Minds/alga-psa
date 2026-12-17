@@ -240,8 +240,8 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
               projectedRows: { catalog_prices: await session.count(pricedProductsStatement).catch(() => null) },
             } : {}),
             atSource: total,
-            // Counting can succeed when an export join fails. Pull skips
-            // unreadable optional feeds, so none of their rows count toward limits.
+            // A count can succeed even when the export join (e.g. Member) fails.
+            // A skipped feed contributes zero, whereas null falls back to atSource.
             selected: !readable && 'optional' in feed
               ? 0
               : feed.feed in selected ? selected[feed.feed] ?? null : total,

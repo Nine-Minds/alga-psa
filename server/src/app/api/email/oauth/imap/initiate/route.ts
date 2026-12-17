@@ -1,3 +1,4 @@
+import { assertSafeOutboundUrl } from '@alga-psa/shared/services/net/outboundAddressPolicy';
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { tenantDb } from '@alga-psa/db';
@@ -55,6 +56,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'IMAP OAuth configuration missing' }, { status: 400 });
     }
 
+    try {
+      await assertSafeOutboundUrl(imapConfig.oauth_authorize_url);
+    } catch {
+      return NextResponse.json({ error: 'IMAP OAuth authorization URL is not allowed' }, { status: 400 });
+    }
+
     const secretProvider = await getSecretProviderInstance();
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || (await secretProvider.getAppSecret('NEXT_PUBLIC_BASE_URL')) || 'http://localhost:3000';
     const effectiveRedirectUri = new URL('/api/email/oauth/imap/callback', baseUrl).toString();
@@ -63,6 +70,7 @@ export async function POST(request: NextRequest) {
       tenant,
       userId: user.user_id,
       providerId,
+      credentialGeneration: imapConfig.credential_generation ?? null,
       redirectUri: effectiveRedirectUri,
     });
     await db.table('imap_oauth_states')

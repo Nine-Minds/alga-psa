@@ -33,6 +33,7 @@ function context(overrides: Record<string, unknown> = {}) {
     tenant: 'tenant-1',
     configuration: { products: { serviceTypeId: 'type-1' } },
     resolveReference: vi.fn(),
+    requirePermission: vi.fn(),
     ...overrides,
   } as never;
 }
@@ -47,24 +48,25 @@ describe('ProductMigrationApplier', () => {
     mocks.findProductBySkuCore.mockResolvedValue(null);
   });
 
-  it.each([false, true])('checks PSA product creation independently of prices (prices present %s)', async priced => {
-    const sourceSystem = 'connectwise-psa';
-    const staged = new Set(['products']);
-    if (priced) staged.add('catalog_prices');
-    expect(catalogImportPolicy({ source_system: sourceSystem, price_book_id: null }, staged))
-      .toEqual({ hasCatalogImports: true, requiresPriceBook: false, deferPrices: priced });
-
-    const requirePermission = vi.fn().mockRejectedValue(new Error('service:create denied'));
-    const ctx = context({ sourceSystem, requirePermission });
-    await expect(new ProductMigrationApplier().apply(trx, ctx, { ...base, name: 'Router' }))
-      .rejects.toThrow('service:create denied');
+  it.each([false, true])('checks creation independently of deferred prices (prices present: %s)', async hasPrices => {
+    const types = new Set(['products']);
+    if (hasPrices) types.add('catalog_prices');
+    expect(catalogImportPolicy({ source_system: 'connectwise-psa', price_book_id: null }, types)).toEqual({
+      hasCatalogImports: true, requiresPriceBookAccess: false, deferPrices: hasPrices,
+    });
+    const requirePermission = vi.fn().mockRejectedValue(new Error('denied'));
+    await expect(new ProductMigrationApplier().apply(trx, context({ requirePermission }), {
+      ...base, name: 'Router',
+    })).rejects.toThrow('denied');
     expect(requirePermission).toHaveBeenCalledWith(trx, 'service', 'create');
     expect(mocks.createProductCore).not.toHaveBeenCalled();
   });
 
   it('matches an existing product by SKU without creating or modifying it', async () => {
     mocks.findProductBySkuCore.mockResolvedValue({ service_id: 'svc-1', service_name: 'Existing', sku: 'A-1' });
-    const result = await new ProductMigrationApplier().apply(trx, context(), { ...base, name: 'X', sku: ' A-1 ' });
+    const requirePermission = vi.fn();
+    const result = await new ProductMigrationApplier().apply(trx, context({ requirePermission }), { ...base, name: 'X', sku: ' A-1 ' });
+    expect(requirePermission).not.toHaveBeenCalled();
     expect(mocks.findProductBySkuCore).toHaveBeenCalledWith(trx, 'tenant-1', 'A-1');
     expect(mocks.createProductCore).not.toHaveBeenCalled();
     expect(result).toMatchObject({ targetEntityId: 'svc-1', matchedExisting: true });

@@ -28,6 +28,7 @@ import {
   type TaskChecklistItem,
   type TaskStatusMapping,
 } from "../api/projectTasks";
+import { taskDocumentsPath } from "../api/documents";
 import { listPriorities, type MobilePriority } from "../api/priorities";
 import { getServices, listTimeEntries, type ServiceOption, type TimeEntryListItem } from "../api/timeEntries";
 import type { TicketComment } from "../api/tickets";
@@ -43,20 +44,32 @@ import { createCommentApi, taskTarget } from "../features/comments/commentTarget
 import { AgentPickerModal } from "../features/ticketDetail/components/AgentPickerModal";
 import { CommentComposer } from "../features/ticketDetail/components/CommentComposer";
 import { CommentsSection } from "../features/ticketDetail/components/CommentsSection";
+import { DocumentsSection } from "../features/ticketDetail/components/DocumentsSection";
 import { TimeEntryModal } from "../features/ticketDetail/components/TimeEntryModal";
 import { useCommentDraft } from "../features/ticketDetail/hooks/useCommentDraft";
 import { useTimeEntry } from "../features/ticketDetail/hooks/useTimeEntry";
 import { getApiErrorMessage } from "../features/ticketDetail/utils";
 import type { MentionSuggestionItem } from "../features/ticketRichText/MentionSuggestionList";
+import { TicketRichTextEditor } from "../features/ticketRichText/TicketRichTextEditor";
+import { taskDescriptionContent } from "../features/projects/taskDescriptionContent";
 import { WorkItemTimerChip } from "../features/timer/components/TicketTimerChip";
 import { useTimer } from "../features/timer/TimerContext";
-import { entryDurationMinutes, totalLoggedMinutes } from "../features/timeEntries/entryGrouping";
 import { formatMinutesDuration } from "../features/timer/timerLogic";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ProjectTaskDetail">;
 
 function humanize(value: string): string {
   return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** Elapsed minutes. Billable minutes are the last resort: they can be part of the work or none of it. */
+export function timeEntryMinutes(entry: Pick<TimeEntryListItem, "billable_duration" | "duration_hours" | "start_time" | "end_time">): number {
+  if (typeof entry.duration_hours === "number" && entry.duration_hours > 0) return Math.round(entry.duration_hours * 60);
+  if (entry.start_time && entry.end_time) {
+    const ms = new Date(entry.end_time).getTime() - new Date(entry.start_time).getTime();
+    if (Number.isFinite(ms) && ms > 0) return Math.round(ms / 60_000);
+  }
+  return typeof entry.billable_duration === "number" && entry.billable_duration > 0 ? entry.billable_duration : 0;
 }
 
 /** Local date as YYYY-MM-DD; the task's date fields are day-granular. */
@@ -73,6 +86,7 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
   const { colors, spacing, typography } = useTheme();
   const { showToast } = useToast();
   const { taskId, activity } = route.params;
+  const [descriptionHeight, setDescriptionHeight] = useState(180);
   const config = useMemo(() => getAppConfig(), []);
   const { session, refreshSession } = useAuth();
   const { features } = useCapabilities();
@@ -389,7 +403,7 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
   const dueDate = task ? task.due_date ?? null : activity?.dueDate ?? null;
   const assignees = task?.assigned_user_name ? [task.assigned_user_name] : activity?.assignedToNames ?? [];
   const estimated = task ? task.estimated_hours ?? null : activity?.estimatedHours ?? null;
-  const totalMinutes = totalLoggedMinutes(entries);
+  const totalMinutes = entries.reduce((sum, entry) => sum + timeEntryMinutes(entry), 0);
   const actual = totalMinutes > 0 ? totalMinutes : (task ? task.actual_hours ?? 0 : activity?.actualHours ?? 0);
   // The task GET names the priority; the picker's own list is the fallback for
   // servers whose task join predates that, so an edit never reads back as None.
@@ -536,9 +550,17 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
         ) : null}
 
         <Text style={{ ...typography.caption, color: colors.textSecondary, marginTop: spacing.lg }}>{t("projectTask.descriptionLabel")}</Text>
-        <Text style={{ ...typography.body, color: description ? colors.text : colors.textSecondary, marginTop: spacing.xs }}>
-          {description ?? t("projectTask.noDescription")}
-        </Text>
+        {description ? <TicketRichTextEditor
+          content={taskDescriptionContent(description, config.ok ? config.baseUrl : undefined)}
+          editable={false}
+          loadingLabel={tTickets("description.loadingDescription")}
+          height={descriptionHeight}
+          scrollEnabled={false}
+          imageAuth={imageAuth}
+          onContentHeight={({ height }) => setDescriptionHeight(Math.ceil(height))}
+        /> : <Text style={{ ...typography.body, color: colors.textSecondary, marginTop: spacing.xs }}>
+          {t("projectTask.noDescription")}
+        </Text>}
 
         {canAct ? (
           <>
@@ -586,6 +608,20 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
           </>
         ) : null}
 
+        {canAct ? (
+          <View style={{ marginTop: spacing.xl }}>
+            <DocumentsSection
+              client={client}
+              apiKey={session.accessToken}
+              documentsPath={taskDocumentsPath(taskId)}
+              baseUrl={config.baseUrl}
+              canAttach={!operationalOnly && !detailsReadOnly}
+              canDelete={false}
+              hideIfUnavailable
+            />
+          </View>
+        ) : null}
+
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xl }}>
           <Text style={{ ...typography.caption, color: colors.textSecondary }}>
             {t("projectTask.timeEntries")}{totalMinutes > 0 ? ` • ${formatMinutesDuration(totalMinutes)}` : ""}
@@ -618,7 +654,7 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
                 style={{ padding: spacing.md, borderBottomWidth: index === entries.length - 1 ? 0 : 1, borderBottomColor: colors.borderLight }}
               >
                 <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                  <Text style={{ ...typography.body, color: colors.text, fontWeight: "600" }}>{formatMinutesDuration(entryDurationMinutes(entry))}</Text>
+                  <Text style={{ ...typography.body, color: colors.text, fontWeight: "600" }}>{formatMinutesDuration(timeEntryMinutes(entry))}</Text>
                   <Text style={{ ...typography.caption, color: colors.textSecondary }}>
                     {entry.start_time ? formatDateTime(entry.start_time) : entry.work_date ? formatDateShort(entry.work_date) : ""}
                   </Text>

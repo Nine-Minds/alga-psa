@@ -13,8 +13,10 @@ import {
   getClientQuotes,
   getClientExternalCreditNotice,
   getCurrentUsage,
-  getClientPortalAutopayProfile
+  getClientPortalAutopayProfile,
+  getClientPortalAlgaPayOverviewAction,
 } from '@alga-psa/client-portal/actions';
+import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import {
   getClientHoursByService,
@@ -134,6 +136,7 @@ export default function BillingOverview() {
   const { money, currencyCode } = useCurrencyFormat();
   const { t } = useTranslation('features/billing');
   const { t: tPortal } = useTranslation('client-portal');
+  const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
 
@@ -181,6 +184,8 @@ export default function BillingOverview() {
   const [segmentCount, setSegmentCount] = useState(0);
   const [autopayEnabled, setAutopayEnabled] = useState(false);
   const [autopaySettingsLoaded, setAutopaySettingsLoaded] = useState(false);
+  const [algaPayAvailable, setAlgaPayAvailable] = useState(false);
+  const [algaPayLoaded, setAlgaPayLoaded] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [billingError, setBillingError] = useState<string | null>(null);
   const [dateRange, setDateRange] = useState({
@@ -197,16 +202,43 @@ export default function BillingOverview() {
     });
   }, []);
 
+  useEffect(() => {
+    if (!algaPayEnabled) {
+      setAlgaPayAvailable(false);
+      setAlgaPayLoaded(true);
+      return;
+    }
+    let isMounted = true;
+    setAlgaPayLoaded(false);
+    getClientPortalAlgaPayOverviewAction()
+      .then((overview) => {
+        if (!isMounted) return;
+        setAlgaPayAvailable(!isBillingActionError(overview) && overview?.available === true);
+      })
+      .catch(() => {
+        if (isMounted) setAlgaPayAvailable(false);
+      })
+      .finally(() => {
+        if (isMounted) setAlgaPayLoaded(true);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [algaPayEnabled]);
+
+  const paymentMethodsTabEnabled = autopayEnabled || (algaPayEnabled && algaPayAvailable);
+  const paymentMethodsTabLoaded = autopaySettingsLoaded && (!algaPayEnabled || algaPayLoaded);
+
   // Follow the URL when it changes (back/forward, deep links). A click sets the
   // tab first and the router reports the new URL later, so this must not run on
   // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const requestsAutopayTab = searchParams?.get('cardSetup') || tabParam === 'payment-methods';
     const targetTab = requestsAutopayTab
-      ? (!autopaySettingsLoaded || autopayEnabled ? 'payment-methods' : DEFAULT_BILLING_TAB)
+      ? (!paymentMethodsTabLoaded || paymentMethodsTabEnabled ? 'payment-methods' : DEFAULT_BILLING_TAB)
       : tabParam && (BILLING_TAB_IDS as readonly string[]).includes(tabParam) ? tabParam : DEFAULT_BILLING_TAB;
     setCurrentTab((tab) => (tab === targetTab ? tab : targetTab));
-  }, [tabParam, searchParams, autopayEnabled, autopaySettingsLoaded]);
+  }, [tabParam, searchParams, paymentMethodsTabEnabled, paymentMethodsTabLoaded]);
 
   // Credit held in the MSP's accounting system: invoices can show open here
   // until the bookkeeper applies that credit, so tell the customer.
@@ -523,7 +555,7 @@ export default function BillingOverview() {
       }
     ];
 
-    if (autopayEnabled) {
+    if (paymentMethodsTabEnabled) {
       tabsArray.push({
         id: 'payment-methods',
         label: tPortal('tabs.paymentMethods'),
@@ -628,7 +660,7 @@ export default function BillingOverview() {
     isBucketHistoryLoading,
     isLoading,
     hasInvoiceAccess,
-    autopayEnabled,
+    paymentMethodsTabEnabled,
     segmentCount,
     currentPage,
     hoursByService,

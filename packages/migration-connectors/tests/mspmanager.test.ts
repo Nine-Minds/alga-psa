@@ -51,10 +51,7 @@ describe('mspmanager-odata', () => {
     await cp(fixturesDir, inputDir, { recursive: true });
     await writeFile(join(inputDir, 'ServiceItemRates.json'), '[{"Rate": $142.56}]');
     const error = await produce(inputDir, 'malformed-rates').catch(reason => reason);
-    expect(error).toMatchObject({
-      name: 'AmpConnectorInputError',
-      detail: { code: 'MSP_MANAGER_INVALID_JSON', context: { feed: 'ServiceItemRates.json' } },
-    });
+    expect(error.message).toBe('MSP Manager feed ServiceItemRates.json is not valid JSON.');
     expect(error.message).not.toContain('142.56');
     expect(error.message).not.toContain(inputDir);
   });
@@ -94,15 +91,6 @@ describe('mspmanager-odata', () => {
     } finally { reader.close(); }
   });
 
-  it('identifies the feed and required source column on missing agreement IDs', async () => {
-    const inputDir = join(workDir, 'missing-id');
-    await cp(fixturesDir, inputDir, { recursive: true });
-    await writeFile(join(inputDir, 'ServiceItems.json'), JSON.stringify({ value: [{ ServiceItemName: 'Support' }] }));
-    await expect(produce(inputDir, 'missing-id')).rejects.toMatchObject({
-      detail: { code: 'SOURCE_ID_MISSING', context: { feed: 'ServiceItems.json', column: 'ServiceItemId' } },
-    });
-  });
-
   it('skips an impossible offset start date instead of importing work in March', async () => {
     const inputDir = join(workDir, 'invalid-start');
     await cp(fixturesDir, inputDir, { recursive: true });
@@ -123,7 +111,7 @@ describe('mspmanager-odata', () => {
     const CustomerId = '11111111-1111-4111-8111-111111111111';
     for (const [feed, row] of Object.entries({
       ServiceItems: { ServiceItemId: 'agr', ServiceItemName: 'Support', CustomerId, IsActive: true,
-        HourlyRate: '15.25', HourLimit: 40, Currency: 'EUR', StartDate: '2025-01-01T00:00:00Z' },
+        HourlyRate: '15.25', HourLimit: 40, RenewalPeriodName: 'Monthly', Currency: 'EUR', StartDate: '2025-01-01T00:00:00Z' },
       ServiceItemRates: { ServiceItemRateId: 'rate', RateName: 'Travel', Rate: '12.50', Currency: 'EUR' },
       TicketTimeEntriesView: { TicketTimeEntryId: 'work', TicketId, UserId, IsBilled: true,
         StartTime: '2026-02-01T12:00:00+02:00', TimeActualHrs: 1.5, Description: 'Fix' },
@@ -134,16 +122,13 @@ describe('mspmanager-odata', () => {
     const reader = new AmpSqliteReader(result.outputPath);
     try {
       const contract = reader.allRows('contracts')[0];
-      expect(contract).toMatchObject({ organization_package_record_id: 'organizations-' + CustomerId, status: 'active', starts_on: '2025-01-01' });
-      expect(JSON.parse(String(contract.extension_json))).toMatchObject({ rate_minor: '1525', HourLimit: '40' });
+      expect(contract).toMatchObject({ organization_package_record_id: 'organizations-' + CustomerId, status: 'active', starts_on: '2025-01-01', billing_frequency: 'monthly' });
+      expect(JSON.parse(String(contract.extension_json))).toMatchObject({ rate_minor: '1525', HourLimit: '40', __billing_frequency_text: 'Monthly' });
       expect(reader.allRows('catalog_prices')[0]).toMatchObject({ item_kind: 'service', name: 'Travel', currency: 'EUR', rate_minor: 1250 });
       expect(reader.allRows('time_entries')[0]).toMatchObject({ ticket_package_record_id: 'tickets-' + TicketId, technician_external_identifier: UserId,
         technician_email: 'tech1@example-msp.example', technician_name: 'Alex Burke', starts_at: '2026-02-01T10:00:00Z', duration_minutes: 90, billable: 1 });
-      const [exclusion] = reader.allRows('exclusions');
-      expect(exclusion).toMatchObject({ entity_package_record_id: 'tickets-' + TicketId, reason: 'attachment_unreadable' });
-      expect(JSON.parse(String(exclusion.detail))).toEqual({
-        code: 'ATTACHMENT_UNREADABLE', params: { ticket: TicketId, name: 'report.txt', size: '200' },
-      });
+      expect(reader.allRows('exclusions')).toMatchObject([{ entity_package_record_id: 'tickets-' + TicketId,
+        reason: 'attachment_unreadable', detail: expect.stringContaining('report.txt (200 bytes)') }]);
       expect(reader.rowCount('attachments')).toBe(0);
     } finally { reader.close(); }
   });

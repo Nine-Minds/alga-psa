@@ -3,7 +3,16 @@
     "paymentMethods": "Métodos de pago y pago automático"
   },
   "invoice": {
-    "autopayWillCharge": "Se cargará el {{date}} a {{brand}} •••• {{last4}}"
+    "autopayWillCharge": "Se cargará el {{date}} a {{brand}} •••• {{last4}}",
+    "algapayApproved": "Pago automático aprobado para esta factura.",
+    "algapayApproveFailed": "No se pudo aprobar el pago automático. Inténtelo de nuevo.",
+    "algapayCapApprovalNeeded": "Supera el límite de pago automático ({{cap}}) — se requiere la aprobación del pagador",
+    "algapayScheduledNotice": "Pago automático programado para el {{date}} mediante {{method}}",
+    "approvalRequiredBadge": "Aprobación requerida",
+    "approvedBadge": "Pago automático aprobado",
+    "approveAutopayAction": "Aprobar pago automático",
+    "algapayAboveCapDetail": "Esta factura supera su límite de pago automático de {{cap}} ({{method}}). Apruebe el pago automático para esta factura o pague ahora mediante el enlace alojado.",
+    "algapayScheduledDetail": "Programada para pago automático el {{date}} usando {{method}}."
   },
   "nav": {
     "dashboard": "Panel",
@@ -28,6 +37,8 @@
     "newRequest": "Nueva solicitud",
     "schedule": "Agenda",
     "myDevices": "Mis dispositivos",
+    "checkouts": "Préstamos",
+    "myEquipment": "Mi equipo",
     "helpCenter": "Centro de ayuda",
     "organization": "Organización",
     "supportCard": {
@@ -40,7 +51,8 @@
       "more": "Más",
       "apps": "Aplicaciones"
     },
-    "licenses": "Licencias"
+    "licenses": "Licencias",
+    "reports": "Informes"
   },
   "sidebar": {
     "goToDashboard": "Ir al panel",
@@ -91,6 +103,116 @@
     "createTicket": "Crear ticket",
     "createTicketForDevice": "Crear ticket para este dispositivo",
     "rowActionsLabel": "Acciones de fila"
+  },
+  "checkouts": {
+    "pageTitle": "Préstamos",
+    "loadError": "No se pudieron cargar los préstamos",
+    "unknownItem": "Artículo desconocido",
+    "notAvailable": "N/D",
+    "holderProviderStaff": "Personal del proveedor",
+    "columns": {
+      "item": "Artículo",
+      "kind": "Tipo",
+      "quantity": "Cant.",
+      "heldBy": "En poder de",
+      "checkedOut": "Entregado",
+      "expectedBack": "Devolución prevista",
+      "checkedIn": "Devuelto",
+      "status": "Estado"
+    },
+    "filters": {
+      "allStatuses": "Todos los estados",
+      "allKinds": "Todos los tipos"
+    },
+    "itemKinds": {
+      "asset": "Equipo",
+      "license": "Puesto de licencia",
+      "product": "Producto"
+    },
+    "status": {
+      "open": "Abierto",
+      "overdue": "Vencido",
+      "closed": "Cerrado"
+    },
+    "acceptance": {
+      "pending": "Aceptación pendiente",
+      "accepted": "Aceptado",
+      "declined": "Rechazado"
+    },
+    "empty": {
+      "title": "Aún no hay préstamos",
+      "filteredTitle": "Ningún préstamo coincide con estos filtros",
+      "body": "Aquí aparecerán los equipos, licencias y productos prestados a su organización."
+    }
+  },
+  "equipment": {
+    "pageTitle": "Mi equipo",
+    "loading": "Cargando su equipo…",
+    "loadFailed": "No se pudo cargar su equipo. Inténtelo de nuevo en un momento.",
+    "retry": "Reintentar",
+    "empty": {
+      "title": "Aún no hay equipo",
+      "body": "Aquí aparecerán los equipos, puestos de licencia y accesorios que se le hayan asignado."
+    },
+    "pending": {
+      "title": "Esperando su respuesta",
+      "subtitle": "Revise y acepte el equipo que se le ha asignado.",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "dueBy": "Devolver antes del {{date}}"
+    },
+    "sections": {
+      "assets": "Activos",
+      "licenseSeats": "Puestos de licencia",
+      "accessories": "Accesorios"
+    },
+    "columns": {
+      "name": "Nombre",
+      "heldBy": "En poder de",
+      "dueDate": "Devolución",
+      "acceptance": "Aceptación",
+      "quantity": "Cantidad"
+    },
+    "heldBy": {
+      "you": "Usted",
+      "via": "A través de {{name}}"
+    },
+    "noDueDate": "Sin fecha de devolución",
+    "overdue": "Vencido",
+    "loaner": "Préstamo",
+    "acceptanceStates": {
+      "not_required": "No requerida",
+      "pending": "Esperándole a usted",
+      "pendingOther": "Aceptación pendiente",
+      "accepted": "Aceptada",
+      "declined": "Rechazada"
+    },
+    "dialog": {
+      "acceptTitle": "Aceptar {{item}}",
+      "declineTitle": "Rechazar {{item}}",
+      "agreementLabel": "Acuerdo",
+      "signerLabel": "Escriba su nombre completo para firmar",
+      "signerPlaceholder": "Su nombre completo",
+      "commentLabel": "Comentario",
+      "commentPlaceholder": "Indique a su proveedor por qué lo rechaza (opcional)",
+      "confirmAccept": "Aceptar equipo",
+      "confirmDecline": "Rechazar equipo",
+      "cancel": "Cancelar",
+      "saving": "Guardando…"
+    },
+    "toast": {
+      "accepted": "Gracias, ha aceptado este equipo.",
+      "declined": "Ha rechazado este equipo. Se ha avisado a su proveedor."
+    },
+    "errors": {
+      "portalOnly": "Solo los usuarios del portal de clientes pueden ver su equipo.",
+      "permissionDenied": "No tiene permiso para ver el equipo ni responder a él.",
+      "notFound": "No se encontró esta solicitud.",
+      "agreementChanged": "El acuerdo ha cambiado. Recargue la página y revíselo de nuevo.",
+      "noLongerPending": "Esta solicitud ya no está pendiente de decisión.",
+      "invalidInput": "Revise lo que ha introducido e inténtelo de nuevo.",
+      "decisionFailed": "No se pudo guardar su respuesta. Inténtelo de nuevo."
+    }
   },
   "dashboard": {
     "title": "Panel",
@@ -559,6 +681,63 @@
         "expMonth": "Introduzca un mes válido (01-12)",
         "expYear": "Introduzca un año válido (2024-2099)",
         "cvv": "Introduzca un CVV válido"
+      },
+      "algapay": {
+        "cardTitle": "Métodos guardados y pago automático · {{profile}}",
+        "hostedNotice": "Los datos de pago se ingresan y almacenan exclusivamente en la plataforma alojada segura de AlgaPay.",
+        "invalidNoticeDays": "El aviso previo debe estar entre 0 y 30 días.",
+        "loading": "Cargando configuración de pagos de AlgaPay…",
+        "policyError": "No se pudieron actualizar las preferencias de pago automático.",
+        "policySaved": "Preferencias de pago automático actualizadas para {{profile}}.",
+        "revokedSuccess": "Consentimiento de pago automático revocado para {{profile}}.",
+        "revokeError": "No se pudo revocar el consentimiento de pago automático.",
+        "sessionError": "No se pudo abrir la gestión alojada de métodos de pago. Inténtelo de nuevo.",
+        "actions": {
+          "manageHosted": "Administrar método guardado en AlgaPay",
+          "revokeConsent": "Revocar consentimiento",
+          "savePolicy": "Guardar configuración de pago automático",
+          "setupHosted": "Configurar método guardado y pago automático"
+        },
+        "controls": {
+          "advanceNotice": "Aviso previo (días)",
+          "approvalCap": "Límite de aprobación (opcional)",
+          "approvalCapHelp": "Las facturas que superen este monto requieren la aprobación explícita del pagador.",
+          "scheduleTiming": "Momento del cobro"
+        },
+        "fields": {
+          "approvalCap": "Límite de aprobación",
+          "nextAttempt": "Próximo intento programado",
+          "noCap": "Sin límite",
+          "noMethod": "Ninguno guardado",
+          "noScheduledAttempt": "Ninguno programado",
+          "savedMethod": "Método guardado",
+          "schedule": "Programación y aviso"
+        },
+        "hostedDialog": {
+          "body": "Continúe en la plataforma alojada de AlgaPay para administrar los métodos de pago guardados y la autorización de pago automático para {{profile}}.",
+          "open": "Abrir página alojada",
+          "title": "Enlace alojado de configuración de AlgaPay"
+        },
+        "method": {
+          "achDebit": "Débito bancario ACH",
+          "card": "Tarjeta"
+        },
+        "revokeDialog": {
+          "body": "Revocar el consentimiento de pago automático para {{profile}} detiene de inmediato los débitos automáticos futuros. Aún puede pagar facturas manualmente mediante el enlace de pago alojado.",
+          "title": "Revocar consentimiento de pago automático"
+        },
+        "status": {
+          "active": "Activo",
+          "none": "No inscrito",
+          "pending": "Autorización pendiente",
+          "revoked": "Revocado"
+        },
+        "timing": {
+          "dueDate": "En la fecha de vencimiento de la factura",
+          "dueDateSummary": "En la fecha de vencimiento (aviso de {{days}} d)",
+          "finalization": "Al finalizar",
+          "finalizationSummary": "Al finalizar (aviso de {{days}} d)"
+        }
       }
     }
   },
@@ -1188,7 +1367,9 @@
       "invoiceData": "Sin autorización para acceder a los datos de la factura",
       "billingData": "Sin autorización para acceder a los datos de facturación",
       "settingsUpdate": "No tiene permiso para actualizar esta configuración.",
-      "billingSegment": "Sin autorización para acceder a ese segmento de facturación"
+      "billingSegment": "Sin autorización para acceder a ese segmento de facturación",
+      "warrantyReport": "Permiso denegado: el informe de vencimiento de la garantía no está habilitado para su cuenta",
+      "auditReport": "Permiso denegado: el informe de auditorías de sitios no está habilitado para su cuenta"
     },
     "billing": {
       "quoteNotFound": "Cotización no encontrada o acceso denegado",
@@ -1223,6 +1404,74 @@
     "roles": {
       "lastMspAdmin": "Un inquilino debe conservar al menos un usuario MSP Admin activo.",
       "lastRole": "Un usuario debe conservar al menos un rol. Asigne primero otro rol y luego quite este."
+    }
+  },
+  "reports": {
+    "actions": {
+      "exportCsv": "Exportar CSV"
+    },
+    "errors": {
+      "load": "No se pudo cargar este informe. Inténtelo de nuevo."
+    },
+    "warranty": {
+      "title": "Vencimiento de la garantía",
+      "description": "Sus dispositivos agrupados según la garantía que les queda.",
+      "asOf": "Garantía restante al {{date}}",
+      "empty": "Ninguno de sus dispositivos tiene todavía una fecha de garantía registrada.",
+      "truncated": "Se muestran los {{count}} dispositivos que vencen antes; los totales de arriba cubren todos sus dispositivos.",
+      "buckets": {
+        "expired": "Vencida",
+        "d30": "En 30 días o menos",
+        "d60": "En 60 días o menos",
+        "d90": "En 90 días o menos",
+        "y1": "En 1 año o menos",
+        "m18": "En 18 meses o menos",
+        "later": "Más adelante"
+      },
+      "columns": {
+        "device": "Dispositivo",
+        "serial": "Número de serie / etiqueta",
+        "expiry": "La garantía termina",
+        "timeRemaining": "Tiempo restante",
+        "devices": "Dispositivos"
+      },
+      "metrics": {
+        "total": "Dispositivos con garantía",
+        "within90": "En 90 días o menos",
+        "withoutWarranty": "Sin fecha de garantía registrada"
+      },
+      "sections": {
+        "buckets": "Dispositivos por tiempo restante",
+        "devices": "Dispositivos por fin de garantía"
+      }
+    },
+    "audits": {
+      "title": "Auditorías de sitios",
+      "description": "Lo que encontró un recorrido por su sitio, lo que no encontró y lo que no se esperaba allí.",
+      "detailTitle": "Auditoría de sitio",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Cada auditoría enumera los dispositivos encontrados en un sitio y los que no.",
+      "empty": "Su proveedor todavía no ha compartido ninguna auditoría de sitio con usted.",
+      "emptyRestricted": "Una auditoría de sitio abarca todos los dispositivos de una ubicación, por lo que solo se muestra a las personas que pueden ver todos sus dispositivos. Su acceso está limitado a algunos de ellos.",
+      "truncated": "Se muestran {{count}} dispositivos, primero los que faltan y los inesperados; los recuentos anteriores abarcan toda la auditoría.",
+      "noLocation": "Todas las ubicaciones",
+      "auditedOn": "Auditado el {{date}}",
+      "backToList": "Volver a las auditorías de sitios",
+      "unavailable": "Esta auditoría de sitio ya no está disponible.",
+      "sectionEmpty": "No hay nada en esta lista.",
+      "redactedDevice": "Un dispositivo que no pertenece a su inventario",
+      "sections": {
+        "present": "Dispositivos encontrados",
+        "missing": "Dispositivos no encontrados",
+        "unexpected": "Dispositivos no esperados aquí"
+      },
+      "metrics": {
+        "expected": "Dispositivos esperados"
+      },
+      "columns": {
+        "result": "Resultado",
+        "audited": "Fecha de auditoría"
+      }
     }
   }
 }

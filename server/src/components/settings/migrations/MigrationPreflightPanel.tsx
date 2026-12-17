@@ -10,7 +10,7 @@ import { Badge } from '@alga-psa/ui/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@alga-psa/ui/components/Table';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import {
-  executeMigrationFromPreflight,
+  executeMigrationJob,
   getMigrationPreflightReport,
   getMigrationReportCsv,
   preflightMigrationJob,
@@ -113,8 +113,7 @@ const MigrationPreflightPanel = ({ details, onStateChanged }: MigrationPreflight
     setIsExecuting(true);
     setActionError(null);
     try {
-      const result = await executeMigrationFromPreflight(details.migrationJobId);
-      if ('error' in result) throw new Error(result.error);
+      await executeMigrationJob(details.migrationJobId);
       await onStateChanged();
     } catch (error) {
       setActionError({ error, key: 'importExport.migration.preflight.errors.startMigration', defaultValue: 'Failed to start the migration.' });

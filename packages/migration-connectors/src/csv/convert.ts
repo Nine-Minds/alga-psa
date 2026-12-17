@@ -13,7 +13,6 @@ import { appendEntityRows, type CsvConversionDiagnostic, type StreamingEntityRow
 import { streamSpreadsheet } from './parse';
 import { inferPriceBookMappingFromHeaders, isPriceBookTarget } from './mapping';
 import { streamPriceBookInputs } from './priceBook';
-import { AmpConnectorInputError } from '../validationError';
 import { toRfc3339Seconds } from './values';
 
 /** One source file in a conversion config. */
@@ -185,10 +184,9 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
       const batch: Record<string, unknown>[] = [];
       let count = 0;
       for await (const file of options.ticketAttachments) {
-        if (!file.id?.trim() || !file.ticket?.trim()) throw new AmpConnectorInputError({ code: 'ATTACHMENT_IDS_MISSING' });
+        if (!file.id?.trim() || !file.ticket?.trim()) throw new Error('Attachment metadata requires file and ticket identifiers.');
         const ticket = `tickets-${file.ticket.trim()}`;
-        const params = { ticket: file.ticket, name: file.name ?? '', size: file.size ?? '' };
-        const detail = JSON.stringify({ code: 'ATTACHMENT_UNREADABLE', params });
+        const detail = `Ticket ${file.ticket} — ${file.name} (${file.size} bytes). File contents unavailable.`;
         batch.push({
           package_record_id: `attachment-${file.id.trim()}`, reason: 'attachment_unreadable', detail,
           // A ticket skipped for missing required fields still has an auditable source ID in detail.
@@ -196,8 +194,8 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
         });
         if (batch.length === 500) builder.appendRows('exclusions', batch.splice(0));
         count++;
-        diagnostics.push({ severity: 'warning', code: 'ATTACHMENT_UNREADABLE', params,
-          message: `Ticket ${params.ticket} — ${params.name} (${params.size} bytes). File contents unavailable.` });
+        diagnostics.push({ severity: 'warning', code: 'ATTACHMENT_UNREADABLE', message: detail,
+          params: { ticket: file.ticket, name: file.name, size: file.size } });
       }
       if (batch.length) builder.appendRows('exclusions', batch);
       rowCounts.exclusions = count;

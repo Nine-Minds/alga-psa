@@ -2101,7 +2101,8 @@
       "updateAssets": "Brak uprawnień: nie można aktualizować zasobów",
       "readUsers": "Odmowa dostępu: brak uprawnień do odczytu użytkowników",
       "readContacts": "Odmowa dostępu: brak uprawnień do odczytu kontaktów",
-      "readClients": "Odmowa dostępu: brak uprawnień do odczytu klientów"
+      "readClients": "Odmowa dostępu: brak uprawnień do odczytu klientów",
+      "readCheckouts": "Odmowa dostępu: nie można odczytać wydań"
     },
     "asset": {
       "tagAlreadyExists": "Ten identyfikator zasobu jest już używany lub zarezerwowany. Zeskanuj go, aby znaleźć istniejący zasób, albo wprowadź inny identyfikator.",
@@ -2505,7 +2506,8 @@
       "expected": "Oczekiwane",
       "present": "Obecne",
       "missing": "Brakujące",
-      "unexpected": "Nieoczekiwane"
+      "unexpected": "Nieoczekiwane",
+      "portalShared": "Udostępniony"
     },
     "filters": {
       "client": "Klient",
@@ -2592,6 +2594,15 @@
       "createTicket": "Utwórz zgłoszenie",
       "ticketTitle": "Brak podczas audytu lokalizacji: {{asset}}",
       "ticketDescription": "Nie znaleziono podczas audytu lokalizacji rozpoczętego {{date}}."
+    },
+    "portalShare": {
+      "shared": "Udostępniony w portalu",
+      "listShared": "Tak",
+      "share": "Udostępnij w portalu klienta",
+      "unshare": "Przestań udostępniać klientowi",
+      "label": "Portal klienta",
+      "sharedOn": "Udostępniono {{date}}",
+      "notShared": "Nieudostępniony"
     }
   },
   "scanLookup": {
@@ -2781,7 +2792,8 @@
       "requiresAcceptanceLabel": "Wymagana akceptacja",
       "requiresAcceptanceHint": "Posiadacz zostanie poproszony o akceptację umowy wydania.",
       "resend": "Wyślij ponownie",
-      "resendSuccess": "Wystawiono nowy link akceptacji",
+      "resendEmailed": "Nowy link akceptacji wysłano e-mailem do posiadacza",
+      "resendIssuedOnly": "Wystawiono nowy link akceptacji, ale nie wysłano go e-mailem",
       "resendFailed": "Nie udało się ponownie wysłać prośby o akceptację.",
       "markAccepted": "Oznacz jako zaakceptowane",
       "markAcceptedTitle": "Oznacz wydanie jako zaakceptowane",
@@ -3009,6 +3021,58 @@
       "expectedCheckin": "termin zwrotu: {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Akceptacja sprzętu",
+      "intro": "Sprawdź poniższe pozycje i umowę, a następnie zaakceptuj lub odrzuć.",
+      "heldBy": "Wydano dla",
+      "items": "Pozycje",
+      "tag": "Tag",
+      "agreement": "Umowa",
+      "version": "Wersja",
+      "signerName": "Wpisz swoje pełne imię i nazwisko, aby zaakceptować",
+      "accept": "Zaakceptuj",
+      "decline": "Odrzuć",
+      "declineComment": "Powód odrzucenia",
+      "confirmDecline": "Wyślij odrzucenie",
+      "cancel": "Wstecz",
+      "nameRequired": "Wpisz swoje imię i nazwisko, aby zaakceptować.",
+      "commentRequired": "Wpisz powód odrzucenia.",
+      "error": "Coś poszło nie tak. Spróbuj ponownie.",
+      "acceptedTitle": "Dziękujemy, zaakceptowano",
+      "acceptedBody": "Twoja akceptacja została zapisana. Możesz zamknąć tę stronę.",
+      "declinedTitle": "Twoja odpowiedź została wysłana",
+      "declinedBody": "Odrzucono. Nadawca został powiadomiony.",
+      "changed": "Umowa uległa zmianie. Załaduj tę stronę ponownie.",
+      "outcome": {
+        "invalid": {
+          "title": "Ten link jest niedostępny",
+          "body": "Link mógł zostać źle wpisany lub nie jest już aktywny."
+        },
+        "expired": {
+          "title": "Ten link wygasł",
+          "body": "Ze względów bezpieczeństwa linki akceptacji przestają działać po pewnym czasie. Poproś nadawcę o nowy."
+        },
+        "revoked": {
+          "title": "Ten link został zastąpiony",
+          "body": "Wysłano nowszy link. Użyj linku z najnowszej wiadomości e-mail."
+        },
+        "used": {
+          "title": "Ten link został już użyty",
+          "body": "Dla tego linku zapisano już odpowiedź."
+        },
+        "decided": {
+          "title": "Już udzielono odpowiedzi",
+          "body": "Odpowiedź została już zapisana i nie można jej zmienić za pomocą tego linku."
+        },
+        "rate_limited": {
+          "title": "Zbyt wiele prób",
+          "body": "Poczekaj kilka minut i spróbuj ponownie."
+        },
+        "help": "Potrzebujesz pomocy? Odpowiedz na e-mail, w którym otrzymano ten link."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Łańcuch przechowywania",
     "empty": "Dla tego zasobu nie zarejestrowano jeszcze żadnej aktywności przechowywania.",
@@ -3053,5 +3117,54 @@
       "staging_installed": "Zainstalowano z przygotowania",
       "staging_released": "Zwolniono z przygotowania"
     }
+  },
+  "checkoutLedger": {
+    "title": "Wydania",
+    "description": "Wszystkie wydania zasobów, licencji i zapasów: kto co posiada, kiedy mija termin zwrotu i czy wydanie zaakceptowano.",
+    "filters": {
+      "itemKind": "Rodzaj pozycji",
+      "holderKind": "Rodzaj posiadacza",
+      "client": "Klient",
+      "status": "Status",
+      "acceptance": "Akceptacja",
+      "from": "Wydano od",
+      "to": "Wydano do",
+      "clear": "Wyczyść filtry",
+      "allItemKinds": "Wszystkie rodzaje pozycji",
+      "allHolderKinds": "Wszystkie rodzaje posiadaczy",
+      "allClients": "Wszyscy klienci",
+      "allStatuses": "Wszystkie statusy",
+      "allAcceptance": "Wszystkie stany akceptacji"
+    },
+    "itemKinds": {
+      "asset": "Zasób",
+      "license": "Licencja",
+      "product": "Produkt"
+    },
+    "statuses": {
+      "open": "Otwarte",
+      "overdue": "Po terminie",
+      "closed": "Zamknięte"
+    },
+    "columns": {
+      "item": "Pozycja",
+      "holder": "Posiadacz",
+      "client": "Klient",
+      "checkedOut": "Wydano",
+      "due": "Termin",
+      "checkedIn": "Zwrócono",
+      "acceptance": "Akceptacja",
+      "source": "Źródło",
+      "note": "Notatka",
+      "quantity": "Ilość",
+      "checkedOutBy": "Wydał(a)"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Nie zarejestrowano jeszcze żadnych wydań.",
+    "emptyFiltered": "Żadne wydania nie spełniają tych filtrów.",
+    "loading": "Ładowanie wydań…",
+    "loadError": "Nie można załadować rejestru wydań.",
+    "exportFailed": "Nie można wyeksportować rejestru wydań.",
+    "exportTruncated": "Wyeksportowano tylko pierwsze {{cap}} z {{total}} wydań. Zawęź filtry, aby wyeksportować resztę."
   }
 }

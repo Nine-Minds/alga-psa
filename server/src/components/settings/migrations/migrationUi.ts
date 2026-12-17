@@ -459,21 +459,7 @@ export function formatMigrationSince(value: string | null | undefined, locale: s
   return Number.isNaN(parsed.getTime()) ? '—' : parsed.toLocaleDateString(migrationIntlLocale(locale), { timeZone: 'UTC' });
 }
 
-const CATALOG_CREATE_DENIED = {
-  key: 'importExport.migration.errors.catalogCreateDenied',
-  defaultValue: 'You need permission to create catalog items to import new products.',
-};
-
-const PRICE_ACCESS_DENIED = {
-  key: 'importExport.migration.errors.priceAccessDenied',
-  defaultValue: 'To view prices, you need permission to manage imports and view billing.',
-};
-
 const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: string }> = {
-  CATALOG_CREATE_DENIED,
-  'Permission denied: service:create is required for new catalog items.': CATALOG_CREATE_DENIED,
-  'Permission denied: import_export:manage is required for price book imports.': PRICE_ACCESS_DENIED,
-  'Permission denied: billing:read is required for price book imports.': PRICE_ACCESS_DENIED,
   'No authenticated user found': {
     key: 'importExport.migration.errors.notAuthenticated',
     defaultValue: 'No authenticated user found.',
@@ -481,6 +467,18 @@ const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: strin
   'Permission denied for imports & exports': {
     key: 'importExport.migration.errors.permissionDenied',
     defaultValue: 'You do not have permission to import or export data.',
+  },
+  'Permission denied: service:create is required for new catalog items.': {
+    key: 'importExport.migration.errors.catalogCreatePermissionDenied',
+    defaultValue: 'You need permission to create catalog items to run this import.',
+  },
+  'Permission denied: billing:read is required to download prices.': {
+    key: 'importExport.migration.errors.pricesPermissionDenied',
+    defaultValue: 'You need permission to view billing to download prices.',
+  },
+  'Missing attachment exclusion report page.': {
+    key: 'importExport.migration.preflight.errors.downloadExclusions',
+    defaultValue: 'Failed to download the excluded files CSV.',
   },
   'No tenant found': {
     key: 'importExport.migration.errors.noTenant',
@@ -521,7 +519,10 @@ export interface MigrationDisplayError {
 }
 
 export function migrationDisplayErrorMessage(error: MigrationDisplayError, translate: MigrationTranslate): string {
-  return migrationErrorMessage(error.error, translate(error.key, { defaultValue: error.defaultValue, ...error.values }), translate);
+  const fallback = translate(error.key, { defaultValue: error.defaultValue, ...error.values });
+  const reportDownload = error.key === 'importExport.migration.preflight.errors.downloadPrices'
+    || error.key === 'importExport.migration.preflight.errors.downloadExclusions';
+  return migrationErrorMessage(error.error, fallback, translate, !reportDownload);
 }
 
 const MASKED_SERVER_ERROR = /^(Minified React error #\d+|An error occurred in the Server Components render)/;
@@ -536,8 +537,8 @@ function maskedServerErrorReference(error: Error): string | null | undefined {
   return MASKED_SERVER_ERROR.test(error.message) ? null : undefined;
 }
 
-/** Known action failures are localized; unknown server diagnostics stay intact. */
-export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate): string {
+/** Preserve unknown diagnostics by default. Report downloads can surface raw parser errors. */
+export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate, showUnknown = true): string {
   if (!(error instanceof Error) || !error.message) return fallback;
   const reference = maskedServerErrorReference(error);
   if (reference !== undefined) {
@@ -567,7 +568,7 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
       return translate(`importExport.migration.errors.${entry.key}`, { defaultValue: entry.defaultValue, state: migrationStateBadge(match[1] as MigrationJobState, translate).label });
     }
   }
-  return error.message;
+  return showUnknown ? error.message : fallback;
 }
 
 const BUILTIN_ASSET_TYPE_NAMES: Record<string, string> = {
@@ -1150,9 +1151,16 @@ export function migrationStepLabel(step: MigrationStep, translate: MigrationTran
   return translate(`importExport.migration.steps.${step}`, { defaultValue: MIGRATION_STEP_LABELS[step] });
 }
 
+/** A per-entity phase's badge: the job states' tones, plus a neutral one for a phase not started. */
+export function migrationProgressStateBadge(state: string, translate: MigrationTranslate): MigrationStateBadge {
+  if (state === 'pending') {
+    return { label: translate('importExport.migration.states.pending', { defaultValue: 'Pending' }), variant: 'default-muted' };
+  }
+  return migrationStateBadge(state as MigrationJobState, translate);
+}
+
 export function migrationProgressStateLabel(state: string, translate: MigrationTranslate): string {
-  if (state === 'pending') return translate('importExport.migration.states.pending', { defaultValue: 'Pending' });
-  return migrationStateBadge(state as MigrationJobState, translate).label;
+  return migrationProgressStateBadge(state, translate).label;
 }
 
 export const MIGRATION_FIELD_KINDS = {
@@ -1168,18 +1176,14 @@ export function migrationFieldKindLabel(kind: AssetTypeFieldKind, translate: Mig
   return translate(`importExport.migration.customFields.kinds.${kind}`, { defaultValue: MIGRATION_FIELD_KINDS[kind] });
 }
 
-const INVALID_VALUE_REASONS = {
-  CONTRACT_DATE_INVALID: '{{field}} must be a valid calendar date in YYYY-MM-DD format.',
-  TIME_ENTRY_TIMESTAMP_INVALID: '{{field}} must be a valid UTC date and time in RFC 3339 format.',
-  CONTRACT_DATES_REVERSED: 'Contract ends before it starts.',
-  TIME_ENTRY_DURATION_INVALID: 'Invalid time entry duration.',
-  TIME_ENTRY_INTERVAL_INVALID: 'Invalid time entry interval.',
-};
-
 const MIGRATION_DIAGNOSTIC_COPY = {
-  ...INVALID_VALUE_REASONS,
-  REFERENCE_UNRESOLVED: 'No record in "{{target}}" matches the value "{{value}}" in "{{field}}".',
-  REFERENCE_REQUIRED: 'Records in "{{table}}" require "{{field}}".',
+  AMP_23_REQUIRED: 'This table requires AMP 2.3.0 or later.',
+  CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
+  CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
+  TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
+  TIME_ENTRY_INTERVAL_INVALID: 'Use valid UTC timestamps for the time entry. The end cannot precede the start.',
+  CONTRACT_OWNER_UNAVAILABLE: 'Resolve the organization for each contract before applying the import.',
+  TIME_ENTRY_TICKET_UNAVAILABLE: 'Resolve the ticket for each time entry before applying the import.',
   CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
   ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
   TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
@@ -1191,7 +1195,6 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   CONFIG_ASSETS_MISSING: 'Assets are staged but no asset type mapping has been provided.',
   CONFIG_ASSET_FIELD_MAPPING_INVALID: 'Custom field mappings must target fields on a custom type that is mapped from at least one source type, without duplicate target keys.',
   CONFIG_PRODUCT_SERVICE_TYPE_NOT_FOUND: 'The configured product service type does not exist or is inactive in this tenant.',
-  CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED: 'Choose a service type in Configure before importing new products ({{count}}).',
   CONFIG_TENANT_CURRENCY_MISSING: 'Some product amounts have no currency and this tenant has no default billing currency; set one in billing settings or add a currency column.',
   CONFIG_DEFAULT_CLIENT_NOT_FOUND: 'The configured default client does not exist in this tenant.',
   PRODUCT_SKU_MATCHES_EXISTING: 'Products matching an existing SKU: {{count}}. They will be matched and left unchanged, not created.',
@@ -1202,9 +1205,6 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
   RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.',
   ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',
-  AMP_23_REQUIRED: 'This table requires AMP 2.3.0 or later.',
-  CONTRACT_OWNER_UNAVAILABLE: 'Resolve the organization for each contract before applying the import.',
-  TIME_ENTRY_TICKET_UNAVAILABLE: 'Resolve the ticket for each time entry before applying the import.',
   AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not a recognized AMP table.',
 };
 
@@ -1319,7 +1319,6 @@ export function migrationDiffFieldLabel(field: string, translate: MigrationTrans
   return field;
 }
 const COUNTED_DIAGNOSTICS = new Set([
-  'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
   'PRODUCT_SKU_MATCHES_EXISTING',
   'PRODUCT_INVENTORY_SETTINGS_CHANGE',
   'VENDOR_PRODUCT_UNRESOLVED',
@@ -1332,66 +1331,22 @@ const COUNTED_DIAGNOSTICS = new Set([
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
 export function migrationDiagnosticMessage(
-  diagnostic: { code: string; reason?: string; field?: string; referenceValue?: string; targetTable?: string; message: string; recordCount?: number; entityType?: string; table?: string },
+  diagnostic: { code: string; messageCode?: string; message: string; recordCount?: number; entityType?: string; table?: string },
   translate: MigrationTranslate
 ): string {
-  if (diagnostic.code === 'AMP_INVALID_MANIFEST' && diagnostic.reason === 'AMP_23_REQUIRED') {
-    return translate('importExport.migration.diagnostics.AMP_23_REQUIRED', {
-      defaultValue: MIGRATION_DIAGNOSTIC_COPY.AMP_23_REQUIRED,
-    });
-  }
-  if (diagnostic.code === 'AMP_INVALID_REFERENCE') {
-    // Old jobs kept the target and value only in the SDK sentence.
-    const legacy = /^"(\w+)" value "([\s\S]*)" does not resolve in "(\w+)"\.$/.exec(diagnostic.message);
-    const field = diagnostic.field ?? legacy?.[1];
-    const value = diagnostic.referenceValue ?? legacy?.[2];
-    const target = diagnostic.targetTable ?? legacy?.[3];
-    if (field && value && target) {
-      return translate('importExport.migration.diagnostics.REFERENCE_UNRESOLVED', {
-        defaultValue: MIGRATION_DIAGNOSTIC_COPY.REFERENCE_UNRESOLVED,
-        field, value, target,
-      });
-    }
-  }
-  if (diagnostic.code === 'AMP_INVALID_VALUE') {
-    const required = /^"(\w+)" is required on (\w+) records\.$/.exec(diagnostic.message);
-    if ((diagnostic.reason === 'REFERENCE_REQUIRED' && diagnostic.field && diagnostic.table) || required) {
-      return translate('importExport.migration.diagnostics.REFERENCE_REQUIRED', {
-        defaultValue: MIGRATION_DIAGNOSTIC_COPY.REFERENCE_REQUIRED,
-        field: diagnostic.field ?? required?.[1], table: diagnostic.table ?? required?.[2],
-      });
-    }
-    // Older jobs have only the fixed SDK text. Other invalid values can
-    // include user data and must keep their original explanation.
-    const legacyContractDate = diagnostic.table === 'contracts' &&
-      /^"(starts_on|ends_on)" must be a YYYY-MM-DD date\.$/.exec(diagnostic.message);
-    const reason = diagnostic.reason ?? (legacyContractDate ? 'CONTRACT_DATE_INVALID'
-      : Object.entries(INVALID_VALUE_REASONS).find(([, message]) => message === diagnostic.message)?.[0]);
-    if (reason && Object.hasOwn(INVALID_VALUE_REASONS, reason)) {
-      return translate(`importExport.migration.diagnostics.${reason}`, {
-        defaultValue: INVALID_VALUE_REASONS[reason as keyof typeof INVALID_VALUE_REASONS],
-        field: diagnostic.field ?? (legacyContractDate ? legacyContractDate[1] : diagnostic.table),
-      });
-    }
-  }
-  let count = diagnostic.recordCount;
-  if (diagnostic.code === 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED' && count === undefined) {
-    // Older preflights stored the count only in this fixed planner message.
-    const legacy = /^(\d+) new product\(s\) need a service type; choose one in Configure\.$/.exec(diagnostic.message);
-    if (legacy) count = Number(legacy[1]);
-  }
-  if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
-      (COUNTED_DIAGNOSTICS.has(diagnostic.code) && count === undefined) ||
-      ((diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' || diagnostic.code === 'RECONCILIATION_CONFLICT' || diagnostic.code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
-      (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
+  const code = diagnostic.messageCode ?? diagnostic.code;
+  if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, code) ||
+      (COUNTED_DIAGNOSTICS.has(code) && diagnostic.recordCount === undefined) ||
+      ((code === 'ORPHAN_NO_DEFAULT_CLIENT' || code === 'RECONCILIATION_CONFLICT' || code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
+      (code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
     // A diagnostic without copy of its own may still carry a message code of
     // its own (CONFIG_TICKET_BOARD_MISMATCH carries BOARD_STATUS_INVALID and
     // friends); anything else is prose and passes through unchanged.
     return translateMigrationMessage(diagnostic.message, translate);
   }
-  return translate(`importExport.migration.diagnostics.${diagnostic.code}`, {
-    defaultValue: MIGRATION_DIAGNOSTIC_COPY[diagnostic.code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
-    count,
+  return translate(`importExport.migration.diagnostics.${code}`, {
+    defaultValue: MIGRATION_DIAGNOSTIC_COPY[code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
+    count: diagnostic.recordCount,
     entity: diagnostic.entityType ? migrationEntityLabel(diagnostic.entityType, translate) : undefined,
     table: diagnostic.table,
   });

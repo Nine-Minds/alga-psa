@@ -1,11 +1,16 @@
 import type { Knex } from 'knex';
 import {
+  algapayTables,
   tenantDb,
+  type AlgapayBillingProfileAuthorizationRow,
   type AlgapayCommandOutboxRow,
   type AlgapayInvoiceDelegationRow,
   type AlgapayPreferencesJson,
 } from '@alga-psa/db';
-import type { ConsentedContact } from '@alga-psa/shared/lib/algapay';
+import {
+  computeAlgaPayScheduledAttemptAt,
+  type ConsentedContact,
+} from '@alga-psa/shared/lib/algapay';
 import { resolveInvoiceBillingRecipient } from '../invoiceBillingRecipientService';
 import {
   isAlgaPayConfigured,
@@ -444,6 +449,66 @@ export async function recordAlgaPayFinalizationIntentInTx(
     },
   });
 
+  // Check for an active profile-scoped AlgaPay autopay authorization (S13, F009).
+  // Never overlap with a direct-provider mandate (already excluded by `directPinned`).
+  let automaticCollection:
+    | { authorizationReference: string; scheduledFor: string }
+    | null = null;
+  if (
+    effectiveBillingProfileId &&
+    route.connection.capabilities?.enabled?.autopay === true
+  ) {
+    const profileAuthz = (await algapayTables(trx, tenant)
+      .billingProfileAuthorizations()
+      .where({
+        connection_id: route.connectionId,
+        billing_profile_id: effectiveBillingProfileId,
+      })
+      .first()) as AlgapayBillingProfileAuthorizationRow | undefined;
+
+    const authzCurrency = profileAuthz?.currency_code?.trim().toUpperCase() || null;
+    if (
+      profileAuthz &&
+      profileAuthz.consent_status === 'active' &&
+      profileAuthz.authorization_reference &&
+      profileAuthz.method &&
+      decision.allowedMethods.includes(profileAuthz.method) &&
+      (!authzCurrency || authzCurrency === decision.currency)
+    ) {
+      const scheduledAttemptAt = computeAlgaPayScheduledAttemptAt({
+        scheduleTiming: profileAuthz.schedule_timing,
+        advanceNoticeDays: profileAuthz.advance_notice_days,
+        finalizedAt: invoice.finalized_at ?? now,
+        dueDate: invoice.due_date ?? dueDate,
+      });
+      automaticCollection = {
+        authorizationReference: profileAuthz.authorization_reference,
+        scheduledFor: scheduledAttemptAt.toISOString(),
+      };
+
+      const existingNextAttemptMs = profileAuthz.next_attempt_at
+        ? new Date(profileAuthz.next_attempt_at).getTime()
+        : null;
+      if (
+        existingNextAttemptMs === null ||
+        !Number.isFinite(existingNextAttemptMs) ||
+        existingNextAttemptMs < now.getTime() ||
+        scheduledAttemptAt.getTime() < existingNextAttemptMs
+      ) {
+        await algapayTables(trx, tenant)
+          .billingProfileAuthorizations()
+          .where({
+            connection_id: route.connectionId,
+            billing_profile_id: effectiveBillingProfileId,
+          })
+          .update({
+            next_attempt_at: scheduledAttemptAt,
+            updated_at: now,
+          } as never);
+      }
+    }
+  }
+
   const payload: PaymentRequestPublishCommandPayload = {
     version: 1,
     invoice_id: invoice.invoice_id,
@@ -459,6 +524,13 @@ export async function recordAlgaPayFinalizationIntentInTx(
     time_zone: timeZone,
     allowed_methods: decision.allowedMethods,
     authority_until: authorityUntil,
+    ...(automaticCollection
+      ? {
+          collection_mode: 'automatic' as const,
+          authorization_reference: automaticCollection.authorizationReference,
+          scheduled_for: automaticCollection.scheduledFor,
+        }
+      : {}),
     delivery: {
       original: originalDeliveryOwner,
       reminders: 'none',

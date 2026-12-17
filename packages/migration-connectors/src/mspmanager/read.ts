@@ -1,6 +1,5 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { AmpConnectorInputError } from '../validationError';
 import { spreadsheetKey as normalizeKey } from '../csv/values';
 import { streamSpreadsheet, parseXlsxSheets, type ParsedSheet, type StreamingSheet, type ParsedWorksheet } from '../csv/index';
 
@@ -206,7 +205,7 @@ export function parseODataJson(
     parsed = JSON.parse(text);
   } catch {
     // SyntaxError can quote the input, including confidential rates.
-    throw new AmpConnectorInputError({ code: 'MSP_MANAGER_INVALID_JSON', context: { feed: basename(path) } });
+    throw new Error(`MSP Manager feed ${basename(path)} is not valid JSON.`);
   }
   const value = Array.isArray(parsed)
     ? parsed

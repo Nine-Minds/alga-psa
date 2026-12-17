@@ -690,7 +690,11 @@ describe('AMP migration pipeline integration', () => {
     });
   }, 900_000);
 
-  it.each(['nable-msp-manager', 'connectwise-psa'])('defers %s prices without Price Books and reports attachment exclusions', async source => {
+  it.each([
+    ['nable-msp-manager', true],
+    ['connectwise-psa', true],
+    ['connectwise-psa', false],
+  ] as const)('checks %s catalog access without Price Books and reports exclusions (prices present: %s)', async (source, hasPrices) => {
     const fixture = await createFixture();
     const { tenantId, ownerUserId } = fixture;
     const product = source === 'connectwise-psa';
@@ -706,9 +710,9 @@ describe('AMP migration pipeline integration', () => {
     buildSamplePackage(packagePath, { source_system: source }, {
       ...legacySampleRows(),
       products: product ? [{ ...ns, package_record_id: 'router', source_record_id: '1', name: 'Router', sku: 'RTR', cost_currency: 'EUR' }] : [],
-      catalog_prices: [{ ...ns, package_record_id: 'price', source_record_id: '1', rate_minor: 1250, currency: 'EUR',
+      catalog_prices: hasPrices ? [{ ...ns, package_record_id: 'price', source_record_id: '1', rate_minor: 1250, currency: 'EUR',
         ...(product ? { name: 'Router', item_kind: 'product' as const, product_package_record_id: 'router', sku: 'RTR' }
-          : { name: 'Travel', item_kind: 'service' as const }) }],
+          : { name: 'Travel', item_kind: 'service' as const }) }] : [],
       exclusions: Array.from({ length: fileCount }, (_, index) => ({
         package_record_id: `attachment-${index + 1}`, entity_type: 'tickets' as const, entity_package_record_id: 'ticket-1001',
         reason: 'attachment_unreadable' as const, detail: `Ticket 1001 — report-${index + 1}.txt (100 bytes)`,
@@ -726,14 +730,13 @@ describe('AMP migration pipeline integration', () => {
         await saveMigrationConfiguration(job, configuration);
         const plan = await preflightMigrationJob(job);
         expect(plan.state).toBe('ready');
-        expect(plan.issues.map(issue => issue.code)).toEqual(expect.arrayContaining(['CATALOG_PRICES_DEFERRED', 'ATTACHMENT_FILES_EXCLUDED']));
-        await expect(getMigrationReportCsv(job, 'prices')).rejects.toThrow(/billing:read/);
-        permissionGrants.allowed.add('billing:read');
-        permissionGrants.allowed.delete('import_export:manage');
-        await expect(getMigrationReportCsv(job, 'prices')).rejects.toThrow(/import_export:manage/);
-        permissionGrants.allowed.add('import_export:manage');
-        expect(await getMigrationReportCsv(job, 'prices')).toContain(product ? 'product,RTR,Router,12.50,EUR' : 'service,,Travel,12.50,EUR');
-        permissionGrants.allowed.delete('billing:read');
+        expect(plan.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')).toBe(hasPrices);
+        if (hasPrices) {
+          await expect(getMigrationReportCsv(job, 'prices')).rejects.toThrow(/billing:read is required/);
+          permissionGrants.allowed.add('billing:read');
+          expect(await getMigrationReportCsv(job, 'prices')).toContain(product ? 'product,RTR,Router,12.50,EUR' : 'service,,Travel,12.50,EUR');
+          permissionGrants.allowed.delete('billing:read');
+        }
         expect(plan.issues.find(issue => issue.code === 'ATTACHMENT_FILES_EXCLUDED')?.recordCount).toBe(fileCount);
         const csv = await getMigrationReportCsv(job, 'exclusions');
         expect(csv.split('\n')).toHaveLength(fileCount + 1);
@@ -751,8 +754,9 @@ describe('AMP migration pipeline integration', () => {
         // Exercise execute authorization without scheduling a runner.
         await tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: job }).update({ state: 'applying' });
         await expect(executeMigrationJob(job)).rejects.toThrow(/Only a ready job/);
-        expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ created: product ? 7 : 6, skipped: 1, failed: 0 });
+        expect(await applier.applyJob(job, ownerUserId)).toMatchObject({ created: product ? 7 : 6, skipped: hasPrices ? 1 : 0, failed: 0 });
         expect(await tenantTable(tenantId, 'service_prices').where({ rate: 1250 })).toHaveLength(0);
+        if (!hasPrices) return;
         const skipped = await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job, action: 'skipped' }).first();
         expect(JSON.stringify(skipped.warnings)).toContain('CATALOG_PRICES_DEFERRED');
       });
@@ -904,8 +908,6 @@ describe('AMP migration pipeline integration', () => {
       permissionGrants.allowed = new Set(['import_export:manage']);
       await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:billing:create');
       permissionGrants.allowed.add('billing:create');
-      await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:client:create');
-      permissionGrants.allowed.add('client:create');
       await expect(applier.applyJob(job, ownerUserId)).rejects.toThrow('AMP_PERMISSION_DENIED:time_entry:create');
       expect(await tenantTable(tenantId, 'migration_record_outcomes').where({ migration_job_id: job })).toHaveLength(0);
       permissionGrants.allowed.add('time_entry:create');
@@ -954,6 +956,30 @@ describe('AMP migration pipeline integration', () => {
     ]);
     expect((await timeline(true)).filter(row => row.type === 'time_entry')).toEqual([]);
     expect(new Date(work[0].end_time).toISOString()).toBe('2026-02-11T10:30:00.000Z');
+  });
+
+  it('blocks new time when a prior ticket mapping no longer points to a live ticket', async () => {
+    const fixture = await createFixture();
+    const rows = legacySampleRows();
+    rows.time_entries = [{
+      external_identifier_namespace: 'support', package_record_id: 'work', source_record_id: 'work',
+      technician_external_identifier: 'tech', ticket_package_record_id: 'ticket-1001',
+      starts_at: '2026-02-11T10:00:00Z', duration_minutes: 30,
+    }];
+    const job = await stageAndConfigure(fixture, buildPackage('missing-ticket', rows));
+    await configureJob(fixture, job, { ...fullConfiguration(fixture), technicians: { userMapping: { tech: fixture.ownerUserId } } });
+    const source = await tenantTable(fixture.tenantId, 'migration_staged_records')
+      .where({ migration_job_id: job, entity_type: 'tickets', package_record_id: 'ticket-1001' })
+      .first('namespace', 'source_record_id');
+    await tenantTable(fixture.tenantId, 'migration_identity_mappings').insert({
+      ...source, tenant: fixture.tenantId, migration_job_id: job, entity_type: 'tickets',
+      target_entity_type: 'ticket', target_entity_id: uuidv4(),
+    });
+    const plan = await new MigrationPlanner(db, fixture.tenantId).preflight(job);
+    expect(plan.state).toBe('blocked');
+    expect(plan.issues).toContainEqual(expect.objectContaining({
+      code: 'TIME_ENTRY_TICKET_UNAVAILABLE', sampleRecordIds: ['work'],
+    }));
   });
 
   it('stages, preflights ready, and applies every entity once', async () => {
@@ -1708,6 +1734,10 @@ describe('AMP migration pipeline integration', () => {
     }
   }, HOOK_TIMEOUT);
   describe('products and vendor_products', () => {
+    beforeEach(() => {
+      permissionGrants.allowed = new Set(['import_export:manage', 'service:create']);
+    });
+
     const NS = 'fixture:instance-1';
 
     async function productFixture(fixture: Fixture, currency: string | null = 'JPY') {
@@ -1920,7 +1950,6 @@ describe('AMP migration pipeline integration', () => {
         'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED',
         'VENDOR_PRODUCT_UNRESOLVED',
       ]);
-      expect(preflight.issues.find(issue => issue.code === 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED')?.recordCount).toBe(2);
     }, HOOK_TIMEOUT);
 
     it('blocks preflight when amounts carry no currency and the tenant has none configured', async () => {

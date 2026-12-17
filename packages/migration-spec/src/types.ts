@@ -138,7 +138,7 @@ export interface AmpTimeEntryRecord extends AmpEntityRecordBase {
   ends_at?: string | null;
   duration_minutes?: number | null;
   notes?: string | null;
-  /** Historical source data only. Imported work is always operational. */
+  /** Historical source data only. Imported MSP work uses commercial mode with zero billable minutes. */
   billable?: number | null;
 }
 

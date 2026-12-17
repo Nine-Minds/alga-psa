@@ -18,12 +18,10 @@ export function catalogImportPolicy(
 ) {
   const hasBookOrServices = Boolean(job.price_book_id) || stagedTypes.has('services');
   const hasPrices = stagedTypes.has('catalog_prices');
-  const external = isExternalPsaSource(job.source_system);
-  const deferPrices = external && !hasBookOrServices && hasPrices;
+  const deferPrices = isExternalPsaSource(job.source_system) && !hasBookOrServices && hasPrices;
   return {
-    // PSA products need create permission even when no unit prices were supplied.
-    hasCatalogImports: hasBookOrServices || hasPrices || (external && stagedTypes.has('products')),
-    requiresPriceBook: hasBookOrServices || (hasPrices && !deferPrices),
+    hasCatalogImports: hasBookOrServices || hasPrices || stagedTypes.has('products'),
+    requiresPriceBookAccess: hasBookOrServices || (hasPrices && !deferPrices),
     deferPrices,
   };
 }

@@ -54,6 +54,7 @@ export const REPORT_MODULES: Record<ReportId, ReportModule> = {
   'inventory-margin': asModule(() => import('./modules/InventoryMarginReport')),
   'inventory-write-offs': asModule(() => import('./modules/InventoryWriteOffsReport')),
   'inventory-ghost-usage': asModule(() => import('./modules/InventoryGhostUsageReport')),
+  'warranty-aging': asModule(() => import('./modules/WarrantyAgingReport')),
 };
 
 export function reportModuleFor(reportId: ReportId): ReportModule | undefined {

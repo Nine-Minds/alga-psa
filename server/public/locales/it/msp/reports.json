@@ -34,7 +34,8 @@
       "billing": "Fatturazione",
       "inventory": "Inventario",
       "service": "Livelli di servizio",
-      "sales": "Vendite"
+      "sales": "Vendite",
+      "assets": "Asset"
     },
     "actions": {
       "viewReport": "Visualizza report",
@@ -69,7 +70,8 @@
       "selectRange": "Seleziona intervallo di date",
       "month": "Mese",
       "contractBook": "Portafoglio contratti attuale, ricavi da inizio anno",
-      "pipelineSnapshot": "Pipeline aperta ora, trattative vinte in questo trimestre, chiusure nei prossimi 30 giorni"
+      "pipelineSnapshot": "Pipeline aperta ora, trattative vinte in questo trimestre, chiusure nei prossimi 30 giorni",
+      "warrantyAsOfToday": "Tutti i dispositivi gestiti con una data di garanzia, calcolati da oggi"
     },
     "units": {
       "daysWithCount": "{{count}} giorni"
@@ -223,6 +225,10 @@
       "opportunityPipeline": {
         "title": "Pipeline delle opportunità",
         "description": "Pipeline ponderata e previsione per fase e valuta, con le trattative che compongono ogni totale."
+      },
+      "warrantyAging": {
+        "title": "Anzianità delle garanzie",
+        "description": "Dispositivi gestiti raggruppati in base alla garanzia che resta, da già scaduta a 18 mesi."
       }
     },
     "table": {
@@ -319,6 +325,46 @@
       "client": "Cliente",
       "pickClient": "Scegli un cliente",
       "chooseClientHint": "Scegli un cliente per confrontare la spesa tra i suoi profili di fatturazione. Solo i clienti fatturati con più di un profilo hanno qualcosa da confrontare."
+    },
+    "warrantyAging": {
+      "asOf": "Garanzia residua al {{date}}",
+      "truncated": "Sono mostrate le {{count}} scadenze più vicine; i totali sopra coprono tutti i dispositivi.",
+      "buckets": {
+        "expired": "Scaduta",
+        "d30": "Entro 30 giorni",
+        "d60": "Entro 60 giorni",
+        "d90": "Entro 90 giorni",
+        "y1": "Entro 1 anno",
+        "m18": "Entro 18 mesi",
+        "later": "Più avanti"
+      },
+      "metrics": {
+        "withWarranty": "Dispositivi con garanzia",
+        "expired": "Scaduta",
+        "within90Days": "Scaduta o entro 90 giorni",
+        "clients": "Clienti coperti"
+      },
+      "sections": {
+        "buckets": "Dispositivi per tempo rimanente",
+        "devices": "Dispositivi per fine della garanzia"
+      },
+      "table": {
+        "device": "Dispositivo",
+        "type": "Tipo",
+        "serial": "Numero di serie / tag",
+        "location": "Sede",
+        "expiry": "Fine della garanzia",
+        "daysRemaining": "Giorni rimanenti",
+        "bucket": "Tempo rimanente",
+        "devices": "Dispositivi"
+      },
+      "assetTypes": {
+        "workstation": "Stazione di lavoro",
+        "server": "Server",
+        "network_device": "Dispositivo di rete",
+        "mobile_device": "Dispositivo mobile",
+        "printer": "Stampante"
+      }
     }
   },
   "contractReports": {

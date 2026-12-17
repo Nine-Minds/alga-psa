@@ -2099,7 +2099,8 @@
       "updateAssets": "Autorisation refusée : impossible de mettre à jour les actifs",
       "readUsers": "Autorisation refusée : impossible de lire les utilisateurs",
       "readContacts": "Autorisation refusée : impossible de lire les contacts",
-      "readClients": "Autorisation refusée : impossible de lire les clients"
+      "readClients": "Autorisation refusée : impossible de lire les clients",
+      "readCheckouts": "Autorisation refusée : impossible de lire les attributions"
     },
     "asset": {
       "tagAlreadyExists": "Cette étiquette d’actif est déjà utilisée ou réservée. Scannez-la pour retrouver l’actif existant ou saisissez une autre étiquette.",
@@ -2501,7 +2502,8 @@
       "expected": "Attendus",
       "present": "Présents",
       "missing": "Manquants",
-      "unexpected": "Non attendus"
+      "unexpected": "Non attendus",
+      "portalShared": "Partagé"
     },
     "filters": {
       "client": "Client",
@@ -2584,6 +2586,15 @@
       "createTicket": "Créer un ticket",
       "ticketTitle": "Actif manquant lors de l’audit sur site : {{asset}}",
       "ticketDescription": "Introuvable lors de l’audit sur site démarré le {{date}}."
+    },
+    "portalShare": {
+      "shared": "Partagé dans le portail",
+      "listShared": "Oui",
+      "share": "Partager avec le portail client",
+      "unshare": "Ne plus partager avec le client",
+      "label": "Portail client",
+      "sharedOn": "Partagé le {{date}}",
+      "notShared": "Non partagé"
     }
   },
   "scanLookup": {
@@ -2773,7 +2784,8 @@
       "requiresAcceptanceLabel": "Acceptation requise",
       "requiresAcceptanceHint": "Le détenteur doit accepter l'accord de prêt.",
       "resend": "Renvoyer",
-      "resendSuccess": "Nouveau lien d'acceptation émis",
+      "resendEmailed": "Nouveau lien d'acceptation envoyé par e-mail au titulaire",
+      "resendIssuedOnly": "Nouveau lien d'acceptation émis, mais non envoyé par e-mail",
       "resendFailed": "Échec du renvoi de la demande d'acceptation.",
       "markAccepted": "Marquer comme accepté",
       "markAcceptedTitle": "Marquer le prêt comme accepté",
@@ -3001,6 +3013,58 @@
       "expectedCheckin": "à restituer le {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Acceptation du matériel",
+      "intro": "Veuillez examiner les éléments ci-dessous et l'accord, puis accepter ou refuser.",
+      "heldBy": "Remis à",
+      "items": "Éléments",
+      "tag": "Étiquette",
+      "agreement": "Accord",
+      "version": "Version",
+      "signerName": "Saisissez votre nom complet pour accepter",
+      "accept": "Accepter",
+      "decline": "Refuser",
+      "declineComment": "Motif du refus",
+      "confirmDecline": "Envoyer le refus",
+      "cancel": "Retour",
+      "nameRequired": "Saisissez votre nom pour accepter.",
+      "commentRequired": "Saisissez un motif de refus.",
+      "error": "Une erreur s'est produite. Veuillez réessayer.",
+      "acceptedTitle": "Merci, c'est accepté",
+      "acceptedBody": "Votre acceptation a été enregistrée. Vous pouvez fermer cette page.",
+      "declinedTitle": "Votre réponse a été envoyée",
+      "declinedBody": "Vous avez refusé. L'expéditeur a été informé.",
+      "changed": "L'accord a changé. Veuillez recharger cette page.",
+      "outcome": {
+        "invalid": {
+          "title": "Ce lien n'est pas disponible",
+          "body": "Le lien est peut-être mal saisi ou n'est plus actif."
+        },
+        "expired": {
+          "title": "Ce lien a expiré",
+          "body": "Pour des raisons de sécurité, les liens d'acceptation cessent de fonctionner après un certain temps. Demandez-en un nouveau à l'expéditeur."
+        },
+        "revoked": {
+          "title": "Ce lien a été remplacé",
+          "body": "Un lien plus récent a été envoyé. Veuillez utiliser le lien du dernier e-mail."
+        },
+        "used": {
+          "title": "Ce lien a déjà été utilisé",
+          "body": "Une réponse a déjà été enregistrée pour ce lien."
+        },
+        "decided": {
+          "title": "Une réponse a déjà été donnée",
+          "body": "Une réponse a déjà été enregistrée ; elle ne peut plus être modifiée depuis ce lien."
+        },
+        "rate_limited": {
+          "title": "Trop de tentatives",
+          "body": "Veuillez patienter quelques minutes puis réessayer."
+        },
+        "help": "Besoin d'aide ? Répondez à l'e-mail qui contenait ce lien."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Chaîne de traçabilité",
     "empty": "Aucune activité de garde enregistrée pour cet actif.",
@@ -3045,5 +3109,54 @@
       "staging_installed": "Installé depuis la préparation",
       "staging_released": "Libéré de la préparation"
     }
+  },
+  "checkoutLedger": {
+    "title": "Attributions",
+    "description": "Toutes les attributions d'actifs, de licences et de stock : qui détient quoi, la date de restitution prévue et l'état d'acceptation.",
+    "filters": {
+      "itemKind": "Type d'élément",
+      "holderKind": "Type de détenteur",
+      "client": "Client",
+      "status": "Statut",
+      "acceptance": "Acceptation",
+      "from": "Attribué à partir du",
+      "to": "Attribué jusqu'au",
+      "clear": "Effacer les filtres",
+      "allItemKinds": "Tous les types d'élément",
+      "allHolderKinds": "Tous les types de détenteur",
+      "allClients": "Tous les clients",
+      "allStatuses": "Tous les statuts",
+      "allAcceptance": "Tous les états d'acceptation"
+    },
+    "itemKinds": {
+      "asset": "Actif",
+      "license": "Licence",
+      "product": "Produit"
+    },
+    "statuses": {
+      "open": "Ouvert",
+      "overdue": "En retard",
+      "closed": "Clôturé"
+    },
+    "columns": {
+      "item": "Élément",
+      "holder": "Détenteur",
+      "client": "Client",
+      "checkedOut": "Attribué le",
+      "due": "Échéance",
+      "checkedIn": "Restitué le",
+      "acceptance": "Acceptation",
+      "source": "Source",
+      "note": "Note",
+      "quantity": "Quantité",
+      "checkedOutBy": "Attribué par"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Aucune attribution n'a encore été enregistrée.",
+    "emptyFiltered": "Aucune attribution ne correspond à ces filtres.",
+    "loading": "Chargement des attributions…",
+    "loadError": "Impossible de charger le registre des attributions.",
+    "exportFailed": "Impossible d'exporter le registre des attributions.",
+    "exportTruncated": "Seules les {{cap}} premières attributions sur {{total}} ont été exportées. Affinez les filtres pour exporter le reste."
   }
 }

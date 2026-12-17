@@ -120,6 +120,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Uitleenings"
+    },
     "clientSettings": {
       "description": "Bestuur u maatskappy se instellings en konfigurasies.",
       "title": "Maatskappyinstellings"
@@ -129,6 +132,9 @@
     },
     "devices": {
       "title": "My toestelle"
+    },
+    "equipment": {
+      "title": "My toerusting"
     },
     "documents": {
       "title": "Dokumente"
@@ -181,6 +187,17 @@
     "layout": {
       "titleTemplate": "%s | Kliënteportaal",
       "defaultTitle": "Kontrolepaneel | Kliënteportaal"
+    },
+    "reports": {
+      "title": "Verslae",
+      "description": "Verslae wat u verskaffer aan u beskikbaar gestel het",
+      "warranty": {
+        "title": "Waarborgverval"
+      },
+      "audits": {
+        "title": "Vestigingsoudits",
+        "detailTitle": "Vestigingsoudit"
+      }
     }
   },
   "msp": {
@@ -228,6 +245,9 @@
       "licenses": {
         "title": "Lisensies",
         "detailTitle": "Lisensie"
+      },
+      "checkouts": {
+        "title": "Uitreikings"
       }
     },
     "billing": {

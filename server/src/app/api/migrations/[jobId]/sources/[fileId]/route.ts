@@ -1,4 +1,4 @@
-import { missingPricePermission, sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
+import { canReadPrices, sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
 import { Readable } from 'node:stream';
 import { NextResponse } from 'next/server';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
@@ -17,7 +17,7 @@ export const runtime = 'nodejs';
  * is a document, so the documents route cannot serve them. The authorisation is
  * the job's: `import_export:read` in the caller's tenant, and the file id must
  * be one this job names — an id from another job, or from anywhere else, reads
- * as not found. Rate-bearing files also require price report access.
+ * as not found. Rate-bearing files also require `billing:read`.
  */
 export async function GET(
   _request: Request,
@@ -45,7 +45,7 @@ export async function GET(
         return NextResponse.json({ error: 'AMP_SOURCE_FILES_UNKNOWN' }, { status: 404 });
       }
       const metadata = await StorageService.getFileMetadata(fileId);
-      if (sourceContainsPrices(job, metadata.original_name) && await missingPricePermission(user)) {
+      if (sourceContainsPrices(job, metadata.original_name) && !(await canReadPrices(user))) {
         return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
       }
       // An instance method, not a static one: the provider is resolved per

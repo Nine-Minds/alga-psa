@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import i18next from 'i18next';
 import en from '../../../../public/locales/en/msp/settings.json';
 import de from '../../../../public/locales/de/msp/settings.json';
+import { translateConversionDiagnostic } from '@/components/settings/migrations/migrationConversionMessages';
 import { MIGRATION_MESSAGE_CODES, translateMigrationMessage } from '@/components/settings/migrations/migrationMessages';
 
 async function german() {
@@ -14,13 +15,6 @@ async function german() {
   });
   return i18n.t.bind(i18n);
 }
-
-it('translates malformed feed failures without parser text', async () => {
-  const t = await german();
-  const detail = JSON.stringify({ code: 'MSP_MANAGER_INVALID_JSON', context: { feed: 'ServiceItemRates.json' } });
-  expect(translateMigrationMessage(detail, t)).toBe(
-    de.importExport.migration.messages.MSP_MANAGER_INVALID_JSON.replace('{{feed}}', 'ServiceItemRates.json'));
-});
 
 it('renders a persisted structured location warning in the operator locale with its identifier', async () => {
   const t = await german();
@@ -39,26 +33,20 @@ it('renders a SKU match in the operator locale, from a code or from an older out
   expect(translateMigrationMessage(
     'sku_match: Matched existing product "Edge Firewall" by SKU FW-100; it was left unchanged.', t)).toBe(translated);
 });
-it.each([
-  ['CONTRACT_OWNER_NOT_APPLIED', 'Contract owner has not been applied.'],
-  ['TIME_ENTRY_TICKET_NOT_APPLIED', 'Time entry ticket has not been applied.'],
-] as const)('translates %s and its earlier persisted text', async (code, legacy) => {
+it('renders an unsupported contract frequency in the operator locale', async () => {
   const t = await german();
-  const translated = de.importExport.migration.messages[code];
-  expect(translateMigrationMessage(code, t)).toBe(translated);
-  expect(translateMigrationMessage(legacy, t)).toBe(translated);
+  const coded = JSON.stringify({ code: 'CONTRACT_BILLING_FREQUENCY_DEFAULTED', context: { frequency: 'Semi-Annual' } });
+  expect(translateMigrationMessage(coded, t)).toContain('Die Abrechnungshäufigkeit „Semi-Annual“ wird nicht unterstützt.');
 });
-
-it.each(['service:create', 'service:update', 'billing:read', 'billing:create', 'time_entry:create', 'import_export:manage'])(
-  'translates a revoked %s grant in new and previously stored failures', async permission => {
-    const t = await german();
-    const expected = de.importExport.migration.messages.AMP_PERMISSION_DENIED.replace('{{permission}}', permission);
-    expect(translateMigrationMessage(`AMP_PERMISSION_DENIED:${permission}`, t)).toBe(expected);
-    expect(translateMigrationMessage(`Permission denied: ${permission} is required to apply this import.`, t)).toBe(expected);
-    expect(translateMigrationMessage('TIME_ENTRY_SCOPE_DENIED', t)).toBe(de.importExport.migration.messages.TIME_ENTRY_SCOPE_DENIED);
-  },
-);
-
+it('names the unsupported source cadence in the conversion notice, and stays generic for older jobs', async () => {
+  const t = await german();
+  const note = { code: 'CSV_INVALID_BILLING_FREQUENCY', message: 'raw', sourceRow: 2 };
+  const params = { feed: 'agreements.csv', column: 'Billing_Frequency' };
+  expect(translateConversionDiagnostic({ ...note, params: { ...params, value: 'Semi-Annual' } }, t)).toBe(
+    'agreements.csv · Zeile 2: Die Abrechnungshäufigkeit „Semi-Annual“ wird nicht unterstützt. Der Vertragsentwurf wird auf monatlich gesetzt.');
+  expect(translateConversionDiagnostic({ ...note, params }, t)).toBe(
+    'agreements.csv · Zeile 2: Ungültiger Wert in Billing_Frequency; der Wert wurde ausgelassen.');
+});
 it.each(['legacy failure', '{invalid', '{"code":"UNKNOWN"}', '{"code":"CONTACT_LOCATION_NOT_APPLIED"}'])('preserves unknown legacy outcomes: %s', message => {
   expect(translateMigrationMessage(message, () => 'translated')).toBe(message);
 });

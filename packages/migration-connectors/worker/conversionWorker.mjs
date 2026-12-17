@@ -166,9 +166,7 @@ async function run() {
         code: error?.name === 'AmpConnectorValidationError'
           ? 'package_rejected'
           : typeof error?.code === 'string' ? error.code : 'conversion_failed',
-        message: error?.name === 'AmpConnectorInputError'
-          ? JSON.stringify(error.detail)
-          : error instanceof Error ? error.message : String(error),
+        message: error instanceof Error ? error.message : String(error),
         diagnostics: bounded(error?.diagnostics),
         // The count behind the bound: a refusal is persisted as findings, and
         // a truncated list has to be able to say how many it left out.

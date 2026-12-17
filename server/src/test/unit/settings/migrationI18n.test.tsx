@@ -13,7 +13,7 @@ import {
   migrationAssetTypeLabel, migrationDiagnosticMessage, migrationDiffFieldLabel,
   migrationEntityLabel, migrationErrorMessage, migrationFieldKindLabel,
   migrationFieldOwnershipLabel, migrationFieldResolutionLabel, migrationMatchKeyLabel,
-  migrationOutcomeBadge, migrationOutcomeLabel, migrationProgressStateLabel,
+  migrationOutcomeBadge, migrationOutcomeLabel, migrationProgressStateBadge, migrationProgressStateLabel,
   migrationStateBadge, migrationStepLabel, migrationTargetEntityLabel, migrationUploadErrorCopy,
 } from '../../../components/settings/migrations/migrationUi';
 
@@ -41,7 +41,7 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
   getMigrationPreflightRecords: actions.preflightRecords,
   resolveMigrationConflict: actions.resolveConflict,
   setMigrationRecordImporterWinsFields: actions.setImporterWins,
-  saveMigrationConfiguration: actions.save, executeMigrationFromPreflight: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
+  saveMigrationConfiguration: actions.save, executeMigrationJob: actions.execute, preflightMigrationJob: actions.runPreflight, getMigrationReportCsv: actions.csv,
   getMigrationUploadLimit: actions.limit,
   getMigrationPullCapabilities: async () => ({ sources: [], outboundAddresses: [], allowPrivateAddresses: false }),
   listMigrationSourceConnections: async () => [],
@@ -115,26 +115,10 @@ it.each(['en', 'af', ...locales, 'xx', 'yy'])('translates record selection and e
   expect(Object.keys(pack.selection).sort()).toEqual(Object.keys(copy('en').selection).sort());
   expect(Object.keys(pack.selection.omit).sort()).toEqual(Object.keys(copy('en').selection.omit).sort());
   for (const value of [pack.errors.recordTypeInvalid, pack.errors.recordTypeRequired, pack.pull.feedState.excluded,
-    pack.conversion.noUsers, pack.messages.ATTACHMENT_IDS_MISSING,
-    pack.conversion.excludedReference, pack.selection.connectWisePullComments,
-    pack.diagnostics.CONTRACT_OWNER_UNAVAILABLE, pack.diagnostics.TIME_ENTRY_TICKET_UNAVAILABLE,
-    pack.diagnostics.AMP_23_REQUIRED, pack.diagnostics.CONTRACT_DATES_REVERSED, pack.diagnostics.TIME_ENTRY_DURATION_INVALID,
-    pack.diagnostics.TIME_ENTRY_INTERVAL_INVALID, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
-  expect(pack.messages.MSP_MANAGER_INVALID_JSON).toContain('{{feed}}');
-  expect(pack.messages.SOURCE_ID_COLUMN_MISSING).toContain('{{feed}}');
-  expect(pack.messages.SOURCE_ID_MISSING).toContain('{{feed}}');
-  expect(pack.messages.SOURCE_ID_MISSING).toContain('{{column}}');
-  expect(pack.messages.AMP_PERMISSION_DENIED).toContain('{{permission}}');
-  for (const key of ['field', 'target', 'value']) expect(pack.diagnostics.REFERENCE_UNRESOLVED).toContain(`{{${key}}}`);
-  for (const key of ['field', 'table']) expect(pack.diagnostics.REFERENCE_REQUIRED).toContain(`{{${key}}}`);
-  expect(pack.diagnostics.CONTRACT_DATE_INVALID).toContain('{{field}}');
-  expect(pack.diagnostics.TIME_ENTRY_TIMESTAMP_INVALID).toContain('{{field}}');
+    pack.conversion.excludedReference, pack.selection.connectWisePullComments, ...Object.values(pack.selection.omit)]) expect(value).toMatch(/\S/);
   expect(pack.pull.limit.unknownPackage).toContain('{{selected}}');
   expect(pack.pull.limit.unknownPackage).toContain('{{limit}}');
   expect(pack.selection.excludedCount).toContain('{{atSource}}');
-  expect(pack.errors.catalogCreateDenied).toMatch(/\S/);
-  expect(pack.errors.priceAccessDenied).toMatch(/\S/);
-  expect(pack.diagnostics.CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED).toContain('{{count}}');
   if (language !== 'xx' && language !== 'yy') {
     expect(pack.errors.cwFilesInvalid).toContain('ConnectWise');
     expect(pack.errors.mspFilesInvalid).toContain('XLSX');
@@ -153,17 +137,6 @@ it('explains the selected file set and workbook option in English and French', (
   }
 });
 
-it('localizes a catalog creation refusal returned by the preflight action', async () => {
-  actions.preflight.mockResolvedValue({ plan: [], issues: [] });
-  actions.execute.mockResolvedValue({ error: 'CATALOG_CREATE_DENIED' });
-  const onStateChanged = vi.fn();
-  render(<MigrationPreflightPanel details={{ ...details, state: 'ready' }} onStateChanged={onStateChanged} />);
-  await waitFor(() => expect(element('amp-run-migration-button')).toBeEnabled());
-  fireEvent.click(element('amp-run-migration-button'));
-  expect(await screen.findByRole('alert')).toHaveTextContent(copy().errors.catalogCreateDenied);
-  expect(onStateChanged).not.toHaveBeenCalled();
-});
-
 describe.each(locales)('AMP in %s with English fallback disabled', language => {
   beforeEach(() => { locale.language = language; });
 
@@ -175,6 +148,9 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
       expect(migrationOutcomeBadge(state, {}, t)).toEqual(migrationStateBadge(state, t));
     }
     for (const state of ['pending', 'applying', 'completed', 'cancelled']) expect(migrationProgressStateLabel(state, t)).toBe(pack.states[state]);
+    // A phase row carries its state's tone; only a phase not started is neutral.
+    expect(['pending', 'applying', 'completed', 'failed'].map((state) => migrationProgressStateBadge(state, t).variant))
+      .toEqual(['default-muted', 'info', 'success', 'error']);
     for (const step of MIGRATION_STEPS) expect(migrationStepLabel(step, t)).toBe(pack.steps[step]);
     expect(pack.entities.time_entries).not.toBe(pack.entities.time_records);
     for (const entity of AMP_ENTITY_TABLES) expect(migrationEntityLabel(entity, t)).toBe(pack.entities[entity]);
@@ -312,42 +288,12 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     const t = translator(), pack = copy();
     expect(migrationErrorMessage(new Error('Permission denied for imports & exports'), 'fallback', t)).toBe(pack.errors.permissionDenied);
     expect(migrationErrorMessage(new Error('Permission denied: service:create is required for new catalog items.'), 'fallback', t))
-      .toBe(pack.errors.catalogCreateDenied);
-    for (const permission of ['billing:create', 'time_entry:create']) {
-      expect(migrationErrorMessage(new Error(`AMP_PERMISSION_DENIED:${permission}`), 'fallback', t))
-        .toBe(pack.messages.AMP_PERMISSION_DENIED.replace('{{permission}}', permission));
-    }
-    for (const [table, field, target] of [
-      ['contracts', 'organization_package_record_id', 'organizations'],
-      ['time_entries', 'ticket_package_record_id', 'tickets'],
-    ]) {
-      const value = 'missing-"42"';
-      const expected = t('importExport.migration.diagnostics.REFERENCE_UNRESOLVED', { field, target, value });
-      expect(migrationDiagnosticMessage({
-        code: 'AMP_INVALID_REFERENCE', table, field, reason: 'REFERENCE_UNRESOLVED',
-        referenceValue: value, targetTable: target, message: 'SDK fallback',
-      }, t)).toBe(expected);
-      expect(migrationDiagnosticMessage({
-        code: 'AMP_INVALID_REFERENCE', table, message: `"${field}" value "${value}" does not resolve in "${target}".`,
-      }, t)).toBe(expected);
-      const required = t('importExport.migration.diagnostics.REFERENCE_REQUIRED', { field, table });
-      expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_VALUE', reason: 'REFERENCE_REQUIRED', field, table, message: '' }, t))
-        .toBe(required);
-      expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_VALUE', message: `"${field}" is required on ${table} records.` }, t))
-        .toBe(required);
-    }
-    expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_REFERENCE', message: 'Other finding' }, t)).toBe('Other finding');
-    for (const permission of ['billing:read', 'import_export:manage']) {
-      expect(migrationErrorMessage(new Error(`Permission denied: ${permission} is required for price book imports.`), 'fallback', t))
-        .toBe(pack.errors.priceAccessDenied);
-    }
-    expect(migrationDiagnosticMessage({
-      code: 'CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED', message: '3 new product(s) need a service type; choose one in Configure.',
-    }, t)).toBe(pack.diagnostics.CONFIG_PRODUCT_SERVICE_TYPE_REQUIRED.replace('{{count}}', '3'));
+      .toBe(pack.errors.catalogCreatePermissionDenied);
+    expect(migrationErrorMessage(new Error('AMP_PERMISSION_DENIED:billing:create'), 'fallback', t))
+      .toBe(pack.messages.AMP_PERMISSION_DENIED.replace('{{permission}}', 'billing:create'));
+    expect(migrationErrorMessage(new Error('Missing attachment exclusion report page.'), 'fallback', t))
+      .toBe(pack.preflight.errors.downloadExclusions);
     expect(migrationErrorMessage(new Error('Job in state completed cannot be cancelled.'), 'fallback', t)).toBe(t('importExport.migration.errors.cancelState', { state: pack.states.completed }));
-    expect(migrationDiagnosticMessage({
-      code: 'AMP_INVALID_MANIFEST', reason: 'AMP_23_REQUIRED', message: 'server prose',
-    }, t)).toBe(pack.diagnostics.AMP_23_REQUIRED);
     for (const [code, value] of Object.entries(pack.diagnostics)) {
       expect(migrationDiagnosticMessage({ code, message: 'server prose', recordCount: 2, entityType: 'contacts', table: 'source_table' }, t)).toBe(t(`importExport.migration.diagnostics.${code}`, { count: 2, entity: pack.entities.contacts, table: 'source_table' }));
       expect(value).not.toBe('');
@@ -359,6 +305,18 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
     expect(migrationErrorMessage(masked, 'fallback', t)).toBe(`fallback ${t('importExport.migration.errors.serverNoDetailsReference', { reference: '1375682503' })}`);
     expect(migrationErrorMessage(new Error('Minified React error #441; visit https://react.dev/errors/441'), 'fallback', t)).toBe(`fallback ${pack.errors.serverNoDetails}`);
   });
+});
+
+it('localizes missing parents in failed contract and time entry outcomes', async () => {
+  actions.records.mockResolvedValue([
+    { stagedRecordId: 'a', sourceRecordId: 'agreement', entityType: 'contracts', action: 'failed', errors: ['CONTRACT_OWNER_UNAVAILABLE'], warnings: [] },
+    { stagedRecordId: 'c', sourceRecordId: 'denied', entityType: 'time_entries', action: 'failed', errors: ['TIME_ENTRY_SCOPE_DENIED'], warnings: [] },
+    { stagedRecordId: 'b', sourceRecordId: 'work', entityType: 'time_entries', action: 'failed', errors: ['TIME_ENTRY_TICKET_UNAVAILABLE'], warnings: [] },
+  ]);
+  render(<MigrationResultsPanel details={{ ...details, state: 'completed' }} />);
+  expect(await screen.findByText(copy().messages.CONTRACT_OWNER_UNAVAILABLE)).toBeTruthy();
+  expect(screen.getByText(copy().messages.TIME_ENTRY_SCOPE_DENIED)).toBeTruthy();
+  expect(screen.getByText(copy().messages.TIME_ENTRY_TICKET_UNAVAILABLE)).toBeTruthy();
 });
 
 it('updates result filter and target labels on a language switch without reloading records', async () => {
@@ -412,72 +370,35 @@ it('renders a rejected job\'s persisted findings with translated captions and pr
     ...details,
     state: 'rejected',
     failureCode: 'package_rejected',
-    failureDiagnostics: [{ code: 'AMP_UNKNOWN_TABLE', message: 'Table is not allowed', table: 'source_table', recordId: 'ROW-42' }],
+    error: 'AMP_INVALID_VALUE: Contract ends before it starts.\nAMP_INVALID_VALUE: Invalid time entry interval.',
+    failureDiagnostics: [
+      { code: 'AMP_UNKNOWN_TABLE', message: 'Table is not allowed', table: 'source_table', recordId: 'ROW-42' },
+      { code: 'AMP_INVALID_VALUE', messageCode: 'CONTRACT_DATE_ORDER', message: 'Contract ends before it starts.', table: 'contracts' },
+      { code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.', table: 'time_entries' },
+    ],
   });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
   await screen.findByText('AMP_UNKNOWN_TABLE');
+  const findings = screen.getByTestId('amp-job-findings').textContent;
+  expect(findings).toContain(copy().diagnostics.CONTRACT_DATE_ORDER);
+  expect(findings).toContain(copy().diagnostics.TIME_ENTRY_INTERVAL_INVALID);
+  expect(document.body).not.toHaveTextContent('Contract ends before it starts.');
+  expect(document.body).not.toHaveTextContent('Invalid time entry interval.');
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.tableCaption', { table: 'source_table' }));
   expect(screen.getByText(/source_table.*ROW-42/)).toHaveTextContent(translator()('importExport.migration.upload.recordCaption', { recordId: 'ROW-42' }));
 });
 
-it.each([
-  { code: 'SOURCE_ID_COLUMN_MISSING', context: { feed: 'products.csv' } },
-  { code: 'SOURCE_ID_MISSING', context: { feed: 'ServiceItems.json', column: 'ServiceItemId' } },
-  { code: 'ATTACHMENT_IDS_MISSING', context: undefined },
-])('translates the worker failure $code with its source fields', async detail => {
-  const error = JSON.stringify(detail);
-  actions.details.mockResolvedValue({
-    ...details, state: 'failed', failureCode: 'conversion_failed', failureDiagnostics: [], error,
-  });
-  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
-  const message = translator()(`importExport.migration.messages.${detail.code}`, detail.context);
-  expect(await screen.findByText(message)).toBeTruthy();
-  expect(document.body).not.toHaveTextContent(error);
-});
-
-it('translates historical MSP Manager notes on a rejected job alongside operator exclusions', async () => {
+it('translates operator exclusions on a rejected job', async () => {
   actions.details.mockResolvedValue({
     ...details, state: 'rejected', failureCode: 'package_rejected', failureDiagnostics: [],
     conversionNotes: [
-      { code: 'MSPM_NO_USERS_FEED', message: 'English fallback' },
       { code: 'RECORD_TYPE_EXCLUDED', message: 'English fallback', params: { type: 'assets' } },
     ],
   });
   render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
   const panel = await screen.findByTestId('amp-job-conversion-notes');
-  expect(panel).toHaveTextContent(copy().conversion.noUsers);
   expect(panel).toHaveTextContent(translator()('importExport.migration.selection.excluded', { name: copy().entities.assets }));
   expect(panel).not.toHaveTextContent('English fallback');
-});
-
-it('localizes invalid contracts and time entries without repeating the English rejection summary', async () => {
-  const failureDiagnostics = [
-    { code: 'AMP_INVALID_VALUE', table: 'contracts', message: '"starts_on" must be a YYYY-MM-DD date.' },
-    { code: 'AMP_INVALID_VALUE', table: 'contracts', field: 'ends_on', reason: 'CONTRACT_DATE_INVALID', message: 'Invalid draft date' },
-    { code: 'AMP_INVALID_VALUE', table: 'time_entries', field: 'starts_at', reason: 'TIME_ENTRY_TIMESTAMP_INVALID', message: 'Invalid start' },
-    { code: 'AMP_INVALID_VALUE', table: 'contracts', message: 'Contract ends before it starts.' },
-    { code: 'AMP_INVALID_VALUE', table: 'time_entries', message: 'Invalid time entry duration.' },
-    { code: 'AMP_INVALID_VALUE', table: 'time_entries', message: 'Invalid time entry interval.' },
-  ];
-  actions.details.mockResolvedValue({
-    ...details, state: 'rejected', failureCode: 'package_rejected', failureDiagnostics,
-    error: failureDiagnostics.slice(0, 5).map(d => `${d.code}: ${d.message}`).join(' | ') + ' (+11 more)',
-  });
-  render(<MigrationJobDetail migrationJobId="job-123" onBack={vi.fn()} />);
-  const findings = await screen.findByTestId('amp-job-findings');
-  const t = translator();
-  for (const field of ['starts_on', 'ends_on']) {
-    expect(findings).toHaveTextContent(t('importExport.migration.diagnostics.CONTRACT_DATE_INVALID', { field }));
-  }
-  expect(findings).toHaveTextContent(t('importExport.migration.diagnostics.TIME_ENTRY_TIMESTAMP_INVALID', { field: 'starts_at' }));
-  for (const reason of ['CONTRACT_DATES_REVERSED', 'TIME_ENTRY_DURATION_INVALID', 'TIME_ENTRY_INTERVAL_INVALID']) {
-    expect(findings).toHaveTextContent(copy().diagnostics[reason]);
-    expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_VALUE', reason, message: 'SDK fallback' }, t))
-      .toBe(copy().diagnostics[reason]);
-  }
-  for (const { message } of failureDiagnostics) expect(document.body).not.toHaveTextContent(message);
-  expect(document.body).toHaveTextContent(t('importExport.migration.detail.conversionNotesMore', { notes: 10 }));
-  expect(migrationDiagnosticMessage({ code: 'AMP_INVALID_VALUE', message: 'Unknown value X' }, t)).toBe('Unknown value X');
 });
 
 it('shows the conversion\'s own notes on a prepared job, translated, with the count behind the bound', async () => {

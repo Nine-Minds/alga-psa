@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ORPHANED_QUEUED_DISPATCH_STALE_MS } from '../../../lib/migrations/queuedDispatchGuard';
 
 interface MockJobRow {
-  migration_job_id: string;
-  source_system?: string;
   stagedType?: string;
+  migration_job_id: string;
   state: string;
   price_book_id: string | null;
   job_id: string | null;
@@ -68,8 +67,7 @@ function makeQueryBuilder(tableName: string) {
       return builder;
     },
     async distinct() {
-      if (jobRow.stagedType) return [{ entity_type: jobRow.stagedType }];
-      return jobRow.source_system === 'connectwise-psa' ? [{ entity_type: 'products' }] : [];
+      return jobRow.stagedType ? [{ entity_type: jobRow.stagedType }] : [];
     },
     whereRaw(sql: string, bindings: unknown[] = []) {
       whereRecord[`raw:${sql}`] = bindings;
@@ -129,7 +127,7 @@ vi.mock('@alga-psa/auth', () => ({ hasPermission: mocks.hasPermission }));
 vi.mock('@/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: mocks.initializeJobRunner }));
 vi.mock('@/lib/jobs/JobRunnerFactory', () => ({ getJobRunner: mocks.getJobRunner }));
 
-import { executeMigrationFromPreflight, executeMigrationJob } from '../../../lib/migrations/migrationActions';
+import { executeMigrationJob } from '../../../lib/migrations/migrationActions';
 
 describe('executeMigrationJob dispatch', () => {
   beforeEach(() => {
@@ -149,7 +147,7 @@ describe('executeMigrationJob dispatch', () => {
       error: null,
       updated_at: null,
     };
-    mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1', user_type: 'internal' });
+    mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1' });
     mocks.hasPermission.mockResolvedValue(true);
     mocks.createTenantKnex.mockResolvedValue({
       knex: {
@@ -163,30 +161,15 @@ describe('executeMigrationJob dispatch', () => {
     mocks.getJobRunner.mockResolvedValue({ scheduleJob: mocks.scheduleJob });
   });
 
-  it.each([['contracts', 'billing'], ['contracts', 'client'], ['time_entries', 'time_entry']])(
+  it.each([['contracts', 'billing'], ['time_entries', 'time_entry']])(
     'checks %s creation without catalog rows before reserving the job', async (type, denied) => {
       jobRow.stagedType = type;
       mocks.hasPermission.mockImplementation(async (_, resource, action) => !(resource === denied && action === 'create'));
-      await expect(executeMigrationFromPreflight('migration-1')).resolves.toEqual({ error: `AMP_PERMISSION_DENIED:${denied}:create` });
+      await expect(executeMigrationJob('migration-1')).rejects.toThrow(`AMP_PERMISSION_DENIED:${denied}:create`);
       expect(mocks.scheduleJob).not.toHaveBeenCalled();
       expect(jobRow.state).toBe('ready');
     },
   );
-
-  it('refuses a portal principal even with both contract creation grants', async () => {
-    jobRow.stagedType = 'contracts';
-    mocks.getCurrentUser.mockResolvedValue({ tenant: 'tenant-1', user_id: 'user-1', user_type: 'client' });
-    await expect(executeMigrationFromPreflight('migration-1')).resolves.toEqual({ error: 'AMP_PERMISSION_DENIED:billing:create' });
-    expect(mocks.scheduleJob).not.toHaveBeenCalled();
-  });
-
-  it('returns a localizable refusal before scheduling unpriced products without create access', async () => {
-    jobRow.source_system = 'connectwise-psa';
-    mocks.hasPermission.mockImplementation(async (_, resource, action) => !(resource === 'service' && action === 'create'));
-    await expect(executeMigrationFromPreflight('migration-1')).resolves.toEqual({ error: 'CATALOG_CREATE_DENIED' });
-    expect(mocks.scheduleJob).not.toHaveBeenCalled();
-    expect(jobRow.state).toBe('ready');
-  });
 
   it('rejects dispatch when unresolved reconciliation conflicts remain', async () => {
     unresolvedConflict = { migration_staged_record_id: 'staged-conflict-1' };

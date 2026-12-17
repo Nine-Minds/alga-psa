@@ -14,7 +14,7 @@
  *   - a thread that finds no ceiling in effect refuses the work,
  *   - the entry is findable from the working directory a host actually has.
  */
-import { cp, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getHeapStatistics, setFlagsFromString } from 'node:v8';
@@ -80,20 +80,6 @@ describe('migration conversion in a worker thread', () => {
     // The probe is the load itself: extensionless TypeScript sources resolved
     // from a thread that inherits none of its parent's module hooks.
     await expect(runConversionTask({ kind: 'probe' })).resolves.toEqual({ probe: true });
-  }, 60_000);
-
-  it.each([
-    ['products.csv', 'Item_ID,Description\nA,Router\n', { code: 'SOURCE_ID_COLUMN_MISSING', context: { feed: 'products.csv' } }],
-    ['agreements.csv', 'AGR_Header_RecID,AGR_Name\n,Support\n', { code: 'SOURCE_ID_MISSING', context: { feed: 'agreements.csv', column: 'AGR_Header_RecID' } }],
-    ['attachments.csv', 'Doc_Attach_RecID,SR_Service_RecID\n,401\n', { code: 'ATTACHMENT_IDS_MISSING' }],
-  ] as const)('returns translatable failure details for missing IDs in %s', async (file, csv, detail) => {
-    const inputDir = join(directory, detail.code);
-    await cp(join(import.meta.dirname, '../../../../../packages/migration-connectors/fixtures/connectwise'), inputDir, { recursive: true });
-    await writeFile(join(inputDir, file), csv);
-    await expect(runConversionTask({
-      kind: 'connector', connector: 'connectwise-psa-csv', inputDir,
-      outputPath: join(inputDir, 'output.amp'), namespace: 'test:connectwise',
-    })).rejects.toMatchObject({ code: 'conversion_failed', message: JSON.stringify(detail) });
   }, 60_000);
 
   it('converts and validates without blocking the host event loop', async () => {

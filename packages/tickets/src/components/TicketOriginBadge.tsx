@@ -1,11 +1,12 @@
 'use client';
 
 import React from 'react';
-import { Building2, Code2, Mail, Monitor, Repeat } from 'lucide-react';
+import { ArrowLeftRight, Building2, Code2, Mail, Monitor, Repeat } from 'lucide-react';
 import { Badge, type BadgeVariant } from '@alga-psa/ui/components/Badge';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { TICKET_ORIGINS } from '@alga-psa/types';
 import {
+  TICKET_ORIGIN_IMPORT,
   TICKET_ORIGIN_OTHER,
   type ResolvedTicketOrigin,
 } from '../lib/ticketOrigin';
@@ -16,6 +17,7 @@ export interface TicketOriginLabels {
   inboundEmail: string;
   api: string;
   recurring: string;
+  imported: string;
   other: string;
 }
 
@@ -58,8 +60,8 @@ function normalizeOrigin(origin: TicketOriginBadgeProps['origin']): ResolvedTick
     return TICKET_ORIGINS.RECURRING;
   }
 
-  if (normalized === TICKET_ORIGIN_OTHER) {
-    return TICKET_ORIGIN_OTHER;
+  if (normalized === TICKET_ORIGIN_IMPORT) {
+    return TICKET_ORIGIN_IMPORT;
   }
 
   return TICKET_ORIGIN_OTHER;
@@ -80,6 +82,10 @@ function TicketOriginIcon({ origin }: { origin: ResolvedTicketOrigin }) {
 
   if (origin === TICKET_ORIGINS.RECURRING) {
     return <Repeat className="h-3 w-3" />;
+  }
+
+  if (origin === TICKET_ORIGIN_IMPORT) {
+    return <ArrowLeftRight className="h-3 w-3" />;
   }
 
   return <Monitor className="h-3 w-3" />;
@@ -103,6 +109,10 @@ function getLabel(
 
   if (origin === TICKET_ORIGINS.RECURRING) {
     return labels.recurring;
+  }
+
+  if (origin === TICKET_ORIGIN_IMPORT) {
+    return labels.imported;
   }
 
   if (origin === TICKET_ORIGIN_OTHER) {
@@ -129,6 +139,10 @@ function getOriginVariant(origin: ResolvedTicketOrigin): BadgeVariant {
     return 'secondary';
   }
 
+  if (origin === TICKET_ORIGIN_IMPORT) {
+    return 'outline';
+  }
+
   return 'default-muted';
 }
 
@@ -147,6 +161,7 @@ export default function TicketOriginBadge({
     inboundEmail: labels.inboundEmail ?? t('origin.inboundEmail', 'Created via Inbound Email'),
     api: labels.api ?? t('origin.api', 'Created via API'),
     recurring: labels.recurring ?? t('origin.recurring', 'Created by Recurring Schedule'),
+    imported: labels.imported ?? t('origin.import', 'Created via Import'),
     other: labels.other ?? t('origin.other', 'Created via Other'),
   };
   const label = getLabel(normalizedOrigin, resolvedLabels);

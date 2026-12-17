@@ -251,5 +251,78 @@ describe('existing direct mandate pins a delegated invoice to direct', () => {
       await startInvoiceAutopay({}, 't1', 'inv-1');
       expect(dbMocks.startInvoiceAutopay).not.toHaveBeenCalled();
     });
+
+    it('CE transaction safety: checks to_regclass before querying missing EE tables and never aborts trx', async () => {
+      const queriedTables: string[] = [];
+      dbMocks.tenantDb.mockImplementation(() => ({
+        table: (name: string) => {
+          queriedTables.push(name);
+          return {
+            where: () => ({
+              whereIn: () => ({
+                first: async () => {
+                  throw Object.assign(new Error(`relation "${name}" does not exist`), { code: '42P01' });
+                },
+              }),
+              first: async () => {
+                throw Object.assign(new Error(`relation "${name}" does not exist`), { code: '42P01' });
+              },
+            }),
+          };
+        },
+      }));
+
+      const rawMock = vi.fn(async (_sql: string, bindings: string[]) => {
+        const target = bindings[0];
+        const exists =
+          target !== 'public.invoice_autopay_attempts' &&
+          target !== 'public.invoice_payment_links' &&
+          target !== 'public.billing_profile_autopay';
+        return { rows: [{ exists }] };
+      });
+      const ceTrx = Object.assign(() => undefined, { raw: rawMock });
+
+      const r = await resolveInvoiceCollectionOwner({
+        tenantId: 't1',
+        invoiceId: 'inv-1',
+        purpose: 'autopay',
+        knex: ceTrx,
+        failClosedOnDirectLookupError: true,
+      });
+
+      expect(r).toEqual({ owner: 'algapay', reason: 'delegated' });
+      expect(rawMock).toHaveBeenCalledTimes(3);
+      expect(queriedTables).toEqual([]);
+    });
+
+    it('failClosedOnDirectLookupError returns none/provider-error on unexpected EE DB failure', async () => {
+      const boom = Object.assign(new Error('connection reset by peer'), { code: '08006' });
+      dbMocks.tenantDb.mockImplementation(() => ({
+        table: (name: string) => ({
+          where: () => ({
+            whereIn: () => ({
+              first: async () => {
+                if (name === 'invoice_autopay_attempts') throw boom;
+                return undefined;
+              },
+            }),
+            first: async () => undefined,
+          }),
+        }),
+      }));
+      const eeTrx = Object.assign(() => undefined, {
+        raw: vi.fn(async () => ({ rows: [{ exists: true }] })),
+      });
+
+      const r = await resolveInvoiceCollectionOwner({
+        tenantId: 't1',
+        invoiceId: 'inv-1',
+        purpose: 'autopay',
+        knex: eeTrx,
+        failClosedOnDirectLookupError: true,
+      });
+
+      expect(r).toEqual({ owner: 'none', reason: 'provider-error', providerError: boom });
+    });
   });
 });

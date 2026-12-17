@@ -377,11 +377,14 @@ const CommentItem: React.FC<CommentItemProps> = ({
 
   const handleSave = () => {
     if (!canEdit) return;
-    const updates: Partial<IComment> = {
-      note: JSON.stringify(editedContent),
-      is_internal: isInternalToggle,
-      is_resolution: isResolutionToggle
-    };
+    // Client Portal: note only. Internal and resolution flags are MSP-only.
+    const updates: Partial<IComment> = hideInternalTab
+      ? { note: JSON.stringify(editedContent) }
+      : {
+          note: JSON.stringify(editedContent),
+          is_internal: isInternalToggle,
+          is_resolution: isResolutionToggle
+        };
 
     onSave(updates);
   };
@@ -446,16 +449,18 @@ const CommentItem: React.FC<CommentItemProps> = ({
               </Label>
             </div>
           )}
-          <div className="flex items-center space-x-2">
-            <Switch
-              id={`${commentId}-edit-resolution-toggle`}
-              checked={isResolutionToggle}
-              onCheckedChange={setIsResolutionToggle}
-            />
-            <Label htmlFor={`${commentId}-edit-resolution-toggle`}>
-              {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
-            </Label>
-          </div>
+          {!hideInternalTab && (
+            <div className="flex items-center space-x-2">
+              <Switch
+                id={`${commentId}-edit-resolution-toggle`}
+                checked={isResolutionToggle}
+                onCheckedChange={setIsResolutionToggle}
+              />
+              <Label htmlFor={`${commentId}-edit-resolution-toggle`}>
+                {isResolutionToggle ? t('conversation.markedAsResolution', 'Marked as Resolution') : t('conversation.markAsResolution', 'Mark as Resolution')}
+              </Label>
+            </div>
+          )}
         </div>
         <TextEditor
             allowFileAttachments

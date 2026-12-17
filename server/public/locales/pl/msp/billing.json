@@ -254,6 +254,7 @@
       "creditUnit": "Kredyt na jednostkę ({{currencySymbol}})",
       "taxTreatment": "Traktowanie podatkowe",
       "nonTaxable": "Niepodlegające opodatkowaniu",
+      "accountingSystemTax": "Ustalane przez system księgowy",
       "location": "Lokalizacja",
       "clientDefaultLocation": "Domyślny klienta",
       "billingProfile": "Profil rozliczeniowy",
@@ -831,11 +832,18 @@
   "payments": {
     "header": {
       "title": "Płatności AlgaPay",
-      "description": "Zarządzaj połączeniem sprzedawcy AlgaPay, sprawdzaj dostępne funkcje i opłaty za przetwarzanie oraz wybierz domyślnego sprzedawcę dla przyszłych zobowiązań."
+      "description": "Monitoruj pobrania, wypłaty, stan synchronizacji i konflikty do weryfikacji oraz zarządzaj połączeniem sprzedawcy AlgaPay.",
+      "staffDescription": "Monitoruj pobrania, wypłaty, stan synchronizacji i konflikty uzgodnienia AlgaPay."
+    },
+    "tabs": {
+      "collections": "Pobrania",
+      "payouts": "Wypłaty",
+      "reviewQueue": "Kolejka weryfikacji",
+      "connection": "Połączenie"
     },
     "states": {
       "accessDeniedTitle": "Odmowa dostępu",
-      "accessDeniedDescription": "Nie masz uprawnień do zarządzania połączeniami płatniczymi AlgaPay."
+      "accessDeniedDescription": "Nie masz uprawnień dostępu do płatności AlgaPay."
     },
     "status": {
       "ready": "Gotowe",
@@ -1044,6 +1052,185 @@
     "errors": {
       "title": "Nie udało się wykonać czynności",
       "generic": "Nie udało się wykonać czynności AlgaPay. Spróbuj ponownie."
+    },
+    "alerts": {
+      "openReviewQueue": "Otwórz kolejkę weryfikacji",
+      "viewPayouts": "Zobacz wypłaty",
+      "viewConnection": "Sprawdź połączenie",
+      "viewCollections": "Zobacz pobrania"
+    },
+    "syncHealth": {
+      "title": "Stan synchronizacji AlgaPay",
+      "repairRequired": "Wymagana naprawa",
+      "stale": "Nieaktualna synchronizacja",
+      "healthy": "Prawidłowy",
+      "notConnected": "Niepołączono",
+      "refresh": "Odśwież",
+      "refreshing": "Odświeżanie...",
+      "lastSync": "Ostatnia synchronizacja / odpytanie",
+      "never": "Nigdy",
+      "lastPoll": "Odpytano:",
+      "outboxQueue": "Kolejka wychodząca",
+      "queued": "w kolejce",
+      "parked": "wstrzymane",
+      "oldestPending": "Najstarsze oczekujące:",
+      "authorityExpiry": "Upoważnienie do pobierania",
+      "expired": "wygasło",
+      "expiringSoon": "wkrótce wygasa",
+      "nearestExpiry": "Najbliższe wygaśnięcie:",
+      "stuckConfirmations": "Zablokowane potwierdzenia",
+      "oldestStuck": "Najwyższy wiek:",
+      "discrepancies": "Rozbieżności",
+      "openReview": "otwarte do weryfikacji",
+      "quarantinedEvents": "zdarzenia w kwarantannie"
+    },
+    "feeLedger": {
+      "title": "Osobne sumy opłat AlgaPay",
+      "description": "Opłaty za przetwarzanie, zwroty, spory i wypłaty są ewidencjonowane oddzielnie od należności brutto z faktur.",
+      "processing": "Przetwarzanie:",
+      "return": "Zwrot:",
+      "dispute": "Spór:",
+      "payout": "Wypłata:"
+    },
+    "collections": {
+      "title": "Pobrania i stany płatności",
+      "description": "Monitoruj nadchodzące pobrania, oczekujące rozliczenia ACH, rozliczone płatności, niepowodzenia, zwroty, spory i zwroty środków.",
+      "empty": "Żadna aktywność pobrań AlgaPay nie pasuje do tego filtra.",
+      "autopayScheduled": "Płatność automatyczna",
+      "recovered": "Odzyskane",
+      "needsRecovery": "Wymaga odzyskania",
+      "achSuppressed": "Oczekujący ACH — przypomnienia i płatność online wstrzymane",
+      "evidenceDue": "Termin dowodów:",
+      "refundedPartial": "Zwrócono:",
+      "withdrawError": "Nie udało się wycofać faktury z AlgaPay.",
+      "withdrawSuccess": "Żądanie wycofania dodano do kolejki AlgaPay.",
+      "withdrawDialogTitle": "Wycofaj fakturę z AlgaPay",
+      "withdrawDialogBody": "Wycofanie zatrzymuje pobieranie online w AlgaPay i zapisuje podany powód w dzienniku audytu.",
+      "withdrawReasonLabel": "Powód (audytowany)",
+      "withdrawReasonPlaceholder": "np. Klient płaci bezpośrednio przelewem bankowym",
+      "withdrawing": "Wycofywanie...",
+      "confirmWithdraw": "Potwierdź wycofanie",
+      "filters": {
+        "all": "Wszystkie",
+        "upcoming": "Nadchodzące",
+        "processing": "Przetwarzane",
+        "settled": "Rozliczone",
+        "failed": "Nieudane",
+        "returned": "Odrzucone",
+        "disputed": "Sporne",
+        "refunded": "Zwrócone"
+      },
+      "status": {
+        "upcoming": "Nadchodzące",
+        "processing": "Przetwarzane",
+        "settled": "Rozliczone",
+        "failed": "Nieudane",
+        "returned": "Odrzucone",
+        "disputed": "Sporne",
+        "refunded": "Zwrócone"
+      },
+      "dispute": {
+        "opened": "Spór otwarty",
+        "won": "Spór wygrany",
+        "lost": "Spór przegrany"
+      },
+      "columns": {
+        "invoice": "Faktura i klient",
+        "status": "Status",
+        "method": "Metoda i ref.",
+        "amount": "Kwota",
+        "fees": "Opłaty",
+        "updated": "Znacznik czasu",
+        "actions": "Akcje"
+      },
+      "actions": {
+        "refund": "Zwróć środki",
+        "withdraw": "Wycofaj"
+      }
+    },
+    "payouts": {
+      "title": "Wypłaty sprzedawcy",
+      "description": "Wypłaty rozliczeniowe z podziałem na kwotę brutto, opłaty i kwotę netto powiązane z rozliczonymi fakturami.",
+      "refresh": "Odśwież wypłaty",
+      "refreshing": "Odświeżanie...",
+      "empty": "Nie zarejestrowano jeszcze żadnych wypłat.",
+      "paidAt": "Wypłacono:",
+      "arrivalDate": "Data wpływu:",
+      "viewDetail": "Zobacz szczegóły",
+      "drawerTitle": "Szczegóły wypłaty",
+      "close": "Zamknij",
+      "includedPayments": "Uwzględnione faktury i płatności",
+      "noLinkedPayments": "Nie znaleziono powiązanych płatności za faktury dla tej wypłaty.",
+      "invoiceColumn": "Faktura",
+      "clientColumn": "Klient",
+      "paymentRefColumn": "Ref. płatności",
+      "amountColumn": "Kwota",
+      "status": {
+        "pending": "Oczekująca",
+        "inTransit": "W drodze",
+        "paid": "Wypłacona",
+        "failed": "Nieudana",
+        "canceled": "Anulowana"
+      },
+      "columns": {
+        "reference": "Wypłata",
+        "status": "Status",
+        "arrival": "Wpływ / Wypłacono",
+        "gross": "Brutto",
+        "fees": "Opłaty",
+        "net": "Netto",
+        "payments": "Płatności",
+        "details": "Szczegóły"
+      }
+    },
+    "reviewQueue": {
+      "title": "Ręczna kolejka weryfikacji",
+      "description": "Odizolowane konflikty walut, tożsamości, salda, nadpłat i rozliczeń z niezmienną historią rozstrzygnięć.",
+      "empty": "Żaden konflikt uzgodnienia nie pasuje do wybranych filtrów.",
+      "resolve": "Rozstrzygnij",
+      "expected": "Oczekiwano:",
+      "actual": "Rzeczywiste:",
+      "historyTitle": "Historia rozstrzygnięć",
+      "resolveError": "Nie udało się rozstrzygnąć konfliktu uzgodnienia.",
+      "resolveSuccess": "Konflikt rozstrzygnięty i dodany do historii audytu.",
+      "resolveDialogTitle": "Rozstrzygnij konflikt uzgodnienia",
+      "resolveDialogBody": "Opisz, jak konflikt został sprawdzony i rozstrzygnięty. Wcześniejsza historia oraz zapisy księgowe pozostają niezmienne.",
+      "resolveNoteLabel": "Notatka z rozstrzygnięcia",
+      "resolveNotePlaceholder": "np. Potwierdzono zwrot płatności w błędnej walucie w konsoli sprzedawcy",
+      "resolving": "Zapisywanie...",
+      "confirmResolve": "Oznacz jako rozstrzygnięte",
+      "filters": {
+        "open": "Otwarte",
+        "resolved": "Rozstrzygnięte",
+        "all": "Wszystkie"
+      },
+      "status": {
+        "open": "Otwarte",
+        "resolved": "Rozstrzygnięte"
+      },
+      "kinds": {
+        "all": "Wszystkie typy konfliktów"
+      }
+    },
+    "refund": {
+      "title": "Zleć zwrot środków AlgaPay",
+      "cancel": "Anuluj",
+      "confirm": "Potwierdź zwrot",
+      "submitting": "Wysyłanie zwrotu...",
+      "remainingLabel": "Pozostało do zwrotu:",
+      "originalGross": "Pierwotna płatność:",
+      "alreadyRefunded": "Już zwrócono/cofnięto:",
+      "pendingRefund": "Oczekujący zwrot:",
+      "paymentRef": "Referencja:",
+      "paymentSelectLabel": "Rozliczona płatność",
+      "amountLabel": "Kwota zwrotu ({{currency}})",
+      "fullAmount": "Cała pozostała kwota",
+      "exceedsRemaining": "Kwota przekracza pozostałe saldo możliwe do zwrotu.",
+      "reasonLabel": "Powód (audytowany)",
+      "reasonPlaceholder": "np. Częściowy kredyt SLA zatwierdzony dla klienta",
+      "ledgerNotice": "Pierwotne zapisy płatności są zachowywane. Zapis korygujący zwrotu zostanie zaksięgowany po potwierdzeniu rozliczenia przez AlgaPay.",
+      "queued": "Żądanie zwrotu przesłano do AlgaPay.",
+      "error": "Nie udało się przesłać żądania zwrotu."
     }
   }
 }

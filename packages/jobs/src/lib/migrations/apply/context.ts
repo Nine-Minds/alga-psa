@@ -2,7 +2,7 @@ import type { Knex } from 'knex';
 import { getUserWithRoles, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
-import { MigrationPermissionError } from '../applyPermissions';
+import { seatSubjects } from '../technicianUserMapping';
 import { MigrationLedger } from './MigrationLedger';
 import { validateTicketBoardConfiguration } from './ticketBoardConfiguration';
 import type { MigrationJobConfiguration, MigrationTargetPolicies, TicketMigrationConfiguration } from '../types';
@@ -48,20 +48,15 @@ export class ApplierContext {
     if (this.actor === undefined) {
       this.actor = await getUserWithRoles(this.actorUserId, this.tenant);
     }
-    // Grants survive deactivation. Verify the cached principal against the
-    // live tenant row and hold it stable through this transaction's writes.
-    const actor = this.actor;
-    if (!actor || actor.tenant !== this.tenant || actor.is_inactive ||
-        (resource === 'billing' && action === 'create' && !isMspPrincipalUserType(actor.user_type))) {
-      throw new MigrationPermissionError(resource, action);
+    const historyWrite = action === 'create' && (resource === 'billing' || resource === 'time_entry');
+    if (!this.actor || this.actor.is_inactive
+      || (historyWrite && (this.actor.tenant !== this.tenant || !isMspPrincipalUserType(this.actor.user_type)
+        || await seatSubjects(tenantDb(trx, this.tenant)).where({ user_id: this.actorUserId }).first()))
+      || !(await hasPermission(this.actor, resource, action, trx))) {
+      if (historyWrite) throw new Error(`AMP_PERMISSION_DENIED:${resource}:${action}`);
+      throw new Error(`Permission denied: ${resource}:${action} is required to apply this import.`);
     }
-    const active = await tenantDb(trx, this.tenant).table('users')
-      .where({ user_id: this.actorUserId, user_type: actor.user_type, is_inactive: false })
-      .forShare().first('user_id');
-    if (!active || !await hasPermission(actor, resource, action, trx)) {
-      throw new MigrationPermissionError(resource, action);
-    }
-    return actor;
+    return this.actor;
   }
 
   /**

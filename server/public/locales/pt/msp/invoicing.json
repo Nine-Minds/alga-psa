@@ -536,7 +536,8 @@
       "dueDate": "Data de vencimento",
       "status": "Status",
       "actions": "Ações",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Finalizar",
@@ -608,6 +609,7 @@
       "status": "Status",
       "actions": "Ações",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Pagamento automático"
     },
     "actions": {
@@ -865,13 +867,14 @@
       "unfinalize": "Desfinalizar",
       "viewSourceQuote": "Ver cotação da fonte",
       "applyCredit": "Aplicar crédito",
-      "driftAccept": "Aceite a versão QuickBooks",
-      "driftReexport": "Reexportar para QuickBooks",
-      "syncNow": "Sincronizar com QuickBooks",
+      "driftAccept": "Aceite a versão {{provider}}",
+      "driftReexport": "Reexportar para {{provider}}",
+      "syncNow": "Sincronizar com {{provider}}",
       "viewInQbo": "Ver em QuickBooks",
       "voidInvoice": "Anular fatura",
       "delegateTax": "Usar o imposto do sistema contábil",
-      "viewInXero": "Ver no Xero"
+      "viewInXero": "Ver no Xero",
+      "driftAcceptTax": "Aceitar imposto do {{provider}}"
     },
     "loading": "Carregando visualização...",
     "empty": "Selecione uma fatura para visualizar",
@@ -918,10 +921,13 @@
       "ops": {
         "invoice_finalized": "Finalizada",
         "invoice_unfinalized": "Reaberta",
-        "invoice_deleted": "Excluída"
+        "invoice_deleted": "Excluída",
+        "invoice_tax_refreshed_external": "Imposto atualizado"
       },
       "change": "{{from}} → {{to}}",
-      "none": "nenhum"
+      "none": "nenhum",
+      "taxUpdated": "Imposto atualizado a partir do {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "sistema contabilístico"
     },
     "syncFeedback": {
       "synced": "Fatura sincronizada com {{provider}}.",
@@ -938,7 +944,14 @@
       "refusedPaid": "Faturas pagas não são sincronizadas com {{provider}}.",
       "refusedCancelled": "Faturas anuladas ou canceladas não são sincronizadas com {{provider}}.",
       "cycleFailed": "Falha na sincronização com {{provider}}: {{reason}} A fatura não foi enviada; ela permanece na fila e será reenviada na próxima sincronização.",
-      "cycleFailedNoReason": "Falha na sincronização com {{provider}}. A fatura não foi enviada; ela permanece na fila e será reenviada na próxima sincronização."
+      "cycleFailedNoReason": "Falha na sincronização com {{provider}}. A fatura não foi enviada; ela permanece na fila e será reenviada na próxima sincronização.",
+      "driftReexportQueued": "Reexportação para {{provider}} na fila.",
+      "driftAccepted": "Versão {{provider}} aceita.",
+      "acceptTaxApplied": "Imposto do {{provider}} aplicado a esta fatura.",
+      "acceptTaxRefused": "O imposto não foi alterado. Verifique a fatura no {{provider}} e tente novamente.",
+      "acceptTaxRefusedPayments": "O imposto não foi alterado: existe um pagamento registado nesta fatura.",
+      "acceptTaxRefusedCredit": "O imposto não foi alterado: foi aplicado crédito a esta fatura.",
+      "acceptTaxRefusedExport": "O imposto não foi alterado: está em curso uma exportação contabilística desta fatura. Tente novamente quando terminar."
     },
     "paymentLink": {
       "copy": "Copiar link de pagamento",
@@ -991,7 +1004,19 @@
       "reconcileDialogBody": "Confirme que os pagamentos externos e os registros do AlgaPay foram revisados e conciliados. Isso remove o bloqueio de renovação sem emitir reembolsos ou baixas automáticas.",
       "reconcileNoteLabel": "Nota de resolução",
       "reconcileNotePlaceholder": "ex.: Pagamento em cheque verificado no razão do AlgaPay",
-      "confirmReconcile": "Confirmar conciliação"
+      "confirmReconcile": "Confirmar conciliação",
+      "timelineTitle": "Atividade e linha do tempo de pagamentos AlgaPay",
+      "feesLabel": "Taxas do AlgaPay:",
+      "issueRefund": "Emitir reembolso",
+      "payoutsLabel": "Repasses vinculados:",
+      "byActor": "Por:",
+      "evidenceDueBy": "Prazo para evidências:",
+      "refundQueued": "Solicitação de reembolso do AlgaPay enviada."
+    },
+    "acceptTaxDialog": {
+      "title": "Aceitar imposto do {{provider}}",
+      "message": "O {{provider}} calculou {{tax}} de imposto para esta fatura. O cliente já a recebeu, portanto aplicar este imposto altera o total da fatura. A alteração fica registada no histórico da fatura.",
+      "confirm": "Aplicar imposto do {{provider}}"
     }
   },
   "templateEditor": {

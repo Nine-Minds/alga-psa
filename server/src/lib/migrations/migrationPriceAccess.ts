@@ -3,12 +3,11 @@ import { hasPermission } from '@alga-psa/auth';
 import type { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { connectWiseFiles, mspManagerFeeds } from '@alga-psa/migration-connectors/recordTypeSelection';
 
-type Actor = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
+type Actor = Awaited<ReturnType<typeof getCurrentUser>>;
 
-export async function missingPricePermission(user: Actor) {
-  if (!(await hasPermission(user, 'import_export', 'manage'))) return 'import_export:manage';
-  if (!(await hasPermission(user, 'billing', 'read'))) return 'billing:read';
-  return null;
+/** The grant the deferred price download asks for also covers rates at their source. */
+export async function canReadPrices(user: Actor): Promise<boolean> {
+  return Boolean(user && await hasPermission(user, 'billing', 'read'));
 }
 
 // Use the stored source type even before staging supplies a manifest. Only
@@ -32,23 +31,12 @@ export function sourceContainsPrices(job: Record<string, unknown>, originalName 
   return false;
 }
 
-// Older workers stored JSON.parse excerpts in job.error. Return only the
-// feed name and the same diagnostic as a fresh conversion.
-export function safeMigrationError(error: string | null | undefined): string | null {
-  if (error?.startsWith('MSP Manager feed ') && error.includes(' is not valid JSON:')) {
-    const path = error.slice('MSP Manager feed '.length, error.indexOf(' is not valid JSON:'));
-    const feed = path.split(/[\\/]/).pop() || 'MSP Manager';
-    return JSON.stringify({ code: 'MSP_MANAGER_INVALID_JSON', context: { feed } });
-  }
-  return error ?? null;
-}
-
 // Persisted connector prose can quote the original rate or cost. Keep the
 // location and code for the translated warning, including on older jobs.
 const moneyWarnings = new Set(['CSV_MONEY_DROPPED', 'CSV_MISSING_CURRENCY', 'CSV_INVALID_MONEY']);
 
 export async function visibleConversionNotes(user: Actor, notes: MigrationConversionNote[]) {
-  if (!notes.some(note => moneyWarnings.has(note.code)) || !(await missingPricePermission(user))) return notes;
+  if (!notes.some(note => moneyWarnings.has(note.code)) || await canReadPrices(user)) return notes;
   return notes.map(note => {
     if (!moneyWarnings.has(note.code)) return note;
     const { code, severity, entityType, sourceRow, params } = note;

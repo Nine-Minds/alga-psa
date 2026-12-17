@@ -307,7 +307,14 @@ const InspectPanel = ({ details }: { details: MigrationJobDetails }): React.JSX.
   );
 };
 
-/** Conversion findings and operator exclusions, including rejected jobs. */
+/**
+ * What the converter noticed about the source, as persisted by the prepare job.
+ *
+ * Not a refusal: this package is valid and about to be configured. The dialog
+ * used to show exactly this list after a successful stage, so an ignored client
+ * or name column was visible before apply; the conversion now outlives the
+ * dialog, so the list belongs on the job.
+ */
 const ConversionNotes = ({ details }: { details: MigrationJobDetails }): React.JSX.Element | null => {
   const { t } = useTranslation('msp/settings');
   // Optional in practice as well as in type: a job prepared before this field
@@ -381,7 +388,7 @@ const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }):
       {details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}</h4>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{translateMigrationMessage(details.error, t)}</p>
+          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>
         </div>
       )}
     </div>
@@ -390,13 +397,6 @@ const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }):
 
 const RejectionPanel = ({ details }: { details: MigrationJobDetails }): React.JSX.Element => {
   const { t } = useTranslation('msp/settings');
-  // Preparation also stores a five-finding summary. Avoid repeating the
-  // translated list in English, but retain any count beyond the stored sample.
-  const findings = details.failureDiagnostics;
-  const head = findings.slice(0, 5).map(item => `${item.code}: ${item.message}`).join(' | ');
-  const suffix = head && details.error?.startsWith(head) ? details.error.slice(head.length) : null;
-  const more = suffix?.match(/^ \(\+(\d+) more\)$/);
-  const hidden = more ? Number(more[1]) + Math.min(5, findings.length) - findings.length : 0;
   return (
     <div className="space-y-4">
       <Alert variant="destructive">
@@ -406,10 +406,8 @@ const RejectionPanel = ({ details }: { details: MigrationJobDetails }): React.JS
       </Alert>
       <DiagnosticsList details={details} />
       <ConversionNotes details={details} />
-      {hidden > 0 && <p className="text-xs text-muted-foreground">
-        {t('importExport.migration.detail.conversionNotesMore', { notes: hidden })}
-      </p>}
-      {details.error && suffix !== '' && !more && (
+      {/* The persisted summary repeats the diagnostics in the validator’s language. */}
+      {details.failureDiagnostics.length === 0 && details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.rejectionDetails', { defaultValue: 'Rejection details' })}</h4>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>

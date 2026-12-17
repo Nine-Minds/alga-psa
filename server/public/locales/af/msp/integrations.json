@@ -2833,6 +2833,32 @@
           },
           "noData": "Geen nakomingsdata beskikbaar nie",
           "summaryError": "Kon nie die nakomingsopsomming laai nie.",
+          "sync": {
+            "details": "Besonderhede",
+            "endedWithoutResult": "Die sinchronisasie het geëindig sonder om 'n resultaat te rapporteer.",
+            "failed": {
+              "patches": "Regstellingsinchronisasie het misluk: {{reason}}",
+              "software": "Sagtewaresinchronisasie het misluk: {{reason}}"
+            },
+            "failedCount": "Toestelle misluk: {{value}}",
+            "partial": {
+              "patches": "Regstellingstatus gesinchroniseer met foute",
+              "software": "Sagteware-inventaris gesinchroniseer met foute"
+            },
+            "progress": "{{done}} / {{total}} toestelle",
+            "retry": "Probeer weer",
+            "running": {
+              "patches": "Sinchroniseer tans regstellingstatus…",
+              "software": "Sinchroniseer tans sagteware-inventaris…"
+            },
+            "startFailed": "Die sinchronisasie kon nie begin word nie.",
+            "succeeded": {
+              "patches": "Regstellingstatus gesinchroniseer",
+              "software": "Sagteware-inventaris gesinchroniseer"
+            },
+            "truncated": "Wys die eerste {{shown}} van {{total}} foute",
+            "updated": "Toestelle bygewerk: {{value}}"
+          },
           "title": "Nakoming vir alle toestelle"
         }
       },

@@ -1884,13 +1884,15 @@ export class TimeEntryService extends BaseService<any> {
     const totalBillableHours = parseFloat(stats?.total_billable_hours || '0');
     const totalNonBillableHours = parseFloat(stats?.total_non_billable_hours || '0');
     const totalHours = parseFloat(stats?.total_hours || '0');
+    // Minimums and round-ups can bill more than the elapsed time, so elapsed hours cannot be the base.
+    const accountedHours = totalBillableHours + totalNonBillableHours;
 
     return {
       total_entries: parseInt(stats?.total_entries || '0'),
       total_hours: totalHours,
       total_billable_hours: totalBillableHours,
       total_non_billable_hours: totalNonBillableHours,
-      billable_percentage: totalHours > 0 ? Math.round((totalBillableHours / totalHours) * 100) : 0,
+      billable_percentage: accountedHours > 0 ? Math.round((totalBillableHours / accountedHours) * 100) : 0,
       average_entry_duration: parseFloat(stats?.average_entry_duration || '0'),
       entries_this_week: parseInt(stats?.entries_this_week || '0'),
       entries_this_month: parseInt(stats?.entries_this_month || '0'),

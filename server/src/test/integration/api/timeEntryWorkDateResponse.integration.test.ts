@@ -114,7 +114,10 @@ it('reports elapsed hours for nonbillable history in detail, filtered lists and 
   }
 });
 
-it('counts both parts of partially billable work in elapsed statistics', async () => {
+it.each([
+  ['partially billable work', 30, { billable_hours: 0.5, non_billable_hours: 1, billable_percentage: 33 }],
+  ['work billed above its elapsed time', 120, { billable_hours: 2, non_billable_hours: 0, billable_percentage: 100 }],
+])('reports %s against elapsed statistics', async (_label, billable_duration, expected) => {
   const entryId = randomUUID();
   const ticketId = randomUUID();
   const scoped = tenantDb(db, context.tenant);
@@ -123,13 +126,12 @@ it('counts both parts of partially billable work in elapsed statistics', async (
     tenant: context.tenant, entry_id: entryId, user_id: context.userId,
     work_item_type: 'ticket', work_item_id: ticketId, service_id: serviceId,
     start_time: `${date}T06:30:00Z`, end_time: `${date}T08:00:00Z`,
-    work_date: date, work_timezone: 'UTC', billable_duration: 30, approval_status: 'DRAFT',
+    work_date: date, work_timezone: 'UTC', billable_duration, approval_status: 'DRAFT',
   });
   try {
     const filters = timeEntryFilterSchema.parse({ date_from: date, date_to: date });
     expect(await service.getTimeEntryStatistics(filters, context)).toMatchObject({
-      total_hours: 1.5, billable_hours: 0.5, non_billable_hours: 1,
-      average_entry_duration: 90, billable_percentage: 33,
+      ...expected, total_hours: 1.5, average_entry_duration: 90,
       top_work_items: [{ work_item_id: ticketId, total_hours: 1.5 }],
     });
   } finally {

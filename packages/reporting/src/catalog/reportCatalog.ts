@@ -1,4 +1,4 @@
-import type { ProductCode, TenantTier } from '@alga-psa/types';
+import { WARRANTY_AGING_MINIMUM_TIER, type ProductCode, type TenantTier } from '@alga-psa/types';
 import type { ClientScopeRefusalCode } from '../lib/reports/clientScope/refusal';
 
 /**
@@ -14,7 +14,7 @@ import type { ClientScopeRefusalCode } from '../lib/reports/clientScope/refusal'
  * merged with this: one answers "what may this person open?", the other "how is this metric computed?".
  */
 
-export type ReportCategory = 'helpdesk' | 'operations' | 'service' | 'billing' | 'sales' | 'inventory';
+export type ReportCategory = 'helpdesk' | 'operations' | 'service' | 'billing' | 'sales' | 'inventory' | 'assets';
 
 /**
  * Which range control the hub shows: rolling-days + custom span, a single month, or none at all.
@@ -139,6 +139,7 @@ export const REPORT_IDS = [
   'inventory-margin',
   'inventory-write-offs',
   'inventory-ghost-usage',
+  'warranty-aging',
 ] as const;
 
 export type ReportId = (typeof REPORT_IDS)[number];
@@ -147,6 +148,7 @@ const READ_REPORTS: ReportPermission = { resource: 'reports', action: 'read' };
 const READ_TICKETS: ReportPermission = { resource: 'ticket', action: 'read' };
 const READ_BILLING: ReportPermission = { resource: 'billing', action: 'read' };
 const READ_INVENTORY: ReportPermission = { resource: 'inventory', action: 'read' };
+const READ_ASSETS: ReportPermission = { resource: 'asset', action: 'read' };
 
 export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   {
@@ -478,6 +480,32 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     clientScope: 'narrowed',
     employeeScope: 'none',
   },
+  {
+    id: 'warranty-aging',
+    titleKey: 'reportsPage.reportCatalog.warrantyAging.title',
+    titleDefault: 'Warranty Aging',
+    descriptionKey: 'reportsPage.reportCatalog.warrantyAging.description',
+    descriptionDefault:
+      'Managed devices grouped by the warranty cover they have left, from already expired to 18 months out.',
+    category: 'assets',
+    icon: 'shield-check',
+    products: ['psa'],
+    // The one constant the portal copy of this report shares, so the card, the route and the action
+    // cannot drift apart on which plan the report belongs to.
+    minimumTier: WARRANTY_AGING_MINIMUM_TIER,
+    // A hub report built out of asset records: `reports:read` like every other card here, and
+    // `asset:read` because every row is a device, so a tenant that takes assets away from a role
+    // takes this report with them rather than leaving a side door into the same columns.
+    requiredPermissions: [READ_REPORTS, READ_ASSETS],
+    // Measured from today against each device's warranty end date: a rolling window would filter none
+    // of it, so the header says which window it is instead of offering a control that does nothing.
+    rangeMode: 'none',
+    fixedWindowKey: 'reportsPage.dateRange.warrantyAsOfToday',
+    fixedWindowDefault: 'Every managed device with a warranty date, measured from today',
+    // Assets are client-owned (`assets.client_id`), so every row narrows to the viewer's clients.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
 ];
 
 /**
@@ -520,6 +548,7 @@ export const CATEGORY_LABELS: Readonly<Record<ReportCategory, { key: string; def
   billing: { key: 'reportsPage.categories.billing', defaultValue: 'Billing' },
   sales: { key: 'reportsPage.categories.sales', defaultValue: 'Sales' },
   inventory: { key: 'reportsPage.categories.inventory', defaultValue: 'Inventory' },
+  assets: { key: 'reportsPage.categories.assets', defaultValue: 'Assets' },
 };
 
 /** Catalog order within the side list; categories are listed in this order. */
@@ -530,4 +559,5 @@ export const CATEGORY_ORDER: readonly ReportCategory[] = [
   'billing',
   'sales',
   'inventory',
+  'assets',
 ];

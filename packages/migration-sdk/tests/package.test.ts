@@ -63,58 +63,70 @@ describe('AMP package round trip', () => {
     } finally { reader.close(); }
     const invalid = nextPath();
     new AmpPackageBuilder(invalid).write(sampleManifest(), { contracts: rows.contracts, time_entries: rows.time_entries });
-    expect(validateAmpPackage(invalid).diagnostics).toEqual(expect.arrayContaining([
-      expect.objectContaining({ code: 'AMP_INVALID_REFERENCE', reason: 'REFERENCE_UNRESOLVED',
-        table: 'contracts', field: 'organization_package_record_id', targetTable: 'organizations', referenceValue: 'org-acme' }),
-      expect.objectContaining({ code: 'AMP_INVALID_REFERENCE', reason: 'REFERENCE_UNRESOLVED',
-        table: 'time_entries', field: 'ticket_package_record_id', targetTable: 'tickets', referenceValue: 'ticket-1001' }),
-    ]));
+    expect(validateAmpPackage(invalid).diagnostics.map(d => d.table)).toEqual(expect.arrayContaining(['contracts', 'time_entries']));
   });
 
   it.each([
-    ['2026-02-29', null, 'starts_on', 'CONTRACT_DATE_INVALID'],
-    ['2026-02-28', '2026-02-30', 'ends_on', 'CONTRACT_DATE_INVALID'],
-    ['2026-02-28', '2026-01-01', 'ends_on', 'CONTRACT_DATES_REVERSED'],
-  ])('rejects unusable draft dates %s to %s before apply', (starts_on, ends_on, field, reason) => {
+    ['2026-02-29', null, 'starts_on'],
+    ['2026-02-28', '2026-01-01', 'ends_on'],
+  ])('rejects unusable draft dates %s to %s before apply', (starts_on, ends_on, field) => {
     const path = nextPath();
     const rows = sampleEntityRows();
     rows.contracts = [{ package_record_id: 'agreement', source_record_id: '12', external_identifier_namespace: 'fixture',
       organization_package_record_id: 'org-acme', name: 'Support', starts_on, ends_on }];
     new AmpPackageBuilder(path).write(sampleManifest(), rows);
     expect(validateAmpPackage(path).diagnostics).toContainEqual(expect.objectContaining({
-      code: 'AMP_INVALID_VALUE', table: 'contracts', field, reason,
+      code: 'AMP_INVALID_VALUE', table: 'contracts', field,
+      messageCode: field === 'starts_on' ? 'CONTRACT_DATE_INVALID' : 'CONTRACT_DATE_ORDER',
     }));
   });
 
   it.each([
-    ['2026-02-30T09:00:00Z', null, 'starts_at'],
-    ['2026-02-28T09:00:00Z', '2026-02-29T09:30:00Z', 'ends_at'],
-    ['0000-01-01T09:00:00Z', null, 'starts_at'],
-    ['2024-02-29T09:00:00.123456Z', '2024-02-29T09:30:00Z', null],
-  ])('validates time entry calendar dates %s to %s before staging', (starts_at, ends_at, field) => {
+    ['starts_at', '2026-02-30T10:00:00Z'],
+    ['ends_at', '2026-02-29T11:00:00.123Z'],
+    ['starts_at', '2026-02-28T24:00:00Z'],
+  ])('rejects a normalized time entry %s of %s before apply', (field, timestamp) => {
     const path = nextPath();
     const rows = sampleEntityRows();
     rows.time_entries = [{ package_record_id: 'work', source_record_id: '12', external_identifier_namespace: 'fixture',
-      ticket_package_record_id: 'ticket-1001', starts_at, ends_at, duration_minutes: 30 }];
+      ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-28T10:00:00Z', [field]: timestamp }];
     new AmpPackageBuilder(path).write(sampleManifest(), rows);
-    const result = validateAmpPackage(path);
-    expect(result.valid).toBe(field === null);
-    if (field) expect(result.diagnostics).toContainEqual(expect.objectContaining({
-      code: 'AMP_INVALID_VALUE', table: 'time_entries', field, reason: 'TIME_ENTRY_TIMESTAMP_INVALID',
+    expect(validateAmpPackage(path).diagnostics).toContainEqual(expect.objectContaining({
+      code: 'AMP_INVALID_VALUE', table: 'time_entries', field, messageCode: 'TIME_ENTRY_INTERVAL_INVALID',
     }));
   });
 
-  it('distinguishes contract and time failures within AMP_INVALID_VALUE', () => {
+  it('reports one finding for each bad date', () => {
+    const path = nextPath();
     const rows = sampleEntityRows();
     const identity = { source_record_id: '12', external_identifier_namespace: 'fixture' };
     rows.contracts = [{ ...identity, package_record_id: 'agreement', organization_package_record_id: 'org-acme',
-      name: 'Support', starts_on: '2026-02-01', ends_on: '2026-01-01' }];
-    rows.time_entries = [{ ...identity, package_record_id: 'work', ticket_package_record_id: 'ticket-1001',
-      starts_at: '2026-01-01T10:00:00Z', ends_at: '2026-01-01T09:00:00Z', duration_minutes: -1 }];
-    const path = nextPath();
+      name: 'Support', starts_on: '2026-02-31', ends_on: '2026-02-28' }];
+    rows.projects = [{ ...identity, package_record_id: 'project', organization_package_record_id: 'org-acme',
+      name: 'Rollout', state_package_record_id: 'state', starts_on: 'soon' }] as never;
+    rows.time_entries = ['2026-02-30T10:00:00Z', '2026-02-27T10:99:00Z', 'soon'].map((starts_at, index) => ({
+      ...identity, package_record_id: `work-${index}`, source_record_id: String(index), ticket_package_record_id: 'ticket-1001',
+      starts_at, ends_at: '2026-02-28T10:00:00Z' }));
     new AmpPackageBuilder(path).write(sampleManifest(), rows);
-    expect(validateAmpPackage(path).diagnostics.filter(d => d.code === 'AMP_INVALID_VALUE').map(d => d.reason))
-      .toEqual(expect.arrayContaining(['CONTRACT_DATES_REVERSED', 'TIME_ENTRY_DURATION_INVALID', 'TIME_ENTRY_INTERVAL_INVALID']));
+    const dates = validateAmpPackage(path).diagnostics.filter(d => /^(starts|ends)_/.test(d.field ?? ''));
+    expect(dates.map(d => [d.table, d.recordId, d.field])).toEqual(expect.arrayContaining([
+      ['projects', 'project', 'starts_on'], ['contracts', 'agreement', 'starts_on'],
+      ['time_entries', 'work-0', 'starts_at'], ['time_entries', 'work-1', 'starts_at'], ['time_entries', 'work-2', 'starts_at'],
+    ]));
+    expect(dates).toHaveLength(5);
+  });
+
+  it('distinguishes duration and interval findings while retaining CLI messages', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    rows.time_entries = [{ package_record_id: 'work', source_record_id: '12', external_identifier_namespace: 'fixture',
+      ticket_package_record_id: 'ticket-1001', starts_at: '2026-02-01T11:00:00Z', ends_at: '2026-02-01T10:00:00Z',
+      duration_minutes: -1 }];
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    expect(validateAmpPackage(path).diagnostics).toEqual(expect.arrayContaining([
+      expect.objectContaining({ messageCode: 'TIME_ENTRY_DURATION_INVALID', message: 'Invalid time entry duration.' }),
+      expect.objectContaining({ messageCode: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.' }),
+    ]));
   });
 
   it('reads rows back through the reader seam in deterministic batches', () => {
@@ -302,7 +314,7 @@ describe('AMP validator attacks', () => {
     });
     expect(result.valid).toBe(false);
     expect(result.diagnostics).toEqual([expect.objectContaining({
-      code: 'AMP_INVALID_MANIFEST', reason: 'AMP_23_REQUIRED', table, field: 'format_version',
+      code: 'AMP_INVALID_MANIFEST', messageCode: 'AMP_23_REQUIRED', table, field: 'format_version',
     })]);
   });
 

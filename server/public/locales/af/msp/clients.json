@@ -1684,6 +1684,7 @@
         "status": "Status"
       },
       "empty": "Geen interaksies stem met hierdie filters ooreen nie.",
+      "incompleteEmpty": "Nog interaksies bly oor om te deursoek.",
       "loading": "Laai tans interaksies…",
       "openClient": "Maak kliënt {{name}} oop",
       "openContact": "Maak kontakpersoon {{name}} oop",
@@ -2233,5 +2234,52 @@
     "loadError": "Die sagteware-inventaris kon nie gelaai word nie.",
     "moreAssets": "en nog {{count}} (die eerste {{limit}} volgens naam word gewys)",
     "searchPlaceholder": "Soek sagteware..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Voorafkennisgewing moet tussen 0 en 30 dae wees.",
+    "linkCopied": "AlgaPay-gehuisveste opstellingskakel gekopieer",
+    "policySaved": "AlgaPay-beleid vir outomatiese betaling gestoor",
+    "revoked": "AlgaPay-toestemming vir outomatiese betaling herroep",
+    "title": "AlgaPay-gestoorde metodes en outomatiese betaling · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Kopieer gehuisveste opstellingskakel",
+      "revokeConsent": "Herroep toestemming",
+      "savePolicy": "Stoor beleid"
+    },
+    "controls": {
+      "cap": "Goedkeuringsperk (opsioneel)",
+      "noticeDays": "Voorafkennisgewing (dae)",
+      "timing": "Heffingstydsberekening"
+    },
+    "fields": {
+      "cap": "Goedkeuringsperk",
+      "method": "Gestoorde metode",
+      "nextAttempt": "Volgende poging",
+      "noAttempt": "Geen geskeduleer nie",
+      "noCap": "Geen perk",
+      "noMethod": "Geen gestoor nie",
+      "schedule": "Skedule en kennisgewing"
+    },
+    "revokeDialog": {
+      "body": "Die herroeping van toestemming vir outomatiese betaling vir {{profile}} stop toekomstige outomatiese debiete onmiddellik.",
+      "title": "Herroep AlgaPay-toestemming vir outomatiese betaling"
+    },
+    "setupDialog": {
+      "body": "Deel hierdie herroepbare AlgaPay-gehuisveste skakel sodat u kliënt gestoorde metodes kan bestuur en outomatiese betaling kan magtig.",
+      "open": "Maak skakel oop",
+      "title": "AlgaPay-gehuisveste opstellingskakel"
+    },
+    "status": {
+      "active": "Aktief",
+      "none": "Nie ingeskryf nie",
+      "pending": "Wag op magtiging",
+      "revoked": "Herroep"
+    },
+    "timing": {
+      "dueDate": "Op vervaldatum",
+      "dueDateSummary": "Op vervaldatum ({{days}} d. kennisgewing)",
+      "finalization": "Met finalisering",
+      "finalizationSummary": "Met finalisering ({{days}} d. kennisgewing)"
+    }
   }
 }

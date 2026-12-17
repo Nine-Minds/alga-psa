@@ -9075,6 +9075,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "null"
                 ]
               },
+              "portal_shared_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "When the audit was shared to the client portal. null when it is not shared."
+              },
+              "portal_shared_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid",
+                "description": "Internal user who shared the audit to the client portal."
+              },
               "client_name": {
                 "type": [
                   "string",
@@ -9364,6 +9379,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -9607,6 +9637,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "string",
                 "null"
               ]
+            },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
             },
             "client_name": {
               "type": [
@@ -9882,6 +9927,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -10137,6 +10197,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -10381,6 +10456,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "null"
               ]
             },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
+            },
             "client_name": {
               "type": [
                 "string",
@@ -10624,6 +10714,21 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "string",
                 "null"
               ]
+            },
+            "portal_shared_at": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "When the audit was shared to the client portal. null when it is not shared."
+            },
+            "portal_shared_by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "Internal user who shared the audit to the client portal."
             },
             "client_name": {
               "type": [
@@ -27966,7 +28071,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     "path": "/api/v1/invoices/{id}/history",
     "displayName": "Get invoice lifecycle history",
     "summary": "Get invoice lifecycle history",
-    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at.",
+    "description": "Returns the audit trail (invoice_finalized, invoice_unfinalized, invoice_deleted, invoice_tax_refreshed_external) for one invoice id, oldest first. Each entry has the acting user, timestamp and before/after status and finalized_at; an invoice_tax_refreshed_external entry also has tax_change (adapterType, fromTax, toTax in minor units, currencyCode, source).",
     "tags": [
       "Invoices"
     ],
@@ -47029,6 +47134,189 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "get-_api_v1_projects_tasks_taskid_documents",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents",
+    "displayName": "List project task documents",
+    "summary": "List project task documents",
+    "description": "Returns the files attached to a task, newest first, including images pasted into its description. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ProjectTaskDocumentResource"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_projects_tasks_taskid_documents",
+    "method": "post",
+    "path": "/api/v1/projects/tasks/{taskId}/documents",
+    "displayName": "Upload a project task document",
+    "summary": "Upload a project task document",
+    "description": "Attaches a file to a task. Send multipart/form-data with a `file` field. The document is internal only. Requires project:update and document:create. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ProjectTaskDocumentResource"
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_documents_documentid",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents/{documentId}",
+    "displayName": "Download a project task document",
+    "summary": "Download a project task document",
+    "description": "Downloads a file attached to a task as binary data. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "Document UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Document UUID."
+        }
+      }
+    ]
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_documents_documentid_thumbnail",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents/{documentId}/thumbnail",
+    "displayName": "Get a project task document thumbnail",
+    "summary": "Get a project task document thumbnail",
+    "description": "Serves the cached 200x200 thumbnail of an image, PDF or video document. Returns 404 for types that have none. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "Document UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Document UUID."
+        }
+      }
+    ]
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_documents_documentid_preview",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents/{documentId}/preview",
+    "displayName": "Get a project task document preview",
+    "summary": "Get a project task document preview",
+    "description": "Serves the cached 800x600 preview of an image, PDF or video document. Returns 404 for types that have none. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "Document UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Document UUID."
+        }
+      }
+    ]
+  },
+  {
     "id": "get-_api_v1_projects",
     "method": "get",
     "path": "/api/v1/projects",
@@ -59693,6 +59981,84 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "boolean",
           "default": false,
           "description": "Send the usual new-ticket notification to the client contact when a ticket is created. Default false."
+        },
+        "asset_rule": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "pending_patches_at_least": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Matches when the device reports at least this many pending patches. The count is the OS + software split when either is reported, otherwise the single pending_patches total — the same derivation the asset detail page shows. Devices with no RMM agent never match."
+            },
+            "has_failed_patches": {
+              "type": "boolean",
+              "description": "True matches devices reporting more than zero failed patches; false matches devices reporting exactly zero. Devices that report no failed-patch count at all match neither."
+            },
+            "agent_status": {
+              "type": "string",
+              "enum": [
+                "online",
+                "offline",
+                "overdue",
+                "unknown"
+              ],
+              "description": "Matches the agent status recorded by the RMM sync. 'unknown' matches only devices stored with that literal status, never devices with no status at all."
+            },
+            "not_seen_for_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices last seen by the RMM longer ago than this many days. Devices never seen do not match."
+            },
+            "last_reboot_older_than_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices whose last reported reboot is older than this many days. Devices with no reported reboot time do not match."
+            },
+            "warranty_ends_within_days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3650,
+              "description": "Matches devices whose warranty_end_date falls on or before this many days from now — already-expired warranties included. Devices with no warranty end date do not match."
+            },
+            "disk_utilization_at_least_percent": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Matches devices with at least one disk measured at or above this utilisation. Disks reported with capacity only (no used space) are ignored rather than read as 0%."
+            },
+            "antivirus_status": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "Matches the antivirus status stored on the device's workstation or server record, ignoring case. AlgaPSA's own vocabulary is protected, at_risk, unknown, but a provider that reports its own word (Level.io sends values such as good) is stored verbatim, so this accepts any stored value. Devices reporting no antivirus status do not match."
+            },
+            "asset_types": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Restrict to any of several asset type slugs"
+            },
+            "rmm_managed": {
+              "type": "boolean",
+              "description": "True restricts to RMM-managed devices, false to unmanaged ones"
+            }
+          },
+          "default": null,
+          "additionalProperties": false,
+          "description": "Picks the assets linked to each created ticket by condition instead of from a fixed list, evaluated per client when the ticket is generated: for example {\"pending_patches_at_least\": 1} for a monthly patch-review ticket listing the devices with updates waiting. Every condition given must hold, and a device that reports nothing for a condition's signal never matches it. The matched devices are linked on top of the client's fixed asset list (union, de-duplicated, capped at 500) and listed in an internal first comment. {} matches every in-service device of the client. Null for no rule. Default null."
+        },
+        "skip_when_no_matching_assets": {
+          "type": "boolean",
+          "default": false,
+          "description": "When the rule matches no device for a client, record the occurrence as skipped (reason no_matching_assets) instead of creating a ticket with nothing to work on. Requires asset_rule. Default false."
         }
       },
       "required": [
@@ -61078,6 +61444,84 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
           "type": "boolean",
           "default": false,
           "description": "Send the usual new-ticket notification to the client contact when a ticket is created. Default false."
+        },
+        "asset_rule": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "pending_patches_at_least": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Matches when the device reports at least this many pending patches. The count is the OS + software split when either is reported, otherwise the single pending_patches total — the same derivation the asset detail page shows. Devices with no RMM agent never match."
+            },
+            "has_failed_patches": {
+              "type": "boolean",
+              "description": "True matches devices reporting more than zero failed patches; false matches devices reporting exactly zero. Devices that report no failed-patch count at all match neither."
+            },
+            "agent_status": {
+              "type": "string",
+              "enum": [
+                "online",
+                "offline",
+                "overdue",
+                "unknown"
+              ],
+              "description": "Matches the agent status recorded by the RMM sync. 'unknown' matches only devices stored with that literal status, never devices with no status at all."
+            },
+            "not_seen_for_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices last seen by the RMM longer ago than this many days. Devices never seen do not match."
+            },
+            "last_reboot_older_than_days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650,
+              "description": "Matches devices whose last reported reboot is older than this many days. Devices with no reported reboot time do not match."
+            },
+            "warranty_ends_within_days": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3650,
+              "description": "Matches devices whose warranty_end_date falls on or before this many days from now — already-expired warranties included. Devices with no warranty end date do not match."
+            },
+            "disk_utilization_at_least_percent": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Matches devices with at least one disk measured at or above this utilisation. Disks reported with capacity only (no used space) are ignored rather than read as 0%."
+            },
+            "antivirus_status": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 50,
+              "description": "Matches the antivirus status stored on the device's workstation or server record, ignoring case. AlgaPSA's own vocabulary is protected, at_risk, unknown, but a provider that reports its own word (Level.io sends values such as good) is stored verbatim, so this accepts any stored value. Devices reporting no antivirus status do not match."
+            },
+            "asset_types": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Restrict to any of several asset type slugs"
+            },
+            "rmm_managed": {
+              "type": "boolean",
+              "description": "True restricts to RMM-managed devices, false to unmanaged ones"
+            }
+          },
+          "default": null,
+          "additionalProperties": false,
+          "description": "Picks the assets linked to each created ticket by condition instead of from a fixed list, evaluated per client when the ticket is generated: for example {\"pending_patches_at_least\": 1} for a monthly patch-review ticket listing the devices with updates waiting. Every condition given must hold, and a device that reports nothing for a condition's signal never matches it. The matched devices are linked on top of the client's fixed asset list (union, de-duplicated, capped at 500) and listed in an internal first comment. {} matches every in-service device of the client. Null for no rule. Default null."
+        },
+        "skip_when_no_matching_assets": {
+          "type": "boolean",
+          "default": false,
+          "description": "When the rule matches no device for a client, record the occurrence as skipped (reason no_matching_assets) instead of creating a ticket with nothing to work on. Requires asset_rule. Default false."
         }
       },
       "required": [
@@ -74096,6 +74540,10 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                   "type": "boolean",
                   "description": "Site audits on mobile (asset:read AND asset:update; PSA product only)."
                 },
+                "assetsUpdate": {
+                  "type": "boolean",
+                  "description": "Check an asset in by scan on mobile (asset:read AND asset:update; PSA product only; never for operational-only sessions)."
+                },
                 "clientsCreate": {
                   "type": "boolean"
                 },
@@ -74120,6 +74568,7 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
                 "projects",
                 "assets",
                 "assetAudit",
+                "assetsUpdate",
                 "clientsCreate",
                 "clientsUpdate",
                 "contactsCreate",

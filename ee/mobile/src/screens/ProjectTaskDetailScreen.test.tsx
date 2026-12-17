@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   translate: (key: string, defOrOpts?: string | Record<string, unknown>) => {
     const opts = typeof defOrOpts === "object" ? defOrOpts : undefined;
     if (opts && "estimated" in opts) return `${opts.estimated} estimated · ${opts.actual} logged`;
+    if (key === "description.loadingDescription") return "Chargement de la description…";
     return key;
   },
 }));
@@ -55,6 +56,7 @@ vi.mock("../network/useNetworkStatus", () => ({ useNetworkStatus: () => ({ isCon
 vi.mock("../api/users", () => ({ listUsers: vi.fn(), getUserDisplayName: () => "" }));
 vi.mock("../api/priorities", () => ({ listPriorities: (...args: unknown[]) => mocks.listPriorities(...args) }));
 vi.mock("../features/ticketDetail/components/CommentsSection", () => ({ CommentsSection: (props: Record<string, unknown>) => React.createElement("MockCommentsSection", props) }));
+vi.mock("../features/ticketDetail/components/DocumentsSection", () => ({ DocumentsSection: (props: Record<string, unknown>) => React.createElement("MockDocumentsSection", props) }));
 vi.mock("../features/ticketDetail/components/CommentComposer", () => ({ CommentComposer: (props: Record<string, unknown>) => React.createElement("MockCommentComposer", props) }));
 vi.mock("../features/ticketDetail/hooks/useCommentDraft", () => ({
   useCommentDraft: () => ({ commentsVisibleCount: 20, setCommentsVisibleCount: vi.fn(), commentDraft: "", commentDraftPlainText: "", commentSending: false, commentSendError: null, commentEditorRef: { current: null }, sendComment: vi.fn(), submitReply: vi.fn(), setCommentDraft: vi.fn(), setCommentDraftPlainText: vi.fn() }),
@@ -72,7 +74,8 @@ vi.mock("../features/ticketDetail/components/TimeEntryModal", () => ({ TimeEntry
 vi.mock("../device/clientMetadata", () => ({ getClientMetadataHeaders: async () => ({}) }));
 vi.mock("../logging/logger", () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
-import { ProjectTaskDetailScreen } from "./ProjectTaskDetailScreen";
+import { TicketRichTextEditor } from "../features/ticketRichText/TicketRichTextEditor";
+import { ProjectTaskDetailScreen, timeEntryMinutes } from "./ProjectTaskDetailScreen";
 
 const task = {
   task_id: "task-1",
@@ -146,6 +149,31 @@ describe("ProjectTaskDetailScreen", () => {
       { priority_id: "pri-1", priority_name: "High" },
       { priority_id: "pri-2", priority_name: "Critical" },
     ] } });
+  });
+
+  it.each(['', 'https://algapsa.com'])('renders description images from %s in order through the authenticated rich-text viewer', async origin => {
+    const url = '/api/documents/view/10000000-0000-4000-8000-000000000001';
+    mocks.getProjectTask.mockResolvedValue({ ok: true, data: { data: { ...task, description: `Before\n\n![Shot](${origin}${url})\n\nAfter` } } });
+    const renderer = await renderScreen();
+    const viewer = renderer.root.findByType(TicketRichTextEditor);
+    expect(viewer.props.editable).toBe(false);
+    expect(viewer.props.imageAuth).toEqual({ baseUrl: 'https://algapsa.com', apiKey: 'api-key' });
+    expect(JSON.parse(viewer.props.content).map((block: any) => block.type)).toEqual(['paragraph', 'image', 'paragraph']);
+    expect(JSON.parse(viewer.props.content)[1].props.url).toBe(url);
+    expect(viewer.props.loadingLabel).toBe('Chargement de la description…');
+    expect(texts(renderer)).toContain('Chargement de la description…');
+    expect(texts(renderer)).not.toContain('Loading editor...');
+  });
+
+  it("lets a technician attach photos to the task", async () => {
+    const renderer = await renderScreen();
+    const section = renderer.root.findByType("MockDocumentsSection" as never);
+    expect(section.props).toMatchObject({
+      documentsPath: "/api/v1/projects/tasks/task-1/documents",
+      canAttach: true,
+      canDelete: false,
+      hideIfUnavailable: true,
+    });
   });
 
   it("loads the task by id and shows project, estimate and logged time", async () => {
@@ -232,15 +260,12 @@ describe("ProjectTaskDetailScreen", () => {
     expect(texts(renderer)).toContain("From activity");
   });
 
-  it("shows elapsed work for partially billable entries in rows and totals", async () => {
-    mocks.listTimeEntries.mockResolvedValue({ ok: true, data: { data: [
-      { entry_id: "e1", start_time: "2026-10-02T09:00:00Z", end_time: "2026-10-02T10:00:00Z", billable_duration: 30 },
-      { entry_id: "e2", duration_hours: 0.75, billable_duration: 15 },
-    ], pagination: { total: 2 } } });
-    const all = texts(await renderScreen());
-    expect(all).toContain("1h");
-    expect(all).toContain("45m");
-    expect(all).toContain("2h estimated · 1h 45m logged");
+  it("reduces time entry minutes from whichever duration field is present", () => {
+    expect(timeEntryMinutes({ billable_duration: 30 })).toBe(30);
+    expect(timeEntryMinutes({ duration_hours: 1.5 })).toBe(90);
+    expect(timeEntryMinutes({ billable_duration: 30, duration_hours: 1.5 })).toBe(90);
+    expect(timeEntryMinutes({ start_time: "2026-10-02T09:00:00Z", end_time: "2026-10-02T09:20:00Z" })).toBe(20);
+    expect(timeEntryMinutes({})).toBe(0);
   });
 
   it("changes status from the project's visible mappings", async () => {

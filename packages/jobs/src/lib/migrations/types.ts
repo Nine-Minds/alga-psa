@@ -705,6 +705,11 @@ export function skuMatchWarning(productName: string, sku: string): string {
   return JSON.stringify({ code: SKU_MATCH_WARNING_CODE, context: { productName, sku } });
 }
 
+/** An imported contract whose source cadence has no Alga equivalent. */
+export function billingFrequencyDefaultedWarning(frequency: string): string {
+  return JSON.stringify({ code: 'CONTRACT_BILLING_FREQUENCY_DEFAULTED', context: { frequency } });
+}
+
 /** True for both the code form and the warnings written before it. */
 export function isSkuMatchWarning(warning: string): boolean {
   if (warning.startsWith(SKU_MATCH_WARNING_PREFIX)) return true;

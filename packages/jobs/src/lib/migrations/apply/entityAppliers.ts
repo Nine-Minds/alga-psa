@@ -4,7 +4,6 @@ import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
 import { assertHumanWorkAssignee, HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
-import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { assertCanActOnBehalf } from '@alga-psa/scheduling/lib/timeEntryDelegationCore';
 import { assertTimeEntryCreateInScope } from '@alga-psa/scheduling/lib/timeEntryCreateScope';
 import { assertTimeEntryWorkItemAccess } from '@alga-psa/scheduling/lib/timeEntryAuthorization';
@@ -12,7 +11,9 @@ import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecyc
 import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import {
+  AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
+  normalizeContractBillingFrequency,
   type AmpAssetRecord,
   type AmpCheckoutRecord,
   type AmpContractRecord,
@@ -39,7 +40,7 @@ import { checkOut, recordHistoricalCheckout } from '@alga-psa/shared/models/asse
 import { createLicenseService } from '@alga-psa/assets/lib/licenses';
 import { adjustStockCore } from '@alga-psa/inventory/lib/adjust';
 import { lockStockLevel } from '@alga-psa/shared/lib/inventory/stockMovements';
-import { registerAfterCommit, tenantDb } from '@alga-psa/db';
+import { computeWorkDateFields, registerAfterCommit, resolveUserTimeZone, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
 import { createLocation, replaceContactLocations } from '@alga-psa/clients/models';
@@ -75,7 +76,7 @@ import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantC
 import { createOrMatchVendorCore } from '@alga-psa/inventory/lib/vendors';
 import { upsertVendorProductCore } from '@alga-psa/inventory/lib/vendorProducts';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
-import { createClientContractAssignment, getTenantLocalToday } from '@alga-psa/shared/billingClients';
+import { createClientContractAssignment, getTenantLocalToday, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { toCalendarDate } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import { createServiceCore } from '@alga-psa/billing/lib/catalog/serviceCatalogCore';
 import {
@@ -92,8 +93,7 @@ import {
   extractCheckoutUserHolderIdentity,
   lookupMappedCheckoutUserId,
 } from '../checkoutUserMapping';
-import { lookupMappedTechnicianUserId, UnmappedTechnicianError } from '../technicianUserMapping';
-import { isExternalPsaSource } from '../sourceTypes';
+import { activeMspTechnicians, lookupMappedTechnicianUserId, UnmappedTechnicianError } from '../technicianUserMapping';
 import type { ApplierContext } from './context';
 import {
   asNonEmptyString,
@@ -114,6 +114,7 @@ import {
 import {
   CATALOG_PRICE_ALREADY_EFFECTIVE,
   CATALOG_PRICE_OUTCOME_PREFIX,
+  billingFrequencyDefaultedWarning,
   skuMatchWarning,
   type MigrationConflictResolution,
   type MigrationMatchKey,
@@ -1689,9 +1690,7 @@ export class ProductMigrationApplier implements EntityApplier {
       }
     }
 
-    if (context.configuration.priceBook || isExternalPsaSource(context.sourceSystem ?? null)) {
-      await context.requirePermission(trx, 'service', 'create');
-    }
+    await context.requirePermission(trx, 'service', 'create');
 
     const serviceTypeId = context.configuration.products?.serviceTypeId;
     if (!serviceTypeId) {
@@ -2027,9 +2026,11 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
         effective_date: effective,
         primary_currency_code: jobCurrency,
         created_by: context.actorUserId,
+        // Set here and merged from EXCLUDED: Citus refuses a function in DO UPDATE SET.
+        created_at: trx.fn.now(),
       }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge({
         price_id: atDate.price_id, rate, effective_date: effective, primary_currency_code: jobCurrency,
-        created_by: context.actorUserId, created_at: trx.fn.now(),
+        created_by: context.actorUserId, created_at: trx.raw('excluded.created_at'),
       });
       return {
         targetEntityType: this.targetEntityType,
@@ -2051,9 +2052,11 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
         effective_date: effective,
         primary_currency_code: jobCurrency,
         created_by: context.actorUserId,
+        // Set here and merged from EXCLUDED: Citus refuses a function in DO UPDATE SET.
+        created_at: trx.fn.now(),
       }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge({
         price_id: priceId, rate, effective_date: effective, primary_currency_code: jobCurrency,
-        created_by: context.actorUserId, created_at: trx.fn.now(),
+        created_by: context.actorUserId, created_at: trx.raw('excluded.created_at'),
       });
     }
     const outcome = already || oldRate === rate ? 'unchanged' : oldRate === null ? 'created' : 'updated';
@@ -2776,24 +2779,30 @@ export class ContractMigrationApplier implements EntityApplier {
 
   async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
     await context.requirePermission(trx, 'billing', 'create');
-    const actor = await context.requirePermission(trx, 'client', 'create');
     const record = payload as unknown as AmpContractRecord;
     const client = await context.resolveReference(trx, 'organizations', record.organization_package_record_id);
-    if (!client) throw new Error('CONTRACT_OWNER_NOT_APPLIED');
-    const scope = await createClientScopeContext(trx, context.tenant, actor);
-    if (!await scope.permits('client', client)) throw new Error('CONTRACT_CLIENT_SCOPE_DENIED');
+    if (!client || !await tenantDb(trx, context.tenant).table('clients').where({ client_id: client }).forShare().first('client_id')) {
+      throw new Error('CONTRACT_OWNER_UNAVAILABLE');
+    }
     const id = randomUUID();
-    const currency = record.currency ?? await resolveConfiguredTenantCurrency(trx, context.tenant);
+    const currency = record.currency ?? await resolveClientContractCurrency(trx, context.tenant, client);
     // The wizard resumes drafts through their inactive client assignment. It
     // needs a start date even when the source only supplied an end date.
     const start = record.starts_on ?? await getTenantLocalToday(trx, context.tenant);
     const end = record.ends_on ?? null;
+    // Packages from other producers can still carry the source's own wording.
+    const frequency = normalizeContractBillingFrequency(record.billing_frequency);
+    const sourceFrequency = asNonEmptyString(record.billing_frequency)
+      ?? asNonEmptyString(parseJsonObject(record.extension_json)[AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY]);
     await tenantDb(trx, context.tenant).table('contracts').insert({
       tenant: context.tenant, contract_id: id, owner_client_id: client,
-      contract_name: record.name, contract_description: record.description ?? null,
+      contract_name: record.name,
+      // License readers use SQL LIKE '%stripe_sub:%' (_ is a wildcard).
+      // Separate the colon so imported prose cannot identify a subscription.
+      contract_description: record.description?.replace(/(stripe.sub):/gsu, '$1 :') ?? null,
       start_date: record.starts_on ?? null, end_date: end,
-      billing_frequency: record.billing_frequency || 'monthly',
-      ...(currency ? { currency_code: currency } : {}),
+      billing_frequency: frequency ?? 'monthly',
+      currency_code: currency,
       is_template: false, status: 'draft', is_active: false,
     });
     await createClientContractAssignment(trx, context.tenant, {
@@ -2801,7 +2810,10 @@ export class ContractMigrationApplier implements EntityApplier {
       start_date: !record.starts_on && end && end < start ? end : start,
       end_date: end,
     });
-    return { targetEntityType: this.targetEntityType, targetEntityId: id };
+    return {
+      targetEntityType: this.targetEntityType, targetEntityId: id,
+      ...(!frequency && sourceFrequency ? { warnings: [billingFrequencyDefaultedWarning(sourceFrequency)] } : {}),
+    };
   }
 }
 
@@ -2810,17 +2822,21 @@ export class TimeEntryMigrationApplier implements EntityApplier {
   readonly targetEntityType = 'time_entry';
 
   async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    const actor = await context.requirePermission(trx, 'time_entry', 'create');
     const record = payload as unknown as AmpTimeEntryRecord;
     const db = tenantDb(trx, context.tenant);
     const userId = lookupMappedTechnicianUserId(context.configuration.technicians?.userMapping, payload);
-    if (!userId || !await db.table('users').where({ user_id: userId, user_type: 'internal', is_inactive: false }).first('user_id')) {
+    if (!userId || !await activeMspTechnicians(db).where({ user_id: userId }).first('user_id')) {
       throw new UnmappedTechnicianError();
     }
     const ticket = await context.resolveReference(trx, 'tickets', record.ticket_package_record_id);
-    if (!ticket) throw new Error('TIME_ENTRY_TICKET_NOT_APPLIED');
+    // A durable ledger mapping can outlive its ticket. Hold the parent through
+    // the insert since the polymorphic work item has no ticket foreign key.
+    if (!ticket || !await db.table('tickets').where({ ticket_id: ticket }).forShare().first('ticket_id')) {
+      throw new Error('TIME_ENTRY_TICKET_UNAVAILABLE');
+    }
     // Historical time stays silent and nonbillable, but the importing actor
     // must be allowed to write for this technician on this exact ticket.
-    const actor = await context.requirePermission(trx, 'time_entry', 'create');
     try {
       await assertCanActOnBehalf(actor, context.tenant, userId, trx);
       await assertHumanWorkAssignee(trx, context.tenant, [userId], { kind: 'ticket', ticketId: ticket });
@@ -2838,9 +2854,11 @@ export class TimeEntryMigrationApplier implements EntityApplier {
     }
     const id = randomUUID();
     const end = record.ends_at ?? new Date(Date.parse(record.starts_at) + (record.duration_minutes ?? 0) * 60000).toISOString();
+    // Same zone chain as native entries, so evening work stays on the technician's day.
+    const workDate = computeWorkDateFields(record.starts_at, await resolveUserTimeZone(trx, context.tenant, userId));
     await db.table('time_entries').insert({
       tenant: context.tenant, entry_id: id, user_id: userId, work_item_type: 'ticket', work_item_id: ticket,
-      start_time: record.starts_at, end_time: end, work_date: record.starts_at.slice(0, 10), work_timezone: 'UTC',
+      start_time: record.starts_at, end_time: end, ...workDate,
       // Operational time is visible to client-side seat technicians. Keep MSP
       // history on the staff side even when the source marked it billable.
       notes: record.notes ?? null, billing_mode: 'commercial', billable_duration: 0, service_id: null,
