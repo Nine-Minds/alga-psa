@@ -364,6 +364,68 @@ it('waits for the originating leg before filing numberless voicemail', async () 
   expect(JSON.stringify(await table('comments').where({ ticket_id, is_internal: true }))).not.toContain('Private message');
 });
 
+it('keeps voicemail on the original interaction after its ticket moves to another client', async () => {
+  const { readableCallArtifacts } = await import('@alga-psa/clients/lib/callArtifactAccess');
+  const { getAuthorizedDocumentById } = await import('@alga-psa/shared/lib/documentAccess');
+  const { TicketService } = await import('../../lib/api/services/TicketService');
+  const tenant = ctx.tenantId;
+  const actorUserId = ctx.userId;
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
+  const message = { ...call, id: 'message', download_url: 'https://zoom.us/audio' };
+  await send('phone.voicemail_received', message);
+  await send('phone.voicemail_transcript_completed', { ...message, transcription: { content: 'Private message' } });
+  await send('phone.callee_call_element_completed', call);
+  const { interaction_id: interactionId, ticket_id } = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
+  const other = await createCloseRulesFixture(ctx.db, tenant, actorUserId);
+  const service = new TicketService();
+  vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: ctx.db, tenant });
+  const onTicket = () => service.getTicketDocuments(ticket_id, { tenant, userId: actorUserId, user: ctx.user } as any);
+  const read = (filter: Parameters<typeof readableCallArtifacts>[3]) =>
+    ctx.db.transaction(trx => readableCallArtifacts(trx, tenant, ctx.user, filter));
+  const types = async () => (await read({ interactionId })).map(row => row.artifact_type).sort();
+  const restrict = async (resourceType: string, clientId: string) => {
+    const bundle = await createAuthorizationBundle(ctx.db, { tenant, actorUserId, name: randomUUID() });
+    const revision = { tenant, actorUserId, bundleId: bundle.bundleId, revisionId: bundle.revisionId };
+    await upsertBundleRule(ctx.db, {
+      ...revision, resourceType, action: 'read', templateKey: 'selected_clients', config: { selectedClientIds: [clientId] },
+    });
+    await publishBundleRevision(ctx.db as any, revision);
+    await createBundleAssignment(ctx.db, { tenant, actorUserId, bundleId: bundle.bundleId, targetType: 'user', targetId: actorUserId });
+    return () => table('authorization_bundle_assignments').where({ bundle_id: bundle.bundleId }).delete();
+  };
+  expect(await types()).toEqual(['transcript', 'voicemail']);
+  expect(await onTicket()).toHaveLength(2);
+
+  await table('tickets').where({ ticket_id }).update({ client_id: other.clientId, contact_name_id: other.contactId });
+  expect(await types()).toEqual(['transcript', 'voicemail']);
+  const media = await read({ interactionId });
+  const audio = media.find(row => row.artifact_type === 'voicemail')!;
+  const transcript = media.find(row => row.artifact_type === 'transcript')!;
+  expect(await read({ artifactId: audio.artifact_id })).toHaveLength(1);
+  expect(await read({ transcriptId: transcript.document_id! })).toHaveLength(1);
+  // The moved ticket, and a bare document link, still lead nowhere.
+  expect(await onTicket()).toEqual([]);
+  for (const { document_id } of media) {
+    expect(await ctx.db.transaction(trx => getAuthorizedDocumentById(trx, tenant, ctx.user, document_id!,
+      async () => { throw new Error('Unexpected meeting document'); }))).toBeNull();
+  }
+
+  // Readers limited to the original client keep both files; readers limited to the new one get neither.
+  for (const resource of ['ticket', 'document', 'interaction']) {
+    const lift = await restrict(resource, fixture.clientId);
+    expect(await types(), `${resource} limited to the original client`).toEqual(['transcript', 'voicemail']);
+    await lift();
+  }
+  for (const resource of ['document', 'interaction']) {
+    const lift = await restrict(resource, other.clientId);
+    expect(await types(), `${resource} limited to the new client`).toEqual([]);
+    await lift();
+  }
+
+  await table('interactions').where({ interaction_id: interactionId }).update({ ticket_id: null });
+  expect(await types()).toEqual(['transcript', 'voicemail']);
+});
+
 it('allows a historical recording only at the verified end of a client merge chain', async () => {
   const { readableCallArtifacts } = await import('@alga-psa/clients/lib/callArtifactAccess');
   await send('phone.recording_completed', { recordings: [{ ...call, id: 'old', download_url: 'https://zoom.us/audio' }] });

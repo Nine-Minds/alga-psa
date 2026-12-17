@@ -129,6 +129,7 @@ async function resolveDocumentAuthorizationRecords(
   readerClientIds: string[],
   deniedDocuments: Set<string>,
   readableTicketIds: Set<string>,
+  callInteractionClientId?: string,
 ): Promise<Map<string, AuthorizationRecord>> {
   const documentIds = documents.map((doc) => doc.document_id);
   const records = new Map<string, AuthorizationRecord>();
@@ -313,7 +314,8 @@ async function resolveDocumentAuthorizationRecords(
     const ticketAssociations = documentAssociations.filter((association) => association.entity_type === 'ticket');
     // Even an unrestricted document grant must not turn access to a
     // transferred ticket into access to the previous client's voicemail.
-    if (callClient !== undefined && ticketAssociations.length
+    // The call's own interaction does not depend on where the ticket went.
+    if (!callInteractionClientId && callClient !== undefined && ticketAssociations.length
       && !ticketAssociations.some(link => callClient && ticketClientById.get(link.entity_id) === callClient
         && readableTicketIds.has(link.entity_id))) {
       deniedDocuments.add(document.document_id);
@@ -374,6 +376,10 @@ async function resolveDocumentAuthorizationRecords(
     if (callClient !== undefined) {
       for (const id of candidateClientIds) if (id !== callClient) candidateClientIds.delete(id);
     }
+    if (callInteractionClientId) {
+      candidateClientIds.clear();
+      candidateClientIds.add(callInteractionClientId);
+    }
 
     const clientId = user.clientId && candidateClientIds.has(user.clientId)
       ? user.clientId
@@ -430,6 +436,10 @@ export async function authorizeAndRedactDocuments<T extends IDocument>(
  * read checks (asset links, client visibility, comment attachments). `update` and `delete` are then
  * decided by the kernel's mutation path, which itself refuses a record the subject's read rules do not
  * allow before it evaluates the write rules. Coarse document RBAC stays with the caller.
+ *
+ * `callInteractionClientId` is for Zoom call media reached through the call's own interaction. The caller
+ * must have checked that the user can read that interaction and that it is still on the call's client. It
+ * replaces ticket access for a read only; every other document rule applies, against that client.
  */
 export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   trx: Knex.Transaction,
@@ -438,7 +448,8 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   documents: T[],
   action: DocumentAuthorizationAction,
   verifiedRecipientLifecycleAccess?: (documentId: string) => Promise<boolean>,
-  associationOverrides?: Map<string, DocumentAssociationRow[]>
+  associationOverrides?: Map<string, DocumentAssociationRow[]>,
+  callInteractionClientId?: string
 ): Promise<T[]> {
   if (documents.length === 0) {
     return [];
@@ -463,8 +474,10 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
   }
   const deniedDocuments = new Set(assetLinks.filter(link => !readableAssetIds.has(link.entity_id)).map(link => link.document_id));
   const readableTicketIds = new Set<string>();
+  const interactionClientId = action === 'read' ? callInteractionClientId : undefined;
+  const ticketAccessSubstitute = interactionClientId ? async () => true : verifiedRecipientLifecycleAccess;
   for (const id of await deniedTaskDocuments(trx, tenant, user, documents, associationOverrides,
-    action === 'read' ? verifiedRecipientLifecycleAccess : undefined, readableTicketIds)) deniedDocuments.add(id);
+    action === 'read' ? ticketAccessSubstitute : undefined, readableTicketIds)) deniedDocuments.add(id);
   // Uncommitted task-description images belong to their editor's uploader.
   // This narrows the normal document policy; it never grants document access.
   for (const id of await deniedTaskDescriptionDrafts(trx, tenant, user.user_id, documents.map(doc => doc.document_id), action)) {
@@ -505,6 +518,7 @@ export async function authorizeAndRedactDocumentsForAction<T extends IDocument>(
     readerClientIds,
     deniedDocuments,
     readableTicketIds,
+    interactionClientId,
   );
 
   // The article's OWN document carries the body, so a direct document or file URL must be refused too —

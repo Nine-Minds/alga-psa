@@ -47,11 +47,13 @@ export async function readableCallArtifacts(
     'call.provider', 'call.matched_client_id', 'i.client_id',
   );
   const rows: typeof candidates = [];
+  const callInteractionClients = new Map<string, string>();
   for (const { provider, matched_client_id, client_id, ...row } of candidates) {
     // Zoom voicemail stays with the client it was left for. Media from other
     // providers follows the interaction when a technician corrects its client.
     if (provider === 'zoom-phone' && (!client_id
       || (matched_client_id !== client_id && await currentClientId(trx, tenant, matched_client_id) !== client_id))) continue;
+    if (provider === 'zoom-phone') callInteractionClients.set(row.artifact_id, client_id);
     rows.push(row);
   }
   const canReadDocuments = rows.some(row => row.document_id) && await hasMspPermission(user, 'document', 'read', trx);
@@ -75,7 +77,7 @@ export async function readableCallArtifacts(
     const { isDocumentFieldRedacted } = await import('@alga-psa/shared/lib/documentAuthorization');
     const { resolveMeetingDocumentBrowserActor } = await import('@alga-psa/auth/lib/meetingDocumentActor');
     const document = await getAuthorizedDocumentById(trx, tenant, user, row.document_id,
-      () => resolveMeetingDocumentBrowserActor(user, tenant));
+      () => resolveMeetingDocumentBrowserActor(user, tenant), callInteractionClients.get(row.artifact_id));
     if (!document || isDocumentFieldRedacted(document, 'content')) continue;
     if (row.file_id && document.file_id !== row.file_id) continue;
     readable.push({ ...row, documentName: document.document_name });
