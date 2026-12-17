@@ -884,6 +884,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Oproep",
+        "Email": "E-mail",
+        "Meeting": "Vergadering",
+        "Note": "Notitie",
+        "General": "Algemeen",
+        "Chat": "Chat",
+        "OnlineMeeting": "Onlinevergadering",
+        "MarketingPostPublished": "Marketingbericht gepubliceerd",
+        "MarketingEmailSent": "Marketingmail verzonden",
+        "MarketingEmailOpened": "Marketingmail geopend",
+        "MarketingEmailClicked": "Geklikt in marketingmail",
+        "MarketingFormSubmitted": "Marketingformulier verzonden"
+      },
       "title": "Inkomende oproep",
       "unknownCaller": "Onbekende beller",
       "noNumber": "Geen nummerweergave",

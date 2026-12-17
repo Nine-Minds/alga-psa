@@ -5295,36 +5295,5 @@
       "viewSettingsPermission": "Användaren har inte behörighet att visa integrationsinställningar",
       "manageIntegrationsPermission": "Användaren har inte behörighet att hantera integrationsinställningar"
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "types": {
-        "Call": "Samtal",
-        "Email": "E-post",
-        "Meeting": "Möte",
-        "Note": "Anteckning",
-        "General": "Allmänt",
-        "Chat": "Chatt",
-        "OnlineMeeting": "Onlinemöte",
-        "MarketingPostPublished": "Marknadsföringsinlägg publicerat",
-        "MarketingEmailSent": "Marknadsföringsmejl skickat",
-        "MarketingEmailOpened": "Marknadsföringsmejl öppnat",
-        "MarketingEmailClicked": "Klick i marknadsföringsmejl",
-        "MarketingFormSubmitted": "Marknadsföringsformulär inskickat"
-      },
-      "title": "Inkommande samtal",
-      "unknownCaller": "Okänd uppringare",
-      "noNumber": "Dolt nummer",
-      "extension": "Ringer anknytning {{dn}}",
-      "openTickets": "Öppna ärenden",
-      "recentInteractions": "Senaste interaktioner",
-      "openContact": "Öppna kontakt",
-      "openClient": "Öppna kund",
-      "newTicket": "Nytt ärende",
-      "createContact": "Skapa kontakt",
-      "dismiss": "Avfärda",
-      "answer": "Svara",
-      "answerFailed": "PBX kunde inte besvara samtalet"
-    }
   }
 }

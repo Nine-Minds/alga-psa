@@ -884,6 +884,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Appel",
+        "Email": "E-mail",
+        "Meeting": "Réunion",
+        "Note": "Note",
+        "General": "Général",
+        "Chat": "Discussion",
+        "OnlineMeeting": "Réunion en ligne",
+        "MarketingPostPublished": "Publication marketing diffusée",
+        "MarketingEmailSent": "E-mail marketing envoyé",
+        "MarketingEmailOpened": "E-mail marketing ouvert",
+        "MarketingEmailClicked": "Clic dans un e-mail marketing",
+        "MarketingFormSubmitted": "Formulaire marketing envoyé"
+      },
       "title": "Appel entrant",
       "unknownCaller": "Appelant inconnu",
       "noNumber": "Pas d'identifiant d'appelant",

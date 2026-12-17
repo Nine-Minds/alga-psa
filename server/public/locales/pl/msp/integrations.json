@@ -5317,36 +5317,5 @@
       "viewSettingsPermission": "Użytkownik nie ma uprawnień do wyświetlania ustawień integracji",
       "manageIntegrationsPermission": "Użytkownik nie ma uprawnień do zarządzania ustawieniami integracji"
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "types": {
-        "Call": "Połączenie",
-        "Email": "E-mail",
-        "Meeting": "Spotkanie",
-        "Note": "Notatka",
-        "General": "Ogólne",
-        "Chat": "Czat",
-        "OnlineMeeting": "Spotkanie online",
-        "MarketingPostPublished": "Opublikowano wpis marketingowy",
-        "MarketingEmailSent": "Wysłano e-mail marketingowy",
-        "MarketingEmailOpened": "Otwarto e-mail marketingowy",
-        "MarketingEmailClicked": "Kliknięto link w e-mailu marketingowym",
-        "MarketingFormSubmitted": "Przesłano formularz marketingowy"
-      },
-      "title": "Połączenie przychodzące",
-      "unknownCaller": "Nieznany dzwoniący",
-      "noNumber": "Brak identyfikatora dzwoniącego",
-      "extension": "Dzwoni numer wewnętrzny {{dn}}",
-      "openTickets": "Otwarte zgłoszenia",
-      "recentInteractions": "Ostatnie interakcje",
-      "openContact": "Otwórz kontakt",
-      "openClient": "Otwórz klienta",
-      "newTicket": "Nowe zgłoszenie",
-      "createContact": "Utwórz kontakt",
-      "dismiss": "Zamknij",
-      "answer": "Odbierz",
-      "answerFailed": "Centrala nie mogła odebrać połączenia"
-    }
   }
 }

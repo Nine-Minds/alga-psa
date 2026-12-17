@@ -884,6 +884,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Połączenie",
+        "Email": "E-mail",
+        "Meeting": "Spotkanie",
+        "Note": "Notatka",
+        "General": "Ogólne",
+        "Chat": "Czat",
+        "OnlineMeeting": "Spotkanie online",
+        "MarketingPostPublished": "Opublikowano wpis marketingowy",
+        "MarketingEmailSent": "Wysłano e-mail marketingowy",
+        "MarketingEmailOpened": "Otwarto e-mail marketingowy",
+        "MarketingEmailClicked": "Kliknięto link w e-mailu marketingowym",
+        "MarketingFormSubmitted": "Przesłano formularz marketingowy"
+      },
       "title": "Połączenie przychodzące",
       "unknownCaller": "Nieznany dzwoniący",
       "noNumber": "Brak identyfikatora dzwoniącego",

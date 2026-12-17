@@ -5295,36 +5295,5 @@
       "viewSettingsPermission": "Die gebruiker het nie toestemming om integrasie-instellings te bekyk nie.",
       "manageIntegrationsPermission": "Die gebruiker het nie toestemming om integrasie-instellings te bestuur nie."
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "types": {
-        "Call": "Oproep",
-        "Email": "E-pos",
-        "Meeting": "Vergadering",
-        "Note": "Nota",
-        "General": "Algemeen",
-        "Chat": "Klets",
-        "OnlineMeeting": "Aanlyn vergadering",
-        "MarketingPostPublished": "Bemarkingsplasing gepubliseer",
-        "MarketingEmailSent": "Bemarkings-e-pos gestuur",
-        "MarketingEmailOpened": "Bemarkings-e-pos oopgemaak",
-        "MarketingEmailClicked": "Op bemarkings-e-pos geklik",
-        "MarketingFormSubmitted": "Bemarkingsvorm ingedien"
-      },
-      "title": "Inkomende oproep",
-      "unknownCaller": "Onbekende beller",
-      "noNumber": "Geen beller-ID nie",
-      "extension": "Bylyn {{dn}} lui",
-      "openTickets": "Oop ondersteuningskaartjies",
-      "recentInteractions": "Onlangse interaksies",
-      "openContact": "Maak kontakpersoon oop",
-      "openClient": "Maak kliënt oop",
-      "newTicket": "Nuwe ondersteuningskaartjie",
-      "createContact": "Skep kontakpersoon",
-      "dismiss": "Sluit",
-      "answer": "Beantwoord",
-      "answerFailed": "Die telefoonstelsel kon nie die oproep beantwoord nie."
-    }
   }
 }

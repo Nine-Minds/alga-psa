@@ -884,6 +884,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Oproep",
+        "Email": "E-pos",
+        "Meeting": "Vergadering",
+        "Note": "Nota",
+        "General": "Algemeen",
+        "Chat": "Klets",
+        "OnlineMeeting": "Aanlyn vergadering",
+        "MarketingPostPublished": "Bemarkingsplasing gepubliseer",
+        "MarketingEmailSent": "Bemarkings-e-pos gestuur",
+        "MarketingEmailOpened": "Bemarkings-e-pos oopgemaak",
+        "MarketingEmailClicked": "Op bemarkings-e-pos geklik",
+        "MarketingFormSubmitted": "Bemarkingsvorm ingedien"
+      },
       "title": "Inkomende oproep",
       "unknownCaller": "Onbekende oproeper",
       "noNumber": "Geen oproeper-ID nie",

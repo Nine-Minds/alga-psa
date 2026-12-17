@@ -884,6 +884,20 @@
   },
   "telephony": {
     "incomingCall": {
+      "types": {
+        "Call": "Samtal",
+        "Email": "E-post",
+        "Meeting": "Möte",
+        "Note": "Anteckning",
+        "General": "Allmänt",
+        "Chat": "Chatt",
+        "OnlineMeeting": "Onlinemöte",
+        "MarketingPostPublished": "Marknadsföringsinlägg publicerat",
+        "MarketingEmailSent": "Marknadsföringsmejl skickat",
+        "MarketingEmailOpened": "Marknadsföringsmejl öppnat",
+        "MarketingEmailClicked": "Klick i marknadsföringsmejl",
+        "MarketingFormSubmitted": "Marknadsföringsformulär inskickat"
+      },
       "title": "Inkommande samtal",
       "unknownCaller": "Okänd uppringare",
       "noNumber": "Dolt nummer",

@@ -5295,36 +5295,5 @@
       "viewSettingsPermission": "O usuário não tem permissão para visualizar as configurações de integração",
       "manageIntegrationsPermission": "O usuário não tem permissão para gerenciar as configurações de integração"
     }
-  },
-  "telephony": {
-    "incomingCall": {
-      "types": {
-        "Call": "Chamada",
-        "Email": "Email",
-        "Meeting": "Reunião",
-        "Note": "Nota",
-        "General": "Geral",
-        "Chat": "Chat",
-        "OnlineMeeting": "Reunião online",
-        "MarketingPostPublished": "Post de marketing publicado",
-        "MarketingEmailSent": "Email de marketing enviado",
-        "MarketingEmailOpened": "Email de marketing aberto",
-        "MarketingEmailClicked": "Clique em email de marketing",
-        "MarketingFormSubmitted": "Formulário de marketing enviado"
-      },
-      "title": "Chamada recebida",
-      "unknownCaller": "Nome desconhecido",
-      "noNumber": "Número indisponível",
-      "extension": "Tocando no ramal {{dn}}",
-      "openTickets": "Tickets abertos",
-      "recentInteractions": "Interações recentes",
-      "openContact": "Abrir contato",
-      "openClient": "Abrir cliente",
-      "newTicket": "Novo ticket",
-      "createContact": "Criar contato",
-      "dismiss": "Fechar aviso",
-      "answer": "Atender",
-      "answerFailed": "O PBX não conseguiu atender a chamada"
-    }
   }
 }
