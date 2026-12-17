@@ -35,7 +35,7 @@ function queryFor(rows: any[]) {
   return query;
 }
 
-vi.mock('@alga-psa/types', () => ({ isMspPrincipalUserType: () => false }));
+vi.mock('@alga-psa/types', async (importOriginal) => ({ ...await importOriginal(), isMspPrincipalUserType: () => false }));
 vi.mock('../models/project', () => ({ default: {
   getByIds: (...args: any[]) => state.getByIds(...args),
   getMaskedByIds: (...args: any[]) => state.getMaskedByIds(...args),

@@ -4,7 +4,7 @@
 
 AMP v1 reads SQLite with Node's built-in `node:sqlite` `DatabaseSync` API. The reader opens the uploaded file from a sandboxed temporary location with `readOnly: true` and `allowExtension: false`. It uses parameterized `SELECT` queries against an allowlisted table and column set after checking the exact schema and supported format version. The file is never attached to Postgres, executed, or modified.
 
-This keeps untrusted package content inside a narrow reader boundary. Uploaded SQL, triggers, views, indexes, functions, and `PRAGMA`s are not executed. `sqlite_master` is read only to verify the schema. The reader also enforces the plan's package limits: 250 MB, 500,000 rows per entity, 2,000,000 rows total, 64 KiB text values, and bounded extension JSON.
+This keeps untrusted package content inside a narrow reader boundary. Uploaded SQL, triggers, views, indexes, functions, and `PRAGMA`s are not executed. `sqlite_master` is read only to verify the schema. The reader also enforces the format's package limits: 1 GiB, 5,000,000 rows per entity, 20,000,000 rows total, 64 KiB text values, and bounded extension JSON. Stored imports are additionally bounded by the storage upload policy (500 MiB by default); workspace export retains its independent 500,000-row per-entity memory bound.
 
 `better-sqlite3` was rejected because it adds a native module build to every container without adding a needed AMP capability. `sql.js` and other JavaScript/WASM readers were rejected because Node already provides the required local, read-only SQLite interface. `node:sqlite` still produces an experimental warning, so AMP keeps it behind an `AmpSqliteReader` seam. The test image uses Node 22, and the root runtime range is `>=22 <27`.
 
@@ -52,3 +52,56 @@ The initial index set is:
 | `migration_reports` | `(tenant, migration_report_id)`; unique `(tenant, migration_job_id, report_type)` | `(tenant, migration_job_id, created_at DESC)` |
 
 These keys keep tenant equality in every join, allowing Citus to route job, staging, ledger, and identity work to one colocated shard. The final migration must verify actual column names against Phase 1/2 types before creating the indexes; this record intentionally specifies no DDL.
+
+## AMP 2.0.0: workspace export and restore (card 7d269f5a)
+
+AMP 2.0.0 replaces the co-managed portable archive that shipped earlier. One archive format and one import
+engine remain. Nothing reads, converts or migrates a portable archive or an AMP 1 bare SQLite file; both are
+rejected by structure checks. The decisions below supersede the v1 container, the 250 MB limit and the
+six-entity roster above.
+
+1. **ZIP container.** A package is a ZIP holding `data.sqlite` plus entries named
+   `attachments/<first-two-hex>/<lowercase-sha256>`. Entry names derive from validated content digests, so a
+   package never names a filesystem path. Directories, links, encryption, ZIP64, multi-disk archives,
+   traversal, duplicate names and unlisted entries are invalid. The SDK reads and writes ZIP with a small
+   in-repo implementation (`zip.ts`) instead of a library: libraries evaluated hold the archive or every
+   entry in memory, which the size caps make unacceptable. Reading holds at most one entry, capped at its
+   declared size; writing copies `data.sqlite` in chunks and compresses one attachment at a time.
+2. **Two allowlisted tables.** `attachments` is an ownership index (entity reference, `sha256`, `size`,
+   optional media type and name). `exclusions` records declared omissions with a `reason` (`msp_private`,
+   `commercial`, `secret`, `deferred`, `attachment_unreadable`). `package_diagnostics` stays separate producer
+   commentary and is never a declared exclusion.
+3. **Two hashes.** `content_sha256` covers entity tables, `external_identifiers`, `custom_field_values`,
+   `attachments` and `exclusions`. `attachments_sha256` hashes the sorted unique `(sha256, size)` lines, so the
+   file set is provable before any file I/O.
+4. **Caps on expanded bytes.** 100 MiB per attachment, 1 GiB total expanded and 1 GiB compressed, 50 000
+   entries. Consumers check declared sizes, count actual expanded bytes while writing, and verify size, CRC-32
+   and SHA-256 before an entry is used.
+5. **One snapshot.** The producer reads records and file metadata in one repeatable-read transaction, captures
+   each file before releasing it, verifies size and digest, and then seals the package. A missing, changed or
+   unreadable object becomes an `attachment_unreadable` exclusion, never a dangling reference.
+6. **The credential vault is excluded** with reason `secret`. No secret is serialized, so no passphrase wraps the
+   package. Connections require reauthorization in the target.
+7. **No producer registry.** The portable contributor registry is not ported. One extractor map
+   (`workspaceMapping.ts`) maps Alga tables to neutral entities.
+8. **Restore is AMP import.** The existing create-only, idempotent stager, ledger and appliers admit a workspace
+   package under four target policies: `createTargetTenant`, `deactivateImportedUsers`,
+   `requireReauthForConnections`, `pauseDispatch`. The target tenant is created suspended with reason
+   `amp_workspace_review` and is never activated by import. Only engine-owned job columns
+   (`created_target`, `target_policies`) can claim these policies; editable configuration cannot. A package is
+   admitted only into a target it created, or into that same target on retry (package hash and target UUID bind
+   the job). Cross-tenant and native identifiers are never trusted: references resolve through the target's
+   identity ledger only.
+9. **Neutral extended entities.** About a hundred workspace entities travel as opaque package identities with
+   typed business fields. `AMP_WORKSPACE_FIELDS` and the conformance fixture are the semantic catalog; the
+   Alga-schema mapping lives on the Alga side. Consumers without a native domain report the limitation instead
+   of discarding records.
+
+Export is served only through the capability-gated co-managed customer-admin surface (`co-managed:serves`). The
+tenant comes from the verified session. The package is written to private temporary disk and streamed from disk
+in chunks with a `Content-Length` set on the response (Next.js strips it from streamed App Route responses, so
+the browser sees chunked transfer; see `security.md`). It is deleted when the download ends, is cancelled or is
+aborted; a package that is never pulled is removed by the 24-hour temporary-directory sweep. The migration that
+introduces the import columns also drops the four retired restore tables irreversibly (`down` throws):
+`portable_workspace_activations`, `portable_workspace_restore_uploads`, `portable_workspace_restores` and
+`portable_restore_suspensions`.

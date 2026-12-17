@@ -54,6 +54,12 @@ export const TICKET_ACTIVITY_EVENT = {
   DUPLICATED_TO: 'TICKET_DUPLICATED_TO',
   /** Written on the new ticket created from a ticket template. */
   CREATED_FROM_TEMPLATE: 'TICKET_CREATED_FROM_TEMPLATE',
+  /**
+   * An automated create whose configured board-owned field did not fit the board (R6/D7): the
+   * ticket was saved with the board's value instead of being refused, and this row says what was
+   * configured and what was used.
+   */
+  BOARD_FIELD_ADJUSTED: 'TICKET_BOARD_FIELD_ADJUSTED',
 } as const;
 
 export type TicketActivityEvent =
@@ -84,6 +90,7 @@ export const TICKET_ACTIVITY_ACTOR = {
   API: 'api',
   EMAIL_SENDER: 'email_sender',
   WORKFLOW: 'workflow',
+  SERVICE_PRINCIPAL: 'service_principal',
 } as const;
 
 export type TicketActivityActor =
@@ -154,6 +161,8 @@ export interface TicketActivityActorInfo {
   userId?: string | null;
   contactId?: string | null;
   displayName?: string | null;
+  /** Principal the (human) actor's request came through; recorded in via_principal_user_id. */
+  viaPrincipalUserId?: string | null;
 }
 
 export interface WriteTicketActivityInput {
@@ -180,6 +189,9 @@ export interface TicketActivityRow {
   actor_user_id: string | null;
   actor_contact_id: string | null;
   actor_display_name: string | null;
+  /** Set when a principal acted on a human's behalf (EE only); `via_principal_name` is its display name. */
+  via_principal_user_id?: string | null;
+  via_principal_name?: string | null;
   /** Legacy rows omit these fields; reference identity is qualified by row.tenant. */
   actor_reference_id?: string | null;
   actor_organization_name?: string | null;

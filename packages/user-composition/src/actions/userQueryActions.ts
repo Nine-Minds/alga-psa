@@ -454,6 +454,40 @@ export const getUserPreferencesBatch = withAuth(async (
   }
 });
 
+export const getCurrentUserPreference = withAuth(async (
+  user,
+  _ctx,
+  settingName: string
+): Promise<any> => {
+  const { knex } = await createTenantKnex();
+  const preference = await UserPreferences.get(knex, user.user_id, settingName);
+  if (!preference?.setting_value) return null;
+  try {
+    return JSON.parse(preference.setting_value);
+  } catch {
+    return preference.setting_value;
+  }
+});
+
+export const getCurrentUserPreferencesBatch = withAuth(async (
+  user,
+  _ctx,
+  settingNames: string[]
+): Promise<Record<string, any>> => {
+  const { knex } = await createTenantKnex();
+  const wanted = new Set(settingNames);
+  const result: Record<string, any> = {};
+  for (const preference of await UserPreferences.getAllForUser(knex, user.user_id)) {
+    if (!wanted.has(preference.setting_name) || !preference.setting_value) continue;
+    try {
+      result[preference.setting_name] = JSON.parse(preference.setting_value);
+    } catch {
+      result[preference.setting_name] = preference.setting_value;
+    }
+  }
+  return result;
+});
+
 export const setUserPreference = withAuth(async (
   _user,
   _ctx,

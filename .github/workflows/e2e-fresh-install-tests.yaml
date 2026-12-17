@@ -28,6 +28,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          sparse-checkout: scripts
 
       - uses: actions/setup-node@v4
         with:
@@ -100,7 +103,8 @@ jobs:
           retention-days: 30
 
   build-images:
-    needs: [changes, browser-collection]
+    name: Candidate image (${{ matrix.service }})
+    needs: changes
     if: needs.changes.outputs.run_tests == 'true'
     # Pinned with production-browser: the candidate identity check compares
     # buildx's config digest against `docker image inspect` on the consumer,
@@ -244,12 +248,8 @@ jobs:
       # the recipe of the Dockerfile.build artifact builders) and packaged by
       # the production Dockerfiles from the context, the same way the Argo
       # build packages them for deployment, so the candidate under test is the
-      # image that ships. Outside the image the webpack filesystem cache and the
-      # Nx cache can be carried between runs: a snapshot of both travels through
-      # the registry like the candidate images do, under one moving tag per
-      # edition. Only runs of main write it, because a cache shapes build
-      # output; pull requests only read it. A missing or unreadable snapshot
-      # means a cold build, never a failure.
+      # image that ships. Keep Nx local. Run 49608412868 spent 76s restoring
+      # and 184s publishing a snapshot for a 43s upstream package build.
       - name: Set up Node.js for the production build
         if: matrix.prebuild
         uses: actions/setup-node@v4
@@ -257,35 +257,56 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
 
-      - name: Install oras for build-cache snapshots
-        if: matrix.prebuild
-        uses: oras-project/setup-oras@v2
-
       - name: Install repository dependencies for the production build
         if: matrix.prebuild
-        run: npm install --include=optional
+        run: npm install --include=optional --prefer-offline
 
-      - name: Restore the build-cache snapshot
-        if: matrix.prebuild
-        id: build_cache
-        env:
-          BUILD_CACHE_REFERENCE: ${{ needs.changes.outputs.registry_namespace }}/build-cache:${{ matrix.edition }}
-        run: node scripts/build-cache-snapshot.mjs restore --reference "$BUILD_CACHE_REFERENCE" --path server/node_modules/.cache/webpack --path .nx/cache
-
+      # Each worker inherits the 14 GB heap allowance. Two workers exhausted
+      # the 16 GB runner and its swap on both attempts of run 42159685683.
+      # Use the single-worker recipe validated by the enterprise build guard
+      # for both candidate editions, including the compilation/minifier phase.
       - name: Build the production application on the runner
         if: matrix.prebuild
         env:
-          NEXT_BUILD_MAX_OLD_SPACE_SIZE: '12288'
+          NEXT_BUILD_CPUS: '1'
+          # Next can collect server file dependencies during the client
+          # build. The serial trace phase took 121–221s across ten builds.
+          NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
+          NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
           EDITION_NAME: ${{ matrix.edition }}
-          # Next folds this key into the webpack cache version and generates a
-          # new one per build when it is unset, which would make every restored
-          # snapshot a miss. The candidates are test images that never serve
-          # traffic, so a fixed, public, test-only key is right for them; the
-          # deployment build (nm-kube-config) must use a secret of its own.
+          RUNTIME_DOCKERFILE: ${{ matrix.dockerfile }}
+          # Fixed, public encryption key for test-only server actions. Deployment
+          # builds (nm-kube-config) must use a secret of their own.
           NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: OpTnSkDAbqi/eI+2i8Tg20NhJwnUrrgPdz4I4p/3N+0=
         run: |
+          free -h
+          df -h /
+          # Keep memory, swap and I/O samples even if the runner shuts down.
+          vmstat -w 15 &
+          resource_monitor_pid=$!
+          trap 'kill "$resource_monitor_pid" 2>/dev/null || true' EXIT
+          # Warm only this job's BuildKit cache, after npm has finished
+          # writing the lockfile. Compress the dependency layers locally at
+          # the final export's gzip level while Next builds. No tag or push.
+          # The full Dockerfile still produces the only published image.
+          timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
+            --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --provenance=false \
+            --output type=image,push=false,compression=gzip,compression-level=1 . &
+          deps_pid=$!
           scripts/build-production-server.sh "$EDITION_NAME"
-          du -sh server/.next server/node_modules/.cache/webpack .nx/cache 2>/dev/null || true
+          if ! wait "$deps_pid"; then
+            echo "::warning::Runtime dependency warm-up failed. Packaging will build any missing layers."
+          fi
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          for (const name of ['next-server', 'next-minimal-server']) {
+            const file = `server/.next/${name}.js.nft.json`;
+            const { files } = JSON.parse(readFileSync(file, 'utf8'));
+            if (!Array.isArray(files) || !files.length) throw new Error(`Empty server trace: ${file}`);
+            console.log(`${name} traced ${files.length} files`);
+          }
+          JS
+          du -sh server/.next .nx/cache 2>/dev/null || true
 
       - name: Build and export ${{ matrix.service }}
         id: export_image
@@ -302,7 +323,12 @@ jobs:
             com.nineminds.source-tree=${{ steps.tree.outputs.tree }}
           build-args: |
             NEXT_BUILD_MAX_OLD_SPACE_SIZE=12288
-          outputs: ${{ env.IMAGE_TRANSPORT == 'registry' && 'type=image,push=true' || format('type=docker,dest={0}/{1}.tar', runner.temp, matrix.service) }}
+          # Use fast gzip for the two large server images. Preserve each run's
+          # exact digest and verify the registry response and every client pull.
+          outputs: >-
+            ${{ env.IMAGE_TRANSPORT == 'registry'
+              && (matrix.prebuild && 'type=image,push=true,compression=gzip,compression-level=1' || 'type=image,push=true')
+              || format('type=docker,dest={0}/{1}.tar', runner.temp, matrix.service) }}
           # One plain manifest per image, never an index with attestations: the
           # consumer pulls exactly one digest and the build record binds that
           # digest to this image's config.
@@ -353,7 +379,7 @@ jobs:
         run: |
           # The manifest bytes the registry serves under the reported digest, not
           # the builder's own copy: the record proves the push landed.
-          docker buildx imagetools inspect "$BUILD_REGISTRY_REFERENCE@$BUILD_REPORTED_DIGEST" --raw > "$BUILD_MANIFEST"
+          node scripts/inspect-published-image.mjs "$BUILD_REGISTRY_REFERENCE" "$BUILD_REPORTED_DIGEST" "$BUILD_MANIFEST"
           node scripts/record-docker-registry-build.mjs "$BUILD_MANIFEST" "$BUILD_RECORD"
 
       # A second tag on the recorded manifest, after the record is written so
@@ -366,15 +392,6 @@ jobs:
           TREE: ${{ steps.tree.outputs.tree }}
           BUILD_REPORTED_DIGEST: ${{ steps.export_image.outputs.digest }}
         run: docker buildx imagetools create --tag "$REGISTRY_REFERENCE:tree-$TREE" "$REGISTRY_REFERENCE@$BUILD_REPORTED_DIGEST"
-
-      # Written after the image is published, so a snapshot failure can only
-      # cost the next run its warm start, never this run its candidate.
-      - name: Save the build-cache snapshot
-        if: matrix.prebuild && github.event_name == 'push' && github.ref == 'refs/heads/main' && env.IMAGE_TRANSPORT == 'registry'
-        continue-on-error: true
-        env:
-          BUILD_CACHE_REFERENCE: ${{ needs.changes.outputs.registry_namespace }}/build-cache:${{ matrix.edition }}
-        run: node scripts/build-cache-snapshot.mjs save --reference "$BUILD_CACHE_REFERENCE" --path server/node_modules/.cache/webpack --path .nx/cache
 
       - name: Upload image build record
         uses: actions/upload-artifact@v4
@@ -394,6 +411,27 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # Release the browser runners once they have useful work. The final
+  # fresh-install gate still depends directly on the whole build matrix.
+  browser-start:
+    needs: [changes, browser-collection]
+    if: needs.changes.outputs.run_tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/wait-for-candidate-images.mjs
+          sparse-checkout-cone-mode: false
+      - name: Wait for service images and server packaging
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IMAGE_TRANSPORT: ${{ needs.changes.outputs.image_transport }}
+        run: node scripts/wait-for-candidate-images.mjs
+
   # One job definition, run once per shard. Every shard installs the same
   # candidate stack from the same images and then runs only the suites its
   # matrix entry names, so the suites that used to run back to back in one
@@ -405,17 +443,20 @@ jobs:
   # journey readiness under the name the browser-metrics layer matches.
   production-browser:
     name: Production ${{ matrix.lane }} (${{ matrix.edition }})
-    needs: [changes, browser-collection, build-images]
-    if: always()
+    needs: [changes, browser-collection, browser-start]
+    if: ${{ !cancelled() }}
+
     # Pinned: `ubuntu-latest` rolled to ubuntu-26.04 on 2026-10-21, whose
     # Docker reports a different image Id for a loaded archive, so candidate
     # identity verification failed, and whose Playwright cannot install
     # Chromium. Unpin once both tolerate 26.04.
+
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
       contents: read
       packages: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -479,25 +520,32 @@ jobs:
           - edition: enterprise
             server_archive: server-ee
             compose_suffix: ':docker-compose.e2e-ee.yaml'
-            lane: integrations
-            suites: teams microsoft
+            lane: teams
+            suites: teams
+          # Both development gates replace the server and own separate receipts.
+          # Give each a fresh stack so neither waits for the other's compiler.
+          - edition: enterprise
+            server_archive: server-ee
+            compose_suffix: ':docker-compose.e2e-ee.yaml'
+            lane: microsoft
+            suites: microsoft
     env:
       COMPOSE_FILE: docker-compose.base.yaml:docker-compose.ce.yaml:docker-compose.prod.yaml:docker-compose.setup-ubuntu.override.yaml:docker-compose.imap-test.yaml:docker-compose.e2e-emulators.yaml${{ matrix.compose_suffix }}
       IMAGE_TRANSPORT: ${{ needs.changes.outputs.image_transport }}
       # Pulls are refused outside this namespace, whatever a build record says.
       E2E_REGISTRY_NAMESPACE: ${{ needs.changes.outputs.registry_namespace }}
     steps:
-      - name: Check build results
+      - name: Check browser prerequisites
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           RUN_TESTS: ${{ needs.changes.outputs.run_tests }}
           COLLECTION_RESULT: ${{ needs.browser-collection.result }}
-          BUILD_RESULT: ${{ needs.build-images.result }}
+          START_RESULT: ${{ needs.browser-start.result }}
         run: |
           test "$CHANGES_RESULT" = success
           if [ "$RUN_TESTS" = true ]; then
             test "$COLLECTION_RESULT" = success
-            test "$BUILD_RESULT" = success
+            test "$START_RESULT" = success
           else
             echo "No application files were modified; skipping fresh-install tests."
           fi
@@ -529,7 +577,7 @@ jobs:
             done
             # Only suites that drive a browser need Playwright installed.
             case " $SUITES " in
-              *" browser "*|*" upgrade "*|*" citus "*|*" teams "*) playwright=true ;;
+              *" browser "*|*" upgrade "*|*" citus "*|*" teams "*|*" microsoft "*) playwright=true ;;
             esac
             echo "playwright=$playwright"
             # The API suite runs from the repository's own node_modules, and so
@@ -568,8 +616,6 @@ jobs:
       - name: Checkout repository
         if: needs.changes.outputs.run_tests == 'true'
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up test environment secrets and .env
         if: needs.changes.outputs.run_tests == 'true'
@@ -594,9 +640,10 @@ jobs:
           printf "placeholder-secret" > secrets/google_oauth_client_secret
 
           # These files contain only the synthetic values above. Compose mounts
-          # file secrets with host ownership; permit the non-root Temporal image
-          # to read them without changing its production user.
-          chmod 444 secrets/*
+          # file secrets with host ownership. The `runtime-permissions` init
+          # service hands them to uid 1000 (the user the application containers
+          # and the Temporal image run as), so no world-readable bit is needed.
+          chmod 600 secrets/*
 
           # Copy and configure environment file
           cp .env.example .env
@@ -658,8 +705,9 @@ jobs:
 
           echo "Downloading Docker Compose from ${COMPOSE_URL} to ${DEST_PATH}"
           sudo rm -f "${DEST_PATH}" # Remove existing to avoid conflicts
-          # Use curl with -fS (fail silently on server errors, show client errors) and -L (follow redirects)
-          sudo curl -fSL "${COMPOSE_URL}" -o "${DEST_PATH}"
+          # GitHub's release CDN answers an occasional 5xx; curl exit 22 on one of
+          # those failed the whole browser shard on main (run 41942836677).
+          sudo curl -fSL --retry 5 --retry-delay 5 --retry-all-errors "${COMPOSE_URL}" -o "${DEST_PATH}"
           
           # Verify download was successful and file is not empty and is executable
           if [ ! -s "${DEST_PATH}" ]; then
@@ -720,15 +768,64 @@ jobs:
           name: fresh-install-server-${{ matrix.edition }}
           path: ${{ runner.temp }}/fresh-install-images
 
+      - name: Set up Node.js
+        id: browser_node
+        if: steps.install_docker_compose.outcome == 'success'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Playwright npm packages
+        id: browser_packages
+        if: ${{ !cancelled() && steps.browser_node.outcome == 'success' && steps.shard.outputs.playwright == 'true' }}
+        working-directory: ./e2e-tests
+        run: npm ci
+        shell: bash
+
+      - name: Get Playwright version
+        if: ${{ !cancelled() && steps.browser_packages.outcome == 'success' }}
+        id: playwright_version
+        working-directory: ./e2e-tests
+        run: |
+          PLAYWRIGHT_VERSION=$(npx playwright --version | awk '{print $2}')
+          echo "version=$PLAYWRIGHT_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Playwright version: $PLAYWRIGHT_VERSION"
+        shell: bash
+
+      - name: Cache Playwright browsers
+        if: ${{ !cancelled() && steps.playwright_version.outcome == 'success' }}
+        id: playwright_cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright_version.outputs.version }}
+
+      - name: Install Playwright browsers
+        id: browser_install
+        if: ${{ !cancelled() && steps.playwright_version.outcome == 'success' && steps.playwright_cache.outputs.cache-hit != 'true' }}
+        working-directory: ./e2e-tests
+        run: npx playwright install chromium
+        shell: bash
+
+      - uses: ./.github/actions/prepare-apt
+        if: ${{ !cancelled() && steps.browser_packages.outcome == 'success' }}
+
       - name: Acquire and verify candidate images
+        id: candidate_images
         if: steps.install_docker_compose.outcome == 'success'
         env:
+          GH_TOKEN: ${{ github.token }}
+          WORKSPACE_DEPENDENCIES: ${{ steps.shard.outputs.workspace_dependencies }}
+          PLAYWRIGHT: ${{ steps.shard.outputs.playwright }}
           IMAGE_DIRECTORY: ${{ runner.temp }}/fresh-install-images
           BUILD_RECORD_DIRECTORY: ${{ runner.temp }}/fresh-install-build-records
           SERVER_ARCHIVE: ${{ matrix.server_archive }}
           EDITION: ${{ matrix.edition }}
           E2E_EDITION: ${{ matrix.edition }}
         run: |
+          # Only the late-record reader uses the Actions token.
+          record_token="$GH_TOKEN"
+          unset GH_TOKEN
           node e2e-tests/harness/create-calendar-callback-tls.mjs "$RUNNER_TEMP/calendar-callback-tls"
           export E2E_CALLBACK_TLS_DIR="$RUNNER_TEMP/calendar-callback-tls"
           echo "E2E_CALLBACK_TLS_DIR=$E2E_CALLBACK_TLS_DIR" >> "$GITHUB_ENV"
@@ -748,6 +845,11 @@ jobs:
             record="$BUILD_RECORD_DIRECTORY/$service-build.json"
             receipt="$RUNNER_TEMP/verified-$service.json"
             if [ "$IMAGE_TRANSPORT" = registry ]; then
+              # The server can still be publishing when the service pulls
+              # start. Fetch the exact record concurrently with those pulls.
+              if [ "$service" = "$SERVER_ARCHIVE" ] && [ ! -f "$record" ]; then
+                GH_TOKEN="$record_token" node scripts/wait-for-candidate-images.mjs "$service"
+              fi
               # Pull the digest the build job recorded, from this repository's
               # candidate namespace only, then give it the name Compose expects.
               reference=$(jq -r '.registry.reference' "$record")
@@ -757,7 +859,7 @@ jobs:
                 "$E2E_REGISTRY_NAMESPACE"/e2e-*) ;;
                 *) echo "Refusing to pull $service from $reference"; exit 1 ;;
               esac
-              docker pull --quiet "$reference@$manifest_digest"
+              node scripts/wait-for-candidate-images.mjs --pull "$reference@$manifest_digest"
               docker tag "$reference@$manifest_digest" "$local_image"
               docker image inspect "$local_image" > "$RUNNER_TEMP/pulled-$service.json"
               node scripts/browser-artifact-manifest.mjs registry "$RUNNER_TEMP/pulled-$service.json" "$receipt" "$record" "$service"
@@ -769,7 +871,20 @@ jobs:
             fi
             echo "acquired $service in $((SECONDS - started))s"
           }
+          # The image tooling uses Node built-ins. Overlap the root install with
+          # transfers and join every process before starting any container.
+          # e2e-tests is a separate npm project. Its synthetic pages need
+          # Chromium and Xvfb only. Join the process even if an image fails.
+          browser_pid=""
+          if [ "$PLAYWRIGHT" = true ]; then
+            (cd e2e-tests && bash ../scripts/prepare-ci-browser.sh) > "$RUNNER_TEMP/prepare-chromium.log" 2>&1 &
+            browser_pid=$!
+          fi
           acquisitions=""
+          if [ "$WORKSPACE_DEPENDENCIES" = true ]; then
+            timeout --kill-after=15s 10m node scripts/install-api-test-dependencies.mjs > "$RUNNER_TEMP/acquire-workspace.log" 2>&1 &
+            acquisitions="$!:workspace"
+          fi
           for service in "$SERVER_ARCHIVE" setup email-service hocuspocus redis pgbouncer algasim $worker_images; do
             acquire "$service" > "$RUNNER_TEMP/acquire-$service.log" 2>&1 &
             acquisitions="$acquisitions $!:$service"
@@ -778,19 +893,27 @@ jobs:
           for acquisition in $acquisitions; do
             service="${acquisition#*:}"
             if ! wait "${acquisition%%:*}"; then
-              echo "::error::Acquiring the $service candidate image failed"
+              echo "::error::Preparing $service failed"
               acquisition_failed=1
             fi
             cat "$RUNNER_TEMP/acquire-$service.log"
           done
+          if [ -n "$browser_pid" ]; then
+            if wait "$browser_pid"; then
+              echo "browser_policy=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::error::Chromium preparation or diagnostic checks failed"
+            fi
+            cat "$RUNNER_TEMP/prepare-chromium.log"
+          fi
           test "$acquisition_failed" = 0
           # Resolve explicit and Compose-generated tags so a configuration change cannot
           # accidentally run an old/pulled image instead of this run's build.
           docker-compose -p alga-e2e-test --profile enterprise config --format json > "$RUNNER_TEMP/fresh-install-compose.json"
-          for service in server setup email-service hocuspocus redis pgbouncer algasim worker-test-state $worker_images; do
+          for service in server runtime-permissions setup email-service hocuspocus redis pgbouncer algasim worker-test-state $worker_images; do
             image=$(jq -r --arg service "$service" '.services[$service].image // (.name + "-" + $service)' "$RUNNER_TEMP/fresh-install-compose.json")
             record_service="$service"
-            if [ "$service" = server ]; then record_service="$SERVER_ARCHIVE"; fi
+            if [ "$service" = server ] || [ "$service" = runtime-permissions ]; then record_service="$SERVER_ARCHIVE"; fi
             if [ "$service" = worker-test-state ]; then record_service=algasim; fi
             inspection="$RUNNER_TEMP/loaded-$service.json"
             docker image inspect "$image" > "$inspection"
@@ -817,7 +940,7 @@ jobs:
           docker-compose -p alga-e2e-test up --no-build --wait --wait-timeout 90 -d algasim test-ingress
           docker-compose -p alga-e2e-test exec -T algasim node --input-type=module -e 'const r = await fetch("https://calendar-callback:3443/probe", { signal: AbortSignal.timeout(5000) }); if (r.status !== 404) throw new Error("Calendar callback TLS routing failed")'
           curl --fail --silent http://127.0.0.1:9500/control/catalog > "$RUNNER_TEMP/algasim-catalog.json"
-          jq -e '[.result.emulators[].id] | sort == ["huntress", "levelio", "msgraph", "qbo", "smtp-sink", "stripe", "threecx", "webhook-sink", "xero"]' "$RUNNER_TEMP/algasim-catalog.json"
+          jq -e '[.result.emulators[].id] | sort == ["action1", "google-calendar", "huntress", "levelio", "msgraph", "qbo", "smtp-sink", "stripe", "threecx", "webhook-sink", "xero", "yeastar"]' "$RUNNER_TEMP/algasim-catalog.json"
           docker image inspect alga-e2e-test-algasim:latest --format '{{.Id}}' > "$RUNNER_TEMP/algasim-image-id.txt"
 
       - name: Initialize isolated shared worker state
@@ -826,6 +949,25 @@ jobs:
           # Only this fresh job's empty named volumes are initialized. All
           # application secret writers use UID1000; production checks stay on.
           docker-compose -p alga-e2e-test run --rm --no-deps worker-test-state
+
+      - name: Test runtime-permissions in the candidate production image
+        if: steps.install_docker_compose.outcome == 'success'
+        run: |
+          docker-compose -p alga-e2e-test run --rm --no-deps \
+            -v "$PWD/scripts/tests:/runtime-permissions-tests:ro" \
+            -e RUNTIME_PERMISSIONS_SCRIPT=/usr/local/bin/alga-runtime-permissions \
+            --entrypoint /bin/bash runtime-permissions \
+            /runtime-permissions-tests/runtime-permissions.test.sh
+
+      - name: Run runtime-permissions init
+        if: steps.install_docker_compose.outcome == 'success'
+        run: |
+          # Same one-shot init the documented installs run on every `up`: it
+          # chowns the files volume and secrets/* to uid 1000 and fails if a
+          # secret is still unreadable by that uid.
+          docker-compose -p alga-e2e-test up --no-build --no-deps --exit-code-from runtime-permissions runtime-permissions
+          [ "$(stat -c %u secrets/db_password_server)" = 1000 ]
+        shell: bash
 
       - name: Start foundational services (postgres and redis)
         if: steps.install_docker_compose.outcome == 'success'
@@ -991,6 +1133,19 @@ jobs:
           exit 1
         shell: bash
 
+      - name: PgBouncer requires password authentication
+        if: steps.install_docker_compose.outcome == 'success'
+        # Runs after setup: app_user is created by setup's create_database.js, so it does
+        # not exist in a fresh Postgres before then. Before any app or worker starts.
+        run: |
+          # Read the mounted secrets as the application's uid; the host runner
+          # may have a different uid and cannot read them after permission init.
+          # Supply this CI probe from the checkout: production images need not
+          # package the repository's scripts directory (the EE image does not).
+          docker-compose -p alga-e2e-test run --rm --no-deps -T \
+            --entrypoint /bin/bash server -s < scripts/check-pgbouncer-auth.sh
+        shell: bash
+
       - name: Start remaining services after setup completion
         id: services_started
         if: steps.wait_for_setup.outputs.status == 'success' && steps.install_docker_compose.outcome == 'success'
@@ -1011,9 +1166,9 @@ jobs:
           EDITION: ${{ matrix.edition }}
         run: |
           docker-compose -p alga-e2e-test up --no-build --no-deps --wait --wait-timeout 180 -d temporal-dev
-          workers="workflow-worker"
-          if [ "$EDITION" = enterprise ]; then workers="$workers temporal-worker"; fi
-          docker-compose -p alga-e2e-test up --no-build --no-deps --wait --wait-timeout 180 -d $workers
+          workers=(workflow-worker)
+          if [ "$EDITION" = enterprise ]; then workers+=(temporal-worker); fi
+          docker-compose -p alga-e2e-test up --no-build --no-deps --wait --wait-timeout 180 -d "${workers[@]}"
           # Use the strict checker from an existing container on the internal
           # network. All three authored-runtime loops must report ready.
           docker-compose -p alga-e2e-test cp e2e-tests/harness/check-background-workers.mjs algasim:/tmp/check-background-workers.mjs
@@ -1028,9 +1183,9 @@ jobs:
           probe() {
             docker-compose -p alga-e2e-test exec -T -e SHARED_WORKER_SECRET_PHASE="$2" "$1" node --input-type=module < e2e-tests/harness/check-shared-worker-secrets.mjs
           }
-          workers="workflow-worker"
-          if [ "$EDITION" = enterprise ]; then workers="$workers temporal-worker"; fi
-          for worker in $workers; do
+          workers=(workflow-worker)
+          if [ "$EDITION" = enterprise ]; then workers+=(temporal-worker); fi
+          for worker in "${workers[@]}"; do
             probe server write
             probe "$worker" rotate
             probe email-service read
@@ -1115,6 +1270,19 @@ jobs:
           echo "Server service is healthy at $HEALTH_CHECK_URL."
         shell: bash
 
+      - name: Verify application containers run as uid 1000
+        if: steps.server_ready.outcome == 'success'
+        run: |
+          for service in server workflow-worker email-service redis; do
+            uid=$(docker-compose -p alga-e2e-test exec -T "$service" id -u)
+            echo "$service runs as uid $uid"
+            if [ "$uid" != 1000 ]; then
+              echo "Expected $service to run as uid 1000"
+              exit 1
+            fi
+          done
+        shell: bash
+
       - name: Verify provider routing from running Alga processes
         id: provider_topology
         if: steps.wait_for_setup.outputs.status == 'success' && steps.install_docker_compose.outcome == 'success'
@@ -1154,116 +1322,21 @@ jobs:
           sleep 3
         shell: bash
 
-      - name: Set up Node.js
-        id: browser_node
-        if: ${{ !cancelled() && steps.wait_for_setup.outputs.status == 'success' }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Install Playwright npm packages
-        id: browser_packages
-        if: ${{ !cancelled() && steps.browser_node.outcome == 'success' && steps.shard.outputs.playwright == 'true' }}
-        working-directory: ./e2e-tests
-        run: npm ci
-        shell: bash
-
-      - name: Get Playwright version
-        if: ${{ !cancelled() && steps.browser_packages.outcome == 'success' }}
-        id: playwright_version
-        working-directory: ./e2e-tests
-        run: |
-          PLAYWRIGHT_VERSION=$(npx playwright --version | awk '{print $2}')
-          echo "version=$PLAYWRIGHT_VERSION" >> "$GITHUB_OUTPUT"
-          echo "Playwright version: $PLAYWRIGHT_VERSION"
-        shell: bash
-
-      - name: Cache Playwright browsers
-        if: ${{ !cancelled() && steps.playwright_version.outcome == 'success' }}
-        id: playwright_cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright_version.outputs.version }}
-
-      - name: Install Playwright browsers
-        id: browser_install
-        if: ${{ !cancelled() && steps.playwright_version.outcome == 'success' && steps.playwright_cache.outputs.cache-hit != 'true' }}
-        working-directory: ./e2e-tests
-        run: npx playwright install chromium
-        shell: bash
-
-      - uses: ./.github/actions/prepare-apt
-        if: ${{ !cancelled() && steps.browser_packages.outcome == 'success' }}
-
-      - name: Install Playwright system dependencies
-        id: browser_system
-        if: ${{ !cancelled() && steps.browser_packages.outcome == 'success' }}
-        working-directory: ./e2e-tests
-        # Hard ceiling so this step can never again consume the whole job budget.
-        # The retry loop below must fit strictly inside this: 4 attempts of 240s
-        # plus 3 pauses of 10s is 990s, leaving 90s of headroom under 18 minutes.
-        # At 12 minutes the loop's own worst case (740s with 3 attempts) exceeded
-        # the ceiling, so the action killed the step mid-attempt instead of the
-        # loop ever reporting -- 18 minutes is still only 15% of the job's
-        # 120-minute budget, which has doubled since the 12 was chosen.
-        timeout-minutes: 18
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          # `npx playwright install-deps` shells out to `apt-get`, which has
-          # intermittently stalled for 30+ minutes on the GitHub runner (an
-          # apt/dpkg lock or a Debian mirror hang). prepare-apt above keeps a bad
-          # mirror from hanging the fetch; bound each attempt anyway, because
-          # without a timeout a single stall consumed the entire 60-minute job
-          # budget and the run was cancelled at "Install Playwright system
-          # dependencies" before the login e2e test ever executed -- even though
-          # the build and all services were up and healthy by ~T+29m. Good runs
-          # finish this step in 35-490s, so bound each attempt and retry: a
-          # transient stall self-heals instead of killing the job.
-          #
-          # apt resumes partial downloads, so attempts accumulate real progress
-          # rather than restarting: a throttled mirror (seen at ~35 KB/s for the
-          # 26 MB of archives) needs more cumulative download time than one
-          # attempt allows. Keep the attempt cap short so a genuine stall is cut
-          # off quickly, and spend the budget on attempt count instead.
-          set -x
-          attempt=1
-          max_attempts=4
-          until timeout 240 npx playwright install-deps chromium; do
-            code=$?
-            if [ "$attempt" -ge "$max_attempts" ]; then
-              echo "playwright install-deps failed after $attempt attempts (last exit $code)."
-              exit "$code"
-            fi
-            echo "Attempt $attempt failed/stalled (exit $code); clearing apt locks and retrying..."
-            # A timed-out attempt can leave apt/dpkg holding a lock; clear it so
-            # the retry is not guaranteed to stall the same way. The pattern is
-            # anchored so pkill does not match its own `sudo pkill ... apt-get`
-            # command line and kill itself before reaching apt.
-            sudo pkill -9 -f '^(/usr/bin/)?(apt-get|dpkg)( |$)' 2>/dev/null || true
-            sudo rm -f /var/lib/apt/lists/lock /var/cache/apt/archives/lock \
-              /var/lib/dpkg/lock /var/lib/dpkg/lock-frontend 2>/dev/null || true
-            sudo dpkg --configure -a 2>/dev/null || true
-            attempt=$((attempt+1))
-            sleep 10
-          done
-        shell: bash
-
-      - name: Verify installed browser can launch
+      # Report both joined results here, after service setup, so a diagnostic
+      # failure still permits the independent customer journeys to run.
+      - name: Check Chromium preparation and launch
         id: browser_ready
-        if: ${{ !cancelled() && steps.browser_system.outcome == 'success' && (steps.browser_install.outcome == 'success' || steps.playwright_cache.outputs.cache-hit == 'true') }}
-        working-directory: ./e2e-tests
-        timeout-minutes: 2
-        run: |
-          node --input-type=module -e 'import { chromium } from "@playwright/test"; const browser = await chromium.launch({ headless: true }); await browser.close();'
+        if: ${{ !cancelled() && steps.shard.outputs.playwright == 'true' && steps.candidate_images.outcome == 'success' }}
+        env:
+          READY: ${{ steps.candidate_images.outputs.browser_ready }}
+        run: test "$READY" = true
 
       - name: Verify browser retry and first-failure diagnostics policy
         id: browser_policy
         if: ${{ !cancelled() && steps.browser_ready.outcome == 'success' }}
-        working-directory: ./e2e-tests
-        timeout-minutes: 7
-        run: xvfb-run --auto-servernum npm run test:harness
+        env:
+          PASSED: ${{ steps.candidate_images.outputs.browser_policy }}
+        run: test "$PASSED" = true
 
       - name: Run Playwright E2E tests
         # A diagnostic-policy failure must still fail the job, but should not
@@ -1339,19 +1412,13 @@ jobs:
           # API fixtures mutate application data; later upgrade smoke phases
           # switch only the server database. Do not let workers consume those
           # events using the original database or shared execution queues.
-          workers="workflow-worker"
-          if [ "$EDITION" = enterprise ]; then workers="$workers temporal-worker"; fi
-          docker-compose -p alga-e2e-test stop $workers
-
-      - name: Install repository test dependencies
-        id: api_dependencies
-        if: ${{ !cancelled() && steps.shard.outputs.workspace_dependencies == 'true' && steps.wait_for_setup.outputs.status == 'success' }}
-        timeout-minutes: 10
-        run: node scripts/install-api-test-dependencies.mjs
+          workers=(workflow-worker)
+          if [ "$EDITION" = enterprise ]; then workers+=(temporal-worker); fi
+          docker-compose -p alga-e2e-test stop "${workers[@]}"
 
       - name: Attest ownership of the fresh-install API database
         id: api_database
-        if: ${{ !cancelled() && steps.shard.outputs.api == 'true' && steps.api_dependencies.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.shard.outputs.api == 'true' && steps.candidate_images.outcome == 'success' && steps.wait_for_setup.outputs.status == 'success' }}
         timeout-minutes: 2
         shell: bash
         run: |
@@ -1527,7 +1594,7 @@ jobs:
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/citus-upgrade-compose.json" <<'JSON'
-          {"services":{"upgrade-citus":{"image":"citusdata/citus:12.1","command":["postgres","-c","password_encryption=md5"],"environment":{"POSTGRES_USER":"postgres","POSTGRES_PASSWORD":"placeholder-password","POSTGRES_DB":"postgres","POSTGRES_HOST_AUTH_METHOD":"md5"},"networks":["app-network"]},"server":{"environment":{"DB_HOST":"upgrade-citus","DB_PORT":"5432","DB_NAME_SERVER":"upgrade_citus_ci"}}}}
+          {"services":{"upgrade-citus":{"image":"citusdata/citus:12.1","command":["postgres","-c","password_encryption=md5"],"environment":{"POSTGRES_USER":"postgres","POSTGRES_PASSWORD":"placeholder-password","POSTGRES_DB":"postgres","POSTGRES_HOST_AUTH_METHOD":"md5"},"networks":["app-network"]},"server":{"environment":{"DB_HOST":"upgrade-citus","DB_PORT":"5432","DB_NAME_SERVER":"upgrade_citus_ci","DB_HOST_ADMIN":"upgrade-citus","DB_PORT_ADMIN":"5432"}}}}
           JSON
           export COMPOSE_FILE="$COMPOSE_FILE:$RUNNER_TEMP/citus-upgrade-compose.json"
           docker-compose -p alga-e2e-test up --no-build --no-deps -d upgrade-citus
@@ -1628,9 +1695,13 @@ jobs:
           path: e2e-tests/test-results/
           retention-days: 7
 
-      # The setup chain shares the owned, expiring quarantine (scripts/lib/quarantine.json)
-      # and must not fail the job carrying other browser gates. Readiness records a missing
-      # Teams verdict as quarantined-failing and re-arms when the entry expires.
+      - name: Verify development runtime file permissions
+        if: ${{ !cancelled() && (steps.shard.outputs.teams == 'true' || steps.shard.outputs.microsoft == 'true') && steps.capture_creds.outcome == 'success' }}
+        timeout-minutes: 3
+        run: node --test scripts/tests/development-runtime-permissions.test.mjs
+
+      # The setup chain shares a job with other browser gates. Readiness enforces
+      # the Teams verdict separately, including when a setup failure prevents it.
       - name: Start explicit Teams development configuration
         id: teams_development_server
         if: ${{ !cancelled() && steps.shard.outputs.teams == 'true' && steps.capture_creds.outcome == 'success' }}
@@ -1880,6 +1951,19 @@ jobs:
           fi
         shell: bash
 
+      - name: Measure Teams compiler cache after shutdown
+        if: ${{ always() && steps.teams_development_server.outcome == 'success' && !env.ACT }}
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          # Only measure disk usage. Never transfer the development output.
+          cache=server/.next/teams-development/dev/cache/turbopack
+          if sudo test -d "$cache"; then
+            sudo du -sk "$cache"
+          else
+            echo "No persistent Teams compiler cache"
+          fi
+
       - name: Restore root docker-compose.yaml
         if: always() && env.ACT
         run: |
@@ -1899,7 +1983,7 @@ jobs:
   browser-evidence:
     name: Production browser (${{ matrix.edition }})
     needs: [changes, production-browser]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
@@ -1913,6 +1997,8 @@ jobs:
 
       - uses: actions/checkout@v4
         if: needs.changes.outputs.run_tests == 'true'
+        with:
+          sparse-checkout: scripts
 
       - uses: actions/setup-node@v4
         if: needs.changes.outputs.run_tests == 'true'
@@ -1979,13 +2065,15 @@ jobs:
   # artifacts, so the evidence below still arrives once per edition.
   fresh-install-e2e:
     needs: [changes, browser-collection, build-images, production-browser]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 2
+          # Git retains the complete tracked inventory in the index.
+          sparse-checkout: scripts
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

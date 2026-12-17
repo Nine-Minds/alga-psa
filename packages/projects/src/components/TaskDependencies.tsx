@@ -10,6 +10,7 @@ import { generateUUID } from '@alga-psa/core';
 import { addTaskDependency, removeTaskDependency } from '../actions/projectTaskActions';
 import { useDrawer } from "@alga-psa/ui";
 import TaskEdit from './TaskEdit';
+import { ProjectDataSourceProvider, useProjectDataSource } from '../context/ProjectDataSourceContext';
 import { useTranslation } from 'react-i18next';
 import { useTaskTypeLabel } from '../lib/useTaskTypeLabel';
 import {
@@ -78,6 +79,7 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
   const [editingType, setEditingType] = useState<DependencyType>('blocked_by');
   const [isAdding, setIsAdding] = useState(false);
   const { openDrawer } = useDrawer();
+  const projectSource = useProjectDataSource();
 
   const [predecessors, setPredecessors] = useState<IProjectTaskDependency[]>(initialPredecessors);
   const [successors, setSuccessors] = useState<IProjectTaskDependency[]>(initialSuccessors);
@@ -120,19 +122,21 @@ export const TaskDependencies = React.forwardRef<TaskDependenciesRef, TaskDepend
     }
 
     openDrawer(
-      <TaskEdit
-        task={taskData}
-        phase={taskPhase}
-        phases={phases}
-        users={users}
-        inDrawer={true}
-        onClose={() => {}}
-        onTaskUpdated={(_updatedTask: IProjectTask | null) => {
-          if (refreshDependencies) {
-            refreshDependencies();
-          }
-        }}
-      />
+      <ProjectDataSourceProvider dataSource={projectSource}>
+        <TaskEdit
+          task={taskData}
+          phase={taskPhase}
+          phases={phases}
+          users={users}
+          inDrawer={true}
+          onClose={() => {}}
+          onTaskUpdated={(_updatedTask: IProjectTask | null) => {
+            if (refreshDependencies) {
+              refreshDependencies();
+            }
+          }}
+        />
+      </ProjectDataSourceProvider>
     );
   };
 

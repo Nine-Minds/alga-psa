@@ -120,7 +120,6 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     renderQuickAddTicket,
     renderSurveySummaryCard,
     getSlaPolicies,
-    renderClientCoManagedIntegration,
     loadClientQuickView,
     updateClientQuickView,
     loadClientQuickViewLocations,
@@ -1081,15 +1080,6 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
           )}
 
           <div className="flex items-center gap-2 mr-8" data-print-hide>
-            {renderClientCoManagedIntegration?.({
-              clientId: editedClient.client_id,
-              clientName: editedClient.client_name,
-              idPrefix: `${id}-quick`,
-              relationshipId: null,
-              // Quick view stays Details-only; it offers the compact summary
-              // and a link to the full client's co-managed view.
-              children: (slots) => slots?.summary ?? null,
-            })}
             {showEntraSyncAction && (
               <div className="flex flex-col items-end gap-1">
                 <Button

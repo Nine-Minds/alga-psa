@@ -183,6 +183,31 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
     expect(tag(await rq('oversight', { clientId: B.sponsorClientId }))).toEqual(['B:1001', 'B:1002']);
   });
 
+  it('searches origins only in authorized workspaces and honors relationship redactions', async () => {
+    const sourceNumber = 'OLD-AMP-10421';
+    const links = [A, B, C].map(customer => ({
+      tenant: customer.tenant, link_id: randomUUID(), entity_type: 'ticket',
+      entity_id: Object.values(customer.tickets)[0], ticket_id: Object.values(customer.tickets)[0],
+      system: 'psa_import', external_id: sourceNumber, relationship: 'origin',
+    }));
+    try {
+      for (const link of links) await db('external_entity_links').insert(link);
+      const result = await rq('oversight', { search: sourceNumber, state: 'all' });
+      expect(result.items.map(item => item.tenant).sort()).toEqual([A.tenant, B.tenant].sort());
+      expect(result.totalCount).toBe(2);
+      expect(result.items.every(item => !('source_number_matches' in item))).toBe(true);
+      for (const hidden of ['ticket_number', 'external_entity_links', 'external_links.external_id']) {
+        await db('co_management_relationships').where({ tenant: A.tenant, relationship_id: A.relationshipId }).update({ redacted_fields: [hidden] });
+        const masked = await rq('oversight', { search: sourceNumber, state: 'all' });
+        expect(masked.items.map(item => item.tenant)).toEqual([B.tenant]);
+        expect(masked.totalCount).toBe(1);
+      }
+    } finally {
+      await db('co_management_relationships').where({ tenant: A.tenant, relationship_id: A.relationshipId }).update({ redacted_fields: [] });
+      for (const link of links) await db('external_entity_links').where({ tenant: link.tenant, link_id: link.link_id }).delete();
+    }
+  });
+
   it('paginates with a stable total across pages and equals the export', async () => {
     const all = await exportCoManagedTicketQueue(db, tech, { view: 'oversight', state: 'all', sort: 'number', direction: 'asc' });
     expect(all).toHaveLength(5);
@@ -532,5 +557,21 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
         await restore();
       }
     }, 180_000);
+
+    it('redacting hand-back fields removes write capability from projected rows while visible authorized rows retain it', async () => {
+      try {
+        const baseline = await all();
+        expect(rowsOf(baseline, A).some(item => item.canHandBack)).toBe(true);
+        await redactFor(A, ['*']);
+        const projected = await all();
+        expect(rowsOf(projected, A).length).toBeGreaterThan(0);
+        expect(rowsOf(projected, A).every(item => item.canHandBack === false)).toBe(true);
+        expect(rowsOf(projected, B).some(item => item.canHandBack)).toBe(true);
+        expect(projected.totalCount).toBe(baseline.totalCount);
+        const exported = await exportCoManagedTicketQueue(db, tech, { view: 'oversight', state: 'all' });
+        expect(rowsOf({ items: exported }, A).every(item => item.canHandBack === false)).toBe(true);
+        expect(rowsOf({ items: exported }, B).some(item => item.canHandBack)).toBe(true);
+      } finally { await restore(); }
+    });
   });
 });

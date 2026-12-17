@@ -33,8 +33,14 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Prestiti"
+    },
     "devices": {
       "title": "I miei dispositivi"
+    },
+    "equipment": {
+      "title": "La mia attrezzatura"
     },
     "documents": {
       "title": "Documenti"
@@ -99,6 +105,17 @@
     "layout": {
       "titleTemplate": "%s | Portale clienti",
       "defaultTitle": "Dashboard | Portale clienti"
+    },
+    "reports": {
+      "title": "Report",
+      "description": "I report che il tuo fornitore ha messo a tua disposizione",
+      "warranty": {
+        "title": "Scadenza della garanzia"
+      },
+      "audits": {
+        "title": "Audit di sede",
+        "detailTitle": "Audit di sede"
+      }
     }
   },
   "msp": {
@@ -232,6 +249,12 @@
       "title": "Richieste di servizio",
       "detail": {
         "fallbackTitle": "Richiesta di servizio"
+      },
+      "formBuilder": {
+        "title": "Editor del modulo"
+      },
+      "submit": {
+        "title": "Invia richiesta di servizio"
       }
     },
     "surveys": {
@@ -250,7 +273,10 @@
       "settings": {
         "title": "Impostazioni dei sondaggi"
       },
-      "title": "Sondaggi"
+      "title": "Sondaggi",
+      "formBuilder": {
+        "title": "Modulo di risposta del sondaggio"
+      }
     },
     "technicianDispatch": {
       "title": "Smistamento tecnici"
@@ -375,6 +401,17 @@
       "title": "Asset",
       "custody": {
         "title": "Apparecchiature in custodia"
+      },
+      "audits": {
+        "title": "Audit delle sedi",
+        "detailTitle": "Audit della sede"
+      },
+      "licenses": {
+        "title": "Licenze",
+        "detailTitle": "Licenza"
+      },
+      "checkouts": {
+        "title": "Assegnazioni"
       }
     },
     "chat": {
@@ -521,7 +558,10 @@
       "defaultTitle": "Dashboard | AlgaPSA"
     },
     "coManaged": {
-      "title": "IT cogestita"
+      "title": "IT cogestita",
+      "archive": {
+        "title": "Archivio IT co-gestita"
+      }
     },
     "coManagement": {
       "title": "Accesso cogestito",
@@ -541,6 +581,18 @@
         "title": "Attività condivise",
         "taskTitle": "Attività condivisa",
         "projectTitle": "Progetto condiviso"
+      },
+      "departure": {
+        "title": "Termina l’IT co-gestita"
+      },
+      "sla": {
+        "title": "Priorità SLA cogestite"
+      },
+      "export": {
+        "title": "Esporta area di lavoro"
+      },
+      "upgrade": {
+        "title": "Passa ad AlgaPSA"
       }
     }
   },

@@ -7,6 +7,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
 import { Input } from '@alga-psa/ui/components/Input';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
+import { AsyncClientPicker } from '@alga-psa/ui/components/AsyncClientPicker';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { toast } from 'react-hot-toast';
@@ -46,10 +47,12 @@ import {
   deleteArticle,
   IKBArticleWithDocument,
   IUpdateArticleInput,
+  IKBArticleCategory,
   ArticleType,
   ArticleAudience,
   ArticleStatus,
 } from '../../actions/kbArticleActions';
+import type { KbArticleClientScopeValue } from '@alga-psa/types';
 import { TagManager, findTagsByEntityId, isTagActionError } from '@alga-psa/tags';
 import type { ITag } from '@alga-psa/types';
 import {
@@ -84,7 +87,7 @@ interface KBArticleEditorProps {
   tenantId?: string;
   aiAssistantEnabled?: boolean;
   onBack?: () => void;
-  categories?: Array<{ id: string; name: string }>;
+  categories?: IKBArticleCategory[];
 }
 
 export default function KBArticleEditor({
@@ -139,10 +142,20 @@ export default function KBArticleEditor({
   const [audience, setAudience] = useState<ArticleAudience>('internal');
   const [categoryId, setCategoryId] = useState<string>('');
   const [reviewCycleDays, setReviewCycleDays] = useState<string>('');
+  // The optional per-client restriction. Only meaningful for the `client`
+  // audience: internal staff always see every article and `public` means the
+  // whole internet, which a client list cannot narrow.
+  const [clientScope, setClientScope] = useState<KbArticleClientScopeValue>('all');
+  const [restrictedClientIds, setRestrictedClientIds] = useState<string[]>([]);
 
   const formatStatus = useFormatArticleStatus();
   const typeOptions: SelectOption[] = useArticleTypeOptions();
   const audienceOptions: SelectOption[] = useArticleAudienceOptions();
+
+  const clientScopeOptions: SelectOption[] = [
+    { value: 'all', label: t('editor.metadata.fields.clientScopeAll', { defaultValue: 'All clients' }) },
+    { value: 'restricted', label: t('editor.metadata.fields.clientScopeRestricted', { defaultValue: 'Selected clients' }) },
+  ];
 
   const reviewCycleOptions: SelectOption[] = REVIEW_CYCLE_OPTION_DEFAULTS.map((option) => ({
     ...option,
@@ -156,12 +169,17 @@ export default function KBArticleEditor({
     { value: '', label: t('editor.metadata.fields.noCategory', { defaultValue: 'No category' }) },
     ...categories.map((cat) => ({ value: cat.id, label: cat.name })),
   ];
+  // Resolve only the displayed option. Loading or saving other metadata must preserve the
+  // article's board-owned category id even if another board becomes the representative.
+  const displayedCategoryId = categories.find(cat =>
+    cat.id === categoryId || cat.aliasIds?.includes(categoryId)
+  )?.id ?? categoryId;
 
   const loadArticle = useCallback(async () => {
     setIsLoading(true);
     try {
       const result = await getArticle(articleId);
-      if (result && typeof result === 'object' && 'code' in result) {
+      if (isDocumentActionError(result)) {
         toast.error(tRef.current('editor.feedback.permissionDenied', { defaultValue: 'Permission denied' }));
         return;
       }
@@ -177,6 +195,8 @@ export default function KBArticleEditor({
       setAudience(articleData.audience);
       setCategoryId(articleData.category_id || '');
       setReviewCycleDays(articleData.review_cycle_days?.toString() || '');
+      setClientScope(articleData.client_scope === 'restricted' ? 'restricted' : 'all');
+      setRestrictedClientIds(articleData.client_ids ?? []);
 
       // Load tags for the article
       try {
@@ -226,6 +246,18 @@ export default function KBArticleEditor({
       if (newReviewCycleDays !== article.review_cycle_days) {
         updates.reviewCycleDays = newReviewCycleDays;
       }
+      // A public article cannot be restricted, so moving to `public` sends the
+      // restriction off in the same call rather than letting the server refuse.
+      const nextScope: KbArticleClientScopeValue = audience === 'public' ? 'all' : clientScope;
+      const storedClientIds = article.client_ids ?? [];
+      const clientIdsChanged =
+        nextScope === 'restricted' &&
+        (restrictedClientIds.length !== storedClientIds.length ||
+          restrictedClientIds.some((id) => !storedClientIds.includes(id)));
+      if (nextScope !== (article.client_scope ?? 'all') || clientIdsChanged) {
+        updates.clientScope = nextScope;
+        updates.clientIds = nextScope === 'restricted' ? restrictedClientIds : [];
+      }
 
       if (Object.keys(updates).length === 0) {
         toast.success(t('editor.feedback.noChanges', { defaultValue: 'No changes to save' }));
@@ -233,7 +265,7 @@ export default function KBArticleEditor({
       }
 
       const result = await updateArticle(article.article_id, updates);
-      if (typeof result === 'object' && 'code' in result) {
+      if (isDocumentActionError(result)) {
         toast.error(t('editor.feedback.saveError', { defaultValue: 'Failed to save article' }));
         return;
       }
@@ -307,14 +339,14 @@ export default function KBArticleEditor({
     try {
       if (newStatus === 'published') {
         const result = await publishArticle(article.article_id);
-        if (typeof result === 'object' && 'code' in result) {
+        if (isDocumentActionError(result)) {
           toast.error(t('editor.feedback.publishError', { defaultValue: 'Failed to publish article' }));
           return;
         }
         toast.success(t('editor.feedback.publishSuccess', { defaultValue: 'Article published' }));
       } else {
         const result = await updateArticle(article.article_id, { status: newStatus });
-        if (typeof result === 'object' && 'code' in result) {
+        if (isDocumentActionError(result)) {
           toast.error(t('editor.feedback.statusChangeError', { defaultValue: 'Failed to change article status' }));
           return;
         }
@@ -342,7 +374,7 @@ export default function KBArticleEditor({
     setIsDeleting(true);
     try {
       const result = await deleteArticle(article.article_id);
-      if (typeof result === 'object' && 'code' in result) {
+      if (isDocumentActionError(result)) {
         toast.error(t('editor.feedback.deleteError', { defaultValue: 'Failed to delete article' }));
         setIsDeleting(false);
         return;
@@ -627,6 +659,58 @@ export default function KBArticleEditor({
               />
             </div>
 
+            {/* Client restriction — every audience a per-client list can narrow.
+                Not `public` (the whole internet; the save path forces `all`
+                there), but internal counts: it is what a co-managed seat
+                technician reads, and a Hudu-imported article is internal and
+                restricted, so hiding it here left that article's restriction
+                invisible to the person editing it. */}
+            {audience !== 'public' && (
+              <div>
+                <label className="text-xs font-medium text-muted-foreground mb-1.5 block">
+                  {t('editor.metadata.fields.clientScope', { defaultValue: 'Visible to' })}
+                </label>
+                <CustomSelect
+                  id="kb-editor-client-scope"
+                  options={clientScopeOptions}
+                  value={clientScope}
+                  onValueChange={(value) => {
+                    setClientScope(value as KbArticleClientScopeValue);
+                    handleMetadataChange();
+                  }}
+                />
+                {clientScope === 'restricted' && (
+                  <div className="mt-2">
+                    <AsyncClientPicker
+                      id="kb-editor-client-restriction"
+                      selectedClientIds={restrictedClientIds}
+                      onSelectedClientIdsChange={(ids) => {
+                        setRestrictedClientIds(ids);
+                        handleMetadataChange();
+                      }}
+                      placeholder={t('editor.metadata.fields.clientScopePlaceholder', {
+                        defaultValue: 'Select clients...',
+                      })}
+                    />
+                    {restrictedClientIds.length === 0 && (
+                      <p className="mt-1 text-xs text-[rgb(var(--color-status-warning))]">
+                        {t('editor.metadata.fields.clientScopeEmpty', {
+                          defaultValue: 'With no client selected, no client can see this article.',
+                        })}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {audience === 'public' && (article.client_scope === 'restricted' || clientScope === 'restricted') && (
+              <p className="text-xs text-[rgb(var(--color-status-warning))]">
+                {t('editor.metadata.fields.clientScopePublicConflict', {
+                  defaultValue: 'A public article cannot be limited to particular clients. Saving will remove the restriction.',
+                })}
+              </p>
+            )}
+
             {/* Category */}
             {categories.length > 0 && (
               <div>
@@ -634,8 +718,9 @@ export default function KBArticleEditor({
                   {t('editor.metadata.fields.category', { defaultValue: 'Category' })}
                 </label>
                 <CustomSelect
+                  id="kb-editor-category"
                   options={categoryOptions}
-                  value={categoryId}
+                  value={displayedCategoryId}
                   onValueChange={(value) => {
                     setCategoryId(value);
                     handleMetadataChange();

@@ -120,6 +120,9 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Utlåningar"
+    },
     "clientSettings": {
       "description": "Hantera företagets inställningar och konfigurationer",
       "title": "Företagsinställningar"
@@ -129,6 +132,9 @@
     },
     "devices": {
       "title": "Mina enheter"
+    },
+    "equipment": {
+      "title": "Min utrustning"
     },
     "documents": {
       "title": "Dokument"
@@ -181,6 +187,17 @@
     "layout": {
       "titleTemplate": "%s | Kundportal",
       "defaultTitle": "Översikt | Kundportal"
+    },
+    "reports": {
+      "title": "Rapporter",
+      "description": "Rapporter som din IT-leverantör har gjort tillgängliga för dig",
+      "warranty": {
+        "title": "Garantins slut"
+      },
+      "audits": {
+        "title": "Inventeringar på plats",
+        "detailTitle": "Inventering på plats"
+      }
     }
   },
   "msp": {
@@ -220,6 +237,17 @@
       "title": "Tillgångar",
       "custody": {
         "title": "Utrustning i förvar"
+      },
+      "audits": {
+        "title": "Platsgranskningar",
+        "detailTitle": "Platsgranskning"
+      },
+      "licenses": {
+        "title": "Licenser",
+        "detailTitle": "Licens"
+      },
+      "checkouts": {
+        "title": "Utlämningar"
       }
     },
     "billing": {
@@ -448,7 +476,13 @@
       "detail": {
         "fallbackTitle": "Tjänsteförfrågan"
       },
-      "title": "Tjänsteförfrågningar"
+      "title": "Tjänsteförfrågningar",
+      "formBuilder": {
+        "title": "Formulärbyggare"
+      },
+      "submit": {
+        "title": "Skicka in servicebegäran"
+      }
     },
     "settings": {
       "extensions": {
@@ -503,7 +537,10 @@
       "settings": {
         "title": "Enkätinställningar"
       },
-      "title": "Enkäter"
+      "title": "Enkäter",
+      "formBuilder": {
+        "title": "Enkätens svarsformulär"
+      }
     },
     "technicianDispatch": {
       "title": "Resursplanering"
@@ -603,7 +640,10 @@
       "defaultTitle": "Översikt | AlgaPSA"
     },
     "coManaged": {
-      "title": "Samhanterad IT"
+      "title": "Samhanterad IT",
+      "archive": {
+        "title": "Arkiv för samhanterad IT"
+      }
     },
     "coManagement": {
       "title": "Samhanterad åtkomst",
@@ -623,6 +663,18 @@
         "title": "Delade uppgifter",
         "taskTitle": "Delad uppgift",
         "projectTitle": "Delat projekt"
+      },
+      "departure": {
+        "title": "Avsluta samhanterad IT"
+      },
+      "sla": {
+        "title": "Samhanterade SLA-prioriteter"
+      },
+      "export": {
+        "title": "Exportera arbetsyta"
+      },
+      "upgrade": {
+        "title": "Byt till AlgaPSA"
       }
     }
   },

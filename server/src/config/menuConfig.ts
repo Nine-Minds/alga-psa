@@ -2,15 +2,18 @@
 
 import type { ElementType } from 'react';
 import { TIER_FEATURES } from '@alga-psa/types';
+import { MSP_SUBMIT_PERMISSION_KEYS } from '../lib/service-requests/mspSubmitPermissions';
 import {
+  Activity,
+  ArrowRightLeft,
   AtSign,
-  BarChart3,
   Bell,
   BookOpen,
   Building2,
   Calendar,
   CalendarClock,
   CheckCircle,
+  ClipboardCheck,
   ClipboardList,
   Clock,
   Coins,
@@ -26,11 +29,12 @@ import {
   Gauge,
   Ghost,
   Handshake,
+  HardDrive,
   HelpCircle,
   Home,
   KeyRound,
+  FileKey,
   Layers3,
-  LayoutDashboard,
   LayoutTemplate,
   MessageSquareText,
   ListTodo,
@@ -39,7 +43,6 @@ import {
   Mail,
   MapPin,
   Megaphone,
-  Monitor,
   Package,
   Palette,
   Percent,
@@ -52,12 +55,12 @@ import {
   Share2,
   Shield,
   SlidersHorizontal,
+  SquareActivity,
   SquareDashedKanban,
   Timer,
   User,
   UserCog,
   Users,
-  Star,
   Target,
   Repeat,
   Ticket,
@@ -80,15 +83,21 @@ export interface MenuItem {
   href?: string;
   /**
    * Route prefixes that belong to this item although they live outside `href`
-   * (detail pages such as a workflow run). Used to label the header breadcrumb.
+   * (detail pages such as a workflow run). Used to label the header breadcrumb
+   * and to keep the parent row highlighted across the whole subtree.
    */
   relatedPaths?: readonly string[];
+  /** A leaf row that also highlights on its `relatedPaths` (pages reached from it with no row of their own). */
+  highlightOnRelatedPaths?: boolean;
   subItems?: MenuItem[];
   requiredFeature?: TIER_FEATURES;
   availableEditions?: readonly MenuEdition[];
   underConstruction?: boolean;
   requiresSelfHost?: boolean;
-  requiredPermission?: string;
+  /** One `resource:action`, or several that must all be held. */
+  requiredPermission?: string | readonly string[];
+  /** Several `resource:action` keys where holding any one grants visibility. */
+  requiredAnyPermission?: readonly string[];
 }
 
 export interface NavigationSection {
@@ -113,7 +122,9 @@ export const navigationSections: NavigationSection[] = [
       {
         name: 'User Activities',
         translationKey: 'nav.userActivities',
-        icon: BarChart3,
+        // Not a bar chart: that glyph family belongs to Reports, and a collapsed
+        // rail reader guesses "Reports" every time it appears here.
+        icon: ListChecks,
         href: '/msp/user-activities'
       },
       {
@@ -122,6 +133,8 @@ export const navigationSections: NavigationSection[] = [
         icon: Ticket,
         subItems: [
           { name: 'All Tickets', translationKey: 'nav.ticketsAll', icon: Ticket, href: '/msp/tickets' },
+          // Capability-gated: SidebarWithFeatureFlags removes it unless the co-managed capability is served.
+          { name: 'Customer Tickets', translationKey: 'nav.ticketsCustomer', icon: Ticket, href: '/msp/tickets/customer' },
           { name: 'Recurring Tickets', translationKey: 'nav.ticketsRecurring', icon: Repeat, href: '/msp/tickets/recurring', requiredPermission: 'recurring_ticket:read' },
           { name: 'Ticket Templates', translationKey: 'nav.ticketsTemplates', icon: LayoutTemplate, href: '/msp/tickets/templates', requiredPermission: 'ticket_template:read' },
           { name: 'Canned Responses', translationKey: 'nav.ticketsCannedResponses', icon: MessageSquareText, href: '/msp/tickets/canned-responses', requiredPermission: 'canned_response:read' }
@@ -131,12 +144,16 @@ export const navigationSections: NavigationSection[] = [
         name: 'Service Requests',
         translationKey: 'nav.serviceRequests',
         icon: LayoutTemplate,
-        href: '/msp/service-requests'
+        subItems: [
+          { name: 'Manage Requests', translationKey: 'nav.serviceRequestsManage', icon: LayoutTemplate, href: '/msp/service-requests' },
+          { name: 'Submit on behalf of…', translationKey: 'nav.serviceRequestsSubmit', icon: LayoutTemplate, href: '/msp/service-requests/submit', requiredPermission: MSP_SUBMIT_PERMISSION_KEYS }
+        ]
       },
       {
         name: 'Surveys',
         translationKey: 'nav.surveys',
-        icon: Star,
+        // A star reads as "favourites", not "surveys".
+        icon: ClipboardCheck,
         href: '/msp/surveys/dashboard'
       },
       {
@@ -198,11 +215,16 @@ export const navigationSections: NavigationSection[] = [
       {
         name: 'Assets',
         translationKey: 'nav.assets',
-        icon: Monitor,
+        // A screen is the System Monitoring metaphor; assets are devices.
+        icon: HardDrive,
         subItems: [
-          { name: 'All Assets', translationKey: 'nav.assetsAll', icon: Monitor, href: '/msp/assets' },
+          { name: 'All Assets', translationKey: 'nav.assetsAll', icon: HardDrive, href: '/msp/assets' },
           { name: 'Maintenance', translationKey: 'nav.assetsMaintenance', icon: Wrench, href: '/msp/assets/maintenance' },
-          { name: 'Equipment in custody', translationKey: 'nav.assetsCustody', icon: PackageOpen, href: '/msp/assets/custody' }
+          { name: 'Equipment in custody', translationKey: 'nav.assetsCustody', icon: PackageOpen, href: '/msp/assets/custody' },
+          { name: 'Licenses', translationKey: 'nav.assetsLicenses', icon: FileKey, href: '/msp/assets/licenses' },
+          // Hidden in SidebarWithFeatureFlags unless `asset-checkout` is on.
+          { name: 'Checkouts', translationKey: 'nav.assetsCheckouts', icon: ArrowRightLeft, href: '/msp/assets/checkouts' },
+          { name: 'Site audits', translationKey: 'nav.assetsAudits', icon: ClipboardCheck, href: '/msp/assets/audits' }
         ]
       },
       {
@@ -282,9 +304,12 @@ export const navigationSections: NavigationSection[] = [
       {
         name: 'System Monitoring',
         translationKey: 'nav.systemMonitoring',
-        icon: LayoutDashboard,
+        // A screen with an activity trace — the monitoring metaphor, and the same
+        // glyph the dashboard's System Monitoring card uses.
+        icon: SquareActivity,
         subItems: [
-          { name: 'Job Monitoring', translationKey: 'nav.jobMonitoring', icon: LayoutDashboard, href: '/msp/jobs' },
+          // Same glyph the header's job activity indicator uses for /msp/jobs.
+          { name: 'Job Monitoring', translationKey: 'nav.jobMonitoring', icon: Activity, href: '/msp/jobs' },
           { name: 'Email Logs', translationKey: 'nav.emailLogs', icon: Mail, href: '/msp/email-logs' },
         ]
       },
@@ -307,6 +332,9 @@ export const bottomMenuItems: MenuItem[] = [
     name: 'Settings',
     translationKey: 'sidebar.settings',
     icon: Settings,
+    // The quick links below only cover three of the settings pages; without these
+    // prefixes the main nav has nothing highlighted anywhere else under settings.
+    relatedPaths: ['/msp/settings', '/msp/licenses'],
     subItems: [
       { name: 'General', translationKey: 'settings.tabs.general', icon: SlidersHorizontal, href: '/msp/settings' },
       { name: 'Profile', translationKey: 'settings.tabs.profile', icon: User, href: '/msp/profile' },
@@ -352,7 +380,7 @@ export const settingsNavigationSections: NavigationSection[] = [
       { name: 'Tags', translationKey: 'settings.tabs.tags', icon: Tags, href: '/msp/settings/tags' },
       { name: 'SLA', translationKey: 'settings.tabs.sla', icon: Timer, href: '/msp/settings/sla' },
       { name: 'Projects', translationKey: 'settings.tabs.projects', icon: ListTodo, href: '/msp/settings/projects' },
-      { name: 'Assets', translationKey: 'settings.tabs.assets', icon: Monitor, href: '/msp/settings/assets' },
+      { name: 'Assets', translationKey: 'settings.tabs.assets', icon: HardDrive, href: '/msp/settings/assets' },
       { name: 'Interactions', translationKey: 'settings.tabs.interactions', icon: Handshake, href: '/msp/settings/interactions' },
       { name: 'Opportunities', translationKey: 'settings.tabs.opportunities', icon: Target, href: '/msp/settings/opportunities' },
     ]
@@ -485,6 +513,19 @@ export const billingNavigationSections: NavigationSection[] = [
       { name: 'Billing Cycles', translationKey: 'nav.billing.billingCycles', icon: CalendarClock, href: '/msp/billing?tab=billing-cycles' },
       { name: 'Service Periods', translationKey: 'nav.billing.servicePeriods', icon: CalendarClock, href: '/msp/billing?tab=service-periods' },
       { name: 'Credits', translationKey: 'nav.billing.credits', icon: Coins, href: '/msp/billing/credits' },
+      {
+        name: 'Payments',
+        translationKey: 'nav.billing.payments',
+        icon: CreditCard,
+        href: '/msp/billing?tab=payments',
+        requiredAnyPermission: [
+          'algapay:manage_connection',
+          'algapay:refund',
+          'algapay:withdraw',
+          'invoice:read',
+          'billing:read',
+        ],
+      },
     ]
   },
   {
@@ -523,3 +564,18 @@ export const billingNavigationSections: NavigationSection[] = [
     ]
   }
 ];
+
+/** Every `requiredPermission` and `requiredAnyPermission` key in the menu tree (plus `extra`), de-duplicated and sorted. */
+export function collectRequiredPermissionKeys(
+  sections: readonly NavigationSection[],
+  extra: readonly string[] = [],
+): string[] {
+  const keys = new Set<string>(extra);
+  const visit = (items: readonly MenuItem[]) => items.forEach((item) => {
+    if (item.requiredPermission !== undefined) [item.requiredPermission].flat().forEach((key) => keys.add(key));
+    if (item.requiredAnyPermission !== undefined) item.requiredAnyPermission.forEach((key) => keys.add(key));
+    if (item.subItems) visit(item.subItems);
+  });
+  sections.forEach((section) => visit(section.items));
+  return [...keys].sort();
+}

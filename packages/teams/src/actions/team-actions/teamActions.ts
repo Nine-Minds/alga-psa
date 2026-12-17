@@ -14,6 +14,11 @@ export type TeamReadResult = ITeam | TeamActionError;
 export type TeamsReadResult = ITeam[] | TeamActionError;
 export type TeamsBasicReadResult = Omit<ITeam, 'members'>[] | TeamActionError;
 
+const TEAM_MEMBER_PICKER_COLUMNS = [
+  'user_id', 'username', 'first_name', 'last_name', 'email', 'icon',
+  'is_inactive', 'tenant', 'user_type', 'reports_to',
+] as const;
+
 async function getUsersWithRoles(
   trx: Knex | Knex.Transaction,
   tenant: string,
@@ -26,7 +31,7 @@ async function getUsersWithRoles(
   const userIds = members.map((member) => member.user_id);
   const db = tenantDb(trx, tenant);
   const users = await db.table<IUser>('users')
-    .select('*')
+    .select(...TEAM_MEMBER_PICKER_COLUMNS)
     .whereIn('user_id', userIds);
 
   const rolesQuery = db.table<IRole>('roles');
@@ -39,8 +44,14 @@ async function getUsersWithRoles(
   const rolesByUser = new Map<string, IRole[]>();
   for (const row of roles as any[]) {
     const userId = row.user_id as string;
-    const role: IRole = { ...(row as any) };
-    delete (role as any).user_id;
+    const role: IRole = {
+      role_id: row.role_id,
+      role_name: row.role_name,
+      description: row.description,
+      msp: row.msp,
+      client: row.client,
+      tenant: row.tenant,
+    };
     const list = rolesByUser.get(userId) ?? [];
     list.push(role);
     rolesByUser.set(userId, list);

@@ -1,14 +1,17 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ColumnDefinition, IClient, IContact, IInteraction, IInteractionType } from '@alga-psa/types';
+import type { ColumnDefinition, IContact, IInteraction, IInteractionType } from '@alga-psa/types';
 import type { IUser } from '@shared/interfaces/user.interfaces';
 import { Filter, Plus, XCircle } from 'lucide-react';
 import {
   getAllInteractionTypes,
   getInteractionStatuses,
   getInteractionsPage,
+  getClientById,
 } from '@alga-psa/clients/actions';
+import { searchClientsForPicker } from '@alga-psa/clients/actions/clientPickerActions';
+import { useClientNames } from '@alga-psa/ui/hooks';
 import { useClientDrawer, useDrawer } from '@alga-psa/ui';
 import { Button } from '@alga-psa/ui/components/Button';
 import ClientAvatar from '@alga-psa/ui/components/ClientAvatar';
@@ -18,7 +21,7 @@ import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
 import { DateTimePicker } from '@alga-psa/ui/components/DateTimePicker';
-import { Input } from '@alga-psa/ui/components/Input';
+import { SearchInput } from '@alga-psa/ui/components/SearchInput';
 import InteractionIcon from '@alga-psa/ui/components/InteractionIcon';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -38,7 +41,6 @@ import { useContactQuickViewDrawer } from '../contacts/bento/useContactQuickView
 interface OverallInteractionsFeedProps {
   users: IUser[];
   contacts: IContact[];
-  clients: IClient[];
   onOpenUser?: (userId: string, onUpdate?: () => void) => void;
 }
 
@@ -129,7 +131,6 @@ function EntityLinkCell({
 export default function OverallInteractionsFeed({
   users,
   contacts,
-  clients,
   onOpenUser,
 }: OverallInteractionsFeedProps) {
   const { t } = useTranslation('msp/clients');
@@ -139,6 +140,9 @@ export default function OverallInteractionsFeed({
   const latestRequestRef = useRef(0);
   const [interactions, setInteractions] = useState<IInteraction[]>([]);
   const [total, setTotal] = useState(0);
+  const [totalExact, setTotalExact] = useState(true);
+  const cursorsByPageRef = useRef<Record<number, string | null>>({});
+  const [hasMore, setHasMore] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [isLoading, setIsLoading] = useState(true);
@@ -171,6 +175,7 @@ export default function OverallInteractionsFeed({
     const timeout = setTimeout(() => {
       setDebouncedSearch(searchTerm.trim());
       setCurrentPage(1);
+      cursorsByPageRef.current = {};
     }, 300);
     return () => clearTimeout(timeout);
   }, [searchTerm]);
@@ -204,23 +209,29 @@ export default function OverallInteractionsFeed({
       dateTo: endTime,
       page: currentPage,
       pageSize,
+      cursor: cursorsByPageRef.current[currentPage] ?? undefined,
     })
       .then((result) => {
         if (requestId !== latestRequestRef.current) return;
         if (isReturnedActionError(result)) {
           setInteractions([]);
           setTotal(0);
+          setTotalExact(false);
           setLoadError(getErrorMessage(result));
           return;
         }
         setInteractions(result.interactions);
         setTotal(result.total);
+        setTotalExact(result.totalExact);
+        cursorsByPageRef.current[currentPage + 1] = result.nextCursor ?? null;
+        setHasMore(result.hasMore ?? false);
       })
       .catch((error) => {
         if (requestId !== latestRequestRef.current) return;
         console.error('Error fetching interactions:', error);
         setInteractions([]);
         setTotal(0);
+        setTotalExact(false);
         setLoadError(t('interactions.feed.loadFailed', {
           defaultValue: 'Interactions could not be loaded. Please try again.',
         }));
@@ -251,6 +262,7 @@ export default function OverallInteractionsFeed({
   const changeFilter = useCallback((update: () => void) => {
     update();
     setCurrentPage(1);
+    cursorsByPageRef.current = {};
   }, []);
 
   const filteredContacts = useMemo(
@@ -282,6 +294,7 @@ export default function OverallInteractionsFeed({
     setStartTime(undefined);
     setEndTime(undefined);
     setCurrentPage(1);
+    cursorsByPageRef.current = {};
   };
 
   const refreshInteractions = useCallback(() => {
@@ -298,10 +311,12 @@ export default function OverallInteractionsFeed({
     );
   }, [openDrawer, refreshInteractions]);
 
-  const clientsById = useMemo(
-    () => new Map(clients.map((client) => [client.client_id, client])),
-    [clients],
+  // Logos for the clients on the visible page, by id. The tenant's client list is never loaded.
+  const pageClientIds = useMemo(
+    () => Array.from(new Set(interactions.map((interaction) => interaction.client_id).filter((id): id is string => !!id))),
+    [interactions],
   );
+  const { clients: clientsById } = useClientNames(pageClientIds, searchClientsForPicker);
   const contactsById = useMemo(
     () => new Map(allContacts.map((contact) => [contact.contact_name_id, contact])),
     [allContacts],
@@ -317,11 +332,14 @@ export default function OverallInteractionsFeed({
       return;
     }
 
-    const client = clientsById.get(clientId);
-    if (client) {
-      openDrawer(<ClientQuickView client={client} isInDrawer quickView />);
-    }
-  }, [clientDrawer, clientsById, openDrawer]);
+    void getClientById(clientId).then((client) => {
+      if (client) {
+        openDrawer(<ClientQuickView client={client} isInDrawer quickView />);
+      }
+    }).catch((error) => {
+      console.error('Error fetching client details:', error);
+    });
+  }, [clientDrawer, openDrawer]);
 
   const columns = useMemo<ColumnDefinition<InteractionTableRow>[]>(() => [
     {
@@ -372,7 +390,7 @@ export default function OverallInteractionsFeed({
       width: '15%',
       sortable: false,
       render: (_value, interaction) => {
-        const client = interaction.client_id ? clientsById.get(interaction.client_id) : undefined;
+        const client = interaction.client_id ? clientsById[interaction.client_id] : undefined;
         const name = client?.client_name ?? interaction.client_name;
         return (
           <EntityLinkCell
@@ -487,12 +505,13 @@ export default function OverallInteractionsFeed({
     <section className="overflow-hidden rounded-lg bg-[rgb(var(--color-card))] shadow" id="overall-interactions-feed" aria-label={t('interactions.overall.title', { defaultValue: 'Recent Interactions' })}>
       <div className="space-y-3 border-b border-[rgb(var(--color-border-200))] p-4">
         <div className="flex flex-wrap items-center gap-2">
-          <Input
+          <SearchInput
             id="overall-interactions-search"
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
+            onClear={() => setSearchTerm('')}
             placeholder={t('interactions.feed.searchPlaceholder', { defaultValue: 'Search interactions' })}
-            className="h-[38px]"
+            className="h-[38px] w-full text-sm"
             containerClassName="min-w-[260px] max-w-[460px] flex-1"
           />
           <Button id="overall-interactions-toggle-filters" variant={showFilters ? 'soft' : 'outline'} onClick={() => setShowFilters((visible) => !visible)} className="h-[38px] shrink-0 gap-1.5">
@@ -532,7 +551,7 @@ export default function OverallInteractionsFeed({
             />
             <ClientPicker
               id="overall-interactions-client-filter"
-              clients={clients}
+              searchClients={searchClientsForPicker}
               onSelect={(clientId) => changeFilter(() => {
                 setSelectedClient(clientId || 'all');
                 setSelectedContact('all');
@@ -586,25 +605,37 @@ export default function OverallInteractionsFeed({
       {loadError ? <p className="m-4 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">{loadError}</p> : null}
       {isLoading ? (
         <p className="p-6 text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-loading">{t('interactions.overall.loading', { defaultValue: 'Loading interactions…' })}</p>
-      ) : tableData.length === 0 ? (
-        <p className="p-6 text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-empty">{t('interactions.overall.empty', { defaultValue: 'No interactions match these filters.' })}</p>
       ) : (
-        <DataTable
-          id="overall-interactions-table"
-          data={tableData}
-          columns={columns}
-          pagination
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          pageSize={pageSize}
-          totalItems={total}
-          onItemsPerPageChange={(nextPageSize) => {
-            setPageSize(nextPageSize);
-            setCurrentPage(1);
-          }}
-          rowClassName={() => 'cursor-pointer outline-none focus:outline-none focus-visible:outline-none focus-within:outline-none hover:!bg-table-hover'}
-          onRowClick={handleInteractionClick}
-        />
+        <>
+          {tableData.length === 0 ? (
+            <p className="p-6 text-sm text-[rgb(var(--color-text-500))]" id="overall-interactions-empty">
+              {hasMore
+                ? t('interactions.overall.incompleteEmpty', { defaultValue: 'More interactions remain to search.' })
+                : t('interactions.overall.empty', { defaultValue: 'No interactions match these filters.' })}
+            </p>
+          ) : null}
+          {(tableData.length > 0 || hasMore || currentPage > 1) ? (
+            <DataTable
+              id="overall-interactions-table"
+              data={tableData}
+              columns={columns}
+              pagination
+              currentPage={currentPage}
+              onPageChange={setCurrentPage}
+              pageSize={pageSize}
+              totalItems={total}
+              totalItemsExact={totalExact}
+              hasMorePages={hasMore}
+              onItemsPerPageChange={(nextPageSize) => {
+                setPageSize(nextPageSize);
+                setCurrentPage(1);
+                cursorsByPageRef.current = {};
+              }}
+              rowClassName={() => 'cursor-pointer outline-none focus:outline-none focus-visible:outline-none focus-within:outline-none hover:!bg-table-hover'}
+              onRowClick={handleInteractionClick}
+            />
+          ) : null}
+        </>
       )}
 
       <QuickAddContact
@@ -619,7 +650,6 @@ export default function OverallInteractionsFeed({
           setCurrentPage(1);
           setIsQuickAddContactOpen(false);
         }}
-        clients={clients}
         selectedClientId={selectedClient === 'all' ? undefined : selectedClient}
       />
       <QuickAddInteraction

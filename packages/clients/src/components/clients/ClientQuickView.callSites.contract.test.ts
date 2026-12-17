@@ -13,6 +13,7 @@ describe('ClientQuickView call sites', () => {
       'packages/msp-composition/src/tickets/MspTicketsPageClient.tsx',
       'packages/msp-composition/src/tickets/MspTicketDetailsContainerClient.tsx',
       'packages/msp-composition/src/clients/MspClientDrawerProvider.tsx',
+      'packages/msp-composition/src/clients/MspClientDrawerContent.tsx',
       'packages/msp-composition/src/billing/MspBillingDashboardClient.tsx',
       'packages/msp-composition/src/projects/MspClientIntegrationProvider.tsx',
       'packages/clients/src/components/clients/Clients.tsx',
@@ -21,7 +22,6 @@ describe('ClientQuickView call sites', () => {
       'packages/clients/src/components/contacts/Contacts.tsx',
       'packages/msp-composition/src/clients/MspContactTickets.tsx',
       'packages/clients/src/components/contacts/ContactDetailsView.tsx',
-      'packages/clients/src/components/contacts/ContactDetails.tsx',
     ];
 
     for (const file of migratedFiles) {

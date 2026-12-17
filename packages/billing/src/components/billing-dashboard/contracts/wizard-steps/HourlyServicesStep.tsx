@@ -1,6 +1,7 @@
 'use client';
 
 import { BillingTimingField } from '../BillingTimingField';
+import { ContractLineFrequencyResolution } from '../ContractLineFrequencyResolution';
 import React, { useState, useEffect } from 'react';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -15,7 +16,10 @@ import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatBillingFrequency } from '@alga-psa/billing/hooks/useBillingEnumOptions';
 import { listBucketBusinessHoursSchedules } from '@alga-psa/billing/actions/bucketPoolActions';
 import { BucketPoolDraftEditor } from './BucketPoolDraftEditor';
+import { alternateLineFrequency, applyAlternateLineFrequency } from './alternateLineFrequency';
 import { resolveContractAuthoringRate } from '../../../../lib/contractAuthoringRate';
+import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
+import { wholeMinutes } from '../../../../lib/billing/compute/hourlyTerms';
 import { PrepaidBlockLinesEditor } from '../PrepaidBlockLinesEditor';
 
 interface HourlyServicesStepProps {
@@ -126,9 +130,24 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
   };
 
   const formatBillingFrequency = useFormatBillingFrequency();
+  // The frequency lives on each line, and a resumed line's own value is what the
+  // save writes, so the group control reads and writes those lines. A Prepaid
+  // Block entry states its own frequency too, and the block editor offers no
+  // control for it, so this control is where its schedule is chosen as well —
+  // otherwise a resumed quarterly block read "same as contract" here and kept
+  // billing quarterly whatever was picked.
+  const alternateBillingFrequency = alternateLineFrequency({
+    groupFrequency: data.hourly_billing_frequency,
+    contractFrequency: data.billing_frequency,
+    lines: [...data.hourly_services, ...(data.prepaid_block_drafts ?? [])],
+  });
+  // The wizard prefills both fields, so these are what the created lines will
+  // bill under; an untouched wizard state still has the shared default.
+  const effectiveMinimumBillableTime = data.minimum_billable_time ?? DEFAULT_HOURLY_MINUTES;
+  const effectiveRoundUpToNearest = data.round_up_to_nearest ?? DEFAULT_HOURLY_MINUTES;
   const hasAlternateBillingFrequency =
-    data.hourly_billing_frequency !== undefined &&
-    data.hourly_billing_frequency !== data.billing_frequency;
+    alternateBillingFrequency !== undefined &&
+    alternateBillingFrequency !== data.billing_frequency;
 
   return (
     <div className="space-y-6">
@@ -172,7 +191,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
             value={data.minimum_billable_time ?? ''}
             onChange={(event) =>
               updateData({
-                minimum_billable_time: Math.max(0, Number(event.target.value) || 0),
+                minimum_billable_time: wholeMinutes(event.target.value),
               })
             }
             placeholder={t('wizardHourly.minimumBillableTime.placeholder', { defaultValue: '15' })}
@@ -195,7 +214,7 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
             value={data.round_up_to_nearest ?? ''}
             onChange={(event) =>
               updateData({
-                round_up_to_nearest: Math.max(0, Number(event.target.value) || 0),
+                round_up_to_nearest: wholeMinutes(event.target.value),
               })
             }
             placeholder={t('wizardHourly.roundUpToNearest.placeholder', { defaultValue: '15' })}
@@ -227,6 +246,16 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                     index: index + 1,
                   })}
                 </Label>
+                {service.cadence_owner && (
+                  <ContractLineFrequencyResolution
+                    lineId={`draft-hourly_services-${index}`}
+                    cadenceOwner={service.cadence_owner}
+                    storedBillingFrequency={service.billing_frequency}
+                    draftBillingFrequency={service.billing_frequency}
+                    clientBillingCycle={data.client_billing_cycle}
+                    onChange={(patch) => updateData({ hourly_services: (data.hourly_services ?? []).map((entry, i) => i === index ? { ...entry, ...patch } : entry) })}
+                  />
+                )}
                 <ServiceCatalogPicker
                   id={`hourly-service-${index}`}
                   value={service.service_id}
@@ -374,11 +403,26 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
         />
       </div>
 
-      {(data.hourly_services.length > 0 || (data.prepaid_block_drafts ?? []).length > 0) && (
+      {/* Under client cadence the engine bills one client period at a time and
+          never reads the line frequency, so no alternate frequency is offered. */}
+      {(data.hourly_services.length > 0 || (data.prepaid_block_drafts ?? []).length > 0)
+        && (data.cadence_owner ?? 'client') !== 'client' && (
         <BillingFrequencyOverrideSelect
           contractBillingFrequency={data.billing_frequency}
-          value={data.hourly_billing_frequency}
-          onChange={(value) => updateData({ hourly_billing_frequency: value })}
+          value={alternateBillingFrequency}
+          onChange={(value) => updateData({
+            hourly_billing_frequency: value,
+            // Written onto each line too: a resumed line's own frequency takes
+            // precedence when the contract is saved, so leaving it would keep
+            // billing the stored frequency while this control said otherwise.
+            hourly_services: applyAlternateLineFrequency(data.hourly_services, value),
+            // Prepaid Block entries are resolved against their OWN frequency
+            // first as well (contractWizardActions, block entry policy), so the
+            // choice has to reach them or the save discards it.
+            ...(data.prepaid_block_drafts
+              ? { prepaid_block_drafts: applyAlternateLineFrequency(data.prepaid_block_drafts, value) }
+              : {}),
+          })}
           label={t('wizardHourly.alternateFrequencyLabel', { defaultValue: 'Alternate Billing Frequency (Optional)' })}
         />
       )}
@@ -394,32 +438,33 @@ export function HourlyServicesStep({ data, updateData }: HourlyServicesStepProps
                 <strong>{t('wizardHourly.summary.labels.services', { defaultValue: 'Services:' })}</strong>{' '}
                 {data.hourly_services.length}
               </p>
-              {data.minimum_billable_time !== undefined && (
-                <p>
-                  <strong>{t('wizardHourly.summary.labels.minimumTime', { defaultValue: 'Minimum Time:' })}</strong>{' '}
-                  {t('wizardHourly.summary.values.minutes', {
-                    defaultValue: '{{count}} minutes',
-                    count: data.minimum_billable_time,
-                  })}
-                </p>
-              )}
-              {data.round_up_to_nearest !== undefined && (
-                <p>
-                  <strong>{t('wizardHourly.summary.labels.roundUp', { defaultValue: 'Round Up:' })}</strong>{' '}
-                  {t('wizardHourly.summary.values.everyMinutes', {
-                    defaultValue: 'Every {{count}} minutes',
-                    count: data.round_up_to_nearest,
-                  })}
-                </p>
-              )}
-              {hasAlternateBillingFrequency && data.hourly_billing_frequency && (
+              {/* An explicit 0 is "none", not "0 minutes": say what will bill. */}
+              <p>
+                <strong>{t('wizardHourly.summary.labels.minimumTime', { defaultValue: 'Minimum Time:' })}</strong>{' '}
+                {effectiveMinimumBillableTime === 0
+                  ? t('wizardHourly.summary.values.noMinimum', { defaultValue: 'No minimum' })
+                  : t('wizardHourly.summary.values.minutes', {
+                      defaultValue: '{{count}} minutes',
+                      count: effectiveMinimumBillableTime,
+                    })}
+              </p>
+              <p>
+                <strong>{t('wizardHourly.summary.labels.roundUp', { defaultValue: 'Round Up:' })}</strong>{' '}
+                {effectiveRoundUpToNearest === 0
+                  ? t('wizardHourly.summary.values.noRounding', { defaultValue: 'No rounding' })
+                  : t('wizardHourly.summary.values.everyMinutes', {
+                      defaultValue: 'Every {{count}} minutes',
+                      count: effectiveRoundUpToNearest,
+                    })}
+              </p>
+              {hasAlternateBillingFrequency && alternateBillingFrequency && (
                 <p>
                   <strong>
                     {t('wizardHourly.summary.labels.alternateFrequency', {
                       defaultValue: 'Alternate Billing Frequency:',
                     })}
                   </strong>{' '}
-                  {formatBillingFrequency(data.hourly_billing_frequency)}
+                  {formatBillingFrequency(alternateBillingFrequency)}
                 </p>
               )}
             </div>

@@ -42,6 +42,8 @@ function makeQueryBuilder(firstResult: unknown) {
   const builder: any = {
     select: vi.fn().mockReturnThis(),
     where: vi.fn().mockReturnThis(),
+    whereIn: vi.fn().mockReturnThis(),
+    whereRaw: vi.fn().mockReturnThis(),
     andWhereRaw: vi.fn().mockReturnThis(),
     andWhere: vi.fn((arg: unknown) => {
       if (typeof arg === 'function') {
@@ -85,6 +87,7 @@ vi.mock('../../../workflow/actions/emailWorkflowActions', () => ({
 }));
 
 vi.mock('../processInboundEmailArtifacts', () => ({
+  canArchiveOriginalEmail: async () => false,
   processInboundEmailArtifactsBestEffort: (...args: any[]) =>
     processInboundEmailArtifactsBestEffortMock(...args),
 }));

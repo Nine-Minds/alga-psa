@@ -1,4 +1,35 @@
 {
+  "namedTerms": {
+    "title": "Named payment terms",
+    "help": "Edits apply to future invoices. Archived terms still apply where assigned. You can reuse an archived name.",
+    "add": "Add term",
+    "name": "Term name",
+    "rule": "Due date rule",
+    "days": "Days after invoice",
+    "month_day": "Day of this month or next if passed",
+    "next_month_day": "Day of next month",
+    "month_end": "End of this month",
+    "next_month_end": "End of next month",
+    "after_month_end": "Days after month-end",
+    "day": "Day of month (1–31)",
+    "count": "Number of days (0–3650)",
+    "issue": "Invoice date",
+    "calculated": "Calculated due date",
+    "edit": "Edit",
+    "archive": "Archive",
+    "archived": "Archived",
+    "save": "Save",
+    "cancel": "Cancel",
+    "invalid": "Choose a unique name and a valid rule.",
+    "loadFailed": "Could not load payment terms. Check the client and billing profile, then try again.",
+    "failed": "Could not save the payment term.",
+    "system": "System default (Net 30)",
+    "inherit": "Inherit payment terms",
+    "restore": "Restore calculated date",
+    "term": "Payment terms",
+    "partialMatch": "The payment term is exported when both rules give the same due date. Otherwise, only the due date is exported.",
+    "incompatible": "The mapped term has a different or unknown rule. Only the due date will be exported. Check that the rules match, then save the mapping again."
+  },
   "title": "Billing",
   "overview": "Overview",
   "tabs": {
@@ -153,7 +184,8 @@
     "backToBilling": "Back to billing",
     "retryFailed": "We still could not start the payment. Please try again in a moment.",
     "loading": "Loading...",
-    "offlinePaymentMethod": "This invoice is paid by check or bank transfer, so online payment is not available. Please follow the payment instructions on the invoice."
+    "offlinePaymentMethod": "This invoice is paid by check or bank transfer, so online payment is not available. Please follow the payment instructions on the invoice.",
+    "provisioningPending": "Your payment link is still being prepared. Please try again in a moment."
   },
   "quotes": {
     "pendingQuotes": "Pending Quotes",
@@ -203,6 +235,7 @@
       "exclude": "Exclude",
       "excluded": "Excluded",
       "fallbackTitle": "Quote {{id}}",
+      "unnumberedTitle": "Quote",
       "include": "Include",
       "included": "Included",
       "lineItems": "Line Items",
@@ -213,6 +246,7 @@
       "optionalLockedHint": "Optional item selections are locked once the quote is no longer awaiting your response.",
       "optionalToggleHint": "Toggle optional items to preview your preferred quote total before responding.",
       "poNumber": "PO Number",
+      "previewUnavailable": "A live preview is unavailable for this quote, so the totals shown are the current saved totals. Your selections are still sent when you accept.",
       "quoteDate": "Quote Date",
       "readyToRespond": "Ready to respond?",
       "reject": "Reject",
@@ -222,7 +256,6 @@
       "rejectQuote": "Reject Quote",
       "rejectedBanner": "Quote rejected.",
       "rejectedBannerWithReason": "Quote rejected: {{reason}}",
-      "savingSelections": "Saving optional item selections...",
       "scopeOfWork": "Scope of Work",
       "submitting": "Submitting...",
       "subtotal": "Subtotal",
@@ -230,6 +263,79 @@
       "termsAndConditions": "Terms & Conditions",
       "total": "Total",
       "validUntil": "Valid Until"
+    },
+    "publicDecision": {
+      "accepted": {
+        "title": "Quote accepted",
+        "body": "Thank you. Your acceptance has been recorded and we have been notified."
+      },
+      "rejected": {
+        "title": "Quote rejected",
+        "body": "Your response has been recorded and we have been notified."
+      },
+      "already": {
+        "title": "This quote has already been answered",
+        "accepted": "This quote was accepted on {{date}}.",
+        "rejected": "This quote was rejected on {{date}}."
+      },
+      "changed": {
+        "title": "This quote has changed",
+        "body": "This quote has changed since you opened it. Please contact us."
+      },
+      "optionalItems": "Optional items",
+      "optionalHint": "Choose the optional items you want. Your choices are sent when you accept.",
+      "subtotal": "Subtotal",
+      "tax": "Tax",
+      "total": "Total",
+      "fullName": "Full name",
+      "titleOptional": "Title (optional)",
+      "agreementVersion": "Agreement version {{version}}",
+      "accept": "Accept quote",
+      "reject": "Reject quote",
+      "submitting": "Submitting...",
+      "rejectTitle": "Reject quote",
+      "rejectHint": "Tell us what needs to change. We may revise and resend the quote.",
+      "rejectConfirm": "Reject",
+      "cancel": "Cancel",
+      "errors": {
+        "generic": "Something went wrong. Please try again.",
+        "nameRequired": "Please type your full name.",
+        "agreementRequired": "Please confirm the agreement to accept this quote.",
+        "agreementOutdated": "The agreement wording has been updated. Please reload this page and try again.",
+        "commentRequired": "Please add a short comment before rejecting this quote.",
+        "tooLong": "One of your entries is too long.",
+        "reload": "Please reload this page and try again."
+      }
+    },
+    "public": {
+      "metaTitle": "Quote review",
+      "notice": {
+        "accepted": "This quote has been accepted. It is shown here for your records.",
+        "declined": "This quote has been declined. It is shown here for your records.",
+        "converted": "This quote has been accepted and is being fulfilled. It is shown here for your records.",
+        "readOnly": "This is a read-only view of your quote."
+      },
+      "outcome": {
+        "unavailable": {
+          "title": "This link isn't available",
+          "body": "The link may be mistyped or may no longer be active."
+        },
+        "expired": {
+          "title": "This link has expired",
+          "body": "For security, quote links stop working after a while."
+        },
+        "superseded": {
+          "title": "This quote has been replaced",
+          "body": "A newer version has been sent. Please use the link in the latest email."
+        },
+        "decided": {
+          "title": "This quote has already been decided",
+          "body": "A response has already been recorded, so it can no longer be opened from this link."
+        },
+        "help": "Need help? Reply to the email you received this link in.",
+        "signIn": "Sign in to the client portal",
+        "signInHint": "Already have a client portal account?"
+      }
     }
   },
   "quoteForm": {
@@ -354,8 +460,10 @@
   "enums": {
     "billingFrequency": {
       "weekly": "Weekly",
+      "bi-weekly": "Bi-Weekly",
       "monthly": "Monthly",
       "quarterly": "Quarterly",
+      "semi-annually": "Semi-Annually",
       "annually": "Annually"
     },
     "contractLineType": {
@@ -412,6 +520,7 @@
     },
     "billingPeriod": {
       "weekly": "per week",
+      "bi-weekly": "per two weeks",
       "monthly": "per month",
       "quarterly": "per quarter",
       "semi-annually": "per half-year",

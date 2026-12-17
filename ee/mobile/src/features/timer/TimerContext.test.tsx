@@ -299,7 +299,7 @@ describe("TimerProvider", () => {
       .mockResolvedValueOnce(ok(makeSession({ session_id: "other-device" })));
     startStopwatchMock.mockResolvedValue({
       ok: false,
-      error: { kind: "http", message: "Conflict", status: 409, body: {} },
+      error: { kind: "http", message: "Conflict", status: 409, body: { error: { details: { reason: "open_session_exists" } } } },
     });
     await renderProvider();
 
@@ -313,6 +313,36 @@ describe("TimerProvider", () => {
 
     expect(getActiveStopwatchMock).toHaveBeenCalledTimes(2);
     expect(ctx?.session?.session_id).toBe("other-device");
+  });
+
+  it.each([
+    [
+      "a disabled board (409) is not mistaken for an open timer",
+      { kind: "http", message: "Conflict", status: 409, body: { error: { details: { reason: "msp/time-entry:errors.stopwatch.boardDisabled" } } } },
+      "timer.errors.boardDisabled",
+    ],
+    [
+      "a missing work item (404)",
+      { kind: "http", message: "Not found", status: 404, body: { error: { details: { reason: "msp/time-entry:errors.stopwatch.workItemNotFound" } } } },
+      "timer.errors.workItemNotFound",
+    ],
+    ["no connection", { kind: "network", message: "Network request failed" }, "timer.errors.offline"],
+    ["an unexplained 400", { kind: "validation", message: "Validation failed", status: 400, body: {} }, "timer.errors.start"],
+  ])("explains a failed start: %s", async (_name, error, expected) => {
+    getActiveStopwatchMock.mockResolvedValue(ok(null));
+    startStopwatchMock.mockResolvedValue({ ok: false, error });
+    await renderProvider();
+
+    await act(async () => {
+      await ctx!.start({
+        workItemId: "ticket-1",
+        workItemType: "ticket",
+        service: { service_id: "svc-1", service_name: "Remote Support" },
+      });
+    });
+
+    expect(showToastMock).toHaveBeenCalledWith({ message: expected, tone: "error" });
+    expect(showToastMock).not.toHaveBeenCalledWith({ message: "timer.errors.alreadyOpen", tone: "error" });
   });
 
   it("loads a paused session without scheduling reminders, and elapsed does not advance", async () => {

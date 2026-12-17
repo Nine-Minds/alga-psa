@@ -51,6 +51,8 @@ import { isStructuralFailure, type StructuralResult } from '../lib/structuralRes
 import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
 import { queueClientLocationCreated, queueClientLocationUpdated } from '../lib/clientLocationEvents';
 import { mergeClientWebsiteUpdate } from '../lib/clientWebsiteUpdate';
+import { createClientAccessDecider } from '@alga-psa/authorization/clientReadAuthorization';
+import { isReadFieldHidden } from '@alga-psa/authorization/recordProjection';
 
 const CLIENT_PORTAL_MUTABLE_CLIENT_PROPERTIES = new Set([
   'website',
@@ -1674,6 +1676,33 @@ function queueImportedClientEvents(
     }), `CLIENT_UPDATED client=${clientId}`);
   }
 }
+
+/** Resolve only readable, name-visible client rows for the contact CSV importer. */
+export const findClientsByNames = withAuth(async (
+  user,
+  { tenant },
+  names: string[]
+): Promise<Array<{ client_id: string; client_name: string }>> => {
+  await assertMspPermission(user, 'client', 'read', 'Permission denied: Cannot read clients');
+  const distinctNames = Array.from(new Set((names ?? []).filter((name) => typeof name === 'string' && name.length > 0)));
+  if (distinctNames.length === 0) return [];
+
+  const { knex: db } = await createTenantKnex();
+  return withTransaction(db, async (trx: Knex.Transaction) => {
+    const candidates = await tenantScopedTable(trx, 'clients', tenant)
+      .select('client_id', 'client_name')
+      .whereIn('client_name', distinctNames) as Array<{ client_id: string; client_name: string }>;
+    const decide = await createClientAccessDecider(trx, tenant, user, 'read');
+    const visible: Array<{ client_id: string; client_name: string }> = [];
+    for (const client of candidates) {
+      const decision = await decide(client);
+      if (decision.allowed && !isReadFieldHidden(decision.redactedFields ?? [], ['client_name'])) {
+        visible.push(client);
+      }
+    }
+    return visible;
+  });
+});
 
 export const importClientsFromCSV = withAuth(async (
   user,

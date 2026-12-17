@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@alga-psa/db', () => ({
+  tenantDb: (conn: any, _tenant: string) => ({
+    table: (table: string) => conn(table),
+  }),
+}));
+
+vi.mock('@alga-psa/tags/lib/tagCleanup', () => ({
+  deleteEntityTags: vi.fn(async () => undefined),
+}));
+
+import { deleteTicketChildRecords } from '../deleteTicketChildRecords';
+
+interface RecordedCall {
+  table: string;
+  where: unknown[];
+  update?: Record<string, unknown>;
+  deleted?: boolean;
+}
+
+/**
+ * A query-builder stand-in that records what each table was asked to do. Every chainable
+ * method returns the same builder; the terminal methods resolve so the function under test
+ * runs end to end without a database.
+ */
+function recordingTrx() {
+  const calls: RecordedCall[] = [];
+  const trx: any = (table: string) => {
+    const call: RecordedCall = { table, where: [] };
+    calls.push(call);
+    const builder: any = {
+      where: (...args: unknown[]) => {
+        call.where.push(...args);
+        return builder;
+      },
+      whereIn: (...args: unknown[]) => {
+        call.where.push(...args);
+        return builder;
+      },
+      orWhereIn: () => builder,
+      orWhere: () => builder,
+      pluck: async () => [],
+      delete: async () => {
+        call.deleted = true;
+        return 0;
+      },
+      update: async (values: Record<string, unknown>) => {
+        call.update = values;
+        return 0;
+      },
+    };
+    return builder;
+  };
+  trx.raw = (sql: string) => ({ sql });
+  return { trx, calls };
+}
+
+describe('deleteTicketChildRecords', () => {
+  it('detaches service request submissions instead of deleting them', async () => {
+    const { trx, calls } = recordingTrx();
+
+    await deleteTicketChildRecords(trx, 'ticket-1', 'tenant-1', { ticket_number: 'TIC001036' });
+
+    const submissions = calls.filter((call) => call.table === 'service_request_submissions');
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0].deleted).toBeUndefined();
+    expect(submissions[0].where).toEqual([{ created_ticket_id: 'ticket-1' }]);
+    expect(submissions[0].update).toMatchObject({ created_ticket_id: null });
+    expect(typeof submissions[0].update?.updated_at).toBe('string');
+  });
+
+  it('still removes the child rows that block the ticket delete', async () => {
+    const { trx, calls } = recordingTrx();
+
+    await deleteTicketChildRecords(trx, 'ticket-1', 'tenant-1', { ticket_number: null });
+
+    const deletedTables = calls.filter((call) => call.deleted).map((call) => call.table);
+    expect(deletedTables).toContain('comments');
+    expect(deletedTables).toContain('ticket_audit_logs');
+    expect(deletedTables).not.toContain('service_request_submissions');
+  });
+});

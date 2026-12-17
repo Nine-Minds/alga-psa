@@ -41,6 +41,7 @@ import type {
 } from "@alga-psa/types";
 import { RECURRING_RANGE_SEMANTICS } from "@alga-psa/types";
 import { toISODate, toPlainDate } from "@alga-psa/core";
+import { formatCurrencyFromMinorUnits } from "@alga-psa/core/formatters";
 import { tenantDb } from "@alga-psa/db";
 import {
   calculateServicePeriodCoverage,
@@ -51,8 +52,8 @@ import {
   buildInvoicePeriods,
   generateLineServicePeriods,
   isSupportedBillingFrequency,
-  monthsPerCycle,
   normalizeBillingCycle,
+  normalizeClientBillingCycle,
   type SimulatedInvoicePeriodWindow,
 } from "./hypotheticalPeriods";
 import {
@@ -231,7 +232,9 @@ export async function loadSimulationCalculationInput(
   for (const line of scenario.lines) {
     simulateLineDiagnostics(line, diagnostics, currencyCode);
 
-    const lineCycle = normalizeBillingCycle(line.billing_frequency);
+    const lineCycle = line.cadence_owner === "contract"
+      ? normalizeBillingCycle(line.billing_frequency)
+      : normalizeClientBillingCycle(scenario.invoice_schedule.billing_cycle);
 
     const lineFacts = buildResolvedContractLineFacts(
       tenant,
@@ -398,7 +401,7 @@ function simulateLineDiagnostics(
   diagnostics: SimulationDiagnostic[],
   currencyCode: string,
 ): void {
-  if (!isSupportedBillingFrequency(line.billing_frequency)) {
+  if (line.cadence_owner === "contract" && !isSupportedBillingFrequency(line.billing_frequency)) {
     diagnostics.push({
       severity: "info",
       line_key: line.key,
@@ -585,6 +588,11 @@ export function buildSimulatedPeriod(
     (canonicalLine, lineIndex) => {
       const obligation = obligationById.get(canonicalLine.obligationId);
       const unit = obligation?.metadata?.quantityLabel;
+      // A recurring charge's quantity IS its billed period, so the label is already
+      // complete ("3 months", "2 weeks") and the displayed quantity must not be
+      // prefixed to it. The structured period says so; sniffing the label text for
+      // "month" said so only for the month cycles.
+      const periodQuantity = obligation?.metadata?.periodQuantity;
       const displayQuantity = presentedQuantity(
         canonicalLine,
         // sourceCharges and lines keep the same order (calculateContractBilling).
@@ -597,13 +605,18 @@ export function buildSimulatedPeriod(
           : canonicalLine.chargeFamily === "hourBlockDraw"
             ? ("block_draw" as const)
             : null;
+      const periodLine =
+        !blockLine &&
+        canonicalLine.chargeFamily !== "discount" &&
+        canonicalLine.chargeFamily !== "adjustment" &&
+        periodQuantity != null;
       const quantityLabel = blockLine
         ? `${formatHours(displayQuantity)} hrs`
         : canonicalLine.chargeFamily === "discount"
           ? "discount"
           : canonicalLine.chargeFamily === "adjustment"
             ? "adjustment"
-            : unit?.includes("month")
+            : periodLine && unit
               ? unit
               : `${formatHours(displayQuantity)} ${unit ?? resolveUnitOfMeasure({ fallback: 'C62' }).pluralLabel}`;
       const adjustmentIndex =
@@ -637,6 +650,7 @@ export function buildSimulatedPeriod(
               ),
         charge_type: chargeType,
         quantity_label: quantityLabel,
+        ...(periodLine && periodQuantity ? { quantity_period: periodQuantity } : {}),
         rate_label: formatCents(canonicalLine.unitRate, scenario.currency_code),
         quantity: displayQuantity,
         unit_price: canonicalLine.unitRate,
@@ -727,6 +741,7 @@ export function buildSimulatedPeriod(
         servicePeriodStart: line.service_period_start ?? null,
         servicePeriodEnd: line.service_period_end ?? null,
         billingTiming: line.billing_timing ?? null,
+        isDiscount: line.charge_type === "discount",
       })),
       subtotal,
       tax,
@@ -742,12 +757,7 @@ export function buildSimulatedPeriod(
 
 /** Minor units in the currency's own digits (JPY has none, KWD has three). */
 function formatCents(minorUnits: number, currencyCode: string): string {
-  const formatter = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currencyCode,
-  });
-  const digits = formatter.resolvedOptions().maximumFractionDigits ?? 2;
-  return formatter.format(minorUnits / 10 ** digits);
+  return formatCurrencyFromMinorUnits(minorUnits, "en-US", currencyCode);
 }
 
 function formatHours(hours: number): string {

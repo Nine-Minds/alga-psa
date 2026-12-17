@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hasPermissionMock = vi.hoisted(() => vi.fn(async () => true));
+const authorizeMutationMock = vi.hoisted(() => vi.fn(async () => ({ allowed: true })));
 const createTenantKnexMock = vi.hoisted(() => vi.fn());
 const getTaskTicketLinksMock = vi.hoisted(() => vi.fn());
 const addTaskTicketLinkMock = vi.hoisted(() => vi.fn(async () => ({ link_id: 'copy-link' })));
@@ -155,6 +156,7 @@ vi.mock('@alga-psa/authorization/kernel', () => ({
   RequestLocalAuthorizationCache: class {},
   createAuthorizationKernel: () => ({
     authorizeResource: async () => ({ allowed: true }),
+    authorizeMutation: authorizeMutationMock,
   }),
 }));
 vi.mock('@alga-psa/authorization/bundles/service', () => ({
@@ -167,6 +169,7 @@ describe('duplicateTaskToPhase ticket-link billing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     hasPermissionMock.mockResolvedValue(true);
+    authorizeMutationMock.mockReset().mockResolvedValue({ allowed: true });
     createTenantKnexMock.mockResolvedValue({ knex: {} });
     addTaskMock.mockResolvedValue({
       task_id: 'task-copy',
@@ -227,5 +230,19 @@ describe('duplicateTaskToPhase ticket-link billing', () => {
       'phase-2',
       true,
     );
+  });
+
+  it.each(['source', 'target'] as const)('does not copy a task or billing links when the %s project denies updates', async (deniedProject) => {
+    if (deniedProject === 'target') {
+      authorizeMutationMock.mockResolvedValueOnce({ allowed: true });
+    }
+    authorizeMutationMock.mockResolvedValueOnce({ allowed: false });
+
+    await expect(duplicateTaskToPhase('task-original', 'phase-2', { duplicateTicketLinks: true }))
+      .resolves.toEqual({ permissionError: 'Permission denied: Cannot update project' });
+
+    expect(addTaskMock).not.toHaveBeenCalled();
+    expect(getTaskTicketLinksMock).not.toHaveBeenCalled();
+    expect(addTaskTicketLinkMock).not.toHaveBeenCalled();
   });
 });

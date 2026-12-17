@@ -24,7 +24,13 @@ test('the browser lane tests the production Dockerfiles, compiled on the runner'
   assert.ok(build && build.if === 'matrix.prebuild', 'the application is compiled on the runner before packaging');
   assert.ok(steps.indexOf(build) < steps.findIndex(step => step.name?.startsWith('Build and export')));
   for (const entry of servers) {
-    const runtime = stages(read(entry.dockerfile)).at(-1).image;
+    // Follow local stage inheritance to the actual Node base.
+    const bases = new Map();
+    let runtime;
+    for (const { image, name } of stages(read(entry.dockerfile))) {
+      runtime = bases.get(image) ?? image;
+      if (name) bases.set(name, runtime);
+    }
     assert.match(runtime, /^node:(\d+\.\d+\.\d+)-alpine$/, `${entry.dockerfile} runs on a pinned Alpine Node image`);
     assert.equal(entry.node, runtime.match(/^node:([\d.]+)-alpine$/)[1], `${entry.service} compiles on the Node version its image runs on`);
   }
@@ -81,21 +87,6 @@ test('both runtime images ship the workspace packages their runtime imports reso
     assert.match(text, /^COPY --chown=1000:1000 \.\/server\/\.next \.\/server\/\.next$/m, `${file} hands .next to the runtime user`);
     assert.match(text, /^RUN chown 1000:1000 \/app\/server \/app\/server\/tsconfig\.json$/m, `${file} hands the server directory to the runtime user`);
   }
-});
-
-test('a restored webpack cache is actually reusable on a fresh checkout', () => {
-  // Next folds the server-action encryption key into the webpack cache version
-  // and generates one per build unless it is provided.
-  const workflow = yaml.load(read('.github/workflows/e2e-fresh-install-tests.yaml'));
-  const build = workflow.jobs['build-images'].steps.find(step => step.name === 'Build the production application on the runner');
-  assert.match(build.env.NEXT_SERVER_ACTIONS_ENCRYPTION_KEY, /^[A-Za-z0-9+/]{43}=$/, 'the candidates build with a fixed, test-only key');
-  // Fresh checkouts give every file a new mtime; webpack must fall back to
-  // content hashes or every restored module snapshot is invalid.
-  const config = read('server/next.config.mjs');
-  assert.match(config, /config\.snapshot = \{ \.\.\.config\.snapshot, module: byContent, resolve: byContent/);
-  assert.match(config, /const byContent = \{ timestamp: true, hash: true \};/);
-  // Nx refuses cache entries written on another machine unless told otherwise.
-  assert.match(read('scripts/build-production-server.sh'), /^export NX_REJECT_UNKNOWN_LOCAL_CACHE=0$/m);
 });
 
 test('development-mode checks compile in the development runtime, never in the production candidate', () => {

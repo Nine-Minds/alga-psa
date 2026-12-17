@@ -9,11 +9,14 @@
 // Re-export all client actions as legacy aliases
 // These will be gradually migrated to client-specific implementations
 export * from './clientActions';
+export { loadClientsPage, loadClientListPage } from './clientListPageActions';
+export { loadContactsPage, exportContactsList } from './contactListPageActions';
 export * from './clientLifecycleActions';
 export * from './clientLocationActions';
 export * from './clientLocaleActions';
 export * from './clientTaxRateActions';
 export * from './clientBillingProfileActions';
+export * from './algapayBillingProfileActions';
 export * from './portalBillingProfileAccessActions';
 export * from './billingProfileContactActions';
 export * from './clientMergeActions';
@@ -30,7 +33,18 @@ export * from './interactionTypeActions';
 export * from './onlineMeetingActions';
 export * from './interactionCallArtifactActions';
 export * from './contactAvatarActions';
-export * from './queryActions';
+export {
+  getClientById,
+  getAllClients,
+  getContactsByClient,
+  searchContactListIds,
+  getAllContacts,
+  getContactsListPage,
+  getContactListOutput,
+  findContactByEmailAddress,
+  createOrFindContactByEmail,
+} from './queryActions';
+export type { ContactFilterStatus } from './queryActions';
 export * from './clientPickerActions';
 export * from './entraClientSyncActions';
 export * from './clientPulseActions';

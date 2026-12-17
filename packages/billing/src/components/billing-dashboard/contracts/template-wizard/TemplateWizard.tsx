@@ -20,6 +20,7 @@ import {
 } from '@shared/billingClients/recurringAuthoringValidation';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getFixedServiceBasisIssue } from '../../../../lib/fixedServiceBasis';
+import { DEFAULT_HOURLY_MINUTES } from '../../../../constants/billing';
 import { prepaidLineDraftsToSubmission, type PrepaidBlockLineDraft } from '../prepaidBlockConfigDraft';
 
 const TEMPLATE_STEPS_COUNT = 6;
@@ -48,6 +49,9 @@ export interface TemplateWizardData {
   /** Base currency of the template; empty until the tenant default has loaded. */
   currency_code: string;
   enable_proration?: boolean;
+  /** Invoice title/subtitle for the Fixed bundle line (optional). */
+  invoice_line_description?: string;
+  invoice_line_subtitle?: string;
   fixed_services: Array<{
     service_id: string;
     service_name?: string;
@@ -108,6 +112,9 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     product_services: [],
     hourly_services: [],
     usage_services: [],
+    // Prefilled, not a placeholder: the hourly default is a value the author sees and can change.
+    minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+    round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
     prepaid_block_drafts: [],
   });
   const formatList = useMemo(
@@ -154,6 +161,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         product_services: [],
         hourly_services: [],
         usage_services: [],
+        minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
         prepaid_block_drafts: [],
       });
       setErrors({});
@@ -172,6 +181,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
     billing_timing: wizardData.billing_timing ?? 'arrears',
     enable_proration: wizardData.enable_proration ?? false,
     fixed_services: wizardData.fixed_services ?? [],
+    invoice_line_description: wizardData.invoice_line_description?.trim() || null,
+    invoice_line_subtitle: wizardData.invoice_line_subtitle?.trim() || null,
     product_services: wizardData.product_services ?? [],
     hourly_services: wizardData.hourly_services ?? [],
     usage_services: wizardData.usage_services ?? [],
@@ -447,6 +458,8 @@ export function TemplateWizard({ open, onOpenChange, onComplete }: TemplateWizar
         product_services: [],
         hourly_services: [],
         usage_services: [],
+        minimum_billable_time: DEFAULT_HOURLY_MINUTES,
+        round_up_to_nearest: DEFAULT_HOURLY_MINUTES,
         prepaid_block_drafts: [],
       });
     } catch (error) {

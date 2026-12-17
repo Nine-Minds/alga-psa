@@ -1,3 +1,5 @@
+vi.mock('@alga-psa/shared/billingClients/tenantLocalDate', () => ({ getTenantLocalToday: async () => '2026-11-25' }));
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createTenantKnex = vi.fn();
@@ -30,7 +32,8 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth:
     (fn: any) =>
     (...args: any[]) =>
-      fn({ user_id: 'user-1' }, { tenant: 'tenant-1' }, ...args),
+      // The queue is MSP-only, in the principal's own tenant.
+      fn({ user_id: 'user-1', user_type: 'internal', tenant: 'tenant-1' }, { tenant: 'tenant-1' }, ...args),
 }));
 
 vi.mock('@alga-psa/auth/rbac', () => ({
@@ -73,6 +76,30 @@ function buildKnexForDraftCreation(sourceRow: Record<string, unknown>) {
     clientContractUpdates.push({ where: lastClientContractsWhere, data });
   });
 
+  // The draft clones the source's lines and its discounts in force; this source has none.
+  const emptyListBuilder: any = {};
+  emptyListBuilder.where = vi.fn(() => emptyListBuilder);
+  emptyListBuilder.orderBy = vi.fn(() => emptyListBuilder);
+  emptyListBuilder.select = vi.fn(async () => []);
+
+  /** Chainable stand-in for the authorization reads: every query comes back empty. */
+  const authorizationBuilder = (): any => {
+    const builder: any = {};
+    for (const method of [
+      'join', 'leftJoin', 'innerJoin', 'where', 'andWhere', 'orWhere', 'whereIn', 'whereNotIn',
+      'whereNull', 'whereNotNull', 'whereRaw', 'orderBy', 'groupBy', 'limit', 'distinct',
+      'forShare', 'forUpdate',
+    ]) {
+      builder[method] = vi.fn(() => builder);
+    }
+    builder.select = vi.fn(async () => []);
+    builder.pluck = vi.fn(async () => []);
+    builder.first = vi.fn(async () => undefined);
+    builder.then = (resolve: any, reject: any) => Promise.resolve([]).then(resolve, reject);
+    builder.catch = (reject: any) => Promise.resolve([]).catch(reject);
+    return builder;
+  };
+
   const trx: any = vi.fn((table: string) => {
     if (table === 'client_contracts as cc') {
       return sourceBuilder;
@@ -82,6 +109,26 @@ function buildKnexForDraftCreation(sourceRow: Record<string, unknown>) {
     }
     if (table === 'client_contracts') {
       return clientContractsBuilder;
+    }
+    if (
+      table === 'contract_lines'
+      || table === 'contract_pricing_schedules'
+      || table === 'contract_line_discounts as cld'
+      || table === 'contract_discount_assignments as a'
+    ) {
+      return emptyListBuilder;
+    }
+    // The draft action checks the caller's client scope on the source's client. This tenant
+    // has no roles, teams, reports, portfolio rows or published bundle assignments, so
+    // nothing narrows the subject and the draft is created.
+    if (
+      table === 'user_roles'
+      || table === 'team_members'
+      || table === 'users'
+      || table === 'user_client_portfolios'
+      || table.startsWith('authorization_')
+    ) {
+      return authorizationBuilder();
     }
     throw new Error(`Unexpected table ${table}`);
   });
@@ -108,6 +155,18 @@ describe('renewalsQueueActions create draft behavior', () => {
     randomUUID
       .mockReturnValueOnce('draft-contract-id')
       .mockReturnValueOnce('draft-client-contract-id');
+  });
+
+  it.each(['non_renewing', 'completed'])('returns a localized status refusal without exposing %s', async (status) => {
+    const { knex } = buildKnexForDraftCreation({
+      client_contract_id: 'source', client_id: 'client-1', contract_id: 'contract-1',
+      start_date: '2026-01-01', end_date: '2027-01-01', status,
+    });
+    createTenantKnex.mockResolvedValue({ knex });
+    const { createRenewalDraftForQueueItem } = await import('@alga-psa/billing/actions/renewalsQueueActions');
+    const result = await createRenewalDraftForQueueItem('source');
+    expect(JSON.stringify(result)).toContain('msp/contracts:errors.renewals.draftStatusNotEligible');
+    expect(JSON.stringify(result)).not.toContain(status);
   });
 
   it('T043: still creates and links a renewal draft contract after owner-client enforcement', async () => {
@@ -145,6 +204,12 @@ describe('renewalsQueueActions create draft behavior', () => {
       client_contract_id: 'source-client-contract-id',
       created_draft_contract_id: 'draft-contract-id',
       draft_client_contract_id: 'draft-client-contract-id',
+      // The successor term: the day after the expiring one ends, for renewal_term_months.
+      start_date: '2027-01-02',
+      end_date: '2028-01-01',
+      reused_existing_draft: false,
+      // The expiring term has not lapsed, so the successor opens the day after it ends.
+      starts_after_lapse: false,
     });
     expect(insertedContracts[0]).toMatchObject({
       tenant: 'tenant-1',
@@ -160,13 +225,20 @@ describe('renewalsQueueActions create draft behavior', () => {
       client_contract_id: 'draft-client-contract-id',
       client_id: 'client-1',
       contract_id: 'draft-contract-id',
-      template_contract_id: 'template-1',
       renewal_mode: 'manual',
       notice_period_days: 30,
       renewal_term_months: 12,
       use_tenant_renewal_defaults: true,
       is_active: false,
+      start_date: '2027-01-02',
+      end_date: '2028-01-01',
+      po_required: false,
+      po_number: null,
+      po_amount: null,
     });
+    // A successor is a clone of the LIVE contract, never template-derived: carrying the
+    // source's template id would let the wizard's resume re-clone the template over it.
+    expect(insertedClientContracts[0]).not.toHaveProperty('template_contract_id');
     // Tenant scoping moved into the tenantDb facade, so the recorded .where()
     // only carries the row predicate now; the tenant scope is asserted separately.
     expect(clientContractUpdates[0]).toMatchObject({
@@ -183,3 +255,22 @@ describe('renewalsQueueActions create draft behavior', () => {
     expect(tenantScopeSpy).toHaveBeenCalledWith('client_contracts', 'tenant-1');
   });
 });
+
+ it('dates an evergreen draft on the tenant anniversary even after UTC has rolled over', async () => {
+   vi.useFakeTimers();
+   vi.setSystemTime(new Date('2026-11-26T01:00:00.000Z'));
+   try {
+     hasPermission.mockResolvedValue(true);
+     randomUUID.mockReturnValue('evergreen-draft');
+     const { knex, insertedClientContracts } = buildKnexForDraftCreation({
+       client_contract_id: 'source', client_id: 'client-1', contract_id: 'contract-1',
+       start_date: '2020-11-25', end_date: null, status: 'pending',
+     });
+     createTenantKnex.mockResolvedValue({ knex });
+     const { createRenewalDraftForQueueItem } = await import('@alga-psa/billing/actions/renewalsQueueActions');
+     expect(await createRenewalDraftForQueueItem('source')).toMatchObject({ start_date: '2026-11-25', end_date: null });
+     expect(insertedClientContracts[0]).toMatchObject({ start_date: '2026-11-25', end_date: null });
+   } finally {
+     vi.useRealTimers();
+   }
+ });

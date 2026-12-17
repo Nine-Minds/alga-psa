@@ -58,6 +58,7 @@ import SimulationTimeline from "./SimulationTimeline";
 import SimulatedInvoiceDetail from "./SimulatedInvoiceDetail";
 import ChargeExplanationPanel from "./ChargeExplanationPanel";
 import { compareSimulations } from "@ee/lib/billing/simulator/compareSimulations";
+import { BillingTermsSection } from "@alga-psa/billing/components/billing-dashboard/contracts/BillingTermsSection";
 import { getInvoiceTemplates } from "@alga-psa/billing/actions/invoiceTemplates";
 
 interface ContractSimulatorWorkspaceProps {
@@ -107,6 +108,13 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
   // without re-running the load.
   const describeBlockingRef = useRef(describeBlocking);
   describeBlockingRef.current = describeBlocking;
+  // Fallback for a thrown error: its message is redacted in production builds,
+  // so show a localized sentence and never error.message.
+  const genericFailureRef = useRef("");
+  genericFailureRef.current = t("contractSimulator.errors.genericFailure", {
+    defaultValue:
+      "The simulator couldn't complete that request. Try again; if it keeps happening, contact support.",
+  });
 
   const [horizonCount, setHorizonCount] = useState(6);
   const [compareEnabled, setCompareEnabled] = useState(false);
@@ -209,8 +217,9 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
           setHorizonCount(snapshot.horizon.period_count);
         }
       } catch (error) {
+        console.error("[ContractSimulatorWorkspace] snapshot load failed", error);
         if (!cancelled) {
-          setLoadError(error instanceof Error ? error.message : String(error));
+          setLoadError(genericFailureRef.current);
         }
       } finally {
         if (!cancelled) {
@@ -425,7 +434,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
       }
       applyPrefill(outcome, "recent_average");
     } catch (error) {
-      setPrefillError(error instanceof Error ? error.message : String(error));
+      console.error("[ContractSimulatorWorkspace] recent-average prefill failed", error);
+      setPrefillError(genericFailureRef.current);
     } finally {
       setIsPrefilling(false);
     }
@@ -452,7 +462,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
         }
         applyPrefill(outcome, "replay");
       } catch (error) {
-        setPrefillError(error instanceof Error ? error.message : String(error));
+        console.error("[ContractSimulatorWorkspace] replay prefill failed", error);
+        setPrefillError(genericFailureRef.current);
       } finally {
         setIsPrefilling(false);
       }
@@ -510,7 +521,8 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
       setSelectedPeriodIndex(firstChangedPeriod >= 0 ? firstChangedPeriod : 0);
       setExplanationLine(null);
     } catch (error) {
-      setRunError(error instanceof Error ? error.message : String(error));
+      console.error("[ContractSimulatorWorkspace] simulation run failed", error);
+      setRunError(genericFailureRef.current);
     } finally {
       setIsSimulating(false);
     }
@@ -660,6 +672,10 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
     <div className="relative overflow-hidden">
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[390px_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
+          {/* Absent on scenarios persisted before billing_identity existed. */}
+          {working.billing_identity && (
+            <BillingTermsSection trace={working.billing_identity} variant="simulation" />
+          )}
           <AssumptionsPanel
             scenario={working}
             periodCount={horizonCount}
@@ -681,6 +697,7 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
               discounts={working.discounts ?? []}
               adjustments={working.adjustments ?? []}
               currencyCode={working.currency_code}
+              clientBillingCycle={working.invoice_schedule?.billing_cycle ?? null}
               modifiedLineKeys={modifiedLineKeys}
               hasModifications={hasModifications}
               focusedLineKey={focusedLineKey}
@@ -908,10 +925,10 @@ const ContractSimulatorWorkspace: React.FC<ContractSimulatorWorkspaceProps> = ({
                             )?.contract_line_name ?? "Contract line"}
                             {": "}
                           </span>
-                          {diagnostic.message}
+                          {describeBlocking(diagnostic)}
                         </button>
                       ) : (
-                        diagnostic.message
+                        describeBlocking(diagnostic)
                       )}
                     </li>
                   ))}

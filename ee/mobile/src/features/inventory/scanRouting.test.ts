@@ -14,6 +14,7 @@ describe("classifyScannedCode", () => {
     ["project_task", recordUrl("project_task", ID, BASE, { projectId: PROJECT })],
     ["project", recordUrl("project", PROJECT, BASE)],
     ["rma", recordUrl("rma", ID, BASE)],
+    ["product", recordUrl("product", ID, BASE)],
   ])("opens a same-origin %s URL as a record", (entityType, url) => {
     const result = classifyScannedCode(url, BASE);
     expect(result.kind).toBe("record");
@@ -66,6 +67,7 @@ describe("classifyScannedCode", () => {
       "https://psa.example.com/msp/clients",
       "https://other.example.com/anything",
       "https://psa.example.com/msp/inventory/units",
+      "https://psa.example.com/msp/inventory/stock",
       "https://psa.example.com/msp/assets/",
     ]) {
       expect(classifyScannedCode(url, BASE)).toEqual({ kind: "code", code: url });

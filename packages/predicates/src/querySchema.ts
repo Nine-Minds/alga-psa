@@ -1,15 +1,14 @@
+import type { Knex } from 'knex';
 import { SET_OPERATORS, isPredicateGroup, operatorTakesList, operatorTakesValue } from './types';
 import type { PredicateClause, PredicateLiteral, PredicateNode, PredicateOperator } from './types';
 
 export type AttributeType = 'string' | 'number' | 'boolean' | 'uuid' | 'timestamp';
 
-/** Values emitted by the predicate compiler: literals plus Knex identifier names. */
-export type SqlBinding = PredicateLiteral;
-
 /** A fragment of SQL with positional `?` bindings and `??` identifier bindings (knex syntax). */
 export interface SqlFragment {
   sql: string;
-  bindings: SqlBinding[];
+  /** Bindings accepted by Knex's raw SQL adapter, including identifier names for `??` slots. */
+  bindings: Knex.RawBinding[];
 }
 
 export interface ColumnAttribute {
@@ -47,6 +46,8 @@ export interface ComputedResolverContext {
   /** Always a non-complement operator: the compiler resolves `not_in` and `is_empty` by negation (`COMPLEMENTS`). */
   operator: PredicateOperator;
   value?: PredicateLiteral | PredicateLiteral[];
+  /** `CompileOptions.tenant`, when the caller gave one: a subquery the resolver opens must filter on it by value too. */
+  tenant?: string;
 }
 
 /**
@@ -101,7 +102,7 @@ export interface QuerySchema {
 export const tenantColumnOf = (schema: QuerySchema): string => schema.tenantColumn ?? 'tenant';
 
 export const OPERATORS_BY_TYPE: Record<AttributeType, readonly PredicateOperator[]> = {
-  string: ['equals', 'not_equals', 'in', 'not_in', 'contains', 'starts_with', 'ends_with', 'not_contains', 'not_starts_with', 'not_ends_with', 'is_empty', 'is_not_empty'],
+  string: ['equals', 'not_equals', 'in', 'not_in', 'contains', 'not_contains', 'contains_ci', 'not_contains_ci', 'starts_with', 'not_starts_with', 'ends_with', 'not_ends_with', 'is_empty', 'is_not_empty'],
   number: ['equals', 'not_equals', 'in', 'not_in', 'gt', 'gte', 'lt', 'lte', 'is_empty', 'is_not_empty'],
   timestamp: ['equals', 'not_equals', 'gt', 'gte', 'lt', 'lte', 'is_empty', 'is_not_empty'],
   boolean: ['equals', 'not_equals', 'is_empty', 'is_not_empty'],

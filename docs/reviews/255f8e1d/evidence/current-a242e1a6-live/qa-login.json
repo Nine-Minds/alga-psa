@@ -1,0 +1,14 @@
+{
+  "email": "qa@emeraldcity.oz",
+  "url": "http://feature-security-2-findings-in-deliveryprovider-ts.localhost:3988/msp/dashboard",
+  "title": "Dashboard | AlgaPSA",
+  "authenticatedRoute": true,
+  "hasDashboardChrome": true,
+  "sessionCookieNames": [
+    "authjs.csrf-token",
+    "authjs.callback-url",
+    "authjs-port-3988.csrf-token",
+    "authjs-port-3988.callback-url",
+    "authjs-port-3988.session-token"
+  ]
+}

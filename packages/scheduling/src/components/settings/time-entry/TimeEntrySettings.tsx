@@ -24,14 +24,14 @@ const TimeEntrySettings: React.FC = () => {
     return subtab?.toLowerCase() || DEFAULT_TAB;
   });
 
-  // Update active tab when URL parameter changes
+  // Follow the URL when it changes (back/forward, deep links). A click sets the
+  // tab first and the router reports the new URL later, so this must not run on
+  // tab changes: it would put the old tab back and load both tabs again.
   useEffect(() => {
     const subtab = searchParams?.get('subtab');
     const targetTab = subtab?.toLowerCase() || DEFAULT_TAB;
-    if (targetTab !== activeTab) {
-      setActiveTab(targetTab);
-    }
-  }, [searchParams, activeTab]);
+    setActiveTab((currentTab) => (currentTab === targetTab ? currentTab : targetTab));
+  }, [searchParams]);
 
   const updateURL = (tabId: string) => {
     // Build new URL with tab and subtab parameters
