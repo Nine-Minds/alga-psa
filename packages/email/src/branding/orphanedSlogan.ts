@@ -43,6 +43,7 @@ import { layoutFooterRow } from './layoutFooter';
 /** Every slogan the stock templates have shipped behind the attribution. */
 export const LEGACY_BRAND_SLOGANS: readonly string[] = [
   'Keeping teams aligned',
+  'Ons hou spanne in pas',
   'Keep the next action moving',
   'Maintenir les équipes alignées',
   'Gardons les équipes alignées',
