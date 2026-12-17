@@ -5134,6 +5134,175 @@
           "inventory": "Lagerförd artikel"
         }
       }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "Salesbuildr-integrationen finns i Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "AlgaPSA skickar kunder, kontakter, produkter med priser och lagernivåer till ditt Salesbuildr-konto. Inget läses tillbaka utom för att matcha poster.",
+      "loading": "Läser in Salesbuildr-inställningar...",
+      "cancel": "Avbryt",
+      "connection": {
+        "active": "Ansluten",
+        "inactive": "Inte ansluten",
+        "host": "Salesbuildr-adress",
+        "hostHelp": "Adressen där du loggar in, till exempel https://yourcompany.salesbuildr.com.",
+        "apiKey": "API-nyckel",
+        "apiKeyStored": "En nyckel är sparad. Ange en ny för att ersätta den.",
+        "apiKeyHelp": "Skapa en nyckel för det offentliga API:et i Salesbuildr. Den sparas som en hemlighet och visas aldrig igen.",
+        "save": "Spara",
+        "saved": "Anslutningen har sparats. Testa den för att slå på integrationen.",
+        "test": "Testa anslutningen",
+        "tested": "Ansluten. AlgaPSA letar nu efter matchande poster.",
+        "disconnect": "Koppla från",
+        "disconnected": "Salesbuildr är frånkopplat.",
+        "disconnectTitle": "Vill du koppla från Salesbuildr?",
+        "disconnectMessage": "API-nyckeln tas bort och synkroniseringen upphör. Posterna i Salesbuildr ändras inte, och länkarna behålls om du ansluter samma konto igen."
+      },
+      "phases": {
+        "client": "Företag",
+        "contact": "Kontakter",
+        "service": "Produkter",
+        "stock": "Lager"
+      },
+      "status": {
+        "title": "Synkroniseringsstatus",
+        "running": "En synkronisering pågår eller börjar strax.",
+        "lastRun": "Senaste körning {{time}}: {{result}}",
+        "never": "Ingen synkronisering har körts ännu.",
+        "syncNow": "Synkronisera nu",
+        "queued": "Synkroniseringen börjar strax.",
+        "partialHelp": "Den senaste körningen avbröts i förtid, oftast på grund av Salesbuildrs gräns för antal anrop. Nästa körning fortsätter där den slutade.",
+        "states": {
+          "idle": "inte startad",
+          "running": "pågår",
+          "completed": "slutförd",
+          "partial": "delvis slutförd",
+          "failed": "misslyckad"
+        },
+        "outcomes": {
+          "ok": "Slutfört",
+          "partial": "Delvis slutfört",
+          "failed": "Misslyckades",
+          "skipped": "Inte körd"
+        },
+        "columns": {
+          "type": "Typ",
+          "result": "Resultat",
+          "checked": "Kontrollerade",
+          "sent": "Skickade",
+          "attention": "Behöver åtgärdas",
+          "finished": "Klar"
+        }
+      },
+      "setup": {
+        "help": "Granska matchningarna nedan först. Inget skapas eller ändras i Salesbuildr förrän du slutför konfigurationen.",
+        "finish": "Slutför konfigurationen",
+        "finished": "Konfigurationen är slutförd. Den första fullständiga synkroniseringen börjar strax.",
+        "finishTitle": "Slutföra konfigurationen och börja synkronisera?",
+        "finishMessage": "AlgaPSA skapar nya poster i Salesbuildr ({{create}}) och uppdaterar dem du har länkat. Matchningar som väntar på granskning ({{review}}) skickas inte förrän du har bestämt dig."
+      },
+      "settings": {
+        "title": "Synkroniseringsinställningar",
+        "description": "Vad som skickas till Salesbuildr och hur ofta.",
+        "interval": "Synkronisera var",
+        "intervalOption": "{{minutes}}:e minut",
+        "defaultCategory": "Standardkategori i Salesbuildr",
+        "defaultCategoryHelp": "Salesbuildr kräver en kategori för varje ny produkt. Läs in listan för att välja en, och om du vill en annan för varje AlgaPSA-kategori.",
+        "noCategory": "Ingen standardkategori",
+        "useDefault": "Använd standardkategorin",
+        "loadCategories": "Läs in kategorier",
+        "includeServices": "Skicka även tjänster",
+        "includeServicesHelp": "Tjänster skickas som produkter. Tjänster med fast pris markeras som månatliga.",
+        "stock": "Skicka lagernivåer",
+        "stockHelp": "För produkter med lagerhållning. Reserverat och spärrat lager räknas inte, och inte heller lager som förvaras åt en kund.",
+        "mode": "Så skickas lagret",
+        "modeTotal": "En summa för de valda platserna",
+        "modePerLocation": "Separat för varje plats",
+        "locationIdsHelp": "Salesbuildr listar inte sina platser, så fråga Salesbuildr efter ID för var och en. Platser utan ID skickas inte.",
+        "locationIdPlaceholder": "Plats-ID i Salesbuildr",
+        "save": "Spara inställningar",
+        "saved": "Inställningarna har sparats."
+      },
+      "records": {
+        "title": "Postmappning",
+        "description": "Hur AlgaPSA-poster är länkade till Salesbuildr. Ändringar gäller från nästa synkronisering.",
+        "counts": "Länkade: {{linked}} · Väntar på att skickas: {{pending}} · Att granska: {{review}} · Problem: {{failed}} · Undantagna: {{excluded}}",
+        "search": "Sök på namn",
+        "empty": "Inga matchande poster.",
+        "companyNumberNote": "Salesbuildr kräver ett företagsnummer och visar inte det nuvarande. När du länkar ett företag ersätts dess nummer med ett från AlgaPSA.",
+        "confirmAll": "Bekräfta alla entydiga matchningar",
+        "confirmedCount": "Bekräftade matchningar: {{confirmed}}.",
+        "saved": "Sparat. Det gäller från nästa synkronisering.",
+        "filters": {
+          "all": "Alla poster",
+          "review": "Att granska",
+          "pending": "Väntar på att skickas",
+          "linked": "Länkade",
+          "attention": "Behöver åtgärdas",
+          "excluded": "Undantagna"
+        },
+        "columns": {
+          "name": "AlgaPSA-post",
+          "match": "Salesbuildr-post",
+          "status": "Status",
+          "actions": "Åtgärder"
+        },
+        "statuses": {
+          "proposed": "Granska matchning",
+          "create": "Skapas",
+          "confirmed": "Länkas",
+          "excluded": "Undantagen",
+          "synced": "Synkroniserad",
+          "error": "Har problem",
+          "inactive": "Inaktiv i Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Bekräfta",
+          "create": "Skapa i Salesbuildr",
+          "exclude": "Undanta",
+          "include": "Ta med igen",
+          "change": "Välj en annan",
+          "retry": "Försök igen"
+        },
+        "issues": {
+          "no_price": "Inget pris gäller i dag i din standardvaluta, så produkten erbjuds inte.",
+          "no_category": "Välj en standardkategori i Salesbuildr innan produkten kan skapas."
+        },
+        "stockIssues": {
+          "no_cost": "Lagret skickas inte: produkten har ingen kostnad i din standardvaluta.",
+          "rejected": "Salesbuildr nekade lageruppdateringen. Ett nytt försök görs vid nästa synkronisering."
+        },
+        "dialog": {
+          "title": "Länka {{name}}",
+          "help": "Sök i Salesbuildr och välj posten som den här ska länkas till.",
+          "search": "Sök i Salesbuildr",
+          "noResults": "Inget hittades.",
+          "select": "Länka"
+        }
+      },
+      "errors": {
+        "not_configured": "Salesbuildr är inte konfigurerat ännu.",
+        "invalid_host": "Ange en adress som https://yourcompany.salesbuildr.com.",
+        "invalid_settings": "Inställningarna är inte giltiga. Kontrollera att minst en lagerplats är vald.",
+        "missing_api_key": "Ange API-nyckeln för Salesbuildr. En annan adress behöver en egen nyckel.",
+        "unauthorized": "Salesbuildr nekade API-nyckeln.",
+        "forbidden": "Du har inte behörighet att göra detta, eller så saknar API-nyckeln åtkomst.",
+        "not_found": "Posten finns inte längre i Salesbuildr.",
+        "rate_limited": "Salesbuildr begränsar antalet anrop. Försök igen om några minuter.",
+        "rejected": "Salesbuildr nekade posten.",
+        "unavailable": "Det gick inte att nå Salesbuildr.",
+        "address_refused": "Salesbuildr-adressen leder inte till en offentlig internetadress.",
+        "bad_response": "Salesbuildr skickade ett svar som AlgaPSA inte kunde läsa.",
+        "conflict": "Den här Salesbuildr-posten är redan länkad till en annan post.",
+        "already_running": "En synkronisering pågår fortfarande. Försök igen när den är klar.",
+        "configuration_changed": "Anslutningen ändrades under testet. Testa den igen.",
+        "inactive": "Testa anslutningen först.",
+        "tier": "Salesbuildr kräver Pro-planen.",
+        "cancelled": "Begäran avbröts.",
+        "internal": "Något gick fel. Försök igen."
+      }
     }
   },
   "errors": {

@@ -3983,7 +3983,8 @@
     "categoryHeading": "Intégrations {{label}}",
     "loading": {
       "payments": "Chargement des paramètres de paiement...",
-      "hudu": "Chargement des paramètres de l’intégration Hudu..."
+      "hudu": "Chargement des paramètres de l’intégration Hudu...",
+      "salesbuildr": "Chargement des paramètres Salesbuildr..."
     },
     "categories": {
       "accounting": {
@@ -4020,6 +4021,10 @@
       "payments": {
         "label": "Paiements",
         "description": "Acceptez les paiements en ligne pour les factures"
+      },
+      "salesQuoting": {
+        "label": "Ventes et devis",
+        "description": "Connectez vos outils de devis et de boutique en ligne à vos clients, produits et stocks."
       }
     },
     "items": {
@@ -4074,6 +4079,10 @@
       "telephony": {
         "name": "Téléphonie",
         "description": "Journalisez les appels comme interactions, identifiez l'appelant et transformez un appel en ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Gardez à jour dans Salesbuildr les entreprises, contacts, produits et stocks à partir d’AlgaPSA."
       }
     },
     "addOnRequired": {

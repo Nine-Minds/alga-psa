@@ -5134,6 +5134,175 @@
           "inventory": "Peça de estoque"
         }
       }
+    },
+    "salesbuildr": {
+      "proFeature": {
+        "description": "A integração com o Salesbuildr está disponível na Enterprise Edition."
+      },
+      "title": "Salesbuildr",
+      "description": "O AlgaPSA envia clientes, contatos, produtos com preços e níveis de estoque para a sua conta do Salesbuildr. Nada é lido de volta, exceto para encontrar registros correspondentes.",
+      "loading": "Carregando as configurações do Salesbuildr...",
+      "cancel": "Cancelar",
+      "connection": {
+        "active": "Conectado",
+        "inactive": "Não conectado",
+        "host": "Endereço do Salesbuildr",
+        "hostHelp": "O endereço em que você faz login, por exemplo https://yourcompany.salesbuildr.com.",
+        "apiKey": "Chave de API",
+        "apiKeyStored": "Há uma chave salva. Insira uma nova para substituí-la.",
+        "apiKeyHelp": "Crie uma chave da API pública no Salesbuildr. Ela é salva como segredo e não é exibida novamente.",
+        "save": "Salvar",
+        "saved": "Conexão salva. Teste-a para ativar a integração.",
+        "test": "Testar conexão",
+        "tested": "Conectado. O AlgaPSA está procurando registros correspondentes.",
+        "disconnect": "Desconectar",
+        "disconnected": "O Salesbuildr está desconectado.",
+        "disconnectTitle": "Desconectar o Salesbuildr?",
+        "disconnectMessage": "A chave de API é excluída e a sincronização é interrompida. Os registros no Salesbuildr permanecem como estão, e os vínculos são mantidos caso você conecte a mesma conta novamente."
+      },
+      "phases": {
+        "client": "Empresas",
+        "contact": "Contatos",
+        "service": "Produtos",
+        "stock": "Estoque"
+      },
+      "status": {
+        "title": "Status da sincronização",
+        "running": "Uma sincronização está em andamento ou prestes a começar.",
+        "lastRun": "Última execução {{time}}: {{result}}",
+        "never": "Nenhuma sincronização foi executada ainda.",
+        "syncNow": "Sincronizar agora",
+        "queued": "A sincronização começará em instantes.",
+        "partialHelp": "A última execução parou antes do fim, geralmente por causa do limite de solicitações do Salesbuildr. A próxima continua de onde ela parou.",
+        "states": {
+          "idle": "não iniciada",
+          "running": "em andamento",
+          "completed": "concluída",
+          "partial": "concluída em parte",
+          "failed": "com falha"
+        },
+        "outcomes": {
+          "ok": "Concluído",
+          "partial": "Concluído em parte",
+          "failed": "Falhou",
+          "skipped": "Não executado"
+        },
+        "columns": {
+          "type": "Tipo",
+          "result": "Resultado",
+          "checked": "Verificados",
+          "sent": "Enviados",
+          "attention": "Precisam de atenção",
+          "finished": "Término"
+        }
+      },
+      "setup": {
+        "help": "Revise primeiro as correspondências abaixo. Nada é criado nem alterado no Salesbuildr até você concluir a configuração.",
+        "finish": "Concluir configuração",
+        "finished": "A configuração foi concluída. A primeira sincronização completa começará em instantes.",
+        "finishTitle": "Concluir a configuração e começar a sincronizar?",
+        "finishMessage": "O AlgaPSA criará novos registros no Salesbuildr ({{create}}) e atualizará os que você vinculou. As correspondências que ainda aguardam revisão ({{review}}) só são enviadas depois que você decidir."
+      },
+      "settings": {
+        "title": "Configurações de sincronização",
+        "description": "O que é enviado ao Salesbuildr e com que frequência.",
+        "interval": "Sincronizar a cada",
+        "intervalOption": "{{minutes}} minutos",
+        "defaultCategory": "Categoria padrão do Salesbuildr",
+        "defaultCategoryHelp": "O Salesbuildr exige uma categoria para cada produto novo. Carregue a lista para escolher uma e, se quiser, outra para cada categoria do AlgaPSA.",
+        "noCategory": "Sem categoria padrão",
+        "useDefault": "Usar a categoria padrão",
+        "loadCategories": "Carregar categorias",
+        "includeServices": "Enviar também os serviços",
+        "includeServicesHelp": "Os serviços são enviados como produtos. Os de preço fixo são marcados como mensais.",
+        "stock": "Enviar níveis de estoque",
+        "stockHelp": "Para produtos com controle de estoque. O estoque reservado ou retido não é contado, nem o estoque guardado para um cliente.",
+        "mode": "Como o estoque é enviado",
+        "modeTotal": "Um total para os locais selecionados",
+        "modePerLocation": "Separadamente para cada local",
+        "locationIdsHelp": "O Salesbuildr não lista os locais dele; peça ao Salesbuildr o ID de cada um. Locais sem ID não são enviados.",
+        "locationIdPlaceholder": "ID do local no Salesbuildr",
+        "save": "Salvar configurações",
+        "saved": "Configurações salvas."
+      },
+      "records": {
+        "title": "Mapeamento de registros",
+        "description": "Como os registros do AlgaPSA estão vinculados ao Salesbuildr. As alterações entram em vigor na próxima sincronização.",
+        "counts": "Vinculados: {{linked}} · Aguardando envio: {{pending}} · Para revisar: {{review}} · Problemas: {{failed}} · Excluídos: {{excluded}}",
+        "search": "Pesquisar por nome",
+        "empty": "Nenhum registro correspondente.",
+        "companyNumberNote": "O Salesbuildr exige um número de empresa e não mostra o atual. Ao vincular uma empresa, o número dela é substituído por um do AlgaPSA.",
+        "confirmAll": "Confirmar todas as correspondências únicas",
+        "confirmedCount": "Correspondências confirmadas: {{confirmed}}.",
+        "saved": "Salvo. Entra em vigor na próxima sincronização.",
+        "filters": {
+          "all": "Todos os registros",
+          "review": "Para revisar",
+          "pending": "Aguardando envio",
+          "linked": "Vinculados",
+          "attention": "Precisam de atenção",
+          "excluded": "Excluídos"
+        },
+        "columns": {
+          "name": "Registro do AlgaPSA",
+          "match": "Registro do Salesbuildr",
+          "status": "Status",
+          "actions": "Ações"
+        },
+        "statuses": {
+          "proposed": "Revisar correspondência",
+          "create": "Será criado",
+          "confirmed": "Será vinculado",
+          "excluded": "Excluído",
+          "synced": "Sincronizado",
+          "error": "Problema",
+          "inactive": "Inativo no Salesbuildr"
+        },
+        "actions": {
+          "confirm": "Confirmar",
+          "create": "Criar no Salesbuildr",
+          "exclude": "Excluir da sincronização",
+          "include": "Incluir novamente",
+          "change": "Escolher outro",
+          "retry": "Tentar novamente"
+        },
+        "issues": {
+          "no_price": "Nenhum preço se aplica hoje na sua moeda padrão, portanto o produto não é oferecido.",
+          "no_category": "Escolha uma categoria padrão do Salesbuildr para que este produto possa ser criado."
+        },
+        "stockIssues": {
+          "no_cost": "O estoque não é enviado: o produto não tem custo na sua moeda padrão.",
+          "rejected": "O Salesbuildr recusou a atualização do estoque. Uma nova tentativa será feita na próxima sincronização."
+        },
+        "dialog": {
+          "title": "Vincular {{name}}",
+          "help": "Pesquise no Salesbuildr e escolha o registro ao qual este deve ser vinculado.",
+          "search": "Pesquisar no Salesbuildr",
+          "noResults": "Nada encontrado.",
+          "select": "Vincular"
+        }
+      },
+      "errors": {
+        "not_configured": "O Salesbuildr ainda não foi configurado.",
+        "invalid_host": "Insira um endereço como https://yourcompany.salesbuildr.com.",
+        "invalid_settings": "Essas configurações não são válidas. Verifique se há pelo menos um local de estoque selecionado.",
+        "missing_api_key": "Insira a chave de API do Salesbuildr. Um endereço diferente precisa da própria chave.",
+        "unauthorized": "O Salesbuildr recusou a chave de API.",
+        "forbidden": "Você não tem permissão para fazer isso, ou a chave de API não tem acesso.",
+        "not_found": "O registro não existe mais no Salesbuildr.",
+        "rate_limited": "O Salesbuildr está limitando as solicitações. Tente novamente em alguns minutos.",
+        "rejected": "O Salesbuildr recusou o registro.",
+        "unavailable": "Não foi possível acessar o Salesbuildr.",
+        "address_refused": "O endereço do Salesbuildr não leva a um endereço público da internet.",
+        "bad_response": "O Salesbuildr enviou uma resposta que o AlgaPSA não conseguiu ler.",
+        "conflict": "Este registro do Salesbuildr já está vinculado a outro registro.",
+        "already_running": "Uma sincronização ainda está em andamento. Tente novamente quando ela terminar.",
+        "configuration_changed": "A conexão mudou durante o teste. Teste-a novamente.",
+        "inactive": "Teste primeiro a conexão.",
+        "tier": "O Salesbuildr requer o plano Pro.",
+        "cancelled": "A solicitação foi cancelada.",
+        "internal": "Algo deu errado. Tente novamente."
+      }
     }
   },
   "errors": {

@@ -3999,7 +3999,8 @@
     "categoryHeading": "Integracje {{label}}",
     "loading": {
       "payments": "Ładowanie ustawień płatności...",
-      "hudu": "Ładowanie ustawień integracji z Hudu..."
+      "hudu": "Ładowanie ustawień integracji z Hudu...",
+      "salesbuildr": "Wczytywanie ustawień Salesbuildr..."
     },
     "categories": {
       "accounting": {
@@ -4036,6 +4037,10 @@
       "payments": {
         "label": "Płatności",
         "description": "Przyjmuj płatności online za faktury"
+      },
+      "salesQuoting": {
+        "label": "Sprzedaż i oferty",
+        "description": "Połącz narzędzia do ofert i sklepu internetowego z klientami, produktami i zapasami."
       }
     },
     "items": {
@@ -4090,6 +4095,10 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Zapisuj rozmowy jako interakcje, rozpoznawaj dzwoniących i zamieniaj rozmowę w zgłoszenie"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Aktualizuj w Salesbuildr firmy, kontakty, produkty i zapasy na podstawie danych z AlgaPSA."
       }
     },
     "addOnRequired": {

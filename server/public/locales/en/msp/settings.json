@@ -3983,7 +3983,8 @@
     "categoryHeading": "{{label}} Integrations",
     "loading": {
       "payments": "Loading payment settings...",
-      "hudu": "Loading Hudu integration settings..."
+      "hudu": "Loading Hudu integration settings...",
+      "salesbuildr": "Loading Salesbuildr settings..."
     },
     "categories": {
       "accounting": {
@@ -4020,6 +4021,10 @@
       "payments": {
         "label": "Payments",
         "description": "Accept online payments for invoices"
+      },
+      "salesQuoting": {
+        "label": "Sales & quoting",
+        "description": "Connect quoting and storefront tools to your clients, products and stock."
       }
     },
     "items": {
@@ -4074,6 +4079,10 @@
       "telephony": {
         "name": "Telephony",
         "description": "Journal calls as interactions, recognise callers, and turn a call into a ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Keep Salesbuildr's companies, contacts, products and stock up to date from AlgaPSA."
       }
     },
     "addOnRequired": {

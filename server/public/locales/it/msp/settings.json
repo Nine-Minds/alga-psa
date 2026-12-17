@@ -3983,7 +3983,8 @@
     "categoryHeading": "Integrazioni {{label}}",
     "loading": {
       "payments": "Caricamento impostazioni di pagamento...",
-      "hudu": "Caricamento delle impostazioni di integrazione Hudu..."
+      "hudu": "Caricamento delle impostazioni di integrazione Hudu...",
+      "salesbuildr": "Caricamento delle impostazioni di Salesbuildr..."
     },
     "categories": {
       "accounting": {
@@ -4020,6 +4021,10 @@
       "payments": {
         "label": "Pagamenti",
         "description": "Accetta pagamenti online per le fatture"
+      },
+      "salesQuoting": {
+        "label": "Vendite e preventivi",
+        "description": "Collega gli strumenti per preventivi e negozio online a clienti, prodotti e giacenze."
       }
     },
     "items": {
@@ -4074,6 +4079,10 @@
       "telephony": {
         "name": "Telefonia",
         "description": "Registra le chiamate come interazioni, riconosci il chiamante e trasforma una chiamata in un ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Mantieni aggiornati in Salesbuildr aziende, contatti, prodotti e giacenze da AlgaPSA."
       }
     },
     "addOnRequired": {

@@ -1,0 +1,307 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { RefreshCw, Save, Unlink } from 'lucide-react';
+import type { ColumnDefinition } from '@alga-psa/types';
+import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
+import { Badge } from '@alga-psa/ui/components/Badge';
+import { Button } from '@alga-psa/ui/components/Button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@alga-psa/ui/components/Card';
+import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
+import { DataTable } from '@alga-psa/ui/components/DataTable';
+import { Input } from '@alga-psa/ui/components/Input';
+import { Label } from '@alga-psa/ui/components/Label';
+import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import {
+  disconnectSalesbuildr,
+  finishSalesbuildrSetup,
+  getSalesbuildrStatus,
+  saveSalesbuildrConnectionAction,
+  syncSalesbuildrNow,
+  testSalesbuildrConnection,
+  type SalesbuildrActionResult,
+  type SalesbuildrStatus,
+} from '../../../lib/actions/integrations/salesbuildrActions';
+import { SalesbuildrMappingManager } from './salesbuildr/SalesbuildrMappingManager';
+import { SalesbuildrSyncSettings } from './salesbuildr/SalesbuildrSyncSettings';
+
+const PHASES = ['client', 'contact', 'service', 'stock'] as const;
+type PhaseRow = { phase: (typeof PHASES)[number] } & NonNullable<SalesbuildrStatus['results']['client']>;
+
+/** While a run is going, or was just asked for, look again this often. */
+const POLL_MS = 5000;
+const AWAIT_RUN_MS = 90_000;
+
+export default function SalesbuildrIntegrationSettings(): React.JSX.Element {
+  const { t } = useTranslation('msp/integrations');
+  const { formatDate } = useFormatters();
+  const [status, setStatus] = useState<SalesbuildrStatus | null>(null);
+  const [host, setHost] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<'disconnect' | 'finish' | null>(null);
+  const [awaitingRun, setAwaitingRun] = useState<{ since: string | null; until: number } | null>(null);
+  const hostTouched = useRef(false);
+
+  const describe = useCallback((result: { error: string; detail?: string }) => {
+    const text = t(`integrations.salesbuildr.errors.${result.error}`);
+    return result.detail ? `${text} (${result.detail})` : text;
+  }, [t]);
+
+  const load = useCallback(async () => {
+    const result = await getSalesbuildrStatus();
+    if (result.success === false) {
+      setError(describe(result));
+      return;
+    }
+    setStatus(result.data);
+    if (!hostTouched.current) setHost(result.data.host ?? '');
+  }, [describe]);
+
+  useEffect(() => { void load().catch(() => setError(t('integrations.salesbuildr.errors.internal'))); }, [load, t]);
+
+  const waiting = awaitingRun !== null && awaitingRun.since === (status?.lastSyncAt ?? null);
+  const polling = Boolean(status?.running) || waiting;
+  useEffect(() => {
+    if (!polling) return undefined;
+    const timer = setTimeout(() => {
+      if (awaitingRun && Date.now() > awaitingRun.until) setAwaitingRun(null);
+      // A missed poll is not worth an error; the next one answers.
+      void load().catch(() => undefined);
+    }, POLL_MS);
+    return () => clearTimeout(timer);
+  }, [polling, status, awaitingRun, load]);
+
+  async function perform<R>(work: () => Promise<SalesbuildrActionResult<R>>, success: string, startsRun = false): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await work();
+      if (result.success === false) {
+        setError(describe(result));
+        return false;
+      }
+      setMessage(success);
+      if (startsRun) setAwaitingRun({ since: status?.lastSyncAt ?? null, until: Date.now() + AWAIT_RUN_MS });
+      await load();
+      return true;
+    } catch {
+      setError(t('integrations.salesbuildr.errors.internal'));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveConnection() {
+    const saved = await perform(
+      () => saveSalesbuildrConnectionAction({ host, apiKey: apiKey || undefined }),
+      t('integrations.salesbuildr.connection.saved'),
+    );
+    if (saved) {
+      setApiKey('');
+      hostTouched.current = false;
+    }
+  }
+
+  const when = (value: string) => formatDate(value, { dateStyle: 'medium', timeStyle: 'short', timeZone: status?.timeZone });
+
+  if (!status) {
+    return error
+      ? <Alert variant="destructive" id="salesbuildr-load-error"><AlertDescription>{error}</AlertDescription></Alert>
+      : <p className="py-6 text-center text-sm text-muted-foreground">{t('integrations.salesbuildr.loading')}</p>;
+  }
+
+  const phaseRows: PhaseRow[] = PHASES.flatMap((phase) => {
+    const result = status.results[phase];
+    return result ? [{ phase, ...result }] : [];
+  });
+  const phaseColumns: ColumnDefinition<PhaseRow>[] = [
+    {
+      title: t('integrations.salesbuildr.status.columns.type'), dataIndex: 'phase', sortable: false,
+      render: (_value, row) => t(`integrations.salesbuildr.phases.${row.phase}`),
+    },
+    {
+      title: t('integrations.salesbuildr.status.columns.result'), dataIndex: 'outcome', sortable: false,
+      render: (_value, row) => (
+        <Badge variant={row.outcome === 'failed' ? 'error' : row.outcome === 'ok' ? 'success' : 'secondary'}>
+          {t(`integrations.salesbuildr.status.outcomes.${row.outcome}`)}
+        </Badge>
+      ),
+    },
+    { title: t('integrations.salesbuildr.status.columns.checked'), dataIndex: 'checked', sortable: false },
+    { title: t('integrations.salesbuildr.status.columns.sent'), dataIndex: 'pushed', sortable: false },
+    {
+      title: t('integrations.salesbuildr.status.columns.attention'), dataIndex: 'failed', sortable: false,
+      render: (_value, row) => row.failed + row.issues,
+    },
+    { title: t('integrations.salesbuildr.status.columns.finished'), dataIndex: 'at', sortable: false, render: (_value, row) => when(row.at) },
+  ];
+
+  return (
+    <div className="space-y-6" id="salesbuildr-integration">
+      <Card id="salesbuildr-connection-card">
+        <CardHeader>
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <CardTitle>{t('integrations.salesbuildr.title')}</CardTitle>
+              <CardDescription>{t('integrations.salesbuildr.description')}</CardDescription>
+            </div>
+            <Badge id="salesbuildr-connection-state" variant={status.isActive ? 'success' : 'secondary'}>
+              {t(`integrations.salesbuildr.connection.${status.isActive ? 'active' : 'inactive'}`)}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {error && <Alert variant="destructive" id="salesbuildr-error"><AlertDescription>{error}</AlertDescription></Alert>}
+          {message && <Alert variant="success" id="salesbuildr-message"><AlertDescription>{message}</AlertDescription></Alert>}
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="space-y-1">
+              <Label htmlFor="salesbuildr-host">{t('integrations.salesbuildr.connection.host')}</Label>
+              <Input
+                id="salesbuildr-host"
+                value={host}
+                placeholder="https://yourcompany.salesbuildr.com"
+                onChange={(event) => { hostTouched.current = true; setHost(event.target.value); }}
+              />
+              <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.connection.hostHelp')}</p>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="salesbuildr-api-key">{t('integrations.salesbuildr.connection.apiKey')}</Label>
+              <Input
+                id="salesbuildr-api-key"
+                type="password"
+                autoComplete="off"
+                value={apiKey}
+                placeholder={status.hasApiKey ? t('integrations.salesbuildr.connection.apiKeyStored') : ''}
+                onChange={(event) => setApiKey(event.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">{t('integrations.salesbuildr.connection.apiKeyHelp')}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button id="salesbuildr-save-connection" onClick={() => void saveConnection()} disabled={busy || !host.trim()}>
+              <Save className="mr-2 h-4 w-4" />{t('integrations.salesbuildr.connection.save')}
+            </Button>
+            <Button
+              id="salesbuildr-test-connection"
+              variant="outline"
+              disabled={busy || !status.configured || !status.hasApiKey}
+              onClick={() => void perform(() => testSalesbuildrConnection(), t('integrations.salesbuildr.connection.tested'), true)}
+            >
+              {t('integrations.salesbuildr.connection.test')}
+            </Button>
+            {status.configured && (status.isActive || status.hasApiKey) && (
+              <Button id="salesbuildr-disconnect" variant="outline" disabled={busy} onClick={() => setConfirm('disconnect')}>
+                <Unlink className="mr-2 h-4 w-4" />{t('integrations.salesbuildr.connection.disconnect')}
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {status.isActive && (
+        <Card id="salesbuildr-status-card">
+          <CardHeader>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <CardTitle>{t('integrations.salesbuildr.status.title')}</CardTitle>
+                <CardDescription id="salesbuildr-last-run">
+                  {polling
+                    ? t('integrations.salesbuildr.status.running')
+                    : status.lastSyncAt
+                      ? t('integrations.salesbuildr.status.lastRun', {
+                        time: when(status.lastSyncAt),
+                        result: t(`integrations.salesbuildr.status.states.${status.syncStatus}`),
+                      })
+                      : t('integrations.salesbuildr.status.never')}
+                </CardDescription>
+              </div>
+              <Button
+                id="salesbuildr-sync-now"
+                variant="outline"
+                disabled={busy || polling}
+                onClick={() => void perform(() => syncSalesbuildrNow(), t('integrations.salesbuildr.status.queued'), true)}
+              >
+                <RefreshCw className={`mr-2 h-4 w-4 ${polling ? 'animate-spin' : ''}`} />{t('integrations.salesbuildr.status.syncNow')}
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {status.syncError && status.syncStatus === 'failed' && (
+              <Alert variant="destructive" id="salesbuildr-sync-error">
+                <AlertDescription>{t(`integrations.salesbuildr.errors.${status.syncError}`)}</AlertDescription>
+              </Alert>
+            )}
+            {status.syncStatus === 'partial' && !polling && (
+              <Alert variant="info" id="salesbuildr-sync-partial"><AlertDescription>{t('integrations.salesbuildr.status.partialHelp')}</AlertDescription></Alert>
+            )}
+            {!status.setupCompleted && (
+              <Alert variant="warning" id="salesbuildr-setup-notice">
+                <AlertDescription>
+                  <div className="space-y-3">
+                    <p>{t('integrations.salesbuildr.setup.help')}</p>
+                    <Button
+                      id="salesbuildr-finish-setup"
+                      disabled={busy || polling || status.results.client?.outcome !== 'ok'}
+                      onClick={() => setConfirm('finish')}
+                    >
+                      {t('integrations.salesbuildr.setup.finish')}
+                    </Button>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
+            {phaseRows.length > 0 && <DataTable id="salesbuildr-phase-results" data={phaseRows} columns={phaseColumns} pagination={false} />}
+          </CardContent>
+        </Card>
+      )}
+
+      {status.isActive && status.settings && (
+        <SalesbuildrSyncSettings status={status} describeError={describe} onSaved={load} />
+      )}
+      {status.isActive && (
+        <SalesbuildrMappingManager
+          counts={status.counts}
+          refreshKey={status.lastSyncAt ?? ''}
+          describeError={describe}
+          formatTime={when}
+          onChanged={load}
+        />
+      )}
+
+      <ConfirmationDialog
+        id="salesbuildr-disconnect-dialog"
+        isOpen={confirm === 'disconnect'}
+        onClose={() => setConfirm(null)}
+        onConfirm={async () => {
+          setConfirm(null);
+          await perform(() => disconnectSalesbuildr(), t('integrations.salesbuildr.connection.disconnected'));
+        }}
+        title={t('integrations.salesbuildr.connection.disconnectTitle')}
+        message={t('integrations.salesbuildr.connection.disconnectMessage')}
+        confirmLabel={t('integrations.salesbuildr.connection.disconnect')}
+        cancelLabel={t('integrations.salesbuildr.cancel')}
+      />
+      <ConfirmationDialog
+        id="salesbuildr-finish-dialog"
+        isOpen={confirm === 'finish'}
+        onClose={() => setConfirm(null)}
+        onConfirm={async () => {
+          setConfirm(null);
+          await perform(() => finishSalesbuildrSetup(), t('integrations.salesbuildr.setup.finished'), true);
+        }}
+        title={t('integrations.salesbuildr.setup.finishTitle')}
+        message={t('integrations.salesbuildr.setup.finishMessage', {
+          create: (status.counts?.client.pending ?? 0) + (status.counts?.service.pending ?? 0),
+          review: (status.counts?.client.review ?? 0) + (status.counts?.service.review ?? 0),
+        })}
+        confirmLabel={t('integrations.salesbuildr.setup.finish')}
+        cancelLabel={t('integrations.salesbuildr.cancel')}
+      />
+    </div>
+  );
+}

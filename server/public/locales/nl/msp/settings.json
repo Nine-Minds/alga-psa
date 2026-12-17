@@ -3983,7 +3983,8 @@
     "categoryHeading": "{{label}}-integraties",
     "loading": {
       "payments": "Betalingsinstellingen laden...",
-      "hudu": "Instellingen voor de Hudu-integratie laden..."
+      "hudu": "Instellingen voor de Hudu-integratie laden...",
+      "salesbuildr": "Salesbuildr-instellingen laden..."
     },
     "categories": {
       "accounting": {
@@ -4020,6 +4021,10 @@
       "payments": {
         "label": "Betalingen",
         "description": "Accepteer online betalingen voor facturen"
+      },
+      "salesQuoting": {
+        "label": "Verkoop en offertes",
+        "description": "Verbind offerte- en webshoptools met uw klanten, producten en voorraad."
       }
     },
     "items": {
@@ -4074,6 +4079,10 @@
       "telephony": {
         "name": "Telefonie",
         "description": "Leg gesprekken vast als interacties, herken de beller en maak van een gesprek een ticket"
+      },
+      "salesbuildr": {
+        "name": "Salesbuildr",
+        "description": "Houd bedrijven, contacten, producten en voorraad in Salesbuildr actueel vanuit AlgaPSA."
       }
     },
     "addOnRequired": {
