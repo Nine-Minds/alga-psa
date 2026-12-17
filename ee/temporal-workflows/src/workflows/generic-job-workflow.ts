@@ -180,6 +180,16 @@ const migrationApplyActivities = proxyActivities<Pick<typeof activities, 'execut
   retry: { maximumAttempts: 3, initialInterval: '1m', maximumInterval: '2m', backoffCoefficient: 2 },
 });
 
+// A Salesbuildr sync stops itself after 20 minutes and leaves a cursor, so 30
+// is a backstop rather than the limit it normally meets. Heartbeats find a lost
+// worker within two minutes; the second attempt resumes from the cursor.
+const SALESBUILDR_SYNC_JOB = 'salesbuildr-sync';
+const salesbuildrSyncActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
+  startToCloseTimeout: '30m',
+  heartbeatTimeout: '2m',
+  retry: { maximumAttempts: 2, initialInterval: '30s', maximumInterval: '1m', backoffCoefficient: 2 },
+});
+
 // Define signals
 export const cancelJobSignal = defineSignal<[CancelJobSignal]>('cancelJob');
 export const updateProgressSignal = defineSignal<[UpdateProgressSignal]>('updateProgress');
@@ -310,7 +320,9 @@ export async function genericJobWorkflow(
           ? migrationPullActivities
           : jobName === MIGRATION_APPLY_JOB
             ? migrationApplyActivities
-            : activities;
+            : jobName === SALESBUILDR_SYNC_JOB
+              ? salesbuildrSyncActivities
+              : activities;
     const result = await handlerActivities.executeJobHandler({
       jobId,
       jobName,

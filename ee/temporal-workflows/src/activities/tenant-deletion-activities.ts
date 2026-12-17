@@ -497,6 +497,7 @@ export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'entra_partner_connections',
   'entra_sync_settings',
   'hudu_integrations',
+  'salesbuildr_integrations',
   'provider_disconnect_records',
   'project_billing_schedule_entries',
   'project_billing_cap_usage',
