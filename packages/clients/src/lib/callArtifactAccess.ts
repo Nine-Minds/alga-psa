@@ -14,10 +14,12 @@ export async function readableCallArtifacts(
   const query = db.table('telephony_call_artifacts as artifact');
   db.tenantJoin(query, 'telephony_call_records as call', 'artifact.call_record_id', 'call.call_record_id');
   db.tenantJoin(query, 'interactions as i', 'call.interaction_id', 'i.interaction_id');
+  // Zoom voicemail stays with the client it was left for. Media from other
+  // providers follows the interaction when a technician corrects its client.
   // Legacy merges moved interactions without updating the call ledger.
   // Follow only same-tenant tombstones to their active terminal client.
   // UNION deduplicates visited nodes so a cycle fails closed.
-  query.whereRaw(`(call.matched_client_id = i.client_id OR EXISTS (
+  query.whereRaw(`(call.provider <> 'zoom-phone' OR call.matched_client_id = i.client_id OR EXISTS (
     WITH RECURSIVE owners AS (
       SELECT client_id, merged_into_client_id, is_inactive
       FROM clients WHERE tenant = call.tenant AND client_id = call.matched_client_id

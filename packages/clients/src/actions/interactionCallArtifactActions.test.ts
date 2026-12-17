@@ -89,7 +89,7 @@ describe('getInteractionCallArtifacts', () => {
     });
     expect(hoisted.state.wheres[0]).toEqual([{ table: 'telephony_call_artifacts as artifact', tenant: 'tenant-1' }]);
     expect(hoisted.state.wheres).toContainEqual(['call.interaction_id', 'interaction-1']);
-    expect(hoisted.state.wheres).toContainEqual([expect.stringContaining('call.matched_client_id = i.client_id')]);
+    expect(hoisted.state.wheres).toContainEqual([expect.stringContaining("call.provider <> 'zoom-phone' OR call.matched_client_id = i.client_id")]);
     expect(hoisted.state.joins).toEqual([['telephony_call_records as call', 'artifact.call_record_id', 'call.call_record_id'], ['interactions as i', 'call.interaction_id', 'i.interaction_id']]);
   });
 

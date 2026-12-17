@@ -275,7 +275,6 @@ it('allows a historical recording only at the verified end of a client merge cha
   const { readableCallArtifacts } = await import('@alga-psa/clients/lib/callArtifactAccess');
   await send('phone.recording_completed', { recordings: [{ ...call, id: 'old', download_url: 'https://zoom.us/audio' }] });
   const record = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
-  await table('telephony_call_records').where({ call_record_id: record.call_record_id }).update({ provider: 'teams-phone' });
   const middle = await createCloseRulesFixture(ctx.db, ctx.tenantId, ctx.userId);
   const target = await createCloseRulesFixture(ctx.db, ctx.tenantId, ctx.userId);
   const interactionId = record.interaction_id;
@@ -290,11 +289,31 @@ it('allows a historical recording only at the verified end of a client merge cha
   await merge(middle.clientId, target.clientId);
   const [recording] = await read();
   expect(recording.file_id).toBeTruthy();
-  await table('telephony_call_records').where({ call_record_id: record.call_record_id }).update({ provider: '3cx' });
   expect(await ctx.db.transaction(trx => readableCallArtifacts(trx, ctx.tenantId, ctx.user, { artifactId: recording.artifact_id })))
     .toHaveLength(1);
   await merge(middle.clientId, fixture.clientId);
   expect(await read()).toEqual([]);
+});
+
+it.each(['teams-phone', '3cx', 'yeastar'])('keeps %s media on an interaction whose client was corrected', async provider => {
+  const { readableCallArtifacts } = await import('@alga-psa/clients/lib/callArtifactAccess');
+  for (const call_element_id of ['first', 'second']) {
+    await send('phone.callee_call_element_completed', { call_elements: [{ ...call, call_element_id, result: 'answered' }] });
+  }
+  await send('phone.recording_completed', { recordings: [{ ...call, call_element_id: 'first', id: 'media', download_url: 'https://zoom.us/audio' }] });
+  await send('phone.recording_transcript_completed', { recordings: [{ id: 'media', transcript_download_url: 'https://zoom.us/transcript' }] });
+  const record = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
+  await table('telephony_call_records').where({ call_record_id: record.call_record_id }).update({ provider });
+  const other = await createCloseRulesFixture(ctx.db, ctx.tenantId, ctx.userId);
+  const interactionId = record.interaction_id;
+  await table('interactions').where({ interaction_id: interactionId })
+    .update({ client_id: other.clientId, contact_name_id: other.contactId });
+  const read = (filter: Parameters<typeof readableCallArtifacts>[3]) =>
+    ctx.db.transaction(trx => readableCallArtifacts(trx, ctx.tenantId, ctx.user, filter));
+  const media = await read({ interactionId });
+  expect(media.map(row => row.artifact_type).sort()).toEqual(['recording', 'transcript']);
+  const recording = media.find(row => row.artifact_type === 'recording')!;
+  expect(await read({ artifactId: recording.artifact_id })).toHaveLength(1);
 });
 
 it('withholds voicemail after its interaction is moved to another client', async () => {
