@@ -49,6 +49,22 @@ stage only. The final application still requires compilation and verification
 of the exact candidate image. Runtime dependency preparation already overlaps
 compilation, so replay the full schedule before attributing any wall savings.
 
+## Measure runtime layer prefetch
+
+Select `prefetch` to build the Enterprise runtime dependency image while
+the production Webpack recipe runs. The builder pushes the dependency image
+and the finished application to a private loopback registry on the disposable
+runner. The consumer pulls the application cold, removes that exact local
+image, pulls the dependency image and pulls the same application again.
+
+The comparison checks the registry manifests, layer digests, build revision
+and pulled image IDs. It also checks the registry reads against the expected
+cold and incremental layer sets. Only a successful run establishes a valid
+comparison. Treat the compressed byte counts and local pull durations as
+inputs to a scheduling estimate. A real deployment of prefetch would have
+to include registry latency, contention across services, the extra build
+record and time spent waiting for the final digest.
+
 ## Measure the compiler
 
 Select `enterprise` or `community`. Run IDs are optional. One disposable
