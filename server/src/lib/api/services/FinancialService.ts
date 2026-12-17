@@ -1442,7 +1442,7 @@ export class FinancialService extends BaseService<ITransaction> {
       knex.raw("to_char(i.due_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') as due_day"),
     );
     const paidByInvoice = await this.netPaymentsByInvoice(
-      knex, tenant, invoices.map(invoice => invoice.invoice_id), today,
+      knex, tenant, invoices.map(invoice => invoice.invoice_id), today, timeZone,
     );
     const sections = buildArAgingSections(invoices.map(invoice => ({
       invoiceId: invoice.invoice_id,
@@ -1515,6 +1515,7 @@ export class FinancialService extends BaseService<ITransaction> {
     tenant: string,
     invoiceIds: string[],
     today: string,
+    timeZone: string,
   ): Promise<Map<string, number>> {
     const paid = new Map<string, number>();
     const ids = invoiceIds.filter(Boolean);
@@ -1525,7 +1526,7 @@ export class FinancialService extends BaseService<ITransaction> {
       const rows = await tenantDb(knex, tenant)
         .table('invoice_payments')
         .whereIn('invoice_id', ids.slice(index, index + CHUNK))
-        .modify(whereSettledPayment, today)
+        .modify(whereSettledPayment, today, timeZone)
         .groupBy('invoice_id')
         .select('invoice_id')
         .sum({ paid_amount: 'amount' }) as Array<{ invoice_id: string; paid_amount: string | number | null }>;

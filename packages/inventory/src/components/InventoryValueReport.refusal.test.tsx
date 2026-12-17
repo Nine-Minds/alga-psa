@@ -114,6 +114,8 @@ describe('InventoryValueReport when there is nothing to show', () => {
         expect(document.querySelector(selector)?.textContent).toContain('10.000');
         expect(document.querySelector(selector)?.textContent).toContain('1,500');
       }
+      expect(screen.getAllByText('No location').length).toBeGreaterThan(0);
+      expect(screen.queryByText('unassigned')).toBeNull();
     });
   });
 

@@ -81,7 +81,7 @@ export const getRecentClientInvoices = withAuth(async (
       // `tenant` rides along so the join can match on the distribution key —
       // Citus only pushes the join to a single shard when it does.
       const netPayments = trx('invoice_payments')
-        .modify(whereSettledPayment, today)
+        .modify(whereSettledPayment, today, zone)
         .where({ tenant })
         .groupBy('tenant', 'invoice_id')
         .select('tenant', 'invoice_id')

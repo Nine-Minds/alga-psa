@@ -600,11 +600,87 @@ describe('AR aging report (real DB)', () => {
     }
   });
 
+  describe('payment days', () => {
+    // Each row says which local day it belongs to in each zone.
+    const rows = [
+      { amount: 1, status: 'completed', at: '2026-12-17T00:00:00Z' },   // manual, 17th everywhere
+      { amount: 2, status: 'completed', at: '2026-12-18T00:00:00Z' },   // manual, 18th everywhere
+      { amount: 4, status: 'completed', at: '2026-12-18T01:00:00Z' },   // 5 pm on the 17th in LA, 18th in Tokyo
+      { amount: 8, status: 'completed', at: '2026-12-17T16:00:00Z' },   // 17th in LA, 1 am on the 18th in Tokyo
+      { amount: -16, status: 'refunded', at: '2026-12-18T02:00:00Z' },  // 17th in LA, 18th in Tokyo
+      { amount: -32, status: 'reversed', at: '2026-12-18T00:00:00Z' },  // dated reversal, 18th everywhere
+      { amount: 64, status: 'pending', at: '2026-12-17T00:00:00Z' },
+      { amount: 128, status: 'completed', at: null },
+    ];
+
+    it.each([
+      ['America/Los_Angeles', '2026-12-16', []],
+      ['America/Los_Angeles', '2026-12-17', [-16, 1, 4, 8]],
+      ['America/Los_Angeles', '2026-12-18', [-32, -16, 1, 2, 4, 8]],
+      ['UTC', '2026-12-17', [1, 8]],
+      ['Asia/Tokyo', '2026-12-16', []],
+      ['Asia/Tokyo', '2026-12-17', [1]],
+      ['Asia/Tokyo', '2026-12-18', [-32, -16, 1, 2, 4, 8]],
+    ])('%s as of %s', async (zone, day, expected) => {
+      const { whereSettledPayment } = await import('@alga-psa/shared/billingClients/billingProfileAr');
+      const payments = db.raw(
+        `(values ${rows.map(() => '(?::int, ?::text, ?::timestamptz)').join(',')}) as p(amount, status, payment_date)`,
+        rows.flatMap(row => [row.amount, row.status, row.at] as any[]),
+      );
+      expect(await db.from(payments as any).modify(whereSettledPayment, day, zone).orderBy('amount').pluck('amount'))
+        .toEqual(expected);
+    });
+
+    it.each([
+      // [zone, expected balance on the 16th, 17th and 18th]
+      ['America/Los_Angeles', 10000, 5500, 3500],
+      ['Asia/Tokyo', 10000, 10000, 3500],
+    ])('agree between the aging report and the statement in %s', async (zone, d16, d17, d18) => {
+      const { buildProfileStatement } = await import('@alga-psa/shared/billingClients/billingProfileAr');
+      const viewer = await createUser(db, tenantId, {
+        email: `ar-day-${randomUUID()}@example.com`, user_type: 'internal',
+      });
+      await tenantDb(db, tenantId).table('users').where({ user_id: viewer }).update({ timezone: zone });
+      currentUser = { ...currentUser, user_id: viewer };
+      const clientId = randomUUID();
+      await tenantDb(db, tenantId).table('clients').insert({ tenant: tenantId, client_id: clientId, client_name: `AR days ${zone}` });
+      const profile = await createBillingProfile({ db, tenantId }, clientId, 'Days');
+      const key = `days-${zone}`;
+      await seedInvoice({ key, clientId, daysPastDue: 0, total: 10000 });
+      await tenantDb(db, tenantId).table('invoices').where({ client_id: clientId }).update({ billing_profile_id: profile });
+      await seedPayment(key, 5000, '2026-12-18T01:00:00Z');             // gateway settlement
+      await seedPayment(key, -500, '2026-12-18T02:00:00Z', 'refunded'); // gateway refund
+      await seedPayment(key, 2000, '2026-12-18T00:00:00Z');             // entered by hand for the 18th
+
+      // Past as-of dates, whatever the day this suite runs on.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T12:00:00Z') });
+      try {
+        for (const [day, next, balance] of [
+          ['2026-12-16', '2026-12-17', d16], ['2026-12-17', '2026-12-18', d17], ['2026-12-18', '2026-12-19', d18],
+        ] as const) {
+          expect(clientRow(await getArAgingReport({ asOf: day }), 'USD', clientId).total).toBe(balance);
+          expect((await buildProfileStatement(db, tenantId, clientId, profile, {
+            start: '2026-01-01T00:00:00.000Z', end: `${next}T00:00:00.000Z`,
+          }, '2026-12-20', zone)).closingBalanceCents).toBe(balance);
+        }
+        // The evening itself: 5:30 pm on the 17th in Los Angeles is today.
+        if (zone === 'America/Los_Angeles') {
+          vi.setSystemTime(new Date('2026-12-18T01:30:00Z'));
+          const today = await getArAgingReport();
+          expect(today.asOf).toBe('2026-12-17');
+          expect(clientRow(today, 'USD', clientId).total).toBe(5500);
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it('keeps retained void allocations and prepayments off the profile statement', async () => {
     const { buildProfileStatement } = await import('@alga-psa/shared/billingClients/billingProfileAr');
     expect(await buildProfileStatement(db, tenantId, historyClient, historyProfile, {
       start: '2026-08-01T00:00:00Z', end: '2026-09-01T00:00:00Z',
-    }, '2026-09-01')).toMatchObject({ openingBalanceCents: 0, closingBalanceCents: 0, lines: [] });
+    }, '2026-09-01', 'UTC')).toMatchObject({ openingBalanceCents: 0, closingBalanceCents: 0, lines: [] });
   });
 
   it('separates the same profile’s EUR and USD balances in both AR and Statement', async () => {
@@ -693,6 +769,20 @@ describe('AR aging report (real DB)', () => {
       // Client A's eight live invoices total 28500; the void would add 6666.
       if (!row) throw new Error('Missing client aging row');
       expect(row.total_outstanding).toBe(28500);
+    });
+
+    it('adds only the currency fields for a single-currency ledger', async () => {
+      const service = new FinancialService();
+      const { runWithTenant } = await import('@alga-psa/db');
+      const { data } = await runWithTenant(tenantId, () =>
+        service.getAgingReport(clientA, { userId, tenant: tenantId, user: currentUser }));
+      const { by_currency, currency_code, report_date, ...rest } = data;
+      expect(currency_code).toBe('USD');
+      expect(new Date(report_date).toISOString()).toBe(report_date);
+      expect(Object.keys(rest).sort()).toEqual(['clients', 'summary']);
+      expect(rest.summary.grand_total).toBe(28500);
+      // The whole ledger is in the original fields; by_currency only repeats it.
+      expect(by_currency).toEqual([{ currency_code, ...rest }]);
     });
 
     it('keeps the numeric REST projection in one currency and exposes both sections', async () => {

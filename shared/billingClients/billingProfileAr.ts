@@ -1,5 +1,5 @@
 import type { Knex } from 'knex';
-import { tenantDb } from '@alga-psa/db';
+import { localDateForInstant, tenantDb } from '@alga-psa/db';
 import { AR_NON_RECEIVABLE_STATUSES } from './arAgingReport';
 
 /**
@@ -305,6 +305,7 @@ export async function buildProfileStatement(
   billingProfileId: string,
   period: { start: string; end: string },
   today: string,
+  zone: string,
 ): Promise<ProfileStatement> {
   const db = tenantDb(knex, tenant);
 
@@ -331,7 +332,7 @@ export async function buildProfileStatement(
 
   const payments = await db
     .table('invoice_payments as p')
-    .modify(whereSettledPayment, today)
+    .modify(whereSettledPayment, today, zone)
     .whereIn(
       'p.invoice_id',
       invoices.map((invoice: any) => invoice.invoice_id),
@@ -359,6 +360,14 @@ export async function buildProfileStatement(
     const date = value instanceof Date ? value : new Date(String(value));
     return Number.isFinite(date.getTime()) ? date.toISOString() : period.start;
   };
+  // Same day rule as whereSettledPayment, so a statement and the aging report
+  // struck at its last day include the same payments.
+  const toPaymentDay = (value: unknown): string => {
+    const iso = toIso(value);
+    return !value || iso.endsWith('T00:00:00.000Z')
+      ? iso
+      : `${localDateForInstant(new Date(iso), zone).toString()}T00:00:00.000Z`;
+  };
   const inPeriod = (iso: string) => iso >= period.start && iso < period.end;
 
   const currencyByInvoice = new Map<string, string>(invoices.map(row => [row.invoice_id, row.currency_code || 'USD']));
@@ -377,7 +386,7 @@ export async function buildProfileStatement(
       })),
       ...payments.filter(inCurrency).map((payment: any): ProfileStatementLine => ({
         kind: 'payment',
-        occurredAt: toIso(payment.payment_date),
+        occurredAt: toPaymentDay(payment.payment_date),
         reference: payment.reference_number ?? null,
         description: null,
         amountCents: -toNumber(payment.amount),
@@ -453,8 +462,7 @@ export function whereInvoiceIsFinalized<T extends Knex.QueryBuilder>(query: T, a
 }
 
 /**
- * Invoice dates, due dates and payment dates use their UTC calendar day,
- * including manual entries stored at midnight UTC. Finalization is an event
+ * Invoice and due dates use their UTC calendar day. Finalization is an event
  * and uses the viewer's local end of day.
  */
 export function whereReceivableBy(query: Knex.QueryBuilder, day: string, zone: string) {
@@ -464,11 +472,17 @@ export function whereReceivableBy(query: Knex.QueryBuilder, day: string, zone: s
 }
 
 /**
+ * Payments settled by the end of `day`. `payment_date` holds two kinds of value:
+ * a business date, entered by hand or synced from accounting and stored at
+ * exactly midnight UTC, which counts on that calendar date in every zone; and
+ * the moment a gateway settled, which counts on its local day in `zone`.
+ *
  * An undated or unsettled payment cannot reduce AR. Refunds and reversals
  * are separate signed entries alongside the original completed payment.
  */
-export function whereSettledPayment(query: Knex.QueryBuilder, day: string) {
-  query.whereRaw("payment_date < ((?::date + 1)::timestamp AT TIME ZONE 'UTC')", [day])
+export function whereSettledPayment(query: Knex.QueryBuilder, day: string, zone: string) {
+  query.whereRaw(`payment_date < ((?::date + 1)::timestamp AT TIME ZONE
+    CASE WHEN (payment_date AT TIME ZONE 'UTC')::time = '00:00' THEN 'UTC' ELSE ? END)`, [day, zone])
     .where(function () {
       this.where('status', 'completed').orWhere(function () {
         this.whereIn('status', ['refunded', 'reversed']).where('amount', '<', 0);

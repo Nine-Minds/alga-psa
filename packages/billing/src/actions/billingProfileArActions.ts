@@ -66,7 +66,7 @@ export const getClientArSummary = withAuth(async (
     const today = localDateForInstant(new Date(), zone).toString();
     const paidSubquery = db
       .table('invoice_payments')
-      .modify(whereSettledPayment, today)
+      .modify(whereSettledPayment, today, zone)
       .select('tenant', 'invoice_id')
       .sum({ paid_amount: 'amount' })
       .groupBy('tenant', 'invoice_id')
@@ -146,6 +146,6 @@ export const getBillingProfileStatement = withAuth(async (
     return buildProfileStatement(trx, tenant, input.clientId, input.billingProfileId, {
       start: input.periodStart,
       end: input.periodEnd,
-    }, localDateForInstant(new Date(), zone).toString());
+    }, localDateForInstant(new Date(), zone).toString(), zone);
   });
 });

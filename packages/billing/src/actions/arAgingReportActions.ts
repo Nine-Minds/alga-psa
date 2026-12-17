@@ -141,7 +141,7 @@ async function loadAgeableInvoices(
     const payments = (await tenantDb(knex, tenant)
       .table('invoice_payments')
       .whereIn('invoice_id', invoiceIds.slice(index, index + CHUNK))
-      .modify(whereSettledPayment, asOf)
+      .modify(whereSettledPayment, asOf, timeZone)
       .groupBy('invoice_id')
       .select('invoice_id')
       .sum({ paid_amount: 'amount' })) as Array<{ invoice_id: string; paid_amount: string | number | null }>;

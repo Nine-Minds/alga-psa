@@ -58,7 +58,7 @@ describe('getRecentClientInvoices SQL shape', () => {
     expect(invoices).toContain('"ip"."tenant" = "i"."tenant"');
     // The aggregate can only be joined on the key if it carries it.
     expect(invoices).toContain('group by "tenant", "invoice_id"');
-    expect(invoices).toContain("payment_date < ((?::date + 1)::timestamp AT TIME ZONE 'UTC')");
+    expect(invoices).toContain('payment_date < ((?::date + 1)::timestamp AT TIME ZONE');
     expect(invoices).toContain('"status" = ? or ("status" in (?, ?) and "amount" < ?)');
 
     log.mockRestore();

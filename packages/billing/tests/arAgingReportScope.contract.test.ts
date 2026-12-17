@@ -44,7 +44,7 @@ describe('AR aging report access and scope contract', () => {
     // A voided invoice keeps finalized_at and its gross total, so the net-of-
     // payments formula alone would dun the customer for it.
     expect(source).toContain("whereInvoiceIsReceivable(this, 'i').orWhereExists(laterVoid)");
-    expect(source).toContain('.modify(whereSettledPayment, asOf)');
+    expect(source).toContain('.modify(whereSettledPayment, asOf, timeZone)');
     expect(source).toContain('.modify(whereReceivableBy, asOf, timeZone)');
     expect(source).toContain("to_char(i.due_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') as due_date");
     // Buckets and per-currency sections come from the one shared pure ager.

@@ -688,7 +688,7 @@ async function fetchMoney(
   const zone = await resolveEffectiveTimeZone(trx, tenant, userId);
   const today = localDateForInstant(new Date(nowMs), zone).toString();
   const netPayments = trx('invoice_payments')
-    .modify(whereSettledPayment, today)
+    .modify(whereSettledPayment, today, zone)
     .where({ tenant })
     .groupBy('tenant', 'invoice_id')
     .select('tenant', 'invoice_id')
