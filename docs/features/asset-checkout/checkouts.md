@@ -42,7 +42,12 @@ A checkout can arrive as a request, for example when a client contact asks for e
 
 When an open checkout passes its expected check-in date, it is marked **Overdue** in red: on the asset page, in the asset list, in the checkout ledger, and on the client portal. A checkout with no due date is never overdue.
 
-If **Email holders on checkout** is on, contact and staff holders also get a reminder email the number of days before the due date that you set as the **Reminder lead time**, and an overdue email once it passes.
+If **Email holders on checkout** is on, contact and staff holders of a checked-out asset also get email about the due date:
+
+- a **reminder** ("Reminder: please return …") on the day that is **Reminder lead time** days before the due date, and
+- an **overdue** notice ("Overdue: … was due back N day(s) ago") on the day after the due date.
+
+The checks run every hour, and each email is sent once per due date. If you change the due date, the holder is reminded again for the new date. With **Email holders on checkout** off, neither email is sent, and turning it on later does not send the ones that were skipped. License seats and stock items are marked Overdue but get no reminder or overdue email.
 
 ## Work from the asset list
 
@@ -91,9 +96,9 @@ Administrators set checkout defaults under **Settings → Assets → Checkout se
 | Setting | What it does |
 | --- | --- |
 | **Default checkout period (days)** | Fills in the expected check-in date for new checkouts. Leave it empty for open-ended checkouts. |
-| **Reminder lead time (days before due)** | How many days before the due date the holder is reminded. Leave it empty to turn reminders off. |
+| **Reminder lead time (days before due)** | How many days before the due date the holder is reminded. Leave it empty to turn reminders off; overdue emails are still sent. |
 | **Default "Requires acceptance"** | New checkouts start with **Requires acceptance** switched on. |
-| **Email holders on checkout** | Sends contact and staff holders a receipt when something is checked out. |
+| **Email holders on checkout** | Sends contact and staff holders a receipt when something is checked out, and the check-in reminder and overdue emails for assets. |
 | **Email holders on check-in** | Sends a receipt when something is checked back in. |
 | **Notify effective holder** | For assets held by another asset or a location, also emails the contact who ends up with it. |
 | **Acceptance agreement text** | The wording holders accept. It is versioned: each save shows a new version number and date. See [Acceptance](./acceptance.md#the-agreement). |
