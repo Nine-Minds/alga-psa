@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeTestFile, compareExecutionEvidence, reconcileExecution } from './lib/test-execution-evidence.mjs';
 import { reconcileTestShards } from './lib/test-sharding.mjs';
-import { readServerUnitDurations } from './lib/server-unit-durations.mjs';
+import { serverUnitShardDurations } from './lib/server-unit-durations.mjs';
 import { readServerUnitPlan, requiredFiles } from './lib/server-unit-plan.mjs';
 import { testRevision } from './lib/test-revision.mjs';
 
@@ -64,7 +64,7 @@ export function mergeServerUnitShards({ root, input, total, jobResult, revision,
     }
   } catch (error) { failures.push(`Cannot read server unit shard reports: ${error.message}`); }
   const aggregate = reconcileTestShards({ shards, suite, revision, mode: selection?.mode ?? 'full', total, jobResult,
-    weights: readServerUnitDurations(root)?.durationsMs ?? null });
+    weights: serverUnitShardDurations(root, selection)?.durationsMs ?? null });
   aggregate.failures.push(...failures);
   aggregate.status = aggregate.failures.length ? 'failed' : 'passed';
   // The same layout a single full run leaves behind, so the existing

@@ -7,13 +7,23 @@ import { partitionTestFiles } from '../lib/test-sharding.mjs';
 test('runner count tracks only the frozen selection and never creates empty or duplicate assignments', () => {
   const rows = Array.from({ length: 10 }, (_, i) => ({ test: i + '.test.ts', ms: 1_200_000 }));
   const weights = Object.fromEntries(rows.map(({ test, ms }) => [test, ms]));
-  for (const [count, total] of [[1, 1], [3, 2], [4, 3], [6, 4], [7, 5], [10, 6]]) {
+  for (const [count, total] of [[1, 1], [3, 2], [4, 3], [6, 4], [7, 5], [10, 7]]) {
     const combined = rows.slice(-count).map(row => row.test);
     const shards = serverUnitMatrix({ rows, plans: { combined } });
     assert.equal(shards.length, total);
     assert.deepEqual(shards.flatMap(i => partitionTestFiles(combined, i, total, weights)).sort(), combined);
   }
   assert.throws(() => serverUnitMatrix({ rows, plans: { combined: ['missing'] } }), /workload/);
+});
+
+test('full runs can use a seventh runner while partial plans retain their existing capacity', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ test: String(i), ms: 15 * 60_000 }));
+  const combined = rows.map(row => row.test);
+  const plans = { combined };
+  assert.equal(serverUnitMatrix({ rows, plans }).length, 7);
+  const partial = [...rows, { test: 'omitted', ms: 1 }];
+  assert.equal(serverUnitMatrix({ rows: partial, plans }).length, 6);
+  assert.equal(serverUnitMatrix({ rows: partial.map(row => ({ ...row, ms: row.ms * 2 })), plans }).length, 6);
 });
 
 const projects = ['@scope/a', '@scope/ab', 'new', 'server', 'sebastian-ee', 'temporal-workflows'];

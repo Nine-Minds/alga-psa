@@ -30,6 +30,21 @@ export function readShardDurations(root, lane) {
 
 export const readServerUnitDurations = root => readShardDurations(root, 'server-unit');
 
+// The normal partitioner assigns the median to newly discovered files.
+// Local runs, partial selections and plans without observations retain the
+// committed weights. Ranking and the Nx split always use those weights.
+export function serverUnitShardDurations(root, selection) {
+  const timings = selection?.plan.shardDurations;
+  if (timings === undefined) return readServerUnitDurations(root);
+  const files = new Set(selection.selected);
+  if (selection.mode !== 'full' || !selection.plan.baseline || !timings || typeof timings !== 'object'
+    || Array.isArray(timings) || !Object.keys(timings).length
+    || Object.entries(timings).some(([file, ms]) => !files.has(file) || !Number.isSafeInteger(ms) || ms <= 0)) {
+    throw new Error('Invalid frozen server unit timings');
+  }
+  return { durationsMs: timings, source: { revision: selection.plan.baseline } };
+}
+
 // The journal names files relative to server/; the shard inventory is relative
 // to the repository root. A file's cost is the whole time it holds a fork:
 // module-queued (handed to a fresh fork) to module-finished, so spawn, import

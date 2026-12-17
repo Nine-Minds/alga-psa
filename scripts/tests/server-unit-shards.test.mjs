@@ -302,10 +302,35 @@ test('server unit shards partition, reunite and verify for full and selected run
   const runEnv = { GITHUB_SHA: next, IMPACT_BASE: revision, GITHUB_STEP_SUMMARY: '',
     GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main' };
   const ok = result => assert.equal(result.status, 0, result.stdout + result.stderr);
-  ok(node([planner, 'plan'], runEnv));
   const planPath = 'test-results/test-impact/prediction.json';
+  // A full plan uses recent measurements. Make updates the longest file so
+  // the first shard must differ from its committed assignment above.
+  const longest = 'server/src/test/unit/updates.test.ts';
+  const durations = Object.fromEntries(Object.keys(state.durations).map(file => [file, file === longest ? 100 : 1]));
+  const statePath = path.join(root, 'test-results/test-impact/state.json');
+  writeFileSync(statePath, JSON.stringify({ ...state, durations }));
+  ok(node([planner, 'plan'], { ...runEnv, SERVER_UNIT_SHARD_TOTAL: '4' }));
+  const full = readJson(planPath);
+  assert.deepEqual(full.shardDurations, durations);
+  const fullEnv = { ...runEnv, SERVER_UNIT_PLAN_SHA: createHash('sha256').update(readFileSync(path.join(root, planPath))).digest('hex') };
+  writeFileSync(statePath, JSON.stringify(state));
+  for (const index of [1, 2]) {
+    ok(node(['scripts/run-server-unit-shard.mjs'], { ...fullEnv, SERVER_UNIT_SHARD_INDEX: String(index) }));
+    const partition = readJson('test-results/server-coverage/shard.json');
+    assert.equal(partition.weights.source.revision, revision);
+    if (index === 1) assert.deepEqual(partition.assigned, [longest]);
+    cpSync(path.join(root, 'test-results/server-coverage'), path.join(shards, 'server-unit-shard-' + index), { recursive: true });
+  }
+  ok(merge(fullEnv));
+  assert.equal(readJson('test-results/server-coverage/shard-aggregate.json').counts.passed, 5);
+  full.shardDurations[longest] = 1;
+  writeFileSync(path.join(root, planPath), JSON.stringify(full));
+  assert.notEqual(merge(fullEnv).status, 0);
+
+  ok(node([planner, 'plan'], runEnv));
   const plan = readJson(planPath);
   assert.equal(plan.rows.length, 4);
+  assert.equal(plan.shardDurations, undefined);
   assert.equal(plan.plans.combined.length, 2);
   assert.ok(plan.plans.budget5.includes('server/src/test/unit/creates.test.ts'));
   runEnv.SERVER_UNIT_PLAN_SHA = createHash('sha256').update(readFileSync(path.join(root, planPath))).digest('hex');

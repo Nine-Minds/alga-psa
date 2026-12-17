@@ -919,7 +919,7 @@ when its check is registered in the effective repository rules.
 
 ## Full server unit suite shards
 
-CI runs the full server unit suite with coverage as four shard jobs plus one
+CI runs the full server unit suite with coverage across up to seven shards and one
 merge job (`server-unit` and `server-unit-complete` in
 `.github/workflows/unit-tests.yml`). `scripts/run-server-unit-shard.mjs` collects
 the complete inventory, takes the shard's partition with
@@ -958,15 +958,21 @@ with `shard-aggregate.json` recording the partition verdict.
 `scripts/tests/server-unit-shards.test.mjs` drives the whole sequence over an
 isolated fixture repository.
 
-The partition is balanced by duration, not by name. Each file's wall time from
-the newest main run lives in `scripts/server-unit-durations.json` (its
-`source` names the run and artifact it came from); the heaviest file goes
-first and every file lands on the lightest shard so far, with files the file
-does not know yet weighing the median. The shards and the merge job read the
-same committed file, so the partitions the merge verifies are the ones the
-shards took; without the file the split falls back to the sorted modulo slice.
-The sorted modulo split put 11.0 / 10.1 / 5.6 / 9.6 minutes of test time on
-the four shards of main run 41983121491; the balanced split puts 9.1 on each.
+The server unit planner chooses the tests before it sizes the matrix. Full runs
+target 26 worker-minutes per runner with up to seven runners. Partial runs keep
+the 30-minute target and six-runner limit. Each runner uses four workers.
+
+For a full run, the planner freezes the latest available file timings from the
+verified main baseline in the plan. The plan digest covers these measurements,
+so every shard and the merge job use the same inputs. Timings in this field
+affect placement only. Partial runs, local runs and plans without observations
+use the committed weights in `scripts/server-unit-durations.json`.
+
+The partitioner assigns the heaviest file first and sends each subsequent file
+to the lightest shard so far. It uses the median for files without a measurement.
+If neither source supplies weights, the partitioner splits sorted files by
+position modulo the shard count.
+
 The integration lane's four shards balance the same way from
 `scripts/integration-durations.json`, read by the tier-1 runner and by the
 integration gate. Refresh a lane's file whenever its shards drift apart again,

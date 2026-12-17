@@ -7,7 +7,7 @@ import { applyFlakyPolicy, resetFlakyPublication } from './lib/flaky-policy.mjs'
 import { normalizeTestFile } from './lib/test-execution-evidence.mjs';
 import { collectedTestsFromJournal } from './lib/vitest-progress-reporter.mjs';
 import { partitionTestFiles } from './lib/test-sharding.mjs';
-import { readServerUnitDurations } from './lib/server-unit-durations.mjs';
+import { serverUnitShardDurations } from './lib/server-unit-durations.mjs';
 import { readServerUnitPlan, requiredFiles } from './lib/server-unit-plan.mjs';
 import { testRevision } from './lib/test-revision.mjs';
 import { captureServerUnitSource, verifyServerUnitExecution } from './verify-server-unit-execution.mjs';
@@ -67,9 +67,7 @@ export function runServerUnitShard({ root, index, total, workers, env = process.
     const allFiles = requiredFiles(selection, inventory);
     if (!allFiles.length) throw new Error('Server unit suite collected no files');
     phase = 'Partition';
-    // Balanced by the committed main-run durations; the merge job reads the
-    // same file, so the partitions it verifies are the ones taken here.
-    const durations = readServerUnitDurations(root);
+    const durations = serverUnitShardDurations(root, selection);
     const assigned = partitionTestFiles(allFiles, index, total, durations?.durationsMs ?? null);
     writeFileSync(paths.shard, JSON.stringify({ index, total, allFiles, assigned,
       weights: durations ? { generatedAt: durations.generatedAt, source: durations.source } : null }, null, 2) + '\n');

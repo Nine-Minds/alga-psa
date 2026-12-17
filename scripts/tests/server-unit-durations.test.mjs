@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { durationsFromProgressJournal, readServerUnitDurations, readShardDurations, SERVER_UNIT_DURATIONS_PATH, SHARD_DURATIONS } from '../lib/server-unit-durations.mjs';
+import { durationsFromProgressJournal, readServerUnitDurations, serverUnitShardDurations, readShardDurations, SERVER_UNIT_DURATIONS_PATH, SHARD_DURATIONS } from '../lib/server-unit-durations.mjs';
 
 const line = (runId, event, file, seconds) => JSON.stringify({ schemaVersion: 1, runId, sequence: 0,
   timestamp: new Date(Date.parse('2026-11-05T07:00:00.000Z') + seconds * 1000).toISOString(), event, file });
@@ -46,4 +46,15 @@ test('the committed durations document is read from the repository root and vali
   assert.equal(readShardDurations(root, 'integration'), null);
   for (const lane of Object.keys(SHARD_DURATIONS)) assert.doesNotMatch(SHARD_DURATIONS[lane].path, /(^|\/)data\//);
   assert.throws(() => readShardDurations(root, 'browser'), /No shard durations/);
+});
+
+test('frozen measurements are confined to the complete plan that owns them', () => {
+  const read = (shardDurations, mode = 'full', baseline = 'a'.repeat(40)) =>
+    serverUnitShardDurations('.', { mode, selected: ['a', 'b'], plan: { baseline, shardDurations } });
+  assert.deepEqual(read({ a: 8 }).durationsMs, { a: 8 });
+  for (const invalid of [null, [], {}, { c: 1 }, { a: 0 }, { a: -1 }, { a: '9' }, { b: Infinity }]) {
+    assert.throws(() => read(invalid), /Invalid frozen server unit timings/);
+  }
+  assert.throws(() => read({ a: 3 }, 'impact'), /Invalid frozen server unit timings/);
+  assert.throws(() => read({ a: 3 }, 'full', null), /Invalid frozen server unit timings/);
 });

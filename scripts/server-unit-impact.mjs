@@ -28,7 +28,14 @@ export async function planServerUnits({ root, revision, base, state, minimum }) 
     prediction = await predict({ root, tests, durations, base, changed, prior: null, fraction: 0.2, minimum, requireBaseline: true });
   }
   const { combined, budget15, budget10, budget5 } = prediction.plans;
-  return { ...prediction, version: 2, revision, base, plans: { combined, budget15, budget10, budget5 } };
+  const plan = { ...prediction, version: 2, revision, base, plans: { combined, budget15, budget10, budget5 } };
+  // Freeze fork timings only after ranking. The plan digest binds every shard
+  // and the verifier to the same measurements even if the main cache changes.
+  if (prediction.baseline && combined.length === tests.length) {
+    const measured = combined.filter(file => Number.isSafeInteger(prior.durations[file]) && prior.durations[file] > 0);
+    if (measured.length) plan.shardDurations = Object.fromEntries(measured.map(file => [file, prior.durations[file]]));
+  }
+  return plan;
 }
 
 export function compareBudgets(plan, observed) {
