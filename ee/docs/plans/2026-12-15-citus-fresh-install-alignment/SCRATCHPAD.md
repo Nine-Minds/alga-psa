@@ -447,3 +447,29 @@ Both invoice detail FKs now use their parents' tenant-leading PKs.
 - F001, F008 and F020 still lack the original production table export and
   foreign key inventory. T008 still needs hosted results and duration. No
   production or hosted CI access was used.
+
+## December 17 follow-up on import links
+
+- The December 16 reference checks were wrong for two actions. The Citus
+  copy of the association key shows NO ACTION, but PostgreSQL clears the
+  reference. Detaching or deleting an import's source document now clears
+  its import references in the same transaction.
+- Clear job history now keeps jobs linked to an import. Clearing the link
+  instead would let a processed import be approved again, because
+  importActions refuses approval only while job_id is set. PostgreSQL
+  already refused to delete these jobs, so its clear works now too.
+- importJobReferences.integration.test.ts runs the real actions. It passed
+  on PostgreSQL 16 and Citus 12.1. Against b97edec97e all three cases
+  failed on Citus with the two reported key errors. The Citus job now
+  includes this file.
+- The merged tree applied 1,554 combined migrations on both databases. The
+  checker matched 722 tables before and after a replay that included the
+  three alignment migrations, with the same 2,282 shard IDs. The pagination
+  index from 20261128120000 survives the distribution of interactions.
+  tenant_payment_terms is distributed.
+- On Citus the seeded upgrade, default tax rate, invoice ticket, membership
+  lock and AMP suites passed, 158 tests in total. The other inventory files
+  were not run locally at this revision.
+- F001, F008 and F020 still lack the original production table export and
+  foreign key inventory. T008 still needs hosted results and duration. No
+  production or hosted CI access was used.
