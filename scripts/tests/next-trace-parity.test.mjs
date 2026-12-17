@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prepare, plugin, collector } from './prepare.mjs';
+import { prepare, plugin, collector } from '../../.github/ci/next-tracing/prepare.mjs';
 
 const builds = prepare(process.cwd());
 

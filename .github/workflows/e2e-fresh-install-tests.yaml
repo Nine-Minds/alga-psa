@@ -261,11 +261,20 @@ jobs:
         if: matrix.prebuild
         run: npm install --include=optional --prefer-offline
 
+      - name: Verify and prepare the hosted compiler
+        if: matrix.prebuild && env.IMAGE_TRANSPORT == 'registry'
+        env:
+          BUILD_RUNNER: ${{ runner.environment }}
+        run: |
+          node --test scripts/tests/next-trace-parity.test.mjs
+          node .github/ci/next-tracing/install.mjs
+
       # Each worker inherits the 14 GB heap allowance. Two workers exhausted
       # the 16 GB runner and its swap on both attempts of run 42159685683.
       # Use the single-worker recipe validated by the enterprise build guard
       # for both candidate editions, including the compilation/minifier phase.
       - name: Build the production application on the runner
+        id: compile
         if: matrix.prebuild
         env:
           NEXT_BUILD_CPUS: '1'
@@ -289,13 +298,54 @@ jobs:
           # writing the lockfile. Compress the dependency layers locally at
           # the final export's gzip level while Next builds. No tag or push.
           # The full Dockerfile still produces the only published image.
-          timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
-            --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --provenance=false \
-            --output type=image,push=false,compression=gzip,compression-level=1 . &
-          deps_pid=$!
-          scripts/build-production-server.sh "$EDITION_NAME"
-          if ! wait "$deps_pid"; then
-            echo "::warning::Runtime dependency warm-up failed. Packaging will build any missing layers."
+          warm_runtime() {
+            timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
+              --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --provenance=false \
+              --output type=image,push=false,compression=gzip,compression-level=1 "$@" .
+          }
+          if [[ "$IMAGE_TRANSPORT" == registry && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            node .github/ci/server-compiler.mjs start
+            if warm_runtime --metadata-file "$RUNNER_TEMP/server-compiler/metadata.json" &&
+                node .github/ci/server-compiler.mjs receipt; then
+              echo "warm=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::No early release. The final export will build any missing layers."
+            fi
+          else
+            warm_runtime &
+            deps_pid=$!
+            scripts/build-production-server.sh "$EDITION_NAME"
+            if ! wait "$deps_pid"; then
+              echo "::warning::Runtime dependency warm-up failed. Packaging will build any missing layers."
+            fi
+          fi
+
+      # Scheduling only. A missing upload never substitutes for the actual
+      # compiler exit, final build record or immutable image checks.
+      - name: Record local runtime dependency export
+        if: matrix.prebuild && steps.compile.outputs.warm == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-dependencies-${{ matrix.service }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/server-compiler/warm.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Await production compiler exit
+        if: matrix.prebuild
+        env:
+          EDITION_NAME: ${{ matrix.edition }}
+        run: |
+          if [[ "$IMAGE_TRANSPORT" == registry && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            vmstat -w 15 &
+            resource_monitor_pid=$!
+            trap 'kill "$resource_monitor_pid" 2>/dev/null || true' EXIT
+            status=0
+            node .github/ci/server-compiler.mjs join || status=$?
+            cat "$RUNNER_TEMP/server-compiler/build.log"
+            if [[ "$status" != 0 ]]; then exit "$status"; fi
           fi
           node --input-type=module <<'JS'
           import { readFileSync } from 'node:fs';
@@ -430,6 +480,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE_TRANSPORT: ${{ needs.changes.outputs.image_transport }}
+          CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/wait-for-candidate-images.mjs
 
   # One job definition, run once per shard. Every shard installs the same
