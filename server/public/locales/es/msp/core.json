@@ -969,6 +969,7 @@
       "saveAndClose": "Guardar y cerrar",
       "saveFailed": "No se ha podido guardar la llamada.",
       "ticketExists": "El ticket {{number}} está guardado: pulse Guardar para completar el resto.",
+      "callNotLinked": "El ticket se guardó. La llamada no está vinculada a él porque pertenece a otro cliente.",
       "alreadyTicketed": "Esta llamada ya tiene un ticket. Sus notas y su tiempo se añadirán a ese ticket.",
       "signInRequired": "Inicie sesión para registrar esta llamada.",
       "noTicketPermission": "No tiene permiso para crear tickets.",

@@ -969,6 +969,7 @@
       "saveAndClose": "Save and close",
       "saveFailed": "The call could not be saved.",
       "ticketExists": "Ticket {{number}} is saved — press Save to finish the rest.",
+      "callNotLinked": "The ticket was saved. The call is not linked to it because the call belongs to another client.",
       "alreadyTicketed": "This call already has a ticket. Your notes and time will be added to it.",
       "signInRequired": "Sign in to log this call.",
       "noTicketPermission": "You do not have permission to create tickets.",

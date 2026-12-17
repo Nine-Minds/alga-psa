@@ -1,5 +1,6 @@
 import logger from '@alga-psa/core/logger';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
+import { matchCallParty } from '../lib/callMatching';
 
 /**
  * Claims: "a human is making the ticket for this call, do not make it for them".
@@ -530,16 +531,39 @@ export async function findCallTicketForClaim(input: {
 }
 
 /**
+ * Will ingestion drop a claim for this client? Zoom Phone media follows the
+ * call, so a call still to be journaled goes to the client its number matches.
+ * Asked before the hangup, while the technician can still be told.
+ */
+export async function claimClientConflictsWithNumber(input: {
+  knex: any;
+  tenantId: string;
+  provider: string;
+  phoneNumberE164: string | null;
+  clientId: string | null;
+}): Promise<boolean> {
+  if (input.provider !== 'zoom-phone' || !input.phoneNumberE164 || !input.clientId) return false;
+  const match = await matchCallParty({
+    knex: input.knex, tenantId: input.tenantId, phoneNumber: input.phoneNumberE164,
+  });
+  return Boolean(match.clientId && match.clientId !== input.clientId);
+}
+
+/**
  * Attaches a claim's ticket to a call record that already exists, without ever
  * overwriting a ticket the automatic path won. Returns the ticket the call ends
  * up on, which is what the quick form must then file its notes and time against.
+ *
+ * A Zoom Phone call is never linked across clients, because its voicemail and
+ * recordings follow it. `refused` leaves the call with its own client and the
+ * technician on their own ticket.
  */
 export async function attachClaimTicketToCall(input: {
   tenantId: string;
   callRecordId: string;
   ticketId: string;
   knex?: any;
-}): Promise<{ ticketId: string; wonRace: boolean }> {
+}): Promise<{ ticketId: string; wonRace: boolean; refused?: 'client_mismatch' }> {
   const knex = input.knex ?? (await createTenantKnex(input.tenantId)).knex;
 
   return withTransaction(knex, async (trx: any) => {
@@ -552,9 +576,18 @@ export async function attachClaimTicketToCall(input: {
       return { ticketId: input.ticketId, wonRace: true };
     }
     if (record.provider === 'zoom-phone' && record.matched_client_id) {
-      const ticket = await db.table('tickets').where({ ticket_id: record.ticket_id ?? input.ticketId })
-        .forUpdate().first('client_id');
-      if (ticket?.client_id !== record.matched_client_id) throw new Error('Call and ticket clients differ');
+      const ticketIds = [...new Set([input.ticketId, record.ticket_id ?? input.ticketId])];
+      const tickets: Array<{ client_id: string | null }> = await db.table('tickets')
+        .whereIn('ticket_id', ticketIds).orderBy('ticket_id').forUpdate().select('client_id');
+      if (tickets.length !== ticketIds.length
+        || tickets.some((ticket) => ticket.client_id !== record.matched_client_id)) {
+        // The technician has written their ticket, so none is owed. A call
+        // left deferred would be ticketed again once the claim is purged.
+        await db.table('telephony_call_records')
+          .where({ call_record_id: input.callRecordId, auto_ticket_state: 'deferred' })
+          .update({ auto_ticket_state: 'skipped', updated_at: trx.fn.now() });
+        return { ticketId: input.ticketId, wonRace: false, refused: 'client_mismatch' as const };
+      }
     }
     if (record.ticket_id) {
       return { ticketId: record.ticket_id as string, wonRace: record.ticket_id === input.ticketId };

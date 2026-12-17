@@ -340,13 +340,18 @@ export const linkCallToTicket = withAuth(async (
   // client the call was attributed to. Linking it to another client's ticket
   // would leave that interaction hanging on a ticket its own client cannot
   // reach — and hide the call from everyone who can open the ticket. The same
-  // boundary the call list's own "link to ticket" keeps.
-  if (
-    record
-    && record.matched_client_id
-    && ticket.client_id
-    && record.matched_client_id !== ticket.client_id
-  ) {
+  // boundary the call list's own "link to ticket" keeps. A Zoom Phone call still
+  // to be journaled is held to the client its number matches.
+  const otherClient = record
+    ? Boolean(record.matched_client_id && ticket.client_id && record.matched_client_id !== ticket.client_id)
+    : await telephony.claimClientConflictsWithNumber({
+        knex,
+        tenantId: tenant,
+        provider,
+        phoneNumberE164: input.numberE164 ?? null,
+        clientId: ticket.client_id ?? null,
+      });
+  if (otherClient) {
     return {
       success: false,
       error: 'That ticket does not belong to the client this call is attributed to.',
@@ -375,12 +380,20 @@ export const linkCallToTicket = withAuth(async (
   // The call is already journaled: point that row (and its interaction) at the
   // ticket too, without ever overwriting a ticket the automatic path won.
   if (record?.call_record_id) {
-    await telephony.attachClaimTicketToCall({
+    const attached = await telephony.attachClaimTicketToCall({
       tenantId: tenant,
       callRecordId: record.call_record_id,
       ticketId: input.ticketId,
       knex,
     });
+    // The ticket or the call changed clients since the check above.
+    if (attached.refused) {
+      return {
+        success: false,
+        error: 'That ticket does not belong to the client this call is attributed to.',
+        messageKey: 'msp/core:telephony.incomingCall.errors.ticketOtherClient',
+      };
+    }
   }
 
   const notes = (input.notes ?? '').trim();

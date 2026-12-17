@@ -969,6 +969,7 @@
       "saveAndClose": "Stoor en maak toe",
       "saveFailed": "Die oproep kon nie gestoor word nie.",
       "ticketExists": "Ondersteuningskaartjie {{number}} is gestoor — druk Stoor om die res te voltooi.",
+      "callNotLinked": "Die ondersteuningskaartjie is gestoor. Die oproep is nie daaraan gekoppel nie, omdat dit aan 'n ander kliënt behoort.",
       "alreadyTicketed": "Hierdie oproep het reeds ’n ondersteuningskaartjie. U notas en tyd sal daarby gevoeg word.",
       "signInRequired": "Meld aan om hierdie oproep aan te teken.",
       "noTicketPermission": "U het nie toestemming om ondersteuningskaartjies te skep nie.",

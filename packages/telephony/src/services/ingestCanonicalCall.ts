@@ -408,6 +408,8 @@ export async function ingestCanonicalCall(
           startedAt: call.startedAt ?? null,
         });
 
+    // Except on Zoom Phone, whose media follows the call: a claim for another
+    // client than the number's is dropped. The quick form tells the technician.
     if (multiElement && claim) {
       const clientId = claim.client_id ?? numberMatch.clientId;
       const ticket = claim.ticket_id && await db.table('tickets').where({ ticket_id: claim.ticket_id })

@@ -969,6 +969,7 @@
       "saveAndClose": "Salvar e fechar",
       "saveFailed": "Não foi possível salvar a chamada.",
       "ticketExists": "O ticket {{number}} foi salvo — pressione Salvar para concluir o resto.",
+      "callNotLinked": "O ticket foi salvo. A chamada não está vinculada a ele porque pertence a outro cliente.",
       "alreadyTicketed": "Esta chamada já tem um ticket. Suas notas e seu tempo serão adicionados a ele.",
       "signInRequired": "Faça login para registrar esta chamada.",
       "noTicketPermission": "Você não tem permissão para criar tickets.",

@@ -969,6 +969,7 @@
       "saveAndClose": "Zapisz i zamknij",
       "saveFailed": "Nie udało się zapisać rozmowy.",
       "ticketExists": "Zgłoszenie {{number}} jest zapisane — naciśnij Zapisz, aby dokończyć resztę.",
+      "callNotLinked": "Zgłoszenie zapisano. Rozmowa nie jest z nim powiązana, ponieważ należy do innego klienta.",
       "alreadyTicketed": "Ta rozmowa ma już zgłoszenie. Notatki i czas zostaną do niego dodane.",
       "signInRequired": "Zaloguj się, aby zapisać tę rozmowę.",
       "noTicketPermission": "Nie masz uprawnień do tworzenia zgłoszeń.",

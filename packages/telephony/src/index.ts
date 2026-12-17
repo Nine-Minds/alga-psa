@@ -54,6 +54,7 @@ export {
   attachClaimTicketToCall,
   cancelCallTicketClaim,
   claimAlreadyFiled,
+  claimClientConflictsWithNumber,
   claimMatchesCall,
   expireCallTicketClaims,
   findCallRecordForClaim,

@@ -969,6 +969,7 @@
       "saveAndClose": "Spara och stäng",
       "saveFailed": "Samtalet kunde inte sparas.",
       "ticketExists": "Ärende {{number}} är sparat — tryck på Spara för att slutföra resten.",
+      "callNotLinked": "Ärendet sparades. Samtalet är inte kopplat till det eftersom det tillhör en annan kund.",
       "alreadyTicketed": "Samtalet har redan ett ärende. Dina anteckningar och din tid läggs till där.",
       "signInRequired": "Logga in för att logga samtalet.",
       "noTicketPermission": "Du har inte behörighet att skapa ärenden.",
