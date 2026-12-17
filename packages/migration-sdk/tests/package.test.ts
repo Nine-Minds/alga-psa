@@ -96,6 +96,26 @@ describe('AMP package round trip', () => {
     }));
   });
 
+  it('reports one finding for each bad date', () => {
+    const path = nextPath();
+    const rows = sampleEntityRows();
+    const identity = { source_record_id: '12', external_identifier_namespace: 'fixture' };
+    rows.contracts = [{ ...identity, package_record_id: 'agreement', organization_package_record_id: 'org-acme',
+      name: 'Support', starts_on: '2026-02-31', ends_on: '2026-02-28' }];
+    rows.projects = [{ ...identity, package_record_id: 'project', organization_package_record_id: 'org-acme',
+      name: 'Rollout', state_package_record_id: 'state', starts_on: 'soon' }] as never;
+    rows.time_entries = ['2026-02-30T10:00:00Z', '2026-02-27T10:99:00Z', 'soon'].map((starts_at, index) => ({
+      ...identity, package_record_id: `work-${index}`, source_record_id: String(index), ticket_package_record_id: 'ticket-1001',
+      starts_at, ends_at: '2026-02-28T10:00:00Z' }));
+    new AmpPackageBuilder(path).write(sampleManifest(), rows);
+    const dates = validateAmpPackage(path).diagnostics.filter(d => /^(starts|ends)_/.test(d.field ?? ''));
+    expect(dates.map(d => [d.table, d.recordId, d.field])).toEqual(expect.arrayContaining([
+      ['projects', 'project', 'starts_on'], ['contracts', 'agreement', 'starts_on'],
+      ['time_entries', 'work-0', 'starts_at'], ['time_entries', 'work-1', 'starts_at'], ['time_entries', 'work-2', 'starts_at'],
+    ]));
+    expect(dates).toHaveLength(5);
+  });
+
   it('distinguishes duration and interval findings while retaining CLI messages', () => {
     const path = nextPath();
     const rows = sampleEntityRows();

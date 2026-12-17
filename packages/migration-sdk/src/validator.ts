@@ -59,6 +59,11 @@ function isCalendarDate(value: string): boolean {
   return date.getUTCFullYear() > 0 && date.toISOString().slice(0, 10) === value;
 }
 
+function isTimeEntryTimestamp(value: unknown): value is string {
+  return typeof value === 'string' && RFC3339_UTC.test(value) && isCalendarDate(value.slice(0, 10))
+    && value.slice(11, 13) <= '23' && Number.isFinite(Date.parse(value));
+}
+
 const ENTITY_TIMESTAMP_COLUMNS = [
   'created_at',
   'updated_at',
@@ -71,7 +76,9 @@ const ENTITY_TIMESTAMP_COLUMNS = [
 ];
 // Workspace schedules also use starts_at and ends_at for local clock times.
 const TIME_ENTRY_TIMESTAMP_COLUMNS = [...ENTITY_TIMESTAMP_COLUMNS, 'starts_at', 'ends_at'];
-const ENTITY_DATE_COLUMNS = ['starts_on', 'ends_on', 'purchase_date', 'warranty_ends_on', 'expiration_date', 'termination_date'];
+const ENTITY_DATE_COLUMNS = ['purchase_date', 'warranty_ends_on', 'expiration_date', 'termination_date'];
+// Workspace tables also have starts_on and ends_on, but workspaceFields already validates them.
+const CONTRACT_DATE_COLUMNS = [...ENTITY_DATE_COLUMNS, 'starts_on', 'ends_on'];
 const ENTITY_REQUIRED_TEXT: Record<AmpEntityType, readonly string[]> = {
   ...Object.fromEntries(AMP_WORKSPACE_TABLES.map(table => [table, Object.entries(workspaceFields(table)).filter(([, f]) => f.required).map(([column]) => column)])) as Record<(typeof AMP_WORKSPACE_TABLES)[number], string[]>,
   organizations: ['name'],
@@ -553,8 +560,7 @@ function validateEntityRow(
   for (const field of timestampColumns) {
     const value = row[field];
     if (value == null) continue;
-    if (typeof value !== 'string' || !RFC3339_UTC.test(value)
-      || (table === 'time_entries' && (!isCalendarDate(value.slice(0, 10)) || value.slice(11, 13) > '23'))) {
+    if (table === 'time_entries' ? !isTimeEntryTimestamp(value) : typeof value !== 'string' || !RFC3339_UTC.test(value)) {
       diagnostics.push({
         code: 'AMP_INVALID_VALUE',
         ...(table === 'time_entries' ? { messageCode: 'TIME_ENTRY_INTERVAL_INVALID' } : {}),
@@ -601,8 +607,9 @@ function validateEntityRow(
     }
   }
 
+  // Only compare usable dates; an unusable one already has its own finding.
   if (table === 'contracts' && typeof row.starts_on === 'string' && typeof row.ends_on === 'string'
-    && row.ends_on < row.starts_on) {
+    && isCalendarDate(row.starts_on) && isCalendarDate(row.ends_on) && row.ends_on < row.starts_on) {
     diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'CONTRACT_DATE_ORDER', message: 'Contract ends before it starts.', table, recordId, field: 'ends_on' });
   }
 
@@ -611,9 +618,8 @@ function validateEntityRow(
     if (minutes != null && (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes > 2147483647)) {
       diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_DURATION_INVALID', message: 'Invalid time entry duration.', table, recordId, field: 'duration_minutes' });
     }
-    const start = Date.parse(String(row.starts_at));
-    const end = row.ends_at == null ? start : Date.parse(String(row.ends_at));
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    if (isTimeEntryTimestamp(row.starts_at) && isTimeEntryTimestamp(row.ends_at)
+      && Date.parse(row.ends_at) < Date.parse(row.starts_at)) {
       diagnostics.push({ code: 'AMP_INVALID_VALUE', messageCode: 'TIME_ENTRY_INTERVAL_INVALID', message: 'Invalid time entry interval.', table, recordId, field: 'ends_at' });
     }
   }
@@ -709,7 +715,7 @@ function validateEntityRow(
     }
   }
 
-  for (const field of ENTITY_DATE_COLUMNS) {
+  for (const field of table === 'contracts' ? CONTRACT_DATE_COLUMNS : ENTITY_DATE_COLUMNS) {
     if (!(field in row)) {
       continue;
     }
