@@ -111,7 +111,7 @@ describe('ticket-from-asset requester (FR-E8)', () => {
 
   it('T124: the alert creator prefers the mapping default, then a single workspace user', () => {
     const whole = source('shared/rmm/alerts/resolveContact.ts');
-    const text = whole.slice(whole.indexOf('export async function resolveRmmTicketContactId'));
+    const text = whole.slice(whole.indexOf('export async function resolveRmmTicketContact('));
 
     // Order matters: the mapping default is an explicit operator choice.
     const mappingAt = text.indexOf('nonEmptyString(mappingDefaultContactId)');

@@ -56,6 +56,7 @@ describe('getTicketFormData', () => {
       client_name: 'Acme',
       client_type: 'company',
       default_contact_id: 'contact-1',
+      default_contact_group_id: null,
     });
   });
 
@@ -79,6 +80,7 @@ describe('getTicketFormData', () => {
       client_name: 'Wonderland',
       client_type: 'company',
       default_contact_id: 'k1',
+      default_contact_group_id: null,
     });
     expect(result.contacts).toEqual([{ contact_name_id: 'k1' }]);
   });
@@ -96,6 +98,7 @@ describe('getTicketFormData', () => {
       client_name: 'Wonderland',
       client_type: 'company',
       default_contact_id: null,
+      default_contact_group_id: null,
     });
     expect(getContactsByClientMock).toHaveBeenCalledWith('c1');
     expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('only available client'), expect.any(Error));
@@ -140,6 +143,18 @@ describe('getTicketFormData', () => {
       client_name: 'Dorothy Gale',
       client_type: 'individual',
       default_contact_id: 'contact-1',
+      default_contact_group_id: null,
     });
+  });
+
+  it('returns the client default contact group when the default is a group', async () => {
+    getClientByIdMock.mockResolvedValue({
+      client_id: 'c1',
+      client_name: 'Acme',
+      client_type: 'company',
+      properties: { primary_contact_group_id: 'group-1' },
+    });
+    const result: any = await (getTicketFormData as any)('c1');
+    expect(result.selectedClient).toMatchObject({ default_contact_id: null, default_contact_group_id: 'group-1' });
   });
 });

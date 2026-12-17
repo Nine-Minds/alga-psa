@@ -16,7 +16,7 @@ import { authorizeAndRedactDocumentsForAction } from './documentAuthorization';
 import { getClientContactVisibilityContext } from '@alga-psa/authorization/portal/visibility.server';
 import { applyTicketVisibilityFilter } from '@alga-psa/authorization/portal/visibility';
 
-type AssociationSearchEntity = 'client' | 'contact' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'quote';
+type AssociationSearchEntity = 'client' | 'contact' | 'contact_group' | 'ticket' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'quote';
 type AssociationTargetEntity = AssociationSearchEntity | 'invoice' | 'sales_order' | 'user' | 'team' | 'tenant' | 'document';
 type TargetAction = 'read' | 'create' | 'update';
 
@@ -56,16 +56,17 @@ export async function resolveAssociationTargetClientIds(
 ): Promise<Map<string, string[]>> {
   const idsByType = new Map<string, Set<string>>();
   for (const association of associations) {
-    if (!['client', 'contact', 'ticket', 'project_task', 'contract', 'quote', 'invoice', 'sales_order', 'opportunity', 'asset'].includes(association.entity_type)) continue;
+    if (!['client', 'contact', 'contact_group', 'ticket', 'project_task', 'contract', 'quote', 'invoice', 'sales_order', 'opportunity', 'asset'].includes(association.entity_type)) continue;
     const ids = idsByType.get(association.entity_type) ?? new Set<string>();
     ids.add(association.entity_id);
     idsByType.set(association.entity_type, ids);
   }
   const select = (type: string) => Array.from(idsByType.get(type) ?? []);
   const scopedDb = tenantDb(conn, tenant);
-  const [clients, contacts, tickets, tasks, contracts, quotes, invoices, salesOrders, opportunities, assets] = await Promise.all([
+  const [clients, contacts, contactGroups, tickets, tasks, contracts, quotes, invoices, salesOrders, opportunities, assets] = await Promise.all([
     select('client').length ? dbTable(conn, tenant, 'clients').whereIn('client_id', select('client')).select('client_id') : Promise.resolve([]),
     select('contact').length ? dbTable(conn, tenant, 'contacts').whereIn('contact_name_id', select('contact')).select('contact_name_id', 'client_id') : Promise.resolve([]),
+    select('contact_group').length ? dbTable(conn, tenant, 'contact_groups').whereIn('group_id', select('contact_group')).select('group_id', 'client_id') : Promise.resolve([]),
     select('ticket').length ? dbTable(conn, tenant, 'tickets').whereIn('ticket_id', select('ticket')).select('ticket_id', 'client_id') : Promise.resolve([]),
     select('project_task').length ? dbTable(conn, tenant, 'project_tasks as pt').modify((builder) => {
       scopedDb.tenantJoin(builder, 'project_phases as pp', 'pt.phase_id', 'pp.phase_id');
@@ -84,6 +85,7 @@ export async function resolveAssociationTargetClientIds(
     for (const row of rows) if (row[idField]) result.set(associationKey(type, row[idField]!), row.client_id ? [row.client_id] : []);
   };
   addRows('contact', contacts as Array<Record<string, string | null>>, 'contact_name_id');
+  addRows('contact_group', contactGroups as Array<Record<string, string | null>>, 'group_id');
   addRows('ticket', tickets as Array<Record<string, string | null>>, 'ticket_id');
   addRows('project_task', tasks as Array<Record<string, string | null>>, 'task_id');
   addRows('quote', quotes as Array<Record<string, string | null>>, 'quote_id');
@@ -163,6 +165,19 @@ async function isKernelReadable(
   const query = dbTable(conn, tenant, target.table).where(target.idColumn, id);
   await narrowToKernelReadable(query, conn, tenant, user, resource, 'r');
   return Boolean(await query.first(target.idColumn));
+}
+
+/** Existence probe for one group row: the same client narrowing the group lists compile. */
+async function isGroupRowKernelReadable(
+  conn: Knex.Transaction,
+  tenant: string,
+  user: IUser,
+  id: string,
+): Promise<boolean> {
+  if (!isMspPrincipalUserType(user.user_type)) return true;
+  const query = dbTable(conn, tenant, 'contact_groups as r').where('r.group_id', id);
+  await narrowToKernelReadable(query, conn, tenant, user, 'client', 'r');
+  return Boolean(await query.first('r.group_id'));
 }
 
 function directClientScope(column: string): SearchScope {
@@ -320,6 +335,20 @@ const adapters: Record<AssociationTargetEntity, AssociationTargetAdapter> = {
         return row?.client_id;
       }) && await isKernelReadable(conn, tenant, user, 'contact', id),
   },
+  contact_group: {
+    permissionResource: 'contact',
+    scopeSearch: async (query, conn, tenant, user, alias) => {
+      await directClientScope('g.client_id')(query, conn, tenant, user, alias);
+      // Groups ride the client read scope exactly like the group list page does,
+      // so a picker and the list cannot disagree about what is readable.
+      await narrowToKernelReadable(query, conn, tenant, user, 'client', alias);
+    },
+    assertTarget: async (conn, tenant, user, id, action) =>
+      await assertOwnedRecord(conn, tenant, user, action, 'contact', async () => {
+        const row = await dbTable(conn, tenant, 'contact_groups').select('client_id').where({ group_id: id }).first();
+        return row?.client_id;
+      }) && await isGroupRowKernelReadable(conn, tenant, user, id),
+  },
   ticket: {
     permissionResource: 'ticket',
     scopeSearch: async (query, conn, tenant, user, alias) => {
@@ -451,7 +480,7 @@ const adapters: Record<AssociationTargetEntity, AssociationTargetAdapter> = {
 
 /** Entity types a document can be associated with from the documents screens (the upload and filter pickers). */
 export const PICKABLE_ASSOCIATION_ENTITY_TYPES: readonly AssociationTargetEntity[] = Object.freeze([
-  'client', 'contact', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order',
+  'client', 'contact', 'contact_group', 'ticket', 'asset', 'project_task', 'contract', 'quote', 'opportunity', 'invoice', 'sales_order',
 ]);
 
 /**

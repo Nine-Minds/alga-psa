@@ -251,6 +251,17 @@ describe('T001: one contact create command behind addContact, createClientContac
       });
     });
 
+    it('keeps a contact group the client already has as its default', async () => {
+      actAs(ids.plainUser, plainTenant);
+      const existingGroup = uuidv4();
+      const clientId = await newClient({ primary_contact_group_id: existingGroup });
+      await createDefault(clientId, `default-group-kept-${mark}@example.com`);
+
+      const properties = await clientProperties(clientId);
+      expect(properties).toMatchObject({ primary_contact_group_id: existingGroup });
+      expect(properties).not.toHaveProperty('primary_contact_id');
+    });
+
     it('refuses without client update permission, writing neither the contact nor the default', async () => {
       actAs(ids.plainUser, plainTenant);
       const clientId = await newClient();

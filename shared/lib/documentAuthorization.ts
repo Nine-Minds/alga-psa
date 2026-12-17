@@ -148,6 +148,7 @@ async function resolveDocumentAuthorizationRecords(
   }
 
   const contactIds = new Set<string>();
+  const contactGroupIds = new Set<string>();
   const ticketIds = new Set<string>();
   const projectTaskIds = new Set<string>();
   const contractIds = new Set<string>();
@@ -160,6 +161,9 @@ async function resolveDocumentAuthorizationRecords(
   for (const association of associations) {
     if (association.entity_type === 'contact') {
       contactIds.add(association.entity_id);
+    }
+    if (association.entity_type === 'contact_group') {
+      contactGroupIds.add(association.entity_id);
     }
     if (association.entity_type === 'ticket') {
       ticketIds.add(association.entity_id);
@@ -204,6 +208,7 @@ async function resolveDocumentAuthorizationRecords(
 
   const [
     contactClientRows,
+    contactGroupClientRows,
     ticketClientRows,
     projectTaskClientRows,
     contractClientRows,
@@ -215,6 +220,11 @@ async function resolveDocumentAuthorizationRecords(
       ? tenantScopedTable(trx, 'contacts', tenant)
           .whereIn('contact_name_id', Array.from(contactIds))
           .select<{ contact_name_id: string; client_id: string | null }[]>('contact_name_id', 'client_id')
+      : Promise.resolve([]),
+    contactGroupIds.size > 0
+      ? tenantScopedTable(trx, 'contact_groups', tenant)
+          .whereIn('group_id', Array.from(contactGroupIds))
+          .select<{ group_id: string; client_id: string | null }[]>('group_id', 'client_id')
       : Promise.resolve([]),
     ticketIds.size > 0
       ? tenantScopedTable(trx, 'tickets', tenant)
@@ -256,6 +266,10 @@ async function resolveDocumentAuthorizationRecords(
   for (const row of contactClientRows) {
     contactClientById.set(row.contact_name_id, row.client_id ?? null);
   }
+  const contactGroupClientById = new Map<string, string | null>();
+  for (const row of contactGroupClientRows) {
+    contactGroupClientById.set(row.group_id, row.client_id ?? null);
+  }
   const ticketClientById = new Map<string, string | null>();
   const ticketBoardById = new Map<string, string | null>();
   for (const row of ticketClientRows) {
@@ -295,6 +309,7 @@ async function resolveDocumentAuthorizationRecords(
     const userAssociations = documentAssociations.filter((association) => association.entity_type === 'user');
     const teamAssociations = documentAssociations.filter((association) => association.entity_type === 'team');
     const contactAssociations = documentAssociations.filter((association) => association.entity_type === 'contact');
+    const contactGroupAssociations = documentAssociations.filter((association) => association.entity_type === 'contact_group');
     const ticketAssociations = documentAssociations.filter((association) => association.entity_type === 'ticket');
     const projectTaskAssociations = documentAssociations.filter((association) => association.entity_type === 'project_task');
     const contractAssociations = documentAssociations.filter((association) => association.entity_type === 'contract');
@@ -309,8 +324,8 @@ async function resolveDocumentAuthorizationRecords(
         : null;
 
     // A document can be linked to multiple clients via any combination of direct
-    // client, contact, ticket, project_task, contract, quote, invoice, and
-    // sales_order associations. Gather every candidate client_id, then prefer the
+    // client, contact, contact_group, ticket, project_task, contract, quote,
+    // invoice, and sales_order associations. Gather every candidate client_id, then prefer the
     // viewer's own clientId when it matches so the kernel's `same_client` rule
     // authorizes the viewer.
     const candidateClientIds = new Set<string>();
@@ -319,6 +334,10 @@ async function resolveDocumentAuthorizationRecords(
     }
     for (const association of contactAssociations) {
       const clientId = contactClientById.get(association.entity_id);
+      if (clientId) candidateClientIds.add(clientId);
+    }
+    for (const association of contactGroupAssociations) {
+      const clientId = contactGroupClientById.get(association.entity_id);
       if (clientId) candidateClientIds.add(clientId);
     }
     for (const association of ticketAssociations) {

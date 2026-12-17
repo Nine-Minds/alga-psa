@@ -74,6 +74,7 @@ export interface DocumentUploadTarget {
   ticketId?: string;
   clientId?: string;
   contactNameId?: string;
+  contactGroupId?: string;
   assetId?: string;
   projectTaskId?: string;
   contractId?: string;
@@ -86,6 +87,7 @@ export function getDocumentUploadTargets(target: DocumentUploadTarget): Array<{ 
     { entityType: 'ticket', entityId: target.ticketId },
     { entityType: 'client', entityId: target.clientId },
     { entityType: 'contact', entityId: target.contactNameId },
+    { entityType: 'contact_group', entityId: target.contactGroupId },
     { entityType: 'asset', entityId: target.assetId },
     { entityType: 'project_task', entityId: target.projectTaskId },
     { entityType: 'contract', entityId: target.contractId },

@@ -14,7 +14,7 @@ import { ConfirmationDialog } from './ConfirmationDialog';
 import { ImageCropDialog } from './ImageCropDialog';
 import { useTranslation } from '../lib/i18n/client';
 
-export type EntityType = 'user' | 'contact' | 'client' | 'tenant' | 'team';
+export type EntityType = 'user' | 'contact' | 'contact_group' | 'client' | 'tenant' | 'team';
 
 export type LinkDocumentAsAvatarResult = {
   success: boolean;

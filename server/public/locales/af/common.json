@@ -185,7 +185,9 @@
     "boards": "Borde",
     "inactiveSuffix": "(Onaktief)",
     "searchClients": "Soek kliënte...",
-    "noClientsFound": "Geen kliënte gevind nie."
+    "noClientsFound": "Geen kliënte gevind nie.",
+    "contactGroupsSection": "Groepe",
+    "contactGroupMemberCount": "{{count}} lede"
   },
   "serviceTypeSelect": {
     "placeholder": "Kies dienstipe...",
@@ -2359,5 +2361,9 @@
       "enter": "Fokusmodus",
       "exit": "Verlaat fokusmodus"
     }
+  },
+  "contactGroupAvatar": {
+    "alt": "{{name}}-ikoon",
+    "defaultAlt": "Kontakgroepikoon"
   }
 }

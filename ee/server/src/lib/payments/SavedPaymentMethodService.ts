@@ -27,6 +27,7 @@ export class SavedPaymentMethodService {
     if (!recipient.clientName) throw new Error('Client is unavailable');
     const client = await tenantDb(this.knex, this.tenantId).table('clients').where({ client_id: clientId }).first('default_currency_code');
     const provider = createStripePaymentProvider(this.tenantId);
+    // A Stripe customer holds one email: a billing contact group contributes its first active member.
     const customerId = await provider.getOrCreateCustomer(clientId, recipient.recipientEmail, String(profile.name ?? recipient.clientName), billingProfileId);
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.APP_URL;
     if (!baseUrl) throw new Error('Application base URL is not configured');

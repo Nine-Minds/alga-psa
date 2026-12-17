@@ -11,6 +11,7 @@ const ENTITY_TO_PERMISSION_MAP: Record<string, string> = {
   'ticket': 'ticket',
   'client': 'client',
   'contact': 'contact',
+  'contact_group': 'contact',
   'asset': 'asset',
   'project_task': 'project',
   'user': 'user',

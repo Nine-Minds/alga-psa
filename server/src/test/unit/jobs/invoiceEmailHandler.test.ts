@@ -202,6 +202,7 @@ describe('InvoiceEmailHandler', () => {
       recipientEmail: 'location@acme.test',
       recipientName: 'Acme Corp',
       recipientSource: 'billing_location',
+      recipients: [{ email: 'location@acme.test', name: 'Acme Corp' }],
     });
     mocks.getInvoiceEmailLinkContext.mockResolvedValue({
       paymentUrl: 'https://pay.example/invoice-1',
@@ -337,6 +338,7 @@ describe('InvoiceEmailHandler', () => {
         recipientEmail: 'contact@acme.test',
         recipientName: 'Jane Contact',
         recipientSource: 'billing_contact',
+        recipients: [{ email: 'contact@acme.test', name: 'Jane Contact' }],
       });
 
       await InvoiceEmailHandler.handle('pg-1', buildJobData());
@@ -361,6 +363,7 @@ describe('InvoiceEmailHandler', () => {
         recipientEmail: 'ap@site.test',
         recipientName: 'Site AP',
         recipientSource: 'profile_billing_email',
+        recipients: [{ email: 'ap@site.test', name: 'Site AP' }],
       });
 
       await InvoiceEmailHandler.handle('pg-1', buildJobData());
@@ -381,6 +384,7 @@ describe('InvoiceEmailHandler', () => {
         recipientEmail: 'billing@acme.test',
         recipientName: 'Acme Corp',
         recipientSource: 'billing_email',
+        recipients: [{ email: 'billing@acme.test', name: 'Acme Corp' }],
       });
 
       await InvoiceEmailHandler.handle('pg-1', buildJobData());
@@ -457,6 +461,7 @@ describe('InvoiceEmailHandler', () => {
         recipientEmail: '',
         recipientName: 'Acme Corp',
         recipientSource: 'none',
+        recipients: [],
       });
 
       await expect(

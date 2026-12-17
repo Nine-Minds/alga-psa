@@ -19,6 +19,10 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: Function) => action,
 }));
 
+vi.mock('@alga-psa/auth/lib/meetingDocumentActor', () => ({
+  resolveMeetingDocumentBrowserActor: vi.fn(),
+}));
+
 vi.mock('@shared/lib/documentAccess', () => ({
   getAuthorizedDocumentById: mocks.authorizedDocument,
 }));
@@ -46,7 +50,7 @@ vi.mock('@alga-psa/db', () => ({
         select: () => query,
         first: async () => tableName === 'document_block_content'
           ? (mocks.contentReads++, mocks.content)
-          : tableName === 'tickets' || tableName === 'clients' || tableName === 'contacts' || tableName === 'assets' || tableName === 'project_tasks' || tableName === 'client_contracts'
+          : tableName === 'tickets' || tableName === 'clients' || tableName === 'contacts' || tableName === 'contact_groups' || tableName === 'assets' || tableName === 'project_tasks' || tableName === 'client_contracts'
             ? (mocks.targetExists ? { exists: true } : undefined)
             : undefined,
         insert: (value: unknown) => {
@@ -238,6 +242,35 @@ describe('block content action authorization', () => {
     expect(mocks.writes.find(write => write.table === 'document_associations')?.value).toMatchObject({
       entity_id: 'ticket-a', entity_type: 'ticket', tenant: 'tenant-a',
     });
+  });
+
+  it('creates a group note only after the group and document authorization checks pass', async () => {
+    const result = await invoke(createBlockDocument, internalUser, { tenant: 'tenant-a' }, {
+      document_name: 'Group notes', block_data: { body: 'note' }, user_id: 'authenticated-user',
+      entityId: 'group-1', entityType: 'contact_group',
+    });
+
+    expect(result).toMatchObject({ document_id: expect.any(String), content_id: expect.any(String) });
+    expect(mocks.assertEntityAssociationAllowed).toHaveBeenCalledWith(
+      expect.anything(), 'tenant-a', internalUser, 'contact_group', 'group-1',
+    );
+    expect(mocks.documentAssociationCreateAllowed).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      tenant: 'tenant-a', targets: [{ entityType: 'contact_group', entityId: 'group-1' }],
+    }));
+    expect(mocks.writes.find(write => write.table === 'document_associations')?.value).toMatchObject({
+      entity_id: 'group-1', entity_type: 'contact_group', tenant: 'tenant-a',
+    });
+  });
+
+  it('does not create group notes when document association authorization denies the group', async () => {
+    mocks.authorizeAssociation.mockResolvedValue(false);
+    const result = await invoke(createBlockDocument, internalUser, { tenant: 'tenant-a' }, {
+      document_name: 'Forbidden group notes', block_data: {}, user_id: 'authenticated-user',
+      entityId: 'group-1', entityType: 'contact_group',
+    });
+
+    expect(result).toMatchObject({ permissionError: expect.any(String) });
+    expect(mocks.writes).toHaveLength(0);
   });
 
   it('rejects unresolved tenant association targets without writes', async () => {

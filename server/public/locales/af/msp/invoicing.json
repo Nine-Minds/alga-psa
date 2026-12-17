@@ -1236,7 +1236,9 @@
       "notConfigured": "Geen e-posadres is vir hierdie kliënt ingestel nie.",
       "billingProfile": "Faktureringsprofiel",
       "billingProfileNamed": "Faktureringsprofiel: {{name}}",
-      "billingProfileDefault": "die kliënt se verstekprofiel"
+      "billingProfileDefault": "die kliënt se verstekprofiel",
+      "billingContactGroup": "Faktureringskontakgroep",
+      "ccLabel": "Cc"
     },
     "fields": {
       "due": "Uiterste betaaldatum",

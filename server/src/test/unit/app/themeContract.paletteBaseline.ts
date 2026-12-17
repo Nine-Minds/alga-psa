@@ -329,7 +329,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/clients/src/components/clients/command-center/PulseCards.tsx', 12],
   ['packages/clients/src/components/clients/command-center/SoftwareCard.tsx', 2],
   ['packages/clients/src/components/clients/panels/ClientNotesPanel.tsx', 9],
-  ['packages/clients/src/components/contacts/ClientContactsList.tsx', 10],
+  ['packages/clients/src/components/contacts/ClientContactsList.tsx', 7],
   ['packages/clients/src/components/contacts/ContactBillingProfileAssociations.tsx', 1],
   ['packages/clients/src/components/contacts/ContactDetailsEdit.tsx', 3],
   ['packages/clients/src/components/contacts/ContactDetailsView.tsx', 14],
@@ -342,7 +342,6 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/clients/src/components/contacts/ContactsSkeleton.tsx', 25],
   ['packages/clients/src/components/contacts/PortalBillingProfileAccess.tsx', 1],
   ['packages/clients/src/components/contacts/QuickAddContact.tsx', 7],
-  ['packages/clients/src/components/contacts/bento/ContactBentoLayout.tsx', 12],
   ['packages/clients/src/components/contacts/bento/useContactEditDrawer.tsx', 3],
   ['packages/clients/src/components/contacts/bento/useContactQuickViewDrawer.tsx', 3],
   ['packages/clients/src/components/contacts/panels/ContactNotesPanel.tsx', 9],
@@ -639,13 +638,17 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/tickets/src/components/ticket/TicketExternalLinksSection.tsx', 8],
   ['packages/tickets/src/components/ticket/TicketInfo.tsx', 160],
   ['packages/tickets/src/components/ticket/TicketNavigation.tsx', 3],
-  ['packages/tickets/src/components/ticket/TicketProperties.tsx', 52],
+  // Contact-group clear button copies the maintainer-approved contact clear
+  // button style (text-red-500 hover:text-red-700) already counted here.
+  ['packages/tickets/src/components/ticket/TicketProperties.tsx', 54],
   ['packages/tickets/src/components/ticket/TicketTimeEntries.tsx', 3],
   ['packages/tickets/src/components/ticket/TicketWatchListCard.tsx', 3],
   ['packages/tickets/src/components/ticket/bento/BentoHero.tsx', 12],
   ['packages/tickets/src/components/ticket/bento/BentoTimelineTile.tsx', 22],
   ['packages/tickets/src/components/ticket/bento/SlaClocksTile.tsx', 12],
-  ['packages/tickets/src/components/ticket/bento/TicketBentoLayout.tsx', 2],
+  // Contact-group clear button copies the maintainer-approved contact clear
+  // button style (text-red-500 hover:text-red-700) already counted here.
+  ['packages/tickets/src/components/ticket/bento/TicketBentoLayout.tsx', 4],
   ['packages/tickets/src/components/ticket/bento/dataTiles.tsx', 3],
   ['packages/tickets/src/lib/ticket-columns.tsx', 23],
   ['packages/ui/src/components/AsyncSearchableSelect.tsx', 4],

@@ -583,10 +583,29 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       updatedClient.properties = updatedClient.properties || {};
       (updatedClient.properties as any).primary_contact_id = contactId;
       (updatedClient.properties as any).primary_contact_name = selectedName;
+      // A default contact and a default contact group are mutually exclusive.
+      if (contactId) {
+        (updatedClient.properties as any).primary_contact_group_id = '';
+      }
       updateUnsavedState(updatedClient);
       return updatedClient;
     });
   }, [clientActiveContacts, updateUnsavedState]);
+
+  const handleDefaultContactGroupChange = useCallback((groupId: string | null) => {
+    setEditedClient((prevClient) => {
+      if (!prevClient) return prevClient;
+      const updatedClient = JSON.parse(JSON.stringify(prevClient)) as IClient;
+      updatedClient.properties = updatedClient.properties || {};
+      (updatedClient.properties as any).primary_contact_group_id = groupId ?? '';
+      if (groupId) {
+        (updatedClient.properties as any).primary_contact_id = '';
+        (updatedClient.properties as any).primary_contact_name = '';
+      }
+      updateUnsavedState(updatedClient);
+      return updatedClient;
+    });
+  }, [updateUnsavedState]);
 
   const editedClientRef = useRef(editedClient);
   editedClientRef.current = editedClient;
@@ -1129,6 +1148,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
                 isSaving={isSaving}
                 onFieldChange={handleFieldChange}
                 onDefaultContactChange={handleDefaultContactChange}
+                onDefaultContactGroupChange={handleDefaultContactGroupChange}
                 onAddInboundDomain={handleAddInboundDomain}
                 onRemoveInboundDomain={handleRemoveInboundDomain}
                 onToggleInboundDomainAutoCreate={handleToggleInboundDomainAutoCreate}

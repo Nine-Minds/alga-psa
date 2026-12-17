@@ -332,7 +332,9 @@
     },
     "audits": "Audits",
     "submitServiceRequest": "Soumettre une demande de service",
-    "editDetails": "Modifier les détails"
+    "editDetails": "Modifier les détails",
+    "individuals": "Individus",
+    "groups": "Groupes"
   },
   "clientCommandCenter": {
     "cards": {
@@ -1938,7 +1940,8 @@
     "cardExpiry": ", expire le {{month}}/{{year}}",
     "legacyPaymentTerms": "« {{value}} » n’est pas une condition de paiement reconnue et n’a jamais été appliquée. Elle sera supprimée lors de l’enregistrement.",
     "cardOnFile": "{{type}} se terminant par {{last4}}{{expiry}}",
-    "tenantDefaultValue": "Valeur par défaut du locataire : {{value}}"
+    "tenantDefaultValue": "Valeur par défaut du locataire : {{value}}",
+    "billingContact": "Contact de facturation"
   },
   "clientPrepaidBalanceAlertSettings": {
     "title": "Alertes de solde prépayé",
@@ -2095,7 +2098,9 @@
       "selectionNotThisClient": "L’un des profils de facturation sélectionnés n’appartient pas à ce client.",
       "ignoredPaymentTerm": "La condition de paiement inconnue « {{value}} » a été ignorée.",
       "invalidPaymentTerms": "Choisissez l’une des conditions de paiement proposées.",
-      "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés."
+      "invalidPaymentMethod": "Choisissez l’un des modes de paiement proposés.",
+      "contactGroupNotThisClient": "Ce groupe de contacts n’appartient pas à ce client.",
+      "contactGroupExclusive": "Un groupe de contacts de facturation ne peut pas être associé à un contact de facturation ou à une adresse e-mail de facturation."
     },
     "clientMerge": {
       "blocked": "Cette fusion ne peut pas être effectuée.",

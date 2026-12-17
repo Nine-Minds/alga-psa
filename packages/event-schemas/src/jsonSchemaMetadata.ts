@@ -114,6 +114,7 @@ export const WORKFLOW_PICKER_KIND_HINTS = {
   client: 'Search clients',
   'client-location': 'Search locations',
   contact: 'Search contacts',
+  'contact-group': 'Search contact groups',
   contract: 'Search contracts',
   'email-sender': 'Select sender identity',
   opportunity: 'Search opportunities',

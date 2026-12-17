@@ -15,6 +15,7 @@ import {
 import type { PaymentTerm } from '@alga-psa/shared/billingClients/paymentTermRules';
 import { listPaymentTerms, findPaymentTerm, resolveTenantDefaultPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { listPaymentMethods } from '@alga-psa/shared/billingClients/billingProfilePayments';
+import { contactGroupBelongsToClient } from '@alga-psa/shared/models/contactGroups';
 import {
   isPreferredPaymentMethod,
   normalizePreferredPaymentMethod,
@@ -578,6 +579,12 @@ export interface ClientBillingProfileSettingsInput {
   bill_to_name?: string | null;
   bill_to_location_id?: string | null;
   billing_contact_id?: string | null;
+  /**
+   * A contact group of the profile's client whose active members all receive
+   * this profile's billing mail. Mutually exclusive with billing_contact_id
+   * and billing_email.
+   */
+  billing_contact_group_id?: string | null;
   billing_email?: string | null;
   is_tax_exempt?: boolean | null;
   tax_exemption_certificate?: string | null;
@@ -598,6 +605,7 @@ const SETTINGS_FIELDS: Array<keyof ClientBillingProfileSettingsInput> = [
   'bill_to_name',
   'bill_to_location_id',
   'billing_contact_id',
+  'billing_contact_group_id',
   'billing_email',
   'is_tax_exempt',
   'tax_exemption_certificate',
@@ -720,7 +728,7 @@ export const updateClientBillingProfileSettings = withAuth(async (
       const profile = await db
         .table('client_billing_profiles')
         .where({ billing_profile_id: input.billingProfileId, client_id: input.clientId })
-        .first('billing_profile_id', 'payment_terms');
+        .first('billing_profile_id', 'payment_terms', 'billing_contact_id', 'billing_contact_group_id', 'billing_email');
       if (!profile) {
         return actionError('That billing profile does not belong to this client.', 'msp/clients:errors.billingProfile.notThisClient');
       }
@@ -757,6 +765,34 @@ export const updateClientBillingProfileSettings = withAuth(async (
         return actionError(
           'Choose one of the listed payment methods.',
           'msp/clients:errors.billingProfile.invalidPaymentMethod',
+        );
+      }
+
+      // A billing contact group must be one of this client's groups and
+      // replaces the billing contact and billing email on this profile.
+      if (update.billing_contact_group_id) {
+        const belongs = await contactGroupBelongsToClient(
+          trx,
+          tenant,
+          String(update.billing_contact_group_id),
+          input.clientId,
+        );
+        if (!belongs) {
+          return actionError(
+            'That contact group does not belong to this client.',
+            'msp/clients:errors.billingProfile.contactGroupNotThisClient',
+          );
+        }
+      }
+      const finalValue = (column: 'billing_contact_id' | 'billing_contact_group_id' | 'billing_email') =>
+        column in update ? update[column] : profile[column];
+      if (
+        finalValue('billing_contact_group_id') &&
+        (finalValue('billing_contact_id') || finalValue('billing_email'))
+      ) {
+        return actionError(
+          'A billing contact group cannot be combined with a billing contact or billing email.',
+          'msp/clients:errors.billingProfile.contactGroupExclusive',
         );
       }
 

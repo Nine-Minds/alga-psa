@@ -19,9 +19,13 @@ const hoisted = vi.hoisted(() => ({
   getCurrentUserAsync: vi.fn(),
   openContactQuickView: vi.fn(),
   openContactEdit: vi.fn(),
+  preCheckDeletion: vi.fn(),
 }));
 
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({ ConfirmationDialog: () => null }));
+vi.mock('@alga-psa/auth/lib/preCheckDeletion', () => ({ preCheckDeletion: hoisted.preCheckDeletion }));
 vi.mock('@alga-psa/ui', () => ({
+  DeleteEntityDialog: () => null,
   useDrawer: () => ({ openDrawer: vi.fn(), replaceDrawer: vi.fn(), closeDrawer: vi.fn() }),
 }));
 
@@ -173,5 +177,23 @@ describe('ClientContactsList contact name link', () => {
 
     expect(event.defaultPrevented).toBe(false);
     expect(hoisted.openContactQuickView).not.toHaveBeenCalled();
+  });
+});
+
+describe('ClientContactsList row actions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    hoisted.getContactsByClient.mockResolvedValue([dorothy]);
+    hoisted.searchContactListIds.mockResolvedValue([]);
+    hoisted.preCheckDeletion.mockResolvedValue({ canDelete: true, dependencies: [], alternatives: [] });
+  });
+
+  it('offers Delete and validates the contact before deleting', async () => {
+    renderList();
+    await screen.findByTestId('row-contact-dorothy');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(hoisted.preCheckDeletion).toHaveBeenCalledWith('contact', 'contact-dorothy');
   });
 });

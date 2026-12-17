@@ -99,7 +99,8 @@ async function renderStoredSalesOrderPdf(
  * Resolve the recipient email(s) for a Sales Order: any explicitly-passed addresses, then the
  * client's billing recipient. An SO carries only a client_id — no contact of its own — so the
  * recipient is whoever `resolveInvoiceBillingRecipient` would send that client's invoice to
- * (billing contact, then clients.billing_email, then a billing or default location email).
+ * (every active member of the billing contact group, else the billing contact, then
+ * clients.billing_email, then a billing or default location email).
  */
 async function resolveSalesOrderRecipients(
   knex: any,
@@ -110,7 +111,7 @@ async function resolveSalesOrderRecipients(
   const recipient = clientId
     ? await resolveInvoiceBillingRecipient({ knexOrTrx: knex, tenantId: tenant, clientId })
     : null;
-  const recipients = dedupeRecipients([...explicit, recipient?.recipientEmail ?? '']);
+  const recipients = dedupeRecipients([...explicit, ...(recipient?.recipients.map((r) => r.email) ?? [])]);
   return { recipients, clientName: recipient?.clientName || null };
 }
 

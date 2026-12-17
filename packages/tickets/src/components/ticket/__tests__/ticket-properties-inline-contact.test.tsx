@@ -128,10 +128,11 @@ vi.mock('@alga-psa/ui/components/ClientPicker', () => ({
 }));
 
 vi.mock('@alga-psa/ui/components/ContactPicker', () => ({
-  ContactPicker: ({ onAddNew, value, contacts }: any) => (
+  ContactPicker: ({ onAddNew, value, contacts, onValueChange }: any) => (
     <div data-testid="contact-picker">
       <div data-testid="contact-picker-value">{value}</div>
       <div data-testid="contact-picker-count">{contacts.length}</div>
+      <button type="button" onClick={() => onValueChange('')}>Deselect contact</button>
       {onAddNew ? (
         <button type="button" onClick={onAddNew}>
           + Add new contact
@@ -369,6 +370,42 @@ describe('TicketProperties quick add contact', () => {
     getContactAvatarUrlActionMock.mockResolvedValue(null);
     getUserAvatarUrlsBatchActionMock.mockResolvedValue({});
     getUserContactIdMock.mockResolvedValue(null);
+  });
+
+  it('saves a manually deselected contact as null without changing the group', () => {
+    const props = defaultProps();
+    const onChangeContactGroup = vi.fn();
+    const view = render(
+      <TicketProperties {...props} ticket={{ ...props.ticket, contact_group_id: 'group-1' }} onChangeContactGroup={onChangeContactGroup} />,
+    );
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-toggle-contact-picker-btn"]')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect contact' }));
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-save-contact-picker-btn"]')!);
+    expect(props.onChangeContact).toHaveBeenCalledWith(null);
+    expect(onChangeContactGroup).not.toHaveBeenCalled();
+  });
+
+  it('clears only the group using its separate editing button', () => {
+    const props = defaultProps();
+    const onChangeContactGroup = vi.fn();
+    const view = render(
+      <TicketProperties {...props} ticket={{ ...props.ticket, contact_group_id: 'group-1' }} onChangeContactGroup={onChangeContactGroup} />,
+    );
+    expect(screen.queryByRole('button', { name: 'Clear contact group' })).toBeNull();
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-toggle-contact-picker-btn"]')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear contact group' }));
+    expect(onChangeContactGroup).toHaveBeenCalledWith(null);
+    expect(props.onChangeContact).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('contact-picker')).toBeNull();
+  });
+
+  it('does not offer group clearing when the group field is frozen', () => {
+    const props = defaultProps();
+    const view = render(
+      <TicketProperties {...props} ticket={{ ...props.ticket, contact_group_id: 'group-1' }} onChangeContactGroup={vi.fn()} liveFrozenFields={['contact_group_id']} />,
+    );
+    fireEvent.click(view.container.querySelector('[data-automation-id="ticket-properties-toggle-contact-picker-btn"]')!);
+    expect(screen.queryByRole('button', { name: 'Clear contact group' })).toBeNull();
   });
 
   it("T009: clicking '+ Add new contact' opens QuickAddContact with the ticket client id", async () => {
