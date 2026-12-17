@@ -1,0 +1,3 @@
+id,client_id,site_id,inventory_number,assettype_name,key_field,key_field_name,key_field2,key_field2_name,key_field3,key_field3_name,manufacturer_name,status_name,username,supplier_purchasedate,warranty_end,inactive,custom_fields
+41,12,21,AT-041,Laptop,NW-LAP-1,Device Name,SN-41,Serial Number,X1 Gen 9,Model,Contoso,Active,Ada Byron,2025-03-01T00:00:00,2028-02-29T00:00:00,false,
+42,13,22,AT-042,Printer,,Device Name,,,,,,Active,,,,false,"{""Firmware"":""4.2""}"

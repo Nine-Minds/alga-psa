@@ -62,6 +62,11 @@ export interface EntityRowsInput {
   /** Connector-selected source metadata stored as extensions instead of custom fields. */
   extensionColumns?: readonly string[];
   /**
+   * 1-based row in the source file, for a producer that yields only some of a
+   * file's rows. Without it diagnostics count the rows they were given.
+   */
+  sourceRowOf?: (row: Record<string, string>) => number | undefined;
+  /**
    * ISO 4217 code whose minor-unit exponent is used for a money cell whose
    * currency cell is blank (the tenant's currency, resolved by the caller).
    * The record's currency column stays null so the applier resolves the
@@ -437,7 +442,7 @@ function createRowConsumer(
 
     let sourceRow = 0;
     return { consume(row: Record<string, string>) {
-      sourceRow += 1;
+      sourceRow = input.sourceRowOf?.(row) ?? sourceRow + 1;
       let diagnosticColumn = '';
       const warn = (code: string, message: string, params: Record<string, string | number> = {}): void => {
         diagnostics.push({
@@ -737,7 +742,7 @@ export type StreamingEntityRowsInput = Omit<EntityRowsInput, 'rows'> & {
 /** Only the current batch lives in JS; identity/origin lookups live on disk. */
 export async function appendEntityRows(
   builder: AmpPackageBuilder, inputs: Iterable<StreamingEntityRowsInput> | AsyncIterable<StreamingEntityRowsInput>, namespace: string,
-  diagnostics: CsvConversionDiagnostic[],
+  diagnostics: CsvConversionDiagnostic[], externalIdentifierTypes: readonly AmpEntityType[] = [],
 ): Promise<Record<string, number>> {
   const db = builder.stagingDatabase;
   db.exec('CREATE TEMP TABLE row_origins (sequence INTEGER PRIMARY KEY, entity TEXT, id TEXT, source_row INTEGER, label TEXT, UNIQUE(entity, id))');
@@ -860,6 +865,24 @@ export async function appendEntityRows(
         }
         db.exec('COMMIT');
       } catch (error) { db.exec('ROLLBACK'); throw error; }
+    }
+  }
+  // Last, so a row dropped above never leaves an identifier behind.
+  for (const table of externalIdentifierTypes) {
+    if (!rowCounts[table]) continue;
+    let after = 0;
+    const select = db.prepare(
+      'SELECT o.sequence AS sequence, r.package_record_id AS id, r.external_identifier_namespace AS namespace, r.source_record_id AS value ' +
+      `FROM row_origins o JOIN ${table} r ON r.package_record_id = o.id WHERE o.entity = ? AND o.sequence > ? ORDER BY o.sequence LIMIT 500`
+    );
+    for (;;) {
+      const batch = select.all(table, after) as Record<string, unknown>[];
+      if (!batch.length) break;
+      after = Number(batch[batch.length - 1].sequence);
+      builder.appendRows('external_identifiers', batch.map(row => ({
+        package_record_id: `ext-${String(row.id)}`, entity_type: table, entity_package_record_id: row.id,
+        namespace: row.namespace, value: row.value,
+      })));
     }
   }
   return rowCounts;
