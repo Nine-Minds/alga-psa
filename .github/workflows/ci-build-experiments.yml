@@ -6,7 +6,7 @@ on:
       edition:
         description: Compiler edition or standalone experiment
         type: choice
-        options: [enterprise, community, replay-only, dependencies]
+        options: [enterprise, community, replay-only, dependencies, producer]
         default: enterprise
       runs:
         description: Optional space-separated green production run IDs for timing replay
@@ -18,6 +18,28 @@ permissions:
   actions: read
 
 jobs:
+  producer:
+    if: inputs.edition == 'producer'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.1.0'
+      - name: Measure a standalone producer and challenge its inputs
+        run: bash scripts/benchmark-producer.sh
+      - name: Save measurements only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: producer-measurements-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/producer-times.jsonl
+          if-no-files-found: error
+          retention-days: 30
+
   dependencies:
     if: inputs.edition == 'dependencies'
     runs-on: ubuntu-24.04
@@ -56,7 +78,7 @@ jobs:
           retention-days: 30
 
   benchmark:
-    if: inputs.edition != 'dependencies'
+    if: inputs.edition != 'dependencies' && inputs.edition != 'producer'
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
