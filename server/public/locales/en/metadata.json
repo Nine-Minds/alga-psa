@@ -372,6 +372,9 @@
       },
       "writeOffs": {
         "title": "Write-offs"
+      },
+      "value": {
+        "title": "Inventory Value"
       }
     },
     "invoices": {

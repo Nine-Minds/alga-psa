@@ -2226,5 +2226,32 @@
       "rejected": "Solicitud rechazada.",
       "failed": "No se puede actualizar esta solicitud en este momento."
     }
+  },
+  "inventoryValue": {
+    "title": "Valor del inventario",
+    "subtitle": "Existencias disponibles valoradas al costo, por producto y ubicación.",
+    "empty": "No hay existencias disponibles.",
+    "loading": "Cargando el valor del inventario…",
+    "runFailed": "No se pudo ejecutar el informe de valor del inventario.",
+    "totalsRow": "Total",
+    "perUnitCost": "Por unidad",
+    "unassignedLocation": "Sin ubicación",
+    "totalForCurrency": "Valor del inventario ({{currency}})",
+    "unitsOnHand": "{{count}} disponibles",
+    "serializedYes": "Sí",
+    "serializedNo": "No",
+    "actions": {
+      "csv": "Descargar CSV"
+    },
+    "columns": {
+      "product": "Producto",
+      "sku": "SKU",
+      "location": "Ubicación",
+      "serialized": "Serializado",
+      "quantity": "Disponible",
+      "unitCost": "Costo unitario",
+      "value": "Valor al costo",
+      "currency": "Moneda"
+    }
   }
 }
