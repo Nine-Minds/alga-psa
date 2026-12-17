@@ -1065,5 +1065,68 @@
       "F089"
     ],
     "commitGroup": "export-content-limits"
+  },
+  {
+    "id": "T114",
+    "description": "Integration: with an export's file id, creating a document, a thumbnail or preview reference, or replacing a document's file is refused, a document row that already names it serves 404 through its share link, migration sources are refused by marker and by upload session, and an ordinary document still shares. The share test returns the export's bytes on the previous code.",
+    "implemented": true,
+    "featureIds": [
+      "F090"
+    ],
+    "commitGroup": "export-exposure"
+  },
+  {
+    "id": "T115",
+    "description": "Integration: a 100 KB comment travels whole; a title past 64 KiB is shortened and listed as TEXT_SHORTENED.",
+    "implemented": true,
+    "featureIds": [
+      "F091"
+    ],
+    "commitGroup": "export-content-limits"
+  },
+  {
+    "id": "T116",
+    "description": "Integration: asset install dates, project and tax-rate dates and invoice dates keep their calendar day with the process on Pacific/Auckland, America/Los_Angeles and UTC; the previous code shifts them.",
+    "implemented": true,
+    "featureIds": [
+      "F092"
+    ],
+    "commitGroup": "export-content-limits"
+  },
+  {
+    "id": "T117",
+    "description": "Integration: the export migration stopped after each of its statements and re-run produces the same constraints, indexes and columns, on PostgreSQL (test) and Citus (script against citus:12.1).",
+    "implemented": true,
+    "featureIds": [
+      "F093"
+    ],
+    "commitGroup": "export-jobs-schema"
+  },
+  {
+    "id": "T118",
+    "description": "Integration and worker: an attempt stopped before or after storing an artifact is restarted, leaving one artifact per format; a stale attempt is fenced out; cancellation from the admin or Temporal ends as cancelled with no files; Temporal activity tests cover native execution, heartbeat, restart flag, cancellation reasons and retry policy.",
+    "implemented": true,
+    "featureIds": [
+      "F094"
+    ],
+    "commitGroup": "export-runner"
+  },
+  {
+    "id": "T119",
+    "description": "Unit and integration: the memory budget refuses an export that cannot fit alone with both figures, admits small exports together and makes a large one wait; a tenant over the budget fails TOO_LARGE before reading rows.",
+    "implemented": true,
+    "featureIds": [
+      "F095"
+    ],
+    "commitGroup": "export-runner"
+  },
+  {
+    "id": "T120",
+    "description": "Unit: every invoice_charges field maps to a native column and the Settings transfer version equals 2.FULL_TRANSFER_MINIMUM_MINOR.",
+    "implemented": true,
+    "featureIds": [
+      "F096"
+    ],
+    "commitGroup": "billing-spec"
   }
 ]

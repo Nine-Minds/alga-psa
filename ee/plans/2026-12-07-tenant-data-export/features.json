@@ -801,5 +801,69 @@
       "FR12",
       "FR35"
     ]
+  },
+  {
+    "id": "F090",
+    "description": "Refuse export artifacts and migration files on every byte-serving path that bypasses StorageService, refuse documents and file replacements built on them, and keep file-store ids out of the Exports screen",
+    "implemented": true,
+    "commitGroup": "export-exposure",
+    "prdRefs": [
+      "FR36"
+    ]
+  },
+  {
+    "id": "F091",
+    "description": "Cut authored content at the content limit and other text at the text limit, declaring every shortened value as a TEXT_SHORTENED exclusion",
+    "implemented": true,
+    "commitGroup": "export-content-limits",
+    "prdRefs": [
+      "FR37"
+    ]
+  },
+  {
+    "id": "F092",
+    "description": "Export SQL DATE columns by calendar day and timestamps by UTC instant, chosen by the column type",
+    "implemented": true,
+    "commitGroup": "export-content-limits",
+    "prdRefs": [
+      "FR38"
+    ]
+  },
+  {
+    "id": "F093",
+    "description": "Make the tenant export migration safe to re-run after a stop at any statement",
+    "implemented": true,
+    "commitGroup": "export-jobs-schema",
+    "prdRefs": [
+      "FR39"
+    ]
+  },
+  {
+    "id": "F094",
+    "description": "Run tenant_export natively in the Temporal worker with heartbeats, attempt fencing, restart from a new snapshot and cancellation; one handler for pg-boss and Temporal",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR4",
+      "FR40"
+    ]
+  },
+  {
+    "id": "F095",
+    "description": "Refuse an export too large for the process memory budget before reading rows, and seal and validate packages off the host's main thread",
+    "implemented": true,
+    "commitGroup": "export-runner",
+    "prdRefs": [
+      "FR41"
+    ]
+  },
+  {
+    "id": "F096",
+    "description": "Remove the unwritten invoice_charges charge-level fields from AMP 2.7 and derive the transfer version shown in Settings from FULL_TRANSFER_MINIMUM_MINOR",
+    "implemented": true,
+    "commitGroup": "billing-spec",
+    "prdRefs": [
+      "FR27"
+    ]
   }
 ]

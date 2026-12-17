@@ -86,8 +86,39 @@ The upload and job-creation behaviours are pinned by
 
 Any tenant admin with `import_export:manage` can export the tenant's own data from
 **Settings > Import/Export > Exports**, in both editions. The export runs as a background
-`tenant_export` job on the edition-aware runner (pg-boss on Community, forwarded from Temporal on
-Enterprise), so it survives the admin leaving the page.
+`tenant_export` job, so it survives the admin leaving the page. There is one implementation,
+`handleTenantExportJob` in `@alga-psa/jobs`, registered twice: Enterprise runs it in the Temporal
+worker, natively (it is not forwarded to a web pod); Community has no Temporal and runs it under
+pg-boss inside the server process. The worker reads and writes tenant files with its own storage
+configuration, exactly as the import handlers do (see the storage note above).
+
+**Where the time goes.** Rows are read through one repeatable-read snapshot and held in memory
+until every requested format is written. Writing the package's rows to its staging database
+yields between batches; hashing, compressing and validating the package happen in the migration
+conversion thread, so the host keeps answering its heartbeat and health checks. With a 2 CPU /
+2 GiB process the longest pause measured on a 420,000-record tenant was 3.5 s.
+
+**Memory.** Before reading any row, the export asks the database how large the snapshot is and
+reserves that much of a per-process budget: half the heap, or `TENANT_EXPORT_MEMORY_MB` when set.
+Exports that fit together run together; one that does not fit next to running ones waits; one that
+would not fit alone fails at once with `TOO_LARGE`, which the Exports screen states with the memory
+it needs and the memory available. Measured in a 2 GiB container (heap limit 1,048 MB, budget
+524 MB): a 241,509-record tenant (~820 bytes of text per record) completed with a 674 MB peak
+RSS; a ~890,000-record tenant was refused in 3 s; the same tenant with the guard disabled took
+the process down with a heap out-of-memory error. The practical ceiling at the default budget is
+therefore about 250,000 records of that size; raise the process memory and
+`TENANT_EXPORT_MEMORY_MB` together for larger tenants. Reading in batches would remove the ceiling
+(see the plan's scratchpad); it is not done yet.
+
+**A lost or redeployed worker.** In Enterprise the activity heartbeats every 30 seconds
+(two-minute heartbeat timeout, two-hour start-to-close, three attempts). When a worker dies or
+is redeployed mid-export, Temporal starts the next attempt, which deletes everything the first
+attempt stored and starts over from a new snapshot. Each attempt carries a number on the export
+row, and the row only accepts writes from the current one, so a worker that was cut off rather than
+killed can neither record a second artifact nor end its successor. Cancelling the export (from the
+Exports screen, or the workflow in Temporal) ends the export: its files are deleted and it is
+recorded as cancelled. In Community, a server that dies under an export leaves it to recovery,
+which marks it failed after 20 minutes without progress; the admin runs it again.
 
 **Billing data.** The tenant-owner profile carries the billing domain AMP 2.7
 publishes — contracts, contract lines with their service configuration, invoices
@@ -218,6 +249,18 @@ rather than inheriting one (the maintenance fan-out calls its handlers with no t
 context, and a `file_stores` read without one cannot resolve a row at all); an export artifact is
 not a document, so no `DOCUMENT_DELETED` event is published for it, just as none is published when
 it is written.
+
+**Export files are not documents.** A stored export, a migration source and a converted
+migration package live in the same file store as documents. They are marked when written, and
+every path that serves file bytes — document view, preview and thumbnail, share links, video
+thumbnails, mail attachments and inline images — refuses a marked file, as does creating a
+document from one or copying one into a document. File-store ids of export artifacts are never
+sent to the browser; the download route takes the export and the format.
+
+**Field limits.** A ticket description, comment or other authored body travels up to the 4 MiB
+content limit; any other text field up to 64 KiB. A value past its limit is shortened, recorded
+as a package diagnostic, and listed on the export's exclusions (`TEXT_SHORTENED`). A SQL `DATE`
+column is exported as its calendar day whatever time zone the process runs in.
 
 **One at a time.** `tenant_export_jobs` carries a partial unique index on `(tenant)` over the
 `queued` and `running` states, so starting an export is the slot claim and a second concurrent start

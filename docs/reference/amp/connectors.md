@@ -295,11 +295,10 @@ components are not imported by this connector.
 
 ## The Alga export producer
 
-`writeAlgaExport(path, records, sourceInstanceId)` packages already-extracted
-canonical records under the `alga-export` producer with
-`source_system: "alga-psa"`. Record extraction is the server's job (it holds
-tenant credentials); the connector package only defines the producer identity
-and writes the file, keeping the tenant boundary out of open-source code.
+`AmpExportService` in `@alga-psa/jobs` extracts a tenant's records and writes them
+under the `alga-export` producer with `source_system: "alga-psa"`, using the same
+`AmpPackageBuilder` as every connector. It needs tenant credentials, so it is not
+part of the connector package.
 
 ## Writing a new connector
 

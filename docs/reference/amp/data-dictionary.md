@@ -412,13 +412,6 @@ or service period on a charge, so AMP does not invent those fields.
 prices for the same service and currency. Legacy baseline prices carry
 `1970-01-01`; the exporter retains all dated prices, including future changes.
 
-
-`invoice_charges` also defines `contract_line_package_record_id`,
-`parent_package_record_id`, `service_period_start`, `service_period_end` and
-`billing_timing`. Exports leave them empty and carry configuration/period
-relationships through `invoice_charge_details`; there is no invented
-charge-level native column.
-
 ### Financial history
 
 | Entity | Native table | Relationships and amounts |

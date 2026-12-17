@@ -139,8 +139,9 @@ download.
 - FR2. States: `queued`, `running`, `completed`, `failed`, `cancelled`, `expired`.
 - FR3. Starting an export claims the single per-tenant running slot atomically; a second
   start while one is active is refused.
-- FR4. The feature ships in both editions. The job runs on the edition-aware job runner (the
-  same one `migration_apply` uses): pg-boss on CE, Temporal on EE.
+- FR4. The feature ships in both editions. One handler, `handleTenantExportJob` in
+  `@alga-psa/jobs`, runs natively in the Temporal worker on EE and under pg-boss in the server
+  process on CE (amended 2026-12-17; it was forwarded from the worker to a web pod before).
 - FR5. Records and file metadata are read in one repeatable-read snapshot; both formats are
   generated from that one snapshot.
 - FR6. A **tenant-owner export profile** for `AmpExportService`: the full workspace entity
@@ -537,3 +538,26 @@ invalid values, the package was refused by the writer's own validator, and the
 admin saw only "the export failed before it could be written." A content field
 that still cannot travel now leaves its own record intact and is declared as an
 exclusion, so one oversized page never costs a tenant its transfer.
+
+## Review round: exposure, limits and the export in the worker (2026-12-17)
+
+- FR36. An export artifact, a migration source and a migration package are never reachable as
+  a document. Every path that streams `external_files` without `StorageService` refuses a marked
+  file; creating a document on one, or replacing a document's file with one, is refused; the
+  Exports screen receives no file-store id. Knowing a file id grants nothing.
+- FR37. Authored content (`ampContentFields`) is cut at the 4 MiB content limit, other text at
+  64 KiB; any value that had to be shortened is listed in the export's exclusions as
+  `TEXT_SHORTENED` as well as a package diagnostic.
+- FR38. A SQL `DATE` column exports as its calendar day in any process time zone; a timestamp
+  as its UTC instant. Which applies follows the column, not the AMP field kind.
+- FR39. `20261208090000_create_tenant_export_tables` can stop after any statement and finish on a
+  re-run with the same schema, on PostgreSQL and on Citus.
+- FR40. The export runs natively in the Temporal worker (EE) and under pg-boss (CE). The activity
+  heartbeats; a lost or redeployed worker's attempt is restarted from a new snapshot that first
+  deletes what the earlier attempt stored; an attempt number on the row fences every write, so
+  there are never two active attempts or two artifacts of a kind; a cancellation from the admin or
+  from Temporal ends the export as `cancelled`.
+- FR41. An export too large for its process's memory budget is refused before reading any row,
+  with a localized `TOO_LARGE` failure naming what it needs and what is available; the package is
+  sealed and validated off the host's main thread.
+- Measurements are in `docs/reference/amp/workspace-import.md` (Memory) and the scratchpad.

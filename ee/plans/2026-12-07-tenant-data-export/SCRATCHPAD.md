@@ -1344,3 +1344,72 @@ the registered job handler picked the change up):
   `*.db.test.ts` files needing a Postgres password still fail to load
   (pre-existing). `server` `tsc --noEmit`: clean.
   `validate-translations` 0 errors / 0 warnings, glossary 33/33.
+
+## Review round: exposure, limits, re-runnable migration, export in the worker (2026-12-17)
+
+Finding by finding:
+
+1. **Exposure — confirmed and fixed.** `exportArtifactExposure.integration.test.ts` reproduces it:
+   on the previous code `addDocument` accepted an export's `file_id` (also as thumbnail or preview)
+   and `GET /api/share/<token>` returned the export's bytes. Now the marker check lives in
+   `@alga-psa/storage/productArtifacts` (moved from `server/src/lib/migrations/exportArtifacts.ts`)
+   and is applied by every path that streams `external_files` without `StorageService`: document
+   view, preview, thumbnail, share and share info, video thumbnails, brand logo mail, invoice
+   template images, quote confirmation PDF, workflow mail attachments and attach-by-file-id,
+   archived inbound mail. `addDocument` and `replaceDocumentFile` refuse marked files and legacy
+   migration sources (by upload session or job). The Exports screen receives
+   `TenantExportJobView`, which has no `fileId` or runner id. Ordinary sharing is pinned by the
+   same test.
+2. **64 KiB cut — confirmed and fixed.** `shortenOversizedText` uses the content limit for
+   `ampContentFields`, leaves JSON whole, and declares `TEXT_SHORTENED` (11 locales).
+3. **Dates — partly wrong as stated.** `invoices.invoice_date`/`due_date` are `timestamptz` on
+   both PostgreSQL and Citus: `20250208103014_update_invoice_date_columns` builds its `ALTER`s
+   with `knex.raw` and never awaits them, so it changed nothing. The defect is real elsewhere:
+   `asset_software.install_date` is a SQL `DATE` behind a `timestamp` field, and the `date` fields
+   over `timestamptz` columns (projects, phases, time rules, asset service records) took the local
+   day. The exported day now follows the column type. `tenantExportHandler.integration.test.ts`
+   runs on Pacific/Auckland, America/Los_Angeles and UTC; the previous code fails it.
+4. **Migration — fixed.** Each step checks for its own result (`CREATE ... IF NOT EXISTS`,
+   constraints through `hasConstraint`). Stopped after each of its 22 statements and re-run, the
+   schema is identical on PostgreSQL (`tenantExportMigrationRerun.integration.test.ts`) and on
+   Citus 12.1, where both tables end distributed.
+5. **Export in the worker — done.** Handler `@alga-psa/jobs/handlers/tenantExportHandler`;
+   repository, recovery and retention in `@alga-psa/jobs/lib/migrations/tenantExportJob`;
+   `AmpExportService`, `workspaceExport`, `workspaceFiles`, `csvBundle`, `algaContent` moved
+   beside it; `writeAlgaExport` folded into `AmpExportService` so jobs takes no edge to
+   `@alga-psa/migration-connectors`. New package edge: jobs → co-managed (conversation
+   attachment readers and the billing-mode reader the extractor already used); no new cycle.
+   Forwarding, its 65-minute wait and the 70-minute workflow branch are gone. Activity: 2 h
+   start-to-close, 2 m heartbeat, 3 attempts, `WAIT_CANCELLATION_COMPLETED`; workflow budget 7 h.
+   Replay: real histories of the new workflow, edited to the forwarded options (70 m, no heartbeat,
+   one attempt), replay without non-determinism, finished and in flight.
+   Lost worker: restart from a new snapshot (attempt number on the row fences every write).
+   Memory: estimate-and-reserve before reading (see the doc's Memory section); package sealing and
+   validation run in the conversion thread, and staged rows and content canonicalization yield.
+
+Evidence (all on disposable containers `export-pg-mc4`, `export-citus-mc4`, `temporal-mc4`,
+`export-redis-mc4`, removed afterwards):
+
+- Built worker (`npm run build` in ee/temporal-workflows, incl. verify:migration-build with the
+  export handler added), `scripts/local-temporal-job-worker.mjs` on a private Temporal 1.24:
+  AMP-only export `1db5f967…` and CSV-only export `bb57ce7e…` completed (82,321,528 and 65,423,440
+  bytes). `kill -9` 15 s into export `063a6e9f…`: attempt 2 started 2 m 11 s later, completed with
+  one AMP and one CSV and two stored files. SIGTERM after the first artifact (`ee8cd730…`): same,
+  the first attempt's AMP deleted. Admin cancel (`ed003a6f…`) and Temporal cancel (`18f06ae3…`):
+  `cancelled`, no files.
+- Memory, built handler in `node:22-bookworm` with `--cpus=2 --memory=2g`: 105,010 records
+  completed (497 MB peak RSS); 241,509 records completed (674 MB peak RSS, 451 MB heap, longest loop
+  pause 1.8 s); 420,010 records with the budget raised to 1,500 MB completed (1,070 MB RSS); ~890k
+  records refused `TOO_LARGE` in 3 s at the default budget, and with the guard disabled the process
+  died (`FATAL ERROR: Reached heap limit`, exit 133). Before moving sealing to the thread the
+  420k-record export held the event loop for 47 s.
+- Citus 12.1: export with both formats completed; interrupt + restart, a second active export
+  refused, retention sweep and the document refusal all verified through the built handler.
+- Smallest change that removes the memory ceiling: page each workspace entity through a keyset
+  cursor straight into the staging database instead of `output[entity]`, running reference
+  reconciliation as SQL over the staged rows; the CSV writer would then read from the staging
+  database. Not done this round, as instructed.
+
+Not changed: on SIGTERM the worker process exits without draining activities (`worker.ts`
+`shutdownHandler`), so a redeploy is handled as a lost worker (restart after the heartbeat
+timeout) rather than an orderly hand-off.
