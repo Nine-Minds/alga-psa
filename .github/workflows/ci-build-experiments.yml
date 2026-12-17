@@ -28,6 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         profile: [serial, overlap]
+        duration: [15, 20, 25]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +39,7 @@ jobs:
       - name: Compare isolated Postgres and Temporal preparation
         env:
           PROFILE: ${{ matrix.profile }}
+          DURATION: ${{ matrix.duration }}
         run: python3 -u scripts/benchmark-service-overlap.py
 
   dependencies:

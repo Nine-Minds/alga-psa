@@ -51,6 +51,8 @@ def main():
             subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip() == os.environ['GITHUB_SHA'],
             'Expected a manual benchmark checkout')
     mode = os.environ['PROFILE']
+    duration = int(os.environ['DURATION'])
+    require(duration in (15, 20, 25), 'Unexpected workload duration')
     require(mode in ('serial', 'overlap'), 'Unknown profile')
     work = Path(tempfile.mkdtemp(dir=os.environ['RUNNER_TEMP']))
     work.chmod(0o755)
@@ -65,7 +67,7 @@ def main():
     docker('network', 'create', '--internal', network)
     require(docker('network', 'inspect', '-f', '{{.Internal}}', network) == 'true', 'Isolation failed')
     common = ('--network', network, '--security-opt=no-new-privileges', '-v', f'{work}:/run/secrets:ro')
-    trace = dict(profile=mode, head=os.environ['GITHUB_SHA'])
+    trace = dict(profile=mode, duration=duration, head=os.environ['GITHUB_SHA'])
     start = time.monotonic()
     def mark(key):
         trace[key] = round(time.monotonic()-start, 3)
@@ -116,12 +118,12 @@ def main():
         raise ValueError('Temporal timed out')
     # A bounded write load approximates the measured setup window. It is not
     # a migration test. No tenant, application server or production data exists.
-    setup = launch(pgid,'setup',('--entrypoint','bash'),'-ec','''
+    setup = launch(pgid,'setup',('--entrypoint','bash','-e',f'DURATION={duration}'),'-ec','''
         export PGHOST=postgres PGUSER=postgres
         export PGPASSWORD=$(cat /run/secrets/postgres_password)
         createdb ci_setup
         pgbench -i -s 1 ci_setup
-        pgbench -n -c 4 -T 21 -R 40 ci_setup
+        pgbench -n -c 4 -T "$DURATION" -R 40 ci_setup
         psql -X -v ON_ERROR_STOP=1 -d ci_setup -c "CREATE TABLE completed (id int PRIMARY KEY); INSERT INTO completed VALUES (1)"
         echo 'Setup completed!'
     ''')
