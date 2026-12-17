@@ -113,6 +113,15 @@ function attachmentTransaction(liveContractLineId?: string) {
   }), { raw: vi.fn() });
 }
 
+/** Adds the billing lock and an unrestricted client scope check to an assignment's table fake. */
+function assignmentTransaction(tables: (table: string) => any) {
+  return Object.assign((table: string) => {
+    if (table === 'contracts') return { where: () => ({ first: async () => undefined }) };
+    const builder = tables(table);
+    return table === 'client_contracts' ? Object.assign(builder, { select: async () => [] }) : builder;
+  }, { raw: vi.fn() });
+}
+
 describe('ContractLineService client-owned mutation paths', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -470,7 +479,7 @@ describe('ContractLineService client-owned mutation paths', () => {
 
     withTransaction.mockImplementation(async (receivedKnex, callback) => {
       expect(receivedKnex).toBe(knex);
-      return callback(trx);
+      return callback(assignmentTransaction(trx));
     });
 
     const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
@@ -570,9 +579,10 @@ describe('ContractLineService client-owned mutation paths', () => {
       throw new Error(`Unexpected table ${table}`);
     }) as any;
 
+    const assignmentTrx = assignmentTransaction(trx);
     withTransaction.mockImplementation(async (receivedKnex, callback) => {
       expect(receivedKnex).toBe(knex);
-      return callback(trx);
+      return callback(assignmentTrx);
     });
 
     const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
@@ -616,7 +626,7 @@ describe('ContractLineService client-owned mutation paths', () => {
 
     expect(response.client_contract_line_id).toBe('new-line-1');
     expect(cloneTemplateContractLine).toHaveBeenCalledWith(
-      trx,
+      assignmentTrx,
       expect.objectContaining({
         templateContractId: 'template-contract-1',
         templateContractLineId: 'template-line-1',
@@ -678,7 +688,7 @@ describe('ContractLineService client-owned mutation paths', () => {
 
     withTransaction.mockImplementation(async (receivedKnex, callback) => {
       expect(receivedKnex).toBe(knex);
-      return callback(trx);
+      return callback(assignmentTransaction(trx));
     });
 
     const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');
@@ -821,7 +831,7 @@ describe('ContractLineService client-owned mutation paths', () => {
 
     withTransaction.mockImplementation(async (receivedKnex, callback) => {
       expect(receivedKnex).toBe(knex);
-      return callback(trx);
+      return callback(assignmentTransaction(trx));
     });
 
     const { ContractLineService } = await import('server/src/lib/api/services/ContractLineService');

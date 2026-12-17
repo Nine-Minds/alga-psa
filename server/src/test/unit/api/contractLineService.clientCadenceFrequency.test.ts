@@ -437,7 +437,11 @@ async function assignTemplateLine(options: {
         template_contract_id: 'template-contract-1',
         contract_id: 'live-contract-1',
       }));
+      builder.select = vi.fn(async () => []);
       return builder;
+    }
+    if (table === 'contracts') {
+      return { where: () => ({ first: async () => ({ owner_client_id: 'client-1' }) }) };
     }
     if (table === 'contract_template_lines') {
       const builder: any = {};

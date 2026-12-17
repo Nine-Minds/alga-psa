@@ -758,8 +758,8 @@ export class ContractLineService extends BaseService<IContractLine> {
    */
   async delete(id: string, context: ServiceContext, trx?: Knex.Transaction): Promise<void> {
     const deleteInTransaction = async (conn: Knex.Transaction) => {
-      await this.assertNotContractTemplateLine(id, context, conn);
       await lockTenantBilling(conn, context.tenant);
+      await this.assertNotContractTemplateLine(id, context, conn);
 
       // Check if plan is in use
       const isInUse = await this.isPlanInUse(id, context, conn);
@@ -877,16 +877,16 @@ export class ContractLineService extends BaseService<IContractLine> {
   // ============================================================================
 
   /**
-   * Add service to contract line
+   * Add service to contract line. Pass `outerTrx` when the caller already holds
+   * the billing lock: a second connection would wait on it until it times out.
    */
   async addServiceToPlan(
       planId: string,
       data: AddServiceToPlanData,
-      context: ServiceContext
+      context: ServiceContext,
+      outerTrx?: Knex.Transaction
     ): Promise<any> {
-      const { knex } = await this.getKnex();
-      
-      return withTransaction(knex, async (trx) => {
+      return withTransaction(outerTrx ?? (await this.getKnex()).knex, async (trx) => {
         await lockTenantBilling(trx, context.tenant);
         await assertContractLineClientScope(trx, context.tenant, subjectFromServiceContext(context), planId);
         // Validate plan exists
@@ -2033,6 +2033,7 @@ export class ContractLineService extends BaseService<IContractLine> {
     const { knex } = await this.getKnex();
 
     return withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, context.tenant);
       // Validate template line exists (assignment clones a template line onto a client contract,
       // so a matching contract_template_lines row is expected and must not trigger the
       // /api/v1/contract-lines template-line guard).
@@ -2061,6 +2062,8 @@ export class ContractLineService extends BaseService<IContractLine> {
       if (!targetContractId) {
         throw new NotFoundError('Client contract not found or missing contract_id');
       }
+      // The frequency refusal below names the owning client's billing cycle.
+      await assertContractClientScope(trx, context.tenant, subjectFromServiceContext(context), targetContractId);
       if (!templateContractId) {
         throw new ConflictError(
           `Client contract ${data.client_contract_id} is missing template provenance (template_contract_id) required for template clone operations`
@@ -2446,7 +2449,7 @@ export class ContractLineService extends BaseService<IContractLine> {
           configuration_type: templateService.configuration_type,
           custom_rate: rate,
           quantity: override?.quantity || templateService.quantity
-        }, context);
+        }, context, trx);
       }
       
       return addHateoasLinks(newPlan, this.generatePlanLinks(newPlan.contract_line_id, context)) as ContractLineResponse;
@@ -3322,7 +3325,7 @@ export class ContractLineService extends BaseService<IContractLine> {
         // A bundle quantity of 0 was always normalised to 1 on copy.
         quantity: typeConfig ? sourceService.quantity : (sourceService.quantity || 1),
         ...(typeConfig ? { type_config: typeConfig } : {})
-      }, context);
+      }, context, trx);
     }
   }
 

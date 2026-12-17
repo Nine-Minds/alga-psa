@@ -22,6 +22,7 @@ let db: Knex;
 let tenantId: string;
 let otherTenantId: string;
 let serviceTypeId: string;
+let ContractLineService: typeof import('server/src/lib/api/services/ContractLineService').ContractLineService;
 let addServiceToContractLine: typeof import('@alga-psa/billing/actions/contractLineServiceActions').addServiceToContractLine;
 let authorizeMembershipWrite: typeof import('@alga-psa/billing/lib/billing/contractLineMembership').authorizeMembershipWrite;
 let addServiceToContractLineInTransaction: typeof import('@alga-psa/billing/lib/billing/contractLineMembership').addServiceToContractLineInTransaction;
@@ -221,6 +222,13 @@ async function runBehindBillingLock<T>(
   }
 }
 
+/** BaseService resolves its own pool; use the suite's so lock waits are observable. */
+function restService() {
+  const service = new ContractLineService();
+  vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant: tenantId });
+  return service;
+}
+
 async function insertClient(): Promise<string> {
   const clientId = uuidv4();
   await t('clients').insert({ tenant: tenantId, client_id: clientId, client_name: `Portfolio ${clientId}` });
@@ -270,6 +278,7 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
       updated_at: db.fn.now(),
     });
 
+    ({ ContractLineService } = await import('server/src/lib/api/services/ContractLineService'));
     ({ addServiceToContractLine } = await import('@alga-psa/billing/actions/contractLineServiceActions'));
     ({ authorizeMembershipWrite, addServiceToContractLineInTransaction } = await import(
       '@alga-psa/billing/lib/billing/contractLineMembership'
@@ -459,6 +468,115 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(result).not.toHaveProperty('clientBillingCycle');
     expect(await t('contract_lines').where({ contract_id: destination.contract_id }).pluck('contract_line_id'))
       .toEqual([destination.contract_line_id]);
+  }, 60_000);
+
+  it('copies a line with its services without waiting on its own billing lock', async () => {
+    const lineId = await insertLiveLine();
+    const { serviceId } = await insertService('Copied through REST');
+    await asFullUser(() => addServiceToContractLine(lineId, serviceId, 4, 1200));
+
+    const copy = await runWithTenant(tenantId, () => restService().copyPlan({
+      source_contract_line_id: lineId, new_contract_line_name: 'Copy', copy_services: true, copy_configurations: false,
+    } as any, { tenant: tenantId, userId: authRef.user!.user_id } as any));
+
+    expect(copy.contract_line_id).not.toBe(lineId);
+    expect(await liveMembership(copy.contract_line_id, serviceId)).toBeTruthy();
+    expect(Number((await liveConfig(copy.contract_line_id, serviceId)).quantity)).toBe(4);
+  }, 60_000);
+
+  it('rechecks the destination client when a REST assignment waits for an owner change', async () => {
+    const { contract_id } = await t('contract_lines').where({ contract_line_id: await insertLiveLine() }).first();
+    const sourceId = await insertLiveLine();
+    await t('contract_lines').where({ contract_line_id: sourceId }).update({ contract_id: null });
+    const clientId = await insertClient();
+    // Template provenance is missing, so scope must be refused before that conflict.
+    const client_contract_id = uuidv4();
+    await t('client_contracts').insert({
+      tenant: tenantId, client_contract_id, contract_id, client_id: clientId, start_date: '2026-12-01', is_active: false,
+    });
+
+    await expect(runBehindBillingLock(
+      holder => tenantDb(holder, tenantId).table('contracts').where({ contract_id }).update({ owner_client_id: clientId }),
+      () => runWithTenant(tenantId, () => restService().assignPlanToClient({
+        client_id: clientId, client_contract_id, contract_line_id: sourceId, start_date: '2026-12-01',
+      } as any, { tenant: tenantId, userId: authRef.user!.user_id } as any)),
+    )).rejects.toThrow(/outside your client scope/);
+  }, 60_000);
+
+  it('decides line terms, fixed pricing and deletion from the row committed while they waited', async () => {
+    const actions = await import('@alga-psa/billing/actions/contractLineAction');
+    const line = (id: string) => t('contract_lines').where({ contract_line_id: id });
+    const asHourly = (id: string) => (holder: Knex.Transaction) => tenantDb(holder, tenantId)
+      .table('contract_lines').where({ contract_line_id: id }).update({ contract_line_type: 'Hourly', billing_timing: 'arrears' });
+    const behind = <T>(change: (holder: Knex.Transaction) => Promise<unknown>, operation: () => Promise<T>) =>
+      runBehindBillingLock(change, () => runWithTenant(tenantId, operation));
+    authRef.user = asUser([...BOTH, 'billing:delete']);
+
+    const termsId = await insertLiveLine();
+    expect(await behind(asHourly(termsId), () => actions.upsertContractLineTerms(termsId, 'advance')))
+      .toHaveProperty('actionError');
+    expect(await line(termsId).first()).toMatchObject({ billing_timing: 'arrears' });
+
+    const fixedId = await insertLiveLine();
+    expect(await behind(asHourly(fixedId), () => actions.updateContractLineFixedConfig(fixedId, { base_rate: 900 })))
+      .toHaveProperty('actionError');
+    expect(await line(fixedId).first()).toMatchObject({ custom_rate: null });
+
+    const deletedId = await insertLiveLine();
+    const { contract_id } = await line(deletedId).first();
+    await line(deletedId).update({ contract_id: null });
+    expect(await behind(
+      holder => tenantDb(holder, tenantId).table('contract_lines').where({ contract_line_id: deletedId }).update({ contract_id }),
+      () => actions.deleteContractLine(deletedId),
+    )).toMatchObject({ success: false, code: 'DEPENDENCIES_EXIST' });
+    expect(await line(deletedId).first()).toBeTruthy();
+
+    await line(deletedId).update({ contract_id: null });
+    expect(await runWithTenant(tenantId, () => actions.deleteContractLine(deletedId))).toMatchObject({ success: true });
+    expect(await line(deletedId).first()).toBeUndefined();
+  }, 60_000);
+
+  it('does not attribute usage that an invoice run billed while the assignment waited', async () => {
+    const { assignContractLineToUnresolvedItem } = await import('@alga-psa/billing/actions/unresolvedChargeActions');
+    const lineId = await insertLiveLine();
+    const { serviceId } = await insertService('Unresolved usage');
+    const usage_id = uuidv4();
+    await t('usage_tracking').insert({
+      tenant: tenantId, usage_id, client_id: await insertClient(), service_id: serviceId,
+      usage_date: '2026-12-01', quantity: 1, invoiced: false,
+    });
+
+    const result = await runBehindBillingLock(
+      holder => tenantDb(holder, tenantId).table('usage_tracking').where({ usage_id }).update({ invoiced: true }),
+      () => asFullUser(() => assignContractLineToUnresolvedItem({ kind: 'usage_record', recordId: usage_id, contractLineId: lineId })),
+    );
+
+    expect(result).toHaveProperty('actionError', 'That item has already been invoiced.');
+    expect(await t('usage_tracking').where({ usage_id }).first()).toMatchObject({ contract_line_id: null });
+  }, 60_000);
+
+  it('keeps a client whose usage was recorded while its deletion waited', async () => {
+    const { ClientService } = await import('server/src/lib/api/services/ClientService');
+    const service = new ClientService();
+    vi.spyOn(service as any, 'getKnex').mockResolvedValue({ knex: db, tenant: tenantId });
+    vi.spyOn(service as any, 'assertClientInScope').mockResolvedValue(undefined);
+    const clientId = await insertClient();
+    const { contract_id } = await t('contract_lines').where({ contract_line_id: await insertLiveLine() }).first();
+    await t('client_contracts').insert({
+      tenant: tenantId, client_contract_id: uuidv4(), contract_id, client_id: clientId, start_date: '2026-12-01', is_active: false,
+    });
+    const { serviceId } = await insertService('Usage during deletion');
+
+    // The usage row references the client, so a deletion that locked the client
+    // before billing would deadlock here instead of waiting.
+    await expect(runBehindBillingLock(
+      holder => tenantDb(holder, tenantId).table('usage_tracking').insert({
+        tenant: tenantId, usage_id: uuidv4(), client_id: clientId, service_id: serviceId,
+        usage_date: '2026-12-01', quantity: 1, invoiced: false,
+      }),
+      () => runWithTenant(tenantId, () => service.delete(clientId, { tenant: tenantId, userId: authRef.user!.user_id } as any)),
+    )).rejects.toThrow(/usage record/i);
+    expect(await t('clients').where({ client_id: clientId }).first()).toBeTruthy();
   }, 60_000);
 
   it('lets a draft save finish before a waiting contract deletion touches its assignment', async () => {

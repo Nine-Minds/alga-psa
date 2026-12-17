@@ -230,9 +230,12 @@ export const createConfiguration = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    await assertContractLineIsAuthorableByLineId(knex, tenant, baseConfig.contract_line_id);
-    const service = new ContractLineServiceConfigurationService(knex, tenant);
-    return service.createConfiguration(baseConfig, typeConfig, rateTiers as any, userTypeRates);
+    return await withTransaction(knex, async (trx) => {
+      await lockTenantBilling(trx, tenant);
+      await assertContractLineIsAuthorableByLineId(trx, tenant, baseConfig.contract_line_id);
+      const service = new ContractLineServiceConfigurationService(trx, tenant);
+      return service.createConfiguration(baseConfig, typeConfig, rateTiers as any, userTypeRates);
+    });
   } catch (error) {
     console.error(`Error creating service configuration for contract line ${baseConfig.contract_line_id}:`, error);
     const expected = contractLineServiceConfigActionErrorFrom(error);

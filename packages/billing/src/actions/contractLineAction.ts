@@ -305,6 +305,8 @@ export const upsertContractLineTerms = withAuth(async (
                 throw new Error('Permission denied: Cannot update contract line terms');
             }
 
+            await lockTenantBilling(trx, tenant);
+
             const contractLine = await ContractLine.findById(trx, contractLineId);
             if (!contractLine) {
                 throw new Error(`Contract line ${contractLineId} not found.`);
@@ -315,7 +317,6 @@ export const upsertContractLineTerms = withAuth(async (
                 throw new ContractLineTimingNotAllowedError();
             }
 
-            await lockTenantBilling(trx, tenant);
             await tenantDb(trx, tenant).table('contract_lines')
                 .where({ contract_line_id: contractLineId })
                 .update({
@@ -360,10 +361,13 @@ export const deleteContractLine = withAuth(async (
             };
         }
 
-        const contractsWithClients = await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const result = await withTransaction(knex, async (trx: Knex.Transaction): Promise<DeletionValidationResult & { deleted?: boolean }> => {
             if (!await hasPermission(user, 'billing', 'delete', trx)) {
                 throw new Error('Permission denied: Cannot delete contract lines');
             }
+
+            // Another edit can attach the line until the lock is held.
+            await lockTenantBilling(trx, tenant);
 
             const db = tenantDb(trx, tenant);
             const query = db.table('contract_lines as cl');
@@ -376,26 +380,23 @@ export const deleteContractLine = withAuth(async (
             });
             db.tenantJoin(query, 'clients as cli', 'cc.client_id', 'cli.client_id', { type: 'left' });
 
-            return await query
+            const contractsWithClients = await query
                 .where('cl.contract_line_id', planId)
                 .whereNotNull('cl.contract_id')
                 .select('c.contract_id');
-        });
+            if (contractsWithClients.length > 0) {
+                return {
+                    canDelete: false,
+                    code: 'DEPENDENCIES_EXIST',
+                    message: 'Cannot delete contract line: It is currently assigned to one or more clients.',
+                    dependencies: [{ type: 'contract', count: contractsWithClients.length, label: 'contract' }],
+                    alternatives: []
+                };
+            }
 
-        if (contractsWithClients.length > 0) {
-            return {
-                success: false,
-                canDelete: false,
-                code: 'DEPENDENCIES_EXIST',
-                message: 'Cannot delete contract line: It is currently assigned to one or more clients.',
-                dependencies: [{ type: 'contract', count: contractsWithClients.length, label: 'contract' }],
-                alternatives: []
-            };
-        }
-
-        const result = await deleteEntityWithValidation('contract_line', planId, knex, tenant, async (trx) => {
-            await lockTenantBilling(trx, tenant);
-            await ContractLine.delete(trx, planId);
+            return deleteEntityWithValidation('contract_line', planId, trx, tenant, async (deleteTrx) => {
+                await ContractLine.delete(deleteTrx, planId);
+            });
         });
 
         return {
@@ -548,6 +549,8 @@ export const updateContractLineFixedConfig = withAuth(async (
                 throw new Error('Permission denied: Cannot update contract line configurations');
             }
 
+            await lockTenantBilling(trx, tenant);
+
             // Fetch the existing plan to check its type
             const existingPlan = await ContractLine.findById(trx, planId); // Use ContractLine model directly
             if (!existingPlan) {
@@ -577,7 +580,6 @@ export const updateContractLineFixedConfig = withAuth(async (
                 tenant: tenant,
             };
 
-            await lockTenantBilling(trx, tenant);
             return await model.upsert(upsertData);
         });
 
