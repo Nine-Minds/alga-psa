@@ -250,6 +250,7 @@ export interface ClientBucketUsageResult {
   service_id: string;
   service_name: string;
   display_label: string;
+  covers_all_services: boolean;
   total_minutes: number;
   minutes_used: number;
   rolled_over_minutes: number;
@@ -276,6 +277,8 @@ export const getClientBucketUsageHistory = withAuth(async (
 ): Promise<{
   service_id: string;
   service_name: string;
+  contract_line_name: string;
+  covers_all_services: boolean;
   history: Array<{
     period_start: string;
     period_end: string;
@@ -346,9 +349,9 @@ export const getClientBucketUsageHistory = withAuth(async (
 
       const rawResults: any[] = await query;
 
-      // Group by pool; the display identity is the pool name, the single
-      // member service, or the catch-all label.
-      const serviceMap = new Map<string, { service_id: string; service_name: string; history: Array<{ period_start: string; period_end: string; percentage_used: number; hours_used: number; hours_total: number; }>; }>();
+      // Group by pool; the display identity is the pool name or the first
+      // member service. A pool with neither is named by the viewer's screen.
+      const serviceMap = new Map<string, { service_id: string; service_name: string; contract_line_name: string; covers_all_services: boolean; history: Array<{ period_start: string; period_end: string; percentage_used: number; hours_used: number; hours_total: number; }>; }>();
 
       rawResults.forEach(row => {
         const totalMinutes = typeof row.total_minutes === 'string' ? parseFloat(row.total_minutes) : row.total_minutes;
@@ -360,16 +363,16 @@ export const getClientBucketUsageHistory = withAuth(async (
         const hoursTotal = totalWithRollover / 60;
 
         const serviceIdKey = row.service_id ?? row.bucket_id;
-        const serviceName = row.bucket_name
-          ? String(row.bucket_name)
-          : row.service_name
-            ? String(row.service_name)
-            : row.covers_all_services
-              ? 'All services'
-              : 'Bucket pool';
+        const serviceName = String(row.bucket_name || row.service_name || '');
 
         if (!serviceMap.has(serviceIdKey)) {
-          serviceMap.set(serviceIdKey, { service_id: serviceIdKey, service_name: serviceName, history: [] });
+          serviceMap.set(serviceIdKey, {
+            service_id: serviceIdKey,
+            service_name: serviceName,
+            contract_line_name: row.contract_line_name ?? '',
+            covers_all_services: Boolean(row.covers_all_services),
+            history: [],
+          });
         }
 
         serviceMap.get(serviceIdKey)!.history.push({

@@ -19,6 +19,7 @@ import {
   getRemainingMinutes,
   getBucketMeterColors,
   formatBucketHours,
+  unnamedPoolLabel,
 } from '../billing/bucketUsageMeter';
 
 /**
@@ -106,7 +107,7 @@ export function PrepaidHoursCard() {
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="truncate text-sm font-medium text-[rgb(var(--color-text-900))]">
-                    {bucket.display_label || t('bucket.pool', { defaultValue: 'Bucket pool' })}
+                    {bucket.display_label || unnamedPoolLabel(bucket, t)}
                   </span>
                   {isOver ? (
                     <Badge variant="error" size="sm" className="shrink-0">

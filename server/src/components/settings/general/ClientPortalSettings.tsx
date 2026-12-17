@@ -748,7 +748,7 @@ const ClientPortalSettings = () => {
               <p className="mt-1 text-xs text-[rgb(var(--color-text-500))]">
                 {t('clientPortal.features.serviceSummaryPermissionHint', {
                   defaultValue:
-                    'A portal role also needs the Client Reports permission (Security → Permissions, Client Portal view) before the section appears.',
+                    'A portal role also needs the Service summary report permission (Security → Permissions, Client Portal view) before the section appears.',
                 })}
               </p>
               {serviceSummaryTierAllowed ? null : (

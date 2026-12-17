@@ -12,7 +12,9 @@ export interface ClientBucketUsageRow {
   contract_line_name: string;
   service_id: string;
   service_name: string;
+  /** Pool name, else line and service; empty when the pool has neither. */
   display_label: string;
+  covers_all_services: boolean;
   total_minutes: number;
   minutes_used: number;
   rolled_over_minutes: number;
@@ -108,7 +110,7 @@ export async function queryClientBucketUsage(
     const serviceName = row.service_name ? String(row.service_name) : '';
     const displayLabel = row.bucket_name
       ? String(row.bucket_name)
-      : [row.contract_line_name, serviceName].filter(Boolean).join(' - ');
+      : serviceName ? [row.contract_line_name, serviceName].filter(Boolean).join(' - ') : '';
 
     const totalWithRollover = totalMinutes + rolledOverMinutes;
     const percentageUsed = totalWithRollover > 0 ? (minutesUsed / totalWithRollover) * 100 : 0;
@@ -120,6 +122,7 @@ export async function queryClientBucketUsage(
       service_id: row.service_id ?? row.bucket_id,
       service_name: serviceName,
       display_label: displayLabel,
+      covers_all_services: Boolean(row.covers_all_services),
       total_minutes: totalMinutes,
       minutes_used: minutesUsed,
       rolled_over_minutes: rolledOverMinutes,

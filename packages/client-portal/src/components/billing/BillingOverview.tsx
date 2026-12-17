@@ -39,6 +39,7 @@ import dynamic from 'next/dynamic';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { usePortalDateFormatter } from './usePortalDateFormatter';
+import type { BucketUsageHistoryService } from './usageExportCsv';
 
 // Lazy load components that aren't immediately visible
 const InvoiceDetailsDialog = dynamic(() => import('./InvoiceDetailsDialog'), {
@@ -162,17 +163,7 @@ export default function BillingOverview() {
   const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
   const [hoursByService, setHoursByService] = useState<ClientHoursByServiceResult[]>([]);
   const [bucketUsage, setBucketUsage] = useState<ClientBucketUsageResult[]>([]);
-  const [bucketUsageHistory, setBucketUsageHistory] = useState<Array<{
-    service_id: string;
-    service_name: string;
-    history: Array<{
-      period_start: string;
-      period_end: string;
-      percentage_used: number;
-      hours_used: number;
-      hours_total: number;
-    }>;
-  }>>([]);
+  const [bucketUsageHistory, setBucketUsageHistory] = useState<BucketUsageHistoryService[]>([]);
   const [usageMetrics, setUsageMetrics] = useState<ClientUsageMetricResult[]>([]);
   const [isBucketUsageLoading, setIsBucketUsageLoading] = useState(false);
   const [isBucketHistoryLoading, setIsBucketHistoryLoading] = useState(false);

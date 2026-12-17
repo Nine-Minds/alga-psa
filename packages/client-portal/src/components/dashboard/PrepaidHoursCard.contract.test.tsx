@@ -50,6 +50,7 @@ function bucketRow(overrides: Record<string, unknown> = {}) {
     service_id: 'service-1',
     service_name: 'Help Desk',
     display_label: 'Managed Support - Help Desk',
+    covers_all_services: false,
     total_minutes: 1200,
     minutes_used: 900,
     rolled_over_minutes: 120,
@@ -113,10 +114,10 @@ describe('PrepaidHoursCard dashboard widget', () => {
   });
 
   it('labels unnamed prepaid pools and hour blocks', async () => {
-    getClientBucketUsageMock.mockResolvedValue([bucketRow({ display_label: '', service_name: '' })]);
+    getClientBucketUsageMock.mockResolvedValue([bucketRow({ display_label: '', service_name: '', covers_all_services: true })]);
     getClientHourBlocksMock.mockResolvedValue([{ block_id: 'unnamed', service_name: '', hours_total: 10, hours_remaining: 5 }]);
     render(<PrepaidHoursCard />);
-    expect(await screen.findByText('Bucket pool')).toBeInTheDocument();
+    expect(await screen.findByText('Managed Support - All services')).toBeInTheDocument();
     expect(screen.getAllByText('Prepaid hours')).toHaveLength(2);
   });
 

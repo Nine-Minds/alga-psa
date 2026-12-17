@@ -69,7 +69,7 @@ function buildTrx(grantedQuery?: any) {
       if (table === 'contacts') {
         return contactQuery;
       }
-      if (table === 'client_contracts as cc' && grantedQuery) {
+      if ((table === 'client_contracts as cc' || table === 'bucket_usage as bu') && grantedQuery) {
         return grantedQuery;
       }
       throw new Error(`Unexpected table: ${table}`);
@@ -166,6 +166,24 @@ describe('client billing metrics permission hardening', () => {
 
     expect(hasBillingReadPermissionMock).toHaveBeenCalled();
     expect(Array.isArray(result)).toBe(true);
+  });
+
+  it('leaves an unnamed pool for the screen to name instead of returning English', async () => {
+    billingPermissionGranted = true;
+    const row = {
+      bucket_id: 'pool-1', bucket_name: null, covers_all_services: true, service_id: null, service_name: null,
+      contract_line_name: 'Managed Support', total_minutes: 600, minutes_used: 60, rolled_over_minutes: 0,
+      period_start: new Date('2026-03-01T00:00:00Z'), period_end: new Date('2026-03-31T00:00:00Z'),
+    };
+    withTransactionMock.mockImplementation(async (_db: any, callback: (trx: any) => Promise<any>) =>
+      callback(buildTrx(buildThenableQuery([row, { ...row, bucket_id: 'pool-2', bucket_name: 'Shared hours' }])))
+    );
+    const { getClientBucketUsageHistory } = await import('./client-billing-metrics');
+
+    expect(await getClientBucketUsageHistory()).toEqual([
+      expect.objectContaining({ service_id: 'pool-1', service_name: '', contract_line_name: 'Managed Support', covers_all_services: true }),
+      expect.objectContaining({ service_id: 'pool-2', service_name: 'Shared hours' }),
+    ]);
   });
 
   it.each(['startDate', 'endDate'])('returns action errors when %s is cleared', async (field) => {
