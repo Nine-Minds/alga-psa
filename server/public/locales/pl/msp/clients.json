@@ -518,7 +518,8 @@
       "open": "otwarte zgłoszenia",
       "overdue": "zaległe",
       "overdueTag": "zaległe",
-      "unassigned": "Nieprzypisane"
+      "unassigned": "Nieprzypisane",
+      "summaryLink": "Podsumowanie usług"
     },
     "sla": {
       "atRisk": "SLA zagrożone",

@@ -464,7 +464,8 @@
       "open": "tickets abertos",
       "overdue": "em atraso",
       "overdueTag": "em atraso",
-      "unassigned": "Sem atribuição"
+      "unassigned": "Sem atribuição",
+      "summaryLink": "Resumo de serviço"
     },
     "sla": {
       "atRisk": "SLA em risco",

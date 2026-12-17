@@ -464,7 +464,8 @@
       "open": "open tickets",
       "overdue": "overdue",
       "overdueTag": "overdue",
-      "unassigned": "Unassigned"
+      "unassigned": "Unassigned",
+      "summaryLink": "Service summary"
     },
     "sla": {
       "atRisk": "SLA at risk",

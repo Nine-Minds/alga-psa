@@ -464,7 +464,8 @@
       "open": "öppna ärenden",
       "overdue": "försenade",
       "overdueTag": "försenat",
-      "unassigned": "Ej tilldelat"
+      "unassigned": "Ej tilldelat",
+      "summaryLink": "Serviceöversikt"
     },
     "sla": {
       "atRisk": "Risk för SLA-brott",

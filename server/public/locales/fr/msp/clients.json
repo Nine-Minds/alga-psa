@@ -464,7 +464,8 @@
       "open": "tickets ouverts",
       "overdue": "en retard",
       "overdueTag": "en retard",
-      "unassigned": "Non attribué"
+      "unassigned": "Non attribué",
+      "summaryLink": "Synthèse de service"
     },
     "sla": {
       "atRisk": "SLA à risque",

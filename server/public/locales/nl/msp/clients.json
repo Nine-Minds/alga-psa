@@ -464,7 +464,8 @@
       "open": "openstaande tickets",
       "overdue": "achterstallig",
       "overdueTag": "achterstallig",
-      "unassigned": "Niet toegewezen"
+      "unassigned": "Niet toegewezen",
+      "summaryLink": "Serviceoverzicht"
     },
     "sla": {
       "atRisk": "SLA loopt risico",

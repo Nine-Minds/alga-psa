@@ -300,6 +300,31 @@ describe('ClientCommandCenter', () => {
     });
   });
 
+  describe('service summary opener', () => {
+    it('links the Service card to the Service summary view when the tab is registered', async () => {
+      const onTabUrlChange = vi.fn();
+      renderCenter({
+        tabs: [tab('details', 'Details'), tab('service-summary', 'Service summary')],
+        onTabUrlChange,
+      });
+
+      await waitFor(() => expect(document.getElementById('cc-card-service')).not.toBeNull());
+      const link = document.getElementById('cc-card-service-link-service-summary');
+      expect(link).toHaveTextContent('Service summary');
+
+      fireEvent.click(link!);
+      expect(await screen.findByText('Service summary view')).toBeInTheDocument();
+      expect(onTabUrlChange).toHaveBeenLastCalledWith('service-summary');
+    });
+
+    it('offers no Service summary link when the tab is not registered', async () => {
+      renderCenter();
+
+      await waitFor(() => expect(document.getElementById('cc-card-service')).not.toBeNull());
+      expect(document.getElementById('cc-card-service-link-service-summary')).toBeNull();
+    });
+  });
+
   describe('refetching', () => {
     it('refetches the pulse when refreshNonce bumps', async () => {
       const { rerender } = renderCenter();

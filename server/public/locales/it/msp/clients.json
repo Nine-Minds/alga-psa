@@ -464,7 +464,8 @@
       "open": "ticket aperti",
       "overdue": "scaduti",
       "overdueTag": "scaduto",
-      "unassigned": "Non assegnato"
+      "unassigned": "Non assegnato",
+      "summaryLink": "Riepilogo servizio"
     },
     "sla": {
       "atRisk": "SLA a rischio",

@@ -464,7 +464,8 @@
       "open": "oop ondersteuningskaartjies",
       "overdue": "agterstallig",
       "overdueTag": "agterstallig",
-      "unassigned": "Nie toegewys nie"
+      "unassigned": "Nie toegewys nie",
+      "summaryLink": "Diensopsomming"
     },
     "sla": {
       "atRisk": "SLA in gevaar",
