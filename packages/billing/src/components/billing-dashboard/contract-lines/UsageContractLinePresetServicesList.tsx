@@ -224,7 +224,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
       return {
         preset_id: presetId,
         service_id: serviceId,
-        custom_rate: service?.default_rate || 0,
+        custom_rate: service?.default_rate ?? undefined,
         quantity: undefined,
         unit_of_measure: service?.unit_of_measure ?? '',
         unit_code: service?.unit_code ?? null,
@@ -510,7 +510,7 @@ const UsageContractLinePresetServicesList: React.FC<UsageContractLinePresetServi
                                 defaultValue: 'Service Type: {{type}} | Method: {{method}} | Default Rate: {{rate}} | Unit: {{unit}}',
                                 type: serviceTypeName,
                                 method: billingMethod,
-                                rate: money(Number(service.default_rate)),
+                                rate: service.default_rate == null ? '—' : money(Number(service.default_rate)),
                                 unit: service.unit_of_measure || t('services.usagePreset.defaultUnit', { defaultValue: 'unit' }),
                               })}
                             </span>
