@@ -62,7 +62,7 @@
   {
     "id": "F013",
     "description": "Show invoice timeline, collection exceptions, payout detail, connection health, review queue and permissioned refund and withdrawal actions with audit history.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F014",

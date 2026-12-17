@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { featureFlags } from '@alga-psa/core/server';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   auditLog,
   createTenantKnex,
@@ -327,6 +329,20 @@ export const getAlgaPayInvoiceDelegationStatusAction = withAuth(
     }
 
     const { knex } = await createTenantKnex();
+    const invoice = await tenantDb(knex, tenant)
+      .table('invoices')
+      .where({ invoice_id: parsedId.data })
+      .first<{ invoice_id: string; client_id: string }>('invoice_id', 'client_id');
+    if (!invoice) {
+      return null;
+    }
+    const clientScope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
+    if (!(await clientScope.permits('client', invoice.client_id))) {
+      return permissionError(
+        'Permission denied: you do not have access to this client.',
+        `${KEY_PREFIX}.clientScopeDenied`,
+      );
+    }
     return loadDelegationSummary(knex, tenant, parsedId.data, user);
   },
 );
@@ -365,9 +381,22 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
         .table('invoices')
         .where({ invoice_id: invoiceId })
         .forUpdate()
-        .first<{ invoice_id: string; invoice_number: string | null }>('invoice_id', 'invoice_number');
+        .first<{ invoice_id: string; client_id: string; invoice_number: string | null }>(
+          'invoice_id',
+          'client_id',
+          'invoice_number',
+        );
       if (!invoice) {
         errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
+        return;
+      }
+
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!(await clientScope.permits('client', invoice.client_id))) {
+        errorResult = permissionError(
+          'Permission denied: you do not have access to this client.',
+          `${KEY_PREFIX}.clientScopeDenied`,
+        );
         return;
       }
 
@@ -550,6 +579,7 @@ export const withdrawAlgaPayInvoiceDelegationAction = withAuth(
           before_state: delegation.state,
           before_revision: delegation.revision,
           reason: sanitizedReason,
+          initiator_reference: initiatorRef ?? null,
         },
       });
     });
@@ -610,9 +640,22 @@ export const renewAlgaPayInvoiceDelegationAction = withAuth(
         .table('invoices')
         .where({ invoice_id: invoiceId })
         .forUpdate()
-        .first<{ invoice_id: string; invoice_number: string | null }>('invoice_id', 'invoice_number');
+        .first<{ invoice_id: string; client_id: string; invoice_number: string | null }>(
+          'invoice_id',
+          'client_id',
+          'invoice_number',
+        );
       if (!invoice) {
         errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
+        return;
+      }
+
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!(await clientScope.permits('client', invoice.client_id))) {
+        errorResult = permissionError(
+          'Permission denied: you do not have access to this client.',
+          `${KEY_PREFIX}.clientScopeDenied`,
+        );
         return;
       }
 
@@ -762,6 +805,25 @@ export const refreshAlgaPayInvoiceDelegationStatusAction = withAuth(
     let errorResult: AlgaPayDelegationActionError | null = null;
 
     await withTransaction(knex, async (trx) => {
+      const invoice = await tenantDb(trx, tenant)
+        .table('invoices')
+        .where({ invoice_id: parsedId.data })
+        .forUpdate()
+        .first<{ invoice_id: string; client_id: string }>('invoice_id', 'client_id');
+      if (!invoice) {
+        errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
+        return;
+      }
+
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!(await clientScope.permits('client', invoice.client_id))) {
+        errorResult = permissionError(
+          'Permission denied: you do not have access to this client.',
+          `${KEY_PREFIX}.clientScopeDenied`,
+        );
+        return;
+      }
+
       const delegation = await tenantDb(trx, tenant)
         .table<AlgapayInvoiceDelegationRow>('algapay_invoice_delegations')
         .where({ invoice_id: parsedId.data })
@@ -849,12 +911,22 @@ export const acknowledgeAlgaPayDelegationReconciliationAction = withAuth(
         .forUpdate()
         .first<{
           invoice_id: string;
+          client_id: string;
           invoice_number: string | null;
           total_amount: number | string | null;
           credit_applied: number | string | null;
-        }>('invoice_id', 'invoice_number', 'total_amount', 'credit_applied');
+        }>('invoice_id', 'client_id', 'invoice_number', 'total_amount', 'credit_applied');
       if (!invoice) {
         errorResult = actionError('Invoice not found.', `${KEY_PREFIX}.notFound`);
+        return;
+      }
+
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if (!(await clientScope.permits('client', invoice.client_id))) {
+        errorResult = permissionError(
+          'Permission denied: you do not have access to this client.',
+          `${KEY_PREFIX}.clientScopeDenied`,
+        );
         return;
       }
 

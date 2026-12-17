@@ -832,11 +832,18 @@
   "payments": {
     "header": {
       "title": "AlgaPay-betalings",
-      "description": "Bestuur u AlgaPay-handelaarsverbinding, gaan die beskikbare funksies en verwerkingsfooie na en kies die verstekhandelaar vir toekomstige betalingsverpligtinge."
+      "description": "Monitor invorderings, uitbetalings, sinchronisasiegesondheid en hersieningskonflikte, en bestuur u AlgaPay-handelaarsverbinding.",
+      "staffDescription": "Monitor AlgaPay-invorderings, uitbetalings, sinchronisasiegesondheid en rekonsiliasiekonflikte."
+    },
+    "tabs": {
+      "collections": "Invorderings",
+      "payouts": "Uitbetalings",
+      "reviewQueue": "Hersieningsry",
+      "connection": "Verbinding"
     },
     "states": {
       "accessDeniedTitle": "Toegang geweier",
-      "accessDeniedDescription": "U het nie toestemming om AlgaPay-betalingsverbindings te bestuur nie."
+      "accessDeniedDescription": "U het nie toestemming om toegang tot AlgaPay-betalings te kry nie."
     },
     "status": {
       "ready": "Gereed",
@@ -1045,6 +1052,185 @@
     "errors": {
       "title": "Die aksie kon nie voltooi word nie",
       "generic": "Die AlgaPay-aksie kon nie voltooi word nie. Probeer asseblief weer."
+    },
+    "alerts": {
+      "openReviewQueue": "Maak hersieningsry oop",
+      "viewPayouts": "Bekyk uitbetalings",
+      "viewConnection": "Inspekteer verbinding",
+      "viewCollections": "Bekyk invorderings"
+    },
+    "syncHealth": {
+      "title": "AlgaPay-sinchronisasiegesondheid",
+      "repairRequired": "Herstel nodig",
+      "stale": "Verouderde sinchronisasie",
+      "healthy": "Gesond",
+      "notConnected": "Nie gekoppel nie",
+      "refresh": "Verfris",
+      "refreshing": "Verfris tans...",
+      "lastSync": "Laaste sinchronisasie / navraag",
+      "never": "Nooit",
+      "lastPoll": "Gevra:",
+      "outboxQueue": "Uitboksry",
+      "queued": "in ry",
+      "parked": "geparkeer",
+      "oldestPending": "Oudste hangend:",
+      "authorityExpiry": "Invorderingsmagtiging",
+      "expired": "verval",
+      "expiringSoon": "verval binnekort",
+      "nearestExpiry": "Volgende vervaldatum:",
+      "stuckConfirmations": "Vasgesteekte bevestigings",
+      "oldestStuck": "Oudste ouderdom:",
+      "discrepancies": "Teenstrydighede",
+      "openReview": "oop vir hersiening",
+      "quarantinedEvents": "gekarantyniseerde gebeurtenisse"
+    },
+    "feeLedger": {
+      "title": "Afsonderlike AlgaPay-fooitotale",
+      "description": "Verwerkings-, terugsendings-, dispuut- en uitbetalingsfooie word afsonderlik van bruto faktuurdebiteure nagespoor.",
+      "processing": "Verwerking:",
+      "return": "Terugsending:",
+      "dispute": "Dispuut:",
+      "payout": "Uitbetaling:"
+    },
+    "collections": {
+      "title": "Invorderings en betalingstatusse",
+      "description": "Monitor komende invorderings, hangende ACH-vereffenings, vereffende betalings, mislukkings, terugsendings, dispute en terugbetalings.",
+      "empty": "Geen AlgaPay-invorderingsaktiwiteit stem ooreen met hierdie filter nie.",
+      "autopayScheduled": "Outomatiese betaling",
+      "recovered": "Herstel",
+      "needsRecovery": "Benodig herstel",
+      "achSuppressed": "Hangende ACH — aanmanings en betaalpunt onderdruk",
+      "evidenceDue": "Bewyse verskuldig:",
+      "refundedPartial": "Terugbetaal:",
+      "withdrawError": "Kon nie die faktuur van AlgaPay onttrek nie.",
+      "withdrawSuccess": "Onttrekkingsversoek is vir AlgaPay in die ry geplaas.",
+      "withdrawDialogTitle": "Onttrek faktuur van AlgaPay",
+      "withdrawDialogBody": "Onttrekking stop aanlyn invordering by AlgaPay en teken u rede in die ouditlogboek aan.",
+      "withdrawReasonLabel": "Rede (geoudit)",
+      "withdrawReasonPlaceholder": "bv. Kliënt betaal direk per elektroniese oorplasing",
+      "withdrawing": "Onttrek tans...",
+      "confirmWithdraw": "Bevestig onttrekking",
+      "filters": {
+        "all": "Alles",
+        "upcoming": "Komend",
+        "processing": "Verwerk tans",
+        "settled": "Vereffen",
+        "failed": "Misluk",
+        "returned": "Teruggestuur",
+        "disputed": "Betwis",
+        "refunded": "Terugbetaal"
+      },
+      "status": {
+        "upcoming": "Komend",
+        "processing": "Verwerk tans",
+        "settled": "Vereffen",
+        "failed": "Misluk",
+        "returned": "Teruggestuur",
+        "disputed": "Betwis",
+        "refunded": "Terugbetaal"
+      },
+      "dispute": {
+        "opened": "Dispuut oop",
+        "won": "Dispuut gewen",
+        "lost": "Dispuut verloor"
+      },
+      "columns": {
+        "invoice": "Faktuur en kliënt",
+        "status": "Status",
+        "method": "Metode en verwysing",
+        "amount": "Bedrag",
+        "fees": "Fooie",
+        "updated": "Tydstempel",
+        "actions": "Aksies"
+      },
+      "actions": {
+        "refund": "Terugbetaling",
+        "withdraw": "Onttrek"
+      }
+    },
+    "payouts": {
+      "title": "Handelaarsuitbetalings",
+      "description": "Vereffeningsuitbetalings met bruto, fooi- en netto-uiteensettings gekoppel aan vereffende fakture.",
+      "refresh": "Verfris uitbetalings",
+      "refreshing": "Verfris tans...",
+      "empty": "Geen uitbetalings is nog aangeteken nie.",
+      "paidAt": "Betaal:",
+      "arrivalDate": "Aankomsdatum:",
+      "viewDetail": "Bekyk besonderhede",
+      "drawerTitle": "Uitbetalingsbesonderhede",
+      "close": "Sluit",
+      "includedPayments": "Ingeslote fakture en betalings",
+      "noLinkedPayments": "Geen gekoppelde faktuurbetalings vir hierdie uitbetaling gevind nie.",
+      "invoiceColumn": "Faktuur",
+      "clientColumn": "Kliënt",
+      "paymentRefColumn": "Betalingsverwysing",
+      "amountColumn": "Bedrag",
+      "status": {
+        "pending": "Hangend",
+        "inTransit": "Onderweg",
+        "paid": "Betaal",
+        "failed": "Misluk",
+        "canceled": "Gekanselleer"
+      },
+      "columns": {
+        "reference": "Uitbetaling",
+        "status": "Status",
+        "arrival": "Aankoms / Betaal",
+        "gross": "Bruto",
+        "fees": "Fooie",
+        "net": "Netto",
+        "payments": "Betalings",
+        "details": "Besonderhede"
+      }
+    },
+    "reviewQueue": {
+      "title": "Handmatige hersieningsry",
+      "description": "Gekarantyniseerde geldeenheids-, identiteits-, saldo-, oorbetalings- en vereffeningskonflikte met onveranderlike oplossingsgeskiedenis.",
+      "empty": "Geen rekonsiliasiekonflikte stem ooreen met die gekose filters nie.",
+      "resolve": "Los op",
+      "expected": "Verwag:",
+      "actual": "Werklik:",
+      "historyTitle": "Oplossingsgeskiedenis",
+      "resolveError": "Kon nie rekonsiliasiekonflik oplos nie.",
+      "resolveSuccess": "Konflik opgelos en by ouditgeskiedenis gevoeg.",
+      "resolveDialogTitle": "Los rekonsiliasiekonflik op",
+      "resolveDialogBody": "Teken aan hoe hierdie konflik hersien en opgelos is. Vorige geskiedenis en finansiële grootboekrekords bly onveranderlik.",
+      "resolveNoteLabel": "Oplossingsnota",
+      "resolveNotePlaceholder": "bv. Geverifieer dat verkeerde-geldeenheid-betaling in handelaarskonsole terugbetaal is",
+      "resolving": "Stoor tans...",
+      "confirmResolve": "Merk as opgelos",
+      "filters": {
+        "open": "Oop",
+        "resolved": "Opgelos",
+        "all": "Alles"
+      },
+      "status": {
+        "open": "Oop",
+        "resolved": "Opgelos"
+      },
+      "kinds": {
+        "all": "Alle konfliktipe"
+      }
+    },
+    "refund": {
+      "title": "Reik AlgaPay-terugbetaling uit",
+      "cancel": "Kanselleer",
+      "confirm": "Bevestig terugbetaling",
+      "submitting": "Dien terugbetaling in...",
+      "remainingLabel": "Oorblywende terugbetaalbaar:",
+      "originalGross": "Oorspronklike betaling:",
+      "alreadyRefunded": "Reeds terugbetaal/omgekeer:",
+      "pendingRefund": "Hangende terugbetaling:",
+      "paymentRef": "Verwysing:",
+      "paymentSelectLabel": "Vereffende betaling",
+      "amountLabel": "Terugbetalingsbedrag ({{currency}})",
+      "fullAmount": "Volle oorblywende bedrag",
+      "exceedsRemaining": "Bedrag oorskry die oorblywende terugbetaalbare saldo.",
+      "reasonLabel": "Rede (geoudit)",
+      "reasonPlaceholder": "bv. Gedeeltelike SLA-krediet vir kliënt goedgekeur",
+      "ledgerNotice": "Oorspronklike betalingsrekords word bewaar. 'n Teenstellende terugbetalingsinskrywing word gepos sodra AlgaPay vereffening bevestig.",
+      "queued": "Terugbetalingsversoek by AlgaPay ingedien.",
+      "error": "Kon nie terugbetalingsversoek indien nie."
     }
   }
 }

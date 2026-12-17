@@ -80,7 +80,7 @@
       "F013"
     ],
     "description": "Show ACH pending without dunning, failed payment recovery, payout detail and dispute status. Deny unauthorized refunds and withdrawals, then audit an authorized action. Quarantine wrong currency.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T009",
