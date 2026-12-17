@@ -187,6 +187,10 @@ export type RenderClientCoManagedIntegration = (props: ClientCoManagedIntegratio
 export interface ClientCrossFeatureCallbacks {
   /** Server boundary for client quick-view reads; checks client and optional source-project access and masks fields. */
   loadClientQuickView?: (clientId: string, sourceProjectId?: string) => Promise<IClientWithLocation | null>;
+  /** Minimal, scoped contact options for the quick-view default-contact picker. */
+  loadClientQuickViewContacts?: (clientId: string, sourceProjectId?: string) => Promise<Array<{
+    contact_name_id: string; full_name: string; email: string | null; client_id: string; is_inactive: boolean;
+  }>>;
   /** Server boundary for partial quick-view updates; preserves hidden fields and returns a masked row. */
   updateClientQuickView?: (
     clientId: string,

@@ -7,6 +7,7 @@ import type { ClientLocationView } from '@alga-psa/types';
 
 const secureActions = vi.hoisted(() => ({
   getProjectClientQuickView: vi.fn(),
+  getProjectClientQuickViewContacts: vi.fn(async () => []),
   getProjectClientLocationsQuickView: vi.fn(),
   updateProjectClientQuickView: vi.fn(),
   updateProjectClientLocationQuickView: vi.fn(),
@@ -16,7 +17,7 @@ const secureActions = vi.hoisted(() => ({
   toast: vi.fn(),
   translate: (key: string, fallback: any) => typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key,
 }));
-vi.mock('@alga-psa/projects/actions', () => secureActions);
+vi.mock('@alga-psa/projects/actions/projectActions', () => secureActions);
 vi.mock('@alga-psa/sla/actions/slaActions', () => ({ getSlaPolicies: vi.fn(async () => []) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@alga-psa/clients/actions', () => ({

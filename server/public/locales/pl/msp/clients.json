@@ -1793,6 +1793,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Nie udało się załadować szczegółów klienta.",
+    "permissionDenied": "Nie masz uprawnień do wyświetlenia tego klienta.",
     "loading": "Ładowanie...",
     "notFound": "Nie znaleziono klienta."
   },

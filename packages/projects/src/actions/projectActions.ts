@@ -585,6 +585,59 @@ export const getProjectClientQuickView = withAuth(async (
   return { ...masked, quickViewAccess: access } as unknown as IClientWithLocation;
 });
 
+export interface ClientQuickViewContactOption {
+  contact_name_id: string;
+  full_name: string;
+  email: string | null;
+  client_id: string;
+  is_inactive: boolean;
+}
+
+/** Minimal active contacts for the client drawer's default-contact picker. */
+export const getProjectClientQuickViewContacts = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  sourceProjectId?: string,
+): Promise<ClientQuickViewContactOption[]> => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'client', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read clients');
+  }
+  if (!await hasPermission(user, 'contact', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read contacts');
+  }
+  if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const clientRedactions = await authorizeProjectClientQuickView(
+      trx, tenant, user as IUserWithRoles, clientId, sourceProjectId,
+    );
+    if (!clientRedactions) return [];
+
+    // Reapply both client and contact scope to the option query. It deliberately
+    // selects no client display fields and performs no logo/avatar hydration.
+    const scope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    const clientNarrowing = await scope.narrowing('client', 'clients');
+    const contactNarrowing = await scope.narrowing('contact', 'contacts');
+    const facade = tenantDb(trx, tenant);
+    const query = facade.table('contacts')
+      .where('contacts.client_id', clientId)
+      .whereRaw('coalesce(contacts.is_inactive, false) = false')
+      .select<ClientQuickViewContactOption[]>(
+        'contacts.contact_name_id', 'contacts.full_name', 'contacts.email',
+        'contacts.client_id', 'contacts.is_inactive',
+      )
+      .orderBy('contacts.full_name', 'asc');
+    facade.tenantJoin(query, 'clients', 'contacts.client_id', 'clients.client_id');
+    clientNarrowing.apply(query);
+    contactNarrowing.apply(query);
+    return await query as ClientQuickViewContactOption[];
+  });
+});
+
 /** Load drawer locations only after rechecking its client and optional project authorization. */
 export const getProjectClientLocationsQuickView = withAuth(async (
   user,

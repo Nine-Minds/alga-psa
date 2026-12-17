@@ -18,7 +18,7 @@ vi.mock('@alga-psa/ui', async () => {
     useClientDrawer: () => ReactModule.useContext(clientDrawerContext),
   };
 });
-vi.mock('@alga-psa/projects/actions', () => ({
+vi.mock('@alga-psa/projects/actions/projectActions', () => ({
   getProjectClientQuickView: (...args: any[]) => state.loadClient(...args),
   updateProjectClientQuickView: vi.fn(),
 }));

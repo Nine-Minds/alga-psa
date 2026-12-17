@@ -13,11 +13,12 @@ import { getSlaPolicies } from '@alga-psa/sla/actions/slaActions';
 import { buildCreateTicketHref } from '@alga-psa/tickets/lib/createTicketRoute';
 import {
   getProjectClientQuickView,
+  getProjectClientQuickViewContacts,
   getProjectClientLocationsQuickView,
   updateProjectClientQuickView,
   updateProjectClientLocationQuickView,
   mutateProjectClientLocationQuickView,
-} from '@alga-psa/projects/actions';
+} from '@alga-psa/projects/actions/projectActions';
 
 // Lightweight cross-feature provider for the client quick-view drawer
 // (ClientQuickView), the only client surface the tickets list mounts. The full
@@ -81,6 +82,7 @@ export function MspClientQuickViewProvider({ children }: { children: ReactNode }
   const value = useMemo<ClientCrossFeatureCallbacks>(
     () => ({
       loadClientQuickView: getProjectClientQuickView,
+      loadClientQuickViewContacts: getProjectClientQuickViewContacts,
       updateClientQuickView: updateProjectClientQuickView,
       loadClientQuickViewLocations: getProjectClientLocationsQuickView,
       updateClientQuickViewLocation: updateProjectClientLocationQuickView,

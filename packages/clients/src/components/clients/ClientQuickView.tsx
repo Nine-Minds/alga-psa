@@ -122,6 +122,7 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
     renderSurveySummaryCard,
     getSlaPolicies,
     loadClientQuickView,
+    loadClientQuickViewContacts,
     updateClientQuickView,
     loadClientQuickViewLocations,
     updateClientQuickViewLocation,
@@ -247,15 +248,16 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       try {
         const permissions = await checkCurrentUserPermissions([{ resource: 'contact', action: 'read' }]);
         if (!permissions.some((permission) => permission.resource === 'contact' && permission.action === 'read' && permission.granted)) return;
-        const contacts = await getContactsByClient(editedClient.client_id, 'active');
-        if (!cancelled) setDefaultContactOptions(contacts ?? []);
+        if (!loadClientQuickViewContacts) throw new Error('Secure client contact options are unavailable');
+        const contacts = await loadClientQuickViewContacts(editedClient.client_id, sourceProjectId);
+        if (!cancelled) setDefaultContactOptions(contacts as IContact[]);
       } catch (err) {
         console.error('Failed to load client contacts:', err);
         if (!cancelled) toast.error('Failed to load client contacts');
       }
     })();
     return () => { cancelled = true; };
-  }, [editedClient?.client_id]);
+  }, [editedClient?.client_id, loadClientQuickViewContacts, sourceProjectId]);
 
   useEffect(() => {
     const fetchAllUsers = async () => {

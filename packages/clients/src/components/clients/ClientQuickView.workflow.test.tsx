@@ -8,6 +8,7 @@ const actions = vi.hoisted(() => ({
   loadClient: vi.fn(async (_id?: string, _projectId?: string) => null),
   updateClient: vi.fn(async (_id: string, patch: any, _projectId?: string) => ({ client_id: _id, ...patch })),
   loadClientQuickView: vi.fn(),
+  loadClientQuickViewContacts: vi.fn(async () => actions.contacts),
   updateClientQuickView: vi.fn(),
   loadClientQuickViewLocations: vi.fn(async (): Promise<ClientLocationView[]> => []),
   updateClientQuickViewLocation: vi.fn(async () => undefined),
@@ -55,6 +56,7 @@ vi.mock('../../context/ClientCrossFeatureContext', () => ({
   useOptionalClientCrossFeature: () => null,
   useClientCrossFeature: () => ({
     loadClientQuickView: actions.loadClientQuickView,
+    loadClientQuickViewContacts: actions.loadClientQuickViewContacts,
     updateClientQuickView: actions.updateClientQuickView,
     loadClientQuickViewLocations: actions.loadClientQuickViewLocations,
     updateClientQuickViewLocation: actions.updateClientQuickViewLocation,

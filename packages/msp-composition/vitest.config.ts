@@ -15,6 +15,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^@alga-psa\/projects\/actions$/, replacement: path.resolve(__dirname, '../projects/src/actions/index.ts') },
+      { find: /^@alga-psa\/projects\/actions\/(.*)$/, replacement: path.resolve(__dirname, '../projects/src/actions/$1') },
       { find: /^@alga-psa\/clients\/components\/clients\/ClientQuickView$/, replacement: path.resolve(__dirname, '../clients/src/components/clients/ClientQuickView.tsx') },
       { find: /^@alga-psa\/clients\/components\/contacts\/ContactDetailsView$/, replacement: path.resolve(__dirname, '../clients/src/components/contacts/ContactDetailsView.tsx') },
       { find: /^@alga-psa\/clients\/components\/clients\/ClientLocations$/, replacement: path.resolve(__dirname, '../clients/src/components/clients/ClientLocations.tsx') },

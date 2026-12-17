@@ -19,11 +19,12 @@ import { MspRecurringTicketsClientSection } from '../tickets/MspRecurringTickets
 import { useTicketDetailsDrawer } from './useTicketDetailsDrawer';
 import {
   getProjectClientQuickView,
+  getProjectClientQuickViewContacts,
   getProjectClientLocationsQuickView,
   updateProjectClientQuickView,
   updateProjectClientLocationQuickView,
   mutateProjectClientLocationQuickView,
-} from '@alga-psa/projects/actions';
+} from '@alga-psa/projects/actions/projectActions';
 
 const renderNothing = () => null;
 
@@ -97,6 +98,7 @@ export function AlgaDeskClientCrossFeatureProvider({ children }: { children: Rea
   const value = useMemo<ClientCrossFeatureCallbacks>(
     () => ({
       loadClientQuickView: getProjectClientQuickView,
+      loadClientQuickViewContacts: getProjectClientQuickViewContacts,
       updateClientQuickView: updateProjectClientQuickView,
       loadClientQuickViewLocations: getProjectClientLocationsQuickView,
       updateClientQuickViewLocation: updateProjectClientLocationQuickView,

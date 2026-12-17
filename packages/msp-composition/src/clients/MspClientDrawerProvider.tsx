@@ -3,7 +3,7 @@
 import React, { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { useDrawer, ClientDrawerContext, type ClientDrawerOptions } from '@alga-psa/ui';
 import ClientQuickView from '@alga-psa/clients/components/clients/ClientQuickView';
-import { getProjectClientQuickView } from '@alga-psa/projects/actions';
+import { getProjectClientQuickView } from '@alga-psa/projects/actions/projectActions';
 import { MspClientCrossFeatureProvider } from './MspClientCrossFeatureProvider';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 

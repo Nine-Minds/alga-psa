@@ -13,8 +13,9 @@ const canaries = ['PRIVATE-CLIENT-NOTES-3048', 'PRIVATE-TAX-3048', 'private3048@
 let db: Knex;
 const records = (table: string) => db(table).where({ tenant });
 
-test.describe('Projects client quick view with real authorization and persistence', () => {
-  test.skip(!tenant, 'Set PROJECT_SECURITY_TENANT to an owned development tenant.');
+// This is an opt-in owned-tenant replay rather than a CI skip: when no tenant
+// is supplied, do not register environment-specific browser cases at all.
+if (tenant) test.describe('Projects client quick view with real authorization and persistence', () => {
   test.describe.configure({ mode: 'serial', timeout: 240_000 });
   test.beforeAll(async () => {
     db = knex({ client: 'pg', connection: { host: process.env.DB_HOST, port: Number(process.env.DB_PORT),

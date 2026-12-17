@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   quickViewClient: null as any,
   projectDecisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
   clientDecisions: new Map<string, { allowed: boolean; redactedFields: string[] }>(),
+  clientScopePermitted: true,
   permission: vi.fn(async (..._args: any[]) => true),
   projectRead: vi.fn(),
   clientRead: vi.fn(),
@@ -16,6 +17,7 @@ const state = vi.hoisted(() => ({
   getQuickViewClient: vi.fn(),
   updateQuickViewClient: vi.fn(),
   locationRows: [] as any[],
+  contactRows: [] as any[],
   updateQuickViewLocation: vi.fn(),
   getPhases: vi.fn(async () => [{ phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', wbs_code: '1' }]),
   phase: { phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', description: 'Secret', status: 'active' } as any,
@@ -24,15 +26,19 @@ const state = vi.hoisted(() => ({
   logoUrls: vi.fn(async (..._args: any[]) => new Map()),
 }));
 
-function queryFor(rows: any[]) {
+function queryFor(rows: any[], projectSelection = false) {
+  let selected: string[] = [];
   const query: any = {
-    select: () => query,
+    select: (...fields: string[]) => { if (projectSelection) selected = fields; return query; },
     orderBy: () => query,
     whereIn: () => query,
     whereNotNull: () => query,
     where: () => query,
+    whereRaw: () => query,
     first: async () => rows[0],
-    then: (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(rows).then(resolve, reject),
+    then: (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(
+      projectSelection && selected.length ? rows.map((row) => Object.fromEntries(selected.map((field) => [field.replace(/^contacts\./, ''), row[field.replace(/^contacts\./, '')]]))) : rows
+    ).then(resolve, reject),
   };
   return query;
 }
@@ -64,7 +70,7 @@ vi.mock('@alga-psa/clients/actions/clientLocationActions', () => ({
 }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
-  tenantDb: () => ({ tenantJoin: vi.fn(), table: (name: string) => { state.queryTable(name); return queryFor(name === 'projects' ? state.projectRows : name === 'project_phases' ? [state.phase] : name.includes('clients') ? state.clientRows : name === 'client_locations' ? state.locationRows : []); } }),
+  tenantDb: () => ({ tenantJoin: vi.fn(), table: (name: string) => { state.queryTable(name); return queryFor(name === 'projects' ? state.projectRows : name === 'project_phases' ? [state.phase] : name === 'contacts' ? state.contactRows : name.includes('clients') ? state.clientRows : name === 'client_locations' ? state.locationRows : [], name === 'contacts'); } }),
   withTransaction: async (_db: unknown, callback: (trx: unknown) => unknown) => callback({ raw: () => ({}) }),
   registerAfterCommit: vi.fn(),
 }));
@@ -102,12 +108,12 @@ vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
     narrowing: async () => ({ apply: (query: any) => query }),
-    permits: async () => true,
+    permits: async () => state.clientScopePermitted,
   }),
 }));
 vi.mock('@alga-psa/inventory/lib/staging', () => ({ countActiveStockClaims: vi.fn() }));
 
-import { getAllClientsForProjects, getProjectClientQuickView, getProjectClientLocationsQuickView, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase } from './projectActions';
+import { getAllClientsForProjects, getProjectClientQuickView, getProjectClientQuickViewContacts, getProjectClientLocationsQuickView, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase } from './projectActions';
 import { coManagedProjectFamilyMask, coManagedHiddenColumns, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 
 describe('project action authorization boundaries', () => {
@@ -116,12 +122,14 @@ describe('project action authorization boundaries', () => {
     state.clientRows = [];
     state.projectDecisions.clear();
     state.clientDecisions.clear();
+    state.clientScopePermitted = true;
     state.permission.mockReset().mockResolvedValue(true);
     state.getByIds.mockReset();
     state.getById.mockReset();
     state.getQuickViewClient.mockReset();
     state.updateQuickViewClient.mockReset();
     state.locationRows = [];
+    state.contactRows = [];
     state.updateQuickViewLocation.mockReset();
     state.getPhases.mockClear();
     state.getMaskedByIds.mockReset();
@@ -255,6 +263,46 @@ describe('project action authorization boundaries', () => {
     });
     expect(state.permission).toHaveBeenCalledWith(state.user, 'client', 'read', expect.anything());
     expect(state.getQuickViewClient).toHaveBeenCalledWith('c1');
+  });
+
+  it('returns minimal scoped contact options without hidden client identity or logo canaries', async () => {
+    state.clientRows = [{ client_id: 'c1', client_name: 'CLIENT-NAME-CANARY' }];
+    state.clientDecisions.set('c1', { allowed: true, redactedFields: ['client_name', 'logoUrl', 'logoWideUrl'] });
+    state.contactRows = [{
+      contact_name_id: 'contact-1', full_name: 'Visible contact', email: 'contact@example.test', client_id: 'c1', is_inactive: false,
+      client_name: 'CLIENT-NAME-CANARY', client_logo_url: 'CLIENT-LOGO-CANARY', private_client_field: 'PRIVATE-CANARY',
+    }];
+
+    const options = await getProjectClientQuickViewContacts('c1');
+
+    expect(options).toEqual([{
+      contact_name_id: 'contact-1', full_name: 'Visible contact', email: 'contact@example.test', client_id: 'c1', is_inactive: false,
+    }]);
+    expect(JSON.stringify(options)).not.toContain('CLIENT-NAME-CANARY');
+    expect(JSON.stringify(options)).not.toContain('CLIENT-LOGO-CANARY');
+    expect(state.logoUrls).not.toHaveBeenCalled();
+    expect(state.getQuickViewClient).not.toHaveBeenCalled();
+  });
+
+  it('denies contact-picker reads before querying options when contact access is denied', async () => {
+    state.clientRows = [{ client_id: 'c1', client_name: 'Acme' }];
+    state.permission.mockImplementation(async (_user: any, resource: string, action: string) => !(resource === 'contact' && action === 'read'));
+
+    await expect(getProjectClientQuickViewContacts('c1')).rejects.toThrow('Permission denied: Cannot read contacts');
+    expect(state.queryTable).not.toHaveBeenCalledWith('contacts');
+  });
+
+  it('keeps contact picker options inside client and source-project scope', async () => {
+    state.clientRows = [{ client_id: 'c1', client_name: 'Acme' }];
+    state.clientScopePermitted = false;
+    await expect(getProjectClientQuickViewContacts('c1')).resolves.toEqual([]);
+    expect(state.queryTable).not.toHaveBeenCalledWith('contacts');
+
+    state.clientScopePermitted = true;
+    state.projectRows = [];
+    await expect(getProjectClientQuickViewContacts('c1', 'project-out-of-scope'))
+      .rejects.toThrow('Permission denied: Cannot read project client');
+    expect(state.queryTable).not.toHaveBeenCalledWith('contacts');
   });
 
   it('getProjectClientQuickView rejects coarse and record denial before loading details, including direct action calls', async () => {

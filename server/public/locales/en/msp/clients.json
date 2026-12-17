@@ -1760,6 +1760,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Failed to load client details.",
+    "permissionDenied": "You do not have permission to view this client.",
     "loading": "Loading...",
     "notFound": "Client not found."
   },

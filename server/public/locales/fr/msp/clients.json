@@ -1733,6 +1733,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Échec du chargement des détails du client.",
+    "permissionDenied": "Vous n’avez pas l’autorisation d’afficher ce client.",
     "loading": "Chargement...",
     "notFound": "Client introuvable."
   },
