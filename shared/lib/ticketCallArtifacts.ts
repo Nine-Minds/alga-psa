@@ -3,14 +3,16 @@ import { tenantDb } from '@alga-psa/db';
 
 // A ticket can change clients without changing its document associations.
 // Check the live ticket and call in the same statement as the attachment.
-export function restrictTicketCallDocuments(query: Knex.QueryBuilder) {
+// Bind the ticket: Citus refuses this subquery in the document list when it
+// takes the ticket from document_associations.
+export function restrictTicketCallDocuments(query: Knex.QueryBuilder, ticketId: string) {
   query.whereNotExists(function () {
     this.select('media.artifact_id').from('telephony_call_artifacts as media')
       .join('telephony_call_records as origin', function () {
         this.on('origin.tenant', 'media.tenant').andOn('origin.call_record_id', 'media.call_record_id');
       })
       .leftJoin('tickets as target', function () {
-        this.on('target.tenant', 'media.tenant').andOn('target.ticket_id', 'da.entity_id');
+        this.on('target.tenant', 'media.tenant').andOnVal('target.ticket_id', ticketId);
       })
       .whereRaw('media.tenant = da.tenant')
       .whereRaw('media.document_id = da.document_id')
