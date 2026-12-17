@@ -118,7 +118,7 @@ See `packages/migration-connectors/src/connectwise/README.md` for the columns.
 Statuses, priorities, and boards travel as names and are resolved by the
 operator during AlgaPSA preflight. Agreement additions, active billing
 assignments, invoices and other billing records stay in ConnectWise. SQL
-cannot read the file store. See [existing-tenant imports](#existing-tenant-imports-from-both-psas)
+cannot read the file store. See [existing-tenant imports](#existing-tenant-imports-from-external-psas)
 for how Alga handles drafts, time, prices and attachments.
 
 ### `mspmanager-odata`
@@ -224,9 +224,36 @@ fixtures; a run against a real MSP Manager account is still owed, and the
 descriptor's `sourceSystemVersions` should be narrowed to the account's
 version once one has been done.
 
-### Existing-tenant imports from both PSAs
+### `halopsa-rest`
 
-Both connectors export `contracts` and `time_entries` as core AMP records that
+In **Settings → Migrations → Upload package**, choose **HaloPSA**. **Connect**
+pulls the account with a HaloPSA API application. **Upload files** takes the CSV
+files of an earlier pull. Seven are required: `Clients.csv`, `Sites.csv`,
+`Users.csv`, `Agents.csv`, `Tickets.csv`, `Actions.csv` and `Assets.csv`. Four
+are optional: `Attachments.csv`, `Items.csv`, `ItemSuppliers.csv` and
+`Contracts.csv`.
+
+Notable mapping decisions:
+
+- Halo users are a client's contacts. Agents only name authors and technicians.
+- An action becomes a comment, and also a time entry when it has time taken. An
+  action that does not say whether the customer can see it imports as internal.
+- An id that names a record missing from the files is cleared and reported.
+- Contracts import as inactive drafts without lines. Item prices wait for review
+  in Price Books. Supplier offers need `vendor:update`, and `vendor:create` for
+  a new vendor.
+- After the import, the Alga record for a Halo id is found in
+  `migration_identity_mappings` by `source_record_id`. The package also carries
+  the ids in `external_identifiers`, which the import does not store.
+
+**Verified against the published API documentation and fixtures only.** It has
+not been run against a HaloPSA account. The questions the documentation leaves
+open are listed in `packages/migration-connectors/src/halopsa/README.md`, with
+the columns of every file.
+
+### Existing-tenant imports from external PSAs
+
+The three PSA connectors export `contracts` and `time_entries` as core AMP records that
 can be staged in an existing tenant. Without a fresh installation and all
 workspace safety policies, `MigrationStager` rejects packages containing
 `attachments` rows or rows in workspace tables such as `time_records`.
@@ -246,7 +273,7 @@ workspace safety policies, `MigrationStager` rejects packages containing
 - Download unit prices and service rates in **Preflight** for separate review.
   Apply skips these catalog prices even when Price Books is enabled.
 - Each available attachment metadata row produces an `attachment_unreadable`
-  entry in `exclusions` with the ticket, file name and size. Neither connector
+  entry in `exclusions` with the ticket, file name and size. No connector
   exports attachment files. If metadata is unavailable, there is no inventory.
   Transfer files separately.
 
