@@ -64,7 +64,7 @@ interface SimplePlanService extends IContractLineService {
   service_category?: string; // This will now hold the name
   billing_method?: 'fixed' | 'hourly' | 'usage' | null;
   unit_of_measure?: string;
-  default_rate?: number;
+  default_rate?: number | null;
   quantity?: number; // Added quantity field
   item_kind?: 'service' | 'product';
   sku?: string | null;
@@ -396,7 +396,7 @@ const planServiceColumns: ColumnDefinition<SimplePlanService>[] = [
           return `${currencySymbol}${(unitCents / 100).toFixed(2)}`;
         }
 
-        return record.default_rate !== undefined
+        return record.default_rate != null
           ? money(Math.round(Number(record.default_rate)))
           : t('common.notAvailable', { defaultValue: 'N/A' });
       },

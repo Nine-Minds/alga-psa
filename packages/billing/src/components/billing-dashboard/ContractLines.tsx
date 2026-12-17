@@ -210,7 +210,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ initialServices }) => {
           contract_line_id: selectedPlan,
           service_id: serviceId,
           quantity: 1,
-          custom_rate: addedService.default_rate,
+          custom_rate: addedService.default_rate ?? undefined,
           tenant: tenant!
         };
         const result = await addServiceToContractLine(

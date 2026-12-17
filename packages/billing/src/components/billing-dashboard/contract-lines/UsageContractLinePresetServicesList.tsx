@@ -56,7 +56,7 @@ interface PresetServiceWithBucket extends IContractLinePresetService {
   service_name?: string;
   service_type_name?: string;
   billing_method?: 'fixed' | 'hourly' | 'usage' | null;
-  default_rate?: number;
+  default_rate?: number | null;
   bucket_overlay?: BucketOverlayInput | null;
 }
 

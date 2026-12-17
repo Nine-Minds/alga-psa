@@ -789,7 +789,11 @@ export const QuoteItem = {
           .select('rate')
           .first();
 
-        resolvedUnitPrice = priceRow ? Number(priceRow.rate) : Number(service.default_rate ?? 0);
+        if (!priceRow && service.default_rate == null) {
+          // No catalog price at all (never a price of 0): same refusal as the billing QuoteItem model.
+          throw new Error('Set an explicit price in the quote currency when no applicable catalog rate exists. Enter 0 if zero is intentional.');
+        }
+        resolvedUnitPrice = Number(priceRow ? priceRow.rate : service.default_rate);
       }
 
       const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';

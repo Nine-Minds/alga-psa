@@ -18,9 +18,10 @@ vi.mock('@alga-psa/email', async (importOriginal) => ({
   TenantEmailService: { getInstance: () => ({ sendEmail: emailSend }) },
 }));
 
-import { tenantDb, withTransaction } from '@alga-psa/db';
+import { runWithTenant, tenantDb, withTransaction } from '@alga-psa/db';
 import { registerJobEnqueuer } from '@alga-psa/core';
 import {
+  BillingEngine,
   buildQuoteConversionPreview,
   convertQuoteToDraftInvoice,
   convertQuoteToDraftSalesOrder,
@@ -31,12 +32,16 @@ import {
   type OrderedQuoteImportInput,
 } from '@alga-psa/billing/services';
 import { Quote, QuoteItem } from '@alga-psa/billing/models';
+import Service from '../../../../packages/billing/src/models/service';
 import { recordStockMovement } from '@alga-psa/inventory/lib/movements';
+import { resolveKitPriceInTransaction } from '@alga-psa/inventory/lib/kitPricing';
 import { deleteMaterial } from '@alga-psa/inventory/lib/materials';
+import { reserveStagingLines } from '@alga-psa/inventory/lib/staging';
 import { registerOpportunityCloseGate, resetOpportunityCloseGatesForTests } from '@alga-psa/opportunities/lib/closeGates';
 import {
   buildQuoteConversionPreview as runtimePreview,
   convertQuoteToDraftInvoice as runtimeConvertToInvoice,
+  QuoteItem as RuntimeQuoteItem,
 } from '../../../../shared/workflow/runtime/actions/businessOperations/crmWorkerDal';
 import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 
@@ -442,6 +447,51 @@ describe('the catalog', () => {
     } as any);
     await expect(QuoteItem.create(db, tenant, { quote_id: draft.quote_id, service_id: serviceId, quantity: 1 } as any))
       .rejects.toThrow('Set an explicit price in the quote currency');
+  });
+
+  it('keeps a product without a price out of every other path that would bill it at zero', async () => {
+    const clientId = await addClient({ default_currency_code: 'USD' });
+    const name = `Unpriced ${short()}`;
+    const { products_created: [{ service_id: serviceId }] } = await run(order(clientId, {
+      lines: [{ product: { name }, description: 'Unpriced', quantity: 1, unit_price: 500 }],
+      options: { create_missing_products: true, product_service_type_id: typeId },
+    }));
+
+    // The catalog list still reads, and saving the row back does not turn "no price" into 0.
+    const listed = (await runWithTenant(tenant, () => Service.getAll(db))).find((service) => service.service_id === serviceId);
+    expect(listed?.default_rate).toBeNull();
+    await runWithTenant(tenant, () => db.transaction((trx) => Service.update(trx, serviceId, { ...listed, description: 'Edited' } as any)));
+    expect(await t('service_catalog').where({ service_id: serviceId }).first()).toMatchObject({ default_rate: null, description: 'Edited' });
+
+    // A quote built by a workflow refuses the line like the quote editor does.
+    const draft = await Quote.create(db, tenant, {
+      client_id: clientId, title: 'Workflow', currency_code: 'USD', is_template: false, subtotal: 0, discount_total: 0, tax: 0, total_amount: 0,
+    } as any);
+    await expect(RuntimeQuoteItem.create(db, tenant, { quote_id: draft.quote_id, service_id: serviceId, quantity: 1 } as any))
+      .rejects.toThrow('Set an explicit price in the quote currency');
+
+    // Staging it for a project asks for a rate.
+    await t('product_inventory_settings').insert({ tenant, service_id: serviceId, track_stock: true, is_serialized: false, cost_currency: 'USD', default_location_id: locationId });
+    await db.transaction((trx) => recordStockMovement(trx, tenant, { movement_type: 'receipt', service_id: serviceId, quantity: 3, to_location_id: locationId }));
+    const projectId = await addProject(clientId);
+    await expect(reserveStagingLines(db, tenant, { project_id: projectId, service_id: serviceId, quantity: 1 }, userId))
+      .rejects.toThrow(`${name} has no catalog price. Enter a rate.`);
+
+    // A kit priced from its components refuses it instead of counting it as 0.
+    const kit = await addCatalogItem();
+    await t('product_inventory_settings').insert({ tenant, service_id: kit.serviceId, track_stock: true, is_serialized: false, is_kit: true, kit_pricing_mode: 'sum', cost_currency: 'USD' });
+    await t('kit_components').insert({ tenant, kit_service_id: kit.serviceId, component_service_id: serviceId, quantity: 1 });
+    await expect(db.transaction((trx) => resolveKitPriceInTransaction(trx, tenant, kit.serviceId))).rejects.toThrow('no catalog price');
+
+    // Usage recorded against it blocks the invoice until the product has a price.
+    await t('usage_tracking').insert({ tenant, client_id: clientId, service_id: serviceId, usage_date: '2026-12-05', quantity: 2, invoiced: false });
+    const unresolved = (requireCatalogPricingDecision: boolean) => runWithTenant(tenant, async () => {
+      const engine = new BillingEngine() as any;
+      await engine.initKnex();
+      return engine.calculateUnresolvedNonContractCharges(clientId, { startDate: '2026-12-01', endDate: '2027-01-01' }, { requireCatalogPricingDecision });
+    });
+    await expect(unresolved(true)).rejects.toThrow(`Usage was recorded for products that have no catalog price (${name})`);
+    expect(await unresolved(false)).toHaveLength(1); // the to-do list still shows it
   });
 
   it('rolls created products back with everything else when the import fails later', async () => {
