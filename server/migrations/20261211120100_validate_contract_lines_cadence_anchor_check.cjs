@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Validates contract_lines_cadence_anchor_check, added NOT VALID by
- * 20261125175145_add_cadence_anchor_to_contract_lines so the add does not scan
- * the table under an exclusive lock.
+ * Validates contract_lines_cadence_anchor_check separately from the migration
+ * that adds cadence_anchor, so that migration does not scan the table under
+ * an exclusive lock.
  */
 exports.up = async function up(knex) {
   const result = await knex.raw(
