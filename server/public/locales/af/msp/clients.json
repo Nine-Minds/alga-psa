@@ -1760,7 +1760,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Die kliëntbesonderhede kon nie gelaai word nie.",
-    "permissionDenied": "Jy het nie toestemming om hierdie kliënt te sien nie.",
+    "permissionDenied": "U het nie toestemming om hierdie kliënt te sien nie.",
     "loading": "Laai tans...",
     "notFound": "Kliënt nie gevind nie."
   },
