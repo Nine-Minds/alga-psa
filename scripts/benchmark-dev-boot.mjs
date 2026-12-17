@@ -11,6 +11,9 @@ assert(!existsSync('/app/.git'));
 const route = 'src/app/auth/msp/signin/page.tsx';
 const source = readFileSync(route, 'utf8');
 const marker = randomUUID();
+// The edge middleware refuses to render public pages without a signing key.
+// Only this network-isolated synthetic process uses this random value.
+const fixtureKey = randomUUID();
 const dist = '.next/teams-development';
 const cache = 'dev/cache/turbopack';
 
@@ -20,6 +23,7 @@ async function sample(trial, edited = false) {
     ['/app/node_modules/next/dist/bin/next', 'dev', '--disable-source-maps', '-H', '127.0.0.1', '-p', '3000'],
     { env: { ...process.env, NEXT_DIST_DIR: dist, NODE_ENV: 'development',
       NODE_OPTIONS: '--max-old-space-size=12288', E2E_SKIP_APP_INIT: 'true',
+      NEXTAUTH_SECRET: fixtureKey, NEXTAUTH_URL: 'http://localhost:3000',
       EDITION: 'enterprise', NEXT_PUBLIC_EDITION: 'enterprise', E2E_TEAMS_DEVELOPMENT: 'true',
       TEAMS_EMULATOR_MODE: 'true', NEXT_TELEMETRY_DISABLED: '1', NEXT_PUBLIC_APP_URL: 'http://localhost:3000' },
     stdio: ['ignore', 'pipe', 'pipe'] });
@@ -45,6 +49,12 @@ async function sample(trial, edited = false) {
     status = response.status;
     const body = await response.text();
     ready = performance.now();
+    if (status !== 200) {
+      const summary = diagnostics.replaceAll(fixtureKey,'[fixture]').split('\n')
+        .filter(line => /Error:|not found|not configured|is required|cannot resolve|failed to|Missing|not defined/i.test(line))
+        .map(line => line.replace(/[^a-zA-Z0-9 ./:_@-]/g,' ').slice(0,160)).slice(-6);
+      console.log('Diagnostic '+JSON.stringify(summary));
+    }
     assert.equal(status, 200);
     assert(body.includes('<html') && !/__next_error__|data-nextjs-error|NEXT_HTTP_ERROR_FALLBACK|\$RX\(/.test(body));
     assert.equal(body.includes(marker), edited);
