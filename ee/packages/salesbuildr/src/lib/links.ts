@@ -131,6 +131,12 @@ export async function updateLink(
   }
 }
 
+/** Remember, before a batch create leaves, that its records may exist afterwards. */
+export async function markBatchAttempted(conn: Conn, scope: LinkScope, ids: readonly string[]): Promise<void> {
+  await tenantDb(conn, scope.tenant).table(TABLE).whereIn('id', [...ids]).where({ integration_type: SALESBUILDR_INTEGRATION_TYPE })
+    .update({ metadata: conn.raw(`COALESCE(metadata, '{}'::jsonb) || '{"batchAttempted": true}'::jsonb`), updated_at: new Date() });
+}
+
 /** Our own placeholder rows only: a linked row is never removed. */
 export async function deleteUnlinkedRows(conn: Conn, scope: LinkScope, entity: SalesbuildrEntity, algaIds: readonly string[]): Promise<void> {
   if (algaIds.length === 0) return;

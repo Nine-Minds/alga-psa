@@ -36,6 +36,7 @@ import {
   getTakenExternalIds,
   insertLinks,
   isLinked,
+  markBatchAttempted,
   pageLinks,
   updateLink,
   type LinkScope,
@@ -575,10 +576,8 @@ export class SalesbuildrSyncRun {
     for (let offset = 0; offset < creations.length; offset += BATCH_LIMIT) {
       this.checkpoint();
       const chunk = creations.slice(offset, offset + BATCH_LIMIT);
-      for (const { link } of chunk) {
-        link.metadata = { ...link.metadata, batchAttempted: true };
-        await updateLink(this.knex, this.scope, link.id, { metadata: link.metadata });
-      }
+      await markBatchAttempted(this.knex, this.scope, chunk.map(({ link }) => link.id));
+      for (const { link } of chunk) link.metadata = { ...link.metadata, batchAttempted: true };
       const wires = chunk.map(({ payload }) => toWire(payload));
       let products: Array<{ id: string; externalIdentifier?: string | null }>;
       try {

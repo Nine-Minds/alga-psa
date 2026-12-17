@@ -30,7 +30,8 @@ import { SalesbuildrSyncRun } from './sync';
  * activity is given 30 minutes, so a run always ends on its own terms.
  */
 export const SALESBUILDR_RUN_BUDGET_MS = 20 * 60 * 1000;
-export const SALESBUILDR_HEARTBEAT_MS = 30 * 1000;
+/** Also how soon a run notices that its tenant disconnected. */
+export const SALESBUILDR_HEARTBEAT_MS = 10 * 1000;
 /** Two 30-minute attempts and the pause between them. */
 export const SALESBUILDR_WORKFLOW_TIMEOUT_MS = 65 * 60 * 1000;
 

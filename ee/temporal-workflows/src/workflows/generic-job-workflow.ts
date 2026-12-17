@@ -181,12 +181,15 @@ const migrationApplyActivities = proxyActivities<Pick<typeof activities, 'execut
 });
 
 // A Salesbuildr sync stops itself after 20 minutes and leaves a cursor, so 30
-// is a backstop rather than the limit it normally meets. Heartbeats find a lost
-// worker within two minutes; the second attempt resumes from the cursor.
+// is a backstop rather than the limit it normally meets. Cancellation reaches an
+// activity with a heartbeat, and the SDK sends those at most every 80% of the
+// heartbeat timeout, so the timeout is short: 30 seconds stops a cancelled run,
+// and finds a lost worker, within that. The second attempt resumes from the
+// cursor.
 const SALESBUILDR_SYNC_JOB = 'salesbuildr-sync';
 const salesbuildrSyncActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
   startToCloseTimeout: '30m',
-  heartbeatTimeout: '2m',
+  heartbeatTimeout: '30s',
   retry: { maximumAttempts: 2, initialInterval: '30s', maximumInterval: '1m', backoffCoefficient: 2 },
 });
 

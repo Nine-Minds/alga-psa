@@ -444,7 +444,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
       catch { interrupt(); }
     };
     heartbeat();
-    const timer = setInterval(heartbeat, 30_000);
+    const timer = setInterval(heartbeat, 5_000);
     timer.unref();
     try {
       return await runSalesbuildrSyncJob(data as never, {
