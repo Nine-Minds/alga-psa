@@ -47,6 +47,22 @@ describe('service summary exports', () => {
       expect(csv).toContain(',40,—,5,25');
     }
   });
+  it('leaves SLA durations empty, not 0, when there is no data', () => {
+    const sla = { ...report.sla!, responseRate: null, resolutionRate: null, avgResponseMinutes: 0, avgResolutionMinutes: 0, targetResponseMinutes: 0, targetResolutionMinutes: 0 };
+    for (const audience of ['portal', 'msp'] as const) {
+      const csv = toCsv(buildClientServiceSummaryCsv({ ...report, sla }, audience, t, day));
+      expect(csv).toMatch(/^Average response \(minutes\),$/m);
+      expect(csv).toMatch(/^Average resolution \(minutes\),$/m);
+      expect(csv).toMatch(/^Response met \(%\),$/m);
+      if (audience === 'msp') {
+        expect(csv).toMatch(/^Target response \(minutes\),$/m);
+        expect(csv).toMatch(/^Target resolution \(minutes\),$/m);
+      }
+    }
+    const withData = toCsv(buildClientServiceSummaryCsv(report, 'msp', t, day));
+    expect(withData).toMatch(/^Average response \(minutes\),13$/m);
+    expect(withData).toMatch(/^Target resolution \(minutes\),60$/m);
+  });
   it('never exports a section outside the server inclusion echo', () => {
     const csv = toCsv(buildClientServiceSummaryCsv({ ...report, includedSections: ['projects'] }, 'portal', t, day));
     expect(csv).toContain('Network');

@@ -21,6 +21,8 @@ export function buildClientServiceSummaryCsv(
   const day = (value: string | null) => value ? formatDay(value) : '';
   const instant = (value: string | null) => value ? formatServiceSummaryInstant(value, report.timeZone, formatDay) : '';
   const status = (value: string) => value || label('table.noStatus', 'No status');
+  // The screen shows a dash for a zero duration (no data); an empty cell, not 0, keeps "instant" off the export.
+  const minutes = (value: number) => value > 0 ? value : null;
   sections.push({
     title: t('reportsPage.serviceSummary.printTitle', { defaultValue: 'Service summary — {{client}}', client: report.clientName }),
     rows: [[t('reportsPage.dateRange.customRange', { defaultValue: '{{start}} to {{end}}', start: day(report.period.from), end: day(report.period.to) })]],
@@ -44,16 +46,16 @@ export function buildClientServiceSummaryCsv(
     const rows: CsvRow[] = [
       [label('metrics.responseRate', 'Response met (%)'), sla.responseRate],
       [label('metrics.resolutionRate', 'Resolution met (%)'), sla.resolutionRate],
-      [label('metrics.avgResponseMinutes', 'Average response (minutes)'), sla.avgResponseMinutes],
-      [label('metrics.avgResolutionMinutes', 'Average resolution (minutes)'), sla.avgResolutionMinutes],
+      [label('metrics.avgResponseMinutes', 'Average response (minutes)'), minutes(sla.avgResponseMinutes)],
+      [label('metrics.avgResolutionMinutes', 'Average resolution (minutes)'), minutes(sla.avgResolutionMinutes)],
     ];
     if (audience === 'msp') rows.push(
       [label('metrics.responseMet', 'Response met'), sla.responseMet],
       [label('metrics.responseMissed', 'Response missed'), sla.responseMissed],
       [label('metrics.resolutionMet', 'Resolution met'), sla.resolutionMet],
       [label('metrics.resolutionMissed', 'Resolution missed'), sla.resolutionMissed],
-      [label('metrics.targetResponseMinutes', 'Target response (minutes)'), sla.targetResponseMinutes],
-      [label('metrics.targetResolutionMinutes', 'Target resolution (minutes)'), sla.targetResolutionMinutes],
+      [label('metrics.targetResponseMinutes', 'Target response (minutes)'), minutes(sla.targetResponseMinutes)],
+      [label('metrics.targetResolutionMinutes', 'Target resolution (minutes)'), minutes(sla.targetResolutionMinutes)],
     );
     add('sla', 'Service levels', metricHeaders, rows);
   }
