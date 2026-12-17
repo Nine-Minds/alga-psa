@@ -86,9 +86,17 @@ it('uses the application locale and currency precision in AR tables and print', 
 });
 
 it('keeps hub print disabled when a report is refused', async () => {
+  const reports = JSON.parse(readFileSync('public/locales/en/msp/reports.json', 'utf8'));
   state.refused = true;
   try {
-    const view = render(<><SlaBreachRateReport /><ArAgingReport /></>);
+    // Without a provider `t` changes on every render, so the load effects refetch forever.
+    const view = render(
+      <I18nProvider initialLocale="en" namespaces={['msp/reports']}
+        preloadedResources={{ 'msp/reports': reports }} renderFromSeed>
+        <SlaBreachRateReport />
+        <ArAgingReport />
+      </I18nProvider>,
+    );
     expect(view.container.querySelector('.app-print-root')).toBeNull();
     await waitFor(() => {
       expect(view.container.querySelector('#sla-breach-error')).toBeTruthy();
