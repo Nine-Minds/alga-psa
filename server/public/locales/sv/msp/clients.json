@@ -832,6 +832,7 @@
     "hoursByService": "Timmar per tjänst (senaste 30 dagarna)",
     "recentInvoices": "Senaste fakturorna",
     "bucketUsage": "Timpottförbrukning",
+    "bucketUsageRestricted": "Timpottförbrukning visas endast för användare som kan läsa faktureringsdata.",
     "invoiceNumber": "Fakturanummer",
     "invoiceDate": "Fakturadatum",
     "dueDate": "Förfallodatum",

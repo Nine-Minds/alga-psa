@@ -1456,6 +1456,7 @@
         "csatAllTime": "Genomsnitt totalt"
       },
       "bucketLine": "{{used}} använda av {{purchased}} — {{remaining}} återstår",
+      "rating": "{{value}} / 5",
       "empty": {
         "noHours": "Inga timmar rapporterades under perioden.",
         "noBuckets": "Du har inga förbetalda timpotter.",

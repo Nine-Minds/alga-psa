@@ -1456,6 +1456,7 @@
         "csatAllTime": "⟦Ȧŀŀ-ŧīḿḗ ȧṽḗřȧɠḗ⟧"
       },
       "bucketLine": "⟦{{used}} ŭşḗḓ ȯƒ {{purchased}} — {{remaining}} řḗḿȧīƞīƞɠ⟧",
+      "rating": "⟦{{value}} / 5⟧",
       "empty": {
         "noHours": "⟦Ƞȯ ħȯŭřş ẇḗřḗ ŀȯɠɠḗḓ īƞ ŧħīş ƥḗřīȯḓ.⟧",
         "noBuckets": "⟦Ẏȯŭ ħȧṽḗ ƞȯ ƥřḗƥȧīḓ ħȯŭř ƥȯȯŀş.⟧",

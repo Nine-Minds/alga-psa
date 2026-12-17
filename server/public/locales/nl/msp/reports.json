@@ -332,6 +332,7 @@
       "pickClient": "Selecteer een klant",
       "pickClientHint": "Kies een klant om het serviceoverzicht op te bouwen.",
       "bucketLine": "{{used}} van {{purchased}} gebruikt, {{remaining}} over",
+      "rating": "{{value}} / 5",
       "sections": {
         "tickets": "Tickets",
         "sla": "Serviceniveaus",

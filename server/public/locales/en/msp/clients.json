@@ -832,6 +832,7 @@
     "hoursByService": "Hours by service (last 30 days)",
     "recentInvoices": "Recent invoices",
     "bucketUsage": "Bucket usage",
+    "bucketUsageRestricted": "Bucket usage is only visible to users who can read billing data.",
     "invoiceNumber": "Invoice number",
     "invoiceDate": "Invoice date",
     "dueDate": "Due date",

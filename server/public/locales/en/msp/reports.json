@@ -332,6 +332,7 @@
       "pickClient": "Select a client",
       "pickClientHint": "Choose a client to build their service summary.",
       "bucketLine": "{{used}} of {{purchased}} used, {{remaining}} left",
+      "rating": "{{value}} / 5",
       "sections": {
         "tickets": "Tickets",
         "sla": "Service levels",

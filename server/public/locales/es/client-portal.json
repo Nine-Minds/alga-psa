@@ -1456,6 +1456,7 @@
         "csatAllTime": "Promedio histórico"
       },
       "bucketLine": "{{used}} consumidas de {{purchased}}; quedan {{remaining}}",
+      "rating": "{{value}} / 5",
       "empty": {
         "noHours": "No se registraron horas en este período.",
         "noBuckets": "No tiene bolsas de horas prepagadas.",

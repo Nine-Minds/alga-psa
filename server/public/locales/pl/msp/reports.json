@@ -332,6 +332,7 @@
       "pickClient": "Wybierz klienta",
       "pickClientHint": "Wybierz klienta, aby zbudować jego podsumowanie usług.",
       "bucketLine": "Wykorzystano {{used}} z {{purchased}}, pozostało {{remaining}}",
+      "rating": "{{value}} / 5",
       "sections": {
         "tickets": "Zgłoszenia",
         "sla": "Poziomy usług",

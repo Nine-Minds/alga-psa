@@ -332,6 +332,7 @@
       "pickClient": "Kunde auswählen",
       "pickClientHint": "Wählen Sie einen Kunden, um dessen Leistungsübersicht zu erstellen.",
       "bucketLine": "{{used}} von {{purchased}} verbraucht, {{remaining}} übrig",
+      "rating": "{{value}} / 5",
       "sections": {
         "tickets": "Tickets",
         "sla": "Service-Level",

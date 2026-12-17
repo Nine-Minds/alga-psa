@@ -1452,6 +1452,7 @@
         "csatAllTime": "Durchschnitt insgesamt"
       },
       "bucketLine": "{{used}} von {{purchased}} verbraucht – {{remaining}} verbleibend",
+      "rating": "{{value}} / 5",
       "empty": {
         "noHours": "In diesem Zeitraum wurden keine Stunden erfasst.",
         "noBuckets": "Sie haben keine vorausbezahlten Stundenkontingente.",

@@ -832,6 +832,7 @@
     "hoursByService": "Horas por serviço (últimos 30 dias)",
     "recentInvoices": "Faturas recentes",
     "bucketUsage": "Uso de balde",
+    "bucketUsageRestricted": "A utilização do pacote de horas só é visível para utilizadores que podem ler dados de faturação.",
     "invoiceNumber": "Fatura #",
     "invoiceDate": "Data da fatura",
     "dueDate": "Data de vencimento",

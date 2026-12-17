@@ -332,6 +332,7 @@
       "pickClient": "Välj en kund",
       "pickClientHint": "Välj en kund för att bygga deras serviceöversikt.",
       "bucketLine": "{{used}} av {{purchased}} använda, {{remaining}} kvar",
+      "rating": "{{value}} / 5",
       "sections": {
         "tickets": "Ärenden",
         "sla": "Servicenivåer",

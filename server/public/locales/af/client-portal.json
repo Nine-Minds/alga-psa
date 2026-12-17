@@ -1456,6 +1456,7 @@
         "csatAllTime": "Algehele gemiddelde"
       },
       "bucketLine": "{{used}} van {{purchased}} gebruik — {{remaining}} oorblywend",
+      "rating": "{{value}} / 5",
       "empty": {
         "noHours": "Geen ure is in hierdie tydperk aangeteken nie.",
         "noBuckets": "U het geen vooruitbetaalde urepoele nie.",

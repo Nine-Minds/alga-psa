@@ -239,6 +239,8 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
   const [invoicesErrorMessage, setInvoicesErrorMessage] = useState<string | null>(null);
   const [hoursErrorMessage, setHoursErrorMessage] = useState<string | null>(null);
   const [bucketsErrorMessage, setBucketsErrorMessage] = useState<string | null>(null);
+  // A refusal is an answer, not a failed load: retrying can never change it.
+  const [bucketsRestricted, setBucketsRestricted] = useState(false);
   const [usageErrorMessage, setUsageErrorMessage] = useState<string | null>(null);
 
   const fetchInvoices = useCallback(async () => {
@@ -297,11 +299,17 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
       setLoadingBuckets(true);
       setBucketsError(false);
       setBucketsErrorMessage(null);
+      setBucketsRestricted(false);
       const currentDate = format(new Date(), 'yyyy-MM-dd'); // Get current date in YYYY-MM-DD format
       const fetchedBuckets = await getRemainingBucketUnits({
         clientId,
         currentDate,
       });
+      if (isActionPermissionError(fetchedBuckets)) {
+        setBucketData([]);
+        setBucketsRestricted(true);
+        return;
+      }
       if (isReturnedActionError(fetchedBuckets)) {
         setBucketData([]);
         setBucketsErrorMessage(getErrorMessage(fetchedBuckets));
@@ -442,6 +450,10 @@ const [usageData, setUsageData] = useState<UsageMetricResult[]>([]);
                <Skeleton key={i} className="h-40 w-full" />
              ))}
            </div>
+         ) : bucketsRestricted ? (
+           <Text id="client-dashboard-buckets-restricted">
+             {t('clientContractLineDashboard.bucketUsageRestricted', { defaultValue: 'Bucket usage is only visible to users who can read billing data.' })}
+           </Text>
          ) : bucketsError ? (
            <SectionLoadError id="client-dashboard-buckets-retry" message={bucketsErrorMessage || loadErrorMessage} retryLabel={retryLabel} onRetry={fetchBuckets} />
          ) : bucketData.length > 0 ? (

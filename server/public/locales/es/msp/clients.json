@@ -832,6 +832,7 @@
     "hoursByService": "Horas por Servicio (Últimos 30 Días)",
     "recentInvoices": "Facturas recientes",
     "bucketUsage": "Uso de la bolsa de horas",
+    "bucketUsageRestricted": "El uso de la bolsa de horas solo es visible para los usuarios que pueden leer los datos de facturación.",
     "invoiceNumber": "Factura #",
     "invoiceDate": "Fecha de factura",
     "dueDate": "Fecha de vencimiento",

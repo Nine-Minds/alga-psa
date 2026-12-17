@@ -332,6 +332,7 @@
       "pickClient": "⟦Şḗŀḗƈŧ ȧ ƈŀīḗƞŧ⟧",
       "pickClientHint": "⟦Ƈħȯȯşḗ ȧ ƈŀīḗƞŧ ŧȯ ƀŭīŀḓ ŧħḗīř şḗřṽīƈḗ şŭḿḿȧřẏ.⟧",
       "bucketLine": "⟦{{used}} ȯƒ {{purchased}} ŭşḗḓ, {{remaining}} ŀḗƒŧ⟧",
+      "rating": "⟦{{value}} / 5⟧",
       "sections": {
         "tickets": "⟦Ŧīƈķḗŧş⟧",
         "sla": "⟦Şḗřṽīƈḗ ŀḗṽḗŀş⟧",

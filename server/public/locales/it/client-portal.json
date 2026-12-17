@@ -1456,6 +1456,7 @@
         "csatAllTime": "Media storica"
       },
       "bucketLine": "{{used}} utilizzate su {{purchased}} — {{remaining}} rimanenti",
+      "rating": "{{value}} / 5",
       "empty": {
         "noHours": "Nessuna ora registrata in questo periodo.",
         "noBuckets": "Non hai pacchetti di ore prepagate.",

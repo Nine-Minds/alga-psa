@@ -832,6 +832,7 @@
     "hoursByService": "Stunden nach Service (letzte 30 Tage)",
     "recentInvoices": "Aktuelle Rechnungen",
     "bucketUsage": "Nutzung des Stundenkontingents",
+    "bucketUsageRestricted": "Die Nutzung des Stundenkontingents ist nur für Benutzer sichtbar, die Abrechnungsdaten lesen dürfen.",
     "invoiceNumber": "Rechnung #",
     "invoiceDate": "Rechnungsdatum",
     "dueDate": "Fälligkeitsdatum",

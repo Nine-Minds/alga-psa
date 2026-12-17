@@ -832,6 +832,7 @@
     "hoursByService": "Ure per diens (afgelope 30 dae)",
     "recentInvoices": "Onlangse fakture",
     "bucketUsage": "Urepoelverbruik",
+    "bucketUsageRestricted": "Urepoelverbruik is net sigbaar vir gebruikers wat faktureringsdata kan lees.",
     "invoiceNumber": "Faktuurnommer",
     "invoiceDate": "Faktuurdatum",
     "dueDate": "Uiterste betaaldatum",

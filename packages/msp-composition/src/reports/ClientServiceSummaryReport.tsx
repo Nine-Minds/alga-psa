@@ -146,7 +146,10 @@ function SummaryBody({
     defaultValue: '{{value}} hrs', value: formatNumber(value, { maximumFractionDigits: 1 }),
   });
   const formatRating = (value: number | null, empty: string) => value === null ? empty
-    : `${formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`;
+    : t('reportsPage.serviceSummary.rating', {
+      defaultValue: '{{value}} / 5',
+      value: formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    });
 
   const formatCompliance = (met: number, missed: number, rate: number | null) =>
     rate === null ? dash : `${met}/${met + missed} (${formatNumber(rate)}%)`;

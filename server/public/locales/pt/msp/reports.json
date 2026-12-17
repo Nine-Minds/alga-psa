@@ -332,6 +332,7 @@
       "pickClient": "Selecione um cliente",
       "pickClientHint": "Escolha um cliente para gerar o resumo de serviço.",
       "bucketLine": "{{used}} de {{purchased}} utilizadas, restam {{remaining}}",
+      "rating": "{{value}} / 5",
       "sections": {
         "tickets": "Tickets",
         "sla": "Níveis de serviço",

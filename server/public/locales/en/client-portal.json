@@ -1456,6 +1456,7 @@
         "csatAllTime": "All-time average"
       },
       "bucketLine": "{{used}} used of {{purchased}} — {{remaining}} remaining",
+      "rating": "{{value}} / 5",
       "empty": {
         "noHours": "No hours were logged in this period.",
         "noBuckets": "You have no prepaid hour pools.",

@@ -2232,6 +2232,7 @@
       "Stopwatch",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
+      "{{value}} / 5",
       "RMA {{id}}",
       "{{width}} × {{height}} mm",
       "({{count}} ticket)",

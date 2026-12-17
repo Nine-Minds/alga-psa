@@ -1456,6 +1456,7 @@
         "csatAllTime": "Moyenne globale"
       },
       "bucketLine": "{{used}} consommées sur {{purchased}} — {{remaining}} restantes",
+      "rating": "{{value}} / 5",
       "empty": {
         "noHours": "Aucune heure n’a été enregistrée sur cette période.",
         "noBuckets": "Vous n’avez aucune réserve d’heures prépayées.",

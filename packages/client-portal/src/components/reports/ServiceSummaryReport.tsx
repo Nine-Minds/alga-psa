@@ -147,6 +147,10 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
 
   const dash = t('reports.units.dash', { defaultValue: '—' });
   const noStatus = t('reports.serviceSummary.noStatus', { defaultValue: 'No status' });
+  const formatRating = (value: number | null) => value === null ? dash : t('reports.serviceSummary.rating', {
+    defaultValue: '{{value}} / 5',
+    value: formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+  });
 
   return (
     <div className="space-y-4">
@@ -342,12 +346,12 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
               <div className="grid gap-3 md:grid-cols-3">
                 <Metric
                   label={t('reports.serviceSummary.metrics.csatPeriod', { defaultValue: 'Average rating' })}
-                  value={report.csat.periodAverage === null ? dash : `${formatNumber(report.csat.periodAverage, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`}
+                  value={formatRating(report.csat.periodAverage)}
                 />
                 <Metric label={t('reports.serviceSummary.metrics.csatResponses', { defaultValue: 'Responses' })} value={report.csat.responseCount} />
                 <Metric
                   label={t('reports.serviceSummary.metrics.csatAllTime', { defaultValue: 'All-time average' })}
-                  value={report.csat.allTimeAverage === null ? dash : `${formatNumber(report.csat.allTimeAverage, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} / 5`}
+                  value={formatRating(report.csat.allTimeAverage)}
                 />
               </div>
             </SummarySection>

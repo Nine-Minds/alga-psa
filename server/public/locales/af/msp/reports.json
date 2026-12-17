@@ -332,6 +332,7 @@
       "pickClient": "Kies ’n kliënt",
       "pickClientHint": "Kies ’n kliënt om sy diensopsomming saam te stel.",
       "bucketLine": "{{used}} van {{purchased}} gebruik, {{remaining}} oor",
+      "rating": "{{value}} / 5",
       "sections": {
         "tickets": "Ondersteuningskaartjies",
         "sla": "Diensvlakke",

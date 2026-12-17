@@ -332,6 +332,7 @@
       "pickClient": "Sélectionner un client",
       "pickClientHint": "Choisissez un client pour générer sa synthèse de service.",
       "bucketLine": "{{used}} sur {{purchased}} consommées, {{remaining}} restantes",
+      "rating": "{{value}} / 5",
       "sections": {
         "tickets": "Tickets",
         "sla": "Niveaux de service",

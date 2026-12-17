@@ -1460,6 +1460,7 @@
         "csatAllTime": "Średnia ogółem"
       },
       "bucketLine": "Wykorzystano {{used}} z {{purchased}} — pozostało {{remaining}}",
+      "rating": "{{value}} / 5",
       "empty": {
         "noHours": "W tym okresie nie zarejestrowano godzin.",
         "noBuckets": "Nie masz przedpłaconych pakietów godzin.",
