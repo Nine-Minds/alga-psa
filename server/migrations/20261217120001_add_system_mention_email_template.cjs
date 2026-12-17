@@ -17,8 +17,10 @@ exports.up = async function(knex) {
 
   const category = CATEGORIES.find(entry => entry.name === 'System');
   const subtype = SUBTYPES.find(entry => entry.category === category.name && entry.name === SUBTYPE_NAME);
+  // migration-lint: allow 5 - inserts at most one fixed category by unique name and preserves any existing settings
   await knex('notification_categories').insert(category).onConflict('name').ignore();
   const { id } = await knex('notification_categories').where({ name: category.name }).first('id');
+  // migration-lint: allow 5 - inserts at most one fixed subtype by unique category and name
   await knex('notification_subtypes').insert({
     category_id: id,
     name: subtype.name,
