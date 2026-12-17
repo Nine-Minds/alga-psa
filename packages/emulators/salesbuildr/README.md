@@ -1,6 +1,6 @@
 # Salesbuildr emulator (`@alga-psa/emulator-salesbuildr`)
 
-The part of Salesbuildr's public API that AlgaPSA pushes to, on port **4140**
+The part of Salesbuildr's public API that AlgaPSA pushes to, on port **4150**
 under `/public-api`: companies, contacts, products (single and batch),
 inventory and categories. Modeled from the published OpenAPI document; nothing
 was captured from a live account. What is documented and what is a choice made here
@@ -9,9 +9,9 @@ is in [../PROTOCOL_PARITY.md](../PROTOCOL_PARITY.md#salesbuildr).
 | | |
 | --- | --- |
 | API key | `algasim-salesbuildr-key`, in the `api-key` header |
-| Base URL | `http://localhost:4140` (AlgaPSA appends `/public-api`) |
+| Base URL | `http://localhost:4150` (AlgaPSA appends `/public-api`) |
 
-Set `SALESBUILDR_API_BASE_URL=http://localhost:4140` on the web app **and** the
+Set `SALESBUILDR_API_BASE_URL=http://localhost:4150` on the web app **and** the
 Temporal worker, then connect with any `https://<name>.salesbuildr.com` address.
 
 It starts with two companies that carry Autotask identifiers, a contact, a product

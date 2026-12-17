@@ -89,6 +89,12 @@ describe('emulator suite', () => {
     expect(algapay.defaultPort).toBe(4130);
   });
 
+  it('every emulator listens on its own default port', () => {
+    const ports = SUITE_EMULATORS.map((emulator) => emulator.defaultPort);
+    expect(new Set(ports).size).toBe(ports.length);
+    expect(SUITE_EMULATORS.find((emulator) => emulator.id === 'salesbuildr')!.defaultPort).toBe(4150);
+  });
+
   it('runs the bundled scenarios end to end', async () => {
     const scenarios = ((await (await fetch(`${control}/control/scenarios`)).json()) as any).result;
     expect(scenarios.map((s: any) => s.name).sort()).toEqual([

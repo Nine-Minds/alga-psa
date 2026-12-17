@@ -6,7 +6,7 @@ import { wire } from './wire';
 const salesbuildrEmulator: EmulatorPackage<SalesbuildrEmulatorCore> = {
   id: 'salesbuildr',
   displayName: 'Salesbuildr',
-  defaultPort: 4140,
+  defaultPort: 4150,
   createCore: (env) => new SalesbuildrEmulatorCore(env),
   wire,
   register,
