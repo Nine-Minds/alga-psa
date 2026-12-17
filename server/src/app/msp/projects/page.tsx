@@ -9,6 +9,8 @@ import type { ProjectListFilters } from '@alga-psa/projects/components/Projects'
 import { enforceServerProductRoute } from '@/lib/serverProductRouteGuard';
 import CoManagedProjectTaskQueueLink from '@/components/co-managed/CoManagedProjectTaskQueueLink';
 import { getSmartSearchAvailability } from '@enterprise/lib/actions/smartSearchActions';
+import { getCurrentProductPrincipal } from '@/lib/productAccess';
+import { CO_MANAGED_SEAT_SURFACE } from '@shared/services/productSurfaceKinds';
 import { projectClientListsForPage } from '@alga-psa/projects/lib/projectClientPresentation';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,7 +31,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
     return boundary;
   }
 
-  const [projectsResult, clientsData, params, smartSearchAvailable] = await Promise.all([
+  const [projectsResult, clientsData, params, smartSearchAvailable, principal] = await Promise.all([
     getProjects(),
     getAllClientsForProjects(),
     searchParams,
@@ -38,6 +40,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
     getSmartSearchAvailability('project')
       .then((result) => result?.available === true)
       .catch(() => false),
+    getCurrentProductPrincipal(),
   ]);
 
   const projectsData: IProject[] = isActionPermissionError(projectsResult) ? [] : projectsResult;
@@ -139,6 +142,7 @@ export default async function ProjectsPage({ searchParams }: ProjectsPageProps) 
       initialFilters={initialFilters}
       initialProjectTags={initialProjectTags}
       initialAllUniqueTags={allProjectTags}
+      canCreateProjects={principal.surfaceKind !== CO_MANAGED_SEAT_SURFACE}
       smartSearchAvailable={smartSearchAvailable}
     />
     </>

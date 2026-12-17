@@ -9,6 +9,8 @@ const deleteEntityWithValidationMock = vi.hoisted(() => vi.fn());
 const preCheckDeletionMock = vi.hoisted(() => vi.fn());
 const hasPermissionAsyncMock = vi.hoisted(() => vi.fn());
 const deleteEntityTagsMock = vi.hoisted(() => vi.fn());
+const paymentTermGuardMock = vi.hoisted(() => vi.fn());
+const seatArrangementGuardMock = vi.hoisted(() => vi.fn());
 const isEnterpriseRef = vi.hoisted(() => ({ value: false }));
 const authUserRef = vi.hoisted(() => ({
   value: {
@@ -50,6 +52,15 @@ vi.mock('@alga-psa/core', () => ({
 
 vi.mock('@alga-psa/core/server', () => ({
   deleteEntityWithValidation: deleteEntityWithValidationMock,
+}));
+
+vi.mock('@alga-psa/core/config/deletion', () => ({
+  assertClientPatchKeepsSeatArrangement: seatArrangementGuardMock,
+  ClientSeatArrangementError: class ClientSeatArrangementError extends Error {},
+}));
+vi.mock('@alga-psa/shared/billingClients/paymentTermValidation', () => ({
+  assertPaymentTermAssignment: paymentTermGuardMock,
+  InvalidPaymentTermError: class InvalidPaymentTermError extends Error {},
 }));
 
 vi.mock('@alga-psa/db', () => ({
@@ -246,6 +257,32 @@ describe('client deletion actions', () => {
         client_name: 'Visible edit', tax_id_number: 'stored-secret-tax',
         billing_contact_id: 'billing-1', billing_email: 'billing@example.test',
       });
+    });
+
+    it('runs seat-arrangement and payment-term mutation guards before persisting an edit', async () => {
+      const currentClient = {
+        client_id: 'client-1', tenant: 'tenant-1', client_name: 'Original', url: '', is_inactive: false,
+        properties: {}, payment_terms: 'net_30', created_at: '2026-01-01', updated_at: '2026-01-01',
+      };
+      let persistedClient = { ...currentClient };
+      const trx = ((table: string) => ({
+        where: vi.fn(() => ({
+          first: vi.fn(async () => currentClient),
+          update: vi.fn((value: Record<string, unknown>) => {
+            persistedClient = { ...persistedClient, ...value };
+            return { returning: vi.fn(async () => [persistedClient]) };
+          }),
+        })),
+      })) as LookupTransaction;
+      createTenantKnexMock.mockResolvedValue({ knex: {} });
+      withTransactionMock.mockImplementation(async (_db: unknown, callback: TransactionCallback) => callback(trx));
+
+      const { updateClient } = await import('./clientActions');
+      await updateClient('client-1', { client_name: 'Guarded edit' });
+
+      expect(paymentTermGuardMock).toHaveBeenCalledWith(trx, 'tenant-1', undefined, 'net_30');
+      expect(seatArrangementGuardMock).toHaveBeenCalledWith(trx, 'tenant-1', 'client-1', expect.objectContaining({ client_name: 'Guarded edit' }));
+      expect(persistedClient.client_name).toBe('Guarded edit');
     });
 
     it('limits client portal updates to self-service client fields', async () => {

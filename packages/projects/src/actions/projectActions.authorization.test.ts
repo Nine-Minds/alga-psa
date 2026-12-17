@@ -28,6 +28,7 @@ function queryFor(rows: any[]) {
     select: () => query,
     orderBy: () => query,
     whereIn: () => query,
+    whereNotNull: () => query,
     where: () => query,
     first: async () => rows[0],
     then: (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(rows).then(resolve, reject),
@@ -61,7 +62,7 @@ vi.mock('@alga-psa/clients/actions/clientLocationActions', () => ({
 }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
-  tenantDb: () => ({ tenantJoin: vi.fn(), table: (name: string) => { state.queryTable(name); return queryFor(name === 'projects' ? state.projectRows : name === 'clients' ? state.clientRows : name === 'client_locations' ? state.locationRows : []); } }),
+  tenantDb: () => ({ tenantJoin: vi.fn(), table: (name: string) => { state.queryTable(name); return queryFor(name === 'projects' ? state.projectRows : name.includes('clients') ? state.clientRows : name === 'client_locations' ? state.locationRows : []); } }),
   withTransaction: async (_db: unknown, callback: (trx: unknown) => unknown) => callback({ raw: () => ({}) }),
   registerAfterCommit: vi.fn(),
 }));
@@ -95,6 +96,12 @@ vi.mock('../lib/projectReadAuthorization', () => ({
 }));
 vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
   createClientAccessDecider: async () => async (client: any) => state.clientDecisions.get(client.client_id) ?? { allowed: false, redactedFields: [] },
+}));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({
+    narrowing: async () => ({ apply: (query: any) => query }),
+    permits: async () => true,
+  }),
 }));
 vi.mock('@alga-psa/inventory/lib/staging', () => ({ countActiveStockClaims: vi.fn() }));
 
@@ -182,6 +189,7 @@ describe('project action authorization boundaries', () => {
     const result = await getAllClientsForProjects();
     if (_name === 'client_name identity alias') expect(result).toEqual([]);
     else expect(result).toEqual([{ client_id: 'c1', client_name: 'Acme', client_type: 'company', is_inactive: false, logoUrl: null }]);
+    expect(state.logoUrls).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toContain('https://cdn.example.test/acme-secret.png');
   });
 
@@ -205,6 +213,7 @@ describe('project action authorization boundaries', () => {
     const serialized = JSON.stringify(result);
     expect(serialized).not.toContain('https://cdn.example.test/restricted-secret.png');
     expect(serialized).toContain('https://cdn.example.test/open.png');
+    expect(state.logoUrls).toHaveBeenCalledWith(['c2'], 't1');
   });
 
   it('getProjectClientQuickView restores detailed data only after coarse and record authorization, then masks fields', async () => {
@@ -619,7 +628,7 @@ describe('project action authorization boundaries', () => {
           ? { label: fields.includes('fields.project_name') ? 'Project' : raw.project_name, value: 'p1' }
           : { project_name: fields.includes('fields.project_name') ? 'Project' : raw.project_name, project_id: 'p1' }]);
       }
-      if (allowed && fields.length) {
+      if (allowed && fields.length && !fields.includes('*') && !fields.includes('project_id')) {
         expect(state.getMaskedByIds).toHaveBeenCalledWith(expect.anything(), 't1', ['p1'], [...fields]);
         expect(state.getByIds).not.toHaveBeenCalled();
       }

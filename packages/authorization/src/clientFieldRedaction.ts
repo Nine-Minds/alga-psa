@@ -29,6 +29,15 @@ export function isClientQuickViewFieldHidden(redactedFields: readonly string[], 
     ]);
 }
 
+/** Whether the properties object itself is hidden, excluding redactions of individual aliases inside it. */
+export function isClientQuickViewPropertiesHidden(redactedFields: readonly string[]): boolean {
+  return isResourceHiddenByRedaction(redactedFields, ['client', 'clients'])
+    || redactedFields.some((field) => {
+      const path = field.startsWith('fields.') ? field.slice(7) : field;
+      return path === 'properties' || path === 'clients.properties';
+    });
+}
+
 const CLIENT_LOCATION_FIELD_SOURCES: Partial<Record<keyof IClientLocation, string>> = {
   email: 'location_email',
   phone: 'location_phone', phone_extension: 'location_phone',

@@ -222,7 +222,7 @@ interface TicketingDashboardProps {
   onFilterChange: (update: Partial<ITicketListFilters>, options?: TicketFilterChangeOptions) => void;
   filterValues: Partial<ITicketListFilters>;
   isLoadingMore: boolean;
-  user?: IUser;
+  user?: Pick<IUser, 'user_id' | 'tenant'>;
   displaySettings?: TicketingDisplaySettings;
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';

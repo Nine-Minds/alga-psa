@@ -82,7 +82,7 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   useCatalogShortcut: () => undefined,
   useShortcutScope: () => undefined,
 }));
-vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined }));
+vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined, useSeedTags: () => undefined }));
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
   ReflectionContainer: ({ children }: any) => <div>{children}</div>,
 }));
@@ -92,7 +92,7 @@ vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
 }));
 vi.mock('@alga-psa/ui/hooks', async () => {
   const actual = await vi.importActual<any>('@alga-psa/ui/hooks/useRangeSelection');
-  return { useRangeSelection: actual.useRangeSelection };
+  return { useRangeSelection: actual.useRangeSelection, useCapability: () => ({ enabled: false }) };
 });
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -216,11 +216,13 @@ function renderDashboard(count: number, renderClientDetails?: (args: { id: strin
     <TicketsRouteProvider>
     <TicketingDashboard
       initialTickets={tickets}
+      loadedAt={Date.now()}
+      loadedFilters={{}}
+      onRefreshListForChanges={async () => false}
       initialBoards={[]}
       initialStatuses={[]}
       initialPriorities={[]}
       initialCategories={[]}
-      initialClients={[]}
       totalCount={count}
       currentPage={1}
       pageSize={count}

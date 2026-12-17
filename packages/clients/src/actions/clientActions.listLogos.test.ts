@@ -4,6 +4,7 @@ import knexFactory from 'knex';
 vi.setConfig({ testTimeout: 30_000 });
 
 const logoBatch = vi.fn();
+const state = { billingVisible: true, scopedClientId: null as string | null, scopeApplied: false };
 
 vi.mock('@alga-psa/auth', async (importOriginal) => ({
   ...await importOriginal<typeof import('@alga-psa/auth')>(),
@@ -18,11 +19,15 @@ vi.mock('@alga-psa/db', async (importOriginal) => ({
 vi.mock('../lib/authHelpers', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/authHelpers')>(),
   hasPermissionAsync: async () => true,
-  hasMspPermissions: async (_user: unknown, checks: unknown[]) => checks.map(() => true),
+  hasMspPermissions: async (_user: unknown, checks: unknown[]) => checks.map((_, index) => index === 0 || state.billingVisible),
   hasMspPermissionForAction: async () => true,
 }));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
-  createClientScopeContext: async () => ({ narrowing: async () => ({ apply: (query: any) => query }) }),
+  createClientScopeContext: async () => ({ narrowing: async () => ({ apply: (query: any) => {
+    state.scopeApplied = true;
+    if (state.scopedClientId) query.where('c.client_id', state.scopedClientId);
+    return query;
+  } }) }),
 }));
 vi.mock('../lib/documentsHelpers', () => ({
   getClientLogoUrlAsync: vi.fn(),
@@ -43,12 +48,17 @@ vi.spyOn(db.client, 'acquireConnection').mockResolvedValue({});
 vi.spyOn(db.client, 'releaseConnection').mockResolvedValue(undefined);
 vi.spyOn(db.client, 'query').mockImplementation(async (_connection, query: any) => ({
   ...query,
-  response: { command: 'SELECT', rows: clientRows },
+  response: { command: 'SELECT', rows: state.scopedClientId
+    ? [{ client_id: 'scoped-client', client_name: 'Scoped', billing_email: 'billing@example.test', billing_contact_id: 'billing-contact' }]
+    : clientRows },
 }));
 
 const { getAllClientsPaginated } = await import('./clientActions');
 
 beforeEach(() => {
+  state.billingVisible = true;
+  state.scopedClientId = null;
+  state.scopeApplied = false;
   logoBatch.mockReset().mockResolvedValue(new Map([
     ['svg-client', '/api/documents/view/11111111-1111-4111-8111-111111111111?t=1'],
     ['big-png-client', '/api/documents/view/22222222-2222-4222-8222-222222222222?t=1'],
@@ -73,5 +83,17 @@ describe('client list rows carry the real logo URL', () => {
     await getAllClientsPaginated({ page: 1, pageSize: 10 });
     expect(logoBatch).toHaveBeenCalledTimes(1);
     expect(logoBatch).toHaveBeenCalledWith(['svg-client', 'big-png-client', 'legacy-client', 'plain-client'], 'tenant-1');
+  });
+
+  it('narrows the paginated query and omits billing fields for a caller without billing permission', async () => {
+    state.scopedClientId = 'scoped-client';
+    state.billingVisible = false;
+
+    const { clients } = await getAllClientsPaginated({ page: 1, pageSize: 10 });
+
+    expect(state.scopeApplied).toBe(true);
+    expect(clients.map((client) => client.client_id)).toEqual(['scoped-client']);
+    expect(clients[0]).not.toHaveProperty('billing_email');
+    expect(clients[0]).not.toHaveProperty('billing_contact_id');
   });
 });

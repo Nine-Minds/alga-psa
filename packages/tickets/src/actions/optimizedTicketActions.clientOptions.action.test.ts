@@ -147,31 +147,27 @@ describe('getTicketFormOptions client data boundary', () => {
     hasPermissionMock.mockImplementation(async (_user: any, resource: string) => resource !== 'client' || state.clientRead);
   });
 
-  it('returns a safe full initial action payload and consolidated refresh response', async () => {
-    // The tickets server page serializes this action result as consolidatedData
-    // both on its initial render and after router.refresh() following a drawer
-    // mutation. Serialize the real action result directly so the assertion
-    // covers every field that can cross that response boundary.
+  it('keeps ticket host payloads free of bulk client rows and private client fields', async () => {
+    // Client pickers use the separately scoped async lookup. The ticket host
+    // payload must not broaden into a tenant-wide client directory.
     const initialPageResponse = JSON.stringify(await getConsolidatedTicketListData({} as any, 1, 10));
     const postSaveRefreshResponse = JSON.stringify(await getConsolidatedTicketListData({} as any, 1, 10));
 
     for (const payload of [initialPageResponse, postSaveRefreshResponse]) {
-      expect(payload).toContain('Visible MSP client');
       for (const canary of ['CANARY-TAX', 'CANARY-NOTES', 'CANARY-PROPERTIES', 'CANARY-RECORD', 'CANARY-HIDDEN-NOTES', 'CANARY-NAME', 'CANARY-REDACTED']) {
         expect(payload).not.toContain(canary);
       }
     }
-    expect(state.selectedColumns).toContain('c.client_id');
-    expect(state.selectedColumns).not.toContain('c.*');
-    expect(state.logoLookups).toEqual([['client-visible'], ['client-visible']]);
-    expect(state.tagLookups).toEqual([['client-visible'], ['client-visible']]);
+    expect(state.selectedColumns).toEqual([]);
+    expect(state.logoLookups).toEqual([]);
+    expect(state.tagLookups).toEqual([]);
   });
 
   it('omits all client rows and metadata when coarse client read is denied', async () => {
     state.clientRead = false;
     const options = await getTicketFormOptions();
     const serialized = JSON.stringify(options);
-    expect(options.clients).toEqual([]);
+    expect(options).not.toHaveProperty('clients');
     expect(serialized).not.toContain('CANARY-');
     expect(state.logoLookups).toEqual([]);
     expect(state.tagLookups).toEqual([]);
@@ -179,8 +175,8 @@ describe('getTicketFormOptions client data boundary', () => {
 
   it('keeps assignee options usable without serializing user credentials or private profile fields', async () => {
     const options = await getTicketFormOptions();
-    expect(options.users).toEqual([{ user_id: 'agent-visible', first_name: 'Visible', last_name: 'Agent',
-      user_type: 'internal', is_inactive: false }]);
+    expect(options.users).toContainEqual(expect.objectContaining({ user_id: 'agent-visible', first_name: 'Visible', last_name: 'Agent',
+      user_type: 'internal', is_inactive: false }));
     expect(options.agentOptions).toContainEqual({ value: 'agent-visible', label: 'Visible Agent' });
     const response = JSON.stringify(await getConsolidatedTicketListData({} as any, 1, 10));
     for (const secret of ['CANARY-PASSWORD-HASH', 'CANARY-TOTP-SECRET', 'CANARY-BIRTH-DATE']) {
