@@ -4189,7 +4189,12 @@ async function handleTicketCommentAdded(event: TicketCommentAddedEvent): Promise
   }
 }
 
-type TicketCommentMentionPayload = Omit<TicketCommentAddedEvent['payload'], 'comment'> & {
+type TicketCommentMentionPayload = Record<string, unknown> & {
+  tenantId: string;
+  ticketId: string;
+  userId?: string;
+  suppressContactNotifications?: boolean;
+  suppressInternalNotifications?: boolean;
   comment?: Omit<NonNullable<TicketCommentAddedEvent['payload']['comment']>, 'content'> & { content: unknown };
 };
 
