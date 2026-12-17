@@ -2226,5 +2226,32 @@
       "rejected": "Verzoek afgewezen.",
       "failed": "Dit verzoek kan nu niet worden bijgewerkt."
     }
+  },
+  "inventoryValue": {
+    "title": "Voorraadwaarde",
+    "subtitle": "Voorraad gewaardeerd tegen kostprijs, per product en locatie.",
+    "empty": "Geen voorraad aanwezig.",
+    "loading": "Voorraadwaarde laden…",
+    "runFailed": "Het voorraadwaarderapport kon niet worden uitgevoerd.",
+    "totalsRow": "Totaal",
+    "perUnitCost": "Per stuk",
+    "unassignedLocation": "Geen locatie",
+    "totalForCurrency": "Voorraadwaarde ({{currency}})",
+    "unitsOnHand": "{{count}} op voorraad",
+    "serializedYes": "Ja",
+    "serializedNo": "Nee",
+    "actions": {
+      "csv": "CSV downloaden"
+    },
+    "columns": {
+      "product": "Product",
+      "sku": "SKU",
+      "location": "Locatie",
+      "serialized": "Geserialiseerd",
+      "quantity": "Op voorraad",
+      "unitCost": "Kostprijs per stuk",
+      "value": "Waarde tegen kostprijs",
+      "currency": "Valuta"
+    }
   }
 }
