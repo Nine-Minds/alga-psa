@@ -6,7 +6,7 @@ on:
       edition:
         description: Compiler edition or standalone experiment
         type: choice
-        options: [enterprise, community, replay-only, dependencies]
+        options: [enterprise, community, replay-only, dependencies, startup]
         default: enterprise
       runs:
         description: Optional space-separated green production run IDs for timing replay
@@ -18,6 +18,28 @@ permissions:
   actions: read
 
 jobs:
+  startup:
+    if: inputs.edition == 'startup'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [serial, overlap]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            postgres
+      - name: Compare isolated Postgres and Temporal preparation
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: python3 -u scripts/benchmark-service-overlap.py
+
   dependencies:
     if: inputs.edition == 'dependencies'
     runs-on: ubuntu-24.04
@@ -56,7 +78,7 @@ jobs:
           retention-days: 30
 
   benchmark:
-    if: inputs.edition != 'dependencies'
+    if: inputs.edition != 'dependencies' && inputs.edition != 'startup'
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
