@@ -15,6 +15,7 @@ import { Readable } from 'stream';
 import { v4 as uuidv4 } from 'uuid';
 import { StorageProviderFactory, generateStoragePath } from './StorageProviderFactory';
 import { FileStoreModel } from './models/storage';
+import { EXPORT_ARTIFACT_METADATA_KEY } from './productArtifacts';
 import type { FileStore } from './types/storage';
 import { StorageError, type SeekableInput } from './providers/StorageProvider';
 import { isUploadContentTypeError, isUploadSizeLimitError } from './ingest/errors';
@@ -98,8 +99,10 @@ function changeFileExtension(filename: string, newExtension: string): string {
 }
 
 /** Export packages have their own permission, expiry and download audit boundary. */
+// Narrower than `assertServableFile`: the migration jobs read their own sources
+// and packages through this service.
 function assertOrdinaryFile(file: FileStore): void {
-  if (file.metadata?.alga_artifact === 'tenant-export') {
+  if (file.metadata?.[EXPORT_ARTIFACT_METADATA_KEY] === 'tenant-export') {
     throw new Error('Tenant export artifacts require the export download route');
   }
 }
