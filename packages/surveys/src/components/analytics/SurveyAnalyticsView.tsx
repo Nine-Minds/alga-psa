@@ -19,7 +19,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import ResponseFilters, { type ResponseFilterState } from '../responses/ResponseFilters';
-import { getSurveyFilterOptions, type SurveyFilterOptions } from '../../actions/survey-actions/surveyResponseFilterActions';
+import type { SurveyFilterOptions } from '../../actions/survey-actions/surveyResponseFilterActions';
 import { format, parseISO } from 'date-fns';
 import ResponseAnalyticsChart from './ResponseAnalyticsChart';
 import ExportOptions from './ExportOptions';
@@ -57,7 +57,11 @@ export default function SurveyAnalyticsView({ hostedRange, filters, onFiltersCha
   useEffect(() => { setAppliedFilters(filters ?? {}); }, [filters?.technicianId, filters?.templateId, filters?.clientId, filters?.startDate, filters?.endDate]);
   useEffect(() => {
     let active = true;
-    getSurveyFilterOptions().then(options => { if (active) setFilterOptions(options); }).catch(console.error);
+    // Loaded on use: importing it statically pulls the auth and report-access
+    // graph into everything that only wants this module's CSV builder.
+    import('../../actions/survey-actions/surveyResponseFilterActions')
+      .then(({ getSurveyFilterOptions }) => getSurveyFilterOptions())
+      .then(options => { if (active) setFilterOptions(options); }).catch(console.error);
     return () => { active = false; };
   }, []);
   const initialFilters = useMemo<ResponseFilterState>(() => ({
