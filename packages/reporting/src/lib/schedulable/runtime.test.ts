@@ -341,7 +341,7 @@ it('translates only marked missing-value labels, preserving identical customer n
       { label: 'No work type', labelKey: 'scheduledReports.labels.noWorkType', count: 5 }],
   });
   for (const [id, expected] of [['ticket-workload', ['Keine Priorität', 'Nicht zugewiesen', 'No priority']],
-    ['time-utilization', ['Kein Service', 'Kein Arbeitstyp', 'No service', 'Projektaufgabe', 'Unbekannter Benutzer']]] as const) {
+    ['time-utilization', ['Kein Dienst', 'Kein Arbeitstyp', 'No service', 'Projektaufgabe', 'Unbekannter Benutzer']]] as const) {
     const result = await findReportRunner(id)!.run(translatedContext('de'));
     if (!result.ok) throw new Error(result.reason);
     for (const output of [renderReportCsv(result.document), renderReportHtml(result.document)]) {

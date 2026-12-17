@@ -151,7 +151,7 @@ it('translates contract statuses in both attachments without translating custome
   const csv = renderReportCsv(result.document);
   const html = renderReportHtml(result.document);
   for (const [status, translated] of [['active', 'Aktiv'], ['upcoming', 'Bevorstehend'], ['expired', 'Abgelaufen']]) {
-    expect(csv).toContain(`${status},active,EUR,1,Fest,2,${translated}`);
+    expect(csv).toContain(`${status},active,EUR,1,Festpreis,2,${translated}`);
     expect(html).toContain(`<td>${translated}</td>`);
     expect(html).toContain(`<td>${status}</td>`);
   }
@@ -175,7 +175,7 @@ it('labels variable usage billing and repeats the MRR caveat in both attachments
   if (!result.ok) throw new Error(result.reason);
   for (const attachment of [renderReportCsv(result.document), renderReportHtml(result.document)]) {
     expect(attachment).toContain('Variabler Verbrauch');
-    expect(attachment).toContain('Fest + variabler Verbrauch');
+    expect(attachment).toContain('Festpreis + variabler Verbrauch');
     expect(attachment).toContain('2 aktive Verträge rechnen zusätzlich variablen Verbrauch ab');
   }
 });
