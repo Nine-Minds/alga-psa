@@ -8,7 +8,7 @@
  * row's tenant like the rest of the table.
  *
  * The mode CHECK is added NOT VALID here and validated in
- * 20261123200100_validate_inbound_auth_trust_mode_check.cjs.
+ * 20261217120100_validate_inbound_auth_trust_mode_check.cjs.
  *
  * @param { import('knex').Knex } knex
  */
