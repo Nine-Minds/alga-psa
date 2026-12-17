@@ -1,0 +1,76 @@
+name: CI build experiments
+
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: Edition for the isolated compiler comparison
+        type: choice
+        options: [enterprise, community, replay-only]
+        default: enterprise
+      runs:
+        description: Optional space-separated green production run IDs for timing replay
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.1.0'
+      - name: Replay production schedules
+        if: inputs.runs != '' || inputs.edition == 'replay-only'
+        env:
+          RUN_IDS: ${{ inputs.runs }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          read -ra ids <<< "$RUN_IDS"
+          node scripts/ci-benchmark.mjs "${ids[@]}" > "$RUNNER_TEMP/schedules.json"
+          jq -r '.[] | "Modeled median saving \(.medianModeledPercent * 10 | round / 10)% across \(.runs) runs with \(.scenario.browserSeconds)s browser advance and verifier overlap \(.scenario.overlapDiscovery).\n"' "$RUNNER_TEMP/schedules.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare production compilation
+        if: inputs.edition != 'replay-only'
+        run: |
+          sudo fallocate -l 8G /swapfile-alga-benchmark
+          sudo chmod 600 /swapfile-alga-benchmark
+          sudo mkswap /swapfile-alga-benchmark
+          sudo swapon /swapfile-alga-benchmark
+          npm install --include=optional --prefer-offline
+      - name: Compare compilers on the same checkout
+        if: inputs.edition != 'replay-only'
+        env:
+          NEXT_BUILD_CPUS: '1'
+          NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
+          NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: OpTnSkDAbqi/eI+2i8Tg20NhJwnUrrgPdz4I4p/3N+0=
+          BENCHMARK_EDITION: ${{ inputs.edition }}
+        shell: bash
+        run: |
+          # Source the unmodified production recipe to inherit its exact edition,
+          # package preparation and build environment for the candidate compiler.
+          trap 'tail -100 "$RUNNER_TEMP/webpack.log"' ERR
+          # shellcheck disable=SC1091
+          source scripts/build-production-server.sh "$BENCHMARK_EDITION" > "$RUNNER_TEMP/webpack.log"
+          trap - ERR
+          grep "^==" "$RUNNER_TEMP/webpack.log"
+          node scripts/benchmark-compiler.mjs
+      - name: Preserve measurements only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-experiment-${{ inputs.edition }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/schedules.json
+            ${{ runner.temp }}/benchmark/compiler.json
+          retention-days: 30
+          if-no-files-found: warn
