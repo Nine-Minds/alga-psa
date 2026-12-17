@@ -308,8 +308,8 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         never sit inside this one (nested forms are invalid HTML and React submit
                         events bubble to the outer onSubmit). */}
                     {bundleState === 'loading' ? (
-                        <div className="py-8 text-center text-sm text-gray-500" id="billing-setup-loading">
-                            {t('common.loading', { defaultValue: 'Loading...' })}
+                        <div className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
+                            {t('common.states.loading', { defaultValue: 'Loading...' })}
                         </div>
                     ) : (
                     <form onSubmit={handleSubmit}>

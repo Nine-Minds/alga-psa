@@ -25,7 +25,7 @@ const TaskForm = dynamic(
   () => import('@alga-psa/workflows/components/workflow/TaskForm').then((m) => m.TaskForm),
   {
     ssr: false,
-    loading: () => <div className="h-24 animate-pulse rounded bg-gray-100" aria-busy="true" />,
+    loading: () => <div className="h-24 animate-pulse rounded bg-[rgb(var(--color-border-100))]" aria-busy="true" />,
   },
 );
 

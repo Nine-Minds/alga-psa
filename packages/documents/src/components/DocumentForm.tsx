@@ -82,7 +82,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     className={hasAttemptedSubmit && errors.document_name ? 'border-red-500' : ''}
                 />
                 {errors.document_name && (
-                    <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
                         {errors.document_name.message}
                     </p>
                 )}
@@ -98,7 +98,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     className={hasAttemptedSubmit && errors.type_id ? 'border-red-500' : ''}
                 />
                 {errors.type_id && (
-                    <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
                         {errors.type_id.message}
                     </p>
                 )}
@@ -114,7 +114,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     className={hasAttemptedSubmit && errors.user_id ? 'border-red-500' : ''}
                 />
                 {errors.user_id && (
-                    <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
                         {errors.user_id.message}
                     </p>
                 )}
@@ -161,7 +161,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     className={hasAttemptedSubmit && errors.order_number ? 'border-red-500' : ''}
                 />
                 {errors.order_number && (
-                    <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
                         {errors.order_number.message}
                     </p>
                 )}
@@ -178,7 +178,7 @@ const DocumentForm: React.FC<DocumentFormProps> = ({ onSubmit }) => {
                     className={hasAttemptedSubmit && errors.content ? 'border-red-500' : ''}
                 />
                 {errors.content && (
-                    <p className="text-xs text-red-600 dark:text-red-400 mt-1">
+                    <p className="text-xs text-[rgb(var(--color-destructive))] mt-1">
                         {errors.content.message}
                     </p>
                 )}

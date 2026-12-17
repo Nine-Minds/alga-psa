@@ -21,8 +21,11 @@ vi.mock('./contact-actions/contactActions', () => ({
   listContactPhoneTypeSuggestions: hoisted.listContactPhoneTypeSuggestions,
 }));
 
-vi.mock('@alga-psa/tags/actions', () => ({
+vi.mock('@alga-psa/tags/actions/tagActions', () => ({
   getAllTags: hoisted.getAllTags,
+}));
+
+vi.mock('@alga-psa/tags/actions/tagActionErrors', () => ({
   isTagActionError: (value: unknown) => Boolean(value && typeof value === 'object' && ('permissionError' in value || 'message' in value)),
 }));
 

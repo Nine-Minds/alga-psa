@@ -15,7 +15,7 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 
-const InlineFallback = () => <div className="min-h-[96px] animate-pulse rounded bg-gray-100" aria-hidden="true" />;
+const InlineFallback = () => <div className="min-h-[96px] animate-pulse rounded bg-[rgb(var(--color-border-100))]" aria-hidden="true" />;
 
 
 export { LazyQuickAddTicket, LazyTicketDetails, LazyInteractionDetails } from './lazyClients';
