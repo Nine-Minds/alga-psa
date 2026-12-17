@@ -818,10 +818,12 @@ async function readExternalMappings(
   sourceClientId: string,
   targetClientId: string,
 ): Promise<MergeExternalMappingPreview[]> {
-  const rows = await scoped(trx, tenant, 'tenant_external_entity_mappings')
+  const rows = (await scoped(trx, tenant, 'tenant_external_entity_mappings')
     .where({ alga_entity_id: sourceClientId })
     .whereNull('deleted_at')
-    .select('id', 'integration_type', 'alga_entity_type', 'external_entity_id', 'external_realm_id');
+    .select('id', 'integration_type', 'alga_entity_type', 'external_entity_id', 'external_realm_id'))
+    // Salesbuildr keeps a row for a client it has not linked yet; there is no link to move.
+    .filter((row: any) => !String(row.external_entity_id).startsWith('unlinked:'));
   if (rows.length === 0) return [];
 
   const targetRows = await scoped(trx, tenant, 'tenant_external_entity_mappings')

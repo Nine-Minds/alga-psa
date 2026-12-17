@@ -119,6 +119,21 @@ async function queueSync(integration: SalesbuildrIntegration, trigger: 'manual' 
   await runner.scheduleJob(SALESBUILDR_SYNC_JOB, { tenantId: integration.tenant, integrationId: integration.integration_id, trigger });
 }
 
+/**
+ * The run that follows a connection test or the end of setup. What the admin
+ * asked for is already saved, so a job runner that is briefly away must not be
+ * reported as a failure: the schedule starts the same run within its interval.
+ */
+async function queueFollowUp(integration: SalesbuildrIntegration): Promise<void> {
+  try {
+    await queueSync(integration, 'setup');
+  } catch (error) {
+    logger.warn('[salesbuildr] first run not queued; the schedule will start it', {
+      tenant: integration.tenant, error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 // ── Connection ────────────────────────────────────────────────────────────
 
 export interface SalesbuildrStatus {
@@ -215,7 +230,7 @@ export const testSalesbuildrConnection = action('update', async ({ tenant, knex 
   }
   await convergeSchedule(tenant);
   // The first run only matches records; nothing is created before the review.
-  await queueSync(integration, 'setup');
+  await queueFollowUp(integration);
   return { connected: true };
 });
 
@@ -265,7 +280,7 @@ export const finishSalesbuildrSetup = action('update', async ({ tenant, knex }) 
   if (integration.last_results.client?.outcome !== 'ok' || isRunLive(integration)) {
     throw new SalesbuildrError('already_running', 'Matching has not finished yet.');
   }
-  if (await completeSalesbuildrSetup(knex, tenant)) await queueSync(integration, 'setup');
+  if (await completeSalesbuildrSetup(knex, tenant)) await queueFollowUp(integration);
   return { completed: true };
 });
 
