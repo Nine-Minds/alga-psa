@@ -1,12 +1,14 @@
 import { AmpPackageBuilder } from '@alga-psa/migration-sdk';
 import {
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
+  AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
   AMP_ENTITY_REFERENCES,
   AMP_LIMITS,
   AMP_PRICE_ERROR_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
   AMP_TABLE_COLUMNS,
+  normalizeContractBillingFrequency,
   type AmpEntityType,
   type AmpRecord,
   type AmpCustomFieldValueRecord,
@@ -413,6 +415,9 @@ function createRowConsumer(
 ) {
   validateMapping(input);
   const { entityType, label, mapping } = input;
+  const isExtensionKey = (key: string): boolean => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY
+    || key === AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY
+    || PRICE_EXTENSION_TARGETS.has(key) || Boolean(input.extensionColumns?.includes(key));
     // Name every header that did not map, once per file, so the operator can
     // see a dropped client column before apply instead of after.
     for (const header of input.headers) {
@@ -539,6 +544,17 @@ function createRowConsumer(
             continue;
           }
           record[target] = code;
+        } else if (target === 'billing_frequency') {
+          leftover.set(AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY, transformed);
+          const frequency = normalizeContractBillingFrequency(transformed);
+          if (frequency === undefined) {
+            warn(
+              'CSV_INVALID_BILLING_FREQUENCY',
+              `"${transformed}" in column "${header}" is not a weekly, monthly, quarterly or annual billing frequency; the value was dropped.`
+            );
+            continue;
+          }
+          record[target] = frequency;
         } else if (target === 'duration_minutes') {
           const minutes = normalizeWholeNumber(transformed, 2147483647);
           if (minutes === undefined) {
@@ -666,7 +682,7 @@ function createRowConsumer(
       record.external_identifier_namespace = namespace;
 
       for (const [header, value] of leftover) {
-        if (header === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || PRICE_EXTENSION_TARGETS.has(header) || input.extensionColumns?.includes(header)) continue;
+        if (isExtensionKey(header)) continue;
         const valueJson = JSON.stringify(value);
         if (Buffer.byteLength(valueJson, 'utf8') > AMP_LIMITS.extensionJsonBytes) {
           warn('CSV_CUSTOM_FIELD_TOO_LARGE', `unmapped column "${header}" exceeds the ${AMP_LIMITS.extensionJsonBytes}-byte custom field value limit and was dropped.`);
@@ -680,7 +696,7 @@ function createRowConsumer(
           value_json: valueJson,
         });
       }
-      const extensionValues = new Map([...leftover].filter(([key]) => key === AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY || PRICE_EXTENSION_TARGETS.has(key) || input.extensionColumns?.includes(key)));
+      const extensionValues = new Map([...leftover].filter(([key]) => isExtensionKey(key)));
       if (assumedCurrency !== undefined) {
         extensionValues.set(AMP_ASSUMED_CURRENCY_EXTENSION_KEY, assumedCurrency);
       }

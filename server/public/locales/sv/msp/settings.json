@@ -3115,6 +3115,7 @@
         "CONTACT_LOCATION_NOT_APPLIED": "Kontaktplatsen {{locationId}} importerades inte. Kontakten importerades utan den.",
         "SOURCE_NUMBER_CONFLICT": "Källärendets nummer står i konflikt med en befintlig länk. Ärendet importerades utan det numret.",
         "PRODUCT_SKU_MATCHED": "Den befintliga produkten ”{{productName}}” matchades via SKU {{sku}} och ändrades inte.",
+        "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "Faktureringsintervallet ”{{frequency}}” stöds inte. Avtalsutkastet har ställts in på månadsvis. Granska det före aktivering.",
         "AMP_PERMISSION_DENIED": "Du behöver behörigheten {{permission}} för att genomföra den här importen.",
         "TIME_ENTRY_SCOPE_DENIED": "Du kan inte registrera tid för den här teknikern på det här ärendet.",
         "CONTRACT_OWNER_UNAVAILABLE": "Organisationen för avtalet importerades inte.",

@@ -3115,6 +3115,7 @@
         "CONTACT_LOCATION_NOT_APPLIED": "La sede del contatto {{locationId}} non è stata importata. Il contatto è stato importato senza di essa.",
         "SOURCE_NUMBER_CONFLICT": "Il numero del ticket di origine è in conflitto con un collegamento esistente. Il ticket è stato importato senza quel numero.",
         "PRODUCT_SKU_MATCHED": "Il prodotto esistente «{{productName}}» è stato associato tramite lo SKU {{sku}}; non è stato modificato.",
+        "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "La frequenza di fatturazione «{{frequency}}» non è supportata. La bozza del contratto è stata impostata su mensile. Verificarla prima dell’attivazione.",
         "AMP_PERMISSION_DENIED": "Per eseguire questa importazione è necessaria l’autorizzazione {{permission}}.",
         "TIME_ENTRY_SCOPE_DENIED": "Non puoi registrare ore per questo tecnico su questo ticket.",
         "CONTRACT_OWNER_UNAVAILABLE": "L’organizzazione del contratto non è stata importata.",

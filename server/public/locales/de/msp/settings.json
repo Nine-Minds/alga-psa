@@ -3115,6 +3115,7 @@
         "CONTACT_LOCATION_NOT_APPLIED": "Der Kontaktstandort {{locationId}} wurde nicht importiert. Der Kontakt wurde ohne diesen Standort importiert.",
         "SOURCE_NUMBER_CONFLICT": "Die Quell-Ticketnummer steht im Konflikt mit einem bestehenden Link. Das Ticket wurde ohne diese Nummer importiert.",
         "PRODUCT_SKU_MATCHED": "Das vorhandene Produkt „{{productName}}“ wurde über die SKU {{sku}} zugeordnet und nicht geändert.",
+        "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "Die Abrechnungshäufigkeit „{{frequency}}“ wird nicht unterstützt. Der Vertragsentwurf wurde auf monatlich gesetzt. Prüfen Sie ihn vor der Aktivierung.",
         "AMP_PERMISSION_DENIED": "Sie benötigen die Berechtigung {{permission}}, um diesen Import auszuführen.",
         "TIME_ENTRY_SCOPE_DENIED": "Sie dürfen für diesen Techniker keine Zeit auf diesem Ticket erfassen.",
         "CONTRACT_OWNER_UNAVAILABLE": "Die Organisation des Vertrags wurde nicht importiert.",

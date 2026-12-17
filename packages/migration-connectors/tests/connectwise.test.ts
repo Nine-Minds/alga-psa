@@ -52,7 +52,7 @@ describe('connectwise-psa-csv', () => {
     const inputDir = join(workDir, 'expanded');
     await cp(fixturesDir, inputDir, { recursive: true });
     await writeFile(join(inputDir, 'products.csv'), 'IV_Item_RecID,Item_ID,Description,Unit_Cost,Unit_Price\n1,R-1,Router,5.20,13.40\n');
-    await writeFile(join(inputDir, 'agreements.csv'), 'AGR_Header_RecID,Company_RecID,AGR_Name,Date_Start,Rate,Hour_Limit\n2,101,Support,1/1/2025,20.25,30\n');
+    await writeFile(join(inputDir, 'agreements.csv'), 'AGR_Header_RecID,Company_RecID,AGR_Name,Date_Start,Billing_Frequency,Rate,Hour_Limit\n2,101,Support,1/1/2025,Yearly,20.25,30\n5,101,Backup,1/1/2025,Semi-Annual,,\n');
     await writeFile(join(inputDir, 'time_entries.csv'), 'Time_RecID,SR_Service_RecID,Member_RecID,Member_Email,Member_Name,Time_Start_UTC,Hours_Actual,Billable_Flag\n3,401,42,a@example.org,Ada,1/5/2026 10:00,1.25,Y\n');
     await writeFile(join(inputDir, 'attachments.csv'), 'Doc_Attach_RecID,SR_Service_RecID,File_Name,File_Size\n4,401,result.txt,128\n');
     const hashes = [];
@@ -65,8 +65,14 @@ describe('connectwise-psa-csv', () => {
         expect(reader.allRows('products')[0]).toMatchObject({ sku: 'R-1', cost_minor: 520 });
         expect(reader.allRows('catalog_prices')[0]).toMatchObject({ product_package_record_id: 'products-1', rate_minor: 1340 });
         const agreement = reader.allRows('contracts')[0];
-        expect(agreement).toMatchObject({ organization_package_record_id: 'organizations-101', starts_on: '2025-01-01' });
-        expect(JSON.parse(String(agreement.extension_json))).toMatchObject({ rate_minor: '2025', Hour_Limit: '30' });
+        expect(agreement).toMatchObject({ organization_package_record_id: 'organizations-101', starts_on: '2025-01-01', billing_frequency: 'annually' });
+        expect(JSON.parse(String(agreement.extension_json))).toMatchObject({ rate_minor: '2025', Hour_Limit: '30', __billing_frequency_text: 'Yearly' });
+        const unsupported = reader.allRows('contracts')[1];
+        expect(unsupported.billing_frequency).toBeNull();
+        expect(JSON.parse(String(unsupported.extension_json))).toEqual({ __billing_frequency_text: 'Semi-Annual' });
+        expect(result.diagnostics).toContainEqual(expect.objectContaining({
+          code: 'CSV_INVALID_BILLING_FREQUENCY', params: expect.objectContaining({ column: 'Billing_Frequency' }),
+        }));
         expect(reader.allRows('time_entries')[0]).toMatchObject({ ticket_package_record_id: 'tickets-401',
           technician_external_identifier: '42', technician_email: 'a@example.org', technician_name: 'Ada', duration_minutes: 75, billable: 1 });
         expect(reader.allRows('exclusions')).toMatchObject([{ entity_package_record_id: 'tickets-401',

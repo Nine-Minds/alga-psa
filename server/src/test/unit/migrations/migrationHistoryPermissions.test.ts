@@ -47,8 +47,10 @@ describe('historical migration writes', () => {
   beforeEach(async () => {
     fixture = itilSqliteKnex();
     fixture.sqlite.exec(`
-      CREATE TABLE users (tenant text, user_id text, user_type text, is_inactive integer);
-      INSERT INTO users VALUES ('tenant', 'technician', 'internal', 0);
+      CREATE TABLE users (tenant text, user_id text, user_type text, is_inactive integer, timezone text);
+      INSERT INTO users VALUES ('tenant', 'technician', 'internal', 0, NULL);
+      CREATE TABLE tenant_settings (tenant text, settings text);
+      INSERT INTO tenant_settings VALUES ('tenant', '{"timezone":"America/New_York"}');
       CREATE TABLE authorization_resolver_subjects (tenant text, resolver_id text, user_id text);
       INSERT INTO authorization_resolver_subjects VALUES ('other', 'co-managed-seat', 'technician');
       CREATE TABLE tickets (tenant text, ticket_id text);
@@ -106,6 +108,30 @@ describe('historical migration writes', () => {
     expect(await trx('time_entries').first()).toMatchObject({
       user_id: 'technician', work_item_id: 'target-ticket', billable_duration: 0, billing_mode: 'commercial',
     });
+  });
+
+  it.each([
+    [null, '2026-02-11', 'America/New_York'],
+    ['Asia/Tokyo', '2026-02-12', 'Asia/Tokyo'],
+  ])('books evening work on the local day of a technician with zone %s', async (timezone, work_date, work_timezone) => {
+    await trx('users').where({ user_id: 'technician' }).update({ timezone });
+    await new TimeEntryMigrationApplier().apply(trx, context(), { ...time, starts_at: '2026-02-12T01:00:00Z' });
+    expect(await trx('time_entries').first()).toMatchObject({ start_time: '2026-02-12T01:00:00Z', work_date, work_timezone });
+  });
+
+  it.each([
+    ['Yearly', null, 'annually', undefined],
+    ['Every 3 Months', null, 'quarterly', undefined],
+    [null, null, 'monthly', undefined],
+    ['Semi-Annual', null, 'monthly', 'Semi-Annual'],
+    [null, '{"__billing_frequency_text":"Bi-Weekly"}', 'monthly', 'Bi-Weekly'],
+  ])('stores frequency %s (%s) as %s and reports unsupported wording', async (billing_frequency, extension_json, expected, warned) => {
+    const result = await new ContractMigrationApplier().apply(trx, context(), {
+      organization_package_record_id: 'org', name: 'Support', starts_on: '2026-02-01', billing_frequency, extension_json,
+    });
+    expect((await trx('contracts').first()).billing_frequency).toBe(expected);
+    expect(result.warnings?.map(warning => JSON.parse(warning))).toEqual(warned
+      ? [{ code: 'CONTRACT_BILLING_FREQUENCY_DEFAULTED', context: { frequency: warned } }] : undefined);
   });
 
   it('refuses a seat operator even when the role grants billing creation', async () => {

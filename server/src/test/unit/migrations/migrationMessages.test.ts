@@ -32,6 +32,11 @@ it('renders a SKU match in the operator locale, from a code or from an older out
   expect(translateMigrationMessage(
     'sku_match: Matched existing product "Edge Firewall" by SKU FW-100; it was left unchanged.', t)).toBe(translated);
 });
+it('renders an unsupported contract frequency in the operator locale', async () => {
+  const t = await german();
+  const coded = JSON.stringify({ code: 'CONTRACT_BILLING_FREQUENCY_DEFAULTED', context: { frequency: 'Semi-Annual' } });
+  expect(translateMigrationMessage(coded, t)).toContain('Die Abrechnungshäufigkeit „Semi-Annual“ wird nicht unterstützt.');
+});
 it.each(['legacy failure', '{invalid', '{"code":"UNKNOWN"}', '{"code":"CONTACT_LOCATION_NOT_APPLIED"}'])('preserves unknown legacy outcomes: %s', message => {
   expect(translateMigrationMessage(message, () => 'translated')).toBe(message);
 });

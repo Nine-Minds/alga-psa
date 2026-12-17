@@ -204,7 +204,10 @@ it does not invent a timestamp when an export omits one.
 
 - `ServiceItems` maps each `ServiceItemId` and `CustomerId` to an inactive draft
   contract. Names, descriptions, dates and source status travel with it. AMP
-  extensions retain hourly rates, limits and renewal codes. The client assignment
+  extensions retain hourly rates, limits, renewal codes and the original
+  `RenewalPeriodName`. Weekly, monthly, quarterly and yearly periods set the
+  billing frequency. Other periods become monthly on the draft, with a warning.
+  The client assignment
   stays inactive. Open **Billing → Client Contracts** and select **Resume** to
   review dates and add services before manual activation. A missing start date
   defaults to the tenant's import date or an earlier end date.

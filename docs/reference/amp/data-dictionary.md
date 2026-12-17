@@ -107,7 +107,7 @@ Assets also carry an optional human tag (`asset_tag`, preferred, or the legacy `
 | `name` | yes | Agreement name |
 | `description` / `status` | no | Source details. Imported agreements start as inactive drafts. |
 | `starts_on` / `ends_on` | no | Calendar dates |
-| `billing_frequency` / `currency` | no | Source cadence and ISO currency code. Rates and limits stay in `extension_json`. |
+| `billing_frequency` / `currency` | no | Cadence (`weekly`, `monthly`, `quarterly` or `annually`) and ISO currency code. Connectors keep the source wording in `extension_json` as `__billing_frequency_text`. An unsupported cadence becomes `monthly` on the draft, with a warning. Rates and limits stay in `extension_json`. |
 
 ## time_entries
 

@@ -18,11 +18,12 @@ const messages: Record<string, string> = {
   "TICKET_SOURCE_DATES_UNUSABLE": "Source ticket dates cannot be retained: they must be valid, not in the future, ordered from opening to closure, and consistent with the mapped open or closed status. The import uses the current time instead.",
   "COMMENT_SOURCE_DATE_UNUSABLE": "The source comment date cannot be retained: it must be valid, not in the future, and on or after the effective ticket opening date. The import uses the current time instead.",
   "SOURCE_NUMBER_CONFLICT": "The source ticket number conflicts with an existing link. The ticket was imported without that number.",
-  "PRODUCT_SKU_MATCHED": "Matched the existing product \"{{productName}}\" by SKU {{sku}}; it was left unchanged."
+  "PRODUCT_SKU_MATCHED": "Matched the existing product \"{{productName}}\" by SKU {{sku}}; it was left unchanged.",
+  "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "The billing frequency \"{{frequency}}\" is not supported. The draft contract was set to monthly. Review it before activation."
 };
 
 /** Context keys the messages above interpolate. */
-type MessageContext = Partial<Record<'permission' | 'locationId' | 'productName' | 'sku', string>>;
+type MessageContext = Partial<Record<'permission' | 'locationId' | 'productName' | 'sku' | 'frequency', string>>;
 
 /**
  * Outcomes written before the SKU match became a code hold one English
@@ -75,6 +76,10 @@ function parameters(code: unknown, context: unknown): MessageContext | null {
   if (code === 'CONTACT_LOCATION_NOT_APPLIED') {
     const locationId = text('locationId');
     return locationId ? { locationId } : null;
+  }
+  if (code === 'CONTRACT_BILLING_FREQUENCY_DEFAULTED') {
+    const frequency = text('frequency');
+    return frequency ? { frequency } : null;
   }
   if (code === 'PRODUCT_SKU_MATCHED') {
     const productName = text('productName');

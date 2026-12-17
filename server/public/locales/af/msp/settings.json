@@ -3115,6 +3115,7 @@
         "CONTACT_LOCATION_NOT_APPLIED": "Die kontakpersoon se ligging {{locationId}} is nie ingevoer nie. Die kontakpersoon is sonder die ligging ingevoer.",
         "SOURCE_NUMBER_CONFLICT": "Die ondersteuningskaartjie se bronnommer bots met ’n bestaande skakel. Die ondersteuningskaartjie is sonder dié nommer ingevoer.",
         "PRODUCT_SKU_MATCHED": "Die bestaande produk “{{productName}}” is volgens SKU {{sku}} gevind en het onveranderd gebly.",
+        "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "Die faktureringsfrekwensie “{{frequency}}” word nie ondersteun nie. Die konsepkontrak is op maandeliks gestel. Gaan dit na voor aktivering.",
         "AMP_PERMISSION_DENIED": "U het die toestemming {{permission}} nodig om hierdie invoer toe te pas.",
         "TIME_ENTRY_SCOPE_DENIED": "U kan nie tyd vir hierdie tegnikus op hierdie kaartjie aanteken nie.",
         "CONTRACT_OWNER_UNAVAILABLE": "Die kontrak se organisasie is nie ingevoer nie.",

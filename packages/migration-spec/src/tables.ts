@@ -397,6 +397,13 @@ export const AMP_ASSUMED_CURRENCY_EXTENSION_KEY = '__assumed_currency';
 export const AMP_PRICE_TEXT_EXTENSION_KEY = '__price_text';
 export const AMP_PRICE_ERROR_EXTENSION_KEY = '__price_error';
 
+/**
+ * Reserved `extension_json` key holding a contract's billing frequency as the
+ * source wrote it. `billing_frequency` then carries the supported cadence, or
+ * null when the source cadence has no equivalent.
+ */
+export const AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY = '__billing_frequency_text';
+
 /** Business-bearing rows protected by the canonical content digest. */
 export const AMP_CONTENT_TABLES = [...AMP_ENTITY_TABLES, 'attachments', 'exclusions', 'custom_field_values', 'external_identifiers'] as const;
 

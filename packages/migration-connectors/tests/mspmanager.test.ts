@@ -89,7 +89,7 @@ describe('mspmanager-odata', () => {
     const CustomerId = '11111111-1111-4111-8111-111111111111';
     for (const [feed, row] of Object.entries({
       ServiceItems: { ServiceItemId: 'agr', ServiceItemName: 'Support', CustomerId, IsActive: true,
-        HourlyRate: '15.25', HourLimit: 40, Currency: 'EUR', StartDate: '2025-01-01T00:00:00Z' },
+        HourlyRate: '15.25', HourLimit: 40, RenewalPeriodName: 'Monthly', Currency: 'EUR', StartDate: '2025-01-01T00:00:00Z' },
       ServiceItemRates: { ServiceItemRateId: 'rate', RateName: 'Travel', Rate: '12.50', Currency: 'EUR' },
       TicketTimeEntriesView: { TicketTimeEntryId: 'work', TicketId, UserId, IsBilled: true,
         StartTime: '2026-02-01T12:00:00+02:00', TimeActualHrs: 1.5, Description: 'Fix' },
@@ -100,8 +100,8 @@ describe('mspmanager-odata', () => {
     const reader = new AmpSqliteReader(result.outputPath);
     try {
       const contract = reader.allRows('contracts')[0];
-      expect(contract).toMatchObject({ organization_package_record_id: 'organizations-' + CustomerId, status: 'active', starts_on: '2025-01-01' });
-      expect(JSON.parse(String(contract.extension_json))).toMatchObject({ rate_minor: '1525', HourLimit: '40' });
+      expect(contract).toMatchObject({ organization_package_record_id: 'organizations-' + CustomerId, status: 'active', starts_on: '2025-01-01', billing_frequency: 'monthly' });
+      expect(JSON.parse(String(contract.extension_json))).toMatchObject({ rate_minor: '1525', HourLimit: '40', __billing_frequency_text: 'Monthly' });
       expect(reader.allRows('catalog_prices')[0]).toMatchObject({ item_kind: 'service', name: 'Travel', currency: 'EUR', rate_minor: 1250 });
       expect(reader.allRows('time_entries')[0]).toMatchObject({ ticket_package_record_id: 'tickets-' + TicketId, technician_external_identifier: UserId,
         technician_email: 'tech1@example-msp.example', technician_name: 'Alex Burke', starts_at: '2026-02-01T10:00:00Z', duration_minutes: 90, billable: 1 });

@@ -3115,6 +3115,7 @@
         "CONTACT_LOCATION_NOT_APPLIED": "Contactlocatie {{locationId}} is niet geïmporteerd. Het contact is zonder die locatie geïmporteerd.",
         "SOURCE_NUMBER_CONFLICT": "Het oorspronkelijke ticketnummer conflicteert met een bestaande koppeling. Het ticket is zonder dat nummer geïmporteerd.",
         "PRODUCT_SKU_MATCHED": "Het bestaande product “{{productName}}” is gekoppeld via SKU {{sku}}; het is niet gewijzigd.",
+        "CONTRACT_BILLING_FREQUENCY_DEFAULTED": "De factureringsfrequentie “{{frequency}}” wordt niet ondersteund. Het conceptcontract is op maandelijks ingesteld. Controleer het vóór activering.",
         "AMP_PERMISSION_DENIED": "U hebt de machtiging {{permission}} nodig om deze import uit te voeren.",
         "TIME_ENTRY_SCOPE_DENIED": "U kunt voor deze technicus geen tijd registreren op dit ticket.",
         "CONTRACT_OWNER_UNAVAILABLE": "De organisatie van het contract is niet geïmporteerd.",

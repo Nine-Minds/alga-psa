@@ -107,6 +107,9 @@ are preserved into each record's `extension_json`).
   `Long_Description`, `Unit_Cost` and `Unit_Price`. Each price references its product.
 - `agreements.csv` uses `AGR_Header_RecID`, `Company_RecID`, `AGR_Name`,
   `Description`, `Status`, `Date_Start`, `Date_End` and `Billing_Frequency`.
+  Weekly, monthly, quarterly and yearly frequencies map to Alga's values. Other
+  frequencies become monthly on the draft, with a warning. The source wording
+  stays in AMP extensions.
   Rates and limits (`Rate`, `Hour_Limit`, `Dollar_Limit`) stay in AMP extensions.
   Agreements appear as drafts under **Billing → Client Contracts** with an
   inactive client assignment. Select **Resume** to review dates and add services
