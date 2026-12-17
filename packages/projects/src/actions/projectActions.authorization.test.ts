@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   locationRows: [] as any[],
   updateQuickViewLocation: vi.fn(),
   getPhases: vi.fn(async () => [{ phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', wbs_code: '1' }]),
+  phase: { phase_id: 'phase1', project_id: 'p1', phase_name: 'Phase', description: 'Secret', status: 'active' } as any,
   getMaskedByIds: vi.fn(),
   queryTable: vi.fn(),
   logoUrls: vi.fn(async (..._args: any[]) => new Map()),
@@ -43,6 +44,7 @@ vi.mock('../models/project', () => ({ default: {
   getById: (...args: any[]) => state.getById(...args),
   getAll: async () => state.projectRows,
   getPhases: () => state.getPhases(),
+  getPhaseById: async () => state.phase,
   getProjectStatusMappings: async () => [{ project_status_mapping_id: 's1' }],
   getEffectiveStatusMappings: async () => [],
 } }));
@@ -62,7 +64,7 @@ vi.mock('@alga-psa/clients/actions/clientLocationActions', () => ({
 }));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
-  tenantDb: () => ({ tenantJoin: vi.fn(), table: (name: string) => { state.queryTable(name); return queryFor(name === 'projects' ? state.projectRows : name.includes('clients') ? state.clientRows : name === 'client_locations' ? state.locationRows : []); } }),
+  tenantDb: () => ({ tenantJoin: vi.fn(), table: (name: string) => { state.queryTable(name); return queryFor(name === 'projects' ? state.projectRows : name === 'project_phases' ? [state.phase] : name.includes('clients') ? state.clientRows : name === 'client_locations' ? state.locationRows : []); } }),
   withTransaction: async (_db: unknown, callback: (trx: unknown) => unknown) => callback({ raw: () => ({}) }),
   registerAfterCommit: vi.fn(),
 }));
@@ -105,7 +107,7 @@ vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
 }));
 vi.mock('@alga-psa/inventory/lib/staging', () => ({ countActiveStockClaims: vi.fn() }));
 
-import { getAllClientsForProjects, getProjectClientQuickView, getProjectClientLocationsQuickView, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData } from './projectActions';
+import { getAllClientsForProjects, getProjectClientQuickView, getProjectClientLocationsQuickView, updateProjectClientLocationQuickView, updateProjectClientQuickView, getProjects, getProject, getProjectMetadata, getProjectDetails, getProjectsWithPhases, getProjectTreeData, getProjectPhase } from './projectActions';
 import { coManagedProjectFamilyMask, coManagedHiddenColumns, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 
 describe('project action authorization boundaries', () => {
@@ -133,6 +135,29 @@ describe('project action authorization boundaries', () => {
     await expect(getProjects()).resolves.toEqual({ permissionError: 'Permission denied: Cannot read project' });
     expect(state.queryTable).not.toHaveBeenCalled();
     expect(state.getByIds).not.toHaveBeenCalled();
+  });
+
+  it('getProjectPhase applies field and identity redactions from project read decisions', async () => {
+    state.projectRows = [{ project_id: 'p1', assigned_to: null, client_id: null }];
+    state.projectDecisions.set('p1', { allowed: true, redactedFields: ['description', 'phase_name'] });
+    state.phase = { phase_id: 'phase1', project_id: 'p1', phase_name: 'Confidential phase', description: 'Confidential description', status: 'active' };
+
+    const masked = await getProjectPhase('phase1');
+    expect(masked).toMatchObject({ phase_id: 'phase1' });
+    expect(masked).not.toHaveProperty('phase_name');
+    expect(masked).not.toHaveProperty('description');
+
+    state.projectDecisions.set('p1', { allowed: true, redactedFields: ['phase_id'] });
+    await expect(getProjectPhase('phase1')).resolves.toBeNull();
+
+    state.projectDecisions.set('p1', { allowed: true, redactedFields: ['project'] });
+    await expect(getProjectPhase('phase1')).rejects.toThrow('Permission denied: Cannot read project');
+
+    state.projectDecisions.set('p1', { allowed: false, redactedFields: [] });
+    await expect(getProjectPhase('phase1')).rejects.toThrow('Permission denied: Cannot read project');
+
+    state.projectDecisions.set('p1', { allowed: true, redactedFields: [] });
+    await expect(getProjectPhase('phase1')).resolves.toEqual(state.phase);
   });
 
   it('getProjects omits record-denied rows and returns masked fields for authorized rows', async () => {

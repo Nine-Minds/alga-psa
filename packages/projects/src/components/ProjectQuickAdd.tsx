@@ -96,14 +96,19 @@ const ProjectQuickAdd: React.FC<ProjectQuickAddProps> = ({ onClose, onProjectAdd
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [allUsers, projectStatusesResult, projectTaskStatuses, servicesResponse] = await Promise.all([
+        const [allUsers, projectStatusesResult, projectTaskStatuses] = await Promise.all([
           getAllUsersBasic(),
           getProjectStatuses(),
           getTenantProjectStatuses(),
-          getServices(1, 999)
         ]);
         setUsers(allUsers);
-        setServices(servicesResponse.services);
+        try {
+          const servicesResponse = await getServices(1, 999);
+          setServices(servicesResponse.services);
+        } catch (serviceError) {
+          console.info('Optional project service catalog is unavailable:', serviceError);
+          setServices([]);
+        }
         if (isActionPermissionError(projectStatusesResult)) {
           handleError(projectStatusesResult.permissionError);
           return;

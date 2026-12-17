@@ -17,6 +17,7 @@ import {
   validateClientDeletion,
 } from '@alga-psa/clients/actions/clientActions';
 import { getContactsByClient } from '@alga-psa/clients/actions/queryActions';
+import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
 import {
   addClientInboundEmailDomain,
   listClientInboundEmailDomains,
@@ -237,6 +238,24 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
       cancelled = true;
     };
   }, [resolvedClientId, loadClientQuickView, sourceProjectId, t]);
+
+  useEffect(() => {
+    if (!editedClient?.client_id) return;
+    let cancelled = false;
+    setDefaultContactOptions([]);
+    (async () => {
+      try {
+        const permissions = await checkCurrentUserPermissions([{ resource: 'contact', action: 'read' }]);
+        if (!permissions.some((permission) => permission.resource === 'contact' && permission.action === 'read' && permission.granted)) return;
+        const contacts = await getContactsByClient(editedClient.client_id, 'active');
+        if (!cancelled) setDefaultContactOptions(contacts ?? []);
+      } catch (err) {
+        console.error('Failed to load client contacts:', err);
+        if (!cancelled) toast.error('Failed to load client contacts');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [editedClient?.client_id]);
 
   useEffect(() => {
     const fetchAllUsers = async () => {

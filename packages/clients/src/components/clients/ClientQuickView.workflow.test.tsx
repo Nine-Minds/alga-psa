@@ -19,6 +19,7 @@ const actions = vi.hoisted(() => ({
   entraCanManage: false,
   toast: vi.fn(),
   translate: (_key: string, options: any) => typeof options === 'string' ? options : options?.defaultValue ?? _key,
+  contacts: [] as any[],
 }));
 
 vi.mock('@alga-psa/tags/actions/tagActions', () => ({ findTagsByEntityId: vi.fn(async () => []) }));
@@ -30,7 +31,8 @@ vi.mock('@alga-psa/clients/actions/clientActions', () => ({
   markClientInactiveWithContacts: vi.fn(), recropClientLogo: vi.fn(),
   uploadClientLogo: vi.fn(), validateClientDeletion: vi.fn(),
 }));
-vi.mock('@alga-psa/clients/actions/queryActions', () => ({ getContactsByClient: vi.fn(async () => []), getClientById: vi.fn(async () => null) }));
+vi.mock('@alga-psa/clients/actions/queryActions', () => ({ getContactsByClient: vi.fn(async () => actions.contacts), getClientById: vi.fn(async () => null) }));
+vi.mock('@alga-psa/auth/actions/permissionActions', () => ({ checkCurrentUserPermissions: vi.fn(async () => [{ resource: 'contact', action: 'read', granted: true }]) }));
 vi.mock('@alga-psa/clients/actions/clientInboundEmailDomainActions', () => ({
   addClientInboundEmailDomain: vi.fn(), listClientInboundEmailDomains: vi.fn(async () => []),
   removeClientInboundEmailDomain: vi.fn(), setClientInboundEmailDomainAutoCreateContacts: vi.fn(),
@@ -104,7 +106,7 @@ vi.mock('@alga-psa/ui/components/ModalityContext', () => ({ useInsideDrawer: () 
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({ ReflectionContainer: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/ui-reflection/useAutomationIdAndRegister', () => ({ useAutomationIdAndRegister: () => ({ automationIdProps: {}, updateMetadata: vi.fn() }) }));
 vi.mock('@alga-psa/tags/components', () => ({ TagManager: () => null }));
-vi.mock('@alga-psa/ui/components/ContactPicker', () => ({ ContactPicker: () => null }));
+vi.mock('@alga-psa/ui/components/ContactPicker', () => ({ ContactPicker: ({ id, contacts, value, onValueChange }: any) => <select id={id} value={value} onChange={(event) => onValueChange(event.target.value)}>{contacts.map((contact: any) => <option key={contact.contact_name_id} value={contact.contact_name_id}>{contact.full_name}</option>)}</select> }));
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/DatePicker', () => ({ DatePicker: () => null }));
 vi.mock('@alga-psa/ui/components/FieldWarnings', () => ({ FieldWarnings: () => null }));
@@ -144,6 +146,35 @@ describe('ClientQuickView project drawer workflows', () => {
     actions.startEntraSync.mockReset();
     actions.entraFeatureEnabled = false;
     actions.entraCanManage = false;
+    actions.contacts = [
+      { contact_name_id: 'contact-1', full_name: 'Dana Default', is_inactive: false },
+      { contact_name_id: 'contact-2', full_name: 'Sam Second', is_inactive: false },
+    ];
+  });
+
+  it('loads the saved default contact, selects another active contact, and saves through the source-aware action', async () => {
+    actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', client_type: 'company',
+      properties: { primary_contact_id: 'contact-1', primary_contact_name: 'Dana Default' },
+      quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
+    const firstView = render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" />);
+
+    await screen.findByRole('option', { name: 'Sam Second' });
+    const picker = document.getElementById('client-default-contact-select') as HTMLSelectElement;
+    expect(picker.value).toBe('contact-1');
+    fireEvent.change(picker, { target: { value: 'contact-2' } });
+    fireEvent.click(document.getElementById('save-client-changes-btn')!);
+
+    await waitFor(() => expect(actions.updateClient).toHaveBeenCalledWith('client-1', expect.objectContaining({
+      properties: expect.objectContaining({ primary_contact_id: 'contact-2', primary_contact_name: 'Sam Second' }),
+    }), 'project-1'));
+
+    firstView.unmount();
+    actions.loadClient.mockResolvedValueOnce({ client_id: 'client-1', client_name: 'Acme', client_type: 'company',
+      properties: { primary_contact_id: 'contact-2', primary_contact_name: 'Sam Second' },
+      quickViewAccess: { redactedFields: [], canUpdate: true, canDelete: false, canManageLocations: true, canCreateTicket: true } } as any);
+    render(<ClientQuickView clientId="client-1" isInDrawer quickView sourceProjectId="project-1" />);
+    await screen.findByRole('option', { name: 'Sam Second' });
+    expect((document.getElementById('client-default-contact-select') as HTMLSelectElement).value).toBe('contact-2');
   });
 
   it('hydrates picker IDs securely and keeps authorized editing, location management, and ticket creation wired', async () => {

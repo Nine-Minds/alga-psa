@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   client: null as any,
   contacts: [] as any[],
   locations: [] as any[],
+  filterLocations: [] as any[],
   lastClientNarrowing: false,
   lastContactNarrowing: false,
   redactedFieldsOverride: null as string[] | null,
@@ -31,7 +32,13 @@ vi.mock('@alga-psa/auth', () => ({
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: {} }),
   withTransaction: async (_db: any, callback: any) => callback({}),
-  tenantDb: () => ({ table: () => ({ where: () => ({ first: async () => undefined }) }) }),
+  tenantDb: () => ({ tenantJoin: vi.fn(), table: (table: string) => {
+    const rows = table === 'client_locations as loc' ? state.filterLocations : [];
+    const query: any = { where: () => query, select: () => query, orderBy: () => query,
+      first: async () => undefined,
+      then: (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(rows).then(resolve, reject) };
+    return query;
+  } }),
 }));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({
@@ -66,7 +73,7 @@ vi.mock('@alga-psa/shared/billingClients/billingProfiles', () => ({ listClientBi
 vi.mock('@alga-psa/tags/lib/displayTags', () => ({ attachDisplayTags: async (_db: any, _tenant: any, _user: any, _type: any, rows: any[]) => rows.map((row) => ({ ...row, displayTags: [] })) }));
 vi.mock('@alga-psa/formatting/avatarUtils', () => ({ getClientLogoUrl: vi.fn(async () => 'https://logo.invalid/client.png') }));
 
-import { getClientById, getClientLocations, getContactsByClient, searchClientsForPicker } from './clientLookupActions';
+import { getClientById, getClientLocations, getContactsByClient, searchClientsForPicker, listTicketFilterLocations } from './clientLookupActions';
 
 describe('ticket client lookup authorization integration', () => {
   beforeEach(() => {
@@ -76,6 +83,7 @@ describe('ticket client lookup authorization integration', () => {
     state.client = null;
     state.contacts = [];
     state.locations = [];
+    state.filterLocations = [];
     state.lastClientNarrowing = false;
     state.lastContactNarrowing = false;
     state.redactedFieldsOverride = null;
@@ -121,6 +129,20 @@ describe('ticket client lookup authorization integration', () => {
 
     state.permittedClientIds.add('client-location-id-hidden');
     await expect(getClientLocations('client-location-id-hidden')).resolves.toEqual([]);
+  });
+
+  it('does not use a redacted street address as a ticket filter fallback label', async () => {
+    state.permittedClientIds.add('client-location-redacted');
+    state.filterLocations = [
+      { location_id: 'location-hidden-address', location_name: null, address_line1: 'Hidden street canary', client_id: 'client-location-redacted', client_name: 'Client' },
+      { location_id: 'location-named', location_name: 'Permitted Office', address_line1: 'Visible street', client_id: 'client-1', client_name: 'Client' },
+    ];
+    const options = await listTicketFilterLocations();
+    expect(options).toEqual([
+      { location_id: 'location-hidden-address', location_name: 'location-hidden-address', client_id: 'client-location-redacted', client_name: 'Client' },
+      { location_id: 'location-named', location_name: 'Permitted Office', client_id: 'client-1', client_name: 'Client' },
+    ]);
+    expect(JSON.stringify(options)).not.toContain('Hidden street canary');
   });
 
   it('filters record-denied clients and masks record-redacted picker identity', async () => {

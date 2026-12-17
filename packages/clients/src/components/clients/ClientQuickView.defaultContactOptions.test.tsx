@@ -4,10 +4,12 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IClient, IContact } from '@alga-psa/types';
 
-const { getContactsByClientMock, toastErrorMock, checkPermissionsMock } = vi.hoisted(() => ({
+const { getContactsByClientMock, toastErrorMock, checkPermissionsMock, loadClientMock, updateClientMock } = vi.hoisted(() => ({
   getContactsByClientMock: vi.fn(),
   toastErrorMock: vi.fn(),
   checkPermissionsMock: vi.fn(),
+  loadClientMock: vi.fn(),
+  updateClientMock: vi.fn(),
 }));
 
 vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
@@ -59,6 +61,8 @@ vi.mock('../../context/ClientCrossFeatureContext', () => ({
     renderQuickAddTicket: () => null,
     renderSurveySummaryCard: () => null,
     getSlaPolicies: vi.fn().mockResolvedValue([]),
+    loadClientQuickView: loadClientMock,
+    updateClientQuickView: updateClientMock,
   }),
 }));
 vi.mock('./useEntraSyncPermission', () => ({
@@ -130,6 +134,8 @@ describe('ClientQuickView default contact options', () => {
     getContactsByClientMock.mockReset();
     toastErrorMock.mockReset();
     checkPermissionsMock.mockReset();
+    loadClientMock.mockReset().mockImplementation(async () => client);
+    updateClientMock.mockReset().mockImplementation(async () => client);
     checkPermissionsMock.mockResolvedValue([{ resource: 'contact', action: 'read', granted: true }]);
   });
 

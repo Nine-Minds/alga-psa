@@ -235,6 +235,20 @@ describe('PhaseQuickAdd default service', () => {
 });
 
 describe('ProjectQuickAdd default service', () => {
+  it('initializes required fields and submits when the optional commercial catalog is denied', async () => {
+    getServicesMock.mockRejectedValue(new Error('Permission denied: service catalog'));
+    render(<ProjectQuickAdd onClose={() => undefined} onProjectAdded={() => undefined} clients={[]} />);
+
+    fireEvent.change(await screen.findByPlaceholderText('Project Name *'), { target: { value: 'Catalog Restricted Project' } });
+    fireEvent.click(screen.getByTestId('client-picker'));
+    fireEvent.change(screen.getByTestId('unnamed-select'), { target: { value: 'status-1' } });
+    fireEvent.click(screen.getByTestId('task-status-selector'));
+    fireEvent.click(screen.getByRole('button', { name: 'Create Project' }));
+
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
+    expect(createProjectMock.mock.calls[0][0]).toMatchObject({ project_name: 'Catalog Restricted Project' });
+  });
+
   it('offers only time-entry-eligible services and creates the project with it', async () => {
     render(
       <ProjectQuickAdd

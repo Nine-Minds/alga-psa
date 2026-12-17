@@ -1276,8 +1276,17 @@ export const getProjectPhase = withAuth(async (user, { tenant }, phaseId: string
             if (!projectId) {
                 return null;
             }
-            await assertProjectReadAllowed(trx, tenant, user as IUserWithRoles, projectId);
-            return await ProjectModel.getPhaseById(trx, tenant, phaseId);
+            const projectIdentity = await tenantScopedTable(trx, 'projects', tenant)
+                .where({ project_id: projectId })
+                .first<IProject>('project_id', 'assigned_to', 'client_id');
+            if (!projectIdentity) return null;
+            const [authorized] = await decideAuthorizedProjects(trx, tenant, user as IUserWithRoles, [projectIdentity]);
+            if (!authorized || !projectReadableRecord('project', projectIdentity, authorized.redactedFields)) {
+                throw new Error('Permission denied: Cannot read project');
+            }
+            const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
+            if (!phase) return null;
+            return projectReadableRecord('phase', phase, authorized.redactedFields) as IProjectPhase | null;
         });
         return phase;
     } catch (error) {

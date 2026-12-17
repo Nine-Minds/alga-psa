@@ -292,10 +292,12 @@ export const listTicketFilterLocations = withAuth(async (
       if (!decisions[index]?.allowed
         || isClientQuickViewFieldHidden(redactedFields, 'client_id')
         || isClientLocationResourceHidden(redactedFields)) return [];
+      const fallbackAddress = isClientLocationFieldHidden(redactedFields, 'address_line1')
+        ? null : row.address_line1?.trim();
       return [{
         location_id: isClientLocationFieldHidden(redactedFields, 'location_id') ? '' : row.location_id,
         location_name: isClientLocationFieldHidden(redactedFields, 'location_name')
-          ? '' : row.location_name?.trim() || row.address_line1?.trim() || row.location_id,
+          ? '' : row.location_name?.trim() || fallbackAddress || row.location_id,
         client_id: row.client_id,
         client_name: clientId || isClientQuickViewFieldHidden(redactedFields, 'client_name') ? null : row.client_name,
       }].filter((option) => Boolean(option.location_id && option.location_name));
