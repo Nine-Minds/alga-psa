@@ -34,7 +34,8 @@
       "billing": "Cobrança",
       "inventory": "Inventário",
       "service": "Níveis de serviço",
-      "sales": "Vendas"
+      "sales": "Vendas",
+      "assets": "Ativos"
     },
     "actions": {
       "viewReport": "Ver relatório",
@@ -71,7 +72,8 @@
       "contractBook": "Carteira de contratos atual, receita no ano até à data",
       "pipelineSnapshot": "Pipeline aberto agora, ganhos neste trimestre, fechos nos próximos 30 dias",
       "asOfDate": "Saldos à data escolhida abaixo",
-      "stockOnHandNow": "Existências atuais, valorizadas ao custo"
+      "stockOnHandNow": "Existências atuais, valorizadas ao custo",
+      "warrantyAsOfToday": "Todos os dispositivos gerenciados com data de garantia, contados a partir de hoje"
     },
     "units": {
       "daysWithCount": "{{count}} dias"
@@ -237,6 +239,10 @@
       "inventoryValue": {
         "title": "Valor do estoque",
         "description": "Estoque disponível valorizado ao custo, por produto e local, totalizado por moeda."
+      },
+      "warrantyAging": {
+        "title": "Antiguidade das garantias",
+        "description": "Dispositivos gerenciados agrupados pela garantia que ainda têm, de já expirada a 18 meses."
       }
     },
     "table": {
@@ -333,6 +339,46 @@
       "client": "Cliente",
       "pickClient": "Escolha um cliente",
       "chooseClientHint": "Escolha um cliente para comparar a despesa entre os seus perfis de faturação. Apenas os clientes faturados através de mais de um perfil têm algo a comparar."
+    },
+    "warrantyAging": {
+      "asOf": "Garantia restante em {{date}}",
+      "truncated": "Mostrando os {{count}} que vencem primeiro; os totais acima cobrem todos os dispositivos.",
+      "buckets": {
+        "expired": "Expirada",
+        "d30": "Em até 30 dias",
+        "d60": "Em até 60 dias",
+        "d90": "Em até 90 dias",
+        "y1": "Em até 1 ano",
+        "m18": "Em até 18 meses",
+        "later": "Mais adiante"
+      },
+      "metrics": {
+        "withWarranty": "Dispositivos com garantia",
+        "expired": "Expirada",
+        "within90Days": "Expirada ou em até 90 dias",
+        "clients": "Clientes incluídos"
+      },
+      "sections": {
+        "buckets": "Dispositivos por tempo restante",
+        "devices": "Dispositivos por fim da garantia"
+      },
+      "table": {
+        "device": "Dispositivo",
+        "type": "Tipo",
+        "serial": "Número de série / tag",
+        "location": "Local",
+        "expiry": "Fim da garantia",
+        "daysRemaining": "Dias restantes",
+        "bucket": "Tempo restante",
+        "devices": "Dispositivos"
+      },
+      "assetTypes": {
+        "workstation": "Estação de trabalho",
+        "server": "Servidor",
+        "network_device": "Dispositivo de rede",
+        "mobile_device": "Dispositivo móvel",
+        "printer": "Impressora"
+      }
     }
   },
   "contractReports": {

@@ -11,7 +11,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
 import { cancelMigrationJob } from '@/lib/migrations/migrationActions';
 import { MIGRATION_PHASE_ORDER, type MigrationJobDetails } from '@/lib/migrations/types';
-import { migrationEntityLabel, migrationDisplayErrorMessage, type MigrationDisplayError, migrationProgressStateLabel } from './migrationUi';
+import { migrationEntityLabel, migrationDisplayErrorMessage, type MigrationDisplayError, migrationProgressStateBadge } from './migrationUi';
 
 interface MigrationRunPanelProps {
   details: MigrationJobDetails;
@@ -104,6 +104,7 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
               </TableRow>
             ) : (
               stagedEntities.map(({ entityType, progress }) => {
+                const stateBadge = migrationProgressStateBadge(progress.state, t);
                 return (
                   <TableRow key={entityType}>
                     <TableCell className="tabular-nums">{progress.phase}</TableCell>
@@ -111,8 +112,8 @@ const MigrationRunPanel = ({ details, onStateChanged }: MigrationRunPanelProps):
                       {migrationEntityLabel(entityType, t)}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="default-muted" size="sm" className="capitalize">
-                        {migrationProgressStateLabel(progress.state, t)}
+                      <Badge variant={stateBadge.variant} size="sm" className="capitalize">
+                        {stateBadge.label}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{progress.appliedCount}</TableCell>

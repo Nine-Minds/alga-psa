@@ -44,6 +44,7 @@ import {
 import { useRangeSelection } from '@alga-psa/ui/hooks';
 import { InvoiceSyncBadge } from '../../invoices/InvoiceSyncBadge';
 import { useInvoiceSyncStatuses } from '../../invoices/useInvoiceSyncStatuses';
+import { InvoiceSyncColumnHeader } from '../../invoices/InvoiceSyncColumnHeader';
 import { getInvoiceAutopayContexts } from '@alga-psa/billing/actions/paymentActions';
 
 interface FinalizedTabProps {
@@ -505,7 +506,7 @@ const FinalizedTab: React.FC<FinalizedTabProps> = ({
       },
     },
     ...(syncHidden ? [] : [{
-      title: t('finalizedTab.columns.quickbooks', { defaultValue: 'QuickBooks' }),
+      title: <InvoiceSyncColumnHeader statuses={syncStatuses} tab="finalizedTab" />,
       id: 'quickbooks_sync',
       dataIndex: 'invoice_id' as const,
       sortable: false,

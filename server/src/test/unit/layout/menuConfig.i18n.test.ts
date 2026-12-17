@@ -97,6 +97,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.assetsMaintenance',
       'nav.assetsCustody',
       'nav.assetsLicenses',
+      'nav.assetsCheckouts',
       'nav.assetsAudits',
       'nav.timeEntry',
       'nav.approvals',

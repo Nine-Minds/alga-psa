@@ -42,6 +42,7 @@ const renderSection = () => render(
     clients={[client('dc-1', 'Emerald City'), client('dc-2', 'Northwind Traders')]}
     nextDueAt="2026-11-01T14:00:00.000Z"
     timeZone="UTC"
+    assetRule={null}
     readOnly={false}
     onChanged={vi.fn()}
   />,

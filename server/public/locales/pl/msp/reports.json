@@ -34,7 +34,8 @@
       "billing": "Rozliczenia",
       "inventory": "Zapasy",
       "service": "Poziomy usług",
-      "sales": "Sprzedaż"
+      "sales": "Sprzedaż",
+      "assets": "Zasoby"
     },
     "actions": {
       "viewReport": "Zobacz raport",
@@ -71,7 +72,8 @@
       "contractBook": "Aktualny portfel umów, przychód od początku roku",
       "pipelineSnapshot": "Otwarty lej teraz, wygrane w tym kwartale, zamknięcia w ciągu najbliższych 30 dni",
       "asOfDate": "Salda na dzień wybrany poniżej",
-      "stockOnHandNow": "Bieżący stan magazynu, wyceniony według kosztu"
+      "stockOnHandNow": "Bieżący stan magazynu, wyceniony według kosztu",
+      "warrantyAsOfToday": "Każde zarządzane urządzenie z datą gwarancji, liczone od dziś"
     },
     "units": {
       "daysWithCount": "{{count}} dni"
@@ -237,6 +239,10 @@
       "inventoryValue": {
         "title": "Wartość zapasów",
         "description": "Stan magazynowy wyceniony według kosztu, według produktu i lokalizacji, z sumami dla każdej waluty."
+      },
+      "warrantyAging": {
+        "title": "Wiek gwarancji",
+        "description": "Zarządzane urządzenia pogrupowane według pozostałej gwarancji — od już wygasłej do 18 miesięcy."
       }
     },
     "table": {
@@ -333,6 +339,46 @@
       "client": "Klient",
       "pickClient": "Wybierz klienta",
       "chooseClientHint": "Wybierz klienta, aby porównać wydatki w jego profilach rozliczeniowych. Tylko klienci rozliczani w więcej niż jednym profilu mają co porównywać."
+    },
+    "warrantyAging": {
+      "asOf": "Pozostała gwarancja na dzień {{date}}",
+      "truncated": "Pokazano {{count}} najbliższych terminów; liczby powyżej obejmują wszystkie urządzenia.",
+      "buckets": {
+        "expired": "Wygasła",
+        "d30": "W ciągu 30 dni",
+        "d60": "W ciągu 60 dni",
+        "d90": "W ciągu 90 dni",
+        "y1": "W ciągu 1 roku",
+        "m18": "W ciągu 18 miesięcy",
+        "later": "Później"
+      },
+      "metrics": {
+        "withWarranty": "Urządzenia z gwarancją",
+        "expired": "Wygasła",
+        "within90Days": "Wygasła lub w ciągu 90 dni",
+        "clients": "Objęci klienci"
+      },
+      "sections": {
+        "buckets": "Urządzenia według pozostałego czasu",
+        "devices": "Urządzenia według końca gwarancji"
+      },
+      "table": {
+        "device": "Urządzenie",
+        "type": "Typ",
+        "serial": "Numer seryjny / znacznik",
+        "location": "Lokalizacja",
+        "expiry": "Koniec gwarancji",
+        "daysRemaining": "Pozostałe dni",
+        "bucket": "Pozostały czas",
+        "devices": "Urządzenia"
+      },
+      "assetTypes": {
+        "workstation": "Stacja robocza",
+        "server": "Serwer",
+        "network_device": "Urządzenie sieciowe",
+        "mobile_device": "Urządzenie mobilne",
+        "printer": "Drukarka"
+      }
     }
   },
   "contractReports": {

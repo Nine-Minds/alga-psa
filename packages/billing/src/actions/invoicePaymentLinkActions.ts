@@ -14,8 +14,12 @@ import {
   isAlgaPayFlagEnabled,
   lookupAlgaPayInvoiceHostedLink,
 } from '../services/algapay/hostedLinkResolver';
-import { ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH } from '../services/algapay/publishHandlers';
-import { createServerAlgaPaySyncEngine } from '../services/algapay/serverFactory';
+import {
+  ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH,
+  registerAlgaPayPublishHandlers,
+} from '../services/algapay/publishHandlers';
+import { createServerAlgaPayOutboundSyncEngine } from '../services/algapay/outboundServerFactory';
+import { createAlgaPaySyncHandlerRegistry } from '../services/algapay/syncRegistryCore';
 
 export type InvoicePaymentLinkRefusalReason =
   | 'invoice-not-found'
@@ -27,6 +31,7 @@ export type InvoicePaymentLinkRefusalReason =
   | 'offline-payment-method'
   | 'online-payments-off'
   | 'algapay-provisioning-pending'
+  | 'algapay-payment-pending'
   | 'algapay-authority-expired'
   | 'algapay-withdrawal-pending'
   | 'algapay-reconciliation-required'
@@ -47,6 +52,7 @@ const REFUSAL_MESSAGES: Record<InvoicePaymentLinkRefusalReason, string> = {
   'offline-payment-method': 'This invoice is billed by a method that is not paid online, so it has no payment link.',
   'online-payments-off': 'Online payments are not enabled for this account, so there is no payment link.',
   'algapay-provisioning-pending': 'The AlgaPay payment link is still being prepared. Please retry in a moment.',
+  'algapay-payment-pending': 'A payment is currently processing for this invoice, so no new payment link is available.',
   'algapay-authority-expired': 'AlgaPay collection authority for this invoice has expired. Reconcile and renew collection authority before sharing a payment link.',
   'algapay-withdrawal-pending': 'AlgaPay collection withdrawal is pending for this invoice, so no active payment link is available.',
   'algapay-reconciliation-required': 'This AlgaPay invoice requires balance reconciliation before a payment link can be shared.',
@@ -125,6 +131,7 @@ export const getInvoicePaymentLinkAction = withAuth(async (
         return refuse('algapay-provisioning-pending');
       }
       if (lookup.status === 'unavailable') {
+        if (lookup.reason === 'payment_pending') return refuse('algapay-payment-pending');
         if (lookup.reason === 'authority_expired') return refuse('algapay-authority-expired');
         if (lookup.reason === 'withdraw_pending') return refuse('algapay-withdrawal-pending');
         if (lookup.reason === 'reconciliation_required') return refuse('algapay-reconciliation-required');
@@ -210,6 +217,7 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
       return { url: initial.url };
     }
     if (initial.status === 'unavailable') {
+      if (initial.reason === 'payment_pending') return refuse('algapay-payment-pending');
       if (initial.reason === 'authority_expired') return refuse('algapay-authority-expired');
       if (initial.reason === 'withdraw_pending') return refuse('algapay-withdrawal-pending');
       if (initial.reason === 'reconciliation_required') return refuse('algapay-reconciliation-required');
@@ -230,8 +238,13 @@ export const retryAlgaPayInvoicePaymentLinkAction = withAuth(async (
         })
         .update({ next_attempt_at: now, updated_at: now } as never);
 
-      const engine = await createServerAlgaPaySyncEngine({ tenant });
-      await engine.dispatchOutbox(tenant, initial.connectionId, { limit: 5 });
+      const registry = createAlgaPaySyncHandlerRegistry();
+      registerAlgaPayPublishHandlers(registry);
+      const engine = await createServerAlgaPayOutboundSyncEngine({ tenant, registry });
+      await engine.dispatchOutbox(tenant, initial.connectionId, {
+        limit: 5,
+        operations: [ALGAPAY_OPERATION_PAYMENT_REQUEST_PUBLISH],
+      });
     }
 
     const refreshed = await lookupAlgaPayInvoiceHostedLink(tenant, invoice.invoice_id, knex);

@@ -254,6 +254,7 @@
       "creditUnit": "Credito per unità ({{currencySymbol}})",
       "taxTreatment": "Trattamento fiscale",
       "nonTaxable": "Non imponibile",
+      "accountingSystemTax": "Impostato dal sistema contabile",
       "location": "Sede",
       "clientDefaultLocation": "Predefinito del cliente",
       "billingProfile": "Profilo di fatturazione",
@@ -831,11 +832,18 @@
   "payments": {
     "header": {
       "title": "Pagamenti AlgaPay",
-      "description": "Gestisci la connessione esercente AlgaPay, consulta funzionalità e commissioni di elaborazione e seleziona l'esercente predefinito per gli obblighi futuri."
+      "description": "Monitora incassi, accrediti, stato di sincronizzazione e conflitti di revisione, e gestisci la tua connessione esercente AlgaPay.",
+      "staffDescription": "Monitora incassi, accrediti, stato di sincronizzazione e conflitti di riconciliazione AlgaPay."
+    },
+    "tabs": {
+      "collections": "Incassi",
+      "payouts": "Accrediti",
+      "reviewQueue": "Coda di revisione",
+      "connection": "Connessione"
     },
     "states": {
       "accessDeniedTitle": "Accesso negato",
-      "accessDeniedDescription": "Non disponi dell'autorizzazione per gestire le connessioni di pagamento AlgaPay."
+      "accessDeniedDescription": "Non disponi dell'autorizzazione per accedere ai pagamenti AlgaPay."
     },
     "status": {
       "ready": "Pronto",
@@ -1044,6 +1052,185 @@
     "errors": {
       "title": "Impossibile completare l'azione",
       "generic": "Impossibile completare l'azione AlgaPay. Riprova."
+    },
+    "alerts": {
+      "openReviewQueue": "Apri coda di revisione",
+      "viewPayouts": "Visualizza accrediti",
+      "viewConnection": "Ispeziona connessione",
+      "viewCollections": "Visualizza incassi"
+    },
+    "syncHealth": {
+      "title": "Stato sincronizzazione AlgaPay",
+      "repairRequired": "Riparazione necessaria",
+      "stale": "Sincronizzazione obsoleta",
+      "healthy": "Integro",
+      "notConnected": "Non connesso",
+      "refresh": "Aggiorna",
+      "refreshing": "Aggiornamento...",
+      "lastSync": "Ultima sincronizzazione / verifica",
+      "never": "Mai",
+      "lastPoll": "Verificato:",
+      "outboxQueue": "Coda in uscita",
+      "queued": "in coda",
+      "parked": "parcheggiati",
+      "oldestPending": "Più vecchio in attesa:",
+      "authorityExpiry": "Autorizzazione all'incasso",
+      "expired": "scaduta",
+      "expiringSoon": "in scadenza",
+      "nearestExpiry": "Prossima scadenza:",
+      "stuckConfirmations": "Conferme bloccate",
+      "oldestStuck": "Età massima:",
+      "discrepancies": "Discrepanze",
+      "openReview": "aperte in revisione",
+      "quarantinedEvents": "eventi in quarantena"
+    },
+    "feeLedger": {
+      "title": "Totali separati commissioni AlgaPay",
+      "description": "Commissioni di elaborazione, storno, contestazione e accredito sono registrate separatamente dai crediti lordi delle fatture.",
+      "processing": "Elaborazione:",
+      "return": "Storno:",
+      "dispute": "Contestazione:",
+      "payout": "Accredito:"
+    },
+    "collections": {
+      "title": "Incassi e stati dei pagamenti",
+      "description": "Monitora gli incassi imminenti, le compensazioni ACH in sospeso, i pagamenti regolati, gli errori, gli storni, le contestazioni e i rimborsi.",
+      "empty": "Nessuna attività di incasso AlgaPay corrisponde a questo filtro.",
+      "autopayScheduled": "Pagamento automatico",
+      "recovered": "Recuperato",
+      "needsRecovery": "Richiede recupero",
+      "achSuppressed": "ACH in sospeso — solleciti e pagamento online sospesi",
+      "evidenceDue": "Prove dovute entro:",
+      "refundedPartial": "Rimborsato:",
+      "withdrawError": "Impossibile ritirare la fattura da AlgaPay.",
+      "withdrawSuccess": "Richiesta di ritiro accodata per AlgaPay.",
+      "withdrawDialogTitle": "Ritira fattura da AlgaPay",
+      "withdrawDialogBody": "Il ritiro interrompe l'incasso online su AlgaPay e registra il motivo nel registro di audit.",
+      "withdrawReasonLabel": "Motivo (auditato)",
+      "withdrawReasonPlaceholder": "es. Il cliente paga direttamente tramite bonifico bancario",
+      "withdrawing": "Ritiro in corso...",
+      "confirmWithdraw": "Conferma ritiro",
+      "filters": {
+        "all": "Tutti",
+        "upcoming": "Imminenti",
+        "processing": "In elaborazione",
+        "settled": "Regolati",
+        "failed": "Non riusciti",
+        "returned": "Stornati",
+        "disputed": "Contestati",
+        "refunded": "Rimborsati"
+      },
+      "status": {
+        "upcoming": "Imminente",
+        "processing": "In elaborazione",
+        "settled": "Regolato",
+        "failed": "Non riuscito",
+        "returned": "Stornato",
+        "disputed": "Contestato",
+        "refunded": "Rimborsato"
+      },
+      "dispute": {
+        "opened": "Contestazione aperta",
+        "won": "Contestazione vinta",
+        "lost": "Contestazione persa"
+      },
+      "columns": {
+        "invoice": "Fattura e cliente",
+        "status": "Stato",
+        "method": "Metodo e rif.",
+        "amount": "Importo",
+        "fees": "Commissioni",
+        "updated": "Data e ora",
+        "actions": "Azioni"
+      },
+      "actions": {
+        "refund": "Rimborsa",
+        "withdraw": "Ritira"
+      }
+    },
+    "payouts": {
+      "title": "Accrediti esercente",
+      "description": "Accrediti di regolamento con dettaglio lordo, commissioni e netto collegati alle fatture regolate.",
+      "refresh": "Aggiorna accrediti",
+      "refreshing": "Aggiornamento...",
+      "empty": "Non sono ancora stati registrati accrediti.",
+      "paidAt": "Pagato:",
+      "arrivalDate": "Data di arrivo:",
+      "viewDetail": "Visualizza dettagli",
+      "drawerTitle": "Dettagli accredito",
+      "close": "Chiudi",
+      "includedPayments": "Fatture e pagamenti inclusi",
+      "noLinkedPayments": "Nessun pagamento di fattura collegato trovato per questo accredito.",
+      "invoiceColumn": "Fattura",
+      "clientColumn": "Cliente",
+      "paymentRefColumn": "Rif. pagamento",
+      "amountColumn": "Importo",
+      "status": {
+        "pending": "In attesa",
+        "inTransit": "In transito",
+        "paid": "Pagato",
+        "failed": "Non riuscito",
+        "canceled": "Annullato"
+      },
+      "columns": {
+        "reference": "Accredito",
+        "status": "Stato",
+        "arrival": "Arrivo / Pagato",
+        "gross": "Lordo",
+        "fees": "Commissioni",
+        "net": "Netto",
+        "payments": "Pagamenti",
+        "details": "Dettagli"
+      }
+    },
+    "reviewQueue": {
+      "title": "Coda di revisione manuale",
+      "description": "Conflitti in quarantena per valuta, identità, saldo, pagamento in eccesso e regolamento con cronologia di risoluzione immutabile.",
+      "empty": "Nessun conflitto di riconciliazione corrisponde ai filtri selezionati.",
+      "resolve": "Risolvi",
+      "expected": "Previsto:",
+      "actual": "Effettivo:",
+      "historyTitle": "Cronologia risoluzioni",
+      "resolveError": "Impossibile risolvere il conflitto di riconciliazione.",
+      "resolveSuccess": "Conflitto risolto e aggiunto alla cronologia di audit.",
+      "resolveDialogTitle": "Risolvi conflitto di riconciliazione",
+      "resolveDialogBody": "Registra come questo conflitto è stato esaminato e risolto. La cronologia precedente e le registrazioni contabili restano immutabili.",
+      "resolveNoteLabel": "Nota di risoluzione",
+      "resolveNotePlaceholder": "es. Verificato rimborso del pagamento in valuta errata nella console esercente",
+      "resolving": "Salvataggio...",
+      "confirmResolve": "Segna come risolto",
+      "filters": {
+        "open": "Aperti",
+        "resolved": "Risolti",
+        "all": "Tutti"
+      },
+      "status": {
+        "open": "Aperto",
+        "resolved": "Risolto"
+      },
+      "kinds": {
+        "all": "Tutti i tipi di conflitto"
+      }
+    },
+    "refund": {
+      "title": "Emetti rimborso AlgaPay",
+      "cancel": "Annulla",
+      "confirm": "Conferma rimborso",
+      "submitting": "Invio rimborso...",
+      "remainingLabel": "Residuo rimborsabile:",
+      "originalGross": "Pagamento originale:",
+      "alreadyRefunded": "Già rimborsato/stornato:",
+      "pendingRefund": "Rimborso in sospeso:",
+      "paymentRef": "Riferimento:",
+      "paymentSelectLabel": "Pagamento regolato",
+      "amountLabel": "Importo rimborso ({{currency}})",
+      "fullAmount": "Intero residuo",
+      "exceedsRemaining": "L'importo supera il saldo rimborsabile residuo.",
+      "reasonLabel": "Motivo (auditato)",
+      "reasonPlaceholder": "es. Credito SLA parziale approvato per il cliente",
+      "ledgerNotice": "I record del pagamento originale vengono conservati. Una registrazione di rimborso compensativa verrà contabilizzata alla conferma del regolamento da AlgaPay.",
+      "queued": "Richiesta di rimborso inviata ad AlgaPay.",
+      "error": "Impossibile inviare la richiesta di rimborso."
     }
   }
 }

@@ -1,3 +1,4 @@
+import logger from '@alga-psa/core/logger';
 import {
   AlgaPayAuthError,
   AlgaPayConflictError,
@@ -27,6 +28,7 @@ import {
   deriveInstallationRef,
   type AlgaPayServerConfig,
 } from './connectionConfig';
+import { applyAlgaPayReservationEventUpdate } from './confirmationHandlers';
 import type { AlgapayDelegationReconciliationPatch } from './connectionStore';
 import {
   buildDelegationPatchFromLifecycleEvent,
@@ -58,7 +60,7 @@ import {
   type AlgaPayCommandHandler,
   type AlgaPayCommandHandlerContext,
   type AlgaPaySnapshotDiscrepancyInput,
-} from './syncRegistry';
+} from './syncRegistryCore';
 import type { AlgaPaySyncStore, AlgaPaySyncTx, AlgapayCommandEnqueueInput } from './syncStore';
 import {
   AlgaPayConnectionError,
@@ -381,7 +383,7 @@ export class AlgaPaySyncEngine {
   async dispatchOutbox(
     tenant: string,
     connectionId: string,
-    options: { limit?: number } = {},
+    options: { limit?: number; operations?: readonly string[] } = {},
   ): Promise<AlgaPayOutboxDispatchSummary> {
     const batchLimit = clampInt(
       options.limit ?? this.outboxPolicy.defaultBatchLimit,
@@ -415,7 +417,12 @@ export class AlgaPaySyncEngine {
     }
 
     const claimed = await this.deps.store.connectionTransaction(tenant, connectionId, (tx) =>
-      tx.claimDueCommands(tenant, connectionId, { now, limit: batchLimit, leaseCutoff }),
+      tx.claimDueCommands(tenant, connectionId, {
+        now,
+        limit: batchLimit,
+        leaseCutoff,
+        ...(options.operations ? { operations: options.operations } : {}),
+      }),
     );
     if (claimed.length === 0) return summary;
 
@@ -434,7 +441,10 @@ export class AlgaPaySyncEngine {
       firstPass.lastObservedStatus !== 'pending_authorization';
 
     if (canRunFollowUpReadReconcile) {
-      const readReconcileOperations = this.registry.listCommandOperationsByCategory('read_reconcile');
+      const allowedSet = options.operations ? new Set(options.operations) : null;
+      const readReconcileOperations = this.registry
+        .listCommandOperationsByCategory('read_reconcile')
+        .filter((op) => !allowedSet || allowedSet.has(op));
       if (readReconcileOperations.length > 0) {
         const followUpNow = this.clock();
         const followUpLeaseCutoff = new Date(
@@ -1343,7 +1353,9 @@ export class AlgaPaySyncEngine {
     nextCursor: string;
     anomalies: EventStreamAnomaly[];
   }> {
-    return this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
+    const afterCommitCallbacks: Array<() => Promise<void>> = [];
+
+    const outcome = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
       const conn = await tx.findById(tenant, connectionId);
@@ -1405,6 +1417,13 @@ export class AlgaPaySyncEngine {
           connectionId,
           event,
         );
+        const reservationUpdated = await applyAlgaPayReservationEventUpdate(
+          tx,
+          tenant,
+          connectionId,
+          event,
+          now,
+        );
 
         const handler = this.registry.resolveEventHandler(event.type);
         if (handler) {
@@ -1415,6 +1434,11 @@ export class AlgaPaySyncEngine {
             event,
             tx,
             clock: this.clock,
+            rootKnex: this.deps.store.rootKnex,
+            externalReferenceResolver: this.deps.externalReferenceResolver,
+            onAfterCommit: (callback) => {
+              afterCommitCallbacks.push(callback);
+            },
           });
           if (outcome && outcome.status === 'quarantined') {
             await tx.updateEventInboxStatus(tenant, connectionId, event.event_id, 'quarantined', null);
@@ -1432,7 +1456,7 @@ export class AlgaPaySyncEngine {
             await tx.updateEventInboxStatus(tenant, connectionId, event.event_id, 'applied', now);
             appliedCount += 1;
           }
-        } else if (delegationUpdated) {
+        } else if (delegationUpdated || reservationUpdated) {
           await tx.updateEventInboxStatus(tenant, connectionId, event.event_id, 'applied', now);
           appliedCount += 1;
         } else {
@@ -1548,6 +1572,9 @@ export class AlgaPaySyncEngine {
         anomalies: evaluation.anomalies,
       };
     });
+
+    await this.runAfterCommitCallbacks(afterCommitCallbacks, tenant, connectionId);
+    return outcome;
   }
 
   private async applyGenericDelegationEventUpdate(
@@ -1612,7 +1639,9 @@ export class AlgaPaySyncEngine {
     connectionId: string,
     snapshot: AlgaPayCompleteSnapshot,
   ): Promise<AlgaPaySnapshotRepairResult> {
-    return this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
+    const afterCommitCallbacks: Array<() => Promise<void>> = [];
+
+    const result = await this.deps.store.connectionTransaction(tenant, connectionId, async (tx) => {
       const now = this.clock();
       const nowIso = now.toISOString();
       const conn = await tx.findById(tenant, connectionId);
@@ -1653,6 +1682,11 @@ export class AlgaPaySyncEngine {
           tx,
           clock: this.clock,
           recordDiscrepancy,
+          rootKnex: this.deps.store.rootKnex,
+          externalReferenceResolver: this.deps.externalReferenceResolver,
+          onAfterCommit: (callback) => {
+            afterCommitCallbacks.push(callback);
+          },
         });
       }
 
@@ -1692,6 +1726,27 @@ export class AlgaPaySyncEngine {
         discrepanciesRecorded: newDiscrepancies.length,
       };
     });
+
+    await this.runAfterCommitCallbacks(afterCommitCallbacks, tenant, connectionId);
+    return result;
+  }
+
+  private async runAfterCommitCallbacks(
+    callbacks: ReadonlyArray<() => Promise<void>>,
+    tenant: string,
+    connectionId: string,
+  ): Promise<void> {
+    for (const callback of callbacks) {
+      try {
+        await callback();
+      } catch (error) {
+        logger.error('[AlgaPaySyncEngine] Post-commit callback failed (ledger write already committed)', {
+          tenant,
+          connectionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
   }
 
   private async reconcileDelegationsFromSnapshot(

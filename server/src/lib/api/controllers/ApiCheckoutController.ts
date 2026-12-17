@@ -24,21 +24,23 @@ import {
 } from '@alga-psa/authorization/assetReadAuthorization';
 import { RequestLocalAuthorizationCache } from '@alga-psa/authorization/kernel';
 import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { resolveAssetHolderDisplays } from '@alga-psa/assets/lib/assetHolderDisplay';
 import { isClientInAssetReadScope } from '@alga-psa/assets/lib/assetClientReadAuthorization';
 import { tenantDb, withTransaction } from '@alga-psa/db';
 import {
   AssetCheckoutError,
   CHECKOUT_HOLDER_KINDS,
   CHECKOUT_ITEM_KINDS,
+  applyCheckoutLedgerFilters,
   checkIn,
   checkOut,
   isAssetCheckoutError,
   isCheckoutOverdue,
-  openCheckoutOverdueSql,
   resolveCheckoutTimezone,
   updateCheckoutExpectedCheckin,
   updateCheckoutNote,
   type CheckoutHolderRef,
+  type CheckoutLedgerFilters,
 } from '@alga-psa/shared/models/assetCheckoutModel';
 import type { Checkout, CheckoutItemKind, IUserWithRoles } from '@alga-psa/types';
 import { ProductAccessError, getTenantProduct } from '@/lib/productAccess';
@@ -512,27 +514,7 @@ export class ApiCheckoutController {
       const db = tenantDb(knex, context.tenant);
       const candidates = db.table('checkouts as co');
       const allowedKinds = CHECKOUT_ITEM_KINDS.filter((kind) => perms[kind]);
-      candidates.whereIn('co.item_kind', allowedKinds);
-      if (query.item_kind) candidates.where('co.item_kind', query.item_kind);
-      if (query.holder_kind) candidates.where('co.holder_kind', query.holder_kind);
-      if (query.client_id) candidates.where('co.client_id', query.client_id);
-      if (query.item_id) candidates.where('co.item_id', query.item_id);
-      if (query.holder_id) candidates.where('co.holder_id', query.holder_id);
-      if (query.acceptance) candidates.where('co.acceptance_state', query.acceptance);
-      if (query.status === 'open') candidates.where('co.state', 'open').whereNull('co.checked_in_at');
-      else if (query.status === 'overdue') candidates.whereRaw(openCheckoutOverdueSql('co', timezone));
-      else if (query.status === 'closed') candidates.where('co.state', 'closed');
-      else if (query.status === 'requested') candidates.where('co.state', 'requested');
-      if (query.from) candidates.where('co.checked_out_at', '>=', new Date(query.from).toISOString());
-      if (query.to) {
-        const upper = new Date(query.to);
-        if (DATE_ONLY.test(query.to)) {
-          upper.setUTCDate(upper.getUTCDate() + 1);
-          candidates.where('co.checked_out_at', '<', upper.toISOString());
-        } else {
-          candidates.where('co.checked_out_at', '<=', upper.toISOString());
-        }
-      }
+      applyCheckoutLedgerFilters(candidates, query as CheckoutLedgerFilters, allowedKinds, timezone);
 
       // Light pass over every matching row so authorization (not SQL paging) decides what is visible and counted.
       const light: Array<{ checkout_id: string; item_kind: CheckoutItemKind; item_id: string; client_id: string }> =
@@ -551,9 +533,19 @@ export class ApiCheckoutController {
         const rows: CheckoutRow[] = await db.table('checkouts').whereIn('checkout_id', pageIds);
         const byId = new Map(rows.map((row) => [row.checkout_id, row]));
         const now = new Date();
+        // Mobile addition (S42): a display name for each row's holder, never an id. Resolved in one batched
+        // lookup per holder kind; an unreadable or missing holder gives a null name.
+        const holderNames = await resolveAssetHolderDisplays(
+          knex,
+          context.tenant,
+          this.authUser(context),
+          rows.map((row) => ({ asset_id: row.checkout_id, holder_kind: row.holder_kind, holder_id: row.holder_id })),
+        );
         data = pageIds.flatMap((id) => {
           const row = byId.get(id);
-          return row ? [toApiCheckout(row, timezone, now)] : [];
+          return row
+            ? [{ ...toApiCheckout(row, timezone, now), holder_name: holderNames.get(id)?.holder_name ?? null }]
+            : [];
         });
       }
 

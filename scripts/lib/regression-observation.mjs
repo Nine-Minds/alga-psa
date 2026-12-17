@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { browserArtifact } from './browser-artifact-files.mjs';
 import { compareExecutionEvidence, normalizeTestFile, reconcileExecution } from './test-execution-evidence.mjs';
 import { playwrightTests, reconcilePlaywrightExecution } from './playwright-execution-evidence.mjs';
+import { durationsFromProgressJournal } from './server-unit-durations.mjs';
 import { evaluate } from './impact-evidence.mjs';
 
 function requireEvidence(ok, reason) {
@@ -59,11 +60,20 @@ export function observeLane({ input, root, candidate, lane }) {
           'Unclassified browser outcome');
       }
     } else {
+      // Vitest file spans can omit import, setup and teardown. Charge the
+      // interval for which the file occupied its worker, as unit sharding does.
+      const journal = readFileSync(path.join(location, 'progress.jsonl'), 'utf8');
+      const start = JSON.parse(journal.split('\n', 1)[0]);
+      requireEvidence(start?.event === 'initialized' && start.revision === revision
+        && start.root === path.join(root, 'server'), 'Progress journal from another candidate');
+      const occupancy = durationsFromProgressJournal(journal);
+      requireEvidence(isDeepStrictEqual(Object.keys(occupancy).sort(), [...verified.executedFiles].sort()),
+        'Incomplete worker timings');
       for (const result of report.testResults) {
         const file = normalizeTestFile(result.name, root);
         requireEvidence(!Object.hasOwn(durations, file) && result.assertionResults.length, 'Duplicate or empty test file');
         files.add(file);
-        durations[file] = result.endTime - result.startTime;
+        durations[file] = occupancy[file];
         if (result.assertionResults.some(test => test.status === 'failed')) failed.add(file);
         else requireEvidence(result.status === 'passed' && !result.message, 'Non-assertion failure in ' + file);
       }
@@ -113,6 +123,7 @@ export function scoreRegression({ plan, input, root, candidate }) {
   for (const lane of ['integration', 'workspace-db', 'community', 'enterprise']) {
     try {
       lanes[lane] = compareLane(plan.lanes[lane], observeLane({ input, root, candidate, lane }));
+      lanes[lane].timing = ['community', 'enterprise'].includes(lane) ? 'playwright-attempts' : 'vitest-worker';
     } catch (error) {
       lanes[lane] = { status: 'unmeasured', reason: error.message };
     }
@@ -122,7 +133,7 @@ export function scoreRegression({ plan, input, root, candidate }) {
 
 export function summary({ lanes }) {
   const lines = ['### Integration and browser shadow selection', '',
-    'Existing gates remain authoritative. Times sum file spans or browser attempts and exclude setup. They do not predict wall time.',
+    'Existing gates remain authoritative. Times sum Vitest worker occupancy or Playwright attempts. They exclude job setup and do not predict wall time.',
     'A dash means no failing files or retries were observed. Budgets include protected files.', '',
     '| Lane | Plan | Files | Test seconds selected / total | Missed failures | Missed retries |',
     '| --- | --- | ---: | ---: | ---: | ---: |'];

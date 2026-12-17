@@ -14,10 +14,13 @@ import {
   assetAuditScopeSchema,
   auditIdSchema,
   markAssetAuditItemSchema,
+  setAssetAuditPortalSharedSchema,
   startAssetAuditSchema,
 } from '../lib/schemas/assetAudit.schema';
 import type { AssetAuditService } from '../lib/audits/service';
 import { toAuditResult, type AssetAuditActionResult } from '../lib/audits/actionResult';
+import { AssetAuditError } from '../lib/audits/errors';
+import { resolveAssetAuditClientScope, type AssetAuditClientScope } from '../lib/audits/clientScope';
 
 /**
  * Site audit server actions — the web app's half of the lifecycle mobile drives
@@ -58,6 +61,19 @@ async function serviceContext(tenant: string, user: { user_id: string }): Promis
   return { tenant, userId: user.user_id, user, db: knex };
 }
 
+/**
+ * The caller's client read scope. `asset:read` says whether someone may look at
+ * audits at all; this says whose — a client-restricted internal user reads only
+ * their own clients' runs, and cannot open or share anyone else's.
+ */
+async function auditClientScope(
+  tenant: string,
+  user: Parameters<typeof hasPermission>[0],
+): Promise<AssetAuditClientScope> {
+  const { knex } = await createTenantKnex();
+  return resolveAssetAuditClientScope(knex, tenant, user as never);
+}
+
 /** The audits list behind /msp/assets/audits and the client drawer's Audits tab. */
 export const listAssetAudits = withAuth(
   async (
@@ -69,7 +85,12 @@ export const listAssetAudits = withAuth(
     if (denied) return denied;
     return toAuditResult(async () => {
       const parsed = assetAuditListFiltersSchema.parse(filters);
-      const page = await (await service()).list(parsed, await serviceContext(tenant, user as { user_id: string }));
+      const scope = await auditClientScope(tenant, user);
+      const page = await (await service()).list(
+        parsed,
+        await serviceContext(tenant, user as { user_id: string }),
+        { narrow: (query, clientColumn) => void scope.narrowAudits(query, clientColumn) },
+      );
       return { audits: page.data, total: page.total };
     });
   },
@@ -83,9 +104,19 @@ export const getAssetAudit = withAuth(
   ): Promise<AssetAuditActionResult<AssetAuditWithItems> | Denied> => {
     const denied = await denyUnless(user, 'read');
     if (denied) return denied;
-    return toAuditResult(async () =>
-      (await service()).get(auditIdSchema.parse(auditId), await serviceContext(tenant, user as { user_id: string })),
-    );
+    return toAuditResult(async () => {
+      const scope = await auditClientScope(tenant, user);
+      const audit = await (await service()).get(
+        auditIdSchema.parse(auditId),
+        await serviceContext(tenant, user as { user_id: string }),
+      );
+      // Another client's run reads as "not found" rather than as a refusal: the
+      // existence of the audit is itself out of scope.
+      if (!scope.permitsClient(audit.client_id)) {
+        throw new AssetAuditError('not_found', 'Audit not found');
+      }
+      return audit;
+    });
   },
 );
 
@@ -230,6 +261,36 @@ export const cancelAssetAudit = withAuth(
     return toAuditResult(async () =>
       (await service()).cancel(auditIdSchema.parse(auditId), await serviceContext(tenant, user as { user_id: string })),
     );
+  },
+);
+
+/**
+ * Share a completed run with the client's portal, or take it back.
+ *
+ * `asset:update` like every other audit write, plus the caller's client scope:
+ * a client-restricted internal user cannot publish — or un-publish — another
+ * client's audit. Only a completed run can be shared; the service refuses the
+ * rest with a conflict the surface shows verbatim.
+ */
+export const setAssetAuditPortalShared = withAuth(
+  async (
+    user,
+    { tenant },
+    auditId: string,
+    shared: boolean,
+  ): Promise<AssetAuditActionResult<AssetAuditWithItems> | Denied> => {
+    const denied = await denyUnless(user, 'update');
+    if (denied) return denied;
+    return toAuditResult(async () => {
+      const parsed = setAssetAuditPortalSharedSchema.parse({ audit_id: auditId, shared });
+      const context = await serviceContext(tenant, user as { user_id: string });
+      const scope = await auditClientScope(tenant, user);
+      const audit = await (await service()).get(parsed.audit_id, context);
+      if (!scope.permitsClient(audit.client_id)) {
+        throw new AssetAuditError('not_found', 'Audit not found');
+      }
+      return (await service()).setPortalShared(parsed.audit_id, parsed.shared, context);
+    });
   },
 );
 

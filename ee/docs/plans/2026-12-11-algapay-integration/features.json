@@ -37,22 +37,22 @@
   {
     "id": "F008",
     "description": "Route immediate and batch invoice delivery with one owner per communication, existing rendering, local send acknowledgement and explicit delegated status.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F009",
     "description": "Offer authorized hosted payment, saved-method and autopay controls in the client portal and billing profile without exposing payment credentials.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F010",
     "description": "Confirm each automatic attempt against the current balance and permission with a single-use reservation and exclusive provider ownership.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F011",
     "description": "Apply payment allocations, pending state, corrections, fees and discrepancies using existing receivables and workflow semantics.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F012",
@@ -62,11 +62,11 @@
   {
     "id": "F013",
     "description": "Show invoice timeline, collection exceptions, payout detail, connection health, review queue and permissioned refund and withdrawal actions with audit history.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "F014",
     "description": "Document opt-in rollout, sandbox certification, outage recovery, installation replacement and safe drain on rollback.",
-    "implemented": false
+    "implemented": true
   }
 ]

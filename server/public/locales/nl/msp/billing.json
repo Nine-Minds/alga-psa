@@ -254,6 +254,7 @@
       "creditUnit": "Krediet per eenheid ({{currencySymbol}})",
       "taxTreatment": "Fiscale behandeling",
       "nonTaxable": "Niet-belastbaar",
+      "accountingSystemTax": "Bepaald door boekhoudsysteem",
       "location": "Locatie",
       "clientDefaultLocation": "Standaard van de klant",
       "billingProfile": "Facturatieprofiel",
@@ -831,11 +832,18 @@
   "payments": {
     "header": {
       "title": "AlgaPay-betalingen",
-      "description": "Beheer uw AlgaPay-handelaarsverbinding, bekijk mogelijkheden en verwerkingskosten en kies de standaardhandelaar voor toekomstige verplichtingen."
+      "description": "Monitor incasso's, uitbetalingen, synchronisatiestatus en beoordelingsconflicten en beheer uw AlgaPay-handelaarsverbinding.",
+      "staffDescription": "Monitor AlgaPay-incasso's, uitbetalingen, synchronisatiestatus en afstemmingsconflicten."
+    },
+    "tabs": {
+      "collections": "Incasso's",
+      "payouts": "Uitbetalingen",
+      "reviewQueue": "Beoordelingswachtrij",
+      "connection": "Verbinding"
     },
     "states": {
       "accessDeniedTitle": "Toegang geweigerd",
-      "accessDeniedDescription": "U heeft geen toestemming om AlgaPay-betalingsverbindingen te beheren."
+      "accessDeniedDescription": "U heeft geen toestemming om toegang te krijgen tot AlgaPay-betalingen."
     },
     "status": {
       "ready": "Gereed",
@@ -1044,6 +1052,185 @@
     "errors": {
       "title": "Actie kon niet worden voltooid",
       "generic": "De AlgaPay-actie kon niet worden voltooid. Probeer het opnieuw."
+    },
+    "alerts": {
+      "openReviewQueue": "Beoordelingswachtrij openen",
+      "viewPayouts": "Uitbetalingen bekijken",
+      "viewConnection": "Verbinding inspecteren",
+      "viewCollections": "Incasso's bekijken"
+    },
+    "syncHealth": {
+      "title": "AlgaPay-synchronisatiestatus",
+      "repairRequired": "Herstel vereist",
+      "stale": "Verouderde synchronisatie",
+      "healthy": "Gezond",
+      "notConnected": "Niet verbonden",
+      "refresh": "Vernieuwen",
+      "refreshing": "Vernieuwen...",
+      "lastSync": "Laatste synchronisatie / peiling",
+      "never": "Nooit",
+      "lastPoll": "Gepeild:",
+      "outboxQueue": "Uitgaande wachtrij",
+      "queued": "in wachtrij",
+      "parked": "geparkeerd",
+      "oldestPending": "Oudste wachtend:",
+      "authorityExpiry": "Incassomachtiging",
+      "expired": "verlopen",
+      "expiringSoon": "verloopt binnenkort",
+      "nearestExpiry": "Volgende vervaldatum:",
+      "stuckConfirmations": "Vastgelopen bevestigingen",
+      "oldestStuck": "Oudste leeftijd:",
+      "discrepancies": "Afwijkingen",
+      "openReview": "open ter beoordeling",
+      "quarantinedEvents": "gebeurtenissen in quarantaine"
+    },
+    "feeLedger": {
+      "title": "Afzonderlijke AlgaPay-kostentotalen",
+      "description": "Verwerkings-, retour-, geschil- en uitbetalingskosten worden afzonderlijk van bruto factuurvorderingen bijgehouden.",
+      "processing": "Verwerking:",
+      "return": "Retour:",
+      "dispute": "Geschil:",
+      "payout": "Uitbetaling:"
+    },
+    "collections": {
+      "title": "Incasso's & betalingsstatussen",
+      "description": "Monitor aankomende incasso's, openstaande ACH-verrekeningen, verrekende betalingen, mislukkingen, retouren, geschillen en terugbetalingen.",
+      "empty": "Geen AlgaPay-incassoactiviteit komt overeen met dit filter.",
+      "autopayScheduled": "Automatische betaling",
+      "recovered": "Hersteld",
+      "needsRecovery": "Herstel nodig",
+      "achSuppressed": "ACH in behandeling — herinneringen en betalen onderdrukt",
+      "evidenceDue": "Bewijs vereist voor:",
+      "refundedPartial": "Terugbetaald:",
+      "withdrawError": "Kan factuur niet intrekken bij AlgaPay.",
+      "withdrawSuccess": "Intrekkingsverzoek in de wachtrij gezet voor AlgaPay.",
+      "withdrawDialogTitle": "Factuur intrekken bij AlgaPay",
+      "withdrawDialogBody": "Intrekken stopt online incasso bij AlgaPay en legt uw reden vast in het auditlogboek.",
+      "withdrawReasonLabel": "Reden (geaudit)",
+      "withdrawReasonPlaceholder": "bijv. Klant betaalt rechtstreeks per bankoverschrijving",
+      "withdrawing": "Intrekken...",
+      "confirmWithdraw": "Intrekking bevestigen",
+      "filters": {
+        "all": "Alle",
+        "upcoming": "Aankomend",
+        "processing": "In verwerking",
+        "settled": "Verrekend",
+        "failed": "Mislukt",
+        "returned": "Teruggestort",
+        "disputed": "Betwist",
+        "refunded": "Terugbetaald"
+      },
+      "status": {
+        "upcoming": "Aankomend",
+        "processing": "In verwerking",
+        "settled": "Verrekend",
+        "failed": "Mislukt",
+        "returned": "Teruggestort",
+        "disputed": "Betwist",
+        "refunded": "Terugbetaald"
+      },
+      "dispute": {
+        "opened": "Geschil open",
+        "won": "Geschil gewonnen",
+        "lost": "Geschil verloren"
+      },
+      "columns": {
+        "invoice": "Factuur & klant",
+        "status": "Status",
+        "method": "Methode & ref.",
+        "amount": "Bedrag",
+        "fees": "Kosten",
+        "updated": "Tijdstempel",
+        "actions": "Acties"
+      },
+      "actions": {
+        "refund": "Terugbetalen",
+        "withdraw": "Intrekken"
+      }
+    },
+    "payouts": {
+      "title": "Handelaarsuitbetalingen",
+      "description": "Verrekeningsuitbetalingen met bruto-, kosten- en nettospecificatie gekoppeld aan verrekende facturen.",
+      "refresh": "Uitbetalingen vernieuwen",
+      "refreshing": "Vernieuwen...",
+      "empty": "Er zijn nog geen uitbetalingen geregistreerd.",
+      "paidAt": "Uitbetaald:",
+      "arrivalDate": "Aankomstdatum:",
+      "viewDetail": "Details bekijken",
+      "drawerTitle": "Uitbetalingsdetails",
+      "close": "Sluiten",
+      "includedPayments": "Opgenomen facturen & betalingen",
+      "noLinkedPayments": "Geen gekoppelde factuurbetalingen gevonden voor deze uitbetaling.",
+      "invoiceColumn": "Factuur",
+      "clientColumn": "Klant",
+      "paymentRefColumn": "Betalingsref.",
+      "amountColumn": "Bedrag",
+      "status": {
+        "pending": "In behandeling",
+        "inTransit": "Onderweg",
+        "paid": "Uitbetaald",
+        "failed": "Mislukt",
+        "canceled": "Geannuleerd"
+      },
+      "columns": {
+        "reference": "Uitbetaling",
+        "status": "Status",
+        "arrival": "Aankomst / Uitbetaald",
+        "gross": "Bruto",
+        "fees": "Kosten",
+        "net": "Netto",
+        "payments": "Betalingen",
+        "details": "Details"
+      }
+    },
+    "reviewQueue": {
+      "title": "Handmatige beoordelingswachtrij",
+      "description": "In quarantaine geplaatste valuta-, identiteits-, saldo-, overbetalings- en verrekeningsconflicten met onveranderlijke oplossingsgeschiedenis.",
+      "empty": "Geen afstemmingsconflicten komen overeen met de geselecteerde filters.",
+      "resolve": "Oplossen",
+      "expected": "Verwacht:",
+      "actual": "Werkelijk:",
+      "historyTitle": "Oplossingsgeschiedenis",
+      "resolveError": "Kan afstemmingsconflict niet oplossen.",
+      "resolveSuccess": "Conflict opgelost en toegevoegd aan auditgeschiedenis.",
+      "resolveDialogTitle": "Afstemmingsconflict oplossen",
+      "resolveDialogBody": "Leg vast hoe dit conflict is beoordeeld en opgelost. Eerdere geschiedenis en grootboekmutaties blijven onveranderlijk.",
+      "resolveNoteLabel": "Oplossingsnotitie",
+      "resolveNotePlaceholder": "bijv. Terugbetaling in verkeerde valuta geverifieerd in handelaarsconsole",
+      "resolving": "Opslaan...",
+      "confirmResolve": "Als opgelost markeren",
+      "filters": {
+        "open": "Open",
+        "resolved": "Opgelost",
+        "all": "Alle"
+      },
+      "status": {
+        "open": "Open",
+        "resolved": "Opgelost"
+      },
+      "kinds": {
+        "all": "Alle conflicttypen"
+      }
+    },
+    "refund": {
+      "title": "AlgaPay-terugbetaling uitvoeren",
+      "cancel": "Annuleren",
+      "confirm": "Terugbetaling bevestigen",
+      "submitting": "Terugbetaling verzenden...",
+      "remainingLabel": "Resterend terugbetaalbaar:",
+      "originalGross": "Oorspronkelijke betaling:",
+      "alreadyRefunded": "Al terugbetaald/teruggedraaid:",
+      "pendingRefund": "Openstaande terugbetaling:",
+      "paymentRef": "Referentie:",
+      "paymentSelectLabel": "Verrekende betaling",
+      "amountLabel": "Terugbetalingsbedrag ({{currency}})",
+      "fullAmount": "Volledig resterend bedrag",
+      "exceedsRemaining": "Bedrag overschrijdt het resterende terugbetaalbare saldo.",
+      "reasonLabel": "Reden (geaudit)",
+      "reasonPlaceholder": "bijv. Gedeeltelijke SLA-creditering goedgekeurd voor klant",
+      "ledgerNotice": "Oorspronkelijke betalingsgegevens blijven behouden. Een compenserende terugbetalingsboeking wordt verwerkt zodra AlgaPay de verrekening bevestigt.",
+      "queued": "Terugbetalingsverzoek ingediend bij AlgaPay.",
+      "error": "Kan terugbetalingsverzoek niet indienen."
     }
   }
 }

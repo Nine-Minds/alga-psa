@@ -57,6 +57,7 @@ export const REPORT_MODULES: Record<ReportId, ReportModule> = {
   'inventory-ghost-usage': asModule(() => import('./modules/InventoryGhostUsageReport')),
   'inventory-value': asModule(() => import('./modules/InventoryValueReport')),
   'ar-aging': asModule(() => import('@alga-psa/billing/components/reports/ArAgingReport')),
+  'warranty-aging': asModule(() => import('./modules/WarrantyAgingReport')),
 };
 
 export function reportModuleFor(reportId: ReportId): ReportModule | undefined {

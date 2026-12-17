@@ -558,7 +558,8 @@
       "dueDate": "Termin",
       "status": "Status",
       "actions": "Działania",
-      "quickbooks": "QuickBooks"
+      "quickbooks": "QuickBooks",
+      "xero": "Xero"
     },
     "actions": {
       "finalize": "Sfinalizować",
@@ -638,6 +639,7 @@
       "status": "Status",
       "actions": "Działania",
       "quickbooks": "QuickBooks",
+      "xero": "Xero",
       "autopay": "Płatność automatyczna"
     },
     "actions": {
@@ -895,13 +897,14 @@
       "unfinalize": "Cofnij finalizację",
       "viewSourceQuote": "Wyświetl ofertę źródłową",
       "applyCredit": "Zastosuj kredyt",
-      "driftAccept": "Zaakceptuj wersję z QuickBooks",
-      "driftReexport": "Eksportuj ponownie do QuickBooks",
-      "syncNow": "Synchronizuj z QuickBooks",
+      "driftAccept": "Zaakceptuj wersję z {{provider}}",
+      "driftReexport": "Eksportuj ponownie do {{provider}}",
+      "syncNow": "Synchronizuj z {{provider}}",
       "viewInQbo": "Zobacz w QuickBooks",
       "voidInvoice": "Anuluj fakturę",
       "delegateTax": "Użyj podatku z systemu księgowego",
-      "viewInXero": "Wyświetl w Xero"
+      "viewInXero": "Wyświetl w Xero",
+      "driftAcceptTax": "Zaakceptuj podatek z {{provider}}"
     },
     "loading": "Ładowanie podglądu...",
     "empty": "Wybierz fakturę do podglądu",
@@ -948,10 +951,13 @@
       "ops": {
         "invoice_finalized": "Sfinalizowana",
         "invoice_unfinalized": "Otwarta ponownie",
-        "invoice_deleted": "Usunięta"
+        "invoice_deleted": "Usunięta",
+        "invoice_tax_refreshed_external": "Zaktualizowano podatek"
       },
       "change": "{{from}} → {{to}}",
-      "none": "brak"
+      "none": "brak",
+      "taxUpdated": "Podatek zaktualizowany z {{provider}}: {{from}} → {{to}}",
+      "accountingSystem": "system księgowy"
     },
     "syncFeedback": {
       "synced": "Faktura została zsynchronizowana z {{provider}}.",
@@ -968,7 +974,14 @@
       "refusedPaid": "Opłacone faktury nie są synchronizowane z {{provider}}.",
       "refusedCancelled": "Unieważnione lub anulowane faktury nie są synchronizowane z {{provider}}.",
       "cycleFailed": "Synchronizacja z {{provider}} nie powiodła się: {{reason}} Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji.",
-      "cycleFailedNoReason": "Synchronizacja z {{provider}} nie powiodła się. Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji."
+      "cycleFailedNoReason": "Synchronizacja z {{provider}} nie powiodła się. Faktura nie została wysłana; pozostaje w kolejce i zostanie ponowiona przy następnej synchronizacji.",
+      "driftReexportQueued": "Ponowny eksport do {{provider}} w kolejce.",
+      "driftAccepted": "Zaakceptowano wersję z {{provider}}.",
+      "acceptTaxApplied": "Zastosowano podatek z {{provider}} do tej faktury.",
+      "acceptTaxRefused": "Podatek nie został zmieniony. Sprawdź fakturę w {{provider}} i spróbuj ponownie.",
+      "acceptTaxRefusedPayments": "Podatek nie został zmieniony: na tej fakturze zarejestrowano płatność.",
+      "acceptTaxRefusedCredit": "Podatek nie został zmieniony: do tej faktury zastosowano środki.",
+      "acceptTaxRefusedExport": "Podatek nie został zmieniony: trwa eksport księgowy tej faktury. Spróbuj ponownie po jego zakończeniu."
     },
     "paymentLink": {
       "copy": "Kopiuj link do płatności",
@@ -1021,7 +1034,19 @@
       "reconcileDialogBody": "Potwierdź, że płatności zewnętrzne i zapisy AlgaPay zostały sprawdzone oraz uzgodnione. Zdejmuje to blokadę odnowienia bez automatycznych zwrotów ani odpisów.",
       "reconcileNoteLabel": "Notatka z rozwiązania",
       "reconcileNotePlaceholder": "np. Płatność czekiem zweryfikowana w księdze AlgaPay",
-      "confirmReconcile": "Potwierdź uzgodnienie"
+      "confirmReconcile": "Potwierdź uzgodnienie",
+      "timelineTitle": "Aktywność i oś czasu płatności AlgaPay",
+      "feesLabel": "Opłaty AlgaPay:",
+      "issueRefund": "Zleć zwrot środków",
+      "payoutsLabel": "Powiązane wypłaty:",
+      "byActor": "Przez:",
+      "evidenceDueBy": "Termin dowodów:",
+      "refundQueued": "Żądanie zwrotu AlgaPay przesłano."
+    },
+    "acceptTaxDialog": {
+      "title": "Zaakceptuj podatek z {{provider}}",
+      "message": "{{provider}} naliczył dla tej faktury podatek {{tax}}. Klient otrzymał już fakturę, więc zastosowanie tego podatku zmieni jej sumę. Zmiana zostanie zapisana w historii faktury.",
+      "confirm": "Zastosuj podatek z {{provider}}"
     }
   },
   "templateEditor": {
@@ -1304,7 +1329,30 @@
       "scheduleFailed": "Nie udało się zaplanować wiadomości e-mail z fakturą"
     },
     "invoiceCancelledRefusal": "Ta faktura została anulowana, więc nie można jej wysłać e-mailem.",
-    "paidReceiptNotice": "Ta faktura jest opłacona – e-mail zostanie wysłany jako potwierdzenie zapłaty."
+    "paidReceiptNotice": "Ta faktura jest opłacona – e-mail zostanie wysłany jako potwierdzenie zapłaty.",
+    "deliveryMode": {
+      "label": "Metoda doręczenia",
+      "automatic": "Automatycznie (preferuj lokalnego nadawcę)",
+      "local": "Lokalny nadawca wiadomości e-mail",
+      "delegated": "Delegowane doręczenie AlgaPay",
+      "nonpayment": "Lokalny e-mail bez linku do płatności"
+    },
+    "resend": {
+      "label": "Wyślij jako celowe ponowne wysłanie (tworzy nowe doręczenie)",
+      "hint": "Pozostaw niezaznaczone, aby bezpiecznie ponowić próbę bez duplikowania już wysłanej faktury.",
+      "previousDelivery": "Poprzedni status doręczenia: {{status}}"
+    },
+    "deliveryErrors": {
+      "localSenderUnavailable": "Dla tej organizacji nie jest dostępny żaden skonfigurowany lokalny nadawca wiadomości e-mail. Skonfiguruj ustawienia poczty wychodzącej lub wybierz delegowane doręczenie AlgaPay.",
+      "connectionUnusable": "Delegowane doręczenie AlgaPay jest niedostępne, ponieważ połączenie AlgaPay nie jest aktywne i gotowe.",
+      "missingDeliveryGrants": "Delegowane doręczenie AlgaPay wymaga uprawnień deliveries:write oraz deliveries:read dla połączenia AlgaPay.",
+      "delegatedDeliveryUnsupported": "Delegowane doręczenie AlgaPay nie jest włączone dla tego połączenia sprzedawcy.",
+      "delegationNotPublished": "Ta faktura jest nadal przygotowywana w AlgaPay. Poczekaj na zakończenie publikacji, ponów synchronizację lub wybierz doręczenie lokalne albo bez linku do płatności.",
+      "delegationNotFound": "Delegowane doręczenie AlgaPay wymaga aktywnej delegacji AlgaPay dla tej faktury.",
+      "pdfTransferProhibited": "Delegowane doręczenie AlgaPay nie może załączyć pliku PDF faktury, ponieważ zgoda na udostępnianie PDF lub funkcja pdf_transfer jest wyłączona.",
+      "contactSharingProhibited": "Delegowane doręczenie AlgaPay wymaga zgody na udostępnienie danych kontaktowych odbiorcy przed wysłaniem.",
+      "communicationOwnerConflict": "Ta komunikacja dotycząca faktury należy już do innego kanału doręczenia i nie można zmienić jej właściciela."
+    }
   },
   "generateTab": {
     "fields": {

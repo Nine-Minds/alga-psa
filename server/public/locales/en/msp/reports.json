@@ -34,7 +34,8 @@
       "billing": "Billing",
       "inventory": "Inventory",
       "service": "Service levels",
-      "sales": "Sales"
+      "sales": "Sales",
+      "assets": "Assets"
     },
     "actions": {
       "viewReport": "View report",
@@ -71,7 +72,8 @@
       "contractBook": "Live contract book, revenue year to date",
       "pipelineSnapshot": "Open pipeline now, won this quarter, closing in the next 30 days",
       "asOfDate": "Balances as of the date chosen below",
-      "stockOnHandNow": "Stock on hand now, valued at cost"
+      "stockOnHandNow": "Stock on hand now, valued at cost",
+      "warrantyAsOfToday": "Every managed device with a warranty date, measured from today"
     },
     "units": {
       "daysWithCount": "{{count}} days"
@@ -237,6 +239,10 @@
       "inventoryValue": {
         "title": "Inventory Value",
         "description": "Stock on hand valued at cost, by product and location, totalled per currency."
+      },
+      "warrantyAging": {
+        "title": "Warranty Aging",
+        "description": "Managed devices grouped by the warranty cover they have left, from already expired to 18 months out."
       }
     },
     "table": {
@@ -333,6 +339,46 @@
       "client": "Client",
       "pickClient": "Choose a client",
       "chooseClientHint": "Choose a client to compare spend across its billing profiles. Only clients billed through more than one profile have something to compare."
+    },
+    "warrantyAging": {
+      "asOf": "Warranty cover remaining as of {{date}}",
+      "truncated": "Showing the {{count}} soonest to expire; the counts above cover every device.",
+      "buckets": {
+        "expired": "Expired",
+        "d30": "Within 30 days",
+        "d60": "Within 60 days",
+        "d90": "Within 90 days",
+        "y1": "Within 1 year",
+        "m18": "Within 18 months",
+        "later": "Later"
+      },
+      "metrics": {
+        "withWarranty": "Devices with a warranty",
+        "expired": "Expired",
+        "within90Days": "Expired or within 90 days",
+        "clients": "Clients covered"
+      },
+      "sections": {
+        "buckets": "Devices by time remaining",
+        "devices": "Devices by warranty end date"
+      },
+      "table": {
+        "device": "Device",
+        "type": "Type",
+        "serial": "Serial / tag",
+        "location": "Location",
+        "expiry": "Warranty ends",
+        "daysRemaining": "Days remaining",
+        "bucket": "Time remaining",
+        "devices": "Devices"
+      },
+      "assetTypes": {
+        "workstation": "Workstation",
+        "server": "Server",
+        "network_device": "Network Device",
+        "mobile_device": "Mobile Device",
+        "printer": "Printer"
+      }
     }
   },
   "contractReports": {

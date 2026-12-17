@@ -448,14 +448,20 @@ let manifestIndex: Map<string, TenantTableEntry> | undefined;
  * `--place <table>`; never edit a lifecycle list.
  */
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
-  // AlgaPay local persistence (S2): children before the connection, delegations, mappings and inbox they reference.
+  // AlgaPay local persistence (S2 + S11): children before the connection, delegations, mappings and inbox they reference.
+  { table: 'algapay_reconciliation_discrepancies', deletion: 'ordered' },
+  { table: 'algapay_disputes', deletion: 'ordered' },
+  { table: 'algapay_payouts', deletion: 'ordered' },
+  { table: 'algapay_fee_records', deletion: 'ordered' },
   { table: 'algapay_allocation_identities', deletion: 'ordered' },
   { table: 'algapay_transaction_identities', deletion: 'ordered' },
   { table: 'algapay_attempt_reservations', deletion: 'ordered' },
+  { table: 'algapay_invoice_cap_approvals', deletion: 'ordered' },
   { table: 'algapay_delivery_records', deletion: 'ordered' },
   { table: 'algapay_command_outbox', deletion: 'ordered' },
   { table: 'algapay_event_cursors', deletion: 'ordered' },
   { table: 'algapay_event_inbox', deletion: 'ordered' },
+  { table: 'algapay_billing_profile_authorizations', deletion: 'ordered', clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'algapay_invoice_delegations', deletion: 'ordered' },
   { table: 'algapay_merchant_mappings', deletion: 'ordered' },
   { table: 'algapay_connections', deletion: 'ordered' },
@@ -531,6 +537,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'task_resources', deletion: 'ordered', clientKeyed: { by: 'parent', chain: [{ column: 'task_id', table: 'project_tasks' }, { column: 'phase_id', table: 'project_phases' }, { column: 'project_id', table: 'projects' }] } },
   { table: 'project_ticket_links', deletion: 'ordered', clientKeyed: { by: 'alternatives', parents: [[{ column: 'project_id', table: 'projects' }], [{ column: 'ticket_id', table: 'tickets' }]] } },
   { table: 'project_task_comment_reactions', deletion: 'ordered' },
+  { table: 'project_task_description_upload_sessions', deletion: 'ordered' },
   { table: 'project_task_comments', deletion: 'ordered', export: { rank: 14 }, clientKeyed: { by: 'parent', chain: [{ column: 'task_id', table: 'project_tasks' }, { column: 'phase_id', table: 'project_phases' }, { column: 'project_id', table: 'projects' }] } },
   { table: 'project_materials', deletion: 'ordered', export: { rank: 15 }, clientKeyed: { by: 'column', column: 'client_id' } },
   { table: 'ticket_materials', deletion: 'ordered', export: { rank: 6 }, clientKeyed: { by: 'column', column: 'client_id' } },
@@ -539,6 +546,7 @@ export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'project_template_dependencies', deletion: 'ordered' },
   { table: 'project_template_task_resources', deletion: 'ordered' },
   { table: 'project_template_status_mappings', deletion: 'ordered' },
+  { table: 'project_template_task_images', deletion: 'ordered' },
   { table: 'project_template_tasks', deletion: 'ordered' },
   { table: 'project_template_phases', deletion: 'ordered' },
   { table: 'project_templates', deletion: 'ordered' },

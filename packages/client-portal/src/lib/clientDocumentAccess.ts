@@ -1,4 +1,5 @@
 import { applyPublicCommentAttachmentFilter } from '@alga-psa/shared/lib/ticketCommentAttachments';
+import { deniedTaskDocuments } from '@alga-psa/shared/lib/taskDocumentAuthorization';
 import type { IDocument, IUser } from '@alga-psa/types';
 import { isClientUserType } from '@alga-psa/types';
 import type { Knex } from 'knex';
@@ -80,6 +81,19 @@ export function applyClientDocumentVisibilityFilter(
   });
 }
 
+/** Apply parent/description policy before pagination, counts or folder discovery. */
+export async function applyClientTaskDocumentReadFilter(
+  query: Knex.QueryBuilder, trx: Knex.Transaction, tenant: string, user: IUser,
+  visibility: ContactVisibilityContext,
+): Promise<void> {
+  const documents = await query.clone().clearSelect().select('d.document_id', 'd.file_id');
+  if (!documents.length) return;
+  const denied = await deniedTaskDocuments(trx, tenant, {
+    ...user, tenant, contact_id: visibility.contactId,
+  }, documents);
+  if (denied.size) query.whereNotIn('d.document_id', [...denied]);
+}
+
 /** Resolve a document only when the authenticated client can see it in this tenant. */
 export async function resolveClientPortalDocument(
   trx: Knex.Transaction,
@@ -108,6 +122,7 @@ export async function resolveClientPortalDocument(
     .where('d.document_id', documentId).andWhere('d.is_client_visible', true);
   applyClientDocumentVisibilityFilter(query, scopedDb, visibility, 'd');
   applyPublicCommentAttachmentFilter(query, trx, tenant, user.user_id);
+  await applyClientTaskDocumentReadFilter(query, trx, tenant, permissionUser, visibility);
   const document = await query.first();
   return document ? { ...document, file_size: document.file_size == null ? undefined : Number(document.file_size) } as IDocument : null;
 }

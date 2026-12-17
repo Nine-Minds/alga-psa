@@ -34,7 +34,8 @@
       "billing": "Facturatie",
       "inventory": "Inventaris",
       "service": "Serviceniveaus",
-      "sales": "Verkoop"
+      "sales": "Verkoop",
+      "assets": "Assets"
     },
     "actions": {
       "viewReport": "Rapport bekijken",
@@ -71,7 +72,8 @@
       "contractBook": "Huidige contractportefeuille, omzet dit jaar tot nu toe",
       "pipelineSnapshot": "Open salesfunnel nu, gewonnen dit kwartaal, sluiting in de komende 30 dagen",
       "asOfDate": "Saldi per de hieronder gekozen datum",
-      "stockOnHandNow": "Huidige voorraad, gewaardeerd tegen kostprijs"
+      "stockOnHandNow": "Huidige voorraad, gewaardeerd tegen kostprijs",
+      "warrantyAsOfToday": "Elk beheerd apparaat met een garantiedatum, gemeten vanaf vandaag"
     },
     "units": {
       "daysWithCount": "{{count}} dagen"
@@ -237,6 +239,10 @@
       "inventoryValue": {
         "title": "Voorraadwaarde",
         "description": "Voorraad gewaardeerd tegen kostprijs, per product en locatie, per valuta getotaliseerd."
+      },
+      "warrantyAging": {
+        "title": "Garantieveroudering",
+        "description": "Beheerde apparaten gegroepeerd naar de garantie die ze nog hebben, van al verlopen tot 18 maanden."
       }
     },
     "table": {
@@ -333,6 +339,46 @@
       "client": "Klant",
       "pickClient": "Kies een klant",
       "chooseClientHint": "Kies een klant om de besteding over zijn facturatieprofielen te vergelijken. Alleen klanten die via meer dan één profiel worden gefactureerd hebben iets te vergelijken."
+    },
+    "warrantyAging": {
+      "asOf": "Resterende garantie op {{date}}",
+      "truncated": "De {{count}} eerstvolgende einddata worden getoond; de aantallen hierboven dekken alle apparaten.",
+      "buckets": {
+        "expired": "Verlopen",
+        "d30": "Binnen 30 dagen",
+        "d60": "Binnen 60 dagen",
+        "d90": "Binnen 90 dagen",
+        "y1": "Binnen 1 jaar",
+        "m18": "Binnen 18 maanden",
+        "later": "Over meer dan 18 maanden"
+      },
+      "metrics": {
+        "withWarranty": "Apparaten met garantie",
+        "expired": "Verlopen",
+        "within90Days": "Verlopen of binnen 90 dagen",
+        "clients": "Opgenomen klanten"
+      },
+      "sections": {
+        "buckets": "Apparaten per resterende tijd",
+        "devices": "Apparaten per einde van de garantie"
+      },
+      "table": {
+        "device": "Apparaat",
+        "type": "Type",
+        "serial": "Serienummer / tag",
+        "location": "Locatie",
+        "expiry": "Garantie eindigt",
+        "daysRemaining": "Resterende dagen",
+        "bucket": "Resterende tijd",
+        "devices": "Apparaten"
+      },
+      "assetTypes": {
+        "workstation": "Werkstation",
+        "server": "Server",
+        "network_device": "Netwerkapparaat",
+        "mobile_device": "Mobiel apparaat",
+        "printer": "Printer"
+      }
     }
   },
   "contractReports": {

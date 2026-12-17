@@ -48,6 +48,7 @@ import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/p
 const RMM_ALERT_RECONCILIATION_JOB = 'rmm-alert-reconciliation';
 const HUNTRESS_INCIDENT_POLL_JOB = 'huntress-incident-poll';
 const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
+const RMM_INVENTORY_SYNC_JOB = 'rmm-inventory-sync';
 const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
 const MIGRATION_APPLY_JOB = 'migration_apply';
@@ -56,6 +57,7 @@ const MIGRATION_PULL_JOB = 'migration_pull';
 const PUBLISH_SCHEDULED_COMMENT_JOB = 'publish-scheduled-comment';
 const RECOVER_COMMENT_PUBLICATIONS_JOB = 'recover-comment-publications';
 const FINALIZE_LINK_ACCEPTED_QUOTE_JOB = 'finalize-link-accepted-quote';
+const STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB = 'store-checkout-acceptance-receipt';
 const QUOTE_DECISION_MSP_NOTIFICATION_JOB = 'quote-decision-msp-notification';
 const SYSTEM_TENANT_ID = '00000000-0000-0000-0000-000000000000';
 const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
@@ -74,6 +76,7 @@ const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
  */
 const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
+  STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
   MIGRATION_PREPARE_JOB,
   MIGRATION_APPLY_JOB,
   // A pull rethrows only what another attempt could get further with, and a
@@ -333,6 +336,10 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // Device sync reaches provider clients under ee/server, so it forwards to the
   // server like the other RMM jobs rather than running in the worker.
   registerForwardedJobHandler(RMM_DEVICE_SYNC_JOB);
+  // On-demand whole-fleet software/patch inventory sync (Fleet Compliance panel).
+  // Same constraint as device sync: forwarded to the server's registered handler.
+  // LEVERAGE: friction forwarded-job-status — forwardJobToServer is fire-and-forget, so on Temporal the `jobs` row reads completed as soon as the event is published, not when the server-side walk ends; progress/stale-running logic cannot trust job status for forwarded jobs.
+  registerForwardedJobHandler(RMM_INVENTORY_SYNC_JOB);
   registerForwardedJobHandler(ACCOUNTING_SYNC_CYCLE_JOB);
   registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
   selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
@@ -464,6 +471,14 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerJobHandlerForActivities(
     FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
     forwardJobToServerAndAwait(FINALIZE_LINK_ACCEPTED_QUOTE_JOB),
+  );
+
+  // The stamped asset-checkout acceptance receipt renders a PDF and files a document through
+  // server-only billing and storage services. The server handler throws when no document was
+  // filed, so a failure must reach the activity retry (3 attempts, the generic job policy).
+  registerJobHandlerForActivities(
+    STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB,
+    forwardJobToServerAndAwait(STORE_CHECKOUT_ACCEPTANCE_RECEIPT_JOB),
   );
 
   // MSP quote-decision notifications are enqueued after a client accepts or

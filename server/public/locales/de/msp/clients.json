@@ -1684,6 +1684,7 @@
         "status": "Status"
       },
       "empty": "Keine Interaktionen entsprechen diesen Filtern.",
+      "incompleteEmpty": "Es sind noch weitere Interaktionen zu durchsuchen.",
       "loading": "Interaktionen werden geladen…",
       "openClient": "Kunden {{name}} öffnen",
       "openContact": "Kontakt {{name}} öffnen",
@@ -2233,5 +2234,52 @@
     "loadError": "Software-Inventar konnte nicht geladen werden.",
     "moreAssets": "und {{count}} weitere (die ersten {{limit}} nach Name)",
     "searchPlaceholder": "Software suchen..."
+  },
+  "clientAlgaPayAutopay": {
+    "invalidNoticeDays": "Die Vorankündigung muss zwischen 0 und 30 Tagen liegen.",
+    "linkCopied": "Gehosteter AlgaPay-Einrichtungslink kopiert",
+    "policySaved": "AlgaPay-Richtlinie für automatische Zahlung gespeichert",
+    "revoked": "AlgaPay-Einwilligung zur automatischen Zahlung widerrufen",
+    "title": "Gespeicherte AlgaPay-Methoden & automatische Zahlung · {{profile}}",
+    "actions": {
+      "copyHostedLink": "Gehosteten Einrichtungslink kopieren",
+      "revokeConsent": "Einwilligung widerrufen",
+      "savePolicy": "Richtlinie speichern"
+    },
+    "controls": {
+      "cap": "Genehmigungslimit (optional)",
+      "noticeDays": "Vorankündigung (Tage)",
+      "timing": "Abbuchungszeitpunkt"
+    },
+    "fields": {
+      "cap": "Genehmigungslimit",
+      "method": "Gespeicherte Methode",
+      "nextAttempt": "Nächster Versuch",
+      "noAttempt": "Keiner geplant",
+      "noCap": "Kein Limit",
+      "noMethod": "Keine gespeichert",
+      "schedule": "Zeitplan & Vorankündigung"
+    },
+    "revokeDialog": {
+      "body": "Durch den Widerruf der Einwilligung zur automatischen Zahlung für {{profile}} werden künftige automatische Abbuchungen sofort gestoppt.",
+      "title": "AlgaPay-Einwilligung zur automatischen Zahlung widerrufen"
+    },
+    "setupDialog": {
+      "body": "Teilen Sie diesen widerrufbaren gehosteten AlgaPay-Link, damit Ihr Kunde gespeicherte Methoden verwalten und automatische Zahlungen autorisieren kann.",
+      "open": "Link öffnen",
+      "title": "Gehosteter AlgaPay-Einrichtungslink"
+    },
+    "status": {
+      "active": "Aktiv",
+      "none": "Nicht angemeldet",
+      "pending": "Autorisierung ausstehend",
+      "revoked": "Widerrufen"
+    },
+    "timing": {
+      "dueDate": "Am Fälligkeitsdatum",
+      "dueDateSummary": "Am Fälligkeitsdatum ({{days}} Tage Vorlauf)",
+      "finalization": "Bei Abschluss",
+      "finalizationSummary": "Bei Abschluss ({{days}} Tage Vorlauf)"
+    }
   }
 }

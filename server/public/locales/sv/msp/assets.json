@@ -2099,7 +2099,8 @@
       "updateAssets": "Åtkomst nekad: kan inte uppdatera tillgångar",
       "readUsers": "Åtkomst nekad: Kan inte läsa användare",
       "readContacts": "Åtkomst nekad: Kan inte läsa kontakter",
-      "readClients": "Åtkomst nekad: Kan inte läsa kunder"
+      "readClients": "Åtkomst nekad: Kan inte läsa kunder",
+      "readCheckouts": "Åtkomst nekad: det går inte att läsa utlämningar"
     },
     "asset": {
       "tagAlreadyExists": "Den här tillgångsetiketten används redan eller är reserverad. Skanna den för att hitta den befintliga tillgången eller ange en annan etikett.",
@@ -2501,7 +2502,8 @@
       "expected": "Förväntade",
       "present": "På plats",
       "missing": "Saknas",
-      "unexpected": "Oväntade"
+      "unexpected": "Oväntade",
+      "portalShared": "Delad"
     },
     "filters": {
       "client": "Kund",
@@ -2584,6 +2586,15 @@
       "createTicket": "Skapa ärende",
       "ticketTitle": "Saknas vid inventering på plats: {{asset}}",
       "ticketDescription": "Hittades inte vid inventeringen på plats som startades {{date}}."
+    },
+    "portalShare": {
+      "shared": "Delad i portalen",
+      "listShared": "Ja",
+      "share": "Dela med kundportalen",
+      "unshare": "Sluta dela med kunden",
+      "label": "Kundportal",
+      "sharedOn": "Delad {{date}}",
+      "notShared": "Inte delad"
     }
   },
   "scanLookup": {
@@ -2773,7 +2784,8 @@
       "requiresAcceptanceLabel": "Kräver godkännande",
       "requiresAcceptanceHint": "Innehavaren ombeds godkänna utlåningsavtalet.",
       "resend": "Skicka igen",
-      "resendSuccess": "Ny godkännandelänk utfärdad",
+      "resendEmailed": "Ny godkännandelänk skickad med e-post till innehavaren",
+      "resendIssuedOnly": "Ny godkännandelänk utfärdad, men inte skickad med e-post",
       "resendFailed": "Det gick inte att skicka godkännandebegäran igen.",
       "markAccepted": "Markera som godkänd",
       "markAcceptedTitle": "Markera utlåningen som godkänd",
@@ -3001,6 +3013,58 @@
       "expectedCheckin": "ska återlämnas {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Godkännande av utrustning",
+      "intro": "Granska föremålen nedan och avtalet och godkänn eller avböj sedan.",
+      "heldBy": "Utlämnad till",
+      "items": "Föremål",
+      "tag": "Etikett",
+      "agreement": "Avtal",
+      "version": "Version",
+      "signerName": "Skriv ditt fullständiga namn för att godkänna",
+      "accept": "Godkänn",
+      "decline": "Avböj",
+      "declineComment": "Anledning till avslag",
+      "confirmDecline": "Skicka avslag",
+      "cancel": "Tillbaka",
+      "nameRequired": "Ange ditt namn för att godkänna.",
+      "commentRequired": "Ange en anledning till avslaget.",
+      "error": "Något gick fel. Försök igen.",
+      "acceptedTitle": "Tack, det är godkänt",
+      "acceptedBody": "Ditt godkännande har registrerats. Du kan stänga den här sidan.",
+      "declinedTitle": "Ditt svar har skickats",
+      "declinedBody": "Du avböjde. Avsändaren har underrättats.",
+      "changed": "Avtalet har ändrats. Ladda om sidan.",
+      "outcome": {
+        "invalid": {
+          "title": "Den här länken är inte tillgänglig",
+          "body": "Länken kan vara felskriven eller inte längre aktiv."
+        },
+        "expired": {
+          "title": "Den här länken har gått ut",
+          "body": "Av säkerhetsskäl slutar godkännandelänkar fungera efter en tid. Be avsändaren om en ny."
+        },
+        "revoked": {
+          "title": "Den här länken har ersatts",
+          "body": "En nyare länk har skickats. Använd länken i det senaste e-postmeddelandet."
+        },
+        "used": {
+          "title": "Den här länken har redan använts",
+          "body": "Ett svar har redan registrerats för den här länken."
+        },
+        "decided": {
+          "title": "Detta har redan besvarats",
+          "body": "Ett svar har redan registrerats och kan inte längre ändras via den här länken."
+        },
+        "rate_limited": {
+          "title": "För många försök",
+          "body": "Vänta några minuter och försök igen."
+        },
+        "help": "Behöver du hjälp? Svara på e-postmeddelandet där du fick den här länken."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Förvaringskedja",
     "empty": "Ingen förvaringsaktivitet har registrerats för den här tillgången ännu.",
@@ -3045,5 +3109,54 @@
       "staging_installed": "Installerad från förberedelse",
       "staging_released": "Frisläppt från förberedelse"
     }
+  },
+  "checkoutLedger": {
+    "title": "Utlämningar",
+    "description": "Alla utlämningar av tillgångar, licenser och lager: vem som har vad, när det ska lämnas tillbaka och om det har godkänts.",
+    "filters": {
+      "itemKind": "Artikeltyp",
+      "holderKind": "Innehavartyp",
+      "client": "Kund",
+      "status": "Status",
+      "acceptance": "Godkännande",
+      "from": "Utlämnad från",
+      "to": "Utlämnad till",
+      "clear": "Rensa filter",
+      "allItemKinds": "Alla artikeltyper",
+      "allHolderKinds": "Alla innehavartyper",
+      "allClients": "Alla kunder",
+      "allStatuses": "Alla statusar",
+      "allAcceptance": "Alla godkännandestatusar"
+    },
+    "itemKinds": {
+      "asset": "Tillgång",
+      "license": "Licens",
+      "product": "Produkt"
+    },
+    "statuses": {
+      "open": "Öppen",
+      "overdue": "Förfallen",
+      "closed": "Stängd"
+    },
+    "columns": {
+      "item": "Artikel",
+      "holder": "Innehavare",
+      "client": "Kund",
+      "checkedOut": "Utlämnad",
+      "due": "Förfaller",
+      "checkedIn": "Återlämnad",
+      "acceptance": "Godkännande",
+      "source": "Källa",
+      "note": "Anteckning",
+      "quantity": "Antal",
+      "checkedOutBy": "Utlämnad av"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Inga utlämningar har registrerats ännu.",
+    "emptyFiltered": "Inga utlämningar matchar dessa filter.",
+    "loading": "Läser in utlämningar…",
+    "loadError": "Det gick inte att läsa in utlämningsregistret.",
+    "exportFailed": "Det gick inte att exportera utlämningsregistret.",
+    "exportTruncated": "Endast de första {{cap}} av {{total}} utlämningarna exporterades. Begränsa filtren för att exportera resten."
   }
 }

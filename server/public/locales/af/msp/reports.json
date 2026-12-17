@@ -34,7 +34,8 @@
       "billing": "Rekeningadministrasie",
       "inventory": "Voorraadbestuur",
       "service": "Diensvlakke",
-      "sales": "Verkope"
+      "sales": "Verkope",
+      "assets": "Bates"
     },
     "actions": {
       "viewReport": "Bekyk verslag",
@@ -71,7 +72,8 @@
       "contractBook": "Huidige kontrakportefeulje en inkomste sedert die begin van die jaar",
       "pipelineSnapshot": "Huidige oop verkoopspyplyn, verkoopsgeleenthede wat dié kwartaal gewen is en dié wat na verwagting binne 30 dae sluit",
       "asOfDate": "Saldo’s soos op die datum wat hieronder gekies is",
-      "stockOnHandNow": "Huidige voorraad op hande, teen kosprys gewaardeer"
+      "stockOnHandNow": "Huidige voorraad op hande, teen kosprys gewaardeer",
+      "warrantyAsOfToday": "Elke bestuurde toestel met ’n waarborgdatum, gemeet vanaf vandag"
     },
     "units": {
       "daysWithCount": "Dae oop ({{count}})"
@@ -237,6 +239,10 @@
       "inventoryValue": {
         "title": "Voorraadwaarde",
         "description": "Voorraad op hande teen kosprys gewaardeer, per produk en ligging, met totale per geldeenheid."
+      },
+      "warrantyAging": {
+        "title": "Oorblywende waarborgtyd",
+        "description": "Bestuurde toestelle gegroepeer volgens hul oorblywende waarborgdekking, van reeds verval tot 18 maande vooruit."
       }
     },
     "table": {
@@ -333,6 +339,46 @@
       "client": "Kliënt",
       "pickClient": "Kies ’n kliënt",
       "chooseClientHint": "Kies ’n kliënt om die besteding per faktureringsprofiel te vergelyk. Die kliënt moet via meer as een profiel gefaktureer word."
+    },
+    "warrantyAging": {
+      "asOf": "Oorblywende waarborgdekking op {{date}}",
+      "truncated": "Die {{count}} toestelle waarvan die waarborg eerste verval, word gewys; die getalle hierbo sluit elke toestel in.",
+      "buckets": {
+        "expired": "Verval",
+        "d30": "Binne 30 dae",
+        "d60": "Binne 60 dae",
+        "d90": "Binne 90 dae",
+        "y1": "Binne 1 jaar",
+        "m18": "Binne 18 maande",
+        "later": "Daarna"
+      },
+      "metrics": {
+        "withWarranty": "Toestelle met ’n waarborg",
+        "expired": "Verval",
+        "within90Days": "Reeds verval of verval binne 90 dae",
+        "clients": "Kliënte ingesluit"
+      },
+      "sections": {
+        "buckets": "Toestelle volgens oorblywende tyd",
+        "devices": "Toestelle volgens waarborgeinddatum"
+      },
+      "table": {
+        "device": "Toestel",
+        "type": "Tipe",
+        "serial": "Reeksnommer / bate-etiket",
+        "location": "Ligging",
+        "expiry": "Waarborgeinddatum",
+        "daysRemaining": "Oorblywende dae",
+        "bucket": "Oorblywende tyd",
+        "devices": "Toestelle"
+      },
+      "assetTypes": {
+        "workstation": "Werkstasie",
+        "server": "Bediener",
+        "network_device": "Netwerktoestel",
+        "mobile_device": "Mobiele toestel",
+        "printer": "Drukker"
+      }
     }
   },
   "contractReports": {
