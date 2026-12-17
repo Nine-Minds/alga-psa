@@ -473,3 +473,155 @@ Both invoice detail FKs now use their parents' tenant-leading PKs.
 - F001, F008 and F020 still lack the original production table export and
   foreign key inventory. T008 still needs hosted results and duration. No
   production or hosted CI access was used.
+
+## December 17 pre-merge production query: done
+
+The user approved the pending-tables query. The orchestrator reported that it
+ran read-only on the production Citus coordinator on 2026-12-17 (Citus 12.1-1,
+database `server`, 583 rows in `pg_dist_partition`). It checked all 109 tables
+from the three migrations and returned no rows, so nothing is pending in
+production. The implementation session did not connect to production.
+
+F001, F008 and F020 stay open. They need the full production table export and
+foreign key inventory, which this query does not provide.
+
+## December 17 billing lock inventory
+
+Scope: every path that writes contract lines, their configuration, contract
+membership or usage. Writers were found by parsing the tracked TypeScript and
+JavaScript for writes to `contract_lines`, `contract_line_*`, `contracts`,
+`client_contracts` and `usage_tracking`, then following their callers.
+
+"Lock first" means `lockTenantBilling` runs before the first read that a
+decision depends on. "Scope after" means the client scope check runs after the
+lock. "None" means the path has no client scope check. Role permission checks
+(`hasPermission`) do not read contract data and may run first.
+
+Why fresh Citus matters here: origin/main leaves five billing tables local, so
+their triggers take the lock at the first write. This branch distributes them
+and drops the triggers, as in production. A writer of those five tables that
+relied on the trigger has no lock on a fresh Citus install unless it calls
+`lockTenantBilling`. The tables are `contract_line_services`,
+`contract_line_service_fixed_config`, `contract_line_service_rate_tiers`,
+`contract_line_service_usage_config` and `usage_tracking`.
+
+### Fixed in this round
+
+| Path | Before | Now |
+| --- | --- | --- |
+| REST `assignPlanToClient` | no lock, no scope check | lock first, scope after |
+| Web `updateContractLineFixedConfig`, `upsertContractLineTerms` | type checked before lock | lock first, scope none |
+| Web `updateClientContractLine`, `editClientContractLine`, `removeClientContractLine` | invoiced-through check outside the transaction | lock first. Scope after, only when cadence changes |
+| Web `addClientContractLine` | lock after reading the template | lock first, scope after |
+| Web `deleteContractLine` | attachment check in an earlier transaction | lock first, one transaction, scope none |
+| Web `createConfiguration` | authoring check before lock | lock first, scope none |
+| Web recurring unit price revision | item kind read before lock | lock first, scope after |
+| REST contract line `delete` | template check before lock | lock first, scope none |
+| REST `copyPlan` with services | **waited on its own lock** | one transaction, lock first, scope after |
+| `assignContractLineToUnresolvedItem`, `acknowledgeCatalogPricing` | only the `usage_tracking` trigger | lock first, scope none |
+| Invoice preview and generation, attribution step | wrote usage before lock | lock first |
+| Client deletion: web, REST, workflow | **client row locked before billing** | lock before the client row |
+
+Two of these were regressions from this branch:
+
+- `copyPlan` held the billing lock and called `addServiceToPlan`, which opened a
+  second connection and waited for the same lock. Neither transaction could
+  finish, so the tenant's billing writes were blocked too. On origin/main the
+  second connection could not see the new line and returned an error. The
+  service copy now joins the same transaction, so it works.
+- Client deletion locked the client row in `releaseClientMemberships`, then
+  deleted `client_contracts`, whose PostgreSQL trigger takes the billing lock.
+  Usage and invoice writes take them in the other order. A direct SQL run on
+  PostgreSQL 15 gave 40P01 with the branch's order and no error with the new one.
+
+### Already correct
+
+| Path | Lock first | Scope |
+| --- | --- | --- |
+| Contract wizard save, quick add, draft resume save | yes | quick add checks scope before the lock, as on origin/main |
+| `saveContractLineEdit`, `updateContractLine`, `createContractLine` with a contract | yes | after |
+| `addContractLine` (both actions), `createCustomContractLine`, preset copy | yes | after |
+| `removeContractLine` (both actions) | yes | none |
+| `updateContractLineAssociation` (contract actions) | yes | after |
+| `updateContractLineRate` | yes | client-portal owner check only |
+| Add service, `applyContractLineServiceMembershipChanges`, `updateContractLineService` | yes | after |
+| `removeServiceFromContractLine` | yes | none |
+| `updateConfiguration`, `rebindConfiguration`, hourly and other service configuration upserts | yes | after |
+| `setUsageMeasurementMode` | yes | after |
+| `upsertBucketOverlay` | yes | none |
+| `assignContractLineBillingProfile` | yes | not reviewed beyond the lock |
+| Usage create, update, delete. Period totals | yes | not reviewed beyond the lock |
+| REST `update`, `updatePlan` | yes | after, only when cadence changes |
+| REST `upsertFixedPlanConfig`, `setPlanActivation`, `unassignPlanFromClient`, `removeContractLine` | yes | none |
+| REST `addServiceToPlan`, `updatePlanService`, `addContractLine` | yes | after |
+| Contract deletion (web, REST), template deletion | yes | not reviewed beyond the lock |
+| Renewal draft, activation and queue actions, rate review, `clientMergeEngine`, invoice deletion | yes | not reviewed beyond the lock |
+| Auto-renewal job (`runAutoRenewalExtensionPass`) | candidates are read first, the update runs under the lock | background job |
+
+Template lines live in separate tables. Several paths read
+`contract_template_lines` before the lock to choose the live or template
+branch. That choice does not change while a transaction waits.
+
+### Not changed
+
+- `applyContractToClient` still has no production caller.
+- Quote conversion (`insertQuoteContractLines`, web, REST and workflow) has no
+  explicit lock. On fresh Citus it loses the trigger lock too. It inserts only
+  new rows under a new draft contract that no other transaction can see, so
+  losing the lock does not expose anything. It can use the explicit lock when
+  the paths below are changed.
+- The template wizard writes detached template lines that no invoice run reads.
+- Tenant deletion removes all rows for a closed tenant.
+
+## For a separate card
+
+These behave the same on origin/main. On PostgreSQL their triggers take the
+lock at the first write, after the reads below. On Citus nothing takes it.
+
+| Path | File and line | Scenario |
+| --- | --- | --- |
+| REST `removeServiceFromPlan` | `server/src/lib/api/services/ContractLineService.ts:995` | The configuration is chosen before `deleteConfiguration` locks, and no client scope is checked. |
+| Web `deleteConfiguration` | `packages/billing/src/actions/contractLineServiceConfigurationActions.ts:304` | The authoring check runs before the lock. |
+| Bucket pool edits | `packages/billing/src/actions/bucketPoolActions.ts:237-510` | An invoice run can read a pool while its allowance or members change. |
+| `deleteBucketOverlay` | `packages/billing/src/actions/bucketOverlayActions.ts:329` | Same as bucket pools. |
+| Prepaid block upsert, removal and manual issue | `packages/billing/src/actions/prepaidBlockActions.ts:63`, `:85`, `:387` | A block can change or be issued during an invoice run. |
+| Automatic replenishment | `server/src/lib/eventBus/subscribers/prepaidAutoReplenishment.ts:134` | Checks for an open issuance, then inserts one without the lock. |
+| Contract discounts | `packages/billing/src/actions/discountActions.ts:324`, `:347`, `:428`, `:516` | A discount can change between an invoice's calculation and its save. |
+| `assignContractBillingProfile` | `packages/billing/src/actions/billingProfileActions.ts:62` | A contract can move to another profile during an invoice run. |
+| Assignment create and update | `shared/billingClients/clientContracts.ts:714`, `:854` | Dates or currency checks can use rows that a concurrent change replaces. |
+| `deactivateClientContract` | `packages/clients/src/models/clientContract.ts:355` | An assignment can end while an invoice run bills it. |
+| REST contract create, assignment delete | `server/src/lib/api/services/ContractLineService.ts:1289`, `:1716` | Assignment checks run before any lock. |
+| REST single and bulk line create | `server/src/lib/api/services/ContractLineService.ts:507`, `:2543` | No lock. The new lines belong to no contract, so the risk is low. |
+| REST `createFromTemplate` | `server/src/lib/api/services/ContractLineService.ts:2396` | Reads `plan_templates`, which no migration creates, so the endpoint fails. |
+| Billing cycle changes | `shared/billingClients/applyClientCadenceChange.ts:60` | The old cycle is read before the first lock. |
+| Prepaid replenishment override | `shared/billingClients/prepaidBalanceAlertSettings.ts:230` | Updates an assignment without the lock. |
+| Renewal ticket retry and queue job | `packages/billing/src/actions/renewalsQueueActions.ts:1724`, `packages/jobs/src/lib/handlers/processRenewalQueueHandler.ts:470` | Update `client_contracts` without the lock. |
+| Expired contract status | `packages/billing/src/models/contract.ts:598`, `shared/billingClients/contracts.ts:4` | Update contract status without the lock. |
+| Default contract creation | `shared/billingClients/defaultContract.ts:99`, `:134` | Creates a contract and assignment without the lock. |
+| Appliance license contracts | `ee/temporal-workflows/src/activities/appliance-license-activities.ts:115`, `:329` | Read then write on separate connections, with no transaction. |
+
+Other older problems found while doing this:
+
+- `updateClientContractLine`, `editClientContractLine` and
+  `removeClientContractLine` cannot succeed. `getLatestAuthoritativeRecurringPeriodEndDate`
+  (`packages/clients/src/actions/clientContractLineActions.ts:251`) compares a
+  UUID column with the composite `contract-<assignment>-<line>` value, so
+  PostgreSQL returns 22P02. No UI calls them, and the unit tests only use mocks.
+- The paths marked "scope none" let a user limited to some clients change
+  another client's contract lines. Scope checks are a separate change.
+
+## December 17 validation of this round
+
+- The fresh combined chain applied 1,554 migrations on Citus 12.1. The checker
+  matched 722 tables with 0 differences, before and after the tests.
+- `contractLineServiceMembershipAuthz` passed all 22 cases on PostgreSQL 15 and
+  Citus 12.1. Five are new. Four of them cover copying with services, the owner
+  change during assignment, terms, fixed pricing and line deletion, and the
+  unresolved usage item. These failed against bf7a991880. The fifth covers
+  client deletion and hung against bf7a991880, because the trigger lock is
+  invisible to the test's wait detection. The SQL run above shows the deadlock.
+- `assignPlanToClient` now reaches a scope check, so its two entries were
+  removed from the read-authorization exemption list.
+- Not run this round: the other files in the Citus inventory and the seeded
+  upgrade. No migration, manifest or checker file changed. T008 still needs
+  hosted results and duration.

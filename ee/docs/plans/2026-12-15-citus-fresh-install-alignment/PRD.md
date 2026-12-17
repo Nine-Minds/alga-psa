@@ -237,5 +237,6 @@ Run on Citus 12.1, single node, the version and topology production uses.
 - The Citus job runs the comparison and fails on a difference.
 - `ampMigrationPipeline.integration.test.ts` is in the Citus list and passes.
 - The production query shows nothing pending before merge.
+  Done 2026-12-17: no rows for the 109 tables. See the scratchpad.
 - Every trigger, constraint and foreign key the migrations drop is listed in
   the migration header with the production evidence for it.
