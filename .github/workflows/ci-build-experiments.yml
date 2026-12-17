@@ -6,7 +6,7 @@ on:
       edition:
         description: Compiler edition or standalone experiment
         type: choice
-        options: [enterprise, community, replay-only, dependencies]
+        options: [enterprise, community, replay-only, dependencies, combined]
         default: enterprise
       runs:
         description: Optional space-separated green production run IDs for timing replay
@@ -72,7 +72,7 @@ jobs:
         with:
           node-version: '26.1.0'
       - name: Replay production schedules
-        if: inputs.runs != '' || inputs.edition == 'replay-only'
+        if: (inputs.runs != '' && inputs.edition != 'combined') || inputs.edition == 'replay-only'
         env:
           RUN_IDS: ${{ inputs.runs }}
           GH_TOKEN: ${{ github.token }}
@@ -82,7 +82,7 @@ jobs:
           node scripts/ci-benchmark.mjs "${ids[@]}" > "$RUNNER_TEMP/schedules.json"
           jq -r '.[] | "Modeled median saving \(.medianModeledPercent * 10 | round / 10)% across \(.runs) runs with \(.scenario.browserSeconds)s browser advance and verifier overlap \(.scenario.overlapDiscovery).\n"' "$RUNNER_TEMP/schedules.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Retain timing replay independently
-        if: inputs.runs != '' || inputs.edition == 'replay-only'
+        if: (inputs.runs != '' && inputs.edition != 'combined') || inputs.edition == 'replay-only'
         uses: actions/upload-artifact@v4
         with:
           name: build-schedules-${{ github.run_attempt }}
@@ -96,9 +96,32 @@ jobs:
           sudo chmod 600 /swapfile-alga-benchmark
           sudo mkswap /swapfile-alga-benchmark
           sudo swapon /swapfile-alga-benchmark
-          npm install --include=optional --prefer-offline
+      - name: Install compiler dependencies for standalone benchmarks
+        if: inputs.edition == 'community' || inputs.edition == 'enterprise'
+        run: npm install --include=optional --prefer-offline
+      - name: Prepare isolated loopback builder
+        if: inputs.edition == 'combined'
+        uses: docker/setup-buildx-action@v3
+        with:
+          driver-opts: network=host
+          buildkitd-config-inline: |
+            [registry."127.0.0.1:5000"]
+              http = true
+      - name: Validate a projected install and compile Community while staging runtime layers
+        if: inputs.edition == 'combined'
+        run: bash scripts/benchmark-producer.sh
+      - name: Retain pull measurements
+        if: always() && inputs.edition == 'combined'
+        uses: actions/upload-artifact@v4
+        with:
+          name: combined-measurements-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/producer-times.jsonl
+            ${{ runner.temp }}/combined.jsonl
+          retention-days: 30
+          if-no-files-found: error
       - name: Measure the production Webpack control
-        if: inputs.edition != 'replay-only'
+        if: (inputs.edition == 'community' || inputs.edition == 'enterprise')
         env:
           BENCHMARK_EDITION: ${{ inputs.edition }}
         shell: bash
@@ -118,7 +141,7 @@ jobs:
           done
           echo "BUILD_NODE_OPTIONS=$NODE_OPTIONS" >> "$GITHUB_ENV"
       - name: Checkpoint the control before starting Turbopack
-        if: inputs.edition != 'replay-only'
+        if: (inputs.edition == 'community' || inputs.edition == 'enterprise')
         uses: actions/upload-artifact@v4
         with:
           name: build-control-${{ inputs.edition }}-${{ github.run_attempt }}
@@ -126,10 +149,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Measure the isolated candidate on the same checkout
-        if: inputs.edition != 'replay-only'
+        if: (inputs.edition == 'community' || inputs.edition == 'enterprise')
         run: NODE_OPTIONS="$BUILD_NODE_OPTIONS" node scripts/benchmark-compiler.mjs candidate
       - name: Preserve measurements only
-        if: always() && inputs.edition != 'replay-only'
+        if: always() && (inputs.edition == 'community' || inputs.edition == 'enterprise')
         uses: actions/upload-artifact@v4
         with:
           name: build-experiment-${{ inputs.edition }}-${{ github.run_attempt }}
