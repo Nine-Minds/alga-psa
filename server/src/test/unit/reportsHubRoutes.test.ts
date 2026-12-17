@@ -89,6 +89,7 @@ describe('inventory report pages agree with the catalog', () => {
     ['server/src/app/msp/inventory/margin/page.tsx', 'inventory-margin'],
     ['server/src/app/msp/inventory/write-offs/page.tsx', 'inventory-write-offs'],
     ['server/src/app/msp/inventory/ghost-usage/page.tsx', 'inventory-ghost-usage'],
+    ['server/src/app/msp/inventory/value/page.tsx', 'inventory-value'],
   ] as const;
 
   it.each(pages)('%s 404s a viewer the hub hides it from', (relativePath, reportId) => {

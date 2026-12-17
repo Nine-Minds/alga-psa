@@ -8,9 +8,14 @@ import {
 import { findReport, REPORT_CATALOG } from '../../catalog/reportCatalog';
 import { RELATIVE_RANGE_TOKENS } from '../../actions/relativeRange';
 
+/** Hub reports with no delivery runner yet; the hub offers no Schedule button for these. */
+const NOT_YET_SCHEDULABLE = ['sla-breach', 'ar-aging', 'inventory-value', 'warranty-aging'];
+
 describe('schedulable report catalog', () => {
-  it('covers every report in the current hub', () => {
-    expect(SCHEDULABLE_REPORTS.map((report) => report.reportId)).toEqual(REPORT_CATALOG.map((report) => report.id));
+  it('covers every report in the current hub except those without a delivery runner', () => {
+    expect(SCHEDULABLE_REPORTS.map((report) => report.reportId)).toEqual(
+      REPORT_CATALOG.map((report) => report.id).filter((id) => !NOT_YET_SCHEDULABLE.includes(id)),
+    );
   });
 
   it('mirrors the hub catalog product and tier gates exactly', () => {
@@ -81,7 +86,7 @@ describe('schedulable report catalog', () => {
     expect(isSchedulableReport('ticket-workload')).toBe(true);
     expect(isSchedulableReport('contract-reports')).toBe(true);
     expect(findSchedulableReport('deferred-revenue')!.requiredPermissions).toContain('billing:read');
-    expect(REPORT_CATALOG.filter((entry) => !isSchedulableReport(entry.id))).toHaveLength(0);
+    expect(REPORT_CATALOG.filter((entry) => !isSchedulableReport(entry.id)).map((entry) => entry.id)).toEqual(NOT_YET_SCHEDULABLE);
     expect(findSchedulableReport('nope')).toBeUndefined();
   });
 });

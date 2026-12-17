@@ -5255,6 +5255,18 @@ components:
               type:
                 - string
                 - "null"
+            portal_shared_at:
+              type:
+                - string
+                - "null"
+              description: When the audit was shared to the client portal. null when it is not
+                shared.
+            portal_shared_by:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: Internal user who shared the audit to the client portal.
             client_name:
               type:
                 - string
@@ -5413,6 +5425,18 @@ components:
                 type:
                   - string
                   - "null"
+              portal_shared_at:
+                type:
+                  - string
+                  - "null"
+                description: When the audit was shared to the client portal. null when it is not
+                  shared.
+              portal_shared_by:
+                type:
+                  - string
+                  - "null"
+                format: uuid
+                description: Internal user who shared the audit to the client portal.
               client_name:
                 type:
                   - string
@@ -20093,6 +20117,77 @@ components:
             - added
             - reactions
             - reaction_user_names
+      required:
+        - data
+    ProjectTaskDocumentParams:
+      type: object
+      properties:
+        taskId:
+          type: string
+          format: uuid
+          description: Project task UUID.
+        documentId:
+          type: string
+          format: uuid
+          description: Document UUID.
+      required:
+        - taskId
+        - documentId
+    ProjectTaskDocumentResource:
+      type: object
+      properties:
+        document_id:
+          type: string
+          format: uuid
+        document_name:
+          type: string
+        type_name:
+          type:
+            - string
+            - "null"
+        type_icon:
+          type:
+            - string
+            - "null"
+        mime_type:
+          type:
+            - string
+            - "null"
+        file_size:
+          anyOf:
+            - type: number
+            - type: string
+            - type: "null"
+        file_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        created_by_full_name:
+          type:
+            - string
+            - "null"
+        updated_at:
+          type:
+            - string
+            - "null"
+      required:
+        - document_id
+        - document_name
+    ProjectTaskDocumentListEnvelope:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectTaskDocumentResource"
+      required:
+        - data
+    ProjectTaskDocumentEnvelope:
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/ProjectTaskDocumentResource"
       required:
         - data
     WorkV1IdParam:
@@ -71440,6 +71535,316 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
         "404":
           description: Task not found, or the comment is not on this task.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/projects/tasks/{taskId}/documents:
+    get:
+      summary: List project task documents
+      description: Returns the files attached to a task, newest first, including
+        images pasted into its description. Requires project:read and
+        document:read.
+      tags:
+        - Projects
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-header-required: true
+        x-rbac-resource: project
+        x-rbac-action: read
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Project task UUID.
+          required: true
+          description: Project task UUID.
+          name: taskId
+          in: path
+      responses:
+        "200":
+          description: Task documents returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTaskDocumentListEnvelope"
+        "400":
+          description: Invalid identifiers or request payload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Caller lacks the required project or document permission.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Task not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      summary: Upload a project task document
+      description: "Attaches a file to a task. Send multipart/form-data with a `file`
+        field. The document is internal only. Requires project:update and
+        document:create. Multipart only: MCP and JSON clients should use `POST
+        /api/v1/documents` (or the `attach_file` MCP tool) instead."
+      tags:
+        - Projects
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-header-required: true
+        x-rbac-resource: project
+        x-rbac-action: update
+        x-request-content-type: multipart/form-data
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Project task UUID.
+          required: true
+          description: Project task UUID.
+          name: taskId
+          in: path
+      responses:
+        "201":
+          description: Document uploaded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTaskDocumentEnvelope"
+        "400":
+          description: Invalid identifiers or request payload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Caller lacks the required project or document permission.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Task not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: File exceeds the upload size limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/projects/tasks/{taskId}/documents/{documentId}:
+    get:
+      summary: Download a project task document
+      description: Downloads a file attached to a task as binary data. Requires
+        project:read and document:read.
+      tags:
+        - Projects
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-header-required: true
+        x-rbac-resource: project
+        x-rbac-action: read
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Project task UUID.
+          required: true
+          description: Project task UUID.
+          name: taskId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Document UUID.
+          required: true
+          description: Document UUID.
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: Binary file content.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+        "400":
+          description: Invalid identifiers or request payload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Caller lacks the required project or document permission.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Task not found, or the document is not on this task.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/projects/tasks/{taskId}/documents/{documentId}/thumbnail:
+    get:
+      summary: Get a project task document thumbnail
+      description: Serves the cached 200x200 thumbnail of an image, PDF or video
+        document. Returns 404 for types that have none. Requires project:read
+        and document:read.
+      tags:
+        - Projects
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-header-required: true
+        x-rbac-resource: project
+        x-rbac-action: read
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Project task UUID.
+          required: true
+          description: Project task UUID.
+          name: taskId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Document UUID.
+          required: true
+          description: Document UUID.
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: Binary file content.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+        "400":
+          description: Invalid identifiers or request payload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Caller lacks the required project or document permission.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Task not found, or the document is not on this task.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/projects/tasks/{taskId}/documents/{documentId}/preview:
+    get:
+      summary: Get a project task document preview
+      description: Serves the cached 800x600 preview of an image, PDF or video
+        document. Returns 404 for types that have none. Requires project:read
+        and document:read.
+      tags:
+        - Projects
+      security:
+        - ApiKeyAuth: []
+      extensions:
+        x-tenant-header-required: true
+        x-rbac-resource: project
+        x-rbac-action: read
+      x-alga-products:
+        - psa
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            description: Project task UUID.
+          required: true
+          description: Project task UUID.
+          name: taskId
+          in: path
+        - schema:
+            type: string
+            format: uuid
+            description: Document UUID.
+          required: true
+          description: Document UUID.
+          name: documentId
+          in: path
+      responses:
+        "200":
+          description: Binary file content.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+        "400":
+          description: Invalid identifiers or request payload.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Caller lacks the required project or document permission.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Task not found, or the document is not on this task.
           content:
             application/json:
               schema:

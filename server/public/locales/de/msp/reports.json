@@ -34,7 +34,8 @@
       "billing": "Abrechnung",
       "inventory": "Lagerbestand",
       "service": "Service-Level",
-      "sales": "Vertrieb"
+      "sales": "Vertrieb",
+      "assets": "Assets"
     },
     "actions": {
       "viewReport": "Bericht anzeigen",
@@ -72,7 +73,10 @@
       "selectRange": "Zeitraum auswählen",
       "month": "Monat",
       "contractBook": "Aktueller Vertragsbestand, Umsatz seit Jahresbeginn",
-      "pipelineSnapshot": "Offene Pipeline jetzt, in diesem Quartal gewonnen, Abschluss in den nächsten 30 Tagen"
+      "pipelineSnapshot": "Offene Pipeline jetzt, in diesem Quartal gewonnen, Abschluss in den nächsten 30 Tagen",
+      "asOfDate": "Salden zum unten gewählten Datum",
+      "stockOnHandNow": "Aktueller Lagerbestand, zu Einstandspreisen bewertet",
+      "warrantyAsOfToday": "Jedes verwaltete Gerät mit Garantiedatum, gemessen ab heute"
     },
     "units": {
       "daysWithCount": "{{count}} Tage"
@@ -184,10 +188,6 @@
         "title": "Vertragsberichte",
         "description": "Vertragsumsatz, fällige Verlängerungen, Kontingentnutzung und Verbrauch von Stundenpaketen."
       },
-      "deferredRevenue": {
-        "title": "Abgegrenzte Umsatzerlöse",
-        "description": "Vorausbezahlte Verbindlichkeiten über alle Kunden: Gutschriftensalden und ungenutzte Stunden aus Stundenkontingenten nach Monat."
-      },
       "inventoryMargin": {
         "title": "Margenbericht",
         "description": "Umsatz, Wareneinsatz und Marge pro Produkt aus ausgelieferten Kundenaufträgen."
@@ -199,6 +199,10 @@
       "inventoryGhostUsage": {
         "title": "Ghost-Verbrauch",
         "description": "Geschlossene Hardware-Tickets ohne erfasste Teile — Kosten, die der Betrieb möglicherweise verschluckt hat."
+      },
+      "deferredRevenue": {
+        "title": "Abgegrenzte Umsatzerlöse",
+        "description": "Vorausbezahlte Verbindlichkeiten über alle Kunden: Gutschriftensalden und ungenutzte Stunden aus Stundenkontingenten nach Monat."
       },
       "projectHours": {
         "title": "Projektstunden vs. Schätzungen",
@@ -227,6 +231,22 @@
       "opportunityPipeline": {
         "title": "Opportunity-Pipeline",
         "description": "Gewichtete Pipeline und Prognose nach Phase und Währung, mit den Geschäften hinter jeder Summe."
+      },
+      "arAging": {
+        "title": "Offene Posten nach Alter",
+        "description": "Offene Rechnungssalden pro Kunde, gestaffelt nach aktuell, 1–30, 31–60, 61–90 und 90+ Tagen."
+      },
+      "slaBreach": {
+        "title": "SLA-Verletzungsquote",
+        "description": "Verletzungsquoten für Reaktion und Lösung pro Bearbeiter und pro Kunde, mit den verletzten Tickets hinter jeder Quote."
+      },
+      "inventoryValue": {
+        "title": "Lagerwert",
+        "description": "Lagerbestand zu Kosten bewertet, nach Produkt und Standort, je Währung summiert."
+      },
+      "warrantyAging": {
+        "title": "Garantiealterung",
+        "description": "Verwaltete Geräte, gruppiert nach der verbleibenden Garantiedauer — von bereits abgelaufen bis 18 Monate."
       }
     },
     "table": {
@@ -327,6 +347,46 @@
     },
     "badges": {
       "planned": "Geplant"
+    },
+    "warrantyAging": {
+      "asOf": "Verbleibende Garantie zum {{date}}",
+      "truncated": "Angezeigt werden die {{count}} nächsten Abläufe; die Zahlen oben umfassen alle Geräte.",
+      "buckets": {
+        "expired": "Abgelaufen",
+        "d30": "Innerhalb von 30 Tagen",
+        "d60": "Innerhalb von 60 Tagen",
+        "d90": "Innerhalb von 90 Tagen",
+        "y1": "Innerhalb von 1 Jahr",
+        "m18": "Innerhalb von 18 Monaten",
+        "later": "Später"
+      },
+      "metrics": {
+        "withWarranty": "Geräte mit Garantie",
+        "expired": "Abgelaufen",
+        "within90Days": "Abgelaufen oder innerhalb von 90 Tagen",
+        "clients": "Erfasste Kunden"
+      },
+      "sections": {
+        "buckets": "Geräte nach verbleibender Zeit",
+        "devices": "Geräte nach Garantieende"
+      },
+      "table": {
+        "device": "Gerät",
+        "type": "Typ",
+        "serial": "Seriennummer / Tag",
+        "location": "Standort",
+        "expiry": "Garantie endet",
+        "daysRemaining": "Verbleibende Tage",
+        "bucket": "Verbleibende Zeit",
+        "devices": "Geräte"
+      },
+      "assetTypes": {
+        "workstation": "Arbeitsplatz",
+        "server": "Server",
+        "network_device": "Netzwerkgerät",
+        "mobile_device": "Mobilgerät",
+        "printer": "Drucker"
+      }
     }
   },
   "contractReports": {
@@ -486,14 +546,6 @@
         "tickets": "Für diese Auswahl sind keine Ticket-Rentabilitätsdaten verfügbar.",
         "agreements": "Für diese Auswahl sind keine Vertrags-Rentabilitätsdaten verfügbar."
       },
-      "print": {
-        "dateRange": "{{start}} bis {{end}}",
-        "client": "Kunde",
-        "allClients": "Alle Kunden",
-        "agreement": "Vertrag",
-        "allAgreements": "Alle Verträge",
-        "currency": "Währung"
-      },
       "warnings": {
         "title": "Berichtswarnungen",
         "uncostedMinutes": "{{hours}} Stunden ohne Kostensatz",
@@ -529,6 +581,14 @@
         "adHocAgreement": "Ad hoc / manuell",
         "unattributedAgreement": "Nicht zugeordnet",
         "unknownAgreement": "Unbekannte Vereinbarung"
+      },
+      "print": {
+        "dateRange": "{{start}} bis {{end}}",
+        "client": "Kunde",
+        "allClients": "Alle Kunden",
+        "agreement": "Vertrag",
+        "allAgreements": "Alle Verträge",
+        "currency": "Währung"
       }
     },
     "columnsMenu": {
@@ -832,6 +892,85 @@
       "appointment_request": "Terminanfrage",
       "opportunity_step": "Verkaufschancen-Schritt",
       "co_managed": "Co-Managed"
+    }
+  },
+  "arAging": {
+    "title": "Offene Posten nach Alter",
+    "description": "Offene Rechnungssalden pro Kunde, gestaffelt ab Fälligkeitsdatum, abzüglich verrechneter Gutschriften und eingegangener Zahlungen. Rückerstattungen und Storni erhöhen den Saldo wieder.",
+    "asOf": "Stichtag",
+    "asOfNote": "Salden zum {{date}}.",
+    "empty": "Zu diesem Stichtag keine offenen Salden.",
+    "printTable": "Offene Salden nach Kunde",
+    "errors": {
+      "load": "Die Liste der offenen Posten konnte nicht geladen werden."
+    },
+    "table": {
+      "client": "Kunde",
+      "currencyHeading": "Währung",
+      "total": "Offener Betrag gesamt",
+      "totalsRow": "Summe ({{currency}})",
+      "invoices": "Offene Rechnungen"
+    },
+    "buckets": {
+      "current": "Aktuell",
+      "d1To30": "1–30 Tage",
+      "d31To60": "31–60 Tage",
+      "d61To90": "61–90 Tage",
+      "d90Plus": "90+ Tage"
+    },
+    "detail": {
+      "invoice": "Rechnung",
+      "dueDate": "Fällig",
+      "bucket": "Alter",
+      "balance": "Saldo",
+      "noDueDate": "Kein Fälligkeitsdatum"
+    },
+    "csv": {
+      "totalsRow": "Summe",
+      "sectionTitle": "Offene Posten nach Alter ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA-Verletzungsquote",
+    "description": "Verletzungsquoten für Reaktion und Lösung pro Bearbeiter und pro Kunde, jeweils bezogen auf die Tickets, deren Uhr tatsächlich lief.",
+    "notMeasured": "Nicht gemessen",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} von {{total}})",
+    "unassigned": "Nicht zugewiesen",
+    "noClient": "Kein Kunde",
+    "printTable": "Verletzungsquote nach {{dimension}}",
+    "columns": {
+      "technician": "Bearbeiter",
+      "client": "Kunde",
+      "tickets": "Tickets",
+      "response": "Reaktion",
+      "resolution": "Lösung",
+      "responseBreachRate": "Verletzungsquote Reaktion",
+      "resolutionBreachRate": "Verletzungsquote Lösung"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Kunde",
+      "priority": "Priorität",
+      "breached": "Verletzt",
+      "truncatedNotice": "Es werden die {{count}} neuesten Verletzungen angezeigt — die Ticketanzahl neben der Quote deckt weiterhin das gesamte Zeitfenster ab. Grenzen Sie den Datumsbereich ein, um alle zu sehen."
+    },
+    "empty": {
+      "noRows": "In diesem Zeitraum wurden keine SLA-Ergebnisse erfasst.",
+      "noBreachedTickets": "In diesem Zeitraum keine verletzten Tickets."
+    },
+    "errors": {
+      "load": "Der SLA-Verletzungsbericht konnte nicht geladen werden.",
+      "drill": "Die verletzten Tickets konnten nicht geladen werden."
+    },
+    "csv": {
+      "responseMeasured": "Reaktion gemessen",
+      "responseBreached": "Reaktion verletzt",
+      "responseRate": "Verletzungsquote Reaktion %",
+      "resolutionMeasured": "Lösung gemessen",
+      "resolutionBreached": "Lösung verletzt",
+      "resolutionRate": "Verletzungsquote Lösung %",
+      "totalsRow": "Summe"
     }
   }
 }

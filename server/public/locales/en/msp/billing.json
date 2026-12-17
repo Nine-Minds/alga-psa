@@ -832,11 +832,18 @@
   "payments": {
     "header": {
       "title": "AlgaPay payments",
-      "description": "Manage your AlgaPay merchant connection, review capabilities and processing fees, and select the default merchant for future obligations."
+      "description": "Monitor collections, payouts, sync health, and review conflicts, and manage your AlgaPay merchant connection.",
+      "staffDescription": "Monitor AlgaPay collections, payouts, sync health, and reconciliation conflicts."
+    },
+    "tabs": {
+      "collections": "Collections",
+      "payouts": "Payouts",
+      "reviewQueue": "Review Queue",
+      "connection": "Connection"
     },
     "states": {
       "accessDeniedTitle": "Access denied",
-      "accessDeniedDescription": "You do not have permission to manage AlgaPay payment connections."
+      "accessDeniedDescription": "You do not have permission to access AlgaPay payments."
     },
     "status": {
       "ready": "Ready",
@@ -1045,6 +1052,185 @@
     "errors": {
       "title": "Action could not be completed",
       "generic": "The AlgaPay action could not be completed. Please try again."
+    },
+    "alerts": {
+      "openReviewQueue": "Open review queue",
+      "viewPayouts": "View payouts",
+      "viewConnection": "Inspect connection",
+      "viewCollections": "View collections"
+    },
+    "syncHealth": {
+      "title": "AlgaPay sync health",
+      "repairRequired": "Repair required",
+      "stale": "Stale sync",
+      "healthy": "Healthy",
+      "notConnected": "Not connected",
+      "refresh": "Refresh",
+      "refreshing": "Refreshing...",
+      "lastSync": "Last sync / poll",
+      "never": "Never",
+      "lastPoll": "Polled:",
+      "outboxQueue": "Outbox queue",
+      "queued": "queued",
+      "parked": "parked",
+      "oldestPending": "Oldest pending:",
+      "authorityExpiry": "Collection authority",
+      "expired": "expired",
+      "expiringSoon": "expiring soon",
+      "nearestExpiry": "Next expiry:",
+      "stuckConfirmations": "Stuck confirmations",
+      "oldestStuck": "Oldest age:",
+      "discrepancies": "Discrepancies",
+      "openReview": "open in review",
+      "quarantinedEvents": "quarantined events"
+    },
+    "feeLedger": {
+      "title": "Separate AlgaPay fee totals",
+      "description": "Processing, return, dispute, and payout fees are tracked separately from gross invoice receivables.",
+      "processing": "Processing:",
+      "return": "Return:",
+      "dispute": "Dispute:",
+      "payout": "Payout:"
+    },
+    "collections": {
+      "title": "Collections & payment states",
+      "description": "Monitor upcoming collections, pending ACH settlements, settled payments, failures, returns, disputes, and refunds.",
+      "empty": "No AlgaPay collection activity matches this filter.",
+      "autopayScheduled": "Autopay",
+      "recovered": "Recovered",
+      "needsRecovery": "Needs recovery",
+      "achSuppressed": "Pending ACH — reminders & checkout suppressed",
+      "evidenceDue": "Evidence due:",
+      "refundedPartial": "Refunded:",
+      "withdrawError": "Could not withdraw invoice from AlgaPay.",
+      "withdrawSuccess": "Withdrawal request queued for AlgaPay.",
+      "withdrawDialogTitle": "Withdraw invoice from AlgaPay",
+      "withdrawDialogBody": "Withdrawing stops online collection at AlgaPay and records your reason in the audit log.",
+      "withdrawReasonLabel": "Reason (audited)",
+      "withdrawReasonPlaceholder": "e.g. Client paying directly by wire transfer",
+      "withdrawing": "Withdrawing...",
+      "confirmWithdraw": "Confirm withdrawal",
+      "filters": {
+        "all": "All",
+        "upcoming": "Upcoming",
+        "processing": "Processing",
+        "settled": "Settled",
+        "failed": "Failed",
+        "returned": "Returned",
+        "disputed": "Disputed",
+        "refunded": "Refunded"
+      },
+      "status": {
+        "upcoming": "Upcoming",
+        "processing": "Processing",
+        "settled": "Settled",
+        "failed": "Failed",
+        "returned": "Returned",
+        "disputed": "Disputed",
+        "refunded": "Refunded"
+      },
+      "dispute": {
+        "opened": "Dispute open",
+        "won": "Dispute won",
+        "lost": "Dispute lost"
+      },
+      "columns": {
+        "invoice": "Invoice & Client",
+        "status": "Status",
+        "method": "Method & Ref",
+        "amount": "Amount",
+        "fees": "Fees",
+        "updated": "Timestamp",
+        "actions": "Actions"
+      },
+      "actions": {
+        "refund": "Refund",
+        "withdraw": "Withdraw"
+      }
+    },
+    "payouts": {
+      "title": "Merchant payouts",
+      "description": "Settlement payouts with gross, fee, and net breakdowns linked to settled invoices.",
+      "refresh": "Refresh payouts",
+      "refreshing": "Refreshing...",
+      "empty": "No payouts have been recorded yet.",
+      "paidAt": "Paid:",
+      "arrivalDate": "Arrival date:",
+      "viewDetail": "View details",
+      "drawerTitle": "Payout details",
+      "close": "Close",
+      "includedPayments": "Included invoices & payments",
+      "noLinkedPayments": "No linked invoice payments found for this payout.",
+      "invoiceColumn": "Invoice",
+      "clientColumn": "Client",
+      "paymentRefColumn": "Payment ref",
+      "amountColumn": "Amount",
+      "status": {
+        "pending": "Pending",
+        "inTransit": "In transit",
+        "paid": "Paid",
+        "failed": "Failed",
+        "canceled": "Canceled"
+      },
+      "columns": {
+        "reference": "Payout",
+        "status": "Status",
+        "arrival": "Arrival / Paid",
+        "gross": "Gross",
+        "fees": "Fees",
+        "net": "Net",
+        "payments": "Payments",
+        "details": "Details"
+      }
+    },
+    "reviewQueue": {
+      "title": "Manual review queue",
+      "description": "Quarantined currency, identity, balance, overpayment, and settlement conflicts with immutable resolution history.",
+      "empty": "No reconciliation conflicts match the selected filters.",
+      "resolve": "Resolve",
+      "expected": "Expected:",
+      "actual": "Actual:",
+      "historyTitle": "Resolution history",
+      "resolveError": "Could not resolve reconciliation conflict.",
+      "resolveSuccess": "Conflict resolved and appended to audit history.",
+      "resolveDialogTitle": "Resolve reconciliation conflict",
+      "resolveDialogBody": "Record how this conflict was reviewed and resolved. Prior history and financial ledger records remain immutable.",
+      "resolveNoteLabel": "Resolution note",
+      "resolveNotePlaceholder": "e.g. Verified wrong-currency payment refunded in merchant console",
+      "resolving": "Saving...",
+      "confirmResolve": "Mark resolved",
+      "filters": {
+        "open": "Open",
+        "resolved": "Resolved",
+        "all": "All"
+      },
+      "status": {
+        "open": "Open",
+        "resolved": "Resolved"
+      },
+      "kinds": {
+        "all": "All conflict types"
+      }
+    },
+    "refund": {
+      "title": "Issue AlgaPay refund",
+      "cancel": "Cancel",
+      "confirm": "Confirm refund",
+      "submitting": "Submitting refund...",
+      "remainingLabel": "Remaining refundable:",
+      "originalGross": "Original payment:",
+      "alreadyRefunded": "Already refunded/reversed:",
+      "pendingRefund": "Pending refund:",
+      "paymentRef": "Reference:",
+      "paymentSelectLabel": "Settled payment",
+      "amountLabel": "Refund amount ({{currency}})",
+      "fullAmount": "Full remaining",
+      "exceedsRemaining": "Amount exceeds the remaining refundable balance.",
+      "reasonLabel": "Reason (audited)",
+      "reasonPlaceholder": "e.g. Partial SLA credit approved for client",
+      "ledgerNotice": "Original payment records are preserved. An offsetting refund entry is posted once AlgaPay confirms settlement.",
+      "queued": "Refund request submitted to AlgaPay.",
+      "error": "Could not submit refund request."
     }
   }
 }

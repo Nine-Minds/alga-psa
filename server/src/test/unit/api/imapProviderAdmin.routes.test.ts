@@ -85,9 +85,9 @@ vi.mock('@alga-psa/core/secrets', () => ({
     setTenantSecret: async (_tenant: string, name: string, value: string) => { mocks.secretWrites.push([name, value]); },
   }),
 }));
-vi.mock('@alga-psa/core/net/safeFetch', () => ({
-  assertPublicHttpsUrl: async () => {},
-  postSafeOutboundForm: async (url: string, body: URLSearchParams) => {
+vi.mock('@alga-psa/shared/services/net/outboundAddressPolicy', () => ({
+  assertSafeOutboundUrl: async () => {},
+  postValidatedOutboundForm: async (url: string, body: URLSearchParams) => {
     mocks.posts.push(url);
     mocks.tokenBodies.push(body);
     if (mocks.clientSecret && body.get('client_secret') !== mocks.clientSecret) {

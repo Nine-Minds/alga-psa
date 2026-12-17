@@ -105,6 +105,17 @@
     "layout": {
       "titleTemplate": "%s | Kundenportal",
       "defaultTitle": "Dashboard | Kundenportal"
+    },
+    "reports": {
+      "title": "Berichte",
+      "description": "Berichte, die Ihr Dienstleister für Sie freigegeben hat",
+      "warranty": {
+        "title": "Garantieablauf"
+      },
+      "audits": {
+        "title": "Standortinventuren",
+        "detailTitle": "Standortinventur"
+      }
     }
   },
   "msp": {
@@ -194,6 +205,9 @@
       "title": "Lagerbestand",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Lagerwert"
       }
     },
     "knowledgeBase": {

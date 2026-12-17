@@ -34,7 +34,8 @@
       "billing": "Fakturering",
       "inventory": "Lager",
       "service": "Servicenivåer",
-      "sales": "Försäljning"
+      "sales": "Försäljning",
+      "assets": "Tillgångar"
     },
     "actions": {
       "viewReport": "Visa rapport",
@@ -72,7 +73,10 @@
       "selectRange": "Välj datumintervall",
       "month": "Månad",
       "contractBook": "Aktuell avtalsportfölj, intäkter för året till dags dato",
-      "pipelineSnapshot": "Öppen pipeline nu, vunna detta kvartal, avslut inom de närmaste 30 dagarna"
+      "pipelineSnapshot": "Öppen pipeline nu, vunna detta kvartal, avslut inom de närmaste 30 dagarna",
+      "asOfDate": "Saldon per det datum som valts nedan",
+      "stockOnHandNow": "Aktuellt lager, värderat till anskaffningsvärde",
+      "warrantyAsOfToday": "Varje hanterad enhet med ett garantidatum, räknat från i dag"
     },
     "units": {
       "daysWithCount": "{{count}} d"
@@ -227,6 +231,22 @@
       "opportunityPipeline": {
         "title": "Affärspipeline",
         "description": "Viktad pipeline och prognos per steg och valuta, med affärerna bakom varje summa."
+      },
+      "arAging": {
+        "title": "Åldersanalys kundfordringar",
+        "description": "Utestående fakturasaldon per kund, fördelade på aktuellt, 1–30, 31–60, 61–90 och 90+ dagar."
+      },
+      "slaBreach": {
+        "title": "SLA-brottsandel",
+        "description": "Andel brutna svars- och lösningstider per tekniker och per kund, med de brutna ärendena bakom varje andel."
+      },
+      "inventoryValue": {
+        "title": "Lagervärde",
+        "description": "Lager i hand värderat till anskaffningsvärde, per produkt och lagerplats, summerat per valuta."
+      },
+      "warrantyAging": {
+        "title": "Garantiålder",
+        "description": "Hanterade enheter grupperade efter hur mycket garanti som återstår, från redan utgången till 18 månader."
       }
     },
     "table": {
@@ -327,6 +347,46 @@
     },
     "badges": {
       "planned": "Planerad"
+    },
+    "warrantyAging": {
+      "asOf": "Återstående garanti per {{date}}",
+      "truncated": "Visar de {{count}} som löper ut först; siffrorna ovan omfattar alla enheter.",
+      "buckets": {
+        "expired": "Utgången",
+        "d30": "Inom 30 dagar",
+        "d60": "Inom 60 dagar",
+        "d90": "Inom 90 dagar",
+        "y1": "Inom 1 år",
+        "m18": "Inom 18 månader",
+        "later": "Senare"
+      },
+      "metrics": {
+        "withWarranty": "Enheter med garanti",
+        "expired": "Utgången",
+        "within90Days": "Utgången eller inom 90 dagar",
+        "clients": "Kunder som ingår"
+      },
+      "sections": {
+        "buckets": "Enheter efter återstående tid",
+        "devices": "Enheter efter garantins slut"
+      },
+      "table": {
+        "device": "Enhet",
+        "type": "Typ",
+        "serial": "Serienummer / inventarienummer",
+        "location": "Plats",
+        "expiry": "Garantin slutar",
+        "daysRemaining": "Återstående dagar",
+        "bucket": "Återstående tid",
+        "devices": "Enheter"
+      },
+      "assetTypes": {
+        "workstation": "Arbetsstation",
+        "server": "Server",
+        "network_device": "Nätverksenhet",
+        "mobile_device": "Mobil enhet",
+        "printer": "Skrivare"
+      }
     }
   },
   "contractReports": {
@@ -832,6 +892,85 @@
       "appointment_request": "Bokningsförfrågan",
       "opportunity_step": "Steg i affärsmöjlighet",
       "co_managed": "Samförvaltning"
+    }
+  },
+  "arAging": {
+    "title": "Åldersanalys kundfordringar",
+    "description": "Utestående fakturasaldon per kund, räknade från förfallodatum, efter avdrag för använd kredit och mottagna betalningar. Återbetalningar och återföringar lägger tillbaka beloppet på saldot.",
+    "asOf": "Per datum",
+    "asOfNote": "Saldon per {{date}}.",
+    "empty": "Inga utestående saldon detta datum.",
+    "printTable": "Utestående saldon per kund",
+    "errors": {
+      "load": "Kunde inte läsa in åldersanalysen."
+    },
+    "table": {
+      "client": "Kund",
+      "currencyHeading": "Valuta",
+      "total": "Totalt utestående",
+      "totalsRow": "Totalt ({{currency}})",
+      "invoices": "Öppna fakturor"
+    },
+    "buckets": {
+      "current": "Aktuellt",
+      "d1To30": "1–30 dagar",
+      "d31To60": "31–60 dagar",
+      "d61To90": "61–90 dagar",
+      "d90Plus": "90+ dagar"
+    },
+    "detail": {
+      "invoice": "Faktura",
+      "dueDate": "Förfaller",
+      "bucket": "Ålder",
+      "balance": "Saldo",
+      "noDueDate": "Inget förfallodatum"
+    },
+    "csv": {
+      "totalsRow": "Totalt",
+      "sectionTitle": "Åldersanalys kundfordringar ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA-brottsandel",
+    "description": "Andel brutna svars- och lösningstider per tekniker och per kund, var och en mot de ärenden vars klocka faktiskt gick.",
+    "notMeasured": "Ej mätt",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} av {{total}})",
+    "unassigned": "Ej tilldelad",
+    "noClient": "Ingen kund",
+    "printTable": "Brottsandel per {{dimension}}",
+    "columns": {
+      "technician": "Tekniker",
+      "client": "Kund",
+      "tickets": "Ärenden",
+      "response": "Svar",
+      "resolution": "Lösning",
+      "responseBreachRate": "Brottsandel svar",
+      "resolutionBreachRate": "Brottsandel lösning"
+    },
+    "detail": {
+      "ticket": "Ärende",
+      "client": "Kund",
+      "priority": "Prioritet",
+      "breached": "Brutet",
+      "truncatedNotice": "Visar de {{count}} senaste överträdelserna — antalet ärenden vid sidan av andelen täcker fortfarande hela fönstret. Begränsa datumintervallet för att se alla."
+    },
+    "empty": {
+      "noRows": "Inga SLA-utfall registrerade under perioden.",
+      "noBreachedTickets": "Inga brutna ärenden under perioden."
+    },
+    "errors": {
+      "load": "Kunde inte läsa in SLA-brottsrapporten.",
+      "drill": "Kunde inte läsa in de brutna ärendena."
+    },
+    "csv": {
+      "responseMeasured": "Svar mätt",
+      "responseBreached": "Svar brutet",
+      "responseRate": "% brutna svar",
+      "resolutionMeasured": "Lösning mätt",
+      "resolutionBreached": "Lösning bruten",
+      "resolutionRate": "% brutna lösningar",
+      "totalsRow": "Totalt"
     }
   }
 }

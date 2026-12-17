@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { mkdtemp, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
+import { cp, mkdtemp, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,6 +81,36 @@ describe('mspmanager-odata', () => {
     } finally { reader.close(); }
   });
 
+  it('uses the Users lookup and preserves customer agreements, rates and attachment omissions', async () => {
+    const inputDir = join(workDir, 'expanded');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    const TicketId = 'e1111111-1111-4111-8111-111111111111';
+    const UserId = 'u1111111-1111-4111-8111-111111111111';
+    const CustomerId = '11111111-1111-4111-8111-111111111111';
+    for (const [feed, row] of Object.entries({
+      ServiceItems: { ServiceItemId: 'agr', ServiceItemName: 'Support', CustomerId, IsActive: true,
+        HourlyRate: '15.25', HourLimit: 40, RenewalPeriodName: 'Monthly', Currency: 'EUR', StartDate: '2025-01-01T00:00:00Z' },
+      ServiceItemRates: { ServiceItemRateId: 'rate', RateName: 'Travel', Rate: '12.50', Currency: 'EUR' },
+      TicketTimeEntriesView: { TicketTimeEntryId: 'work', TicketId, UserId, IsBilled: true,
+        StartTime: '2026-02-01T12:00:00+02:00', TimeActualHrs: 1.5, Description: 'Fix' },
+      TicketsAttachments: { TicketAttachmentId: 'file', TicketId, FileName: 'report.txt', Size: 200 },
+    })) await writeFile(join(inputDir, feed + '.json'), JSON.stringify({ value: [row] }));
+    const result = await produce(inputDir, 'expanded');
+    expect((await produce(inputDir, 'repeat')).manifest.content_sha256).toBe(result.manifest.content_sha256);
+    const reader = new AmpSqliteReader(result.outputPath);
+    try {
+      const contract = reader.allRows('contracts')[0];
+      expect(contract).toMatchObject({ organization_package_record_id: 'organizations-' + CustomerId, status: 'active', starts_on: '2025-01-01', billing_frequency: 'monthly' });
+      expect(JSON.parse(String(contract.extension_json))).toMatchObject({ rate_minor: '1525', HourLimit: '40', __billing_frequency_text: 'Monthly' });
+      expect(reader.allRows('catalog_prices')[0]).toMatchObject({ item_kind: 'service', name: 'Travel', currency: 'EUR', rate_minor: 1250 });
+      expect(reader.allRows('time_entries')[0]).toMatchObject({ ticket_package_record_id: 'tickets-' + TicketId, technician_external_identifier: UserId,
+        technician_email: 'tech1@example-msp.example', technician_name: 'Alex Burke', starts_at: '2026-02-01T10:00:00Z', duration_minutes: 90, billable: 1 });
+      expect(reader.allRows('exclusions')).toMatchObject([{ entity_package_record_id: 'tickets-' + TicketId,
+        reason: 'attachment_unreadable', detail: expect.stringContaining('report.txt (200 bytes)') }]);
+      expect(reader.rowCount('attachments')).toBe(0);
+    } finally { reader.close(); }
+  });
+
   it('is discoverable through the connector registry', () => {
     const names = listConnectors().map((connector) => connector.descriptor.name);
     expect(names).toContain('mspmanager-odata');
@@ -98,7 +128,7 @@ describe('mspmanager-odata', () => {
     expect(omissions).toMatch(/queues/i);
     expect(mspManagerODataDescriptor.prerequisites.join(' ')).toMatch(/Read data via Public API/i);
     expect(Object.keys(mspManagerODataDescriptor.entityCoverage).sort()).toEqual(
-      Object.keys(EXPECTED_COUNTS).sort()
+      [...Object.keys(EXPECTED_COUNTS), 'contracts', 'time_entries', 'catalog_prices'].sort()
     );
   });
 
@@ -501,7 +531,8 @@ describe('mspmanager-odata', () => {
     expect(failure).toMatchObject({ name: 'MspManagerMissingFeedsError', feeds: ['Customers', 'AssetsView', 'TicketsView'] });
     expect((failure as Error).message).toMatch(/workbook mspmanagerdata1\.xlsx is missing feed\(s\): Customers, AssetsView, TicketsView\./);
     expect((failure as Error).message).toMatch(/"Tickets \(2\)" is the plain Tickets table.*export TicketsView instead/);
-    expect((failure as Error).message).toMatch(/Worksheets not used: .*"ServiceItems \(2\)".*"Outages \(2\)"/);
+    expect((failure as Error).message).toMatch(/Worksheets not used: .*"Outages \(2\)"/);
+    expect((failure as Error).message).not.toContain('ServiceItems (2)');
   });
 
   it('names the feeds a workbook lacks and refuses a feed exported twice', async () => {
@@ -513,6 +544,14 @@ describe('mspmanager-odata', () => {
     await writeWorkbook(duplicated);
     await writeFile(join(duplicated, 'Customers.json'), await readFile(join(fixturesDir, 'Customers.json')));
     await expect(produce(duplicated, 'workbook-duplicate')).rejects.toThrow(/Customers has duplicate exports.*Keep one export per feed/);
+  });
+
+  it('requires Users even when no optional feeds are supplied', async () => {
+    const dir = join(workDir, 'missing-users');
+    await cp(fixturesDir, dir, { recursive: true, filter: source => !source.endsWith('Users.json') });
+    await expect(produce(dir, 'missing-users')).rejects.toMatchObject({
+      name: 'MspManagerMissingFeedsError', feeds: ['Users'],
+    });
   });
 
   it('refuses a dump directory that is missing a feed, naming it', async () => {

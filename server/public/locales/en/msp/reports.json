@@ -34,7 +34,8 @@
       "billing": "Billing",
       "inventory": "Inventory",
       "service": "Service levels",
-      "sales": "Sales"
+      "sales": "Sales",
+      "assets": "Assets"
     },
     "actions": {
       "viewReport": "View report",
@@ -72,7 +73,10 @@
       "selectRange": "Select date range",
       "month": "Month",
       "contractBook": "Live contract book, revenue year to date",
-      "pipelineSnapshot": "Open pipeline now, won this quarter, closing in the next 30 days"
+      "pipelineSnapshot": "Open pipeline now, won this quarter, closing in the next 30 days",
+      "asOfDate": "Balances as of the date chosen below",
+      "stockOnHandNow": "Stock on hand now, valued at cost",
+      "warrantyAsOfToday": "Every managed device with a warranty date, measured from today"
     },
     "units": {
       "daysWithCount": "{{count}} days"
@@ -227,6 +231,22 @@
       "opportunityPipeline": {
         "title": "Opportunity Pipeline",
         "description": "Weighted pipeline and forecast by stage and currency, with the deals behind each total."
+      },
+      "arAging": {
+        "title": "AR Aging",
+        "description": "Outstanding invoice balances per client, aged into current, 1–30, 31–60, 61–90 and 90+ days."
+      },
+      "slaBreach": {
+        "title": "SLA Breach Rate",
+        "description": "Response and resolution breach rates per technician and per client, with the breached tickets behind each rate."
+      },
+      "inventoryValue": {
+        "title": "Inventory Value",
+        "description": "Stock on hand valued at cost, by product and location, totalled per currency."
+      },
+      "warrantyAging": {
+        "title": "Warranty Aging",
+        "description": "Managed devices grouped by the warranty cover they have left, from already expired to 18 months out."
       }
     },
     "table": {
@@ -327,6 +347,46 @@
     },
     "badges": {
       "planned": "Planned"
+    },
+    "warrantyAging": {
+      "asOf": "Warranty cover remaining as of {{date}}",
+      "truncated": "Showing the {{count}} soonest to expire; the counts above cover every device.",
+      "buckets": {
+        "expired": "Expired",
+        "d30": "Within 30 days",
+        "d60": "Within 60 days",
+        "d90": "Within 90 days",
+        "y1": "Within 1 year",
+        "m18": "Within 18 months",
+        "later": "Later"
+      },
+      "metrics": {
+        "withWarranty": "Devices with a warranty",
+        "expired": "Expired",
+        "within90Days": "Expired or within 90 days",
+        "clients": "Clients covered"
+      },
+      "sections": {
+        "buckets": "Devices by time remaining",
+        "devices": "Devices by warranty end date"
+      },
+      "table": {
+        "device": "Device",
+        "type": "Type",
+        "serial": "Serial / tag",
+        "location": "Location",
+        "expiry": "Warranty ends",
+        "daysRemaining": "Days remaining",
+        "bucket": "Time remaining",
+        "devices": "Devices"
+      },
+      "assetTypes": {
+        "workstation": "Workstation",
+        "server": "Server",
+        "network_device": "Network Device",
+        "mobile_device": "Mobile Device",
+        "printer": "Printer"
+      }
     }
   },
   "contractReports": {
@@ -832,6 +892,85 @@
       "appointment_request": "Appointment request",
       "opportunity_step": "Opportunity step",
       "co_managed": "Co-managed"
+    }
+  },
+  "arAging": {
+    "title": "AR aging",
+    "description": "Outstanding invoice balances per client, aged from each invoice’s due date, net of applied credit and payments received. Refunds and reversals put the money back on the balance.",
+    "asOf": "As of",
+    "asOfNote": "Balances as of {{date}}.",
+    "empty": "No outstanding balances as of this date.",
+    "printTable": "Outstanding balances by client",
+    "errors": {
+      "load": "Failed to load the AR aging report."
+    },
+    "table": {
+      "client": "Client",
+      "currencyHeading": "Currency",
+      "total": "Total outstanding",
+      "totalsRow": "Total ({{currency}})",
+      "invoices": "Open invoices"
+    },
+    "buckets": {
+      "current": "Current",
+      "d1To30": "1–30 days",
+      "d31To60": "31–60 days",
+      "d61To90": "61–90 days",
+      "d90Plus": "90+ days"
+    },
+    "detail": {
+      "invoice": "Invoice",
+      "dueDate": "Due",
+      "bucket": "Age",
+      "balance": "Balance",
+      "noDueDate": "No due date"
+    },
+    "csv": {
+      "totalsRow": "Total",
+      "sectionTitle": "AR aging ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA breach rate",
+    "description": "Response and resolution breach rates per technician and per client, each against the tickets whose clock actually ran.",
+    "notMeasured": "Not measured",
+    "ratePercent": "{{rate}}%",
+    "ofTickets": "({{breached}} of {{total}})",
+    "unassigned": "Unassigned",
+    "noClient": "No client",
+    "printTable": "Breach rate by {{dimension}}",
+    "columns": {
+      "technician": "Technician",
+      "client": "Client",
+      "tickets": "Tickets",
+      "response": "Response",
+      "resolution": "Resolution",
+      "responseBreachRate": "Response breach rate",
+      "resolutionBreachRate": "Resolution breach rate"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Client",
+      "priority": "Priority",
+      "breached": "Breached",
+      "truncatedNotice": "Showing the {{count}} most recent breaches — the ticket count beside the rate still covers the whole window. Narrow the date range to see them all."
+    },
+    "empty": {
+      "noRows": "No SLA outcomes recorded in this window.",
+      "noBreachedTickets": "No breached tickets in this window."
+    },
+    "errors": {
+      "load": "Failed to load the SLA breach report.",
+      "drill": "Failed to load the breached tickets."
+    },
+    "csv": {
+      "responseMeasured": "Response measured",
+      "responseBreached": "Response breached",
+      "responseRate": "Response breach %",
+      "resolutionMeasured": "Resolution measured",
+      "resolutionBreached": "Resolution breached",
+      "resolutionRate": "Resolution breach %",
+      "totalsRow": "Total"
     }
   }
 }

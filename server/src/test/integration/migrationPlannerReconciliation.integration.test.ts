@@ -127,7 +127,11 @@ async function createFixture(label = 'main'): Promise<Fixture> {
     ...(hasColumn(userColumns, 'updated_at') ? { updated_at: db.fn.now() } : {}),
   });
 
-  await grantUserPermissions(db, tenantId, ownerUserId, [{ resource: 'contact', action: 'create' }]);
+  await grantUserPermissions(db, tenantId, ownerUserId, [
+    { resource: 'contact', action: 'create' },
+    { resource: 'import_export', action: 'manage' },
+    { resource: 'service', action: 'create' },
+  ]);
 
   for (const [id, name] of [
     [clientAId, 'Acme Corp'],

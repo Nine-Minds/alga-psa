@@ -15,6 +15,7 @@ import {
 import { reportMidnight, reportTimeZone } from '@alga-psa/reporting/lib/reportExecutionClock';
 import { exclusiveEndBound } from '@alga-psa/reporting/actions/reportRange';
 import { reportingActionErrorFrom } from '@alga-psa/reporting/actions/report-actions/reportingActionErrors';
+import { UNASSIGNED_LOCATION_ID } from '../lib/stockLocationDisplay';
 import { resolveTenantCurrency } from '../lib/tenantCurrency';
 
 /**
@@ -97,73 +98,210 @@ export interface InventoryValueLocationRow {
   location_id: string;
   location_name: string;
   total_value: number;
+  currency_code: string;
 }
 
 export interface InventoryValueReport {
   by_location: InventoryValueLocationRow[];
-  grand_total: number;
+  /** The legacy scalar is defined only for a single currency. */
+  grand_total: number | null;
+  currency_code: string | null;
+  totals: InventoryValueCurrencyTotal[];
+}
+
+export const inventoryValueReport = withAuth(async (user, { tenant }): Promise<InventoryValueReport | InventoryReportingActionError> => {
+  return withInventoryReportingActionErrors(async () => {
+    const { rows, totals, tenantCurrency } = await loadInventoryValue(user, tenant);
+    const locations = new Map<string, InventoryValueLocationRow>();
+    for (const { location_id, location_name, currency_code, value_cents } of rows) {
+      const key = `${location_id}:${currency_code}`;
+      const row = locations.get(key) ?? { location_id, location_name, currency_code, total_value: 0 };
+      row.total_value += value_cents;
+      locations.set(key, row);
+    }
+    return {
+      by_location: [...locations.values()].sort((a, b) => a.location_name.localeCompare(b.location_name)),
+      totals,
+      grand_total: totals.length > 1 ? null : totals[0]?.value_cents ?? 0,
+      currency_code: totals.length > 1 ? null : totals[0]?.currency_code ?? tenantCurrency,
+    };
+  });
+});
+
+export interface InventoryValueDetailRow {
+  service_id: string;
+  service_name: string | null;
+  sku: string | null;
+  location_id: string;
+  location_name: string;
+  is_serialized: boolean;
+  quantity: number;
+  /** Per-unit cost basis in cents; null for serialized rows, whose units each carry their own cost. */
+  unit_cost: number | null;
+  value_cents: number;
   currency_code: string;
 }
 
+export interface InventoryValueCurrencyTotal {
+  currency_code: string;
+  quantity: number;
+  value_cents: number;
+}
+
+export interface InventoryValueDetailReport {
+  rows: InventoryValueDetailRow[];
+  /** One total per currency; values in different currencies are never added together. */
+  totals: InventoryValueCurrencyTotal[];
+}
+
 /**
- * Σ(quantity_on_hand × cost) per location plus a grand total.
- * cost = product_inventory_settings.average_cost for non-serialized products;
- * for serialized products it is the sum of each in_stock unit's unit_cost.
+ * Stock on hand valued at cost, by product and location (F-INV1).
+ *
+ * Non-serialized products are on-hand quantity × the product's average cost;
+ * serialized products are the sum of each in-stock unit's own cost, because a
+ * serial's cost is a fact about that unit and averaging it away loses the
+ * expensive one. Units filed at no location are reported, not dropped.
+ *
+ * Totals are per currency, and each row carries the currency its cost is
+ * actually denominated in: `product_inventory_settings.cost_currency` for a
+ * moving average (receive.ts refuses a receipt in any other currency and then
+ * writes the average in that one; landed cost and reorder read it the same way),
+ * `stock_units.cost_currency` for a serial. Stamping the tenant currency on a
+ * EUR-cost product would print a euro figure with a dollar sign and add it to
+ * the dollar total — a number that is true in no currency.
  */
-export const inventoryValueReport = withAuth(async (user, { tenant }): Promise<InventoryValueReport | InventoryReportingActionError> => {
-  return withInventoryReportingActionErrors(async () => {
-    await requireInvRead(user);
-    const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+export const inventoryValueDetailReport = withAuth(
+  async (user, { tenant }): Promise<InventoryValueDetailReport | InventoryReportingActionError> => {
+    return withInventoryReportingActionErrors(async () => {
+      const { rows, totals } = await loadInventoryValue(user, tenant);
+      return { rows, totals };
+    });
+  },
+);
+
+async function loadInventoryValue(user: IUserWithRoles, tenant: string) {
+  const { knex: db } = await createTenantKnex();
+  // The catalog entry is the whole access rule: internal-only, the product, the plan floor,
+  // `reports:read` + `inventory:read`, and — because tenant-wide stock has no per-client row to
+  // narrow to — the refusal that keeps a client-restricted reader off everyone's inventory.
+  await assertReportAccess(user as IUserWithRoles, tenant, 'inventory-value', db);
+
+  return withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = tenantDb(trx, tenant);
-    const currency_code = await resolveTenantCurrency(trx, tenant);
-    const valueByLocation = new Map<string, number>();
-
-    // Non-serialized: on-hand × average_cost from stock_levels joined to settings.
-    const nonSerializedQuery = scopedDb.table('stock_levels as sl');
-    scopedDb.tenantJoin(nonSerializedQuery, 'product_inventory_settings as pis', 'sl.service_id', 'pis.service_id');
-    const nonSerialized = await nonSerializedQuery
-      .where('pis.is_serialized', false)
-      .andWhere('sl.quantity_on_hand', '>', 0)
-      .select<{ location_id: string; value: string }[]>(
-        'sl.location_id as location_id',
-        trx.raw('SUM(sl.quantity_on_hand * COALESCE(pis.average_cost, 0)) as value'),
-      )
-      .groupBy('sl.location_id');
-    for (const r of nonSerialized) {
-      valueByLocation.set(r.location_id, (valueByLocation.get(r.location_id) ?? 0) + Number(r.value ?? 0));
-    }
-
-    // Serialized: sum of in_stock units' unit_cost at each location.
-    const serialized = await scopedDb.table('stock_units')
-      .where({ status: 'in_stock' })
-      .whereNotNull('location_id')
-      .select<{ location_id: string; value: string }[]>(
-        'location_id',
-        trx.raw('SUM(COALESCE(unit_cost, 0)) as value'),
-      )
-      .groupBy('location_id');
-    for (const r of serialized) {
-      valueByLocation.set(r.location_id, (valueByLocation.get(r.location_id) ?? 0) + Number(r.value ?? 0));
-    }
+    const tenantCurrency = await resolveTenantCurrency(trx, tenant);
 
     const locations = await scopedDb.table('stock_locations')
       .select<{ location_id: string; name: string }[]>('location_id', 'name');
     const nameById = new Map(locations.map((l) => [l.location_id, l.name]));
 
-    const by_location: InventoryValueLocationRow[] = [...valueByLocation.entries()]
-      .map(([location_id, total_value]) => ({
-        location_id,
-        location_name: nameById.get(location_id) ?? location_id,
-        total_value: Math.round(total_value),
-      }))
-      .sort((a, b) => a.location_name.localeCompare(b.location_name));
+    const nonSerializedQuery = scopedDb.table('stock_levels as sl');
+    scopedDb.tenantJoin(nonSerializedQuery, 'product_inventory_settings as pis', 'sl.service_id', 'pis.service_id');
+    scopedDb.tenantJoin(nonSerializedQuery, 'service_catalog as sc', 'sl.service_id', 'sc.service_id');
+    const nonSerialized = await nonSerializedQuery
+      .where('pis.is_serialized', false)
+      .andWhere('sl.quantity_on_hand', '>', 0)
+      .select<Array<{
+        service_id: string;
+        service_name: string | null;
+        sku: string | null;
+        location_id: string;
+        cost_currency: string | null;
+        quantity: string;
+        unit_cost: string | null;
+        value: string;
+      }>>(
+        'sl.service_id',
+        'sc.service_name',
+        'sc.sku',
+        'sl.location_id',
+        'pis.cost_currency',
+        trx.raw('SUM(sl.quantity_on_hand) as quantity'),
+        trx.raw('MAX(COALESCE(pis.average_cost, 0)) as unit_cost'),
+        trx.raw('SUM(sl.quantity_on_hand * COALESCE(pis.average_cost, 0)) as value'),
+      )
+      .groupBy('sl.service_id', 'sc.service_name', 'sc.sku', 'sl.location_id', 'pis.cost_currency');
 
-    const grand_total = by_location.reduce((sum, r) => sum + r.total_value, 0);
-    return { by_location, grand_total, currency_code };
-    });
+    const serializedQuery = scopedDb.table('stock_units as su');
+    scopedDb.tenantJoin(serializedQuery, 'service_catalog as sc', 'su.service_id', 'sc.service_id');
+    const serialized = await serializedQuery
+      .where('su.status', 'in_stock')
+      .select<Array<{
+        service_id: string;
+        service_name: string | null;
+        sku: string | null;
+        location_id: string | null;
+        cost_currency: string | null;
+        quantity: string;
+        value: string;
+      }>>(
+        'su.service_id',
+        'sc.service_name',
+        'sc.sku',
+        'su.location_id',
+        'su.cost_currency',
+        trx.raw('COUNT(*) as quantity'),
+        trx.raw('SUM(COALESCE(su.unit_cost, 0)) as value'),
+      )
+      .groupBy('su.service_id', 'sc.service_name', 'sc.sku', 'su.location_id', 'su.cost_currency');
+
+    const locationName = (locationId: string): string =>
+      locationId === UNASSIGNED_LOCATION_ID ? UNASSIGNED_LOCATION_ID : (nameById.get(locationId) ?? locationId);
+
+    const rows: InventoryValueDetailRow[] = [
+      ...nonSerialized.map((row): InventoryValueDetailRow => ({
+        service_id: row.service_id,
+        service_name: row.service_name ?? null,
+        sku: row.sku ?? null,
+        location_id: row.location_id,
+        location_name: locationName(row.location_id),
+        is_serialized: false,
+        quantity: Number(row.quantity ?? 0),
+        unit_cost: Number(row.unit_cost ?? 0),
+        value_cents: Math.round(Number(row.value ?? 0)),
+        // The average cost is denominated in the product's cost currency,
+        // not the tenant's.
+        currency_code: row.cost_currency || tenantCurrency,
+      })),
+      ...serialized.map((row): InventoryValueDetailRow => {
+        const locationId = row.location_id ?? UNASSIGNED_LOCATION_ID;
+        return {
+          service_id: row.service_id,
+          service_name: row.service_name ?? null,
+          sku: row.sku ?? null,
+          location_id: locationId,
+          location_name: locationName(locationId),
+          is_serialized: true,
+          quantity: Number(row.quantity ?? 0),
+          unit_cost: null,
+          value_cents: Math.round(Number(row.value ?? 0)),
+          currency_code: row.cost_currency || tenantCurrency,
+        };
+      }),
+    ].sort(
+      (a, b) =>
+        (a.service_name ?? '').localeCompare(b.service_name ?? '') ||
+        a.location_name.localeCompare(b.location_name),
+    );
+
+    const totalsByCurrency = new Map<string, InventoryValueCurrencyTotal>();
+    for (const row of rows) {
+      const total = totalsByCurrency.get(row.currency_code) ?? {
+        currency_code: row.currency_code,
+        quantity: 0,
+        value_cents: 0,
+      };
+      total.quantity += row.quantity;
+      total.value_cents += row.value_cents;
+      totalsByCurrency.set(row.currency_code, total);
+    }
+
+    return {
+      rows,
+      tenantCurrency,
+      totals: [...totalsByCurrency.values()].sort((a, b) => a.currency_code.localeCompare(b.currency_code)),
+    };
   });
-});
+}
 
 export interface MarginReportRow {
   service_id: string;
