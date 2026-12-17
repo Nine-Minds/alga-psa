@@ -52,6 +52,7 @@ const chrome = await puppeteer.executablePath();
 if (!existsSync(chrome) || !realpathSync(chrome).startsWith(process.env.HOME + '/')) throw Error('Missing local Puppeteer install');
 execFileSync(chrome, ['--version']);
 if (realpathSync('node_modules/@alga-psa/core') !== realpathSync(resolve('packages/core'))) throw Error('Workspace link escaped checkout');
+if (realpathSync('node_modules/.bin/alga-migrate') !== realpathSync(resolve('packages/migration-cli/bin/alga-migrate.mjs'))) throw Error('Missing or redirected migration CLI');
 execFileSync(ffmpeg, ['-version']);
 buildSync({ stdin: {contents:'export default 42'},write:false });
 JS

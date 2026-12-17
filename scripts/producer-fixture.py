@@ -14,12 +14,39 @@ HOOKS = {'scripts/postinstall-patches.cjs', 'scripts/lib/patch-next-flight-debug
          'scripts/producer-fixture.py', 'scripts/benchmark-producer.sh',
          '.github/workflows/ci-build-experiments.yml'}
 
+def package_bins(directory):
+    manifest = directory / 'package.json'
+    if manifest.is_symlink() or not manifest.is_file():
+        raise ValueError('Invalid linked package manifest')
+    pkg = json.loads(manifest.read_bytes())
+    if pkg.get('directories', {}).get('bin'):
+        raise ValueError('Directory-based bin discovery requires a full install')
+    entries = pkg.get('bin', {})
+    if isinstance(entries, str):
+        entries = [entries]
+    elif isinstance(entries, dict):
+        entries = list(entries.values())
+    if not isinstance(entries, list):
+        raise ValueError('Invalid workspace binary list')
+    # npm only creates .bin entries when the target exists at install time.
+    # A generated dist/ target may legitimately be absent on a clean checkout.
+    for rel in entries:
+        p = directory / rel
+        if Path(rel).is_absolute() or '..' in Path(rel).parts or p.resolve() != p:
+            raise ValueError('Nonportable workspace binary')
+        if p.exists():
+            if not p.is_file():
+                raise ValueError('Expected a regular workspace binary')
+            yield p
+
 def relative_inputs(root):
+    bins = set(package_bins(root))
     for name, entry in json.loads((root/'package-lock.json').read_text())['packages'].items():
         if entry.get('link'):
             target = root / entry['resolved']
             if not target.is_relative_to(root) or target.resolve() != target:
                 raise ValueError('Invalid workspace link target')
+            bins.update(package_bins(target))
     for base, dirs, files in os.walk(root):
         dirs[:] = [d for d in dirs if d not in ('.git', 'node_modules')]
         # Unrelated checked-in links (e.g. appliance overlay) aren't installer inputs.
@@ -28,7 +55,7 @@ def relative_inputs(root):
         for name in files:
             p = Path(base, name)
             rel = p.relative_to(root).as_posix()
-            if (name in FILES or name.startswith(('.puppeteerrc', 'puppeteer.config.')) or
+            if (p in bins or name in FILES or name.startswith(('.puppeteerrc', 'puppeteer.config.')) or
                     rel in HOOKS or rel.startswith('patches/')):
                 if p.is_symlink() or not p.is_file():
                     raise ValueError('Non-regular dependency input')
@@ -64,7 +91,8 @@ def challenge(root, baseline, env):
         check(key(root, dict(env, **{k:'changed'})), k)
     for name in ['package-lock.json','package.json','packages/core/package.json','.npmrc',
                  'scripts/postinstall-patches.cjs','scripts/lib/patch-next-flight-debug.cjs',
-                 'patches/next+16.4.6.patch','server/src/app/api/health/route.ts']:
+                 'patches/next+16.4.6.patch','packages/migration-cli/bin/alga-migrate.mjs',
+                 'server/src/app/api/health/route.ts']:
         p = root / name
         old = p.read_bytes()
         try:
@@ -72,6 +100,19 @@ def challenge(root, baseline, env):
             check(key(root,env), name, name.endswith('.ts'))
         finally:
             p.write_bytes(old)
+    cli = root / 'packages/migration-cli/bin/alga-migrate.mjs'
+    saved = cli.with_suffix('.saved')
+    cli.rename(saved)
+    check(key(root, env), 'absent workspace binary')
+    cli.symlink_to(saved.name)
+    try:
+        key(root,env)
+    except ValueError:
+        print(json.dumps(dict(challenge='linked workspace binary', eligible=False)))
+    else:
+        raise ValueError('Redirected workspace binary accepted')
+    cli.unlink()
+    saved.rename(cli)
     # Only the fixture copy changes. The installed directory must never be reused
     # when a new local manifest appears or a manifest becomes a link.
     p = root / 'packages' / 'fixture-package' / 'package.json'
