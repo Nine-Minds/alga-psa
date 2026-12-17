@@ -1,6 +1,9 @@
 import { vi } from 'vitest';
 
 const table = vi.hoisted(() => vi.fn());
+/** Permissions the fixture operator lacks, as resource:action. */
+const denied = vi.hoisted(() => new Set<string>());
+export { denied as deniedPermissions };
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: async () => ({ knex: { raw: () => ({ rows: [] }) } }),
   tenantDb: () => ({ table }),
@@ -8,7 +11,7 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: async () => ({ tenant: 'tenant', user_id: 'operator' }),
 }));
-vi.mock('@alga-psa/auth', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/auth', () => ({ hasPermission: async (_user: unknown, resource: string, action: string) => !denied.has(`${resource}:${action}`) }));
 vi.mock('@/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn() }));
 vi.mock('@/lib/jobs/JobRunnerFactory', () => ({ getJobRunner: vi.fn() }));
 

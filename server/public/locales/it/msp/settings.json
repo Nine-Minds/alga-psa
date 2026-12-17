@@ -2674,6 +2674,7 @@
         "priceBookInvalid": "Impossibile creare il listino. Controlla il nome, che la data di entrata in vigore sia oggi o successiva e che il nome non sia già usato con un'altra data.",
         "priceBookPermissionDenied": "Per importare un listino serve l'autorizzazione a visualizzare la fatturazione.",
         "catalogCreatePermissionDenied": "Per eseguire questa importazione serve l’autorizzazione a creare articoli nel catalogo.",
+        "pricesPermissionDenied": "È necessaria l’autorizzazione a visualizzare la fatturazione per scaricare i prezzi.",
         "cwFilesInvalid": "Seleziona tutti e sei i file CSV ConnectWise non vuoti con i nomi documentati.",
         "cwFeedUnknown": "File non riconosciuti: {{files}}. Usa solo i nomi di file CSV ConnectWise elencati.",
         "mspFilesInvalid": "Seleziona gli otto file non vuoti con i nomi originali.",

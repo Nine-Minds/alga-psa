@@ -2674,6 +2674,7 @@
         "priceBookInvalid": "Impossible de créer la liste de prix. Vérifiez son nom, que sa date d'effet est aujourd'hui ou ultérieure, et que ce nom n'est pas déjà utilisé avec une autre date.",
         "priceBookPermissionDenied": "Vous avez besoin de l'autorisation de consulter la facturation pour importer une liste de prix.",
         "catalogCreatePermissionDenied": "Pour lancer cet import, vous devez avoir l’autorisation de créer des articles dans le catalogue.",
+        "pricesPermissionDenied": "Vous devez être autorisé à consulter la facturation pour télécharger les prix.",
         "cwFilesInvalid": "Sélectionnez les six fichiers CSV ConnectWise non vides avec les noms documentés.",
         "cwFeedUnknown": "Fichiers non reconnus : {{files}}. Utilisez uniquement les noms de fichiers CSV ConnectWise indiqués.",
         "mspFilesInvalid": "Sélectionnez les huit fichiers non vides avec leurs noms d’origine.",

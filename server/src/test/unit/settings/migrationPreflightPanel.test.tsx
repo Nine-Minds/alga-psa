@@ -4,7 +4,7 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { migrationPanelActions } from './migrationPanelFixtures';
+import { deniedPermissions, migrationPanelActions } from './migrationPanelFixtures';
 import * as migrationUi from '../../../components/settings/migrations/migrationUi';
 import { EXCLUSION_REPORT_PREFIX } from '../../../lib/migrations/types';
 import type {
@@ -330,6 +330,7 @@ describe('MigrationPreflightPanel external import reports', () => {
   const exclusions = 'ATTACHMENT_FILES_EXCLUDED';
 
   afterEach(() => {
+    deniedPermissions.clear();
     cleanup();
     vi.restoreAllMocks();
     vi.clearAllMocks();
@@ -366,6 +367,16 @@ describe('MigrationPreflightPanel external import reports', () => {
     await waitFor(() => expect(download).toHaveBeenCalledWith(
       `prices-${JOB_ID}.csv`, 'item_kind,sku,name,price,currency\nproduct,RTR,Router,12.50,EUR', 'text/csv'
     ));
+  });
+
+  it('requires billing access for deferred prices but not for exclusions', async () => {
+    deniedPermissions.add('billing:read');
+    const download = await renderReports([prices, exclusions], { inspection: { exclusions: [] } });
+    fireEvent.click(document.getElementById('amp-download-prices')!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('You need permission to view billing to download prices.');
+    expect(download).not.toHaveBeenCalled();
+    fireEvent.click(document.getElementById('amp-download-exclusions')!);
+    await waitFor(() => expect(download).toHaveBeenCalledWith(`exclusions-${JOB_ID}.csv`, expect.any(String), 'text/csv'));
   });
 
   it.each(['paged', 'legacy inline'])('downloads %s attachment exclusions with one header', async storage => {

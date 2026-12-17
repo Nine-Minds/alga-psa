@@ -466,6 +466,10 @@ const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: strin
     key: 'importExport.migration.errors.catalogCreatePermissionDenied',
     defaultValue: 'You need permission to create catalog items to run this import.',
   },
+  'Permission denied: billing:read is required to download prices.': {
+    key: 'importExport.migration.errors.pricesPermissionDenied',
+    defaultValue: 'You need permission to view billing to download prices.',
+  },
   'Missing attachment exclusion report page.': {
     key: 'importExport.migration.preflight.errors.downloadExclusions',
     defaultValue: 'Failed to download the excluded files CSV.',

@@ -2682,6 +2682,7 @@
         "priceBookInvalid": "Nie udało się utworzyć cennika. Sprawdź nazwę, czy data wejścia w życie to dziś lub później oraz czy nazwa nie jest już używana z inną datą.",
         "priceBookPermissionDenied": "Aby zaimportować cennik, potrzebujesz uprawnienia do przeglądania rozliczeń.",
         "catalogCreatePermissionDenied": "Aby wykonać ten import, potrzebujesz uprawnienia do tworzenia pozycji w katalogu.",
+        "pricesPermissionDenied": "Aby pobrać ceny, potrzebujesz uprawnienia do wyświetlania rozliczeń.",
         "cwFilesInvalid": "Wybierz wszystkie sześć niepustych plików CSV ConnectWise z udokumentowanymi nazwami.",
         "cwFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko wymienionych nazw plików CSV ConnectWise.",
         "mspFilesInvalid": "Wybierz osiem niepustych plików z oryginalnymi nazwami.",

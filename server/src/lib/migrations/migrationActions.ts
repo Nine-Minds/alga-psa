@@ -941,6 +941,13 @@ export async function getMigrationReportCsv(
 ): Promise<string> {
   const { tenant } = await requirePermission('read');
   await requirePriceBookJobAccess(tenant, migrationJobId);
+  // Deferred prices skip the price book check above, but the file still lists rates.
+  if (reportType === 'prices') {
+    const user = await getCurrentUser();
+    if (!user || !(await hasPermission(user, 'billing', 'read'))) {
+      throw new Error('Permission denied: billing:read is required to download prices.');
+    }
+  }
   const { knex } = await createTenantKnex(tenant);
   const reports = new MigrationReportService(knex, tenant);
 
