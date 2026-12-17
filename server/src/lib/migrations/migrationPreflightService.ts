@@ -169,6 +169,20 @@ function buildStagedRecordSummary(
         subtitle: asNonEmptyString(payload.vendor_sku),
       };
     }
+    case 'contracts':
+      return {
+        label: safeNonUuidLabel(asNonEmptyString(payload.name), fallback),
+        subtitle: joinParts([asNonEmptyString(payload.starts_on), asNonEmptyString(payload.ends_on)]),
+      };
+    case 'time_entries':
+      return {
+        // Keep the timestamp separate for formatting in the viewer's locale.
+        label: asNonEmptyString(payload.starts_at) ?? fallback,
+        subtitle: joinParts([
+          asNonEmptyString(payload.technician_name) ?? asNonEmptyString(payload.technician_email),
+          asNonEmptyString(payload.notes),
+        ]),
+      };
     case 'checkouts': {
       const holderName =
         asNonEmptyString(payload.holder_name) ??
@@ -260,6 +274,12 @@ function normalizeLookupEntityType(entityType: string | null | undefined): strin
     case 'ticket':
     case 'tickets':
       return 'ticket';
+    // Import access covers the staged payload only. Live records require separate permissions.
+    case 'contracts':
+    case 'contract':
+    case 'time_entries':
+    case 'time_entry':
+      return null;
     case 'checkout':
     case 'checkouts':
       return 'checkout';

@@ -113,9 +113,8 @@ type MigrationTranslate = (
 
 /**
  * How to describe this job's skipped records. Only claims "same package" when
- * the claiming mappings actually came from this package; otherwise names the
- * prior migration (or says the rows matched existing entities). Returns null
- * when there are no skips or provenance is not yet loaded.
+ * the claiming mappings came from this package. Unclaimed rows can include
+ * deferred prices, unmapped time and explicit operator skips.
  */
 export function migrationSkipSentence(
   provenance: MigrationSkipProvenance | null,
@@ -129,14 +128,14 @@ export function migrationSkipSentence(
       defaultValue: 'Skipped records were already migrated by an earlier run of the same package.',
     });
   }
-  const packageNames = provenance.entries
-    .map((entry) => entry.sourceFileName)
-    .filter((name): name is string => Boolean(name));
-  if (packageNames.length === 0) {
-    return translate('importExport.migration.results.skippedExistingEntity', {
-      defaultValue: 'Skipped records were matched to existing entities.',
+  if (!provenance.entries.length || provenance.entries.some(entry =>
+    !entry.migrationJobId || !entry.sourceFileName || entry.samePackage
+  )) {
+    return translate('importExport.migration.results.skippedDetails', {
+      defaultValue: 'Review skipped records in the results table.',
     });
   }
+  const packageNames = provenance.entries.map(entry => entry.sourceFileName);
   return translate('importExport.migration.results.skippedOtherPackage', {
     defaultValue:
       'Skipped records were matched to entities created by an earlier migration of a different package: {{packages}}.',
@@ -180,6 +179,8 @@ export const MIGRATION_ENTITY_LABELS = {
   tickets: 'Tickets',
   ticket_comments: 'Ticket comments',
   assets: 'Assets',
+  contracts: 'Contracts',
+  time_entries: 'Ticket time entries',
   products: 'Products',
   catalog_prices: 'Catalog prices',
   vendor_products: 'Vendor price list',
@@ -461,6 +462,18 @@ const MIGRATION_ACTION_ERRORS: Record<string, { key: string; defaultValue: strin
     key: 'importExport.migration.errors.permissionDenied',
     defaultValue: 'You do not have permission to import or export data.',
   },
+  'Permission denied: service:create is required for new catalog items.': {
+    key: 'importExport.migration.errors.catalogCreatePermissionDenied',
+    defaultValue: 'You need permission to create catalog items to run this import.',
+  },
+  'Permission denied: billing:read is required to download prices.': {
+    key: 'importExport.migration.errors.pricesPermissionDenied',
+    defaultValue: 'You need permission to view billing to download prices.',
+  },
+  'Missing attachment exclusion report page.': {
+    key: 'importExport.migration.preflight.errors.downloadExclusions',
+    defaultValue: 'Failed to download the excluded files CSV.',
+  },
   'No tenant found': {
     key: 'importExport.migration.errors.noTenant',
     defaultValue: 'No tenant found.',
@@ -500,7 +513,10 @@ export interface MigrationDisplayError {
 }
 
 export function migrationDisplayErrorMessage(error: MigrationDisplayError, translate: MigrationTranslate): string {
-  return migrationErrorMessage(error.error, translate(error.key, { defaultValue: error.defaultValue, ...error.values }), translate);
+  const fallback = translate(error.key, { defaultValue: error.defaultValue, ...error.values });
+  const reportDownload = error.key === 'importExport.migration.preflight.errors.downloadPrices'
+    || error.key === 'importExport.migration.preflight.errors.downloadExclusions';
+  return migrationErrorMessage(error.error, fallback, translate, !reportDownload);
 }
 
 const MASKED_SERVER_ERROR = /^(Minified React error #\d+|An error occurred in the Server Components render)/;
@@ -515,8 +531,8 @@ function maskedServerErrorReference(error: Error): string | null | undefined {
   return MASKED_SERVER_ERROR.test(error.message) ? null : undefined;
 }
 
-/** Known action failures are localized; unknown server diagnostics stay intact. */
-export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate): string {
+/** Preserve unknown diagnostics by default. Report downloads can surface raw parser errors. */
+export function migrationErrorMessage(error: unknown, fallback: string, translate: MigrationTranslate, showUnknown = true): string {
   if (!(error instanceof Error) || !error.message) return fallback;
   const reference = maskedServerErrorReference(error);
   if (reference !== undefined) {
@@ -530,6 +546,7 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
         });
     return `${fallback} ${detail}`;
   }
+  if (error.message.startsWith('AMP_PERMISSION_DENIED:')) return translateMigrationMessage(error.message, translate);
   const copy = Object.hasOwn(MIGRATION_ACTION_ERRORS, error.message) ? MIGRATION_ACTION_ERRORS[error.message] : undefined;
   if (copy) return translate(copy.key, { defaultValue: copy.defaultValue });
   const stateErrors = [
@@ -545,7 +562,7 @@ export function migrationErrorMessage(error: unknown, fallback: string, translat
       return translate(`importExport.migration.errors.${entry.key}`, { defaultValue: entry.defaultValue, state: migrationStateBadge(match[1] as MigrationJobState, translate).label });
     }
   }
-  return error.message;
+  return showUnknown ? error.message : fallback;
 }
 
 const BUILTIN_ASSET_TYPE_NAMES: Record<string, string> = {
@@ -593,7 +610,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   AMP_CW_FEED_UNKNOWN: {
     key: 'importExport.migration.errors.cwFeedUnknown',
-    defaultValue: 'Unrecognized files: {{files}}. Use only the six listed ConnectWise CSV filenames.',
+    defaultValue: 'Unrecognized files: {{files}}. Use only the listed ConnectWise CSV filenames.',
   },
   AMP_MSP_ACCOUNT_INVALID: {
     key: 'importExport.migration.errors.mspAccountInvalid',
@@ -613,7 +630,7 @@ const MIGRATION_UPLOAD_ERROR_COPY: Record<MigrationUploadErrorCode, MigrationUpl
   },
   AMP_MSP_FEED_UNKNOWN: {
     key: 'importExport.migration.errors.mspFeedUnknown',
-    defaultValue: "Unrecognized files: {{files}}. Use only the eight listed feeds with their original filenames.",
+    defaultValue: "Unrecognized files: {{files}}. Use only the listed feeds with their original filenames.",
   },
   AMP_SNIPEIT_FILES_INVALID: {
     key: 'importExport.migration.errors.snipeItFilesInvalid',
@@ -981,6 +998,8 @@ export function migrationConnectionSummary(
 
 /** Native target names differ from AMP entity names. Only translate display labels. */
 export const MIGRATION_TARGET_ENTITIES = {
+  contract: 'contracts',
+  time_entry: 'time_entries',
   users: 'people',
   boards: 'work_boards',
   statuses: 'work_statuses',
@@ -1144,6 +1163,17 @@ export function migrationFieldKindLabel(kind: AssetTypeFieldKind, translate: Mig
 }
 
 const MIGRATION_DIAGNOSTIC_COPY = {
+  AMP_23_REQUIRED: 'This table requires AMP 2.3.0 or later.',
+  CONTRACT_DATE_INVALID: 'Use valid contract dates in YYYY-MM-DD format.',
+  CONTRACT_DATE_ORDER: 'The contract ends before it starts.',
+  TIME_ENTRY_DURATION_INVALID: 'The time entry duration must be a whole number of minutes from 0 to 2147483647.',
+  TIME_ENTRY_INTERVAL_INVALID: 'Use valid UTC timestamps for the time entry. The end cannot precede the start.',
+  CONTRACT_OWNER_UNAVAILABLE: 'Resolve the organization for each contract before applying the import.',
+  TIME_ENTRY_TICKET_UNAVAILABLE: 'Resolve the ticket for each time entry before applying the import.',
+  CATALOG_PRICES_DEFERRED: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
+  ATTACHMENT_FILES_EXCLUDED: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
+  TIME_ENTRY_TECHNICIAN_UNMAPPED: 'Time entries without a mapped active MSP user will be skipped.',
+  CONTRACTS_IMPORTED_AS_DRAFTS: 'Contracts arrive as inactive drafts and require manual activation.',
   CONFIG_TICKETS_MISSING: 'Tickets are staged but no ticket configuration (board, status and priority mappings, default requester client) has been provided.',
   CONFIG_BOARD_NOT_FOUND: 'The configured target board does not exist in this tenant.',
   CONFIG_DEFAULT_REQUESTER_NOT_FOUND: 'The configured default requester client does not exist in this tenant.',
@@ -1161,7 +1191,7 @@ const MIGRATION_DIAGNOSTIC_COPY = {
   ASSET_CUSTOM_FIELD_REQUIRED_MISSING: 'Asset records missing required custom fields: {{count}}. Complete these fields when editing the assets.',
   RECONCILIATION_CONFLICT: 'Records with reconciliation conflicts ({{entity}}): {{count}}. Resolve them below before applying.',
   ASSET_TAG_CONFLICT: 'Records with conflicting asset tags ({{entity}}): {{count}}. Resolve them below before applying.',
-  AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not part of AMP 2.0.',
+  AMP_UNKNOWN_TABLE: 'Table "{{table}}" is not a recognized AMP table.',
 };
 
 export const MIGRATION_MATCH_KEY_LABELS: Record<MigrationMatchKey, string> = {
@@ -1287,20 +1317,21 @@ const COUNTED_DIAGNOSTICS = new Set([
 
 /** Translate only diagnostics whose code and fields retain the full meaning. */
 export function migrationDiagnosticMessage(
-  diagnostic: { code: string; message: string; recordCount?: number; entityType?: string; table?: string },
+  diagnostic: { code: string; messageCode?: string; message: string; recordCount?: number; entityType?: string; table?: string },
   translate: MigrationTranslate
 ): string {
-  if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, diagnostic.code) ||
-      (COUNTED_DIAGNOSTICS.has(diagnostic.code) && diagnostic.recordCount === undefined) ||
-      ((diagnostic.code === 'ORPHAN_NO_DEFAULT_CLIENT' || diagnostic.code === 'RECONCILIATION_CONFLICT' || diagnostic.code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
-      (diagnostic.code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
+  const code = diagnostic.messageCode ?? diagnostic.code;
+  if (!Object.hasOwn(MIGRATION_DIAGNOSTIC_COPY, code) ||
+      (COUNTED_DIAGNOSTICS.has(code) && diagnostic.recordCount === undefined) ||
+      ((code === 'ORPHAN_NO_DEFAULT_CLIENT' || code === 'RECONCILIATION_CONFLICT' || code === 'ASSET_TAG_CONFLICT') && !diagnostic.entityType) ||
+      (code === 'AMP_UNKNOWN_TABLE' && !diagnostic.table)) {
     // A diagnostic without copy of its own may still carry a message code of
     // its own (CONFIG_TICKET_BOARD_MISMATCH carries BOARD_STATUS_INVALID and
     // friends); anything else is prose and passes through unchanged.
     return translateMigrationMessage(diagnostic.message, translate);
   }
-  return translate(`importExport.migration.diagnostics.${diagnostic.code}`, {
-    defaultValue: MIGRATION_DIAGNOSTIC_COPY[diagnostic.code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
+  return translate(`importExport.migration.diagnostics.${code}`, {
+    defaultValue: MIGRATION_DIAGNOSTIC_COPY[code as keyof typeof MIGRATION_DIAGNOSTIC_COPY],
     count: diagnostic.recordCount,
     entity: diagnostic.entityType ? migrationEntityLabel(diagnostic.entityType, translate) : undefined,
     table: diagnostic.table,

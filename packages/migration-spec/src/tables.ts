@@ -14,6 +14,8 @@ export const AMP_ENTITY_TABLES = [
   'tickets',
   'ticket_comments',
   'assets',
+  'contracts',
+  'time_entries',
   'products',
   'catalog_prices',
   'vendor_products',
@@ -155,6 +157,16 @@ export const AMP_TABLE_COLUMNS: Record<AmpTable, readonly string[]> = {
     // instead of allocating a fresh sequence tag. Legacy `tag` remains accepted
     // and resolves as `asset_tag ?? tag`.
     'asset_tag',
+  ],
+  contracts: [
+    ...AMP_ENTITY_IDENTITY_COLUMNS,
+    'organization_package_record_id', 'name', 'description', 'status',
+    'starts_on', 'ends_on', 'billing_frequency', 'currency',
+  ],
+  time_entries: [
+    ...AMP_ENTITY_IDENTITY_COLUMNS,
+    'ticket_package_record_id', 'technician_email', 'technician_external_identifier',
+    'technician_name', 'starts_at', 'ends_at', 'duration_minutes', 'notes', 'billable',
   ],
   products: [
     ...AMP_ENTITY_IDENTITY_COLUMNS,
@@ -317,6 +329,12 @@ export const AMP_ENTITY_REFERENCES: Record<
     { column: 'organization_package_record_id', targetTable: 'organizations', required: false },
     { column: 'location_package_record_id', targetTable: 'locations', required: false },
   ],
+  contracts: [
+    { column: 'organization_package_record_id', targetTable: 'organizations', required: true },
+  ],
+  time_entries: [
+    { column: 'ticket_package_record_id', targetTable: 'tickets', required: true },
+  ],
   products: [],
   catalog_prices: [
     { column: 'product_package_record_id', targetTable: 'products', required: false },
@@ -378,6 +396,13 @@ export const AMP_ASSUMED_CURRENCY_EXTENSION_KEY = '__assumed_currency';
  */
 export const AMP_PRICE_TEXT_EXTENSION_KEY = '__price_text';
 export const AMP_PRICE_ERROR_EXTENSION_KEY = '__price_error';
+
+/**
+ * Reserved `extension_json` key holding a contract's billing frequency as the
+ * source wrote it. `billing_frequency` then carries the supported cadence, or
+ * null when the source cadence has no equivalent.
+ */
+export const AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY = '__billing_frequency_text';
 
 /** Business-bearing rows protected by the canonical content digest. */
 export const AMP_CONTENT_TABLES = [...AMP_ENTITY_TABLES, 'attachments', 'exclusions', 'custom_field_values', 'external_identifiers'] as const;

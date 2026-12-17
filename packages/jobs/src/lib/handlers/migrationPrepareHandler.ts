@@ -393,9 +393,7 @@ async function conversionFor(
     const requests = validated.map((file, index) => ({ fileId: rows[index].fileId, name: file.name }));
     await downloadMigrationSources(requests, directory);
   }
-  const defaultCurrency = sourceType === 'snipeit'
-    ? (await resolveConfiguredTenantCurrency(knex, tenant)) ?? undefined
-    : undefined;
+  const defaultCurrency = (await resolveConfiguredTenantCurrency(knex, tenant)) ?? undefined;
   return {
     kind: 'connector',
     connector: sourceType,
