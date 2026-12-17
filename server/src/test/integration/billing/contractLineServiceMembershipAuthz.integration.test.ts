@@ -484,6 +484,257 @@ describe('addServiceToContractLine authorizes against the rows it writes', () =>
     expect(Number((await liveConfig(copy.contract_line_id, serviceId)).quantity)).toBe(4);
   }, 60_000);
 
+  describe('REST copy keeps how each service bills', () => {
+    const copyLine = async (sourceId: string, modify_rates?: Record<string, number>) => {
+      const copy = await runWithTenant(tenantId, () => restService().copyPlan({
+        source_contract_line_id: sourceId, new_contract_line_name: 'Copy',
+        copy_services: true, copy_configurations: true, modify_rates,
+      } as any, { tenant: tenantId, userId: authRef.user!.user_id } as any));
+      expect(copy.contract_line_id).not.toBe(sourceId);
+      return copy;
+    };
+    const numbers = (rows: any[], ...columns: string[]) =>
+      rows.map(row => columns.map(column => (row[column] === null ? null : Number(row[column]))));
+    const day = (value: any) => db.raw('select ?::date::text as day', [value]).then(({ rows }: any) => rows[0].day);
+
+    async function insertTypedLine(type: 'Usage' | 'Hourly' | 'Fixed', custom_rate: number | null = null) {
+      const lineId = await insertLiveLine();
+      await t('contract_lines').where({ contract_line_id: lineId }).update({
+        contract_line_type: type, custom_rate, rate_provenance: custom_rate === null ? 'inherited' : 'custom',
+      });
+      const { serviceId } = await insertService(`${type} copy`);
+      const config_id = uuidv4();
+      await t('contract_line_services').insert({ tenant: tenantId, contract_line_id: lineId, service_id: serviceId, quantity: 1 });
+      await t('contract_line_service_configuration').insert({
+        tenant: tenantId, config_id, contract_line_id: lineId, service_id: serviceId, configuration_type: type, quantity: 1,
+      });
+      return { lineId, serviceId, config_id };
+    }
+
+    async function insertUsageLine() {
+      const line = await insertTypedLine('Usage');
+      const { lineId, serviceId, config_id } = line;
+      await t('contract_line_service_usage_config').insert({
+        tenant: tenantId, config_id, unit_of_measure: 'GB', unit_code: 'E34', enable_tiered_pricing: true, minimum_usage: 100,
+        measurement_mode: 'period_total', base_rate: 1000,
+      });
+      const tiers = [
+        { min_quantity: 1, max_quantity: 100, rate: 900 },
+        { min_quantity: 101, max_quantity: null, rate: 0.5 },
+      ];
+      for (const tier of tiers) {
+        await t('contract_line_service_rate_tiers').insert({ tenant: tenantId, tier_id: uuidv4(), config_id, ...tier });
+      }
+      await t('usage_measurement_revisions').insert({
+        tenant: tenantId, config_id, effective_period_start: '2027-03-01', measurement_mode: 'additive',
+        pricing: JSON.stringify({ baseConfig: { custom_rate: null }, typeConfig: { minimum_usage: 50, base_rate: '1200.00' }, rateTiers: [{ ...tiers[0], rate: '800.00' }] }),
+      });
+      const bucket_id = uuidv4();
+      await t('contract_line_buckets').insert({
+        tenant: tenantId, bucket_id, contract_line_id: lineId, bucket_name: 'Included', total_minutes: 600,
+        overage_rate: 300, allow_rollover: true, billing_period: 'monthly', covers_all_services: false,
+      });
+      await t('contract_line_bucket_services').insert({
+        tenant: tenantId, bucket_id, service_id: serviceId, contract_line_id: lineId, burn_multiplier: 1.5,
+      });
+      return line;
+    }
+
+    it.each([
+      ['unchanged', undefined, { base: 1000, tiers: [900, 0.5], overage: 300, revised: [1200, 800] }],
+      ['with a rate change', { percentage_change: 10, fixed_adjustment: 5 }, { base: 1105, tiers: [995, 5.55], overage: 335, revised: [1325, 885] }],
+    ] as const)('copies usage tiers, minimum, mode, allowance and dated prices %s', async (_name, change, expected) => {
+      const source = await insertUsageLine();
+      const copy = await copyLine(source.lineId, change as any);
+
+      const config = await liveConfig(copy.contract_line_id, source.serviceId);
+      expect(config).toMatchObject({ configuration_type: 'Usage', custom_rate: null });
+      const usage = await t('contract_line_service_usage_config').where({ config_id: config.config_id }).first();
+      expect(usage).toMatchObject({
+        unit_of_measure: 'GB', enable_tiered_pricing: true, minimum_usage: 100, measurement_mode: 'period_total',
+      });
+      expect(Number(usage.base_rate)).toBe(expected.base);
+      expect(numbers(
+        await t('contract_line_service_rate_tiers').where({ config_id: config.config_id }).orderBy('min_quantity'),
+        'min_quantity', 'max_quantity', 'rate',
+      )).toEqual([[1, 100, expected.tiers[0]], [101, null, expected.tiers[1]]]);
+
+      const [revision, ...others] = await t('usage_measurement_revisions').where({ config_id: config.config_id });
+      expect(others).toHaveLength(0);
+      expect(await day(revision.effective_period_start)).toBe('2027-03-01');
+      expect(revision).toMatchObject({ measurement_mode: 'additive', pricing: { baseConfig: { custom_rate: null }, typeConfig: { minimum_usage: 50 } } });
+      expect([Number(revision.pricing.typeConfig.base_rate), Number(revision.pricing.rateTiers[0].rate)]).toEqual(expected.revised);
+
+      const [pool] = await t('contract_line_buckets').where({ contract_line_id: copy.contract_line_id });
+      expect(pool).toMatchObject({ total_minutes: 600, allow_rollover: true });
+      expect(Number(pool.overage_rate)).toBe(expected.overage);
+      expect(numbers(await t('contract_line_bucket_services').where({ bucket_id: pool.bucket_id }), 'burn_multiplier')).toEqual([[1.5]]);
+      // The source keeps its own prices.
+      expect(numbers(await t('contract_line_service_rate_tiers').where({ config_id: source.config_id }).orderBy('min_quantity'), 'rate'))
+        .toEqual([[900], [0.5]]);
+    }, 60_000);
+
+    const BY_LINE = [
+      'contract_lines', 'contract_line_services', 'contract_line_service_configuration', 'contract_line_buckets',
+      'contract_line_bucket_services', 'contract_line_prepaid_blocks', 'contract_pricing_schedules',
+      'contract_line_unit_pricing_revisions',
+    ];
+    const BY_CONFIG = [
+      'contract_line_service_fixed_config', 'contract_line_service_hourly_configs', 'contract_line_service_hourly_config',
+      'contract_line_service_usage_config', 'contract_line_service_rate_tiers', 'contract_line_service_bucket_config',
+      'user_type_rates', 'usage_measurement_revisions',
+    ];
+    const IDENTITY = new Set([
+      'contract_line_id', 'contract_line_name', 'config_id', 'tier_id', 'rate_id', 'bucket_id', 'schedule_id',
+      'revision_id', 'is_custom', 'created_at', 'updated_at',
+    ]);
+    /** Every stored pricing row of a line, without its own identity. */
+    async function pricingOf(lineId: string) {
+      const configIds = await t('contract_line_service_configuration').where({ contract_line_id: lineId }).pluck('config_id');
+      const result: Record<string, string[]> = {};
+      for (const table of [...BY_LINE, ...BY_CONFIG]) {
+        const rows = BY_LINE.includes(table)
+          ? await t(table).where({ contract_line_id: lineId })
+          : await t(table).whereIn('config_id', configIds);
+        if (rows.length === 0) continue;
+        result[table] = rows.map((row: any) => JSON.stringify(
+          Object.entries(row).filter(([column]) => !IDENTITY.has(column)).sort(([a], [b]) => a.localeCompare(b)),
+        )).sort();
+      }
+      return result;
+    }
+
+    async function insertHourlyLine() {
+      const line = await insertTypedLine('Hourly');
+      await t('contract_lines').where({ contract_line_id: line.lineId }).update({ billing_timing: 'arrears' });
+      const { config_id } = line;
+      await t('contract_line_service_hourly_configs').insert({
+        tenant: tenantId, config_id, hourly_rate: 15000, minimum_billable_time: 30, round_up_to_nearest: 5,
+      });
+      await t('contract_line_service_hourly_config').insert({
+        tenant: tenantId, config_id, minimum_billable_time: 30, round_up_to_nearest: 5,
+        enable_overtime: true, overtime_rate: 22500, overtime_threshold: 40, enable_after_hours_rate: true, after_hours_multiplier: 1.5,
+      });
+      await t('user_type_rates').insert({ tenant: tenantId, rate_id: uuidv4(), config_id, user_type: 'senior', rate: 20000 });
+      return line;
+    }
+
+    const LINE_TYPES: Record<string, { insert: () => Promise<{ lineId: string }>; tables: string[] }> = {
+      'usage with tiers and an allowance': {
+        insert: async () => {
+          const line = await insertUsageLine();
+          await t('contract_lines').where({ contract_line_id: line.lineId }).update({ billing_timing: 'arrears' });
+          return line;
+        },
+        tables: ['contract_line_service_usage_config', 'contract_line_service_rate_tiers', 'contract_line_buckets', 'contract_line_bucket_services', 'usage_measurement_revisions'],
+      },
+      hourly: {
+        insert: insertHourlyLine,
+        tables: ['contract_line_service_hourly_configs', 'contract_line_service_hourly_config', 'user_type_rates'],
+      },
+      'prepaid block': {
+        insert: async () => {
+          const line = await insertHourlyLine();
+          await t('contract_line_prepaid_blocks').insert({
+            tenant: tenantId, contract_line_id: line.lineId, sold_as_service_id: line.serviceId, block_minutes: 600, block_price: 90000,
+          });
+          return line;
+        },
+        tables: ['contract_line_prepaid_blocks', 'contract_line_service_hourly_configs'],
+      },
+      'fixed bundle': {
+        insert: async () => {
+          const line = await insertTypedLine('Fixed', 10000);
+          await t('contract_line_service_fixed_config').insert({
+            tenant: tenantId, config_id: line.config_id, pricing_basis: 'bundle', base_rate: 10000, base_rate_basis: 'share', rate_provenance: 'custom',
+          });
+          return line;
+        },
+        tables: ['contract_line_service_fixed_config'],
+      },
+      'fixed per unit': {
+        insert: async () => {
+          const line = await insertTypedLine('Fixed');
+          await t('contract_line_service_fixed_config').insert({
+            tenant: tenantId, config_id: line.config_id, pricing_basis: 'unit', base_rate: 2000, base_rate_basis: 'per_unit', rate_provenance: 'custom',
+          });
+          return line;
+        },
+        tables: ['contract_line_service_fixed_config'],
+      },
+      'legacy bucket service': {
+        insert: async () => {
+          const line = await insertTypedLine('Fixed');
+          await t('contract_line_service_configuration').where({ config_id: line.config_id }).update({ configuration_type: 'Bucket' });
+          await t('contract_line_service_bucket_config').insert({
+            tenant: tenantId, config_id: line.config_id, total_minutes: 300, billing_period: 'monthly', overage_rate: 12000, allow_rollover: true,
+          });
+          return line;
+        },
+        tables: ['contract_line_service_bucket_config'],
+      },
+    };
+
+    it.each(Object.keys(LINE_TYPES))('gives a copied line identical pricing: %s', async (type) => {
+      const { insert, tables } = LINE_TYPES[type];
+      const { lineId } = await insert();
+      const before = await pricingOf(lineId);
+      expect(Object.keys(before)).toEqual(expect.arrayContaining(tables));
+
+      const copy = await copyLine(lineId);
+
+      expect(await pricingOf(copy.contract_line_id)).toEqual(before);
+      expect(await pricingOf(lineId)).toEqual(before);
+    }, 60_000);
+
+    it('copies hourly rates, rounding and user type overrides', async () => {
+      const { lineId, serviceId, config_id } = await insertTypedLine('Hourly');
+      await t('contract_line_service_hourly_configs').insert({
+        tenant: tenantId, config_id, hourly_rate: 15000, minimum_billable_time: 30, round_up_to_nearest: 5,
+      });
+      await t('user_type_rates').insert({ tenant: tenantId, rate_id: uuidv4(), config_id, user_type: 'senior', rate: 20000 });
+
+      const copy = await copyLine(lineId, { percentage_change: 10 });
+      const { config_id: copied } = await liveConfig(copy.contract_line_id, serviceId);
+      expect(numbers(await t('contract_line_service_hourly_configs').where({ config_id: copied }), 'hourly_rate', 'minimum_billable_time', 'round_up_to_nearest'))
+        .toEqual([[16500, 30, 5]]);
+      expect(numbers(await t('user_type_rates').where({ config_id: copied, user_type: 'senior' }), 'rate')).toEqual([[22000]]);
+    }, 60_000);
+
+    it('copies a fixed line rate, its seats, dated seat prices and pricing schedule', async () => {
+      const { lineId, serviceId, config_id } = await insertTypedLine('Fixed', 10000);
+      await t('contract_line_service_fixed_config').insert({
+        tenant: tenantId, config_id, pricing_basis: 'unit', base_rate: 2000, base_rate_basis: 'per_unit', rate_provenance: 'custom',
+      });
+      await t('contract_line_unit_pricing_revisions').insert({
+        tenant: tenantId, revision_id: uuidv4(), contract_line_id: lineId, service_id: serviceId, config_id,
+        quantity: 7, unit_rate_cents: 2500, price_policy: 'override', version: 3, effective_period_start: '2027-02-01',
+        mid_period_effective_date: '2027-01-15', idempotency_key: 'source-key',
+      });
+      const { contract_id } = await t('contract_lines').where({ contract_line_id: lineId }).first();
+      await t('contract_pricing_schedules').insert({
+        tenant: tenantId, schedule_id: uuidv4(), contract_id, contract_line_id: lineId, effective_date: '2027-06-01', custom_rate: 12000,
+      });
+
+      const copy = await copyLine(lineId, { percentage_change: 10 });
+      expect(Number((copy as any).custom_rate)).toBe(11000);
+      const config = await liveConfig(copy.contract_line_id, serviceId);
+      expect(numbers(await t('contract_line_service_fixed_config').where({ config_id: config.config_id, pricing_basis: 'unit' }), 'base_rate')).toEqual([[2200]]);
+      const [revision] = await t('contract_line_unit_pricing_revisions').where({ contract_line_id: copy.contract_line_id });
+      expect(revision).toMatchObject({ config_id: config.config_id, quantity: 7, mid_period_effective_date: null, idempotency_key: null });
+      expect([Number(revision.unit_rate_cents), await day(revision.effective_period_start)]).toEqual([2750, '2027-02-01']);
+      const [schedule] = await t('contract_pricing_schedules').where({ contract_line_id: copy.contract_line_id });
+      expect([Number(schedule.custom_rate), await day(schedule.effective_date)]).toEqual([13200, '2027-06-01']);
+    }, 60_000);
+
+    it('creates no line when a rate change would reduce a rate to zero', async () => {
+      const { lineId } = await insertUsageLine();
+      const { contract_id } = await t('contract_lines').where({ contract_line_id: lineId }).first();
+      await expect(copyLine(lineId, { percentage_change: -100 })).rejects.toThrow(/zero or less/);
+      expect(await t('contract_lines').where({ contract_id })).toHaveLength(1);
+    }, 60_000);
+  });
+
   it('rechecks the destination client when a REST assignment waits for an owner change', async () => {
     const { contract_id } = await t('contract_lines').where({ contract_line_id: await insertLiveLine() }).first();
     const sourceId = await insertLiveLine();

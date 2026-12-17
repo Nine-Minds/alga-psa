@@ -48,7 +48,9 @@ import {
   removeContractLine as repositoryRemoveContractLine,
 } from 'server/src/lib/repositories/contractLineRepository';
 import {
+  adjustContractLineRates,
   ContractLineSourceNotFoundError,
+  copyContractLineServices,
 } from '@alga-psa/billing/repositories/contractLineRepository';
 import {
   DEFAULT_RECURRING_AUTHORING_CADENCE_OWNER,
@@ -2330,14 +2332,17 @@ export class ContractLineService extends BaseService<IContractLine> {
       
       const [newPlan] = await tenantDb(trx, context.tenant).table('contract_lines').insert(await this.filterAuditFields(trx, auditedData)).returning('*');
       
-      // Copy services if requested
-      if (data.copy_services) {
-        await this.copyPlanServices(data.source_contract_line_id, newPlan.contract_line_id, data.modify_rates, context, trx);
-      }
-      
       // Copy configurations if requested
       if (data.copy_configurations) {
         await this.copyPlanConfigurations(data.source_contract_line_id, newPlan.contract_line_id, context, trx);
+      }
+
+      // Copy services if requested. This runs last: a rate change also covers
+      // the line rate and block price the configuration copy writes.
+      if (data.copy_services) {
+        await this.copyPlanServices(data.source_contract_line_id, newPlan.contract_line_id, data.modify_rates, context, trx);
+        // A rate change may have rewritten the line's own rates.
+        Object.assign(newPlan, await this.getExistingPlan(newPlan.contract_line_id, context, trx));
       }
 
       // The copy retains the source contract and active state. Persist its own
@@ -3268,6 +3273,11 @@ export class ContractLineService extends BaseService<IContractLine> {
     return service || null;
   }
 
+  /**
+   * Copy the source line's services with everything they bill by. `modify_rates` then
+   * applies to every stored price on the copy, rate tiers included; a price that follows
+   * the catalog keeps following it.
+   */
   private async copyPlanServices(
     sourcePlanId: string,
     targetPlanId: string,
@@ -3275,58 +3285,24 @@ export class ContractLineService extends BaseService<IContractLine> {
     context: ServiceContext,
     trx: Knex.Transaction
   ): Promise<void> {
-    // Get source plan services
-    const sourceServices = await tenantDb(trx, context.tenant).table('contract_line_service_configuration')
-      .where('contract_line_id', sourcePlanId);
-    
-    // Copy each service with modifications
-    for (const sourceService of sourceServices) {
-      let customRate = sourceService.custom_rate;
+    await copyContractLineServices(trx, context.tenant, sourcePlanId, targetPlanId);
 
-      const adjust = (rate: number) => {
-        let adjusted = rate;
-        if (modifyRates?.percentage_change) {
-          adjusted = adjusted * (1 + modifyRates.percentage_change / 100);
-        }
-        if (modifyRates?.fixed_adjustment) {
-          adjusted = adjusted + modifyRates.fixed_adjustment;
-        }
-        return adjusted;
-      };
+    const percentageChange = modifyRates?.percentage_change ?? 0;
+    const fixedAdjustment = modifyRates?.fixed_adjustment ?? 0;
+    if (percentageChange === 0 && fixedAdjustment === 0) return;
 
-      // Apply rate modifications
-      if (modifyRates && customRate) {
-        customRate = adjust(customRate);
+    await adjustContractLineRates(trx, context.tenant, targetPlanId, (rate) => {
+      // Zero means free (a tier or a seat) or unset (hourly and usage rates).
+      if (rate === 0) return 0;
+      const changed = rate * (1 + percentageChange / 100) + fixedAdjustment;
+      // Rates are whole cents unless the source already prices below one cent.
+      const adjusted = Number.isInteger(rate) ? Math.round(changed) : Math.round(changed * 100) / 100;
+      // Hourly and usage billing read a zero rate as "use the catalog price".
+      if (adjusted <= 0) {
+        throw new ValidationError('modify_rates would reduce a rate on the copied line to zero or less');
       }
-
-      // A per-unit service must stay per-unit in the copy: without its fixed
-      // config it would be re-created as a bundle allocation and the seats
-      // would silently stop billing.
-      let typeConfig: { pricing_basis: 'unit'; base_rate: number | null; base_rate_basis: 'per_unit' } | undefined;
-      if (sourceService.configuration_type === 'Fixed') {
-        const sourceFixed = await tenantDb(trx, context.tenant).table('contract_line_service_fixed_config')
-          .where('config_id', sourceService.config_id)
-          .first();
-        if (isUnitFixedService({ pricing_basis: sourceFixed?.pricing_basis })) {
-          const sourceRate = sourceFixed.base_rate == null ? null : Number(sourceFixed.base_rate);
-          typeConfig = {
-            pricing_basis: 'unit',
-            base_rate_basis: 'per_unit',
-            base_rate: sourceRate === null ? null : Math.round(modifyRates ? adjust(sourceRate) : sourceRate),
-          };
-        }
-      }
-
-      // Create new service configuration
-      await this.addServiceToPlan(targetPlanId, {
-        service_id: sourceService.service_id,
-        configuration_type: sourceService.configuration_type,
-        custom_rate: typeConfig ? undefined : customRate,
-        // A bundle quantity of 0 was always normalised to 1 on copy.
-        quantity: typeConfig ? sourceService.quantity : (sourceService.quantity || 1),
-        ...(typeConfig ? { type_config: typeConfig } : {})
-      }, context, trx);
-    }
+      return adjusted;
+    });
   }
 
   private async copyPlanConfigurations(
