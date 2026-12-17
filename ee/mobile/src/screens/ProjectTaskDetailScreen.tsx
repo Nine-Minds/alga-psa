@@ -28,6 +28,7 @@ import {
   type TaskChecklistItem,
   type TaskStatusMapping,
 } from "../api/projectTasks";
+import { taskDocumentsPath } from "../api/documents";
 import { listPriorities, type MobilePriority } from "../api/priorities";
 import { getServices, listTimeEntries, type ServiceOption, type TimeEntryListItem } from "../api/timeEntries";
 import type { TicketComment } from "../api/tickets";
@@ -43,6 +44,7 @@ import { createCommentApi, taskTarget } from "../features/comments/commentTarget
 import { AgentPickerModal } from "../features/ticketDetail/components/AgentPickerModal";
 import { CommentComposer } from "../features/ticketDetail/components/CommentComposer";
 import { CommentsSection } from "../features/ticketDetail/components/CommentsSection";
+import { DocumentsSection } from "../features/ticketDetail/components/DocumentsSection";
 import { TimeEntryModal } from "../features/ticketDetail/components/TimeEntryModal";
 import { useCommentDraft } from "../features/ticketDetail/hooks/useCommentDraft";
 import { useTimeEntry } from "../features/ticketDetail/hooks/useTimeEntry";
@@ -605,6 +607,20 @@ export function ProjectTaskDetailScreen({ navigation, route }: Props) {
               )}
             </Card>
           </>
+        ) : null}
+
+        {canAct ? (
+          <View style={{ marginTop: spacing.xl }}>
+            <DocumentsSection
+              client={client}
+              apiKey={session.accessToken}
+              documentsPath={taskDocumentsPath(taskId)}
+              baseUrl={config.baseUrl}
+              canAttach={!operationalOnly && !detailsReadOnly}
+              canDelete={false}
+              hideIfUnavailable
+            />
+          </View>
         ) : null}
 
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xl }}>

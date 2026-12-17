@@ -5,14 +5,16 @@
  * version is refused.
  */
 
-export const AMP_FORMAT_VERSION = '2.2.0';
-
 export const AMP_COMPATIBILITY = {
   /** Format major version this implementation understands. */
   supportedMajor: 2,
   /** Highest minor version this implementation understands within the major. */
-  supportedMinor: 2,
+  supportedMinor: 3,
 } as const;
+
+const currentMinor = `${AMP_COMPATIBILITY.supportedMajor}.${AMP_COMPATIBILITY.supportedMinor}` as const;
+export const AMP_FORMAT_VERSION = `${currentMinor}.0` as const;
+export const AMP_FORMAT_SERIES = `${currentMinor}.x` as const;
 
 /**
  * Columns added by a minor version after the one that introduced their table.
@@ -37,6 +39,12 @@ export function parseFormatVersion(
     return null;
   }
   return { major: Number(match[1]), minor: Number(match[2]), patch: Number(match[3]) };
+}
+
+// Even empty tables outside an older reader's allowlist prevent it from opening the package.
+export function tablesRequiringAmp23(version: string): readonly ('contracts' | 'time_entries')[] {
+  const parsed = parseFormatVersion(version);
+  return parsed?.major === 2 && parsed.minor < 3 ? ['contracts', 'time_entries'] : [];
 }
 
 /**

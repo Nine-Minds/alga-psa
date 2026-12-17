@@ -378,6 +378,9 @@
       },
       "writeOffs": {
         "title": "Nedskrivningar"
+      },
+      "value": {
+        "title": "Lagervärde"
       }
     },
     "invoices": {

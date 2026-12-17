@@ -227,6 +227,7 @@ describe('menuConfig i18n metadata', () => {
       'nav.inventoryKits',
       'nav.inventoryMargin',
       'nav.inventoryGhostUsage',
+      'nav.inventoryValue',
     ]);
   });
 });

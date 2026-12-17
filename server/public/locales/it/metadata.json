@@ -205,6 +205,9 @@
       "title": "Inventario",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valore di magazzino"
       }
     },
     "invoices": {

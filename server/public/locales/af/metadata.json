@@ -378,6 +378,9 @@
       },
       "writeOffs": {
         "title": "Afskrywings"
+      },
+      "value": {
+        "title": "Voorraadwaarde"
       }
     },
     "invoices": {

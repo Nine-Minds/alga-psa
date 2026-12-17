@@ -144,6 +144,25 @@ describe('ClientCommandCenter', () => {
     listClientTimelineMock.mockResolvedValue({ events: [], nextCursor: null });
   });
 
+  it('renders mixed drafts and materials in their own minor units alongside EUR aging', async () => {
+    getClientPulseMock.mockResolvedValue(pulse({
+      money: {
+        ...pulse().money!, currencyCode: 'EUR',
+        wip: {
+          unbilledHours: 0, unbilledEntryCount: 0, unbilledMaterialCount: 1, oldestUnbilledDays: 1,
+          unbilledMaterialsCents: 1200, materialsByCurrency: [{ currencyCode: 'USD', amountCents: 1200 }],
+        },
+      },
+      attention: [{
+        kind: 'draft_invoices', severity: 'amber', count: 2, refLabel: 'INV-1',
+        amountsByCurrency: [{ currencyCode: 'JPY', amountCents: 10000 }, { currencyCode: 'KWD', amountCents: 1500 }],
+      }],
+    }));
+    renderCenter();
+    expect(await screen.findByText(/2 draft invoices.*10,000.*1\.500 unbilled/)).toBeInTheDocument();
+    expect(screen.getByText(/\$12\.00 materials/)).toBeInTheDocument();
+  });
+
   it('surfaces a pulse load failure instead of an empty page', async () => {
     getClientPulseMock.mockRejectedValue(new Error('boom'));
     renderCenter();

@@ -2397,7 +2397,8 @@
       "{{devices}}; {{contacts}}.",
       "Online",
       "Action1",
-      "{{kilobytes}} KB"
+      "{{kilobytes}} KB",
+      "mx.example.net"
     ],
     "caseInsensitive": [
       "account",
