@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../teamsWorkflowRuntimeSupport', async (importOriginal) => {
   const original = await importOriginal<typeof import('../teamsWorkflowRuntimeSupport')>();
@@ -112,7 +112,6 @@ const buildKnex = (fixture: KnexFixture = {}): any => {
 };
 
 const loadActionById = async (actionId: string) => {
-  vi.resetModules();
   const { registerTeamsWorkflowActionsV2 } = await import('../registerTeamsWorkflowActions');
   const { getActionRegistryV2 } = await import(
     '../../../../../../../shared/workflow/runtime/registries/actionRegistry'
@@ -132,6 +131,15 @@ const getSupportMocks = async () => {
     createChannelConversation: vi.mocked(supportModule.createChannelConversation)
   };
 };
+
+// Cold transforms of the workflow/DB/secret dependencies can exceed the
+// handler's 10s budget on busy CI workers. Load them as bounded setup while
+// preserving fresh module state per test and the existing handler timeout.
+beforeEach(async () => {
+  vi.resetModules();
+  await import('../registerTeamsWorkflowActions');
+  await import('../teamsWorkflowRuntimeSupport');
+}, 30_000);
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -298,7 +306,6 @@ describe('Teams service URL trust checks', () => {
 
 describe('Teams availability resolver (T012)', () => {
   const loadResolver = async () => {
-    vi.resetModules();
     const { teamsIntegrationAvailability } = await import('../registerTeamsWorkflowActions');
     return teamsIntegrationAvailability;
   };
