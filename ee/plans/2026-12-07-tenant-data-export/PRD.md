@@ -525,3 +525,15 @@ records-only choice, so it keeps delivering the package that fits and declaring
 the remainder, as it always has. Only a surface that first estimates the
 package and can offer a records-only run may refuse the whole run on the
 cumulative byte ceiling.
+
+Tenant content is bounded by its own limit, not the extension-metadata one. An
+editor's block document, a workflow definition graph, a comment or document body
+is authored content: AMP bounds it at 4 MiB and, for JSON, nesting depth 64,
+while `extension_json` and `value_json` keep the 16 KiB / depth-8 ceiling that
+exists to stop a producer smuggling a payload through a metadata field. Applying
+the metadata ceiling to workspace JSON made every export of an ordinary tenant
+fail: a 17 KB page and four workflow definitions nested 14 deep were reported as
+invalid values, the package was refused by the writer's own validator, and the
+admin saw only "the export failed before it could be written." A content field
+that still cannot travel now leaves its own record intact and is declared as an
+exclusion, so one oversized page never costs a tenant its transfer.

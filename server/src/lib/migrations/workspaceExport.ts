@@ -13,7 +13,7 @@ import { readTimeEntryBillingMode } from '@alga-psa/co-managed/timeEntryBillingM
 import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymentSources';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_WORKSPACE_TABLES, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMITS, AMP_WORKSPACE_TABLES, ampContentFields, workspaceFields, type AmpEntityType, type AmpLimits, type AmpPackageRows } from '@alga-psa/migration-spec';
 // Export materializes each entity on the web process, so it writes under its
 // own per-entity budget rather than the (larger) limit a package may be read
 // at. Shared with the estimate, which has to refuse what the runner refuses.
@@ -179,6 +179,8 @@ export type WorkspaceExclusionCode =
   | 'PRODUCT_ARTIFACTS'
   | 'FOLDER_RULE_UNCLASSIFIED'
   | 'THREAD_WITHOUT_ROOT'
+  /** The record travels; one authored content field was over the content limit. */
+  | 'CONTENT_TOO_LARGE'
   /** The record itself was dropped: a required parent was not available. */
   | 'PARENT_UNAVAILABLE'
   /** The record travels; one optional reference on it was cleared. */
@@ -231,6 +233,30 @@ export function exactMinorUnits(value: unknown, entity: string, column: string):
     throw new Error(`Unsafe minor units: ${entity}.${column}`);
   }
   return Number(integer);
+}
+
+function jsonDepth(value: unknown): number {
+  if (Array.isArray(value)) return 1 + value.reduce<number>((deepest, item) => Math.max(deepest, jsonDepth(item)), 0);
+  if (value !== null && typeof value === 'object') {
+    return 1 + Object.values(value as Record<string, unknown>).reduce<number>((deepest, item) => Math.max(deepest, jsonDepth(item)), 0);
+  }
+  return 0;
+}
+
+/**
+ * Whether an authored content value fits what the format carries. A field it
+ * cannot carry is dropped from its record rather than failing the whole export:
+ * one oversized editor document must not cost a tenant its transfer, and the
+ * package declares what was left behind.
+ */
+export function contentFieldTravels(value: string, json: boolean): boolean {
+  if (Buffer.byteLength(value, 'utf8') > AMP_LIMITS.contentBytes) return false;
+  if (!json) return true;
+  try {
+    return jsonDepth(JSON.parse(value)) <= AMP_LIMITS.contentJsonDepth;
+  } catch {
+    return false;
+  }
 }
 
 /** One explicit extractor map; every query shares the caller's tenant and MVCC snapshot. */
@@ -323,6 +349,8 @@ export async function exportWorkspaceRecords(
         for (const row of standards) standardNames.set(row.standard_status_id, row.name);
       }
     }
+    const contentColumns = ampContentFields(entity);
+    let oversizedContent = 0;
     output[entity] = native.map(source => {
       const sourceIdentity = identity.map(column => String(source[column])).join(':');
       const row: Record<string, unknown> = {
@@ -383,9 +411,24 @@ export async function exportWorkspaceRecords(
         else if (field.kind === 'date') row[column] = calendarDateFromSqlDate(value);
         else row[column] = String(value);
       }
+      // An authored value the format cannot carry is dropped from its record,
+      // which otherwise travels whole; the count is declared below. A required
+      // one is kept: a record whose only body cannot travel is not a record
+      // this export may quietly publish empty.
+      for (const column of contentColumns) {
+        const value = row[column];
+        if (typeof value !== 'string' || fields[column]?.required) continue;
+        if (contentFieldTravels(value, fields[column]?.kind === 'json')) continue;
+        row[column] = null;
+        oversizedContent += 1;
+      }
       if (entity === 'project_states' && !row.name && source.standard_status_id) row.name = standardNames.get(source.standard_status_id) ?? null;
       return row;
     });
+    if (oversizedContent > 0) {
+      exclude('deferred', `${oversizedContent} ${entity} content field(s) exceeded the AMP content limit and were left out; the records themselves travel.`,
+        { code: 'CONTENT_TOO_LARGE', entity, count: oversizedContent });
+    }
     if (entity === 'contract_line_service_configs') {
       for (const row of output[entity]) row.extension_json = await readPricing(trx, tenant, String(row.source_record_id));
     }

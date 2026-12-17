@@ -13,6 +13,7 @@ import {
   AMP_POLYMORPHIC_REFERENCES,
   AMP_ENTITY_TABLES,
   AMP_CONTENT_COLUMNS,
+  ampContentFields,
   parseAmpContentUri,
   AMP_WORKSPACE_TABLES,
   workspaceFields,
@@ -501,8 +502,25 @@ function validateEntityRow(
     if (spec.kind === 'flag') valid = value === 0 || value === 1;
     if (spec.kind === 'date') valid = typeof value === 'string' && DATE_ONLY.test(value) && Number.isFinite(Date.parse(value));
     if (spec.kind === 'timestamp') valid = typeof value === 'string' && RFC3339_UTC.test(value) && Number.isFinite(Date.parse(value));
-    if (spec.kind === 'json') { try { const parsed = JSON.parse(String(value)); valid = Buffer.byteLength(String(value)) <= limits.extensionJsonBytes && jsonDepth(parsed) <= limits.extensionJsonDepth; } catch { valid = false; } }
-    if (!valid) diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Invalid ${spec.kind} value for ${field}.`, table, recordId, field });
+    // Workspace JSON is tenant content (an editor document, a workflow graph),
+    // not extension metadata: it is bounded by the content limits, which a
+    // BlockNote page or a deeply nested workflow definition legitimately needs.
+    let overContentLimit = '';
+    if (spec.kind === 'json' && valid) {
+      try {
+        const parsed = JSON.parse(String(value));
+        const bytes = Buffer.byteLength(String(value));
+        if (bytes > limits.contentBytes) overContentLimit = `${bytes} bytes, over the ${limits.contentBytes}-byte content limit`;
+        else if (jsonDepth(parsed) > limits.contentJsonDepth) overContentLimit = `nesting depth ${jsonDepth(parsed)}, over the limit of ${limits.contentJsonDepth}`;
+      } catch {
+        valid = false;
+      }
+    }
+    if (overContentLimit) {
+      diagnostics.push({ code: 'AMP_LIMIT_EXCEEDED', message: `"${field}" carries ${overContentLimit}.`, table, recordId, field });
+    } else if (!valid) {
+      diagnostics.push({ code: 'AMP_INVALID_VALUE', message: `Invalid ${spec.kind} value for ${field}.`, table, recordId, field });
+    }
   }
 
   // A required numeric amount (a tax percentage, a price in minor units) must be
@@ -531,11 +549,19 @@ function validateEntityRow(
     }
   }
 
+  // A content-bearing field (a document body, an editor's block JSON, a
+  // workflow graph) answers to the content limit; the json kinds were measured
+  // against it above, so only the textual ones are checked here.
+  const contentFields = ampContentFields(table);
   for (const [field, value] of Object.entries(row)) {
-    if (typeof value === 'string' && Buffer.byteLength(value, 'utf8') > limits.textBytes) {
+    if (typeof value !== 'string') continue;
+    if (workspaceFields(table)[field]?.kind === 'json') continue;
+    const content = contentFields.has(field);
+    const limit = content ? limits.contentBytes : limits.textBytes;
+    if (Buffer.byteLength(value, 'utf8') > limit) {
       diagnostics.push({
         code: 'AMP_LIMIT_EXCEEDED',
-        message: `"${field}" exceeds the ${limits.textBytes}-byte text limit.`,
+        message: `"${field}" exceeds the ${limit}-byte ${content ? 'content' : 'text'} limit.`,
         table,
         recordId,
         field,

@@ -44,7 +44,11 @@ Identifiers are opaque strings up to 256 UTF-8 bytes and are never Alga
 database ids. Timestamps are RFC 3339 UTC with trailing `Z`; dates are
 `YYYY-MM-DD`; money uses integer minor units and ISO 4217 currency codes;
 text is UTF-8 and at most 64 KiB; `extension_json` is at most 16 KiB and depth
-8. Boolean values are SQLite integers `0` or `1`.
+8. Authored content — a ticket description, a comment or document body, an
+editor's block JSON, a workflow definition graph — is bounded instead by the
+content limit of 4 MiB and, for JSON, depth 64: tenant content is not extension
+metadata, and a producer that cannot fit one field within it declares the field
+as an exclusion rather than refusing the package. Boolean values are SQLite integers `0` or `1`.
 
 References use `package_record_id` and are validated by consumers. Required
 v1 core edges remain required: locations to organizations and comments to

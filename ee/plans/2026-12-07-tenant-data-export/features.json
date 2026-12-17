@@ -791,5 +791,15 @@
       "FR12",
       "FR35"
     ]
+  },
+  {
+    "id": "F089",
+    "description": "Bound authored tenant content (document bodies, editor block JSON, workflow definition graphs) by AMP's content limit rather than the extension-metadata ceiling, so an ordinary tenant's export conforms; a field still over the limit is dropped from its record and declared as a localized exclusion instead of failing the export",
+    "implemented": true,
+    "commitGroup": "export-content-limits",
+    "prdRefs": [
+      "FR12",
+      "FR35"
+    ]
   }
 ]

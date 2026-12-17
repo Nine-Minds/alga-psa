@@ -1307,3 +1307,40 @@ recovery text.
   `dispatch` hands it over and then runs the registered handler in process, so
   delivery through a production pg-boss or Temporal runner is still unproved;
   T023's bounded-heap proof is still pending.
+
+## Round: authored content is not extension metadata (2026-12-17)
+
+The browser check found every export of the card's own tenant failing at
+"Running → Failed". The job row's runner metadata said why: `Alga export
+produced a non-conforming package: AMP_INVALID_VALUE: Invalid json value for
+blocks. | … definition.` ×4. Workspace `json` fields were being measured against
+`extensionJsonBytes` (16 KiB) and `extensionJsonDepth` (8). The tenant holds a
+17,448-byte editor page and four workflow definition graphs nested 14 deep —
+ordinary product data — so the writer's own validator refused the package it had
+just built, and the only thing the admin saw was the generic failure sentence.
+
+- `AMP_LIMITS` gains `contentBytes` (4 MiB) and `contentJsonDepth` (64).
+  `ampContentFields(table)` names what they govern: the content columns plus
+  every `json` workspace field. The extension ceiling is untouched — it exists
+  to stop a producer smuggling a payload through a metadata field.
+- The validator measures content fields against the content limit and, when one
+  is over, says so (`AMP_LIMIT_EXCEEDED` naming the byte count or the depth)
+  rather than "invalid json value".
+- `exportWorkspaceRecords` drops an optional content field that still cannot
+  travel and declares `CONTENT_TOO_LARGE` with the entity and the count, in all
+  eleven locales; a required one is kept rather than published empty.
+
+Evidence, in the card's running app at `localhost:3104` (dev server restarted so
+the registered job handler picked the change up):
+- Export job `eae47677-b542-49c8-a055-d0279700cddb`: `completed`, package
+  `00afbf2b-349c-4764-b897-c6fdd6c7489e`, 149 entity row-count keys, two stored
+  artifacts (`.amp` 2,777,063 bytes, CSV zip 378,932 bytes).
+- Both artifacts downloaded through `/api/migrations/exports/<id>/download`
+  (200, `application/vnd.alga.amp+zip` and `application/zip`, attachment
+  filenames, audited). The downloaded `.amp` revalidates independently:
+  `{ valid: true, diagnostics: [], format_version: "2.7.0", tables: 147 }`.
+- `packages/migration-sdk`: 92 passed (11 files), including the new content-limit
+  cases. `server/src/test/unit/migrations`: 984 passed, 13 skipped; the four
+  `*.db.test.ts` files needing a Postgres password still fail to load
+  (pre-existing). `server` `tsc --noEmit`: clean.
+  `validate-translations` 0 errors / 0 warnings, glossary 33/33.

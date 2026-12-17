@@ -2722,6 +2722,7 @@
         "PRODUCT_ARTIFACTS": "Esclusi {{count}} file di esportazione o migrazione.",
         "FOLDER_RULE_UNCLASSIFIED": "Una regola di archiviazione per contenuti commerciali o non classificati è stata esclusa.",
         "THREAD_WITHOUT_ROOT": "I dati delle conversazioni senza un primo messaggio esportato sono stati esclusi; i messaggi stessi viaggiano.",
+        "CONTENT_TOO_LARGE": "{{entity}}: {{count}} campo/i di contenuto oltre la dimensione trasferibile sono stati esclusi. I record stessi viaggiano.",
         "PARENT_UNAVAILABLE": "{{entity}}: i record il cui record superiore obbligatorio non è in questa esportazione sono stati esclusi.",
         "REFERENCE_CLEARED": "{{entity}}: il collegamento {{fields}} è stato rimosso perché la sua destinazione non è in questa esportazione. I record stessi viaggiano.",
         "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}"

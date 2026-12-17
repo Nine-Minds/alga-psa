@@ -1548,12 +1548,13 @@ export const EXPORT_EXCLUSION_COPY = {
   PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
   FOLDER_RULE_UNCLASSIFIED: 'A filing rule for commercial or unclassified content was left out.',
   THREAD_WITHOUT_ROOT: 'Conversation details with no exported first message were left out; the messages themselves travel.',
+  CONTENT_TOO_LARGE: '{{entity}}: {{count}} content field(s) over the transferable size were left out. The records themselves travel.',
   PARENT_UNAVAILABLE: '{{entity}}: records whose required parent is not in this export were left out.',
   REFERENCE_CLEARED: '{{entity}}: the link {{fields}} was cleared because its target is not in this export. The records themselves travel.',
 };
 
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS']);
-const ENTITY_EXCLUSIONS = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED']);
+const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'CONTENT_TOO_LARGE']);
+const ENTITY_EXCLUSIONS = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE']);
 
 export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, translate: MigrationTranslate): string {
   const code = exclusion.code;

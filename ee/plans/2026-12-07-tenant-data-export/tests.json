@@ -1056,5 +1056,14 @@
       "F088"
     ],
     "commitGroup": "export-profile"
+  },
+  {
+    "id": "T113",
+    "description": "SDK: a package carrying a ticket description past the plain-text limit, an editor block document twice the extension-JSON size and a workflow graph nested 20 deep validates, while content past the content limit or deeper than depth 64 is refused with a diagnostic naming the limit. Verified end to end in the running app: the Settings export completed, both artifacts downloaded, and the downloaded .amp revalidated as AMP 2.7.0 with no diagnostics.",
+    "implemented": true,
+    "featureIds": [
+      "F089"
+    ],
+    "commitGroup": "export-content-limits"
   }
 ]

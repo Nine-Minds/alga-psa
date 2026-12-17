@@ -2722,6 +2722,7 @@
         "PRODUCT_ARTIFACTS": "Foram excluídos {{count}} arquivos de exportação ou migração.",
         "FOLDER_RULE_UNCLASSIFIED": "Uma regra de arquivamento para conteúdo comercial ou não classificado foi deixada de fora.",
         "THREAD_WITHOUT_ROOT": "Os dados de conversas sem a primeira mensagem exportada foram deixados de fora; as mensagens em si acompanham a exportação.",
+        "CONTENT_TOO_LARGE": "{{entity}}: {{count}} campo(s) de conteúdo acima do tamanho transferível foram deixados de fora. Os registros em si acompanham a exportação.",
         "PARENT_UNAVAILABLE": "{{entity}}: os registros cujo registro superior obrigatório não está nesta exportação foram deixados de fora.",
         "REFERENCE_CLEARED": "{{entity}}: o vínculo {{fields}} foi limpo porque o destino não está nesta exportação. Os próprios registros viajam.",
         "unknown": "Este pacote informa uma exclusão que esta versão não descreve: {{detail}}"

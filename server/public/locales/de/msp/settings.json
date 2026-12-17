@@ -2722,6 +2722,7 @@
         "PRODUCT_ARTIFACTS": "{{count}} Export- oder Migrationsdateien ausgeschlossen.",
         "FOLDER_RULE_UNCLASSIFIED": "Eine Ablageregel für kommerzielle oder nicht klassifizierte Inhalte wurde ausgelassen.",
         "THREAD_WITHOUT_ROOT": "Konversationsangaben ohne exportierte erste Nachricht wurden ausgelassen; die Nachrichten selbst reisen mit.",
+        "CONTENT_TOO_LARGE": "{{entity}}: {{count}} Inhaltsfeld(er) über der übertragbaren Größe wurden ausgelassen. Die Datensätze selbst reisen mit.",
         "PARENT_UNAVAILABLE": "{{entity}}: Datensätze, deren erforderlicher übergeordneter Datensatz nicht in diesem Export enthalten ist, wurden ausgelassen.",
         "REFERENCE_CLEARED": "{{entity}}: Die Verknüpfung {{fields}} wurde entfernt, weil ihr Ziel nicht in diesem Export enthalten ist. Die Datensätze selbst wandern mit.",
         "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}"

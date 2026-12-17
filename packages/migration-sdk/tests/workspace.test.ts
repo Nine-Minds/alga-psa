@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AMP_ENTITY_TABLES, type AmpPackageRows } from '@alga-psa/migration-spec';
+import { AMP_ENTITY_TABLES, AMP_LIMITS, type AmpPackageRows } from '@alga-psa/migration-spec';
 import { AmpPackageBuilder, AmpSqliteReader, sampleEntityRows, sampleManifest, validateAmpPackage } from '../src/index';
 import fixture from './fixtures/workspace.json';
 
@@ -33,6 +33,24 @@ describe('neutral workspace conformance', () => {
         const sha = String(reader.allRows('attachments')[0].sha256);
         expect(readFileSync(reader.attachmentPath(sha)!)).toEqual(Buffer.from('conforming file content'));
       } finally { reader.close(); }
+    });
+  });
+  it('carries a deeply nested workflow graph and a large editor document, and names what is over the limit', () => {
+    const deep = (depth: number): unknown => (depth === 0 ? 'step' : { next: [deep(depth - 1)] });
+    const rows = workspace();
+    rows.workflow_versions![0].definition = JSON.stringify(deep(20));
+    rows.document_blocks![0].blocks = JSON.stringify([{ type: 'paragraph', text: 'x'.repeat(AMP_LIMITS.extensionJsonBytes * 2) }]);
+    packageWith(rows, path => expect(validateAmpPackage(path)).toMatchObject({ valid: true, diagnostics: [] }));
+
+    const over = workspace();
+    over.workflow_versions![0].definition = JSON.stringify(deep(AMP_LIMITS.contentJsonDepth + 2));
+    packageWith(over, path => {
+      const result = validateAmpPackage(path);
+      expect(result.valid).toBe(false);
+      expect(result.diagnostics).toContainEqual(
+        expect.objectContaining({ code: 'AMP_LIMIT_EXCEEDED', table: 'workflow_versions', field: 'definition' })
+      );
+      expect(result.diagnostics[0].message).toContain(String(AMP_LIMITS.contentJsonDepth));
     });
   });
   it('rejects invalid cross-domain ownership and invalid workspace values', () => {

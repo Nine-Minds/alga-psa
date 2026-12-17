@@ -2722,6 +2722,7 @@
         "PRODUCT_ARTIFACTS": "{{count}} uitvoer- of migrasielêers is uitgesluit.",
         "FOLDER_RULE_UNCLASSIFIED": "’n Liasseerreël vir kommersiële of ongeklassifiseerde inhoud is uitgelaat.",
         "THREAD_WITHOUT_ROOT": "Gespreksbesonderhede sonder ’n uitgevoerde eerste boodskap is uitgelaat; die boodskappe self reis saam.",
+        "CONTENT_TOO_LARGE": "{{entity}}: {{count}} inhoudveld(e) bo die oordraagbare grootte is uitgelaat. Die rekords self reis saam.",
         "PARENT_UNAVAILABLE": "{{entity}}: rekords waarvan die vereiste ouer nie in hierdie uitvoer is nie, is uitgelaat.",
         "REFERENCE_CLEARED": "{{entity}}: die skakel {{fields}} is uitgevee omdat die teiken nie in hierdie uitvoer is nie. Die rekords self reis saam.",
         "unknown": "Hierdie pakket rapporteer 'n uitsluiting wat hierdie weergawe nie beskryf nie: {{detail}}"

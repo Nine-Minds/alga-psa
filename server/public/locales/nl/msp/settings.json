@@ -2722,6 +2722,7 @@
         "PRODUCT_ARTIFACTS": "{{count}} export- of migratiebestanden uitgesloten.",
         "FOLDER_RULE_UNCLASSIFIED": "Een opslagregel voor commerciële of niet-geclassificeerde inhoud is weggelaten.",
         "THREAD_WITHOUT_ROOT": "Gespreksgegevens zonder geëxporteerd eerste bericht zijn weggelaten; de berichten zelf reizen mee.",
+        "CONTENT_TOO_LARGE": "{{entity}}: {{count}} inhoudsveld(en) boven de overdraagbare grootte zijn weggelaten. De records zelf reizen mee.",
         "PARENT_UNAVAILABLE": "{{entity}}: records waarvan het verplichte bovenliggende record niet in deze export zit, zijn weggelaten.",
         "REFERENCE_CLEARED": "{{entity}}: de koppeling {{fields}} is gewist omdat het doel niet in deze export zit. De records zelf reizen mee.",
         "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}"

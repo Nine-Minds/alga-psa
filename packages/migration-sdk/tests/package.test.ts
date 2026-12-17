@@ -425,11 +425,32 @@ describe('AMP validator attacks', () => {
       tickets: [
         {
           ...(rows.tickets![0] as object),
-          description: 'x'.repeat(AMP_LIMITS.textBytes + 1),
+          status_name: 'x'.repeat(AMP_LIMITS.textBytes + 1),
         } as never,
       ],
     });
     const result = validateAmpPackage(path);
+    expect(result.valid).toBe(false);
+    expect(
+      result.diagnostics.some((d) => d.code === 'AMP_LIMIT_EXCEEDED' && d.field === 'status_name')
+    ).toBe(true);
+  });
+
+  it('carries authored content well past the plain-text limit, and refuses it past the content limit', () => {
+    const rows = sampleEntityRows();
+    const within = nextPath();
+    new AmpPackageBuilder(within).write(sampleManifest(), {
+      ...rows,
+      tickets: [{ ...(rows.tickets![0] as object), description: 'x'.repeat(AMP_LIMITS.textBytes + 1) } as never],
+    });
+    expect(validateAmpPackage(within)).toMatchObject({ valid: true });
+
+    const over = nextPath();
+    new AmpPackageBuilder(over).write(sampleManifest(), {
+      ...rows,
+      tickets: [{ ...(rows.tickets![0] as object), description: 'x'.repeat(AMP_LIMITS.contentBytes + 1) } as never],
+    });
+    const result = validateAmpPackage(over);
     expect(result.valid).toBe(false);
     expect(
       result.diagnostics.some((d) => d.code === 'AMP_LIMIT_EXCEEDED' && d.field === 'description')
