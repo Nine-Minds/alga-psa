@@ -77,7 +77,7 @@ function action<A extends unknown[], R>(permission: 'read' | 'update', handler: 
     } catch (error) {
       if (error instanceof TierAccessError) return { success: false, error: 'tier' };
       if (error instanceof SalesbuildrError) {
-        return { success: false, error: error.code, ...(error.status ? { detail: error.message } : {}) };
+        return { success: false, error: error.code, ...(error.vendorDetail ? { detail: error.vendorDetail } : {}) };
       }
       logger.error('[salesbuildr] action failed', { tenant, error: error instanceof Error ? error.message : String(error) });
       return { success: false, error: 'internal' };

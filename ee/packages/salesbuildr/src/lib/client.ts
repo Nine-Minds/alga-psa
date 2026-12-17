@@ -320,7 +320,7 @@ export class SalesbuildrClient {
       if (status < 200 || status >= 300) {
         const detail = safeVendorMessage(response.text, this.apiKey);
         throw new SalesbuildrError(codeForStatus(status), detail || `Salesbuildr returned ${status}.`, {
-          status, retryable: status >= 500, ambiguous: status >= 500 && !idempotent,
+          status, retryable: status >= 500, ambiguous: status >= 500 && !idempotent, vendorDetail: detail || undefined,
         });
       }
       if (!response.text.trim()) return null as T;

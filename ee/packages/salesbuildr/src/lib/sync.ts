@@ -233,6 +233,7 @@ export class SalesbuildrSyncRun {
         ...link.metadata,
         error: {
           code: failure.code, status: failure.status, message: failure.message.slice(0, 240),
+          ...(failure.vendorDetail ? { detail: failure.vendorDetail.slice(0, 240) } : {}),
           at: new Date(this.now()).toISOString(), hash, permanent: !failure.retryable,
         },
       };

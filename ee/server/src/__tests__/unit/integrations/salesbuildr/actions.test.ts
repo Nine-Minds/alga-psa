@@ -140,8 +140,10 @@ describe('what a response reveals', () => {
   });
 
   it('returns a code and Salesbuildr\'s short reason, and hides an unexpected error', async () => {
-    h.build.mockRejectedValueOnce(new SalesbuildrError('unauthorized', 'Unauthorized', { status: 401 }));
+    h.build.mockRejectedValueOnce(new SalesbuildrError('unauthorized', 'Unauthorized', { status: 401, vendorDetail: 'Unauthorized' }));
     expect(await all.listSalesbuildrCategories()).toEqual({ success: false, error: 'unauthorized', detail: 'Unauthorized' });
+    h.build.mockRejectedValueOnce(new SalesbuildrError('rate_limited', 'Salesbuildr is limiting requests.', { status: 429 }));
+    expect(await all.listSalesbuildrCategories()).toEqual({ success: false, error: 'rate_limited' });
     h.build.mockRejectedValueOnce(new Error('connect ECONNREFUSED 10.0.0.1'));
     expect(await all.listSalesbuildrCategories()).toEqual({ success: false, error: 'internal' });
   });

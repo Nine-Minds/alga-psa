@@ -33,7 +33,8 @@ export interface SalesbuildrRecordRow {
   externalName: string | null;
   matchSource: string | null;
   candidates: Array<{ id: string; name: string; detail: string | null }>;
-  error: { code: string; status: number | null; message: string; at: string } | null;
+  /** `detail` is Salesbuildr's own reason; the code is what the screen translates. */
+  error: { code: string; status: number | null; detail: string | null; at: string } | null;
   issue: string | null;
   stockIssue: string | null;
   lastSyncedAt: string | null;
@@ -89,7 +90,7 @@ function toRow(link: SalesbuildrLink, label: { name: string; detail: string | nu
     externalName: metadata.externalName ?? null,
     matchSource: metadata.matchSource ?? null,
     candidates: (metadata.candidates ?? []).map(({ id, name, detail }) => ({ id, name, detail: detail ?? null })),
-    error: metadata.error ? { code: metadata.error.code, status: metadata.error.status ?? null, message: metadata.error.message, at: metadata.error.at } : null,
+    error: metadata.error ? { code: metadata.error.code, status: metadata.error.status ?? null, detail: metadata.error.detail ?? null, at: metadata.error.at } : null,
     issue: metadata.issue ?? null,
     stockIssue: metadata.stockIssue ?? null,
     lastSyncedAt: link.lastSyncedAt ? new Date(link.lastSyncedAt).toISOString() : null,

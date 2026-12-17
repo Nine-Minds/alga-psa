@@ -52,6 +52,17 @@ describe('requests', () => {
     }
   });
 
+  it('keeps only Salesbuildr\'s own reason as the detail shown on screen', async () => {
+    const vendor = harness([{ status: 422, headers: {}, text: JSON.stringify({ message: 'name too long' }) }]);
+    const refused = await vendor.client.getCompany('1').catch((caught) => caught);
+    expect(refused.vendorDetail).toBe('name too long');
+
+    const silent = harness([{ status: 422, headers: {}, text: '' }]);
+    const bare = await silent.client.getCompany('1').catch((caught) => caught);
+    expect(bare.message).toBe('Salesbuildr returned 422.');
+    expect(bare.vendorDetail).toBeUndefined();
+  });
+
   it('refuses plain HTTP and private addresses on the real transport', async () => {
     await expect(pinnedTransport({ method: 'GET', url: 'http://acme.salesbuildr.com/public-api', headers: {} })).rejects.toBeInstanceOf(UnsafeUrlError);
     await expect(pinnedTransport({ method: 'GET', url: 'https://127.0.0.1/public-api', headers: {} })).rejects.toBeInstanceOf(UnsafeUrlError);

@@ -63,13 +63,18 @@ export class SalesbuildrError extends Error {
   constructor(
     public readonly code: SalesbuildrErrorCode,
     message: string,
-    public readonly options: { status?: number; retryable?: boolean; retryAfterMs?: number; ambiguous?: boolean } = {},
+    public readonly options: {
+      status?: number; retryable?: boolean; retryAfterMs?: number; ambiguous?: boolean;
+      /** Salesbuildr's own reason from an error response; the only text the screen shows untranslated. */
+      vendorDetail?: string;
+    } = {},
   ) {
     super(message);
     this.name = 'SalesbuildrError';
   }
   get status(): number | undefined { return this.options.status; }
   get retryable(): boolean { return this.options.retryable === true; }
+  get vendorDetail(): string | undefined { return this.options.vendorDetail; }
 }
 
 /** The run stopped because the activity was cancelled or lost its claim. */
@@ -219,7 +224,11 @@ export interface SalesbuildrLinkMetadata {
   /** Local reason a record cannot be sent (`no_price`, `no_category`, `no_cost`, `no_email`). */
   issue?: string | null;
   stockIssue?: string | null;
-  error?: { code: SalesbuildrErrorCode; status?: number; message: string; at: string; hash?: string; permanent?: boolean } | null;
+  error?: {
+    code: SalesbuildrErrorCode; status?: number; message: string; at: string; hash?: string; permanent?: boolean;
+    /** Salesbuildr's own reason, if it gave one. `message` is AlgaPSA's English log text. */
+    detail?: string;
+  } | null;
   /** A batch create was sent for this record and its outcome is unknown. */
   batchAttempted?: boolean;
   /** We sent `listed: false` (product) or `isActive: false` (contact). */

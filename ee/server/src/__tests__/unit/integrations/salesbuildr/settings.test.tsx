@@ -164,7 +164,7 @@ describe('mapping manager', () => {
   });
 
   it('shows why a record failed and retries it', async () => {
-    h.listSalesbuildrRecords.mockResolvedValue(ok({ rows: [record({ status: 'error', error: { code: 'rejected', status: 400, message: 'name too long', at: 'T' } })], total: 1 }));
+    h.listSalesbuildrRecords.mockResolvedValue(ok({ rows: [record({ status: 'error', error: { code: 'rejected', status: 400, detail: 'name too long', at: 'T' } })], total: 1 }));
     render(<SalesbuildrIntegrationSettings />);
     expect((await screen.findByText(/name too long/)).textContent).toBe('Salesbuildr refused the record. name too long (T Europe/Berlin)');
     fireEvent.click(byId('salesbuildr-retry-a1'));

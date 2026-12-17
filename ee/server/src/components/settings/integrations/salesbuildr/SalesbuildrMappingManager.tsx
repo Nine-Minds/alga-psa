@@ -143,7 +143,10 @@ function RecordsTable({ entity, counts, refreshKey, describeError, formatTime, o
   }
 
   const problem = (row: SalesbuildrRecordRow): string | null => {
-    if (row.error) return `${t(`integrations.salesbuildr.errors.${row.error.code}`)} ${row.error.message} (${formatTime(row.error.at)})`;
+    if (row.error) {
+      const reason = t(`integrations.salesbuildr.errors.${row.error.code}`);
+      return `${row.error.detail ? `${reason} ${row.error.detail}` : reason} (${formatTime(row.error.at)})`;
+    }
     if (row.issue) return t(`integrations.salesbuildr.records.issues.${row.issue}`);
     if (row.stockIssue) return t(`integrations.salesbuildr.records.stockIssues.${row.stockIssue}`);
     return null;
