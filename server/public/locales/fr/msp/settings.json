@@ -3139,6 +3139,7 @@
       "conversion": {
         "row": "Ligne {{row}}",
         "invalidValue": "Valeur non valide dans {{column}} ; elle a été omise.",
+        "unsupportedBillingFrequency": "La fréquence de facturation « {{value}} » n’est pas prise en charge. Le brouillon du contrat sera défini sur mensuel.",
         "emptyRichText": "Le texte enrichi ne contient aucun texte lisible et a été omis.",
         "richText": "Les textes enrichis ont été convertis en texte brut. La mise en forme et les images intégrées ne sont pas conservées.",
         "attachmentUnavailable": "Ticket {{ticket}} — {{name}} ({{size}} octets). Contenu du fichier indisponible.",

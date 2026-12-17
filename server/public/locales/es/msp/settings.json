@@ -3139,6 +3139,7 @@
       "conversion": {
         "row": "Fila {{row}}",
         "invalidValue": "Valor no válido en {{column}}; se omitió el valor.",
+        "unsupportedBillingFrequency": "La frecuencia de facturación «{{value}}» no es compatible. El borrador del contrato se configurará como mensual.",
         "emptyRichText": "El texto enriquecido no contiene texto legible y se omitió.",
         "richText": "El texto enriquecido se convirtió en texto sin formato. No se conservan el formato ni las imágenes insertadas.",
         "attachmentUnavailable": "Ticket {{ticket}} — {{name}} ({{size}} bytes). El contenido del archivo no está disponible.",

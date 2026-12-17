@@ -3139,6 +3139,7 @@
       "conversion": {
         "row": "Riga {{row}}",
         "invalidValue": "Valore non valido in {{column}}; il valore è stato omesso.",
+        "unsupportedBillingFrequency": "La frequenza di fatturazione «{{value}}» non è supportata. La bozza del contratto verrà impostata su mensile.",
         "emptyRichText": "Il testo formattato non contiene testo leggibile ed è stato omesso.",
         "richText": "I testi formattati sono stati convertiti in testo semplice. Formattazione e immagini incorporate non vengono conservate.",
         "attachmentUnavailable": "Ticket {{ticket}} — {{name}} ({{size}} byte). Contenuto del file non disponibile.",

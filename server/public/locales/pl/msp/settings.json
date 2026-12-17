@@ -3155,6 +3155,7 @@
       "conversion": {
         "row": "Wiersz {{row}}",
         "invalidValue": "Nieprawidłowa wartość w kolumnie {{column}}; wartość została pominięta.",
+        "unsupportedBillingFrequency": "Częstotliwość rozliczeń „{{value}}” nie jest obsługiwana. W wersji roboczej umowy zostanie ustawione rozliczenie miesięczne.",
         "emptyRichText": "Tekst sformatowany nie zawiera czytelnej treści i został pominięty.",
         "richText": "Tekst sformatowany przekonwertowano na zwykły tekst. Formatowanie i obrazy osadzone nie są przenoszone.",
         "attachmentUnavailable": "Zgłoszenie {{ticket}} — {{name}} ({{size}} B). Zawartość pliku niedostępna.",

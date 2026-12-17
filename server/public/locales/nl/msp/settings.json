@@ -3139,6 +3139,7 @@
       "conversion": {
         "row": "Rij {{row}}",
         "invalidValue": "Ongeldige waarde in {{column}}; de waarde is weggelaten.",
+        "unsupportedBillingFrequency": "De factureringsfrequentie “{{value}}” wordt niet ondersteund. Het conceptcontract wordt op maandelijks ingesteld.",
         "emptyRichText": "De opgemaakte tekst bevat geen leesbare tekst en is weggelaten.",
         "richText": "Opgemaakte tekst is omgezet naar platte tekst. Opmaak en ingesloten afbeeldingen worden niet meegenomen.",
         "attachmentUnavailable": "Ticket {{ticket}} — {{name}} ({{size}} bytes). Bestandsinhoud niet beschikbaar.",

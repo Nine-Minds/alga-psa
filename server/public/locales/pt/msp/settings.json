@@ -3139,6 +3139,7 @@
       "conversion": {
         "row": "Linha {{row}}",
         "invalidValue": "Valor inválido em {{column}}; o valor foi omitido.",
+        "unsupportedBillingFrequency": "A frequência de cobrança “{{value}}” não é compatível. O rascunho do contrato será definido como mensal.",
         "emptyRichText": "O texto formatado não contém texto legível e foi omitido.",
         "richText": "Os textos formatados foram convertidos em texto simples. A formatação e as imagens incorporadas não são mantidas.",
         "attachmentUnavailable": "Chamado {{ticket}} — {{name}} ({{size}} bytes). Conteúdo do arquivo indisponível.",

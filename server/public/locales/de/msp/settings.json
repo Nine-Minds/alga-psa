@@ -3139,6 +3139,7 @@
       "conversion": {
         "row": "Zeile {{row}}",
         "invalidValue": "Ungültiger Wert in {{column}}; der Wert wurde ausgelassen.",
+        "unsupportedBillingFrequency": "Die Abrechnungshäufigkeit „{{value}}“ wird nicht unterstützt. Der Vertragsentwurf wird auf monatlich gesetzt.",
         "emptyRichText": "Der formatierte Text enthält keinen lesbaren Inhalt und wurde ausgelassen.",
         "richText": "Formatierte Texte wurden in Klartext umgewandelt. Formatierung und eingebettete Bilder werden nicht übernommen.",
         "attachmentUnavailable": "Ticket {{ticket}} — {{name}} ({{size}} Bytes). Dateiinhalt nicht verfügbar.",

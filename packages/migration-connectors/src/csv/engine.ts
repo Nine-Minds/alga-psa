@@ -550,7 +550,8 @@ function createRowConsumer(
           if (frequency === undefined) {
             warn(
               'CSV_INVALID_BILLING_FREQUENCY',
-              `"${transformed}" in column "${header}" is not a weekly, monthly, quarterly or annual billing frequency; the value was dropped.`
+              `"${transformed}" in column "${header}" is not a weekly, monthly, quarterly or annual billing frequency; the draft contract will be set to monthly.`,
+              { value: transformed }
             );
             continue;
           }

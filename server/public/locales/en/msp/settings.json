@@ -3139,6 +3139,7 @@
       "conversion": {
         "row": "Row {{row}}",
         "invalidValue": "Invalid value in {{column}}; the value was omitted.",
+        "unsupportedBillingFrequency": "The billing frequency \"{{value}}\" is not supported. The draft contract will be set to monthly.",
         "emptyRichText": "The rich-text body contains no readable text; it was omitted.",
         "richText": "Rich-text bodies were converted to plain text. Formatting and inline images are not carried.",
         "attachmentUnavailable": "Ticket {{ticket}} — {{name}} ({{size}} bytes). File contents unavailable.",

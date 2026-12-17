@@ -71,7 +71,7 @@ describe('connectwise-psa-csv', () => {
         expect(unsupported.billing_frequency).toBeNull();
         expect(JSON.parse(String(unsupported.extension_json))).toEqual({ __billing_frequency_text: 'Semi-Annual' });
         expect(result.diagnostics).toContainEqual(expect.objectContaining({
-          code: 'CSV_INVALID_BILLING_FREQUENCY', params: expect.objectContaining({ column: 'Billing_Frequency' }),
+          code: 'CSV_INVALID_BILLING_FREQUENCY', params: expect.objectContaining({ column: 'Billing_Frequency', value: 'Semi-Annual' }),
         }));
         expect(reader.allRows('time_entries')[0]).toMatchObject({ ticket_package_record_id: 'tickets-401',
           technician_external_identifier: '42', technician_email: 'a@example.org', technician_name: 'Ada', duration_minutes: 75, billable: 1 });
