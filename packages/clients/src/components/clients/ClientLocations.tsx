@@ -5,6 +5,7 @@ import { displayAddressField, displayCountry } from '@alga-psa/core';
 import type { ClientLocationMutation, IClientLocation, ClientLocationView } from '@alga-psa/types';
 import { 
   getClientLocations, 
+  getClientLocationContacts,
   createClientLocation, 
   updateClientLocation, 
   deleteClientLocation,
@@ -46,6 +47,10 @@ import {
   type ActionMessageError,
   type ActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
+import type { ClientLocationContact } from '../../actions/clientLocationActions';
+import Link from 'next/link';
+import { ChevronDown, ChevronRight, HardDrive } from 'lucide-react';
+import { useOptionalClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 
 type ClientLocationActionError = ActionMessageError | ActionPermissionError;
 
@@ -56,6 +61,10 @@ function isClientLocationActionError(value: unknown): value is ClientLocationAct
 interface ClientLocationsProps {
   clientId: string;
   isEditing: boolean;
+  /** MSP-only contact directory details; disabled for client quick-view hydration. */
+  showContacts?: boolean;
+  /** Optional MSP-only held equipment panel. */
+  showEquipment?: boolean;
   /** Quick-view callers must provide the authorized, field-masked loader. */
   loadLocations?: () => Promise<ClientLocationView[] | null>;
   /** Quick-view caller applies source-project and field-mask checks before a location update. */
@@ -108,6 +117,8 @@ interface LocationCardProps {
   onSetDefault: (locationId: string) => void;
   formatAddress: (location: ClientLocationView) => string;
   showActions?: boolean;
+  contacts?: ClientLocationContact[];
+  renderEquipment?: () => React.ReactNode;
 }
 
 // Component for individual location detail fields that registers within the proper parent context
@@ -130,8 +141,10 @@ const LocationDetailField: React.FC<{
   return <div {...automationIdProps}>{children}</div>;
 };
 
-const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete, onSetDefault, formatAddress, showActions = true }) => {
+const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete, onSetDefault, formatAddress, showActions = true, contacts = [], renderEquipment }) => {
   const { t } = useTranslation('msp/clients');
+  const [areContactsExpanded, setAreContactsExpanded] = useState(false);
+  const [isEquipmentExpanded, setIsEquipmentExpanded] = useState(false);
   const locationLabel = location.location_name || t('clients.locations.card.unnamed', 'Unnamed Location');
   const formattedAddress = formatAddress(location);
 
@@ -230,6 +243,34 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                 {`${t('clients.locations.card.emailLabel', 'Email')}: ${location.email}`}
               </LocationDetailField>
             )}
+
+            {contacts.length > 0 && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  id={`client-location-contact-count-${location.location_id}`}
+                  data-automation-id={`client-location-contact-count-${location.location_id}`}
+                  className="text-xs text-[rgb(var(--color-primary-600))] underline"
+                  onClick={() => setAreContactsExpanded((previous) => !previous)}
+                >
+                  {t('clients.locations.card.contactCount', {
+                    defaultValue_one: '1 contact', defaultValue_other: '{{count}} contacts', count: contacts.length,
+                  })}
+                </button>
+                {areContactsExpanded && (
+                  <ul className="mt-1 space-y-0.5">
+                    {contacts.map((contact) => (
+                      <li key={contact.contact_name_id} className="text-xs">
+                        <Link href={`/msp/contacts/${contact.contact_name_id}`} className="text-[rgb(var(--color-primary-600))] hover:underline">
+                          {contact.full_name}
+                        </Link>
+                        {contact.is_primary ? ` • ${t('clients.locations.card.contactPrimary', { defaultValue: 'Primary' })}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             
             <div className="flex gap-4 mt-2">
               {location.is_billing_address && (
@@ -255,6 +296,23 @@ const LocationCard: React.FC<LocationCardProps> = ({ location, onEdit, onDelete,
                   {location.notes}
                 </div>
               </LocationDetailField>
+            )}
+            {renderEquipment && (
+              <div className="mt-3 border-t border-[rgb(var(--color-border-100))] pt-2">
+                <button
+                  type="button"
+                  id={`client-location-equipment-toggle-${location.location_id}`}
+                  data-automation-id={`client-location-equipment-toggle-${location.location_id}`}
+                  aria-expanded={isEquipmentExpanded}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[rgb(var(--color-primary-600))] hover:underline"
+                  onClick={() => setIsEquipmentExpanded((previous) => !previous)}
+                >
+                  {isEquipmentExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                  <HardDrive className="h-3.5 w-3.5" />
+                  <span>{t('clients.locations.card.equipment', 'Equipment')}</span>
+                </button>
+                {isEquipmentExpanded && renderEquipment()}
+              </div>
             )}
           </div>
         </CardContent>
@@ -313,9 +371,12 @@ const initialFormData: LocationFormData = {
 
 const loadClientBillingProfiles = (clientId: string) => getClientBillingProfiles(clientId);
 
-export default function ClientLocations({ clientId, isEditing, loadLocations: loadAuthorizedLocations, updateLocation: updateAuthorizedLocation, mutateLocation: mutateAuthorizedLocation }: ClientLocationsProps) {
+export default function ClientLocations({ clientId, isEditing, showContacts = true, showEquipment = true, loadLocations: loadAuthorizedLocations, updateLocation: updateAuthorizedLocation, mutateLocation: mutateAuthorizedLocation }: ClientLocationsProps) {
   const { t } = useTranslation('msp/clients');
+  const crossFeature = useOptionalClientCrossFeature();
+  const renderLocationEquipment = showEquipment ? crossFeature?.renderLocationEquipment : undefined;
   const [locations, setLocations] = useState<ClientLocationView[]>([]);
+  const [contactsByLocation, setContactsByLocation] = useState<Record<string, ClientLocationContact[]>>({});
   const [isLocationsLoading, setIsLocationsLoading] = useState(true);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState<ClientLocationView | null>(null);
@@ -526,6 +587,13 @@ export default function ClientLocations({ clientId, isEditing, loadLocations: lo
         });
         return;
       }
+      if (showContacts && !loadAuthorizedLocations) {
+        const fetchedContacts = await getClientLocationContacts(clientId);
+        if (requestId !== loadRequestRef.current) return;
+        setContactsByLocation(isClientLocationActionError(fetchedContacts) ? {} : fetchedContacts);
+      } else {
+        setContactsByLocation({});
+      }
       setLocations(fetchedLocations);
     } catch (error) {
       if (requestId !== loadRequestRef.current) return;
@@ -539,7 +607,7 @@ export default function ClientLocations({ clientId, isEditing, loadLocations: lo
     } finally {
       if (requestId === loadRequestRef.current) setIsLocationsLoading(false);
     }
-  }, [clientId, loadAuthorizedLocations, t, toast]);
+  }, [clientId, loadAuthorizedLocations, showContacts, t, toast]);
 
   useEffect(() => {
     void loadLocations();
@@ -852,6 +920,12 @@ export default function ClientLocations({ clientId, isEditing, loadLocations: lo
             onSetDefault={() => {}} // No-op in read-only mode
             formatAddress={formatAddress}
             showActions={false}
+            contacts={contactsByLocation[location.location_id] ?? []}
+            renderEquipment={renderLocationEquipment ? () => renderLocationEquipment({
+              locationId: location.location_id,
+              locationName: location.location_name,
+              clientId,
+            }) : undefined}
           />
         ))}
       </div>
@@ -1207,6 +1281,12 @@ export default function ClientLocations({ clientId, isEditing, loadLocations: lo
                 onDelete={handleDeleteLocation}
                 onSetDefault={handleSetDefault}
                 formatAddress={formatAddress}
+            contacts={contactsByLocation[location.location_id] ?? []}
+            renderEquipment={renderLocationEquipment ? () => renderLocationEquipment({
+              locationId: location.location_id,
+              locationName: location.location_name,
+              clientId,
+            }) : undefined}
               />
             ))}
 

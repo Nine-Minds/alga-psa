@@ -1203,6 +1203,8 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               loadLocations={loadAuthorizedQuickViewLocations}
               updateLocation={updateAuthorizedQuickViewLocation}
               mutateLocation={mutateAuthorizedQuickViewLocation}
+              showContacts={false}
+              showEquipment={false}
             />
           </DialogContent>
         </Dialog>

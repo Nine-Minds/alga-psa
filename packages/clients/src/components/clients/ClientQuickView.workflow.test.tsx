@@ -50,6 +50,7 @@ vi.mock('../../lib/billingHelpers', () => ({ getActiveTaxRegionsAsync: vi.fn(asy
 vi.mock('@alga-psa/clients/actions/clientBillingProfileActions', () => ({ getClientBillingProfiles: vi.fn(async () => []) }));
 vi.mock('@alga-psa/clients/actions/entraClientSyncActions', () => ({ startClientEntraSync: (...args: any[]) => actions.startEntraSync(...args) }));
 vi.mock('../../context/ClientCrossFeatureContext', () => ({
+  useOptionalClientCrossFeature: () => null,
   useClientCrossFeature: () => ({
     loadClientQuickView: actions.loadClientQuickView,
     updateClientQuickView: actions.updateClientQuickView,
