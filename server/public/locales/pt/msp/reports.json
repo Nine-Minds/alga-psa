@@ -716,7 +716,7 @@
     },
     "csv": {
       "totalsRow": "Total",
-      "sectionTitle": "Antiguidade de saldos ({{currency}})"
+      "sectionTitle": "Idade de contas a receber ({{currency}})"
     }
   },
   "slaBreach": {

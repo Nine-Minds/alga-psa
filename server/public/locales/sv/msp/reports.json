@@ -716,7 +716,7 @@
     },
     "csv": {
       "totalsRow": "Totalt",
-      "sectionTitle": "Åldersfördelade kundfordringar ({{currency}})"
+      "sectionTitle": "Åldersanalys kundfordringar ({{currency}})"
     }
   },
   "slaBreach": {

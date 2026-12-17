@@ -716,7 +716,7 @@
     },
     "csv": {
       "totalsRow": "Totaal",
-      "sectionTitle": "Ouderdom debiteuren ({{currency}})"
+      "sectionTitle": "Ouderdomsanalyse debiteuren ({{currency}})"
     }
   },
   "slaBreach": {

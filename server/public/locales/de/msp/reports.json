@@ -716,7 +716,7 @@
     },
     "csv": {
       "totalsRow": "Summe",
-      "sectionTitle": "Forderungsalter ({{currency}})"
+      "sectionTitle": "Offene Posten nach Alter ({{currency}})"
     }
   },
   "slaBreach": {
