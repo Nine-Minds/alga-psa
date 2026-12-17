@@ -1048,7 +1048,7 @@ export default function Projects({ initialProjects, clients, projectClientMetada
       </div>
 
       {/* Filter section */}
-      <div className="mb-6 flex items-center gap-2">
+      <div className="mb-6 flex flex-wrap items-center gap-2">
           {/* Search bar */}
           <div className="relative p-0.5 shrink-0">
             <Input
@@ -1056,7 +1056,7 @@ export default function Projects({ initialProjects, clients, projectClientMetada
               placeholder={smartSearchAvailable
                 ? projectListT('searchSmart', 'Search projects, tasks, and comments… Enter for smart search')
                 : projectListT('searchPlaceholder', 'Search projects, tasks, and comments')}
-              className="pl-10 pr-4 py-2 w-64"
+              className={`pl-10 py-2 w-64 ${activeFilters.searchQuery ? 'pr-11' : 'pr-4'}`}
               value={activeFilters.searchQuery || ''}
               onChange={(e) => handleFilterChange({ searchQuery: e.target.value || undefined })}
               onKeyDown={(e) => {
@@ -1069,6 +1069,17 @@ export default function Projects({ initialProjects, clients, projectClientMetada
               }}
             />
             <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+            {activeFilters.searchQuery && (
+              <button
+                id="projects-search-clear"
+                type="button"
+                aria-label={projectListT('clearSearch', 'Clear search')}
+                onClick={() => handleFilterChange({ searchQuery: undefined })}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-gray-600"
+              >
+                <XCircle size={16} />
+              </button>
+            )}
           </div>
           {smartSearchAvailable && (
             <Button
