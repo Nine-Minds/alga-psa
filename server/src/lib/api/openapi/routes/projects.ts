@@ -604,4 +604,101 @@ export function registerProjectRoutes(
     extensions: commentExtensions,
     edition: 'both',
   });
+
+  // ---------------------------------------------------------------------------
+  // Task documents (file attachments).
+  // ---------------------------------------------------------------------------
+  const ProjectTaskDocumentParams = registry.registerSchema(
+    'ProjectTaskDocumentParams',
+    zOpenApi.object({
+      taskId: zOpenApi.string().guid().describe('Project task UUID.'),
+      documentId: zOpenApi.string().guid().describe('Document UUID.'),
+    }),
+  );
+  const ProjectTaskDocumentResource = registry.registerSchema(
+    'ProjectTaskDocumentResource',
+    zOpenApi.object({
+      document_id: zOpenApi.string().guid(),
+      document_name: zOpenApi.string(),
+      type_name: zOpenApi.string().nullable().optional(),
+      type_icon: zOpenApi.string().nullable().optional(),
+      mime_type: zOpenApi.string().nullable().optional(),
+      file_size: zOpenApi.union([zOpenApi.number(), zOpenApi.string()]).nullable().optional(),
+      file_id: zOpenApi.string().guid().nullable().optional(),
+      created_by_full_name: zOpenApi.string().nullable().optional(),
+      updated_at: zOpenApi.string().nullable().optional(),
+    }),
+  );
+  const documentErrors = (notFound: string) => ({
+    400: { description: 'Invalid identifiers or request payload.', schema: deps.ErrorResponse },
+    401: { description: 'Authentication failed.', schema: deps.ErrorResponse },
+    403: { description: 'Caller lacks the required project or document permission.', schema: deps.ErrorResponse },
+    404: { description: notFound, schema: deps.ErrorResponse },
+  });
+  const documentExtensions = (action: 'read' | 'update') => ({
+    'x-tenant-header-required': true,
+    'x-rbac-resource': 'project',
+    'x-rbac-action': action,
+  });
+
+  registry.registerRoute({
+    method: 'get',
+    path: '/api/v1/projects/tasks/{taskId}/documents',
+    summary: 'List project task documents',
+    description: 'Returns the files attached to a task, newest first, including images pasted into its description. Requires project:read and document:read.',
+    tags: [tag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectTaskIdParams },
+    responses: {
+      200: {
+        description: 'Task documents returned.',
+        schema: registry.registerSchema('ProjectTaskDocumentListEnvelope', zOpenApi.object({ data: zOpenApi.array(ProjectTaskDocumentResource) })),
+      },
+      ...documentErrors('Task not found.'),
+    },
+    extensions: documentExtensions('read'),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'post',
+    path: '/api/v1/projects/tasks/{taskId}/documents',
+    summary: 'Upload a project task document',
+    description: 'Attaches a file to a task. Send multipart/form-data with a `file` field. The document is internal only. Requires project:update and document:create. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.',
+    tags: [tag],
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProjectTaskIdParams },
+    responses: {
+      201: {
+        description: 'Document uploaded.',
+        schema: registry.registerSchema('ProjectTaskDocumentEnvelope', zOpenApi.object({ data: ProjectTaskDocumentResource })),
+      },
+      ...documentErrors('Task not found.'),
+      413: { description: 'File exceeds the upload size limit.', schema: deps.ErrorResponse },
+    },
+    extensions: { ...documentExtensions('update'), 'x-request-content-type': 'multipart/form-data' },
+    edition: 'both',
+  });
+
+  for (const file of [
+    { suffix: '', summary: 'Download a project task document', description: 'Downloads a file attached to a task as binary data.', type: 'application/octet-stream' },
+    { suffix: '/thumbnail', summary: 'Get a project task document thumbnail', description: 'Serves the cached 200x200 thumbnail of an image, PDF or video document. Returns 404 for types that have none.', type: 'image/jpeg' },
+    { suffix: '/preview', summary: 'Get a project task document preview', description: 'Serves the cached 800x600 preview of an image, PDF or video document. Returns 404 for types that have none.', type: 'image/jpeg' },
+  ]) {
+    registry.registerRoute({
+      method: 'get',
+      path: `/api/v1/projects/tasks/{taskId}/documents/{documentId}${file.suffix}`,
+      summary: file.summary,
+      description: `${file.description} Requires project:read and document:read.`,
+      tags: [tag],
+      security: [{ ApiKeyAuth: [] }],
+      request: { params: ProjectTaskDocumentParams },
+      responses: {
+        200: { description: 'Binary file content.', contentType: file.type, schema: zOpenApi.string() },
+        ...documentErrors('Task not found, or the document is not on this task.'),
+      },
+      extensions: documentExtensions('read'),
+      edition: 'both',
+    });
+  }
 }
