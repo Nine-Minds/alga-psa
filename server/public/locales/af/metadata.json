@@ -187,6 +187,17 @@
     "layout": {
       "titleTemplate": "%s | Kliënteportaal",
       "defaultTitle": "Kontrolepaneel | Kliënteportaal"
+    },
+    "reports": {
+      "title": "Verslae",
+      "description": "Verslae wat u verskaffer aan u beskikbaar gestel het",
+      "warranty": {
+        "title": "Waarborgverval"
+      },
+      "audits": {
+        "title": "Vestigingsoudits",
+        "detailTitle": "Vestigingsoudit"
+      }
     }
   },
   "msp": {
@@ -361,6 +372,9 @@
       },
       "writeOffs": {
         "title": "Afskrywings"
+      },
+      "value": {
+        "title": "Voorraadwaarde"
       }
     },
     "invoices": {

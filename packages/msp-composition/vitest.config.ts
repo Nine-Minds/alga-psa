@@ -12,6 +12,12 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/*.db.test.{ts,tsx}'],
     sequence: { concurrent: false, shuffle: false },
     coverage: { enabled: false },
+    // Inline next-auth/@auth/core/next so vite transforms them and the
+    // next/server alias below applies to next-auth's internal `import
+    // "next/server"`. Without it any suite in this package that reaches
+    // @alga-psa/auth unmocked — the report views import their server actions —
+    // fails to collect with "Cannot find module next/server". Mirrors the
+    // clients/billing/client-portal package configs.
     server: {
       deps: {
         inline: ['next-auth', '@auth/core', 'next'],
@@ -22,6 +28,9 @@ export default defineConfig({
     alias: [
       serverOnlyAlias,
       { find: /^next\/server$/, replacement: path.resolve(__dirname, '../../node_modules/next/server.js') },
+      // Subpath-only package whose bare specifier has no runtime entry; the
+      // edition-neutral OSS entry is what the other package configs resolve.
+      { find: /^@alga-psa\/product-extension-actions$/, replacement: path.resolve(__dirname, '../product-extension-actions/oss/entry.ts') },
       // The clients context subpath's package exports point its "import"
       // condition at a dist build this package's test runs do not produce;
       // resolve it to source like the other aliased workspace packages.
@@ -29,6 +38,12 @@ export default defineConfig({
       // Server loaders import single clients action modules (never the /actions barrel, which lint
       // forbids); the exports map lists only a few, so resolve them to source as tsconfig paths do.
       { find: /^@alga-psa\/clients\/actions\/(.*)$/, replacement: path.resolve(__dirname, '../clients/src/actions/$1') },
+      // @alga-psa/types resolves to its dist build, which a run of this
+      // package's tests does not produce: a constant added to the package
+      // (WARRANTY_AGING_MINIMUM_TIER) reads as undefined against a stale dist,
+      // which locks the report card nothing else would explain. Source, like
+      // every other workspace package aliased here.
+      { find: /^@alga-psa\/types$/, replacement: path.resolve(__dirname, '../types/src/index.ts') },
       { find: /^@alga-psa\/ui$/, replacement: path.resolve(__dirname, '../ui/src/index.ts') },
       { find: /^@alga-psa\/ui\/(.*)$/, replacement: path.resolve(__dirname, '../ui/src/$1') },
       { find: /^@alga-psa\/scheduling$/, replacement: path.resolve(__dirname, '../scheduling/src/index.ts') },
@@ -63,21 +78,18 @@ export default defineConfig({
       { find: /^@alga-psa\/projects\/(.*)$/, replacement: path.resolve(__dirname, '../projects/src/$1') },
       { find: /^@alga-psa\/workflow-streams$/, replacement: path.resolve(__dirname, '../workflow-streams/src/index.ts') },
       { find: /^@alga-psa\/workflow-streams\/(.*)$/, replacement: path.resolve(__dirname, '../workflow-streams/src/$1') },
-      { find: /^@alga-psa\/core\/i18n\/(.*)$/, replacement: `${path.resolve(__dirname, '../core/src/lib/i18n')}/$1` },
-      { find: /^@alga-psa\/core\/capability$/, replacement: path.resolve(__dirname, '../core/src/lib/capability.ts') },
       { find: /^@alga-psa\/core\/capability\/keys$/, replacement: path.resolve(__dirname, '../core/src/lib/capabilityKeys.ts') },
       { find: /^@alga-psa\/core\/capability\/server$/, replacement: path.resolve(__dirname, '../core/src/capability/server.ts') },
-      { find: /^@alga-psa\/core\/globalSlot$/, replacement: path.resolve(__dirname, '../core/src/lib/globalSlot.ts') },
-      { find: /^@alga-psa\/core\/features$/, replacement: path.resolve(__dirname, '../core/src/lib/features.ts') },
-      { find: /^@alga-psa\/core\/logger$/, replacement: path.resolve(__dirname, '../core/src/lib/logger.ts') },
-      { find: /^@alga-psa\/core\/formatters$/, replacement: path.resolve(__dirname, '../core/src/lib/formatters.ts') },
+      { find: /^@alga-psa\/core\/constants\/(.*)$/, replacement: `${path.resolve(__dirname, '../core/src/constants')}/$1` },
+      { find: /^@alga-psa\/core\/config\/(.*)$/, replacement: `${path.resolve(__dirname, '../core/src/config')}/$1` },
       { find: /^@alga-psa\/core\/context\/(.*)$/, replacement: `${path.resolve(__dirname, '../core/src/context')}/$1` },
+      { find: /^@alga-psa\/core\/server$/, replacement: path.resolve(__dirname, '../core/src/server.ts') },
+      { find: /^@alga-psa\/core\/(.*)$/, replacement: `${path.resolve(__dirname, '../core/src/lib')}/$1` },
       { find: /^@alga-psa\/core$/, replacement: path.resolve(__dirname, '../core/src/index.ts') },
       { find: /^@alga-psa\/db\/models$/, replacement: path.resolve(__dirname, '../db/src/models/index.ts') },
       { find: /^@alga-psa\/db\/models\/(.*)$/, replacement: `${path.resolve(__dirname, '../db/src/models')}/$1` },
       { find: /^@alga-psa\/db\/(.*)$/, replacement: `${path.resolve(__dirname, '../db/src/lib')}/$1` },
       { find: /^@alga-psa\/db$/, replacement: path.resolve(__dirname, '../db/src/index.ts') },
-      { find: /^@alga-psa\/types$/, replacement: path.resolve(__dirname, '../types/src/index.ts') },
       { find: /^@alga-psa\/types\/(.*)$/, replacement: `${path.resolve(__dirname, '../types/src')}/$1` },
       { find: /^@alga-psa\/auth\/sso\/entry$/, replacement: path.resolve(__dirname, '../auth/src/components/SsoProviderButtons.tsx') },
       { find: /^@alga-psa\/auth$/, replacement: path.resolve(__dirname, '../auth/src/index.ts') },
@@ -89,7 +101,6 @@ export default defineConfig({
       { find: /^@alga-psa\/auth\/nextAuthOptions$/, replacement: path.resolve(__dirname, '../auth/src/lib/nextAuthOptions.ts') },
       { find: /^@alga-psa\/auth\/getCurrentUser$/, replacement: path.resolve(__dirname, '../auth/src/lib/getCurrentUser.ts') },
       { find: /^@alga-psa\/auth\/(.*)$/, replacement: `${path.resolve(__dirname, '../auth/src')}/$1` },
-      { find: /^@alga-psa\/product-extension-actions$/, replacement: path.resolve(__dirname, '../product-extension-actions/oss/entry.ts') },
       { find: /^@alga-psa\/shared\/(.*)$/, replacement: `${path.resolve(__dirname, '../../shared')}/$1` },
       { find: /^@shared\/(.*)$/, replacement: `${path.resolve(__dirname, '../../shared')}/$1` },
       { find: '@shared', replacement: path.resolve(__dirname, '../../shared') },

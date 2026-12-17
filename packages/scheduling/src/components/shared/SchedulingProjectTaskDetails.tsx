@@ -1,5 +1,7 @@
 'use client';
 
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+
 import React from 'react';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useOptionalActivityCrossFeature } from '@alga-psa/ui/context';
@@ -42,9 +44,7 @@ export function SchedulingProjectTaskDetails({
 
         <div>
           <span className="text-sm font-bold">{t('projectTaskDetails.fields.description.label')}</span>
-          <span className="text-sm block mt-1 whitespace-pre-wrap">
-            {task.task_description || t('projectTaskDetails.noDescription')}
-          </span>
+          <RichTextViewer className="text-sm mt-1" content={task.task_description || t('projectTaskDetails.noDescription')} />
         </div>
 
         <div>

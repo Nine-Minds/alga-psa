@@ -999,6 +999,7 @@ export class InvoiceService extends BaseService<IInvoice> {
           tenant: context.tenant,
           invoiceId: id,
           mutationKind: 'header_edit',
+          targetStatus: (data as { status?: string | null }).status ?? null,
           totalAmount: Number(existing.total_amount ?? 0),
           creditApplied: Number(existing.credit_applied ?? 0),
           totalPaid: Number(paidRow?.total ?? 0),
@@ -1736,7 +1737,8 @@ export class InvoiceService extends BaseService<IInvoice> {
         invoice_id: data.invoice_id,
         amount: data.payment_amount,
         payment_method: data.payment_method,
-        payment_date: data.payment_date || new Date().toISOString().split('T')[0],
+        // The moment, not its UTC date: that is already tomorrow on a US evening.
+        payment_date: data.payment_date || new Date(),
         reference_number: data.reference_number,
         notes: data.notes,
         // invoice_payments has no created_by column; attribution goes in metadata
@@ -2149,7 +2151,7 @@ export class InvoiceService extends BaseService<IInvoice> {
         invoice_id: data.invoice_id,
         amount: -data.refund_amount, // Negative amount for refund
         payment_method: 'refund',
-        payment_date: new Date().toISOString().split('T')[0],
+        payment_date: new Date(),
         reference_number: data.reference_number,
         notes: data.reason,
         status: 'refunded',

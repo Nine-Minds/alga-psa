@@ -10,7 +10,8 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
-import { extractTaskDescriptionText } from '../lib/taskRichText';
+import RichTextViewer from '@alga-psa/ui/editor/RichTextViewer';
+import { isTaskRichTextEmpty, parseTaskRichTextContent } from '../lib/taskRichText';
 
 // Dynamic import for TaskForm
 const TaskForm = dynamic(() => import('./TaskForm'), {
@@ -94,8 +95,8 @@ export default function TaskEdit({
     return selectedPhaseStatuses.find((s) => s.project_status_mapping_id === task.project_status_mapping_id);
   }, [selectedPhaseStatuses, task.project_status_mapping_id]);
 
-  const descriptionText = useMemo(() => {
-    return extractTaskDescriptionText(task.description_rich_text ?? task.description);
+  const descriptionBlocks = useMemo(() => {
+    return parseTaskRichTextContent(task.description_rich_text ?? task.description);
   }, [task.description, task.description_rich_text]);
 
   const printableHeader = (
@@ -109,7 +110,8 @@ export default function TaskEdit({
         { label: t('projectPrint.tasks.fields.dueDate', { defaultValue: 'Due Date' }), value: task.due_date ? formatDate(new Date(task.due_date), { dateStyle: 'medium' }) : undefined },
         { label: t('projectPrint.tasks.fields.estimatedHours', { defaultValue: 'Estimated Hours' }), value: task.estimated_hours ? `${task.estimated_hours}h` : undefined },
         { label: t('projectPrint.tasks.fields.wbsCode', { defaultValue: 'WBS Code' }), value: task.wbs_code },
-        { label: t('projectPrint.tasks.fields.description', { defaultValue: 'Description' }), value: descriptionText },
+        // Images inside the detail header are preserved by the print stylesheet.
+        { label: t('projectPrint.tasks.fields.description', { defaultValue: 'Description' }), value: isTaskRichTextEmpty(descriptionBlocks) ? null : <RichTextViewer content={descriptionBlocks} /> },
       ] satisfies PrintableDetailField[]}
     />
   );

@@ -1004,7 +1004,14 @@
       "reconcileDialogBody": "Conferma che i pagamenti esterni e i registri AlgaPay sono stati verificati e riconciliati. Questo rimuove il blocco del rinnovo senza emettere rimborsi o storni automatici.",
       "reconcileNoteLabel": "Nota di risoluzione",
       "reconcileNotePlaceholder": "es. Pagamento tramite assegno verificato nel registro AlgaPay",
-      "confirmReconcile": "Conferma riconciliazione"
+      "confirmReconcile": "Conferma riconciliazione",
+      "timelineTitle": "Attività e cronologia pagamenti AlgaPay",
+      "feesLabel": "Commissioni AlgaPay:",
+      "issueRefund": "Emetti rimborso",
+      "payoutsLabel": "Accrediti collegati:",
+      "byActor": "Da:",
+      "evidenceDueBy": "Prove dovute:",
+      "refundQueued": "Richiesta di rimborso AlgaPay inviata."
     },
     "acceptTaxDialog": {
       "title": "Accetta imposta di {{provider}}",

@@ -1,3 +1,4 @@
+import { appendLocalFile } from "./multipartFile";
 import type { ApiClient } from "./client";
 import type { ApiResult } from "./types";
 import type { PaginatedResponse, SuccessResponse, TicketListTag as DisplayTag } from "./tickets";
@@ -166,7 +167,7 @@ export function uploadContactAvatar(
   params: { apiKey: string; contactId: string; file: { uri: string; name: string; mimeType?: string | null }; signal?: AbortSignal },
 ): Promise<ApiResult<SuccessResponse<ContactAvatarResult>>> {
   const formData = new FormData();
-  formData.append("avatar", { uri: params.file.uri, name: params.file.name, type: params.file.mimeType ?? "image/jpeg" } as any);
+  appendLocalFile(formData, "avatar", params.file, "image/jpeg");
   return client.request<SuccessResponse<ContactAvatarResult>>({
     method: "POST",
     path: `/api/v1/contacts/${params.contactId}/avatar`,

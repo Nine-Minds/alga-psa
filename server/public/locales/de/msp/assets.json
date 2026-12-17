@@ -2502,7 +2502,8 @@
       "expected": "Erwartet",
       "present": "Vorhanden",
       "missing": "Fehlend",
-      "unexpected": "Unerwartet"
+      "unexpected": "Unerwartet",
+      "portalShared": "Geteilt"
     },
     "filters": {
       "client": "Kunde",
@@ -2585,6 +2586,15 @@
       "createTicket": "Ticket erstellen",
       "ticketTitle": "Bei Standortinventur fehlend: {{asset}}",
       "ticketDescription": "Bei der am {{date}} gestarteten Standortinventur nicht gefunden."
+    },
+    "portalShare": {
+      "shared": "Im Portal geteilt",
+      "listShared": "Ja",
+      "share": "Mit dem Kundenportal teilen",
+      "unshare": "Teilen mit dem Kunden beenden",
+      "label": "Kundenportal",
+      "sharedOn": "Geteilt am {{date}}",
+      "notShared": "Nicht geteilt"
     }
   },
   "scanLookup": {
@@ -2774,7 +2784,8 @@
       "requiresAcceptanceLabel": "Annahme erforderlich",
       "requiresAcceptanceHint": "Der Inhaber wird gebeten, die Ausgabevereinbarung anzunehmen.",
       "resend": "Erneut senden",
-      "resendSuccess": "Neuer Annahmelink ausgestellt",
+      "resendEmailed": "Neuer Annahmelink per E-Mail an den Inhaber gesendet",
+      "resendIssuedOnly": "Neuer Annahmelink ausgestellt, aber nicht per E-Mail gesendet",
       "resendFailed": "Die Annahmeanfrage konnte nicht erneut gesendet werden.",
       "markAccepted": "Als angenommen markieren",
       "markAcceptedTitle": "Ausgabe als angenommen markieren",
@@ -3000,6 +3011,58 @@
       "title": "Lizenzplätze",
       "checkedOut": "Ausgegeben am {{date}}",
       "expectedCheckin": "fällig am {{date}}"
+    }
+  },
+  "acceptance": {
+    "public": {
+      "title": "Annahme der Ausstattung",
+      "intro": "Bitte prüfen Sie die folgenden Gegenstände und die Vereinbarung und nehmen Sie sie dann an oder lehnen Sie sie ab.",
+      "heldBy": "Ausgegeben an",
+      "items": "Gegenstände",
+      "tag": "Kennzeichen",
+      "agreement": "Vereinbarung",
+      "version": "Version",
+      "signerName": "Geben Sie zur Annahme Ihren vollständigen Namen ein",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "declineComment": "Grund der Ablehnung",
+      "confirmDecline": "Ablehnung senden",
+      "cancel": "Zurück",
+      "nameRequired": "Geben Sie zur Annahme Ihren Namen ein.",
+      "commentRequired": "Geben Sie einen Ablehnungsgrund ein.",
+      "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+      "acceptedTitle": "Danke, die Annahme ist erfolgt",
+      "acceptedBody": "Ihre Annahme wurde erfasst. Sie können diese Seite schließen.",
+      "declinedTitle": "Ihre Antwort wurde gesendet",
+      "declinedBody": "Sie haben abgelehnt. Der Absender wurde benachrichtigt.",
+      "changed": "Die Vereinbarung hat sich geändert. Bitte laden Sie diese Seite neu.",
+      "outcome": {
+        "invalid": {
+          "title": "Dieser Link ist nicht verfügbar",
+          "body": "Der Link ist möglicherweise falsch eingegeben oder nicht mehr aktiv."
+        },
+        "expired": {
+          "title": "Dieser Link ist abgelaufen",
+          "body": "Aus Sicherheitsgründen funktionieren Annahmelinks nur begrenzte Zeit. Bitten Sie den Absender um einen neuen."
+        },
+        "revoked": {
+          "title": "Dieser Link wurde ersetzt",
+          "body": "Ein neuerer Link wurde gesendet. Bitte verwenden Sie den Link in der neuesten E-Mail."
+        },
+        "used": {
+          "title": "Dieser Link wurde bereits verwendet",
+          "body": "Für diesen Link wurde bereits eine Antwort erfasst."
+        },
+        "decided": {
+          "title": "Dies wurde bereits beantwortet",
+          "body": "Eine Antwort wurde bereits erfasst und kann über diesen Link nicht mehr geändert werden."
+        },
+        "rate_limited": {
+          "title": "Zu viele Versuche",
+          "body": "Bitte warten Sie einige Minuten und versuchen Sie es erneut."
+        },
+        "help": "Brauchen Sie Hilfe? Antworten Sie auf die E-Mail, in der Sie diesen Link erhalten haben."
+      }
     }
   },
   "assetCustodyHistory": {

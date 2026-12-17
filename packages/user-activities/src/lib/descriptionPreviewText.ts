@@ -1,3 +1,5 @@
+import { extractTaskDescriptionText } from '@alga-psa/projects/lib/taskRichText';
+
 /**
  * Plain-text preview for a description that may hold a whole HTML body.
  *
@@ -37,6 +39,7 @@ function decodeEntities(value: string): string {
 
 export function descriptionPreviewText(value: string | undefined): string {
   if (!value) return '';
+  value = extractTaskDescriptionText(value);
   if (!MARKUP_PATTERN.test(value)) return value;
 
   const stripped = value

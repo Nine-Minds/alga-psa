@@ -33,9 +33,13 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('../src/actions/paymentActions', () => ({
   getPaymentService: vi.fn(async () => mocks.paymentService),
 }));
-vi.mock('@alga-psa/shared/billingClients/paymentPreferences', () => ({
-  isOfflinePaymentMethod: (m: string | null | undefined) => m === 'check' || m === 'bank_transfer',
-}));
+vi.mock('@alga-psa/shared/billingClients/paymentPreferences', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/shared/billingClients/paymentPreferences')>();
+  return {
+    ...actual,
+    isOfflinePaymentMethod: (m: string | null | undefined) => m === 'check' || m === 'bank_transfer',
+  };
+});
 vi.mock('@alga-psa/tenancy/lib/tenantPortalUrl', () => ({
   getTenantPortalBaseUrl: vi.fn(async () => mocks.origin),
   buildTenantPortalUrl: vi.fn(),

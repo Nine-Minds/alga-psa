@@ -832,11 +832,18 @@
   "payments": {
     "header": {
       "title": "Pagos de AlgaPay",
-      "description": "Gestione su conexión comercial de AlgaPay, revise las capacidades y tarifas de procesamiento y seleccione el comercio predeterminado para obligaciones futuras."
+      "description": "Supervise cobros, liquidaciones, estado de sincronización y conflictos de revisión, y gestione su conexión comercial de AlgaPay.",
+      "staffDescription": "Supervise cobros, liquidaciones, estado de sincronización y conflictos de conciliación de AlgaPay."
+    },
+    "tabs": {
+      "collections": "Cobros",
+      "payouts": "Liquidaciones",
+      "reviewQueue": "Cola de revisión",
+      "connection": "Conexión"
     },
     "states": {
       "accessDeniedTitle": "Acceso denegado",
-      "accessDeniedDescription": "No cuenta con permisos para gestionar conexiones de pago de AlgaPay."
+      "accessDeniedDescription": "No cuenta con permisos para acceder a los pagos de AlgaPay."
     },
     "status": {
       "ready": "Listo",
@@ -1045,6 +1052,185 @@
     "errors": {
       "title": "No se pudo completar la acción",
       "generic": "No se pudo completar la acción de AlgaPay. Inténtelo de nuevo."
+    },
+    "alerts": {
+      "openReviewQueue": "Abrir cola de revisión",
+      "viewPayouts": "Ver liquidaciones",
+      "viewConnection": "Inspeccionar conexión",
+      "viewCollections": "Ver cobros"
+    },
+    "syncHealth": {
+      "title": "Estado de sincronización de AlgaPay",
+      "repairRequired": "Requiere reparación",
+      "stale": "Sincronización obsoleta",
+      "healthy": "Correcto",
+      "notConnected": "No conectado",
+      "refresh": "Actualizar",
+      "refreshing": "Actualizando...",
+      "lastSync": "Última sincronización / consulta",
+      "never": "Nunca",
+      "lastPoll": "Consultado:",
+      "outboxQueue": "Cola de salida",
+      "queued": "en cola",
+      "parked": "en espera",
+      "oldestPending": "Pendiente más antiguo:",
+      "authorityExpiry": "Autorización de cobro",
+      "expired": "vencida",
+      "expiringSoon": "vence pronto",
+      "nearestExpiry": "Próximo vencimiento:",
+      "stuckConfirmations": "Confirmaciones retenidas",
+      "oldestStuck": "Antigüedad máxima:",
+      "discrepancies": "Discrepancias",
+      "openReview": "abiertas para revisión",
+      "quarantinedEvents": "eventos en cuarentena"
+    },
+    "feeLedger": {
+      "title": "Totales separados de comisiones de AlgaPay",
+      "description": "Las comisiones de procesamiento, devolución, disputa y liquidación se registran por separado de las cuentas por cobrar brutas.",
+      "processing": "Procesamiento:",
+      "return": "Devolución:",
+      "dispute": "Disputa:",
+      "payout": "Liquidación:"
+    },
+    "collections": {
+      "title": "Cobros y estados de pago",
+      "description": "Supervise próximos cobros, liquidaciones ACH pendientes, pagos liquidados, fallos, devoluciones, disputas y reembolsos.",
+      "empty": "Ninguna actividad de cobro de AlgaPay coincide con este filtro.",
+      "autopayScheduled": "Pago automático",
+      "recovered": "Recuperado",
+      "needsRecovery": "Requiere recuperación",
+      "achSuppressed": "ACH pendiente — recordatorios y pago en línea suprimidos",
+      "evidenceDue": "Evidencia requerida antes del:",
+      "refundedPartial": "Reembolsado:",
+      "withdrawError": "No se pudo retirar la factura de AlgaPay.",
+      "withdrawSuccess": "Solicitud de retiro en cola para AlgaPay.",
+      "withdrawDialogTitle": "Retirar factura de AlgaPay",
+      "withdrawDialogBody": "El retiro detiene el cobro en línea en AlgaPay y registra su motivo en el historial de auditoría.",
+      "withdrawReasonLabel": "Motivo (auditado)",
+      "withdrawReasonPlaceholder": "p. ej., El cliente paga directamente mediante transferencia bancaria",
+      "withdrawing": "Retirando...",
+      "confirmWithdraw": "Confirmar retiro",
+      "filters": {
+        "all": "Todos",
+        "upcoming": "Próximos",
+        "processing": "En proceso",
+        "settled": "Liquidados",
+        "failed": "Fallidos",
+        "returned": "Devueltos",
+        "disputed": "En disputa",
+        "refunded": "Reembolsados"
+      },
+      "status": {
+        "upcoming": "Próximo",
+        "processing": "En proceso",
+        "settled": "Liquidado",
+        "failed": "Fallido",
+        "returned": "Devuelto",
+        "disputed": "En disputa",
+        "refunded": "Reembolsado"
+      },
+      "dispute": {
+        "opened": "Disputa abierta",
+        "won": "Disputa ganada",
+        "lost": "Disputa perdida"
+      },
+      "columns": {
+        "invoice": "Factura y cliente",
+        "status": "Estado",
+        "method": "Método y ref.",
+        "amount": "Importe",
+        "fees": "Comisiones",
+        "updated": "Fecha y hora",
+        "actions": "Acciones"
+      },
+      "actions": {
+        "refund": "Reembolsar",
+        "withdraw": "Retirar"
+      }
+    },
+    "payouts": {
+      "title": "Liquidaciones al comercio",
+      "description": "Liquidaciones con desglose de bruto, comisiones y neto vinculadas a facturas liquidadas.",
+      "refresh": "Actualizar liquidaciones",
+      "refreshing": "Actualizando...",
+      "empty": "Aún no se han registrado liquidaciones.",
+      "paidAt": "Pagada:",
+      "arrivalDate": "Fecha de llegada:",
+      "viewDetail": "Ver detalles",
+      "drawerTitle": "Detalles de la liquidación",
+      "close": "Cerrar",
+      "includedPayments": "Facturas y pagos incluidos",
+      "noLinkedPayments": "No se encontraron pagos de facturas vinculados a esta liquidación.",
+      "invoiceColumn": "Factura",
+      "clientColumn": "Cliente",
+      "paymentRefColumn": "Ref. de pago",
+      "amountColumn": "Importe",
+      "status": {
+        "pending": "Pendiente",
+        "inTransit": "En tránsito",
+        "paid": "Pagada",
+        "failed": "Fallida",
+        "canceled": "Cancelada"
+      },
+      "columns": {
+        "reference": "Liquidación",
+        "status": "Estado",
+        "arrival": "Llegada / Pago",
+        "gross": "Bruto",
+        "fees": "Comisiones",
+        "net": "Neto",
+        "payments": "Pagos",
+        "details": "Detalles"
+      }
+    },
+    "reviewQueue": {
+      "title": "Cola de revisión manual",
+      "description": "Conflictos en cuarentena de moneda, identidad, saldo, sobrepago y liquidación con historial inmutable de resolución.",
+      "empty": "Ningún conflicto de conciliación coincide con los filtros seleccionados.",
+      "resolve": "Resolver",
+      "expected": "Esperado:",
+      "actual": "Real:",
+      "historyTitle": "Historial de resolución",
+      "resolveError": "No se pudo resolver el conflicto de conciliación.",
+      "resolveSuccess": "Conflicto resuelto y agregado al historial de auditoría.",
+      "resolveDialogTitle": "Resolver conflicto de conciliación",
+      "resolveDialogBody": "Registre cómo se revisó y resolvió este conflicto. El historial previo y los registros contables permanecen inmutables.",
+      "resolveNoteLabel": "Nota de resolución",
+      "resolveNotePlaceholder": "p. ej., Se verificó el reembolso del pago en moneda incorrecta en la consola del comercio",
+      "resolving": "Guardando...",
+      "confirmResolve": "Marcar como resuelto",
+      "filters": {
+        "open": "Abiertos",
+        "resolved": "Resueltos",
+        "all": "Todos"
+      },
+      "status": {
+        "open": "Abierto",
+        "resolved": "Resuelto"
+      },
+      "kinds": {
+        "all": "Todos los tipos de conflicto"
+      }
+    },
+    "refund": {
+      "title": "Emitir reembolso de AlgaPay",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar reembolso",
+      "submitting": "Enviando reembolso...",
+      "remainingLabel": "Saldo reembolsable restante:",
+      "originalGross": "Pago original:",
+      "alreadyRefunded": "Ya reembolsado/revertido:",
+      "pendingRefund": "Reembolso pendiente:",
+      "paymentRef": "Referencia:",
+      "paymentSelectLabel": "Pago liquidado",
+      "amountLabel": "Importe a reembolsar ({{currency}})",
+      "fullAmount": "Total restante",
+      "exceedsRemaining": "El importe supera el saldo reembolsable restante.",
+      "reasonLabel": "Motivo (auditado)",
+      "reasonPlaceholder": "p. ej., Crédito parcial de SLA aprobado para el cliente",
+      "ledgerNotice": "Se conservan los registros del pago original. Se contabilizará un asiento compensatorio cuando AlgaPay confirme la liquidación.",
+      "queued": "Solicitud de reembolso enviada a AlgaPay.",
+      "error": "No se pudo enviar la solicitud de reembolso."
     }
   }
 }

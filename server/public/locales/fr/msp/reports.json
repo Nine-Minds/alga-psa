@@ -34,7 +34,8 @@
       "billing": "Facturation",
       "inventory": "Inventaire",
       "service": "Niveaux de service",
-      "sales": "Ventes"
+      "sales": "Ventes",
+      "assets": "Actifs"
     },
     "actions": {
       "viewReport": "Voir le rapport",
@@ -69,7 +70,10 @@
       "selectRange": "Sélectionner une période",
       "month": "Mois",
       "contractBook": "Portefeuille de contrats en cours, revenus depuis le début de l’année",
-      "pipelineSnapshot": "Pipeline ouvert actuel, affaires gagnées ce trimestre, clôtures dans les 30 prochains jours"
+      "pipelineSnapshot": "Pipeline ouvert actuel, affaires gagnées ce trimestre, clôtures dans les 30 prochains jours",
+      "asOfDate": "Soldes à la date choisie ci-dessous",
+      "stockOnHandNow": "Stock disponible actuel, valorisé au coût",
+      "warrantyAsOfToday": "Tous les appareils gérés ayant une date de garantie, à compter d’aujourd’hui"
     },
     "units": {
       "daysWithCount": "{{count}} jours"
@@ -223,6 +227,22 @@
       "opportunityPipeline": {
         "title": "Pipeline d'opportunités",
         "description": "Pipeline pondéré et prévisions par étape et devise, avec les affaires derrière chaque total."
+      },
+      "arAging": {
+        "title": "Balance âgée clients",
+        "description": "Soldes de factures impayées par client, répartis en courant, 1–30, 31–60, 61–90 et 90+ jours."
+      },
+      "slaBreach": {
+        "title": "Taux de non-respect des SLA",
+        "description": "Taux de non-respect de la prise en charge et de la résolution par technicien et par client, avec les tickets concernés derrière chaque taux."
+      },
+      "inventoryValue": {
+        "title": "Valeur du stock",
+        "description": "Stock disponible valorisé au coût, par produit et par emplacement, totalisé par devise."
+      },
+      "warrantyAging": {
+        "title": "Ancienneté des garanties",
+        "description": "Appareils gérés regroupés selon la garantie qui leur reste, de déjà expirée à 18 mois."
       }
     },
     "table": {
@@ -319,6 +339,46 @@
       "client": "Client",
       "pickClient": "Choisir un client",
       "chooseClientHint": "Choisissez un client pour comparer les dépenses entre ses profils de facturation. Seuls les clients facturés via plus d'un profil ont quelque chose à comparer."
+    },
+    "warrantyAging": {
+      "asOf": "Garantie restante au {{date}}",
+      "truncated": "Les {{count}} échéances les plus proches sont affichées ; les totaux ci-dessus couvrent tous les appareils.",
+      "buckets": {
+        "expired": "Expirée",
+        "d30": "Sous 30 jours",
+        "d60": "Sous 60 jours",
+        "d90": "Sous 90 jours",
+        "y1": "Sous 1 an",
+        "m18": "Sous 18 mois",
+        "later": "Plus tard"
+      },
+      "metrics": {
+        "withWarranty": "Appareils sous garantie",
+        "expired": "Expirée",
+        "within90Days": "Expirée ou sous 90 jours",
+        "clients": "Clients couverts"
+      },
+      "sections": {
+        "buckets": "Appareils par temps restant",
+        "devices": "Appareils par fin de garantie"
+      },
+      "table": {
+        "device": "Appareil",
+        "type": "Type",
+        "serial": "Numéro de série / étiquette",
+        "location": "Emplacement",
+        "expiry": "Fin de garantie",
+        "daysRemaining": "Jours restants",
+        "bucket": "Temps restant",
+        "devices": "Appareils"
+      },
+      "assetTypes": {
+        "workstation": "Poste de travail",
+        "server": "Serveur",
+        "network_device": "Périphérique réseau",
+        "mobile_device": "Appareil mobile",
+        "printer": "Imprimante"
+      }
     }
   },
   "contractReports": {
@@ -621,6 +681,85 @@
         "planRequired": "Ce rapport n’est pas inclus dans votre offre actuelle.",
         "notPermitted": "Vous n’avez pas l’autorisation de consulter ce rapport."
       }
+    }
+  },
+  "arAging": {
+    "title": "Balance âgée clients",
+    "description": "Soldes de factures impayées par client, âgés à partir de la date d’échéance, nets des avoirs appliqués et des paiements reçus. Les remboursements et les annulations remettent le montant au solde.",
+    "asOf": "À la date du",
+    "asOfNote": "Soldes au {{date}}.",
+    "empty": "Aucun solde impayé à cette date.",
+    "printTable": "Soldes impayés par client",
+    "errors": {
+      "load": "Le chargement de la balance âgée a échoué."
+    },
+    "table": {
+      "client": "Client",
+      "currencyHeading": "Devise",
+      "total": "Total impayé",
+      "totalsRow": "Total en {{currency}}",
+      "invoices": "Factures ouvertes"
+    },
+    "buckets": {
+      "current": "Courant",
+      "d1To30": "1–30 jours",
+      "d31To60": "31–60 jours",
+      "d61To90": "61–90 jours",
+      "d90Plus": "90+ jours"
+    },
+    "detail": {
+      "invoice": "Facture",
+      "dueDate": "Échéance",
+      "bucket": "Ancienneté",
+      "balance": "Solde",
+      "noDueDate": "Sans date d’échéance"
+    },
+    "csv": {
+      "totalsRow": "Total",
+      "sectionTitle": "Balance âgée clients ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "Taux de non-respect des SLA",
+    "description": "Taux de non-respect de la prise en charge et de la résolution par technicien et par client, chacun rapporté aux tickets dont le compteur a réellement tourné.",
+    "notMeasured": "Non mesuré",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} sur {{total}})",
+    "unassigned": "Non assigné",
+    "noClient": "Aucun client",
+    "printTable": "Taux de non-respect par {{dimension}}",
+    "columns": {
+      "technician": "Technicien",
+      "client": "Client",
+      "tickets": "Tickets",
+      "response": "Prise en charge",
+      "resolution": "Résolution",
+      "responseBreachRate": "Taux de non-respect de la prise en charge",
+      "resolutionBreachRate": "Taux de non-respect de la résolution"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Client",
+      "priority": "Priorité",
+      "breached": "Non respecté",
+      "truncatedNotice": "Affichage des {{count}} dernières violations — le nombre de tickets à côté du taux couvre toujours la fenêtre entière. Réduisez la plage de dates pour les voir toutes."
+    },
+    "empty": {
+      "noRows": "Aucun résultat SLA enregistré sur cette période.",
+      "noBreachedTickets": "Aucun ticket en non-respect sur cette période."
+    },
+    "errors": {
+      "load": "Le chargement du rapport de non-respect des SLA a échoué.",
+      "drill": "Le chargement des tickets en non-respect a échoué."
+    },
+    "csv": {
+      "responseMeasured": "Prise en charge mesurée",
+      "responseBreached": "Prise en charge non respectée",
+      "responseRate": "% de non-respect de la prise en charge",
+      "resolutionMeasured": "Résolution mesurée",
+      "resolutionBreached": "Résolution non respectée",
+      "resolutionRate": "% de non-respect de la résolution",
+      "totalsRow": "Total"
     }
   }
 }

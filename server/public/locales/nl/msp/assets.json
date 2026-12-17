@@ -2502,7 +2502,8 @@
       "expected": "Verwacht",
       "present": "Aanwezig",
       "missing": "Ontbrekend",
-      "unexpected": "Onverwacht"
+      "unexpected": "Onverwacht",
+      "portalShared": "Gedeeld"
     },
     "filters": {
       "client": "Klant",
@@ -2585,6 +2586,15 @@
       "createTicket": "Ticket aanmaken",
       "ticketTitle": "Ontbreekt bij controle op locatie: {{asset}}",
       "ticketDescription": "Niet gevonden tijdens de controle op locatie die op {{date}} is gestart."
+    },
+    "portalShare": {
+      "shared": "Gedeeld in het portaal",
+      "listShared": "Ja",
+      "share": "Delen met het klantenportaal",
+      "unshare": "Niet langer delen met de klant",
+      "label": "Klantenportaal",
+      "sharedOn": "Gedeeld op {{date}}",
+      "notShared": "Niet gedeeld"
     }
   },
   "scanLookup": {
@@ -2774,7 +2784,8 @@
       "requiresAcceptanceLabel": "Acceptatie vereist",
       "requiresAcceptanceHint": "De houder wordt gevraagd de uitgifteovereenkomst te accepteren.",
       "resend": "Opnieuw verzenden",
-      "resendSuccess": "Nieuwe acceptatielink uitgegeven",
+      "resendEmailed": "Nieuwe acceptatielink per e-mail naar de houder gestuurd",
+      "resendIssuedOnly": "Nieuwe acceptatielink uitgegeven, maar niet per e-mail verzonden",
       "resendFailed": "Het acceptatieverzoek kon niet opnieuw worden verzonden.",
       "markAccepted": "Markeren als geaccepteerd",
       "markAcceptedTitle": "Uitgifte markeren als geaccepteerd",
@@ -3000,6 +3011,58 @@
       "title": "Licentieplaatsen",
       "checkedOut": "Uitgegeven op {{date}}",
       "expectedCheckin": "retour op {{date}}"
+    }
+  },
+  "acceptance": {
+    "public": {
+      "title": "Acceptatie van apparatuur",
+      "intro": "Bekijk de onderstaande items en de overeenkomst en accepteer of weiger.",
+      "heldBy": "Uitgegeven aan",
+      "items": "Items",
+      "tag": "Label",
+      "agreement": "Overeenkomst",
+      "version": "Versie",
+      "signerName": "Typ uw volledige naam om te accepteren",
+      "accept": "Accepteren",
+      "decline": "Weigeren",
+      "declineComment": "Reden van weigering",
+      "confirmDecline": "Weigering verzenden",
+      "cancel": "Terug",
+      "nameRequired": "Voer uw naam in om te accepteren.",
+      "commentRequired": "Voer een reden voor de weigering in.",
+      "error": "Er is iets misgegaan. Probeer het opnieuw.",
+      "acceptedTitle": "Bedankt, dit is geaccepteerd",
+      "acceptedBody": "Uw acceptatie is vastgelegd. U kunt deze pagina sluiten.",
+      "declinedTitle": "Uw antwoord is verzonden",
+      "declinedBody": "U hebt geweigerd. De afzender is op de hoogte gebracht.",
+      "changed": "De overeenkomst is gewijzigd. Laad deze pagina opnieuw.",
+      "outcome": {
+        "invalid": {
+          "title": "Deze link is niet beschikbaar",
+          "body": "De link is mogelijk verkeerd getypt of niet meer actief."
+        },
+        "expired": {
+          "title": "Deze link is verlopen",
+          "body": "Om veiligheidsredenen werken acceptatielinks maar beperkte tijd. Vraag de afzender om een nieuwe."
+        },
+        "revoked": {
+          "title": "Deze link is vervangen",
+          "body": "Er is een nieuwere link verzonden. Gebruik de link in de laatste e-mail."
+        },
+        "used": {
+          "title": "Deze link is al gebruikt",
+          "body": "Er is al een antwoord vastgelegd voor deze link."
+        },
+        "decided": {
+          "title": "Dit is al beantwoord",
+          "body": "Er is al een antwoord vastgelegd en dit kan via deze link niet meer worden gewijzigd."
+        },
+        "rate_limited": {
+          "title": "Te veel pogingen",
+          "body": "Wacht een paar minuten en probeer het opnieuw."
+        },
+        "help": "Hulp nodig? Beantwoord de e-mail waarin u deze link hebt ontvangen."
+      }
     }
   },
   "assetCustodyHistory": {

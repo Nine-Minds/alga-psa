@@ -27,7 +27,7 @@ function isReturnedActionError(value: unknown): value is ActionMessageError | Ac
 interface ClientTimelinePanelProps {
   idPrefix: string;
   clientId: string;
-  formatMoney: (cents: number) => string;
+  formatMoney: (cents: number, currency?: string) => string;
   onEventClick: (event: ClientTimelineEvent) => void;
   /** AlgaDesk has no billing/inventory/materials surface: only ticket + interaction lanes. */
   isAlgaDeskMode?: boolean;
@@ -217,7 +217,7 @@ export default function ClientTimelinePanel({ idPrefix, clientId, formatMoney, o
                 {event.refLabel}
               </button>
               {event.summary ? <span className="text-[rgb(var(--color-text-600))]"> · {event.summary}</span> : null}
-              {event.amountCents != null ? <span className="text-[rgb(var(--color-text-500))]"> · {formatMoney(event.amountCents)}</span> : null}
+              {event.amountCents != null ? <span className="text-[rgb(var(--color-text-500))]"> · {formatMoney(event.amountCents, event.currencyCode)}</span> : null}
             </div>
             <div className="text-xs text-[rgb(var(--color-text-400))] mt-0.5">{relativeTime(event.occurredAt, t, formatDate)}</div>
           </li>

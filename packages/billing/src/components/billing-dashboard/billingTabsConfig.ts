@@ -20,6 +20,7 @@ export interface BillingTabDefinition {
   href: string;
   icon: React.ElementType;
   requiredPermission?: string;
+  requiredAnyPermission?: readonly string[];
 }
 
 export type BillingTabValue =
@@ -107,7 +108,13 @@ export const billingTabDefinitions: BillingTabDefinition[] = [
     labelKey: 'dashboard.tabs.payments',
     href: '/msp/billing?tab=payments',
     icon: CreditCard,
-    requiredPermission: 'algapay:manage_connection'
+    requiredAnyPermission: [
+      'algapay:manage_connection',
+      'algapay:refund',
+      'algapay:withdraw',
+      'invoice:read',
+      'billing:read',
+    ]
   },
   {
     value: 'tax-rates',

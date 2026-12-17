@@ -1,5 +1,7 @@
 'use client';
 
+import { MspProjectDataSourceProvider } from '../projects/MspProjectDataSourceProvider';
+
 import React, { useMemo, useCallback, useRef, type ReactNode } from 'react';
 import {
   LazyTicketDetails as TicketDetails,
@@ -91,14 +93,16 @@ export function MspActivityCrossFeatureProvider({ children }: { children: ReactN
   };
 
   renderTaskEditRef.current = (props: ActivityTaskEditRenderProps) => (
-    <TaskEdit
-      inDrawer={props.inDrawer}
-      users={props.users}
-      phase={props.phase}
-      task={props.task}
-      onClose={props.onClose}
-      onTaskUpdated={props.onTaskUpdated}
-    />
+    <MspProjectDataSourceProvider>
+      <TaskEdit
+        inDrawer={props.inDrawer}
+        users={props.users}
+        phase={props.phase}
+        task={props.task}
+        onClose={props.onClose}
+        onTaskUpdated={props.onTaskUpdated}
+      />
+    </MspProjectDataSourceProvider>
   );
 
   renderEntryPopupRef.current = (props: ActivityEntryPopupRenderProps) => (
@@ -150,14 +154,16 @@ export function MspActivityCrossFeatureProvider({ children }: { children: ReactN
   );
 
   renderConvertAdHocToProjectTaskRef.current = (props: ActivityConvertAdHocRenderProps) => (
-    <ConvertAdHocToProjectTaskDialog
-      isOpen
-      onClose={props.onClose}
-      title={props.title}
-      description={props.description}
-      assignedTo={props.assignedTo}
-      onConverted={props.onConverted}
-    />
+    <MspProjectDataSourceProvider>
+      <ConvertAdHocToProjectTaskDialog
+        isOpen
+        onClose={props.onClose}
+        title={props.title}
+        description={props.description}
+        assignedTo={props.assignedTo}
+        onConverted={props.onConverted}
+      />
+    </MspProjectDataSourceProvider>
   );
 
   const renderTicketDetails = useCallback(

@@ -4,8 +4,11 @@ import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alg
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { featureFlags } from '@alga-psa/core/server';
+import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
+import { AMP_ASSUMED_CURRENCY_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
+import { unparseCSV } from '../utils/csvParser';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
-import { configurationForPriceBookJob } from './priceBookJobIdentity';
+import { catalogImportPolicy, configurationForPriceBookJob } from './priceBookJobIdentity';
 import { isOrphanedQueuedJob, ORPHANED_QUEUED_DISPATCH_STALE_MS } from './queuedDispatchGuard';
 import { getPriceBook } from '@alga-psa/billing/lib/catalog/priceBooks';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
@@ -23,6 +26,8 @@ import { listPullers } from '@alga-psa/migration-sources';
 import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
 import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
+import { MIGRATION_CREATE_RESOURCES } from '@alga-psa/jobs/lib/migrations/applyPermissions';
+import { activeMspTechnicians, extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
 import { MigrationReportService } from './MigrationReportService';
@@ -33,6 +38,7 @@ import {
   type LoadMigrationPreflightRecordsOptions,
 } from './migrationPreflightService';
 import {
+  EXCLUSION_REPORT_PREFIX,
   isMigrationSourceOrigin,
   migrationTargetPolicies,
   type MigrationConflictResolution,
@@ -69,30 +75,47 @@ async function requirePermission(action: 'read' | 'manage'): Promise<{ tenant: s
   return { tenant: currentUser.tenant, userId: currentUser.user_id };
 }
 
-/** Generic AMP entry points can also receive a price book job id directly. */
+/** Protect price book jobs on every entry point and check domain creation rights before dispatch. */
 async function requirePriceBookJobAccess(tenant: string, migrationJobId: string, applying = false): Promise<void> {
   const dbConn = await createTenantKnex(tenant);
   const job = await tenantDb(dbConn.knex, tenant).table('migration_jobs').where({ migration_job_id: migrationJobId }).first();
-  if (!job || migrationTargetPolicies(job)) return;
+  if (!job) return;
+  const workspace = migrationTargetPolicies(job);
+  if (workspace && !applying) return;
   const db = tenantDb(dbConn.knex, tenant);
-  const hasServiceImports = Boolean(await db.table('migration_staged_records')
-    .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices']).first('migration_staged_record_id'));
-  await configurationForPriceBookJob(dbConn.knex, tenant, job);
-  if (!job.price_book_id && !hasServiceImports) return;
+  const stagedTypes = new Set<string>((await db.table('migration_staged_records')
+    .where({ migration_job_id: migrationJobId }).whereIn('entity_type', ['services', 'catalog_prices', 'products', ...Object.keys(MIGRATION_CREATE_RESOURCES)])
+    .distinct('entity_type')).map(row => String(row.entity_type)));
+  if (!workspace) await configurationForPriceBookJob(dbConn.knex, tenant, job);
+  const { hasCatalogImports, requiresPriceBookAccess } = catalogImportPolicy(job, stagedTypes);
+  const checkCatalog = !workspace && hasCatalogImports && (requiresPriceBookAccess || applying);
+  const createResources = applying
+    ? Object.entries(MIGRATION_CREATE_RESOURCES).filter(([entity]) => stagedTypes.has(entity))
+    : [];
+  if (!checkCatalog && !createResources.length) return;
   const user = await getCurrentUser();
-  if (!user || !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
-    throw new Error('Price books are not enabled for this account.');
+  if (!user) throw new Error('No authenticated user found');
+  for (const [, resource] of createResources) {
+    if (!(await hasPermission(user, resource, 'create'))) {
+      throw new Error(`AMP_PERMISSION_DENIED:${resource}:create`);
+    }
   }
-  if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
-  if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
-  if (!applying) return;
-  const stagedTypes = new Set((await db.table('migration_staged_records').where({ migration_job_id: migrationJobId }).distinct('entity_type')).map((row: any) => String(row.entity_type)));
-  if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
-    throw new Error('Permission denied: service:update is required for price book imports.');
+  if (!checkCatalog) return;
+  if (requiresPriceBookAccess) {
+    if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: user.user_id, tenantId: tenant }))) {
+      throw new Error('Price books are not enabled for this account.');
+    }
+    if (!(await hasPermission(user, 'import_export', 'manage'))) throw new Error('Permission denied: import_export:manage is required for price book imports.');
+    if (!(await hasPermission(user, 'billing', 'read'))) throw new Error('Permission denied: billing:read is required for price book imports.');
+    if (!applying) return;
+    if ((job.price_book_id || stagedTypes.has('catalog_prices')) && !(await hasPermission(user, 'service', 'update'))) {
+      throw new Error('Permission denied: service:update is required for price book imports.');
+    }
   }
+  // Products can be new even when no rates will be written.
   const reports = new MigrationReportService(dbConn.knex, tenant);
   const [plan, preflight] = await Promise.all([
-    (job.price_book_id || hasServiceImports)
+    requiresPriceBookAccess
       ? reports.getCatalogPricePlan(migrationJobId)
       : Promise.resolve(null),
     reports.getPreflightReport(migrationJobId),
@@ -301,6 +324,8 @@ export interface MigrationConfigurationOptions {
   packageAssetTypeNames: string[];
   packageAssetStatuses: Array<{ name: string; statusKind: string | null }>;
   packageAssetVendorNames: string[];
+  technicianUserIds: string[];
+  packageTechnicians: Array<{ key: string; name: string | null }>;
   packageCheckoutUsers: Array<{ key: string; email: string | null; name: string | null }>;
   packageAssetCustomFields: Array<{ assetTypeName: string; fieldName: string; sampleValue: string | null; recordCount: number }>;
   stagedEntityTypes: AmpEntityType[];
@@ -361,6 +386,7 @@ export async function loadMigrationConfigurationOptions(
     stagedAssetStatusRows,
     stagedAssetVendorRows,
     stagedCheckoutUserRows,
+    stagedTechnicians,
   ] = await Promise.all([
     distinctPayloadValues('tickets', 'status_name'),
     distinctPayloadValues('tickets', 'priority_name'),
@@ -386,6 +412,12 @@ export async function loadMigrationConfigurationOptions(
       .whereRaw(`payload ->> 'holder_kind' = 'user'`)
       .whereRaw(`planned_match_key IS DISTINCT FROM 'identity_mapping'`)
       .select('payload'),
+    db.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'time_entries' })
+      .whereRaw(`planned_match_key IS DISTINCT FROM 'identity_mapping'`)
+      .distinct(knex.raw(`payload ->> 'technician_email' AS technician_email`),
+        knex.raw(`payload ->> 'technician_external_identifier' AS technician_external_identifier`),
+        knex.raw(`payload ->> 'technician_name' AS technician_name`)),
   ]);
   const customFieldQuery = await knex.raw(`
     SELECT s.payload->>'asset_type_name' AS "assetTypeName", field.key AS "fieldName",
@@ -410,6 +442,12 @@ export async function loadMigrationConfigurationOptions(
   const packageAssetVendorNames = (stagedAssetVendorRows as Array<{ value: string }>)
     .map((row) => row.value)
     .filter(Boolean);
+
+  const technicians = new Map<string, { key: string; name: string | null }>();
+  for (const row of stagedTechnicians) {
+    const { key, name } = extractTechnicianIdentity(row);
+    if (key) technicians.set(key, { key, name });
+  }
 
   const checkoutUserMap = new Map<string, { key: string; email: string | null; name: string | null }>();
   for (const row of stagedCheckoutUserRows as Array<{ payload: unknown }>) {
@@ -457,6 +495,8 @@ export async function loadMigrationConfigurationOptions(
     packageAssetTypeNames,
     packageAssetStatuses,
     packageAssetVendorNames,
+    technicianUserIds: technicians.size ? await activeMspTechnicians(db).pluck('user_id') : [],
+    packageTechnicians: [...technicians.values()].sort((a, b) => a.key.localeCompare(b.key)),
     packageCheckoutUsers,
     packageAssetCustomFields: (customFieldQuery.rows ?? customFieldQuery).map((row: any) => ({
       assetTypeName: row.assetTypeName,
@@ -897,12 +937,57 @@ export async function getMigrationSkipProvenance(
 /** CSV export of the preflight or outcome report for download. */
 export async function getMigrationReportCsv(
   migrationJobId: string,
-  reportType: 'preflight' | 'outcome'
+  reportType: 'preflight' | 'outcome' | 'prices' | 'exclusions'
 ): Promise<string> {
   const { tenant } = await requirePermission('read');
   await requirePriceBookJobAccess(tenant, migrationJobId);
+  // Deferred prices skip the price book check above, but the file still lists rates.
+  if (reportType === 'prices') {
+    const user = await getCurrentUser();
+    if (!user || !(await hasPermission(user, 'billing', 'read'))) {
+      throw new Error('Permission denied: billing:read is required to download prices.');
+    }
+  }
   const { knex } = await createTenantKnex(tenant);
   const reports = new MigrationReportService(knex, tenant);
+
+  if (reportType === 'prices' || reportType === 'exclusions') {
+    const db = tenantDb(knex, tenant);
+    const report = await reports.getPreflightReport(migrationJobId);
+    if (reportType === 'exclusions') {
+      if (!report?.issues.some(issue => issue.code === 'ATTACHMENT_FILES_EXCLUDED')) return '';
+      const row = await db.table('migration_reports')
+        .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
+      const summary = typeof row?.summary === 'string' ? JSON.parse(row.summary) : row?.summary;
+      const fields = ['package_record_id', 'entity_package_record_id', 'reason', 'detail'];
+      if (!summary?.exclusionPages) return unparseCSV(summary?.exclusions ?? [], fields);
+      const header = unparseCSV([], fields);
+      const parts = [header];
+      for (let page = 0; page < summary.exclusionPages; page++) {
+        const chunk = await db.table('migration_reports').where({
+          migration_job_id: migrationJobId, report_type: `${EXCLUSION_REPORT_PREFIX}${page}`,
+        }).first('summary');
+        if (!chunk) throw new Error('Missing attachment exclusion report page.');
+        const data = typeof chunk.summary === 'string' ? JSON.parse(chunk.summary) : chunk.summary;
+        parts.push(unparseCSV(data.exclusions, fields).slice(header.length));
+      }
+      return parts.join('');
+    }
+    if (!report?.issues.some(issue => issue.code === 'CATALOG_PRICES_DEFERRED')) return '';
+    const prices = await db.table('migration_staged_records')
+      .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', planned_outcome: 'skipped' })
+      .whereNull('planned_match_key')
+      .whereRaw("conflict_resolution->>'action' IS DISTINCT FROM ?", ['skip'])
+      .orderBy('package_record_id').select('payload');
+    return unparseCSV(prices.map(row => {
+      const item = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+      const extension = JSON.parse(item.extension_json || '{}');
+      const currency = item.currency || extension[AMP_ASSUMED_CURRENCY_EXTENSION_KEY];
+      const price = item.rate_minor != null && currency
+        ? minorUnitsToDecimalText(item.rate_minor, currency) : extension[AMP_PRICE_TEXT_EXTENSION_KEY];
+      return { ...item, price, currency };
+    }), ['item_kind', 'sku', 'name', 'price', 'currency']);
+  }
 
   if (reportType === 'preflight') {
     const report = await reports.getPreflightReport(migrationJobId);

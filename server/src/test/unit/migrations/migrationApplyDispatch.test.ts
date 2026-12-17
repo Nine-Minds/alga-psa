@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ORPHANED_QUEUED_DISPATCH_STALE_MS } from '../../../lib/migrations/queuedDispatchGuard';
 
 interface MockJobRow {
+  stagedType?: string;
   migration_job_id: string;
   state: string;
   price_book_id: string | null;
@@ -64,6 +65,9 @@ function makeQueryBuilder(tableName: string) {
     },
     whereIn() {
       return builder;
+    },
+    async distinct() {
+      return jobRow.stagedType ? [{ entity_type: jobRow.stagedType }] : [];
     },
     whereRaw(sql: string, bindings: unknown[] = []) {
       whereRecord[`raw:${sql}`] = bindings;
@@ -156,6 +160,16 @@ describe('executeMigrationJob dispatch', () => {
     mocks.initializeJobRunner.mockResolvedValue(undefined);
     mocks.getJobRunner.mockResolvedValue({ scheduleJob: mocks.scheduleJob });
   });
+
+  it.each([['contracts', 'billing'], ['time_entries', 'time_entry']])(
+    'checks %s creation without catalog rows before reserving the job', async (type, denied) => {
+      jobRow.stagedType = type;
+      mocks.hasPermission.mockImplementation(async (_, resource, action) => !(resource === denied && action === 'create'));
+      await expect(executeMigrationJob('migration-1')).rejects.toThrow(`AMP_PERMISSION_DENIED:${denied}:create`);
+      expect(mocks.scheduleJob).not.toHaveBeenCalled();
+      expect(jobRow.state).toBe('ready');
+    },
+  );
 
   it('rejects dispatch when unresolved reconciliation conflicts remain', async () => {
     unresolvedConflict = { migration_staged_record_id: 'staged-conflict-1' };

@@ -34,7 +34,8 @@
       "billing": "Facturatie",
       "inventory": "Inventaris",
       "service": "Serviceniveaus",
-      "sales": "Verkoop"
+      "sales": "Verkoop",
+      "assets": "Assets"
     },
     "actions": {
       "viewReport": "Rapport bekijken",
@@ -69,7 +70,10 @@
       "selectRange": "Selecteer een datumbereik",
       "month": "Maand",
       "contractBook": "Huidige contractportefeuille, omzet dit jaar tot nu toe",
-      "pipelineSnapshot": "Open salesfunnel nu, gewonnen dit kwartaal, sluiting in de komende 30 dagen"
+      "pipelineSnapshot": "Open salesfunnel nu, gewonnen dit kwartaal, sluiting in de komende 30 dagen",
+      "asOfDate": "Saldi per de hieronder gekozen datum",
+      "stockOnHandNow": "Huidige voorraad, gewaardeerd tegen kostprijs",
+      "warrantyAsOfToday": "Elk beheerd apparaat met een garantiedatum, gemeten vanaf vandaag"
     },
     "units": {
       "daysWithCount": "{{count}} dagen"
@@ -223,6 +227,22 @@
       "opportunityPipeline": {
         "title": "Salesfunnel",
         "description": "Gewogen salesfunnel en prognose per fase en valuta, met de deals achter elk totaal."
+      },
+      "arAging": {
+        "title": "Ouderdomsanalyse debiteuren",
+        "description": "Openstaande factuursaldi per klant, verdeeld over actueel, 1–30, 31–60, 61–90 en 90+ dagen."
+      },
+      "slaBreach": {
+        "title": "SLA-overtredingspercentage",
+        "description": "Overtredingspercentages voor reactie en oplossing per technicus en per klant, met de overtreden tickets achter elk percentage."
+      },
+      "inventoryValue": {
+        "title": "Voorraadwaarde",
+        "description": "Voorraad gewaardeerd tegen kostprijs, per product en locatie, per valuta getotaliseerd."
+      },
+      "warrantyAging": {
+        "title": "Garantieveroudering",
+        "description": "Beheerde apparaten gegroepeerd naar de garantie die ze nog hebben, van al verlopen tot 18 maanden."
       }
     },
     "table": {
@@ -319,6 +339,46 @@
       "client": "Klant",
       "pickClient": "Kies een klant",
       "chooseClientHint": "Kies een klant om de besteding over zijn facturatieprofielen te vergelijken. Alleen klanten die via meer dan één profiel worden gefactureerd hebben iets te vergelijken."
+    },
+    "warrantyAging": {
+      "asOf": "Resterende garantie op {{date}}",
+      "truncated": "De {{count}} eerstvolgende einddata worden getoond; de aantallen hierboven dekken alle apparaten.",
+      "buckets": {
+        "expired": "Verlopen",
+        "d30": "Binnen 30 dagen",
+        "d60": "Binnen 60 dagen",
+        "d90": "Binnen 90 dagen",
+        "y1": "Binnen 1 jaar",
+        "m18": "Binnen 18 maanden",
+        "later": "Over meer dan 18 maanden"
+      },
+      "metrics": {
+        "withWarranty": "Apparaten met garantie",
+        "expired": "Verlopen",
+        "within90Days": "Verlopen of binnen 90 dagen",
+        "clients": "Opgenomen klanten"
+      },
+      "sections": {
+        "buckets": "Apparaten per resterende tijd",
+        "devices": "Apparaten per einde van de garantie"
+      },
+      "table": {
+        "device": "Apparaat",
+        "type": "Type",
+        "serial": "Serienummer / tag",
+        "location": "Locatie",
+        "expiry": "Garantie eindigt",
+        "daysRemaining": "Resterende dagen",
+        "bucket": "Resterende tijd",
+        "devices": "Apparaten"
+      },
+      "assetTypes": {
+        "workstation": "Werkstation",
+        "server": "Server",
+        "network_device": "Netwerkapparaat",
+        "mobile_device": "Mobiel apparaat",
+        "printer": "Printer"
+      }
     }
   },
   "contractReports": {
@@ -621,6 +681,85 @@
         "planRequired": "Dit rapport valt niet onder uw huidige abonnement.",
         "notPermitted": "U hebt geen rechten om dit rapport te bekijken."
       }
+    }
+  },
+  "arAging": {
+    "title": "Ouderdomsanalyse debiteuren",
+    "description": "Openstaande factuursaldi per klant, geteld vanaf de vervaldatum, na aftrek van toegepast krediet en ontvangen betalingen. Terugbetalingen en terugboekingen tellen weer mee in het saldo.",
+    "asOf": "Peildatum",
+    "asOfNote": "Saldi per {{date}}.",
+    "empty": "Geen openstaande saldi op deze datum.",
+    "printTable": "Openstaande saldi per klant",
+    "errors": {
+      "load": "Het laden van de ouderdomsanalyse is mislukt."
+    },
+    "table": {
+      "client": "Klant",
+      "currencyHeading": "Valuta",
+      "total": "Totaal openstaand",
+      "totalsRow": "Totaal ({{currency}})",
+      "invoices": "Open facturen"
+    },
+    "buckets": {
+      "current": "Actueel",
+      "d1To30": "1–30 dagen",
+      "d31To60": "31–60 dagen",
+      "d61To90": "61–90 dagen",
+      "d90Plus": "90+ dagen"
+    },
+    "detail": {
+      "invoice": "Factuur",
+      "dueDate": "Vervaldatum",
+      "bucket": "Ouderdom",
+      "balance": "Saldo",
+      "noDueDate": "Geen vervaldatum"
+    },
+    "csv": {
+      "totalsRow": "Totaal",
+      "sectionTitle": "Ouderdomsanalyse debiteuren ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "SLA-overtredingspercentage",
+    "description": "Overtredingspercentages voor reactie en oplossing per technicus en per klant, elk ten opzichte van de tickets waarvan de klok echt liep.",
+    "notMeasured": "Niet gemeten",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} van {{total}})",
+    "unassigned": "Niet toegewezen",
+    "noClient": "Geen klant",
+    "printTable": "Overtredingspercentage per {{dimension}}",
+    "columns": {
+      "technician": "Technicus",
+      "client": "Klant",
+      "tickets": "Tickets",
+      "response": "Reactie",
+      "resolution": "Oplossing",
+      "responseBreachRate": "Overtredingspercentage reactie",
+      "resolutionBreachRate": "Overtredingspercentage oplossing"
+    },
+    "detail": {
+      "ticket": "Ticket",
+      "client": "Klant",
+      "priority": "Prioriteit",
+      "breached": "Overtreden",
+      "truncatedNotice": "De {{count}} meest recente overtredingen worden weergegeven — het aantal tickets naast het percentage dekt nog steeds het hele venster. Beperk het datumbereik om ze allemaal te zien."
+    },
+    "empty": {
+      "noRows": "Geen SLA-uitkomsten vastgelegd in deze periode.",
+      "noBreachedTickets": "Geen overtreden tickets in deze periode."
+    },
+    "errors": {
+      "load": "Het laden van het SLA-overtredingsrapport is mislukt.",
+      "drill": "Het laden van de overtreden tickets is mislukt."
+    },
+    "csv": {
+      "responseMeasured": "Reactie gemeten",
+      "responseBreached": "Reactie overtreden",
+      "responseRate": "% reactie overtreden",
+      "resolutionMeasured": "Oplossing gemeten",
+      "resolutionBreached": "Oplossing overtreden",
+      "resolutionRate": "% oplossing overtreden",
+      "totalsRow": "Totaal"
     }
   }
 }

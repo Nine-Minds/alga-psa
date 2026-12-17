@@ -832,11 +832,18 @@
   "payments": {
     "header": {
       "title": "AlgaPay-betalningar",
-      "description": "Hantera din AlgaPay-handlaranslutning, granska funktioner och transaktionsavgifter samt välj standardhandlare för framtida förpliktelser."
+      "description": "Övervaka indrivningar, utbetalningar, synkroniseringsstatus och granskningskonflikter samt hantera din AlgaPay-handlaranslutning.",
+      "staffDescription": "Övervaka AlgaPay-indrivningar, utbetalningar, synkroniseringsstatus och avstämningskonflikter."
+    },
+    "tabs": {
+      "collections": "Indrivningar",
+      "payouts": "Utbetalningar",
+      "reviewQueue": "Granskningskö",
+      "connection": "Anslutning"
     },
     "states": {
       "accessDeniedTitle": "Åtkomst nekad",
-      "accessDeniedDescription": "Du saknar behörighet att hantera betalningsanslutningar för AlgaPay."
+      "accessDeniedDescription": "Du saknar behörighet att komma åt AlgaPay-betalningar."
     },
     "status": {
       "ready": "Redo",
@@ -1045,6 +1052,185 @@
     "errors": {
       "title": "Åtgärden kunde inte slutföras",
       "generic": "AlgaPay-åtgärden kunde inte slutföras. Försök igen."
+    },
+    "alerts": {
+      "openReviewQueue": "Öppna granskningskö",
+      "viewPayouts": "Visa utbetalningar",
+      "viewConnection": "Granska anslutning",
+      "viewCollections": "Visa indrivningar"
+    },
+    "syncHealth": {
+      "title": "AlgaPay-synkroniseringsstatus",
+      "repairRequired": "Åtgärd krävs",
+      "stale": "Inaktuell synkronisering",
+      "healthy": "Felfri",
+      "notConnected": "Ej ansluten",
+      "refresh": "Uppdatera",
+      "refreshing": "Uppdaterar...",
+      "lastSync": "Senaste synkronisering / kontroll",
+      "never": "Aldrig",
+      "lastPoll": "Kontrollerad:",
+      "outboxQueue": "Utgående kö",
+      "queued": "i kö",
+      "parked": "parkerade",
+      "oldestPending": "Äldst väntande:",
+      "authorityExpiry": "Indrivningsfullmakt",
+      "expired": "utgången",
+      "expiringSoon": "löper ut snart",
+      "nearestExpiry": "Nästa utgång:",
+      "stuckConfirmations": "Fastnade bekräftelser",
+      "oldestStuck": "Äldsta ålder:",
+      "discrepancies": "Avvikelser",
+      "openReview": "öppna för granskning",
+      "quarantinedEvents": "karantänsatta händelser"
+    },
+    "feeLedger": {
+      "title": "Separata AlgaPay-avgiftssummor",
+      "description": "Bearbetnings-, retur-, tvist- och utbetalningsavgifter spåras separat från fakturornas bruttofordringar.",
+      "processing": "Bearbetning:",
+      "return": "Retur:",
+      "dispute": "Tvist:",
+      "payout": "Utbetalning:"
+    },
+    "collections": {
+      "title": "Indrivningar och betalningsstatusar",
+      "description": "Övervaka kommande indrivningar, väntande ACH-avräkningar, avräknade betalningar, misslyckanden, returer, tvister och återbetalningar.",
+      "empty": "Ingen indrivningsaktivitet i AlgaPay matchar detta filter.",
+      "autopayScheduled": "Autogiro",
+      "recovered": "Återställd",
+      "needsRecovery": "Kräver återställning",
+      "achSuppressed": "Väntande ACH — påminnelser och kassa pausade",
+      "evidenceDue": "Underlag ska lämnas senast:",
+      "refundedPartial": "Återbetald:",
+      "withdrawError": "Kunde inte dra tillbaka fakturan från AlgaPay.",
+      "withdrawSuccess": "Begäran om tillbakadragande köad till AlgaPay.",
+      "withdrawDialogTitle": "Dra tillbaka faktura från AlgaPay",
+      "withdrawDialogBody": "Tillbakadragande stoppar onlineindrivning hos AlgaPay och loggar din orsak i granskningsloggen.",
+      "withdrawReasonLabel": "Orsak (granskningsloggad)",
+      "withdrawReasonPlaceholder": "t.ex. Kunden betalar direkt via banköverföring",
+      "withdrawing": "Drar tillbaka...",
+      "confirmWithdraw": "Bekräfta tillbakadragande",
+      "filters": {
+        "all": "Alla",
+        "upcoming": "Kommande",
+        "processing": "Behandlas",
+        "settled": "Avräknade",
+        "failed": "Misslyckade",
+        "returned": "Returnerade",
+        "disputed": "Tvistade",
+        "refunded": "Återbetalda"
+      },
+      "status": {
+        "upcoming": "Kommande",
+        "processing": "Behandlas",
+        "settled": "Avräknad",
+        "failed": "Misslyckad",
+        "returned": "Returnerad",
+        "disputed": "Tvistad",
+        "refunded": "Återbetald"
+      },
+      "dispute": {
+        "opened": "Tvist öppen",
+        "won": "Tvist vunnen",
+        "lost": "Tvist förlorad"
+      },
+      "columns": {
+        "invoice": "Faktura och kund",
+        "status": "Status",
+        "method": "Metod och ref.",
+        "amount": "Belopp",
+        "fees": "Avgifter",
+        "updated": "Tidsstämpel",
+        "actions": "Åtgärder"
+      },
+      "actions": {
+        "refund": "Återbetala",
+        "withdraw": "Dra tillbaka"
+      }
+    },
+    "payouts": {
+      "title": "Handlarutbetalningar",
+      "description": "Avräkningsutbetalningar med brutto-, avgifts- och nettouppdelning kopplade till avräknade fakturor.",
+      "refresh": "Uppdatera utbetalningar",
+      "refreshing": "Uppdaterar...",
+      "empty": "Inga utbetalningar har registrerats ännu.",
+      "paidAt": "Utbetald:",
+      "arrivalDate": "Ankomstdatum:",
+      "viewDetail": "Visa detaljer",
+      "drawerTitle": "Utbetalningsdetaljer",
+      "close": "Stäng",
+      "includedPayments": "Inkluderade fakturor och betalningar",
+      "noLinkedPayments": "Inga länkade fakturabetalningar hittades för denna utbetalning.",
+      "invoiceColumn": "Faktura",
+      "clientColumn": "Kund",
+      "paymentRefColumn": "Betalningsref.",
+      "amountColumn": "Belopp",
+      "status": {
+        "pending": "Väntande",
+        "inTransit": "På väg",
+        "paid": "Utbetald",
+        "failed": "Misslyckad",
+        "canceled": "Avbruten"
+      },
+      "columns": {
+        "reference": "Utbetalning",
+        "status": "Status",
+        "arrival": "Ankomst / Utbetald",
+        "gross": "Brutto",
+        "fees": "Avgifter",
+        "net": "Netto",
+        "payments": "Betalningar",
+        "details": "Detaljer"
+      }
+    },
+    "reviewQueue": {
+      "title": "Manuell granskningskö",
+      "description": "Karantänsatta valuta-, identitets-, saldo-, överbetalnings- och avräkningskonflikter med oföränderlig lösningshistorik.",
+      "empty": "Inga avstämningskonflikter matchar valda filter.",
+      "resolve": "Lös",
+      "expected": "Förväntat:",
+      "actual": "Faktiskt:",
+      "historyTitle": "Lösningshistorik",
+      "resolveError": "Kunde inte lösa avstämningskonflikten.",
+      "resolveSuccess": "Konflikten löst och tillagd i granskningshistoriken.",
+      "resolveDialogTitle": "Lös avstämningskonflikt",
+      "resolveDialogBody": "Dokumentera hur denna konflikt granskades och löstes. Tidigare historik och bokföringsposter förblir oföränderliga.",
+      "resolveNoteLabel": "Lösningsanteckning",
+      "resolveNotePlaceholder": "t.ex. Bekräftade återbetalning i fel valuta i handlarkonsolen",
+      "resolving": "Sparar...",
+      "confirmResolve": "Markera som löst",
+      "filters": {
+        "open": "Öppna",
+        "resolved": "Lösta",
+        "all": "Alla"
+      },
+      "status": {
+        "open": "Öppen",
+        "resolved": "Löst"
+      },
+      "kinds": {
+        "all": "Alla konflikttyper"
+      }
+    },
+    "refund": {
+      "title": "Gör AlgaPay-återbetalning",
+      "cancel": "Avbryt",
+      "confirm": "Bekräfta återbetalning",
+      "submitting": "Skickar återbetalning...",
+      "remainingLabel": "Kvarstående återbetalningsbart:",
+      "originalGross": "Ursprunglig betalning:",
+      "alreadyRefunded": "Redan återbetalt/återfört:",
+      "pendingRefund": "Väntande återbetalning:",
+      "paymentRef": "Referens:",
+      "paymentSelectLabel": "Avräknad betalning",
+      "amountLabel": "Återbetalningsbelopp ({{currency}})",
+      "fullAmount": "Hela återstående beloppet",
+      "exceedsRemaining": "Beloppet överskrider återstående återbetalningsbart saldo.",
+      "reasonLabel": "Orsak (granskningsloggad)",
+      "reasonPlaceholder": "t.ex. Delvis SLA-kredit godkänd för kund",
+      "ledgerNotice": "Ursprungliga betalningsposter bevaras. En motbokföring för återbetalningen bokförs när AlgaPay bekräftar avräkningen.",
+      "queued": "Begäran om återbetalning skickad till AlgaPay.",
+      "error": "Kunde inte skicka begäran om återbetalning."
     }
   }
 }

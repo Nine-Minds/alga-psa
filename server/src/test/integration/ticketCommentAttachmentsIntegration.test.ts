@@ -19,6 +19,7 @@ vi.mock('@alga-psa/auth/rbac', () => ({
   checkMultiplePermissions: async (_user: unknown, checks: { resource: string; action: string }[]) => checks.map(check =>
     ({ ...check, granted: routeSession.permitted && (check.resource !== 'document' || routeSession.documentsPermitted) })),
 }));
+vi.mock('@alga-psa/authorization/rbac', async () => import('@alga-psa/auth/rbac'));
 vi.mock('@/lib/auth/rbac', () => ({ hasPermission: async () => routeSession.permitted }));
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
 import {
@@ -470,6 +471,9 @@ describe('ticket comment attachments (migrated PostgreSQL)', () => {
     await table('document_associations').insert({tenant,document_id:hidden.document,entity_type:'client',entity_id:client});
     const normal = await upload('ordinary.pdf');
     await table('ticket_comment_attachments').where({document_id:normal.document}).delete();
+    // The visible control is client-shared, independent of the restricted ticket.
+    await table('document_associations').where({document_id:normal.document})
+      .update({entity_type:'client',entity_id:client});
     await table('documents').where({document_id:normal.document}).update({folder_path:'/ordinary'});
     routeSession.user = {...await table('users').where({user_id:clientUser}).first(),tenant};
     routeSession.permitted = true;
