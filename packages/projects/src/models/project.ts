@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { tenantDb } from '@alga-psa/db';
 import { coManagedHiddenColumns, coManagedProjectFamilyMask, CO_MANAGED_PROJECT_COLUMNS } from '@alga-psa/co-managed/projectFieldMask';
 import { releaseStagingForProject, releaseStagingForTasks } from '@alga-psa/inventory/lib';
+import { projectInsertWithCompletion, projectUpdateWithCompletion } from '@alga-psa/shared/lib/projects/projectCompletion';
 
 /**
  * Every physical `projects` column a masked row emits. `tenant`, `project_id` (identifiers: hiding one drops the
@@ -303,7 +304,7 @@ const ProjectModel = {
       }
 
       const [newProject] = await tenantScopedTable<IProject>(knexOrTrx, 'projects', tenant)
-        .insert(finalInsertData)
+        .insert(await projectInsertWithCompletion(knexOrTrx, tenant, finalInsertData))
         .returning('*');
 
       // Fetch the full project details including status info
@@ -354,10 +355,13 @@ const ProjectModel = {
         finalUpdateData.client_portal_config = JSON.stringify(client_portal_config);
       }
 
-      const [updatedProject] = await tenantScopedTable<IProject>(knexOrTrx, 'projects', tenant)
+      const write = async (trx: Knex.Transaction) => tenantScopedTable<IProject>(trx, 'projects', tenant)
         .where('project_id', projectId)
-        .update(finalUpdateData)
+        .update(await projectUpdateWithCompletion(trx, tenant, projectId, finalUpdateData))
         .returning('*');
+      const [updatedProject] = knexOrTrx.isTransaction
+        ? await write(knexOrTrx as Knex.Transaction)
+        : await knexOrTrx.transaction(write);
 
       if (!updatedProject) {
         throw new Error(`Project ${projectId} not found in tenant ${tenant}`);

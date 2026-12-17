@@ -114,6 +114,7 @@
     "./lib/tickets/standardCategoryFilterOptions": "./dist/lib/tickets/standardCategoryFilterOptions.js",
     "./lib/tickets/standardCategoryFilterOptions.js": "./dist/lib/tickets/standardCategoryFilterOptions.js",
     "./lib/ticketStatusClock": "./dist/lib/ticketStatusClock.js",
+    "./lib/projects/projectCompletion": "./dist/lib/projects/projectCompletion.js",
     "./lib/ticketStatusClock.js": "./dist/lib/ticketStatusClock.js",
     "./lib/email/normalizeEmailHtml": "./dist/lib/email/normalizeEmailHtml.js",
     "./lib/email/sanitizeEmailHtml": "./dist/lib/email/sanitizeEmailHtml.js",

@@ -158,6 +158,7 @@ export default defineConfig({
     'billingClients/renewalTicket': 'billingClients/renewalTicket.ts',
     'lib/quoteTerms': 'lib/quoteTerms.ts',
     'lib/ticketStatusClock': 'lib/ticketStatusClock.ts',
+    'lib/projects/projectCompletion': 'lib/projects/projectCompletion.ts',
     'lib/ticketActivity/index': 'lib/ticketActivity/index.ts',
     'lib/ticketActivity/types': 'lib/ticketActivity/types.ts',
     'lib/ticketActivity/writeTicketActivity': 'lib/ticketActivity/writeTicketActivity.ts',

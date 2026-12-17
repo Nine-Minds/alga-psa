@@ -1,7 +1,12 @@
 /** Keep completion instants independently of deadlines and later reopenings.
- * A row trigger covers UI, API, workflow and import writers transactionally.
- * Legacy deadlines/updated_at are deliberately NOT treated as completion dates.
+ * The application records new completions (shared/lib/projects/projectCompletion.ts), in the
+ * transaction that changes the status. Legacy deadlines/updated_at are deliberately NOT treated
+ * as completion dates; only retained PROJECT_STATUS_CHANGED events are recovered.
  */
+const BATCH = 1000;
+// A recovered event within this distance of a recorded completion is the same completion.
+const SAME_COMPLETION_MS = 60 * 1000;
+
 async function isDistributed(knex) {
   const extension = await knex.raw("SELECT 1 FROM pg_extension WHERE extname = 'citus'");
   if (!extension.rows.length) return false;
@@ -9,100 +14,75 @@ async function isDistributed(knex) {
   return result.rows.length > 0;
 }
 
-async function installTrigger(knex, remove = false) {
+// An earlier development revision of this migration installed a row trigger. Remove it wherever it exists.
+async function dropLegacyTrigger(knex) {
   if (await isDistributed(knex)) {
-    const command = `DROP TRIGGER IF EXISTS projects_record_completion ON %s;${remove ? '' : `
-      CREATE TRIGGER projects_record_completion BEFORE INSERT OR UPDATE OF status ON %s
-        FOR EACH ROW EXECUTE FUNCTION record_project_completion();`}`;
-    // As with the billing-profile guard, Citus needs triggers installed on
-    // shard placements. Reapply this migration after a shard rebalance.
-    const result = await knex.raw('SELECT * FROM run_command_on_shards(?, ?)', ['projects', command.replaceAll('%s', '%1$s')]);
+    const result = await knex.raw('SELECT * FROM run_command_on_shards(?, ?)',
+      ['projects', 'DROP TRIGGER IF EXISTS projects_record_completion ON %1$s']);
     const failed = result.rows.find((row) => !row.success);
-    if (failed) throw new Error(`Project completion trigger installation failed: ${failed.result}`);
-  } else if (remove) {
-    await knex.raw('DROP TRIGGER IF EXISTS projects_record_completion ON projects');
+    if (failed) throw new Error(`Dropping the legacy project completion trigger failed: ${failed.result}`);
   } else {
-    // migration-lint: allow 4 - local Postgres only. Distributed projects use run_command_on_shards above.
-    await knex.raw(`
-      DROP TRIGGER IF EXISTS projects_record_completion ON projects;
-      CREATE TRIGGER projects_record_completion BEFORE INSERT OR UPDATE OF status ON projects
-        FOR EACH ROW EXECUTE FUNCTION record_project_completion()
-    `);
+    await knex.raw('DROP TRIGGER IF EXISTS projects_record_completion ON projects');
+  }
+  await knex.raw('DROP FUNCTION IF EXISTS record_project_completion()');
+}
+
+const time = (value) => new Date(value).getTime();
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Each statement reads or writes one table for one tenant, so the backfill needs no colocated join
+// and every merge commits on its own: it can stop at any point and run again without double counting.
+async function backfillTenant(knex, tenant) {
+  const { rows: closedRows } = await knex.raw('SELECT status_id::text AS id, COALESCE(is_closed, false) AS closed FROM statuses WHERE tenant = ?', [tenant]);
+  const closed = new Map(closedRows.map((row) => [row.id, row.closed]));
+  const completions = new Map();
+  let lastEventId = null;
+  while (true) {
+    const { rows } = await knex.raw(`
+      SELECT event_id, payload, created_at FROM workflow_runtime_events
+      WHERE tenant = ? AND event_name = 'PROJECT_STATUS_CHANGED' AND (?::uuid IS NULL OR event_id > ?::uuid)
+      ORDER BY event_id LIMIT ?
+    `, [tenant, lastEventId, lastEventId, BATCH]);
+    for (const { payload, created_at: createdAt } of rows) {
+      const data = typeof payload === 'string' ? JSON.parse(payload) : payload ?? {};
+      if (closed.get(String(data.newStatus)) !== true || closed.get(String(data.previousStatus)) !== false) continue;
+      const at = data.changedAt ? new Date(data.changedAt) : new Date(createdAt);
+      if (Number.isNaN(at.getTime()) || !UUID.test(String(data.projectId))) continue;
+      completions.set(data.projectId, [...(completions.get(data.projectId) ?? []), at]);
+    }
+    if (rows.length < BATCH) break;
+    lastEventId = rows[rows.length - 1].event_id;
+  }
+  for (const [projectId, found] of completions) {
+    await knex.transaction(async (trx) => {
+      const { rows: [project] } = await trx.raw(
+        'SELECT completion_timestamps FROM projects WHERE tenant = ? AND project_id = ?::uuid FOR UPDATE', [tenant, projectId]);
+      if (!project) return;
+      const merged = [...project.completion_timestamps];
+      for (const at of found.sort((a, b) => a - b)) {
+        if (!merged.some((known) => Math.abs(time(known) - at.getTime()) < SAME_COMPLETION_MS)) merged.push(at);
+      }
+      if (merged.length === project.completion_timestamps.length) return;
+      merged.sort((a, b) => time(a) - time(b));
+      await trx.raw('UPDATE projects SET completion_timestamps = ?::timestamptz[] WHERE tenant = ? AND project_id = ?::uuid',
+        [merged.map((at) => new Date(at).toISOString()), tenant, projectId]);
+    });
   }
 }
 
 exports.up = async function up(knex) {
   await knex.raw("ALTER TABLE projects ADD COLUMN IF NOT EXISTS completion_timestamps timestamptz[] NOT NULL DEFAULT '{}'");
-  await knex.raw(`
-    CREATE OR REPLACE FUNCTION record_project_completion() RETURNS trigger AS $$
-    DECLARE was_closed boolean := false; now_closed boolean := false;
-      status_table text := format('%I.statuses', TG_TABLE_SCHEMA);
-
-    BEGIN
-      IF TG_OP = 'INSERT' THEN
-        -- A copied project must not inherit another project's completion dates.
-        NEW.completion_timestamps := '{}';
-      END IF;
-      IF TG_TABLE_NAME <> 'projects' THEN
-        -- A worker trigger must query the colocated local status shard, not
-        -- initiate a nested distributed query against the logical table.
-        status_table := format('%I.statuses_%s', TG_TABLE_SCHEMA,
-          get_shard_id_for_distribution_column('statuses', NEW.tenant));
-      END IF;
-      IF TG_OP = 'UPDATE' THEN
-        NEW.completion_timestamps := OLD.completion_timestamps;
-        IF OLD.status IS NOT DISTINCT FROM NEW.status THEN RETURN NEW; END IF;
-        EXECUTE format('SELECT COALESCE(is_closed, false) FROM %s WHERE tenant = $1 AND status_id = $2', status_table)
-          INTO was_closed USING OLD.tenant, OLD.status;
-      END IF;
-      EXECUTE format('SELECT COALESCE(is_closed, false) FROM %s WHERE tenant = $1 AND status_id = $2', status_table)
-        INTO now_closed USING NEW.tenant, NEW.status;
-      IF COALESCE(now_closed, false) AND NOT COALESCE(was_closed, false) THEN
-        NEW.completion_timestamps := array_append(NEW.completion_timestamps, statement_timestamp());
-      END IF;
-      RETURN NEW;
-    END;
-    $$ LANGUAGE plpgsql;
-  `);
-  await installTrigger(knex);
-
-  // Capture new transitions while recovering retained events. Limit each
-  // write to one tenant and advance by project ID, including on a replay.
+  await dropLegacyTrigger(knex);
   const { rows: tenants } = await knex.raw(`
     SELECT DISTINCT tenant FROM workflow_runtime_events WHERE event_name = 'PROJECT_STATUS_CHANGED'
   `);
-  for (const { tenant } of tenants) {
-    let lastId = null;
-    while (true) {
-      const { rows } = await knex.raw(`
-        UPDATE projects p SET completion_timestamps = ARRAY(SELECT DISTINCT unnest(p.completion_timestamps || history.completed))
-        FROM (
-          SELECT p.tenant, p.project_id,
-            array_agg(DISTINCT COALESCE(NULLIF(e.payload->>'changedAt', '')::timestamptz, e.created_at)) AS completed
-          FROM projects p
-          JOIN workflow_runtime_events e ON e.tenant = p.tenant
-            AND e.event_name = 'PROJECT_STATUS_CHANGED'
-            AND e.payload->>'projectId' = p.project_id::text
-          JOIN statuses ns ON ns.tenant = p.tenant AND ns.status_id::text = e.payload->>'newStatus'
-          JOIN statuses os ON os.tenant = p.tenant AND os.status_id::text = e.payload->>'previousStatus'
-          WHERE p.tenant = ? AND (?::uuid IS NULL OR p.project_id > ?::uuid)
-            AND ns.is_closed = true AND COALESCE(os.is_closed, false) = false
-          GROUP BY p.tenant, p.project_id
-          ORDER BY p.project_id LIMIT 500
-        ) history WHERE p.tenant = ? AND history.tenant = p.tenant AND history.project_id = p.project_id
-        RETURNING p.project_id
-      `, [tenant, lastId, lastId, tenant]);
-      if (rows.length < 500) break;
-      // UPDATE RETURNING does not guarantee the subquery's order.
-      lastId = rows.map(row => row.project_id).sort().at(-1);
-    }
-  }
+  for (const { tenant } of tenants) await backfillTenant(knex, tenant);
 };
+
 exports.down = async function down(knex) {
-  await installTrigger(knex, true);
-  await knex.raw('DROP FUNCTION IF EXISTS record_project_completion()');
+  await dropLegacyTrigger(knex);
   await knex.schema.alterTable('projects', (table) => table.dropColumn('completion_timestamps'));
 };
 
-// Citus shard trigger installation cannot run inside a transaction.
+// Each recovered project commits separately, and the legacy shard trigger drop cannot run in a transaction.
 exports.config = { transaction: false };

@@ -1081,18 +1081,19 @@ describe('client service summary (real DB)', () => {
         const closed = await tables.table('projects').where('project_name', 'Emerald Rollout').first();
         const open = await tables.table('projects').where('project_name', 'Yellow Brick Road').first();
         expect((await report()).projects.completedInPeriod).toBe(1);
-        const cloneId = randomUUID();
-        await tables.table('projects').insert({ ...closed, project_id: cloneId, project_number: `CLONE-${cloneId.slice(0, 8)}`, wbs_code: `CLONE-${cloneId.slice(0, 8)}`, status: open.status });
-        expect((await tables.table('projects').where('project_id', cloneId).first()).completion_timestamps).toEqual([]);
-        await tables.table('projects').where('project_id', closed.project_id).update({ status: open.status, end_date: dayOf(daysAgo(90)), is_inactive: true });
+        const { ProjectModel } = await import('@alga-psa/projects/models');
+        const { project_id: _sourceId, ...copy } = closed;
+        const clone = await ProjectModel.create(trx, tenantId, { ...copy, project_number: `CLONE-${closed.project_id.slice(0, 8)}`, wbs_code: `CLONE-${closed.project_id.slice(0, 8)}`, status: open.status });
+        expect((await tables.table('projects').where('project_id', clone.project_id).first()).completion_timestamps).toEqual([]);
+        await ProjectModel.update(trx, tenantId, closed.project_id, { status: open.status, end_date: dayOf(daysAgo(90)), is_inactive: true });
         expect((await report()).projects.completedInPeriod).toBe(1);
-        await tables.table('projects').where('project_id', open.project_id).update({ status: closed.status, end_date: windowTo });
+        await ProjectModel.update(trx, tenantId, open.project_id, { status: closed.status, end_date: windowTo });
         const after = await report();
         expect(after.projects.completedInPeriod).toBe(1); // today's closure is outside RANGE
         const changed = await tables.table('projects').where('project_id', open.project_id).first();
         expect(changed.completion_timestamps).toHaveLength(1);
-        await tables.table('projects').where('project_id', open.project_id).update({ status: open.status });
-        await tables.table('projects').where('project_id', open.project_id).update({ status: closed.status });
+        await ProjectModel.update(trx, tenantId, open.project_id, { status: open.status });
+        await ProjectModel.update(trx, tenantId, open.project_id, { status: closed.status });
         expect((await tables.table('projects').where('project_id', open.project_id).first()).completion_timestamps).toHaveLength(2);
       });
     });
