@@ -1022,5 +1022,14 @@
       "F021"
     ],
     "commitGroup": "export-api"
+  },
+  {
+    "id": "T110",
+    "description": "Unit: the quiet core restore writes the source opening instant, keeps the closure instant, records the source ticket number as an origin link beside the destination's own number, and warns instead of failing on unusable dates or a number another ticket claimed; the workspace roundtrip asserts the same on a restored tenant.",
+    "implemented": true,
+    "featureIds": [
+      "F087"
+    ],
+    "commitGroup": "transfer-reconciliation"
   }
 ]

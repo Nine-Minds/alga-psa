@@ -68,14 +68,14 @@ beforeAll(async () => {
   await db('contact_additional_email_addresses').insert({ tenant: source, contact_additional_email_address_id: ids.extraEmail, contact_name_id: ids.contact, email_address: 'secondary@example.invalid', canonical_type: 'work' });
   await db('boards').insert({ tenant: source, board_id: ids.board, board_name: 'Service Desk' });
   await db('statuses').insert({ tenant: source, status_id: ids.ticketStatus, name: 'Open', status_type: 'ticket', item_type: 'ticket', order_number: 0, board_id: ids.board });
-  await db('tickets').insert({ tenant: source, ticket_id: ids.ticket, ticket_number: 'T-1', title: 'Help desk request', client_id: ids.client, board_id: ids.board, status_id: ids.ticketStatus, entered_by: ids.person, attributes: { description: 'Original ticket description' } });
+  await db('tickets').insert({ tenant: source, ticket_id: ids.ticket, ticket_number: 'T-1', title: 'Help desk request', client_id: ids.client, board_id: ids.board, status_id: ids.ticketStatus, entered_by: ids.person, entered_at: '2024-03-04T09:15:00.123400Z', attributes: { description: 'Original ticket description' } });
   // A second ticket in another status: the import creates one placeholder status per name, each needing its own position.
   await db('statuses').insert({ tenant: source, status_id: ids.secondStatus, name: 'In Progress', status_type: 'ticket', item_type: 'ticket', order_number: 1, board_id: ids.board });
   // Real workspaces carry ticket catalogs; categories/severities require an author on the target.
   await db('priorities').insert({ tenant: source, priority_id: ids.priority, priority_name: 'High', item_type: 'ticket', order_number: 1 });
   await db('categories').insert({ tenant: source, category_id: ids.category, category_name: 'Network', board_id: ids.board, created_by: ids.person });
   await db('severities').insert({ tenant: source, severity_id: ids.severity, severity_name: 'Major', created_by: ids.person });
-  await db('tickets').insert({ tenant: source, ticket_id: ids.secondTicket, ticket_number: 'T-2', title: 'Second request', client_id: ids.client, board_id: ids.board, status_id: ids.secondStatus, priority_id: ids.priority, category_id: ids.category, entered_by: ids.person });
+  await db('tickets').insert({ tenant: source, ticket_id: ids.secondTicket, ticket_number: 'T-2', title: 'Second request', client_id: ids.client, board_id: ids.board, status_id: ids.secondStatus, priority_id: ids.priority, category_id: ids.category, entered_by: ids.person, entered_at: '2024-05-06T08:00:00Z' });
   await db('comment_threads').insert({ tenant: source, thread_id: ids.thread, root_comment_id: ids.rootComment, ticket_id: ids.ticket, is_internal: false, collaboration_audience: 'requester', created_by: ids.person });
   await db('comments').insert({ tenant: source, comment_id: ids.rootComment, ticket_id: ids.ticket, thread_id: ids.thread, user_id: ids.person, note: 'Customer message', is_internal: false, is_resolution: false });
   await db('comments').insert({ tenant: source, comment_id: ids.replyComment, ticket_id: ids.ticket, thread_id: ids.thread, parent_comment_id: ids.rootComment, user_id: ids.person, note: 'Reply message', is_internal: false, is_resolution: false });
@@ -595,6 +595,14 @@ describe('AMP workspace replacement', () => {
     const restoredTickets = await db('tickets').where({ tenant: target }).select('title', 'status_id');
     expect(restoredTickets.map(row => row.title).sort()).toEqual(['Help desk request', 'Second request']);
     expect(new Set(restoredTickets.map(row => row.status_id)).size).toBe(2);
+    // A transferred ticket keeps the day it was raised and the number the source showed a human;
+    // the destination allocates its own ticket_number, so the carried origin identity is the only
+    // thing left that answers to "T-1".
+    const opened = await db('tickets').where({ tenant: target, title: 'Help desk request' }).first();
+    expect(new Date(opened.entered_at).toISOString()).toBe('2024-03-04T09:15:00.123Z');
+    expect(opened.ticket_number).not.toBe('T-1');
+    expect(await db('external_entity_links').where({ tenant: target, entity_id: opened.ticket_id, relationship: 'origin' })
+      .first('external_id')).toMatchObject({ external_id: 'T-1' });
     const second = await db('tickets').where({ tenant: target, title: 'Second request' }).first();
     expect(await db('priorities').where({ tenant: target, priority_id: second.priority_id }).first()).toMatchObject({ priority_name: 'High' });
     expect(await db('categories').where({ tenant: target, category_id: second.category_id }).first()).toMatchObject({ category_name: 'Network' });

@@ -772,5 +772,14 @@
     "prdRefs": [
       "FR29\u2013FR35"
     ]
+  },
+  {
+    "id": "F087",
+    "description": "Restore each transferred ticket's own opening (and closure) instant and carry the number the source showed a human as its origin external link, with reconciliation accepting only declared date or number fallbacks",
+    "implemented": true,
+    "commitGroup": "transfer-reconciliation",
+    "prdRefs": [
+      "FR29\u2013FR35"
+    ]
   }
 ]

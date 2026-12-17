@@ -1206,3 +1206,39 @@ F080's stale description and two test descriptions were corrected the same way.
 - `npm run test:i18n`: 87 passed, 0 errors. `server` `tsc --noEmit`: clean.
 - Unchanged gaps: F085/F086 directional proofs, F060's external guide, T023's
   bounded-heap proof, F081's unrepresentable pricing variants.
+
+## Restored ticket identity and opening date (2026-12-17)
+
+Review finding: a transfer routes tickets through `applyQuietCore` (every
+transfer sets `pauseDispatch`), which wrote `ticket_number: AMP-<uuid>`, never
+wrote `entered_at` and ignored the carried `source_ticket_number`. A cutover
+therefore re-dated every ticket to the migration timestamp while its restored
+comments kept their original dates, and the number a customer quotes existed
+nowhere in the destination — even though the destination's TICKET sequence was
+restored to continue from the source, and the data dictionary and spec promise
+the opposite.
+
+- `apply/carriedHistory.ts`: new `carriedTicketDates`, the ticket model's own
+  historical-date invariants applied to a package row (the quiet path writes the
+  columns itself, so it has to check what `TicketModel.createTicket` checks).
+- `apply/quietCoreApplier.ts`: writes `entered_at` and the normalized
+  `closed_at`, warns `TICKET_SOURCE_DATES_UNUSABLE` when the source dates break
+  those invariants, and records the source number through the existing
+  `recordSourceTicketNumber` (so `SOURCE_NUMBER_CONFLICT` stays a warning).
+- `apply/reconcileTransfer.ts`: tickets are now compared on the opening instant
+  and the presence of the origin link, accepting only a fallback the record's
+  own outcome declared. This also fixes the retained-history report, which
+  counted `ticketsWithCreatedAt`/`ticketsWithSourceNumber` as 0 for transfers.
+- Docs: `docs/reference/amp/workspace-import.md` states the behaviour and both
+  declared fallbacks; PRD FR34 and plan entries F087/T110 record it.
+
+- `src/test/unit/migrations/quietCoreTicketHistory.test.ts` (new, 4 cases) and
+  `src/test/unit/migrations`: 973 passed, 21 skipped; the same five
+  `*.db.test.ts` files fail to load for want of a Postgres password, as before.
+- `packages/jobs` `vitest`: 379 passed, 80 skipped. `tsc --noEmit` clean in
+  `packages/jobs` and `server`.
+- `ampWorkspace.db.test.ts` now seeds source tickets with an opening instant and
+  asserts the restored instant, a reallocated `ticket_number` and the carried
+  `T-1` origin link — not run this round (no database password in this
+  worktree); unchanged gaps: F085/F086 directional proofs, F060's external
+  guide, T023's bounded-heap proof, F081's unrepresentable pricing variants.

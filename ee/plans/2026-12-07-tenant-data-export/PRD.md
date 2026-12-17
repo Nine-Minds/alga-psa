@@ -371,7 +371,9 @@ exports, CSV, co-managed restrictions and ordinary partial imports.
   and balances without recalculating charges or dispatching external activity.
 - FR34. Reconcile source/destination counts, relationships, attachment SHA-256,
   currencies, tax, totals, paid and outstanding amounts. Any skipped billing,
-  unresolved reference or mismatch blocks completion.
+  unresolved reference or mismatch blocks completion. A restored ticket keeps the
+  instant it was raised and carries the number the source showed a human as its
+  origin identity; only a fallback the record's own outcome declares is accepted.
 - FR35. Prove both directions separately with actual Settings downloads and destination
   imports using disposable seeded databases, storage and applicable workers. Exercise
   interruption, idempotent retry, package mismatch, unauthorized admission, nonempty

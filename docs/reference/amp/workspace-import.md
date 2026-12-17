@@ -421,6 +421,14 @@ file, digest and UUID. Existing identities are reused. Do not modify the
 ledger, force a completion or lift suspension. A replacement package requires
 a fresh UUID. Keep any failed target isolated for operator cleanup.
 
+A restored ticket keeps the instant it was raised and carries the number the
+source showed a human as its `origin` external link. The destination allocates
+its own `ticket_number`, so that link is what still answers to the number a
+customer quotes. A source date that breaks the historical-ticket invariants is
+reported as `TICKET_SOURCE_DATES_UNUSABLE` on the record's outcome, and a number
+another ticket already claimed as `SOURCE_NUMBER_CONFLICT`; reconciliation
+accepts only those declared cases.
+
 Require a completed job and a `transfer` report. Compare its identity counts
 and per-currency minor-unit totals with the original source. Review contract
 assignments, invoice charges, credit allocations and billable time. The

@@ -9,6 +9,8 @@ import { tenantDb } from '@alga-psa/db';
 import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, workspaceFields, type AmpEntityType, type AmpWorkspaceEntity } from '@alga-psa/migration-spec';
 import { StorageProviderFactory } from '@alga-psa/storage/StorageProviderFactory';
 import { readPricing } from '../workspacePricing';
+import { PSA_IMPORT_EXTERNAL_SYSTEM_KEY } from '@alga-psa/types';
+import { carriedSourceNumber, carriedTicketDates } from './carriedHistory';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import type { ApplierContext } from './context';
@@ -158,6 +160,25 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           const hash = createHash('sha256');
           for await (const chunk of await provider.getReadStream(native.storage_path)) hash.update(chunk);
           if (hash.digest('hex') !== payload.attachment.sha256) throw new Error('Restored file hash mismatch');
+        }
+        // A restored ticket keeps the day it was raised and the number the
+        // source showed a human; its own number is reallocated here, so the
+        // origin identity is the only thing that still answers to "T-1024".
+        if (entity === 'tickets') {
+          const dates = carriedTicketDates(payload);
+          if (dates && comparable(native.entered_at, 'timestamp') !== comparable(dates.entered_at, 'timestamp')) {
+            const declared = await own.table('migration_record_outcomes')
+              .where({ ...job, migration_staged_record_id: record.migration_staged_record_id })
+              .whereRaw('warnings::text like ?', ['%TICKET_SOURCE_DATES_UNUSABLE%']).first('attempt');
+            if (!declared) throw new Error('Transfer ticket opening date mismatch');
+          }
+          const sourceNumber = carriedSourceNumber(payload.source_ticket_number);
+          // Absent only when another ticket already claimed the number, which
+          // the record's own outcome reports as a conflict.
+          if (sourceNumber && !await own.table('external_entity_links')
+            .where({ system: PSA_IMPORT_EXTERNAL_SYSTEM_KEY, relationship: 'origin', external_id: sourceNumber }).first('link_id')) {
+            throw new Error('Transfer ticket origin number missing');
+          }
         }
         if (!financial && entity !== 'time_records' && entity !== 'services') continue;
         for (const [column, target] of Object.entries(projection.columns)) {
