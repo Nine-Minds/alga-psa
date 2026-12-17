@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { replay, summarize } from '../ci-benchmark.mjs';
+import { boundedBuild, measureCapacity } from '../lib/compiler-capacity.mjs';
 import { compareBuilds, inspectBuild } from '../lib/compiler-benchmark.mjs';
 
 const stamp = seconds => new Date(seconds * 1000).toISOString();
@@ -90,4 +91,26 @@ test('compiler evidence requires a complete build and a fresh edit with matching
   assert.throws(() => compareBuilds(trials), /Unmatched/);
   save('next-server.js.nft.json', { files: [] });
   assert.throws(() => inspectBuild(dir, 'new-version'), /dependencies/);
+});
+
+test('Linux headroom accounts for available memory, swap and independent disk pressure', () => {
+  const disk = { bsize: 4096, bavail: 2 ** 20 };
+  const mem = 'MemAvailable:    1048576 kB\nSwapFree:   2097152 kB\n';
+  assert.deepEqual(measureCapacity(mem, disk), { memoryMiB: 1024, swapMiB: 2048, diskMiB: 4096, low: false });
+  assert.equal(measureCapacity(mem.replace('2097152', '0'), disk).low, true);
+  assert.equal(measureCapacity(mem, { ...disk, bavail: 12 }).low, true);
+  assert.throws(() => measureCapacity('', disk), /Missing MemAvailable/);
+});
+
+test('the experiment stops its candidate on pressure and propagates compiler failures', { timeout: 10000 }, async () => {
+  const healthy = { low: false };
+  const exhausted = { low: true };
+  const run = (code, read) => boundedBuild(process.execPath, ['-e', code], {}, read);
+  await assert.rejects(run('process.exit(0)', () => exhausted), /Insufficient capacity/);
+  await assert.rejects(run('process.exit(7)', () => healthy), /failed: 7/);
+  let samples = 0;
+  await assert.rejects(run('setTimeout(() => {}, 5000)', () => ++samples === 1 ? healthy : exhausted),
+    /preserve runner capacity/);
+  assert.equal(samples, 2);
+  assert.deepEqual(await run('process.exit(0)', () => healthy), [healthy]);
 });

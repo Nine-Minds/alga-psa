@@ -37,7 +37,12 @@ The timed Webpack phase is the control. On that checkout the experiment
 then runs Turbopack cold, with a local cache, and after a controlled edit
 to the health route. Between builds only the Turbopack compiler cache carries
 over from the previous Next output. The final probe restores the source.
-There is no runner persistence between workflow runs.
+There is no runner persistence between workflow runs. The replay and Webpack
+control upload separately before the candidate starts. The candidate logs
+available memory, swap and disk every ten seconds. Once per second the
+supervisor checks the available disk and combined available RAM and swap.
+It stops the candidate if either drops below 2 GiB to leave room for the
+runner to report the failure. This guard cannot prevent sudden host shutdowns.
 
 The comparison requires matching logical route inventories, emitted route
 files, nonempty server traces, and a new marker in emitted server code after
