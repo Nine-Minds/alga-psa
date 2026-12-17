@@ -215,9 +215,31 @@ export interface AlgapayOutsideSettlementMismatch {
   resolution_note?: string | null;
 }
 
+export interface AlgapayPendingPaymentJson {
+  payment_id: string;
+  transaction_id: string;
+  allocation_id: string;
+  attempt_id?: string | null;
+  method: string;
+  amount_minor: number;
+  currency: string;
+  started_at: string;
+}
+
+export interface AlgapayActiveDisputeJson {
+  dispute_id: string;
+  payment_id: string;
+  original_transaction_id: string;
+  amount_minor: number;
+  currency: string;
+  reason: string;
+  evidence_due_by?: string | null;
+  opened_at: string;
+}
+
 /**
  * Non-secret, payer-PII-free delegation coordination state persisted in
- * `algapay_invoice_delegations.coordination_state` (slice S9, F007).
+ * `algapay_invoice_delegations.coordination_state` (slice S9, F007; extended S11, F011).
  */
 export interface AlgapayDelegationCoordinationStateJson {
   pending_action?: AlgapayDelegationPendingAction | null;
@@ -233,6 +255,12 @@ export interface AlgapayDelegationCoordinationStateJson {
   reconciliation_required?: boolean;
   /** Mismatches from outside settlements or remote conflicts preserved for review. */
   outside_settlement_mismatches?: AlgapayOutsideSettlementMismatch[];
+  /** Active in-flight payment (e.g. pending ACH) suppressing reminders, dunning & checkout. */
+  pending_payment?: AlgapayPendingPaymentJson | null;
+  /** Active open dispute on a payment for this delegation (cleared when won/lost). */
+  active_dispute?: AlgapayActiveDisputeJson | null;
+  /** Outcome of the most recently resolved dispute ('won' | 'lost'). */
+  last_dispute_outcome?: 'won' | 'lost' | null;
   /** Last local mutation kind applied to this delegated invoice. */
   last_local_mutation_kind?: string | null;
   last_local_mutation_at?: string | null;
@@ -363,6 +391,8 @@ export interface AlgapayTransactionIdentityRow {
   currency_code: string;
   first_event_id: string | null;
   applied_at: Date | null;
+  /** Non-secret, payer-PII-free transaction metadata (payment_id, method, failure/return codes). */
+  metadata?: Record<string, unknown> | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -376,6 +406,121 @@ export interface AlgapayAllocationIdentityRow {
   amount_minor: string | number;
   currency_code: string;
   applied_at: Date | null;
+  /** Linked `invoice_payments.payment_id` written when this allocation settled or reversed AR. */
+  alga_payment_id?: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export type AlgapayFeeKind = 'processing' | 'return' | 'dispute' | 'payout';
+
+export interface AlgapayFeeRecordRow {
+  tenant: string;
+  connection_id: string;
+  fee_id: string;
+  transaction_id: string;
+  original_transaction_id: string | null;
+  fee_kind: AlgapayFeeKind;
+  invoice_id: string | null;
+  delegation_id: string | null;
+  amount_minor: string | number;
+  currency_code: string;
+  method: string | null;
+  occurred_at: Date;
+  source_event_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export type AlgapayPayoutStatus = 'pending' | 'in_transit' | 'paid' | 'failed' | 'canceled';
+
+export interface AlgapayPayoutRow {
+  tenant: string;
+  connection_id: string;
+  payout_id: string;
+  status: AlgapayPayoutStatus;
+  currency_code: string;
+  gross_amount_minor: string | number;
+  fee_amount_minor: string | number;
+  net_amount_minor: string | number;
+  payment_ids: string[];
+  transaction_ids: string[];
+  arrival_date: string;
+  paid_at: Date | null;
+  failure_reason: string | null;
+  last_event_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export type AlgapayDisputeStatus = 'opened' | 'won' | 'lost';
+
+export interface AlgapayDisputeRow {
+  tenant: string;
+  connection_id: string;
+  dispute_id: string;
+  payment_id: string;
+  transaction_id: string;
+  allocation_id: string;
+  original_transaction_id: string;
+  delegation_id: string | null;
+  invoice_id: string | null;
+  status: AlgapayDisputeStatus;
+  amount_minor: string | number;
+  currency_code: string;
+  reason: string;
+  evidence_due_by: Date | null;
+  opened_at: Date | null;
+  resolved_at: Date | null;
+  resolution_transaction_id: string | null;
+  resolution_allocation_id: string | null;
+  last_event_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export type AlgapayDiscrepancyStatus = 'open' | 'resolved';
+
+export type AlgapayDiscrepancyConflictKind =
+  | 'currency'
+  | 'identity'
+  | 'balance'
+  | 'overpayment'
+  | 'non_payable_invoice'
+  | 'reversal_mismatch'
+  | 'payout_failed'
+  | 'dispute_opened'
+  | 'other';
+
+export interface AlgapayDiscrepancyHistoryEntry {
+  action: string;
+  at: string;
+  actor_id: string | null;
+  note: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface AlgapayReconciliationDiscrepancyRow {
+  tenant: string;
+  connection_id: string;
+  discrepancy_id: string;
+  dedupe_key: string;
+  status: AlgapayDiscrepancyStatus;
+  conflict_kind: AlgapayDiscrepancyConflictKind;
+  delegation_id: string | null;
+  invoice_id: string | null;
+  event_id: string | null;
+  transaction_id: string | null;
+  allocation_id: string | null;
+  original_transaction_id: string | null;
+  expected_amount_minor: string | number | null;
+  actual_amount_minor: string | number | null;
+  expected_currency: string | null;
+  actual_currency: string | null;
+  detail: string;
+  history: AlgapayDiscrepancyHistoryEntry[];
+  resolved_at: Date | null;
+  resolved_by: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -437,6 +582,10 @@ export const ALGAPAY_TABLES = {
   attemptReservations: 'algapay_attempt_reservations',
   transactionIdentities: 'algapay_transaction_identities',
   allocationIdentities: 'algapay_allocation_identities',
+  feeRecords: 'algapay_fee_records',
+  payouts: 'algapay_payouts',
+  disputes: 'algapay_disputes',
+  reconciliationDiscrepancies: 'algapay_reconciliation_discrepancies',
   billingProfileAuthorizations: 'algapay_billing_profile_authorizations',
   invoiceCapApprovals: 'algapay_invoice_cap_approvals',
 } as const;
@@ -456,6 +605,11 @@ export function algapayTables(conn: Knex | Knex.Transaction, tenant: string | nu
     attemptReservations: () => db.table<AlgapayAttemptReservationRow>(ALGAPAY_TABLES.attemptReservations),
     transactionIdentities: () => db.table<AlgapayTransactionIdentityRow>(ALGAPAY_TABLES.transactionIdentities),
     allocationIdentities: () => db.table<AlgapayAllocationIdentityRow>(ALGAPAY_TABLES.allocationIdentities),
+    feeRecords: () => db.table<AlgapayFeeRecordRow>(ALGAPAY_TABLES.feeRecords),
+    payouts: () => db.table<AlgapayPayoutRow>(ALGAPAY_TABLES.payouts),
+    disputes: () => db.table<AlgapayDisputeRow>(ALGAPAY_TABLES.disputes),
+    reconciliationDiscrepancies: () =>
+      db.table<AlgapayReconciliationDiscrepancyRow>(ALGAPAY_TABLES.reconciliationDiscrepancies),
     billingProfileAuthorizations: () =>
       db.table<AlgapayBillingProfileAuthorizationRow>(ALGAPAY_TABLES.billingProfileAuthorizations),
     invoiceCapApprovals: () =>

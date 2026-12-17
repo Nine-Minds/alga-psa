@@ -1368,6 +1368,8 @@
       "billingData": "Unauthorized to access billing data",
       "settingsUpdate": "You do not have permission to update these settings.",
       "billingSegment": "Unauthorized to access that billing segment",
+      "warrantyReport": "Permission denied: The warranty report is not enabled for your account",
+      "auditReport": "Permission denied: The site audit report is not enabled for your account",
       "reports": "Unauthorized to view client portal reports",
       "reportDisabled": "This report is not available in your portal"
     },
@@ -1407,15 +1409,78 @@
     }
   },
   "reports": {
+    "actions": {
+      "exportCsv": "Export CSV"
+    },
+    "errors": {
+      "load": "This report could not be loaded. Please try again."
+    },
+    "warranty": {
+      "title": "Warranty expiry",
+      "description": "Your devices grouped by how much warranty cover they have left.",
+      "asOf": "Warranty cover remaining as of {{date}}",
+      "empty": "None of your devices has a warranty date on file yet.",
+      "truncated": "Showing the {{count}} devices closest to expiry; the counts above cover every device.",
+      "buckets": {
+        "expired": "Expired",
+        "d30": "Within 30 days",
+        "d60": "Within 60 days",
+        "d90": "Within 90 days",
+        "y1": "Within 1 year",
+        "m18": "Within 18 months",
+        "later": "Later"
+      },
+      "columns": {
+        "device": "Device",
+        "serial": "Serial / tag",
+        "expiry": "Warranty ends",
+        "timeRemaining": "Time remaining",
+        "devices": "Devices"
+      },
+      "metrics": {
+        "total": "Devices with a warranty",
+        "within90": "Within 90 days",
+        "withoutWarranty": "No warranty date on file"
+      },
+      "sections": {
+        "buckets": "Devices by time remaining",
+        "devices": "Devices by warranty end date"
+      }
+    },
+    "audits": {
+      "title": "Site audits",
+      "description": "What a walk of your site found, what it did not, and what was not expected there.",
+      "detailTitle": "Site audit",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Each audit lists the devices found at a site, and the ones that were not.",
+      "empty": "Your provider has not shared a site audit with you yet.",
+      "emptyRestricted": "A site audit covers every device at a location, so it is shown only to people who can see all of your devices. Your access is limited to some of them.",
+      "truncated": "Showing {{count}} devices, with any missing or unexpected ones first; the counts above cover the whole audit.",
+      "noLocation": "All locations",
+      "auditedOn": "Audited {{date}}",
+      "backToList": "Back to site audits",
+      "unavailable": "This site audit is no longer available.",
+      "sectionEmpty": "Nothing in this list.",
+      "redactedDevice": "A device that is not in your inventory",
+      "sections": {
+        "present": "Devices found",
+        "missing": "Devices not found",
+        "unexpected": "Devices not expected here"
+      },
+      "metrics": {
+        "expected": "Devices expected"
+      },
+      "columns": {
+        "result": "Result",
+        "audited": "Audited"
+      }
+    },
     "units": {
       "hours": "{{value}} h",
       "dash": "—",
       "durationMinutes": "{{minutes}}m",
       "durationHoursMinutes": "{{hours}}h {{minutes}}m",
       "durationHours": "{{hours}}h"
-    },
-    "errors": {
-      "load": "This report could not be loaded."
     },
     "range": {
       "lastDays": "Last {{count}} days",
@@ -1472,9 +1537,6 @@
       "completedInPeriod": "Completed in period",
       "periodUsageNote": "Usage is for the selected period. Allowances use current contract configuration; remaining hours are calculated at period end.",
       "completionHistoryNote": "Completions use recorded status changes; older projects without history are excluded from the completion count."
-    },
-    "actions": {
-      "exportCsv": "Export CSV"
     }
   }
 }

@@ -30,8 +30,10 @@ import {
   createAlgaPayConfirmationDeferHandler,
   createAlgaPayConfirmationReconcileHandler,
   createAlgaPayConfirmationRequestedEventHandler,
+  createAlgaPaySyncHandlerRegistry,
   evaluateAlgaPayConfirmationPreconditions,
   getAlgaPaySyncHandlerRegistry,
+  registerAlgaPayConfirmationHandlers,
   type AlgaPayCommandHandlerContext,
   type AlgaPayLiveInvoiceState,
   type AlgaPaySyncStore,
@@ -401,9 +403,11 @@ describe('AlgaPay Slice S10 — automatic debit confirmation & reservation handl
     expect(
       registry.listSnapshotReconcilers().some((r) => r.name === 'attempt_reservations'),
     ).toBe(true);
-    // Keep payment.* slots free for S11!
-    expect(registry.resolveEventHandler('payment.succeeded')).toBeUndefined();
-    expect(registry.resolveEventHandler('payment.failed')).toBeUndefined();
+    // Confirmation handlers themselves keep payment.* slots free for S11's money-posting handlers.
+    const isolated = createAlgaPaySyncHandlerRegistry();
+    registerAlgaPayConfirmationHandlers(isolated);
+    expect(isolated.resolveEventHandler('payment.succeeded')).toBeUndefined();
+    expect(isolated.resolveEventHandler('payment.failed')).toBeUndefined();
   });
 
   describe('evaluateAlgaPayConfirmationPreconditions', () => {

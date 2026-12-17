@@ -11,7 +11,7 @@
  *    into the first client's report,
  *  - the portal action reports the signed-in contact's own client and nothing
  *    else, is refused when the MSP's per-report switch is off, and is refused
- *    without the portal-only `client_report:read` grant,
+ *    without the portal-only `service_summary_report:read` grant,
  *  - the portal's ticket, SLA and satisfaction figures cover only the boards
  *    the portal exposes, while the MSP's cover the whole client,
  *  - every MSP reporting action, and the report engine itself, refuses a portal
@@ -635,7 +635,7 @@ describe('client service summary (real DB)', () => {
 
     ({ getClientServiceSummaryReport } = await import('@alga-psa/reporting/actions/clientServiceSummaryActions'));
     ({ getClientPortalServiceSummary } = await import(
-      '@alga-psa/client-portal/actions/client-portal-actions/client-reports'
+      '@alga-psa/client-portal/actions/client-portal-actions/client-service-summary'
     ));
     ({ getTicketWorkloadReport } = await import('@alga-psa/reporting/actions/helpdeskReportActions'));
     ({ getProjectHoursReport } = await import('@alga-psa/reporting/actions/projectReportActions'));
@@ -674,7 +674,7 @@ describe('client service summary (real DB)', () => {
     await assignGrants(permissions);
   }
 
-  async function asPortalUser(permissions: string[] = ['client_report:read', 'ticket:read', 'project:read', 'billing:read']): Promise<void> {
+  async function asPortalUser(permissions: string[] = ['service_summary_report:read', 'ticket:read', 'project:read', 'billing:read']): Promise<void> {
     mockCurrentUser = {
       user_id: portalUserId,
       tenant: tenantId,
@@ -841,8 +841,8 @@ describe('client service summary (real DB)', () => {
     it.each(['no project permission', 'contact-scoped projects'])(
       'keeps project surveys out of portal CSAT with all boards visible and %s', async (scope) => {
         await asPortalUser(scope === 'no project permission'
-          ? ['client_report:read', 'ticket:read']
-          : ['client_report:read', 'ticket:read', 'project:read']);
+          ? ['service_summary_report:read', 'ticket:read']
+          : ['service_summary_report:read', 'ticket:read', 'project:read']);
         await setServiceSummaryEnabled(true);
         await withReportTransaction(async (trx, report) => {
           const tables = tenantDb(trx, tenantId);
@@ -1100,7 +1100,7 @@ describe('client service summary (real DB)', () => {
     it('backfills only retained completion events, deduplicated and isolated by tenant and project', async () => {
       await withReportTransaction(async (trx, report) => {
         const { createRequire } = await import('node:module');
-        const migration = createRequire(import.meta.url)('../../../migrations/20261215120000_track_project_completions.cjs');
+        const migration = createRequire(import.meta.url)('../../../migrations/20261217130100_track_project_completions.cjs');
         const tables = tenantDb(trx, tenantId);
         const closed = await tables.table('projects').where('project_name', 'Emerald Rollout').first();
         const open = await tables.table('projects').where('project_name', 'Yellow Brick Road').first();
@@ -1518,10 +1518,10 @@ describe('client service summary (real DB)', () => {
   });
 
   describe('MSP reporting actions refuse portal users', () => {
-    it('refuses a portal user holding client_report:read everywhere', async () => {
+    it('refuses a portal user holding service_summary_report:read everywhere', async () => {
       await setServiceSummaryEnabled(true);
       // Even a portal role with every source-area grant cannot enter MSP reports.
-      await asPortalUser(['client_report:read', 'reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read']);
+      await asPortalUser(['service_summary_report:read', 'reports:read', 'client:read', 'ticket:read', 'billing:read', 'project:read']);
 
       const helpdesk = await import('@alga-psa/reporting/actions/helpdeskReportActions');
       for (const action of [getTicketWorkloadReport, helpdesk.getTimeUtilizationReport, helpdesk.getTeamPerformanceReport, helpdesk.getEmailChannelHealthReport, helpdesk.getTicketAgingReport, helpdesk.getEmployeeUtilizationReport]) {

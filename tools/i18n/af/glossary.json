@@ -3206,6 +3206,7 @@
       "email@example.com, another@example.com",
       "portal.example.com",
       "smtp.example.com",
+      "mx.example.net",
       "support@{{domain}}",
       "John Smith",
       "Doe",
@@ -3457,11 +3458,14 @@
       "123456",
       "%",
       "{{value}}%",
+      "{{rate}}%",
       "#{{number}} {{title}}",
       "EHR",
       "QBO",
       "Data",
-      "{{kilobytes}} KB"
+      "{{kilobytes}} KB",
+      "Later",
+      "{{location}} — {{date}}"
     ],
     "caseInsensitive": [
       "agent",

@@ -1,10 +1,9 @@
 /**
  * The portal nav's Reports gate.
  *
- * `hasReportAccess` draws the link, and the route and the action both refuse
+ * `hasServiceSummaryReportAccess` draws the link and gates the route, and the action refuses
  * on the same three facts. They have to agree: a tenant that is below the
- * feature's tier would otherwise be shown a link that bounces straight back to
- * the dashboard.
+ * feature's tier would otherwise be shown a link to a page that does not exist.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,7 +76,7 @@ vi.mock('../../lib/clientPortalFeatureSettingsDb', () => ({
 async function reportAccess(): Promise<boolean> {
   const { checkClientPortalPermissions } = await import('./clientUserActions');
   const permissions = await checkClientPortalPermissions();
-  return permissions.hasReportAccess;
+  return permissions.hasServiceSummaryReportAccess;
 }
 
 describe('client portal Reports navigation gate', () => {
@@ -91,7 +90,7 @@ describe('client portal Reports navigation gate', () => {
       contact_id: 'contact-1',
       tenant: 'tenant-1',
     };
-    granted = new Set(['client_report:read']);
+    granted = new Set(['service_summary_report:read']);
     tierAllowed = true;
     featureSettings = { serviceSummaryEnabled: true };
   });
@@ -107,7 +106,7 @@ describe('client portal Reports navigation gate', () => {
   });
 
   it('hides Reports without the portal grant', async () => {
-    granted.delete('client_report:read');
+    granted.delete('service_summary_report:read');
     await expect(reportAccess()).resolves.toBe(false);
   });
 

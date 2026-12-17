@@ -189,7 +189,18 @@
       "defaultTitle": "Dashboard | Client Portal"
     },
     "reports": {
-      "title": "Reports"
+      "title": "Reports",
+      "description": "Reports your provider has made available to you",
+      "warranty": {
+        "title": "Warranty expiry"
+      },
+      "audits": {
+        "title": "Site audits",
+        "detailTitle": "Site audit"
+      },
+      "serviceSummary": {
+        "title": "Service summary"
+      }
     }
   },
   "msp": {
@@ -364,6 +375,9 @@
       },
       "writeOffs": {
         "title": "Write-offs"
+      },
+      "value": {
+        "title": "Inventory Value"
       }
     },
     "invoices": {

@@ -2410,6 +2410,7 @@
       "primary",
       "sk_live_... or sk_test_...",
       "smtp.example.com",
+      "mx.example.net",
       "task_name",
       "token",
       "workflow-id",

@@ -35,7 +35,8 @@ export interface ClientReportsShellProps extends ClientPortalReportAccess {
  * Deliberately the MSP reports hub's layout (`ReportsHub`), down to the Print and Export CSV
  * buttons in the pane header and the registration hook the report hands its CSV builder to — a
  * provider walking a client through a report should not be learning a second screen. The portal's
- * list is short and needs no search box, and each report supplies its own filters and window subtitle.
+ * list is short and needs no search box. There is no shared window to pick: each report says which
+ * day it was measured on in its own subtitle, or offers its own period.
  */
 export function ClientReportsShell({
   selectedKey,
@@ -59,6 +60,12 @@ export function ClientReportsShell({
 
   const entries = grantedClientPortalReports(access);
   const selected = clientPortalReport(selectedKey);
+
+  // A fresh report has loaded nothing yet, so there is nothing to export.
+  useEffect(() => {
+    csvBuilder.current = null;
+    setHasCsv(false);
+  }, [selectedKey]);
 
   // Print is offered once the open report has rendered a print region: the print stylesheet keeps
   // nothing outside one, so Print over a report still loading would hand the reader a blank sheet.
@@ -139,7 +146,7 @@ export function ClientReportsShell({
           </div>
         </CardHeader>
         <CardContent ref={paneRef}>
-          <ReportCsvProvider key={selectedKey} register={register}>{children}</ReportCsvProvider>
+          <ReportCsvProvider register={register}>{children}</ReportCsvProvider>
         </CardContent>
       </Card>
     </div>

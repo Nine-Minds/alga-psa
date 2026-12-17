@@ -49,7 +49,7 @@ vi.mock('@alga-psa/ui/components/PrintButton', () => ({
   PrintButton: () => <button type="button">Print</button>,
 }));
 
-vi.mock('../../actions/client-portal-actions/client-reports', () => ({
+vi.mock('../../actions/client-portal-actions/client-service-summary', () => ({
   getClientPortalServiceSummary: (...args: unknown[]) => getClientPortalServiceSummary(...args),
 }));
 

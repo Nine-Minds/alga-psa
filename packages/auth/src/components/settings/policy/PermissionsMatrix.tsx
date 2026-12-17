@@ -68,12 +68,12 @@ interface RolePermissionRow {
 
 export default function PermissionsMatrix() {
   const { t } = useTranslation('msp/settings');
-  const resourceLabel = useCallback((resource: string) => resource === 'client_report'
-    ? t('permissions.resources.client_report', { defaultValue: 'Client reports' })
+  const resourceLabel = useCallback((resource: string) => resource === 'service_summary_report'
+    ? t('permissions.resources.service_summary_report', { defaultValue: 'Service summary report' })
     : resource.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()), [t]);
   const permissionDescription = (permission: IPermission) =>
-    permission.resource === 'client_report' && permission.action === 'read'
-      ? t('permissions.descriptions.client_report.read', { defaultValue: 'See the Reports section in the client portal' })
+    permission.resource === 'service_summary_report' && permission.action === 'read'
+      ? t('permissions.descriptions.service_summary_report.read', { defaultValue: 'See the Service summary report in the client portal' })
       : permission.description;
   // Fetchers read the latest translator through a ref so a new `t` (namespace load,
   // language switch) never re-triggers them and reset the saved-permission baseline.

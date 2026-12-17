@@ -1368,6 +1368,8 @@
       "billingData": "Accès non autorisé aux données de facturation",
       "settingsUpdate": "Vous n’avez pas l’autorisation de modifier ces paramètres.",
       "billingSegment": "Accès non autorisé à ce segment de facturation",
+      "warrantyReport": "Accès refusé : le rapport d’expiration de la garantie n’est pas activé pour votre compte",
+      "auditReport": "Accès refusé : le rapport d’audits sur site n’est pas activé pour votre compte",
       "reports": "Non autorisé à consulter les rapports du portail client",
       "reportDisabled": "Ce rapport n’est pas disponible dans votre portail"
     },
@@ -1407,15 +1409,78 @@
     }
   },
   "reports": {
+    "actions": {
+      "exportCsv": "Exporter en CSV"
+    },
+    "errors": {
+      "load": "Ce rapport n’a pas pu être chargé. Veuillez réessayer."
+    },
+    "warranty": {
+      "title": "Expiration de la garantie",
+      "description": "Vos appareils regroupés selon la garantie qui leur reste.",
+      "asOf": "Garantie restante au {{date}}",
+      "empty": "Aucun de vos appareils n’a encore de date de garantie enregistrée.",
+      "truncated": "Les {{count}} appareils dont la garantie se termine le plus tôt sont affichés ; les totaux ci-dessus couvrent tous les appareils.",
+      "buckets": {
+        "expired": "Expirée",
+        "d30": "Sous 30 jours",
+        "d60": "Sous 60 jours",
+        "d90": "Sous 90 jours",
+        "y1": "Sous 1 an",
+        "m18": "Sous 18 mois",
+        "later": "Plus tard"
+      },
+      "columns": {
+        "device": "Appareil",
+        "serial": "Numéro de série / étiquette",
+        "expiry": "Fin de garantie",
+        "timeRemaining": "Temps restant",
+        "devices": "Appareils"
+      },
+      "metrics": {
+        "total": "Appareils sous garantie",
+        "within90": "Sous 90 jours",
+        "withoutWarranty": "Aucune date de garantie enregistrée"
+      },
+      "sections": {
+        "buckets": "Appareils par temps restant",
+        "devices": "Appareils par fin de garantie"
+      }
+    },
+    "audits": {
+      "title": "Audits sur site",
+      "description": "Ce qu’une visite de votre site a trouvé, ce qu’elle n’a pas trouvé et ce qui n’y était pas attendu.",
+      "detailTitle": "Audit sur site",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Chaque audit liste les appareils trouvés sur un site et ceux qui ne l’ont pas été.",
+      "empty": "Votre prestataire n’a encore partagé aucun audit sur site avec vous.",
+      "emptyRestricted": "Un audit sur site porte sur tous les appareils d’un site ; il n’est donc affiché qu’aux personnes qui peuvent voir l’ensemble de vos appareils. Votre accès est limité à certains d’entre eux.",
+      "truncated": "Affichage de {{count}} appareils, les manquants et les inattendus en premier ; les totaux ci-dessus portent sur l’ensemble de l’audit.",
+      "noLocation": "Tous les emplacements",
+      "auditedOn": "Audité le {{date}}",
+      "backToList": "Retour aux audits sur site",
+      "unavailable": "Cet audit sur site n’est plus disponible.",
+      "sectionEmpty": "Rien dans cette liste.",
+      "redactedDevice": "Un appareil qui ne fait pas partie de votre parc",
+      "sections": {
+        "present": "Appareils trouvés",
+        "missing": "Appareils non trouvés",
+        "unexpected": "Appareils non attendus ici"
+      },
+      "metrics": {
+        "expected": "Appareils attendus"
+      },
+      "columns": {
+        "result": "Résultat",
+        "audited": "Date de l'audit"
+      }
+    },
     "units": {
       "hours": "{{value}} h",
       "dash": "—",
       "durationMinutes": "{{minutes}} min",
       "durationHoursMinutes": "{{hours}} h {{minutes}} min",
       "durationHours": "{{hours}} h"
-    },
-    "errors": {
-      "load": "Ce rapport n’a pas pu être chargé."
     },
     "range": {
       "lastDays": "{{count}} derniers jours",
@@ -1472,9 +1537,6 @@
       "completedInPeriod": "Terminé sur la période",
       "periodUsageNote": "La consommation concerne la période sélectionnée. Les quotas reposent sur la configuration actuelle du contrat ; les heures restantes sont calculées à la fin de la période.",
       "completionHistoryNote": "Les projets terminés sont comptabilisés à partir des changements de statut enregistrés. Les anciens projets sans historique sont exclus de ce décompte."
-    },
-    "actions": {
-      "exportCsv": "Exporter en CSV"
     }
   }
 }

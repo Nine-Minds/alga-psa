@@ -1004,7 +1004,14 @@
       "reconcileDialogBody": "Bevestig dat eksterne betalings en AlgaPay-rekords nagegaan en gerekonsilieer is. Dit verwyder die hernuwingsblokkering sonder outomatiese terugbetalings of afskrywings.",
       "reconcileNoteLabel": "Oplossingsnota",
       "reconcileNotePlaceholder": "bv. Tjekbetaling teen AlgaPay-grootboek geverifieer",
-      "confirmReconcile": "Bevestig rekonsiliasie"
+      "confirmReconcile": "Bevestig rekonsiliasie",
+      "timelineTitle": "AlgaPay-betalingsaktiwiteit en tydlyn",
+      "feesLabel": "AlgaPay-fooie:",
+      "issueRefund": "Reik terugbetaling uit",
+      "payoutsLabel": "Gekoppelde uitbetalings:",
+      "byActor": "Deur:",
+      "evidenceDueBy": "Bewyse verskuldig:",
+      "refundQueued": "AlgaPay-terugbetalingsversoek ingedien."
     },
     "acceptTaxDialog": {
       "title": "Aanvaar {{provider}}-belasting",

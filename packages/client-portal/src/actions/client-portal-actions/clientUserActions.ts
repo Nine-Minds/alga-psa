@@ -27,10 +27,9 @@ import { canManageContactAvatar } from '@alga-psa/user-composition/lib/contactAv
 import { getClientPortalFeatureSettingsForTenant } from '../../lib/clientPortalFeatureSettingsDb';
 
 /**
- * Whether the tenant's plan includes the portal service summary. The nav asks
- * the same question the route and the action assert, so a below-tier tenant is
- * never shown a Reports link that redirects back to the dashboard. CE has no
- * tiers, where the assertion is a no-op.
+ * Whether the tenant's plan includes the portal service summary. The nav and the
+ * route ask the same question the action asserts, so a below-tier tenant is
+ * never shown the report. CE has no tiers, where the assertion is a no-op.
  */
 async function tenantTierHasServiceSummary(tenant: string, userId: string): Promise<boolean> {
   try {
@@ -848,7 +847,8 @@ export const checkClientPortalPermissions = withAuth(async (
   hasVisibilityGroupAccess: boolean;
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
-  hasReportAccess: boolean;
+  hasWarrantyReportAccess: boolean;
+  hasAuditReportAccess: boolean;
   hasServiceSummaryReportAccess: boolean;
   isLicenseDistributor: boolean;
   hasClientAssetScope: boolean;
@@ -865,25 +865,24 @@ export const checkClientPortalPermissions = withAuth(async (
       .catch(() => false);
 
     // Check permissions using the hasPermission function from rbac
-    const [hasBilling, hasUser, hasClient, hasSettings, hasProject, hasDocument, hasClientReport] = await Promise.all([
+    // The portal reports are off until the MSP grants them to a portal
+    // role, so each is its own resource rather than a flag on an existing one.
+    const [hasBilling, hasUser, hasClient, hasSettings, hasProject, hasDocument, hasWarrantyReport, hasAuditReport, hasServiceSummaryReport] = await Promise.all([
       hasPermission(currentUser, 'billing', 'read'),
       hasPermission(currentUser, 'user', 'read'),
       hasPermission(currentUser, 'client', 'read'),
       hasPermission(currentUser, 'settings', 'read'),
       hasPermission(currentUser, 'project', 'read'),
       hasPermission(currentUser, 'document', 'read'),
-      // Portal-only report permission; `reports:read` is MSP-only by design.
-      hasPermission(currentUser, 'client_report', 'read')
+      hasPermission(currentUser, 'warranty_report', 'read'),
+      hasPermission(currentUser, 'audit_report', 'read'),
+      hasPermission(currentUser, 'service_summary_report', 'read')
     ]);
 
-    // The Reports section needs the grant AND at least one report switched on
-    // for the portal AND the tier that report belongs to, so a tenant that
-    // granted the role but never enabled a report does not get an empty
-    // section — and nobody is shown a link to a page that would bounce them
-    // straight back to the dashboard.
-    const portalFeatureSettings = await getClientPortalFeatureSettingsForTenant(knex, tenant);
-    const hasServiceSummaryReportAccess = isClientUserType(currentUser.user_type) && !!currentUser.contact_id && hasClientReport
-      && portalFeatureSettings.serviceSummaryEnabled
+    // The service summary also has a portal-wide switch and a tier.
+    const hasServiceSummaryReportAccess = hasServiceSummaryReport
+      && isClientUserType(currentUser.user_type) && !!currentUser.contact_id
+      && (await getClientPortalFeatureSettingsForTenant(knex, tenant)).serviceSummaryEnabled
       && await tenantTierHasServiceSummary(tenant, currentUser.user_id);
 
     let hasVisibilityGroupAccess = false;
@@ -930,8 +929,9 @@ export const checkClientPortalPermissions = withAuth(async (
       // permissions server-side.
       hasProjectAccess: hasProject,
       hasDocumentAccess: hasDocument,
+      hasWarrantyReportAccess: hasWarrantyReport,
+      hasAuditReportAccess: hasAuditReport,
       hasServiceSummaryReportAccess,
-      hasReportAccess: hasServiceSummaryReportAccess,
       // Only the Nine Minds distribution tenant (with distribution enabled) sees
       // the appliance-license surface.
       isLicenseDistributor: isLicenseDistributionTenant(tenant),
@@ -947,8 +947,9 @@ export const checkClientPortalPermissions = withAuth(async (
       hasVisibilityGroupAccess: false,
       hasProjectAccess: false,
       hasDocumentAccess: false,
+      hasWarrantyReportAccess: false,
+      hasAuditReportAccess: false,
       hasServiceSummaryReportAccess: false,
-      hasReportAccess: false,
       isLicenseDistributor: false,
       hasClientAssetScope: false
     };

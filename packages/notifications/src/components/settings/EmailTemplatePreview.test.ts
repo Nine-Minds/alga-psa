@@ -222,4 +222,12 @@ describe('replaceTemplateVariables #each handling', () => {
     expect(replaceTemplateSampleVariables(source, data, hasSampleData)).toBe('Toner Toner Printer Yes');
     expect(replaceTemplateSampleVariables('{{#if missing}}A{{else if absent}}B{{else}}C{{/if}}', data, hasSampleData)).toBe('C');
   });
+
+  it('shows an unless block while its flag is unset or false, and its else branch otherwise', () => {
+    const source = '{{#unless flag}}{{#if name}}Hi {{name}}{{else}}Hi{{/if}}{{else}}Flagged{{/unless}}';
+    expect(replaceTemplateSampleVariables(source, { name: 'Sam' })).toBe('Hi Sam');
+    expect(replaceTemplateSampleVariables(source, { name: 'Sam', flag: 'false' })).toBe('Hi Sam');
+    expect(replaceTemplateSampleVariables(source, { name: 'Sam', flag: 'true' })).toBe('Flagged');
+    expect(replaceTemplateSampleVariables('{{#if name}}{{#unless flag}}A{{else}}B{{/unless}}{{else}}C{{/if}}', { name: 'Sam' })).toBe('A');
+  });
 });

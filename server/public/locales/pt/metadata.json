@@ -107,7 +107,18 @@
       "defaultTitle": "Painel | Portal do cliente"
     },
     "reports": {
-      "title": "Relatórios"
+      "title": "Relatórios",
+      "description": "Relatórios que seu provedor disponibilizou para você",
+      "warranty": {
+        "title": "Vencimento da garantia"
+      },
+      "audits": {
+        "title": "Auditorias no local",
+        "detailTitle": "Auditoria no local"
+      },
+      "serviceSummary": {
+        "title": "Resumo de serviço"
+      }
     }
   },
   "msp": {
@@ -203,6 +214,9 @@
       "title": "Inventário",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valor do estoque"
       }
     },
     "jobs": {

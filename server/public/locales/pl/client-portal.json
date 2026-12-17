@@ -1372,6 +1372,8 @@
       "billingData": "Brak uprawnień dostępu do danych rozliczeniowych",
       "settingsUpdate": "Nie masz uprawnień do zmiany tych ustawień.",
       "billingSegment": "Brak uprawnień dostępu do tego segmentu rozliczeniowego",
+      "warrantyReport": "Brak uprawnień: raport wygaśnięcia gwarancji nie jest włączony dla tego konta",
+      "auditReport": "Brak uprawnień: raport audytów lokalizacji nie jest włączony dla tego konta",
       "reports": "Brak uprawnień do przeglądania raportów portalu klienta",
       "reportDisabled": "Ten raport nie jest dostępny w Twoim portalu"
     },
@@ -1411,15 +1413,78 @@
     }
   },
   "reports": {
+    "actions": {
+      "exportCsv": "Eksportuj CSV"
+    },
+    "errors": {
+      "load": "Nie udało się wczytać tego raportu. Spróbuj ponownie."
+    },
+    "warranty": {
+      "title": "Wygaśnięcie gwarancji",
+      "description": "Urządzenia pogrupowane według pozostałego okresu gwarancji.",
+      "asOf": "Pozostała gwarancja na dzień {{date}}",
+      "empty": "Żadne urządzenie nie ma jeszcze zapisanej daty gwarancji.",
+      "truncated": "Pokazano {{count}} urządzeń z najbliższym terminem; liczby powyżej obejmują wszystkie urządzenia.",
+      "buckets": {
+        "expired": "Wygasła",
+        "d30": "W ciągu 30 dni",
+        "d60": "W ciągu 60 dni",
+        "d90": "W ciągu 90 dni",
+        "y1": "W ciągu 1 roku",
+        "m18": "W ciągu 18 miesięcy",
+        "later": "Później"
+      },
+      "columns": {
+        "device": "Urządzenie",
+        "serial": "Numer seryjny / znacznik",
+        "expiry": "Koniec gwarancji",
+        "timeRemaining": "Pozostały czas",
+        "devices": "Urządzenia"
+      },
+      "metrics": {
+        "total": "Urządzenia z gwarancją",
+        "within90": "W ciągu 90 dni",
+        "withoutWarranty": "Brak zapisanej daty gwarancji"
+      },
+      "sections": {
+        "buckets": "Urządzenia według pozostałego czasu",
+        "devices": "Urządzenia według końca gwarancji"
+      }
+    },
+    "audits": {
+      "title": "Audyty lokalizacji",
+      "description": "Co wykazał przegląd lokalizacji, czego nie znaleziono i czego tam nie oczekiwano.",
+      "detailTitle": "Audyt lokalizacji",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Każdy audyt wymienia urządzenia znalezione w lokalizacji oraz te, których nie znaleziono.",
+      "empty": "Dostawca nie udostępnił jeszcze żadnego audytu lokalizacji.",
+      "emptyRestricted": "Audyt lokalizacji obejmuje wszystkie urządzenia w danej lokalizacji, dlatego jest widoczny tylko dla osób, które mają dostęp do wszystkich urządzeń. Twój dostęp jest ograniczony do części z nich.",
+      "truncated": "Wyświetlono {{count}} urządzeń, najpierw brakujące i nieoczekiwane; liczby powyżej obejmują cały audyt.",
+      "noLocation": "Wszystkie lokalizacje",
+      "auditedOn": "Audyt z {{date}}",
+      "backToList": "Powrót do audytów lokalizacji",
+      "unavailable": "Ten audyt lokalizacji nie jest już dostępny.",
+      "sectionEmpty": "Ta lista jest pusta.",
+      "redactedDevice": "Urządzenie, które nie należy do tego inwentarza",
+      "sections": {
+        "present": "Znalezione urządzenia",
+        "missing": "Nieznalezione urządzenia",
+        "unexpected": "Urządzenia nieoczekiwane w tym miejscu"
+      },
+      "metrics": {
+        "expected": "Oczekiwane urządzenia"
+      },
+      "columns": {
+        "result": "Wynik",
+        "audited": "Data audytu"
+      }
+    },
     "units": {
       "hours": "{{value}} godz.",
       "dash": "—",
       "durationMinutes": "{{minutes}} min",
       "durationHoursMinutes": "{{hours}} godz. {{minutes}} min",
       "durationHours": "{{hours}} godz."
-    },
-    "errors": {
-      "load": "Nie udało się wczytać tego raportu."
     },
     "range": {
       "lastDays": "Ostatnie {{count}} dni",
@@ -1476,9 +1541,6 @@
       "completedInPeriod": "Ukończono w okresie",
       "periodUsageNote": "Zużycie dotyczy wybranego okresu. Limity wynikają z bieżącej konfiguracji umowy; pozostałe godziny są obliczane na koniec okresu.",
       "completionHistoryNote": "Ukończenia są liczone na podstawie zarejestrowanych zmian statusu. Starsze projekty bez historii nie są uwzględniane w liczbie ukończonych projektów."
-    },
-    "actions": {
-      "exportCsv": "Eksportuj CSV"
     }
   }
 }

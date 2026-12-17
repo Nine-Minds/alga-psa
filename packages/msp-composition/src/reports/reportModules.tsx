@@ -45,6 +45,7 @@ export const REPORT_MODULES: Record<ReportId, ReportModule> = {
   // so there is one implementation and the deep link keeps working. Each wrapper hands the component
   // the hub's window, so the header's range control drives every report the same way.
   sla: asModule(() => import('./modules/SlaAttainmentReport')),
+  'sla-breach': asModule(() => import('./modules/SlaBreachRateReport')),
   'csat-dashboard': asModule(() => import('./modules/CsatDashboardReport')),
   'csat-analytics': asModule(() => import('./modules/CsatAnalyticsReport')),
   'deferred-revenue': asModule(
@@ -57,6 +58,9 @@ export const REPORT_MODULES: Record<ReportId, ReportModule> = {
   'inventory-margin': asModule(() => import('./modules/InventoryMarginReport')),
   'inventory-write-offs': asModule(() => import('./modules/InventoryWriteOffsReport')),
   'inventory-ghost-usage': asModule(() => import('./modules/InventoryGhostUsageReport')),
+  'inventory-value': asModule(() => import('./modules/InventoryValueReport')),
+  'ar-aging': asModule(() => import('@alga-psa/billing/components/reports/ArAgingReport')),
+  'warranty-aging': asModule(() => import('./modules/WarrantyAgingReport')),
 };
 
 export function reportModuleFor(reportId: ReportId): ReportModule | undefined {

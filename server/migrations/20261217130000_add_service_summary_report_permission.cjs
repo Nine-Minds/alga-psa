@@ -1,5 +1,5 @@
 /**
- * Provision `client_report:read` (client portal scope) for every PSA tenant.
+ * Provision `service_summary_report:read` (client portal scope) for every PSA tenant.
  *
  * The client portal's new Reports section is gated on this permission. It is a
  * deliberately separate, client-only resource rather than the existing
@@ -25,20 +25,20 @@ const { listTenantsForProduct } = require('./utils/permissions/syncPermissionCat
 const { ACTIVE_PERMISSIONS } = require('./utils/permissions/catalog.cjs');
 
 exports.up = async function up(knex) {
-  const identity = { resource: 'client_report', action: 'read', msp: false, client: true };
+  const identity = { resource: 'service_summary_report', action: 'read', msp: false, client: true };
   const { description } = ACTIVE_PERMISSIONS.find(entry =>
     entry.resource === identity.resource && entry.action === identity.action && entry.client && !entry.msp);
   for (const tenant of await listTenantsForProduct(knex, 'psa')) {
     const db = tenantDb(knex, tenant);
     if (await db.table('permissions').where(identity).first('permission_id')) continue;
-    // migration-lint: allow 8 - provision only the catalogued client_report:read permission without reconciling revoked grants
+    // migration-lint: allow 8 - provision only the catalogued service_summary_report:read permission without reconciling revoked grants
     await db.table('permissions').insert({ tenant, permission_id: randomUUID(), ...identity, description });
   }
 };
 
 exports.down = async function down() {
   throw new Error(
-    'add_client_report_portal_permission is irreversible. Removing the permission and its grants would delete '
+    'add_service_summary_report_permission is irreversible. Removing the permission and its grants would delete '
     + 'state tenants may have assigned to portal roles since. Retiring a permission requires its own reviewed '
     + 'migration — see server/migrations/utils/permissions/README.md.',
   );

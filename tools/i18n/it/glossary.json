@@ -2214,7 +2214,6 @@
       "Offline",
       "{{field}}: {{from}} → {{to}}",
       "{{from}} → {{to}}",
-      "{{value}} / 5",
       "RMA {{id}}",
       "A4",
       "{{count}} core",
@@ -2399,6 +2398,8 @@
       "Online",
       "Action1",
       "{{kilobytes}} KB",
+      "mx.example.net",
+      "{{value}} / 5",
       "{{value}} h"
     ],
     "caseInsensitive": [

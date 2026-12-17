@@ -1364,6 +1364,8 @@
       "billingData": "Kein Zugriff auf Abrechnungsdaten",
       "settingsUpdate": "Sie haben keine Berechtigung, diese Einstellungen zu ändern.",
       "billingSegment": "Kein Zugriff auf dieses Abrechnungssegment",
+      "warrantyReport": "Zugriff verweigert: Der Bericht zum Garantieablauf ist für Ihr Konto nicht aktiviert",
+      "auditReport": "Zugriff verweigert: Der Bericht zu Standortinventuren ist für Ihr Konto nicht aktiviert",
       "reports": "Keine Berechtigung zum Anzeigen von Kundenportal-Berichten",
       "reportDisabled": "Dieser Bericht ist in Ihrem Portal nicht verfügbar"
     },
@@ -1403,15 +1405,78 @@
     }
   },
   "reports": {
+    "actions": {
+      "exportCsv": "CSV exportieren"
+    },
+    "errors": {
+      "load": "Dieser Bericht konnte nicht geladen werden. Bitte versuchen Sie es erneut."
+    },
+    "warranty": {
+      "title": "Garantieablauf",
+      "description": "Ihre Geräte, gruppiert nach der verbleibenden Garantiedauer.",
+      "asOf": "Verbleibende Garantie zum {{date}}",
+      "empty": "Für keines Ihrer Geräte ist bisher ein Garantiedatum hinterlegt.",
+      "truncated": "Angezeigt werden die {{count}} Geräte mit dem nächsten Ablauf; die Zahlen oben umfassen alle Geräte.",
+      "buckets": {
+        "expired": "Abgelaufen",
+        "d30": "Innerhalb von 30 Tagen",
+        "d60": "Innerhalb von 60 Tagen",
+        "d90": "Innerhalb von 90 Tagen",
+        "y1": "Innerhalb von 1 Jahr",
+        "m18": "Innerhalb von 18 Monaten",
+        "later": "Später"
+      },
+      "columns": {
+        "device": "Gerät",
+        "serial": "Seriennummer / Tag",
+        "expiry": "Garantie endet",
+        "timeRemaining": "Verbleibende Zeit",
+        "devices": "Geräte"
+      },
+      "metrics": {
+        "total": "Geräte mit Garantie",
+        "within90": "Innerhalb von 90 Tagen",
+        "withoutWarranty": "Kein Garantiedatum hinterlegt"
+      },
+      "sections": {
+        "buckets": "Geräte nach verbleibender Zeit",
+        "devices": "Geräte nach Garantieende"
+      }
+    },
+    "audits": {
+      "title": "Standortinventuren",
+      "description": "Was eine Begehung Ihres Standorts gefunden hat, was nicht, und was dort nicht erwartet wurde.",
+      "detailTitle": "Standortinventur",
+      "detailSubtitle": "{{location}} — {{date}}",
+      "intro": "Jede Inventur listet die am Standort gefundenen Geräte und die fehlenden auf.",
+      "empty": "Ihr Dienstleister hat bisher keine Standortinventur mit Ihnen geteilt.",
+      "emptyRestricted": "Eine Standortinventur erfasst alle Geräte an einem Standort und wird daher nur Personen angezeigt, die alle Ihre Geräte sehen können. Ihr Zugriff ist auf einen Teil davon beschränkt.",
+      "truncated": "Es werden {{count}} Geräte angezeigt, fehlende und unerwartete zuerst; die Zahlen oben umfassen die gesamte Inventur.",
+      "noLocation": "Alle Standorte",
+      "auditedOn": "Geprüft am {{date}}",
+      "backToList": "Zurück zu den Standortinventuren",
+      "unavailable": "Diese Standortinventur ist nicht mehr verfügbar.",
+      "sectionEmpty": "Diese Liste ist leer.",
+      "redactedDevice": "Ein Gerät, das nicht zu Ihrem Bestand gehört",
+      "sections": {
+        "present": "Gefundene Geräte",
+        "missing": "Nicht gefundene Geräte",
+        "unexpected": "Hier nicht erwartete Geräte"
+      },
+      "metrics": {
+        "expected": "Erwartete Geräte"
+      },
+      "columns": {
+        "result": "Ergebnis",
+        "audited": "Geprüft am"
+      }
+    },
     "units": {
       "hours": "{{value}} Std.",
       "dash": "—",
       "durationMinutes": "{{minutes}} Min.",
       "durationHoursMinutes": "{{hours}} Std. {{minutes}} Min.",
       "durationHours": "{{hours}} Std."
-    },
-    "errors": {
-      "load": "Dieser Bericht konnte nicht geladen werden."
     },
     "range": {
       "lastDays": "Letzte {{count}} Tage",
@@ -1468,9 +1533,6 @@
       "completedInPeriod": "Im Zeitraum abgeschlossen",
       "periodUsageNote": "Die Nutzung bezieht sich auf den ausgewählten Zeitraum. Kontingente basieren auf der aktuellen Vertragskonfiguration; verbleibende Stunden werden zum Ende des Zeitraums berechnet.",
       "completionHistoryNote": "Abschlüsse basieren auf erfassten Statusänderungen. Ältere Projekte ohne Verlauf werden bei der Anzahl der Abschlüsse nicht berücksichtigt."
-    },
-    "actions": {
-      "exportCsv": "CSV exportieren"
     }
   }
 }

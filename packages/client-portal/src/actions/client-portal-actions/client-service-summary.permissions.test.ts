@@ -2,7 +2,7 @@
  * Access gates on the client portal service summary.
  *
  * The three things that have to line up before a client sees a number — the
- * portal-only `client_report:read` grant, the per-report tenant switch, and the
+ * portal-only `service_summary_report:read` grant, the per-report tenant switch, and the
  * tier — plus the per-section gates, including the one that keeps a
  * contact-scoped portal user from reading client-wide ticket, SLA and
  * satisfaction figures.
@@ -117,7 +117,7 @@ describe('getClientPortalServiceSummary access gates', () => {
       contact_id: 'contact-1',
       tenant: 'tenant-1',
     };
-    granted = new Set(['client_report:read', 'ticket:read']);
+    granted = new Set(['service_summary_report:read', 'ticket:read']);
     billingGranted = true;
     permittedProfiles = null;
     projectGranted = true;
@@ -140,14 +140,14 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('refuses a non-PSA product', async () => {
     productAllowed = false;
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
     const result: any = await getClientPortalServiceSummary(30);
     expect(result.permissionError).toBeTruthy();
     expect(buildCalls).toHaveLength(0);
   });
 
   it('builds the summary for the signed-in user’s own client only', async () => {
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     const result = await getClientPortalServiceSummary(90);
 
@@ -161,7 +161,7 @@ describe('getClientPortalServiceSummary access gates', () => {
   });
 
   it('hands the contact’s visibility context to the builder', async () => {
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     await getClientPortalServiceSummary(90);
 
@@ -173,7 +173,7 @@ describe('getClientPortalServiceSummary access gates', () => {
   });
 
   it('builds the report on the pool, not inside the open transaction', async () => {
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     await getClientPortalServiceSummary(90);
 
@@ -183,9 +183,9 @@ describe('getClientPortalServiceSummary access gates', () => {
     expect(buildCalls.at(-1)?.[0]).not.toBe(TRANSACTION);
   });
 
-  it('refuses a portal role without client_report:read', async () => {
-    granted.delete('client_report:read');
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+  it('refuses a portal role without service_summary_report:read', async () => {
+    granted.delete('service_summary_report:read');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     const result: any = await getClientPortalServiceSummary(90);
 
@@ -196,7 +196,7 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('refuses when the MSP switch is off, even with the role grant', async () => {
     featureSettings.serviceSummaryEnabled = false;
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     const result: any = await getClientPortalServiceSummary(90);
 
@@ -207,7 +207,7 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('refuses a tenant below the feature tier, without naming the plan', async () => {
     tierAllowed = false;
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     // What the MSP pays for is not the client's business: a tier refusal reads
     // exactly like a report the MSP switched off.
@@ -222,7 +222,7 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('refuses an internal user', async () => {
     currentUser = { ...currentUser, user_type: 'internal' };
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     const result: any = await getClientPortalServiceSummary(90);
 
@@ -232,7 +232,7 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('drops tickets, SLA and satisfaction for a contact-scoped visibility-group member', async () => {
     visibility = { effectiveTicketScope: 'contact', effectiveProjectScope: 'client' };
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     await getClientPortalServiceSummary(90);
 
@@ -245,7 +245,7 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('drops tickets, SLA and satisfaction without ticket:read', async () => {
     granted.delete('ticket:read');
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     await getClientPortalServiceSummary(90);
 
@@ -257,7 +257,7 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('drops SLA alone when the MSP switched that section off', async () => {
     featureSettings.serviceSummarySlaEnabled = false;
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     await getClientPortalServiceSummary(90);
 
@@ -268,7 +268,7 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('drops hours and buckets when the MSP switched that section off', async () => {
     featureSettings.serviceSummaryHoursEnabled = false;
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     await getClientPortalServiceSummary(90);
 
@@ -280,7 +280,7 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('omits client totals for users restricted to specific billing profiles', async () => {
     permittedProfiles = new Set(['one-site']);
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
     await getClientPortalServiceSummary(30);
     expect(sectionsOf()).toEqual(['tickets', 'sla', 'csat', 'projects']);
     expect(omissionReason('hours')).toBe('scope');
@@ -289,7 +289,7 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('drops hours and buckets without portal billing access', async () => {
     billingGranted = false;
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     await getClientPortalServiceSummary(90);
 
@@ -299,7 +299,7 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('drops projects without portal project access or under contact scope', async () => {
     projectGranted = false;
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     await getClientPortalServiceSummary(90);
     expect(omissionReason('projects')).toBe('permission');
@@ -307,13 +307,13 @@ describe('getClientPortalServiceSummary access gates', () => {
     vi.resetModules();
     projectGranted = true;
     visibility = { effectiveTicketScope: 'client', effectiveProjectScope: 'contact' };
-    const reimported = await import('./client-reports');
+    const reimported = await import('./client-service-summary');
     await reimported.getClientPortalServiceSummary(90);
     expect(omissionReason('projects')).toBe('scope');
   });
 
   it('refuses a malformed custom window instead of quietly reporting 30 days', async () => {
-    const { getClientPortalServiceSummary } = await import('./client-reports');
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     const result: any = await getClientPortalServiceSummary({ from: 'not-a-date', to: '2026-12-01' } as any);
 

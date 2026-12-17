@@ -20,15 +20,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@alga-psa/ui/component
 import { Button } from '@alga-psa/ui/components/Button';
 import { DateRangePicker, formatLocalYMD, type DateRange } from '@alga-psa/ui/components/DateRangePicker';
 import { ClientReportsShell } from './ClientReportsShell';
+import { PortalReportLoading, PortalReportMetrics } from './reportChrome';
 import type { ClientPortalReportAccess } from './clientPortalReports';
 import { useRegisterReportCsv } from '@alga-psa/ui/lib/reportCsv';
 import { formatAllowancePeriod } from '@alga-psa/reporting/lib/clientServiceSummaryDates';
 import { buildClientServiceSummaryCsv } from '@alga-psa/reporting/lib/clientServiceSummaryCsv';
-import { Skeleton } from '@alga-psa/ui/components/Skeleton';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { getClientPortalServiceSummary } from '../../actions/client-portal-actions/client-reports';
-import type { ClientServiceSummary } from '../../actions/client-portal-actions/client-reports';
+import { getClientPortalServiceSummary } from '../../actions/client-portal-actions/client-service-summary';
+import type { ClientServiceSummary } from '../../actions/client-portal-actions/client-service-summary';
 import {
   checkReportDateRange,
   REPORT_RANGE_PROBLEMS,
@@ -55,15 +55,6 @@ function formatMinutes(value: number, dash: string, t: TranslateFn): string {
   return minutes > 0
     ? t('reports.units.durationHoursMinutes', { defaultValue: '{{hours}}h {{minutes}}m', hours, minutes })
     : t('reports.units.durationHours', { defaultValue: '{{hours}}h', hours });
-}
-
-function Metric({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-md border border-[rgb(var(--color-border-200))] bg-[rgb(var(--color-card))] p-3">
-      <p className="text-xs font-medium text-[rgb(var(--color-text-500))]">{label}</p>
-      <p className="mt-1 text-2xl font-semibold text-[rgb(var(--color-text-900))]">{value}</p>
-    </div>
-  );
 }
 
 function SummarySection({ title, children }: { title: string; children: React.ReactNode }) {
@@ -135,7 +126,7 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
       .catch((err) => {
         console.error('Failed to load service summary:', err);
         if (!cancelled) {
-          setError(t('reports.errors.load', { defaultValue: 'This report could not be loaded.' }));
+          setError(t('reports.errors.load', { defaultValue: 'This report could not be loaded. Please try again.' }));
         }
       });
     return () => {
@@ -192,10 +183,7 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
       {error ? (
         <p className="text-sm text-[rgb(var(--color-destructive))]">{error}</p>
       ) : !report ? (
-        <div className="space-y-3">
-          <Skeleton className="h-20" />
-          <Skeleton className="h-48" />
-        </div>
+        <PortalReportLoading />
       ) : (
         <div className="app-print-root space-y-4">
           <div>
@@ -213,11 +201,11 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
 
           {report.includedSections.includes('tickets') && report.tickets ? (
             <SummarySection title={t('reports.serviceSummary.sections.tickets', { defaultValue: 'Support requests' })}>
-              <div className="grid gap-3 md:grid-cols-3">
-                <Metric label={t('reports.serviceSummary.metrics.opened', { defaultValue: 'Opened' })} value={report.tickets.openedInPeriod} />
-                <Metric label={t('reports.serviceSummary.metrics.closed', { defaultValue: 'Closed' })} value={report.tickets.closedInPeriod} />
-                <Metric label={t('reports.serviceSummary.metrics.openAtEnd', { defaultValue: 'Still open' })} value={report.tickets.openAtPeriodEnd} />
-              </div>
+              <PortalReportMetrics metrics={[
+                { label: t('reports.serviceSummary.metrics.opened', { defaultValue: 'Opened' }), value: report.tickets.openedInPeriod },
+                { label: t('reports.serviceSummary.metrics.closed', { defaultValue: 'Closed' }), value: report.tickets.closedInPeriod },
+                { label: t('reports.serviceSummary.metrics.openAtEnd', { defaultValue: 'Still open' }), value: report.tickets.openAtPeriodEnd },
+              ]} />
               {report.tickets.byStatus.length > 0 ? (
                 <ul className="mt-3 space-y-1">
                   {report.tickets.byStatus.map((bucket) => (
@@ -233,21 +221,21 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
 
           {report.includedSections.includes('sla') && report.sla ? (
             <SummarySection title={t('reports.serviceSummary.sections.sla', { defaultValue: 'Service levels' })}>
-              <div className="grid gap-3 md:grid-cols-4">
-                <Metric label={t('reports.serviceSummary.metrics.responseRate', { defaultValue: 'Response on time' })} value={report.sla.responseRate === null ? dash : `${formatNumber(report.sla.responseRate)}%`} />
-                <Metric label={t('reports.serviceSummary.metrics.resolutionRate', { defaultValue: 'Resolved on time' })} value={report.sla.resolutionRate === null ? dash : `${formatNumber(report.sla.resolutionRate)}%`} />
-                <Metric label={t('reports.serviceSummary.metrics.avgResponse', { defaultValue: 'Average response' })} value={formatMinutes(report.sla.avgResponseMinutes, dash, t)} />
-                <Metric label={t('reports.serviceSummary.metrics.avgResolution', { defaultValue: 'Average resolution' })} value={formatMinutes(report.sla.avgResolutionMinutes, dash, t)} />
-              </div>
+              <PortalReportMetrics metrics={[
+                { label: t('reports.serviceSummary.metrics.responseRate', { defaultValue: 'Response on time' }), value: report.sla.responseRate === null ? dash : `${formatNumber(report.sla.responseRate)}%` },
+                { label: t('reports.serviceSummary.metrics.resolutionRate', { defaultValue: 'Resolved on time' }), value: report.sla.resolutionRate === null ? dash : `${formatNumber(report.sla.resolutionRate)}%` },
+                { label: t('reports.serviceSummary.metrics.avgResponse', { defaultValue: 'Average response' }), value: formatMinutes(report.sla.avgResponseMinutes, dash, t) },
+                { label: t('reports.serviceSummary.metrics.avgResolution', { defaultValue: 'Average resolution' }), value: formatMinutes(report.sla.avgResolutionMinutes, dash, t) },
+              ]} />
             </SummarySection>
           ) : null}
 
           {report.includedSections.includes('hours') && report.hours ? (
             <SummarySection title={t('reports.serviceSummary.sections.hours', { defaultValue: 'Hours by service' })}>
-              <div className="grid gap-3 md:grid-cols-2">
-                <Metric label={t('reports.serviceSummary.metrics.totalHours', { defaultValue: 'Total hours' })} value={formatHours(report.hours.totalHours, t)} />
-                <Metric label={t('reports.serviceSummary.metrics.billableHours', { defaultValue: 'Billable hours' })} value={formatHours(report.hours.billableHours, t)} />
-              </div>
+              <PortalReportMetrics metrics={[
+                { label: t('reports.serviceSummary.metrics.totalHours', { defaultValue: 'Total hours' }), value: formatHours(report.hours.totalHours, t) },
+                { label: t('reports.serviceSummary.metrics.billableHours', { defaultValue: 'Billable hours' }), value: formatHours(report.hours.billableHours, t) },
+              ]} />
               <ul className="mt-3 space-y-1">
                 {report.hours.byService.length === 0 ? (
                   <li className="text-sm text-[rgb(var(--color-text-500))]">
@@ -311,10 +299,10 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
               <p className="mb-3 text-sm text-[rgb(var(--color-text-500))]">{t('reports.serviceSummary.completionHistoryNote', {
                 defaultValue: 'Completions use recorded status changes; older projects without history are excluded from the completion count.',
               })}</p>
-              <div className="grid gap-3 md:grid-cols-2">
-                <Metric label={t('reports.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' })} value={report.projects.open} />
-                <Metric label={t('reports.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Projects completed in period' })} value={report.projects.completedInPeriod} />
-              </div>
+              <PortalReportMetrics metrics={[
+                { label: t('reports.serviceSummary.metrics.projectsOpen', { defaultValue: 'Open projects' }), value: report.projects.open },
+                { label: t('reports.serviceSummary.metrics.projectsCompleted', { defaultValue: 'Projects completed in period' }), value: report.projects.completedInPeriod },
+              ]} />
               <ul className="mt-3 space-y-1">
                 {report.projects.rows.length === 0 ? (
                   <li className="text-sm text-[rgb(var(--color-text-500))]">
@@ -343,17 +331,11 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
 
           {report.includedSections.includes('csat') && report.csat ? (
             <SummarySection title={t('reports.serviceSummary.sections.csat', { defaultValue: 'Your feedback' })}>
-              <div className="grid gap-3 md:grid-cols-3">
-                <Metric
-                  label={t('reports.serviceSummary.metrics.csatPeriod', { defaultValue: 'Average rating' })}
-                  value={formatRating(report.csat.periodAverage)}
-                />
-                <Metric label={t('reports.serviceSummary.metrics.csatResponses', { defaultValue: 'Responses' })} value={report.csat.responseCount} />
-                <Metric
-                  label={t('reports.serviceSummary.metrics.csatAllTime', { defaultValue: 'All-time average' })}
-                  value={formatRating(report.csat.allTimeAverage)}
-                />
-              </div>
+              <PortalReportMetrics metrics={[
+                { label: t('reports.serviceSummary.metrics.csatPeriod', { defaultValue: 'Average rating' }), value: formatRating(report.csat.periodAverage) },
+                { label: t('reports.serviceSummary.metrics.csatResponses', { defaultValue: 'Responses' }), value: report.csat.responseCount },
+                { label: t('reports.serviceSummary.metrics.csatAllTime', { defaultValue: 'All-time average' }), value: formatRating(report.csat.allTimeAverage) },
+              ]} />
             </SummarySection>
           ) : null}
 

@@ -34,7 +34,8 @@
       "billing": "Rozliczenia",
       "inventory": "Zapasy",
       "service": "Poziomy usług",
-      "sales": "Sprzedaż"
+      "sales": "Sprzedaż",
+      "assets": "Zasoby"
     },
     "actions": {
       "viewReport": "Zobacz raport",
@@ -69,7 +70,10 @@
       "selectRange": "Wybierz zakres dat",
       "month": "Miesiąc",
       "contractBook": "Aktualny portfel umów, przychód od początku roku",
-      "pipelineSnapshot": "Otwarty lej teraz, wygrane w tym kwartale, zamknięcia w ciągu najbliższych 30 dni"
+      "pipelineSnapshot": "Otwarty lej teraz, wygrane w tym kwartale, zamknięcia w ciągu najbliższych 30 dni",
+      "asOfDate": "Salda na dzień wybrany poniżej",
+      "stockOnHandNow": "Bieżący stan magazynu, wyceniony według kosztu",
+      "warrantyAsOfToday": "Każde zarządzane urządzenie z datą gwarancji, liczone od dziś"
     },
     "units": {
       "daysWithCount": "{{count}} dni",
@@ -227,6 +231,22 @@
         "title": "Lejek szans sprzedaży",
         "description": "Ważony lejek i prognoza według etapu i waluty, wraz z transakcjami składającymi się na każdą sumę."
       },
+      "arAging": {
+        "title": "Wiekowanie należności",
+        "description": "Nierozliczone salda faktur według klienta, podzielone na bieżące, 1–30, 31–60, 61–90 i 90+ dni."
+      },
+      "slaBreach": {
+        "title": "Wskaźnik naruszeń SLA",
+        "description": "Wskaźniki naruszeń reakcji i rozwiązania według technika i klienta, z naruszonymi zgłoszeniami za każdym wskaźnikiem."
+      },
+      "inventoryValue": {
+        "title": "Wartość zapasów",
+        "description": "Stan magazynowy wyceniony według kosztu, według produktu i lokalizacji, z sumami dla każdej waluty."
+      },
+      "warrantyAging": {
+        "title": "Wiek gwarancji",
+        "description": "Zarządzane urządzenia pogrupowane według pozostałej gwarancji — od już wygasłej do 18 miesięcy."
+      },
       "clientServiceSummary": {
         "title": "Podsumowanie usług klienta",
         "description": "Jeden klient, jeden okres: zgłoszenia, poziomy usług, godziny, saldo przedpłat, projekty i satysfakcja — gotowe do druku na spotkanie przeglądowe."
@@ -326,6 +346,46 @@
       "client": "Klient",
       "pickClient": "Wybierz klienta",
       "chooseClientHint": "Wybierz klienta, aby porównać wydatki w jego profilach rozliczeniowych. Tylko klienci rozliczani w więcej niż jednym profilu mają co porównywać."
+    },
+    "warrantyAging": {
+      "asOf": "Pozostała gwarancja na dzień {{date}}",
+      "truncated": "Pokazano {{count}} najbliższych terminów; liczby powyżej obejmują wszystkie urządzenia.",
+      "buckets": {
+        "expired": "Wygasła",
+        "d30": "W ciągu 30 dni",
+        "d60": "W ciągu 60 dni",
+        "d90": "W ciągu 90 dni",
+        "y1": "W ciągu 1 roku",
+        "m18": "W ciągu 18 miesięcy",
+        "later": "Później"
+      },
+      "metrics": {
+        "withWarranty": "Urządzenia z gwarancją",
+        "expired": "Wygasła",
+        "within90Days": "Wygasła lub w ciągu 90 dni",
+        "clients": "Objęci klienci"
+      },
+      "sections": {
+        "buckets": "Urządzenia według pozostałego czasu",
+        "devices": "Urządzenia według końca gwarancji"
+      },
+      "table": {
+        "device": "Urządzenie",
+        "type": "Typ",
+        "serial": "Numer seryjny / znacznik",
+        "location": "Lokalizacja",
+        "expiry": "Koniec gwarancji",
+        "daysRemaining": "Pozostałe dni",
+        "bucket": "Pozostały czas",
+        "devices": "Urządzenia"
+      },
+      "assetTypes": {
+        "workstation": "Stacja robocza",
+        "server": "Serwer",
+        "network_device": "Urządzenie sieciowe",
+        "mobile_device": "Urządzenie mobilne",
+        "printer": "Drukarka"
+      }
     },
     "serviceSummary": {
       "printTitle": "Podsumowanie usług — {{client}}",
@@ -704,6 +764,85 @@
         "notPermitted": "Nie masz uprawnień do wyświetlenia tego raportu."
       },
       "tierRequired": "Ten raport wymaga planu {{tierLabel}} lub wyższego."
+    }
+  },
+  "arAging": {
+    "title": "Wiekowanie należności",
+    "description": "Nierozliczone salda faktur według klienta, liczone od terminu płatności, po odjęciu zastosowanych kredytów i otrzymanych płatności. Zwroty i korekty ponownie zwiększają saldo.",
+    "asOf": "Na dzień",
+    "asOfNote": "Salda na {{date}}.",
+    "empty": "Brak nierozliczonych sald na ten dzień.",
+    "printTable": "Nierozliczone salda według klienta",
+    "errors": {
+      "load": "Nie udało się wczytać raportu wiekowania należności."
+    },
+    "table": {
+      "client": "Klient",
+      "currencyHeading": "Waluta",
+      "total": "Łącznie do zapłaty",
+      "totalsRow": "Razem ({{currency}})",
+      "invoices": "Otwarte faktury"
+    },
+    "buckets": {
+      "current": "Bieżące",
+      "d1To30": "1–30 dni",
+      "d31To60": "31–60 dni",
+      "d61To90": "61–90 dni",
+      "d90Plus": "90+ dni"
+    },
+    "detail": {
+      "invoice": "Faktura",
+      "dueDate": "Termin",
+      "bucket": "Wiek",
+      "balance": "Saldo",
+      "noDueDate": "Brak terminu płatności"
+    },
+    "csv": {
+      "totalsRow": "Razem",
+      "sectionTitle": "Wiekowanie należności ({{currency}})"
+    }
+  },
+  "slaBreach": {
+    "title": "Wskaźnik naruszeń SLA",
+    "description": "Wskaźniki naruszeń reakcji i rozwiązania według technika i klienta, każdy wobec zgłoszeń, w których zegar faktycznie działał.",
+    "notMeasured": "Nie zmierzono",
+    "ratePercent": "{{rate}} %",
+    "ofTickets": "({{breached}} z {{total}})",
+    "unassigned": "Nieprzypisane",
+    "noClient": "Brak klienta",
+    "printTable": "Wskaźnik naruszeń według {{dimension}}",
+    "columns": {
+      "technician": "Technik",
+      "client": "Klient",
+      "tickets": "Zgłoszenia",
+      "response": "Reakcja",
+      "resolution": "Rozwiązanie",
+      "responseBreachRate": "Wskaźnik naruszeń reakcji",
+      "resolutionBreachRate": "Wskaźnik naruszeń rozwiązania"
+    },
+    "detail": {
+      "ticket": "Zgłoszenie",
+      "client": "Klient",
+      "priority": "Priorytet",
+      "breached": "Naruszone",
+      "truncatedNotice": "Wyświetlanie {{count}} najnowszych naruszeń — liczba zgłoszeń obok wskaźnika nadal obejmuje całe okno. Zawęź zakres dat, aby zobaczyć wszystkie."
+    },
+    "empty": {
+      "noRows": "W tym okresie nie zarejestrowano wyników SLA.",
+      "noBreachedTickets": "Brak naruszonych zgłoszeń w tym okresie."
+    },
+    "errors": {
+      "load": "Nie udało się wczytać raportu naruszeń SLA.",
+      "drill": "Nie udało się wczytać naruszonych zgłoszeń."
+    },
+    "csv": {
+      "responseMeasured": "Zmierzona reakcja",
+      "responseBreached": "Naruszona reakcja",
+      "responseRate": "% naruszeń reakcji",
+      "resolutionMeasured": "Zmierzone rozwiązanie",
+      "resolutionBreached": "Naruszone rozwiązanie",
+      "resolutionRate": "% naruszeń rozwiązania",
+      "totalsRow": "Razem"
     }
   }
 }

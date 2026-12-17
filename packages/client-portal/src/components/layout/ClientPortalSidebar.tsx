@@ -66,8 +66,10 @@ interface SidebarPermissions {
   hasVisibilityGroupAccess: boolean;
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
-  /** client_report:read AND at least one portal report switched on. */
-  hasReportAccess?: boolean;
+  hasWarrantyReportAccess: boolean;
+  hasAuditReportAccess: boolean;
+  /** Grant, portal switch, product and tier together. */
+  hasServiceSummaryReportAccess: boolean;
   isLicenseDistributor: boolean;
   /** Effective asset scope is `client` (S40); resolved server-side by checkClientPortalPermissions. */
   hasClientAssetScope?: boolean;
@@ -192,9 +194,9 @@ export function ClientPortalSidebar({
           label: t('nav.knowledgeBase', 'Knowledge Base'),
           icon: BookOpen,
         },
-        // Reports needs both the portal role grant and a report the MSP
-        // switched on; the route enforces the same two server-side.
-        ...(permissions.hasReportAccess
+        // Reports are off until the MSP grants a portal role one of them; the
+        // routes enforce the same permissions server-side.
+        ...(permissions.hasWarrantyReportAccess || permissions.hasAuditReportAccess || permissions.hasServiceSummaryReportAccess
           ? [{ key: 'reports', href: '/client-portal/reports', label: t('nav.reports', 'Reports'), icon: FileBarChart }]
           : []),
       ];

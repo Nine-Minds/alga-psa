@@ -832,11 +832,18 @@
   "payments": {
     "header": {
       "title": "Paiements AlgaPay",
-      "description": "Gérez votre connexion marchand AlgaPay, consultez les capacités et frais de traitement et choisissez le marchand par défaut pour les obligations futures."
+      "description": "Suivez les encaissements, les versements, l'état de synchronisation et les conflits à examiner, et gérez votre connexion marchand AlgaPay.",
+      "staffDescription": "Suivez les encaissements, les versements, l'état de synchronisation et les conflits de rapprochement AlgaPay."
+    },
+    "tabs": {
+      "collections": "Encaissements",
+      "payouts": "Versements",
+      "reviewQueue": "File d’examen",
+      "connection": "Connexion"
     },
     "states": {
       "accessDeniedTitle": "Accès refusé",
-      "accessDeniedDescription": "Vous ne disposez pas de l'autorisation nécessaire pour gérer les connexions de paiement AlgaPay."
+      "accessDeniedDescription": "Vous ne disposez pas de l'autorisation nécessaire pour accéder aux paiements AlgaPay."
     },
     "status": {
       "ready": "Prêt",
@@ -1045,6 +1052,185 @@
     "errors": {
       "title": "Impossible de terminer l'action",
       "generic": "L'action AlgaPay n'a pas pu être terminée. Veuillez réessayer."
+    },
+    "alerts": {
+      "openReviewQueue": "Ouvrir la file d’examen",
+      "viewPayouts": "Voir les versements",
+      "viewConnection": "Inspecter la connexion",
+      "viewCollections": "Voir les encaissements"
+    },
+    "syncHealth": {
+      "title": "État de synchronisation AlgaPay",
+      "repairRequired": "Réparation requise",
+      "stale": "Synchronisation obsolète",
+      "healthy": "Sain",
+      "notConnected": "Non connecté",
+      "refresh": "Actualiser",
+      "refreshing": "Actualisation...",
+      "lastSync": "Dernière synchronisation / interrogation",
+      "never": "Jamais",
+      "lastPoll": "Interrogé :",
+      "outboxQueue": "File d’envoi",
+      "queued": "en attente",
+      "parked": "mise en suspens",
+      "oldestPending": "Plus ancienne en attente :",
+      "authorityExpiry": "Autorisation d’encaissement",
+      "expired": "expirée",
+      "expiringSoon": "expire bientôt",
+      "nearestExpiry": "Prochaine expiration :",
+      "stuckConfirmations": "Confirmations bloquées",
+      "oldestStuck": "Âge maximal :",
+      "discrepancies": "Écarts",
+      "openReview": "ouverts à l’examen",
+      "quarantinedEvents": "événements mis en quarantaine"
+    },
+    "feeLedger": {
+      "title": "Totaux distincts des frais AlgaPay",
+      "description": "Les frais de traitement, de rejet, de litige et de versement sont suivis séparément des créances brutes de facture.",
+      "processing": "Traitement :",
+      "return": "Rejet :",
+      "dispute": "Litige :",
+      "payout": "Versement :"
+    },
+    "collections": {
+      "title": "Encaissements et états de paiement",
+      "description": "Suivez les encaissements à venir, les règlements ACH en cours, les paiements réglés, les échecs, les rejets, les litiges et les remboursements.",
+      "empty": "Aucune activité d’encaissement AlgaPay ne correspond à ce filtre.",
+      "autopayScheduled": "Paiement automatique",
+      "recovered": "Régularisé",
+      "needsRecovery": "Régularisation requise",
+      "achSuppressed": "ACH en attente — relances et paiement en ligne suspendus",
+      "evidenceDue": "Preuves attendues avant le :",
+      "refundedPartial": "Remboursé :",
+      "withdrawError": "Impossible de retirer la facture d’AlgaPay.",
+      "withdrawSuccess": "Demande de retrait mise en file pour AlgaPay.",
+      "withdrawDialogTitle": "Retirer la facture d’AlgaPay",
+      "withdrawDialogBody": "Le retrait arrête l’encaissement en ligne sur AlgaPay et consigne votre motif dans le journal d’audit.",
+      "withdrawReasonLabel": "Motif (audité)",
+      "withdrawReasonPlaceholder": "ex. Le client règle directement par virement bancaire",
+      "withdrawing": "Retrait en cours...",
+      "confirmWithdraw": "Confirmer le retrait",
+      "filters": {
+        "all": "Tous",
+        "upcoming": "À venir",
+        "processing": "En cours",
+        "settled": "Réglés",
+        "failed": "Échoués",
+        "returned": "Rejetés",
+        "disputed": "Contestés",
+        "refunded": "Remboursés"
+      },
+      "status": {
+        "upcoming": "À venir",
+        "processing": "En cours",
+        "settled": "Réglé",
+        "failed": "Échoué",
+        "returned": "Rejeté",
+        "disputed": "Contesté",
+        "refunded": "Remboursé"
+      },
+      "dispute": {
+        "opened": "Litige ouvert",
+        "won": "Litige gagné",
+        "lost": "Litige perdu"
+      },
+      "columns": {
+        "invoice": "Facture et client",
+        "status": "État",
+        "method": "Méthode et réf.",
+        "amount": "Montant",
+        "fees": "Frais",
+        "updated": "Horodatage",
+        "actions": "Actions"
+      },
+      "actions": {
+        "refund": "Rembourser",
+        "withdraw": "Retirer"
+      }
+    },
+    "payouts": {
+      "title": "Versements marchand",
+      "description": "Versements de règlement avec détail brut, frais et net liés aux factures réglées.",
+      "refresh": "Actualiser les versements",
+      "refreshing": "Actualisation...",
+      "empty": "Aucun versement n’a encore été enregistré.",
+      "paidAt": "Versé :",
+      "arrivalDate": "Date d’arrivée :",
+      "viewDetail": "Voir les détails",
+      "drawerTitle": "Détails du versement",
+      "close": "Fermer",
+      "includedPayments": "Factures et paiements inclus",
+      "noLinkedPayments": "Aucun paiement de facture lié n’a été trouvé pour ce versement.",
+      "invoiceColumn": "Facture",
+      "clientColumn": "Client",
+      "paymentRefColumn": "Réf. paiement",
+      "amountColumn": "Montant",
+      "status": {
+        "pending": "En attente",
+        "inTransit": "En transit",
+        "paid": "Versé",
+        "failed": "Échoué",
+        "canceled": "Annulé"
+      },
+      "columns": {
+        "reference": "Versement",
+        "status": "État",
+        "arrival": "Arrivée / Versé",
+        "gross": "Brut",
+        "fees": "Frais",
+        "net": "Net",
+        "payments": "Paiements",
+        "details": "Détails"
+      }
+    },
+    "reviewQueue": {
+      "title": "File d’examen manuel",
+      "description": "Conflits mis en quarantaine (devise, identité, solde, trop-perçu et règlement) avec historique de résolution immuable.",
+      "empty": "Aucun conflit de rapprochement ne correspond aux filtres sélectionnés.",
+      "resolve": "Résoudre",
+      "expected": "Attendu :",
+      "actual": "Constaté :",
+      "historyTitle": "Historique de résolution",
+      "resolveError": "Impossible de résoudre le conflit de rapprochement.",
+      "resolveSuccess": "Conflit résolu et ajouté à l’historique d’audit.",
+      "resolveDialogTitle": "Résoudre le conflit de rapprochement",
+      "resolveDialogBody": "Consignez comment ce conflit a été examiné et résolu. L’historique antérieur et les écritures comptables restent immuables.",
+      "resolveNoteLabel": "Note de résolution",
+      "resolveNotePlaceholder": "ex. Remboursement du paiement dans une mauvaise devise vérifié dans la console marchand",
+      "resolving": "Enregistrement...",
+      "confirmResolve": "Marquer comme résolu",
+      "filters": {
+        "open": "Ouverts",
+        "resolved": "Résolus",
+        "all": "Tous"
+      },
+      "status": {
+        "open": "Ouvert",
+        "resolved": "Résolu"
+      },
+      "kinds": {
+        "all": "Tous les types de conflits"
+      }
+    },
+    "refund": {
+      "title": "Émettre un remboursement AlgaPay",
+      "cancel": "Annuler",
+      "confirm": "Confirmer le remboursement",
+      "submitting": "Envoi du remboursement...",
+      "remainingLabel": "Solde remboursable restant :",
+      "originalGross": "Paiement initial :",
+      "alreadyRefunded": "Déjà remboursé/annulé :",
+      "pendingRefund": "Remboursement en attente :",
+      "paymentRef": "Référence :",
+      "paymentSelectLabel": "Paiement réglé",
+      "amountLabel": "Montant du remboursement ({{currency}})",
+      "fullAmount": "Total restant",
+      "exceedsRemaining": "Le montant dépasse le solde remboursable restant.",
+      "reasonLabel": "Motif (audité)",
+      "reasonPlaceholder": "ex. Avoir SLA partiel approuvé pour le client",
+      "ledgerNotice": "Les écritures du paiement d’origine sont conservées. Une écriture de remboursement compensatoire est passée dès que AlgaPay confirme le règlement.",
+      "queued": "Demande de remboursement soumise à AlgaPay.",
+      "error": "Impossible de soumettre la demande de remboursement."
     }
   }
 }

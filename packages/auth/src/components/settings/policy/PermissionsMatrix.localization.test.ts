@@ -23,7 +23,7 @@ await i18n.init({ lng: 'de', resources: { en: { translation: en }, de: { transla
 const translators = { de: i18n.getFixedT('de'), en: i18n.getFixedT('en') };
 vi.mock('@alga-psa/ui/lib/i18n/client', () => ({ useTranslation: () => ({ t: translators[locale] }) }));
 vi.mock('../../../actions/policyActions', () => ({
-  getPermissions: async () => [{ permission_id: 'report', resource: 'client_report', action: 'read', description: 'See the Reports section in the client portal', msp: false, client: true }],
+  getPermissions: async () => [{ permission_id: 'report', resource: 'service_summary_report', action: 'read', description: 'See the Service summary report in the client portal', msp: false, client: true }],
   getInspectableRoles: async () => [{ role_id: 'portal-role', role_name: 'Portal reader', msp: false, client: true }],
   getRolePermissions: async () => [],
   assignPermissionToRole: vi.fn(), removePermissionFromRole: vi.fn(),
@@ -50,20 +50,20 @@ afterEach(cleanup);
 it('translates the report resource, dropdown and tooltip in both matrix views', async () => {
   const { rerender } = render(h(PermissionsMatrix));
   fireEvent.click(screen.getByText(de.permissions.views.clientPortal));
-  await screen.findByRole('option', { name: 'Kundenberichte' });
+  await screen.findByRole('option', { name: 'Leistungsübersichtsbericht' });
   fireEvent.change(screen.getByLabelText(de.permissions.filters.selectRole), { target: { value: 'portal-role' } });
-  expect(await screen.findByTitle(de.permissions.descriptions.client_report.read)).toBeTruthy();
-  expect(screen.getAllByText('Kundenberichte')).toHaveLength(2);
-  expect(screen.queryByTitle(en.permissions.descriptions.client_report.read)).toBeNull();
+  expect(await screen.findByTitle(de.permissions.descriptions.service_summary_report.read)).toBeTruthy();
+  expect(screen.getAllByText('Leistungsübersichtsbericht')).toHaveLength(2);
+  expect(screen.queryByTitle(en.permissions.descriptions.service_summary_report.read)).toBeNull();
 
   // The all-roles resource view uses a separate tooltip renderer and stats line.
   fireEvent.change(screen.getByLabelText(de.permissions.filters.selectRole), { target: { value: 'all' } });
-  fireEvent.change(screen.getByLabelText(de.permissions.filters.filterByResource), { target: { value: 'client_report' } });
-  expect(await screen.findByTitle(de.permissions.descriptions.client_report.read)).toBeTruthy();
-  expect(screen.getByText('1 Rolle für Kundenberichte')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(de.permissions.filters.filterByResource), { target: { value: 'service_summary_report' } });
+  expect(await screen.findByTitle(de.permissions.descriptions.service_summary_report.read)).toBeTruthy();
+  expect(screen.getByText('1 Rolle für Leistungsübersichtsbericht')).toBeTruthy();
 
   locale = 'en';
   rerender(h(PermissionsMatrix));
-  expect(await screen.findByRole('option', { name: 'Client reports' })).toBeTruthy();
-  expect(screen.getByTitle(en.permissions.descriptions.client_report.read)).toBeTruthy();
+  expect(await screen.findByRole('option', { name: 'Service summary report' })).toBeTruthy();
+  expect(screen.getByTitle(en.permissions.descriptions.service_summary_report.read)).toBeTruthy();
 });

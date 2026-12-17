@@ -2230,6 +2230,7 @@
       "SMS",
       "SMTP",
       "smtp.example.com",
+      "mx.example.net",
       "Solo",
       "SSO",
       "Stripe",

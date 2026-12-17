@@ -42,6 +42,7 @@
     "inventoryWriteOffs": "Abschreibungen",
     "inventoryMargin": "Marge",
     "inventoryGhostUsage": "Ghost-Verbrauch",
+    "inventoryValue": "Lagerwert",
     "inventoryRma": "RMA",
     "inventoryLoaners": "Leihgeräte",
     "inventoryKits": "Kits",

@@ -9,7 +9,8 @@
 export type PaymentLinkErrorCode =
   | 'payment_link_creation_failed'
   | 'payment_not_configured'
-  | 'algapay_provisioning_pending';
+  | 'algapay_provisioning_pending'
+  | 'algapay_payment_pending';
 
 export class PaymentLinkError extends Error {
   readonly code: PaymentLinkErrorCode;

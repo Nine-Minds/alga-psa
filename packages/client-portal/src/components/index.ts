@@ -21,8 +21,6 @@ export { PaymentRedirect } from './billing/PaymentRedirect';
 export { default as PaymentSuccessContent } from './billing/PaymentSuccessContent';
 export { PaymentUnavailable } from './billing/PaymentUnavailable';
 
-export { default as ServiceSummaryReport } from './reports/ServiceSummaryReport';
-
 export { default as ProjectsOverviewPage } from './projects/ProjectsOverviewPage';
 export { default as ProjectDetailView } from './projects/ProjectDetailView';
 export { default as ProjectDetailsContainer } from './projects/ProjectDetailsContainer';
@@ -42,6 +40,22 @@ export { default as LicenseManagementPage } from './account/LicenseManagementPag
 export { default as ClientPortalLayout } from './layout/ClientPortalLayout';
 export { ClientDevicesPage } from './assets/ClientDevicesPage';
 export { ClientEquipmentPage } from './assets/ClientEquipmentPage';
+
+// Fixed portal reports; each one is off until the MSP grants its permission.
+export { default as ServiceSummaryReport } from './reports/ServiceSummaryReport';
+export { ClientReportsShell, type ClientReportsShellProps } from './reports/ClientReportsShell';
+export {
+  CLIENT_PORTAL_REPORTS,
+  clientPortalReport,
+  clientPortalReportGranted,
+  grantedClientPortalReports,
+  type ClientPortalReportAccess,
+  type ClientPortalReportEntry,
+  type ClientPortalReportKey,
+} from './reports/clientPortalReports';
+export { ClientWarrantyReport } from './reports/ClientWarrantyReport';
+export { ClientAuditReportList } from './reports/ClientAuditReportList';
+export { ClientAuditReportDetail } from './reports/ClientAuditReportDetail';
 export {
   ClientPortalPageProvider,
   useClientPortalHeader,
@@ -61,6 +75,4 @@ export { default as ClientLicensesPage } from './licenses/ClientLicensesPage';
 export { RequesterTaskConversationProvider, RequesterSharedTasksProvider, useRequesterSharedTaskIds } from './projects/RequesterTaskConversation';
 export type { RequesterTaskConversationProps } from './projects/RequesterTaskConversation';
 
-export { ClientReportsShell } from './reports/ClientReportsShell';
-export * from './reports/clientPortalReports';
 export { ClientCheckoutLedgerPage } from './checkouts/ClientCheckoutLedgerPage';

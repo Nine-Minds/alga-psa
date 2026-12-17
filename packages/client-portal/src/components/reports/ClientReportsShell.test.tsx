@@ -45,26 +45,55 @@ describe('ClientReportsShell', () => {
 
   it('lists only the reports this viewer holds, marking the open one', () => {
     const { container } = render(
-      <ClientReportsShell selectedKey="service-summary" hasServiceSummaryReportAccess>
+      <ClientReportsShell selectedKey="warranty" hasWarrantyReportAccess hasAuditReportAccess={false}>
         <p>report body</p>
       </ClientReportsShell>,
     );
 
-    const warranty = container.querySelector('#client-reports-select-service-summary');
+    const warranty = container.querySelector('#client-reports-select-warranty');
     expect(warranty).toBeTruthy();
     expect(warranty?.getAttribute('aria-current')).toBe('page');
-    expect(warranty?.getAttribute('href')).toBe('/client-portal/reports/service-summary');
+    // A report this viewer was not granted is not named anywhere on the page.
+    expect(container.querySelector('#client-reports-select-audits')).toBeNull();
+    expect(screen.queryByText('Site audits')).toBeNull();
     expect(screen.getByText('report body')).toBeTruthy();
   });
 
-  it('has no report links without the per-report access grant', () => {
-    const { container } = render(<ClientReportsShell selectedKey="service-summary"><p>body</p></ClientReportsShell>);
-    expect(container.querySelector('a')).toBeNull();
+  it('lists both reports when both are granted, with the other one a link away', () => {
+    const { container } = render(
+      <ClientReportsShell selectedKey="audits" hasWarrantyReportAccess hasAuditReportAccess>
+        <p>report body</p>
+      </ClientReportsShell>,
+    );
+
+    expect(container.querySelector('#client-reports-select-warranty')?.getAttribute('href')).toBe(
+      '/client-portal/reports/warranty',
+    );
+    expect(container.querySelector('#client-reports-select-audits')?.getAttribute('aria-current')).toBe('page');
+  });
+
+  it('lists the service summary beside the other reports only when it is granted', () => {
+    const { container, rerender } = render(
+      <ClientReportsShell selectedKey="service-summary" hasWarrantyReportAccess hasServiceSummaryReportAccess>
+        <p>report body</p>
+      </ClientReportsShell>,
+    );
+    const link = container.querySelector('#client-reports-select-service-summary');
+    expect(link?.getAttribute('href')).toBe('/client-portal/reports/service-summary');
+    expect(link?.getAttribute('aria-current')).toBe('page');
+    expect(container.querySelector('#client-reports-select-warranty')).toBeTruthy();
+
+    rerender(
+      <ClientReportsShell selectedKey="warranty" hasWarrantyReportAccess>
+        <p>report body</p>
+      </ClientReportsShell>,
+    );
+    expect(container.querySelector('#client-reports-select-service-summary')).toBeNull();
   });
 
   it('exports the payload the open report registered, and nothing before then', async () => {
     const { container, rerender } = render(
-      <ClientReportsShell selectedKey="service-summary" hasServiceSummaryReportAccess>
+      <ClientReportsShell selectedKey="warranty" hasWarrantyReportAccess>
         <p>still loading</p>
       </ClientReportsShell>,
     );
@@ -74,7 +103,7 @@ describe('ClientReportsShell', () => {
     expect(button.disabled).toBe(true);
 
     rerender(
-      <ClientReportsShell selectedKey="service-summary" hasServiceSummaryReportAccess>
+      <ClientReportsShell selectedKey="warranty" hasWarrantyReportAccess>
         <ReportWithCsv />
       </ClientReportsShell>,
     );
@@ -88,7 +117,7 @@ describe('ClientReportsShell', () => {
 
   it('offers Print only once the open report has a print region to print', async () => {
     const { container, rerender } = render(
-      <ClientReportsShell selectedKey="service-summary" hasServiceSummaryReportAccess>
+      <ClientReportsShell selectedKey="warranty" hasWarrantyReportAccess>
         <ReportWithCsv print={false} />
       </ClientReportsShell>,
     );
@@ -98,7 +127,7 @@ describe('ClientReportsShell', () => {
     expect((container.querySelector('#client-reports-print-button') as HTMLButtonElement).disabled).toBe(true);
 
     rerender(
-      <ClientReportsShell selectedKey="service-summary" hasServiceSummaryReportAccess>
+      <ClientReportsShell selectedKey="warranty" hasWarrantyReportAccess>
         <ReportWithCsv />
       </ClientReportsShell>,
     );

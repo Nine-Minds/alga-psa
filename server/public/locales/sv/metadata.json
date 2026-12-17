@@ -189,7 +189,18 @@
       "defaultTitle": "Översikt | Kundportal"
     },
     "reports": {
-      "title": "Rapporter"
+      "title": "Rapporter",
+      "description": "Rapporter som din IT-leverantör har gjort tillgängliga för dig",
+      "warranty": {
+        "title": "Garantins slut"
+      },
+      "audits": {
+        "title": "Inventeringar på plats",
+        "detailTitle": "Inventering på plats"
+      },
+      "serviceSummary": {
+        "title": "Serviceöversikt"
+      }
     }
   },
   "msp": {
@@ -364,6 +375,9 @@
       },
       "writeOffs": {
         "title": "Nedskrivningar"
+      },
+      "value": {
+        "title": "Lagervärde"
       }
     },
     "invoices": {

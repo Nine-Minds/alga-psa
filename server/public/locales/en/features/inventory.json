@@ -2226,5 +2226,32 @@
       "rejected": "Request rejected.",
       "failed": "Unable to update this request right now."
     }
+  },
+  "inventoryValue": {
+    "title": "Inventory Value",
+    "subtitle": "Stock on hand valued at cost, by product and location.",
+    "empty": "No stock on hand.",
+    "loading": "Loading inventory value…",
+    "runFailed": "Couldn't run the inventory value report.",
+    "totalsRow": "Total",
+    "perUnitCost": "Per unit",
+    "unassignedLocation": "No location",
+    "totalForCurrency": "Stock value ({{currency}})",
+    "unitsOnHand": "{{count}} on hand",
+    "serializedYes": "Yes",
+    "serializedNo": "No",
+    "actions": {
+      "csv": "Download CSV"
+    },
+    "columns": {
+      "product": "Product",
+      "sku": "SKU",
+      "location": "Location",
+      "serialized": "Serialized",
+      "quantity": "On hand",
+      "unitCost": "Unit cost",
+      "value": "Value at cost",
+      "currency": "Currency"
+    }
   }
 }

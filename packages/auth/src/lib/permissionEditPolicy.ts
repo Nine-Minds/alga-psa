@@ -7,5 +7,5 @@ export function isPermissionEditLocked(
 ): boolean {
   if (role.role_name.toLowerCase() !== 'admin') return false;
   return !(role.client && !role.msp && permission?.client && !permission.msp
-    && permission.resource === 'client_report' && permission.action === 'read');
+    && permission.resource === 'service_summary_report' && permission.action === 'read');
 }

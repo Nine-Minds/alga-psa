@@ -2591,6 +2591,7 @@
       "SMS",
       "SMTP",
       "smtp.example.com",
+      "mx.example.net",
       "Software",
       "Solo",
       "SSO",

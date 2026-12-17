@@ -107,7 +107,18 @@
       "defaultTitle": "Dashboard | Klantenportaal"
     },
     "reports": {
-      "title": "Rapporten"
+      "title": "Rapporten",
+      "description": "Rapporten die uw provider voor u beschikbaar heeft gesteld",
+      "warranty": {
+        "title": "Einde van de garantie"
+      },
+      "audits": {
+        "title": "Controles op locatie",
+        "detailTitle": "Controle op locatie"
+      },
+      "serviceSummary": {
+        "title": "Serviceoverzicht"
+      }
     }
   },
   "msp": {
@@ -187,6 +198,9 @@
       "title": "Inventaris",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Voorraadwaarde"
       }
     },
     "jobs": {

@@ -1,7 +1,7 @@
 /**
- * 20261204120000_add_client_report_portal_permission against a real schema.
+ * 20261217130000_add_service_summary_report_permission against a real schema.
  *
- * The whole point of `client_report:read` is that it arrives held by nobody:
+ * The whole point of `service_summary_report:read` is that it arrives held by nobody:
  * the portal Reports section must stay invisible until an MSP admin grants it
  * to a portal role AND switches a report on. So this suite proves, for a tenant
  * provisioned before the permission existed and for a freshly seeded one:
@@ -24,12 +24,12 @@ const permissionsDir = path.join(migrationsDir, 'utils/permissions');
 const { DEFAULT_ROLES } = require(path.join(permissionsDir, 'roleGrants.cjs'));
 const { syncPermissionCatalog } = require(path.join(permissionsDir, 'syncPermissionCatalog.cjs'));
 const { ACTIVE_PERMISSIONS } = require(path.join(permissionsDir, 'catalog.cjs'));
-const migration = require(path.join(migrationsDir, '20261204120000_add_client_report_portal_permission.cjs'));
+const migration = require(path.join(migrationsDir, '20261217130000_add_service_summary_report_permission.cjs'));
 
 const helpers = TestContext.createHelpers();
 const HOOK_TIMEOUT = 900_000;
 
-describe('add_client_report_portal_permission migration integration', () => {
+describe('add_service_summary_report_permission migration integration', () => {
   let ctx: TestContext;
 
   beforeAll(async () => { ctx = await helpers.beforeAll({ cleanupTables: [] }); }, HOOK_TIMEOUT);
@@ -52,7 +52,7 @@ describe('add_client_report_portal_permission migration integration', () => {
 
   /** Rewind a tenant to the state before the permission was declared. */
   async function withoutClientReport(tenantId: string): Promise<void> {
-    const ids = (await table(tenantId, 'permissions').where('resource', 'client_report').select('permission_id'))
+    const ids = (await table(tenantId, 'permissions').where('resource', 'service_summary_report').select('permission_id'))
       .map((row: any) => row.permission_id);
     if (ids.length === 0) return;
     await table(tenantId, 'role_permissions').whereIn('permission_id', ids).delete();
@@ -61,7 +61,7 @@ describe('add_client_report_portal_permission migration integration', () => {
 
   async function clientReportRows(tenantId: string): Promise<any[]> {
     return table(tenantId, 'permissions')
-      .where('resource', 'client_report')
+      .where('resource', 'service_summary_report')
       .select('permission_id', 'resource', 'action', 'msp', 'client');
   }
 
@@ -69,7 +69,7 @@ describe('add_client_report_portal_permission migration integration', () => {
     const rows = (await table(tenantId, 'role_permissions as rp')
       .join('roles as r', function join() { this.on('r.role_id', 'rp.role_id').andOn('r.tenant', 'rp.tenant'); })
       .join('permissions as p', function join() { this.on('p.permission_id', 'rp.permission_id').andOn('p.tenant', 'rp.tenant'); })
-      .where('p.resource', 'client_report')
+      .where('p.resource', 'service_summary_report')
       .select('r.role_name', 'r.msp', 'r.client')) as any[];
     return rows.map((row) => `${row.msp ? 'msp' : 'client'}:${row.role_name}`).sort();
   }
@@ -79,10 +79,10 @@ describe('add_client_report_portal_permission migration integration', () => {
   }
 
   it('declares the permission as client-only, with no default grants', () => {
-    const entries = ACTIVE_PERMISSIONS.filter((entry: any) => entry.resource === 'client_report');
+    const entries = ACTIVE_PERMISSIONS.filter((entry: any) => entry.resource === 'service_summary_report');
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
-      resource: 'client_report',
+      resource: 'service_summary_report',
       action: 'read',
       msp: false,
       client: true,
@@ -102,7 +102,7 @@ describe('add_client_report_portal_permission migration integration', () => {
 
     const rows = await clientReportRows(tenantId);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ resource: 'client_report', action: 'read', msp: false, client: true });
+    expect(rows[0]).toMatchObject({ resource: 'service_summary_report', action: 'read', msp: false, client: true });
     expect(await holders(tenantId)).toEqual([]);
   }, HOOK_TIMEOUT);
 
