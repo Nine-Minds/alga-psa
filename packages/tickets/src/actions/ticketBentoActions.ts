@@ -271,9 +271,16 @@ export const getTicketInteractions = withAuth(
         );
 
       const facade = tenantDb(trx, tenant);
-      // Ticket moves do not move the interaction or its caller identity.
+      // A Zoom Phone call keeps its caller's client when the ticket moves, so
+      // hide it from the new client. Everything else follows the ticket.
       facade.tenantJoin(query, 'tickets as linked', 'i.ticket_id', 'linked.ticket_id');
-      query.whereRaw('i.client_id = linked.client_id');
+      query.whereNotExists(
+        facade.table('telephony_call_records as zoom_call')
+          .select(trx.raw('1'))
+          .where('zoom_call.provider', 'zoom-phone')
+          .whereRaw('zoom_call.interaction_id = i.interaction_id')
+          .whereRaw('i.client_id IS DISTINCT FROM linked.client_id'),
+      );
       facade.tenantJoin(query, 'interaction_types as it', 'i.type_id', 'it.type_id', { type: 'left' });
       facade.tenantJoin(query, 'system_interaction_types as sit', 'i.type_id', 'sit.type_id', { type: 'left' });
       facade.tenantJoin(query, 'users as u', 'i.user_id', 'u.user_id', { type: 'left' });
