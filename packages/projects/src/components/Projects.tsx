@@ -1050,13 +1050,13 @@ export default function Projects({ initialProjects, clients, projectClientMetada
       {/* Filter section */}
       <div className="mb-6 flex flex-wrap items-center gap-2">
           {/* Search bar */}
-          <div className="relative p-0.5 shrink-0">
+          <div className="relative p-0.5 w-64 max-w-full min-w-0 shrink-0">
             <Input
               type="text"
               placeholder={smartSearchAvailable
                 ? projectListT('searchSmart', 'Search projects, tasks, and comments… Enter for smart search')
                 : projectListT('searchPlaceholder', 'Search projects, tasks, and comments')}
-              className={`pl-10 py-2 w-64 ${activeFilters.searchQuery ? 'pr-11' : 'pr-4'}`}
+              className={`pl-10 py-2 ${activeFilters.searchQuery ? 'pr-11' : 'pr-4'}`}
               value={activeFilters.searchQuery || ''}
               onChange={(e) => handleFilterChange({ searchQuery: e.target.value || undefined })}
               onKeyDown={(e) => {
