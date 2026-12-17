@@ -123,17 +123,24 @@ export class MigrationStager {
         await db.table('migration_job_entities').where({ migration_job_id: migrationJobId }).delete();
 
         const attachmentIndex = new Map<string, Record<string, unknown>>();
+        // Attachments owned by something other than a file each need a synthetic
+        // file row written for them below, so they are counted here: the
+        // validator counts entity tables only, and `attachments` is not one.
+        let directAttachments = 0;
         for (const attachment of reader.allRows('attachments')) {
           // Native files are regular ledger entities; their binary payload is a separate, verified index.
           if (attachment.entity_type === 'files') {
             const key = String(attachment.entity_package_record_id);
             if (attachmentIndex.has(key)) throw new Error('A file must own exactly one attachment');
             attachmentIndex.set(key, attachment);
-          }
+          } else directAttachments += 1;
         }
         const presentTables = reader.tableNames();
         for (const entityType of AMP_ENTITY_TABLES) {
-          const syntheticFiles = entityType === 'files' && (validation.rowCounts.attachments ?? 0) > attachmentIndex.size;
+          // A package whose documents all hang off tickets, comments or projects
+          // carries no native file row at all; its files phase exists for the
+          // synthetic rows alone.
+          const syntheticFiles = entityType === 'files' && directAttachments > 0;
           if (!syntheticFiles && (!presentTables.includes(entityType) ||
             (entityType !== 'services' && !validation.rowCounts[entityType] && (AMP_WORKSPACE_TABLES as readonly string[]).includes(entityType)))) {
             continue;
