@@ -89,9 +89,10 @@ import {execFileSync} from 'node:child_process';
 import puppeteer from 'puppeteer';
 import ffmpeg from 'ffmpeg-static';
 import {buildSync} from 'esbuild';
-const chrome = puppeteer.executablePath();
+const chrome = await puppeteer.executablePath();
 if (!existsSync(chrome) || !realpathSync(chrome).startsWith(process.env.HOME + '/')) throw Error('Missing local Puppeteer install');
-if (!realpathSync('node_modules/@alga-psa/core').startsWith(resolve('packages/core'))) throw Error('Workspace link escaped checkout');
+execFileSync(chrome, ['--version']);
+if (realpathSync('node_modules/@alga-psa/core') !== realpathSync(resolve('packages/core'))) throw Error('Workspace link escaped checkout');
 execFileSync(ffmpeg, ['-version']);
 buildSync({ stdin: {contents:'export default 42'},write:false });
 JS
@@ -136,23 +137,30 @@ trap 'kill "$pid" 2>/dev/null || true' EXIT
 )
 kill "$pid"
 trap - EXIT
+# Check both paths before spending time compiling either tree.
+for tree in restored clean; do
+  (
+    cd "$work/$tree"
+    export HOME="$PWD/home" GITHUB_WORKSPACE="$PWD/repo"
+    cd repo
+    probeStatus=0
+    probe || probeStatus=$?
+    jq -cn --arg tree "$tree" --argjson result "$probeStatus" '{tree:$tree,nativeExit:$result}' | tee -a "$report"
+    echo "$probeStatus" > "$work/$tree.native"
+  )
+done
+test "$(cat "$work/clean.native")" = 0
+test "$(cat "$work/restored.native")" = 0
 # Compile the restored tree first so a successful control cannot warm it.
 for tree in restored clean; do
   (
     cd "$work/$tree"
     export HOME="$PWD/home" GITHUB_WORKSPACE="$PWD/repo"
     cd repo
-    # Preserve build measurements even if the independent native probes fail.
-    probeStatus=0
-    probe || probeStatus=$?
-    jq -cn --arg tree "$tree" --argjson result "$probeStatus" '{tree:$tree,nativeExit:$result}' | tee -a "$report"
-    echo "$probeStatus" > "$work/$tree.native"
     timed "build-$tree" build "$tree"
     inspect > "$work/$tree.json"
     jq -c --arg tree "$tree" '. + {tree:$tree}' "$work/$tree.json" | tee -a "$report"
   )
 done
 cmp "$work/clean.json" "$work/restored.json"
-test "$(cat "$work/clean.native")" = 0
-test "$(cat "$work/restored.native")" = 0
 echo 'Matched dependency fingerprints, native probes, emitted routes and trace inventories.' >> "$GITHUB_STEP_SUMMARY"
