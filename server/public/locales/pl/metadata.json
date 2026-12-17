@@ -208,6 +208,9 @@
       "title": "Magazyn",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Wartość zapasów"
       }
     },
     "jobs": {

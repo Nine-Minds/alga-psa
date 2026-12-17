@@ -44,6 +44,12 @@ vi.mock('@/lib/auth/rbac', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   hasPermission: vi.fn(grants.check),
 }));
+// The delegation core imports hasPermission from the rbac subpath, which the
+// package root only re-exports; both specifiers need the same stub.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  hasPermission: vi.fn(grants.check),
+}));
 
 let db: Knex;
 const tenantsToCleanup = new Set<string>();

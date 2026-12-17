@@ -28,6 +28,8 @@ vi.mock('@alga-psa/auth', async (importOriginal) => {
   return { ...real, hasPermission: vi.fn(async () => true),
     withAuth: (handler: any) => (...args: any[]) => handler(h.user, { tenant: h.user.tenant }, ...args) };
 });
+// The delegation core reads hasPermission from the rbac subpath that the package root re-exports.
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => ({ ...(await importOriginal<any>()), hasPermission: vi.fn(async () => true) }));
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({ ...(await importOriginal<any>()), publishEvent: vi.fn(), publishWorkflowEvent: vi.fn(), publishStoredWorkflowEvent: vi.fn() }));
 
 import { createCoManagedSeatArrangement } from '@alga-psa/co-managed';

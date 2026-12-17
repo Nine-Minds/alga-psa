@@ -12,7 +12,7 @@ describe('CE migrated flow kernel contracts', () => {
     const ticketSource = readSource('packages/tickets/src/actions/ticketActions.ts');
     const documentSource = readSource('packages/documents/src/actions/documentActions.ts');
     const documentAuthorizationSource = readSource('shared/lib/documentAuthorization.ts');
-    const timeSource = readSource('packages/scheduling/src/actions/timeEntryDelegationAuth.ts');
+    const timeSource = readSource('packages/scheduling/src/lib/timeEntryDelegationCore.ts');
     const assetSource = readSource('packages/assets/src/actions/assetActions.ts');
     const billingSource = readSource('packages/billing/src/actions/quoteActions.ts');
 

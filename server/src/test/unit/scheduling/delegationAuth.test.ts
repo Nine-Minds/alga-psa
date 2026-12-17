@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@alga-psa/auth', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@alga-psa/auth')>();
+vi.mock('@alga-psa/auth/rbac', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@alga-psa/auth/rbac')>();
   return {
     ...actual,
     hasPermission: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock('@alga-psa/authorization/bundles/service', () => ({
   resolveBundleNarrowingRulesForEvaluation: vi.fn(async () => []),
 }));
 
-import { hasPermission } from '@alga-psa/auth';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { assertCanActOnBehalf } from '@alga-psa/scheduling/actions/timeEntryDelegationAuth';
 
 describe('assertCanActOnBehalf', () => {

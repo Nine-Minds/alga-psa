@@ -1,18 +1,16 @@
 /**
- * The eight N-able MSP Manager feeds a pull downloads, and the file name each
+ * The N-able MSP Manager feeds a pull downloads, and the file name each
  * is stored under.
  *
- * The names are the OData entity set names, which is also what the connector
- * looks for in an upload directory (`Customers.json`, `TicketsView.json`, …),
- * so a pulled set and a hand-saved set are the same set. `Users` is a lookup
- * feed: it produces no AMP rows but resolves note authors.
+ * Files use the OData entity set names, plus the expanded ServiceItemRates
+ * collection. Users resolves note authors and time entry technicians.
  */
 import type { PullFeedDescriptor } from '../framework';
 
 export const MSPMANAGER_DEFAULT_BASE_URL = 'https://api.mspmanager.com/odata';
 
 /**
- * All eight feed GETs declare `$top` as 10, 20 or 30 in the public OpenAPI.
+ * Feed GETs declare `$top` as 10, 20 or 30 in the public OpenAPI.
  * Thirty is the largest documented page; the service's own `@odata.nextLink` is
  * preferred when it supplies one.
  */
@@ -43,6 +41,10 @@ export const MSPMANAGER_PULL_FEEDS: readonly PullFeedDescriptor[] = [
   { feed: 'TicketsNotes', fileName: 'TicketsNotes.json', format: 'odata-json', filteredBySince: true },
   { feed: 'TicketsResponses', fileName: 'TicketsResponses.json', format: 'odata-json', filteredBySince: true },
   { feed: 'Users', fileName: 'Users.json', format: 'odata-json' },
+  { feed: 'ServiceItems', fileName: 'ServiceItems.json', format: 'odata-json' },
+  { feed: 'ServiceItemRates', fileName: 'ServiceItemRates.json', format: 'odata-json' },
+  { feed: 'TicketTimeEntriesView', fileName: 'TicketTimeEntriesView.json', format: 'odata-json', filteredBySince: true },
+  { feed: 'TicketsAttachments', fileName: 'TicketsAttachments.json', format: 'odata-json', filteredBySince: true },
 ];
 
 /** The ticket id column of each feed that references a ticket. */

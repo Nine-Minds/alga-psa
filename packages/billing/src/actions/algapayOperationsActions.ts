@@ -68,7 +68,7 @@ import { isAlgaPayConnectionUsable } from '../services/algapay/types';
  *
  * Every action enforces in strict order:
  *  1. `alga-pay` feature flag enabled
- *  2. Non-client MSP actor (checked with `isClientUserType`)
+ *  2. Non-client MSP actor (see `isClientUserType` in `@alga-psa/types`)
  *  3. Explicit RBAC permission check
  *  4. Strict Zod input validation
  *  5. Tenant-scoped DB access + `createClientScopeContext` client-boundary enforcement
