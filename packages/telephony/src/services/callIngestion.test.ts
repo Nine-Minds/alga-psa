@@ -388,6 +388,21 @@ describe('ingestCanonicalCall', () => {
     expect(table('telephony_call_records')[0].matched_client_id).toBe('client-oz');
   });
 
+  it.each(['3cx', 'yeastar', 'zoom-phone'])('journals %s minutes only for calls someone took', async provider => {
+    knownContact();
+    const minutes = async (direction: 'inbound' | 'missed', seconds: number) => {
+      await ingestCanonicalCall({ tenantId: TENANT, call: { ...inboundCall, provider, direction,
+        providerCallId: `${direction}-${seconds}`, durationSeconds: seconds,
+        endedAt: new Date(Date.parse(inboundCall.startedAt!) + seconds * 1000).toISOString() } });
+      return table('interactions').at(-1)?.duration ?? null;
+    };
+    expect(await minutes('missed', 35)).toBeNull();
+    expect(await minutes('inbound', 20)).toBe(1);
+    expect(await minutes('inbound', 95)).toBe(2);
+    expect(await minutes('inbound', 0)).toBeNull();
+    expect(table('interactions')).toHaveLength(4);
+  });
+
   it('keeps a manual resolution when the completed element matches another client', async () => {
     knownContact();
     const call = { ...inboundCall, provider: 'zoom-phone' };

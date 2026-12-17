@@ -738,7 +738,10 @@ async function callInteractionDetails(input: CreateCallInteractionInput, journal
     const result = reconcileInteractionDuration(window);
     // Retain invalid provider ranges in the ledger only.
     if (result.ok === false) end = null;
-    duration = result.ok ? result.duration ?? undefined : undefined;
+    // The range wins for answered calls. One under half a minute keeps the
+    // one-minute floor, and a call nobody took has no billable time.
+    if (!result.ok || input.call.direction === 'missed') duration = undefined;
+    else duration = result.duration ?? duration;
   }
 
   return {
