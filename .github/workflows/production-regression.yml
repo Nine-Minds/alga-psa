@@ -101,7 +101,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
+      # This job only downloads TypeScript. Saving its npm cache under
+      # the root lockfile key would crowd out full workspace installs.
       - name: Install the locked compiler for import analysis
         run: |
           compiler="$(node -p "require('./package-lock.json').packages['node_modules/typescript'].version")"
