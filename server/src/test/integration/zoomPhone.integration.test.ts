@@ -44,6 +44,18 @@ vi.mock('@alga-psa/event-bus/publishers', async importActual => ({
   publishWorkflowEvent: storage.publish,
 }));
 
+// Portal actions open their own connection and session; run them as a portal
+// user inside the test transaction.
+const portal = vi.hoisted(() => ({ user: null as any }));
+vi.mock('@alga-psa/db', async importActual => ({
+  ...await importActual<typeof import('@alga-psa/db')>(),
+  getConnection: async () => ctx.db,
+}));
+vi.mock('@alga-psa/auth', async importActual => ({
+  ...await importActual<typeof import('@alga-psa/auth')>(),
+  withAuth: (action: any) => (...args: any[]) => action(portal.user, { tenant: ctx.tenantId }, ...args),
+}));
+
 vi.mock('../../../../shared/workflow/runtime/actions/businessOperations/shared', async importActual => ({
   ...await importActual<typeof import('../../../../shared/workflow/runtime/actions/businessOperations/shared')>(),
   requirePermission: async () => undefined,
@@ -424,6 +436,71 @@ it('keeps voicemail on the original interaction after its ticket moves to anothe
 
   await table('interactions').where({ interaction_id: interactionId }).update({ ticket_id: null });
   expect(await types()).toEqual(['transcript', 'voicemail']);
+});
+
+it('hides client-visible voicemail from the portal after its ticket moves to another client', async () => {
+  const { getClientTicketDetails, getClientTicketDocuments } =
+    await import('@alga-psa/client-portal/actions/client-portal-actions/client-tickets');
+  const { downloadClientDocument, getClientDocuments } =
+    await import('@alga-psa/client-portal/actions/client-portal-actions/client-documents');
+  const tenant = ctx.tenantId;
+  await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
+  const message = { ...call, id: 'message', download_url: 'https://zoom.us/audio' };
+  await send('phone.voicemail_received', message);
+  await send('phone.voicemail_transcript_completed', { ...message, transcription: { content: 'Private message' } });
+  await send('phone.callee_call_element_completed', call);
+  const { ticket_id } = await table('telephony_call_records').where({ provider_call_id: call.call_id }).first();
+  const voicemail = (await table('document_associations').where({ entity_type: 'ticket', entity_id: ticket_id }))
+    .map(row => row.document_id).sort();
+  expect(voicemail).toHaveLength(2);
+
+  // An ordinary document must keep following the ticket.
+  const handoff = randomUUID();
+  await table('documents').insert({
+    tenant, document_id: handoff, document_name: 'Handoff', user_id: ctx.userId, created_by: ctx.userId,
+    order_number: 0, is_client_visible: true,
+  });
+  await table('document_associations').insert({
+    tenant, association_id: randomUUID(), document_id: handoff, entity_type: 'ticket', entity_id: ticket_id, created_at: new Date(),
+  });
+
+  const role_id = randomUUID();
+  await table('roles').insert({ tenant, role_id, role_name: role_id, msp: false, client: true });
+  for (const resource of ['ticket', 'document']) {
+    const { permission_id } = await table('permissions').where({ resource, action: 'read', client: true }).first();
+    await table('role_permissions').insert({ tenant, role_id, permission_id });
+  }
+  const portalUser = async (contact_id: string) => {
+    const user_id = randomUUID();
+    const user = {
+      tenant, user_id, contact_id, username: user_id, email: `${user_id}@example.com`,
+      user_type: 'client', hashed_password: 'not-a-login-password', is_inactive: false,
+    };
+    await table('users').insert(user);
+    await table('user_roles').insert({ tenant, role_id, user_id });
+    return user;
+  };
+  const other = await createCloseRulesFixture(ctx.db, tenant, ctx.userId);
+  const original = await portalUser(fixture.contactId);
+  const next = await portalUser(other.contactId);
+  const listed = async (user: object) => {
+    portal.user = user;
+    const documents: any = await getClientTicketDocuments(ticket_id);
+    const details: any = await getClientTicketDetails(ticket_id);
+    const hub: any = await getClientDocuments();
+    return [documents, details.documents, hub.documents].map(rows => rows.map((row: any) => row.document_id).sort());
+  };
+
+  expect(await listed(original)).toEqual([[handoff], [handoff], [handoff]]);
+  await table('documents').whereIn('document_id', voicemail).update({ is_client_visible: true });
+  const all = [...voicemail, handoff].sort();
+  expect(await listed(original)).toEqual([all, all, all]);
+
+  await table('tickets').where({ ticket_id }).update({ client_id: other.clientId, contact_name_id: other.contactId });
+  expect(await listed(next)).toEqual([[handoff], [handoff], [handoff]]);
+  for (const document_id of voicemail) {
+    await expect(downloadClientDocument(document_id)).rejects.toThrow('Document not found or access denied');
+  }
 });
 
 it('allows a historical recording only at the verified end of a client merge chain', async () => {
