@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { mapZoomCall, zoomElements } from './events';
+import { isInternalZoomCall, mapZoomCall, zoomElements } from './events';
 
 it.each([
   ['callee', 'answered', 'inbound', 'agent'],
@@ -46,4 +46,21 @@ it('separates a voicemail ID from its optional originating leg', () => {
   });
   expect(mapZoomCall('phone.voicemail_received', { ...media, call_element_id: 'leg' }, {}).raw)
     .toMatchObject({ callElementId: 'leg', mediaArtifactId: 'voicemail:message' });
+});
+
+it.each([
+  ['phone.callee_call_element_completed', { connect_type: 'internal', caller_number_type: 'zoom_pstn', callee_number_type: 'zoom_pstn' }, true],
+  ['phone.caller_call_element_completed', { connect_type: 'internal' }, true],
+  ['phone.callee_call_element_completed', { connect_type: 'external', caller_number_type: 'external_pstn' }, false],
+  ['phone.caller_call_element_completed', {}, false],
+  // A voicemail is internal whenever a colleague left it.
+  ['phone.voicemail_received', { caller_number_type: 1, callee_number_type: 2 }, true],
+  ['phone.voicemail_transcript_completed', { caller_number_type: 2, callee_number_type: 1 }, false],
+  // A recording needs both parties inside the account.
+  ['phone.recording_completed', { caller_number_type: 1, callee_number_type: 1 }, true],
+  ['phone.recording_completed', { caller_number_type: 1, callee_number_type: 2 }, false],
+  ['phone.recording_transcript_completed', { caller_number_type: 2, callee_number_type: 1 }, false],
+  ['phone.recording_completed', {}, false],
+])('tells internal traffic apart for %s %o', (event, element, internal) => {
+  expect(isInternalZoomCall(event, element)).toBe(internal);
 });

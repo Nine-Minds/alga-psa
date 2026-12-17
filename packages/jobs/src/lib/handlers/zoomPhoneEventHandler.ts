@@ -69,6 +69,10 @@ export async function processZoomPhoneEvent({ tenantId, event }: ZoomPhoneEventJ
       } else if (event.event.endsWith('_call_element_completed')) {
         const detail = !element.call_id && element.call_element_id
           ? await (await zoom.zoomClient(tenantId)).callElement(element.call_element_id) : element;
+        if (zoom.isInternalZoomCall(event.event, detail)) {
+          await dropInternalLeg(tenantId, provider.config.account_id, detail);
+          continue;
+        }
         const record = zoom.mapZoomCall(event.event, detail, extensions, event.event_ts);
         await processTelephonyCanonicalCall({ tenantId, record });
         const leg = record.raw?.callElementId;
@@ -89,6 +93,27 @@ export async function processZoomPhoneEvent({ tenantId, event }: ZoomPhoneEventJ
         }
       }
     }
+  });
+}
+
+// A transferred customer call can share its ID with an internal leg. Record
+// that leg as finished on the customer's call, so that its media is neither
+// kept waiting nor held later. Media only waits while that call row exists.
+async function dropInternalLeg(tenantId: string, accountId: string, element: ZoomElement) {
+  const leg = element.call_element_id ?? element.id;
+  if (!element.call_id || !leg) return;
+  const { knex } = await createTenantKnex(tenantId);
+  await withTransaction(knex, async trx => {
+    const db = tenantDb(trx, tenantId);
+    const call = await db.table('telephony_call_records')
+      .where({ provider: 'zoom-phone', provider_call_id: element.call_id }).forUpdate().first('call_record_id', 'raw');
+    if (!call) return;
+    await db.table('zoom_phone_pending_media')
+      .where({ account_id: accountId, call_id: element.call_id, element_id: leg }).delete();
+    const previous = Array.isArray(call.raw?.previousElementIds) ? call.raw.previousElementIds : [];
+    if (leg === call.raw?.callElementId || previous.includes(leg)) return;
+    await db.table('telephony_call_records').where({ call_record_id: call.call_record_id })
+      .update({ raw: JSON.stringify({ ...call.raw, previousElementIds: [...previous, leg] }) });
   });
 }
 
@@ -164,6 +189,7 @@ async function persistArtifact(
   if (!element.call_id && element.call_element_id) {
     element = { ...await (await zoom.zoomClient(tenantId)).callElement(element.call_element_id), ...element };
   }
+  if (zoom.isInternalZoomCall(event, element)) return;
   const { knex } = await createTenantKnex(tenantId);
   const telephony = await import('@alga-psa/telephony');
   if (!element.call_id && !voicemail && transcript) {

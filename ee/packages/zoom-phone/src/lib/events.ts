@@ -6,9 +6,13 @@ export interface ZoomElement {
   call_id?: string;
   call_element_id?: string;
   direction?: string;
+  connect_type?: string;
   result?: string;
   caller_number?: string;
   callee_number?: string;
+  // Media events send 1 (internal) or 2 (external). Call elements send a name.
+  caller_number_type?: number | string;
+  callee_number_type?: number | string;
   caller_did_number?: string;
   callee_did_number?: string;
   caller_ext_number?: string;
@@ -43,6 +47,16 @@ const missedResults = new Set([
   'abandoned', 'system_blocked', 'service_unavailable',
   'missed', 'unanswered', 'cancelled', 'noanswer', 'voice_mail',
 ]);
+
+// Colleague-to-colleague traffic has no client to journal against. Media
+// events carry no connect_type, so they are judged by their number types.
+export function isInternalZoomCall(event: string, element: ZoomElement): boolean {
+  const parties = event.startsWith('phone.voicemail_')
+    ? [element.caller_number_type] : [element.caller_number_type, element.callee_number_type];
+  const types = parties.map(Number);
+  if (types.every(Number.isFinite)) return types.every(type => type === 1);
+  return element.connect_type?.trim().toLowerCase() === 'internal';
+}
 
 export function mapZoomCall(event: string, element: ZoomElement, extensions: Record<string, string>, eventTimestamp?: number): CanonicalCallRecord {
   if (!element.call_id) throw new Error('Missing Zoom call ID');

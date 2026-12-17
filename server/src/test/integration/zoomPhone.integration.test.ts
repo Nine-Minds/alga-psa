@@ -216,6 +216,62 @@ it.each(['voicemail', 'recording'])('retains early %s until the second same-call
   if (kind === 'voicemail') expect(await table('comments').where({ is_internal: true }).whereRaw("metadata->>'source' = 'voicemail'")).toHaveLength(1);
 });
 
+it('never logs a call between colleagues or its media', async () => {
+  await table('telephony_providers').where({ provider: 'zoom-phone' })
+    .update({ auto_create_tickets: true, voicemail_create_tickets: true });
+  const internal = { call_id: 'internal', call_element_id: 'leg', caller_ext_number: '101', callee_ext_number: '102' };
+  const media = { ...internal, id: 'media', caller_number: '101', caller_number_type: 1, callee_number: '102', callee_number_type: 1 };
+  const completions = async () => {
+    for (const side of ['callee', 'caller']) {
+      await send(`phone.${side}_call_element_completed`, { call_elements: [{ ...internal, connect_type: 'internal', result: 'answered' }] });
+    }
+  };
+  await completions();
+  await send('phone.voicemail_received', { ...media, download_url: 'https://zoom.us/audio' });
+  await send('phone.voicemail_transcript_completed', { ...media, transcription: { content: 'Lunch?' } });
+  await send('phone.recording_completed', { recordings: [{ ...media, download_url: 'https://zoom.us/audio' }] });
+  // Without a call ID this would otherwise fail and retry for a missing recording.
+  await send('phone.recording_transcript_completed', {
+    recordings: [{ ...media, call_id: undefined, call_element_id: undefined, transcript_download_url: 'https://zoom.us/text' }],
+  });
+  await completions();
+  for (const name of ['telephony_call_records', 'telephony_call_artifacts', 'zoom_phone_pending_media']) {
+    expect(await table(name)).toHaveLength(0);
+  }
+  expect(await table('tickets').where({ source: 'telephony' })).toHaveLength(0);
+  expect(storage.objects.size).toBe(0);
+});
+
+it('keeps a transferred customer call intact around an internal leg', async () => {
+  const completed = (element: object) => send('phone.callee_call_element_completed', { call_elements: [element] });
+  const internal = {
+    call_id: call.call_id, call_element_id: 'consult', connect_type: 'internal', caller_ext_number: '101', callee_ext_number: '102',
+  };
+  // These carry the customer's number, so only the completed leg rules them out.
+  const held = { ...call, call_element_id: 'consult', download_url: 'https://zoom.us/audio' };
+  await completed({ ...call, call_element_id: 'first', connect_type: 'external', result: 'answered' });
+  await send('phone.recording_completed', { recordings: [{ ...held, id: 'early' }] });
+  expect(await table('zoom_phone_pending_media')).toHaveLength(1);
+  for (let i = 0; i < 2; i++) await completed(internal);
+  await send('phone.recording_completed', { recordings: [{ ...held, id: 'late' }] });
+  expect(await table('zoom_phone_pending_media')).toHaveLength(0);
+  expect(await table('telephony_call_artifacts')).toHaveLength(0);
+
+  await completed({ ...call, call_element_id: 'second', connect_type: 'external', result: 'answered' });
+  for (const leg of ['first', 'second']) {
+    await send('phone.recording_completed', { recordings: [
+      { ...call, call_element_id: leg, id: leg, caller_number_type: 2, callee_number_type: 1, download_url: 'https://zoom.us/audio' },
+    ] });
+  }
+  const rows = await table('telephony_call_records');
+  expect(rows).toMatchObject([{
+    caller_number_e164: number, matched_client_id: fixture.clientId, match_status: 'matched',
+    raw: { callElementId: 'second', previousElementIds: ['consult', 'first'], samePartyElementIds: ['first', 'second'] },
+  }]);
+  expect(await table('interactions').where({ contact_name_id: fixture.contactId })).toHaveLength(1);
+  expect((await table('telephony_call_artifacts')).map(row => row.provider_artifact_id).sort()).toEqual(['first', 'second']);
+});
+
 it('waits for the originating leg before filing numberless voicemail', async () => {
   await table('telephony_providers').where({ provider: 'zoom-phone' }).update({ voicemail_create_tickets: true });
   const message = { call_id: call.call_id, call_element_id: 'origin', id: 'message' };
