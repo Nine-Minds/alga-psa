@@ -53,7 +53,7 @@ export class ApplierContext {
       || (historyWrite && (this.actor.tenant !== this.tenant || !isMspPrincipalUserType(this.actor.user_type)
         || await seatSubjects(tenantDb(trx, this.tenant)).where({ user_id: this.actorUserId }).first()))
       || !(await hasPermission(this.actor, resource, action, trx))) {
-      if (historyWrite) throw new Error(`AMP_PERMISSION_DENIED:${resource}:${action}`);
+      if (historyWrite || resource === 'vendor') throw new Error(`AMP_PERMISSION_DENIED:${resource}:${action}`);
       throw new Error(`Permission denied: ${resource}:${action} is required to apply this import.`);
     }
     return this.actor;
