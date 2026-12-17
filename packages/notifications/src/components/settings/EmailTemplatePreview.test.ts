@@ -222,4 +222,11 @@ describe('replaceTemplateVariables #each handling', () => {
     expect(replaceTemplateSampleVariables(source, data, hasSampleData)).toBe('Toner Toner Printer Yes');
     expect(replaceTemplateSampleVariables('{{#if missing}}A{{else if absent}}B{{else}}C{{/if}}', data, hasSampleData)).toBe('C');
   });
+
+  it('handles nested unless conditions against qualified sample row keys', () => {
+    const data = { 'rows[].hidden': 'true', 'rows[].name': 'Printer' };
+    const source = '{{#each rows}}{{#if name}}{{#unless this.hidden}}{{name}}{{else}}Hidden{{/unless}}{{/if}}{{/each}}';
+    const show = (condition: string) => Object.hasOwn(data, condition);
+    expect(replaceTemplateSampleVariables(source, data, show)).toBe('Hidden');
+  });
 });

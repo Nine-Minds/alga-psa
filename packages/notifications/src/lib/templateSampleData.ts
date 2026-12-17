@@ -99,11 +99,11 @@ function expandEachItem(
   return blockContent
     .replace(FIRST_ITEM_GUARD, (_match, guarded: string) => (options.first ? '' : guarded))
     .replace(
-      /(\{{2,3})((?:#if|else\s+if)\s+)?(this\.)?([^\s{}]+)\s*(\}{2,3})/g,
+      /(\{{2,3})((?:#if|#unless|else\s+if)\s+)?(this\.)?([^\s{}]+)\s*(\}{2,3})/g,
       (inner, open: string, ifTag: string | undefined, thisPrefix: string | undefined, key: string, close: string) => {
         if (!ifTag && !thisPrefix && (key === 'else' || /^[#/@]/.test(key))) return inner;
         // A row answers for its own fields; a condition keeps the qualified
-        // path, which is what gates the {{#if}} pass that follows.
+        // path, which is what gates the conditional pass that follows.
         if (!ifTag && options.row && Object.hasOwn(options.row, key)) return options.row[key];
         const samplePath = [`${path}[].${key}`, `${path}.${key}`].find(
           (candidate) => Object.hasOwn(data, candidate),
@@ -139,7 +139,7 @@ export function expandEachBlocksForPreview(
 }
 
 /**
- * The `{{#if}}` answer a preview owes a template that branches on a flag.
+ * The condition predicate for a preview that branches on a flag.
  *
  * Handlebars tests the value, so a boolean the registry documents as `false`
  * belongs in the else branch: the survey email's compact ten-point rating row
@@ -164,13 +164,13 @@ export function expandIfBlocksForPreview(
   content: string,
   show: (condition: string) => boolean = () => true,
 ): string {
-  const innermostIf = /\{\{#if\s+([^{}]+)\}\}((?:(?!\{\{#if\s|\{\{\/if\}\})[\s\S])*)\{\{\/if\}\}/g;
+  const innermostConditional = /\{\{#(if|unless)\s+([^{}]+)\}\}((?:(?!\{\{#(?:if|unless)\s|\{\{\/(?:if|unless)\}\})[\s\S])*)\{\{\/\1\}\}/g;
   let result = content;
-  while (innermostIf.test(result)) {
-    innermostIf.lastIndex = 0;
-    result = result.replace(innermostIf, (_match, condition: string, blockContent: string) => {
+  while (innermostConditional.test(result)) {
+    innermostConditional.lastIndex = 0;
+    result = result.replace(innermostConditional, (_match, helper: string, condition: string, blockContent: string) => {
       const branches = blockContent.split(/\{\{else(?:\s+if\s+([^}]+?))?\s*\}\}/);
-      if (show(condition.trim())) return branches[0];
+      if (show(condition.trim()) === (helper === 'if')) return branches[0];
       for (let index = 1; index < branches.length; index += 2) {
         const nextCondition = branches[index];
         if (nextCondition === undefined || show(nextCondition.trim())) return branches[index + 1] ?? '';

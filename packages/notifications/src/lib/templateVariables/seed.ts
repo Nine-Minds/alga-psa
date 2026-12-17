@@ -4599,6 +4599,13 @@ export const templateVariableSeed: TemplateVariableSeedCategory[] = [
             "availability": "used"
           },
           {
+            "path": "ticket.fromEmail",
+            "type": "boolean",
+            "description": "Whether the ticket was created from inbound email; the client confirmation omits the description when true.",
+            "example": "false",
+            "availability": "used"
+          },
+          {
             "path": "ticket.description",
             "type": "string",
             "description": "Markdown-flavoured text rendition of the description, used by the text/plain part (links as [text](url), bold as **bold**, images as ![](url)); falls back to 'No description provided.'.",
