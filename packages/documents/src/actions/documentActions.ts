@@ -1,6 +1,5 @@
 'use server'
 
-import { checkImportJobReferences } from '@alga-psa/shared/lib/importJobReferences';
 import { lockTaskDescriptionSession, type TaskDescriptionUploadScope } from '@shared/lib/taskDescriptionUploadSession';
 import {
   applyAssociationTargetSearchScope,
@@ -160,6 +159,18 @@ function tenantScopedTable(
   tenant: string,
 ): Knex.QueryBuilder {
   return tenantDb(conn, tenant).table(table);
+}
+
+// PostgreSQL clears these with ON DELETE SET NULL. On Citus import_jobs is
+// local and its parents are distributed, so the key never fires.
+async function clearImportJobReferences(
+  trx: Knex.Transaction,
+  tenant: string,
+  column: 'source_document_id' | 'source_document_association_id',
+  deletedIds: string[],
+): Promise<void> {
+  if (!deletedIds.length) return;
+  await tenantScopedTable(trx, 'import_jobs', tenant).whereIn(column, deletedIds).update({ [column]: null });
 }
 
 export const getDocumentAssociationContactsForPicker = withAuth(async (
@@ -820,9 +831,10 @@ export const deleteDocument = withAuth(async (
         entityType: row.entity_type,
       }));
 
-      await DocumentAssociation.deleteByDocument(trx, document.document_id);
-      await checkImportJobReferences(trx, tenantId, 'source_document_association_id',
+      await clearImportJobReferences(trx, tenantId, 'source_document_association_id',
         detachedAssociations.map(row => row.associationId));
+      await clearImportJobReferences(trx, tenantId, 'source_document_id', [document.document_id]);
+      await DocumentAssociation.deleteByDocument(trx, document.document_id);
       // Inline images point back at the document they were pasted into, so
       // deleting an article has to take those links with it or they outlive
       // the row they reference.
@@ -2542,8 +2554,8 @@ export const removeDocumentAssociations = withAuth(async (
       } else if (entity_type === 'client') {
         // Only detach the client links locked and authorized above.
         const ids = rows.map((row: { association_id: string }) => row.association_id);
+        await clearImportJobReferences(trx, tenant, 'source_document_association_id', ids);
         await query.whereIn('association_id', ids).delete();
-        await checkImportJobReferences(trx, tenant, 'source_document_association_id', ids);
       } else {
         await query.delete();
       }

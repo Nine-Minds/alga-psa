@@ -80,5 +80,14 @@
       "F024"
     ],
     "implemented": false
+  },
+  {
+    "id": "T009",
+    "commitGroup": "C04",
+    "description": "PostgreSQL and Citus DB: the real document and job actions detach or delete an import source document and clear its references, and clear job history while keeping jobs linked to an import",
+    "featureIds": [
+      "F010"
+    ],
+    "implemented": true
   }
 ]

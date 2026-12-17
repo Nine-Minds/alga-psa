@@ -237,18 +237,6 @@ if (citus) {
       AND conname IN ('service_types_standard_service_type_id_foreign', 'interaction_types_system_type_id_foreign')`);
     expect(keys.rows).toHaveLength(2);
 
-    const { checkImportJobReferences } = await import('@alga-psa/shared/lib/importJobReferences');
-    for (const [table, key, id, column] of [
-      ['jobs', 'job_id', job_id, 'job_id'],
-      ['document_associations', 'association_id', association_id, 'source_document_association_id'],
-    ] as const) {
-      await expect(db.transaction(async trx => {
-        await trx(table).where({ tenant, [key]: id }).del();
-        await checkImportJobReferences(trx, tenant, column, [id]);
-      })).rejects.toMatchObject({ code: '23503' });
-      expect(await db(table).where({ tenant }).pluck(key)).toEqual([id]);
-    }
-
     const { deleteInteractionRow } = await import('@alga-psa/shared/lib/interactions/deleteInteractionRow');
     expect(await db.transaction(trx => deleteInteractionRow(trx, tenant, interaction_id))).toBe(1);
     expect(await db('marketing_engagements').where({ tenant, interaction_id })).toHaveLength(0);

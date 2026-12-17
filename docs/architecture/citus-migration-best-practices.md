@@ -127,9 +127,11 @@ manifest's local import, template and marketing tables. They detach named
 keys during heap cleanup and restore their definitions in the same
 transaction. A restored coordinator key cannot enforce a shard-side
 delete. The application must enforce the original delete rules in the
-transaction that deletes the parent. Test both deletion and refusal after
-conversion, as in `citusShape.integration.test.ts`. Direct SQL deletes
-bypass those application checks.
+transaction that deletes the parent. Take the rule from the PostgreSQL
+key: the Citus copy shows `NO ACTION` even where PostgreSQL clears the
+reference. Test both deletion and refusal after conversion, as in
+`citusShape.integration.test.ts` and `importJobReferences.integration.test.ts`.
+Direct SQL deletes bypass the application code.
 
 **The rule**: any migration that runs `create_distributed_table()` on a table that may already contain rows MUST immediately follow with `truncate_local_data_after_distributing_table()` on that table. Skipping it is invisible until the first parent-heap-scanning DDL (like `SET NOT NULL`) runs — possibly many migrations later.
 
