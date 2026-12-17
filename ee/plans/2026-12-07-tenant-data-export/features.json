@@ -721,8 +721,8 @@
   },
   {
     "id": "F081",
-    "description": "Carry payments and refunds, project deposits, credits, allocations, transactions, client taxes and billing policy, usage, recurring periods, billing-profile ownership, invoice/time links and complete billing references/configuration needed for balances without rounding amounts. Pricing and aggregate-usage variants AMP cannot represent are blocked at preflight before any destination is provisioned, never carried",
-    "implemented": false,
+    "description": "Carry payments and refunds, project deposits, credits, allocations, transactions, client taxes and billing policy, usage, recurring periods, billing-profile ownership, invoice/time links and complete billing references/configuration needed for balances without rounding amounts. Pricing and aggregate-usage variants AMP cannot represent are declared as exclusions by the writer and block transfer readiness at preflight, before any destination is provisioned, never carried",
+    "implemented": true,
     "commitGroup": "transfer-billing-spec",
     "prdRefs": [
       "FR29\u2013FR35"
@@ -757,8 +757,8 @@
   },
   {
     "id": "F085",
-    "description": "Prove self-hosted to hosted with downloaded AMP, real isolated storage/DB/workers, retries and authorization",
-    "implemented": false,
+    "description": "Prove self-hosted to hosted with the downloaded AMP: the source installation's own export worker, storage root and audited download, the receiving account upload stopping at the operator handoff, preflight, fresh provisioning, apply, reconciliation against the source and activation, with unauthorized upload and idempotent retry exercised",
+    "implemented": true,
     "commitGroup": "transfer-proof",
     "prdRefs": [
       "FR29\u2013FR35"
@@ -766,8 +766,8 @@
   },
   {
     "id": "F086",
-    "description": "Prove hosted to self-hosted independently, including co-management off and older-reader recovery",
-    "implemented": false,
+    "description": "Prove hosted to self-hosted independently, across the same two installations in the opposite direction, with co-management off, the secure file handoff and an older-format reader refused with recovery instructions",
+    "implemented": true,
     "commitGroup": "transfer-proof",
     "prdRefs": [
       "FR29\u2013FR35"
@@ -780,6 +780,16 @@
     "commitGroup": "transfer-reconciliation",
     "prdRefs": [
       "FR29\u2013FR35"
+    ]
+  },
+  {
+    "id": "F088",
+    "description": "Keep the co-managed customer-admin export delivering the package that fits with the remainder declared when a tenant's attachments outgrow one package; only an estimated surface that can offer a records-only run refuses the whole run",
+    "implemented": true,
+    "commitGroup": "export-profile",
+    "prdRefs": [
+      "FR12",
+      "FR35"
     ]
   }
 ]

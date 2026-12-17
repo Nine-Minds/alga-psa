@@ -1031,5 +1031,30 @@
       "F087"
     ],
     "commitGroup": "transfer-reconciliation"
+  },
+  {
+    "id": "T111",
+    "description": "On two installations that share no database or storage, transfer a whole seeded tenant in each direction through the real Settings export, audited download, receiving-account handoff or secure file, preflight, fresh provisioning, apply worker, reconciliation, idempotent retry and activation; compare counts, relationships, attachment bytes by hash and billing balances against the source, and refuse an older-format package with recovery instructions. Production-style runner delivery and the browser walkthrough remain unverified here.",
+    "implemented": true,
+    "featureIds": [
+      "F079",
+      "F080",
+      "F082",
+      "F083",
+      "F084",
+      "F085",
+      "F086",
+      "F087"
+    ],
+    "commitGroup": "transfer-proof"
+  },
+  {
+    "id": "T112",
+    "description": "Unit: a tenant with more attachment bytes than one package holds still gets the co-managed package that fits with the remainder declared, while a tenant-owner export raises the typed package limit error.",
+    "implemented": true,
+    "featureIds": [
+      "F088"
+    ],
+    "commitGroup": "export-profile"
   }
 ]

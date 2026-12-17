@@ -496,3 +496,32 @@ the archive itself once the source retention window closes.
 
 The estimate must measure what the writer will actually produce: bytes of the
 files that travel, and the CSV bundle's own archive entries alongside its files.
+
+## Directional acceptance and the co-managed byte ceiling (2026-12-17)
+
+FR35's two directions are satisfied by running the whole transfer twice across
+two installations that share nothing: each direction exports from one
+installation's own Settings screen (its background export worker, its storage
+root, its audited download) and restores into a fresh tenant on the other,
+through preflight, server-owned admission, the apply worker, reconciliation and
+activation, and the restored tenant is then compared against the source it came
+from — counts and relationships for clients, contacts, tickets and comments,
+assets, projects, documents and attachment bytes by hash, and billing down to
+currency, tax, total, paid, applied credit and outstanding. The direction that
+restores into a hosted account additionally goes through the receiving upload
+and stops at the audited operator handoff with nothing staged; the direction
+that restores into a self-hosted installation runs with co-management off and
+checks that the same package relabelled to an older format is refused with
+recovery instructions rather than restoring a partial tenant.
+
+What that proof does not cover stays an explicit gap: the in-browser
+walkthrough, which belongs to the pipeline, and delivery through a production
+pg-boss or Temporal runner — the proof claims the admitted attempt exactly as
+`dispatch` hands it over, then runs the registered handler in process.
+
+A tenant whose attachments outgrow one package is not a failed export on the
+co-managed customer-admin screen. That screen has no estimate and no
+records-only choice, so it keeps delivering the package that fits and declaring
+the remainder, as it always has. Only a surface that first estimates the
+package and can offer a records-only run may refuse the whole run on the
+cumulative byte ceiling.

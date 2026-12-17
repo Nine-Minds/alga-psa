@@ -1242,3 +1242,68 @@ the opposite.
   `T-1` origin link — not run this round (no database password in this
   worktree); unchanged gaps: F085/F086 directional proofs, F060's external
   guide, T023's bounded-heap proof, F081's unrepresentable pricing variants.
+
+## Both directions proved, and the co-managed byte ceiling (2026-12-17)
+
+Review finding: `workspaceFiles` turned the cumulative package-byte ceiling into
+a typed `WorkspaceExportLimitError` that the file loop re-raises, so the
+co-managed customer-admin download — which has no estimate dialog and no
+records-only opt-out — started failing outright for any tenant holding more than
+one package of attachments, where it used to deliver the package that fits and
+declare the remainder as an `attachment_unreadable` exclusion.
+
+- `workspaceExport.ts`: new profile flag `refuseOverPackageLimit` — false for
+  `CO_MANAGED_EXPORT_PROFILE` (deliver and declare, as before), true for the
+  tenant-owner profile, which is started from an estimate that names the overage
+  and offers a records-only run.
+- `workspaceFiles.ts`: the running total raises the typed limit error only under
+  that flag; otherwise it throws the per-file error the loop already turns into
+  a declared exclusion.
+- `workspaceFileLimits.test.ts` (new, 2 cases, SQLite fixture with the package
+  limit narrowed) pins both behaviours; `workspaceExportProfile.test.ts` pins
+  the flag on both profiles.
+
+F085/F086 directional proof: `src/lib/migrations/ampWorkspaceDirection.db.test.ts`
+runs the whole transfer twice across two installations that share nothing —
+`AMP_WORKSPACE_TEST_DATABASE` and `AMP_TRANSFER_PEER_DATABASE`, one storage root
+each — swapping which one is the source. Each direction seeds an ordinary tenant
+(client, contact, ticket with thread and two comments, asset, project/phase/task,
+document with real bytes, and the contract, catalog, tax, invoice, charge,
+payment, credit and transaction behind its balance), exports it through
+`TenantExportJobRepository` + `handleTenantExportJob`, downloads it through the
+audited route, and restores it into a fresh tenant on the other installation:
+preflight with nothing provisioned, `AmpWorkspaceImportService.importPackage`,
+`dispatch` into `handleMigrationApplyJob`, reconciliation, idempotent retry and
+activation. The restored tenant is then compared with the source on 19 entity
+counts, the ticket's opening instant, asset→contact and task→phase edges, the
+attachment's bytes by SHA-256 in the destination's own storage, and currency,
+tax, total, paid, applied credit and outstanding (6000 minor units). The hosted
+direction additionally goes through the chunked receiving upload — unauthorized
+first, then admitted — and asserts the `transfer_handoff` stop with nothing
+staged; the self-hosted direction runs with co-management off and relabels the
+package to 2.6, which preflight refuses with `TRANSFER_CAPABILITY_MISSING` and
+recovery text.
+
+### Verification
+
+- `ampWorkspaceDirection.db.test.ts`: 2 passed, both directions, on disposable
+  databases `amp_selfhosted_mc4_test` and `amp_hosted_mc4_test` in container
+  `amp-transfer-mc4` (port 35490, 1465 migrations each, container and databases
+  removed afterwards). Also passes with the peer unset, where both directions
+  restore into a fresh tenant on the single provided installation.
+- `ampWorkspace.db.test.ts`: 19 passed, 19 total, on `amp_selfhosted_mc4_test` —
+  the co-managed export change does not disturb it.
+- `src/test/unit/migrations`: 974 passed, 21 skipped; the five `*.db.test.ts`
+  files that need a Postgres password still fail to load (pre-existing).
+  `server` `tsc --noEmit`: clean.
+- Plan ledger: 87 of 88 features and 70 of 112 test entries implemented (F088,
+  T111 and T112 added this round). F081 is recorded implemented: the pricing and
+  aggregate-usage variants AMP cannot represent are declared by the writer and
+  refused at preflight before any destination exists, which is the behaviour the
+  feature asks for.
+- Remaining gaps: F060's public guide lives in the nm-store website repo; the
+  in-browser walkthrough belongs to the pipeline (no runtime is provisioned for
+  this card); the directional proof claims the admitted attempt exactly as
+  `dispatch` hands it over and then runs the registered handler in process, so
+  delivery through a production pg-boss or Temporal runner is still unproved;
+  T023's bounded-heap proof is still pending.

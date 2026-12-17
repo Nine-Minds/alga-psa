@@ -463,5 +463,26 @@ investigate the reported mismatch and repeat only after review.
 
 Local PostgreSQL, filesystem and pg-boss verification is recorded in the
 [transfer scratchpad](../../../ee/plans/2026-12-07-tenant-data-export/SCRATCHPAD.md).
-Neither directional Settings walkthrough nor a live Temporal deployment has
-been verified. Run both on disposable installations before relying on cutover.
+
+Both directions are exercised by `src/lib/migrations/ampWorkspaceDirection.db.test.ts`
+across two installations that share no database and no storage root. Point it at
+two disposable, migrated, isolated databases and it transfers a seeded tenant each
+way — the Settings export and audited download on one side, the receiving-account
+handoff or the secure file, preflight, fresh provisioning, apply, reconciliation
+and activation on the other — then compares the restored tenant with its source on
+counts, relationships, attachment hashes and balances.
+
+```bash
+(
+  cd server
+  AMP_WORKSPACE_TEST_DATABASE=amp_direction_a_test \
+  AMP_TRANSFER_PEER_DATABASE=amp_direction_b_test \
+  npx vitest run --config vitest.workspace-db.config.ts \
+    src/lib/migrations/ampWorkspaceDirection.db.test.ts
+)
+```
+
+Neither directional Settings walkthrough in a browser nor delivery through a live
+pg-boss or Temporal deployment has been verified: the suite claims the admitted
+attempt exactly as `dispatch` hands it over and then runs the registered handler
+in process. Run both on disposable installations before relying on cutover.
