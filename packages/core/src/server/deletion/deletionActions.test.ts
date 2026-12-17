@@ -9,6 +9,7 @@ vi.mock('./deletionValidation', () => ({
 }));
 
 import { getDeletionConfig } from '../../config/deletion';
+import { releaseClientMemberships } from '../../config/deletion/clientDeletionGuard';
 import { validateDeletion } from './deletionValidation';
 import { deleteEntityWithValidation, validateBulkDeletion } from './deletionActions';
 
@@ -40,6 +41,7 @@ beforeEach(() => {
   });
   (getDeletionConfig as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
     entityType: 'client',
+    beforeDelete: releaseClientMemberships,
     dependencies: []
   });
 });

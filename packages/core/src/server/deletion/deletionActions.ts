@@ -32,25 +32,9 @@ export async function deleteEntityWithValidation(
       return validation;
     }
 
-    if (entityType === 'client') {
-      // Web, REST and workflow prechecks can race with setDefaultClient.
-      // Its FOR SHARE conflicts with this lock. Read the membership in a
-      // separate statement so a waiting delete sees the committed assignment.
-      const key = { tenant, client_id: entityId };
-      const client = await trx('clients').where(key).forUpdate().first('client_id');
-      if (!client) {
-        return { ...validation, canDelete: false, code: 'NOT_FOUND' as const, message: 'Client not found.' };
-      }
-      const defaultCompany = await trx('tenant_companies').where({ ...key, is_default: true }).first('client_id');
-      if (defaultCompany) {
-        return {
-          ...validation, canDelete: false, code: 'IS_DEFAULT' as const,
-          message: 'Cannot delete the default client. Please set another client as default in General Settings first.',
-        };
-      }
-      // Citus cannot enforce the reference-to-distributed FK. Remove even
-      // soft-deleted memberships in the same transaction as the client.
-      await trx('tenant_companies').where(key).delete();
+    const refusal = await config.beforeDelete?.(trx, { tenant, entityId });
+    if (refusal) {
+      return { ...validation, canDelete: false, ...refusal };
     }
 
     await performDelete(trx, tenant);
