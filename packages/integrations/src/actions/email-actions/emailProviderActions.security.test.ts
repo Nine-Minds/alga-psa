@@ -886,7 +886,9 @@ describe('IMAP OAuth credentials are bound to their issuer', () => {
     await updateEmailProvider('prov-1', imapPayload({ oauth_client_secret: 'stored-client-secret' }));
     const [, merge] = mocks.merges.find(([t]) => t === 'imap_email_provider_config')!;
     expect(merge.refresh_token.raw).toContain('COALESCE');
-    expect(mocks.secrets.deleteTenantSecret).not.toHaveBeenCalled();
+    const generation = mocks.tables.imap_email_provider_config.first.credential_generation;
+    expect(generation).toBeTruthy();
+    expect(mocks.secretValues[`imap_oauth_client_secret_prov-1_${generation}`]).toBe('stored-client-secret');
   });
 
   it('treats case and a trailing DNS root dot as the same host identity', async () => {

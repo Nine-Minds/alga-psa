@@ -715,6 +715,11 @@ async function persistImapConfig(
     (existing.oauth_client_id ?? null) !== (config.oauth_client_id || null)
   ));
   const acceptedClientSecret = issuerChanged ? null : incomingClientSecret;
+  // Filling a cleared application-secret slot is part of reauthorization;
+  // it must not invalidate the replacement mailbox credentials supplied with it.
+  const clientSecretChanged = Boolean(existing && incomingClientSecret !== null &&
+    incomingClientSecret !== oldOauth.clientSecret && !existing.oauth_reauthorization_required &&
+    (oldOauth.clientSecret || isImapOauthCredentialIssuerBound(existing)));
   const credentialScopeChanged = Boolean(existing && (
     normalizeHost(existing.host) !== normalizeHost(config.host) ||
     Number(existing.port) !== Number(config.port) ||
@@ -725,7 +730,7 @@ async function persistImapConfig(
     normalizeOAuthUrl(existing.oauth_token_url) !== normalizeOAuthUrl(config.oauth_token_url) ||
     normalizeOAuthUrl(existing.oauth_authorize_url) !== normalizeOAuthUrl(config.oauth_authorize_url) ||
     (existing.oauth_client_id ?? null) !== (config.oauth_client_id || null) ||
-    (incomingClientSecret !== null && incomingClientSecret !== oldOauth.clientSecret)
+    clientSecretChanged
   ));
   const tokenEndpointChanged = credentialScopeChanged;
   const credentialsInvalidated = credentialScopeChanged || Boolean(existing?.oauth_reauthorization_required && !config.refresh_token);
@@ -733,13 +738,13 @@ async function persistImapConfig(
     (existing && isImapOauthCredentialIssuerBound(existing)) || config.refresh_token
   );
   const credentialsTokenUrl = credentialsWillBeIssuerBound ? config.oauth_token_url ?? null : null;
-  const credentialsSecretVersion = credentialsWillBeIssuerBound ? Number(existing?.oauth_credentials_secret_version || 0) : 0;
   const explicitPasswordReplacement = typeof config.password === 'string' && config.password.length > 0;
   const explicitRefreshTokenReplacement = typeof config.refresh_token === 'string' && config.refresh_token.length > 0;
   const replaceClientSecret = acceptedClientSecret !== null &&
     (!existing || credentialScopeChanged || acceptedClientSecret !== oldOauth.clientSecret);
   const credentialReplacement = explicitPasswordReplacement || explicitRefreshTokenReplacement;
-  const rotateGeneration = !existing || credentialScopeChanged || credentialReplacement || replaceClientSecret;
+  const rotateGeneration = !existing || credentialScopeChanged || credentialReplacement || replaceClientSecret || (!existing.credential_generation && incomingClientSecret !== null);
+  const credentialsSecretVersion = credentialsWillBeIssuerBound ? (rotateGeneration ? 1 : Number(existing?.oauth_credentials_secret_version || 0)) : 0;
   const credentialGeneration = rotateGeneration
     ? randomUUID()
     : existing.credential_generation ?? null;
