@@ -1048,7 +1048,7 @@ export default function Projects({ initialProjects, clients, projectClientMetada
       </div>
 
       {/* Filter section */}
-      <div className="mb-6 flex flex-wrap items-center gap-2">
+      <div className="mb-6 flex flex-wrap items-center gap-2 [&>div]:max-w-full">
           {/* Search bar */}
           <div className="relative p-0.5 w-64 max-w-full min-w-0 shrink-0">
             <Input
@@ -1133,7 +1133,8 @@ export default function Projects({ initialProjects, clients, projectClientMetada
             clientTypeFilter={clientClientTypeFilter}
             onClientTypeFilterChange={setClientClientTypeFilter}
             fitContent={true}
-            triggerButtonClassName="bg-white dark:bg-[rgb(var(--color-card))]"
+            className="max-w-full"
+            triggerButtonClassName="max-w-full bg-white dark:bg-[rgb(var(--color-card))]"
           />
 
           {/* Contact filter */}
