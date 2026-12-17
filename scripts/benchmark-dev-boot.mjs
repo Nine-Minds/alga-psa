@@ -35,6 +35,11 @@ async function sample(trial, edited = false) {
   });
   const stopped = new Promise(resolve => child.once('exit', (code, signal) => resolve({code,signal})));
   let ready, status;
+  const samples = [];
+  function cacheSize() {
+    const directory = dist+'/'+cache;
+    return existsSync(directory) ? Number(execFileSync('du',['-sb',directory],{encoding:'utf8'}).split('\t')[0]) : 0;
+  }
   try {
     const deadline = AbortSignal.timeout(210000);
     let response;
@@ -61,16 +66,21 @@ async function sample(trial, edited = false) {
     assert.equal(status, 200);
     assert(body.includes('<html') && !/__next_error__|data-nextjs-error|NEXT_HTTP_ERROR_FALLBACK|\$RX\(/.test(body));
     assert.equal(body.includes(marker), edited);
-    await delay(3000);
+    // Give idle cache persistence a chance to finish on the first two starts.
+    // Every second here must fit inside acquisition to count as free preparation.
+    for (const idle of (trial === 'cold' || trial === 'warm' ? [3, 6, 12, 24, 48] : [3])) {
+      await delay(Math.max(0, idle*1000 - (performance.now()-ready)));
+      samples.push([idle,cacheSize()]);
+    }
   } finally {
     child.kill('SIGTERM');
     const guard = setTimeout(() => child.kill('SIGKILL'), 30000);
     const exit = await stopped;
     clearTimeout(guard);
     const done = performance.now();
-    const bytes = existsSync(dist+'/'+cache) ? Number(execFileSync('du',['-sb',dist+'/'+cache],{encoding:'utf8'}).split('\t')[0]) : 0;
+    const bytes = cacheSize();
     console.log('MEASURE '+JSON.stringify({trial, status, seconds: ready && (ready-start)/1000,
-      total: (done-start)/1000, exit, bytes, edited,
+      total: (done-start)/1000, exit, bytes, samples, edited,
       errors: [...new Set(diagnostics.match(/(?:[a-zA-Z]+Error|MODULE_NOT_FOUND|ECONNREFUSED|EACCES|ENOSPC|ENOMEM|EADDRINUSE)/g))]}));
     assert.equal(exit.code, 0);
   }
