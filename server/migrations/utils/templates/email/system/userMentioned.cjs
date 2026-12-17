@@ -50,7 +50,7 @@ const COPY = {
     commentLabel: '&#x1F4AC; Opmerking',
     closingNote: 'Maak dit oop om die vermelding in konteks te sien en daarop te antwoord.',
     viewTicket: 'Bekyk ondersteuningskaartjie', viewTask: 'Bekyk taak', viewDocument: 'Bekyk dokument',
-    footer: 'Aangedryf deur AlgaPSA &middot; Hou spanne op dieselfde bladsy',
+    footer: 'Aangedryf deur AlgaPSA &middot; Ons hou spanne in pas',
     textTicketIntro: '{{mention.author}} het u in \u2019n opmerking oor ondersteuningskaartjie {{mention.entityName}} vermeld.',
     textTaskIntro: '{{mention.author}} het u in \u2019n opmerking oor taak "{{mention.entityName}}" vermeld.',
     textDocumentIntro: '{{mention.author}} het u in dokument "{{mention.entityName}}" vermeld.',
