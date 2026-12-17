@@ -95,8 +95,12 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
     return artifactFiles.length > 0 ? query.whereNotIn('file_id', artifactFiles) : query;
   };
 
+  // Bytes are summed over the files that will actually travel. One file over
+  // the per-attachment cap is excluded by the writer and declared, so charging
+  // its bytes to the package total would refuse an export that fits.
   const fileTotals = await tenantFiles()
-    .select(knex.raw('count(*)::int AS count'), knex.raw('coalesce(sum(file_size), 0)::bigint AS bytes'))
+    .select(knex.raw('count(*)::int AS count'),
+      knex.raw('coalesce(sum(file_size) FILTER (WHERE file_size <= ?), 0)::bigint AS bytes', [AMP_LIMITS.attachmentBytes]))
     .first();
   const oversizeFiles = await tenantFiles()
     .where('file_size', '>', AMP_LIMITS.attachmentBytes)
@@ -126,6 +130,8 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
       fileBytes,
       oversizeFileCount,
       packageBytes,
+      // The CSV bundle's own entries, which the AMP package does not have.
+      entityCount: entities.length,
       largestEntity: entities[0],
     }),
   };

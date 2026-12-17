@@ -959,6 +959,10 @@ export interface TenantExportEstimate {
   fitsRecordsOnly: boolean;
 }
 
+/** manifest.json, README.txt, exclusions.csv and the files.csv index: the
+ * entries a CSV bundle writes whatever the tenant holds. */
+const CSV_BUNDLE_FIXED_ENTRIES = 4;
+
 /** Overages that a records-only export no longer has: the file side of the package. */
 const FILE_LIMITS: ReadonlySet<TenantExportLimitOverage['limit']> = new Set(['packageBytes', 'zipEntries']);
 
@@ -972,18 +976,24 @@ const FILE_LIMITS: ReadonlySet<TenantExportLimitOverage['limit']> = new Set(['pa
 export function summarizeTenantExportLimits(input: {
   totalRows: number;
   fileCount: number;
+  /** Only the bytes that travel: a file over `attachmentBytes` is excluded by
+   * the writer, so counting it here would refuse an export that in fact fits. */
   fileBytes: number;
   oversizeFileCount: number;
   /** The smaller of the AMP package limit and this installation's per-file storage ceiling. */
   packageBytes: number;
+  /** Entities with rows. The CSV bundle writes one archive entry per entity on
+   * top of its files, so the ZIP-entry budget is not the file count alone. */
+  entityCount?: number;
   largestEntity?: { entity: string; count: number };
 }): Pick<TenantExportEstimate, 'exceeded' | 'notices' | 'fitsWithFiles' | 'fitsRecordsOnly'> {
   const exceeded: TenantExportLimitOverage[] = [];
   if (input.fileBytes > input.packageBytes) {
     exceeded.push({ limit: 'packageBytes', value: input.packageBytes, actual: input.fileBytes });
   }
-  if (input.fileCount > AMP_LIMITS.zipEntries) {
-    exceeded.push({ limit: 'zipEntries', value: AMP_LIMITS.zipEntries, actual: input.fileCount });
+  const zipEntries = input.fileCount + (input.entityCount ?? 0) + (input.entityCount ? CSV_BUNDLE_FIXED_ENTRIES : 0);
+  if (zipEntries > AMP_LIMITS.zipEntries) {
+    exceeded.push({ limit: 'zipEntries', value: AMP_LIMITS.zipEntries, actual: zipEntries });
   }
   // The writer's own per-entity budget, not the larger limit a package may be
   // read at: the dialog has to refuse what the runner would refuse.

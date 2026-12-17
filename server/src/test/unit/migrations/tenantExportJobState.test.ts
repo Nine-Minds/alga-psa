@@ -114,4 +114,14 @@ describe('what the estimate calls a problem', () => {
     ]);
     expect(result.fitsRecordsOnly).toBe(true);
   });
+
+  // The CSV bundle writes one entry per entity plus its manifest, README,
+  // exclusion list and file index, so a tenant right at the file ceiling does
+  // not in fact fit — the dialog has to say so before the runner finds out.
+  it('counts the bundle\'s own entries, not the files alone', () => {
+    const result = estimate({ fileCount: AMP_LIMITS.zipEntries - 2, entityCount: 20 });
+    expect(result.exceeded).toEqual([
+      { limit: 'zipEntries', value: AMP_LIMITS.zipEntries, actual: AMP_LIMITS.zipEntries + 22 },
+    ]);
+  });
 });
