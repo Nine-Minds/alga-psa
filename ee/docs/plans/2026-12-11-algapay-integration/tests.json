@@ -59,7 +59,7 @@
       "F012"
     ],
     "description": "Enroll a permitted payer, deny another profile, exceed the approval cap, revoke consent and replay a confirmation. Verify no new debit and no direct Stripe scheduler overlap.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T007",
@@ -70,7 +70,7 @@
       "F012"
     ],
     "description": "On migrated Pro PostgreSQL replay duplicate payment events and an accounting echo, recover a missing range after restore, then post partial refund and late return. Verify gross balances, fees, single workflow effects and reconciliation history.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T008",
@@ -80,7 +80,7 @@
       "F013"
     ],
     "description": "Show ACH pending without dunning, failed payment recovery, payout detail and dispute status. Deny unauthorized refunds and withdrawals, then audit an authorized action. Quarantine wrong currency.",
-    "implemented": false
+    "implemented": true
   },
   {
     "id": "T009",
@@ -90,6 +90,6 @@
       "F014"
     ],
     "description": "Run the connected sandbox journey on Pro and Essentials. Stop new delegation, drain pending results, maintain previously direct Stripe and offline invoicing, and verify CE runs with no EE runtime dependency.",
-    "implemented": false
+    "implemented": true
   }
 ]

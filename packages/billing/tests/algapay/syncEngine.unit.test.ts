@@ -55,7 +55,7 @@ function createMemorySyncStore(now: () => Date) {
   let commands = new Map<string, AlgapayCommandOutboxRow>();
   let inbox = new Map<string, AlgapayEventInboxRow>();
   let deliveries = new Map<string, AlgapayDeliveryRecordRow>();
-  const reservations: AlgapayAttemptReservationRow[] = [];
+  let reservations: AlgapayAttemptReservationRow[] = [];
   let seq = 0;
 
   const inboxKey = (tenant: string, connectionId: string, eventId: string) =>
@@ -144,6 +144,22 @@ function createMemorySyncStore(now: () => Date) {
           authority_expires_at: d.authority_expires_at,
         }));
     },
+    async findDelegationByRemoteRequestId(
+      tenant: string,
+      connectionId: string,
+      remoteRequestId: string,
+    ) {
+      return (
+        base
+          .delegations()
+          .find(
+            (d) =>
+              d.tenant === tenant &&
+              d.connection_id === connectionId &&
+              d.remote_request_id === remoteRequestId,
+          ) ?? null
+      );
+    },
     async listEventCursorsByTenant(tenant: string) {
       return base
         .cursors()
@@ -159,6 +175,47 @@ function createMemorySyncStore(now: () => Date) {
       return reservations.filter(
         (r) => r.tenant === tenant && (r.status === 'reserved' || r.status === 'confirmed'),
       );
+    },
+    async findAttemptReservationByAttemptRef(
+      tenant: string,
+      connectionId: string,
+      attemptRef: string,
+    ) {
+      return (
+        reservations.find(
+          (r) =>
+            r.tenant === tenant &&
+            r.connection_id === connectionId &&
+            r.attempt_ref === attemptRef,
+        ) ?? null
+      );
+    },
+    async listActiveAttemptReservationsByDelegation(
+      tenant: string,
+      connectionId: string,
+      delegationId: string,
+    ) {
+      return reservations.filter(
+        (r) =>
+          r.tenant === tenant &&
+          r.connection_id === connectionId &&
+          r.delegation_id === delegationId &&
+          (r.status === 'reserved' || r.status === 'confirmed'),
+      );
+    },
+    async listActiveAttemptReservationsByConnection(tenant: string, connectionId: string) {
+      return reservations.filter(
+        (r) =>
+          r.tenant === tenant &&
+          r.connection_id === connectionId &&
+          (r.status === 'reserved' || r.status === 'confirmed'),
+      );
+    },
+    async getLiveInvoiceState(_tenant: string, _invoiceId: string) {
+      return null;
+    },
+    async resolveExclusiveCollectionOwner(_tenant: string, _invoiceId: string) {
+      return { owner: 'algapay' as const, reason: 'delegated' as const };
     },
     async findDeliveryRecordByCommunication(
       tenant: string,
@@ -220,6 +277,7 @@ function createMemorySyncStore(now: () => Date) {
       return base.store.transaction(tenant, async (baseTx) => {
         const snapCommands = new Map(commands);
         const snapInbox = new Map(inbox);
+        const snapReservations = reservations.map((r) => ({ ...r }));
         const snapDeliveries = new Map(deliveries);
         const tx: AlgaPaySyncTx = {
           ...baseTx,
@@ -339,6 +397,79 @@ function createMemorySyncStore(now: () => Date) {
             inbox.set(key, next);
             return next;
           },
+          async insertAttemptReservation(t, values) {
+            const dup = reservations.find(
+              (r) =>
+                r.tenant === t &&
+                r.connection_id === values.connection_id &&
+                r.attempt_ref === values.attempt_ref,
+            );
+            if (dup) {
+              return { reservation: dup, created: false, conflictReason: 'duplicate_attempt' };
+            }
+            const targetStatus = values.status ?? 'reserved';
+            if (targetStatus === 'reserved' || targetStatus === 'confirmed') {
+              const active = reservations.find(
+                (r) =>
+                  r.tenant === t &&
+                  r.connection_id === values.connection_id &&
+                  r.delegation_id === values.delegation_id &&
+                  (r.status === 'reserved' || r.status === 'confirmed'),
+              );
+              if (active) {
+                return {
+                  reservation: active,
+                  created: false,
+                  conflictReason: 'active_reservation_exists',
+                };
+              }
+            }
+            const timestamp = now();
+            const row: AlgapayAttemptReservationRow = {
+              tenant: t,
+              connection_id: values.connection_id,
+              reservation_id: randomUUID(),
+              delegation_id: values.delegation_id,
+              attempt_ref: values.attempt_ref,
+              revision: values.revision,
+              amount_minor: values.amount_minor,
+              currency_code: values.currency_code.toUpperCase(),
+              status: targetStatus,
+              expires_at: values.expires_at,
+              resolved_at: values.resolved_at ?? null,
+              created_at: timestamp,
+              updated_at: timestamp,
+            };
+            reservations.push(row);
+            return { reservation: row, created: true, conflictReason: null };
+          },
+          async updateAttemptReservationStatus(t, connectionId, reservationId, patch) {
+            const idx = reservations.findIndex(
+              (r) =>
+                r.tenant === t &&
+                r.connection_id === connectionId &&
+                r.reservation_id === reservationId,
+            );
+            if (idx < 0) throw new Error('reservation not found');
+            const timestamp = now();
+            const isTerminal =
+              patch.status === 'resolved' ||
+              patch.status === 'released' ||
+              patch.status === 'expired';
+            const next: AlgapayAttemptReservationRow = {
+              ...reservations[idx],
+              status: patch.status,
+              resolved_at:
+                patch.resolved_at !== undefined
+                  ? patch.resolved_at
+                  : isTerminal
+                    ? timestamp
+                    : reservations[idx].resolved_at,
+              updated_at: timestamp,
+            };
+            reservations[idx] = next;
+            return next;
+          },
           async insertDeliveryRecord(t, values) {
             const timestamp = now();
             const row: AlgapayDeliveryRecordRow = {
@@ -389,6 +520,7 @@ function createMemorySyncStore(now: () => Date) {
         } catch (err) {
           commands = snapCommands;
           inbox = snapInbox;
+          reservations = snapReservations;
           deliveries = snapDeliveries;
           throw err;
         }
@@ -1697,6 +1829,7 @@ describe('getAlgaPaySyncObservability', () => {
       quarantinedEvents: 1,
       parkedCommands: 1,
       snapshotDiscrepancies: 1,
+      openReviewDiscrepancies: 0,
       repairRequired: false,
       unknownFinancialSchemaBlocked: false,
       writerFenced: false,

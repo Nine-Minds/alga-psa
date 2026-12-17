@@ -33,11 +33,17 @@
         }
       }
     },
+    "checkouts": {
+      "title": "Prêts"
+    },
     "dashboard": {
       "title": "Tableau de bord"
     },
     "devices": {
       "title": "Mes appareils"
+    },
+    "equipment": {
+      "title": "Mon équipement"
     },
     "licenses": {
       "title": "Licences"
@@ -99,6 +105,17 @@
     "layout": {
       "titleTemplate": "%s | Portail client",
       "defaultTitle": "Tableau de bord | Portail client"
+    },
+    "reports": {
+      "title": "Rapports",
+      "description": "Les rapports que votre prestataire a mis à votre disposition",
+      "warranty": {
+        "title": "Expiration de la garantie"
+      },
+      "audits": {
+        "title": "Audits sur site",
+        "detailTitle": "Audit sur site"
+      }
     }
   },
   "msp": {
@@ -366,6 +383,9 @@
       "licenses": {
         "title": "Licences",
         "detailTitle": "Licence"
+      },
+      "checkouts": {
+        "title": "Attributions"
       }
     },
     "chat": {

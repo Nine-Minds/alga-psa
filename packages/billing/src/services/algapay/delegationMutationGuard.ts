@@ -61,6 +61,7 @@ export type AlgaPayInvoiceMutationKind =
 
 export type AlgaPayDelegationBlockCode =
   | 'active_attempt_reservation'
+  | 'payment_pending'
   | 'remote_already_settled'
   | 'delegated_delete_forbidden'
   | 'unfinalize_revocation_pending'
@@ -843,6 +844,21 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     delegation.remote_request_id === null && Boolean(unsentPublish) && !sentOrInFlightPublish;
 
   const prevCoord = normalizeCoordinationState(delegation.coordination_state);
+  const isPaymentPending = isCollectionPending || Boolean(prevCoord.pending_payment);
+  if (
+    isPaymentPending &&
+    (mutationKind === 'status_change' || mutationKind === 'header_edit') &&
+    String(input.targetStatus ?? '').trim().toLowerCase() === 'overdue'
+  ) {
+    return {
+      delegated: true,
+      allowed: false,
+      delegationId,
+      connectionId,
+      code: 'payment_pending',
+      message: 'Cannot mark this invoice overdue while an AlgaPay payment is pending settlement.',
+    };
+  }
   const effectiveAmountMinor = parseMinorAmount(delegation.effective_amount_minor);
   const nextChangeVersion = (Number(prevCoord.pending_local_change_version ?? 0) || 0) + 1;
   const syncTx = createKnexAlgaPaySyncTx(trx, () => now);
@@ -859,6 +875,12 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
     dueDate?: string | null;
     reason: string;
   }): Promise<AlgapayCommandOutboxRow> => {
+    await syncTx.invalidateInvoiceCapApprovals?.(
+      tenant,
+      connectionId,
+      delegationId,
+      `invoice_${input.mutationKind}`,
+    );
     await cancelUnsentCommandsInTx(
       trx,
       tenant,
@@ -895,6 +917,12 @@ export async function guardAlgaPayDelegatedInvoiceMutationInTx(
   };
 
   const enqueueWithdraw = async (reason: string): Promise<AlgapayCommandOutboxRow> => {
+    await syncTx.invalidateInvoiceCapApprovals?.(
+      tenant,
+      connectionId,
+      delegationId,
+      `invoice_${input.mutationKind}`,
+    );
     // Reuse an existing pending/in-flight withdraw command to avoid duplicates.
     const existingWithdraw = openCommands.find(
       (c) => c.operation === ALGAPAY_OPERATION_PAYMENT_REQUEST_WITHDRAW,

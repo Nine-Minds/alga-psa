@@ -16,7 +16,11 @@ const state = vi.hoisted(() => ({
   eventsBeforeCommit: [] as any[],
   locale: 'en',
   lockedTicketReads: [] as string[],
+  deniedPermission: '',
 }));
+const associateImages = vi.hoisted(() => vi.fn(async (..._args: any[]) => undefined));
+vi.mock('@alga-psa/shared/lib/taskDescriptionUploadSession', () => ({ associateCreatedTicketDescriptionImages: associateImages }));
+
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const tenant = id(1), ticketId = id(2), teamId = id(3), lead = id(4), member = id(5), otherMember = id(6);
 const actor = id(7), explicit = id(8), master = id(9), board = id(10), status = id(11), priority = id(12), client = id(13);
@@ -117,7 +121,7 @@ vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
     return { t: i18n.getFixedT(state.locale, namespace) };
   },
 }));
-vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async (_user: unknown, resource: string, action: string) => `${resource}:${action}` !== state.deniedPermission }));
 vi.mock('../lib/ticketCreateAuthorization', () => ({ assertTicketCreateAllowed: vi.fn(), assertTicketUpdateAllowed: vi.fn() }));
 vi.mock('../lib/ticketFieldReferences', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/ticketFieldReferences')>(),
@@ -126,7 +130,7 @@ vi.mock('../lib/ticketFieldReferences', async importOriginal => ({
 vi.mock('@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee', () => ({ assertHumanWorkAssignee: vi.fn() }));
 vi.mock('@alga-psa/shared/lib/humanWork/seatAssigneeAudience', () => ({ assertActorMayAssign: vi.fn() }));
 vi.mock('@alga-psa/shared/services/numberingService', () => ({ SharedNumberingService: { getNextNumber: async () => 'T-1' } }));
-vi.mock('@alga-psa/shared/lib/tickets/boardDefaultWatchers', () => ({ applyBoardDefaultWatchers: async () => ({}) }));
+vi.mock('@alga-psa/shared/lib/tickets/boardDefaultWatchers', () => ({ applyBoardDefaultWatchers: async (_trx: unknown, _tenant: string, _board: string, attributes: unknown) => attributes }));
 vi.mock('@alga-psa/shared/lib/ticketChecklists', () => ({ applyMatchingChecklistTemplates: vi.fn() }));
 vi.mock('@alga-psa/shared/lib/ticketRequesterDisplay', () => ({
   loadTicketRequesterIdentity: async () => ({}), resolveTicketRequesterLabel: () => undefined,
@@ -163,6 +167,7 @@ import { removeTeamFromTicketCore } from '@alga-psa/shared/services/tickets/team
 import { releaseSeatTicketOnMove as releaseSeatTicketOnMoveCore } from '../../../db/src/lib/seatTicketWork';
 import { recordTicketAssigneeChange, releaseSeatTicketOnMove } from '@alga-psa/db';
 import { publishTicketTransitionsAfterCommit } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
+import { assertTicketCreateAllowed } from '../lib/ticketCreateAuthorization';
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -172,6 +177,7 @@ beforeEach(() => {
   state.committedRows = {}; state.beforeCommitRows = {}; state.assignmentReads = []; state.failCommit = false;
   state.locale = 'en';
   state.lockedTicketReads = [];
+  state.deniedPermission = '';
   state.rows = {
     tickets: [{ ticket_id: ticketId, tenant, title: 'Before', assigned_to: null, assigned_team_id: null,
       master_ticket_id: master, board_id: board, status_id: status, client_id: client, priority_id: priority }],
@@ -424,6 +430,56 @@ describe('implicit bundle assignment refusal localization', () => {
       actionError: expected,
     });
     expect(state.writes).toEqual([]);
+    expect(state.events).toEqual([]);
+  });
+});
+
+describe('Quick Add inherited description images', () => {
+  it.each([false, true])('associates inherited blocks inside ticket creation (denied=%s)', async denied => {
+    state.deniedPermission = 'ticket:update';
+    const description = JSON.stringify([
+      { type: 'paragraph', content: [{ type: 'text', text: 'Before', styles: {} }] },
+      { type: 'image', props: { url: `/api/documents/view/${id(70)}` } },
+      { type: 'paragraph', content: [{ type: 'text', text: 'After', styles: {} }] },
+    ]);
+    const before = structuredClone(state.rows.tickets);
+    associateImages.mockImplementationOnce(async (conn, passedTenant, user, createdId, content) => {
+      expect(conn).toBe(trx);
+      expect(passedTenant).toBe(tenant);
+      expect(user.user_id).toBe(actor);
+      expect(content).toBe(description);
+      const created = state.rows.tickets.find(row => row.ticket_id === createdId);
+      expect(JSON.parse(created.attributes).description).toBe(description);
+      expect(state.committedRows.tickets).toEqual(before);
+      expect(assertTicketCreateAllowed).toHaveBeenCalledWith(trx, tenant, expect.objectContaining({ user_id: actor }), expect.objectContaining({ client_id: client, board_id: board }));
+      if (denied) throw new Error('Permission denied: Cannot share description images');
+    });
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ title: 'Inherited screenshot', description,
+      client_id: client, board_id: board, status_id: status, priority_id: priority })) form.set(key, value);
+    const created: any = await addTicket(form);
+    if (denied) {
+      expect(created.messageKey).toBe('projects:errors.permissions.descriptionImages');
+      expect(state.rows.tickets).toEqual(before);
+      expect(state.events).toEqual([]);
+    } else {
+      expect(created.ticket_id).toBeTruthy();
+      expect(state.committedRows.tickets).toHaveLength(before.length + 1);
+    }
+  });
+
+  it.each(['rbac', 'record'])('requires ticket creation authorization before sharing images (%s)', async denial => {
+    if (denial === 'rbac') state.deniedPermission = 'ticket:create';
+    else vi.mocked(assertTicketCreateAllowed).mockRejectedValueOnce(new Error('Permission denied: Cannot create ticket'));
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ title: 'Inherited screenshot',
+      description: JSON.stringify([{ type: 'image', props: { url: `/api/documents/view/${id(70)}` } }]),
+      client_id: client, board_id: board, status_id: status, priority_id: priority })) form.set(key, value);
+    const before = structuredClone(state.rows.tickets);
+    const result: any = await addTicket(form);
+    expect(result.ticket_id).toBeUndefined();
+    expect(associateImages).not.toHaveBeenCalled();
+    expect(state.rows.tickets).toEqual(before);
     expect(state.events).toEqual([]);
   });
 });

@@ -30,7 +30,7 @@ import type {
   AlgaPayCommandHandler,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
-} from './syncRegistry';
+} from './syncRegistryCore';
 
 /**
  * Outbox command handlers for Slice S9 delegation consistency

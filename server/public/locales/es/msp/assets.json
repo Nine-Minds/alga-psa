@@ -2099,7 +2099,8 @@
       "updateAssets": "Permiso denegado: no se pueden actualizar los activos",
       "readUsers": "Permiso denegado: No se pueden leer usuarios",
       "readContacts": "Permiso denegado: No se pueden leer contactos",
-      "readClients": "Permiso denegado: No se pueden leer clientes"
+      "readClients": "Permiso denegado: No se pueden leer clientes",
+      "readCheckouts": "Permiso denegado: no se pueden leer las entregas"
     },
     "asset": {
       "tagAlreadyExists": "Esta etiqueta de activo ya está en uso o reservada. Escanéela para encontrar el activo existente o introduzca otra etiqueta.",
@@ -2501,7 +2502,8 @@
       "expected": "Esperados",
       "present": "Presentes",
       "missing": "Faltantes",
-      "unexpected": "No esperados"
+      "unexpected": "No esperados",
+      "portalShared": "Compartida"
     },
     "filters": {
       "client": "Cliente",
@@ -2584,6 +2586,15 @@
       "createTicket": "Crear ticket",
       "ticketTitle": "Faltante en la auditoría de sitio: {{asset}}",
       "ticketDescription": "No se encontró durante la auditoría de sitio iniciada el {{date}}."
+    },
+    "portalShare": {
+      "shared": "Compartida en el portal",
+      "listShared": "Sí",
+      "share": "Compartir con el portal del cliente",
+      "unshare": "Dejar de compartir con el cliente",
+      "label": "Portal del cliente",
+      "sharedOn": "Compartida el {{date}}",
+      "notShared": "No compartida"
     }
   },
   "scanLookup": {
@@ -2773,7 +2784,8 @@
       "requiresAcceptanceLabel": "Requiere aceptación",
       "requiresAcceptanceHint": "Se pide al titular que acepte el acuerdo de salida.",
       "resend": "Reenviar",
-      "resendSuccess": "Nuevo enlace de aceptación emitido",
+      "resendEmailed": "Nuevo enlace de aceptación enviado por correo al titular",
+      "resendIssuedOnly": "Nuevo enlace de aceptación emitido, pero no enviado por correo",
       "resendFailed": "No se pudo reenviar la solicitud de aceptación.",
       "markAccepted": "Marcar como aceptado",
       "markAcceptedTitle": "Marcar la salida como aceptada",
@@ -3001,6 +3013,58 @@
       "expectedCheckin": "vence el {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Aceptación del equipo",
+      "intro": "Revise los elementos siguientes y el acuerdo, y luego acepte o rechace.",
+      "heldBy": "Entregado a",
+      "items": "Elementos",
+      "tag": "Etiqueta",
+      "agreement": "Acuerdo",
+      "version": "Versión",
+      "signerName": "Escriba su nombre completo para aceptar",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "declineComment": "Motivo del rechazo",
+      "confirmDecline": "Enviar rechazo",
+      "cancel": "Volver",
+      "nameRequired": "Escriba su nombre para aceptar.",
+      "commentRequired": "Escriba un motivo para rechazar.",
+      "error": "Algo salió mal. Inténtelo de nuevo.",
+      "acceptedTitle": "Gracias, queda aceptado",
+      "acceptedBody": "Su aceptación se ha registrado. Puede cerrar esta página.",
+      "declinedTitle": "Su respuesta se envió",
+      "declinedBody": "Ha rechazado. Se ha avisado al remitente.",
+      "changed": "El acuerdo ha cambiado. Vuelva a cargar esta página.",
+      "outcome": {
+        "invalid": {
+          "title": "Este enlace no está disponible",
+          "body": "Puede que el enlace esté mal escrito o que ya no esté activo."
+        },
+        "expired": {
+          "title": "Este enlace ha caducado",
+          "body": "Por seguridad, los enlaces de aceptación dejan de funcionar con el tiempo. Pida uno nuevo al remitente."
+        },
+        "revoked": {
+          "title": "Este enlace fue reemplazado",
+          "body": "Se ha enviado un enlace más reciente. Use el enlace del último correo."
+        },
+        "used": {
+          "title": "Este enlace ya se utilizó",
+          "body": "Ya se registró una respuesta para este enlace."
+        },
+        "decided": {
+          "title": "Esto ya fue respondido",
+          "body": "Ya se registró una respuesta, por lo que no se puede cambiar desde este enlace."
+        },
+        "rate_limited": {
+          "title": "Demasiados intentos",
+          "body": "Espere unos minutos e inténtelo de nuevo."
+        },
+        "help": "¿Necesita ayuda? Responda al correo en el que recibió este enlace."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Cadena de custodia",
     "empty": "Aún no hay actividad de custodia registrada para este activo.",
@@ -3045,5 +3109,54 @@
       "staging_installed": "Instalado desde preparación",
       "staging_released": "Liberado de preparación"
     }
+  },
+  "checkoutLedger": {
+    "title": "Entregas",
+    "description": "Todas las entregas de activos, licencias y existencias: quién tiene qué, cuándo vence y si se ha aceptado.",
+    "filters": {
+      "itemKind": "Tipo de elemento",
+      "holderKind": "Tipo de titular",
+      "client": "Cliente",
+      "status": "Estado",
+      "acceptance": "Aceptación",
+      "from": "Entregado desde",
+      "to": "Entregado hasta",
+      "clear": "Borrar filtros",
+      "allItemKinds": "Todos los tipos de elemento",
+      "allHolderKinds": "Todos los tipos de titular",
+      "allClients": "Todos los clientes",
+      "allStatuses": "Todos los estados",
+      "allAcceptance": "Todos los estados de aceptación"
+    },
+    "itemKinds": {
+      "asset": "Activo",
+      "license": "Licencia",
+      "product": "Producto"
+    },
+    "statuses": {
+      "open": "Abierto",
+      "overdue": "Vencido",
+      "closed": "Cerrado"
+    },
+    "columns": {
+      "item": "Elemento",
+      "holder": "Titular",
+      "client": "Cliente",
+      "checkedOut": "Entregado",
+      "due": "Vencimiento",
+      "checkedIn": "Devuelto",
+      "acceptance": "Aceptación",
+      "source": "Origen",
+      "note": "Nota",
+      "quantity": "Cantidad",
+      "checkedOutBy": "Entregado por"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Todavía no se ha registrado ninguna entrega.",
+    "emptyFiltered": "Ninguna entrega coincide con estos filtros.",
+    "loading": "Cargando entregas…",
+    "loadError": "No se pudo cargar el registro de entregas.",
+    "exportFailed": "No se pudo exportar el registro de entregas.",
+    "exportTruncated": "Solo se exportaron las primeras {{cap}} de {{total}} entregas. Acote los filtros para exportar el resto."
   }
 }

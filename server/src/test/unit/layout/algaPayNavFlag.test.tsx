@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * S12 — Billing -> Payments sidebar navigation gating (`alga-pay` flag + `algapay:manage_connection`).
+ * S12 + S14 — Billing -> Payments sidebar navigation gating (`alga-pay` flag + operational billing/AlgaPay permissions).
  */
 import React from 'react';
 import { cleanup, render, waitFor } from '@testing-library/react';
@@ -59,8 +59,8 @@ function latestBillingHrefs(): string[] {
     .filter(Boolean);
 }
 
-describe('S12: Billing -> Payments menuConfig entry', () => {
-  it('registers Payments under Invoicing with algapay:manage_connection and no edition restriction', () => {
+describe('S12 + S14: Billing -> Payments menuConfig entry', () => {
+  it('registers Payments under Invoicing with operational AlgaPay/billing permissions and no edition restriction', () => {
     const invoicingSection = billingNavigationSections.find((s) => s.title === 'Invoicing');
     expect(invoicingSection).toBeDefined();
     const paymentsItem = invoicingSection?.items.find((item) => item.href === PAYMENTS_HREF);
@@ -68,13 +68,20 @@ describe('S12: Billing -> Payments menuConfig entry', () => {
       name: 'Payments',
       translationKey: 'nav.billing.payments',
       href: PAYMENTS_HREF,
-      requiredPermission: 'algapay:manage_connection',
+      requiredAnyPermission: [
+        'algapay:manage_connection',
+        'algapay:refund',
+        'algapay:withdraw',
+        'invoice:read',
+        'billing:read',
+      ],
     });
+    expect(paymentsItem?.requiredPermission).toBeUndefined();
     expect(paymentsItem?.availableEditions).toBeUndefined();
   });
 });
 
-describe('S12: SidebarWithFeatureFlags alga-pay flag & permission gating', () => {
+describe('S12 + S14: SidebarWithFeatureFlags alga-pay flag & permission gating', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     heldPermissions.mockResolvedValue(['algapay:manage_connection']);
@@ -86,7 +93,9 @@ describe('S12: SidebarWithFeatureFlags alga-pay flag & permission gating', () =>
   afterEach(() => cleanup());
 
   it('checks alga-pay with defaultValue: false and hides Payments when flag is off', async () => {
-    useFeatureFlag.mockImplementation((flag: string) => (flag === 'alga-pay' ? { enabled: false } : { enabled: true }));
+    useFeatureFlag.mockImplementation((flag: string) =>
+      flag === 'alga-pay' ? { enabled: false } : { enabled: true },
+    );
 
     render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
 
@@ -96,8 +105,8 @@ describe('S12: SidebarWithFeatureFlags alga-pay flag & permission gating', () =>
     expect(latestBillingHrefs()).toContain('/msp/billing?tab=invoicing');
   });
 
-  it('hides Payments when alga-pay is on but user lacks algapay:manage_connection', async () => {
-    heldPermissions.mockResolvedValue([]);
+  it('hides Payments when alga-pay is on but user lacks all operational billing/AlgaPay permissions', async () => {
+    heldPermissions.mockResolvedValue(['ticket:read']);
     useFeatureFlag.mockImplementation(() => ({ enabled: true }));
 
     render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
@@ -107,9 +116,25 @@ describe('S12: SidebarWithFeatureFlags alga-pay flag & permission gating', () =>
   });
 
   it.each(['community', 'enterprise'] as const)(
-    'shows Payments in %s edition when alga-pay is on and user holds algapay:manage_connection',
+    'shows Payments in %s edition when alga-pay is on and user holds algapay:manage_connection (Admin)',
     async (edition) => {
       useProduct.mockReturnValue({ productCode: 'psa', edition });
+      heldPermissions.mockResolvedValue(['algapay:manage_connection']);
+      useFeatureFlag.mockImplementation(() => ({ enabled: true }));
+
+      render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+
+      await waitFor(() => {
+        expect(latestBillingHrefs()).toContain(PAYMENTS_HREF);
+      });
+    },
+  );
+
+  it.each(['community', 'enterprise'] as const)(
+    'shows Payments in %s edition when alga-pay is on and billing staff (Finance) holds algapay:refund/withdraw or billing:read without manage_connection',
+    async (edition) => {
+      useProduct.mockReturnValue({ productCode: 'psa', edition });
+      heldPermissions.mockResolvedValue(['algapay:refund', 'algapay:withdraw', 'billing:read']);
       useFeatureFlag.mockImplementation(() => ({ enabled: true }));
 
       render(<SidebarWithFeatureFlags sidebarOpen={true} setSidebarOpen={vi.fn()} />);

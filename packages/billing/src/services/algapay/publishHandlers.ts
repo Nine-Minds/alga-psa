@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   AlgaPayValidationError,
+  CollectionModeSchema,
   ConsentedContactSchema,
   ConsentedInvoiceSummarySchema,
   CreatePaymentRequestRequestSchema,
@@ -31,7 +32,7 @@ import type {
   AlgaPayCommandHandler,
   AlgaPaySyncHandlerRegistry,
   RegisterHandlerOptions,
-} from './syncRegistry';
+} from './syncRegistryCore';
 
 /**
  * S5 outbound sync command handlers for Slice S7 invoice publication
@@ -72,6 +73,9 @@ export const PaymentRequestPublishCommandPayloadSchema = z
     time_zone: z.string().min(1).max(100),
     allowed_methods: z.array(PaymentMethodTypeSchema).min(1),
     authority_until: IsoDateTimeSchema,
+    collection_mode: CollectionModeSchema.optional(),
+    authorization_reference: OpaqueReferenceSchema.optional(),
+    scheduled_for: IsoDateTimeSchema.optional(),
     delivery: PaymentRequestDeliveryOwnersSchema,
     consent: z
       .object({
@@ -154,6 +158,9 @@ export function buildCreatePaymentRequestBody(
     resolvedPdfTransfer?: PdfTransferInput | null;
   },
 ): CreatePaymentRequestRequest {
+  const useAutomatic =
+    payload.collection_mode === 'automatic' && Boolean(payload.authorization_reference);
+
   const body: CreatePaymentRequestRequest = {
     external_reference: payload.external_reference,
     revision: payload.revision,
@@ -165,9 +172,13 @@ export function buildCreatePaymentRequestBody(
     time_zone: payload.time_zone,
     allowed_methods: [...payload.allowed_methods],
     collection: {
-      mode: 'manual',
+      mode: useAutomatic ? 'automatic' : 'manual',
       authority_until: payload.authority_until,
+      ...(useAutomatic && payload.scheduled_for ? { scheduled_for: payload.scheduled_for } : {}),
     },
+    ...(useAutomatic && payload.authorization_reference
+      ? { authorization_reference: payload.authorization_reference }
+      : {}),
     delivery: { ...payload.delivery },
   };
 

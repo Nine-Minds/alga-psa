@@ -13,7 +13,7 @@ import {
   migrationAssetTypeLabel, migrationDiagnosticMessage, migrationDiffFieldLabel,
   migrationEntityLabel, migrationErrorMessage, migrationFieldKindLabel,
   migrationFieldOwnershipLabel, migrationFieldResolutionLabel, migrationMatchKeyLabel,
-  migrationOutcomeBadge, migrationOutcomeLabel, migrationProgressStateLabel,
+  migrationOutcomeBadge, migrationOutcomeLabel, migrationProgressStateBadge, migrationProgressStateLabel,
   migrationStateBadge, migrationStepLabel, migrationTargetEntityLabel,
 } from '../../../components/settings/migrations/migrationUi';
 
@@ -121,6 +121,9 @@ describe.each(locales)('AMP in %s with English fallback disabled', language => {
       expect(migrationOutcomeBadge(state, {}, t)).toEqual(migrationStateBadge(state, t));
     }
     for (const state of ['pending', 'applying', 'completed', 'cancelled']) expect(migrationProgressStateLabel(state, t)).toBe(pack.states[state]);
+    // A phase row carries its state's tone; only a phase not started is neutral.
+    expect(['pending', 'applying', 'completed', 'failed'].map((state) => migrationProgressStateBadge(state, t).variant))
+      .toEqual(['default-muted', 'info', 'success', 'error']);
     for (const step of MIGRATION_STEPS) expect(migrationStepLabel(step, t)).toBe(pack.steps[step]);
     expect(pack.entities.time_entries).not.toBe(pack.entities.time_records);
     for (const entity of AMP_ENTITY_TABLES) expect(migrationEntityLabel(entity, t)).toBe(pack.entities[entity]);

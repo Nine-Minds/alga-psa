@@ -2099,7 +2099,8 @@
       "updateAssets": "Permissão negada: não é possível atualizar os ativos",
       "readUsers": "Permissão negada: não é possível ler usuários",
       "readContacts": "Permissão negada: não é possível ler contatos",
-      "readClients": "Permissão negada: não é possível ler clientes"
+      "readClients": "Permissão negada: não é possível ler clientes",
+      "readCheckouts": "Permissão negada: não é possível ler as entregas"
     },
     "asset": {
       "tagAlreadyExists": "Esta etiqueta de ativo já está em uso ou reservada. Digitalize-a para encontrar o ativo existente ou introduza outra etiqueta.",
@@ -2501,7 +2502,8 @@
       "expected": "Previstos",
       "present": "Presentes",
       "missing": "Ausentes",
-      "unexpected": "Não previstos"
+      "unexpected": "Não previstos",
+      "portalShared": "Compartilhada"
     },
     "filters": {
       "client": "Cliente",
@@ -2584,6 +2586,15 @@
       "createTicket": "Criar ticket",
       "ticketTitle": "Ausente na auditoria no local: {{asset}}",
       "ticketDescription": "Não encontrado durante a auditoria no local iniciada em {{date}}."
+    },
+    "portalShare": {
+      "shared": "Compartilhada no portal",
+      "listShared": "Sim",
+      "share": "Compartilhar com o portal do cliente",
+      "unshare": "Parar de compartilhar com o cliente",
+      "label": "Portal do cliente",
+      "sharedOn": "Compartilhada em {{date}}",
+      "notShared": "Não compartilhada"
     }
   },
   "scanLookup": {
@@ -2773,7 +2784,8 @@
       "requiresAcceptanceLabel": "Exige aceite",
       "requiresAcceptanceHint": "O responsável é solicitado a aceitar o acordo de retirada.",
       "resend": "Reenviar",
-      "resendSuccess": "Novo link de aceite emitido",
+      "resendEmailed": "Novo link de aceite enviado por e-mail ao titular",
+      "resendIssuedOnly": "Novo link de aceite emitido, mas não enviado por e-mail",
       "resendFailed": "Falha ao reenviar a solicitação de aceite.",
       "markAccepted": "Marcar como aceito",
       "markAcceptedTitle": "Marcar retirada como aceita",
@@ -3001,6 +3013,58 @@
       "expectedCheckin": "devolução em {{date}}"
     }
   },
+  "acceptance": {
+    "public": {
+      "title": "Aceite do equipamento",
+      "intro": "Revise os itens abaixo e o acordo e, em seguida, aceite ou recuse.",
+      "heldBy": "Entregue a",
+      "items": "Itens",
+      "tag": "Etiqueta",
+      "agreement": "Acordo",
+      "version": "Versão",
+      "signerName": "Digite seu nome completo para aceitar",
+      "accept": "Aceitar",
+      "decline": "Recusar",
+      "declineComment": "Motivo da recusa",
+      "confirmDecline": "Enviar recusa",
+      "cancel": "Voltar",
+      "nameRequired": "Digite seu nome para aceitar.",
+      "commentRequired": "Digite um motivo para recusar.",
+      "error": "Algo deu errado. Tente novamente.",
+      "acceptedTitle": "Obrigado, aceito",
+      "acceptedBody": "Seu aceite foi registrado. Você pode fechar esta página.",
+      "declinedTitle": "Sua resposta foi enviada",
+      "declinedBody": "Você recusou. O remetente foi notificado.",
+      "changed": "O acordo mudou. Recarregue esta página.",
+      "outcome": {
+        "invalid": {
+          "title": "Este link não está disponível",
+          "body": "O link pode ter sido digitado incorretamente ou não estar mais ativo."
+        },
+        "expired": {
+          "title": "Este link expirou",
+          "body": "Por segurança, os links de aceite deixam de funcionar após algum tempo. Peça um novo ao remetente."
+        },
+        "revoked": {
+          "title": "Este link foi substituído",
+          "body": "Um link mais recente foi enviado. Use o link do e-mail mais recente."
+        },
+        "used": {
+          "title": "Este link já foi usado",
+          "body": "Já foi registrada uma resposta para este link."
+        },
+        "decided": {
+          "title": "Isto já foi respondido",
+          "body": "Uma resposta já foi registrada e não pode mais ser alterada por este link."
+        },
+        "rate_limited": {
+          "title": "Muitas tentativas",
+          "body": "Aguarde alguns minutos e tente novamente."
+        },
+        "help": "Precisa de ajuda? Responda ao e-mail em que você recebeu este link."
+      }
+    }
+  },
   "assetCustodyHistory": {
     "title": "Cadeia de custódia",
     "empty": "Ainda não há atividade de custódia registrada para este ativo.",
@@ -3045,5 +3109,54 @@
       "staging_installed": "Instalado a partir da preparação",
       "staging_released": "Liberado da preparação"
     }
+  },
+  "checkoutLedger": {
+    "title": "Entregas",
+    "description": "Todas as entregas de ativos, licenças e estoque: quem está com o quê, quando vence a devolução e se foi aceita.",
+    "filters": {
+      "itemKind": "Tipo de item",
+      "holderKind": "Tipo de responsável",
+      "client": "Cliente",
+      "status": "Status",
+      "acceptance": "Aceitação",
+      "from": "Entregue a partir de",
+      "to": "Entregue até",
+      "clear": "Limpar filtros",
+      "allItemKinds": "Todos os tipos de item",
+      "allHolderKinds": "Todos os tipos de responsável",
+      "allClients": "Todos os clientes",
+      "allStatuses": "Todos os status",
+      "allAcceptance": "Todos os estados de aceitação"
+    },
+    "itemKinds": {
+      "asset": "Ativo",
+      "license": "Licença",
+      "product": "Produto"
+    },
+    "statuses": {
+      "open": "Em aberto",
+      "overdue": "Em atraso",
+      "closed": "Fechado"
+    },
+    "columns": {
+      "item": "Item",
+      "holder": "Responsável",
+      "client": "Cliente",
+      "checkedOut": "Entregue",
+      "due": "Prazo",
+      "checkedIn": "Devolvido",
+      "acceptance": "Aceitação",
+      "source": "Origem",
+      "note": "Nota",
+      "quantity": "Quantidade",
+      "checkedOutBy": "Entregue por"
+    },
+    "quantity": "× {{quantity}}",
+    "empty": "Nenhuma entrega foi registrada ainda.",
+    "emptyFiltered": "Nenhuma entrega corresponde a estes filtros.",
+    "loading": "Carregando entregas…",
+    "loadError": "Não foi possível carregar o registro de entregas.",
+    "exportFailed": "Não foi possível exportar o registro de entregas.",
+    "exportTruncated": "Apenas as primeiras {{cap}} de {{total}} entregas foram exportadas. Restrinja os filtros para exportar as demais."
   }
 }

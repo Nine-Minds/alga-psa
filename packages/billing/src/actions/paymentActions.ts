@@ -6,7 +6,11 @@ import { getCurrentUserAsync } from '../lib/authHelpers';
 import { PaymentLinkError } from './paymentLinkError';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { getClientIdFromPortalUser } from '../lib/clientPortalAccess';
+import {
+  getClientIdFromPortalUser,
+  getPermittedBillingProfileIdsForPortalUser,
+  resolveEffectiveInvoiceBillingProfileId,
+} from '../lib/clientPortalAccess';
 import { isEnterpriseBuild, loadEnterprisePaymentsModule } from '../services/enterprisePaymentsBridge';
 import { resolveInvoiceCollectionOwner } from '../services/invoiceCollectionOwner';
 import {
@@ -62,8 +66,36 @@ export async function getInvoiceAutopayContexts(invoiceIds: string[]): Promise<R
     if (!user.contact_id) return {};
     const contact = await tenantDb(knex, tenantId).table('contacts').where({ contact_name_id: user.contact_id }).first('client_id');
     if (!contact?.client_id) return {};
-    const rows = await tenantDb(knex, tenantId).table('invoices').where({ client_id: contact.client_id }).whereIn('invoice_id', invoiceIds).select('invoice_id');
-    permittedInvoiceIds = rows.map((row: { invoice_id: string }) => row.invoice_id);
+    const permittedProfiles = await getPermittedBillingProfileIdsForPortalUser(
+      knex,
+      tenantId,
+      user,
+      contact.client_id,
+    );
+    const rows = await tenantDb(knex, tenantId)
+      .table('invoices')
+      .where({ client_id: contact.client_id })
+      .whereIn('invoice_id', invoiceIds)
+      .select('invoice_id', 'billing_profile_id', 'client_id');
+    if (permittedProfiles) {
+      let defaultProfileId: string | null | undefined;
+      const allowed: string[] = [];
+      for (const row of rows as Array<{ invoice_id: string; billing_profile_id?: string | null; client_id?: string | null }>) {
+        let effectiveProfileId = row.billing_profile_id ?? null;
+        if (!effectiveProfileId) {
+          if (defaultProfileId === undefined) {
+            defaultProfileId = await resolveEffectiveInvoiceBillingProfileId(knex, tenantId, row);
+          }
+          effectiveProfileId = defaultProfileId;
+        }
+        if (effectiveProfileId && permittedProfiles.has(effectiveProfileId)) {
+          allowed.push(row.invoice_id);
+        }
+      }
+      permittedInvoiceIds = allowed;
+    } else {
+      permittedInvoiceIds = rows.map((row: { invoice_id: string }) => row.invoice_id);
+    }
   } else if (!await hasPermission(user, 'billing', 'read')) {
     return {};
   }
@@ -183,10 +215,11 @@ async function resolveAlgaPayPaymentLink(
     .table('invoices')
     .where({ invoice_id: invoiceId })
     .first<
-      (InvoiceLinkEligibilityFields & { client_id?: string | null }) | undefined
+      (InvoiceLinkEligibilityFields & { client_id?: string | null; billing_profile_id?: string | null }) | undefined
     >(
       'invoice_id',
       'client_id',
+      'billing_profile_id',
       'status',
       'finalized_at',
       'invoice_type',
@@ -215,6 +248,22 @@ async function resolveAlgaPayPaymentLink(
       const clientId = await getClientIdFromPortalUser(knex, options.currentUser, tenantId);
       if (!clientId || invoice.client_id !== clientId) {
         return { handled: true, result: null };
+      }
+      const permittedProfiles = await getPermittedBillingProfileIdsForPortalUser(
+        knex,
+        tenantId,
+        options.currentUser,
+        clientId,
+      );
+      if (permittedProfiles) {
+        const effectiveProfileId = await resolveEffectiveInvoiceBillingProfileId(
+          knex,
+          tenantId,
+          invoice,
+        );
+        if (!effectiveProfileId || !permittedProfiles.has(effectiveProfileId)) {
+          return { handled: true, result: null };
+        }
       }
     } else if (!(await hasPermission(options.currentUser, 'billing', 'read'))) {
       return { handled: true, result: null };
@@ -256,6 +305,15 @@ async function resolveAlgaPayPaymentLink(
         provider: ALGAPAY_PROVIDER,
       },
     };
+  }
+  if (lookup.status === 'unavailable' && lookup.reason === 'payment_pending') {
+    if (options.throwOnPending) {
+      throw new PaymentLinkError(
+        'algapay_payment_pending',
+        'A payment is already processing for this invoice.',
+      );
+    }
+    return { handled: true, result: null };
   }
   if (lookup.status === 'pending' && options.throwOnPending) {
     throw new PaymentLinkError(

@@ -2023,9 +2023,11 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
         effective_date: effective,
         primary_currency_code: jobCurrency,
         created_by: context.actorUserId,
+        // Set here and merged from EXCLUDED: Citus refuses a function in DO UPDATE SET.
+        created_at: trx.fn.now(),
       }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge({
         price_id: atDate.price_id, rate, effective_date: effective, primary_currency_code: jobCurrency,
-        created_by: context.actorUserId, created_at: trx.fn.now(),
+        created_by: context.actorUserId, created_at: trx.raw('excluded.created_at'),
       });
       return {
         targetEntityType: this.targetEntityType,
@@ -2047,9 +2049,11 @@ export class CatalogPriceMigrationApplier implements EntityApplier {
         effective_date: effective,
         primary_currency_code: jobCurrency,
         created_by: context.actorUserId,
+        // Set here and merged from EXCLUDED: Citus refuses a function in DO UPDATE SET.
+        created_at: trx.fn.now(),
       }).onConflict(['tenant', 'migration_job_id', 'service_id', 'currency_code']).merge({
         price_id: priceId, rate, effective_date: effective, primary_currency_code: jobCurrency,
-        created_by: context.actorUserId, created_at: trx.fn.now(),
+        created_by: context.actorUserId, created_at: trx.raw('excluded.created_at'),
       });
     }
     const outcome = already || oldRate === rate ? 'unchanged' : oldRate === null ? 'created' : 'updated';
