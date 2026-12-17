@@ -700,9 +700,14 @@ describe('client service summary (real DB)', () => {
   }
 
   describe('seeded authorization gates', () => {
-    it.each(['client:read', 'billing:read'])('refuses balances without %s', async (missing) => {
-      await asMsp(['client:read', 'billing:read'].filter(p => p !== missing));
-      expect(await readBalance(clientA)).toMatchObject({ permissionError: expect.any(String) });
+    // The client record's bucket meters predate the summary report. The report's
+    // billing:read gate must not take them away from technicians and dispatchers.
+    it('keeps the client record balances readable without billing:read', async () => {
+      await asMsp(['client:read']);
+      const balances = await readBalance(clientA);
+      expect(balances).toEqual(expect.arrayContaining([
+        expect.objectContaining({ remaining_minutes: expect.any(Number) }),
+      ]));
     });
 
     it.each([

@@ -832,7 +832,6 @@
     "hoursByService": "Uren per service (afgelopen 30 dagen)",
     "recentInvoices": "Recente facturen",
     "bucketUsage": "Emmergebruik",
-    "bucketUsageRestricted": "Het verbruik van de urenbundel is alleen zichtbaar voor gebruikers die facturatiegegevens mogen lezen.",
     "invoiceNumber": "Factuur #",
     "invoiceDate": "Factuurdatum",
     "dueDate": "Deadline",

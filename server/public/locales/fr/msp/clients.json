@@ -832,7 +832,6 @@
     "hoursByService": "Heures par service (30 derniers jours)",
     "recentInvoices": "Factures récentes",
     "bucketUsage": "Utilisation du forfait d'heures",
-    "bucketUsageRestricted": "L'utilisation du forfait d'heures n'est visible que par les utilisateurs autorisés à consulter les données de facturation.",
     "invoiceNumber": "Facture #",
     "invoiceDate": "Date de facture",
     "dueDate": "Date d'échéance",

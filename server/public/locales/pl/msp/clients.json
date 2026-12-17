@@ -888,7 +888,6 @@
     "hoursByService": "Godziny pracy według usługi (ostatnie 30 dni)",
     "recentInvoices": "Ostatnie faktury",
     "bucketUsage": "Użycie łyżki",
-    "bucketUsageRestricted": "Wykorzystanie puli godzin jest widoczne tylko dla użytkowników, którzy mogą odczytywać dane rozliczeniowe.",
     "invoiceNumber": "Faktura #",
     "invoiceDate": "Data faktury",
     "dueDate": "Termin",

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { withTransaction } from '@alga-psa/db';
 import { permissionError } from '@alga-psa/ui/lib/errorHandling';
-import { hasPermission, withAuth } from '@alga-psa/auth';
+import { withAuth } from '@alga-psa/auth';
 import { Knex } from 'knex'; // Import Knex type for query builder
 import { clientOutOfScopeError, reportingActionErrorFrom, type ReportingActionError } from './reportingActionErrors';
 
@@ -62,10 +62,6 @@ export const getRemainingBucketUnits = withAuth(async (
   const { clientId, currentDate } = validationResult.data;
 
   const { knex } = await createTenantKnex();
-
-  if (!(await hasPermission(user, 'billing', 'read', knex)) || !(await hasPermission(user, 'client', 'read', knex))) {
-    return permissionError('Permission denied: Cannot read client balances', 'msp/reports:errors.report.access.notPermitted');
-  }
 
   // A client-restricted user gets no report about a client outside their scope.
   const outOfScope = await clientOutOfScopeError(knex, tenant, user, clientId);
