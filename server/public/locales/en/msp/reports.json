@@ -711,6 +711,7 @@
     "lastError": "Last error",
     "owner": "Owner",
     "recipientSkipped": "A recipient was skipped: {{reason}}",
+    "recipientFailed": "Delivery to {{email}} failed: {{reason}}",
     "sendNowQueued": "The report is being sent now.",
     "deleteTitle": "Delete this scheduled report?",
     "deleteMessage": "It will stop being emailed. Its run history is removed with it.",
@@ -860,7 +861,8 @@
       "unknownCause": "no reason given",
       "executionFailed": "The scheduled report could not be delivered. Try again or contact your administrator.",
       "manualEnqueueFailed": "The report could not be queued. Please try again.",
-      "enqueueFailed": "The report could not be queued. Delivery will be attempted again."
+      "enqueueFailed": "The report could not be queued. Delivery will be attempted again.",
+      "runMissing": "The scheduled run did not finish. Some or all recipients may not have received the report."
     },
     "rosterScope": {
       "self": "This report covers only the schedule owner’s work.",

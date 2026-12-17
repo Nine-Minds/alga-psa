@@ -711,6 +711,7 @@
     "lastError": "Ostatni błąd",
     "owner": "Właściciel",
     "recipientSkipped": "Pominięto odbiorcę: {{reason}}",
+    "recipientFailed": "Dostarczenie do {{email}} nie udało się: {{reason}}",
     "sendNowQueued": "Raport jest teraz wysyłany.",
     "deleteTitle": "Usunąć ten zaplanowany raport?",
     "deleteMessage": "Przestanie być wysyłany. Jego historia uruchomień zostanie usunięta razem z nim.",
@@ -860,7 +861,8 @@
       "unknownCause": "brak podanej przyczyny",
       "executionFailed": "Nie udało się dostarczyć zaplanowanego raportu. Spróbuj ponownie lub skontaktuj się z administratorem.",
       "manualEnqueueFailed": "Nie udało się dodać raportu do kolejki. Spróbuj ponownie.",
-      "enqueueFailed": "Nie udało się dodać raportu do kolejki. Dostarczenie zostanie ponowione."
+      "enqueueFailed": "Nie udało się dodać raportu do kolejki. Dostarczenie zostanie ponowione.",
+      "runMissing": "Zaplanowane uruchomienie nie zostało ukończone. Niektórzy lub wszyscy odbiorcy mogli nie otrzymać raportu."
     },
     "rosterScope": {
       "self": "Ten raport obejmuje tylko pracę właściciela harmonogramu.",

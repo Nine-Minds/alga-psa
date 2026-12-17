@@ -711,6 +711,7 @@
     "lastError": "Dernière erreur",
     "owner": "Propriétaire",
     "recipientSkipped": "Un destinataire a été ignoré : {{reason}}",
+    "recipientFailed": "La remise à {{email}} a échoué : {{reason}}",
     "sendNowQueued": "Le rapport est en cours d’envoi.",
     "deleteTitle": "Supprimer ce rapport planifié ?",
     "deleteMessage": "Il ne sera plus envoyé. Son historique d’exécution est supprimé avec lui.",
@@ -860,7 +861,8 @@
       "unknownCause": "aucune raison indiquée",
       "executionFailed": "Le rapport planifié n’a pas pu être envoyé. Réessayez ou contactez votre administrateur.",
       "manualEnqueueFailed": "Impossible de mettre le rapport en file d’attente. Veuillez réessayer.",
-      "enqueueFailed": "Le rapport n’a pas pu être mis en file d’attente. Un nouvel envoi sera tenté."
+      "enqueueFailed": "Le rapport n’a pas pu être mis en file d’attente. Un nouvel envoi sera tenté.",
+      "runMissing": "L’exécution planifiée ne s’est pas terminée. Il se peut que certains destinataires, ou tous, n’aient pas reçu le rapport."
     },
     "rosterScope": {
       "self": "Ce rapport couvre uniquement le travail du propriétaire de la planification.",

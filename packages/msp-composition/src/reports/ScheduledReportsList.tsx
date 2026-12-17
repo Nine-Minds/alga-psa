@@ -296,13 +296,19 @@ export default function ScheduledReportsList() {
                         <ul className="mt-1 space-y-0.5 text-xs text-[rgb(var(--color-text-600))]">
                           {schedule.lastRunWarnings.map((warning) => (
                             <li key={`${warning.kind}-${warning.id}`}>
-                              {t('scheduledReports.recipientSkipped', {
-                                defaultValue: 'A recipient was skipped: {{reason}}',
-                                // The run records a reason code beside its
-                                // English detail, so the skip reads in this
-                                // viewer's language rather than the job's.
-                                reason: recipientSkipReason(warning, t),
-                              })}
+                              {warning.status === 'failed'
+                                ? t('scheduledReports.recipientFailed', {
+                                    defaultValue: 'Delivery to {{email}} failed: {{reason}}',
+                                    email: warning.email ?? '',
+                                    reason: recipientSkipReason(warning, t),
+                                  })
+                                : t('scheduledReports.recipientSkipped', {
+                                    defaultValue: 'A recipient was skipped: {{reason}}',
+                                    // The run records a reason code beside its
+                                    // English detail, so the skip reads in this
+                                    // viewer's language rather than the job's.
+                                    reason: recipientSkipReason(warning, t),
+                                  })}
                             </li>
                           ))}
                         </ul>

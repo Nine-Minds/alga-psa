@@ -711,6 +711,7 @@
     "lastError": "Ultimo errore",
     "owner": "Proprietario",
     "recipientSkipped": "Un destinatario è stato escluso dall’invio: {{reason}}",
+    "recipientFailed": "Consegna a {{email}} fallita: {{reason}}",
     "sendNowQueued": "Invio del report in corso.",
     "deleteTitle": "Eliminare questo report pianificato?",
     "deleteMessage": "Il report non verrà più inviato via email e la cronologia delle esecuzioni verrà eliminata.",
@@ -860,7 +861,8 @@
       "unknownCause": "nessun motivo indicato",
       "executionFailed": "Impossibile consegnare il report pianificato. Riprova o contatta l’amministratore.",
       "manualEnqueueFailed": "Impossibile mettere il report in coda. Riprovi.",
-      "enqueueFailed": "Impossibile mettere in coda il report. Il sistema riproverà a inviarlo."
+      "enqueueFailed": "Impossibile mettere in coda il report. Il sistema riproverà a inviarlo.",
+      "runMissing": "L’esecuzione pianificata non è stata completata. Alcuni o tutti i destinatari potrebbero non aver ricevuto il report."
     },
     "rosterScope": {
       "self": "Questo report riguarda solo il lavoro del proprietario della pianificazione.",

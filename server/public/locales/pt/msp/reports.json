@@ -711,6 +711,7 @@
     "lastError": "Último erro",
     "owner": "Proprietário",
     "recipientSkipped": "Um destinatário foi ignorado: {{reason}}",
+    "recipientFailed": "A entrega a {{email}} falhou: {{reason}}",
     "sendNowQueued": "O relatório está sendo enviado agora.",
     "deleteTitle": "Excluir este relatório agendado?",
     "deleteMessage": "Ele deixará de ser enviado. O histórico de execuções é removido junto.",
@@ -860,7 +861,8 @@
       "unknownCause": "nenhum motivo informado",
       "executionFailed": "Não foi possível entregar o relatório agendado. Tente novamente ou contacte o administrador.",
       "manualEnqueueFailed": "Não foi possível colocar o relatório na fila. Tente novamente.",
-      "enqueueFailed": "Não foi possível colocar o relatório na fila. A entrega será tentada novamente."
+      "enqueueFailed": "Não foi possível colocar o relatório na fila. A entrega será tentada novamente.",
+      "runMissing": "A execução agendada não foi concluída. É possível que alguns ou todos os destinatários não tenham recebido o relatório."
     },
     "rosterScope": {
       "self": "Este relatório abrange apenas o trabalho do proprietário do agendamento.",

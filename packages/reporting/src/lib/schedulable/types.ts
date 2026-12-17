@@ -81,17 +81,6 @@ export type PausedReason = (typeof PAUSED_REASONS)[number];
 /** Consecutive failures a schedule is allowed before it pauses itself. */
 export const MAX_CONSECUTIVE_FAILURES = 5;
 
-export interface ReportScheduleInput {
-  reportId: string;
-  name: string;
-  parameters: ScheduleParameters;
-  recurrence: ScheduleRecurrence;
-  sendTime: string;
-  formats: ScheduleFormats;
-  includeLink: boolean;
-  recipients: ScheduleRecipients;
-}
-
 export const reportScheduleInputSchema = z.object({
   reportId: z.string().min(1),
   name: z.string().trim().min(1).max(200),
@@ -102,6 +91,8 @@ export const reportScheduleInputSchema = z.object({
   includeLink: z.boolean().default(true),
   recipients: scheduleRecipientsSchema,
 });
+
+export type ReportScheduleInput = z.infer<typeof reportScheduleInputSchema>;
 
 /**
  * Why someone may not see a report. Declared here rather than beside the access
@@ -385,6 +376,8 @@ export function parseScheduleInput(
     };
   }
   const parameters = validateScheduleParameters(report, parsed.data.parameters);
-  if (!parameters.ok) return parameters;
+  // Compared to false, not negated: ee/server compiles without strict null
+  // checks, where `!result.ok` does not narrow the union.
+  if (parameters.ok === false) return parameters;
   return { ok: true, value: parsed.data, report };
 }

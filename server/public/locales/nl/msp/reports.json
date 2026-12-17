@@ -711,6 +711,7 @@
     "lastError": "Laatste fout",
     "owner": "Eigenaar",
     "recipientSkipped": "Een ontvanger is overgeslagen: {{reason}}",
+    "recipientFailed": "Bezorging aan {{email}} mislukt: {{reason}}",
     "sendNowQueued": "Het rapport wordt nu verzonden.",
     "deleteTitle": "Dit geplande rapport verwijderen?",
     "deleteMessage": "Het wordt niet meer verzonden. De uitvoeringsgeschiedenis verdwijnt mee.",
@@ -860,7 +861,8 @@
       "unknownCause": "geen reden gegeven",
       "executionFailed": "Het geplande rapport kon niet worden bezorgd. Probeer het opnieuw of neem contact op met uw beheerder.",
       "manualEnqueueFailed": "Het rapport kon niet in de wachtrij worden geplaatst. Probeer het opnieuw.",
-      "enqueueFailed": "Het rapport kon niet in de wachtrij worden geplaatst. De bezorging wordt opnieuw geprobeerd."
+      "enqueueFailed": "Het rapport kon niet in de wachtrij worden geplaatst. De bezorging wordt opnieuw geprobeerd.",
+      "runMissing": "De geplande uitvoering is niet voltooid. Mogelijk hebben sommige of alle ontvangers het rapport niet ontvangen."
     },
     "rosterScope": {
       "self": "Dit rapport omvat alleen het werk van de eigenaar van de planning.",

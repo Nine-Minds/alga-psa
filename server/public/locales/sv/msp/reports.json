@@ -711,6 +711,7 @@
     "lastError": "Senaste fel",
     "owner": "Ägare",
     "recipientSkipped": "En mottagare hoppades över: {{reason}}",
+    "recipientFailed": "Leveransen till {{email}} misslyckades: {{reason}}",
     "sendNowQueued": "Rapporten skickas nu.",
     "deleteTitle": "Ta bort den här schemalagda rapporten?",
     "deleteMessage": "Den slutar skickas. Dess körhistorik tas bort med den.",
@@ -860,7 +861,8 @@
       "unknownCause": "ingen orsak angiven",
       "executionFailed": "Den schemalagda rapporten kunde inte levereras. Försök igen eller kontakta administratören.",
       "manualEnqueueFailed": "Det gick inte att lägga rapporten i kö. Försök igen.",
-      "enqueueFailed": "Rapporten kunde inte läggas i kö. Leveransen kommer att försökas igen."
+      "enqueueFailed": "Rapporten kunde inte läggas i kö. Leveransen kommer att försökas igen.",
+      "runMissing": "Den schemalagda körningen slutfördes inte. Vissa eller alla mottagare kan ha gått miste om rapporten."
     },
     "rosterScope": {
       "self": "Den här rapporten omfattar endast schemaägarens arbete.",

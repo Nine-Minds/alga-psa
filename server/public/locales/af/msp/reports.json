@@ -711,6 +711,7 @@
     "lastError": "Laaste fout",
     "owner": "Eienaar",
     "recipientSkipped": "’n Ontvanger is oorgeslaan: {{reason}}",
+    "recipientFailed": "Aflewering aan {{email}} het misluk: {{reason}}",
     "sendNowQueued": "Die verslag word nou gestuur.",
     "deleteTitle": "Skrap hierdie geskeduleerde verslag?",
     "deleteMessage": "Dit sal nie meer per e-pos gestuur word nie. Die uitvoeringsgeskiedenis word ook verwyder.",
@@ -860,7 +861,8 @@
       "unknownCause": "geen rede verskaf nie",
       "executionFailed": "Die geskeduleerde verslag kon nie afgelewer word nie. Probeer weer of kontak u administrateur.",
       "manualEnqueueFailed": "Die verslag kon nie in die wagtou geplaas word nie. Probeer weer.",
-      "enqueueFailed": "Die verslag kon nie in die wagtou geplaas word nie. Die stelsel sal weer probeer om dit af te lewer."
+      "enqueueFailed": "Die verslag kon nie in die wagtou geplaas word nie. Die stelsel sal weer probeer om dit af te lewer.",
+      "runMissing": "Die geskeduleerde lopie is nie voltooi nie. Sommige of alle ontvangers het moontlik nie die verslag ontvang nie."
     },
     "rosterScope": {
       "self": "Hierdie verslag dek slegs die werk van die skedule se eienaar.",

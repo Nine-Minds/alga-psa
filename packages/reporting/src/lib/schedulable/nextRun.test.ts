@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { computeNextRunAt, rebaseNextRunAt, toRecurrenceRule, weekdayToken } from './nextRun';
+import {
+  computeNextRunAfterDispatch,
+  computeNextRunAt,
+  isSameCadence,
+  rebaseNextRunAt,
+  toRecurrenceRule,
+  weekdayToken,
+} from './nextRun';
 
 /** The wall clock, in `timeZone`, of the instant a schedule resolved to. */
 function wallClock(instant: Date, timeZone: string): string {
@@ -192,4 +199,41 @@ describe('rebaseNextRunAt', () => {
         nextRunAt: new Date('2026-03-08T02:30:00Z'), timeZone: 'UTC',
       })).toEqual(new Date('2026-03-08T07:30:00Z'));
   });
+});
+
+describe('computeNextRunAfterDispatch', () => {
+  const monday = { frequency: 'weekly' as const, weekday: 1 };
+  const now = new Date('2026-12-14T15:00:00Z'); // Monday 10:00 in New York
+
+  it('does not send twice on a day whose occurrence already went out', () => {
+    expect(computeNextRunAfterDispatch(monday, '15:00', 'America/New_York', '2026-12-14T12:00:00Z', now))
+      .toEqual(new Date('2026-12-21T20:00:00Z'));
+  });
+
+  it('moves to the next month when a monthly day was already spent', () => {
+    expect(computeNextRunAfterDispatch({ frequency: 'monthly', day: 31 }, '18:00', 'UTC',
+      new Date('2026-01-31T07:00:00Z'), new Date('2026-01-31T09:00:00Z')))
+      .toEqual(new Date('2026-02-28T18:00:00Z'));
+  });
+
+  it('still sends later today when today has not gone out', () => {
+    const today = new Date('2026-12-14T20:00:00Z');
+    expect(computeNextRunAfterDispatch(monday, '15:00', 'America/New_York', null, now)).toEqual(today);
+    expect(computeNextRunAfterDispatch(monday, '15:00', 'America/New_York', '2026-12-07T12:00:00Z', now)).toEqual(today);
+  });
+
+  it('compares days on the tenant calendar, not in UTC', () => {
+    // 02:00Z on the 15th is still Monday evening in New York.
+    expect(computeNextRunAfterDispatch(monday, '23:00', 'America/New_York',
+      new Date('2026-12-15T02:00:00Z'), new Date('2026-12-15T03:00:00Z')))
+      .toEqual(new Date('2026-12-22T04:00:00Z'));
+  });
+});
+
+it('isSameCadence compares the day and the time, whatever the key order', () => {
+  const stored = { recurrence: { weekday: 1, frequency: 'weekly' as const }, sendTime: '07:00' };
+  expect(isSameCadence({ recurrence: { frequency: 'weekly', weekday: 1 }, sendTime: '07:00' }, stored)).toBe(true);
+  expect(isSameCadence({ recurrence: { frequency: 'weekly', weekday: 2 }, sendTime: '07:00' }, stored)).toBe(false);
+  expect(isSameCadence({ recurrence: { frequency: 'weekly', weekday: 1 }, sendTime: '08:00' }, stored)).toBe(false);
+  expect(isSameCadence({ recurrence: { frequency: 'monthly', day: 1 }, sendTime: '07:00' }, stored)).toBe(false);
 });

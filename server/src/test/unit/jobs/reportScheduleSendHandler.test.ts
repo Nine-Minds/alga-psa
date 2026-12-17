@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   recordRun: vi.fn(async () => undefined),
   recordRunOutcome: vi.fn(async () => undefined),
   setSchedulePaused: vi.fn(async () => undefined),
+  settleDispatch: vi.fn(async () => undefined),
   findReportRunner: vi.fn(),
   getBrowser: vi.fn(),
   resolveEmailNotificationGate: vi.fn(async (..._args: unknown[]) => ({ subtypeId: 7, blocked: null })),
@@ -110,6 +111,7 @@ vi.mock('@alga-psa/reporting/lib/schedulable', async () => {
     recordRun: mocks.recordRun,
     recordRunOutcome: mocks.recordRunOutcome,
     setSchedulePaused: mocks.setSchedulePaused,
+    settleDispatch: mocks.settleDispatch,
   };
 });
 vi.mock('server/src/lib/db', () => ({ runWithTenant: mocks.runWithTenant }));
@@ -228,6 +230,8 @@ describe('a successful send', () => {
     expect(Buffer.isBuffer(sent.attachments[0].content)).toBe(true);
     // The real renderer, so the content is the report's own data.
     const csv = (sent.attachments[0].content as Buffer).toString('utf8');
+    // Same BOM as the hub's download, so Excel reads accented names.
+    expect([...(sent.attachments[0].content as Buffer).subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(csv).toContain('Ticket Workload');
     expect(csv).toContain('Created');
     expect(csv).toContain('New,5');
@@ -612,6 +616,7 @@ describe('failure handling', () => {
     expect(mocks.recordRunOutcome).toHaveBeenCalledWith(expect.anything(), TENANT, SCHEDULE_ID, {
       ranAt: expect.any(Date),
       error: expect.stringContaining('scheduledReports.runError.deliveryFailed'),
+      settlesDispatch: true,
     });
   });
 
@@ -702,8 +707,13 @@ it('skips a paused cadence job before execution but honors an intentional manual
   expect(mocks.findReportRunner).not.toHaveBeenCalled();
   expect(mocks.recordRun).not.toHaveBeenCalled();
   expect(mocks.sendEmail).not.toHaveBeenCalled();
+  // Deliberately unsent, so the dispatcher must not report it as lost.
+  expect(mocks.settleDispatch).toHaveBeenCalledWith(expect.anything(), TENANT, SCHEDULE_ID);
   expect(await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID, reason: 'manual' }))
     .toMatchObject({ sent: 1 });
+  expect(mocks.settleDispatch).toHaveBeenCalledTimes(1);
+  expect(mocks.recordRunOutcome).toHaveBeenCalledWith(expect.anything(), TENANT, SCHEDULE_ID,
+    expect.objectContaining({ settlesDispatch: false }));
 });
 
 it('records failure when the only attempted email fails and the other recipient opted out', async () => {
@@ -734,21 +744,25 @@ it('derives email title and window in the resolved template language, including 
   expect(mocks.findReportRunner).toHaveBeenCalledTimes(1);
 });
 
-it('records partial delivery failure and auto-pauses even when another recipient succeeds', async () => {
+it('counts a run that reached somebody as a success and still records who it missed', async () => {
   mocks.qualifyRecipients.mockResolvedValue(qualified({ users: [
     { userId: 'u-1', email: 'one@example.test', name: 'One' },
     { userId: 'u-2', email: 'two@example.test', name: 'Two' },
   ] }));
   mocks.sendEmail.mockResolvedValueOnce({ success: true } as never)
     .mockResolvedValueOnce({ success: false, error: 'SMTP rejected' } as never);
-  mocks.findScheduleRow.mockResolvedValueOnce(scheduleRow())
-    .mockResolvedValueOnce(scheduleRow({ consecutive_failures: 5 }));
+  // At the threshold: a counted failure here would pause it for everyone.
+  mocks.findScheduleRow.mockResolvedValue(scheduleRow({ consecutive_failures: 5 }));
   const result = await reportScheduleSendHandler({ tenantId: TENANT, scheduleId: SCHEDULE_ID });
-  expect(result).toMatchObject({ sent: 1, skipped: 1, paused: 'too_many_failures' });
+  expect(result).toMatchObject({ sent: 1, skipped: 1, paused: null, error: null });
+  expect(mocks.setSchedulePaused).not.toHaveBeenCalled();
   expect(mocks.recordRunOutcome).toHaveBeenCalledWith(expect.anything(), TENANT, SCHEDULE_ID,
-    expect.objectContaining({ error: expect.stringContaining('deliveryFailed') }));
+    expect.objectContaining({ error: null }));
   expect(mocks.recordRun).toHaveBeenCalledWith(expect.anything(), TENANT, expect.objectContaining({
-    status: 'failed', recipientResults: [expect.objectContaining({ status: 'sent' }), expect.objectContaining({ status: 'failed', reasonCode: 'send_failed' })],
+    status: 'succeeded', recipientResults: [
+      expect.objectContaining({ status: 'sent' }),
+      expect.objectContaining({ status: 'failed', email: 'two@example.test', reasonCode: 'send_failed' }),
+    ],
   }));
 });
 

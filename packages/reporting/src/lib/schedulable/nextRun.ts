@@ -15,7 +15,7 @@ import {
   type RecurrenceRule,
   type Weekday,
 } from '@alga-psa/shared/lib/recurrence';
-import type { ScheduleRecurrence } from './types';
+import type { ReportScheduleInput, ScheduleRecurrence } from './types';
 
 /** ISO weekday (1 = Monday) to the recurrence engine's weekday token. */
 const ISO_WEEKDAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -75,6 +75,39 @@ export function computeNextRunAt(
   // Unreachable for the open-ended weekly/monthly rules above; a loud failure
   // beats writing a null next_run_at that silently never fires.
   throw new Error(`No next run for ${recurrence.frequency} schedule at ${sendTime} in ${timeZone}`);
+}
+
+/** Whether an edit left the clock alone, so the pending occurrence still stands. */
+export function isSameCadence(
+  a: Pick<ReportScheduleInput, 'recurrence' | 'sendTime'>,
+  b: Pick<ReportScheduleInput, 'recurrence' | 'sendTime'>,
+): boolean {
+  const day = (recurrence: ScheduleRecurrence) =>
+    recurrence.frequency === 'weekly' ? recurrence.weekday : recurrence.day;
+  return a.sendTime === b.sendTime
+    && a.recurrence.frequency === b.recurrence.frequency
+    && day(a.recurrence) === day(b.recurrence);
+}
+
+/**
+ * The next run after someone edits or resumes a schedule. A day whose
+ * occurrence was already handed off is spent: moving the send time later that
+ * day must not deliver the same report twice.
+ */
+export function computeNextRunAfterDispatch(
+  recurrence: ScheduleRecurrence,
+  sendTime: string,
+  timeZone: string,
+  lastDispatchedAt: Date | string | null,
+  now: Date = new Date(),
+): Date {
+  const next = computeNextRunAt(recurrence, sendTime, timeZone, now);
+  if (!lastDispatchedAt) return next;
+  const spentDay = toLocalDateString(new Date(lastDispatchedAt), timeZone);
+  // A rule yields one occurrence per date, so the one after `next` is a later day.
+  return toLocalDateString(next, timeZone) === spentDay
+    ? computeNextRunAt(recurrence, sendTime, timeZone, next)
+    : next;
 }
 
 /**

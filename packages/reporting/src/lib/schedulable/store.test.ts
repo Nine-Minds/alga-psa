@@ -133,6 +133,7 @@ describe('claimDueSchedules', () => {
     const claimed = await claimDueSchedules(knex, TENANT, NOW, () => NEXT, 'UTC');
     expect(claimed.map((row) => row.schedule_id)).toEqual(['s-1']);
     expect(store.rows[0].next_run_at).toEqual(NEXT);
+    expect(store.rows[0]).toMatchObject({ last_dispatched_at: NOW, dispatch_pending: true });
   });
 
   it('claims nothing that is paused or not yet due', async () => {

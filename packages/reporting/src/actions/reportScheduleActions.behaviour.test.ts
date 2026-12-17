@@ -107,7 +107,7 @@ describe('schedule lifecycle under the hub access policy', () => {
     expect(await setReportSchedulePaused('schedule', true)).toEqual({ success: true });
     expect(await setReportSchedulePaused('schedule', false)).toEqual({ success: true });
     expect(state.insert.mock.calls[0][2]).toMatchObject({ timeZone: 'UTC', nextRunAt: expect.any(Date) });
-    expect(state.update.mock.calls[0][3]).toMatchObject({ timeZone: 'UTC', nextRunAt: expect.any(Date) });
+    expect(state.update.mock.calls[0][3]).toMatchObject({ nextRun: { timeZone: 'UTC', at: expect.any(Date) } });
     expect(state.pause.mock.calls[1][3]).toMatchObject({ timeZone: 'UTC', nextRunAt: expect.any(Date) });
     expect(await sendReportScheduleNow('schedule')).toEqual({ success: true });
     expect(state.enqueue).toHaveBeenCalledWith('report-schedule-send', {
@@ -117,12 +117,54 @@ describe('schedule lifecycle under the hub access policy', () => {
     expect(state.qualify).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ dataOwnerId: 'owner' }));
   });
 
-  it('revalidates the owner before a manual pause', async () => {
+  it('pauses a schedule whose owner and recipients no longer qualify, but will not resume it', async () => {
     state.user.user_id = 'admin';
     state.admin = true;
+    state.qualify.mockResolvedValue({ users: [], contacts: [], refused: [
+      { kind: 'user', id: 'gone', code: 'inactive', reason: 'deactivated' },
+    ] });
+    expect(await setReportSchedulePaused('schedule', false)).toHaveProperty('actionError');
+    expect(state.pause).not.toHaveBeenCalled();
+
     state.ownerInactive = true;
+    expect(await setReportSchedulePaused('schedule', true)).toEqual({ success: true });
+    expect(state.pause.mock.calls[0][3]).toEqual({ isPaused: true, reason: 'manual', updatedBy: 'admin' });
+    expect(state.qualify).toHaveBeenCalledTimes(1); // Only the refused resume.
+  });
+
+  it('keeps the manage checks on pause', async () => {
+    state.user.user_id = 'other';
+    expect(await setReportSchedulePaused('schedule', true)).toHaveProperty('permissionError');
+    state.user.user_id = 'owner';
+    state.denied.add('reports:update');
     expect(await setReportSchedulePaused('schedule', true)).toHaveProperty('permissionError');
     expect(state.pause).not.toHaveBeenCalled();
+  });
+
+  it('never sends twice in a day because the send time was edited or the schedule resumed', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-14T10:00:00Z') });
+    try {
+      const weekly = { ...input, recurrence: { frequency: 'weekly', weekday: 1 } };
+      Object.assign(state.rows[0], {
+        recurrence: weekly.recurrence, next_run_at: new Date('2026-12-21T07:00:00Z'),
+        last_dispatched_at: new Date('2026-12-14T07:00:00Z'),
+      });
+      await updateReportSchedule('schedule', { ...weekly, sendTime: '15:00' });
+      expect(state.update.mock.calls[0][3].nextRun.at).toEqual(new Date('2026-12-21T15:00:00Z'));
+
+      state.rows[0].send_time = '15:00';
+      await setReportSchedulePaused('schedule', false);
+      expect(state.pause.mock.calls[0][3].nextRunAt).toEqual(new Date('2026-12-21T15:00:00Z'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves the pending occurrence alone when an edit does not touch the cadence', async () => {
+    // Recomputing from now would drop an occurrence that is due but not yet claimed.
+    state.rows[0].next_run_at = new Date('2020-01-31T07:00:00Z');
+    expect(await updateReportSchedule('schedule', { ...input, name: 'Renamed' })).toEqual({ success: true });
+    expect(state.update.mock.calls[0][3]).not.toHaveProperty('nextRun');
   });
 
   it.each(['create', 'update', 'delete'] as const)('requires the reports:%s verb', async verb => {

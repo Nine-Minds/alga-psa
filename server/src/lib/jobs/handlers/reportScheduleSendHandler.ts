@@ -26,6 +26,7 @@ import {
   REPORT_ACCESS_REFUSAL_LABELS,
   resolveTenantEntitlement,
   setSchedulePaused,
+  settleDispatch,
   type PausedReason,
   type RecipientRefusalCode,
   type RecipientResult,
@@ -151,7 +152,9 @@ export async function reportScheduleSendHandler(
     }
 
     // A cadence job may have waited in the queue while its owner paused it.
-    if (row.is_paused && data.reason !== 'manual') {
+    const settlesDispatch = data.reason !== 'manual';
+    if (row.is_paused && settlesDispatch) {
+      await settleDispatch(knex, tenant, row.schedule_id);
       return { scheduleId: row.schedule_id, sent: 0, skipped: 0, paused: row.paused_reason, error: null };
     }
 
@@ -175,7 +178,9 @@ export async function reportScheduleSendHandler(
         recipientResults,
         formats,
       });
-      await recordRunOutcome(knex, tenant, row.schedule_id, { ranAt: startedAt, error: outcome.error });
+      await recordRunOutcome(knex, tenant, row.schedule_id, {
+        ranAt: startedAt, error: outcome.error, settlesDispatch,
+      });
 
       let paused = outcome.pause ?? null;
       if (paused) {
@@ -232,7 +237,7 @@ export async function reportScheduleSendHandler(
         entitlement,
         caches,
       });
-      if (!ownerAccess.ok) {
+      if (ownerAccess.ok === false) {
         const detail = REPORT_ACCESS_REFUSAL_LABELS[ownerAccess.reason];
         return await finish({
           error: say(
@@ -376,7 +381,9 @@ export async function reportScheduleSendHandler(
           // attachment content with `content.toString('base64')`, which is a
           // no-op on a string and would hand Resend raw CSV in a field it
           // decodes. Every provider reads a Buffer correctly.
-          content: Buffer.from(renderReportCsv(document), 'utf8'),
+          // The BOM matches the hub's download: Excel on Windows garbles
+          // accented names without it.
+          content: Buffer.from(`\uFEFF${renderReportCsv(document)}`, 'utf8'),
           contentType: 'text/csv; charset=utf-8',
         });
       }
@@ -484,10 +491,14 @@ export async function reportScheduleSendHandler(
         }
       }
 
-      const failed = recipientResults.filter((result) => result.status === 'failed');
+      // Failed only when nobody received it: one permanently bad address must
+      // not count towards pausing the schedule for everyone else. Each failure
+      // stays in recipientResults, which the list shows.
+      const reached = recipientResults.some((result) => result.status === 'sent');
+      const failed = recipientResults.some((result) => result.status === 'failed');
       return await finish({
         error:
-          failed.length > 0
+          failed && !reached
             ? say('scheduledReports.runError.deliveryFailed', 'Delivery failed: {{reason}}', {
                 reason: say('scheduledReports.recipientRefusal.sendFailed', 'The message could not be delivered.'),
               })

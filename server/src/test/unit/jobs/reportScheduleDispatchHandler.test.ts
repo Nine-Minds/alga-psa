@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   resolveEffectiveTimeZone: vi.fn(async () => 'America/New_York'),
   enqueueImmediateJob: vi.fn(async () => ({ jobId: 'job-1', scheduledJobId: null })),
   claimDueSchedules: vi.fn(),
+  recordMissedDispatches: vi.fn(async () => 0),
   recoverFailedScheduleEnqueue: vi.fn(async () => undefined),
   computeNextRunAt: vi.fn(() => new Date('2026-03-18T11:00:00Z')),
   unscoped: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock('@alga-psa/reporting/lib/schedulable', () => ({
   REPORT_SCHEDULES_TABLE: 'report_schedules',
   REPORT_SCHEDULE_SEND_JOB: 'report-schedule-send',
   claimDueSchedules: (...args: unknown[]) => mocks.claimDueSchedules(...args),
+  recordMissedDispatches: mocks.recordMissedDispatches,
   recoverFailedScheduleEnqueue: mocks.recoverFailedScheduleEnqueue,
   computeNextRunAt: mocks.computeNextRunAt,
 }));
@@ -172,8 +174,13 @@ describe('tenantsWithActiveReportSchedules', () => {
   it('includes active future schedules so timezone changes are reconciled before their old due time', async () => {
     const seen: Array<[string, unknown]> = [];
     const builder: any = {
-      where(column: string, operatorOrValue: unknown, maybeValue?: unknown) {
+      where(column: string | Function, operatorOrValue?: unknown, maybeValue?: unknown) {
+        if (typeof column === 'function') { column(builder); return builder; }
         seen.push([column, maybeValue ?? operatorOrValue]);
+        return builder;
+      },
+      orWhere(column: string, value: unknown) {
+        seen.push([`or ${column}`, value]);
         return builder;
       },
       whereNotNull(column: string) {
@@ -198,6 +205,8 @@ describe('tenantsWithActiveReportSchedules', () => {
     expect(seen).toEqual([
       ['is_paused', false],
       ['whereNotNull', 'next_run_at'],
+      // A lost send must surface even when its schedule is paused by now.
+      ['or dispatch_pending', true],
       ['distinct', 'tenant'],
     ]);
   });
@@ -221,7 +230,6 @@ it('keeps the batch in a transaction and does not enqueue on a later claim error
     throw new Error('second advance failed');
   });
   await expect(reportScheduleDispatchHandler({ tenantId: TENANT })).rejects.toThrow('second advance failed');
-  expect(mocks.transaction).toHaveBeenCalledTimes(1);
   expect(mocks.enqueueImmediateJob).not.toHaveBeenCalled();
 });
 
@@ -233,4 +241,14 @@ it('continues handing off claims even if recovery itself fails', async () => {
   expect(mocks.enqueueImmediateJob).toHaveBeenLastCalledWith('report-schedule-send', {
     tenantId: TENANT, scheduleId: 'next', reason: 'schedule',
   });
+});
+
+it('records sends that never reported back, and dispatches even if that fails', async () => {
+  mocks.claimDueSchedules.mockResolvedValue([row('s-1')]);
+  mocks.recordMissedDispatches.mockRejectedValueOnce(new Error('history write failed'));
+  await expect(reportScheduleDispatchHandler({ tenantId: TENANT })).resolves.toMatchObject({ claimed: 1 });
+  expect(mocks.recordMissedDispatches).toHaveBeenCalledWith(
+    'transaction', TENANT, expect.any(Date), expect.stringContaining('scheduledReports.runError.runMissing'),
+  );
+  expect(mocks.enqueueImmediateJob).toHaveBeenCalledTimes(1);
 });

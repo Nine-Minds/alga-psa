@@ -711,6 +711,7 @@
     "lastError": "Último error",
     "owner": "Propietario",
     "recipientSkipped": "Se omitió un destinatario: {{reason}}",
+    "recipientFailed": "La entrega a {{email}} falló: {{reason}}",
     "sendNowQueued": "El informe se está enviando ahora.",
     "deleteTitle": "¿Eliminar este informe programado?",
     "deleteMessage": "Dejará de enviarse. Su historial de ejecuciones se elimina con él.",
@@ -860,7 +861,8 @@
       "unknownCause": "sin motivo indicado",
       "executionFailed": "No se pudo entregar el informe programado. Inténtelo de nuevo o contacte con su administrador.",
       "manualEnqueueFailed": "No se pudo poner el informe en cola. Vuelva a intentarlo.",
-      "enqueueFailed": "No se pudo poner el informe en la cola. Se volverá a intentar la entrega."
+      "enqueueFailed": "No se pudo poner el informe en la cola. Se volverá a intentar la entrega.",
+      "runMissing": "La ejecución programada no finalizó. Es posible que algunos o todos los destinatarios no hayan recibido el informe."
     },
     "rosterScope": {
       "self": "Este informe incluye solo el trabajo de la persona propietaria de la programación.",

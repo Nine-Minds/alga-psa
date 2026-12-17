@@ -103,6 +103,15 @@ describe('ScheduledReportsList', () => {
     expect(screen.getByText('Active')).toBeTruthy();
   });
 
+  it('names the address a partly delivered run could not reach', async () => {
+    listReportSchedules.mockResolvedValue([schedule({ lastRunWarnings: [{
+      kind: 'user', id: 'u-2', email: 'bad@example.test', status: 'failed', reason: 'SMTP 550', reasonCode: 'send_failed',
+    }] })]);
+    render(<ScheduledReportsList />);
+    expect(await screen.findByText('Delivery to bad@example.test failed: The message could not be delivered.')).toBeTruthy();
+    expect(screen.getByText('Active')).toBeTruthy();
+  });
+
   it('explains a paused schedule with the reason the system recorded', async () => {
     listReportSchedules.mockResolvedValue([
       schedule({ isPaused: true, pausedReason: 'owner_inactive', nextRunAt: null }),

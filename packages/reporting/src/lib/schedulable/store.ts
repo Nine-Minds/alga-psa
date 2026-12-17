@@ -41,6 +41,10 @@ export interface ReportScheduleRow {
   paused_reason: PausedReason | null;
   next_run_at: Date | string | null;
   next_run_timezone: string | null;
+  /** When the latest cadence occurrence was handed to the send job. */
+  last_dispatched_at: Date | string | null;
+  /** That hand-off has not reported an outcome yet. */
+  dispatch_pending: boolean;
   last_run_at: Date | string | null;
   last_error: string | null;
   consecutive_failures: number;
@@ -120,13 +124,14 @@ export async function findScheduleRow(
   knex: Knex | Knex.Transaction,
   tenant: string,
   scheduleId: string,
+  options: { forUpdate?: boolean } = {},
 ): Promise<ReportScheduleRow | null> {
-  return (
-    (await tenantDb(knex, tenant)
-      .table(REPORT_SCHEDULES_TABLE)
-      .where({ schedule_id: scheduleId })
-      .first()) ?? null
-  );
+  const query = tenantDb(knex, tenant)
+    .table(REPORT_SCHEDULES_TABLE)
+    .where({ schedule_id: scheduleId })
+    .first();
+  if (options.forUpdate) query.forUpdate();
+  return (await query) ?? null;
 }
 
 export interface InsertScheduleInput extends ReportScheduleInput {
@@ -166,7 +171,11 @@ export async function updateScheduleRow(
   knex: Knex | Knex.Transaction,
   tenant: string,
   scheduleId: string,
-  input: ReportScheduleInput & { nextRunAt: Date; timeZone: string; updatedBy: string },
+  input: ReportScheduleInput & {
+    /** Absent when the cadence did not change: the pending occurrence stands. */
+    nextRun?: { at: Date; timeZone: string };
+    updatedBy: string;
+  },
 ): Promise<void> {
   await tenantDb(knex, tenant)
     .table(REPORT_SCHEDULES_TABLE)
@@ -182,8 +191,12 @@ export async function updateScheduleRow(
       formats: JSON.stringify(input.formats),
       include_link: input.includeLink,
       recipients: JSON.stringify(input.recipients),
-      next_run_at: input.nextRunAt,
-      next_run_timezone: input.timeZone,
+      ...(input.nextRun
+        ? { next_run_at: input.nextRun.at, next_run_timezone: input.nextRun.timeZone }
+        : {}),
+      // The count belongs to the configuration that failed; a saved edit has
+      // re-validated the owner and every recipient, so it starts afresh.
+      consecutive_failures: 0,
       updated_by: input.updatedBy,
       updated_at: knex.fn.now(),
     });
@@ -203,6 +216,9 @@ export async function setSchedulePaused(
       paused_reason: paused.reason,
       ...(paused.nextRunAt !== undefined ? { next_run_at: paused.nextRunAt } : {}),
       ...(paused.timeZone ? { next_run_timezone: paused.timeZone } : {}),
+      // Without this, the first failure after resuming an auto-paused schedule
+      // would pause it again.
+      ...(paused.isPaused ? {} : { consecutive_failures: 0 }),
       ...(paused.updatedBy ? { updated_by: paused.updatedBy } : {}),
       updated_at: knex.fn.now(),
     });
@@ -264,11 +280,85 @@ export async function claimDueSchedules(
     const updated = await query.update({
       next_run_at: isDue ? nextRunFor(row) : reconciledRunAt,
       next_run_timezone: timeZone,
+      ...(isDue ? { last_dispatched_at: now, dispatch_pending: true } : {}),
       updated_at: knex.fn.now(),
     });
     if (updated > 0 && isDue) claimed.push(row);
   }
   return claimed;
+}
+
+/** Columns a failure writes on the schedule, pausing it at the threshold. */
+function failureColumns(knex: Knex | Knex.Transaction, ranAt: Date | string, error: string) {
+  return {
+    last_run_at: ranAt,
+    last_error: error,
+    consecutive_failures: knex.raw('consecutive_failures + 1'),
+    is_paused: knex.raw('is_paused OR consecutive_failures + 1 >= ?', [MAX_CONSECUTIVE_FAILURES]),
+    paused_reason: knex.raw(
+      "CASE WHEN NOT is_paused AND consecutive_failures + 1 >= ? THEN 'too_many_failures' ELSE paused_reason END",
+      [MAX_CONSECUTIVE_FAILURES],
+    ),
+  };
+}
+
+/** How long a hand-off may stay silent. Well past the send job's five-minute timeout. */
+export const DISPATCH_GRACE_MS = 30 * 60_000;
+
+/**
+ * Record a failed run for every hand-off that never reported back: the worker
+ * died, or the job was lost between the claim and the queue. It is not sent
+ * again, because some recipients may already have received it.
+ */
+export async function recordMissedDispatches(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  now: Date,
+  error: string,
+): Promise<number> {
+  const db = tenantDb(knex, tenant);
+  const silent: ReportScheduleRow[] = await db
+    .table(REPORT_SCHEDULES_TABLE)
+    .where('dispatch_pending', true)
+    .where('last_dispatched_at', '<=', new Date(now.getTime() - DISPATCH_GRACE_MS))
+    .select('*');
+
+  let recorded = 0;
+  for (const row of silent) {
+    const dispatchedAt = new Date(row.last_dispatched_at!);
+    // A later "send now" already explains the schedule's state; keep it, and
+    // leave the missed run in the history only.
+    const superseded = row.last_run_at !== null && new Date(row.last_run_at) > dispatchedAt;
+    const updated = await db
+      .table(REPORT_SCHEDULES_TABLE)
+      .where({ schedule_id: row.schedule_id })
+      .where('dispatch_pending', true)
+      .where('last_dispatched_at', dispatchedAt)
+      .update({
+        dispatch_pending: false,
+        ...(superseded ? {} : failureColumns(knex, dispatchedAt, error)),
+        updated_at: knex.fn.now(),
+      });
+    if (!updated) continue;
+    await recordRun(knex, tenant, {
+      scheduleId: row.schedule_id, startedAt: dispatchedAt, status: 'failed', error,
+      recipientResults: [], formats: jsonValue(row.formats, { pdf: true, csv: false }),
+    });
+    recorded += 1;
+  }
+  return recorded;
+}
+
+/** The send job answered for its hand-off without running (the schedule was paused). */
+export async function settleDispatch(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  scheduleId: string,
+): Promise<void> {
+  await tenantDb(knex, tenant)
+    .table(REPORT_SCHEDULES_TABLE)
+    .where({ schedule_id: scheduleId })
+    .update({ dispatch_pending: false });
 }
 
 /** Manual attempts have no claim to restore. Only reschedule a still-current cadence claim. */
@@ -284,15 +374,13 @@ export async function recoverFailedScheduleEnqueue(
     .where({ schedule_id: row.schedule_id });
   if (claimedNextRun) schedule.where('is_paused', false).where('next_run_at', claimedNextRun);
   const updated = await schedule.update({
-    ...(claimedNextRun ? { next_run_at: new Date(now.getTime() + 60_000) } : {}),
-    last_run_at: now,
-    last_error: error,
-    consecutive_failures: knex.raw('consecutive_failures + 1'),
-    is_paused: knex.raw('is_paused OR consecutive_failures + 1 >= ?', [MAX_CONSECUTIVE_FAILURES]),
-    paused_reason: knex.raw(
-      "CASE WHEN NOT is_paused AND consecutive_failures + 1 >= ? THEN 'too_many_failures' ELSE paused_reason END",
-      [MAX_CONSECUTIVE_FAILURES],
-    ),
+    // The occurrence was never handed off, so its day is not spent either.
+    ...(claimedNextRun ? {
+      next_run_at: new Date(now.getTime() + 60_000),
+      last_dispatched_at: row.last_dispatched_at ?? null,
+      dispatch_pending: false,
+    } : {}),
+    ...failureColumns(knex, now, error),
     updated_at: knex.fn.now(),
   });
   // Deleted, paused or rescheduled while the queue call was in flight.
@@ -335,7 +423,8 @@ export async function recordRunOutcome(
   knex: Knex | Knex.Transaction,
   tenant: string,
   scheduleId: string,
-  outcome: { ranAt: Date; error: string | null },
+  /** `settlesDispatch`: a cadence run answers for its hand-off; "send now" does not. */
+  outcome: { ranAt: Date; error: string | null; settlesDispatch: boolean },
 ): Promise<void> {
   await tenantDb(knex, tenant)
     .table(REPORT_SCHEDULES_TABLE)
@@ -346,6 +435,7 @@ export async function recordRunOutcome(
       consecutive_failures: outcome.error
         ? knex.raw('consecutive_failures + 1')
         : 0,
+      ...(outcome.settlesDispatch ? { dispatch_pending: false } : {}),
       updated_at: knex.fn.now(),
     });
 }

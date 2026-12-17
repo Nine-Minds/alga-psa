@@ -711,6 +711,7 @@
     "lastError": "Letzter Fehler",
     "owner": "Eigentümer",
     "recipientSkipped": "Ein Empfänger wurde übersprungen: {{reason}}",
+    "recipientFailed": "Zustellung an {{email}} fehlgeschlagen: {{reason}}",
     "sendNowQueued": "Der Bericht wird jetzt verschickt.",
     "deleteTitle": "Diesen geplanten Bericht löschen?",
     "deleteMessage": "Er wird nicht mehr per E-Mail verschickt. Sein Ausführungsverlauf wird ebenfalls entfernt.",
@@ -860,7 +861,8 @@
       "unknownCause": "kein Grund angegeben",
       "executionFailed": "Der geplante Bericht konnte nicht zugestellt werden. Versuchen Sie es erneut oder wenden Sie sich an Ihren Administrator.",
       "manualEnqueueFailed": "Der Bericht konnte nicht in die Warteschlange gestellt werden. Versuchen Sie es erneut.",
-      "enqueueFailed": "Der Bericht konnte nicht in die Warteschlange gestellt werden. Die Zustellung wird erneut versucht."
+      "enqueueFailed": "Der Bericht konnte nicht in die Warteschlange gestellt werden. Die Zustellung wird erneut versucht.",
+      "runMissing": "Die geplante Ausführung wurde nicht abgeschlossen. Möglicherweise haben einige oder alle Empfänger den Bericht nicht erhalten."
     },
     "rosterScope": {
       "self": "Dieser Bericht umfasst nur die Arbeit des Eigentümers des Zeitplans.",

@@ -131,7 +131,7 @@ export async function qualifyRecipients(
         dataOwnerId: input.dataOwnerId,
         caches,
       });
-      if (!access.ok) {
+      if (access.ok === false) {
         result.refused.push({ kind: 'user', id: userId, code: access.reason, reason: access.detail });
         continue;
       }

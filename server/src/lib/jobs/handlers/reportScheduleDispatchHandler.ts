@@ -4,6 +4,7 @@ import { resolveEffectiveTimeZone } from '@alga-psa/db';
 import type { TenantSelector } from '@alga-psa/jobs/fanout';
 import {
   claimDueSchedules,
+  recordMissedDispatches,
   recoverFailedScheduleEnqueue,
   computeNextRunAt,
   REPORT_SCHEDULES_TABLE,
@@ -44,6 +45,9 @@ function parseJson<T>(value: unknown, fallback: T): T {
  * nobody is mailed the same report twice. Each rejected enqueue restores its
  * occurrence for the next tick and records the failure without abandoning the
  * rest of the batch. Repeated queue failures pause at the delivery threshold.
+ *
+ * The tick also records a failed run for any earlier hand-off whose send job
+ * never reported back, so a worker that died mid-send is visible in the list.
  */
 export async function reportScheduleDispatchHandler(
   data: ReportScheduleDispatchJobData,
@@ -62,6 +66,16 @@ export async function reportScheduleDispatchHandler(
         timeZone,
         now,
       );
+
+    try {
+      const missed = await knex.transaction(trx => recordMissedDispatches(trx, data.tenantId, now,
+        JSON.stringify({ messageKey: 'scheduledReports.runError.runMissing', params: {} })));
+      if (missed > 0) {
+        logger.warn('[reportScheduleDispatch] Sends never reported an outcome', { tenant: data.tenantId, missed });
+      }
+    } catch (error) {
+      logger.error('[reportScheduleDispatch] Could not record missed sends', { tenant: data.tenantId, error });
+    }
 
     // Commit all advances together before handing work to the external queue.
     // A later claim error must leave even the first occurrence due.
@@ -101,12 +115,16 @@ export async function reportScheduleDispatchHandler(
   });
 }
 
-/** Include future schedules so timezone changes that move a send earlier are reconciled. */
+/**
+ * Include future schedules so timezone changes that move a send earlier are
+ * reconciled, and unanswered hand-offs even when their schedule is now paused.
+ */
 export const tenantsWithActiveReportSchedules: TenantSelector = (db) => db
   .unscoped<{ tenant: string }>(
     REPORT_SCHEDULES_TABLE,
     'maintenance fanout narrows scheduled-report dispatch to tenants with an active schedule',
   )
-  .where('is_paused', false)
-  .whereNotNull('next_run_at')
+  .where((either) => either
+    .where((active) => active.where('is_paused', false).whereNotNull('next_run_at'))
+    .orWhere('dispatch_pending', true))
   .distinct('tenant');

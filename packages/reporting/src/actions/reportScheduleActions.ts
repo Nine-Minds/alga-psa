@@ -27,7 +27,7 @@ import { REPORT_SCHEDULE_SEND_JOB } from '../lib/schedulable/jobNames';
 import { resolveTenantEntitlement } from '../lib/schedulable/entitlement';
 import { canManageSchedule } from '../lib/schedulable/manageRights';
 import { reportMessage } from '../lib/schedulable/messages';
-import { computeNextRunAt } from '../lib/schedulable/nextRun';
+import { computeNextRunAfterDispatch, computeNextRunAt, isSameCadence } from '../lib/schedulable/nextRun';
 import {
   listClientContactOptions,
   listEligibleUserRecipients,
@@ -126,10 +126,10 @@ async function validateWrite(
   ownerUserId = user.user_id,
 ): Promise<
   | { ok: false; error: ReportingActionError }
-  | { ok: true; value: ReportScheduleInput; nextRunAt: Date; timeZone: string }
+  | { ok: true; value: ReportScheduleInput; timeZone: string }
 > {
   const parsed = parseScheduleInput(input);
-  if (!parsed.ok) return { ok: false, error: scheduleInputError(parsed) };
+  if (parsed.ok === false) return { ok: false, error: scheduleInputError(parsed) };
 
   const { value, report } = parsed;
   const clientId = value.parameters.clientId ?? null;
@@ -146,7 +146,7 @@ async function validateWrite(
     entitlement,
     caches,
   });
-  if (!access.ok) return { ok: false, error: accessRefusalError(access) };
+  if (access.ok === false) return { ok: false, error: accessRefusalError(access) };
 
   // An administrator edits the schedule without becoming its execution identity.
   const owner = ownerUserId === user.user_id ? user : await getUserWithRoles(ownerUserId, tenant);
@@ -154,7 +154,7 @@ async function validateWrite(
   const ownerAccess = await checkScheduledReportAccess(knex, {
     tenant, user: owner, report, clientId, entitlement, caches,
   });
-  if (!ownerAccess.ok) return { ok: false, error: accessRefusalError(ownerAccess) };
+  if (ownerAccess.ok === false) return { ok: false, error: accessRefusalError(ownerAccess) };
 
   const recipients = await qualifyRecipients(knex, {
     tenant,
@@ -192,7 +192,7 @@ async function validateWrite(
   // The schedule's clock is the tenant's, not the editor's: a colleague in
   // another zone must not see "07:00" mean a different instant.
   const timeZone = await resolveEffectiveTimeZone(knex, tenant);
-  return { ok: true, value, timeZone, nextRunAt: computeNextRunAt(value.recurrence, value.sendTime, timeZone) };
+  return { ok: true, value, timeZone };
 }
 
 /** Rows the caller may see, with the manage flag resolved per row. */
@@ -315,14 +315,15 @@ export const createReportSchedule = withAuth(async (user, { tenant }, input: unk
       ?? await reportVerbRefusal(user, knex, 'read');
     if (refused) return refused;
     const validated = await validateWrite(knex, tenant, user, input);
-    if (!validated.ok) return validated.error;
+    if (validated.ok === false) return validated.error;
 
+    const { value, timeZone } = validated;
     const scheduleId = await insertScheduleRow(knex, tenant, {
-      ...validated.value,
+      ...value,
       ownerUserId: user.user_id,
       createdBy: user.user_id,
-      nextRunAt: validated.nextRunAt,
-      timeZone: validated.timeZone,
+      nextRunAt: computeNextRunAt(value.recurrence, value.sendTime, timeZone),
+      timeZone,
     });
     return { success: true as const, scheduleId };
   } catch (error) {
@@ -331,6 +332,10 @@ export const createReportSchedule = withAuth(async (user, { tenant }, input: unk
     throw error;
   }
 });
+
+function storedRecurrence(row: ReportScheduleRow): ReportScheduleRow['recurrence'] {
+  return typeof row.recurrence === 'string' ? JSON.parse(row.recurrence) : row.recurrence;
+}
 
 /** The management gate for everything that touches an existing row. */
 async function loadManageable(
@@ -397,7 +402,7 @@ export const updateReportSchedule = withAuth(
       const refused = await reportVerbRefusal(user, knex, 'update');
       if (refused) return refused;
       const existing = await loadManageable(knex, tenant, user, scheduleId);
-      if (!existing.ok) return existing.error;
+      if (existing.ok === false) return existing.error;
 
       const payload = input && typeof input === 'object' ? { ...(input as object) } : input;
       // The report a schedule names is fixed at creation: an edit that repointed
@@ -407,13 +412,27 @@ export const updateReportSchedule = withAuth(
       }
 
       const validated = await validateWrite(knex, tenant, user, payload, existing.row.owner_user_id);
-      if (!validated.ok) return validated.error;
+      if (validated.ok === false) return validated.error;
 
-      await updateScheduleRow(knex, tenant, scheduleId, {
-        ...validated.value,
-        nextRunAt: validated.nextRunAt,
-        timeZone: validated.timeZone,
-        updatedBy: user.user_id,
+      const { value, timeZone } = validated;
+      await knex.transaction(async (trx) => {
+        // Locked, so the dispatcher cannot claim an occurrence between reading
+        // the last hand-off and writing the next run.
+        const current = await findScheduleRow(trx, tenant, scheduleId, { forUpdate: true });
+        if (!current) return;
+        const cadenceKept = current.next_run_at !== null && isSameCadence(value, {
+          recurrence: storedRecurrence(current), sendTime: current.send_time,
+        });
+        await updateScheduleRow(trx, tenant, scheduleId, {
+          ...value,
+          ...(cadenceKept ? {} : {
+            nextRun: {
+              at: computeNextRunAfterDispatch(value.recurrence, value.sendTime, timeZone, current.last_dispatched_at),
+              timeZone,
+            },
+          }),
+          updatedBy: user.user_id,
+        });
       });
       return { success: true as const };
     } catch (error) {
@@ -431,24 +450,10 @@ export const setReportSchedulePaused = withAuth(
       const refused = await reportVerbRefusal(user, knex, 'update');
       if (refused) return refused;
       const existing = await loadManageable(knex, tenant, user, scheduleId);
-      if (!existing.ok) return existing.error;
+      if (existing.ok === false) return existing.error;
 
-      // Both pause and resume validate the stored inputs against current access.
-      const row = existing.row;
-      const parameters = typeof row.parameters === 'string' ? JSON.parse(row.parameters) : row.parameters;
-      const recurrence = typeof row.recurrence === 'string' ? JSON.parse(row.recurrence) : row.recurrence;
-      const validated = await validateWrite(knex, tenant, user, {
-        reportId: row.report_id,
-        name: row.name,
-        parameters,
-        recurrence,
-        sendTime: row.send_time,
-        formats: typeof row.formats === 'string' ? JSON.parse(row.formats) : row.formats,
-        includeLink: row.include_link,
-        recipients: typeof row.recipients === 'string' ? JSON.parse(row.recipients) : row.recipients,
-      }, row.owner_user_id);
-      if (!validated.ok) return validated.error;
-
+      // Stopping mail needs no valid recipients; a broken schedule is exactly
+      // the one somebody wants to pause.
       if (paused) {
         await setSchedulePaused(knex, tenant, scheduleId, {
           isPaused: true,
@@ -458,12 +463,34 @@ export const setReportSchedulePaused = withAuth(
         return { success: true as const };
       }
 
-      await setSchedulePaused(knex, tenant, scheduleId, {
-        isPaused: false,
-        reason: null,
-        nextRunAt: validated.nextRunAt,
-        timeZone: validated.timeZone,
-        updatedBy: user.user_id,
+      // Resuming validates the stored inputs against current access.
+      const row = existing.row;
+      const parameters = typeof row.parameters === 'string' ? JSON.parse(row.parameters) : row.parameters;
+      const validated = await validateWrite(knex, tenant, user, {
+        reportId: row.report_id,
+        name: row.name,
+        parameters,
+        recurrence: storedRecurrence(row),
+        sendTime: row.send_time,
+        formats: typeof row.formats === 'string' ? JSON.parse(row.formats) : row.formats,
+        includeLink: row.include_link,
+        recipients: typeof row.recipients === 'string' ? JSON.parse(row.recipients) : row.recipients,
+      }, row.owner_user_id);
+      if (validated.ok === false) return validated.error;
+
+      const { timeZone } = validated;
+      await knex.transaction(async (trx) => {
+        const current = await findScheduleRow(trx, tenant, scheduleId, { forUpdate: true });
+        if (!current) return;
+        await setSchedulePaused(trx, tenant, scheduleId, {
+          isPaused: false,
+          reason: null,
+          nextRunAt: computeNextRunAfterDispatch(
+            storedRecurrence(current), current.send_time, timeZone, current.last_dispatched_at,
+          ),
+          timeZone,
+          updatedBy: user.user_id,
+        });
       });
       return { success: true as const };
     } catch (error) {
@@ -480,7 +507,7 @@ export const deleteReportSchedule = withAuth(async (user, { tenant }, scheduleId
     const refused = await reportVerbRefusal(user, knex, 'delete');
     if (refused) return refused;
     const existing = await loadManageable(knex, tenant, user, scheduleId);
-    if (!existing.ok) return existing.error;
+    if (existing.ok === false) return existing.error;
     await deleteScheduleRow(knex, tenant, scheduleId);
     return { success: true as const };
   } catch (error) {
@@ -496,7 +523,7 @@ export const sendReportScheduleNow = withAuth(async (user, { tenant }, scheduleI
     const refused = await reportVerbRefusal(user, knex, 'update');
     if (refused) return refused;
     const existing = await loadManageable(knex, tenant, user, scheduleId);
-    if (!existing.ok) return existing.error;
+    if (existing.ok === false) return existing.error;
 
     // Still rendered as the OWNER, not as whoever pressed the button: a
     // "send now" must deliver the same document the cadence would.
@@ -532,7 +559,7 @@ export const listReportScheduleRuns = withAuth(async (user, { tenant }, schedule
     const manageRefused = await reportVerbRefusal(user, knex, 'update');
     if (manageRefused) return manageRefused;
     const existing = await loadManageable(knex, tenant, user, scheduleId);
-    if (!existing.ok) return existing.error;
+    if (existing.ok === false) return existing.error;
     return await listRunsForSchedule(knex, tenant, scheduleId);
   } catch (error) {
     const expected = reportingActionErrorFrom(error);
@@ -567,9 +594,9 @@ export const listReportScheduleRecipientOptions = withAuth(
         clientId: clientId ?? null,
         entitlement,
       });
-      if (!access.ok) return accessRefusalError(access);
+      if (access.ok === false) return accessRefusalError(access);
       const existing = scheduleId ? await loadManageable(knex, tenant, user, scheduleId) : null;
-      if (existing && !existing.ok) return existing.error;
+      if (existing?.ok === false) return existing.error;
       if (existing?.ok && existing.row.report_id !== reportId) {
         return permissionError('That schedule is not available.', `${NS}:scheduledReports.errors.notAvailable`);
       }
@@ -611,7 +638,7 @@ export const listReportScheduleContactOptions = withAuth(
         clientId,
         entitlement,
       });
-      if (!access.ok) return accessRefusalError(access);
+      if (access.ok === false) return accessRefusalError(access);
       return await listClientContactOptions(knex, tenant, clientId);
     } catch (error) {
       const expected = reportingActionErrorFrom(error);
@@ -633,7 +660,7 @@ export const listReportScheduleFilterOptions = withAuth(async (user, { tenant },
     const access = await checkScheduledReportAccess(knex, {
       tenant, user, report, clientId, selectingClient: true, entitlement: await resolveTenantEntitlement(knex, tenant),
     });
-    if (!access.ok) return accessRefusalError(access);
+    if (access.ok === false) return accessRefusalError(access);
     const db = tenantDb(knex, tenant);
     const result: Record<string, Array<{ value: string; label: string }>> = {};
     for (const field of report.filterFields) {
