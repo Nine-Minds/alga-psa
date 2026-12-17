@@ -66,7 +66,7 @@ describe('read-only full-transfer preflight', () => {
   });
 
   it('reports absent destination fields before target provisioning', async () => {
-    const path = await pkg({}, { contracts: [{ package_record_id: 'c', source_record_id: 'c', external_identifier_namespace: 'alga:source', name: 'Support' }] });
+    const path = await pkg({}, { billing_contracts: [{ package_record_id: 'c', source_record_id: 'c', external_identifier_namespace: 'alga:source', name: 'Support' }] });
     const { db } = database();
     const result = await preflightWorkspaceTransfer(db, path, randomUUID());
     expect(result.issues).toContainEqual(expect.objectContaining({ code: 'TRANSFER_FIELDS_MISSING', fields: expect.arrayContaining(['tenant', 'contract_id', 'contract_name']) }));
@@ -97,8 +97,8 @@ describe('read-only full-transfer preflight', () => {
     expect(reads).not.toHaveBeenCalled();
   });
 
-  it('keeps 2.5 readable without certifying transfer coverage', async () => {
-    const path = await pkg({ format_version: '2.5.0' });
+  it('keeps 2.3 readable without certifying transfer coverage', async () => {
+    const path = await pkg({ format_version: '2.3.0' });
     const result = await preflightWorkspaceTransfer(database().db, path, randomUUID());
     expect(result.state).toBe('blocked');
     expect(result.issues.map(issue => issue.code)).toEqual(['TRANSFER_CAPABILITY_MISSING']);

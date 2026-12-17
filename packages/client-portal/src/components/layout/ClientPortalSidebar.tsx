@@ -18,6 +18,7 @@ import {
   Settings,
   User,
   KeyRound,
+  FileBarChart,
   ClipboardList,
   Package,
 } from 'lucide-react';
@@ -65,6 +66,8 @@ interface SidebarPermissions {
   hasVisibilityGroupAccess: boolean;
   hasProjectAccess: boolean;
   hasDocumentAccess: boolean;
+  hasWarrantyReportAccess: boolean;
+  hasAuditReportAccess: boolean;
   isLicenseDistributor: boolean;
   /** Effective asset scope is `client` (S40); resolved server-side by checkClientPortalPermissions. */
   hasClientAssetScope?: boolean;
@@ -189,6 +192,11 @@ export function ClientPortalSidebar({
           label: t('nav.knowledgeBase', 'Knowledge Base'),
           icon: BookOpen,
         },
+        // Reports are off until the MSP grants a portal role one of them; the
+        // routes enforce the same permissions server-side.
+        ...(permissions.hasWarrantyReportAccess || permissions.hasAuditReportAccess
+          ? [{ key: 'reports', href: '/client-portal/reports', label: t('nav.reports', 'Reports'), icon: FileBarChart }]
+          : []),
       ];
 
   const moreItems: NavItem[] = permissionsLoaded

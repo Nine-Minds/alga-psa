@@ -130,7 +130,7 @@ export const WORKSPACE_MAPPING = {
     work_item_kind: 'work_item_type',
     calendar_entry_package_record_id: 'work_item_id',
     interaction_package_record_id: 'work_item_id',
-    // Billing fields of a time record (AMP 2.2): minutes, the service and
+    // Billing fields of a time record (AMP 2.7): minutes, the service and
     // contract line it bills through, and the tax it was priced under.
     billable_minutes: 'billable_duration',
     service_package_record_id: 'service_id',
@@ -802,7 +802,7 @@ export const WORKSPACE_MAPPING = {
     active: 'is_active',
     position: 'display_order',
   } },
-  contracts: { table: 'contracts', key: 'contract_id', columns: {
+  billing_contracts: { table: 'contracts', key: 'contract_id', columns: {
     currency_code: 'currency_code',
     state: 'status',
     template: 'is_template',

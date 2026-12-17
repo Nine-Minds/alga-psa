@@ -19,7 +19,7 @@ sizes and digests before writing content to disk.
 ## Tables
 
 The package contains `amp_manifest`, the core entities `organizations`, `locations`,
-`contacts`, `tickets`, `ticket_comments`, `assets`, `products`, `services`, `catalog_prices`,
+`contacts`, `tickets`, `ticket_comments`, `assets`, `contracts`, `time_entries`, `products`, `services`, `catalog_prices`,
 `vendor_products`, and the workspace entities enumerated in the
 [data dictionary](data-dictionary.md#workspace-entities-amp-2).
 Workspace entities cover people and authorization assignments, work catalogs, projects/tasks,
@@ -85,12 +85,19 @@ storage. The Alga web app's framework may deliver the stream with chunked transf
 
 ## Compatibility and validation
 
-This implementation accepts AMP `2.0.x`, `2.1.x`, `2.2.x`, `2.3.x`, `2.4.x`, `2.5.x`, `2.6.x` and `2.7.x`. AMP 1 SQLite-only files
+This implementation accepts AMP `2.0.x` through `2.7.x`. AMP 1 SQLite-only files
 are not AMP 2 ZIP packages and are rejected; there is no compatibility
 conversion path.
 
-A minor version adds optional columns, never changes the meaning of an
-existing one. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
+AMP 2.3 adds two optional core tables. Each `contracts` row requires an
+organization and each `time_entries` row requires a ticket. Producers that
+include these tables, even empty, must declare at least version `2.3.0`.
+
+AMP 2.7 adds the billing domain of a tenant export. These tables, even empty,
+must declare at least version `2.7.0`. Minors 2.4 to 2.6 were never published.
+
+A minor version can add optional tables or columns while preserving the
+meaning of existing fields. A column a later minor added (`AMP_ADDITIVE_COLUMNS`) is
 legitimately absent from a package an older producer wrote, so the exact
 column-set check treats it as optional and readers select only the columns the
 file actually has. The content hash omits null and absent keys, so adding such
@@ -102,13 +109,12 @@ control; a consumer records it as the imported ticket's origin identity.
 The existing-tenant importer scopes this identity by source system and the
 record's external identifier namespace (source account), stored together in
 `external_parent_id`. Equal numbers from unrelated sources do not collide.
-Main's 2.2 introduced catalog additions. An unpublished export branch also
-used 2.2 for billing; this reader accepts both shapes. Extended workspace exports introduced 2.3, financial history 2.4 and transfer configuration 2.5.
+Version 2.2 introduced catalog additions.
 Do not relabel a package to bypass a version refusal: upgrade the destination.
-Legacy charge-level contract, parent and service-period fields remain readable
-and hash-preserving; current exports use `invoice_charge_details` instead.
+Exports leave the charge-level contract, parent and service-period fields
+empty and use `invoice_charge_details` instead.
 
-Published in 2.3: the billing entities (`contracts`, `client_contracts`,
+Added in 2.7: the billing entities (`billing_contracts`, `client_contracts`,
 `contract_lines`, `contract_line_services`, `contract_line_service_configs`,
 `invoices`, `invoice_charges`, `invoice_charge_details`, `quotes`, `quote_items`) with their supporting
 catalogs (`tax_regions`, `tax_rates`, `tax_rate_components`, `service_prices`),
@@ -117,23 +123,24 @@ currency's minor units, never a decimal: a `money` column is accompanied by a
 `currency` column on the same entity, or inherits one through a required
 reference (an invoice charge is in its invoice's currency). The import engine
 reports these entities as carried, not applied for partial imports.
+`billing_contracts` holds the native contracts of a tenant export. It is
+separate from the core `contracts` table, whose rows import as inactive drafts.
 The [installation transfer](workspace-import.md#transfer-an-alga-tenant-with-billing) requires AMP 2.7 and restores billing through the migration worker.
 
-Added in 2.4: `billing_profiles`, `invoice_payments`, `financial_transactions`,
-`credits`, `credit_allocations`, `invoice_time_links`, and the optional
-`invoices.billing_profile_package_record_id`. Older packages may omit these
-tables and the invoice profile field. That is format compatibility, not evidence
-of zero payments/credits or of complete financial coverage. An older reader
-must reject 2.4 and direct the operator to upgrade; never relabel the package.
+It also adds `billing_profiles`, `invoice_payments`, `financial_transactions`,
+`credits`, `credit_allocations` and `invoice_time_links`. Older packages omit
+all of these tables. That is format compatibility, not evidence of zero
+payments/credits or of complete financial coverage. An older reader must reject
+2.7 and direct the operator to upgrade; never relabel the package.
 Native financial values must be exact, safe integer minor units. Fractional
 legacy values and integers outside ±9007199254740991 fail export instead of
 being rounded. Provider metadata and execution state are not transported.
 
-AMP 2.5 adds contract and pricing details, invoice and quote links, time
-billing state and restricted credit provenance. See the [dictionary](data-dictionary.md#transfer-fields-added-in-amp-25).
-AMP 2.6 adds client tax settings and rates, usage and invoice links,
-recurring periods, principal classification and project deposit scope.
-AMP 2.7 completes billing fidelity: price-book ownership of catalog rates and
+The remaining 2.7 additions are contract and pricing details, invoice and quote
+links, time billing state, restricted credit provenance, client tax settings
+and rates, usage and invoice links, recurring periods, principal classification
+and project deposit scope. See the [dictionary](data-dictionary.md#contract-pricing-and-link-fields).
+AMP 2.7 also carries price-book ownership of catalog rates and
 item availability (`price_books`), the client billing cadence invoices are
 linked to (`client_billing_cycles`) with the per-client billing policy and cycle
 anchor those windows are counted from (`client_billing_settings`),
@@ -141,11 +148,11 @@ payment-reversal identity
 (`invoice_payments.reversed_payment_package_record_id`), tenant tax policy and
 number sequences in `workspaces.extension_json`, client billing contact and
 location billing details in owner extensions, and the ad-hoc and interaction
-work-item kinds of billable time. A 2.6 or older package stays readable for a
+work-item kinds of billable time. A 2.3 or older package stays readable for a
 partial import but is refused for a full transfer, because restoring from one
 would publish unowned rates, re-bill settled periods, re-anchor a client's
 cadence, reissue a number a restored invoice already carries and offer a
-reversed payment for reversal again. See the [dictionary](data-dictionary.md#transfer-fields-added-in-amp-27).
+reversed payment for reversal again. See the [dictionary](data-dictionary.md#price-book-cadence-and-work-item-fields).
 A contract service inherits its currency through the line's contract.
 A standalone line template may have no currency.
 Full transfer requires the complete tenant-owner schema and files, an eligible

@@ -46,6 +46,7 @@ import DraftInvoiceDetailsCard, { type DraftInvoiceDetailsSummary } from './Draf
 import DraftInvoiceAdjustmentsCard from './DraftInvoiceAdjustmentsCard';
 import DraftInvoicePaymentsNotice from './DraftInvoicePaymentsNotice';
 import AlgaPayDelegationStatusBanner from './AlgaPayDelegationStatusBanner';
+import AlgaPayInvoiceTimelinePanel from './AlgaPayInvoiceTimelinePanel';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
   getErrorMessage,
@@ -989,13 +990,22 @@ const InvoicePreviewPanel: React.FC<InvoicePreviewPanelProps> = ({
             <PurchaseOrderSummaryBanner poSummary={poSummary} currencyCode={detailedInvoiceData.currencyCode} />
 
             {algaPayEnabled && isFinalized && invoiceId ? (
-              <AlgaPayDelegationStatusBanner
-                invoiceId={invoiceId}
-                isFinalized={isFinalized}
-                readOnly={readOnly}
-                refreshKey={previewRefreshCounter}
-                onDelegationUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
-              />
+              <>
+                <AlgaPayDelegationStatusBanner
+                  invoiceId={invoiceId}
+                  isFinalized={isFinalized}
+                  readOnly={readOnly}
+                  refreshKey={previewRefreshCounter}
+                  onDelegationUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
+                />
+                <AlgaPayInvoiceTimelinePanel
+                  invoiceId={invoiceId}
+                  isFinalized={isFinalized}
+                  readOnly={readOnly}
+                  refreshKey={previewRefreshCounter}
+                  onUpdated={() => setPreviewRefreshCounter((prev) => prev + 1)}
+                />
+              </>
             ) : null}
 
             {paymentLinkRefusal ? (

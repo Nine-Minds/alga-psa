@@ -1004,7 +1004,14 @@
       "reconcileDialogBody": "Bevestig dat externe betalingen en AlgaPay-gegevens zijn gecontroleerd en afgestemd. Hiermee wordt de verlengingsblokkade opgeheven zonder automatische terugbetalingen of afboekingen.",
       "reconcileNoteLabel": "Oplossingsnotitie",
       "reconcileNotePlaceholder": "bijv. Chequebetaling gecontroleerd met het AlgaPay-grootboek",
-      "confirmReconcile": "Afstemming bevestigen"
+      "confirmReconcile": "Afstemming bevestigen",
+      "timelineTitle": "AlgaPay-betalingsactiviteit en tijdlijn",
+      "feesLabel": "AlgaPay-kosten:",
+      "issueRefund": "Terugbetaling uitvoeren",
+      "payoutsLabel": "Gekoppelde uitbetalingen:",
+      "byActor": "Door:",
+      "evidenceDueBy": "Bewijs vereist:",
+      "refundQueued": "AlgaPay-terugbetalingsverzoek ingediend."
     },
     "acceptTaxDialog": {
       "title": "Belasting van {{provider}} accepteren",

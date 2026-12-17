@@ -8,7 +8,8 @@ import {
   type AmpDiagnostic,
   type AmpValidationResult,
 } from '@alga-psa/migration-sdk';
-import { migrationPhaseFor, migrationTargetPolicies } from './types';
+import { isExternalPsaSource } from './sourceTypes';
+import { EXCLUSION_REPORT_PREFIX, migrationPhaseFor, migrationTargetPolicies } from './types';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from './workspaceProvenance';
 
 const STAGING_BATCH_SIZE = 500;
@@ -71,7 +72,8 @@ export class MigrationStager {
         // gone; a rejected job must stay explainable from its detail view.
         await db
           .table('migration_reports')
-          .where({ migration_job_id: migrationJobId, report_type: 'inspection' })
+          .where({ migration_job_id: migrationJobId })
+          .where(q => q.where('report_type', 'inspection').orWhere('report_type', 'like', `${EXCLUSION_REPORT_PREFIX}%`))
           .delete();
         await db.table('migration_reports').insert({
           tenant: this.tenant,
@@ -224,9 +226,33 @@ export class MigrationStager {
           await flushCustomFields(grouped, trx, migrationJobId, this.tenant);
         }
 
-        await db.table('migration_reports').where({ migration_job_id: migrationJobId, report_type: 'inspection' }).delete();
-        await db.table('migration_reports').insert({ tenant: this.tenant, migration_job_id: migrationJobId, report_type: 'inspection',
-          summary: JSON.stringify({ diagnostics: validation.diagnostics, exclusions: reader.allRows('exclusions') }) });
+        // Attachment inventories can dwarf the rest of the inspection. Keep
+        // large external lists in ordered pages and the count in the summary.
+        const report = { tenant: this.tenant, migration_job_id: migrationJobId };
+        await db.table('migration_reports').where({ migration_job_id: migrationJobId })
+          .where(q => q.where('report_type', 'inspection').orWhere('report_type', 'like', `${EXCLUSION_REPORT_PREFIX}%`)).delete();
+        const exclusions: Record<string, unknown>[] = [];
+        let exclusionPages = 0;
+        let attachmentExclusionCount = 0;
+        const flushPage = async () => {
+          await db.table('migration_reports').insert({
+            ...report, report_type: `${EXCLUSION_REPORT_PREFIX}${exclusionPages}`,
+            summary: JSON.stringify({ exclusions }),
+          });
+          exclusionPages++;
+          exclusions.length = 0;
+        };
+        if (presentTables.includes('exclusions')) {
+          const paged = isExternalPsaSource(manifest.source_system) && reader.rowCount('exclusions') > STAGING_BATCH_SIZE;
+          for (const row of reader.readRows('exclusions')) {
+            if (row.reason === 'attachment_unreadable') attachmentExclusionCount++;
+            exclusions.push(row);
+            if (paged && exclusions.length === STAGING_BATCH_SIZE) await flushPage();
+          }
+          if (paged && exclusions.length) await flushPage();
+        }
+        await db.table('migration_reports').insert({ ...report, report_type: 'inspection',
+          summary: JSON.stringify({ diagnostics: validation.diagnostics, exclusions, exclusionPages, attachmentExclusionCount }) });
         await db.table('migration_jobs').where({ migration_job_id: migrationJobId }).update({
           state: 'needs_configuration',
           package_id: manifest.package_id,

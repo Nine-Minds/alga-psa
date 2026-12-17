@@ -53,7 +53,7 @@ describe('workspace export profiles', () => {
     expect(CO_MANAGED_EXPORT_PROFILE.includeBilling).toBe(false);
     expect(AMP_BILLING_TABLES).toContain('invoices');
     expect(AMP_BILLING_TABLES).toContain('quotes');
-    expect(AMP_BILLING_TABLES).toContain('contracts');
+    expect(AMP_BILLING_TABLES).toContain('billing_contracts');
   });
 
   it('records a records-only run on the profile', () => {

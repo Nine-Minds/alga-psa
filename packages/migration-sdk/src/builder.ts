@@ -1,7 +1,7 @@
 import {
   AMP_ALLOWLISTED_TABLES,
-  AMP_ENTITY_TABLES,
-  AMP_CONTENT_TABLES,
+  tablesRequiringAmp23,
+  tablesRequiringAmp27,
   AMP_SCHEMA_SQL,
   AMP_TABLE_COLUMNS,
   AMP_LIMITS,
@@ -113,6 +113,18 @@ export class AmpPackageBuilder {
         content_sha256: streamingContentSha256(table => db.prepare(`SELECT * FROM ${table} ORDER BY amp_sort_key(package_record_id)`).iterate()),
         attachments_sha256: canonicalAttachmentsSha256([...indexed].map(([sha256, size]) => ({ sha256, size }))),
       };
+      // Empty tables contribute nothing to the content hash. Never discard populated ones.
+      for (const [minimum, tables] of [
+        ['2.3.0', tablesRequiringAmp23(completedManifest.format_version)],
+        ['2.7.0', tablesRequiringAmp27(completedManifest.format_version)],
+      ] as const) {
+        for (const table of tables) {
+          if (db.prepare(`SELECT 1 FROM ${table} LIMIT 1`).get()) {
+            throw new Error(`Table "${table}" requires AMP ${minimum} or later.`);
+          }
+          db.exec(`DROP TABLE ${table}`);
+        }
+      }
       this.insertRow(db, 'amp_manifest', completedManifest as unknown as Record<string, unknown>);
       db.close();
       this.db = undefined;

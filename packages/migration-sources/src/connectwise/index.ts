@@ -42,6 +42,8 @@ import {
   boardsStatement,
   countStatement,
   selectedNotesStatement,
+  selectedTimeEntriesStatement,
+  selectedAttachmentsStatement,
   selectedTicketsStatement,
   type ConnectWiseFeedName,
 } from './statements';
@@ -120,7 +122,7 @@ export const CONNECTWISE_PULL_FEEDS: readonly PullFeedDescriptor[] = CONNECTWISE
   format: 'csv' as const,
   columns: CONNECTWISE_COLUMNS[feed.feed],
   ...(feed.feed === 'SR_Service' ? { filteredBySince: true, filteredByBoards: true } : {}),
-  ...(feed.feed === 'SR_Detail' ? { filteredBySince: true, filteredByBoards: true } : {}),
+  ...(['SR_Detail', 'Time_Entry', 'Doc_Attach'].includes(feed.feed) ? { filteredBySince: true, filteredByBoards: true } : {}),
 }));
 
 export interface ConnectWisePullerDeps {
@@ -183,12 +185,13 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
       const unreadableExtras: string[] = [];
       try {
         const boardChoices = await readBoards(session, options, unreadableExtras);
-        const selectedTickets = await session
-          .count(selectedTicketsStatement({ since: options.since, excludeBoards: boardIds(options) }))
-          .catch(() => null);
-        const selectedNotes = await session
-          .count(selectedNotesStatement({ since: options.since, excludeBoards: boardIds(options) }))
-          .catch(() => null);
+        const selection = { since: options.since, excludeBoards: boardIds(options) };
+        const selected: Partial<Record<ConnectWiseFeedName, number | null>> = {
+          SR_Service: await session.count(selectedTicketsStatement(selection)).catch(() => null),
+          SR_Detail: await session.count(selectedNotesStatement(selection)).catch(() => null),
+          Time_Entry: await session.count(selectedTimeEntriesStatement(selection)).catch(() => null),
+          Doc_Attach: await session.count(selectedAttachmentsStatement(selection)).catch(() => null),
+        };
 
         for (const feed of CONNECTWISE_FEEDS) {
           const total = await session.count(countStatement(feed.table)).catch((error: unknown) => {
@@ -217,17 +220,15 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
             fileName: feed.fileName,
             reachable: readable,
             atSource: total,
-            selected: feed.feed === 'SR_Service'
-              ? selectedTickets ?? total
-              : feed.feed === 'SR_Detail'
-                ? selectedNotes ?? total
-                : total,
+            // A count can succeed even when the export join (e.g. Member) fails.
+            // A skipped feed contributes zero, whereas null falls back to atSource.
+            selected: !readable && 'optional' in feed
+              ? 0
+              : feed.feed in selected ? selected[feed.feed] ?? null : total,
           });
         }
-        // Only the feeds count towards "none of them": the board list is a
-        // convenience, and counting it made five unreadable tables plus an
-        // unreadable board list claim the login could read nothing at all.
-        if (unreadable.length === CONNECTWISE_FEEDS.length) {
+        // Neither optional tables nor the board picker establish core access.
+        if (!CONNECTWISE_FEEDS.some(feed => !('optional' in feed) && !unreadable.includes(feed.table))) {
           throw new PullError('source_permission_missing',
             `This login can read none of the tables the import needs in ${settings.database}`,
             { address: session.address });
@@ -260,6 +261,16 @@ export function createConnectWisePuller(deps: ConnectWisePullerDeps = {}): Migra
           const resuming = checkpoint.feed === feed.feed;
           const firstPart = resuming ? (checkpoint.nextPart ?? 1) : 1;
           const receivedBefore = resuming ? (checkpoint.records ?? 0) : 0;
+          if ('optional' in descriptor && !resuming) {
+            try {
+              await session.stream(CONNECTWISE_STATEMENTS[descriptor.feed]({ lastKey: 0, batchSize: 1 }), () => undefined);
+            } catch (error) {
+              const failure = translateSqlFailure(error, settings, session.address);
+              if (failure.code !== 'source_feed_missing' && failure.code !== 'source_permission_missing') throw failure;
+              context.logger.warn('[pull:connectwise] optional table unavailable', { table: descriptor.table });
+              continue;
+            }
+          }
           const writer = await sink.openFeed(feed, firstPart);
           let parts = firstPart - 1;
           let received = receivedBefore;

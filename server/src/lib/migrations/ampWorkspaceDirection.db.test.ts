@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { LocalStorageProvider } from '@alga-psa/storage/providers/LocalStorageProvider';
 import { AmpPackageBuilder, AmpSqliteReader, validateAmpPackage } from '@alga-psa/migration-sdk';
+import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES, type AmpEntityType, type AmpTable } from '@alga-psa/migration-spec';
 
 /**
  * Both transfer directions, each proved on its own installation.
@@ -307,14 +308,19 @@ describe('Alga to Alga tenant transfer, both directions', () => {
         expect(await destinationDb('users').where({ tenant: destinationTenant, is_inactive: false })).toHaveLength(0);
 
         if (direction.handoff === 'secure-file') {
-          // An installation reading an older format: the same package relabelled as 2.6 is
-          // refused with recovery instructions instead of restoring a partial tenant.
+          // A 2.3 export of the same tenant has no billing domain. It is refused
+          // with recovery instructions instead of restoring a partial tenant.
           const older = join(directory, 'older-reader.amp');
           const reader = new AmpSqliteReader(path);
           try {
-            const rows = Object.fromEntries(reader.tableNames().filter(table => table !== 'amp_manifest')
-              .map(table => [table, reader.allRows(table as import('@alga-psa/migration-spec').AmpTable)]));
-            new AmpPackageBuilder(older).write({ ...reader.manifestRows()[0], package_id: randomUUID(), format_version: '2.6.0' }, rows,
+            const billing = new Set<string>(AMP_BILLING_TABLES);
+            const rows = Object.fromEntries(reader.tableNames().filter(table => table !== 'amp_manifest' && !billing.has(table))
+              .map(table => {
+                const edges = (AMP_ENTITY_REFERENCES[table as AmpEntityType] ?? []).filter(edge => billing.has(edge.targetTable));
+                const detached = Object.fromEntries(edges.map(edge => [edge.column, null]));
+                return [table, reader.allRows(table as AmpTable).map(row => ({ ...row, ...detached }))];
+              }));
+            new AmpPackageBuilder(older).write({ ...reader.manifestRows()[0], package_id: randomUUID(), format_version: '2.3.0' }, rows,
               reader.attachmentDigests().map(sha256 => ({ sha256, size: reader.attachmentSize(sha256)!, filePath: reader.attachmentPath(sha256)! })));
           } finally { reader.close(); }
           const refused = await preflightWorkspaceTransfer(destinationDb, older, randomUUID());

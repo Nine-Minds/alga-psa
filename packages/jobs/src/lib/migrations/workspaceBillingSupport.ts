@@ -4,7 +4,7 @@ import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymen
 
 /**
  * Older packages remain readable for ordinary partial imports, but they cannot
- * restore a tenant. 2.6 and earlier lack price-book ownership, billing cadence,
+ * restore a tenant. 2.3 and earlier lack price-book ownership, billing cadence,
  * payment-reversal identity, numbering counters, per-client billing policy and
  * the ad-hoc/interaction work-item kinds, so a transfer from one would publish
  * unowned rates, re-bill settled periods, re-anchor cycles, offer a reversed

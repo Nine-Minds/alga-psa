@@ -23,7 +23,7 @@ describe('workspace billing admission', () => {
     try {
       const path = join(directory, 'tenant.amp');
       new AmpPackageBuilder(path).write(sampleManifest(), {
-        contracts: [{ package_record_id: 'contract', source_record_id: 'contract', external_identifier_namespace: 'alga:test', name: 'Annual support' }],
+        billing_contracts: [{ package_record_id: 'contract', source_record_id: 'contract', external_identifier_namespace: 'alga:test', name: 'Annual support' }],
       });
       const db = {
         raw: vi.fn().mockResolvedValue({ rows: [{ allowed: true }] }),
@@ -33,7 +33,7 @@ describe('workspace billing admission', () => {
       vi.stubEnv('FORCE_CAPABILITIES', 'co-managed:off');
       await expect(new AmpWorkspaceImportService(db as unknown as Knex).importPackage({
         packagePath: path, targetTenant: randomUUID(), name: 'Fresh destination', email: 'owner@example.invalid',
-      })).rejects.toThrow('Workspace restore cannot apply billing entities: contracts');
+      })).rejects.toThrow('Workspace restore cannot apply billing entities: billing_contracts');
       expect(db.raw).toHaveBeenCalledOnce();
       expect(db.transaction).not.toHaveBeenCalled();
       expect(db.client.acquireConnection).not.toHaveBeenCalled();
@@ -49,8 +49,8 @@ describe('workspace billing admission', () => {
   });
 
   it('allows a non-financial workspace and names every unsupported populated billing entity', () => {
-    expect(() => assertWorkspaceBillingSupported({ contracts: 0, tickets: 3 })).not.toThrow();
-    expect(() => assertWorkspaceBillingSupported({ contracts: 1, invoices: 2, quotes: 0 })).toThrow('contracts, invoices');
+    expect(() => assertWorkspaceBillingSupported({ billing_contracts: 0, tickets: 3 })).not.toThrow();
+    expect(() => assertWorkspaceBillingSupported({ billing_contracts: 1, invoices: 2, quotes: 0 })).toThrow('billing_contracts, invoices');
   });
 
   it('blocks fresh workspace preflight while keeping ordinary partial-import warnings', () => {

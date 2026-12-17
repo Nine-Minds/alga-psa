@@ -3461,7 +3461,9 @@
       "QBO",
       "Data",
       "{{kilobytes}} KB",
-      "SHA-256"
+      "SHA-256",
+      "Later",
+      "{{location}} — {{date}}"
     ],
     "caseInsensitive": [
       "agent",

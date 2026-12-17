@@ -86,7 +86,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
     return billingTabDefinitions
       .filter((tab) => {
         if (tab.value === 'payments') {
-          return algaPayEnabled && algaPayPermission.canManageConnection;
+          return algaPayEnabled && algaPayPermission.canViewPayments;
         }
         return !tab.requiredPermission || accountingCapabilities.exportsExecute;
       })
@@ -94,7 +94,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
         ...tab,
         label: t(tab.labelKey, { defaultValue: tab.label }),
       }));
-  }, [accountingCapabilities.exportsExecute, algaPayEnabled, algaPayPermission.canManageConnection, t]);
+  }, [accountingCapabilities.exportsExecute, algaPayEnabled, algaPayPermission.canViewPayments, t]);
 
   const initialSearchParams = useMemo(() => {
     const params = new URLSearchParams();
@@ -155,7 +155,7 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
   const paymentsBlocked = requestedTab === 'payments'
     && algaPayEnabled
     && algaPayPermission.loaded
-    && !algaPayPermission.canManageConnection;
+    && !algaPayPermission.canViewPayments;
 
   return (
     <div className="h-full overflow-y-auto p-6">
@@ -251,9 +251,14 @@ const BillingDashboard: React.FC<BillingDashboardProps> = ({
           )}
         </Tabs.Content>
 
-        {algaPayEnabled && algaPayPermission.canManageConnection && (
+        {algaPayEnabled && algaPayPermission.canViewPayments && (
           <Tabs.Content value="payments">
-            <AlgaPayPaymentsTab />
+            <AlgaPayPaymentsTab
+              canManageConnection={algaPayPermission.canManageConnection}
+              canRefund={algaPayPermission.canRefund}
+              canWithdraw={algaPayPermission.canWithdraw}
+              canResolveDiscrepancy={algaPayPermission.canResolveDiscrepancy}
+            />
           </Tabs.Content>
         )}
 

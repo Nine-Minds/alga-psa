@@ -152,7 +152,7 @@ export const AMP_WORKSPACE_FIELDS = {
     work_item_kind: { kind: 'text' },
     calendar_entry_package_record_id: { kind: 'reference', target: 'calendar_entries', deferred: true },
     interaction_package_record_id: { kind: 'reference', target: 'interactions', deferred: true },
-    // Billing fields, additive in 2.2. Minutes, not money: the rate lives on
+    // Billing fields, additive in 2.7. Minutes, not money: the rate lives on
     // the service/contract line this entry bills through.
     billable_minutes: { kind: 'integer' },
     service_package_record_id: { kind: 'reference', target: 'services' },
@@ -841,14 +841,16 @@ export const AMP_WORKSPACE_FIELDS = {
     active: { kind: 'flag' },
     position: { kind: 'integer' },
   },
-  contracts: {
+  // Core `contracts` (AMP 2.3) imports an external agreement as an inactive draft. This is the
+  // native contract of a tenant export, with its own columns and no required client.
+  billing_contracts: {
     currency_code: { kind: 'currency' },
     state: { kind: 'text' },
     template: { kind: 'flag' },
     organization_package_record_id: { kind: 'reference', target: 'organizations' },
     starts_at: { kind: 'timestamp' },
     ends_at: { kind: 'timestamp' },
-    renewal_of_package_record_id: { kind: 'reference', target: 'contracts', deferred: true },
+    renewal_of_package_record_id: { kind: 'reference', target: 'billing_contracts', deferred: true },
     system_default: { kind: 'flag' },
     name: { kind: 'text', required: true },
     description: { kind: 'text' },
@@ -865,7 +867,7 @@ export const AMP_WORKSPACE_FIELDS = {
     renewal_mode: { kind: 'text' },
     renewal_term_months: { kind: 'integer' },
     notice_period_days: { kind: 'integer' },
-    contract_package_record_id: { kind: 'reference', target: 'contracts', required: true },
+    contract_package_record_id: { kind: 'reference', target: 'billing_contracts', required: true },
     organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
     starts_on: { kind: 'timestamp' },
     ends_on: { kind: 'timestamp' },
@@ -889,7 +891,7 @@ export const AMP_WORKSPACE_FIELDS = {
     // The contract this line belongs to. Optional, not required: a line with no
     // contract is a reusable template, and a template must survive an export
     // whose contracts were all excluded.
-    contract_package_record_id: { kind: 'reference', target: 'contracts' },
+    contract_package_record_id: { kind: 'reference', target: 'billing_contracts' },
     name: { kind: 'text', required: true },
     description: { kind: 'text' },
     billing_frequency: { kind: 'text' },
@@ -1046,7 +1048,7 @@ export const AMP_WORKSPACE_FIELDS = {
     applies_to_service_package_record_id: { kind: 'reference', target: 'services' },
     billing_charge_type: { kind: 'text' },
     tax_treatment: { kind: 'text' },
-    // Legacy export-branch 2.2 columns. Keep them readable; current exports
+    // Exports leave these charge-level columns empty and
     // express configuration and service periods through invoice_charge_details.
     contract_line_package_record_id: { legacy: true, kind: 'reference', target: 'contract_lines' },
     parent_package_record_id: { legacy: true, kind: 'reference', target: 'invoice_charges' },
@@ -1085,7 +1087,7 @@ export const AMP_WORKSPACE_FIELDS = {
   quotes: {
     parent_quote_package_record_id: { kind: 'reference', target: 'quotes', deferred: true },
     converted_invoice_package_record_id: { kind: 'reference', target: 'invoices' },
-    converted_contract_package_record_id: { kind: 'reference', target: 'contracts' },
+    converted_contract_package_record_id: { kind: 'reference', target: 'billing_contracts' },
     template: { kind: 'flag' },
     tax_source: { kind: 'text' },
     organization_package_record_id: { kind: 'reference', target: 'organizations' },
@@ -1282,7 +1284,7 @@ export function workspaceFields(entity: string): Record<string, WorkspaceField> 
  * money field exists without one of the two.
  */
 export const AMP_MONEY_CURRENCY_SOURCES: Readonly<Record<string, { own?: string; through?: string }>> = Object.freeze({
-  contracts: { own: 'currency_code' },
+  billing_contracts: { own: 'currency_code' },
   contract_lines: { through: 'contract_package_record_id' },
   contract_line_services: { through: 'contract_line_package_record_id' },
   service_prices: { own: 'currency_code' },
@@ -1302,13 +1304,12 @@ export const AMP_MONEY_CURRENCY_SOURCES: Readonly<Record<string, { own?: string;
 });
 
 /**
- * The base billing domain, published in 2.3 (also in the legacy export-branch
- * 2.2), plus financial history added in 2.4.
+ * The billing domain and financial history. Every table here is new in 2.7.
  * A co-managed customer-admin export carries none of it: those records belong to the MSP's commercial relationship, not to
  * the customer workspace. A tenant exporting its own data carries all of it.
  */
 export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [
-  'contracts',
+  'billing_contracts',
   'client_contracts',
   'contract_lines',
   'contract_line_services',

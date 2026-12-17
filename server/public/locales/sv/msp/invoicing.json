@@ -1004,7 +1004,14 @@
       "reconcileDialogBody": "Bekräfta att externa betalningar och AlgaPay-poster har granskats och stämts av. Detta häver förnyelsespärren utan automatiska återbetalningar eller avskrivningar.",
       "reconcileNoteLabel": "Lösningsanteckning",
       "reconcileNotePlaceholder": "t.ex. Checkbetalning verifierad mot AlgaPay-reskontran",
-      "confirmReconcile": "Bekräfta avstämning"
+      "confirmReconcile": "Bekräfta avstämning",
+      "timelineTitle": "AlgaPay-betalningsaktivitet och tidslinje",
+      "feesLabel": "AlgaPay-avgifter:",
+      "issueRefund": "Gör återbetalning",
+      "payoutsLabel": "Länkade utbetalningar:",
+      "byActor": "Av:",
+      "evidenceDueBy": "Underlag ska lämnas:",
+      "refundQueued": "Begäran om AlgaPay-återbetalning skickad."
     },
     "acceptTaxDialog": {
       "title": "Godkänn skatt från {{provider}}",

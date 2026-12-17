@@ -1,4 +1,25 @@
 {
+  "contracts": [
+    {
+      "package_record_id": "contracts-example",
+      "source_record_id": "source-contracts",
+      "external_identifier_namespace": "neutral:example",
+      "organization_package_record_id": "org-acme",
+      "name": "Network support"
+    }
+  ],
+  "time_entries": [
+    {
+      "package_record_id": "time_entries-example",
+      "source_record_id": "source-time_entries",
+      "external_identifier_namespace": "neutral:example",
+      "ticket_package_record_id": "ticket-1001",
+      "technician_email": "support@acme.example",
+      "starts_at": "2026-02-11T15:15:00Z",
+      "ends_at": "2026-02-11T15:45:00Z",
+      "duration_minutes": 30
+    }
+  ],
   "people": [
     {
       "package_record_id": "people-example",
@@ -580,8 +601,8 @@
       "created_at": "2026-11-01T00:00:00Z",
       "calendar_package_record_id": "business_calendars-example",
       "weekday": 1,
-      "starts_at": "starts_at example",
-      "ends_at": "ends_at example",
+      "starts_at": "09:00:00",
+      "ends_at": "17:00:00",
       "enabled": 0
     }
   ],
@@ -644,8 +665,8 @@
       "kind": "kind example",
       "person_package_record_id": "people-example",
       "weekday": 1,
-      "starts_at": "starts_at example",
-      "ends_at": "ends_at example",
+      "starts_at": "09:00:00",
+      "ends_at": "17:00:00",
       "available": 0,
       "buffer_before": 1,
       "buffer_after": 1
@@ -823,8 +844,8 @@
       "created_at": "2026-11-01T00:00:00Z",
       "person_package_record_id": "people-example",
       "weekday": 1,
-      "starts_at": "starts_at example",
-      "ends_at": "ends_at example",
+      "starts_at": "09:00:00",
+      "ends_at": "17:00:00",
       "working": 0
     }
   ],
@@ -1424,10 +1445,10 @@
       "position": 1
     }
   ],
-  "contracts": [
+  "billing_contracts": [
     {
-      "package_record_id": "contracts-example",
-      "source_record_id": "source-contracts",
+      "package_record_id": "billing_contracts-example",
+      "source_record_id": "source-billing_contracts",
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
       "name": "name example",
@@ -1442,7 +1463,7 @@
       "source_record_id": "source-client_contracts",
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
-      "contract_package_record_id": "contracts-example",
+      "contract_package_record_id": "billing_contracts-example",
       "organization_package_record_id": "org-acme",
       "starts_on": "2026-11-01T12:00:00Z",
       "ends_on": "2026-11-01T12:00:00Z",
@@ -1455,7 +1476,7 @@
       "source_record_id": "source-contract_lines",
       "external_identifier_namespace": "neutral:example",
       "created_at": "2026-11-01T00:00:00Z",
-      "contract_package_record_id": "contracts-example",
+      "contract_package_record_id": "billing_contracts-example",
       "name": "name example",
       "description": "description example",
       "billing_frequency": "billing_frequency example",

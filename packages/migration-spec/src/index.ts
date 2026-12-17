@@ -14,7 +14,10 @@ export {
   AMP_ASSUMED_CURRENCY_EXTENSION_KEY,
   AMP_PRICE_TEXT_EXTENSION_KEY,
   AMP_PRICE_ERROR_EXTENSION_KEY,
+  AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY,
 } from './tables';
+export { normalizeContractBillingFrequency } from './billingFrequency';
+export type { AmpContractBillingFrequency } from './billingFrequency';
 export type { AmpEntityType, AmpAuxiliaryTable, AmpTable } from './tables';
 
 export { AMP_ERROR_CODES, AMP_CLI_EXIT_CODES } from './errors';
@@ -25,9 +28,12 @@ export type { AmpLimits } from './limits';
 
 export {
   AMP_FORMAT_VERSION,
+  AMP_FORMAT_SERIES,
   AMP_COMPATIBILITY,
   AMP_ADDITIVE_COLUMNS,
   parseFormatVersion,
+  tablesRequiringAmp23,
+  tablesRequiringAmp27,
   isSupportedFormatVersion,
   unsupportedVersionReason,
 } from './compatibility';
@@ -60,6 +66,8 @@ export type {
   AmpTicketRecord,
   AmpTicketCommentRecord,
   AmpAssetRecord,
+  AmpContractRecord,
+  AmpTimeEntryRecord,
   AmpProductRecord,
   AmpServiceRecord,
   AmpCatalogPriceRecord,

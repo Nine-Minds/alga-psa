@@ -714,7 +714,7 @@ describe('AMP workspace replacement', () => {
     const path = join(directory, 'partial.amp');
     const { sampleManifest } = await import('@alga-psa/migration-sdk');
     new AmpPackageBuilder(path).write(sampleManifest(), {
-      contracts: [{ package_record_id: 'annual', source_record_id: 'annual', external_identifier_namespace: 'partial', name: 'Annual support' }],
+      billing_contracts: [{ package_record_id: 'annual', source_record_id: 'annual', external_identifier_namespace: 'partial', name: 'Annual support' }],
     });
     const migrationJobId = randomUUID();
     await db('migration_jobs').insert({ tenant: source, migration_job_id: migrationJobId, owner_user_id: ids.person,
@@ -722,11 +722,11 @@ describe('AMP workspace replacement', () => {
     const { MigrationStager } = await import('./MigrationStager');
     const { MigrationDomainApplier } = await import('./appliers/MigrationDomainApplier');
     const staged = await new MigrationStager(db, source).stage(migrationJobId, path);
-    expect(staged.stagedCounts.contracts).toBe(1);
+    expect(staged.stagedCounts.billing_contracts).toBe(1);
     const { MigrationPlanner } = await import('./MigrationPlanner');
     const report = await new MigrationPlanner(db, source).preflight(migrationJobId);
     expect(report.state).toBe('ready');
-    expect(report.plan.find(entry => entry.entityType === 'contracts')).toMatchObject({ carriedNotApplied: 1, toCreate: 0 });
+    expect(report.plan.find(entry => entry.entityType === 'billing_contracts')).toMatchObject({ carriedNotApplied: 1, toCreate: 0 });
     expect(report.issues).toContainEqual(expect.objectContaining({ code: 'BILLING_CARRIED_NOT_APPLIED', severity: 'warning' }));
     const result = await new MigrationDomainApplier(db, source).applyJob(migrationJobId, ids.person);
     expect(result).toMatchObject({ skipped: 1, failed: 0, created: 0 });

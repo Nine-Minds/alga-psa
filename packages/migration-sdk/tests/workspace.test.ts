@@ -58,6 +58,8 @@ describe('neutral workspace conformance', () => {
     rows.work_items![0].phase_package_record_id = 'missing-phase';
     rows.document_folders![0].parent_package_record_id = 'document_folders-example';
     rows.time_records![0].starts_at = 'not-a-timestamp';
+    rows.time_entries![0].starts_at = '2026-02-11';
+    rows.time_entries![0].ends_at = '2026-02-12';
     rows.document_blocks![0].blocks = '{broken-json';
     rows.document_links![0].target_id = 'missing-target';
     rows.documents![0].body = '[missing](amp://files/unknown/download)';
@@ -66,7 +68,10 @@ describe('neutral workspace conformance', () => {
       expect(result.valid).toBe(false);
       expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_INVALID_REFERENCE', table: 'document_folders' }));
       expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_INVALID_REFERENCE', table: 'work_items' }));
-      expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_INVALID_VALUE', field: 'starts_at' }));
+      expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_INVALID_VALUE', table: 'time_records', field: 'starts_at' }));
+      for (const field of ['starts_at', 'ends_at']) {
+        expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_INVALID_VALUE', table: 'time_entries', field }));
+      }
       expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_INVALID_VALUE', field: 'blocks' }));
       expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_INVALID_REFERENCE', table: 'document_links' }));
       expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'AMP_INVALID_REFERENCE', table: 'documents', field: 'body' }));

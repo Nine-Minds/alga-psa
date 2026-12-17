@@ -17,7 +17,7 @@ function contractRows(): AmpPackageRows {
       { package_record_id: 'svc-support', name: 'Support' },
       { package_record_id: 'svc-backup', name: 'Backup' },
     ],
-    contracts: [{ package_record_id: 'contract-1', name: 'Managed Services', active: true }],
+    billing_contracts: [{ package_record_id: 'contract-1', name: 'Managed Services', active: true }],
     client_contracts: [
       { package_record_id: 'client-contract-1', contract_package_record_id: 'contract-1', organization_package_record_id: 'org-1' },
     ],
@@ -108,7 +108,7 @@ describe('a contract an export carries can be read back as a contract', () => {
   // with an empty contract rather than a reference to a record that is not there.
   it('empties the edge instead of dangling when the contract is not in the export', () => {
     const rows = contractRows();
-    rows.contracts = [];
+    rows.billing_contracts = [];
     rows.client_contracts = [];
     reconcileWorkspaceReferences(rows, exclude as never);
 

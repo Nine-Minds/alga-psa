@@ -62,10 +62,10 @@ describe('billing entities in the spec', () => {
     expect(edge('invoice_charges', 'invoice_package_record_id')).toMatchObject({ targetTable: 'invoices', required: true });
     expect(edge('invoice_charges', 'service_package_record_id')).toMatchObject({ targetTable: 'services' });
     expect(edge('quote_items', 'quote_package_record_id')).toMatchObject({ targetTable: 'quotes', required: true });
-    expect(edge('client_contracts', 'contract_package_record_id')).toMatchObject({ targetTable: 'contracts', required: true });
+    expect(edge('client_contracts', 'contract_package_record_id')).toMatchObject({ targetTable: 'billing_contracts', required: true });
     // Without this edge a package carries a detached list of line names and
     // rates: nothing else says which contract a line belongs to.
-    expect(edge('contract_lines', 'contract_package_record_id')).toMatchObject({ targetTable: 'contracts' });
+    expect(edge('contract_lines', 'contract_package_record_id')).toMatchObject({ targetTable: 'billing_contracts' });
     expect(edge('contract_line_services', 'contract_line_package_record_id')).toMatchObject({ targetTable: 'contract_lines', required: true });
     expect(edge('time_records', 'contract_line_package_record_id')).toMatchObject({ targetTable: 'contract_lines' });
     expect(edge('time_records', 'tax_rate_package_record_id')).toMatchObject({ targetTable: 'tax_rates' });

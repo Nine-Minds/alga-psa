@@ -1004,7 +1004,14 @@
       "reconcileDialogBody": "Confirmez que les paiements externes et les écritures AlgaPay ont été vérifiés et rapprochés. Cela lève le blocage de renouvellement sans remboursement ni passation en perte automatique.",
       "reconcileNoteLabel": "Note de résolution",
       "reconcileNotePlaceholder": "ex. Paiement par chèque vérifié dans le grand livre AlgaPay",
-      "confirmReconcile": "Confirmer le rapprochement"
+      "confirmReconcile": "Confirmer le rapprochement",
+      "timelineTitle": "Activité et chronologie de paiement AlgaPay",
+      "feesLabel": "Frais AlgaPay :",
+      "issueRefund": "Émettre un remboursement",
+      "payoutsLabel": "Versements liés :",
+      "byActor": "Par :",
+      "evidenceDueBy": "Preuves attendues :",
+      "refundQueued": "Demande de remboursement AlgaPay soumise."
     },
     "acceptTaxDialog": {
       "title": "Accepter la taxe {{provider}}",

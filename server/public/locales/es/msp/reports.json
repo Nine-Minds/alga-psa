@@ -34,7 +34,8 @@
       "billing": "Facturación",
       "inventory": "Inventario",
       "service": "Niveles de servicio",
-      "sales": "Ventas"
+      "sales": "Ventas",
+      "assets": "Activos"
     },
     "actions": {
       "viewReport": "Ver informe",
@@ -69,7 +70,8 @@
       "selectRange": "Seleccionar rango de fechas",
       "month": "Mes",
       "contractBook": "Cartera de contratos vigente, ingresos del año en curso",
-      "pipelineSnapshot": "Oportunidades abiertas hoy, ganadas este trimestre y con cierre en los próximos 30 días"
+      "pipelineSnapshot": "Oportunidades abiertas hoy, ganadas este trimestre y con cierre en los próximos 30 días",
+      "warrantyAsOfToday": "Todos los dispositivos gestionados con fecha de garantía, medidos desde hoy"
     },
     "units": {
       "daysWithCount": "{{count}} días"
@@ -223,6 +225,10 @@
       "opportunityPipeline": {
         "title": "Embudo de ventas de oportunidades",
         "description": "Embudo de ventas ponderado y previsión por etapa y moneda, con las operaciones que componen cada total."
+      },
+      "warrantyAging": {
+        "title": "Antigüedad de garantías",
+        "description": "Dispositivos gestionados agrupados según la garantía que les queda, desde ya vencida hasta 18 meses."
       }
     },
     "table": {
@@ -319,6 +325,46 @@
       "client": "Cliente",
       "pickClient": "Elija un cliente",
       "chooseClientHint": "Elija un cliente para comparar el gasto entre sus perfiles de facturación. Solo los clientes facturados con más de un perfil tienen algo que comparar."
+    },
+    "warrantyAging": {
+      "asOf": "Garantía restante al {{date}}",
+      "truncated": "Se muestran los {{count}} que vencen antes; los totales de arriba cubren todos los dispositivos.",
+      "buckets": {
+        "expired": "Vencida",
+        "d30": "En 30 días o menos",
+        "d60": "En 60 días o menos",
+        "d90": "En 90 días o menos",
+        "y1": "En 1 año o menos",
+        "m18": "En 18 meses o menos",
+        "later": "Más adelante"
+      },
+      "metrics": {
+        "withWarranty": "Dispositivos con garantía",
+        "expired": "Vencida",
+        "within90Days": "Vencida o en 90 días o menos",
+        "clients": "Clientes incluidos"
+      },
+      "sections": {
+        "buckets": "Dispositivos por tiempo restante",
+        "devices": "Dispositivos por fin de garantía"
+      },
+      "table": {
+        "device": "Dispositivo",
+        "type": "Tipo",
+        "serial": "Número de serie / etiqueta",
+        "location": "Ubicación",
+        "expiry": "La garantía termina",
+        "daysRemaining": "Días restantes",
+        "bucket": "Tiempo restante",
+        "devices": "Dispositivos"
+      },
+      "assetTypes": {
+        "workstation": "Puesto de trabajo",
+        "server": "Servidor",
+        "network_device": "Dispositivo de red",
+        "mobile_device": "Dispositivo móvil",
+        "printer": "Impresora"
+      }
     }
   },
   "contractReports": {

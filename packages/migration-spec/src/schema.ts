@@ -2,6 +2,8 @@ import { AMP_WORKSPACE_TABLES, workspaceFields } from './workspace';
 import { AMP_TABLE_COLUMNS, AMP_ALLOWLISTED_TABLES, type AmpTable } from './tables';
 
 const COLUMN_TYPES: Record<string, string> = {
+  billable: 'INTEGER',
+  duration_minutes: 'INTEGER',
   is_internal: 'INTEGER',
   is_active: 'INTEGER',
   is_preferred: 'INTEGER',
@@ -49,6 +51,8 @@ const NOT_NULL_COLUMNS: Record<AmpTable, readonly string[]> = {
     'body',
   ],
   assets: ['package_record_id', 'source_record_id', 'external_identifier_namespace', 'name'],
+  contracts: ['package_record_id', 'source_record_id', 'external_identifier_namespace', 'organization_package_record_id', 'name'],
+  time_entries: ['package_record_id', 'source_record_id', 'external_identifier_namespace', 'ticket_package_record_id', 'starts_at'],
   products: ['package_record_id', 'source_record_id', 'external_identifier_namespace', 'name'],
   catalog_prices: ['package_record_id', 'source_record_id', 'external_identifier_namespace'],
   vendor_products: [

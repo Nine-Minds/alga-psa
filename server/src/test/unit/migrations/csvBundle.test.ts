@@ -386,7 +386,7 @@ describe('CSV bundle money columns', () => {
 describe('CSV bundle contract lines', () => {
   const contractRows = (): AmpPackageRows => ({
     ...baseRows(),
-    contracts: [
+    billing_contracts: [
       { package_record_id: 'contracts-1', source_record_id: 'k1', external_identifier_namespace: 'alga:t', name: 'Managed Services', currency_code: 'USD', created_at: null, updated_at: null },
     ],
     contract_lines: [

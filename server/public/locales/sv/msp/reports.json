@@ -34,7 +34,8 @@
       "billing": "Fakturering",
       "inventory": "Lager",
       "service": "Servicenivåer",
-      "sales": "Försäljning"
+      "sales": "Försäljning",
+      "assets": "Tillgångar"
     },
     "actions": {
       "viewReport": "Visa rapport",
@@ -69,7 +70,8 @@
       "selectRange": "Välj datumintervall",
       "month": "Månad",
       "contractBook": "Aktuell avtalsportfölj, intäkter för året till dags dato",
-      "pipelineSnapshot": "Öppen pipeline nu, vunna detta kvartal, avslut inom de närmaste 30 dagarna"
+      "pipelineSnapshot": "Öppen pipeline nu, vunna detta kvartal, avslut inom de närmaste 30 dagarna",
+      "warrantyAsOfToday": "Varje hanterad enhet med ett garantidatum, räknat från i dag"
     },
     "units": {
       "daysWithCount": "{{count}} d"
@@ -223,6 +225,10 @@
       "opportunityPipeline": {
         "title": "Affärspipeline",
         "description": "Viktad pipeline och prognos per steg och valuta, med affärerna bakom varje summa."
+      },
+      "warrantyAging": {
+        "title": "Garantiålder",
+        "description": "Hanterade enheter grupperade efter hur mycket garanti som återstår, från redan utgången till 18 månader."
       }
     },
     "table": {
@@ -319,6 +325,46 @@
       "client": "Kund",
       "pickClient": "Välj en kund",
       "chooseClientHint": "Välj en kund för att jämföra kostnader mellan dess faktureringsprofiler. Endast kunder som faktureras via mer än en profil har något att jämföra."
+    },
+    "warrantyAging": {
+      "asOf": "Återstående garanti per {{date}}",
+      "truncated": "Visar de {{count}} som löper ut först; siffrorna ovan omfattar alla enheter.",
+      "buckets": {
+        "expired": "Utgången",
+        "d30": "Inom 30 dagar",
+        "d60": "Inom 60 dagar",
+        "d90": "Inom 90 dagar",
+        "y1": "Inom 1 år",
+        "m18": "Inom 18 månader",
+        "later": "Senare"
+      },
+      "metrics": {
+        "withWarranty": "Enheter med garanti",
+        "expired": "Utgången",
+        "within90Days": "Utgången eller inom 90 dagar",
+        "clients": "Kunder som ingår"
+      },
+      "sections": {
+        "buckets": "Enheter efter återstående tid",
+        "devices": "Enheter efter garantins slut"
+      },
+      "table": {
+        "device": "Enhet",
+        "type": "Typ",
+        "serial": "Serienummer / inventarienummer",
+        "location": "Plats",
+        "expiry": "Garantin slutar",
+        "daysRemaining": "Återstående dagar",
+        "bucket": "Återstående tid",
+        "devices": "Enheter"
+      },
+      "assetTypes": {
+        "workstation": "Arbetsstation",
+        "server": "Server",
+        "network_device": "Nätverksenhet",
+        "mobile_device": "Mobil enhet",
+        "printer": "Skrivare"
+      }
     }
   },
   "contractReports": {

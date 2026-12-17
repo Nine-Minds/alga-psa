@@ -99,6 +99,27 @@ original order and dates.
 
 Assets also carry an optional human tag (`asset_tag`, preferred, or the legacy `tag`; kept verbatim on apply and used as a match key), warranty end date, typed assignee and notes-document references. Declared inventory attributes use `custom_field_values`; type schemas travel in `asset_kinds.fields`.
 
+## contracts
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `organization_package_record_id` | yes | Owning organization |
+| `name` | yes | Agreement name |
+| `description` / `status` | no | Source details. Imported agreements start as inactive drafts. |
+| `starts_on` / `ends_on` | no | Calendar dates |
+| `billing_frequency` / `currency` | no | Cadence (`weekly`, `monthly`, `quarterly` or `annually`) and ISO currency code. Connectors keep the source wording in `extension_json` as `__billing_frequency_text`. An unsupported cadence becomes `monthly` on the draft, with a warning. Rates and limits stay in `extension_json`. |
+
+## time_entries
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `ticket_package_record_id` | yes | Owning ticket |
+| `technician_email` / `technician_external_identifier` / `technician_name` | no | Identity for explicit MSP user mapping. Unmapped entries are skipped. |
+| `starts_at` | yes | UTC start timestamp |
+| `ends_at` / `duration_minutes` | no | UTC end timestamp or nonnegative whole minutes from the start |
+| `notes` | no | Technician notes |
+| `billable` | no | Source flag (0 or 1). Imported entries always have zero billable minutes. |
+
 ## products
 
 Money is an integer in minor units (cents for USD, whole yen for JPY) plus an
@@ -309,7 +330,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `service_policy_alerts` | `policy_package_record_id`, `percentage`, `kind`, `assignee`, `manager`, `escalation_manager`, `channels` |
 | `service_categories` | `name`, `description`, `active`, `position` |
 | `document_folder_rules` | `kind`, `path`, `name`, `client_visible`, `position` |
-| `contracts` | `name`, `description`, `billing_frequency`, `active` |
+| `billing_contracts` | `name`, `description`, `billing_frequency`, `active` |
 | `client_contracts` | `contract_package_record_id`, `organization_package_record_id`, `starts_on`, `ends_on`, `active` |
 | `contract_lines` | `contract_package_record_id`, `name`, `description`, `billing_frequency`, `line_kind`, `custom`, `active`, `overtime_enabled`, `overtime_rate`, `overtime_threshold_hours`, `after_hours_enabled`, `after_hours_multiplier` |
 | `contract_line_services` | `contract_line_package_record_id`, `service_package_record_id`, `quantity`, `custom_rate_minor` |
@@ -339,7 +360,11 @@ Workflow definitions/versions are authored business configuration. Execution cla
 sessions and live runs are not interchange entities. Workflow tasks and history carry historical
 business evidence; an importer must not fabricate a runnable engine execution to accommodate them.
 
-## Billing entities and money (AMP 2.3)
+## Billing entities and money (AMP 2.7)
+
+`billing_contracts` is the native contract of a tenant export. An external
+agreement uses the core [`contracts`](#contracts) table and imports as an
+inactive draft.
 
 The billing entities above — contracts and their client assignments, contract
 lines with their service membership and configuration, invoices with charges,
@@ -388,13 +413,13 @@ prices for the same service and currency. Legacy baseline prices carry
 `1970-01-01`; the exporter retains all dated prices, including future changes.
 
 
-Legacy export-branch AMP 2.2 also placed `contract_line_package_record_id`,
+`invoice_charges` also defines `contract_line_package_record_id`,
 `parent_package_record_id`, `service_period_start`, `service_period_end` and
-`billing_timing` on `invoice_charges`. The reader retains these optional fields
-and their original timestamps for hash-preserving compatibility. Current exports leave them empty and carry configuration/period relationships through
-`invoice_charge_details`; there is no invented charge-level native column.
+`billing_timing`. Exports leave them empty and carry configuration/period
+relationships through `invoice_charge_details`; there is no invented
+charge-level native column.
 
-### Financial history (AMP 2.4)
+### Financial history
 
 | Entity | Native table | Relationships and amounts |
 | --- | --- | --- |
@@ -405,7 +430,7 @@ and their original timestamps for hash-preserving compatibility. Current exports
 | `credit_allocations` | `credit_allocations` | Required transaction/invoice, billing profile and `amount_minor` in the invoice currency |
 | `invoice_time_links` | `invoice_time_entries` | Required invoice/time entry and optional charge |
 
-In AMP 2.4, `invoices` also carries `billing_profile_package_record_id`.
+`invoices` also carries `billing_profile_package_record_id`.
 The following fields supplement the common record identity and timestamps.
 
 | Entity | AMP fields |
@@ -424,17 +449,16 @@ Amounts outside JavaScript's safe integer range also fail. Missing optional
 financial references generate an explicit exclusion rather than being silently
 detached from their billing owner.
 
-AMP 2.4 excludes payment and transaction metadata, provider authorization
-state and accounting bindings. It lacks sufficient configuration and
-allocation history for a full transfer. Re-export as AMP 2.7.
+Exports exclude payment and transaction metadata, provider authorization
+state and accounting bindings.
 
-### Transfer fields added in AMP 2.5
+### Contract, pricing and link fields
 
 | Entity | Additional fields |
 | --- | --- |
 | `time_records` | `billing_mode`, `invoiced`, `contract_line_source` |
 | `services` | `billing_method`, `default_rate`, `tax_rate_package_record_id`, `category_package_record_id` |
-| `contracts` | `currency_code`, `state`, `template`, `organization_package_record_id`, `starts_at`, `ends_at`, `renewal_of_package_record_id`, `system_default` |
+| `billing_contracts` | `currency_code`, `state`, `template`, `organization_package_record_id`, `starts_at`, `ends_at`, `renewal_of_package_record_id`, `system_default` |
 | `client_contracts` | `billing_profile_package_record_id`, `state`, `purchase_order_number`, `purchase_order_required`, `purchase_order_amount`, `credit_drawdown_opt_out`, `renewal_mode`, `renewal_term_months`, `notice_period_days` |
 | `contract_lines` | `billing_profile_package_record_id`, `location_package_record_id`, `category_package_record_id`, `billing_timing`, `cadence_owner`, `billing_cycle_alignment`, `enable_proration`, `custom_rate`, `minimum_billable_time`, `round_up_to_nearest`, `template`, `position`, `starts_on`, `ends_on` |
 | `tax_rates` | `currency_code`, `tax_type`, `country_code`, `active`, `composite`, `reverse_charge`, `cap_amount` |
@@ -465,7 +489,7 @@ and a nonnegative minor-unit `amount`. The optional `reversal_of`,
 are package references remapped through the ledger. Provider metadata,
 payment credentials and accounting bindings remain excluded.
 
-### Transfer fields added in AMP 2.6
+### Tax, usage and recurring period fields
 
 | Entity | AMP fields |
 | --- | --- |
@@ -485,7 +509,7 @@ rebuilds schedule keys from target identities and retains the source period
 key. Only assignment boundary and anchor date timing metadata are supported.
 Execution keys and provider credentials are excluded.
 
-### Transfer fields added in AMP 2.7
+### Price book, cadence and work item fields
 
 | Entity | AMP fields |
 | --- | --- |
