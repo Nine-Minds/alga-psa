@@ -4,13 +4,13 @@ import { withCoManagedSharedWork } from './sharedWork';
 import { snapshotCoManagedSessionActor, lockCoManagedSessionIdentity, isCoManagedUuid, isCoManagedSharedWorkError, CoManagedSharedWorkError,
   type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { coManagedTaskFieldAliases } from './sharedWorkProjection';
+import { coManagedTaskFieldAliases, CO_MANAGED_PROJECT_NAME_ALIASES, isCoManagedProjectOrganizationNameHidden } from './sharedWorkProjection';
 import { readCoManagedProjectTaskReferences } from './projectTaskReference';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
 
 /** The customer organization's display name, or '' when redacted. Single source for the project list and the reference snapshot. */
 export async function readCoManagedCustomerOrganizationName(trx: Knex.Transaction, customerTenant: string, redactedFields: Parameters<typeof isCoManagedReadFieldHidden>[0]): Promise<string> {
-  if (isCoManagedReadFieldHidden(redactedFields, coManagedTaskFieldAliases('organization_name'))) return '';
+  if (isCoManagedProjectOrganizationNameHidden(redactedFields)) return '';
   const organization = await tenantDb(trx, customerTenant).table('tenants').first('client_name');
   return organization?.client_name ?? '';
 }
@@ -74,7 +74,7 @@ export async function listCoManagedSharedProjects(db: Knex, inputActor: CoManage
 async function readProject(db: Knex, actor: CoManagedSessionActor, customerTenant: string, relationshipId: string, projectId: string): Promise<CoManagedSharedProjectRow | null> {
   try {
     return await withCoManagedSharedWork(db, actor, { tenant: customerTenant, relationshipId, kind: 'project', id: projectId }, 'read', async context => {
-      if (isCoManagedReadFieldHidden(context.redactedFields, coManagedTaskFieldAliases('project_name'))) return null;
+      if (isCoManagedReadFieldHidden(context.redactedFields, CO_MANAGED_PROJECT_NAME_ALIASES)) return null;
       const customer = tenantDb(context.trx, customerTenant);
       const project = await customer.table('projects').where('project_id', projectId).first('project_name');
       const scope = await customer.table('co_management_project_scopes').where({ relationship_id: relationshipId, project_id: projectId }).first('can_collaborate');

@@ -43,7 +43,8 @@ const CO_MANAGED_TASK_FIELD_SOURCES: Record<string, readonly string[]> = {
   project_status_mapping_id: ['status', 'selectedStatus', 'status_id', 'status_name', 'project_status_mappings', 'statuses', 'standard_statuses', 'custom_name', 'standard_status_id'],
 };
 
-/** Expand every task field's sources through the same storage and response namespaces. */
+/** Expand fields emitted as part of a task through its storage and response namespaces.
+ * Do not use this for project admission: a whole-task redaction matches these paths too. */
 export function coManagedTaskFieldAliases(field: string): readonly string[] {
   return expandCoManagedPolicyAliases([
     ...coManagedEditFieldPaths(field),
@@ -51,6 +52,16 @@ export function coManagedTaskFieldAliases(field: string): readonly string[] {
     ...(Object.hasOwn(CO_MANAGED_AUDIT_DERIVED_ALIASES, field) ? CO_MANAGED_AUDIT_DERIVED_ALIASES[field] : []),
   ], ['values', 'project_tasks', 'co_managed_project_task_references']);
 }
+/** Project labels remain visible when only the task resource is hidden. Explicit qualified
+ * organization-name policies still apply, including the historical reference-snapshot aliases. */
+export function isCoManagedProjectOrganizationNameHidden(redactedFields: readonly string[]): boolean {
+  const projectRedactions = redactedFields.filter(field => ![
+    'tasks', 'project_tasks', 'tasks.*', 'project_tasks.*',
+    'fields.tasks', 'fields.project_tasks', 'fields.tasks.*', 'fields.project_tasks.*',
+  ].includes(field));
+  return isCoManagedReadFieldHidden(projectRedactions, coManagedTaskFieldAliases('organization_name'));
+}
+
 /** Canonical sources for task fields, shared by read projection and write admission.
  * Status is derived from a mapping and either a custom or standard status. */
 const TASK_FIELD_DERIVED_SOURCES: Readonly<Record<string, readonly string[]>> = {

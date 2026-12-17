@@ -3,7 +3,7 @@ import { tenantDb } from '@alga-psa/db';
 import { withCoManagedSharedWork, type CoManagedSharedResource } from './sharedWork';
 import { snapshotCoManagedSessionActor, isCoManagedUuid, CoManagedSharedWorkError, type CoManagedSessionActor } from './sharedWorkIdentity';
 import { isCoManagedReadFieldHidden } from './sharedWorkRedaction';
-import { isCoManagedTaskResourceHidden, coManagedTaskFieldAliases, CO_MANAGED_PHASE_NAME_ALIASES } from './sharedWorkProjection';
+import { isCoManagedTaskResourceHidden, coManagedTaskFieldAliases, CO_MANAGED_PROJECT_NAME_ALIASES, CO_MANAGED_PHASE_NAME_ALIASES } from './sharedWorkProjection';
 import { readCoManagedProjectTaskReferences } from './projectTaskReference';
 import { readCoManagedCustomerOrganizationName } from './projectTaskQueue';
 import { assertCoManagedProjectWorkServed } from './projectTaskGate';
@@ -69,7 +69,7 @@ export async function getCoManagedSharedProjectScreen(db: Knex, inputActor: CoMa
   return withCoManagedSharedWork(db, actor, { tenant: customerTenant, relationshipId, kind: 'project', id: projectId }, 'read', async context => {
     const redacted = context.redactedFields;
     // A project whose name is redacted is dropped as a whole, exactly like the project list does.
-    if (isCoManagedReadFieldHidden(redacted, fieldAliases('project_name'))) throw new CoManagedSharedWorkError();
+    if (isCoManagedReadFieldHidden(redacted, CO_MANAGED_PROJECT_NAME_ALIASES)) throw new CoManagedSharedWorkError();
     const customer = tenantDb(context.trx, customerTenant);
 
     const projectQuery = customer.table('projects').where('projects.project_id', projectId);

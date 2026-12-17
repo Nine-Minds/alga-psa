@@ -73,3 +73,13 @@ it.each(['taskName', 'values.taskName', 'co_managed_project_task_references.task
   });
   expect(list.rows).toEqual([]);
 });
+
+// Whole-task policy must not hide independent project labels, while explicitly named
+// organization fields (covered above) still mask the live label and cached snapshots.
+it.each(['tasks', 'project_tasks', 'fields.tasks', 'fields.project_tasks', 'tasks.*', 'project_tasks.*'])('keeps the project organization under a whole-task %s redaction', async alias => {
+  expect(await readCoManagedCustomerOrganizationName({} as any, resource.tenant, [alias])).toBe('Customer Co');
+  expect(await readCoManagedCustomerOrganizationName({} as any, resource.tenant, [alias, 'values.organization_name'])).toBe('');
+});
+it.each(['*', 'fields'])('still hides the organization under the global %s policy', async alias => {
+  expect(await readCoManagedCustomerOrganizationName({} as any, resource.tenant, [alias])).toBe('');
+});
