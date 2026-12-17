@@ -36,6 +36,13 @@ import { createClient, createTenant, createUser } from '../../../test-utils/test
 
 const describeDb = await describeWithDb();
 
+// Citus rejects UPDATE statements that include a distribution column, even
+// when the assigned value is unchanged. Restore only mutable row values.
+const withoutTenant = <T extends { tenant: unknown }>(row: T) => {
+  const { tenant: _tenant, ...mutableValues } = row;
+  return mutableValues;
+};
+
 interface Customer {
   tenant: string;
   relationshipId: string;
@@ -566,13 +573,13 @@ describeDb('co-managed ticket queue and handoffs on real Postgres', { shuffle: f
       await db('co_management_ticket_handoffs').where({ tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: unassignedId }).delete();
       await db('co_management_ticket_work').where({ tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: unassignedId }).delete();
       await db('co_management_ticket_handoffs').where({ tenant: A.tenant, relationship_id: A.relationshipId, operation_id: a3EscalationId }).delete();
-      await db('co_management_ticket_work').where({ tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: assignedId }).update(a3Work);
-      await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: assignedId }).update(a3ReferenceBefore);
+      await db('co_management_ticket_work').where({ tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: assignedId }).update(withoutTenant(a3Work));
+      await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: A.tenant, relationship_id: A.relationshipId, ticket_id: assignedId }).update(withoutTenant(a3ReferenceBefore));
       await db('tickets').where({ tenant: A.tenant, ticket_id: unassignedId }).update({ status_id: a4Ticket.status_id, is_closed: a4Ticket.is_closed });
       await db('tickets').where({ tenant: A.tenant, ticket_id: assignedId }).update({ response_state: a3Ticket.response_state });
       await db('users').where({ tenant: msp, user_id: tech.userId }).update(priorTechName);
-      if (bWork) await db('co_management_ticket_work').where({ tenant: B.tenant, relationship_id: B.relationshipId, ticket_id: customerAssignedId }).update(bWork);
-      if (bReference) await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: B.tenant, relationship_id: B.relationshipId, ticket_id: customerAssignedId }).update(bReference);
+      if (bWork) await db('co_management_ticket_work').where({ tenant: B.tenant, relationship_id: B.relationshipId, ticket_id: customerAssignedId }).update(withoutTenant(bWork));
+      if (bReference) await db('co_managed_ticket_references').where({ tenant: msp, customer_tenant: B.tenant, relationship_id: B.relationshipId, ticket_id: customerAssignedId }).update(withoutTenant(bReference));
       await db('tickets').where({ tenant: B.tenant, ticket_id: customerAssignedId }).update({ assigned_to: bTicket.assigned_to, response_state: bTicket.response_state });
       await db('users').where({ tenant: B.tenant, user_id: B.admin.userId }).update(priorCustomerAssigneeName);
     }
