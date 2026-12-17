@@ -365,6 +365,11 @@ does not carry subsequent changes.
    in the failed state. Give the operator the receiving tenant UUID, import job
    UUID and original digest. The account is only a holding location. No domain
    records are applied there. Without an account, use the secure file handoff.
+   The archive that job retains is the whole source tenant, so it is served
+   only to an internal user who still holds `import_export:manage`, every read
+   of it is audited, and the maintenance sweep deletes the archive itself once
+   the source retention window closes — the installation path reads the
+   operator's own copy, never that row.
 4. The installation database owner selects a new, unused tenant UUID. Configure
    the destination database, provider and job runner on the server. Confirm
    that the migration worker uses the same database and storage. Never put
