@@ -1,0 +1,91 @@
+// Isolated public-page compiler timing only. Never use these outputs in CI gates.
+import assert from 'node:assert/strict';
+import { spawn, execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, renameSync, mkdirSync, writeFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
+import { randomUUID } from 'node:crypto';
+
+assert.equal(process.cwd(), '/app/server');
+assert.equal(process.env.COMPILER_FIXTURE, 'offline');
+assert(!existsSync('/app/.git'));
+const route = 'src/app/auth/msp/signin/page.tsx';
+const source = readFileSync(route, 'utf8');
+const marker = randomUUID();
+const dist = '.next/teams-development';
+const cache = 'dev/cache/turbopack';
+
+async function sample(trial, edited = false) {
+  const start = performance.now();
+  const child = spawn(process.execPath,
+    ['/app/node_modules/next/dist/bin/next', 'dev', '--disable-source-maps', '-H', '127.0.0.1', '-p', '3000'],
+    { env: { ...process.env, NEXT_DIST_DIR: dist, NODE_ENV: 'development',
+      NODE_OPTIONS: '--max-old-space-size=12288', E2E_SKIP_APP_INIT: 'true',
+      EDITION: 'enterprise', NEXT_PUBLIC_EDITION: 'enterprise', E2E_TEAMS_DEVELOPMENT: 'true',
+      TEAMS_EMULATOR_MODE: 'true', NEXT_TELEMETRY_DISABLED: '1', NEXT_PUBLIC_APP_URL: 'http://localhost:3000' },
+    stdio: ['ignore', 'pipe', 'pipe'] });
+  let diagnostics = '';
+  for (const output of [child.stdout,child.stderr]) output.on('data', chunk => {
+    diagnostics = (diagnostics + chunk).slice(-200000);
+  });
+  const stopped = new Promise(resolve => child.once('exit', (code, signal) => resolve({code,signal})));
+  let ready, status;
+  try {
+    const deadline = AbortSignal.timeout(210000);
+    let response;
+    while (!response) {
+      deadline.throwIfAborted();
+      assert.equal(child.exitCode, null);
+      try {
+        response = await fetch('http://127.0.0.1:3000/auth/msp/signin', { signal: deadline, redirect: 'manual' });
+      } catch (error) {
+        if (error.cause?.code !== 'ECONNREFUSED') throw error;
+        await delay(200);
+      }
+    }
+    status = response.status;
+    const body = await response.text();
+    ready = performance.now();
+    assert.equal(status, 200);
+    assert(body.includes('<html') && !/__next_error__|data-nextjs-error|NEXT_HTTP_ERROR_FALLBACK|\$RX\(/.test(body));
+    assert.equal(body.includes(marker), edited);
+    await delay(3000);
+  } finally {
+    child.kill('SIGTERM');
+    const guard = setTimeout(() => child.kill('SIGKILL'), 30000);
+    const exit = await stopped;
+    clearTimeout(guard);
+    const done = performance.now();
+    const bytes = existsSync(dist+'/'+cache) ? Number(execFileSync('du',['-sb',dist+'/'+cache],{encoding:'utf8'}).split('\t')[0]) : 0;
+    console.log('MEASURE '+JSON.stringify({trial, status, seconds: ready && (ready-start)/1000,
+      total: (done-start)/1000, exit, bytes, edited,
+      errors: [...new Set(diagnostics.match(/(?:[a-zA-Z]+Error|MODULE_NOT_FOUND|ECONNREFUSED|EACCES|ENOSPC|ENOMEM|EADDRINUSE)/g))]}));
+    assert.equal(exit.code, 0);
+  }
+}
+
+// Keep only compiler cache files. Never carry forward rendered pages, route
+// output, a running application or browser state. Every trial boots a new CLI.
+function rotate(trial, reuse) {
+  const previous = '.next/completed-'+trial;
+  renameSync(dist, previous);
+  if (reuse) {
+    mkdirSync(dist+'/dev/cache',{recursive:true});
+    renameSync(previous+'/'+cache, dist+'/'+cache);
+  }
+}
+await sample('cold');
+rotate('cold',true);
+await sample('warm');
+rotate('warm',true);
+const changed = source.replace("title: t('auth.msp.signin.title'", "other: { 'x-fixture': '"+marker+"' }, title: t('auth.msp.signin.title'");
+assert.notEqual(changed,source);
+try {
+  writeFileSync(route, changed);
+  await sample('edited',true);
+} finally {
+  writeFileSync(route, source);
+}
+rotate('edited',true);
+await sample('reverted');
+rotate('reverted',false);
+await sample('second-cold');
