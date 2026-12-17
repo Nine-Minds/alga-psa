@@ -335,7 +335,11 @@ describe('portal and email client replies emit ticket.response_state_changed (37
     });
 
     const messageId = `reply-${randomUUID()}@example.com`;
+    // The staged source carries its wire headers to the sender-auth gate, so the reply
+    // arrives the way a DKIM-aligned client mail does: the receiving MTA's own block.
+    const fromDomain = from.split('@')[1];
     const rawMime = Buffer.from([
+      `Authentication-Results: mx.google.com; dkim=pass header.d=${fromDomain}; spf=pass smtp.mailfrom=${fromDomain}; dmarc=pass header.from=${fromDomain}`,
       `From: Sender <${from}>`,
       'To: Support <support@example.com>',
       'Subject: Re: Client reply ticket',

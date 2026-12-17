@@ -31,7 +31,8 @@ import {
   ServiceCard,
 } from './PulseCards';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
+import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -192,16 +193,15 @@ export default function ClientCommandCenter({
   }, [resolveTab, openFocus]);
 
   const { money } = useCurrencyFormat();
+  const { locale } = useFormatters();
   const currencyCode = pulse?.money?.currencyCode ?? 'USD';
-  const formatMoney = useCallback((cents: number) => {
+  const formatMoney = useCallback((cents: number, currency = currencyCode) => {
     try {
-      return formatCurrencyWithSymbol(cents / 100, undefined, currencyCode, {
-        maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
-      });
+      return formatCurrencyFromMinorUnits(cents, locale, currency);
     } catch {
       return money(cents);
     }
-  }, [currencyCode, money]);
+  }, [currencyCode, locale, money]);
 
   const navigateToRef = useCallback((refType: string, refId: string) => {
     switch (refType) {
