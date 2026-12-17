@@ -31,7 +31,7 @@ When you check something out with **Requires acceptance** on (see [Acceptance](.
 
 To decline, select **Decline**, optionally explain why, and select **Decline equipment**. Your provider is told. If the agreement changed while the dialog was open, you are asked to reload the page and read it again.
 
-Once answered, the item shows **Accepted** (or **Declined**) in the Acceptance column. An acceptance given in the portal does not file a PDF receipt; one given from the emailed link does (see [Declined and accepted](./acceptance.md#declined-and-accepted)).
+Once answered, the item shows **Accepted** (or **Declined**) in the Acceptance column. Accepting in the portal files the same stamped PDF receipt on the asset and on the holder as the emailed link and **Mark accepted** do. It is created in the background, so it can take a moment to appear (see [Declined and accepted](./acceptance.md#declined-and-accepted)).
 
 ![My equipment after accepting, with the Accepted badge and no waiting section](./images/portal-my-equipment-accepted.png)
 
