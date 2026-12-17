@@ -47134,6 +47134,189 @@ export const chatApiRegistry: ChatApiRegistryEntry[] = [
     }
   },
   {
+    "id": "get-_api_v1_projects_tasks_taskid_documents",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents",
+    "displayName": "List project task documents",
+    "summary": "List project task documents",
+    "description": "Returns the files attached to a task, newest first, including images pasted into its description. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ProjectTaskDocumentResource"
+          }
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "post-_api_v1_projects_tasks_taskid_documents",
+    "method": "post",
+    "path": "/api/v1/projects/tasks/{taskId}/documents",
+    "displayName": "Upload a project task document",
+    "summary": "Upload a project task document",
+    "description": "Attaches a file to a task. Send multipart/form-data with a `file` field. The document is internal only. Requires project:update and document:create. Multipart only: MCP and JSON clients should use `POST /api/v1/documents` (or the `attach_file` MCP tool) instead.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      }
+    ],
+    "responseBodySchema": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/ProjectTaskDocumentResource"
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_documents_documentid",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents/{documentId}",
+    "displayName": "Download a project task document",
+    "summary": "Download a project task document",
+    "description": "Downloads a file attached to a task as binary data. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "Document UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Document UUID."
+        }
+      }
+    ]
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_documents_documentid_thumbnail",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents/{documentId}/thumbnail",
+    "displayName": "Get a project task document thumbnail",
+    "summary": "Get a project task document thumbnail",
+    "description": "Serves the cached 200x200 thumbnail of an image, PDF or video document. Returns 404 for types that have none. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "Document UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Document UUID."
+        }
+      }
+    ]
+  },
+  {
+    "id": "get-_api_v1_projects_tasks_taskid_documents_documentid_preview",
+    "method": "get",
+    "path": "/api/v1/projects/tasks/{taskId}/documents/{documentId}/preview",
+    "displayName": "Get a project task document preview",
+    "summary": "Get a project task document preview",
+    "description": "Serves the cached 800x600 preview of an image, PDF or video document. Returns 404 for types that have none. Requires project:read and document:read.",
+    "tags": [
+      "Projects"
+    ],
+    "approvalRequired": false,
+    "parameters": [
+      {
+        "name": "taskId",
+        "in": "path",
+        "required": true,
+        "description": "Project task UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Project task UUID."
+        }
+      },
+      {
+        "name": "documentId",
+        "in": "path",
+        "required": true,
+        "description": "Document UUID.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "description": "Document UUID."
+        }
+      }
+    ]
+  },
+  {
     "id": "get-_api_v1_projects",
     "method": "get",
     "path": "/api/v1/projects",

@@ -1,3 +1,4 @@
+import { activeMspTechnicians, lookupMappedTechnicianUserId, TECHNICIAN_WARNING } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { TicketModel } from '@alga-psa/shared/models/ticketModel';
 import { predictHistoryIssues } from './historyPlanning';
@@ -9,6 +10,8 @@ import { getAssetTypeBySlug } from '@alga-psa/assets/lib/assetTypeRegistry';
 import { coerceAttributeValue, isBuiltinAssetTypeSlug } from '@alga-psa/assets/lib/assetTypeAttributes';
 import { isLicensedUserType } from '@alga-psa/types';
 import { planCatalogPrices } from '../catalogPricePlan';
+import { isExternalPsaSource } from '../sourceTypes';
+import { catalogImportPolicy } from '../priceBookJobIdentity';
 import {
   computeReconciliationPlan,
   type ReconciliationPlanResult,
@@ -90,11 +93,37 @@ export class MigrationPlanner {
     if ((stagedCounts.checkouts ?? 0) > 0) {
       issues.push(...(await this.checkCheckoutConfiguration(migrationJobId, configuration)));
     }
+    if (stagedCounts.time_entries) {
+      issues.push(...await this.checkTechnicians(migrationJobId, configuration));
+    }
     let serviceMatched = 0;
-    if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
+    // External imports have no reviewed book or effective date. Preserve
+    // the prices for separate review without publishing them on apply.
+    const { deferPrices } = catalogImportPolicy(job, new Set(Object.keys(stagedCounts)));
+    if (deferPrices) {
+      const deferred = await db.table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: 'catalog_prices', planned_outcome: 'new' })
+        .update({ planned_outcome: 'skipped' });
+      if (deferred) issues.push({
+        severity: 'warning', code: 'CATALOG_PRICES_DEFERRED', entityType: 'catalog_prices', recordCount: Number(deferred),
+        message: 'Download the staged prices and import them through Price Books to review their effective date. This job skips price changes.',
+      });
+    } else if (!migrationTargetPolicies(job) && ((stagedCounts.services ?? 0) > 0 || (stagedCounts.catalog_prices ?? 0) > 0)) {
       const priceChecks = await this.checkCatalogPriceConfiguration(migrationJobId, configuration, stagedCounts);
       issues.push(...priceChecks.issues);
       serviceMatched = priceChecks.servicesMatched;
+    }
+    if (isExternalPsaSource(job.source_system)) {
+      const inspection = await db.table('migration_reports')
+        .where({ migration_job_id: migrationJobId, report_type: 'inspection' }).first('summary');
+      const summary = typeof inspection?.summary === 'string' ? JSON.parse(inspection.summary) : inspection?.summary;
+      // Older jobs only stored the inline list.
+      const omitted = summary?.attachmentExclusionCount
+        ?? summary?.exclusions?.filter((item: { reason: string }) => item.reason === 'attachment_unreadable').length;
+      if (omitted) issues.push({
+        severity: 'warning', code: 'ATTACHMENT_FILES_EXCLUDED', recordCount: omitted,
+        message: 'Ticket attachment files are unavailable. Download the exclusion list for file names, sizes and tickets.',
+      });
     }
     if ((stagedCounts.products ?? 0) > 0 || (stagedCounts.vendor_products ?? 0) > 0) {
       const productChecks = await this.checkProductConfiguration(
@@ -109,6 +138,30 @@ export class MigrationPlanner {
     }
     issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
     issues.push(...(await this.blockReconciliationConflicts(migrationJobId, reconciliation)));
+
+    // An operator skip has no target. An identity skip still resolves through the ledger.
+    for (const [entity, parent, field, code, message] of [
+      ['contracts', 'organizations', 'organization_package_record_id', 'CONTRACT_OWNER_UNAVAILABLE',
+        'Resolve the organization for each contract before applying the import.'],
+      ['time_entries', 'tickets', 'ticket_package_record_id', 'TIME_ENTRY_TICKET_UNAVAILABLE',
+        'Resolve the ticket for each time entry before applying the import.'],
+    ] as const) {
+      if (!stagedCounts[entity]) continue;
+      const liveTargets = parent === 'tickets'
+        ? db.table('tickets').select('ticket_id')
+        : db.table('clients').select('client_id');
+      const available = db.table('migration_staged_records')
+        .where({ migration_job_id: migrationJobId, entity_type: parent, validation_state: 'valid' })
+        .where(query => query.where({ planned_outcome: 'new' }).orWhereIn('planned_target_entity_id', liveTargets))
+        .select('package_record_id');
+      const blocked = await this.blockRecords(migrationJobId, entity, query => query
+        .where({ planned_outcome: 'new' })
+        .whereRaw("COALESCE(payload ->> ?, '') NOT IN (?)", [field, available]), { code, message });
+      if (blocked.count) issues.push({
+        severity: 'blocking', code, message, entityType: entity,
+        recordCount: blocked.count, sampleRecordIds: blocked.sample,
+      });
+    }
 
     const carried = await this.summarizeCarriedHistory(migrationJobId, stagedCounts);
     issues.push(...(await this.checkCarriedDates(migrationJobId, stagedCounts, configuration)));
@@ -159,6 +212,12 @@ export class MigrationPlanner {
         entry.toSkipIdentityMapped += matchedServices;
       }
       return entry;
+    });
+
+    const drafts = plan.find(entry => entry.entityType === 'contracts')?.toCreate;
+    if (drafts) issues.push({
+      severity: 'warning', code: 'CONTRACTS_IMPORTED_AS_DRAFTS', entityType: 'contracts', recordCount: drafts,
+      message: `${drafts} contract(s) will be imported as inactive drafts requiring manual activation.`,
     });
 
     const blocking = issues.filter((issue) => issue.severity === 'blocking');
@@ -906,6 +965,33 @@ export class MigrationPlanner {
       }
     }
     return { issues, skuMatchedCount };
+  }
+
+  private async checkTechnicians(jobId: string, configuration: MigrationJobConfiguration): Promise<PreflightIssue[]> {
+    const db = tenantDb(this.knex, this.tenant);
+    const active = new Set(await activeMspTechnicians(db).pluck('user_id'));
+    const scope = { migration_job_id: jobId, entity_type: 'time_entries' };
+    const query = db.table('migration_staged_records').where(scope).where({ planned_outcome: 'new' })
+      .select('package_record_id', 'payload');
+    let count = 0;
+    const sample: string[] = [];
+    for await (const rows of stagedRecordBatches(query)) {
+      const skipped = rows.filter(row => {
+        const payload = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
+        const id = lookupMappedTechnicianUserId(configuration.technicians?.userMapping, payload);
+        return !id || !active.has(id);
+      }).map(row => row.package_record_id);
+      if (!skipped.length) continue;
+      await db.table('migration_staged_records').where(scope).whereIn('package_record_id', skipped)
+        .update({ planned_outcome: 'skipped' });
+      count += skipped.length;
+      sample.push(...skipped.slice(0, SAMPLE_LIMIT - sample.length));
+    }
+    return count ? [{
+      severity: 'warning', code: TECHNICIAN_WARNING, entityType: 'time_entries',
+      recordCount: count, sampleRecordIds: sample,
+      message: `${count} time entries will be skipped. Map their technicians to active MSP users in Configure.`,
+    }] : [];
   }
 
   private async checkCheckoutConfiguration(

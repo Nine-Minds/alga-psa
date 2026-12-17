@@ -4,6 +4,8 @@ import { type MigrationSourceType } from './sourceTypes';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
 import type { AmpEntityType, AmpManifest } from '@alga-psa/migration-spec';
 
+export const EXCLUSION_REPORT_PREFIX = 'inspection:exclusions:';
+
 /** Lifecycle states of a migration job (mirrors the migration_job_state enum). */
 export type MigrationJobState =
   // Three states precede `uploaded` on a job that pulls its own records:
@@ -349,6 +351,7 @@ export interface MigrationJobConfiguration {
   tickets?: TicketMigrationConfiguration;
   assets?: AssetMigrationConfiguration;
   checkouts?: CheckoutMigrationConfiguration;
+  technicians?: { userMapping?: Record<string, string> };
   products?: ProductMigrationConfiguration;
   services?: ServiceMigrationConfiguration;
   priceBook?: PriceBookMigrationConfiguration;
@@ -682,6 +685,11 @@ export const SKU_MATCH_WARNING_CODE = 'PRODUCT_SKU_MATCHED';
 
 export function skuMatchWarning(productName: string, sku: string): string {
   return JSON.stringify({ code: SKU_MATCH_WARNING_CODE, context: { productName, sku } });
+}
+
+/** An imported contract whose source cadence has no Alga equivalent. */
+export function billingFrequencyDefaultedWarning(frequency: string): string {
+  return JSON.stringify({ code: 'CONTRACT_BILLING_FREQUENCY_DEFAULTED', context: { frequency } });
 }
 
 /** True for both the code form and the warnings written before it. */

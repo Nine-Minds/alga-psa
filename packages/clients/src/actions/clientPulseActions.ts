@@ -2,7 +2,7 @@
 
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
-import { createTenantKnex, withTransaction } from '@alga-psa/db';
+import { createTenantKnex, localDateForInstant, resolveEffectiveTimeZone, withTransaction } from '@alga-psa/db';
 import { getAuthorizedDocumentById } from '@alga-psa/shared/lib/documentAccess';
 import { resolveMeetingDocumentBrowserActor } from '@alga-psa/auth/lib/meetingDocumentActor';
 import type { IUser } from '@alga-psa/types';
@@ -33,7 +33,6 @@ import type {
   ClientPulseMoney,
   ClientPulseNotes,
   ClientPulsePeople,
-  ClientPulseProfileAr,
   ClientPulseRecord,
   ClientPulseService,
   ClientPulseTicketSla,
@@ -41,7 +40,12 @@ import type {
   ClientPulseWip,
 } from '../lib/commandCenterTypes';
 import { listClientBillingProfiles } from '@alga-psa/shared/billingClients/billingProfiles';
-import { ageInvoicesByProfile, summariseClientAr } from '@alga-psa/shared/billingClients/billingProfileAr';
+import {
+  clientArByCurrency,
+  whereInvoiceIsReceivable,
+  whereInvoiceIsUnpaid,
+  whereSettledPayment,
+} from '@alga-psa/shared/billingClients/billingProfileAr';
 import {
   ticketProjectAttributionJoin,
   ticketProjectIdExpression,
@@ -66,7 +70,6 @@ function clientPulseActionErrorFrom(error: unknown): ClientPulseActionError | nu
 const DAY_MS = 86_400_000;
 const DRAFT_INVOICE_PREVIEW_LIMIT = 5;
 const NOTE_PREVIEW_LINE_LIMIT = 2;
-const COMPLETED_PAYMENT_STATUS = 'completed';
 const DELIVERED_STOCK_UNIT_STATUS = 'delivered';
 const TERMINAL_RMA_STATUSES = ['closed'];
 const TERMINAL_SALES_ORDER_STATUSES = ['fulfilled', 'invoiced', 'closed', 'cancelled'];
@@ -676,34 +679,45 @@ async function fetchMoney(
   tenant: string,
   clientId: string,
   nowMs: number,
+  userId: string,
+  defaultCurrency: string,
 ): Promise<{ money: ClientPulseMoney; flags: ClientAttentionFlag[] }> {
   // The aggregate carries `tenant` so the join below can match on the
   // distribution key: without it Citus cannot push the join down to a single
   // shard and opens a connection to another node mid-transaction, which is how
   // this query started failing in production once that node hit its ceiling.
-  const completedPayments = trx('invoice_payments')
-    .where({ tenant, status: COMPLETED_PAYMENT_STATUS })
+  const zone = await resolveEffectiveTimeZone(trx, tenant, userId);
+  const today = localDateForInstant(new Date(nowMs), zone).toString();
+  const netPayments = trx('invoice_payments')
+    .modify(whereSettledPayment, today, zone)
+    .where({ tenant })
     .groupBy('tenant', 'invoice_id')
     .select('tenant', 'invoice_id')
     .sum({ paid_amount: 'amount' })
     .as('ip');
 
-  const [invoiceRows, draftRows, draftAggRow, contractAssignments, tenantToday, currencyRow, timeWipRow, ticketMaterialWipRow, projectMaterialWipRow] = await Promise.all([
+  const [invoiceRows, draftRows, draftTotals, contractAssignments, tenantToday, timeWipRow, ticketMaterials, projectMaterials] = await Promise.all([
     trx('invoices as i')
-      .leftJoin(completedPayments, function joinCompletedPayments() {
+      .leftJoin(netPayments, function joinNetPayments() {
         this.on('ip.invoice_id', '=', 'i.invoice_id').andOn('ip.tenant', '=', 'i.tenant');
       })
       .where({ 'i.tenant': tenant, 'i.client_id': clientId })
       .andWhere(function finalizedPredicate() {
         this.whereNotNull('i.finalized_at').orWhere('i.status', '!=', 'draft');
       })
+      // A voided invoice keeps finalized_at and its gross total and loses its
+      // applied credit, and 'cancelled' passes the draft test above — so
+      // without this the card dunned for money the business had written off,
+      // and disagreed with the AR aging report about the same client.
+      .modify((builder) => whereInvoiceIsReceivable(builder, 'i'))
+      .modify((builder) => whereInvoiceIsUnpaid(builder, 'i'))
       .andWhere(function nonPrepaymentPredicate() {
         this.whereNull('i.is_prepayment').orWhere('i.is_prepayment', false);
       })
       .select(
         'i.invoice_id',
         'i.invoice_number',
-        'i.due_date',
+        trx.raw("to_char(i.due_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') as due_date"),
         'i.total_amount',
         'i.credit_applied',
         'i.currency_code',
@@ -713,7 +727,7 @@ async function fetchMoney(
     trx('invoices')
       .where({ tenant, client_id: clientId, status: 'draft' })
       .whereNull('finalized_at')
-      .select('invoice_id', 'invoice_number', 'total_amount', 'created_at')
+      .select('invoice_id', 'invoice_number', 'total_amount', 'created_at', 'currency_code')
       .orderBy('created_at', 'desc')
       .limit(DRAFT_INVOICE_PREVIEW_LIMIT),
     // Full aggregate — the preview above is capped, but the flag and the
@@ -721,9 +735,11 @@ async function fetchMoney(
     trx('invoices')
       .where({ tenant, client_id: clientId, status: 'draft' })
       .whereNull('finalized_at')
-      .count<{ count: string }>('invoice_id as count')
-      .sum({ total: 'total_amount' })
-      .first(),
+      .select('currency_code')
+      .count('invoice_id as count')
+      .sum('total_amount as total')
+      .groupBy('currency_code')
+      .orderBy('currency_code'),
     trx('client_contracts as cc')
       .join('contracts as c', function joinContracts() {
         this.on('cc.contract_id', '=', 'c.contract_id').andOn('cc.tenant', '=', 'c.tenant');
@@ -731,12 +747,6 @@ async function fetchMoney(
       .where({ 'cc.tenant': tenant, 'cc.client_id': clientId, 'cc.is_active': true, 'c.owner_client_id': clientId })
       .select('cc.contract_id', 'cc.is_active', 'cc.start_date', 'cc.end_date', 'c.status as contract_status'),
     getTenantLocalToday(trx, tenant),
-    trx('invoices')
-      .where({ tenant, client_id: clientId })
-      .whereNotNull('currency_code')
-      .select('currency_code')
-      .orderBy('created_at', 'desc')
-      .first(),
     trx('time_entries as te')
       .leftJoin('tickets as wt', function joinWipTickets() {
         this.on('te.work_item_id', '=', 'wt.ticket_id').andOn('te.tenant', '=', 'wt.tenant');
@@ -778,19 +788,21 @@ async function fetchMoney(
     trx('ticket_materials')
       .where({ tenant, client_id: clientId, is_billed: false })
       .select(
+        'currency_code',
         trx.raw('COALESCE(SUM(ROUND(quantity::numeric * rate::numeric)), 0) as total_cents'),
         trx.raw('COUNT(ticket_material_id)::int as material_count'),
         trx.raw('MIN(created_at) as oldest_created_at'),
       )
-      .first(),
+      .groupBy('currency_code'),
     trx('project_materials')
       .where({ tenant, client_id: clientId, is_billed: false })
       .select(
+        'currency_code',
         trx.raw('COALESCE(SUM(ROUND(quantity::numeric * rate::numeric)), 0) as total_cents'),
         trx.raw('COUNT(project_material_id)::int as material_count'),
         trx.raw('MIN(created_at) as oldest_created_at'),
       )
-      .first(),
+      .groupBy('currency_code'),
   ]);
 
   const activeContractIds = new Set<string>();
@@ -815,48 +827,47 @@ async function fetchMoney(
   // client totals below are the sum of the rows, computed from the same
   // invoices — so a segmented client comparing the two can never find a gap.
   const profiles = await listClientBillingProfiles(trx, tenant, clientId, { includeInactive: true });
-  const aged = ageInvoicesByProfile(invoiceRows as any[], nowMs);
-  const arSummary = summariseClientAr({
-    profiles,
-    aged,
-    creditByProfile: new Map(),
-  });
-  const { aging, outstandingTotalCents, unpaidInvoiceCount } = arSummary;
-  const agingByProfile: ClientPulseProfileAr[] | undefined = arSummary.isSegmented
-    ? arSummary.rows.map((row) => ({
-        billingProfileId: row.billingProfileId,
-        name: row.name,
-        isDefault: row.isDefault,
-        aging: row.aging,
-        outstandingTotalCents: row.outstandingTotalCents,
-        unpaidInvoiceCount: row.unpaidInvoiceCount,
-      }))
-    : undefined;
+  const byCurrency = clientArByCurrency(
+    profiles, invoiceRows, Date.parse(today), defaultCurrency,
+  ).map(({ currencyCode, aging, outstandingTotalCents, unpaidInvoiceCount, rows, isSegmented }) => ({
+    currencyCode, aging, outstandingTotalCents, unpaidInvoiceCount,
+    ...(isSegmented ? { agingByProfile: rows } : {}),
+  }));
 
   const draftInvoices = (draftRows as any[]).map((row) => ({
     invoice_id: row.invoice_id,
     invoice_number: row.invoice_number ?? null,
+    currencyCode: row.currency_code,
     totalCents: toNumber(row.total_amount),
     created_at: toIsoString(row.created_at) ?? new Date(0).toISOString(),
   }));
 
-  const draftInvoiceCount = toNumber((draftAggRow as any)?.count);
-  const draftTotalCents = toNumber((draftAggRow as any)?.total);
+  const draftInvoiceCount = draftTotals.reduce((sum, row) => sum + toNumber(row.count), 0);
+  const draftAmounts = draftTotals.map(row => ({
+    currencyCode: row.currency_code, amountCents: toNumber(row.total),
+  }));
   const totalWipMinutes = toNumber((timeWipRow as any)?.total_minutes);
   const unbilledEntryCount = toNumber((timeWipRow as any)?.entry_count);
-  const unbilledMaterialsCents =
-    toNumber((ticketMaterialWipRow as any)?.total_cents) + toNumber((projectMaterialWipRow as any)?.total_cents);
-  const unbilledMaterialCount =
-    toNumber((ticketMaterialWipRow as any)?.material_count) + toNumber((projectMaterialWipRow as any)?.material_count);
+  const materials = [...ticketMaterials, ...projectMaterials];
+  const materialTotals = new Map<string, number>();
+  let unbilledMaterialCount = 0;
+  for (const row of materials) {
+    const code = row.currency_code;
+    materialTotals.set(code, (materialTotals.get(code) ?? 0) + toNumber(row.total_cents));
+    unbilledMaterialCount += toNumber(row.material_count);
+  }
+  const materialsByCurrency = [...materialTotals].sort(([a], [b]) => a.localeCompare(b))
+    .map(([currencyCode, amountCents]) => ({ currencyCode, amountCents }));
+  const unbilledMaterialsCents = materialsByCurrency.length > 1 ? null : materialsByCurrency[0]?.amountCents ?? 0;
   const oldestUnbilledAt = minTimestampValue([
     (timeWipRow as any)?.oldest_work_date,
-    (ticketMaterialWipRow as any)?.oldest_created_at,
-    (projectMaterialWipRow as any)?.oldest_created_at,
+    ...materials.map(row => row.oldest_created_at),
   ]);
   const wip: ClientPulseWip = {
     unbilledHours: Math.round((totalWipMinutes / 60) * 10) / 10,
     unbilledEntryCount,
     unbilledMaterialsCents,
+    materialsByCurrency,
     unbilledMaterialCount,
     oldestUnbilledDays: daysSince(oldestUnbilledAt, nowMs),
   };
@@ -868,7 +879,8 @@ async function fetchMoney(
       kind: 'draft_invoices',
       severity: 'amber',
       count: draftInvoiceCount,
-      amountCents: draftTotalCents,
+      amountsByCurrency: draftAmounts,
+      ...(draftAmounts.length === 1 ? { amountCents: draftAmounts[0].amountCents } : {}),
       refType: 'invoice',
       refId: newest.invoice_id,
       refLabel: newest.invoice_number,
@@ -880,21 +892,19 @@ async function fetchMoney(
       kind: 'wip_aging',
       severity: 'amber',
       count: unbilledEntryCount + unbilledMaterialCount,
-      ...(unbilledMaterialsCents > 0 ? { amountCents: unbilledMaterialsCents } : {}),
+      amountsByCurrency: materialsByCurrency,
+      ...(unbilledMaterialsCents ? { amountCents: unbilledMaterialsCents } : {}),
       daysAgo: wip.oldestUnbilledDays,
     });
   }
 
   return {
     money: {
-      aging,
-      ...(agingByProfile ? { agingByProfile } : {}),
-      outstandingTotalCents,
-      unpaidInvoiceCount,
+      ...byCurrency[0],
+      byCurrency,
       draftInvoices,
       draftInvoiceCount,
       activeContractCount: activeContractIds.size,
-      currencyCode: (currencyRow as any)?.currency_code ?? 'USD',
       wip,
     },
     flags,
@@ -1182,6 +1192,7 @@ export const getClientPulse = withAuth(async (
         'c.client_name',
         'c.created_at',
         'c.client_since',
+        'c.default_currency_code',
         'c.url',
         'c.account_manager_id',
         'c.is_inactive',
@@ -1221,7 +1232,7 @@ export const getClientPulse = withAuth(async (
           fetchService(trx, tenant, clientId, nowMs, await createTicketReadScope(trx, tenant, user as IUserWithRoles)))
       : null;
     const moneyResult = canReadBilling
-      ? await optionalSection(trx, 'money', () => fetchMoney(trx, tenant, clientId, nowMs))
+      ? await optionalSection(trx, 'money', () => fetchMoney(trx, tenant, clientId, nowMs, user.user_id, clientRow.default_currency_code || 'USD'))
       : null;
     const installBaseResult = canReadInventory
       ? await optionalSection(trx, 'install_base', () => fetchInstallBase(trx, tenant, clientId, canReadAssets, nowMs))

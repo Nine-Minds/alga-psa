@@ -2226,5 +2226,32 @@
       "writtenOff": "Afgeskryf: "
     },
     "truncatedNotice": "Die jongste {{count}} gebeurtenisse word gewys. Die totale hier bo dek steeds die hele tydperk. Verkort die datumreeks om elke inskrywing te sien."
+  },
+  "inventoryValue": {
+    "title": "Voorraadwaarde",
+    "subtitle": "Voorraad op hande teen kosprys gewaardeer, per produk en ligging.",
+    "empty": "Geen voorraad op hande nie.",
+    "loading": "Laai voorraadwaarde…",
+    "runFailed": "Kon nie die voorraadwaardeverslag uitvoer nie.",
+    "totalsRow": "Totaal",
+    "perUnitCost": "Per eenheid",
+    "unassignedLocation": "Geen ligging",
+    "totalForCurrency": "Voorraadwaarde ({{currency}})",
+    "unitsOnHand": "{{count}} op hande",
+    "serializedYes": "Ja",
+    "serializedNo": "Nee",
+    "actions": {
+      "csv": "Laai CSV af"
+    },
+    "columns": {
+      "product": "Produk",
+      "sku": "SKU",
+      "location": "Ligging",
+      "serialized": "Geserialiseer",
+      "quantity": "Op hande",
+      "unitCost": "Eenheidskoste",
+      "value": "Waarde teen kosprys",
+      "currency": "Geldeenheid"
+    }
   }
 }

@@ -26,6 +26,7 @@ import type {
   PreflightResult,
 } from '@/lib/migrations/types';
 import {
+  formatMigrationTimestamp,
   migrationDiffFieldLabel,
   migrationDisplayErrorMessage,
   migrationEntityLabel,
@@ -88,7 +89,7 @@ const MigrationPreflightRecordsSection = ({
   onJobConflictCountChange,
   onActionBusyChange,
 }: MigrationPreflightRecordsSectionProps): React.JSX.Element => {
-  const { t } = useTranslation('msp/settings');
+  const { t, i18n } = useTranslation('msp/settings');
   const [activeOutcome, setActiveOutcome] = useState<MigrationPlannedOutcome>(
     initialConflictCount > 0 ? 'conflict' : 'matched'
   );
@@ -378,6 +379,9 @@ const MigrationPreflightRecordsSection = ({
             </TableHeader>
             <TableBody>
               {records.map((record) => {
+                const displayLabel = (label: string) => record.entityType === 'time_entries'
+                  ? formatMigrationTimestamp(label, i18n.language)
+                  : label;
                 const recordId = record.migrationStagedRecordId;
                 const isRowBusy = Boolean(busyRecordIds[recordId]);
                 const matchKeyLabel = migrationMatchKeyLabel(record.plannedMatchKey, t);
@@ -392,7 +396,7 @@ const MigrationPreflightRecordsSection = ({
                       <TableCell className="align-top">
                         <div className="space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-foreground">{record.recordLabel}</span>
+                            <span className="font-medium text-foreground">{displayLabel(record.recordLabel)}</span>
                             <Badge variant="outline" size="sm">
                               {migrationEntityLabel(record.entityType, t)}
                             </Badge>
@@ -451,7 +455,7 @@ const MigrationPreflightRecordsSection = ({
                         ) : record.targetDisplayName ? (
                           <div className="space-y-0.5">
                             <div className="text-sm font-medium text-foreground">
-                              {record.targetDisplayName}
+                              {displayLabel(record.targetDisplayName)}
                             </div>
                             {record.targetSubtitle && (
                               <p className="text-xs text-muted-foreground">{record.targetSubtitle}</p>

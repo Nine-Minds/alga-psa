@@ -3,13 +3,21 @@ import { upsertSearchDoc } from '@alga-psa/search/upsert';
 import { WORKSPACE_APPLIERS } from './workspaceAppliers';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Knex } from 'knex';
+import { assertHumanWorkAssignee, HumanWorkAssigneeInvalidError } from '@alga-psa/shared/lib/humanWork/assertHumanWorkAssignee';
+import { assertCanActOnBehalf } from '@alga-psa/scheduling/lib/timeEntryDelegationCore';
+import { assertTimeEntryCreateInScope } from '@alga-psa/scheduling/lib/timeEntryCreateScope';
+import { assertTimeEntryWorkItemAccess } from '@alga-psa/scheduling/lib/timeEntryAuthorization';
 import { silentTicketCreation } from '@alga-psa/shared/lib/tickets/ticketLifecycleEvents';
 import { auditCloseRulesBypassIfGated } from '@alga-psa/shared/lib/ticketCloseRules';
 import { TICKET_ACTIVITY_ACTOR, TICKET_ACTIVITY_SOURCE } from '@alga-psa/shared/lib/ticketActivity';
 import {
+  AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY,
   AMP_CONTACT_CLIENT_NAME_EXTENSION_KEY,
+  normalizeContractBillingFrequency,
   type AmpAssetRecord,
   type AmpCheckoutRecord,
+  type AmpContractRecord,
+  type AmpTimeEntryRecord,
   type AmpContactRecord,
   type AmpLicenseRecord,
   type AmpProductStockRecord,
@@ -32,7 +40,7 @@ import { checkOut, recordHistoricalCheckout } from '@alga-psa/shared/models/asse
 import { createLicenseService } from '@alga-psa/assets/lib/licenses';
 import { adjustStockCore } from '@alga-psa/inventory/lib/adjust';
 import { lockStockLevel } from '@alga-psa/shared/lib/inventory/stockMovements';
-import { registerAfterCommit, tenantDb } from '@alga-psa/db';
+import { computeWorkDateFields, registerAfterCommit, resolveUserTimeZone, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { buildClientCreatedPayload } from '@alga-psa/workflow-streams';
 import { createLocation, replaceContactLocations } from '@alga-psa/clients/models';
@@ -68,6 +76,7 @@ import { resolveConfiguredTenantCurrency } from '@alga-psa/inventory/lib/tenantC
 import { createOrMatchVendorCore } from '@alga-psa/inventory/lib/vendors';
 import { upsertVendorProductCore } from '@alga-psa/inventory/lib/vendorProducts';
 import { isSupportedCurrency } from '@alga-psa/core/formatters';
+import { createClientContractAssignment, getTenantLocalToday, resolveClientContractCurrency } from '@alga-psa/shared/billingClients';
 import { toCalendarDate } from '@alga-psa/shared/billingClients/resolveFixedLineRate';
 import { createServiceCore } from '@alga-psa/billing/lib/catalog/serviceCatalogCore';
 import {
@@ -84,6 +93,7 @@ import {
   extractCheckoutUserHolderIdentity,
   lookupMappedCheckoutUserId,
 } from '../checkoutUserMapping';
+import { activeMspTechnicians, lookupMappedTechnicianUserId, UnmappedTechnicianError } from '../technicianUserMapping';
 import type { ApplierContext } from './context';
 import {
   asNonEmptyString,
@@ -104,6 +114,7 @@ import {
 import {
   CATALOG_PRICE_ALREADY_EFFECTIVE,
   CATALOG_PRICE_OUTCOME_PREFIX,
+  billingFrequencyDefaultedWarning,
   skuMatchWarning,
   type MigrationConflictResolution,
   type MigrationMatchKey,
@@ -1679,8 +1690,7 @@ export class ProductMigrationApplier implements EntityApplier {
       }
     }
 
-    // A price book import creates items on behalf of the operator: re-check the permission here.
-    if (context.configuration.priceBook) await context.requirePermission(trx, 'service', 'create');
+    await context.requirePermission(trx, 'service', 'create');
 
     const serviceTypeId = context.configuration.products?.serviceTypeId;
     if (!serviceTypeId) {
@@ -2763,6 +2773,100 @@ export class ProductStockMigrationApplier implements EntityApplier {
   }
 }
 
+export class ContractMigrationApplier implements EntityApplier {
+  readonly entityType = 'contracts';
+  readonly targetEntityType = 'contract';
+
+  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    await context.requirePermission(trx, 'billing', 'create');
+    const record = payload as unknown as AmpContractRecord;
+    const client = await context.resolveReference(trx, 'organizations', record.organization_package_record_id);
+    if (!client || !await tenantDb(trx, context.tenant).table('clients').where({ client_id: client }).forShare().first('client_id')) {
+      throw new Error('CONTRACT_OWNER_UNAVAILABLE');
+    }
+    const id = randomUUID();
+    const currency = record.currency ?? await resolveClientContractCurrency(trx, context.tenant, client);
+    // The wizard resumes drafts through their inactive client assignment. It
+    // needs a start date even when the source only supplied an end date.
+    const start = record.starts_on ?? await getTenantLocalToday(trx, context.tenant);
+    const end = record.ends_on ?? null;
+    // Packages from other producers can still carry the source's own wording.
+    const frequency = normalizeContractBillingFrequency(record.billing_frequency);
+    const sourceFrequency = asNonEmptyString(record.billing_frequency)
+      ?? asNonEmptyString(parseJsonObject(record.extension_json)[AMP_BILLING_FREQUENCY_TEXT_EXTENSION_KEY]);
+    await tenantDb(trx, context.tenant).table('contracts').insert({
+      tenant: context.tenant, contract_id: id, owner_client_id: client,
+      contract_name: record.name,
+      // License readers use SQL LIKE '%stripe_sub:%' (_ is a wildcard).
+      // Separate the colon so imported prose cannot identify a subscription.
+      contract_description: record.description?.replace(/(stripe.sub):/gsu, '$1 :') ?? null,
+      start_date: record.starts_on ?? null, end_date: end,
+      billing_frequency: frequency ?? 'monthly',
+      currency_code: currency,
+      is_template: false, status: 'draft', is_active: false,
+    });
+    await createClientContractAssignment(trx, context.tenant, {
+      client_id: client, contract_id: id, is_active: false,
+      start_date: !record.starts_on && end && end < start ? end : start,
+      end_date: end,
+    });
+    return {
+      targetEntityType: this.targetEntityType, targetEntityId: id,
+      ...(!frequency && sourceFrequency ? { warnings: [billingFrequencyDefaultedWarning(sourceFrequency)] } : {}),
+    };
+  }
+}
+
+export class TimeEntryMigrationApplier implements EntityApplier {
+  readonly entityType = 'time_entries';
+  readonly targetEntityType = 'time_entry';
+
+  async apply(trx: Knex.Transaction, context: ApplierContext, payload: Record<string, unknown>): Promise<AppliedTarget> {
+    const actor = await context.requirePermission(trx, 'time_entry', 'create');
+    const record = payload as unknown as AmpTimeEntryRecord;
+    const db = tenantDb(trx, context.tenant);
+    const userId = lookupMappedTechnicianUserId(context.configuration.technicians?.userMapping, payload);
+    if (!userId || !await activeMspTechnicians(db).where({ user_id: userId }).first('user_id')) {
+      throw new UnmappedTechnicianError();
+    }
+    const ticket = await context.resolveReference(trx, 'tickets', record.ticket_package_record_id);
+    // A durable ledger mapping can outlive its ticket. Hold the parent through
+    // the insert since the polymorphic work item has no ticket foreign key.
+    if (!ticket || !await db.table('tickets').where({ ticket_id: ticket }).forShare().first('ticket_id')) {
+      throw new Error('TIME_ENTRY_TICKET_UNAVAILABLE');
+    }
+    // Historical time stays silent and nonbillable, but the importing actor
+    // must be allowed to write for this technician on this exact ticket.
+    try {
+      await assertCanActOnBehalf(actor, context.tenant, userId, trx);
+      await assertHumanWorkAssignee(trx, context.tenant, [userId], { kind: 'ticket', ticketId: ticket });
+      await assertTimeEntryCreateInScope(trx, context.tenant, actor, userId, {
+        work_item_type: 'ticket', work_item_id: ticket,
+      });
+      await assertTimeEntryWorkItemAccess(trx, {
+        tenant: context.tenant, user: actor, workItemType: 'ticket', workItemId: ticket,
+      });
+    } catch (error) {
+      if (error instanceof HumanWorkAssigneeInvalidError || (error instanceof Error && error.message.startsWith('Permission denied:'))) {
+        throw new Error('TIME_ENTRY_SCOPE_DENIED', { cause: error });
+      }
+      throw error;
+    }
+    const id = randomUUID();
+    const end = record.ends_at ?? new Date(Date.parse(record.starts_at) + (record.duration_minutes ?? 0) * 60000).toISOString();
+    // Same zone chain as native entries, so evening work stays on the technician's day.
+    const workDate = computeWorkDateFields(record.starts_at, await resolveUserTimeZone(trx, context.tenant, userId));
+    await db.table('time_entries').insert({
+      tenant: context.tenant, entry_id: id, user_id: userId, work_item_type: 'ticket', work_item_id: ticket,
+      start_time: record.starts_at, end_time: end, ...workDate,
+      // Operational time is visible to client-side seat technicians. Keep MSP
+      // history on the staff side even when the source marked it billable.
+      notes: record.notes ?? null, billing_mode: 'commercial', billable_duration: 0, service_id: null,
+    });
+    return { targetEntityType: this.targetEntityType, targetEntityId: id };
+  }
+}
+
 export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
   ...WORKSPACE_APPLIERS,
   organizations: new OrganizationMigrationApplier(),
@@ -2771,6 +2875,8 @@ export const ENTITY_APPLIERS: Record<AmpEntityType, EntityApplier> = {
   tickets: new TicketMigrationApplier(),
   ticket_comments: new TicketCommentMigrationApplier(),
   assets: new AssetMigrationApplier(),
+  contracts: new ContractMigrationApplier(),
+  time_entries: new TimeEntryMigrationApplier(),
   products: new ProductMigrationApplier(),
   services: new ServiceMigrationApplier(),
   catalog_prices: new CatalogPriceMigrationApplier(),
