@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createInstance } from 'i18next';
 import { describe, expect, it, vi } from 'vitest';
 import { getMigrationJobDetails, getMigrationReportCsv } from '@/lib/migrations/migrationActions';
 import { GET } from '@/app/api/migrations/[jobId]/report/route';
@@ -9,6 +11,7 @@ const fixture = vi.hoisted(() => ({
     { file_id: 'rates', original_name: 'products.csv.part0001', file_size: 120 },
   ],
   reports: new Map<string, unknown>(),
+  translate: vi.fn((_key: string, options: { defaultValue: string }) => options.defaultValue),
 }));
 
 vi.mock('@/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: vi.fn() }));
@@ -17,6 +20,9 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
   getCurrentUser: async () => ({ tenant: 'tenant-1', user_id: 'user-1' }),
 }));
 vi.mock('@alga-psa/auth', () => ({ hasPermission: fixture.hasPermission }));
+vi.mock('@alga-psa/ui/lib/i18n/serverOnly', () => ({
+  getServerTranslation: async () => ({ t: fixture.translate }),
+}));
 vi.mock('@alga-psa/db', async importOriginal => ({
   ...await importOriginal<typeof import('@alga-psa/db')>(),
   createTenantKnex: async () => ({ knex: {} }),
@@ -95,5 +101,18 @@ describe('preflight CSV', () => {
     expect(lines[2]).toContain('""atSource"":12');
     expect(lines[3]).toContain('""atSource"":null');
     expect(lines[4]).toContain('""atSource"":0');
+  });
+
+  it('writes exclusions in the reader\'s language in both CSVs', async () => {
+    const settings = JSON.parse(readFileSync(new URL('../../../../public/locales/fr/msp/settings.json', import.meta.url), 'utf8'));
+    const i18n = createInstance();
+    await i18n.init({ lng: 'fr', resources: { fr: { translation: settings } }, interpolation: { escapeValue: false } });
+    await fixture.translate.withImplementation((key, options) => i18n.t(key, options), async () => {
+      const response = await GET(new Request('https://example.org/report?format=csv'), { params: Promise.resolve({ jobId: 'job' }) });
+      for (const csv of [await getMigrationReportCsv('job', 'preflight'), await response.text()]) {
+        expect(csv).toContain(settings.importExport.migration.pull.feedState.excluded);
+        expect(csv).not.toContain('Excluded by operator');
+      }
+    });
   });
 });

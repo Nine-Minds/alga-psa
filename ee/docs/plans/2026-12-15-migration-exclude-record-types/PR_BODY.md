@@ -10,6 +10,14 @@ notes show exclusions and known source counts. A later import using the
 same source account key can add omitted records without duplicating earlier
 imports.
 
+Links to an excluded type are cleared with one warning per file and column,
+including the number of rows affected. The exclusion rows in both preflight
+CSVs follow the reader's language.
+
+**Pull again** on a saved connection starts with every record type selected,
+as it does with excluded boards. Operators choose exclusions again in the
+review step.
+
 ## Dependency and origin checks
 
 Both sources create contract drafts against organizations without resolving

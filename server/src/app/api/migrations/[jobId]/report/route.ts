@@ -17,7 +17,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ jobI
     // Type-level exclusions have no record IDs, but keep the same five columns.
     const csv = ['entity_type,package_record_id,source_record_id,validation_state,validation_errors', ...[
       ...rows.map(row => [row.entity_type, row.package_record_id, row.source_record_id, row.validation_state, JSON.stringify(row.validation_errors)]),
-      ...exclusionCsvRows(report).map(row => [row.entity_type, '', '', 'excluded',
+      ...(await exclusionCsvRows(report)).map(row => [row.entity_type, '', '', 'excluded',
         JSON.stringify([{ code: row.code, message: row.message, atSource: row.record_count === '' ? null : row.record_count }])]),
     ].map(line => line.map(value => `"${String(value).replaceAll('"', '""')}"`).join(','))].join('\n');
     return new Response(csv, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="amp-preflight-${jobId}.csv"` } });

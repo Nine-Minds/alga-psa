@@ -1010,7 +1010,7 @@ export async function getMigrationReportCsv(
         record_count: issue.recordCount ?? '',
         message: issue.message,
       })),
-      ...exclusionCsvRows(report),
+      ...await exclusionCsvRows(report),
     ]);
   }
 
