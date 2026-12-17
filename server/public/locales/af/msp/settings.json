@@ -3155,7 +3155,7 @@
         "textTruncated": "Die teks in {{column}} was langer as wat die invoer toelaat en is verkort.",
         "rowIds": "Rye sonder bron-ID’s: {{count}}. Rynommers is gebruik. Laat die uitgevoerde data onveranderd.",
         "tooLarge": "’n Waarde het die toegelate grootte oorskry en is weggelaat.",
-        "excludedReference": "Die skakel in {{column}} is verwyder omdat die teikentipe uitgesluit is."
+        "excludedReference": "Die skakels in {{column}} is verwyder omdat die teikentipe uitgesluit is. Rye geraak: {{count}}."
       },
       "entities": {
         "organizations": "Organisasies",

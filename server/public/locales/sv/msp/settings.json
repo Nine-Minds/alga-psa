@@ -3155,7 +3155,7 @@
         "textTruncated": "Texten i {{column}} var längre än importen tillåter och kortades ned.",
         "rowIds": "Käll-ID saknades för {{count}} rader. Radnummer användes; behåll exporten oförändrad.",
         "tooLarge": "Ett värde överskred tillåten storlek och utelämnades.",
-        "excludedReference": "Länken i {{column}} togs bort eftersom måltypen uteslöts."
+        "excludedReference": "Länkarna i {{column}} togs bort eftersom måltypen uteslöts. Berörda rader: {{count}}."
       },
       "entities": {
         "organizations": "Organisationer",

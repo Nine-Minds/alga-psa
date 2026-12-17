@@ -444,6 +444,7 @@ function createRowConsumer(
   }
   // Match once per header and retain the export's spelling in diagnostics.
   const cleared = new Map<string, string>();
+  const clearedNotes = new Map<string, { note: CsvConversionDiagnostic; count: number }>();
   for (const header of input.headers) {
     const mapped = Object.prototype.hasOwnProperty.call(mapping, header);
     const target = excludedLinks.size && excludedLinks.get(spreadsheetKey(mapped ? mapping[header] : header));
@@ -460,6 +461,20 @@ function createRowConsumer(
       params: { feed: label, column: header },
     });
   }
+
+  // One note per column, added at its first row and recounted in place, so the
+  // links neither crowd other findings out of the bounded list nor get crowded out.
+  const noteCleared = (column: string, target: string): void => {
+    let entry = clearedNotes.get(column);
+    if (!entry) {
+      entry = { note: { severity: 'warning', code: 'EXCLUDED_REFERENCE_CLEARED', message: '', entityType }, count: 0 };
+      clearedNotes.set(column, entry);
+      diagnostics.push(entry.note);
+    }
+    entry.count += 1;
+    entry.note.message = `${label}: cleared "${column}" in ${entry.count} row(s) because ${target} was excluded.`;
+    entry.note.params = { feed: label, column, target, count: entry.count };
+  };
 
     let derivedRowIds = 0;
 
@@ -505,7 +520,7 @@ function createRowConsumer(
         const target = Object.prototype.hasOwnProperty.call(mapping, header) ? mapping[header] : undefined;
         const dropped = cleared.get(header);
         if (dropped) {
-          warn('EXCLUDED_REFERENCE_CLEARED', `Cleared "${header}" because ${dropped} was excluded.`, { target: dropped });
+          noteCleared(header, dropped);
           continue;
         }
         if (!target) {

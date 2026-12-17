@@ -410,7 +410,7 @@ it('shows the conversion\'s own notes on a prepared job, translated, with the co
     state: 'needs_configuration',
     conversionNotes: [
       { code: 'RECORD_TYPE_EXCLUDED', message: 'English fallback', params: { type: 'assets', atSource: 27 } },
-      { code: 'EXCLUDED_REFERENCE_CLEARED', message: 'English fallback', params: { column: 'Config_RecID' } },
+      { code: 'EXCLUDED_REFERENCE_CLEARED', message: 'English fallback', params: { column: 'Config_RecID', count: 640 } },
       { code: 'CSV_UNRESOLVED_REFERENCE', message: 'English fallback', sourceRow: 12, params: { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' } },
     ],
     conversionNoteCount: 240,
@@ -421,7 +421,7 @@ it('shows the conversion\'s own notes on a prepared job, translated, with the co
   // Translated through the conversion map, not the connector's English prose.
   expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.unresolved', { feed: 'tickets.csv', column: 'company', value: 'ACME', target: 'organizations' }));
   expect(panel).toHaveTextContent(translator()('importExport.migration.selection.excludedCount', { name: copy().entities.assets, atSource: 27 }));
-  expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.excludedReference', { column: 'Config_RecID' }));
+  expect(panel).toHaveTextContent(translator()('importExport.migration.conversion.excludedReference', { column: 'Config_RecID', count: 640 }));
   expect(panel).not.toHaveTextContent('English fallback');
   expect(panel).toHaveTextContent(translator()('importExport.migration.detail.conversionNotesMore', { notes: 237 }));
 });

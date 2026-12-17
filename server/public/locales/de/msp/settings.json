@@ -3155,7 +3155,7 @@
         "textTruncated": "Der Text in {{column}} war länger als für den Import zulässig und wurde gekürzt.",
         "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
         "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen.",
-        "excludedReference": "Die Verknüpfung in {{column}} wurde entfernt, weil der Zieltyp ausgeschlossen wurde."
+        "excludedReference": "Die Verknüpfungen in {{column}} wurden entfernt, weil der Zieltyp ausgeschlossen wurde. Betroffene Zeilen: {{count}}."
       },
       "entities": {
         "organizations": "Organisationen",

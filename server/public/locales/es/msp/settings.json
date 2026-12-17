@@ -3155,7 +3155,7 @@
         "textTruncated": "El texto de {{column}} superaba el tamaño permitido para la importación y se acortó.",
         "rowIds": "Faltaban los ID de origen de {{count}} filas. Se usaron números de fila; mantenga la exportación sin cambios.",
         "tooLarge": "Un valor superó el tamaño permitido y se omitió.",
-        "excludedReference": "Se eliminó el vínculo de {{column}} porque se excluyó el tipo de destino."
+        "excludedReference": "Se eliminaron los vínculos de {{column}} porque se excluyó el tipo de destino. Filas afectadas: {{count}}."
       },
       "entities": {
         "organizations": "Organizaciones",

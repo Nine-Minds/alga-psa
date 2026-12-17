@@ -3155,7 +3155,7 @@
         "textTruncated": "De tekst in {{column}} was langer dan de import toestaat en is ingekort.",
         "rowIds": "Bron-ID’s ontbraken voor {{count}} rijen. Rijnummers zijn gebruikt; laat de export ongewijzigd.",
         "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten.",
-        "excludedReference": "De koppeling in {{column}} is verwijderd omdat het doeltype is uitgesloten."
+        "excludedReference": "De koppelingen in {{column}} zijn verwijderd omdat het doeltype is uitgesloten. Betrokken rijen: {{count}}."
       },
       "entities": {
         "organizations": "Organisaties",

@@ -3155,7 +3155,7 @@
         "textTruncated": "Le texte de {{column}} dépassait la taille autorisée pour l’importation et a été raccourci.",
         "rowIds": "Les identifiants source manquaient pour {{count}} lignes. Les numéros de ligne ont été utilisés ; conservez l’export inchangé.",
         "tooLarge": "Une valeur dépassait la taille autorisée et a été omise.",
-        "excludedReference": "Le lien dans {{column}} a été supprimé car le type cible a été exclu."
+        "excludedReference": "Les liens dans {{column}} ont été supprimés car le type cible a été exclu. Lignes concernées : {{count}}."
       },
       "entities": {
         "organizations": "Organisations",

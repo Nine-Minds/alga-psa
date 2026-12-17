@@ -3155,7 +3155,7 @@
         "textTruncated": "Il testo in {{column}} superava la lunghezza consentita per l’importazione ed è stato accorciato.",
         "rowIds": "Mancavano gli ID di origine per {{count}} righe. Sono stati usati i numeri di riga; mantenere invariata l’esportazione.",
         "tooLarge": "Un valore superava la dimensione consentita ed è stato omesso.",
-        "excludedReference": "Il collegamento in {{column}} è stato rimosso perché il tipo di destinazione è stato escluso."
+        "excludedReference": "I collegamenti in {{column}} sono stati rimossi perché il tipo di destinazione è stato escluso. Righe interessate: {{count}}."
       },
       "entities": {
         "organizations": "Organizzazioni",
