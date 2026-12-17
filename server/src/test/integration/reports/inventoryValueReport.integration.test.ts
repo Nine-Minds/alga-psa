@@ -108,6 +108,7 @@ describe('inventory value report (real DB)', () => {
   let restrictedUserId: string;
   let inventoryValueDetailReport: any;
   let inventoryValueReport: any;
+  let getInventoryDashboardData: any;
   let UNASSIGNED_LOCATION_ID: string;
 
   beforeAll(async () => {
@@ -228,6 +229,7 @@ describe('inventory value report (real DB)', () => {
 
     ({ inventoryValueDetailReport, inventoryValueReport } =
       await import('@alga-psa/inventory/actions/inventoryReportingActions'));
+    ({ getInventoryDashboardData } = await import('@alga-psa/inventory/actions/inventoryDashboardActions'));
     ({ UNASSIGNED_LOCATION_ID } = await import('@alga-psa/inventory/lib/stockLocationDisplay'));
   }, 240_000);
 
@@ -321,6 +323,19 @@ describe('inventory value report (real DB)', () => {
       expect(rows.reduce((sum: number, row: any) => sum + row.total_value, 0)).toBe(expected);
       expect(summary.totals.find((row: any) => row.currency_code === currency).value_cents).toBe(expected);
     }
+  });
+
+  it('shows the same value per currency on the inventory dashboard, unlocated units included', async () => {
+    const { totals } = await inventoryValueDetailReport();
+    const { footer } = await getInventoryDashboardData();
+
+    const reportValues = Object.fromEntries(totals.map((row: any) => [row.currency_code, row.value_cents]));
+    const dashboardValues = Object.fromEntries(
+      footer.value_by_currency.map((row: any) => [row.currency_code, row.amount]),
+    );
+    expect(dashboardValues).toEqual({ USD: 269500, EUR: 90000 });
+    expect(dashboardValues).toEqual(reportValues);
+    expect(footer.serialized_units).toBe(4);
   });
 
   it('refuses a reader without reports:read, without inventory:read, or a portal user', async () => {
