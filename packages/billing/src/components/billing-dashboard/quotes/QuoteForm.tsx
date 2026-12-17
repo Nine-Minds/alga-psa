@@ -33,6 +33,8 @@ import { getClientByIdForBilling } from '../../../actions/billingClientsActions'
 import { useBillingClient } from '../../../hooks/useBillingClient';
 import { getActiveClientLocationsForBilling, type BillingLocationSummary } from '../../../actions/billingClientLocationActions';
 import { QuoteDecisionLine } from './QuoteDecisionLine';
+import { QuoteExternalSourceLine } from './QuoteExternalSourceLine';
+import { getSalesOrderForQuote, type SalesOrderQuoteLink } from '@alga-psa/inventory/actions/salesOrderLinkActions';
 import { addQuoteItem, approveQuote, convertQuoteToContract, convertQuoteToInvoice, convertQuoteToSalesOrder, createQuote, createQuoteFromTemplate, createQuoteRevision, downloadQuotePdf, duplicateQuote, getQuote, getQuoteApprovalSettings, getQuoteConversionPreview, listQuotes, markQuoteAccepted, removeQuoteItem, reorderQuoteItems, requestQuoteApprovalChanges, resendQuote, sendQuote, sendQuoteReminder, submitQuoteForApproval, updateQuote, updateQuoteItem } from '../../../actions/quoteActions';
 import { getQuoteDocumentTemplates } from '../../../actions/quoteDocumentTemplates';
 import { getContactsForPicker } from '@alga-psa/user-composition/actions/contactQueryActions';
@@ -316,6 +318,25 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   const [conversionPreview, setConversionPreview] = useState<QuoteConversionPreview | null>(null);
   const [isConversionDialogOpen, setIsConversionDialogOpen] = useState(false);
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [convertedSo, setConvertedSo] = useState<SalesOrderQuoteLink | null>(null);
+
+  // Sales order this quote produced, if any. Advisory: a failure hides the link.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      if (!quote?.quote_id || quote.is_template) {
+        setConvertedSo(null);
+        return;
+      }
+      try {
+        const so = await getSalesOrderForQuote(quote.quote_id);
+        if (!cancelled) setConvertedSo(so);
+      } catch {
+        if (!cancelled) setConvertedSo(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [quote?.quote_id, quote?.is_template]);
 
   useEffect(() => {
     void loadFormData();
@@ -944,6 +965,15 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
   // ---------------------------------------------------------------------------
 
   const quoteStatus = (quote?.status ?? 'draft') as QuoteStatus;
+  // Who accepted and when; shown on accepted and converted quotes alike.
+  const latestDecision = quote?.decisions?.[0];
+  const acceptanceDetails = quote && (latestDecision?.decision === 'accepted' || quote.accepted_by_name || quote.accepted_at) ? (
+    <>
+      {latestDecision?.decision === 'accepted' && <><QuoteDecisionLine decision={latestDecision} /><br /></>}
+      {latestDecision?.decision !== 'accepted' && quote.accepted_by_name && <>{t('quoteForm.banners.acceptedBy', { defaultValue: 'Accepted by: {{name}}', name: quote.accepted_by_name })}<br /></>}
+      {quote.accepted_at && <>{t('quoteForm.banners.acceptedOn', { defaultValue: 'Accepted on: {{date}}', date: formatDate(quote.accepted_at) })}</>}
+    </>
+  ) : null;
 
   const runWorkflowAction = async (
     label: string,
@@ -1276,6 +1306,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         const result = await convertQuoteToSalesOrder(quote.quote_id);
         if (isActionMessageError(result) || isActionPermissionError(result)) throw new Error(getErrorMessage(result));
         setQuote(result.quote);
+        setConvertedSo({ so_id: result.so_id, so_number: result.so_number, status: 'draft' });
         setNotice(
           t('quoteDetail.notices.createdSalesOrder', {
             defaultValue: 'Created draft sales order {{number}}. Product lines will bill on fulfillment.',
@@ -1770,11 +1801,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         {isEditMode && quote && !isTemplate && quoteStatus === 'accepted' && (
           <Alert>
             <AlertTitle>{t('quoteForm.banners.acceptedTitle', { defaultValue: 'Quote Accepted' })}</AlertTitle>
-            <AlertDescription>
-              {quote.decisions?.[0]?.decision === 'accepted' && <><QuoteDecisionLine decision={quote.decisions[0]} /><br /></>}
-              {quote.decisions?.[0]?.decision !== 'accepted' && quote.accepted_by_name && <>{t('quoteForm.banners.acceptedBy', { defaultValue: 'Accepted by: {{name}}', name: quote.accepted_by_name })}<br /></>}
-              {quote.accepted_at && <>{t('quoteForm.banners.acceptedOn', { defaultValue: 'Accepted on: {{date}}', date: formatDate(quote.accepted_at) })}</>}
-            </AlertDescription>
+            <AlertDescription>{acceptanceDetails}</AlertDescription>
           </Alert>
         )}
         {isEditMode && quote && !isTemplate && quoteStatus === 'rejected' && (
@@ -1789,21 +1816,48 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
         {isEditMode && quote && !isTemplate && quoteStatus === 'converted' && (
           <Alert>
             <AlertTitle>{t('quoteForm.banners.convertedTitle', { defaultValue: 'Quote Converted' })}</AlertTitle>
-            <AlertDescription>{t('quoteForm.banners.convertedDescription', { defaultValue: 'This quote has been converted to a contract and/or invoice.' })}</AlertDescription>
+            <AlertDescription>
+              {t('quoteForm.banners.convertedDescription', { defaultValue: 'This quote has been converted to a contract and/or invoice.' })}
+              {acceptanceDetails ? <><br />{acceptanceDetails}</> : null}
+            </AlertDescription>
           </Alert>
         )}
 
-        {quote?.converted_invoice_id && (
+        {isEditMode && quote && !isTemplate && quote.external_source ? (
+          <QuoteExternalSourceLine source={quote.external_source} />
+        ) : null}
+
+        {quote && !isTemplate && (quote.converted_contract_id || quote.converted_invoice_id || convertedSo) && (
           <Alert>
             <AlertTitle>{t('quoteForm.noticeTitle', { defaultValue: 'Quote' })}</AlertTitle>
-            <AlertDescription>
-              <a
-                id="quote-form-open-converted-invoice"
-                className="text-primary-600 underline"
-                href={`/msp/billing?tab=invoicing&subtab=drafts&invoiceId=${quote.converted_invoice_id}`}
-              >
-                {t('quoteDetail.actions.openConvertedInvoice', { defaultValue: 'Open Converted Invoice' })}
-              </a>
+            <AlertDescription className="flex flex-wrap gap-x-4 gap-y-1">
+              {quote.converted_contract_id && (
+                <a
+                  id="quote-form-open-converted-contract"
+                  className="text-primary-600 underline"
+                  href={`/msp/billing?tab=client-contracts&contractId=${quote.converted_contract_id}`}
+                >
+                  {t('quoteDetail.actions.openConvertedContract', { defaultValue: 'Open Converted Contract' })}
+                </a>
+              )}
+              {quote.converted_invoice_id && (
+                <a
+                  id="quote-form-open-converted-invoice"
+                  className="text-primary-600 underline"
+                  href={`/msp/billing?tab=invoicing&subtab=drafts&invoiceId=${quote.converted_invoice_id}`}
+                >
+                  {t('quoteDetail.actions.openConvertedInvoice', { defaultValue: 'Open Converted Invoice' })}
+                </a>
+              )}
+              {convertedSo && (
+                <a
+                  id="quote-form-open-converted-sales-order"
+                  className="text-primary-600 underline"
+                  href="/msp/inventory/sales-orders"
+                >
+                  {t('quoteDetail.actions.openConvertedSalesOrder', { defaultValue: 'Converted to {{number}}', number: convertedSo.so_number })}
+                </a>
+              )}
             </AlertDescription>
           </Alert>
         )}
