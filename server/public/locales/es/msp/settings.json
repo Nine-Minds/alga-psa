@@ -2723,6 +2723,7 @@
         "FOLDER_RULE_UNCLASSIFIED": "Se omitió una regla de archivado para contenido comercial o sin clasificar.",
         "THREAD_WITHOUT_ROOT": "Se omitieron los datos de conversaciones sin un primer mensaje exportado; los mensajes en sí viajan en la exportación.",
         "CONTENT_TOO_LARGE": "{{entity}}: se omitieron {{count}} campo(s) de contenido que superan el tamaño transferible. Los registros en sí viajan en la exportación.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} valor(es) de {{fields}} superaban la longitud que admite el formato y se acortaron. Los registros en sí viajan en la exportación.",
         "PARENT_UNAVAILABLE": "{{entity}}: se omitieron los registros cuyo registro superior obligatorio no está en esta exportación.",
         "REFERENCE_CLEARED": "{{entity}}: se borró el vínculo {{fields}} porque su destino no está en esta exportación. Los registros en sí viajan.",
         "unknown": "Este paquete informa de una exclusión que esta versión no describe: {{detail}}"
@@ -2739,6 +2740,7 @@
         "limitBytes": "Los archivos de esta exportación superaron los {{value}} que puede contener un solo paquete. Exporte solo los registros e inténtelo de nuevo.",
         "limitFiles": "Esta exportación tiene más archivos de los {{value}} que puede contener un solo paquete.",
         "artifactTooLarge": "El {{format}} de esta exportación alcanzó {{size}}, más de los {{limit}} que esta instalación guarda en un solo archivo. Exporte solo los registros o pida a su administrador que aumente el límite de tamaño de archivo del almacenamiento.",
+        "tooLarge": "Esta exportación necesita unos {{required}} de memoria, más de los {{available}} que esta instalación asigna a las exportaciones. {{entity}} es la parte más grande. Pida a su administrador que aumente el límite de memoria para exportaciones.",
         "runnerLost": "El worker que ejecutaba esta exportación informó un error. No se guardó nada; vuelva a ejecutar la exportación.",
         "noProgress": "Esta exportación dejó de informar progreso durante más de {{minutes}} minutos y se marcó como fallida. Vuelva a ejecutarla.",
         "unknown": "La exportación falló antes de poder escribirse. Inténtelo de nuevo; si sigue fallando, contacte con el soporte."

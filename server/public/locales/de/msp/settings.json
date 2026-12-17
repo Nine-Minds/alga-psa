@@ -2723,6 +2723,7 @@
         "FOLDER_RULE_UNCLASSIFIED": "Eine Ablageregel für kommerzielle oder nicht klassifizierte Inhalte wurde ausgelassen.",
         "THREAD_WITHOUT_ROOT": "Konversationsangaben ohne exportierte erste Nachricht wurden ausgelassen; die Nachrichten selbst reisen mit.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} Inhaltsfeld(er) über der übertragbaren Größe wurden ausgelassen. Die Datensätze selbst reisen mit.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} Wert(e) von {{fields}} waren länger, als das Format zulässt, und wurden gekürzt. Die Datensätze selbst reisen mit.",
         "PARENT_UNAVAILABLE": "{{entity}}: Datensätze, deren erforderlicher übergeordneter Datensatz nicht in diesem Export enthalten ist, wurden ausgelassen.",
         "REFERENCE_CLEARED": "{{entity}}: Die Verknüpfung {{fields}} wurde entfernt, weil ihr Ziel nicht in diesem Export enthalten ist. Die Datensätze selbst wandern mit.",
         "unknown": "Dieses Paket meldet einen Ausschluss, den diese Version nicht beschreibt: {{detail}}"
@@ -2739,6 +2740,7 @@
         "limitBytes": "Die Dateien dieses Exports haben die {{value}} überschritten, die ein einzelnes Paket aufnehmen kann. Exportieren Sie nur Datensätze und versuchen Sie es erneut.",
         "limitFiles": "Dieser Export hat mehr Dateien als die {{value}}, die ein einzelnes Paket aufnehmen kann.",
         "artifactTooLarge": "Das {{format}} dieses Exports umfasst {{size}}, mehr als die {{limit}}, die diese Installation in einer Datei speichert. Exportieren Sie nur Datensätze oder bitten Sie Ihre Administratorin oder Ihren Administrator, die Dateigrößengrenze des Speichers zu erhöhen.",
+        "tooLarge": "Dieser Export benötigt etwa {{required}} Arbeitsspeicher, mehr als die {{available}}, die diese Installation für Exporte bereitstellt. Den größten Teil macht {{entity}} aus. Bitten Sie Ihre Administratorin oder Ihren Administrator, die Speichergrenze für Exporte zu erhöhen.",
         "runnerLost": "Der Worker, der diesen Export ausgeführt hat, hat einen Fehler gemeldet. Es wurde nichts gespeichert; führen Sie den Export erneut aus.",
         "noProgress": "Dieser Export hat länger als {{minutes}} Minuten keinen Fortschritt gemeldet und wurde als fehlgeschlagen markiert. Führen Sie ihn erneut aus.",
         "unknown": "Der Export ist fehlgeschlagen, bevor er geschrieben werden konnte. Versuchen Sie es erneut; wenn es weiterhin fehlschlägt, wenden Sie sich an den Support."

@@ -2723,6 +2723,7 @@
         "FOLDER_RULE_UNCLASSIFIED": "’n Liasseerreël vir kommersiële of ongeklassifiseerde inhoud is uitgelaat.",
         "THREAD_WITHOUT_ROOT": "Gespreksbesonderhede sonder ’n uitgevoerde eerste boodskap is uitgelaat; die boodskappe self reis saam.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} inhoudveld(e) bo die oordraagbare grootte is uitgelaat. Die rekords self reis saam.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} waarde(s) van {{fields}} was langer as wat die formaat toelaat en is verkort. Die rekords self reis saam.",
         "PARENT_UNAVAILABLE": "{{entity}}: rekords waarvan die vereiste ouer nie in hierdie uitvoer is nie, is uitgelaat.",
         "REFERENCE_CLEARED": "{{entity}}: die skakel {{fields}} is uitgevee omdat die teiken nie in hierdie uitvoer is nie. Die rekords self reis saam.",
         "unknown": "Hierdie pakket rapporteer 'n uitsluiting wat hierdie weergawe nie beskryf nie: {{detail}}"
@@ -2739,6 +2740,7 @@
         "limitBytes": "Die lêers van hierdie uitvoer het die {{value}} wat een pakket mag hou, oorskry. Voer net die rekords uit en probeer weer.",
         "limitFiles": "Hierdie uitvoer het meer lêers as die {{value}} wat een pakket mag hou.",
         "artifactTooLarge": "Die {{format}} van hierdie uitvoer het op {{size}} te staan gekom, meer as die {{limit}} wat hierdie installasie in een lêer berg. Voer net die rekords uit, of vra u administrateur om die groottegrens vir bergingslêers te verhoog.",
+        "tooLarge": "Hierdie uitvoer het ongeveer {{required}} geheue nodig, meer as die {{available}} wat hierdie installasie aan uitvoere toeken. {{entity}} is die grootste deel. Vra u administrateur om die geheuegrens vir uitvoere te verhoog.",
         "runnerLost": "Die werker wat hierdie uitvoer laat loop het, het ’n mislukking gerapporteer. Niks is geberg nie; laat die uitvoer weer loop.",
         "noProgress": "Hierdie uitvoer het langer as {{minutes}} minute geen vordering gerapporteer nie en is as misluk gemerk. Laat dit weer loop.",
         "unknown": "Die uitvoer het misluk voordat dit geskryf kon word. Probeer weer; as dit bly misluk, kontak ondersteuning."

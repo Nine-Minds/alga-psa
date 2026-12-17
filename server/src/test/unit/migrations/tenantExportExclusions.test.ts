@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { summarizeExclusions } from '@/lib/migrations/tenantExportJob';
-import type { WorkspaceExclusionNote } from '@/lib/migrations/workspaceExport';
+import { summarizeExclusions } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import {
   EXPORT_EXCLUSION_COPY,
   EXPORT_FAILURE_COPY,

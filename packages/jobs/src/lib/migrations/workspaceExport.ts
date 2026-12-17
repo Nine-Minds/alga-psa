@@ -1,14 +1,14 @@
-import { recurringSchedule, supportedPeriod } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
-import { creditProvenance } from '@alga-psa/jobs/lib/migrations/workspaceCredit';
+import { recurringSchedule, supportedPeriod } from './workspaceBillingSupport';
+import { creditProvenance } from './workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
-import { readPricing } from '@alga-psa/jobs/lib/migrations/workspacePricing';
-import { DOCUMENT_TARGET_TYPES, NATIVE_FOLDER_RULE_KIND_PREFIX } from '@alga-psa/jobs/lib/migrations/apply/documentTargetTypes';
+import { readPricing } from './workspacePricing';
+import { DOCUMENT_TARGET_TYPES, NATIVE_FOLDER_RULE_KIND_PREFIX } from './apply/documentTargetTypes';
 export {
   DOCUMENT_TARGET_TYPES,
   NATIVE_FOLDER_RULE_KIND_PREFIX,
   nativeFolderRuleKind,
   folderRuleEntityType,
-} from '@alga-psa/jobs/lib/migrations/apply/documentTargetTypes';
+} from './apply/documentTargetTypes';
 import { readTimeEntryBillingMode } from '@alga-psa/co-managed/timeEntryBillingMode';
 import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymentSources';
 import type { Knex } from 'knex';
@@ -17,14 +17,23 @@ import { AMP_BILLING_TABLES, AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_LIMIT
 // Export materializes each entity on the web process, so it writes under its
 // own per-entity budget rather than the (larger) limit a package may be read
 // at. Shared with the estimate, which has to refuse what the runner refuses.
-import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from '@alga-psa/jobs/lib/migrations/types';
-import { productArtifactFileIds } from './exportArtifacts';
-import { WORKSPACE_MAPPING } from './workspaceMapping';
+import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from './types';
+import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
+import { WORKSPACE_MAPPING } from './apply/workspaceMapping';
 
 export const workspaceId = (entity: string, id: unknown): string => {
   const prefix: Record<string, string> = { organizations: 'org-', contacts: 'contact-', locations: 'loc-', tickets: 'ticket-', ticket_comments: 'comment-', assets: 'asset-' };
   return `${prefix[entity] ?? `${entity}:`}${id}`;
 };
+
+/** Add one row in place. A snapshot can carry hundreds of thousands; copying the list for each is quadratic. */
+export function appendRow<T extends keyof AmpPackageRows>(
+  rows: AmpPackageRows,
+  table: T,
+  row: NonNullable<AmpPackageRows[T]>[number]
+): void {
+  ((rows as Record<string, unknown[]>)[table as string] ??= []).push(row);
+}
 
 export type WorkspaceExportProfileName = 'co_managed' | 'tenant_owner';
 
@@ -181,6 +190,8 @@ export type WorkspaceExclusionCode =
   | 'THREAD_WITHOUT_ROOT'
   /** The record travels; one authored content field was over the content limit. */
   | 'CONTENT_TOO_LARGE'
+  /** The record travels; one text value was cut at the format's limit. */
+  | 'TEXT_SHORTENED'
   /** The record itself was dropped: a required parent was not available. */
   | 'PARENT_UNAVAILABLE'
   /** The record travels; one optional reference on it was cleared. */
@@ -191,6 +202,8 @@ export interface WorkspaceExportSignals {
   onProgress?: (update: WorkspaceExportProgressUpdate) => void | Promise<void>;
   /** Throws (WorkspaceExportCancelledError) when the caller's export was cancelled. */
   assertNotCancelled?: () => void | Promise<void>;
+  /** Ends a file that is being copied, which has no boundary to check at. */
+  abortSignal?: AbortSignal;
   /** Structured copy of each exclusion this snapshot declares. */
   onExclusion?: (note: WorkspaceExclusionNote) => void;
 }
@@ -271,7 +284,7 @@ export async function exportWorkspaceRecords(
   const output = rows as Record<string, Record<string, unknown>[]>;
   const exclude: WorkspaceExclude = (reason, detail, note) => {
     const packageRecordId = note.code === 'PRODUCT_ARTIFACTS' ? 'product-artifacts-excluded' : `workspace-exclusion-${rows.exclusions?.length ?? 0}`;
-    rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: packageRecordId, reason, detail }];
+    appendRow(rows, 'exclusions', { package_record_id: packageRecordId, reason, detail });
     signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
   };
   const countRows = () => Object.values(output).reduce((total, records) => total + (records?.length ?? 0), 0);
@@ -406,9 +419,7 @@ export async function exportWorkspaceRecords(
         else if (field.kind === 'number' || field.kind === 'integer') row[column] = Number(value);
         else if (field.kind === 'money') row[column] = exactMinorUnits(value, entity, column);
         else if (field.kind === 'currency') row[column] = String(value).toUpperCase();
-        else if (field.kind === 'timestamp') row[column] = entity === 'client_contracts'
-          ? `${calendarDateFromSqlDate(value)}T00:00:00.000Z` : timestamp(value);
-        else if (field.kind === 'date') row[column] = calendarDateFromSqlDate(value);
+        else if (field.kind === 'timestamp' || field.kind === 'date') row[column] = exportedDate(value, info[nativeColumn]?.type, field.kind);
         else row[column] = String(value);
       }
       // An authored value the format cannot carry is dropped from its record,
@@ -474,8 +485,8 @@ export async function exportWorkspaceRecords(
     for (const [name, value] of Object.entries(attributes)) {
       if (['manufacturer', 'model'].includes(name)) continue; // first-class AMP columns
       if (!declared.has(name)) { exclude('deferred', 'An inventory attribute without a declared field schema was excluded.', { code: 'ASSET_ATTRIBUTE_UNDECLARED' }); continue; }
-      rows.custom_field_values = [...(rows.custom_field_values ?? []), { package_record_id: `asset-field:${rows.custom_field_values?.length ?? 0}`, entity_type: 'assets',
-        entity_package_record_id: workspaceId('assets', asset.asset_id), field_name: name, value_json: JSON.stringify(value) }];
+      appendRow(rows, 'custom_field_values', { package_record_id: `asset-field:${rows.custom_field_values?.length ?? 0}`, entity_type: 'assets',
+        entity_package_record_id: workspaceId('assets', asset.asset_id), field_name: name, value_json: JSON.stringify(value) });
     }
   }
   // Imported workflow task history is inert audit evidence, not a live execution. Its canonical
@@ -589,6 +600,19 @@ export function reconcileWorkspaceReferences(rows: AmpPackageRows, exclude: Work
     }
     if (!removed) break;
   }
+}
+
+/**
+ * The driver parses a SQL DATE at local midnight and a timestamp as an instant,
+ * so which clock names its calendar day depends on the column, not on the AMP
+ * field: local for a DATE, UTC for a timestamp.
+ */
+function exportedDate(value: unknown, columnType: string | undefined, kind: 'timestamp' | 'date'): string | null {
+  if (columnType === 'date') {
+    const day = calendarDateFromSqlDate(value);
+    return kind === 'date' ? day : `${day}T00:00:00.000Z`;
+  }
+  return kind === 'date' ? timestamp(value)?.slice(0, 10) ?? null : timestamp(value);
 }
 
 function timestamp(value: unknown): string | null {

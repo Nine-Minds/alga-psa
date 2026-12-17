@@ -10,8 +10,6 @@ export interface WorkspaceField {
    * currency); `AMP_MONEY_CURRENCY_SOURCES` records which.
    */
   kind: 'text' | 'integer' | 'number' | 'flag' | 'date' | 'timestamp' | 'json' | 'reference' | 'money' | 'currency';
-  /** Readable legacy wire field with no current native projection. */
-  legacy?: boolean;
   required?: boolean;
   deferred?: boolean;
   target?: string;
@@ -1048,13 +1046,6 @@ export const AMP_WORKSPACE_FIELDS = {
     applies_to_service_package_record_id: { kind: 'reference', target: 'services' },
     billing_charge_type: { kind: 'text' },
     tax_treatment: { kind: 'text' },
-    // Exports leave these charge-level columns empty and
-    // express configuration and service periods through invoice_charge_details.
-    contract_line_package_record_id: { legacy: true, kind: 'reference', target: 'contract_lines' },
-    parent_package_record_id: { legacy: true, kind: 'reference', target: 'invoice_charges' },
-    service_period_start: { legacy: true, kind: 'timestamp' },
-    service_period_end: { legacy: true, kind: 'timestamp' },
-    billing_timing: { legacy: true, kind: 'text' },
     invoice_package_record_id: { kind: 'reference', target: 'invoices', required: true },
     service_package_record_id: { kind: 'reference', target: 'services' },
     client_contract_package_record_id: { kind: 'reference', target: 'client_contracts' },

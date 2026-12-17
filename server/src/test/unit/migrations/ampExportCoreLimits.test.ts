@@ -7,11 +7,11 @@ import { itilSqliteKnex } from '../../../../../shared/test-utils/itilSqliteKnex'
 vi.mock('@alga-psa/jobs/lib/migrations/types', async importOriginal => ({
   ...await importOriginal<object>(), WORKSPACE_EXPORT_ROWS_PER_ENTITY: 1001,
 }));
-vi.mock('@/lib/migrations/workspaceExport', async importOriginal => ({
+vi.mock('@alga-psa/jobs/lib/migrations/workspaceExport', async importOriginal => ({
   ...await importOriginal<object>(), exportWorkspaceRecords: vi.fn(),
 }));
-import { AmpExportService } from '@/lib/migrations/AmpExportService';
-import { exportWorkspaceRecords, WorkspaceExportCancelledError, WorkspaceExportLimitError } from '@/lib/migrations/workspaceExport';
+import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
+import { exportWorkspaceRecords, WorkspaceExportCancelledError, WorkspaceExportLimitError } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 
 const sources = [
   ['exportOrganizations', 'organizations', 'clients', 'client_id', 'client_name url properties created_at updated_at default_currency_code is_tax_exempt is_inactive region_code billing_cycle payment_terms billing_email invoice_delivery_method preferred_payment_method billing_contact_id'],

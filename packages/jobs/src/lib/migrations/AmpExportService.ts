@@ -1,25 +1,32 @@
-import { clientBillingFields, locationBillingFields } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
+import { clientBillingFields, locationBillingFields } from './workspaceBillingSupport';
 import { historicalTimestamp } from '@alga-psa/shared/lib/tickets/historicalTimestamp';
 import { canonicalizeAlgaContent } from './algaContent';
 import {
   CO_MANAGED_EXPORT_PROFILE,
+  appendRow,
   declareOwnStoreContent,
   exportWorkspaceRecords,
   reconcileWorkspaceReferences,
   tenantOwnerExportProfile,
   WorkspaceExportLimitError,
+  type WorkspaceExclude,
   type WorkspaceExportSignals,
 } from './workspaceExport';
 import { exportWorkspaceFiles } from './workspaceFiles';
 import type { AmpAttachmentInput } from '@alga-psa/migration-sdk';
+import { randomUUID } from 'node:crypto';
 import { rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from '@alga-psa/jobs/lib/migrations/types';
+import { WORKSPACE_EXPORT_ROWS_PER_ENTITY } from './types';
 import {
   AMP_ENTITY_TABLES,
+  AMP_FORMAT_VERSION,
   AMP_LIMITS,
+  ampContentFields,
+  workspaceFields,
   type AmpAssetRecord,
   type AmpContactRecord,
   type AmpLocationRecord,
@@ -27,12 +34,12 @@ import {
   type AmpOrganizationRecord,
   type AmpPackageDiagnosticRecord,
   type AmpPackageRows,
+  type AmpTable,
   type AmpTicketCommentRecord,
   type AmpTicketRecord,
 } from '@alga-psa/migration-spec';
-import { validateAmpPackage } from '@alga-psa/migration-sdk';
-import { writeAlgaExport } from '@alga-psa/migration-connectors';
-import { createAmpTemporaryDirectory } from '@alga-psa/migration-sdk';
+import { runConversionTask } from './conversionWorker';
+import { AmpPackageBuilder, createAmpTemporaryDirectory, type AmpManifestInput, type AmpStagedPackage } from '@alga-psa/migration-sdk';
 
 
 /** A sealed, validated package on private temporary disk. The caller streams it and must call
@@ -127,8 +134,8 @@ export class AmpExportService {
   }
 
   /** Seal one snapshot as an `.amp` package on private temporary disk. */
-  async writeAmpPackage(snapshot: AmpExportSnapshot): Promise<AmpExportResult> {
-    return this.writePackage(snapshot.rows, snapshot.attachments, snapshot.window);
+  async writeAmpPackage(snapshot: AmpExportSnapshot, signal?: AbortSignal): Promise<AmpExportResult> {
+    return this.writePackage(snapshot.rows, snapshot.attachments, snapshot.window, signal);
   }
 
   private async exportWith(contribute: (trx: Knex.Transaction, rows: AmpPackageRows) => Promise<Awaited<ReturnType<typeof exportWorkspaceFiles>> | undefined>): Promise<AmpExportResult> {
@@ -150,14 +157,16 @@ export class AmpExportService {
         const db = tenantDb(trx, this.tenant);
         const records = await this.exportSnapshot(db, namespace, signals, includeBilling);
         files = await contribute(trx, records);
-        reconcileWorkspaceReferences(records, (reason, detail, note) => {
-          const packageRecordId = `missing-parent-${records.exclusions?.length}`;
-          records.exclusions = [...(records.exclusions ?? []), { package_record_id: packageRecordId, reason, detail }];
+        const exclude = (prefix: string): WorkspaceExclude => (reason, detail, note) => {
+          const packageRecordId = `${prefix}-${records.exclusions?.length}`;
+          appendRow(records, 'exclusions', { package_record_id: packageRecordId, reason, detail });
           signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
-        });
+        };
+        reconcileWorkspaceReferences(records, exclude('missing-parent'));
+        shortenOversizedText(records, exclude('shortened-text'));
         return records;
       }, { isolationLevel: 'repeatable read' });
-      canonicalizeAlgaContent(rows);
+      await canonicalizeAlgaContent(rows);
       return await write({ rows, attachments: files?.attachments ?? [], window: { startedAt, completedAt: new Date().toISOString() } });
     } finally { await files?.dispose(); }
   }
@@ -249,27 +258,31 @@ export class AmpExportService {
       ],
     };
 
-    // Producer obligation: emitted values must respect the AMP limits. Live
-    // data can exceed them (e.g. a pasted log in a comment); truncate to the
-    // limit and record the truncation as a package diagnostic.
-    const diagnostics = sanitizeTextLimits(rows);
-    if (diagnostics.length > 0) {
-      rows.package_diagnostics = [...(rows.package_diagnostics ?? []), ...diagnostics];
-    }
-
     return rows;
   }
 
-  private async writePackage(rows: AmpPackageRows, attachments: readonly AmpAttachmentInput[], snapshot: { startedAt: string; completedAt: string }): Promise<AmpExportResult> {
+  private async writePackage(rows: AmpPackageRows, attachments: readonly AmpAttachmentInput[], snapshot: { startedAt: string; completedAt: string }, signal?: AbortSignal): Promise<AmpExportResult> {
     const directory = createAmpTemporaryDirectory('package');
     const dispose = () => rm(directory, { recursive: true, force: true });
+    let staged: AmpStagedPackage | undefined;
     try {
       const packagePath = join(directory, 'export.amp');
-      const manifest = writeAlgaExport(packagePath, rows, this.tenant, attachments, snapshot);
-
-      const validation = validateAmpPackage(packagePath);
-      if (!validation.valid) {
-        const summary = validation.diagnostics
+      staged = await stageRows(packagePath, rows, {
+        format_version: AMP_FORMAT_VERSION,
+        package_id: randomUUID(),
+        created_at: new Date().toISOString(),
+        producer_name: 'alga-export',
+        producer_version: '1.0.0',
+        source_system: 'alga-psa',
+        source_instance_id: this.tenant,
+        export_started_at: snapshot.startedAt,
+        export_completed_at: snapshot.completedAt,
+      }, signal);
+      // Hashing, compressing and validating a package block whichever thread
+      // does them for minutes, so a thread of their own does.
+      const { validation } = await runConversionTask({ kind: 'seal', staged, attachments, outputPath: packagePath }, { signal });
+      if (!validation?.valid || !validation.manifest) {
+        const summary = (validation?.diagnostics ?? [])
           .slice(0, 5)
           .map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`)
           .join(' | ');
@@ -279,10 +292,12 @@ export class AmpExportService {
       const rowCounts = Object.fromEntries(
         Object.entries(rows).map(([table, tableRows]) => [table, tableRows?.length ?? 0])
       );
-      return { path: packagePath, size: (await stat(packagePath)).size, manifest, rowCounts, dispose };
+      return { path: packagePath, size: (await stat(packagePath)).size, manifest: validation.manifest, rowCounts, dispose };
     } catch (error) {
       await dispose();
       throw error;
+    } finally {
+      if (staged) await rm(staged.directory, { recursive: true, force: true });
     }
   }
 
@@ -579,34 +594,65 @@ export class AmpExportService {
   }
 }
 
-function sanitizeTextLimits(rows: AmpPackageRows): AmpPackageDiagnosticRecord[] {
-  const diagnostics: AmpPackageDiagnosticRecord[] = [];
-  let diagnosticSequence = 0;
+const STAGED_ROWS_PER_TURN = 500;
 
-  for (const table of AMP_ENTITY_TABLES) {
-    const tableRows = rows[table] as readonly Record<string, unknown>[] | undefined;
-    if (!tableRows) {
-      continue;
+/** Write the rows in short transactions, so the host keeps answering between them. */
+async function stageRows(path: string, rows: AmpPackageRows, manifest: AmpManifestInput, signal?: AbortSignal): Promise<AmpStagedPackage> {
+  const builder = new AmpPackageBuilder(path).begin(manifest);
+  try {
+    for (const [table, values] of Object.entries(rows)) {
+      const records = (values ?? []) as readonly Record<string, unknown>[];
+      for (let offset = 0; offset < records.length; offset += STAGED_ROWS_PER_TURN) {
+        signal?.throwIfAborted();
+        builder.appendRows(table as AmpTable, records.slice(offset, offset + STAGED_ROWS_PER_TURN));
+        await setImmediate();
+      }
     }
-    for (const row of tableRows) {
+    return builder.detach();
+  } finally {
+    builder.abort();
+  }
+}
+
+/**
+ * Producer obligation: emitted values respect the AMP limits. Live data can
+ * exceed them (a pasted log in a ticket title), so such a value is cut at its
+ * own field's limit — authored content has the larger one — and said so twice:
+ * a diagnostic names each record inside the package, and an exclusion puts the
+ * count on the Exports screen. JSON is left whole; cutting it would corrupt it.
+ */
+function shortenOversizedText(rows: AmpPackageRows, exclude: WorkspaceExclude): void {
+  const diagnostics: AmpPackageDiagnosticRecord[] = [];
+  for (const table of AMP_ENTITY_TABLES) {
+    const content = ampContentFields(table);
+    const fields = workspaceFields(table);
+    const shortened = new Map<string, number>();
+    for (const row of (rows[table] ?? []) as readonly Record<string, unknown>[]) {
       for (const [field, value] of Object.entries(row)) {
-        if (typeof value !== 'string' || Buffer.byteLength(value, 'utf8') <= AMP_LIMITS.textBytes) {
-          continue;
-        }
-        row[field] = truncateUtf8(value, AMP_LIMITS.textBytes);
-        diagnosticSequence += 1;
+        if (typeof value !== 'string' || value.length * 3 <= AMP_LIMITS.textBytes) continue;
+        if (field.endsWith('_json') || fields[field]?.kind === 'json') continue;
+        const limit = content.has(field) ? AMP_LIMITS.contentBytes : AMP_LIMITS.textBytes;
+        if (Buffer.byteLength(value, 'utf8') <= limit) continue;
+        row[field] = truncateUtf8(value, limit);
+        shortened.set(field, (shortened.get(field) ?? 0) + 1);
         diagnostics.push({
-          package_record_id: `truncation-${diagnosticSequence}`,
+          package_record_id: `truncation-${diagnostics.length + 1}`,
           severity: 'warning',
           code: 'TEXT_TRUNCATED',
-          message: `Field "${field}" exceeded the ${AMP_LIMITS.textBytes}-byte text limit and was truncated.`,
+          message: `Field "${field}" exceeded the ${limit}-byte text limit and was truncated.`,
           entity_type: table,
           entity_package_record_id: String(row.package_record_id ?? ''),
         });
       }
     }
+    for (const [field, count] of shortened) {
+      exclude('deferred', `${count} ${table}.${field} value(s) were longer than the format allows and were shortened.`,
+        { code: 'TEXT_SHORTENED', entity: table, count, fields: field });
+    }
   }
-  return diagnostics;
+  if (diagnostics.length > 0) {
+    rows.package_diagnostics = [...(rows.package_diagnostics ?? []), ...diagnostics];
+  }
 }
 
 function truncateUtf8(value: string, maxBytes: number): string {

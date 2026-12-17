@@ -180,12 +180,20 @@ const migrationApplyActivities = proxyActivities<Pick<typeof activities, 'execut
   retry: { maximumAttempts: 3, initialInterval: '1m', maximumInterval: '2m', backoffCoefficient: 2 },
 });
 
-// Forwarded exports may spend an hour capturing files on the server. The
-// 65-minute completion watchdog must finish before this activity times out.
+// A tenant export reads one snapshot, copies its files and writes the package
+// in this worker. Two hours is room for the largest package (1 GiB) at a slow
+// store; the heartbeat notices a lost worker long before that. An attempt that
+// was lost starts over from a new snapshot, so three attempts cover an export
+// that meets a rolling deployment twice. Options are not part of a run's
+// history: a run started on the older options replays unchanged.
 const TENANT_EXPORT_JOB = 'tenant_export';
 const tenantExportActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
-  startToCloseTimeout: '70m',
-  retry: { maximumAttempts: 1 },
+  startToCloseTimeout: '2h',
+  heartbeatTimeout: '2m',
+  // A cancelled run stays open until the worker has removed the export's files
+  // and recorded it as cancelled; closing first would leave it `running`.
+  cancellationType: 'WAIT_CANCELLATION_COMPLETED',
+  retry: { maximumAttempts: 3, initialInterval: '30s', maximumInterval: '2m', backoffCoefficient: 2 },
 });
 
 // Define signals

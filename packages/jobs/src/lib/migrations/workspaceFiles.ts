@@ -14,6 +14,7 @@ import type { StorageProviderInterface } from '@alga-psa/storage/providers/Stora
 import {
   CO_MANAGED_EXPORT_PROFILE,
   WorkspaceExportLimitError,
+  appendRow,
   workspaceId,
   type WorkspaceExportProfile,
   type WorkspaceExportSignals,
@@ -52,11 +53,12 @@ export async function exportWorkspaceFiles(
     const successful = new Set<string>();
     const capture = async (stream: NodeJS.ReadableStream, path: string, declaredSize: number, expectedHash?: string) => {
       const hash = createHash('sha256'); let size = 0;
+      const timeout = AbortSignal.timeout(120_000);
       await pipeline(stream, new Transform({ transform(chunk, _encoding, callback) {
         size += chunk.length;
         if (size > declaredSize || size > AMP_LIMITS.attachmentBytes) return callback(new Error('File changed or attachment limit exceeded'));
         hash.update(chunk); callback(null, chunk);
-      } }), createWriteStream(path, { flags: 'wx', mode: 0o600 }), { signal: AbortSignal.timeout(120_000) });
+      } }), createWriteStream(path, { flags: 'wx', mode: 0o600 }), { signal: signals?.abortSignal ? AbortSignal.any([signals.abortSignal, timeout]) : timeout });
       const sha256 = hash.digest('hex');
       if (size !== declaredSize || expectedHash && sha256 !== expectedHash) throw new Error('File size or checksum changed during export');
       if (!byDigest.has(sha256)) {
@@ -88,14 +90,14 @@ export async function exportWorkspaceFiles(
         const { sha256, size } = await capture(await provider.getReadStream(locator), path, Number(source.file_size));
         successful.add(String(record.package_record_id));
         staged += 1;
-        rows.attachments = [...(rows.attachments ?? []), {
+        appendRow(rows, 'attachments', {
           package_record_id: `file-content:${id}`, entity_type: 'files', entity_package_record_id: workspaceId('files', id),
           sha256, size, file_name: String(record.name), media_type: record.media_type == null ? null : String(record.media_type),
-        }];
+        });
       } catch (error) {
         await rm(path, { force: true });
-        if (error instanceof WorkspaceExportLimitError) throw error;
-        rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `unreadable-file:${id}`, reason: 'attachment_unreadable', detail: 'A tenant file was unreadable, changed, deleted, unsafe, or exceeded an attachment/package limit.' }];
+        if (error instanceof WorkspaceExportLimitError || signals?.abortSignal?.aborted) throw error;
+        appendRow(rows, 'exclusions', { package_record_id: `unreadable-file:${id}`, reason: 'attachment_unreadable', detail: 'A tenant file was unreadable, changed, deleted, unsafe, or exceeded an attachment/package limit.' });
       }
     }
     rows.files = (rows.files ?? []).filter(row => successful.has(row.package_record_id));
@@ -111,13 +113,13 @@ export async function exportWorkspaceFiles(
         await signals?.assertNotCancelled?.();
         await signals?.onProgress?.({ entity: 'conversation_files', files: staged });
         if (profile.redactPrivateConversationFiles && !attachmentRedactionPolicy(document).export) {
-          rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `private-conversation-file:${index}`, reason: 'msp_private', detail: 'An MSP-private conversation file was excluded.' }];
+          appendRow(rows, 'exclusions', { package_record_id: `private-conversation-file:${index}`, reason: 'msp_private', detail: 'An MSP-private conversation file was excluded.' });
           continue;
         }
         const messageEntity = document.projectTask ? 'work_messages' : 'ticket_comments';
         const owner = owners[messageEntity].get(document.commentId);
         if (!owner) {
-          rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `unlinked-conversation-file:${index}`, reason: 'deferred', detail: 'Conversation file has no included message owner.' }];
+          appendRow(rows, 'exclusions', { package_record_id: `unlinked-conversation-file:${index}`, reason: 'deferred', detail: 'Conversation file has no included message owner.' });
           continue;
         }
         const path = join(directory, `conversation-${document.attachmentId}`);
@@ -125,12 +127,12 @@ export async function exportWorkspaceFiles(
           if (!document.storagePath || !Number.isSafeInteger(document.size) || document.size < 0 || document.size > AMP_LIMITS.attachmentBytes) throw new Error('Attachment unavailable or exceeds limit');
           const content = await capture(await openAttachmentStream(document), path, document.size, document.contentHash);
           staged += 1;
-          rows.attachments = [...(rows.attachments ?? []), { package_record_id: `conversation-file:${document.attachmentId}`, entity_type: messageEntity,
-            entity_package_record_id: owner.package_record_id, file_name: document.fileName, media_type: document.mimeType, ...content }];
+          appendRow(rows, 'attachments', { package_record_id: `conversation-file:${document.attachmentId}`, entity_type: messageEntity,
+            entity_package_record_id: owner.package_record_id, file_name: document.fileName, media_type: document.mimeType, ...content });
         } catch (error) {
           await rm(path, { force: true });
-          if (error instanceof WorkspaceExportLimitError) throw error;
-          rows.exclusions = [...(rows.exclusions ?? []), { package_record_id: `unreadable-conversation-file:${index}`, reason: 'attachment_unreadable', detail: 'A conversation attachment was unreadable, changed or exceeded package limits.' }];
+          if (error instanceof WorkspaceExportLimitError || signals?.abortSignal?.aborted) throw error;
+          appendRow(rows, 'exclusions', { package_record_id: `unreadable-conversation-file:${index}`, reason: 'attachment_unreadable', detail: 'A conversation attachment was unreadable, changed or exceeded package limits.' });
         }
       }
     }

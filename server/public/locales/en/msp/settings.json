@@ -2723,6 +2723,7 @@
         "FOLDER_RULE_UNCLASSIFIED": "A filing rule for commercial or unclassified content was left out.",
         "THREAD_WITHOUT_ROOT": "Conversation details with no exported first message were left out; the messages themselves travel.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} content field(s) over the transferable size were left out. The records themselves travel.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} value(s) of {{fields}} were longer than the format allows and were shortened. The records themselves travel.",
         "PARENT_UNAVAILABLE": "{{entity}}: records whose required parent is not in this export were left out.",
         "REFERENCE_CLEARED": "{{entity}}: the link {{fields}} was cleared because its target is not in this export. The records themselves travel.",
         "unknown": "This package reports an exclusion this version does not describe: {{detail}}"
@@ -2739,6 +2740,7 @@
         "limitBytes": "The files of this export passed the {{value}} a single package may hold. Export records only and try again.",
         "limitFiles": "This export has more files than the {{value}} a single package may hold.",
         "artifactTooLarge": "The {{format}} of this export came to {{size}}, more than the {{limit}} this installation stores in one file. Export records only, or ask your administrator to raise the storage file-size limit.",
+        "tooLarge": "This export needs about {{required}} of memory, more than the {{available}} this installation gives to exports. {{entity}} is the largest part. Ask your administrator to raise the export memory limit.",
         "runnerLost": "The worker running this export reported a failure. Nothing was stored; run the export again.",
         "noProgress": "This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.",
         "unknown": "The export failed before it could be written. Try again; if it keeps failing, contact support."

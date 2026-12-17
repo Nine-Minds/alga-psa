@@ -11,7 +11,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: mocks.use
 vi.mock('@alga-psa/storage/StorageService', () => ({
   StorageService: class { getTenantExportArtifactReadStream = mocks.stream; },
 }));
-vi.mock('@/lib/migrations/tenantExportJob', () => ({
+vi.mock('@alga-psa/jobs/lib/migrations/tenantExportJob', () => ({
   TenantExportJobRepository: class { get = mocks.get; recordDownload = mocks.audit; },
 }));
 

@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Badge } from '@alga-psa/ui/components/Badge';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { cancelTenantExport, listTenantExports } from '@/lib/migrations/tenantExportActions';
-import type { TenantExportJobRecord, TenantExportList } from '@/lib/migrations/types';
+import type { TenantExportJobView, TenantExportList } from '@/lib/migrations/types';
 import NewExportDialog from './NewExportDialog';
 import { useExportDownload } from './useExportDownload';
 import { useExportExpiry } from './useExportExpiry';
@@ -40,7 +40,7 @@ interface ExportsHomeProps {
   onNewExportHandled?: () => void;
 }
 
-export const exportTotalBytes = (record: TenantExportJobRecord): number =>
+export const exportTotalBytes = (record: TenantExportJobView): number =>
   record.artifacts.reduce((total, artifact) => total + artifact.size, 0);
 
 const ExportsHome = ({ onSelectExport, startNewExport, onNewExportHandled }: ExportsHomeProps): React.JSX.Element => {

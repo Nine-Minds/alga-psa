@@ -30,7 +30,8 @@ import {
 } from '@alga-psa/jobs/handlers/migrationPullHandler';
 import { MIGRATION_PREPARE_JOB, MIGRATION_PULL_JOB } from '@alga-psa/jobs/lib/migrations/migrationJobNames';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
-import { TENANT_EXPORT_JOB_NAME, handleTenantExportJob, type TenantExportJobData } from '@/lib/migrations/tenantExportJob';
+import { handleTenantExportJob, type TenantExportJobData } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { TENANT_EXPORT_JOB_NAME } from '@alga-psa/jobs/lib/migrations/types';
 import {
   KB_ARTICLE_IMPORT_JOB,
   kbArticleImportHandler,
@@ -608,9 +609,11 @@ export async function registerAllJobHandlers(
     registerOpts
   );
 
-  // Self-serve tenant data export. Not retried: a failed attempt has already
-  // recorded its reason and freed the per-tenant slot, and a second attempt
-  // would take a second snapshot rather than resume the first.
+  // Self-serve tenant data export. Community runs it here, under pg-boss;
+  // Enterprise runs the same handler in the Temporal worker and reads only the
+  // budgets below. Not retried by pg-boss: a failed attempt has recorded its
+  // reason and freed the per-tenant slot, and a server that died under an
+  // export is reported to the admin, who runs it again.
   JobHandlerRegistry.register<TenantExportJobData & BaseJobData>(
     {
       name: TENANT_EXPORT_JOB_NAME,
@@ -618,8 +621,8 @@ export async function registerAllJobHandlers(
         await handleTenantExportJob({ id: jobId, data } as any);
       },
       retry: { maxAttempts: 1 },
-      timeoutMs: 3600000, // 1 hour for a whole book of business with files
-      workflowExecutionTimeoutMs: 75 * 60 * 1000, // forwarded completion plus workflow bookkeeping
+      timeoutMs: 2 * 60 * 60 * 1000, // a whole book of business with files
+      workflowExecutionTimeoutMs: 7 * 60 * 60 * 1000, // three two-hour activities plus retry backoff
     },
     registerOpts
   );

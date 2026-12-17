@@ -21,6 +21,9 @@ export type AmpManifestInput = Omit<AmpManifest, 'content_sha256'>;
 
 export interface AmpAttachmentInput { sha256: string; size: number; filePath: string }
 
+/** A package whose rows are written and whose seal is not: plain data, so another thread can finish it. */
+export interface AmpStagedPackage { directory: string; manifest: AmpManifestInput }
+
 export function canonicalAttachmentsSha256(rows: readonly { sha256: string; size: number }[]): string {
   const unique = new Map<string, number>();
   for (const row of rows) {
@@ -86,6 +89,24 @@ export class AmpPackageBuilder {
       for (const [table, values] of Object.entries(rows)) this.appendRows(table as AmpTable, values as Record<string, unknown>[] ?? []);
       return this.finalize(attachments);
     } finally { this.abort(); }
+  }
+
+  /** Give up the written rows without sealing them. The receiver owns the directory. */
+  detach(): AmpStagedPackage {
+    this.stagingDatabase.close();
+    const staged = { directory: this.staging!, manifest: this.manifest! };
+    this.db = undefined;
+    this.staging = undefined;
+    return staged;
+  }
+
+  /** Continue a detached package, typically in a thread that may block while it seals. */
+  static attach(path: string, staged: AmpStagedPackage): AmpPackageBuilder {
+    const builder = new AmpPackageBuilder(path);
+    builder.staging = staged.directory;
+    builder.manifest = staged.manifest;
+    builder.db = openWritableDatabase(join(staged.directory, 'data.sqlite'));
+    return builder;
   }
 
   abort(): void {

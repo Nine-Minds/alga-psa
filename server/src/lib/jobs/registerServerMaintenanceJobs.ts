@@ -4,7 +4,7 @@ import {
   cleanupOrphanedMigrationUploads,
 } from '../migrations/cleanupAmpStaging';
 import { reclaimAbandonedPreparations } from '../migrations/migrationRunnerRecovery';
-import { expireTenantExports } from '../migrations/tenantExportJob';
+import { expireTenantExports } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { createTenantKnex } from '@alga-psa/db';
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
 import { expireUploadSessions } from '@alga-psa/documents/lib/documentUploadSessions';

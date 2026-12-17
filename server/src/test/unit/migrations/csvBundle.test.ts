@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { extractZipEntry, readZipDirectory } from '@alga-psa/migration-sdk';
 import type { AmpPackageRows } from '@alga-psa/migration-spec';
-import { writeCsvBundle, neutralizeCsvInjection, sanitizedFileEntryName } from '@/lib/migrations/csvBundle';
+import { writeCsvBundle, neutralizeCsvInjection, sanitizedFileEntryName } from '@alga-psa/jobs/lib/migrations/csvBundle';
 
 let scratch: string;
 

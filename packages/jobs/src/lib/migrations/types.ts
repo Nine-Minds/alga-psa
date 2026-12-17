@@ -820,8 +820,20 @@ export function migrationTargetPolicies(job: { created_target?: unknown; target_
 export const CARRIED_NOT_APPLIED = 'RECORD_CARRIED_NOT_APPLIED';
 
 /**
+ * Older packages remain readable for ordinary partial imports, but they cannot
+ * restore a tenant. 2.3 and earlier lack price-book ownership, billing cadence,
+ * payment-reversal identity, numbering counters, per-client billing policy and
+ * the ad-hoc/interaction work-item kinds, so a transfer from one would publish
+ * unowned rates, re-bill settled periods, re-anchor cycles, offer a reversed
+ * payment for reversal again and demote billable work. 2.7 is the first format
+ * a full transfer may read; it is defined by this change and has not shipped in
+ * any earlier release, so its table set is the one named here.
+ */
+export const FULL_TRANSFER_MINIMUM_MINOR = 7;
+
+/**
  * The per-entity ceiling an export writes under. Export materializes each
- * entity on the web process, so it keeps its own budget rather than following
+ * entity in the job's process, so it keeps its own budget rather than following
  * `AMP_LIMITS.rowsPerEntity`, which is the (larger) limit a package may be
  * *read* at. The estimate and the writer both read this one constant, so the
  * dialog never promises an export the runner would refuse.
@@ -880,7 +892,7 @@ export interface TenantExportExclusion {
  * `LIMIT` carries an AMP limit overage, so the failure reads with the same
  * localized copy the dialog uses before the export starts.
  */
-export type TenantExportFailureCode = 'LIMIT' | 'ARTIFACT_TOO_LARGE' | 'RUNNER_LOST' | 'NO_PROGRESS' | 'UNKNOWN';
+export type TenantExportFailureCode = 'LIMIT' | 'TOO_LARGE' | 'ARTIFACT_TOO_LARGE' | 'RUNNER_LOST' | 'NO_PROGRESS' | 'UNKNOWN';
 
 export interface TenantExportFailure {
   /** The English sentence kept on the row for logs and support. */
@@ -897,6 +909,8 @@ export interface TenantExportJobRecord {
   includeFiles: boolean;
   profile: TenantExportProfileName;
   jobId: string | null;
+  /** Which run of this export owns the row; a lost worker's later writes match nothing. */
+  attempt: number;
   packageId: string | null;
   progress: TenantExportProgress | null;
   rowCounts: Record<string, number>;
@@ -913,6 +927,11 @@ export interface TenantExportJobRecord {
   createdAt: string;
   updatedAt: string;
 }
+
+/** An export as the browser sees it: no file-store or runner identity. */
+export type TenantExportJobView = Omit<TenantExportJobRecord, 'artifacts' | 'jobId' | 'attempt'> & {
+  artifacts: Array<Omit<TenantExportArtifact, 'fileId'>>;
+};
 
 /**
  * The only legal state moves. Every repository mutation derives its `WHERE
@@ -1038,16 +1057,16 @@ export interface TenantExportDownload {
 }
 
 export interface TenantExportList {
-  exports: TenantExportJobRecord[];
+  exports: TenantExportJobView[];
   /** The queued or running export, if any: while one exists no second may start. */
-  active: TenantExportJobRecord | null;
+  active: TenantExportJobView | null;
   /** Display names of the users who started or downloaded these exports, by id. */
   userNames: Record<string, string>;
   canManage: boolean;
 }
 
 export interface TenantExportDetails {
-  export: TenantExportJobRecord;
+  export: TenantExportJobView;
   downloads: TenantExportDownload[];
   userNames: Record<string, string>;
   canManage: boolean;

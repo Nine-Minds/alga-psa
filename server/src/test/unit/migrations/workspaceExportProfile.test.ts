@@ -8,7 +8,7 @@ import {
   WorkspaceExportLimitError,
   declareOwnStoreContent,
   tenantOwnerExportProfile,
-} from '@/lib/migrations/workspaceExport';
+} from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import { EXPORT_EXCLUSION_COPY } from '@/components/settings/migrations/migrationUi';
 import englishSettings from '../../../../public/locales/en/msp/settings.json';
 

@@ -2723,6 +2723,7 @@
         "FOLDER_RULE_UNCLASSIFIED": "Une règle de classement pour du contenu commercial ou non classé a été laissée de côté.",
         "THREAD_WITHOUT_ROOT": "Les informations de conversation sans premier message exporté ont été laissées de côté ; les messages eux-mêmes sont inclus.",
         "CONTENT_TOO_LARGE": "{{entity}} : {{count}} champ(s) de contenu dépassant la taille transférable ont été laissés de côté. Les enregistrements eux-mêmes sont inclus.",
+        "TEXT_SHORTENED": "{{entity}} : {{count}} valeur(s) de {{fields}} dépassaient la longueur admise par le format et ont été raccourcies. Les enregistrements eux-mêmes sont inclus.",
         "PARENT_UNAVAILABLE": "{{entity}} : les enregistrements dont l’enregistrement parent obligatoire ne figure pas dans cet export ont été laissés de côté.",
         "REFERENCE_CLEARED": "{{entity}} : le lien {{fields}} a été effacé car sa cible ne figure pas dans cet export. Les enregistrements eux-mêmes voyagent.",
         "unknown": "Ce paquet signale une exclusion que cette version ne décrit pas : {{detail}}"
@@ -2739,6 +2740,7 @@
         "limitBytes": "Les fichiers de cet export ont dépassé les {{value}} qu’un seul paquet peut contenir. Exportez uniquement les enregistrements et réessayez.",
         "limitFiles": "Cet export contient plus de fichiers que les {{value}} qu’un seul paquet peut contenir.",
         "artifactTooLarge": "Le {{format}} de cet export atteint {{size}}, plus que les {{limit}} que cette installation conserve dans un seul fichier. Exportez uniquement les enregistrements ou demandez à votre administrateur d’augmenter la limite de taille de fichier du stockage.",
+        "tooLarge": "Cet export nécessite environ {{required}} de mémoire, plus que les {{available}} que cette installation réserve aux exports. {{entity}} en représente la plus grande part. Demandez à votre administrateur d’augmenter la limite de mémoire des exports.",
         "runnerLost": "Le worker qui exécutait cet export a signalé une erreur. Rien n’a été conservé ; relancez l’export.",
         "noProgress": "Cet export n’a plus signalé de progression pendant plus de {{minutes}} minutes et a été marqué comme échoué. Relancez-le.",
         "unknown": "L’export a échoué avant d’avoir pu être écrit. Réessayez ; si l’échec persiste, contactez le support."

@@ -11,15 +11,24 @@ const mocks = vi.hoisted(() => ({
   prepare: vi.fn(async () => undefined),
   pull: vi.fn(async (..._args: any[]) => undefined),
   apply: vi.fn(async (..._args: any[]) => undefined),
+  exportTenant: vi.fn(async (..._args: any[]) => undefined),
   heartbeat: vi.fn(),
   cancellation: new AbortController(),
+  cancelRequested: false,
+  attempt: 1,
 }));
 vi.mock('@alga-psa/jobs/lib/migrations/transferDispatch', () => ({ admittedTransferDelivery: mocks.admitted }));
 vi.mock('@alga-psa/jobs/handlers/migrationApplyHandler', () => ({ handleMigrationApplyJob: mocks.apply }));
 vi.mock('@temporalio/activity', () => ({ Context: { current: () => ({
   heartbeat: mocks.heartbeat, cancellationSignal: mocks.cancellation.signal,
-  info: { taskQueue: 'alga-jobs', workflowNamespace: 'mc3', attempt: 1 },
+  cancellationDetails: { cancelRequested: mocks.cancelRequested },
+  info: { taskQueue: 'alga-jobs', workflowNamespace: 'mc3', attempt: mocks.attempt },
 }) } }));
+vi.mock('@alga-psa/jobs/handlers/tenantExportHandler', () => ({
+  handleTenantExportJob: mocks.exportTenant,
+  TenantExportInterruptedError: class TenantExportInterruptedError extends Error {},
+  WorkspaceExportCancelledError: class WorkspaceExportCancelledError extends Error {},
+}));
 // The prepare handler runs natively here, so the test stubs it rather than its
 // whole graph; what is under test is which side of the boundary it is on.
 vi.mock('@alga-psa/jobs/handlers/migrationPrepareHandler', () => ({ handleMigrationPrepareJob: mocks.prepare }));
@@ -51,6 +60,7 @@ vi.mock('@alga-psa/db', async original => ({
 }));
 
 import { MigrationApplyInterruptedError } from '@alga-psa/jobs/lib/migrations/apply/interruption';
+import { TenantExportInterruptedError, WorkspaceExportCancelledError } from '@alga-psa/jobs/handlers/tenantExportHandler';
 import { executeJobHandler, initializeJobHandlersForWorker } from '../job-activities';
 
 describe('migration_apply native Temporal execution', () => {
@@ -243,28 +253,73 @@ describe('migration_pull in the Temporal worker', () => {
   });
 });
 
+describe('tenant_export in the Temporal worker', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    vi.useRealTimers();
+    mocks.cancellation = new AbortController();
+    mocks.cancelRequested = false;
+    mocks.attempt = 1;
+  });
+  const input = () => ({ jobName: 'tenant_export', jobId: randomUUID(), tenantId: randomUUID(), jobExecutionId: randomUUID(), data: { userId: randomUUID(), exportJobId: randomUUID() } });
+  const host = () => mocks.exportTenant.mock.calls[0][1] as { signal: AbortSignal; restart: boolean };
 
-describe('tenant_export forwarded execution', () => {
-  afterEach(() => { vi.clearAllMocks(); vi.useRealTimers(); });
+  it('runs here without publishing to the server or waiting for it', async () => {
+    await initializeJobHandlersForWorker();
+    const request = input();
+    expect(await executeJobHandler(request)).toEqual({ success: true });
+    expect(mocks.exportTenant).toHaveBeenCalledExactlyOnceWith(
+      { id: request.jobId, data: expect.objectContaining({ ...request.data, tenantId: request.tenantId }) },
+      { signal: expect.any(AbortSignal), restart: false });
+    expect(mocks.publish).not.toHaveBeenCalled();
+    expect(mocks.wait).not.toHaveBeenCalled();
+  });
 
-  it('waits for an export beyond the generic nine-minute deadline', async () => {
+  it('skips a suspended tenant like any other job', async () => {
+    await initializeJobHandlersForWorker();
+    mocks.suspended.mockResolvedValueOnce(true);
+    expect(await executeJobHandler(input())).toMatchObject({ result: { skipped: true, reason: 'tenant_suspended' } });
+    expect(mocks.exportTenant).not.toHaveBeenCalled();
+  });
+
+  it('heartbeats while it runs and tells a later attempt to start over', async () => {
     await initializeJobHandlersForWorker();
     vi.useFakeTimers();
-    const { waitForForwardedJobCompletion } = await vi.importActual<typeof import('@alga-psa/jobs/lib/forwardedJobCompletion')>('@alga-psa/jobs/lib/forwardedJobCompletion');
-    let completed = false;
-    mocks.wait.mockImplementationOnce(async (_read, executionId, options) => {
-      await waitForForwardedJobCompletion(async () => ({
-        executionId, status: completed ? 'completed' : 'processing',
-      }), executionId, options);
-    });
-    const executionId = randomUUID();
-    const pending = executeJobHandler({ jobName: 'tenant_export', jobId: randomUUID(), tenantId: randomUUID(), jobExecutionId: executionId, data: { exportJobId: randomUUID() } });
-    await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
-    expect(mocks.wait).toHaveBeenCalledWith(expect.any(Function), executionId, { timeoutMs: 65 * 60 * 1000 });
-    completed = true;
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(await pending).toEqual({ success: true });
-    expect(mocks.publish).toHaveBeenCalledOnce();
-    expect(mocks.publish.mock.calls[0][1]).toEqual({ strict: true });
+    mocks.attempt = 2;
+    let finish!: () => void;
+    mocks.exportTenant.mockImplementationOnce(async () => new Promise<void>(resolve => { finish = resolve; }));
+    const pending = executeJobHandler(input());
+    await vi.advanceTimersByTimeAsync(60_001);
+    expect(mocks.heartbeat).toHaveBeenCalledTimes(3);
+    expect(host().restart).toBe(true);
+    finish();
+    await pending;
+    const count = mocks.heartbeat.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(mocks.heartbeat).toHaveBeenCalledTimes(count);
+  });
+
+  it.each([
+    ['a cancelled workflow ends the export', true, WorkspaceExportCancelledError],
+    ['a worker shutdown ends only this attempt', false, TenantExportInterruptedError],
+  ] as const)('%s', async (_name, cancelRequested, reason) => {
+    await initializeJobHandlersForWorker();
+    mocks.cancelRequested = cancelRequested;
+    let finish!: () => void;
+    mocks.exportTenant.mockImplementationOnce(async () => new Promise<void>(resolve => { finish = resolve; }));
+    const pending = executeJobHandler(input());
+    await vi.waitFor(() => expect(mocks.exportTenant).toHaveBeenCalled());
+    mocks.cancellation.abort();
+    expect(host().signal.reason).toBeInstanceOf(reason);
+    finish();
+    await pending;
+  });
+
+  it('retries an interrupted attempt and reports a failed export without retrying it', async () => {
+    await initializeJobHandlersForWorker();
+    mocks.exportTenant.mockRejectedValueOnce(new TenantExportInterruptedError());
+    await expect(executeJobHandler(input())).rejects.toBeInstanceOf(TenantExportInterruptedError);
+    mocks.exportTenant.mockRejectedValueOnce(new Error('too large'));
+    expect(await executeJobHandler(input())).toEqual({ success: false, error: 'too large' });
   });
 });

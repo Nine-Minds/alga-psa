@@ -52,7 +52,8 @@ vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () 
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
-import { handleTenantExportJob, TenantExportJobRepository } from './tenantExportJob';
+import { handleTenantExportJob } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { GET } from '@/app/api/migrations/exports/[exportJobId]/download/route';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 

@@ -5,8 +5,8 @@ import {
   EXPORT_ARTIFACT_METADATA_KEY,
   productArtifactFileIds,
   tenantExportArtifactMetadata,
-} from '@/lib/migrations/exportArtifacts';
-import { withholdProductArtifacts, type WorkspaceExclude } from '@/lib/migrations/workspaceExport';
+} from '@alga-psa/storage/productArtifacts';
+import { withholdProductArtifacts, type WorkspaceExclude } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import { EXPORT_EXCLUSION_COPY } from '@/components/settings/migrations/migrationUi';
 import englishSettings from '../../../../public/locales/en/msp/settings.json';
 

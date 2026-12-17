@@ -77,7 +77,7 @@ describe('every table of a snapshot has a label (T062)', () => {
   });
 
   it('writes a CSV for the auxiliary tables it counts', () => {
-    const source = readFileSync(new URL('../../../lib/migrations/csvBundle.ts', import.meta.url), 'utf8');
+    const source = readFileSync(new URL('../../../../../packages/jobs/src/lib/migrations/csvBundle.ts', import.meta.url), 'utf8');
     expect(source).toContain('for (const table of AMP_AUXILIARY_TABLES)');
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AMP_LIMITS, ampContentFields } from '@alga-psa/migration-spec';
-import { contentFieldTravels } from '@/lib/migrations/workspaceExport';
+import { contentFieldTravels } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import { EXPORT_EXCLUSION_COPY } from '@/components/settings/migrations/migrationUi';
 import englishSettings from '../../../../public/locales/en/msp/settings.json';
 

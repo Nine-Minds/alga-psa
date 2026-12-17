@@ -1,18 +1,9 @@
 import { buildRecurringServicePeriodScheduleKey } from '@alga-psa/shared/billingClients/recurringServicePeriodKeys';
 import { AMP_BILLING_TABLES, parseFormatVersion } from '@alga-psa/migration-spec';
+import { FULL_TRANSFER_MINIMUM_MINOR } from './types';
 import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymentSources';
 
-/**
- * Older packages remain readable for ordinary partial imports, but they cannot
- * restore a tenant. 2.3 and earlier lack price-book ownership, billing cadence,
- * payment-reversal identity, numbering counters, per-client billing policy and
- * the ad-hoc/interaction work-item kinds, so a transfer from one would publish
- * unowned rates, re-bill settled periods, re-anchor cycles, offer a reversed
- * payment for reversal again and demote billable work. 2.7 is the first format
- * a full transfer may read; it is defined by this change and has not shipped in
- * any earlier release, so its table set is the one named here.
- */
-export const FULL_TRANSFER_MINIMUM_MINOR = 7;
+export { FULL_TRANSFER_MINIMUM_MINOR };
 
 export function supportsFullTransfer(version: unknown): boolean {
   const parsed = typeof version === 'string' && parseFormatVersion(version);

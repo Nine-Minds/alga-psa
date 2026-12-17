@@ -3,17 +3,14 @@
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
-import { AMP_LIMITS, AMP_WORKSPACE_TABLES, type AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_LIMITS, AMP_WORKSPACE_TABLES } from '@alga-psa/migration-spec';
 import { getUploadPolicy } from '@alga-psa/storage/config/storage';
 import { getJobRunner } from '@/lib/jobs/JobRunnerFactory';
 import { initializeJobRunner } from '@/lib/jobs/initializeJobRunner';
-import { productArtifactFileIds } from './exportArtifacts';
+import { productArtifactFileIds } from '@alga-psa/storage/productArtifacts';
+import { CORE_ENTITY_TABLES } from '@alga-psa/jobs/lib/migrations/exportMemory';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
-import {
-  TenantExportJobRepository,
-  TenantExportSlotTakenError,
-  reconcileTenantExportRunnerFailure,
-} from './tenantExportJob';
+import { TenantExportJobRepository, TenantExportSlotTakenError, reconcileTenantExportRunnerFailure, toTenantExportView } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import {
   TENANT_EXPORT_JOB_NAME,
   summarizeTenantExportLimits,
@@ -23,16 +20,6 @@ import {
   type TenantExportJobRecord,
   type TenantExportList,
 } from './types';
-
-/** Core entity tables outside the workspace catalog, with the table each one reads. */
-const CORE_ENTITY_TABLES: Partial<Record<AmpEntityType, string>> = {
-  organizations: 'clients',
-  locations: 'client_locations',
-  contacts: 'contacts',
-  tickets: 'tickets',
-  ticket_comments: 'comments',
-  assets: 'assets',
-};
 
 /** How many count queries run at once; an estimate must not monopolise the pool. */
 const ESTIMATE_CONCURRENCY = 8;
@@ -67,7 +54,7 @@ export async function estimateTenantExport(): Promise<TenantExportEstimate> {
   const db = tenantDb(knex, tenant);
 
   const sources = new Map<string, string>();
-  for (const [entity, table] of Object.entries(CORE_ENTITY_TABLES)) sources.set(entity, table!);
+  for (const [entity, table] of Object.entries(CORE_ENTITY_TABLES)) sources.set(entity, table);
   for (const entity of AMP_WORKSPACE_TABLES) sources.set(entity, WORKSPACE_MAPPING[entity].table);
 
   const entities: Array<{ entity: string; count: number }> = [];
@@ -157,6 +144,10 @@ export async function startTenantExport(input: {
   const { knex } = await createTenantKnex(tenant);
   const repository = new TenantExportJobRepository(knex, tenant);
 
+  // An export whose worker died must not hold the slot until someone opens the list.
+  const active = await repository.active();
+  if (active) await reconcileTenantExportRunnerFailure(knex, tenant, active.exportJobId);
+
   let record: TenantExportJobRecord;
   try {
     record = await repository.create({ requestedBy: userId, formats, includeFiles: input.includeFiles });
@@ -204,7 +195,7 @@ export async function listTenantExports(): Promise<TenantExportList> {
     await reconcileTenantExportRunnerFailure(knex, tenant, active.exportJobId);
   }
 
-  const exports = await repository.list();
+  const exports = (await repository.list()).map(toTenantExportView);
   return {
     exports,
     active: exports.find(record => ['queued', 'running'].includes(record.state)) ?? null,
@@ -246,7 +237,7 @@ export async function getTenantExportDetails(exportJobId: string): Promise<Tenan
   }
   const downloads = await repository.listDownloads(exportJobId);
   return {
-    export: record,
+    export: toTenantExportView(record),
     downloads,
     userNames: await resolveUserNames(knex, tenant, [record.requestedBy, ...downloads.map(download => download.userId)]),
     canManage: currentUser ? await hasPermission(currentUser, 'import_export', 'manage') : false,

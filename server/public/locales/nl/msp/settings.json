@@ -2723,6 +2723,7 @@
         "FOLDER_RULE_UNCLASSIFIED": "Een opslagregel voor commerciële of niet-geclassificeerde inhoud is weggelaten.",
         "THREAD_WITHOUT_ROOT": "Gespreksgegevens zonder geëxporteerd eerste bericht zijn weggelaten; de berichten zelf reizen mee.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} inhoudsveld(en) boven de overdraagbare grootte zijn weggelaten. De records zelf reizen mee.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} waarde(n) van {{fields}} waren langer dan het formaat toestaat en zijn ingekort. De records zelf reizen mee.",
         "PARENT_UNAVAILABLE": "{{entity}}: records waarvan het verplichte bovenliggende record niet in deze export zit, zijn weggelaten.",
         "REFERENCE_CLEARED": "{{entity}}: de koppeling {{fields}} is gewist omdat het doel niet in deze export zit. De records zelf reizen mee.",
         "unknown": "Dit pakket meldt een uitsluiting die deze versie niet beschrijft: {{detail}}"
@@ -2739,6 +2740,7 @@
         "limitBytes": "De bestanden van deze export zijn voorbij de {{value}} die één pakket mag bevatten. Exporteer alleen records en probeer het opnieuw.",
         "limitFiles": "Deze export heeft meer bestanden dan de {{value}} die één pakket mag bevatten.",
         "artifactTooLarge": "Het {{format}} van deze export kwam uit op {{size}}, meer dan de {{limit}} die deze installatie in één bestand bewaart. Exporteer alleen records of vraag uw beheerder de bestandsgroottegrens van de opslag te verhogen.",
+        "tooLarge": "Deze export heeft ongeveer {{required}} geheugen nodig, meer dan de {{available}} die deze installatie aan exports toewijst. {{entity}} is het grootste deel. Vraag uw beheerder de geheugengrens voor exports te verhogen.",
         "runnerLost": "De worker die deze export uitvoerde meldde een fout. Er is niets opgeslagen; voer de export opnieuw uit.",
         "noProgress": "Deze export meldde langer dan {{minutes}} minuten geen voortgang en is als mislukt gemarkeerd. Voer hem opnieuw uit.",
         "unknown": "De export is mislukt voordat hij kon worden geschreven. Probeer het opnieuw; als het blijft mislukken, neem dan contact op met support."

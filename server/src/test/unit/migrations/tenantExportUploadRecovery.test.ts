@@ -22,7 +22,8 @@ vi.mock('@alga-psa/storage/config/storage', () => ({
 }));
 
 import { recoverFileUploads } from '@alga-psa/storage/fileUploadTransaction';
-import { storeTenantExportArtifact, TenantExportJobRepository } from '@/lib/migrations/tenantExportJob';
+import { storeTenantExportArtifact } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 let directory: string;
@@ -33,7 +34,7 @@ beforeEach(async () => {
   fixture.sqlite.exec(`
     CREATE TABLE tenant_export_jobs (
       tenant text, export_job_id text DEFAULT (lower(hex(randomblob(16)))), requested_by text, state text,
-      formats text, include_files integer, profile text, job_id text, package_id text, progress text,
+      formats text, include_files integer, profile text, job_id text, attempt integer DEFAULT 0, package_id text, progress text,
       row_counts text, exclusions text, artifacts text, error text, error_code text, error_values text,
       queued_at text, started_at text, cancel_requested_at text, completed_at text, expires_at text,
       created_at text DEFAULT CURRENT_TIMESTAMP, updated_at text DEFAULT CURRENT_TIMESTAMP,
@@ -75,7 +76,7 @@ describe('export upload ownership', () => {
       return { path: storagePath, size: options.size, mime_type: options.mime_type };
     });
     const artifact = await storeTenantExportArtifact({
-      knex: fixture.db, tenant: 'tenant-a', userId: 'user-a', exportJobId: job.exportJobId,
+      knex: fixture.db, tenant: 'tenant-a', userId: 'user-a', record: { exportJobId: job.exportJobId, attempt: 1 },
       kind: 'amp', path, fileName: 'export.amp',
     });
     expect(mocks.upload).toHaveBeenCalledOnce();

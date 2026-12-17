@@ -84,7 +84,7 @@ const READ_ALLOW_LIST = new Map([
   // Email routing resolves a stored default's row to publish it on the event.
   ['server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts', `${LABEL_LOOKUP} (the email payload’s priority and category names)`],
   // The data-migration export labels existing ticket rows.
-  ['server/src/lib/migrations/AmpExportService.ts', `${DISPLAY_JOIN} (an export of existing tickets)`],
+  ['packages/jobs/src/lib/migrations/AmpExportService.ts', `${DISPLAY_JOIN} (an export of existing tickets)`],
   // Pickers and feeds that list across boards on purpose, through the shared rule or its R9 helper.
   ['packages/tickets/src/actions/optimizedTicketActions.ts', 'ticket feeds: categories through listCategoriesForBoard / standardCategoryFilterOptions, priorities filtered by the client helper'],
   ['packages/tickets/src/actions/ticketActions.ts', 'ticket feeds: display joins and the subcategory parent check beside prepareTicketFieldPatchOrThrow'],

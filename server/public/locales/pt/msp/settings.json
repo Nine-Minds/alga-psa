@@ -2723,6 +2723,7 @@
         "FOLDER_RULE_UNCLASSIFIED": "Uma regra de arquivamento para conteúdo comercial ou não classificado foi deixada de fora.",
         "THREAD_WITHOUT_ROOT": "Os dados de conversas sem a primeira mensagem exportada foram deixados de fora; as mensagens em si acompanham a exportação.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} campo(s) de conteúdo acima do tamanho transferível foram deixados de fora. Os registros em si acompanham a exportação.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} valor(es) de {{fields}} eram mais longos do que o formato permite e foram encurtados. Os registros em si acompanham a exportação.",
         "PARENT_UNAVAILABLE": "{{entity}}: os registros cujo registro superior obrigatório não está nesta exportação foram deixados de fora.",
         "REFERENCE_CLEARED": "{{entity}}: o vínculo {{fields}} foi limpo porque o destino não está nesta exportação. Os próprios registros viajam.",
         "unknown": "Este pacote informa uma exclusão que esta versão não descreve: {{detail}}"
@@ -2739,6 +2740,7 @@
         "limitBytes": "Os arquivos desta exportação passaram dos {{value}} que um único pacote pode conter. Exporte apenas os registros e tente novamente.",
         "limitFiles": "Esta exportação tem mais arquivos do que os {{value}} que um único pacote pode conter.",
         "artifactTooLarge": "O {{format}} desta exportação chegou a {{size}}, mais do que os {{limit}} que esta instalação guarda em um único arquivo. Exporte apenas os registros ou peça ao seu administrador para aumentar o limite de tamanho de arquivo do armazenamento.",
+        "tooLarge": "Esta exportação precisa de cerca de {{required}} de memória, mais do que os {{available}} que esta instalação reserva para exportações. {{entity}} é a maior parte. Peça ao seu administrador para aumentar o limite de memória das exportações.",
         "runnerLost": "O worker que executava esta exportação informou um erro. Nada foi guardado; execute a exportação novamente.",
         "noProgress": "Esta exportação parou de informar progresso por mais de {{minutes}} minutos e foi marcada como falha. Execute-a novamente.",
         "unknown": "A exportação falhou antes de poder ser gravada. Tente novamente; se continuar falhando, entre em contato com o suporte."

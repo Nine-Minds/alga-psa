@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AMP_BILLING_TABLES, workspaceFields, type AmpPackageRows } from '@alga-psa/migration-spec';
-import { reconcileWorkspaceReferences } from '@/lib/migrations/workspaceExport';
+import { reconcileWorkspaceReferences } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import { WORKSPACE_MAPPING } from '@/lib/migrations/workspaceMapping';
 
 /**
@@ -56,15 +56,11 @@ const exclude = (reason: string, _detail: string, note?: { code?: string }) => {
 };
 
 describe('a contract an export carries can be read back as a contract', () => {
-  it('maps current billing fields and retains legacy wire fields without invented native columns', () => {
+  it('maps every billing field to a native column', () => {
     for (const entity of AMP_BILLING_TABLES) {
       const mapping = WORKSPACE_MAPPING[entity];
       expect(mapping, entity).toBeDefined();
-      for (const [field, definition] of Object.entries(workspaceFields(entity))) {
-        if (definition.legacy) {
-          expect(mapping.columns, `${entity}.${field}`).not.toHaveProperty(field);
-          continue;
-        }
+      for (const field of Object.keys(workspaceFields(entity))) {
         expect(mapping.columns, `${entity}.${field}`).toHaveProperty(field);
       }
     }

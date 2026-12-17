@@ -2723,6 +2723,7 @@
         "FOLDER_RULE_UNCLASSIFIED": "En arkiveringsregel för kommersiellt eller oklassificerat innehåll utelämnades.",
         "THREAD_WITHOUT_ROOT": "Konversationsuppgifter utan ett exporterat första meddelande utelämnades; själva meddelandena följer med.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} innehållsfält över den överförbara storleken utelämnades. Själva posterna följer med.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} värde(n) för {{fields}} var längre än formatet tillåter och kortades. Själva posterna följer med.",
         "PARENT_UNAVAILABLE": "{{entity}}: poster vars obligatoriska överordnade post inte finns i den här exporten utelämnades.",
         "REFERENCE_CLEARED": "{{entity}}: länken {{fields}} rensades eftersom målet inte finns i den här exporten. Själva posterna följer med.",
         "unknown": "Det här paketet rapporterar en uteslutning som den här versionen inte beskriver: {{detail}}"
@@ -2739,6 +2740,7 @@
         "limitBytes": "Filerna i den här exporten passerade de {{value}} ett enda paket får innehålla. Exportera bara poster och försök igen.",
         "limitFiles": "Den här exporten har fler filer än de {{value}} ett enda paket får innehålla.",
         "artifactTooLarge": "Exportens {{format}} blev {{size}}, mer än de {{limit}} den här installationen lagrar i en fil. Exportera bara poster, eller be administratören höja lagringens filstorleksgräns.",
+        "tooLarge": "Den här exporten behöver ungefär {{required}} minne, mer än de {{available}} som den här installationen ger exporter. {{entity}} är den största delen. Be administratören höja minnesgränsen för exporter.",
         "runnerLost": "Workern som körde exporten rapporterade ett fel. Inget sparades; kör exporten igen.",
         "noProgress": "Den här exporten rapporterade ingen förloppsinformation på mer än {{minutes}} minuter och markerades som misslyckad. Kör den igen.",
         "unknown": "Exporten misslyckades innan den kunde skrivas. Försök igen; om den fortsätter att misslyckas, kontakta supporten."

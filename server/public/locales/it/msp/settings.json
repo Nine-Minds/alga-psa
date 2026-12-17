@@ -2723,6 +2723,7 @@
         "FOLDER_RULE_UNCLASSIFIED": "Una regola di archiviazione per contenuti commerciali o non classificati è stata esclusa.",
         "THREAD_WITHOUT_ROOT": "I dati delle conversazioni senza un primo messaggio esportato sono stati esclusi; i messaggi stessi viaggiano.",
         "CONTENT_TOO_LARGE": "{{entity}}: {{count}} campo/i di contenuto oltre la dimensione trasferibile sono stati esclusi. I record stessi viaggiano.",
+        "TEXT_SHORTENED": "{{entity}}: {{count}} valore/i di {{fields}} superavano la lunghezza consentita dal formato e sono stati accorciati. I record stessi viaggiano.",
         "PARENT_UNAVAILABLE": "{{entity}}: i record il cui record superiore obbligatorio non è in questa esportazione sono stati esclusi.",
         "REFERENCE_CLEARED": "{{entity}}: il collegamento {{fields}} è stato rimosso perché la sua destinazione non è in questa esportazione. I record stessi viaggiano.",
         "unknown": "Questo pacchetto segnala un'esclusione che questa versione non descrive: {{detail}}"
@@ -2739,6 +2740,7 @@
         "limitBytes": "I file di questa esportazione hanno superato i {{value}} che un singolo pacchetto può contenere. Esporta solo i record e riprova.",
         "limitFiles": "Questa esportazione ha più file dei {{value}} che un singolo pacchetto può contenere.",
         "artifactTooLarge": "Il {{format}} di questa esportazione è arrivato a {{size}}, più dei {{limit}} che questa installazione conserva in un unico file. Esporta solo i record oppure chiedi all’amministratore di aumentare il limite di dimensione dei file dello storage.",
+        "tooLarge": "Questa esportazione richiede circa {{required}} di memoria, più dei {{available}} che questa installazione assegna alle esportazioni. {{entity}} è la parte più grande. Chiedi all’amministratore di aumentare il limite di memoria per le esportazioni.",
         "runnerLost": "Il worker che eseguiva questa esportazione ha segnalato un errore. Non è stato salvato nulla; esegui di nuovo l’esportazione.",
         "noProgress": "Questa esportazione non ha segnalato progressi per più di {{minutes}} minuti ed è stata contrassegnata come non riuscita. Eseguila di nuovo.",
         "unknown": "L’esportazione non è riuscita prima di poter essere scritta. Riprova; se continua a non riuscire, contatta l’assistenza."

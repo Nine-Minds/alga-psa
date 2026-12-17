@@ -26,11 +26,10 @@ import type {
   TenantExportLimitOverage,
   TenantExportState,
 } from '@/lib/migrations/types';
+import { FULL_TRANSFER_MINIMUM_MINOR } from '@/lib/migrations/types';
 
-/** AMP minor version a full tenant transfer reads, for product copy. Kept in
- *  step with FULL_TRANSFER_MINIMUM_MINOR (packages/jobs workspaceBillingSupport),
- *  which the export screens cannot import. */
-export const AMP_TRANSFER_VERSION = '2.7';
+/** AMP minor version a full tenant transfer reads, for product copy. */
+export const AMP_TRANSFER_VERSION = `2.${FULL_TRANSFER_MINIMUM_MINOR}`;
 
 /** Visual tone + label for every migration job state. */
 export interface MigrationStateBadge {
@@ -1581,12 +1580,13 @@ export const EXPORT_EXCLUSION_COPY = {
   FOLDER_RULE_UNCLASSIFIED: 'A filing rule for commercial or unclassified content was left out.',
   THREAD_WITHOUT_ROOT: 'Conversation details with no exported first message were left out; the messages themselves travel.',
   CONTENT_TOO_LARGE: '{{entity}}: {{count}} content field(s) over the transferable size were left out. The records themselves travel.',
+  TEXT_SHORTENED: '{{entity}}: {{count}} value(s) of {{fields}} were longer than the format allows and were shortened. The records themselves travel.',
   PARENT_UNAVAILABLE: '{{entity}}: records whose required parent is not in this export were left out.',
   REFERENCE_CLEARED: '{{entity}}: the link {{fields}} was cleared because its target is not in this export. The records themselves travel.',
 };
 
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'CONTENT_TOO_LARGE']);
-const ENTITY_EXCLUSIONS = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE']);
+const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
+const ENTITY_EXCLUSIONS = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
 
 export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, translate: MigrationTranslate): string {
   const code = exclusion.code;
@@ -1595,7 +1595,7 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
     known &&
     (!COUNTED_EXCLUSIONS.has(code!) || exclusion.count != null) &&
     (!ENTITY_EXCLUSIONS.has(code!) || Boolean(exclusion.entity)) &&
-    (!['FIELDS_NOT_PROVISIONED', 'REFERENCE_CLEARED'].includes(code!) || Boolean(exclusion.fields));
+    (!['FIELDS_NOT_PROVISIONED', 'REFERENCE_CLEARED', 'TEXT_SHORTENED'].includes(code!) || Boolean(exclusion.fields));
   // An unknown or incomplete code would otherwise render the package's own
   // English prose to a reader in another language. Say what is known instead,
   // and keep the producer's statement alongside it rather than as the message.
@@ -1644,6 +1644,7 @@ export const EXPORT_FAILURE_COPY = {
   limitBytes: 'The files of this export passed the {{value}} a single package may hold. Export records only and try again.',
   limitFiles: 'This export has more files than the {{value}} a single package may hold.',
   artifactTooLarge: 'The {{format}} of this export came to {{size}}, more than the {{limit}} this installation stores in one file. Export records only, or ask your administrator to raise the storage file-size limit.',
+  tooLarge: 'This export needs about {{required}} of memory, more than the {{available}} this installation gives to exports. {{entity}} is the largest part. Ask your administrator to raise the export memory limit.',
   runnerLost: 'The worker running this export reported a failure. Nothing was stored; run the export again.',
   noProgress: 'This export stopped reporting progress for more than {{minutes}} minutes and was marked failed. Run it again.',
   unknown: 'The export failed before it could be written. Try again; if it keeps failing, contact support.',
@@ -1696,6 +1697,15 @@ export function exportFailureMessage(
         format: exportArtifactLabel(String(values.kind), translate),
         size: formatMigrationBytes(Number(values.size), locale),
         limit: formatMigrationBytes(Number(values.limit), locale),
+      }),
+    };
+  }
+  if (record.errorCode === 'TOO_LARGE' && values.required != null && values.available != null) {
+    return {
+      message: copy('tooLarge', {
+        required: formatMigrationBytes(Number(values.required) * 1024 * 1024, locale),
+        available: formatMigrationBytes(Number(values.available) * 1024 * 1024, locale),
+        entity: values.entity ? migrationEntityLabel(String(values.entity), translate) : '',
       }),
     };
   }

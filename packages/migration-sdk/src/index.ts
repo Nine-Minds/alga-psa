@@ -1,6 +1,6 @@
 export { AmpSqliteReader, AmpPackageStructureError } from './reader';
 export { AmpPackageBuilder, canonicalAttachmentsSha256 } from './builder';
-export type { AmpAttachmentInput } from './builder';
+export type { AmpAttachmentInput, AmpStagedPackage } from './builder';
 export type { AmpManifestInput } from './builder';
 export { validateAmpPackage } from './validator';
 export type { AmpDiagnostic, AmpValidationResult } from './validator';

@@ -8,9 +8,9 @@ import { AmpPackageBuilder, sampleManifest } from '@alga-psa/migration-sdk';
 import { AMP_COMPATIBILITY } from '@alga-psa/migration-spec';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
 import { assertWorkspacePackageBinding, workspacePackageDigest } from '@alga-psa/jobs/lib/migrations/workspaceProvenance';
-import { exactMinorUnits } from '@/lib/migrations/workspaceExport';
+import { exactMinorUnits } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import { MigrationStager } from '@alga-psa/jobs/lib/migrations/MigrationStager';
-import { reconcileWorkspaceReferences } from '@/lib/migrations/workspaceExport';
+import { reconcileWorkspaceReferences } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 
 const mocks = vi.hoisted(() => ({ tenantDb: vi.fn() }));
 vi.mock('@alga-psa/db', async original => ({ ...await original<typeof import('@alga-psa/db')>(), tenantDb: mocks.tenantDb,

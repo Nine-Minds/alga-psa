@@ -29,12 +29,13 @@ vi.mock('@alga-psa/db', async original => ({ ...await original<typeof import('@a
 const session = vi.hoisted(() => ({ allowed: false }));
 vi.mock('@alga-psa/auth', () => ({ hasPermission: async () => session.allowed }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () => ({ user_id: ids.person, user_type: 'internal', tenant: source }) }));
-import { handleTenantExportJob, TenantExportJobRepository } from './tenantExportJob';
+import { handleTenantExportJob } from '@alga-psa/jobs/handlers/tenantExportHandler';
+import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import { GET } from '@/app/api/migrations/exports/[exportJobId]/download/route';
-import { AmpExportService } from './AmpExportService';
+import { AmpExportService } from '@alga-psa/jobs/lib/migrations/AmpExportService';
 import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
-import type { WorkspaceExclusionNote } from './workspaceExport';
+import type { WorkspaceExclusionNote } from '@alga-psa/jobs/lib/migrations/workspaceExport';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
 
@@ -290,7 +291,7 @@ describe('AMP workspace replacement', () => {
       expect(handoff, handoff.error).toMatchObject({ created_target: false, failure_code: 'transfer_handoff', package_sha256: artifact?.sha256 });
       expect(await db('migration_staged_records').where({ tenant: receivingTenant, migration_job_id: migrationJobId })).toHaveLength(0);
       expect(publishWorkflowEvent).not.toHaveBeenCalled();
-      const { productArtifactFileIds } = await import('./exportArtifacts');
+      const { productArtifactFileIds } = await import('@alga-psa/storage/productArtifacts');
       expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);
       await db('external_files').where({ tenant: receivingTenant, file_id: file!.file_id }).update({ metadata: null });
       expect(await productArtifactFileIds(db, receivingTenant)).toContain(file!.file_id);

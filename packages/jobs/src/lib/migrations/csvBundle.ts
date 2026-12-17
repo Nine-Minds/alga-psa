@@ -2,6 +2,7 @@ import { createWriteStream } from 'node:fs';
 import { rm, stat } from 'node:fs/promises';
 import { once } from 'node:events';
 import { join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import {
   AMP_AUXILIARY_TABLES,
   AMP_ENTITY_REFERENCES,
@@ -34,6 +35,7 @@ export interface CsvBundleInput {
   /** Staged attachment bytes from the same snapshot, keyed by digest. */
   attachments: readonly AmpAttachmentInput[];
   includeFiles: boolean;
+  signal?: AbortSignal;
   manifest: {
     packageId: string;
     formatVersion: string;
@@ -417,9 +419,12 @@ export async function writeCsvBundle(input: CsvBundleInput): Promise<CsvBundleRe
       for (const entry of entries) {
         const { size } = await stat(entry.path);
         writer.addFile(entry.name, entry.path, size > DEFLATE_MAX_BYTES ? 'store' : 'deflate');
+        await setImmediate();
       }
       for (const file of files) {
         writer.addFile(file.name, file.staged.filePath, file.staged.size > DEFLATE_MAX_BYTES ? 'store' : 'deflate');
+        input.signal?.throwIfAborted();
+        await setImmediate();
       }
       writer.finish();
     } catch (error) {

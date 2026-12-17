@@ -38,6 +38,11 @@ import {
 // stays responsive while a large export converts.
 import { handleMigrationPrepareJob } from '@alga-psa/jobs/handlers/migrationPrepareHandler';
 import { handleMigrationPullJob } from '@alga-psa/jobs/handlers/migrationPullHandler';
+import {
+  TenantExportInterruptedError,
+  WorkspaceExportCancelledError,
+  handleTenantExportJob,
+} from '@alga-psa/jobs/handlers/tenantExportHandler';
 import { startPullRunnerAddressReporting } from '@alga-psa/jobs/lib/migrations/pullRunnerAddress';
 
 // rmm/huntress poll + accounting-sync-cycle handlers import src-consumed vertical
@@ -73,8 +78,8 @@ const SERVER_JOB_EXECUTION_TIMEOUT_MS = 9 * 60 * 1000;
  * the failures a second conversion could survive (a missing source, a timeout,
  * a host with no worker file) and records every terminal one itself, so its
  * declared two attempts are exactly what should happen here — and the pg-boss
- * runner in CE already retries the same codes. Native apply rethrows only
- * activity/session interruptions, preserving terminal domain failures.
+ * runner in CE already retries the same codes. Native apply and tenant export
+ * rethrow only activity/session interruptions, preserving terminal failures.
  */
 const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   FINALIZE_LINK_ACCEPTED_QUOTE_JOB,
@@ -85,6 +90,13 @@ const ACTIVITY_RETRYING_JOBS: ReadonlySet<string> = new Set([
   // retry is how it resumes: it continues from its checkpoint and re-downloads
   // nothing already stored (FR24).
   MIGRATION_PULL_JOB,
+  TENANT_EXPORT_JOB,
+]);
+
+/** Jobs of that set whose handler reports an interruption by type; its other errors are terminal. */
+const INTERRUPTION_ERRORS: ReadonlyMap<string, new (...args: never[]) => Error> = new Map<string, new (...args: never[]) => Error>([
+  [MIGRATION_APPLY_JOB, MigrationApplyInterruptedError],
+  [TENANT_EXPORT_JOB, TenantExportInterruptedError],
 ]);
 
 // Configure logger
@@ -224,7 +236,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   // plain-Node-ESM worker cannot load, so they run server-side: forward the job to
   // the server (which has them registered via registerAllHandlers) over the event
   // bus and let a subscriber execute the real handler for the tenant.
-  const forwardJobToServer = (jobName: string, options?: { strict: boolean; timeoutMs?: number }) =>
+  const forwardJobToServer = (jobName: string, options?: { strict: boolean }) =>
     async (jobId: string, data: Record<string, unknown>) => {
       const tenantId = (data?.tenantId as string) ?? SYSTEM_TENANT_ID;
       const executionId = String(data?.jobExecutionId ?? '');
@@ -267,7 +279,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
           executionId,
           data: data ?? {},
         },
-      }, options ? { strict: options.strict } : undefined);
+      }, options);
       // Redis publication is only a handoff. The server subscriber writes a
       // serverExecution outcome after its registered handler has actually
       // returned, so Temporal must wait for that durable completion signal.
@@ -293,7 +305,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
                 : typeof metadata?.error === 'string' ? metadata.error : undefined,
             };
           },
-        ), executionId, { timeoutMs: options?.timeoutMs });
+        ), executionId);
       } catch (error) {
         if (error instanceof Error && error.message.startsWith('Timed out waiting for the application server')) {
           await failForwardedJobOnTimeout(
@@ -306,7 +318,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
         throw error;
       }
     };
-  const registerForwardedJobHandler = (jobName: string, options?: { strict: boolean; timeoutMs?: number }) => {
+  const registerForwardedJobHandler = (jobName: string, options?: { strict: boolean }) => {
     forwardedJobHandlers.add(jobName);
     registerJobHandlerForActivities(jobName, forwardJobToServer(jobName, options));
   };
@@ -344,12 +356,6 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerForwardedJobHandler(RMM_INVENTORY_SYNC_JOB);
   registerForwardedJobHandler(ACCOUNTING_SYNC_CYCLE_JOB);
   registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
-  // A tenant data export reads the workspace through the server's own
-  // extractors (server/src/lib/migrations/workspaceExport), which reach
-  // src-consumed vertical packages this plain-Node-ESM worker cannot load, so
-  // Give the server its full one-hour budget plus time to persist completion.
-  // The matching activity and workflow budgets must outlive this wait.
-  registerForwardedJobHandler(TENANT_EXPORT_JOB, { strict: true, timeoutMs: 65 * 60 * 1000 });
   selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
   registerJobHandlerForActivities(MIGRATION_APPLY_JOB, async (jobId, data) => {
     const activity = Context.current();
@@ -426,6 +432,38 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
     });
     throw error;
   }
+  // A tenant data export is native too: it holds a whole workspace in memory and
+  // can run for an hour, which is no work for a web pod. It opens its own tenant
+  // context and transaction. A worker that shuts down or loses its lease ends
+  // the attempt and Temporal starts the export over; only a cancellation asked
+  // of the workflow ends the export itself.
+  selfTenantedJobHandlers.add(TENANT_EXPORT_JOB);
+  registerJobHandlerForActivities(TENANT_EXPORT_JOB, async (jobId, data) => {
+    const activity = Context.current();
+    const controller = new AbortController();
+    const interrupt = () => controller.abort(activity.cancellationDetails?.cancelRequested
+      ? new WorkspaceExportCancelledError()
+      : new TenantExportInterruptedError());
+    activity.cancellationSignal.addEventListener('abort', interrupt, { once: true });
+    if (activity.cancellationSignal.aborted) interrupt();
+    logNativeMigration(activity, 'handleTenantExportJob', jobId);
+    const heartbeat = () => {
+      try { activity.heartbeat({ exportJobId: data.exportJobId }); }
+      catch { interrupt(); }
+    };
+    heartbeat();
+    const timer = setInterval(heartbeat, 30_000);
+    timer.unref();
+    try {
+      await handleTenantExportJob({ id: jobId, data } as never, {
+        signal: controller.signal,
+        restart: activity.info.attempt > 1,
+      });
+    } finally {
+      clearInterval(timer);
+      activity.cancellationSignal.removeEventListener('abort', interrupt);
+    }
+  });
   // Teams meeting Graph cleanup (cancel/decline): the handler imports
   // src-consumed vertical packages (@alga-psa/clients + EE Teams lib), so the
   // worker forwards it to the server like the polling jobs above. The
@@ -647,8 +685,8 @@ export async function executeJobHandler(input: {
       error: errorMessage,
       stack: error instanceof Error ? error.stack : undefined,
     });
-    if (ACTIVITY_RETRYING_JOBS.has(jobName)
-      && (jobName !== MIGRATION_APPLY_JOB || error instanceof MigrationApplyInterruptedError)) {
+    const interruption = INTERRUPTION_ERRORS.get(jobName);
+    if (ACTIVITY_RETRYING_JOBS.has(jobName) && (!interruption || error instanceof interruption)) {
       throw error;
     }
     return { success: false, error: errorMessage };

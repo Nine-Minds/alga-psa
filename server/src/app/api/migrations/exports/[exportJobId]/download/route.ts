@@ -4,7 +4,7 @@ import { createTenantKnex, runWithTenant } from '@alga-psa/db';
 import { hasPermission } from '@alga-psa/auth';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
-import { TenantExportJobRepository } from '@/lib/migrations/tenantExportJob';
+import { TenantExportJobRepository } from '@alga-psa/jobs/lib/migrations/tenantExportJob';
 import type { TenantExportFormat } from '@/lib/migrations/types';
 import { EXPORT_DOWNLOAD_MESSAGE, EXPORT_DOWNLOAD_REQUEST, EXPORT_DOWNLOAD_REQUEST_PATTERN } from '@/lib/migrations/exportDownloadProtocol';
 

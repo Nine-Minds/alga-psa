@@ -18,9 +18,9 @@ vi.mock('@alga-psa/migration-spec', async (importOriginal) => {
   return { ...actual, AMP_LIMITS: { ...actual.AMP_LIMITS, packageBytes: 12 } };
 });
 
-const { exportWorkspaceFiles } = await import('@/lib/migrations/workspaceFiles');
+const { exportWorkspaceFiles } = await import('@alga-psa/jobs/lib/migrations/workspaceFiles');
 const { CO_MANAGED_EXPORT_PROFILE, tenantOwnerExportProfile, WorkspaceExportLimitError } =
-  await import('@/lib/migrations/workspaceExport');
+  await import('@alga-psa/jobs/lib/migrations/workspaceExport');
 
 let fixture: ReturnType<typeof itilSqliteKnex>;
 beforeEach(() => {

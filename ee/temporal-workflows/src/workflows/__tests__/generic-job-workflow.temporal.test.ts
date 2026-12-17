@@ -186,13 +186,15 @@ it('selects the long activity budget for tenant exports only', async () => {
   const { proxyActivities } = await import('@temporalio/workflow');
   const ordinary = { executeJobHandler: vi.fn().mockResolvedValue({ success: true }), updateJobStatus: vi.fn(), createJobDetail: vi.fn().mockResolvedValue('detail') };
   const exported = { executeJobHandler: vi.fn().mockResolvedValue({ success: true }) };
-  vi.mocked(proxyActivities).mockImplementation((options: any) => (options.startToCloseTimeout === '70m' ? exported : ordinary) as any);
+  vi.mocked(proxyActivities).mockImplementation((options: any) => (options.startToCloseTimeout === '2h' ? exported : ordinary) as any);
   try {
     const { genericJobWorkflow } = await loadWorkflow();
     await genericJobWorkflow({ jobId: 'export-job', tenantId: 'tenant', jobName: 'tenant_export', data: {} });
     expect(exported.executeJobHandler).toHaveBeenCalledOnce();
     expect(ordinary.executeJobHandler).not.toHaveBeenCalled();
-    expect(proxyActivities).toHaveBeenCalledWith({ startToCloseTimeout: '70m', retry: { maximumAttempts: 1 } });
+    expect(proxyActivities).toHaveBeenCalledWith(expect.objectContaining({
+      startToCloseTimeout: '2h', heartbeatTimeout: '2m', cancellationType: 'WAIT_CANCELLATION_COMPLETED', retry: expect.objectContaining({ maximumAttempts: 3 }),
+    }));
     expect(ordinary.updateJobStatus).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'completed' }));
   } finally {
     vi.mocked(proxyActivities).mockImplementation(() => mockActivities as any);

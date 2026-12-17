@@ -10,21 +10,13 @@ vi.mock('@alga-psa/storage/StorageService', () => ({
   },
 }));
 
-const { WorkspaceExportLimitError } = await import('@/lib/migrations/workspaceExport');
-const {
-  TENANT_EXPORT_HEARTBEAT_MS,
-  TENANT_EXPORT_STALE_MINUTES,
-  TenantExportArtifactTooLargeError,
-  TenantExportJobRepository,
-  TenantExportSlotTakenError,
-  expireTenantExports,
-  reconcileTenantExportRunnerFailure,
-  tenantExportFailureReason,
-} = await import('@/lib/migrations/tenantExportJob');
+const { WorkspaceExportLimitError } = await import('@alga-psa/jobs/lib/migrations/workspaceExport');
+const { TenantExportArtifactTooLargeError, tenantExportFailureReason } = await import('@alga-psa/jobs/handlers/tenantExportHandler');
+const { TENANT_EXPORT_HEARTBEAT_MS, TENANT_EXPORT_STALE_MINUTES, TenantExportJobRepository, toTenantExportView, TenantExportSlotTakenError, expireTenantExports, reconcileTenantExportRunnerFailure } = await import('@alga-psa/jobs/lib/migrations/tenantExportJob');
 
 const SCHEMA = `CREATE TABLE tenant_export_jobs (
   tenant text, export_job_id text DEFAULT (lower(hex(randomblob(16)))), requested_by text, state text,
-  formats text, include_files integer, profile text, job_id text, package_id text, progress text,
+  formats text, include_files integer, profile text, job_id text, attempt integer DEFAULT 0, package_id text, progress text,
   row_counts text, exclusions text, artifacts text, error text, error_code text, error_values text,
   queued_at text, started_at text,
   cancel_requested_at text, completed_at text, expires_at text,
@@ -79,14 +71,14 @@ describe('a running export and the recovery that may outlive it', () => {
     await repository.releaseUnscheduled(first.exportJobId);
     expect(await repository.get(first.exportJobId)).toBeNull();
     const retry = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: false });
-    expect(await repository.claim(retry.exportJobId, 'runner-1')).toBe(true);
+    expect(await repository.claim(retry.exportJobId, 'runner-1')).toMatchObject({ state: 'running', attempt: 1 });
     await repository.releaseUnscheduled(retry.exportJobId);
     expect((await repository.get(retry.exportJobId))?.state).toBe('running');
   });
 
   it('lets exactly one attempt finish the row', async () => {
     const record = await repository.create({ requestedBy: 'user-a', formats: ['amp', 'csv'], includeFiles: true });
-    expect(await repository.claim(record.exportJobId, 'runner-1')).toBe(true);
+    expect(await repository.claim(record.exportJobId, 'runner-1')).toMatchObject({ state: 'running', attempt: 1 });
     expect(await complete(record.exportJobId)).toBe(true);
     // A worker whose row was ended elsewhere (a cancel, or recovery calling it
     // lost) learns so here, and deletes its own artifacts instead of leaving
@@ -96,8 +88,49 @@ describe('a running export and the recovery that may outlive it', () => {
 
   it('refuses a second attempt on a row another runner owns', async () => {
     const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: false });
-    expect(await repository.claim(record.exportJobId, 'runner-1')).toBe(true);
-    expect(await repository.claim(record.exportJobId, 'runner-2')).toBe(false);
+    expect(await repository.claim(record.exportJobId, 'runner-1')).toMatchObject({ state: 'running', attempt: 1 });
+    expect(await repository.claim(record.exportJobId, 'runner-2')).toBeNull();
+    // Not even as a restart: only the same job may start its own export over.
+    expect(await repository.claim(record.exportJobId, 'runner-2', { restart: true })).toBeNull();
+    expect(await repository.claim(record.exportJobId, 'runner-1')).toBeNull();
+  });
+
+  it('gives a restart its own attempt and stops the one it replaces from touching the row', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: false });
+    await repository.claim(record.exportJobId, 'runner-1');
+    const first = new TenantExportJobRepository(fixture.db as never, 'tenant-a', 1);
+    expect(await first.heartbeat(record.exportJobId)).toBe('live');
+    expect(await repository.claim(record.exportJobId, 'runner-1', { restart: true })).toMatchObject({ state: 'running', attempt: 2 });
+
+    expect(await first.heartbeat(record.exportJobId)).toBe('lost');
+    expect(await first.attemptStatus(record.exportJobId)).toBe('lost');
+    await first.fail(record.exportJobId, { code: 'UNKNOWN', message: 'late' });
+    await first.markCancelled(record.exportJobId);
+    await first.setArtifacts(record.exportJobId, ARTIFACTS);
+    await expect(first.recordArtifact(record.exportJobId, ARTIFACTS[0])).rejects.toThrow('Export ended');
+    expect(await first.complete(record.exportJobId, { packageId: null, rowCounts: {}, exclusions: [], artifacts: ARTIFACTS, expiresAt: new Date() })).toBe(false);
+    expect(await repository.get(record.exportJobId)).toMatchObject({ state: 'running', attempt: 2, artifacts: [] });
+
+    const second = new TenantExportJobRepository(fixture.db as never, 'tenant-a', 2);
+    await repository.requestCancel(record.exportJobId);
+    expect(await second.heartbeat(record.exportJobId)).toBe('cancel_requested');
+  });
+
+  it('never restarts an export that has ended', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp'], includeFiles: false });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await complete(record.exportJobId);
+    expect(await repository.claim(record.exportJobId, 'runner-1', { restart: true })).toBeNull();
+  });
+
+  it('keeps file-store and runner identities out of what the browser receives', async () => {
+    const record = await repository.create({ requestedBy: 'user-a', formats: ['amp', 'csv'], includeFiles: false });
+    await repository.claim(record.exportJobId, 'runner-1');
+    await complete(record.exportJobId);
+    const view = toTenantExportView((await repository.get(record.exportJobId))!);
+    expect(view.artifacts).toHaveLength(2);
+    expect(view.artifacts[0]).toEqual({ kind: 'amp', fileName: 'export.amp', size: 2048, sha256: 'a'.repeat(64) });
+    expect(JSON.stringify(view)).not.toMatch(/file-amp|file-csv|runner-1/);
   });
 
   // Nothing is written to the row while an artifact is being built, so the
@@ -408,7 +441,7 @@ describe('one export at a time, and only this tenant’s', () => {
 
     expect(await other.get(mine.exportJobId)).toBeNull();
     expect(await other.list()).toEqual([]);
-    expect(await other.claim(mine.exportJobId, 'runner-x')).toBe(false);
+    expect(await other.claim(mine.exportJobId, 'runner-x')).toBeNull();
     await other.fail(mine.exportJobId, { message: 'not yours', code: 'UNKNOWN' });
     expect(await other.requestCancel(mine.exportJobId)).toBe(false);
 

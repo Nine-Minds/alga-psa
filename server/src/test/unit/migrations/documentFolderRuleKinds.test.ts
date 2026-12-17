@@ -4,7 +4,7 @@ import {
   NATIVE_FOLDER_RULE_KIND_PREFIX,
   folderRuleEntityType,
   nativeFolderRuleKind,
-} from '@/lib/migrations/workspaceExport';
+} from '@alga-psa/jobs/lib/migrations/workspaceExport';
 
 /**
  * Every tenant is seeded with default folders for `contract` and `quote`,

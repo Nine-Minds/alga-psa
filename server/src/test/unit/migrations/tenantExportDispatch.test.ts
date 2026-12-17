@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  create: vi.fn(), release: vi.fn(), link: vi.fn(), initialize: vi.fn(), runner: vi.fn(), schedule: vi.fn(),
+  create: vi.fn(), release: vi.fn(), link: vi.fn(), initialize: vi.fn(), runner: vi.fn(), schedule: vi.fn(), active: vi.fn(), reconcile: vi.fn(),
 }));
 vi.mock('@alga-psa/db', () => ({ createTenantKnex: async () => ({ knex: {} }), tenantDb: vi.fn() }));
 vi.mock('@alga-psa/user-composition/actions', () => ({
@@ -10,14 +10,16 @@ vi.mock('@alga-psa/user-composition/actions', () => ({
 vi.mock('@alga-psa/auth', () => ({ hasPermission: async () => true }));
 vi.mock('@/lib/jobs/initializeJobRunner', () => ({ initializeJobRunner: mocks.initialize }));
 vi.mock('@/lib/jobs/JobRunnerFactory', () => ({ getJobRunner: mocks.runner }));
-vi.mock('@/lib/migrations/tenantExportJob', () => ({
+vi.mock('@alga-psa/jobs/lib/migrations/tenantExportJob', () => ({
   TenantExportJobRepository: class {
     create = mocks.create;
     releaseUnscheduled = mocks.release;
     linkRunner = mocks.link;
+    active = mocks.active;
   },
   TenantExportSlotTakenError: class extends Error {},
-  reconcileTenantExportRunnerFailure: vi.fn(),
+  reconcileTenantExportRunnerFailure: mocks.reconcile,
+  toTenantExportView: (record: unknown) => record,
 }));
 
 const { startTenantExport } = await import('@/lib/migrations/tenantExportActions');
@@ -40,6 +42,13 @@ describe('tenant export dispatch rollback', () => {
     await expect(startTenantExport({ formats: ['amp'], includeFiles: true })).resolves.toEqual({ exportJobId: 'export-1' });
     expect(mocks.link).toHaveBeenCalledWith('export-1', 'runner-1');
     expect(mocks.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('recovers an export whose worker died before asking for its slot', async () => {
+    mocks.active.mockResolvedValueOnce({ exportJobId: 'lost-export' });
+    await startTenantExport({ formats: ['amp'], includeFiles: false });
+    expect(mocks.reconcile).toHaveBeenCalledExactlyOnceWith({}, 'tenant-a', 'lost-export');
+    expect(mocks.reconcile.mock.invocationCallOrder[0]).toBeLessThan(mocks.create.mock.invocationCallOrder[0]);
   });
 
   it('retains a successfully dispatched slot', async () => {
