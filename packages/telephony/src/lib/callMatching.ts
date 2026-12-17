@@ -1,5 +1,5 @@
 import { tenantDb, type TenantDb } from '@alga-psa/db';
-import type { CallMatchCandidate, CallMatchResult } from '../types';
+import type { CallMatchCandidate, CallMatchResult, TelephonyCallRecordRow } from '../types';
 import { normalizeToE164, phoneMatchCandidates } from './phoneNumbers';
 
 /**
@@ -126,6 +126,35 @@ export async function isCurrentCallContact(db: TenantDb, contactId: string, clie
   const contact = await db.table('contacts').where({ contact_name_id: contactId, client_id: clientId })
     .forUpdate().first('is_inactive');
   return Boolean(contact && contact.is_inactive !== true);
+}
+
+/**
+ * The party to file a call under. A technician can correct the interaction
+ * after the call is logged, and that correction wins over the ledger.
+ * Returns null for a Zoom call whose interaction names another client, or a
+ * contact outside its client: voicemail must stay with its original client.
+ */
+export async function currentCallParty(
+  db: TenantDb,
+  record: Pick<TelephonyCallRecordRow, 'provider' | 'interaction_id' | 'matched_client_id' | 'matched_contact_id'>,
+): Promise<{ clientId: string | null; contactId: string | null; interactionTicketId: string | null } | null> {
+  const zoom = record.provider === 'zoom-phone';
+  const ledger = { clientId: record.matched_client_id, contactId: record.matched_contact_id, interactionTicketId: null };
+  const interaction = record.interaction_id ? await db.table('interactions')
+    .where({ interaction_id: record.interaction_id })
+    .forUpdate().first('client_id', 'contact_name_id', 'ticket_id') : null;
+  if (zoom && record.interaction_id && interaction?.client_id !== record.matched_client_id) return null;
+
+  const party = interaction ? {
+    clientId: interaction.client_id ?? record.matched_client_id,
+    contactId: interaction.contact_name_id ?? null,
+    interactionTicketId: interaction.ticket_id ?? null,
+  } : ledger;
+  const edited = party.clientId !== ledger.clientId || party.contactId !== ledger.contactId;
+  if (party.contactId && (zoom || edited) && !await isCurrentCallContact(db, party.contactId, party.clientId)) {
+    return zoom ? null : { ...party, contactId: null };
+  }
+  return party;
 }
 
 export async function isActiveCallClient(knex: any, tenant: string, clientId: string): Promise<boolean> {

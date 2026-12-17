@@ -986,6 +986,28 @@ describe('autoCreateTicketForCall', () => {
     expect(hoisted.createTicketWithRetry).not.toHaveBeenCalled();
   });
 
+  it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('files a deferred %s ticket after the interaction is corrected', async provider => {
+    knownContact();
+    const result = await ingestCanonicalCall({ tenantId: TENANT, call: { ...inboundCall, provider } });
+    if (result.status !== 'ingested') throw new Error('Expected call');
+    const input = { tenantId: TENANT, callRecordId: result.callRecordId, defaults };
+    const zoom = provider === 'zoom-phone';
+    table('contacts').push({ tenant: TENANT, contact_name_id: 'contact-new', client_id: zoom ? 'client-oz' : 'client-other' });
+    const [interaction] = table('interactions');
+    interaction.contact_name_id = 'contact-new';
+    interaction.client_id = 'client-other';
+    if (zoom) {
+      expect(await autoCreateTicketForCall(input)).toMatchObject({ reason: 'unmatched' });
+      interaction.client_id = 'client-oz';
+    }
+    expect(await autoCreateTicketForCall(input)).toMatchObject({ status: 'created' });
+    const party = { client_id: zoom ? 'client-oz' : 'client-other', contact_id: 'contact-new' };
+    expect(hoisted.createTicketWithRetry.mock.calls[0][0]).toMatchObject(party);
+    expect(table('telephony_call_records')[0]).toMatchObject({
+      matched_client_id: party.client_id, matched_contact_id: party.contact_id, ticket_id: 'ticket-created-1',
+    });
+  });
+
   it.each([true, false])('keeps the transcript out of the portal description regardless of arrival order (early=%s)', async early => {
     hoisted.createComment.mockClear();
     knownContact();

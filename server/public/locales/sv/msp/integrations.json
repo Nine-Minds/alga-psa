@@ -5059,6 +5059,8 @@
           "ticketClient": "Välj ett ärende för samma kund som samtalet.",
           "actionDenied": "Du har inte behörighet att utföra den här åtgärden.",
           "changed": "Posten är inte längre tillgänglig. Uppdatera listan och försök igen.",
+          "partyMismatch": "Kunden eller kontakten i interaktionen stämmer inte med samtalet. Rätta interaktionen och försök igen.",
+          "alreadyLinked": "Samtalets interaktion är redan kopplad till ett ärende.",
           "failed": "Begäran misslyckades. Försök igen.",
           "permission": "Du har inte behörighet att skapa ärenden.",
           "assign": "Koppla samtalet till en kund innan du skapar ett ärende.",

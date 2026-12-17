@@ -5059,6 +5059,8 @@
           "ticketClient": "Kies een ticket van dezelfde klant als het gesprek.",
           "actionDenied": "U hebt geen toestemming voor deze actie.",
           "changed": "Dit item is niet meer beschikbaar. Vernieuw de lijst en probeer het opnieuw.",
+          "partyMismatch": "De klant of het contact in de interactie komt niet overeen met de oproep. Corrigeer de interactie en probeer het opnieuw.",
+          "alreadyLinked": "De interactie van deze oproep is al aan een ticket gekoppeld.",
           "failed": "Het verzoek is mislukt. Probeer het opnieuw.",
           "permission": "U hebt geen toestemming om tickets aan te maken.",
           "assign": "Wijs de oproep aan een klant toe voordat u een ticket aanmaakt.",

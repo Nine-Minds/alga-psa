@@ -5059,6 +5059,8 @@
           "ticketClient": "Scegli un ticket dello stesso cliente della chiamata.",
           "actionDenied": "Non hai i permessi per eseguire questa azione.",
           "changed": "Il record non è più disponibile. Aggiorna l’elenco e riprova.",
+          "partyMismatch": "Il cliente o il contatto dell’interazione non corrisponde alla chiamata. Correggi l’interazione e riprova.",
+          "alreadyLinked": "L’interazione di questa chiamata è già collegata a un ticket.",
           "failed": "La richiesta non è riuscita. Riprova.",
           "permission": "Non hai i permessi per creare ticket.",
           "assign": "Assegna la chiamata a un cliente prima di creare un ticket.",

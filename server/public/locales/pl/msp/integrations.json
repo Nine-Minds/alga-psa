@@ -5081,6 +5081,8 @@
           "ticketClient": "Wybierz zgłoszenie klienta, do którego przypisano połączenie.",
           "actionDenied": "Nie masz uprawnień do wykonania tej czynności.",
           "changed": "Ten wpis nie jest już dostępny. Odśwież listę i spróbuj ponownie.",
+          "partyMismatch": "Klient lub kontakt w interakcji nie odpowiada temu połączeniu. Popraw interakcję i spróbuj ponownie.",
+          "alreadyLinked": "Interakcja tego połączenia jest już powiązana ze zgłoszeniem.",
           "failed": "Żądanie nie powiodło się. Spróbuj ponownie.",
           "permission": "Nie masz uprawnień do tworzenia zgłoszeń.",
           "assign": "Przed utworzeniem zgłoszenia przypisz połączenie do klienta.",

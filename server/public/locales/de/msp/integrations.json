@@ -5059,6 +5059,8 @@
           "ticketClient": "Wählen Sie ein Ticket desselben Kunden wie beim Anruf aus.",
           "actionDenied": "Sie haben keine Berechtigung für diese Aktion.",
           "changed": "Der Eintrag ist nicht mehr verfügbar. Aktualisieren Sie die Liste und versuchen Sie es erneut.",
+          "partyMismatch": "Der Kunde oder Kontakt in der Interaktion zu diesem Anruf passt nicht zum Anruf. Korrigieren Sie die Interaktion und versuchen Sie es erneut.",
+          "alreadyLinked": "Die Interaktion zu diesem Anruf ist bereits mit einem Ticket verknüpft.",
           "failed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.",
           "permission": "Sie haben keine Berechtigung zum Erstellen von Tickets.",
           "assign": "Ordnen Sie den Anruf einem Kunden zu, bevor Sie ein Ticket erstellen.",

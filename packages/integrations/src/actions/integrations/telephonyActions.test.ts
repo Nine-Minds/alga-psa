@@ -704,13 +704,41 @@ describe('telephony link-to-ticket', () => {
       return record;
     }
 
-    it('refuses to create a ticket after a same-client interaction contact correction', async () => {
-      addCallForTicket({ provider: 'zoom-phone' });
-      contacts.push(...['contact-1', 'contact-2'].map(contact_name_id => ({
-        tenant: 'tenant-1', client_id: 'client-1', contact_name_id, is_inactive: false, full_name: contact_name_id,
-      })));
+    it.each(['teams-phone', '3cx', 'yeastar', 'zoom-phone'])('files a %s call under a contact added to its interaction', async provider => {
+      addCallForTicket({ provider, matched_contact_id: null });
+      contacts.push({ tenant: 'tenant-1', client_id: 'client-1', contact_name_id: 'contact-2', is_inactive: false, full_name: 'Added' });
       interactions[0].contact_name_id = 'contact-2';
-      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: false });
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: true });
+      expect(createTicketMock.mock.calls[0][0]).toMatchObject({ client_id: 'client-1', contact_id: 'contact-2' });
+      expect(calls[0]).toMatchObject({ matched_contact_id: 'contact-2', ticket_id: 'ticket-created-1' });
+    });
+
+    it.each(['teams-phone', '3cx', 'yeastar'])('files and links a %s call under its corrected client', async provider => {
+      addCallForTicket({ provider });
+      Object.assign(interactions[0], { client_id: 'client-2', contact_name_id: null });
+      expect((await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).tickets.map(ticket => ticket.ticketId)).toEqual(['ticket-3']);
+      expect(await linkTelephonyCallToTicket({ callRecordId: 'call-1', ticketId: 'ticket-1' })).toMatchObject({ success: false });
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toMatchObject({ success: true });
+      expect(authorizeCreate).toHaveBeenLastCalledWith(hoisted.knexMock, 'tenant-1', hoisted.state.mockUser,
+        expect.objectContaining({ client_id: 'client-2', contact_name_id: null }));
+      expect(createTicketMock.mock.calls[0][0]).toMatchObject({ client_id: 'client-2', contact_id: undefined });
+      expect(calls[0]).toMatchObject({ matched_client_id: 'client-2', matched_contact_id: null });
+    });
+
+    it('explains why a Zoom call moved to another client cannot be filed', async () => {
+      addCallForTicket({ provider: 'zoom-phone' });
+      interactions[0].client_id = 'client-2';
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toEqual({ success: false, error: 'partyMismatch' });
+      expect(await listTelephonyLinkableTickets({ callRecordId: 'call-1' })).toMatchObject({ success: false, tickets: [] });
+      expect(await linkTelephonyCallToTicket({ callRecordId: 'call-1', ticketId: 'ticket-3' })).toMatchObject({ success: false });
+      expect(createTicketMock).not.toHaveBeenCalled();
+      expect(calls[0].ticket_id).toBeNull();
+    });
+
+    it('explains that the interaction already has a ticket', async () => {
+      addCallForTicket();
+      interactions[0].ticket_id = 'ticket-1';
+      expect(await createTicketFromTelephonyCall({ callRecordId: 'call-1' })).toEqual({ success: false, error: 'alreadyLinked' });
       expect(createTicketMock).not.toHaveBeenCalled();
     });
 

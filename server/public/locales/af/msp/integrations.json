@@ -5059,6 +5059,8 @@
           "ticketClient": "Kies ’n ondersteuningskaartjie wat aan dieselfde kliënt as die oproep behoort.",
           "actionDenied": "U het nie toestemming om hierdie handeling uit te voer nie.",
           "changed": "Die rekord is nie meer beskikbaar nie. Verfris die lys en probeer weer.",
+          "partyMismatch": "Die kliënt of kontak op die interaksie stem nie met die oproep ooreen nie. Korrigeer die interaksie en probeer weer.",
+          "alreadyLinked": "Hierdie oproep se interaksie is reeds aan ’n ondersteuningskaartjie gekoppel.",
           "failed": "Die versoek het misluk. Probeer weer.",
           "permission": "U het nie toestemming om ondersteuningskaartjies te skep nie.",
           "assign": "Wys die oproep aan ’n kliënt toe voordat u ’n ondersteuningskaartjie skep.",

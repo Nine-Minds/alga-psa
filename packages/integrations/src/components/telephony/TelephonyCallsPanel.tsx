@@ -37,6 +37,8 @@ function panelError(message?: string) {
   if (message?.startsWith('That contact is not associated with a client')) return 'chooseClient';
   if (message?.startsWith('Resolve this call')) return 'assignToLink';
   if (message?.startsWith('That ticket does not belong')) return 'ticketClient';
+  if (message?.startsWith('The interaction does not match')) return 'partyMismatch';
+  if (message?.startsWith('This call is already linked')) return 'alreadyLinked';
   if (message?.startsWith('Permission denied') || message === 'Forbidden') return 'actionDenied';
   if (message?.endsWith('not found.') || message?.endsWith('no longer active.')) return 'changed';
   return 'failed';

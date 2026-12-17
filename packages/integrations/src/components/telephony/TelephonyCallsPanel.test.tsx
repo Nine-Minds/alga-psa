@@ -115,6 +115,17 @@ describe('TelephonyCallsPanel', () => {
     expect(await screen.findByText('3 Min. 30 Sek.')).toBeTruthy();
   });
 
+  it.each([
+    ['The interaction does not match this call.', 'partyMismatch'],
+    ['This call is already linked to a ticket.', 'alreadyLinked'],
+  ])('translates the link refusal "%s"', async (error, key) => {
+    mocks.getOverview.mockResolvedValue(operatorOverview());
+    mocks.listLinkableTickets.mockResolvedValueOnce({ success: false, error, tickets: [] } as any);
+    render(<TelephonyCallsPanel />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Link to ticket' }));
+    expect(await screen.findByText(`integrations.telephony.callsPanel.errors.${key}`)).toBeTruthy();
+  });
+
   it('the operational panel lists recent calls and the attribution queue', async () => {
     mocks.getOverview.mockResolvedValue(operatorOverview());
 

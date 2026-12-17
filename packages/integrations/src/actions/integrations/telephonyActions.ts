@@ -1470,8 +1470,11 @@ export const resolveTelephonyCall = withAuth(async (
   }
 });
 
+const CALL_PARTY_MISMATCH = 'The interaction does not match this call.';
+const CALL_ALREADY_LINKED = 'This call is already linked to a ticket.';
+
 /**
- * Tickets a captured call can be filed against. Scoped to the call's matched
+ * Tickets a captured call can be filed against. Scoped to the call's current
  * client so the picker cannot cross client boundaries, and to open tickets so
  * it does not grow unbounded on long-lived tenants.
  */
@@ -1498,12 +1501,16 @@ export const listTelephonyLinkableTickets = withAuth(async (
     return { success: false, error: 'Resolve this call to a contact or client before linking it to a ticket.', tickets: [] };
   }
 
+  const { currentCallParty } = await import('@alga-psa/telephony/lib/callMatching');
+  const party = await currentCallParty(db, record);
+  if (!party) return { success: false, error: CALL_PARTY_MISMATCH, tickets: [] };
+
   const query = db.table('tickets as t');
   if (typeof access.ticket === 'function') access.ticket(query, 't');
   db.tenantJoin(query, 'statuses as s', 't.status_id', 's.status_id', { type: 'left' });
 
   const rows = await query
-    .where('t.client_id', record.matched_client_id)
+    .where('t.client_id', party.clientId)
     .andWhere((builder: any) => builder.where('s.is_closed', false).orWhereNull('s.is_closed'))
     .select('t.ticket_id', 't.ticket_number', 't.title', 's.name as status_name')
     .orderBy('t.entered_at', 'desc')
@@ -1549,11 +1556,10 @@ export const linkTelephonyCallToTicket = withAuth(async (
       return { success: false, error: 'Resolve this call to a contact or client before linking it to a ticket.' };
     }
 
-    const interaction = await db.table('interactions').where({ interaction_id: record.interaction_id })
-      .forUpdate().first('ticket_id', 'client_id');
-    if (!interaction || interaction.ticket_id || interaction.client_id !== record.matched_client_id) {
-      return { success: false, error: 'Call not found.' };
-    }
+    const { currentCallParty } = await import('@alga-psa/telephony/lib/callMatching');
+    const party = await currentCallParty(db, record);
+    if (!party) return { success: false, error: CALL_PARTY_MISMATCH };
+    if (party.interactionTicketId) return { success: false, error: CALL_ALREADY_LINKED };
 
     // The picker cannot offer another client's ticket, but this action is
     // callable directly — re-check the boundary here or a crafted ticketId
@@ -1563,7 +1569,7 @@ export const linkTelephonyCallToTicket = withAuth(async (
     if (typeof updateTicket === 'function') updateTicket(target, 'tickets');
     const ticket = await target.forUpdate().first('client_id');
 
-    if (!ticket || ticket.client_id !== record.matched_client_id) {
+    if (!ticket || ticket.client_id !== party.clientId) {
       return { success: false, error: 'That ticket does not belong to the client this call is attributed to.' };
     }
 
@@ -1575,6 +1581,8 @@ export const linkTelephonyCallToTicket = withAuth(async (
       .where({ call_record_id: input.callRecordId })
       .update({
         ticket_id: input.ticketId,
+        matched_client_id: party.clientId,
+        matched_contact_id: party.contactId,
         // A hand-made link settles whatever the automatic ticket was waiting
         // for: without this the call stays 'deferred' for ever and the sweep
         // keeps re-examining a call that already has its ticket.
@@ -1590,7 +1598,7 @@ export const createTicketFromTelephonyCall = withAuth(async (
   user,
   { tenant },
   input: { callRecordId: string; title?: string },
-): Promise<{ success: boolean; error?: 'failed' | 'permission' | 'assign' | 'board' | 'priority'; ticketId?: string; ticketNumber?: string }> => {
+): Promise<{ success: boolean; error?: 'failed' | 'permission' | 'partyMismatch' | 'alreadyLinked' | 'assign' | 'board' | 'priority'; ticketId?: string; ticketNumber?: string }> => {
   const availability = await getTelephonyAvailability({ tenantId: tenant });
   if (availability.enabled === false) {
     return { success: false, error: 'failed' };
@@ -1619,23 +1627,13 @@ export const createTicketFromTelephonyCall = withAuth(async (
       if (!record || record.ticket_id) return { success: false, error: 'failed' as const };
       if (!record.matched_client_id) return { success: false, error: 'assign' as const };
       const db = tenantDb(trx, tenant);
-      if (record.interaction_id) {
-        const interaction = await db.table('interactions').where({ interaction_id: record.interaction_id })
-          .forUpdate().first('ticket_id', 'client_id', 'contact_name_id');
-        if (!interaction || interaction.ticket_id || interaction.client_id !== record.matched_client_id
-          || (interaction.contact_name_id ?? null) !== (record.matched_contact_id ?? null)) {
-          return { success: false, error: 'failed' as const };
-        }
-      }
-      if (record.provider === 'zoom-phone' && record.matched_contact_id) {
-        const { isCurrentCallContact } = await import('@alga-psa/telephony/lib/callMatching');
-        if (!await isCurrentCallContact(db, record.matched_contact_id, record.matched_client_id)) {
-          return { success: false, error: 'failed' as const };
-        }
-      }
+      const { currentCallParty } = await import('@alga-psa/telephony/lib/callMatching');
+      const party = await currentCallParty(db, record);
+      if (!party) return { success: false, error: 'partyMismatch' as const };
+      if (party.interactionTicketId) return { success: false, error: 'alreadyLinked' as const };
       const { assertTicketCreateAllowed } = await import('@alga-psa/tickets/lib/ticketCreateAuthorization');
       await assertTicketCreateAllowed(trx, tenant, user, {
-        client_id: record.matched_client_id, contact_name_id: record.matched_contact_id,
+        client_id: party.clientId, contact_name_id: party.contactId,
         board_id: defaults.boardId!, entered_by: user.user_id,
       });
       const titleInput = {
@@ -1651,8 +1649,8 @@ export const createTicketFromTelephonyCall = withAuth(async (
         {
           title: input.title?.trim() || buildCallInteractionTitle(titleInput),
           description: buildCallInteractionNotes({ ...titleInput, provider: record.provider, durationSeconds: record.duration_seconds }),
-          client_id: record.matched_client_id,
-          contact_id: record.matched_contact_id ?? undefined,
+          client_id: party.clientId,
+          contact_id: party.contactId ?? undefined,
           board_id: defaults.boardId!,
           status_id: defaults.statusId!,
           priority_id: priorityId,
@@ -1680,7 +1678,13 @@ export const createTicketFromTelephonyCall = withAuth(async (
         .where({ call_record_id: input.callRecordId })
         // A ticket made by hand settles any deferral, so the five-minute
         // re-check stops waking this tenant for a call that is now done.
-        .update({ ticket_id: created.ticket_id, auto_ticket_state: 'skipped', updated_at: trx.fn.now() });
+        .update({
+          ticket_id: created.ticket_id,
+          matched_client_id: party.clientId,
+          matched_contact_id: party.contactId,
+          auto_ticket_state: 'skipped',
+          updated_at: trx.fn.now(),
+        });
 
       return { success: true, ticketId: created.ticket_id, ticketNumber: created.ticket_number };
     });

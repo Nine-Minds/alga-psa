@@ -5054,11 +5054,13 @@
       "callsPanel": {
         "title": "Llamadas",
         "errors": {
-          "chooseClient": "Este contacto no tiene un cliente asociado. Selecciona un cliente en su lugar.",
-          "assignToLink": "Asigna la llamada a un cliente antes de vincular un ticket.",
-          "ticketClient": "Elige un ticket del mismo cliente que la llamada.",
+          "chooseClient": "Este contacto no tiene un cliente asociado. Seleccione un cliente en su lugar.",
+          "assignToLink": "Asigne la llamada a un cliente antes de vincular un ticket.",
+          "ticketClient": "Elija un ticket del mismo cliente que la llamada.",
           "actionDenied": "No tiene permiso para realizar esta acción.",
-          "changed": "El registro ya no está disponible. Actualiza la lista y vuelve a intentarlo.",
+          "changed": "El registro ya no está disponible. Actualice la lista y vuelva a intentarlo.",
+          "partyMismatch": "El cliente o el contacto de la interacción no coincide con la llamada. Corrija la interacción y vuelva a intentarlo.",
+          "alreadyLinked": "La interacción de esta llamada ya está vinculada a un ticket.",
           "failed": "La solicitud falló. Inténtelo de nuevo.",
           "permission": "No tiene permiso para crear tickets.",
           "assign": "Asigne la llamada a un cliente antes de crear un ticket.",

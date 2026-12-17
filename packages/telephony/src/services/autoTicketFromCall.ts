@@ -1,4 +1,4 @@
-import { isActiveCallClient, isCurrentCallContact } from '../lib/callMatching';
+import { currentCallParty, isActiveCallClient } from '../lib/callMatching';
 import { voicemailForTicket } from './voicemail';
 import logger from '@alga-psa/core/logger';
 import { WorkflowEventPublisher } from '@alga-psa/shared/workflow/adapters/workflowEventPublisher';
@@ -58,20 +58,13 @@ export async function autoCreateTicketForCall(
       voicemail = await voicemailForTicket(db, record, input.voicemailArtifactId);
       if (!voicemail) return { status: 'skipped' as const, reason: 'no_audio' as const };
     }
+    if (record.ticket_id && !voicemail) {
+      return { status: 'skipped' as const, reason: 'already_ticketed' as const };
+    }
     // A technician can change the interaction between ingestion and this
     // transaction. Lock it before using attribution or writing a ticket link.
-    if (record.interaction_id && (voicemail || !record.ticket_id)) {
-      const interaction = await db.table('interactions')
-        .where({ interaction_id: record.interaction_id })
-        .forUpdate().first('client_id', 'contact_name_id', 'ticket_id');
-      if (!interaction || interaction.client_id !== record.matched_client_id
-        || (interaction.contact_name_id ?? null) !== record.matched_contact_id
-        || (interaction.ticket_id ?? null) !== (record.ticket_id ?? null)) {
-        return { status: 'skipped' as const, reason: 'unmatched' as const };
-      }
-    }
-    if (record.provider === 'zoom-phone' && record.matched_contact_id
-      && !await isCurrentCallContact(db, record.matched_contact_id, record.matched_client_id)) {
+    const party = await currentCallParty(db, record);
+    if (!party || (record.interaction_id && party.interactionTicketId !== (record.ticket_id ?? null))) {
       return { status: 'skipped' as const, reason: 'unmatched' as const };
     }
     if (record.ticket_id) {
@@ -100,7 +93,7 @@ export async function autoCreateTicketForCall(
     if (!input.defaults.boardId || !input.defaults.statusId || !input.defaults.priorityId) {
       return { status: 'skipped' as const, reason: 'no_defaults' as const };
     }
-    if (!record.matched_client_id || !await isActiveCallClient(trx, input.tenantId, record.matched_client_id)) {
+    if (!party.clientId || !await isActiveCallClient(trx, input.tenantId, party.clientId)) {
       return { status: 'skipped' as const, reason: 'unmatched' as const };
     }
 
@@ -168,8 +161,8 @@ export async function autoCreateTicketForCall(
           provider: record.provider,
           durationSeconds: record.duration_seconds,
         }),
-        client_id: record.matched_client_id,
-        contact_id: record.matched_contact_id ?? undefined,
+        client_id: party.clientId,
+        contact_id: party.contactId ?? undefined,
         board_id: input.defaults.boardId!,
         status_id: input.defaults.statusId!,
         priority_id: input.defaults.priorityId!,
@@ -198,7 +191,13 @@ export async function autoCreateTicketForCall(
     await db.table('telephony_call_records')
       .where({ call_record_id: input.callRecordId })
       .whereNull('ticket_id')
-      .update({ ticket_id: created.ticket_id, auto_ticket_state: 'done', updated_at: trx.fn.now() });
+      .update({
+        ticket_id: created.ticket_id,
+        matched_client_id: party.clientId,
+        matched_contact_id: party.contactId,
+        auto_ticket_state: 'done',
+        updated_at: trx.fn.now(),
+      });
 
     logger.info('[Telephony] Auto-created a ticket from a matched call', {
       tenantId: input.tenantId,

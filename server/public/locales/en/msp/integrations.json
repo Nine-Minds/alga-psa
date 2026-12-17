@@ -5059,6 +5059,8 @@
           "ticketClient": "Choose a ticket that belongs to the same client as the call.",
           "actionDenied": "You do not have permission to perform this action.",
           "changed": "The record is no longer available. Refresh the list and try again.",
+          "partyMismatch": "The client or contact on this call’s interaction does not match the call. Correct the interaction, then try again.",
+          "alreadyLinked": "This call’s interaction is already linked to a ticket.",
           "failed": "The request failed. Try again.",
           "permission": "You do not have permission to create tickets.",
           "assign": "Assign the call to a client before creating a ticket.",
