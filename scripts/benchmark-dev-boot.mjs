@@ -1,5 +1,6 @@
 // Isolated public-page compiler timing only. Never use these outputs in CI gates.
 import assert from 'node:assert/strict';
+import { setDefaultResultOrder } from 'node:dns';
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, renameSync, mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -8,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 assert.equal(process.cwd(), '/app/server');
 assert.equal(process.env.COMPILER_FIXTURE, 'offline');
 assert(!existsSync('/app/.git'));
+setDefaultResultOrder('ipv4first');
 const route = 'src/app/auth/msp/signin/page.tsx';
 const source = readFileSync(route, 'utf8');
 const marker = randomUUID();
@@ -40,7 +42,7 @@ async function sample(trial, edited = false) {
       deadline.throwIfAborted();
       assert.equal(child.exitCode, null);
       try {
-        response = await fetch('http://127.0.0.1:3000/auth/msp/signin', { signal: deadline, redirect: 'manual' });
+        response = await fetch('http://localhost:3000/auth/msp/signin', { signal: deadline, redirect: 'manual' });
       } catch (error) {
         if (error.cause?.code !== 'ECONNREFUSED') throw error;
         await delay(200);
@@ -53,7 +55,8 @@ async function sample(trial, edited = false) {
       const summary = diagnostics.replaceAll(fixtureKey,'[fixture]').split('\n')
         .filter(line => /Error:|not found|not configured|is required|cannot resolve|failed to|Missing|not defined/i.test(line))
         .map(line => line.replace(/[^a-zA-Z0-9 ./:_@-]/g,' ').slice(0,160)).slice(-6);
-      console.log('Diagnostic '+JSON.stringify(summary));
+      const target = response.headers.get('location');
+      console.log('Diagnostic '+JSON.stringify({summary, redirect:target && new URL(target,response.url).pathname}));
     }
     assert.equal(status, 200);
     assert(body.includes('<html') && !/__next_error__|data-nextjs-error|NEXT_HTTP_ERROR_FALLBACK|\$RX\(/.test(body));
