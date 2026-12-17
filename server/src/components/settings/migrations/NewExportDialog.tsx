@@ -12,6 +12,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { estimateTenantExport, startTenantExport } from '@/lib/migrations/tenantExportActions';
 import type { TenantExportEstimate, TenantExportFormat } from '@/lib/migrations/types';
 import {
+  AMP_TRANSFER_VERSION,
   exportLimitMessage,
   formatMigrationBytes,
   formatMigrationCount,
@@ -177,7 +178,7 @@ const NewExportDialog = ({ isOpen, onClose, onStarted }: NewExportDialogProps): 
               ]}
             />
             <p className="text-xs text-muted-foreground">
-              {t('importExport.export.dialog.formatHelp', { defaultValue: 'AMP workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP 2.6 compatibility and exclusions before transfer. CSV provides one spreadsheet per record type.' })}
+              {t('importExport.export.dialog.formatHelp', { version: AMP_TRANSFER_VERSION, defaultValue: 'AMP workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP {{version}} compatibility and exclusions before transfer. CSV provides one spreadsheet per record type.' })}
             </p>
           </div>
 

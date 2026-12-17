@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exporter",
-        "description": "Exportera denna klients poster och filer som ett AMP-paket, en CSV-ZIP eller båda. Nedladdningarna upphör efter sju dagar. Hemligheter undantas. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP 2.6 och undantag före överföringen.",
+        "description": "Exportera denna klients poster och filer som ett AMP-paket, en CSV-ZIP eller båda. Nedladdningarna upphör efter sju dagar. Hemligheter undantas. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP {{version}} och undantag före överföringen.",
         "activeExplanation": "En export körs i taget. Vänta tills den pågående är klar, eller avbryt den.",
         "progress": "{{entity}} · {{rows}} poster · {{files}} filer",
         "empty": {
           "title": "Inga exporter än",
-          "amp": "AMP är ett validerat arkiv med poster och filer. Import av en arbetsyta kräver en installationsoperatör och en ny destination. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP 2.6 och undantag före överföringen.",
+          "amp": "AMP är ett validerat arkiv med poster och filer. Import av en arbetsyta kräver en installationsoperatör och en ny destination. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP {{version}} och undantag före överföringen.",
           "csv": "Ett CSV-paket är en ZIP med ett kalkylblad per posttyp, för att läsa samma data utanför Alga.",
           "docsLink": "Läs referensen för AMP-paketet"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exportera bara poster och exporten får plats. Filerna listas som ett undantag så att inget försvinner tyst.",
         "formatLabel": "Format",
         "formatBoth": "AMP-paket och CSV-paket",
-        "formatHelp": "Import av en AMP-arbetsyta kräver en installationsoperatör och en ny destination. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP 2.6 och undantag före överföringen. CSV innehåller ett kalkylblad per posttyp.",
+        "formatHelp": "Import av en AMP-arbetsyta kräver en installationsoperatör och en ny destination. För att återställa faktureringen ska du ta med filer och be operatören kontrollera kompatibilitet med AMP {{version}} och undantag före överföringen. CSV innehåller ett kalkylblad per posttyp.",
         "includeFilesLabel": "Ta med filer",
         "includeFilesHelp": "Innehållet i dokument och bilagor följer med posterna. Stäng av det här för en export med bara poster.",
         "start": "Starta export",

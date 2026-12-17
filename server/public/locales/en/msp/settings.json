@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exports",
-        "description": "Export this tenant’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. For billing restoration, include files and have the operator check AMP 2.6 compatibility and exclusions before transfer.",
+        "description": "Export this tenant’s records and files as an AMP package, a CSV ZIP, or both. Downloads expire after seven days. Secrets are excluded. For billing restoration, include files and have the operator check AMP {{version}} compatibility and exclusions before transfer.",
         "activeExplanation": "One export runs at a time. Wait for the current one to finish, or cancel it.",
         "progress": "{{entity}} · {{rows}} records · {{files}} files",
         "empty": {
           "title": "No exports yet",
-          "amp": "AMP is a validated archive of records and files. Workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP 2.6 compatibility and exclusions before transfer.",
+          "amp": "AMP is a validated archive of records and files. Workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP {{version}} compatibility and exclusions before transfer.",
           "csv": "A CSV bundle is a ZIP with one spreadsheet per record type, for reading the same data outside Alga.",
           "docsLink": "Read the AMP package reference"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Export records only and the export will fit. The files are listed as an exclusion so nothing is lost silently.",
         "formatLabel": "Format",
         "formatBoth": "AMP package and CSV bundle",
-        "formatHelp": "AMP workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP 2.6 compatibility and exclusions before transfer. CSV provides one spreadsheet per record type.",
+        "formatHelp": "AMP workspace import requires an installation operator and a fresh destination. For billing restoration, include files and have the operator check AMP {{version}} compatibility and exclusions before transfer. CSV provides one spreadsheet per record type.",
         "includeFilesLabel": "Include files",
         "includeFilesHelp": "Document and attachment bytes travel with the records. Turn this off for a records-only export.",
         "start": "Start export",

@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exportaciones",
-        "description": "Exporte los registros y archivos de este inquilino como paquete AMP, ZIP de CSV o ambos. Las descargas vencen después de siete días. Se excluyen los secretos. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.6 y las exclusiones antes de la transferencia.",
+        "description": "Exporte los registros y archivos de este inquilino como paquete AMP, ZIP de CSV o ambos. Las descargas vencen después de siete días. Se excluyen los secretos. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP {{version}} y las exclusiones antes de la transferencia.",
         "activeExplanation": "Solo se ejecuta una exportación a la vez. Espere a que termine la actual o cancélela.",
         "progress": "{{entity}} · {{rows}} registros · {{files}} archivos",
         "empty": {
           "title": "Aún no hay exportaciones",
-          "amp": "AMP es un archivo validado de registros y archivos. La importación del espacio de trabajo requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.6 y las exclusiones antes de la transferencia.",
+          "amp": "AMP es un archivo validado de registros y archivos. La importación del espacio de trabajo requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP {{version}} y las exclusiones antes de la transferencia.",
           "csv": "Un paquete CSV es un ZIP con una hoja de cálculo por tipo de registro, para leer los mismos datos fuera de Alga.",
           "docsLink": "Leer la referencia del paquete AMP"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exporte solo registros y la exportación cabrá. Los archivos se enumeran como exclusión para que nada se pierda en silencio.",
         "formatLabel": "Formato",
         "formatBoth": "Paquete AMP y paquete CSV",
-        "formatHelp": "La importación de un espacio de trabajo AMP requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP 2.6 y las exclusiones antes de la transferencia. CSV incluye una hoja de cálculo por tipo de registro.",
+        "formatHelp": "La importación de un espacio de trabajo AMP requiere un operador de la instalación y un destino nuevo. Para restaurar la facturación, incluya los archivos y solicite al operador que revise la compatibilidad con AMP {{version}} y las exclusiones antes de la transferencia. CSV incluye una hoja de cálculo por tipo de registro.",
         "includeFilesLabel": "Incluir archivos",
         "includeFilesHelp": "El contenido de los documentos y adjuntos viaja con los registros. Desactive esta opción para exportar solo registros.",
         "start": "Iniciar exportación",

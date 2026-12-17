@@ -723,7 +723,7 @@
   },
   {
     "id": "T080",
-    "description": "AMP 2.6 reader preserves legacy shapes and refuses future packages. Exercise older readers against extended packages before writes.",
+    "description": "AMP 2.7 reader preserves legacy shapes and refuses future packages. Exercise older readers against extended packages before writes.",
     "implemented": true,
     "featureIds": [
       "F080"
@@ -838,7 +838,7 @@
   },
   {
     "id": "T092",
-    "description": "Export and format selection explain operator admission, including files and checking AMP 2.6 compatibility and exclusions.",
+    "description": "Export and format selection explain operator admission, including files and checking AMP 2.7 compatibility and exclusions.",
     "implemented": true,
     "featureIds": [
       "F047",

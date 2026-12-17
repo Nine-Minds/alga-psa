@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Uitvoere",
-        "description": "Voer hierdie huurder se rekords en lêers uit as ’n AMP-pakket, ’n CSV-ZIP of albei. Aflaaie verval ná sewe dae. Geheime word uitgesluit. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP 2.6-versoenbaarheid en uitsluitings voor die oordrag na te gaan.",
+        "description": "Voer hierdie huurder se rekords en lêers uit as ’n AMP-pakket, ’n CSV-ZIP of albei. Aflaaie verval ná sewe dae. Geheime word uitgesluit. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP {{version}}-versoenbaarheid en uitsluitings voor die oordrag na te gaan.",
         "activeExplanation": "Net een uitvoer loop op ’n slag. Wag dat die huidige een klaarmaak, of kanselleer dit.",
         "progress": "{{entity}} · {{rows}} rekords · {{files}} lêers",
         "empty": {
           "title": "Nog geen uitvoere nie",
-          "amp": "AMP is ’n gevalideerde argief van rekords en lêers. Werkruimte-invoer vereis ’n installasie-operateur en ’n nuwe bestemming. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP 2.6-versoenbaarheid en uitsluitings voor die oordrag na te gaan.",
+          "amp": "AMP is ’n gevalideerde argief van rekords en lêers. Werkruimte-invoer vereis ’n installasie-operateur en ’n nuwe bestemming. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP {{version}}-versoenbaarheid en uitsluitings voor die oordrag na te gaan.",
           "csv": "’n CSV-bundel is ’n ZIP met een sigblad per rekordsoort, om dieselfde data buite Alga te lees.",
           "docsLink": "Lees die AMP-pakketverwysing"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Voer net die rekords uit en die uitvoer sal pas. Die lêers word as ’n uitsluiting gelys sodat niks stilweg verlore gaan nie.",
         "formatLabel": "Formaat",
         "formatBoth": "AMP-pakket en CSV-bundel",
-        "formatHelp": "AMP-werkruimte-invoer vereis ’n installasie-operateur en ’n nuwe bestemming. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP 2.6-versoenbaarheid en uitsluitings voor die oordrag na te gaan. CSV verskaf een sigblad per rekordsoort.",
+        "formatHelp": "AMP-werkruimte-invoer vereis ’n installasie-operateur en ’n nuwe bestemming. Om fakturering te herstel, sluit die lêers in en vra die operateur om AMP {{version}}-versoenbaarheid en uitsluitings voor die oordrag na te gaan. CSV verskaf een sigblad per rekordsoort.",
         "includeFilesLabel": "Sluit lêers in",
         "includeFilesHelp": "Die inhoud van dokumente en aanhegsels reis saam met die rekords. Skakel dit af vir ’n uitvoer van net die rekords.",
         "start": "Begin uitvoer",

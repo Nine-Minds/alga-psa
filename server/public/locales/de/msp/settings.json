@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exporte",
-        "description": "Exportieren Sie die Datensätze und Dateien dieses Mandanten als AMP-Paket, CSV-ZIP oder beides. Downloads laufen nach sieben Tagen ab. Geheimnisse sind ausgeschlossen. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-2.6-Kompatibilität und Ausschlüsse prüfen.",
+        "description": "Exportieren Sie die Datensätze und Dateien dieses Mandanten als AMP-Paket, CSV-ZIP oder beides. Downloads laufen nach sieben Tagen ab. Geheimnisse sind ausgeschlossen. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-{{version}}-Kompatibilität und Ausschlüsse prüfen.",
         "activeExplanation": "Es läuft immer nur ein Export. Warten Sie, bis der aktuelle fertig ist, oder brechen Sie ihn ab.",
         "progress": "{{entity}} · {{rows}} Datensätze · {{files}} Dateien",
         "empty": {
           "title": "Noch keine Exporte",
-          "amp": "AMP ist ein validiertes Archiv von Datensätzen und Dateien. Der Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-2.6-Kompatibilität und Ausschlüsse prüfen.",
+          "amp": "AMP ist ein validiertes Archiv von Datensätzen und Dateien. Der Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-{{version}}-Kompatibilität und Ausschlüsse prüfen.",
           "csv": "Ein CSV-Paket ist ein ZIP mit einer Tabelle pro Datensatzart, um dieselben Daten außerhalb von Alga zu lesen.",
           "docsLink": "AMP-Paketreferenz lesen"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exportieren Sie nur Datensätze, dann passt der Export. Die Dateien werden als Ausschluss aufgeführt, damit nichts stillschweigend verloren geht.",
         "formatLabel": "Format",
         "formatBoth": "AMP-Paket und CSV-Paket",
-        "formatHelp": "Der AMP-Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-2.6-Kompatibilität und Ausschlüsse prüfen. CSV enthält eine Tabelle pro Datensatzart.",
+        "formatHelp": "Der AMP-Arbeitsbereichsimport erfordert einen Installationsadministrator und ein neues Ziel. Für die Wiederherstellung der Abrechnung schließen Sie Dateien ein und lassen Sie vor der Übertragung die AMP-{{version}}-Kompatibilität und Ausschlüsse prüfen. CSV enthält eine Tabelle pro Datensatzart.",
         "includeFilesLabel": "Dateien einschließen",
         "includeFilesHelp": "Dokument- und Anhangsinhalte reisen mit den Datensätzen. Schalten Sie dies aus, um nur Datensätze zu exportieren.",
         "start": "Export starten",

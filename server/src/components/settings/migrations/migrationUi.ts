@@ -27,6 +27,11 @@ import type {
   TenantExportState,
 } from '@/lib/migrations/types';
 
+/** AMP minor version a full tenant transfer reads, for product copy. Kept in
+ *  step with FULL_TRANSFER_MINIMUM_MINOR (packages/jobs workspaceBillingSupport),
+ *  which the export screens cannot import. */
+export const AMP_TRANSFER_VERSION = '2.7';
+
 /** Visual tone + label for every migration job state. */
 export interface MigrationStateBadge {
   label: string;

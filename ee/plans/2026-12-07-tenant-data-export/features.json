@@ -712,7 +712,7 @@
   },
   {
     "id": "F080",
-    "description": "Distinguish AMP 2.6 transfer coverage, 2.5 configuration, 2.4 financial history, 2.3 extended exports and both legacy 2.2 variants; preflight versions, capabilities, limits, exclusions and unsupported entities before writes",
+    "description": "Distinguish AMP 2.7 transfer coverage, 2.6 billing links, 2.5 configuration, 2.4 financial history, 2.3 extended exports and both legacy 2.2 variants; preflight versions, capabilities, limits, exclusions and unsupported entities before writes",
     "implemented": true,
     "commitGroup": "transfer-compatibility",
     "prdRefs": [

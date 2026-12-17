@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { exportDownloadError } from '@/components/settings/migrations/migrationUi';
+import { AMP_TRANSFER_VERSION, exportDownloadError } from '@/components/settings/migrations/migrationUi';
+import { FULL_TRANSFER_MINIMUM_MINOR } from '@alga-psa/jobs/lib/migrations/workspaceBillingSupport';
 import {
   AMP_AUXILIARY_TABLES,
   AMP_BILLING_TABLES,
@@ -117,6 +118,32 @@ describe('the data dictionary of the billing domain (T079)', () => {
     for (const entity of AMP_BILLING_TABLES) {
       for (const field of Object.keys(workspaceFields(entity))) {
         expect(dictionary, `${entity}.${field}`).toContain(`\`${field}\``);
+      }
+    }
+  });
+});
+
+/**
+ * The screens tell an admin which AMP version to have checked before a
+ * transfer. A number frozen into copy goes stale the next time the format
+ * moves, and the operator is then refused at preflight.
+ */
+describe('the transfer version named in export copy (T080)', () => {
+  it('matches the version a full transfer requires', () => {
+    expect(AMP_TRANSFER_VERSION).toBe(`2.${FULL_TRANSFER_MINIMUM_MINOR}`);
+  });
+
+  it('interpolates the version rather than freezing it into any locale', () => {
+    for (const name of EXPORT_COMPONENTS) {
+      expect(componentSource(name), name).not.toMatch(/AMP \d+\.\d+/);
+    }
+    const keys = ['home.description', 'home.empty.amp', 'dialog.formatHelp'];
+    for (const locale of localeNames()) {
+      const settings = JSON.parse(localeSettings(locale)).importExport.export;
+      for (const key of keys) {
+        const copy = key.split('.').reduce((value, part) => value?.[part], settings);
+        expect(copy, `${locale}: ${key}`).toContain('{{version}}');
+        expect(copy, `${locale}: ${key}`).not.toMatch(/AMP[\s\u00a0-]\d+\.\d+/);
       }
     }
   });

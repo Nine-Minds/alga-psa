@@ -1187,3 +1187,22 @@ Open findings closed in this round:
   destination is provisioned, never carried as a complete transfer.
   The ledger now records 82 of 86 features and 67 of 109 test entries
   implemented (T106–T109 added for this round's cases).
+
+## Version copy correction (2026-12-17)
+
+The export screens still told an admin to have "AMP 2.6 compatibility" checked
+after the writer moved to 2.7 and `FULL_TRANSFER_MINIMUM_MINOR` became 7, so a
+transfer prepared on that instruction is refused at preflight. The three strings
+(`importExport.export.home.description`, `home.empty.amp`, `dialog.formatHelp`)
+now interpolate `{{version}}` from a single `AMP_TRANSFER_VERSION` constant in
+`migrationUi.ts`, in all 12 locales with the pseudo-locales regenerated, and a
+new case in `tenantExportSurfaceConventions.test.ts` keeps that constant equal
+to `2.${FULL_TRANSFER_MINIMUM_MINOR}` and refuses a frozen number in the copy.
+F080's stale description and two test descriptions were corrected the same way.
+
+- `src/test/unit/migrations/tenantExportSurfaceConventions.test.ts` (10),
+  `tenantExportUi.test.tsx`, `tenantExportWorkspaceView.test.tsx`,
+  `tenantExportFormatting.test.ts`: 50 passed, 0 failed.
+- `npm run test:i18n`: 87 passed, 0 errors. `server` `tsc --noEmit`: clean.
+- Unchanged gaps: F085/F086 directional proofs, F060's external guide, T023's
+  bounded-heap proof, F081's unrepresentable pricing variants.

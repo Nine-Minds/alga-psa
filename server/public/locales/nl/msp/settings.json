@@ -2622,12 +2622,12 @@
     "export": {
       "home": {
         "title": "Exports",
-        "description": "Exporteer de records en bestanden van deze tenant als AMP-pakket, CSV-ZIP of beide. Downloads verlopen na zeven dagen. Geheimen worden uitgesloten. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP 2.6 en de uitsluitingen controleren.",
+        "description": "Exporteer de records en bestanden van deze tenant als AMP-pakket, CSV-ZIP of beide. Downloads verlopen na zeven dagen. Geheimen worden uitgesloten. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP {{version}} en de uitsluitingen controleren.",
         "activeExplanation": "Er loopt één export tegelijk. Wacht tot de huidige klaar is of annuleer die.",
         "progress": "{{entity}} · {{rows}} records · {{files}} bestanden",
         "empty": {
           "title": "Nog geen exports",
-          "amp": "AMP is een gevalideerd archief van records en bestanden. Het importeren van een werkruimte vereist een installatiebeheerder en een nieuwe bestemming. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP 2.6 en de uitsluitingen controleren.",
+          "amp": "AMP is een gevalideerd archief van records en bestanden. Het importeren van een werkruimte vereist een installatiebeheerder en een nieuwe bestemming. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP {{version}} en de uitsluitingen controleren.",
           "csv": "Een CSV-pakket is een ZIP met één spreadsheet per recordtype, om dezelfde gegevens buiten Alga te lezen.",
           "docsLink": "Lees de AMP-pakketreferentie"
         }
@@ -2672,7 +2672,7 @@
         "recordsOnlyOffer": "Exporteer alleen records en de export past. De bestanden worden als uitsluiting vermeld, zodat niets stil verdwijnt.",
         "formatLabel": "Formaat",
         "formatBoth": "AMP-pakket en CSV-pakket",
-        "formatHelp": "Het importeren van een AMP-werkruimte vereist een installatiebeheerder en een nieuwe bestemming. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP 2.6 en de uitsluitingen controleren. CSV bevat één spreadsheet per recordtype.",
+        "formatHelp": "Het importeren van een AMP-werkruimte vereist een installatiebeheerder en een nieuwe bestemming. Voeg voor herstel van facturering de bestanden toe en laat de beheerder vooraf de compatibiliteit met AMP {{version}} en de uitsluitingen controleren. CSV bevat één spreadsheet per recordtype.",
         "includeFilesLabel": "Bestanden meenemen",
         "includeFilesHelp": "De inhoud van documenten en bijlagen reist mee met de records. Zet dit uit voor een export met alleen records.",
         "start": "Export starten",
