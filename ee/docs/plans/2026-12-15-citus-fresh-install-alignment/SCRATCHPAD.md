@@ -648,3 +648,29 @@ tenant after its onboarding seeds have run. It does not delete the seeded
 `statuses`, `boards`, project templates and similar rows, whose tenant keys were
 enforced before this branch. The tenant creation test deletes them itself. An
 AlgaDesk tenant has none of these seeds, so its rollback completes.
+
+## December 17 REST contract line copy
+
+On origin/main, copying a line with services failed and created nothing. After the
+billing-lock fix the copy succeeded but dropped usage settings, tiers and the
+included allowance. `copyPlan` now uses the clone that renewal drafts use
+(`copyContractLineServices` in `contractLineRepository.ts`).
+
+- Tests compare every stored pricing row of the source and the copy for usage with
+  tiers and an allowance, hourly, prepaid block, fixed bundle, fixed per unit and
+  the legacy bucket service type.
+- Dated prices and the line's own pricing schedules are copied with their dates. A
+  mid-period true-up is not copied, because it settles the source line.
+- `modify_rates` applies to every stored price on the copy, tiers included. Prices
+  that follow the catalog and zero rates do not change. A change that would bring a
+  rate to zero or less returns 400 and creates nothing. With `copy_services: false`
+  it is ignored, as on origin/main.
+
+For a separate card: copy contract lines with usage, tiers, hourly rates and
+allowances. The stored pricing is copied here. Still open:
+
+- Line discounts (`contract_line_discounts`) are not copied, as on origin/main.
+- `modify_rates` does not change prices that follow the catalog, or pricing
+  schedules that cover the whole contract.
+- No invoice was generated from a copied line. The tests compare stored rows.
+- The 400 message for `modify_rates` is English only, like other REST messages.
