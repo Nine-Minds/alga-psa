@@ -111,6 +111,25 @@ it('agrees with the portal on earned rollover before the first draw', async () =
   expect(await db('bucket_usage').where({ tenant: f.tenant })).toHaveLength(1);
 });
 
+it('keeps a client\'s other pools readable when one pool has conflicting recorded periods', async () => {
+  const f = await fixture();
+  await db('clients').where({ tenant: f.tenant }).update({ billing_cycle: 'quarterly' });
+  await db('client_contracts').where({ tenant: f.tenant }).update({ start_date: '2026-03-20' });
+  // On 15 June the quarter and the line's 20 May to 19 June month both overlap this row.
+  await usage(f, { period_start: '2026-05-01', period_end: '2026-05-31' });
+  await db('contract_line_buckets').insert({ tenant: f.tenant, bucket_id: randomUUID(), contract_line_id: f.lineId,
+    bucket_name: 'Healthy pool', total_minutes: 300, overage_rate: 15000, allow_rollover: true, covers_all_services: false });
+  const expected = [
+    expect.objectContaining({ display_label: 'Retainer - Service 0', rolled_over_minutes: 0, remaining_minutes: 600, period_start: undefined }),
+    expect.objectContaining({ display_label: 'Healthy pool', remaining_minutes: 300, period_start: '2026-04-01' }),
+  ];
+  const { queryClientBucketUsage } = await import('@alga-psa/reporting/lib/clientMetrics/clientBucketUsage');
+  for (const rows of [await read(f, '2026-06-15'), await queryClientBucketUsage(db, f.tenant, f.clientId, '2026-06-15')]) {
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(expect.arrayContaining(expected));
+  }
+});
+
 it('preserves signed overage for the billing meters', async () => {
   const f = await fixture();
   await usage(f, { minutes_used: 720 });

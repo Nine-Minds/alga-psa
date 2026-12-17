@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import { Temporal } from '@js-temporal/polyfill';
 import { tenantDb } from '@alga-psa/db';
+import { isBucketUsageError } from '@alga-psa/shared/billingClients/bucketUsageErrors';
 import { calculatePeriod, resolveRecordedUsageWindow } from '@alga-psa/shared/billingClients/bucketUsageService';
 
 interface Allowance {
@@ -15,7 +16,14 @@ export function remainingBucketMinutes(base: number | string, rollover: number |
   return Number(base) + Number(rollover) - used;
 }
 
-/** Resolve a lazy ledger window without creating usage on a report or card read. */
+/**
+ * Resolve a lazy ledger window without creating usage on a report or card read.
+ *
+ * Null means the window is unknown: no assignment covers the day, or the
+ * billing resolver refuses the pool (for example recorded periods that conflict
+ * with its cadence). A write must stop on that refusal, but these reads cover
+ * many pools, so one pool's bad history must not hide the others.
+ */
 export async function readBucketPeriod(
   conn: Knex | Knex.Transaction,
   tenant: string,
@@ -24,11 +32,18 @@ export async function readBucketPeriod(
   day: string,
   historicalAssignmentId?: string,
 ) {
-  const period = await calculatePeriod(conn, tenant, clientId, allowance.contract_line_id, day, historicalAssignmentId);
-  if (!period) return null;
   const db = tenantDb(conn, tenant);
-  const resolved = await resolveRecordedUsageWindow(db, tenant, allowance.bucket_id,
-    Temporal.PlainDate.from(day), period, period.storedFrequencyWindow, clientId);
+  let resolved: Awaited<ReturnType<typeof resolveRecordedUsageWindow>>;
+  try {
+    const period = await calculatePeriod(conn, tenant, clientId, allowance.contract_line_id, day, historicalAssignmentId);
+    if (!period) return null;
+    resolved = await resolveRecordedUsageWindow(db, tenant, allowance.bucket_id,
+      Temporal.PlainDate.from(day), period, period.storedFrequencyWindow, clientId);
+  } catch (error) {
+    if (!isBucketUsageError(error)) throw error;
+    console.warn(`[readBucketPeriod] ${error.code}: ${error.message}`);
+    return null;
+  }
   if (resolved.reuse) return resolved.reuse;
 
   // Only a retained adjacent ledger earns carry. Never compound rolled-in minutes.

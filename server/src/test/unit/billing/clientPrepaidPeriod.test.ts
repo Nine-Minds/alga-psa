@@ -118,6 +118,18 @@ describe('unused service-summary allowances', () => {
     state.rows = rows as any[];
     expect((await report())[0].rolloverHours).toBe(expected);
   });
+  it('reports an unknown balance, not a failure, where recorded periods conflict with the cadence', async () => {
+    // The only ledger row starts mid-quarter and has no recognisable cadence,
+    // so the resolver refuses January; February onwards is recorded.
+    state.cadence = 'quarterly';
+    state.rows = [retained({ period_start: '2026-02-10', period_end: '2026-03-31' })];
+    const result = await report('2026-01-01', '2026-03-31');
+    expect(result).toHaveLength(2);
+    expect(result.find(row => row.periodStart === '2026-01-01')).toMatchObject({
+      periodEnd: '2026-02-09', purchasedHours: 10, usedHours: null, remainingHours: null, rolloverHours: null,
+    });
+    expect(result.find(row => row.periodStart === '2026-02-10')).toMatchObject({ usedHours: 3, rolloverHours: 1 });
+  });
   it.each(['2026-01-01', '2026-02-01'])('preserves monthly allowances under quarterly cadence from %s', async from => {
     state.cadence = 'quarterly';
     const result = await report(from, '2026-03-31');

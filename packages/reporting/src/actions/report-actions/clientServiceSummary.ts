@@ -112,7 +112,8 @@ export interface ClientServiceSummaryBucket {
   purchasedHours: number;
   /** Null when retained draws cannot be allocated to the requested dates. */
   usedHours: number | null;
-  rolloverHours: number;
+  /** Null when the allowance's period, and so its carry, cannot be resolved. */
+  rolloverHours: number | null;
   remainingHours: number | null;
   periodStart: string | null;
   periodEnd: string | null;

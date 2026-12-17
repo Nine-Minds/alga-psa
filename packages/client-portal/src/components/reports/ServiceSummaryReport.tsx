@@ -285,7 +285,7 @@ export function ServiceSummaryContent({ initialRange = 90 }: { initialRange?: Re
                           purchased: formatHours(row.purchasedHours, t),
                           remaining: row.remainingHours === null ? dash : formatHours(row.remainingHours, t),
                         })}
-                        {' · '}{t('reports.serviceSummary.rollover', { defaultValue: 'Rolled over: {{hours}}', hours: formatHours(row.rolloverHours, t) })}
+                        {' · '}{t('reports.serviceSummary.rollover', { defaultValue: 'Rolled over: {{hours}}', hours: row.rolloverHours === null ? dash : formatHours(row.rolloverHours, t) })}
                       </span>
                     </li>
                   ))}

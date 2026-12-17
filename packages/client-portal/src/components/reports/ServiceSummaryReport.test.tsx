@@ -145,6 +145,15 @@ describe('client portal ServiceSummaryReport', () => {
     expect(getClientPortalServiceSummary).toHaveBeenCalledWith(90);
   });
 
+  it('shows a dash for rollover when the allowance period is unknown', async () => {
+    const data = summary();
+    getClientPortalServiceSummary.mockResolvedValue({
+      ...data, buckets: [{ ...data.buckets[0], usedHours: null, remainingHours: null, rolloverHours: null }],
+    });
+    render(<ServiceSummaryReport />);
+    expect(await screen.findByText(/Rolled over:? —/)).toBeTruthy();
+  });
+
   it('distinguishes missing partial usage from zero and shows rollover', async () => {
     const data = summary();
     getClientPortalServiceSummary.mockResolvedValue({

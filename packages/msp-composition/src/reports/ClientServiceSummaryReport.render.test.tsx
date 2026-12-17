@@ -146,6 +146,15 @@ describe('Client Service Summary (MSP) rendering', () => {
     expect(getClientServiceSummaryReport).not.toHaveBeenCalled();
   });
 
+  it('shows a dash for rollover when the allowance period is unknown', async () => {
+    const data = summary();
+    getClientServiceSummaryReport.mockResolvedValue({
+      ...data, buckets: [{ ...data.buckets[0], usedHours: null, remainingHours: null, rolloverHours: null }],
+    });
+    render(<ClientServiceSummaryReport range={90} clientId="client-a" />);
+    expect(await screen.findByText(/Rolled over:? —/)).toBeTruthy();
+  });
+
   it('distinguishes missing partial usage from zero and shows rollover', async () => {
     const data = summary();
     getClientServiceSummaryReport.mockResolvedValue({
