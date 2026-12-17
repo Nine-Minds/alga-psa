@@ -3408,6 +3408,7 @@
         "price_books": "Grilles tarifaires",
         "service_prices": "Prix des services",
         "client_billing_cycles": "Cycles de facturation des clients",
+        "client_billing_settings": "Paramètres de facturation des clients",
         "invoices": "Factures",
         "invoice_charges": "Lignes de facture",
         "invoice_charge_details": "Détails des lignes de facture",

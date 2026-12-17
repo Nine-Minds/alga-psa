@@ -3408,6 +3408,7 @@
         "price_books": "Prisböcker",
         "service_prices": "Tjänstepriser",
         "client_billing_cycles": "Kundernas faktureringscykler",
+        "client_billing_settings": "Kundernas faktureringsinställningar",
         "invoices": "Fakturor",
         "invoice_charges": "Fakturarader",
         "invoice_charge_details": "Fakturaradsdetaljer",

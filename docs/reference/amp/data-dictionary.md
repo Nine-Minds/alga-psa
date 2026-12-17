@@ -491,6 +491,7 @@ Execution keys and provider credentials are excluded.
 | --- | --- |
 | `price_books` | `name`, `effective_date`, `state`, `description`, `copied_from_package_record_id` |
 | `client_billing_cycles` | `organization_package_record_id`, `billing_cycle`, `effective_date`, `period_start`, `period_end`, `active` |
+| `client_billing_settings` | `organization_package_record_id`, `zero_dollar_invoice_handling`, `suppress_zero_dollar_invoices`, `anchor_day_of_month`, `anchor_month_of_year`, `anchor_day_of_week`, `anchor_reference_date`, `enable_credit_expiration`, `credit_expiration_days`, `credit_expiration_notification_days`, `credit_auto_apply_enabled`, `credit_application_order`, `credit_service_type_restriction_mode`, `credit_eligible_service_type_ids`, `has_external_credit`, `external_credit_note`, `prepaid_credit_alert_threshold_minor`, `prepaid_credit_alert_currency_code`, `bucket_usage_alert_percent`, `notify_client_on_prepaid_alert`, `prepaid_replenishment_tier`, `prepaid_credit_replenishment_amount_minor`, `prepaid_bucket_replenishment_minutes`, `prepaid_replenishment_horizon_days`, `default_time_entry_service_package_record_id` |
 | `service_prices` | `price_book_package_record_id` |
 | `services` | `available_from_package_record_id`, `available_from`, `available_requested_active` |
 | `invoices` | `billing_cycle_package_record_id` |
@@ -508,6 +509,15 @@ is billed on, and `invoices.billing_cycle_package_record_id` links an invoice to
 the period it settled. The billing engine creates a default monthly cycle when
 none exists and reads these windows to decide what has already been invoiced, so
 a transfer that dropped them would re-bill settled periods.
+
+`client_billing_settings` is a client's own billing policy, one row per client:
+the anchor its cycle windows are counted from, how a zero-dollar invoice is
+handled, how credit expires and is drawn down, and the prepaid thresholds its
+alerts and replenishment read. The cycle reader normalizes every window against
+that anchor, so a restore without it re-anchors the cadence to the day the
+transfer landed and changes which credit is applied to the next invoice. The
+provider publishing preferences on the same native row are deliberately not
+carried: they bind an external payment account, not this tenant's policy.
 
 `invoice_payments.reversed_payment_package_record_id` is the payment row an
 offsetting reversal spends. Both reversal writers key their rows on it — one in

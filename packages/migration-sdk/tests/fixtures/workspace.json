@@ -1574,6 +1574,32 @@
       "active": 1
     }
   ],
+  "client_billing_settings": [
+    {
+      "package_record_id": "client_billing_settings-example",
+      "source_record_id": "source-client_billing_settings",
+      "external_identifier_namespace": "neutral:example",
+      "created_at": "2026-11-01T00:00:00Z",
+      "organization_package_record_id": "org-acme",
+      "zero_dollar_invoice_handling": "finalized",
+      "suppress_zero_dollar_invoices": 1,
+      "anchor_day_of_month": 15,
+      "anchor_reference_date": "2026-01-15T00:00:00Z",
+      "enable_credit_expiration": 1,
+      "credit_expiration_days": 90,
+      "credit_expiration_notification_days": "[30,14]",
+      "credit_auto_apply_enabled": 0,
+      "credit_application_order": "oldest_first",
+      "has_external_credit": 1,
+      "external_credit_note": "Carried from the source",
+      "prepaid_credit_alert_threshold_minor": 5000,
+      "prepaid_credit_alert_currency_code": "USD",
+      "notify_client_on_prepaid_alert": 1,
+      "prepaid_replenishment_tier": "draft",
+      "prepaid_replenishment_horizon_days": 30,
+      "default_time_entry_service_package_record_id": "services-example"
+    }
+  ],
   "invoices": [
     {
       "package_record_id": "invoices-example",

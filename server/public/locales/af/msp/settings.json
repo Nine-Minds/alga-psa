@@ -3408,6 +3408,7 @@
         "price_books": "Prysboeke",
         "service_prices": "Dienspryse",
         "client_billing_cycles": "Kliënte se faktureringsiklusse",
+        "client_billing_settings": "Kliënte se faktureringsinstellings",
         "invoices": "Fakture",
         "invoice_charges": "Faktuurhefffings",
         "invoice_charge_details": "Besonderhede van faktuurheffings",

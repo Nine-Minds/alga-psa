@@ -32,7 +32,7 @@ vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () 
 import { handleTenantExportJob, TenantExportJobRepository } from './tenantExportJob';
 import { GET } from '@/app/api/migrations/exports/[exportJobId]/download/route';
 import { AmpExportService } from './AmpExportService';
-import { AMP_BILLING_TABLES } from '@alga-psa/migration-spec';
+import { AMP_BILLING_TABLES, AMP_ENTITY_REFERENCES } from '@alga-psa/migration-spec';
 import { WORKSPACE_MAPPING } from './workspaceMapping';
 import type { WorkspaceExclusionNote } from './workspaceExport';
 import { AmpWorkspaceImportService } from './AmpWorkspaceImportService';
@@ -149,6 +149,17 @@ describe('AMP workspace replacement', () => {
     await insert('next_number', { entity_type: 'INVOICE', prefix: 'INV-', padding_length: 6, initial_value: 1, last_number: 412 });
     await insert('next_number', { entity_type: 'QUOTE', prefix: 'QUO-', padding_length: 4, initial_value: 1, last_number: 7 });
     await db('clients').where({ tenant: source, client_id: ids.client }).update({ billing_contact_id: ids.contact });
+    // The client's own billing policy: the anchor its cycle windows are counted
+    // from, how a zero-dollar invoice is handled, and how its credit expires and
+    // is drawn down. A restore without it re-anchors the cadence and changes
+    // how credit is applied.
+    await insert('client_billing_settings', { client_id: ids.client, zero_dollar_invoice_handling: 'finalized',
+      suppress_zero_dollar_invoices: true, billing_cycle_anchor_day_of_month: 15,
+      billing_cycle_anchor_reference_date: '2026-01-15T00:00:00.000Z', enable_credit_expiration: true,
+      credit_expiration_days: 90, credit_expiration_notification_days: [30, 14], credit_auto_apply_enabled: false,
+      credit_application_order: 'oldest_first', has_external_credit: true, external_credit_note: 'Carried from the source',
+      prepaid_credit_alert_threshold: 5000, prepaid_credit_alert_currency_code: 'USD',
+      notify_client_on_prepaid_alert: true, prepaid_replenishment_tier: 'draft', prepaid_replenishment_horizon_days: 30 });
     await insert('tax_regions', { region_code: 'AMP', region_name: 'Local' });
     await insert('tax_rates', { tax_rate_id: rate, region_code: 'AMP', tax_percentage: 5, start_date: '2026-01-01', currency_code: 'USD' });
     await insert('users', { user_id: portal, username: portal, email: portal + '@example.invalid', hashed_password: 'no-login',
@@ -364,6 +375,15 @@ describe('AMP workspace replacement', () => {
         expect(await own('next_number').where({ entity_type: 'INVOICE' }).first())
           .toMatchObject({ prefix: 'INV-', last_number: '412' });
         expect(Number((await own('next_number').where({ entity_type: 'QUOTE' }).first()).last_number)).toBe(7);
+        // The client's own policy: a cadence anchor that is not today's default,
+        // and credit rules the drawdown reads before it applies anything.
+        expect(await own('client_billing_settings').first()).toMatchObject({
+          zero_dollar_invoice_handling: 'finalized', suppress_zero_dollar_invoices: true,
+          billing_cycle_anchor_day_of_month: 15, credit_expiration_days: 90,
+          credit_expiration_notification_days: [30, 14], credit_auto_apply_enabled: false,
+          credit_application_order: 'oldest_first', has_external_credit: true,
+          external_credit_note: 'Carried from the source', prepaid_credit_alert_currency_code: 'USD',
+        });
         // The cadence an invoice settled, and the book that owns its rate.
         const restoredCycle = await own('client_billing_cycles').first();
         expect(restoredCycle).toMatchObject({ billing_cycle: 'quarterly', is_active: true });
@@ -474,7 +494,7 @@ describe('AMP workspace replacement', () => {
       await db('transactions').where({ tenant: other, transaction_id: otherTransaction }).delete();
       await db('invoice_payments').where({ tenant: source, payment_id: payment }).delete();
       await db('time_entries').where({ tenant: source, entry_id: ids.time }).update({ service_id: null, billing_mode: 'operational', billable_duration: 0, invoiced: false, contract_line_id: null, tax_rate_id: null });
-      for (const table of ['recurring_service_periods', 'client_tax_settings', 'client_tax_rates', 'client_locations', 'invoice_usage_records', 'usage_tracking', 'invoice_charge_details', 'invoice_charges', 'invoices', 'client_billing_cycles', 'quote_items', 'quotes', 'contract_line_service_hourly_config',
+      for (const table of ['recurring_service_periods', 'client_tax_settings', 'client_tax_rates', 'client_locations', 'invoice_usage_records', 'usage_tracking', 'invoice_charge_details', 'invoice_charges', 'invoices', 'client_billing_cycles', 'client_billing_settings', 'quote_items', 'quotes', 'contract_line_service_hourly_config',
         'contract_line_service_configuration', 'contract_line_services', 'contract_lines', 'client_contracts', 'contracts', 'service_prices',
         'service_catalog', 'catalog_price_books', 'service_types', 'tax_components', 'tax_rates', 'tax_regions', 'next_number']) await db(table).where({ tenant: source }).delete();
       await db('tenant_settings').where({ tenant: source }).delete();
@@ -752,6 +772,46 @@ describe('AMP workspace replacement', () => {
     const document = await db('documents').where({ tenant: targetTenant, document_name: 'project.txt' }).first();
     const link = await db('document_associations').where({ tenant: targetTenant, document_id: document.document_id, entity_type: 'project' }).first();
     expect(link).toBeTruthy();
+    const file = await db('external_files').where({ tenant: targetTenant, file_id: document.file_id }).first();
+    expect(objects.get(file.storage_path)).toEqual(added);
+  });
+  /**
+   * A package can carry attachments and no native file rows at all: every
+   * document in it hangs off a ticket comment or a project rather than the file
+   * store. The stager has to open its files phase for that shape too, because
+   * the synthetic file row each such attachment needs is written there.
+   */
+  it('imports a package whose only files are attachments of other entities', async () => {
+    const reader = new AmpSqliteReader(packagePath);
+    const path = join(directory, 'attachments-only.amp'), addedPath = join(directory, 'note.txt');
+    const added = Buffer.from('attachment with no file row'), sha256 = createHash('sha256').update(added).digest('hex');
+    await writeFile(addedPath, added);
+    try {
+      const tables = reader.tableNames().filter(table => table !== 'amp_manifest');
+      const rows = Object.fromEntries(tables.map(table => [table, reader.allRows(table as import('@alga-psa/migration-spec').AmpTable)]));
+      // Nothing in this package is a file-store object; references to one go
+      // with the rows that carried them.
+      rows.files = [];
+      // Article bodies cite their attachments by AMP URI; with the file rows
+      // gone those citations would dangle, so the prose travels without them.
+      for (const row of rows.documents ?? []) row.body = 'Body with no file citations';
+      rows.attachments = [{ package_record_id: 'project-note', entity_type: 'projects',
+        entity_package_record_id: `projects:${ids.project}`, sha256, size: added.length, file_name: 'note.txt', media_type: 'text/plain' }];
+      for (const [entity, entityRows] of Object.entries(rows)) {
+        const edges = (AMP_ENTITY_REFERENCES as Record<string, Array<{ column: string; targetTable: string; required: boolean }>>)[entity] ?? [];
+        const fileEdges = edges.filter(edge => edge.targetTable === 'files');
+        if (!fileEdges.length) continue;
+        rows[entity] = entityRows.filter(row => !fileEdges.some(edge => edge.required && row[edge.column] != null));
+        for (const row of rows[entity]) for (const edge of fileEdges) row[edge.column] = null;
+      }
+      new AmpPackageBuilder(path).write({ ...reader.manifestRows()[0], package_id: randomUUID() }, rows,
+        [{ sha256, size: added.length, filePath: addedPath }]);
+    } finally { reader.close(); }
+    const targetTenant = randomUUID();
+    expect(validateAmpPackage(path).diagnostics).toEqual([]);
+    expect((await new AmpWorkspaceImportService(db).importPackage({ packagePath: path, targetTenant, name: 'Attachments only', email: 'attachments@example.invalid' })).state).toBe('completed');
+    const document = await db('documents').where({ tenant: targetTenant, document_name: 'note.txt' }).first();
+    expect(document).toBeTruthy();
     const file = await db('external_files').where({ tenant: targetTenant, file_id: document.file_id }).first();
     expect(objects.get(file.storage_path)).toEqual(added);
   });

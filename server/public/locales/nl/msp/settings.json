@@ -3408,6 +3408,7 @@
         "price_books": "Prijsboeken",
         "service_prices": "Dienstprijzen",
         "client_billing_cycles": "Factureringscycli van klanten",
+        "client_billing_settings": "Factureringsinstellingen van klanten",
         "invoices": "Facturen",
         "invoice_charges": "Factuurregels",
         "invoice_charge_details": "Details van factuurregels",

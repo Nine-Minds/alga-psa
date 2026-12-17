@@ -975,6 +975,43 @@ export const AMP_WORKSPACE_FIELDS = {
     period_end: { kind: 'timestamp' },
     active: { kind: 'flag' },
   },
+  /**
+   * A client's own billing policy: the cycle anchor its windows are counted
+   * from, how a zero-dollar invoice is handled, how credit expires and is drawn
+   * down, and the prepaid thresholds its alerts and replenishment use. One row
+   * per client, so the client itself is the identity. Provider publishing
+   * preferences are deliberately not carried: they are a binding to an external
+   * payment account, not a declarative policy of this tenant.
+   */
+  client_billing_settings: {
+    organization_package_record_id: { kind: 'reference', target: 'organizations', required: true },
+    zero_dollar_invoice_handling: { kind: 'text', required: true },
+    suppress_zero_dollar_invoices: { kind: 'flag', required: true },
+    // The anchor the cycle reader normalizes its windows against. Without it a
+    // restored cycle silently re-anchors to the day the transfer landed.
+    anchor_day_of_month: { kind: 'integer' },
+    anchor_month_of_year: { kind: 'integer' },
+    anchor_day_of_week: { kind: 'integer' },
+    anchor_reference_date: { kind: 'timestamp' },
+    enable_credit_expiration: { kind: 'flag' },
+    credit_expiration_days: { kind: 'integer' },
+    credit_expiration_notification_days: { kind: 'json' },
+    credit_auto_apply_enabled: { kind: 'flag' },
+    credit_application_order: { kind: 'text' },
+    credit_service_type_restriction_mode: { kind: 'text' },
+    credit_eligible_service_type_ids: { kind: 'json' },
+    has_external_credit: { kind: 'flag', required: true },
+    external_credit_note: { kind: 'text' },
+    prepaid_credit_alert_threshold_minor: { kind: 'money' },
+    prepaid_credit_alert_currency_code: { kind: 'currency' },
+    bucket_usage_alert_percent: { kind: 'integer' },
+    notify_client_on_prepaid_alert: { kind: 'flag', required: true },
+    prepaid_replenishment_tier: { kind: 'text', required: true },
+    prepaid_credit_replenishment_amount_minor: { kind: 'money' },
+    prepaid_bucket_replenishment_minutes: { kind: 'integer' },
+    prepaid_replenishment_horizon_days: { kind: 'integer', required: true },
+    default_time_entry_service_package_record_id: { kind: 'reference', target: 'services' },
+  },
   invoices: {
     billing_cycle_package_record_id: { kind: 'reference', target: 'client_billing_cycles' },
     project_package_record_id: { kind: 'reference', target: 'projects' },
@@ -1249,6 +1286,10 @@ export const AMP_MONEY_CURRENCY_SOURCES: Readonly<Record<string, { own?: string;
   contract_lines: { through: 'contract_package_record_id' },
   contract_line_services: { through: 'contract_line_package_record_id' },
   service_prices: { own: 'currency_code' },
+  // Both amounts in a client's prepaid settings — the alert threshold and the
+  // amount a replenishment issues — are prepaid credit, denominated by the one
+  // currency the row carries.
+  client_billing_settings: { own: 'prepaid_credit_alert_currency_code' },
   invoices: { own: 'currency_code' },
   invoice_charges: { through: 'invoice_package_record_id' },
   invoice_charge_details: { through: 'charge_package_record_id' },
@@ -1278,6 +1319,7 @@ export const AMP_BILLING_TABLES: readonly AmpWorkspaceEntity[] = [
   'price_books',
   'service_prices',
   'client_billing_cycles',
+  'client_billing_settings',
   'invoices',
   'invoice_charges',
   'invoice_charge_details',

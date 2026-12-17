@@ -5,10 +5,12 @@ import { REVERSAL_REFERENCE_PREFIX } from '@alga-psa/billing/lib/payments/paymen
 /**
  * Older packages remain readable for ordinary partial imports, but they cannot
  * restore a tenant. 2.6 and earlier lack price-book ownership, billing cadence,
- * payment-reversal identity, numbering counters and the ad-hoc/interaction
- * work-item kinds, so a transfer from one would publish unowned rates, re-bill
- * settled periods, offer a reversed payment for reversal again and demote
- * billable work. 2.7 is the first format a full transfer may read.
+ * payment-reversal identity, numbering counters, per-client billing policy and
+ * the ad-hoc/interaction work-item kinds, so a transfer from one would publish
+ * unowned rates, re-bill settled periods, re-anchor cycles, offer a reversed
+ * payment for reversal again and demote billable work. 2.7 is the first format
+ * a full transfer may read; it is defined by this change and has not shipped in
+ * any earlier release, so its table set is the one named here.
  */
 export const FULL_TRANSFER_MINIMUM_MINOR = 7;
 

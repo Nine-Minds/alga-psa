@@ -3408,6 +3408,7 @@
         "price_books": "Preisbücher",
         "service_prices": "Dienstpreise",
         "client_billing_cycles": "Abrechnungszyklen der Kunden",
+        "client_billing_settings": "Abrechnungseinstellungen der Kunden",
         "invoices": "Rechnungen",
         "invoice_charges": "Rechnungspositionen",
         "invoice_charge_details": "Details der Rechnungspositionen",

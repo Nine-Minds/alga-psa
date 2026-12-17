@@ -37,8 +37,10 @@ export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> =
   // Extended tenant exports are 2.3. The unpublished export branch also used
   // 2.2, independently of main's catalog additions. Accept both old shapes.
   // Whole new tables need no entry: an older file legitimately omits them.
-  // Billing fidelity completed in 2.7: price-book ownership, billing cadence,
-  // payment reversal identity and the remaining billable work-item kinds.
+  // Billing fidelity completed in 2.7: price-book ownership, billing cadence
+  // and per-client billing policy, payment reversal identity and the remaining
+  // billable work-item kinds. 2.7 has never shipped outside this change, so it
+  // names one schema only; a reader refuses a 2.7 file missing any of it.
   service_prices: ['retired', 'position', 'effective_date', 'price_book_package_record_id'],
   invoice_payments: ['reversed_payment_package_record_id'],
   invoice_charges: ['billing_profile_package_record_id', 'location_package_record_id', 'applies_to_charge_package_record_id', 'applies_to_service_package_record_id', 'billing_charge_type', 'tax_treatment', 'contract_line_package_record_id', 'parent_package_record_id', 'service_period_start', 'service_period_end', 'billing_timing'],

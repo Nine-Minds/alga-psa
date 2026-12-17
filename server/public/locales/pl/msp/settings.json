@@ -3424,6 +3424,7 @@
         "price_books": "Cenniki",
         "service_prices": "Ceny usług",
         "client_billing_cycles": "Cykle rozliczeniowe klientów",
+        "client_billing_settings": "Ustawienia rozliczeń klientów",
         "invoices": "Faktury",
         "invoice_charges": "Pozycje faktury",
         "invoice_charge_details": "Szczegóły pozycji faktury",

@@ -131,15 +131,17 @@ AMP 2.6 adds client tax settings and rates, usage and invoice links,
 recurring periods, principal classification and project deposit scope.
 AMP 2.7 completes billing fidelity: price-book ownership of catalog rates and
 item availability (`price_books`), the client billing cadence invoices are
-linked to (`client_billing_cycles`), payment-reversal identity
+linked to (`client_billing_cycles`) with the per-client billing policy and cycle
+anchor those windows are counted from (`client_billing_settings`),
+payment-reversal identity
 (`invoice_payments.reversed_payment_package_record_id`), tenant tax policy and
 number sequences in `workspaces.extension_json`, client billing contact and
 location billing details in owner extensions, and the ad-hoc and interaction
 work-item kinds of billable time. A 2.6 or older package stays readable for a
 partial import but is refused for a full transfer, because restoring from one
-would publish unowned rates, re-bill settled periods, reissue a number a
-restored invoice already carries and offer a reversed payment for reversal
-again. See the [dictionary](data-dictionary.md#transfer-fields-added-in-amp-27).
+would publish unowned rates, re-bill settled periods, re-anchor a client's
+cadence, reissue a number a restored invoice already carries and offer a
+reversed payment for reversal again. See the [dictionary](data-dictionary.md#transfer-fields-added-in-amp-27).
 A contract service inherits its currency through the line's contract.
 A standalone line template may have no currency.
 Full transfer requires the complete tenant-owner schema and files, an eligible

@@ -3408,6 +3408,7 @@
         "price_books": "Libros de precios",
         "service_prices": "Precios de servicios",
         "client_billing_cycles": "Ciclos de facturación de clientes",
+        "client_billing_settings": "Configuración de facturación de clientes",
         "invoices": "Facturas",
         "invoice_charges": "Cargos de factura",
         "invoice_charge_details": "Detalles de los cargos de factura",

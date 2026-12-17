@@ -3408,6 +3408,7 @@
         "price_books": "Price books",
         "service_prices": "Service prices",
         "client_billing_cycles": "Client billing cycles",
+        "client_billing_settings": "Client billing settings",
         "invoices": "Invoices",
         "invoice_charges": "Invoice charges",
         "invoice_charge_details": "Invoice charge details",

@@ -37,6 +37,9 @@ class WorkspaceApplier implements EntityApplier {
         if (!resolved) throw new Error(`Unapplied dependency: ${this.entityType}.${column}`);
         native[nativeColumn] = resolved;
       } else if (field.kind === 'flag') native[nativeColumn] = value === 1;
+      // A native integer array, not a JSON document: the driver binds the array
+      // itself, and a JSON string would be refused by the column.
+      else if (field.kind === 'json' && nativeColumn === 'credit_expiration_notification_days') native[nativeColumn] = JSON.parse(String(value));
       else if (field.kind === 'json') native[nativeColumn] = JSON.stringify(JSON.parse(String(value)));
       else native[nativeColumn] = value;
     }
