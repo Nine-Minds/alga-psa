@@ -24,7 +24,15 @@ describe('workspace export profiles', () => {
       includeBilling: false,
       redactPrivateConversationFiles: true,
       includeFiles: true,
+      // No estimate and no records-only choice on that screen: a tenant with more
+      // attachment bytes than one package holds still gets the package that fits,
+      // with the remainder declared, exactly as before.
+      refuseOverPackageLimit: false,
     });
+  });
+
+  it('lets only an estimated export refuse an oversized package outright', () => {
+    expect(tenantOwnerExportProfile({ includeFiles: true }).refuseOverPackageLimit).toBe(true);
   });
 
   it('gives a tenant its own private, draft and unclassified content', () => {

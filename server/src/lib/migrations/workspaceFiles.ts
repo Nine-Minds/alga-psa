@@ -60,9 +60,14 @@ export async function exportWorkspaceFiles(
       const sha256 = hash.digest('hex');
       if (size !== declaredSize || expectedHash && sha256 !== expectedHash) throw new Error('File size or checksum changed during export');
       if (!byDigest.has(sha256)) {
-        // A per-file failure becomes an exclusion below; the running package total is
-        // fatal for the whole export, so it is raised as a typed limit error instead.
-        if (expanded + size > AMP_LIMITS.packageBytes) throw new WorkspaceExportLimitError('packageBytes', 'files', AMP_LIMITS.packageBytes);
+        // A per-file failure becomes an exclusion below. A surface that estimated the
+        // package first refuses the whole run on the running total instead, through a
+        // typed limit error the caller re-raises; one that cannot offer a records-only
+        // run keeps delivering what fits and declaring the rest.
+        if (expanded + size > AMP_LIMITS.packageBytes) {
+          if (profile.refuseOverPackageLimit) throw new WorkspaceExportLimitError('packageBytes', 'files', AMP_LIMITS.packageBytes);
+          throw new Error('AMP package byte limit exceeded');
+        }
         expanded += size; const attachment = { sha256, size, filePath: path };
         byDigest.set(sha256, attachment); attachments.push(attachment);
       } else await rm(path, { force: true });

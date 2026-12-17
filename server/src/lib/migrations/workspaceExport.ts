@@ -48,6 +48,12 @@ export interface WorkspaceExportProfile {
   redactPrivateConversationFiles: boolean;
   /** Stage file bytes. A records-only export declares a files-not-requested exclusion instead. */
   includeFiles: boolean;
+  /**
+   * Refuse the whole run once the staged bytes would outgrow one package, instead
+   * of delivering what fits and declaring the remainder. Only a surface that first
+   * estimates the package and can offer a records-only run may refuse.
+   */
+  refuseOverPackageLimit: boolean;
 }
 
 /** Today's co-managed customer-admin export, unchanged: its output must stay byte-identical. */
@@ -59,6 +65,10 @@ export const CO_MANAGED_EXPORT_PROFILE: WorkspaceExportProfile = Object.freeze({
   includeBilling: false,
   redactPrivateConversationFiles: true,
   includeFiles: true,
+  // The customer-admin download has no estimate and no records-only choice, so a
+  // tenant holding more than one package of attachments still gets the package it
+  // always got, with the remainder declared as an exclusion.
+  refuseOverPackageLimit: false,
 });
 
 /**
@@ -77,6 +87,9 @@ export function tenantOwnerExportProfile(options: { includeFiles: boolean }): Wo
     includeBilling: true,
     redactPrivateConversationFiles: false,
     includeFiles: options.includeFiles,
+    // Started from an estimate that names the overage and offers a records-only
+    // run, so a package that cannot hold the tenant's files fails loudly.
+    refuseOverPackageLimit: true,
   });
 }
 
