@@ -134,6 +134,9 @@ cp "$archive" "$work/download.zst"
   timed native-control probe
   cd ..
   timed control-fingerprint fingerprint "$work/control.sha256"
-  cmp "$work/control.sha256" "$work/producer.sha256"
+  if ! cmp "$work/control.sha256" "$work/producer.sha256"; then
+    python3 "$fixture" compare "$work/producer" "$work/control" | tee -a "$report"
+    exit 1
+  fi
 )
 echo '{"cleanMatchesProjection":true,"restoreVerified":true}' | tee -a "$report"

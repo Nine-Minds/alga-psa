@@ -87,25 +87,70 @@ def challenge(root, baseline, env):
     else:
         raise ValueError('Linked manifest accepted')
 
+def dependency_entries(directory, included):
+    with os.scandir(directory) as entries:
+        for entry in entries:
+            active = included or entry.name == 'node_modules'
+            if active:
+                yield entry
+            if entry.is_dir(follow_symlinks=False):
+                yield from dependency_entries(entry.path, active)
+
 def validate_links(root):
     count = 0
     for prefix in ['repo','home/.cache/puppeteer']:
         subtree = root / prefix
         if not subtree.is_dir() or subtree.is_symlink():
             raise ValueError('Missing local dependency tree')
-        for base,dirs,files in os.walk(subtree):
-            for name in dirs+files:
-                p = Path(base,name)
-                if prefix == 'repo' and 'node_modules' not in p.relative_to(root).parts:
-                    continue
-                if not p.is_symlink():
-                    continue
-                count += 1
-                if p.readlink().is_absolute() or not p.resolve().is_relative_to(subtree):
-                    raise ValueError('Nonportable link: ' + str(p.relative_to(root)))
+        for entry in dependency_entries(subtree, prefix != 'repo'):
+            if not entry.is_symlink():
+                continue
+            p = Path(entry.path)
+            count += 1
+            if p.readlink().is_absolute() or not p.resolve().is_relative_to(subtree):
+                raise ValueError('Nonportable link: ' + str(p.relative_to(root)))
     if count == 0:
         raise ValueError('No workspace links found')
     print(json.dumps(dict(links=count)))
+
+def inventory(root):
+    def describe(path):
+        info = path.lstat()
+        mode = info.st_mode
+        if stat.S_ISLNK(mode):
+            return mode, os.readlink(path)
+        if stat.S_ISREG(mode):
+            with path.open('rb') as fd:
+                return mode, hashlib.file_digest(fd,'sha256').digest()
+        if stat.S_ISDIR(mode):
+            return mode, None
+        raise ValueError('Unexpected dependency file type')
+    result = {'repo/package-lock.json': describe(root/'repo/package-lock.json')}
+    for prefix in ['repo','home/.cache/puppeteer']:
+        for entry in dependency_entries(root / prefix, prefix != 'repo'):
+            p = Path(entry.path)
+            result[p.relative_to(root).as_posix()] = describe(p)
+    return result
+
+def compare(producer, control):
+    left, right = inventory(producer), inventory(control)
+    differences = {}
+    for name in sorted(left.keys() | right.keys()):
+        if name not in left:
+            reason = 'control only'
+        elif name not in right:
+            reason = 'projection only'
+        elif left[name][0] != right[name][0]:
+            reason = 'mode'
+        elif left[name][1] != right[name][1]:
+            reason = 'content or link'
+        else:
+            continue
+        group = differences.setdefault(reason, dict(count=0, examples=[]))
+        group['count'] += 1
+        if group['count'] <= 10:
+            group['examples'].append(name)
+    print(json.dumps(dict(differences=differences)))
 
 if __name__ == '__main__':
     mode = sys.argv[1]
@@ -124,5 +169,7 @@ if __name__ == '__main__':
         print(key(root,environment()))
     elif mode == 'links':
         validate_links(root)
+    elif mode == 'compare':
+        compare(root, Path(sys.argv[3]).resolve())
     else:
         raise ValueError(mode)
