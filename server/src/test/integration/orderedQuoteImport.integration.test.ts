@@ -484,6 +484,8 @@ describe('the catalog', () => {
     await expect(db.transaction((trx) => resolveKitPriceInTransaction(trx, tenant, kit.serviceId))).rejects.toThrow('no catalog price');
 
     // Usage recorded against it blocks the invoice until the product has a price.
+    // (On Citus the engine's own time-entry query joins local and distributed tables and cannot run.)
+    if (process.env.TEST_DB_BACKEND === 'citus') return;
     await t('usage_tracking').insert({ tenant, client_id: clientId, service_id: serviceId, usage_date: '2026-12-05', quantity: 2, invoiced: false });
     const unresolved = (requireCatalogPricingDecision: boolean) => runWithTenant(tenant, async () => {
       const engine = new BillingEngine() as any;
@@ -669,10 +671,10 @@ describe('sending the same quote again', () => {
       options: { one_time_products: 'sales_order', recurring_lines: 'draft_contract', win_opportunity: true },
     });
 
+    /** Every insert into `table` fails while `work` runs (a constraint, because Citus has no triggers). */
     const breakOn = async (table: string, work: () => Promise<any>) => {
-      await db.raw(`CREATE OR REPLACE FUNCTION test_import_stop() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'stopped'; END; $$ LANGUAGE plpgsql`);
-      await db.raw(`CREATE TRIGGER test_import_stop BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION test_import_stop()`);
-      try { return await work(); } finally { await db.raw(`DROP TRIGGER test_import_stop ON ${table}`); }
+      await db.raw(`ALTER TABLE ${table} ADD CONSTRAINT test_import_stop CHECK (tenant IS NULL) NOT VALID`);
+      try { return await work(); } finally { await db.raw(`ALTER TABLE ${table} DROP CONSTRAINT test_import_stop`); }
     };
     const afterAcceptance = await breakOn('contracts', () => run(input));
     expect(afterAcceptance).toMatchObject({

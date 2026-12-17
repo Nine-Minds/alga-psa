@@ -24,11 +24,10 @@ export async function quoteItemIdsAddedAsMaterials(
   const claimed = new Set<string>();
   if (quoteItemIds.length === 0) return claimed;
   for (const table of ['ticket_materials', 'project_materials']) {
-    const ids = await tenantDb(knexOrTrx, tenant).table(table)
+    const rows = await tenantDb(knexOrTrx, tenant).table(table)
       .whereIn('quote_item_id', quoteItemIds)
-      .distinct('quote_item_id')
-      .pluck('quote_item_id') as string[];
-    for (const id of ids) claimed.add(id);
+      .select('quote_item_id') as Array<{ quote_item_id: string }>;
+    for (const row of rows) claimed.add(row.quote_item_id);
   }
   return claimed;
 }
