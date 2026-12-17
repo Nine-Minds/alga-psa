@@ -23,7 +23,11 @@ first real account still has to confirm is under
 
 1. In Salesbuildr, create a key for the public API.
 2. In AlgaPSA, open **Settings → Integrations → Sales & quoting**. Enter your
-   address (`https://yourcompany.salesbuildr.com`) and the key, and save.
+   address and the key, and save. The address is
+   `https://yourcompany.salesbuildr.com`, or
+   `https://yourcompany.eu1-salesbuildr.com` for an account in the EU region.
+   You can paste the API address from Salesbuildr's documentation as it is;
+   a trailing `/public-api` is removed.
 3. Select **Test connection**. A passing test turns the integration on and starts
    the first run, which only looks for matches.
 4. Select **Load categories** and choose a default Salesbuildr category. New
@@ -111,7 +115,8 @@ page queries also pays network time.
 
 The sync runs in the **Temporal worker**, so its requests leave from the worker,
 not from the web app. If you filter outbound traffic, allow HTTPS (443) to
-`yourcompany.salesbuildr.com` from both:
+`yourcompany.salesbuildr.com` (or `yourcompany.eu1-salesbuildr.com` for the EU
+region) from both:
 
 | From | For |
 |---|---|
@@ -128,6 +133,12 @@ On the appliance the worker image includes the sync and reads the key from the
 tenant-secret store it shares with the web app. No extra setting is needed.
 
 ## Known limits
+
+- **Custom hostnames are not supported.** Only addresses directly under
+  `salesbuildr.com` and `eu1-salesbuildr.com` are accepted, because the API key is
+  sent to that address. Salesbuildr lets an account use its own hostname, and its
+  API then answers there too. It is not yet known whether such an account can
+  still use `yourcompany.salesbuildr.com`.
 
 - **Product images are not synced.** The published product endpoints have no
   documented image field. They accept a string named `logo` without describing it,
@@ -149,6 +160,7 @@ Verified means that the published document states it and the emulator enforces i
 | Required fields | Name, number and type for a company; every contact field; name and category for a new product; cost and quantity for stock |
 | Linking | Updating a record by ID accepts our external identifier |
 | Batch size | Up to 100 products |
+| Addresses | Each account has its own host under `salesbuildr.com`, or `eu1-salesbuildr.com` for the EU region, with the API under `/public-api`. An unknown host gets Salesbuildr's answer naming both forms |
 
 Assumed, and to be checked with the first real account:
 
@@ -169,6 +181,8 @@ Assumed, and to be checked with the first real account:
 | An identifier can be replaced on the old record when you choose another | The new link is refused and shown as already linked |
 | `X-RateLimit-Reset` is seconds from now, epoch seconds or epoch milliseconds; all are read | Pacing is off; a 429 is still waited out |
 | `country` takes a two-letter code | Addresses show an odd country |
+| `eu1` is the only regional domain. Other regions would need another suffix | Such an account cannot connect |
+| An account with a custom hostname can still use its `salesbuildr.com` address | Such an account cannot connect |
 
 ## For developers
 
@@ -180,6 +194,6 @@ Assumed, and to be checked with the first real account:
 - Links are rows in `tenant_external_entity_mappings` with integration type
   `salesbuildr` and the host as the realm. `unlinked:<id>` stands in for a
   Salesbuildr ID that does not exist yet.
-- To use the emulator, set `SALESBUILDR_API_BASE_URL=http://localhost:4140` on
+- To use the emulator, set `SALESBUILDR_API_BASE_URL=http://localhost:4150` on
   **both** the web app and the worker. It is the only way to use plain HTTP, and
   it is never stored or shown.

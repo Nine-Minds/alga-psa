@@ -5147,7 +5147,7 @@
         "active": "Verbonden",
         "inactive": "Niet verbonden",
         "host": "Salesbuildr-adres",
-        "hostHelp": "Het adres waarop u inlogt, bijvoorbeeld https://yourcompany.salesbuildr.com.",
+        "hostHelp": "Uw Salesbuildr-adres, bijvoorbeeld https://yourcompany.salesbuildr.com, of https://yourcompany.eu1-salesbuildr.com voor EU-accounts. U kunt ook het API-adres plakken dat eindigt op /public-api.",
         "apiKey": "API-sleutel",
         "apiKeyStored": "Er is een sleutel opgeslagen. Voer een nieuwe in om deze te vervangen.",
         "apiKeyHelp": "Maak in Salesbuildr een sleutel voor de openbare API. Deze wordt als geheim opgeslagen en nooit meer getoond.",
@@ -5284,7 +5284,7 @@
       },
       "errors": {
         "not_configured": "Salesbuildr is nog niet ingesteld.",
-        "invalid_host": "Voer een adres in zoals https://yourcompany.salesbuildr.com.",
+        "invalid_host": "Voer een adres in zoals https://yourcompany.salesbuildr.com of https://yourcompany.eu1-salesbuildr.com.",
         "invalid_settings": "Deze instellingen zijn niet geldig. Controleer of er ten minste één voorraadlocatie is geselecteerd.",
         "missing_api_key": "Voer de API-sleutel van Salesbuildr in. Een ander adres heeft een eigen sleutel nodig.",
         "unauthorized": "Salesbuildr heeft de API-sleutel geweigerd.",

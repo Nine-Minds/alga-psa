@@ -89,10 +89,15 @@ export class SalesbuildrSyncInterruptedError extends Error {
 
 const HOST_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
+/** Salesbuildr's own domains: the default region and the EU region. Exact suffixes only. */
+export const SALESBUILDR_HOST_SUFFIXES = ['.salesbuildr.com', '.eu1-salesbuildr.com'] as const;
+
+const INVALID_HOST_MESSAGE = 'Enter an address like https://yourcompany.salesbuildr.com or https://yourcompany.eu1-salesbuildr.com.';
+
 /**
- * Accept exactly `https://<tenant>.salesbuildr.com` (a trailing slash is
- * tolerated): one label, no port, path, query or credentials. Returns the
- * normalized origin.
+ * Accept `https://<tenant>.salesbuildr.com` or `https://<tenant>.eu1-salesbuildr.com`,
+ * optionally followed by the copied API path `/public-api`: one label, no port,
+ * query or credentials. Returns the normalized origin.
  */
 export function normalizeSalesbuildrHost(input: unknown): string {
   if (typeof input !== 'string') throw new SalesbuildrError('invalid_host', 'Enter your Salesbuildr address.');
@@ -101,17 +106,18 @@ export function normalizeSalesbuildrHost(input: unknown): string {
   try {
     url = new URL(raw);
   } catch {
-    throw new SalesbuildrError('invalid_host', 'Enter an address like https://yourcompany.salesbuildr.com.');
+    throw new SalesbuildrError('invalid_host', INVALID_HOST_MESSAGE);
   }
   const hostname = url.hostname.toLowerCase();
-  const suffix = '.salesbuildr.com';
-  const label = hostname.endsWith(suffix) ? hostname.slice(0, -suffix.length) : '';
+  const suffix = SALESBUILDR_HOST_SUFFIXES.find((candidate) => hostname.endsWith(candidate));
+  const label = suffix ? hostname.slice(0, -suffix.length) : '';
+  const path = url.pathname.replace(/\/+$/, '').toLowerCase();
   if (
     url.protocol !== 'https:' || url.username || url.password || url.port
-    || (url.pathname !== '/' && url.pathname !== '') || url.search || url.hash
-    || !HOST_LABEL.test(label) || !/^https:\/\/[^/]+\/?$/i.test(raw)
+    || (path !== '' && path !== SALESBUILDR_API_PATH) || url.search || url.hash
+    || !HOST_LABEL.test(label) || !/^https:\/\/[^/\\]+(?:\/public-api)?\/?$/i.test(raw)
   ) {
-    throw new SalesbuildrError('invalid_host', 'Enter an address like https://yourcompany.salesbuildr.com.');
+    throw new SalesbuildrError('invalid_host', INVALID_HOST_MESSAGE);
   }
   return `https://${hostname}`;
 }

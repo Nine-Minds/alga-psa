@@ -5147,7 +5147,7 @@
         "active": "Connected",
         "inactive": "Not connected",
         "host": "Salesbuildr address",
-        "hostHelp": "The address you sign in to, such as https://yourcompany.salesbuildr.com.",
+        "hostHelp": "Your Salesbuildr address, such as https://yourcompany.salesbuildr.com, or https://yourcompany.eu1-salesbuildr.com for EU accounts. You can also paste the API address ending in /public-api.",
         "apiKey": "API key",
         "apiKeyStored": "A key is saved. Enter a new one to replace it.",
         "apiKeyHelp": "Create a public API key in Salesbuildr. It is saved as a secret and never shown again.",
@@ -5284,7 +5284,7 @@
       },
       "errors": {
         "not_configured": "Salesbuildr is not set up yet.",
-        "invalid_host": "Enter an address like https://yourcompany.salesbuildr.com.",
+        "invalid_host": "Enter an address like https://yourcompany.salesbuildr.com or https://yourcompany.eu1-salesbuildr.com.",
         "invalid_settings": "These settings are not valid. Check that at least one stock location is selected.",
         "missing_api_key": "Enter the Salesbuildr API key. A different address needs its own key.",
         "unauthorized": "Salesbuildr refused the API key.",

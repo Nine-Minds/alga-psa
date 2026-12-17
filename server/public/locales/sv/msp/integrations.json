@@ -5147,7 +5147,7 @@
         "active": "Ansluten",
         "inactive": "Inte ansluten",
         "host": "Salesbuildr-adress",
-        "hostHelp": "Adressen där du loggar in, till exempel https://yourcompany.salesbuildr.com.",
+        "hostHelp": "Din Salesbuildr-adress, till exempel https://yourcompany.salesbuildr.com, eller https://yourcompany.eu1-salesbuildr.com för EU-konton. Du kan också klistra in API-adressen som slutar med /public-api.",
         "apiKey": "API-nyckel",
         "apiKeyStored": "En nyckel är sparad. Ange en ny för att ersätta den.",
         "apiKeyHelp": "Skapa en nyckel för det offentliga API:et i Salesbuildr. Den sparas som en hemlighet och visas aldrig igen.",
@@ -5284,7 +5284,7 @@
       },
       "errors": {
         "not_configured": "Salesbuildr är inte konfigurerat ännu.",
-        "invalid_host": "Ange en adress som https://yourcompany.salesbuildr.com.",
+        "invalid_host": "Ange en adress som https://yourcompany.salesbuildr.com eller https://yourcompany.eu1-salesbuildr.com.",
         "invalid_settings": "Inställningarna är inte giltiga. Kontrollera att minst en lagerplats är vald.",
         "missing_api_key": "Ange API-nyckeln för Salesbuildr. En annan adress behöver en egen nyckel.",
         "unauthorized": "Salesbuildr nekade API-nyckeln.",

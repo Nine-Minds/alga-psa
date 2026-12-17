@@ -12,20 +12,25 @@ describe('host validation', () => {
   it.each([
     ['https://acme.salesbuildr.com', 'https://acme.salesbuildr.com'],
     ['  https://ACME-2.Salesbuildr.com/ ', 'https://acme-2.salesbuildr.com'],
+    ['https://acme.eu1-salesbuildr.com', 'https://acme.eu1-salesbuildr.com'],
+    ['https://acme.salesbuildr.com/public-api', 'https://acme.salesbuildr.com'],
+    ['https://acme.eu1-salesbuildr.com/public-api/', 'https://acme.eu1-salesbuildr.com'],
   ])('accepts %s', (input, expected) => expect(normalizeSalesbuildrHost(input)).toBe(expected));
 
   it.each([
     'http://acme.salesbuildr.com', 'https://salesbuildr.com', 'https://a.b.salesbuildr.com', 'https://acme.salesbuildr.com.evil.test',
-    'https://evilsalesbuildr.com', 'https://acme.salesbuildr.com:8443', 'https://acme.salesbuildr.com/public-api', 'https://user:pw@acme.salesbuildr.com',
+    'https://evilsalesbuildr.com', 'https://acme.salesbuildr.com:8443', 'https://acme.salesbuildr.com/public-api/v1', 'https://acme.salesbuildr.com/other',
+    'https://evil-salesbuildr.com', 'https://acme.evil-salesbuildr.com', 'https://acme.eu1-salesbuildr.com.evil.com', 'https://eu1-salesbuildr.com',
+    'https://a.b.eu1-salesbuildr.com', 'https://acme.eu2-salesbuildr.com', 'https://acme.salesbuildr.com/public-api?x=1', 'https://user:pw@acme.salesbuildr.com',
     'https://acme.salesbuildr.com?x=1', 'https://acme.salesbuildr.com/#x', 'https://-acme.salesbuildr.com', 'https:\\\\acme.salesbuildr.com',
     'https://127.0.0.1', 'acme', '', null, 42,
-  ])('refuses %s', (input) => expect(() => normalizeSalesbuildrHost(input)).toThrow(/https:\/\/yourcompany|Salesbuildr address/));
+  ])('refuses %s', (input) => expect(() => normalizeSalesbuildrHost(input)).toThrow(/https:\/\/yourcompany\.eu1-salesbuildr|Salesbuildr address/));
 
   it('uses the deployment override only when it is set', () => {
     expect(salesbuildrApiBase('https://acme.salesbuildr.com', {} as NodeJS.ProcessEnv))
       .toEqual({ base: 'https://acme.salesbuildr.com/public-api', override: false });
-    expect(salesbuildrApiBase('https://acme.salesbuildr.com', { SALESBUILDR_API_BASE_URL: 'http://localhost:4140/' } as unknown as NodeJS.ProcessEnv))
-      .toEqual({ base: 'http://localhost:4140/public-api', override: true });
+    expect(salesbuildrApiBase('https://acme.salesbuildr.com', { SALESBUILDR_API_BASE_URL: 'http://localhost:4150/' } as unknown as NodeJS.ProcessEnv))
+      .toEqual({ base: 'http://localhost:4150/public-api', override: true });
   });
 });
 

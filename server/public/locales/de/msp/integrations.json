@@ -5147,7 +5147,7 @@
         "active": "Verbunden",
         "inactive": "Nicht verbunden",
         "host": "Salesbuildr-Adresse",
-        "hostHelp": "Die Adresse, unter der Sie sich anmelden, zum Beispiel https://yourcompany.salesbuildr.com.",
+        "hostHelp": "Ihre Salesbuildr-Adresse, zum Beispiel https://yourcompany.salesbuildr.com, oder https://yourcompany.eu1-salesbuildr.com für EU-Konten. Sie können auch die API-Adresse einfügen, die auf /public-api endet.",
         "apiKey": "API-Schlüssel",
         "apiKeyStored": "Ein Schlüssel ist gespeichert. Geben Sie einen neuen ein, um ihn zu ersetzen.",
         "apiKeyHelp": "Erstellen Sie in Salesbuildr einen Schlüssel für die öffentliche API. Er wird als Geheimnis gespeichert und nie wieder angezeigt.",
@@ -5284,7 +5284,7 @@
       },
       "errors": {
         "not_configured": "Salesbuildr ist noch nicht eingerichtet.",
-        "invalid_host": "Geben Sie eine Adresse wie https://yourcompany.salesbuildr.com ein.",
+        "invalid_host": "Geben Sie eine Adresse wie https://yourcompany.salesbuildr.com oder https://yourcompany.eu1-salesbuildr.com ein.",
         "invalid_settings": "Diese Einstellungen sind ungültig. Prüfen Sie, ob mindestens ein Lagerstandort ausgewählt ist.",
         "missing_api_key": "Geben Sie den Salesbuildr-API-Schlüssel ein. Eine andere Adresse benötigt einen eigenen Schlüssel.",
         "unauthorized": "Salesbuildr hat den API-Schlüssel abgelehnt.",
