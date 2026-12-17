@@ -142,6 +142,7 @@ export default defineConfig({
       'src/components/project-billing/projectBillingCurrency.test.tsx',
       // Ticket-level billed-time detail: snapshot aggregation, standard-template
       // bindings, and render parity — listed for the same reason as above.
+      'src/lib/invoiceQuantity.test.ts',
       'src/lib/adapters/invoiceAdapters.test.ts',
       // The quote view model its by-location bands are built from — its sibling
       // adapters were already listed, this one was only reached by the
