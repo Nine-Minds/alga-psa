@@ -41,6 +41,14 @@ vi.mock('@alga-psa/event-bus/publishers', async importActual => ({
   publishWorkflowEvent: storage.publish,
 }));
 
+vi.mock('../../../../shared/workflow/runtime/actions/businessOperations/shared', async importActual => ({
+  ...await importActual<typeof import('../../../../shared/workflow/runtime/actions/businessOperations/shared')>(),
+  requirePermission: async () => undefined,
+  authorizeWorkflowTicket: async () => ({ redactedFields: [] }),
+  withTenantTransaction: async (_run: unknown, fn: (tx: any) => unknown) =>
+    ctx.db.transaction(trx => fn({ trx, tenantId: ctx.tenantId, actorUserId: ctx.userId })),
+}));
+
 const helpers = TestContext.createHelpers();
 let ctx: TestContext;
 let fixture: CloseRulesFixture;
@@ -301,6 +309,16 @@ it('waits for the originating leg before filing numberless voicemail', async () 
   expect(comment.note).toContain('Private message');
   expect(await service.getTicketDocuments(ticket_id, context)).toHaveLength(2);
   expect(JSON.stringify(await service.getTicketComments(ticket_id, context))).toContain('Private message');
+  // A workflow can email every file this lookup returns.
+  const { registerTicketActions } = await import('../../../../shared/workflow/runtime/actions/businessOperations/tickets');
+  const { getActionRegistryV2 } = await import('../../../../shared/workflow/runtime/registries/actionRegistry');
+  registerTicketActions();
+  const find = getActionRegistryV2().get('tickets.find', 1)!;
+  const workflowLookup = () => find.handler(find.inputSchema.parse({ ticket_id, include: { attachments: true } }),
+    { runId: randomUUID(), tenantId: tenant } as any) as Promise<any>;
+  const beforeMove = await workflowLookup();
+  expect(beforeMove.attachments.map((row: any) => row.document_id).sort())
+    .toEqual(media.map(row => row.document_id).sort());
 
   const bundle = await createAuthorizationBundle(ctx.db, { tenant, actorUserId, name: randomUUID() });
   const revision = { tenant, actorUserId, bundleId: bundle.bundleId, revisionId: bundle.revisionId };
@@ -315,6 +333,7 @@ it('waits for the originating leg before filing numberless voicemail', async () 
   await table('tickets').where({ ticket_id }).update({ client_id: other.clientId, contact_name_id: other.contactId });
   await expect(read()).resolves.toMatchObject({ client_id: other.clientId });
   expect(await service.getTicketDocuments(ticket_id, context)).toEqual([]);
+  expect(await workflowLookup()).toMatchObject({ attachments: [], attachments_meta: { total_count: 0 } });
   const audio = media.find(row => row.artifact_type === 'voicemail');
   const { getAuthorizedDocumentById } = await import('@alga-psa/shared/lib/documentAccess');
   const originalClientTicket = await insertTicket(ctx.db, fixture);

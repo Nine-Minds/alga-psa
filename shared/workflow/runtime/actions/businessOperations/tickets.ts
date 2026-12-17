@@ -9,6 +9,7 @@ import {
   captureTicketTransitionSnapshot,
   publishTicketTransitionsAfterCommit,
 } from '../../../../lib/tickets/ticketLifecycleEvents';
+import { restrictTicketCallDocuments } from '../../../../lib/ticketCallArtifacts';
 import { loadTicketRecurringProvenance } from '../../../../lib/tickets/ticketRecurringProvenance';
 import { TagModel } from '../../../../models/tagModel';
 import { replaceTagsOnEntity } from '../../../../services/tags/applyTagChanges';
@@ -1985,6 +1986,7 @@ export function registerTicketActions(): void {
         db.tenantJoin(attachmentQuery, 'documents as d', 'da.document_id', 'd.document_id', {
           rootTenantColumn: 'da.tenant'
         });
+        restrictTicketCallDocuments(attachmentQuery, ticket.ticket_id);
         const rows = await attachmentQuery
           .where({ 'da.entity_type': 'ticket', 'da.entity_id': ticket.ticket_id })
           .select('d.document_id', 'd.document_name', 'd.file_id', 'd.mime_type', 'da.created_at as associated_at');
