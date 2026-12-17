@@ -29,6 +29,26 @@ browser lane by four minutes. The third combines them. A compiler speedup can
 be absorbed by service builds and transfers, so the second scenario is a target
 for the entire browser workflow. All modeled values are estimates.
 
+## Measure dependency reuse
+
+Select `dependencies` on a trusted revision. Run IDs are ignored. On a fresh
+Ubuntu runner the job times two installs in clean trees with the same npm
+download directory, then packs the warm installation and restores it to a
+third tree. It checks the restored dependency directories and lockfile against
+the warm copy, including file modes and symlinks, and starts the Next CLI.
+The report also flags differences between independent installs. Investigate
+differences before proposing reuse. Local restore time excludes network and
+cache lookup. Include both and count misses when estimating savings.
+
+A fresh BuildKit builder then builds the Enterprise `runtime-dependencies`
+stage. The image digest must repeat unchanged after a source-only edit and
+after reverting the probes. Independent edits to the server manifest, lockfile
+and runtime environment must each change the digest. None of the images or
+dependency archives leave the runner. These probes cover the dependency
+stage only. The final application still requires compilation and verification
+of the exact candidate image. Runtime dependency preparation already overlaps
+compilation, so replay the full schedule before attributing any wall savings.
+
 ## Measure the compiler
 
 Select `enterprise` or `community`. Run IDs are optional. One disposable
