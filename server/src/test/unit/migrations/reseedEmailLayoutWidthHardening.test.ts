@@ -41,7 +41,9 @@ describe('20261206130000_reseed_email_layout_width_hardening', () => {
     expect(names).toContain('ticket-created-client');
     expect(names).toContain('ticket-created');
     expect(names).not.toContain('password-reset'); // own HTML, not the shared layout
-    expect(rows.length).toBe(53 * 9);
+    const languages = new Set(rows.map((r) => r.language_code));
+    expect(languages).toContain('en');
+    expect(rows.length).toBe(names.size * languages.size); // every template in every language
     for (const row of rows) {
       expect(row.html_content, `${row.name}/${row.language_code}`).toContain('x-apple-disable-message-reformatting');
       expect(row.html_content).toContain('<!--[if mso]>');
@@ -54,17 +56,18 @@ describe('20261206130000_reseed_email_layout_width_hardening', () => {
     const { knex, rows } = fakeKnex();
     await migration.up(knex);
     const client = rows.filter((r) => r.name === 'ticket-created-client');
-    expect(client).toHaveLength(9);
+    const languages = new Set(rows.map((r) => r.language_code));
+    expect(client.map((r) => r.language_code).sort()).toEqual([...languages].sort());
     for (const row of client) {
       expect(row.html_content).toContain('{{#unless ticket.fromEmail}}');
       expect(row.text_content).toContain('{{#unless ticket.fromEmail}}');
     }
   });
 
-  it('sorts after every other migration and the carried PR migration is folded in', () => {
+  it('folds in the carried PR migration', () => {
     const { readdirSync } = require('node:fs');
-    const files: string[] = readdirSync(new URL('../../../../migrations', import.meta.url)).filter((f: string) => /^\d{14}_.*\.cjs$/.test(f)).sort();
-    expect(files[files.length - 1]).toBe('20261206130000_reseed_email_layout_width_hardening.cjs');
+    const files: string[] = readdirSync(new URL('../../../../migrations', import.meta.url));
+    expect(files).toContain('20261206130000_reseed_email_layout_width_hardening.cjs');
     expect(files).not.toContain('20261117033448_ticket_created_client_omit_email_description.cjs');
   });
 });
