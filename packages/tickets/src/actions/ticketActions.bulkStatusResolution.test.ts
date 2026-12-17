@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TicketCloseValidationError } from '../lib/closeRuleConstants';
 
 const createTenantKnexMock = vi.fn();
@@ -177,6 +177,8 @@ const PARAGRAPH = (text: string) => JSON.stringify([
 ]);
 
 describe('ticketActions bulk status resolution comment', () => {
+  beforeAll(async () => { await import('./ticketActions'); });
+
   beforeEach(() => {
     vi.clearAllMocks();
     hasPermissionMock.mockResolvedValue(true);

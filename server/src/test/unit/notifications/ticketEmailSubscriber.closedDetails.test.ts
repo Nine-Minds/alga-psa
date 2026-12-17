@@ -3,10 +3,9 @@ import type { Knex } from 'knex';
 import logger from '@alga-psa/core/logger';
 import { EventSchemas } from '@alga-psa/event-schemas';
 import { EmailProviderError } from '@alga-psa/types';
-import { buildTicketClosedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
+import { buildTicketAssignedPayload, buildTicketClosedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 import type { SendEmailParams } from '../../../lib/notifications/sendEventEmail';
 import { sendEventEmail } from '../../../lib/notifications/sendEventEmail';
-import { buildTicketAssignedPayload } from '@alga-psa/shared/lib/tickets/ticketWorkflowEventPayloads';
 
 // Drives handleTicketClosed end-to-end over a fake tenantDb facade so the
 // closed-ticket detail contract (delivery into send contexts, per-client
