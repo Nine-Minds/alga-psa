@@ -44,10 +44,10 @@ describe('tenant table manifest golden order', () => {
     expect(order.indexOf('stripe_customers')).toBeLessThan(order.indexOf('stripe_customer_bindings'));
   });
 
-  it('has 678 unique ordered names, including catalog price books, call ticket claims, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions and template task images', () => {
+  it('has 680 unique ordered names, including catalog price books, call ticket claims, comment attachment drafts, board notification rule escalations, knowledge base article client restrictions, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description upload sessions, template task images and CSV import runs', () => {
     const order = tenantDeletionOrder();
-    expect(order).toHaveLength(678);
-    expect(new Set(order).size).toBe(678);
+    expect(order).toHaveLength(680);
+    expect(new Set(order).size).toBe(680);
     expect(order).toContain('algapay_fee_records');
     expect(order).toContain('algapay_payouts');
     expect(order).toContain('algapay_disputes');
@@ -57,6 +57,8 @@ describe('tenant table manifest golden order', () => {
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
     expect(order).toContain('tenant_payment_terms');
+    expect(order).toContain('csv_import_runs');
+    expect(order.indexOf('csv_import_rows')).toBeLessThan(order.indexOf('csv_import_runs'));
     expect(order).toContain('catalog_price_books');
     expect(order).toContain('telephony_call_ticket_claims');
     expect(order).toContain('catalog_price_book_staged_prices');

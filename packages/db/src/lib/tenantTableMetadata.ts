@@ -272,6 +272,8 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   credential_access_grants: { scope: 'tenant' },
   credential_associations: { scope: 'tenant' },
   credentials: { scope: 'tenant' },
+  csv_import_rows: { scope: 'tenant' },
+  csv_import_runs: { scope: 'tenant' },
   custom_fields: { scope: 'tenant' },
   custom_reports: { scope: 'tenant' },
   custom_task_types: { scope: 'tenant' },
