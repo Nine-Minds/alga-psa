@@ -58,6 +58,8 @@ import { ADD_ONS, ADD_ON_LABELS, TIER_LABELS, TIER_FEATURE_MAP, TIER_FEATURES, t
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useFormatAddOnDescription } from '@alga-psa/ui/hooks/useAddOnEnumOptions';
 import type { CancellationReasonCategory } from '../../../lib/cancellationFeedbackValidation';
+import { isBillingCustomerUnverified } from '../../../lib/billingErrorCodes';
+import BillingCustomerUnverifiedNotice, { toastBillingCustomerUnverified } from '@ee/components/licensing/BillingCustomerUnverifiedNotice';
 
 // Keys into msp/account:features — used to look up translated display names
 const FEATURE_TRANSLATION_KEYS: Record<TIER_FEATURES, string> = {
@@ -82,6 +84,7 @@ type AccountManagementProps = {
 
 export default function AccountManagement({ selectedAddOn }: AccountManagementProps) {
   const { t } = useTranslation('msp/account');
+  const { t: tLicensing } = useTranslation('msp/licensing');
   const formatAddOnDescription = useFormatAddOnDescription();
   const [loading, setLoading] = useState(true);
   const [licenseInfo, setLicenseInfo] = useState<ILicenseInfo | null>(null);
@@ -92,6 +95,17 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
   const [showReduceModal, setShowReduceModal] = useState(false);
   const [showCancellationFeedback, setShowCancellationFeedback] = useState(false);
   const [scheduledChanges, setScheduledChanges] = useState<IScheduledLicenseChange | null>(null);
+  const [billingCustomerUnverified, setBillingCustomerUnverified] = useState(false);
+
+  // A refused Stripe customer is named and points at support; any other failure keeps its message.
+  const toastBillingError = (result: { error?: string }, fallback: string) => {
+    if (isBillingCustomerUnverified(result)) {
+      setBillingCustomerUnverified(true);
+      toastBillingCustomerUnverified(tLicensing);
+      return;
+    }
+    toast.error(result.error || fallback);
+  };
   const {
     tier,
     isMisconfigured,
@@ -238,6 +252,9 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         // Set scheduled changes
         if (scheduledChangesResult.success && scheduledChangesResult.data) {
           setScheduledChanges(scheduledChangesResult.data);
+        }
+        if (isBillingCustomerUnverified(scheduledChangesResult)) {
+          setBillingCustomerUnverified(true);
         }
 
       } catch (err) {
@@ -487,7 +504,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const preview = await getIntervalSwitchPreviewAction(targetInterval);
       if (!preview.success) {
-        toast.error(preview.error || t('messages.pricingPreviewFailed'));
+        toastBillingError(preview, t('messages.pricingPreviewFailed'));
         return;
       }
       setIntervalPreview(preview);
@@ -519,7 +536,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
           setSubscriptionInfo(subResult.data);
         }
       } else {
-        toast.error(result.error || t('messages.intervalSwitchFailed'));
+        toastBillingError(result, t('messages.intervalSwitchFailed'));
       }
     } catch (error) {
       console.error('Error switching billing interval:', error);
@@ -542,7 +559,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowSoloProTrialConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.soloProTrialStartFailed'));
+        toastBillingError(result, t('messages.soloProTrialStartFailed'));
       }
     } catch (error) {
       console.error('Error starting Solo -> Pro trial:', error);
@@ -571,7 +588,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const preview = await getUpgradePreviewAction(targetTier);
       if (!preview.success) {
-        toast.error(preview.error || t('messages.upgradePricingFailed'));
+        toastBillingError(preview, t('messages.upgradePricingFailed'));
         return;
       }
       setUpgradeTargetTier(targetTier);
@@ -602,7 +619,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
       const result = await startIapUpgradeAction(targetTier);
 
       if (!result.success) {
-        toast.error(result.error || t('messages.iapUpgradeStartFailed'));
+        toastBillingError(result, t('messages.iapUpgradeStartFailed'));
         return;
       }
 
@@ -676,7 +693,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowUpgradeConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.upgradeFailed'));
+        toastBillingError(result, t('messages.upgradeFailed'));
       }
     } catch (error) {
       console.error('Error upgrading plan:', error);
@@ -695,7 +712,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
         setShowDowngradeConfirm(false);
         await refreshTier();
       } else {
-        toast.error(result.error || t('messages.downgradeFailed'));
+        toastBillingError(result, t('messages.downgradeFailed'));
       }
     } catch (error) {
       console.error('Error downgrading plan:', error);
@@ -709,7 +726,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
     try {
       const result = await purchaseAddOnAction(addOn);
       if (!result.success || !result.data) {
-        toast.error(result.error || `Failed to start ${ADD_ON_LABELS[addOn]} checkout`);
+        toastBillingError(result, `Failed to start ${ADD_ON_LABELS[addOn]} checkout`);
         return;
       }
 
@@ -787,6 +804,7 @@ export default function AccountManagement({ selectedAddOn }: AccountManagementPr
 
   return (
     <div className="space-y-6">
+      {billingCustomerUnverified && <BillingCustomerUnverifiedNotice />}
       {/* Apple IAP → Stripe transition banner */}
       {hasPendingIapTransition && iapContext?.iap?.expiresAt && (
         <Alert variant="info">
