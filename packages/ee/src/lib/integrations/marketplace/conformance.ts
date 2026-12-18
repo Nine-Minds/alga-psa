@@ -56,3 +56,21 @@ export async function runMarketplaceReaderConformance(
 ): Promise<MarketplaceConformanceReport> {
   return editionUnavailable();
 }
+
+export interface RunMarketplaceCoverageTemporalConformanceOptions {
+  readonly conn: Knex;
+  readonly tenant: string;
+  readonly provider: MarketplaceProviderRegistration;
+  readonly accountScopeAlpha?: string;
+  readonly accountScopeBeta?: string;
+  readonly providerNamespace?: string;
+  readonly pageSize?: number;
+  readonly syntheticSecretValues?: Readonly<Record<string, string>>;
+  readonly throwOnFailure?: boolean;
+}
+
+export async function runMarketplaceCoverageTemporalConformance(
+  _options: RunMarketplaceCoverageTemporalConformanceOptions
+): Promise<MarketplaceConformanceReport> {
+  return editionUnavailable();
+}

@@ -548,7 +548,7 @@ describe('Contract Purchase Order Support', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: `Fixed Type ${serviceName}`,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now(),
     });

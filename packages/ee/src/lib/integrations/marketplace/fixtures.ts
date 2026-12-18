@@ -46,6 +46,11 @@ export interface MarketplaceFixtureFaultConfig {
   rowRejectionsByCheckpoint?: Record<string, readonly MarketplaceRowRejection[]>;
   extraRecordsByCheckpoint?: Record<string, readonly MarketplaceNormalizedRecord[]>;
   completenessByCheckpoint?: Record<string, MarketplaceCompleteness>;
+  authoritativeByCheckpoint?: Record<string, boolean>;
+  windowByCheckpoint?: Record<
+    string,
+    { readonly windowStart?: string | null; readonly windowEnd?: string | null }
+  >;
   onReadPage?: (request: MarketplaceReaderRequest, callIndex: number) => Promise<void> | void;
 }
 
@@ -55,6 +60,12 @@ export interface CreateFixtureProviderOptions {
   readonly observedAt?: string;
   readonly faults?: MarketplaceFixtureFaultConfig;
   readonly customRecordsByStream?: Readonly<Record<string, readonly MarketplaceNormalizedRecord[]>>;
+  readonly getRecordsForStream?: (params: {
+    streamKey: string;
+    accountScope: string;
+    providerNamespace: string;
+    checkpoint: string | null;
+  }) => readonly MarketplaceNormalizedRecord[] | undefined;
 }
 
 export function createProcurementFixtureProvider(
