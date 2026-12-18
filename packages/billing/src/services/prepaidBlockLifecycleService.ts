@@ -93,23 +93,18 @@ export interface LockedInvoiceBlock {
 }
 
 /**
- * Locks, in ONE canonical block_id-ordered statement, every block linked to
- * the invoice plus all other blocks of the contract lines involved, so the
- * re-draw (`reconcileLineAllocations`, which locks a line's blocks canonically)
- * can never take a lower block_id after a higher one is already held.
+ * Locks the complete pools of clients whose blocks are linked to the invoice,
+ * in a single block_id-ordered statement, before any subsequent re-draw.
  * Returns only the invoice-linked rows.
  */
-export async function lockInvoiceBlocksWithLineSiblings(
+export async function lockInvoiceBlockPools(
   trx: Knex.Transaction,
   tenant: string,
   invoiceId: string,
-  contractLineIds: string[],
 ): Promise<LockedInvoiceBlock[]> {
   const rows: LockedInvoiceBlock[] = await table(trx, tenant, 'hour_blocks')
-    .where((qb: Knex.QueryBuilder) => {
-      qb.where({ source_invoice_id: invoiceId });
-      if (contractLineIds.length > 0) qb.orWhereIn('contract_line_id', contractLineIds);
-    })
+    .whereIn('client_id', table(trx, tenant, 'hour_blocks as linked')
+      .where('linked.source_invoice_id', invoiceId).select('linked.client_id'))
     .orderBy('block_id', 'asc')
     .forUpdate()
     .select(
@@ -464,10 +459,14 @@ export async function releaseAndVoidLinkedBlock(
 export async function redrawContractLines(
   trx: Knex.Transaction,
   tenant: string,
-  contractLineIds: Iterable<string>,
+  blocks: LockedInvoiceBlock[],
+  contractLineIds: ReadonlySet<string>,
 ): Promise<void> {
-  for (const lineId of [...new Set(contractLineIds)].sort()) {
-    await reconcileLineAllocations(trx, tenant, lineId);
+  for (const lineId of [...contractLineIds].sort()) {
+    const clientIds = new Set(blocks.filter((block) => block.contract_line_id === lineId).map((block) => block.client_id));
+    for (const clientId of [...clientIds].sort()) {
+      await reconcileLineAllocations(trx, tenant, lineId, clientId);
+    }
   }
 }
 
@@ -505,7 +504,7 @@ export async function voidHourBlocksForVoidedInvoice(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const { contractLineIds } = await lockPrepaidBlockOwnersForInvoice(trx, tenant, invoiceId);
 
-  const linked = await lockInvoiceBlocksWithLineSiblings(trx, tenant, invoiceId, contractLineIds);
+  const linked = await lockInvoiceBlockPools(trx, tenant, invoiceId);
 
   for (const block of linked) {
     if ((block.status === 'active' || block.status === 'expired') && await blockIsUsed(trx, tenant, block)) {
@@ -534,6 +533,6 @@ export async function voidHourBlocksForVoidedInvoice(
     });
     if (result.voided && result.contractLineId) lines.add(result.contractLineId);
   }
-  await redrawContractLines(trx, tenant, lines);
+  await redrawContractLines(trx, tenant, linked, lines);
   return { ok: true };
 }

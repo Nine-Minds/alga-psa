@@ -1136,12 +1136,13 @@ describe.runIf(enabled)('hourBlockService prepaid block contract lines', () => {
     }
   });
 
-  it('isolates blocks: line A blocks only draw line A time; B, plain contract and non-contract time never touch them; ad-hoc is never drawn by contract time', async () => {
+  it('isolates unrelated contract blocks and service-scoped grants', async () => {
     const w = await setup();
     try {
       const blkA = await block(w, { line: w.lineA, serviceId: w.svcA });
       const blkB = await block(w, { line: w.lineB, serviceId: w.svcB });
       const adhoc = await block(w, { line: null, serviceId: w.svcFree });
+      await w.db('hour_block_service_scopes').insert({ tenant: w.tenant, block_id: adhoc, service_id: w.svcFree });
 
       await w.db.transaction(async (trx: Knex.Transaction) => {
         const a = await entry(w, w.svcA, 60, w.lineA);
@@ -1154,11 +1155,11 @@ describe.runIf(enabled)('hourBlockService prepaid block contract lines', () => {
         const free = await entry(w, w.svcFree, 30, null);
         expect(await allocateTimeEntry(trx, w.tenant, w.clientId, free)).toEqual([{ block_id: adhoc, minutes: 30 }]);
 
-        // Plain-contract time draws nothing, not even the ad-hoc all-labor block.
+        // Plain-contract time draws nothing.
         const plain = await entry(w, w.svcC, 30, w.linePlain);
         expect(await allocateTimeEntry(trx, w.tenant, w.clientId, plain)).toEqual([]);
 
-        // Contract time overflowing its own block never spills into B's or the ad-hoc block.
+        // Contract time overflowing its own block never spills into an unrelated pool.
         const bigA = await entry(w, w.svcA, 1000, w.lineA);
         const bigAlloc = await allocateTimeEntry(trx, w.tenant, w.clientId, bigA);
         expect(bigAlloc).toEqual([{ block_id: blkA, minutes: 540 }]);
@@ -1167,6 +1168,62 @@ describe.runIf(enabled)('hourBlockService prepaid block contract lines', () => {
         expect(await remaining(w, blkB, trx)).toBe(510);
         expect(await remaining(w, adhoc, trx)).toBe(570);
       });
+    } finally {
+      await teardown(w);
+    }
+  });
+
+  it.each([
+    { scope: 'all services', inferred: false, sameExpiry: false },
+    { scope: 'same service', inferred: true, sameExpiry: true },
+  ])('splits one prepaid entry across $scope standalone and contract blocks (inferred: $inferred)', async ({ scope, inferred, sameExpiry }) => {
+    const w = await setup();
+    try {
+      const lateLine = await block(w, {
+        line: w.lineA, total: 90, expiration: '2026-09-10', purchasedOffsetMs: sameExpiry ? -60000 : -120000,
+      });
+      const earlyGrant = await block(w, {
+        total: 30, expiration: sameExpiry ? '2026-09-10' : '2026-09-01', purchasedOffsetMs: sameExpiry ? -120000 : -60000,
+      });
+      const otherLine = await block(w, { line: w.lineB, total: 60, expiration: '2026-08-20' });
+      const expiredGrant = await block(w, { total: 60, expiration: '2026-08-09' });
+      if (scope === 'same service') {
+        await w.db('hour_block_service_scopes').insert([
+          { tenant: w.tenant, block_id: earlyGrant, service_id: w.svcA },
+          { tenant: w.tenant, block_id: lateLine, service_id: w.svcA },
+        ]);
+      } else {
+        const plain = await entry(w, w.svcC, 30, w.linePlain);
+        expect(await w.db.transaction((trx) => allocateTimeEntry(trx, w.tenant, w.clientId, plain))).toEqual([]);
+      }
+
+      const e = await entry(w, w.svcA, 60, inferred ? null : w.lineA);
+      const draw = [
+        { block_id: earlyGrant, minutes: 30 },
+        { block_id: lateLine, minutes: 30 },
+      ];
+      expect(await w.db.transaction((trx) => allocateTimeEntry(trx, w.tenant, w.clientId, e))).toEqual(draw);
+      expect(await allocatedFor(w, e.entry_id)).toEqual(expect.arrayContaining(draw));
+      expect(await remaining(w, earlyGrant)).toBe(0);
+      expect(await remaining(w, lateLine)).toBe(60);
+      expect(await remaining(w, otherLine)).toBe(60);
+      expect(await remaining(w, expiredGrant)).toBe(60);
+
+      await w.db.transaction((trx) => reconcileLineAllocations(trx, w.tenant, w.lineA));
+      await w.db.transaction((trx) => reconcileClientAllocations(trx, w.tenant, w.clientId));
+      expect(await allocatedFor(w, e.entry_id)).toHaveLength(2);
+      expect(await allocatedFor(w, e.entry_id)).toEqual(expect.arrayContaining(draw));
+      const standaloneDraw = await w.db('hour_block_time_allocations')
+        .where({ tenant: w.tenant, time_entry_id: e.entry_id, block_id: earlyGrant })
+        .first('prepaid_contract_line_id');
+      expect(standaloneDraw?.prepaid_contract_line_id).toBe(w.lineA);
+      expect(await remaining(w, earlyGrant)).toBe(0);
+      expect(await remaining(w, lateLine)).toBe(60);
+
+      await w.db.transaction((trx) => reverseTimeEntryAllocations(trx, w.tenant, e.entry_id));
+      expect(await allocatedFor(w, e.entry_id)).toEqual([]);
+      expect(await remaining(w, earlyGrant)).toBe(30);
+      expect(await remaining(w, lateLine)).toBe(90);
     } finally {
       await teardown(w);
     }
