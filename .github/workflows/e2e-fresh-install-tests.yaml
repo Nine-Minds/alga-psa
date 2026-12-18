@@ -1099,89 +1099,12 @@ jobs:
         if: steps.install_docker_compose.outcome == 'success'
         id: wait_for_setup
         run: |
-          echo "Waiting for setup service to complete..."
-          MAX_ATTEMPTS=60 # 10 minutes (60 attempts * 10 seconds)
-          ATTEMPT_NUM=1
-          
-          # Get the container ID before the loop, it might be gone after exit
-          SETUP_CONTAINER_ID=$(docker-compose -p alga-e2e-test ps -q setup)
-          if [ -z "$SETUP_CONTAINER_ID" ]; then
-            echo "Critical: Could not get initial container ID for setup service. Assuming it failed to start."
-            docker-compose -p alga-e2e-test logs setup
+          if ! node scripts/wait-for-install-setup.mjs; then
             echo "status=failure" >> "$GITHUB_OUTPUT"
+            docker-compose -p alga-e2e-test logs setup temporal-dev
             exit 1
           fi
-          echo "Monitoring Setup Container ID: $SETUP_CONTAINER_ID"
-
-          while [ $ATTEMPT_NUM -le $MAX_ATTEMPTS ]; do
-            # Check if the setup container is still running
-            if ! docker-compose -p alga-e2e-test ps setup | grep -q "Up"; then
-              # Container has exited, check its exit code using the stored ID
-              echo "Setup container (ID: $SETUP_CONTAINER_ID) is no longer 'Up'. Checking exit code."
-              # Use the stored SETUP_CONTAINER_ID
-              if [ -z "$SETUP_CONTAINER_ID" ]; then # Should not happen if initial check passed
-                echo "Error: Lost setup container ID." # Should be redundant due to initial check
-                SETUP_EXIT_CODE="1" 
-              else
-                echo "Inspecting container ID: $SETUP_CONTAINER_ID"
-                INSPECT_OUTPUT=$(docker inspect -f '{{.State.ExitCode}} {{.State.Error}}' "$SETUP_CONTAINER_ID" 2>/dev/null)
-                echo "Inspect output: '$INSPECT_OUTPUT'"
-                SETUP_EXIT_CODE=$(echo "$INSPECT_OUTPUT" | awk '{print $1}')
-                # If SETUP_EXIT_CODE is empty or not a number, default to 1
-                if ! [[ "$SETUP_EXIT_CODE" =~ ^[0-9]+$ ]]; then
-                    echo "Failed to parse exit code from inspect output, defaulting to 1."
-                    SETUP_EXIT_CODE="1"
-                fi
-              fi
-              
-              echo "Reported Setup Exit Code: $SETUP_EXIT_CODE"
-              if [ "$SETUP_EXIT_CODE" -eq 0 ]; then
-                echo "Setup service completed successfully."
-                echo "status=success" >> "$GITHUB_OUTPUT"
-                exit 0
-              else
-                echo "Setup service failed with exit code $SETUP_EXIT_CODE."
-                docker-compose -p alga-e2e-test logs setup
-                echo "status=failure" >> "$GITHUB_OUTPUT"
-                exit 1
-              fi
-            fi
-
-            # Check logs for completion message as a secondary check (optional, primary is exit code)
-            if docker-compose -p alga-e2e-test logs setup | grep -q "Setup completed!"; then
-               echo "Setup completion message found in logs. Waiting a bit for container to exit."
-               sleep 5 # Give it a moment to exit gracefully
-               # Re-check exit status using the stored ID
-                if ! docker-compose -p alga-e2e-test ps setup | grep -q "Up"; then
-                    # Use the stored SETUP_CONTAINER_ID
-                    INSPECT_OUTPUT_LOG_CHECK=$(docker inspect -f '{{.State.ExitCode}}' "$SETUP_CONTAINER_ID" 2>/dev/null)
-                    SETUP_EXIT_CODE_LOG_CHECK=$(echo "$INSPECT_OUTPUT_LOG_CHECK" | awk '{print $1}')
-                    if ! [[ "$SETUP_EXIT_CODE_LOG_CHECK" =~ ^[0-9]+$ ]]; then
-                        echo "Failed to parse exit code from inspect output (log check), defaulting to 1."
-                        SETUP_EXIT_CODE_LOG_CHECK="1"
-                    fi
-
-                    if [ "$SETUP_EXIT_CODE_LOG_CHECK" -eq 0 ]; then
-                        echo "Setup service completed successfully after log check (Exit Code: $SETUP_EXIT_CODE_LOG_CHECK)."
-                        echo "status=success" >> "$GITHUB_OUTPUT"
-                        exit 0 # Successful exit from the script
-                    else
-                        echo "Setup service showed completion log but exited with code $SETUP_EXIT_CODE_LOG_CHECK."
-                        docker-compose -p alga-e2e-test logs setup
-                        echo "status=failure" >> "$GITHUB_OUTPUT"
-                        exit 1 # Failed exit from the script
-                    fi
-                fi
-            fi
-
-            echo "Attempt $ATTEMPT_NUM/$MAX_ATTEMPTS: Setup service still running. Waiting 10 seconds..."
-            sleep 10
-            ATTEMPT_NUM=$((ATTEMPT_NUM+1))
-          done
-          echo "Timeout: Setup service did not complete within the allocated time."
-          docker-compose -p alga-e2e-test logs
-          echo "status=failure" >> "$GITHUB_OUTPUT"
-          exit 1
+          echo "status=success" >> "$GITHUB_OUTPUT"
         shell: bash
 
       - name: PgBouncer requires password authentication
@@ -1216,6 +1139,8 @@ jobs:
         env:
           EDITION: ${{ matrix.edition }}
         run: |
+          # Recheck Temporal immediately before starting workers. Archive
+          # jobs still start it here for the first time.
           docker-compose -p alga-e2e-test up --no-build --no-deps --wait --wait-timeout 180 -d temporal-dev
           workers=(workflow-worker)
           if [ "$EDITION" = enterprise ]; then workers+=(temporal-worker); fi
