@@ -40,7 +40,8 @@
     "sessionDetails": "Session Details (for support)",
     "sessionId": "Session ID:",
     "goToAccountManagement": "Go to Account Management",
-    "enterpriseOnly": "This feature is available in Pro only."
+    "enterpriseOnly": "This feature is available in Pro only.",
+    "backToUsers": "Back to Users"
   },
   "subscriptionForm": {
     "title": "Manage License Subscription",
@@ -1337,5 +1338,9 @@
   "common": {
     "cancel": "Cancel",
     "save": "Save"
+  },
+  "billingErrors": {
+    "customerUnverified": "We could not verify the billing account for this workspace, so billing changes are paused. Trying again will not help: our support team needs to verify and link the account.",
+    "contactSupport": "Contact Nine Minds support"
   }
 }

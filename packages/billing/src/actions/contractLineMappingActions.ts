@@ -1,6 +1,7 @@
 // server/src/lib/actions/contractLineMappingActions.ts
 'use server'
 
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { resolveContractLineDisplayKinds, resolveTemplateLineDisplayKinds } from '../services/prepaidBlockConfigService';
 import { snapshotContractLinePrepaidBlockToTemplateLine } from '@alga-psa/shared/billingClients/templateClone';
 import ContractLineMapping from '../models/contractLineMapping';
@@ -673,6 +674,8 @@ export const addContractLine = withAuth(async (
         };
       }
 
+      // The wizard can change the owner while this waits, so lock before any check.
+      await lockTenantBilling(trx, tenant);
       await assertContractIsAuthorable(trx, tenant, contractId);
       // Attaching resolves the copied frequency against the destination
       // client's cycle, so authorize that client before the cycle is read.
@@ -720,9 +723,9 @@ export const removeContractLine = withAuth(async (user, { tenant }, contractId: 
         return;
       }
 
+      await lockTenantBilling(trx, tenant);
       await assertContractIsAuthorable(trx, tenant, contractId);
-
-      await ContractLineMapping.removeContractLine(contractId, contractLineId);
+      await ContractLineMapping.removeContractLine(trx, tenant, contractId, contractLineId);
     });
   } catch (error) {
     console.error(`Error removing contract line ${contractLineId} from contract ${contractId}:`, error);

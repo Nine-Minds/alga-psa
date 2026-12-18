@@ -99,36 +99,79 @@ with source row numbers, validates the finished package, and returns the
 validation outcome with per-entity counts — an invalid result is returned,
 never silently discarded. See [cli.md](cli.md) for exit codes.
 
+### Choosing record types
+
+Choose record types before connecting or uploading an export. You can
+change the selection during pull review and update the counts.
+**Tickets and time entries only** keeps tickets, comments and time entries
+along with organizations, locations and contacts. These three core types are
+always required. MSP Manager also needs the `Users` lookup. Map technicians
+in Configure to import their time.
+
+| Type to exclude | ConnectWise PSA | MSP Manager |
+| --- | --- | --- |
+| `assets` | configurations.csv | AssetsView |
+| `contracts` | agreements.csv | ServiceItems and ServiceItemRates |
+| `products` | products.csv, including unit prices | Unavailable |
+| `attachments` | attachments.csv | TicketsAttachments |
+| `time_entries` | time_entries.csv | TicketTimeEntriesView |
+| `ticket_comments` | ticket_notes.csv and the first problem note used as the description on direct pulls | TicketsNotes and TicketsResponses |
+| `tickets` | service_tickets.csv | TicketsView |
+
+To clear tickets, first clear comments, time entries and attachments. Contract
+drafts and nonbillable time entries do not require catalog products. Excluding
+assets or contracts clears corresponding export links with a conversion warning.
+
+Excluded feeds are counted where possible during review and skipped during
+download. Their files may be absent from uploads. Conversion ignores them
+even if present. Configure and Preflight show **Excluded by operator** and
+any known source count. To import a type later, create another job with the
+same source account key, include that type and cover the desired dates.
+Existing identity mappings prevent duplicate imports.
+
+For `POST /api/migrations/jobs`, send `"excludeRecordTypes": ["assets", "contracts"]`
+alongside the file IDs or connection. For pull recount and start requests,
+send the field at the top level or inside `pullOptions`. Omitted options keep
+their saved values. Set `since` to `null` to clear the date, or send an empty
+array to clear `excludeBoards` or `excludeRecordTypes`.
+
+Downloading a source file that can contain rates requires `billing:read`, like
+the deferred prices CSV. This covers ConnectWise products and agreements, MSP
+Manager service items and rates, combined MSP Manager workbooks and AMP packages.
+
 ### `connectwise-psa-csv`
 
 In Settings > Migrations, choose **Upload package → ConnectWise PSA (Manage)**
-and select all six CSV exports together: `companies.csv`, `sites.csv`,
+and, for the default selection, supply the six required CSV exports together: `companies.csv`, `sites.csv`,
 `contacts.csv`, `service_tickets.csv`, `ticket_notes.csv`, and `configurations.csv`.
 Use the documented connector headers. Keep the source account key unchanged for
 later exports from that instance; already imported records are skipped. The
 browser converts and stages the package before Configure, Preflight, and Apply.
 The CLI converter remains available for offline conversion.
 
-Converts a directory of ConnectWise PSA CSV exports (companies, sites,
-contacts, service tickets, ticket notes, configurations — exact filenames and
-columns in `packages/migration-connectors/src/connectwise/README.md`).
+You can include four optional exports in the same upload. `products.csv`
+supplies products and unit prices, `agreements.csv` supplies contracts,
+`time_entries.csv` supplies ticket time and technician identities, and
+`attachments.csv` supplies ticket file metadata for the exclusions report.
+See `packages/migration-connectors/src/connectwise/README.md` for the columns.
+
 Statuses, priorities, and boards travel as names and are resolved by the
-operator during AlgaPSA preflight, never guessed by the connector. Time
-entries, agreements, invoices, and attachments are declared omissions.
+operator during AlgaPSA preflight. Agreement additions, active billing
+assignments, invoices and other billing records stay in ConnectWise. SQL
+cannot read the file store. See [existing-tenant imports](#existing-tenant-imports-from-both-psas)
+for how Alga handles drafts, time, prices and attachments.
 
 ### `mspmanager-odata`
 
-In **Settings → Migrations → Upload package**, choose **N-able MSP Manager**
-and select either all eight native feed files together, or a single Excel
-workbook that holds the feeds as separate worksheets (the shape N-able's Excel
-route produces). Feed files may be CSV, XLSX, or OData JSON using the feed
-names below, including `Users` for author lookup. A workbook may have any file
-name: worksheets named after a feed are read as that feed, generically named
-worksheets are recognized by their columns, and worksheets that match no feed
-are ignored. The upload is converted server-side through this connector,
+In **Settings → Migrations → Upload package**, choose **N-able MSP Manager**.
+For the default selection, supply the eight required feeds and any optional feeds together. Upload one
+CSV, XLSX or OData JSON file per feed, or a single Excel workbook with one
+worksheet per feed. The workbook can have any file name. The connector reads
+worksheets by feed name, recognizes generically named worksheets by their
+columns and ignores unmatched worksheets. The server converts the upload,
 preserving cross-feed references, then opens the ordinary Configure →
 Preflight → Apply flow. No terminal, header renaming, or prebuilt AMP package
-is required. Missing feeds (named in the error), duplicate feeds (including
+is required. Missing required feeds, duplicate feeds (including
 different formats of the same feed, or a feed sent both as a file and as a
 worksheet), worksheets that could match more than one feed, and unknown files
 are rejected before staging. The combined upload must fit the 100 MB migration
@@ -153,10 +196,11 @@ checked again on save, preflight, and apply. Unmapped source category names
 remain in ticket attributes. Generic single-entity CSV/XLSX and AMP uploads
 remain available under the other import-source option.
 
-Converts a directory of saved N-able MSP Manager feeds (`Customers`,
-`Locations`, `Contacts`, `AssetsView`, `TicketsView`, `TicketsNotes`,
-`TicketsResponses`, `Users`) into one package. The feed and column tables are
-in `packages/migration-connectors/src/mspmanager/README.md`.
+The default required feeds are `Customers`, `Locations`, `Contacts`, `AssetsView`,
+`TicketsView`, `TicketsNotes`, `TicketsResponses` and `Users`. Include `Users`
+even when empty. The connector uses it to identify authors and technicians.
+See `packages/migration-connectors/src/mspmanager/README.md`
+for the feed and column tables.
 
 The source is MSP Manager's Public API: OData v4 at `api.mspmanager.com/odata`,
 whose shape is published at `$metadata` and `swagger/v1/swagger.json`. The
@@ -171,8 +215,7 @@ upload dialog accepts such a workbook as a single file under any name. Downloadi
 is a separate step — `alga-migrate pull mspmanager-odata` (see [cli.md](cli.md)) —
 because a connector is pure and never holds credentials or touches the network.
 
-The public OpenAPI confirms API-key authentication through `X-API-Key` or
-HTTP Basic and page sizes of 10, 20 or 30 for all eight feeds. See the
+The puller uses `X-API-Key` or HTTP Basic and requests 30 rows per page. See the
 [pull command documentation](cli.md#pull) for
 authentication and paging details. No real-account run has been performed.
 
@@ -202,10 +245,18 @@ Notable mapping decisions:
 - Rich-text bodies are reduced to plain text with one diagnostic per feed
   saying formatting was not carried.
 
-Declared omissions: time entries, attachments (the schema lists only a file
-name, size and type — never the bytes), technician users, knowledge base items
-(some are passwords or credentials, which the connector never reads), service
-items, bills, invoices, projects, and queues with their assigned technicians.
+Four optional feeds extend the package.
+
+- `ServiceItems` supplies per-customer contracts.
+- `ServiceItemRates` supplies named catalog prices.
+- `TicketTimeEntriesView` supplies ticket time entries. The connector looks up
+  each technician's `UserId` in `Users`.
+- `TicketsAttachments` supplies ticket file metadata for the exclusions
+  report. The API provides no file contents.
+
+Technician accounts, bills, invoices, projects, queues and queue assignments
+stay in MSP Manager. Set up ticket routing in Alga. The connector never reads
+knowledge base items, which may contain credentials.
 
 **Verified against the public schema and fixtures only.** The mapping was built
 from `$metadata` and the OpenAPI document, and is exercised by anonymized
@@ -213,13 +264,31 @@ fixtures; a run against a real MSP Manager account is still owed, and the
 descriptor's `sourceSystemVersions` should be narrowed to the account's
 version once one has been done.
 
-Known follow-ups, deliberately out of scope here:
+### Existing-tenant imports from both PSAs
 
-- Mapping source technicians onto Alga users, and source queues onto boards,
-  at preflight. Both travel as names today, or not at all.
-- Time entries and attachments into an *existing* tenant. `MigrationStager`
-  refuses them outside the fresh-tenant workspace import by design, and this
-  connector does not export them, so nothing here loosens that.
+Both connectors export `contracts` and `time_entries` as core AMP records that
+can be staged in an existing tenant. Without a fresh installation and all
+workspace safety policies, `MigrationStager` rejects packages containing
+`attachments` rows or rows in workspace tables such as `time_records`.
+`services` is the only workspace table exempt from this check.
+
+- Importing agreements and service items requires `billing:create`. They
+  arrive as inactive drafts with inactive client assignments. If the source
+  omits currency, the draft uses the client default, then the tenant default,
+  then USD. Open **Billing → Client Contracts** and select **Resume** on a
+  draft to review it before manual activation.
+- Importing time requires `time_entry:create`, access to the ticket and
+  permission to log time for the mapped user. In **Configure**, map technicians
+  to active MSP staff. Client-side seat technicians are ineligible.
+  Preflight warns about unmapped technicians. Apply skips their entries and
+  imports mapped time as nonbillable MSP history, even when the source marked
+  it billable.
+- Download unit prices and service rates in **Preflight** for separate review.
+  Apply skips these catalog prices even when Price Books is enabled.
+- Each available attachment metadata row produces an `attachment_unreadable`
+  entry in `exclusions` with the ticket, file name and size. Neither connector
+  exports attachment files. If metadata is unavailable, there is no inventory.
+  Transfer files separately.
 
 ### `snipeit`
 

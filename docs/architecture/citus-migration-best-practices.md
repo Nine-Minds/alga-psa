@@ -17,6 +17,22 @@ CitusDB distributes tables across multiple worker nodes (shards). This creates u
 
 Citus distribution — including the "must run outside a transaction" requirement — belongs **inline in the same CE migration that creates the table** (or a later CE migration touching that table), guarded so it's a no-op on plain PostgreSQL and on already-distributed tables. Use the shared helper `server/migrations/utils/citusDistribution.cjs` (`ensureTenantDistribution`) and set `exports.config = { transaction: false }` on that migration. See `server/migrations/20260626100100_create_inventory_stock.cjs` or `server/migrations/20260719100000_create_marketing_tables.cjs` for the pattern, and the four `20260715090000`-`20260715090003_create_project_billing_*.cjs` migrations for a recent example. Never propose a "companion" or "parity" migration living in a separate EE-only directory — if it isn't in the one chain that `knex migrate:latest` actually runs (`server/migrations` + top-level `ee/server/migrations`), it will never run.
 
+## Declare the shape of each public table
+
+When adding, renaming, dropping or redistributing a public table, update
+`scripts/lib/citus-shape-manifest.json` in the same change. Declare its type
+as `distributed`, `reference` or `local`. Local includes ordinary PostgreSQL
+tables and Citus-managed local tables. Record intentional fresh-install
+exceptions separately in `differences`. The three reverse cases specify
+their fresh type there, and `vectors` is absent only without pgvector.
+
+The smoke job runs `node scripts/check-citus-shape.mjs` after the combined
+CE+EE chain. Use the migration connection variables (`DB_HOST`, `DB_PORT`,
+`DB_USER_ADMIN`, `DB_PASSWORD_ADMIN`, `DB_NAME_SERVER`) to run it locally on
+a disposable Citus database. Every unexpected, missing or mistyped table
+fails the check. Investigate mismatches against the intended schema before
+changing the manifest.
+
 ## Common Issues
 
 ### Issue 1: ALTER TABLE NOT NULL Fails Despite No NULL Values
@@ -105,6 +121,17 @@ exports.config = { transaction: false };
 **Cause**: `create_distributed_table('x', ...)` was run while `x` already contained rows, and the official follow-up was **not** run. Citus copies the existing rows into the shard tables (`x_<shardid>`) but **leaves the originals in the coordinator's physical heap for the parent relation**. Those shadow rows are unreachable by every Citus-routed statement (all DML is rewritten to the shards), so backfills and `SELECT` checks correctly see them as gone. But `ALTER TABLE ... SET NOT NULL` is core PostgreSQL DDL — `ATRewriteTable` scans the parent relation's physical heap directly and trips over the stranded rows' NULL values.
 
 **Solution**: Run Citus's supported cleanup, `truncate_local_data_after_distributing_table('x')`, after distributing the table. It empties only the coordinator-local parent heap of distributed tables — never shard data. If a **non-distributed** table holds an FK referencing `x`, the function refuses to run (it will not implicitly TRUNCATE-cascade a local table). The correct fix is to make that referrer a proper distributed table co-located with `x` (not to drop/recreate the FK, and never to mutate `pg_dist_*` catalogs). See `server/migrations/20260513100800_distribute_email_reply_tokens.cjs`.
+
+The December 2026 alignment migrations have a narrow exception for the
+manifest's local import, template and marketing tables. They detach named
+keys during heap cleanup and restore their definitions in the same
+transaction. A restored coordinator key cannot enforce a shard-side
+delete. The application must enforce the original delete rules in the
+transaction that deletes the parent. Take the rule from the PostgreSQL
+key: the Citus copy shows `NO ACTION` even where PostgreSQL clears the
+reference. Test both deletion and refusal after conversion, as in
+`citusShape.integration.test.ts` and `importJobReferences.integration.test.ts`.
+Direct SQL deletes bypass the application code.
 
 **The rule**: any migration that runs `create_distributed_table()` on a table that may already contain rows MUST immediately follow with `truncate_local_data_after_distributing_table()` on that table. Skipping it is invisible until the first parent-heap-scanning DDL (like `SET NOT NULL`) runs — possibly many migrations later.
 

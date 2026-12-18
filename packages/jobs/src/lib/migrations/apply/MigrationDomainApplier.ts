@@ -1,3 +1,4 @@
+import { TECHNICIAN_WARNING, UnmappedTechnicianError } from '../technicianUserMapping';
 import { stagedRecordBatches } from './stagedRecordBatches';
 import { orderedStagedBatches } from './orderedStagedBatches';
 import { assertMigrationActivityActive, isMigrationConnectionInterruption, MigrationApplyInterruptedError } from './interruption';
@@ -24,8 +25,9 @@ import { todayCalendarDate } from '@alga-psa/billing/lib/catalog/serviceCatalogP
 import { previewCatalogPriceChanges } from '@alga-psa/billing/lib/catalog/previewCatalogPriceChanges';
 import { PRICE_BOOK_FEATURE_FLAG } from '@alga-psa/billing/lib/catalog/priceBookFlag';
 import { featureFlags } from '@alga-psa/core/server';
+import { MIGRATION_CREATE_RESOURCES } from '../applyPermissions';
 import { MigrationReportService } from '../MigrationReportService';
-import { configurationForPriceBookJob } from '../priceBookJobIdentity';
+import { catalogImportPolicy, configurationForPriceBookJob } from '../priceBookJobIdentity';
 import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 
 const APPLY_BATCH_SIZE = 25;
@@ -79,19 +81,24 @@ export class MigrationDomainApplier {
 
     const totals: ApplyRunResult = { cancelled: false, created: 0, skipped: 0, failed: 0 };
 
-    const stagedTypes = new Set((await db.table('migration_staged_records')
+    const stagedTypes = new Set<string>((await db.table('migration_staged_records')
       .where({ migration_job_id: migrationJobId }).distinct('entity_type')).map((row: any) => String(row.entity_type)));
-    const priceBookPath = !targetPolicies && (Boolean(job.price_book_id) || stagedTypes.has('services') || stagedTypes.has('catalog_prices'));
+    const { hasCatalogImports, requiresPriceBookAccess, deferPrices } = catalogImportPolicy(job, stagedTypes);
     // The apply run is asynchronous, so feature and permission decisions are
     // repeated by the worker, including standalone service-import jobs.
-    if (priceBookPath) {
-      if (!(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
+    const createResources = Object.entries(MIGRATION_CREATE_RESOURCES)
+      .filter(([entity]) => stagedTypes.has(entity));
+    const checkCatalog = !targetPolicies && hasCatalogImports;
+    if (checkCatalog || createResources.length) {
+      if (checkCatalog && requiresPriceBookAccess && !(await featureFlags.isEnabled(PRICE_BOOK_FEATURE_FLAG, { userId: actorUserId, tenantId: this.tenant }))) {
         throw new Error('Price books are not enabled for this account.');
       }
       await withTransaction(this.knex, async (trx) => {
         await context.requirePermission(trx, 'import_export', 'manage');
-        await context.requirePermission(trx, 'billing', 'read');
-        if (job.price_book_id || stagedTypes.has('catalog_prices')) {
+        for (const [, resource] of createResources) await context.requirePermission(trx, resource, 'create');
+        if (!checkCatalog) return;
+        if (requiresPriceBookAccess) await context.requirePermission(trx, 'billing', 'read');
+        if (requiresPriceBookAccess && (job.price_book_id || stagedTypes.has('catalog_prices'))) {
           await context.requirePermission(trx, 'service', 'update');
         }
         const reports = new MigrationReportService(trx, this.tenant);
@@ -122,7 +129,7 @@ export class MigrationDomainApplier {
       }
 
       await this.setEntityState(migrationJobId, entityType, 'applying');
-      const cancelled = await this.applyEntity(migrationJobId, entityType, context, totals);
+      const cancelled = await this.applyEntity(migrationJobId, entityType, context, totals, deferPrices && entityType === 'catalog_prices');
       if (cancelled) {
         await this.setEntityState(migrationJobId, entityType, 'cancelled');
         totals.cancelled = true;
@@ -459,7 +466,8 @@ export class MigrationDomainApplier {
     migrationJobId: string,
     entityType: AmpEntityType,
     context: ApplierContext,
-    totals: ApplyRunResult
+    totals: ApplyRunResult,
+    deferEntityPrices: boolean
   ): Promise<boolean> {
     const workspaceApplier =
       entityType === 'services' && !context.targetPolicies
@@ -545,12 +553,17 @@ export class MigrationDomainApplier {
             return;
           }
 
-          if (plannedOutcome === 'skipped') {
+          // Enforce deferral even if the caller bypassed preflight.
+          if (plannedOutcome === 'skipped' || deferEntityPrices) {
+            const operatorSkipped = parseConflictResolution(staged.conflict_resolution)?.action === 'skip';
             await context.ledger.recordOutcome(trx, {
               migrationJobId,
               migrationStagedRecordId: staged.migration_staged_record_id,
               attempt: context.attempt,
               action: 'skipped',
+              ...(deferEntityPrices && !operatorSkipped && !staged.planned_match_key
+                ? { warnings: ['CATALOG_PRICES_DEFERRED'] } : {}),
+              ...(entityType === 'time_entries' && !operatorSkipped && !staged.planned_match_key ? { warnings: [TECHNICIAN_WARNING] } : {}),
               targetEntityType: (staged.planned_target_entity_type as string | null | undefined) ?? null,
               targetEntityId: (staged.planned_target_entity_id as string | null | undefined) ?? null,
             });
@@ -593,6 +606,14 @@ export class MigrationDomainApplier {
             if (applied.matchedExisting) counters.skipped += 1;
             else counters.created += 1;
           } catch (error) {
+            if (error instanceof UnmappedTechnicianError) {
+              await context.ledger.recordOutcome(trx, {
+                migrationJobId, migrationStagedRecordId: staged.migration_staged_record_id,
+                attempt: context.attempt, action: 'skipped', warnings: [error.message],
+              });
+              counters.skipped += 1;
+              return;
+            }
             if (this.signal && (this.signal.aborted || isMigrationConnectionInterruption(error))) throw new MigrationApplyInterruptedError(undefined, { cause: error });
             await context.ledger.recordOutcome(trx, {
               migrationJobId,

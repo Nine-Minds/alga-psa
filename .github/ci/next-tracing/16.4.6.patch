@@ -1,0 +1,193 @@
+diff --git a/node_modules/next/dist/build/webpack/plugins/next-trace-entrypoints-plugin.js b/node_modules/next/dist/build/webpack/plugins/next-trace-entrypoints-plugin.js
+--- a/node_modules/next/dist/build/webpack/plugins/next-trace-entrypoints-plugin.js
++++ b/node_modules/next/dist/build/webpack/plugins/next-trace-entrypoints-plugin.js
+@@ -160,9 +160,8 @@
+             // server compiler outputs to `server/chunks` so we traverse up
+             // one, but edge-server does not so don't for that one
+             const outputPrefix = this.compilerType === 'server' ? '../' : '';
+             for (const [entrypoint, entryFiles] of entryFilesMap){
+-                var _this_entryTraces_get;
+                 const traceOutputName = `${outputPrefix}${entrypoint.name}.js.nft.json`;
+                 const traceOutputPath = _path.default.dirname(_path.default.join(outputPath, traceOutputName));
+                 // don't include the entry itself in the trace
+                 entryFiles.delete(_path.default.join(outputPath, `${outputPrefix}${entrypoint.name}.js`));
+@@ -176,23 +175,18 @@
+                         entryFiles.add(_path.default.join(outputPath, outputPrefix, entrypoint.name.replace(/%5F/g, '_') + '_' + _constants.CLIENT_REFERENCE_MANIFEST + '.js'));
+                     }
+                 }
+                 const finalFiles = [];
+-                await Promise.all([
+-                    ...new Set([
+-                        ...entryFiles,
+-                        ...((_this_entryTraces_get = this.entryTraces.get(entrypoint.name)) == null ? void 0 : _this_entryTraces_get.keys()) || []
+-                    ])
+-                ].map(async (file)=>{
+-                    var _this_entryTraces_get;
+-                    const fileInfo = (_this_entryTraces_get = this.entryTraces.get(entrypoint.name)) == null ? void 0 : _this_entryTraces_get.get(file);
+-                    const relativeFile = _path.default.relative(traceOutputPath, file).replace(/\\/g, '/');
+-                    if (file) {
+-                        if (!(fileInfo == null ? void 0 : fileInfo.bundled)) {
+-                            finalFiles.push(relativeFile);
+-                        }
+-                    }
+-                }));
++                const traces = this.entryTraces.get(entrypoint.name);
++                const files = new Set(entryFiles);
++                if (traces) {
++                    for (const file of traces.keys()) files.add(file);
++                }
++                for (const file of files){
++                    if (file && !traces?.get(file)?.bundled) {
++                        finalFiles.push(_path.default.relative(traceOutputPath, file).replace(/\\/g, '/'));
++                    }
++                }
+                 compilation.emitAsset(traceOutputName, new _webpack.sources.RawSource(JSON.stringify({
+                     version: _constants.TRACE_OUTPUT_VERSION,
+                     files: finalFiles
+                 })));
+@@ -360,17 +354,28 @@
+                     result.esmFileList.forEach((file)=>fileList.add(file));
+                     reasons = result.reasons;
+                 });
+                 await finishModulesSpan.traceChild('collect-traced-files').traceAsyncFn(()=>{
+-                    const parentFilesMap = getFilesMapFromReasons(fileList, reasons, (file)=>{
++                    // Only this callback is independent of the parent. Both maps
++                    // belong to this completed module graph, never to another build.
++                    const absolute = new Map();
++                    const ignored = new Map();
++                    const resolveFile = (file)=>{
++                        if (!absolute.has(file)) absolute.set(file, _path.default.join(this.tracingRoot, file));
++                        return absolute.get(file);
++                    };
++                    const parentFilesMap = getFilesMapFromReasons(fileList, reasons, (key)=>{
++                        if (ignored.has(key)) return ignored.get(key);
+                         var _reasons_get;
+                         // if a file was imported and a loader handled it
+                         // we don't include it in the trace e.g.
+                         // static image imports, CSS imports
+-                        file = _path.default.join(this.tracingRoot, file);
++                        const file = resolveFile(key);
+                         const depMod = depModMap.get(file);
+                         const isAsset = (_reasons_get = reasons.get(_path.default.relative(this.tracingRoot, file))) == null ? void 0 : _reasons_get.type.includes('asset');
+-                        return !isAsset && Array.isArray(depMod == null ? void 0 : depMod.loaders) && depMod.loaders.length > 0;
++                        const skip = !isAsset && Array.isArray(depMod == null ? void 0 : depMod.loaders) && depMod.loaders.length > 0;
++                        ignored.set(key, skip);
++                        return skip;
+                     });
+                     for (const entry of entryPaths){
+                         var _parentFilesMap_get;
+                         const entryName = entryNameMap.get(entry);
+@@ -382,9 +387,9 @@
+                         finalDeps.set(entry, {
+                             bundled: true
+                         });
+                         for (const [dep, info] of ((_parentFilesMap_get = parentFilesMap.get(normalizedEntry)) == null ? void 0 : _parentFilesMap_get.entries()) || []){
+-                            finalDeps.set(_path.default.join(this.tracingRoot, dep), {
++                            finalDeps.set(resolveFile(dep), {
+                                 bundled: info.ignored
+                             });
+                         }
+                         if (curExtraEntries) {
+@@ -394,9 +399,9 @@
+                                 finalDeps.set(extraEntry, {
+                                     bundled: false
+                                 });
+                                 for (const [dep, info] of ((_parentFilesMap_get1 = parentFilesMap.get(normalizedExtraEntry)) == null ? void 0 : _parentFilesMap_get1.entries()) || []){
+-                                    finalDeps.set(_path.default.join(this.tracingRoot, dep), {
++                                    finalDeps.set(resolveFile(dep), {
+                                         bundled: info.ignored
+                                     });
+                                 }
+                             }
+diff --git a/node_modules/next/dist/build/collect-build-traces.js b/node_modules/next/dist/build/collect-build-traces.js
+--- a/node_modules/next/dist/build/collect-build-traces.js
++++ b/node_modules/next/dist/build/collect-build-traces.js
+@@ -260,9 +260,22 @@
+                 ...(buildTraceContext == null ? void 0 : (_buildTraceContext_chunksTrace = buildTraceContext.chunksTrace) == null ? void 0 : _buildTraceContext_chunksTrace.action.input) || [],
+                 ...serverEntries,
+                 ...minimalServerEntries
+             ];
+-            const result = await (0, _nft.nodeFileTrace)(chunksToTrace, {
++            const chunkPaths = new Set(chunksToTrace);
++            // The first settled request removes itself before any caller sees its result.
++            function sharePending(reader) {
++              const active = new Map();
++              return function(path) {
++                let result = active.get(path);
++                if (result === undefined) {
++                  result = reader.call(this,path).finally(() => {active.delete(path)});
++                  active.set(path,result);
++                }
++                return result;
++              };
++            }
++            const traceOptions = {
+                 base: outputFileTracingRoot,
+                 processCwd: dir,
+                 mixedModules: true,
+                 moduleSyncCatchall: true,
+@@ -309,14 +322,17 @@
+                     // if a chunk is attempting to be traced that isn't
+                     // in our initial list we need to ignore it to prevent
+                     // over tracing as webpack needs to be the source of
+                     // truth for which chunks should be included for each entry
+-                    if (p.includes('.next/server/chunks') && !chunksToTrace.includes(_path.default.join(outputFileTracingRoot, p))) {
++                    if (p.includes('.next/server/chunks') && !chunkPaths.has(_path.default.join(outputFileTracingRoot, p))) {
+                         return true;
+                     }
+                     return false;
+                 }
+-            });
++            };
++            traceOptions.readlink = sharePending(traceOptions.readlink);
++            traceOptions.stat = sharePending(traceOptions.stat);
++            const result = await (0, _nft.nodeFileTrace)(chunksToTrace, traceOptions);
+             const reasons = result.reasons;
+             const fileList = result.fileList;
+             for (const file of result.esmFileList){
+                 fileList.add(file);
+@@ -349,8 +365,9 @@
+                 }
+             }
+             const { entryNameFilesMap } = (buildTraceContext == null ? void 0 : buildTraceContext.chunksTrace) || {};
+             const cachedLookupIgnoreRoutes = new Map();
++            const absoluteRoutes = new Map();
+             await Promise.all([
+                 ...entryNameFilesMap ? Object.entries(entryNameFilesMap) : new Map()
+             ].map(async ([entryName, entryNameFiles])=>{
+                 const isApp = entryName.startsWith('app/');
+@@ -373,22 +390,24 @@
+                 const traceOutputPath = `${entryOutputPath}.nft.json`;
+                 const existingTrace = JSON.parse(await _promises.default.readFile(traceOutputPath, 'utf8'));
+                 const traceOutputDir = _path.default.dirname(traceOutputPath);
+                 const curTracedFiles = new Set();
++                // A route's chunks can reach the same dependency many times.
++                // Preserve first-visit order and the original per-route path base.
++                const visited = new Set();
+                 for (const file of [
+                     ...entryNameFiles,
+                     entryOutputPath
+                 ]){
+-                    var _parentFilesMap_get;
+-                    const curFiles = [
+-                        ...((_parentFilesMap_get = parentFilesMap.get(_path.default.relative(outputFileTracingRoot, file))) == null ? void 0 : _parentFilesMap_get.keys()) || []
+-                    ];
+-                    for (const curFile of curFiles || []){
+-                        if (!shouldIgnore(curFile, routeIgnoreFn, reasons, cachedLookupIgnoreRoutes)) {
+-                            const filePath = _path.default.join(outputFileTracingRoot, curFile);
+-                            const outputFile = _path.default.relative(traceOutputDir, filePath).replace(/\\/g, '/');
+-                            curTracedFiles.add(outputFile);
+-                        }
++                    const deps = parentFilesMap.get(_path.default.relative(outputFileTracingRoot, file));
++                    if (!deps) continue;
++                    for (const curFile of deps.keys()){
++                        if (visited.has(curFile)) continue;
++                        visited.add(curFile);
++                        if (shouldIgnore(curFile, routeIgnoreFn, reasons, cachedLookupIgnoreRoutes)) continue;
++                        if (!absoluteRoutes.has(curFile)) absoluteRoutes.set(curFile, _path.default.join(outputFileTracingRoot, curFile));
++                        const filePath = absoluteRoutes.get(curFile);
++                        curTracedFiles.add(_path.default.relative(traceOutputDir, filePath).replace(/\\/g, '/'));
+                     }
+                 }
+                 for (const file of existingTrace.files || []){
+                     curTracedFiles.add(file);

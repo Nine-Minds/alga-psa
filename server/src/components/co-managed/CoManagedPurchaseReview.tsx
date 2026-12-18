@@ -1,11 +1,12 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import React from 'react';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import CoManagedCheckout from '@enterprise/components/co-managed/CoManagedCheckout';
+const CoManagedCheckout = dynamic(() => import('@enterprise/components/co-managed/CoManagedCheckout'), { ssr: false });
 import type { useCoManagedPurchaseController } from './useCoManagedPurchaseController';
 
 type Controller = ReturnType<typeof useCoManagedPurchaseController>;

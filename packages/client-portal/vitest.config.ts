@@ -1,4 +1,5 @@
 import { serverOnlyAlias } from '../../scripts/lib/vitest-server-runtime.mjs';
+import { exportedSourceAliases } from '../../scripts/lib/vitest-exported-source-aliases.mjs';
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 
@@ -81,6 +82,7 @@ export default defineConfig({
         find: /^@alga-psa\/core$/,
         replacement: path.resolve(__dirname, '../core/src/index.ts'),
       },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
       {
         find: /^@alga-psa\/core\/server$/,
         replacement: path.resolve(__dirname, '../core/src/server.ts'),
