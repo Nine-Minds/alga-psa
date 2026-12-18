@@ -703,6 +703,7 @@ describeDb('Ticket bento data layer DB integration', () => {
       entryCount: 3,
       uninvoicedBillableMinutes: 30,
       contractName: 'Bento Managed Services',
+      hasTimeCoverage: false,
     });
   });
 
@@ -729,6 +730,7 @@ describeDb('Ticket bento data layer DB integration', () => {
       entryCount: 2,
       uninvoicedBillableMinutes: 90,
       contractName: null,
+      hasTimeCoverage: false,
     });
   });
 
@@ -743,6 +745,7 @@ describeDb('Ticket bento data layer DB integration', () => {
       entryCount: 0,
       uninvoicedBillableMinutes: 0,
       contractName: null,
+      hasTimeCoverage: false,
     });
   });
 
