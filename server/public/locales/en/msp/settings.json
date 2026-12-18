@@ -173,7 +173,13 @@
       "noLimit": " (No limit)",
       "ofLimit": " of {{limit}}",
       "addLicensePrompt": "To add a new user you must purchase additional licenses",
-      "addLicense": "Add License"
+      "addLicense": "Add License",
+      "addLicenses": "Add licenses",
+      "limitReached": "All of your MSP user licenses are in use.",
+      "invitationsHoldSeats_one": "{{count}} pending invitation is holding the last free license, so no new invitation can be sent. Revoke it or add licenses.",
+      "invitationsHoldSeats_other": "{{count}} pending invitations are holding the remaining licenses, so no new invitation can be sent. Revoke one or add licenses.",
+      "askAdmin": "Ask an account administrator to add licenses.",
+      "opensInNewTab": "Opens in a new tab, so what you entered here stays as it is."
     },
     "search": "Search users",
     "filter": {
@@ -2675,9 +2681,9 @@
         "serverNoDetails": "The server could not complete the request and returned no details. Try again in a moment.",
         "serverNoDetailsReference": "The server could not complete the request and returned no details. Try again in a moment. If it keeps happening, give support the reference {{reference}}.",
         "jobNotFound": "Migration job not found.",
-        "cwFilesInvalid": "Select all six non-empty ConnectWise CSV files with their documented filenames.",
+        "cwFilesInvalid": "Select the ConnectWise CSV files for the selected record types. Use the documented filenames and check that no file is empty.",
         "cwFeedUnknown": "Unrecognized files: {{files}}. Use only the listed ConnectWise CSV filenames.",
-        "mspFilesInvalid": "Select the eight non-empty feed files with their original filenames.",
+        "mspFilesInvalid": "Select non-empty MSP Manager files with their original names for the selected record types, or one XLSX workbook with the required sheets.",
         "mspFeedMissing": "Missing feeds: {{files}}. Add these files and select the complete set again.",
         "mspFeedDuplicate": "Duplicate feeds: {{files}}. Select only one file per feed, even when formats differ.",
         "mspFeedUnknown": "Unrecognized files: {{files}}. Use only the listed feeds with their original filenames.",
@@ -2716,7 +2722,9 @@
         "snipeItTokenMissing": "Enter a Snipe-IT API token to pull data.",
         "snipeItAuthFailed": "Snipe-IT rejected the API token. Verify the token and its read permissions.",
         "snipeItRateLimited": "Snipe-IT rate-limited the pull request. Wait a moment and try again.",
-        "snipeItPullFailed": "Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token."
+        "snipeItPullFailed": "Could not pull data from Snipe-IT. Check the base URL, connectivity, and API token.",
+        "recordTypeInvalid": "Choose record types available for this source.",
+        "recordTypeRequired": "A required record type cannot be excluded."
       },
       "carried": {
         "title": "History retained",
@@ -3082,7 +3090,7 @@
       },
       "connectWise": {
         "instructions": "Select all six ConnectWise CSV exports together: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use the documented column headers. Ticket dates, source numbers, comment dates, contact references and visibility are preserved. Optional files include products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Contracts arrive as inactive drafts. Map technicians to import nonbillable time. Attachment metadata lists excluded files. Invoices, documents, boards, technicians and workflow rules are excluded.",
+        "omissions": "Invoices, documents, boards, technicians and workflow rules are excluded.",
         "accountHelp": "Reuse this key for every export from the same ConnectWise account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
       },
       "mspManager": {
@@ -3090,7 +3098,7 @@
         "generic": "AMP package or generic CSV/XLSX",
         "instructions": "Select all eight MSP Manager feed files together: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses and Users. Use their original names with .csv, .xlsx or .json extensions. Dates, ticket numbers, comment authors and visibility are preserved. Optional files include ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "You can also select a single Excel workbook that holds them as separate worksheets. Worksheets are matched by name, or by their columns when they have generic names.",
-        "omissions": "Contracts arrive as inactive drafts. Map technicians to import nonbillable time. Attachment metadata lists excluded files. Users supplies identities without creating accounts. Knowledge base items, bills, invoices, projects, queues and technician assignments are excluded.",
+        "omissions": "Users supplies identities without creating accounts. Knowledge base items, bills, invoices, projects, queues and technician assignments are excluded.",
         "accountLabel": "Source account key",
         "accountHelp": "Reuse this key for every export from the same MSP Manager account, including corrected exports. Use a different key only for a different account. Already imported records are skipped, not updated."
       },
@@ -3110,6 +3118,7 @@
         "BOARD_STATUS_INVALID": "The selected status is not valid for the destination board. Select it again.",
         "BOARD_PRIORITY_INVALID": "The selected priority is not valid for the destination board. Select it again.",
         "BOARD_CATEGORY_INVALID": "The selected category is not valid for the destination board. Select it again.",
+        "INTERACTION_TYPE_MISSING": "The mapped interaction type no longer exists in this tenant.",
         "BOARD_SUBCATEGORY_INVALID": "The selected subcategory must belong to the selected category on the destination board.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Source ticket dates cannot be retained: they must be valid, not in the future, ordered from opening to closure, and consistent with the mapped open or closed status. The import uses the current time instead.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "The source comment date cannot be retained: it must be valid, not in the future, and on or after the effective ticket opening date. The import uses the current time instead.",
@@ -3152,7 +3161,8 @@
         "referencedRowSkipped": "Reference {{column}} points to a record that was skipped. The row was skipped.",
         "textTruncated": "The text in {{column}} was longer than the import allows and was shortened.",
         "rowIds": "Source IDs were missing for {{count}} rows. Row numbers were used; keep the export unchanged.",
-        "tooLarge": "A value exceeded the allowed size and was omitted."
+        "tooLarge": "A value exceeded the allowed size and was omitted.",
+        "excludedReference": "The links in {{column}} were removed because the target type was excluded. Rows affected: {{count}}."
       },
       "entities": {
         "organizations": "Organizations",
@@ -3449,16 +3459,17 @@
           "pending": "Waiting",
           "pulling": "Copying",
           "stored": "Copied",
-          "failed": "Failed"
+          "failed": "Failed",
+          "excluded": "Excluded by operator"
         },
         "options": {
           "sinceLabel": "Only records changed on or after",
-          "sinceHelp": "Leave this empty to bring everything across. Clients, locations, contacts and assets always come across in full, so no ticket arrives without them.",
+          "sinceHelp": "The date only filters tickets and their comments, time entries and attachments.",
           "boardsLabel": "Boards to leave out",
           "boardOption": "{{board}} ({{count}} tickets)",
           "changed": "The counts above are for the previous selection. Update them to see what this one would bring across.",
           "since": "Records changed on or after {{date}}",
-          "sinceNone": "Everything the source holds",
+          "sinceNone": "All dates",
           "excluded": "Boards left out: {{count}}"
         },
         "limit": {
@@ -3469,7 +3480,7 @@
           "adviceBoards": "Leave more boards out to bring the selection under the limit.",
           "adviceFixed": "These records always come across in full, so no option here can reduce them. This source cannot be imported in one go yet: cancel this import, and ask Alga support about bringing it across in stages.",
           "unknown": "{{feed}}: the source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.",
-          "unknownPackage": "The source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.",
+          "unknownPackage": "The selected feeds could produce {{selected}} rows. The import limit is {{limit}} rows. The exact count depends on the records copied.",
           "unknownAdvice": "You can start the copy. If more than the limit arrives, the conversion refuses it and nothing is imported, so a narrower selection is the safer choice."
         },
         "unreadable": "These could not be read with this connection: {{feeds}}",
@@ -3521,6 +3532,31 @@
         "omissions": "Hardware is reconciled against existing RMM-synced devices before anything is written. Licenses import with their seat holders; accessories, consumables, and components import as stock in one stock location per Snipe-IT location. Product keys are never pulled.",
         "pulling": "Pulling from Snipe-IT…",
         "connectSubmit": "Pull & start import"
+      },
+      "selection": {
+        "title": "Record types to import",
+        "preset": "Tickets and time entries only",
+        "attachments": "Attachments",
+        "always": "Required for this source",
+        "requiredBy": "Required by {{name}}",
+        "excluded": "{{name}} — Excluded by operator",
+        "excludedCount": "{{name}} — Excluded by operator ({{atSource}} at source)",
+        "leftOut": "Excluded types — {{names}}",
+        "upload": "Upload the files for the selected types. You can omit files for excluded types.",
+        "contractDrafts": "Contracts arrive as inactive drafts.",
+        "technicians": "Map technicians to import nonbillable time.",
+        "attachmentMetadata": "Attachment metadata lists excluded files.",
+        "limit": "Leave out record types to reduce the selection, then update the counts.",
+        "connectWisePullComments": "If omitted — No ticket notes, responses or ticket descriptions.",
+        "omit": {
+          "tickets": "If omitted — No tickets or ticket history.",
+          "ticket_comments": "If omitted — No ticket notes or responses.",
+          "time_entries": "If omitted — No time logged against tickets.",
+          "attachments": "If omitted — No inventory of attachment names and sizes.",
+          "assets": "If omitted — No assets or ticket links to assets.",
+          "contracts": "If omitted — No contract drafts or links to contract lines.",
+          "products": "If omitted — No products or unit prices."
+        }
       }
     },
     "jobDetails": {

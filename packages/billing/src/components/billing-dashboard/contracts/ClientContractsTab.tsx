@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { useRouter } from 'next/navigation';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Badge } from '@alga-psa/ui/components/Badge';
@@ -1090,8 +1090,8 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <LoadingIndicator
             className="py-12 text-muted-foreground"
             layout="stacked"
@@ -1099,27 +1099,27 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
             text={t('clientContracts.loading', { defaultValue: 'Loading client contracts...' })}
             textClassName="text-muted-foreground"
           />
-        </Box>
+        </div>
       </Card>
     );
   }
 
   if (error) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <Alert variant="destructive">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
-        </Box>
+        </div>
       </Card>
     );
   }
 
   return (
     <>
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <Tabs
             value={contractsViewTab}
             onValueChange={setContractsViewTab}
@@ -1303,7 +1303,7 @@ const ClientContractsTab: React.FC<ClientContractsTabProps> = ({ onRefreshNeeded
               )}
             </TabsContent>
           </Tabs>
-        </Box>
+        </div>
       </Card>
       <ContractWizard
         open={showClientWizard}

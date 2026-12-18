@@ -1,14 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import {
-  getClientContractLineSettingsAsync,
-  updateClientContractLineSettingsAsync
-} from "../../lib/billingHelpers";
+import { consumeInitial } from '../../lib/consumeInitial';
+import { getClientContractLineSettingsAsync, updateClientContractLineSettingsAsync } from "../../lib/clientContractLineSettingsClient";
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
 // Local type definition to avoid circular dependency
@@ -19,17 +16,20 @@ interface BillingSettings {
 
 interface ClientZeroDollarInvoiceSettingsProps {
   clientId: string;
+  /** Preloaded by the billing-setup bundle (null = no client row); absent = fetch. */
+  initialSettings?: any | null;
 }
 
-const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsProps> = ({ clientId }) => {
+const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsProps> = ({ clientId, initialSettings }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
   const [settings, setSettings] = useState<BillingSettings | null>(null);
   const [useDefault, setUseDefault] = useState(true);
 
   useEffect(() => {
     const loadSettings = async () => {
       try {
-        const clientSettings = await getClientContractLineSettingsAsync(clientId);
+        const clientSettings = await consumeInitial(initialSettingsRef, () => getClientContractLineSettingsAsync(clientId));
         if (clientSettings) {
           setSettings(clientSettings);
           setUseDefault(false);
@@ -122,9 +122,9 @@ const ClientZeroDollarInvoiceSettings: React.FC<ClientZeroDollarInvoiceSettingsP
   return (
     <div className="mt-6">
       <div>
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
           {t('clientZeroDollarInvoiceSettings.title', { defaultValue: 'Zero-dollar invoice settings' })}
-        </Text>
+        </div>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
             <Switch

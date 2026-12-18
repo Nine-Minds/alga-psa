@@ -13,12 +13,61 @@ describe('Enterprise tenant lifecycle manifest', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toContain('project_task_description_upload_sessions');
     expect(parseActivityLiteral()).toContain('project_task_description_upload_sessions');
   });
-  it('deletes service identities before users while preserving the shared order', () => {
+  it('deletes enterprise-only tables before shared tables while preserving the shared order', () => {
     const sharedOrder = tenantDeletionOrder(SHARED_TENANT_TABLE_MANIFEST);
     const enterpriseOrder = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(sharedOrder).not.toContain('service_principals');
-    expect(enterpriseOrder).toEqual(['service_principals', ...sharedOrder]);
+    const enterprisePrefix = [
+      'service_principals',
+      'marketplace_pool_allocation_shares',
+      'marketplace_pool_funding_links',
+      'marketplace_snapshot_cycle_seen',
+      'marketplace_scope_coverage',
+      'marketplace_ingestion_row_rejections',
+      'marketplace_ingestion_staged_pages',
+      'marketplace_ingestion_runs',
+      'marketplace_stream_checkpoints',
+      'marketplace_mapping_reviews',
+      'marketplace_subject_mappings',
+      'marketplace_account_mappings',
+      'marketplace_offer_costs',
+      'marketplace_supplier_offers',
+      'marketplace_observations',
+      'marketplace_external_identities',
+      'marketplace_sources',
+      'marketplace_connections',
+    ];
+    for (const table of enterprisePrefix) {
+      expect(sharedOrder).not.toContain(table);
+    }
+    expect(enterpriseOrder).toEqual([...enterprisePrefix, ...sharedOrder]);
     expect(enterpriseOrder.indexOf('service_principals')).toBeLessThan(enterpriseOrder.indexOf('users'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_observations'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('clients'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_funding_links')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_funding_links')).toBeLessThan(enterpriseOrder.indexOf('service_catalog'));
+    expect(enterpriseOrder.indexOf('marketplace_snapshot_cycle_seen')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_snapshot_cycle_seen')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_scope_coverage')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_ingestion_row_rejections')).toBeLessThan(enterpriseOrder.indexOf('marketplace_ingestion_staged_pages'));
+    expect(enterpriseOrder.indexOf('marketplace_ingestion_staged_pages')).toBeLessThan(enterpriseOrder.indexOf('marketplace_ingestion_runs'));
+    expect(enterpriseOrder.indexOf('marketplace_ingestion_runs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_stream_checkpoints')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_account_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_subject_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_subject_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_account_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_offer_costs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_offer_costs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_observations'));
+    expect(enterpriseOrder.indexOf('marketplace_supplier_offers')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_observations')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_observations')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_external_identities')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_sources')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
     expect(computeTenantDeletionOrder(TENANT_TABLE_MANIFEST).violations).toEqual([]);
     expect(TENANT_TABLE_MANIFEST[0].scope).toEqual({ scope: 'tenant' });
   });
@@ -42,10 +91,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 679 unique ordered names, including catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+  it('has 696 unique ordered names, including marketplace pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(679);
-    expect(new Set(order).size).toBe(679);
+    expect(order).toHaveLength(696);
+    expect(new Set(order).size).toBe(696);
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
     expect(order).toContain('tenant_payment_terms');

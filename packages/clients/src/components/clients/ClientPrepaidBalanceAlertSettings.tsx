@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import CurrencyPicker from '@alga-psa/ui/components/CurrencyPicker';
-import { currencyFractionDigits } from '@alga-psa/core';
+import { currencyFractionDigits } from '@alga-psa/core/formatters';
 import toast from 'react-hot-toast';
 import {
   getErrorMessage,
@@ -24,10 +23,13 @@ import {
   updatePrepaidReplenishmentContractOverrideAsync,
   type PrepaidBalanceAlertSettingsInput,
 } from '../../lib/billingHelpers';
+import { consumeInitial } from '../../lib/consumeInitial';
 
 interface ClientPrepaidBalanceAlertSettingsProps {
   clientId: string;
   defaultCurrencyCode?: string | null;
+  initialSettings?: Awaited<ReturnType<typeof getPrepaidBalanceAlertSettingsAsync>>;
+  initialContractOverrides?: Awaited<ReturnType<typeof getPrepaidReplenishmentContractOverridesAsync>>;
 }
 
 type SettingsLoadState = 'not-loaded' | 'loading' | 'loaded' | 'failed';
@@ -115,8 +117,12 @@ const isUsableSettingsResult = (value: unknown): value is {
 const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSettingsProps> = ({
   clientId,
   defaultCurrencyCode,
+  initialSettings,
+  initialContractOverrides,
 }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
+  const initialOverridesRef = React.useRef(initialContractOverrides);
 
   const [settingsLoadState, setSettingsLoadState] = useState<SettingsLoadState>('not-loaded');
   const [loadedClientId, setLoadedClientId] = useState<string | null>(null);
@@ -151,8 +157,8 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
     (async () => {
       try {
         const [result, contractResult] = await Promise.all([
-          getPrepaidBalanceAlertSettingsAsync(clientId),
-          getPrepaidReplenishmentContractOverridesAsync(clientId),
+          consumeInitial(initialSettingsRef, () => getPrepaidBalanceAlertSettingsAsync(clientId)),
+          consumeInitial(initialOverridesRef, () => getPrepaidReplenishmentContractOverridesAsync(clientId)),
         ]);
         if (cancelled) return;
         if (isReturnedActionError(result)) {
@@ -376,9 +382,9 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
     return (
       <div className="mt-6">
         <div>
-          <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+          <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
             {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid Balance Alerts' })}
-          </Text>
+          </div>
           <div className="space-y-4">
             <p className="text-sm text-muted-foreground">
               {t('clientPrepaidBalanceAlertSettings.scheduleHelp', {
@@ -404,9 +410,9 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
   return (
     <div className="mt-6">
       <div>
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
           {t('clientPrepaidBalanceAlertSettings.title', { defaultValue: 'Prepaid Balance Alerts' })}
-        </Text>
+        </div>
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
             {t('clientPrepaidBalanceAlertSettings.scheduleHelp', {
@@ -610,9 +616,9 @@ const ClientPrepaidBalanceAlertSettings: React.FC<ClientPrepaidBalanceAlertSetti
 
           {bucketEnabled && contractOverrides.length > 0 && (
             <div className="ml-8 space-y-3 rounded-md border p-3">
-              <Text as="div" size="2" weight="medium">
+              <div className="text-sm font-medium">
                 {t('clientPrepaidBalanceAlertSettings.contractOverrideTitle', { defaultValue: 'Contract replenishment override' })}
-              </Text>
+              </div>
               <CustomSelect
                 id="prepaid-replenishment-contract"
                 label={t('clientPrepaidBalanceAlertSettings.contractOverrideContract', { defaultValue: 'Contract' })}

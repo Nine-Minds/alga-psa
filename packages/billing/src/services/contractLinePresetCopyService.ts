@@ -36,6 +36,7 @@ import { hasBundleFixedService, isUnitFixedService } from '../lib/fixedServiceBa
 import { normalizeContractLineDate, validateContractLineWindow } from '../lib/billing/contractLineWindow';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 
 export class ContractLinePresetDomainError extends Error {
     constructor(message: string) {
@@ -163,6 +164,7 @@ export async function copyPresetToContractLineInTransaction(
      */
     analyticsSink?: ContractLineCopiedAnalytics[],
 ): Promise<string> {
+    await lockTenantBilling(trx, tenantId);
     await assertContractClientScope(trx, tenantId, user, contractId);
     // Recurring rates come from overrides, preset services and the preset
     // fixed config; reject a negative value at any of those sources.

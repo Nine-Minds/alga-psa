@@ -1,11 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withTransaction } from '@alga-psa/db';
 import { expect, it, vi } from 'vitest';
 import * as sdk from '@alga-psa/migration-sdk';
 import { MigrationStager } from '@alga-psa/jobs/lib/migrations/MigrationStager';
 const reached = new Error('staging transaction reached');
-vi.mock('@alga-psa/db', () => ({ withTransaction: async () => { throw reached; }, tenantDb: vi.fn() }));
+vi.mock('@alga-psa/db', () => ({ withTransaction: vi.fn(async () => { throw reached; }), tenantDb: (trx: unknown) => trx }));
 it('stages the local conversion result without repeating validation on the host', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'amp-native-mc3-'));
   try {
@@ -17,5 +18,31 @@ it('stages the local conversion result without repeating validation on the host'
       await expect(new MigrationStager({} as never, 'tenant').stage('job', path, validation)).rejects.toBe(reached);
       expect(spy).not.toHaveBeenCalled();
     } finally { spy.mockRestore(); }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+it('skips excluded rows and their entity counts even for an older, complete package', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'amp-selection-mc9-'));
+  try {
+    const path = join(directory, 'complete.amp');
+    sdk.buildSamplePackage(path);
+    const inserted: Array<{ entity_type: string }> = [];
+    const trx = {
+      raw: vi.fn(), fn: { now: vi.fn() },
+      table: (table: string) => ({
+        where() { return this; },
+        first: async () => ({ pull_options: { excludeRecordTypes: ['assets'] } }),
+        delete: vi.fn(), update: vi.fn(),
+        insert: (rows: any) => {
+          if (['migration_staged_records', 'migration_job_entities'].includes(table)) inserted.push(...[rows].flat());
+        },
+      }),
+    };
+    vi.mocked(withTransaction).mockImplementationOnce(async (_db, work) => work(trx as never));
+    const result = await new MigrationStager({} as never, 'tenant').stage('job', path);
+    expect(result.validation.rowCounts.assets).toBeGreaterThan(0);
+    expect(result.stagedCounts.assets).toBeUndefined();
+    expect(inserted.some(row => row.entity_type === 'assets')).toBe(false);
+    expect(inserted.some(row => row.entity_type === 'tickets')).toBe(true);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
