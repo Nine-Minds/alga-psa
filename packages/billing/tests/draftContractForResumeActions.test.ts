@@ -1608,6 +1608,7 @@ describe('billing_timing persistence and inherit/override resume round-trip', ()
         });
         return builder;
       });
+      knex.raw = vi.fn(async () => undefined);
       return knex;
     };
 
@@ -1657,6 +1658,7 @@ describe('billing_timing persistence and inherit/override resume round-trip', ()
       )) as any;
 
       expect(insertedContracts).toHaveLength(1);
+      expect(knex.raw).toHaveBeenCalledWith(expect.stringContaining('pg_advisory_xact_lock'), ['tenant-1']);
       expect(insertedContracts[0].billing_timing).toBe('advance');
       expect(createdLines.map((l) => [l.contract_line_name, l.billing_timing])).toEqual([
         ['Pinned Arrears', 'arrears'],

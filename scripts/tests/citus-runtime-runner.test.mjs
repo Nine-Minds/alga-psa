@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { citusRuntimeFiles } from '../lib/citus-runtime-inventory.mjs';
+import { ensureCitusSharedPackagesBuilt } from '../lib/citus-shared-build.mjs';
 
 test('Citus runner records actual Vitest collection and fails before execution when a required suite disappears', t => {
   const source = fileURLToPath(new URL('../../', import.meta.url));
@@ -43,4 +44,36 @@ test('Citus runner records actual Vitest collection and fails before execution w
   assert.equal(read('evidence').status, 'failed');
   assert.equal(run(['one-file']).status, 1);
   assert.equal(read('collected'), null);
+});
+
+test('ensureCitusSharedPackagesBuilt builds workspace dist outputs when missing in a full checkout', t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'citus-shared-build-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, 'packages/core'), { recursive: true });
+  writeFileSync(path.join(root, 'nx.json'), '{}');
+  writeFileSync(path.join(root, 'packages/core/package.json'), '{}');
+
+  const calls = [];
+  const fakeSpawn = (cmd, args, opts) => {
+    calls.push({ cmd, args, opts });
+    return { status: 0 };
+  };
+
+  const first = ensureCitusSharedPackagesBuilt(root, fakeSpawn);
+  assert.equal(first.built, true);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].args.includes('run-many'));
+  assert.ok(calls[0].args.some(a => a.includes('@alga-psa/core')));
+
+  mkdirSync(path.join(root, 'packages/core/dist/lib'), { recursive: true });
+  mkdirSync(path.join(root, 'packages/db/dist'), { recursive: true });
+  mkdirSync(path.join(root, 'shared/dist'), { recursive: true });
+  writeFileSync(path.join(root, 'packages/core/dist/lib/formatters.js'), '');
+  writeFileSync(path.join(root, 'packages/db/dist/index.js'), '');
+  writeFileSync(path.join(root, 'shared/dist/index.js'), '');
+
+  const second = ensureCitusSharedPackagesBuilt(root, fakeSpawn);
+  assert.equal(second.built, false);
+  assert.equal(second.reason, 'already_built');
+  assert.equal(calls.length, 1);
 });

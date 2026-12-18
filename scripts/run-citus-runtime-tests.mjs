@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { planTestPartition } from './lib/test-sharding.mjs';
 import { citusRuntimeFiles } from './lib/citus-runtime-inventory.mjs';
+import { ensureCitusSharedPackagesBuilt } from './lib/citus-shared-build.mjs';
 import { reconcileExecution } from './lib/test-execution-evidence.mjs';
 import { testRevision } from './lib/test-revision.mjs';
 import { reconcileDiscovery } from './lib/test-discovery.mjs';
@@ -19,6 +20,7 @@ let evidence;
 try {
   if (process.argv.length !== 2) throw new Error('Citus runtime requires complete execution without CLI filters');
   if (process.env.TEST_DB_BACKEND !== 'citus') throw new Error('This gate requires TEST_DB_BACKEND=citus');
+  ensureCitusSharedPackagesBuilt(root);
   const before = testRevision(root);
   const run = args => spawnSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'),
     ...args], {
