@@ -6,7 +6,7 @@ import { listPaymentTerms, resolveAssignedTerm } from '@alga-psa/shared/billingC
 
 const require = createRequire(import.meta.url);
 const migration = require('../20261214160000_tenant_payment_terms.cjs');
-const sortOrderMigration = require('../20261218120000_add_sort_order_to_tenant_payment_terms.cjs');
+const sortOrderMigration = require('../20261218010000_add_sort_order_to_tenant_payment_terms.cjs');
 
 it('supports repeatable migration, sort_order backfill, tenant isolation and in-place changes', async () => {
   wireLocalTestDbEnv();

@@ -4,6 +4,7 @@ import { createTenantKnex, tenantDb, withTransaction } from "@alga-psa/db";
 import { Knex } from 'knex';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
 import { actionError, permissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { assertBoardScopedTicketStatusSelection } from '@shared/lib/boardScopedTicketStatusValidation';
@@ -32,7 +33,7 @@ import {
   type RemapUnrecognizedPaymentTermResult,
   type UnrecognizedPaymentTermSummary,
 } from '@shared/billingClients/tenantPaymentTerms';
-import type { CadenceOwner } from '@alga-psa/types';
+import type { CadenceOwner, IUserWithRoles } from '@alga-psa/types';
 import { DEFAULT_QUOTE_VALIDITY_DAYS, isValidQuoteValidityDays } from '../constants/billing';
 
 function tenantScopedTable(
@@ -609,6 +610,10 @@ export const getUnrecognizedPaymentTerms = withAuth(async (
     return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.readSettings');
   }
   const { knex } = await createTenantKnex();
+  const clientScope = await createClientScopeContext(knex, tenant, user as IUserWithRoles);
+  if ((await clientScope.narrowing('client')).narrowed) {
+    return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.readSettings');
+  }
   return listUnrecognizedPaymentTerms(knex, tenant);
 });
 
@@ -625,6 +630,10 @@ export const mapUnrecognizedPaymentTerm = withAuth(async (
   const { knex } = await createTenantKnex();
   try {
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      const clientScope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+      if ((await clientScope.narrowing('client')).narrowed) {
+        return permissionError('Permission denied', 'msp/billing-settings:errors.permissions.updateSettings');
+      }
       const counts = await remapUnrecognizedPaymentTerm(trx, tenant, input.legacyValue, input.targetTermId);
       const unrecognized = await listUnrecognizedPaymentTerms(trx, tenant);
       return { ...counts, unrecognized };
