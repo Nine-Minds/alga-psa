@@ -173,7 +173,13 @@
       "noLimit": " (Kein Limit)",
       "ofLimit": " von {{limit}}",
       "addLicensePrompt": "Um einen neuen Benutzer hinzuzufügen, müssen Sie zusätzliche Lizenzen erwerben",
-      "addLicense": "Lizenz hinzufügen"
+      "addLicense": "Lizenz hinzufügen",
+      "addLicenses": "Lizenzen hinzufügen",
+      "limitReached": "Alle Ihre MSP-Benutzerlizenzen sind vergeben.",
+      "invitationsHoldSeats_one": "{{count}} ausstehende Einladung belegt die letzte freie Lizenz, daher kann keine neue Einladung gesendet werden. Widerrufen Sie sie oder fügen Sie Lizenzen hinzu.",
+      "invitationsHoldSeats_other": "{{count}} ausstehende Einladungen belegen die verbleibenden Lizenzen, daher kann keine neue Einladung gesendet werden. Widerrufen Sie eine oder fügen Sie Lizenzen hinzu.",
+      "askAdmin": "Bitten Sie einen Kontoadministrator, Lizenzen hinzuzufügen.",
+      "opensInNewTab": "Wird in einem neuen Tab geöffnet, damit Ihre Eingaben hier erhalten bleiben."
     },
     "search": "Benutzer suchen",
     "filter": {

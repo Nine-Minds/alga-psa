@@ -173,7 +173,15 @@
       "noLimit": " (Bez limitu)",
       "ofLimit": " z {{limit}}",
       "addLicensePrompt": "Aby dodać nowego użytkownika, należy zakupić dodatkowe licencje",
-      "addLicense": "Dodaj licencję"
+      "addLicense": "Dodaj licencję",
+      "addLicenses": "Dodaj licencje",
+      "limitReached": "Wszystkie licencje użytkowników MSP są w użyciu.",
+      "invitationsHoldSeats_one": "{{count}} oczekujące zaproszenie zajmuje ostatnią wolną licencję, więc nie można wysłać nowego zaproszenia. Odwołaj je lub dodaj licencje.",
+      "invitationsHoldSeats_few": "{{count}} oczekujące zaproszenia zajmują pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "invitationsHoldSeats_many": "{{count}} oczekujących zaproszeń zajmuje pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "invitationsHoldSeats_other": "{{count}} oczekującego zaproszenia zajmuje pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "askAdmin": "Poproś administratora konta o dodanie licencji.",
+      "opensInNewTab": "Otwiera się w nowej karcie, więc wprowadzone tu dane pozostaną bez zmian."
     },
     "search": "Szukaj użytkowników",
     "filter": {

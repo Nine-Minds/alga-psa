@@ -173,7 +173,13 @@
       "noLimit": " (Ingen gräns)",
       "ofLimit": " av {{limit}}",
       "addLicensePrompt": "Du måste köpa fler licenser för att lägga till en ny användare",
-      "addLicense": "Lägg till licens"
+      "addLicense": "Lägg till licens",
+      "addLicenses": "Lägg till licenser",
+      "limitReached": "Alla dina MSP-användarlicenser används.",
+      "invitationsHoldSeats_one": "{{count}} väntande inbjudan upptar den sista lediga licensen, så ingen ny inbjudan kan skickas. Återkalla den eller lägg till licenser.",
+      "invitationsHoldSeats_other": "{{count}} väntande inbjudningar upptar de återstående licenserna, så ingen ny inbjudan kan skickas. Återkalla en eller lägg till licenser.",
+      "askAdmin": "Be en kontoadministratör att lägga till licenser.",
+      "opensInNewTab": "Öppnas i en ny flik, så det du har fyllt i här finns kvar."
     },
     "search": "Sök användare",
     "filter": {

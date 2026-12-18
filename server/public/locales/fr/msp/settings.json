@@ -173,7 +173,13 @@
       "noLimit": " (Aucune limite)",
       "ofLimit": " sur {{limit}}",
       "addLicensePrompt": "Pour ajouter un nouvel utilisateur, vous devez acheter des licences supplémentaires",
-      "addLicense": "Ajouter une licence"
+      "addLicense": "Ajouter une licence",
+      "addLicenses": "Ajouter des licences",
+      "limitReached": "Toutes vos licences d'utilisateur MSP sont utilisées.",
+      "invitationsHoldSeats_one": "{{count}} invitation en attente occupe la dernière licence libre : aucune nouvelle invitation ne peut être envoyée. Révoquez-la ou ajoutez des licences.",
+      "invitationsHoldSeats_other": "{{count}} invitations en attente occupent les licences restantes : aucune nouvelle invitation ne peut être envoyée. Révoquez-en une ou ajoutez des licences.",
+      "askAdmin": "Demandez à un administrateur du compte d'ajouter des licences.",
+      "opensInNewTab": "S'ouvre dans un nouvel onglet, pour que votre saisie reste telle quelle."
     },
     "search": "Rechercher des utilisateurs",
     "filter": {

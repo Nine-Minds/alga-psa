@@ -30,7 +30,8 @@ import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect
 import { Eye, EyeOff, ChevronDown, ChevronUp } from 'lucide-react';
 import UserAvatar from '@alga-psa/ui/components/UserAvatar';
 import CollapsiblePasswordChangeForm from './CollapsiblePasswordChangeForm';
-import { getLicenseUsageAction } from '@/lib/actions/licensingActions';
+import { getLicenseUsageAction, getUserSeatAvailabilityAction, type UserSeatAvailability } from '@/lib/actions/licensingActions';
+import { LicenseLimitMessage } from './LicenseLimitMessage';
 import toast from 'react-hot-toast';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -292,19 +293,48 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
     }
   };
 
+  const readSeatAvailability = async (): Promise<UserSeatAvailability | null> => {
+    try {
+      return await getUserSeatAvailabilityAction();
+    } catch (err) {
+      console.error('Error fetching seat availability:', err);
+      return null;
+    }
+  };
+
+  // The drawer may hold unsaved edits, so the purchase page opens in a new tab.
+  const showSeatLimitToast = (message: string, availability: UserSeatAvailability | null) => {
+    toast.error(
+      <LicenseLimitMessage message={message} access={availability} buttonId="user-details-add-licenses-btn" t={t} />,
+      { duration: 10000 }
+    );
+  };
+
+  // Hosted installs ask the seat check itself; elsewhere the license count decides, as before.
+  const seatLimitBlocksActivation = async (): Promise<boolean> => {
+    const availability = await readSeatAvailability();
+    if (availability?.purchaseInApp) {
+      if (availability.createRefusal !== 'LICENSE_LIMIT_REACHED') return false;
+      showSeatLimitToast(t('users.messages.error.licenseLimit'), availability);
+      return true;
+    }
+    const licenseResult = await getLicenseUsageAction();
+    if (licenseResult.success && licenseResult.data) {
+      const { limit, remaining } = licenseResult.data;
+      if (limit !== null && remaining === 0) {
+        toast.error(t('users.messages.error.licenseLimit'));
+        return true;
+      }
+    }
+    return false;
+  };
+
   const handleSave = async () => {
     if (user) {
       try {
         // Check license limit if trying to activate an MSP user
         if (user.user_type === 'internal' && user.is_inactive && isActive) {
-          const licenseResult = await getLicenseUsageAction();
-          if (licenseResult.success && licenseResult.data) {
-            const { limit, remaining } = licenseResult.data;
-            if (limit !== null && remaining === 0) {
-              toast.error(t('users.messages.error.licenseLimit'));
-              return;
-            }
-          }
+          if (await seatLimitBlocksActivation()) return;
         }
 
         // Validate the capacity before any write, so an unparseable value can't
@@ -343,7 +373,12 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
             SOLO_PLAN_LIMIT: 'users.messages.error.soloPlanLimit',
             USER_UPDATE_FAILED: 'userDetails.messages.error.updateFailed',
           };
-          toast.error((errorKeys[result.code] ? t(errorKeys[result.code] as string, { defaultValue: result.error }) : result.error));
+          const message = errorKeys[result.code] ? t(errorKeys[result.code] as string, { defaultValue: result.error }) : result.error;
+          if (result.code === 'LICENSE_LIMIT_REACHED') {
+            showSeatLimitToast(message, await readSeatAvailability());
+          } else {
+            toast.error(message);
+          }
           return;
         }
         if (result.user) {
@@ -696,14 +731,7 @@ const UserDetails: React.FC<UserDetailsProps> = ({ userId, onUpdate }) => {
               onCheckedChange={async (checked) => {
                 // Check license limit if trying to activate an MSP user
                 if (user && user.user_type === 'internal' && user.is_inactive && checked) {
-                  const licenseResult = await getLicenseUsageAction();
-                  if (licenseResult.success && licenseResult.data) {
-                    const { limit, remaining } = licenseResult.data;
-                    if (limit !== null && remaining === 0) {
-                      toast.error(t('users.messages.error.licenseLimit'));
-                      return;
-                    }
-                  }
+                  if (await seatLimitBlocksActivation()) return;
                 }
                 setIsActive(checked);
               }}

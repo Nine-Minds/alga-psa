@@ -173,7 +173,13 @@
       "noLimit": " (Onbeperk)",
       "ofLimit": " van {{limit}}",
       "addLicensePrompt": "U moet bykomende lisensies koop om ’n nuwe gebruiker by te voeg.",
-      "addLicense": "Voeg lisensie by"
+      "addLicense": "Voeg lisensie by",
+      "addLicenses": "Voeg lisensies by",
+      "limitReached": "Al u MSP-gebruikerlisensies is in gebruik.",
+      "invitationsHoldSeats_one": "{{count}} hangende uitnodiging hou die laaste vrye lisensie beset, dus kan geen nuwe uitnodiging gestuur word nie. Herroep dit of voeg lisensies by.",
+      "invitationsHoldSeats_other": "{{count}} hangende uitnodigings hou die oorblywende lisensies beset, dus kan geen nuwe uitnodiging gestuur word nie. Herroep een of voeg lisensies by.",
+      "askAdmin": "Vra ’n rekeningadministrateur om lisensies by te voeg.",
+      "opensInNewTab": "Maak in ’n nuwe oortjie oop, sodat wat u hier ingevul het behoue bly."
     },
     "search": "Soek gebruikers",
     "filter": {
