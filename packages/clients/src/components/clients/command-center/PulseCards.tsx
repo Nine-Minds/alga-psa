@@ -192,7 +192,7 @@ export function ServiceCard({ id, data, onOpen, onOpenTicket, onNewTicket, class
                     ticket.assigned_to_name ? (
                       <span className="text-[rgb(var(--color-text-500))] truncate">{ticket.assigned_to_name}</span>
                     ) : (
-                      <span className="text-[rgb(var(--color-text-400))] italic">
+                      <span className="text-[rgb(var(--color-text-400))]">
                         {t('clientCommandCenter.service.unassigned', { defaultValue: 'Unassigned' })}
                       </span>
                     )
@@ -601,7 +601,7 @@ export function PeopleCard({ id, data, onOpen, onOpenContact, onAddContact, clas
                     </a>
                   )}
                   {!contact.phone && !contact.email && (
-                    <span className="text-[rgb(var(--color-text-400))] italic">
+                    <span className="text-[rgb(var(--color-text-400))]">
                       {t('clientCommandCenter.people.noContactInfo', { defaultValue: 'no contact info on file' })}
                     </span>
                   )}
@@ -892,7 +892,7 @@ export function RecordCard({ id, data, onOpen, onOpenAdditionalInfo, onOpenConta
               </button>
             ) : (
               <span
-                className={`ml-auto text-right truncate ${row.value ? 'text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-400))] italic'}`}
+                className={`ml-auto text-right truncate ${row.value ? 'text-[rgb(var(--color-text-900))]' : 'text-[rgb(var(--color-text-400))]'}`}
               >
                 {row.value ?? t('clientCommandCenter.record.unset', { defaultValue: 'not set' })}
               </span>

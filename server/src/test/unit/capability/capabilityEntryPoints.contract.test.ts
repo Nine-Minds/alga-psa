@@ -247,7 +247,6 @@ export const TEMPORAL_PREEXISTING_FORBIDDEN: Record<string, string> = {
   'next/headers.js': 'ui/lib/i18n/serverOnly',
   'next/headers': 'auth/getSession',
   'next/navigation': 'ui/context/UnsavedChangesContext',
-  'posthog-js/react': 'ui/hooks/useFeatureFlag (not capability-related)',
   'next/link': 'ui/components/extensions/DynamicNavigationSlot',
   'next/image': 'auth/components/MspSignIn',
   'next/server': 'auth/lib/apiAuth',

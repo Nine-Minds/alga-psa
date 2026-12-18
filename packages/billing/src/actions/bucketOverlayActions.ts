@@ -58,7 +58,11 @@ function bucketOverlayActionErrorFrom(error: unknown): BucketOverlayActionError 
     if (error.message.startsWith('Permission denied') || error.message === 'user is not logged in') {
       return permissionError(error.message);
     }
-    if (error.message.startsWith('Cannot edit bucket overlay')) {
+    if (
+      error.message.startsWith('Cannot edit bucket overlay') ||
+      error.message.startsWith('Cannot upsert bucket overlay') ||
+      error.message.startsWith('Cannot add a bucket pool to a Prepaid Block line')
+    ) {
       return actionError(error.message);
     }
   }

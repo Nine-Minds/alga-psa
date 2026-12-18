@@ -53,7 +53,6 @@ import { useInsideDrawer } from '@alga-psa/ui/components/ModalityContext';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useFeatureFlag } from '@alga-psa/ui/hooks';
 import { useRouter } from 'next/navigation';
-import { Heading } from '@radix-ui/themes';
 import { AlertCircle, ExternalLink, RefreshCw, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { checkCurrentUserPermissions } from '@alga-psa/auth/actions/permissionActions';
@@ -1052,9 +1051,9 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
         </div>
 
         <div className="flex-1 flex items-center justify-between">
-          <Heading size="6" tabIndex={0} autoFocus>
+          <h2 tabIndex={0} autoFocus className="text-2xl font-semibold">
             {editedClient.client_name}
-          </Heading>
+          </h2>
 
           {isInDrawer && (
             <Button
@@ -1217,10 +1216,10 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               </p>
               {activeContactsToDeactivate.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700 mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                     {t('clientDetails.activeContacts', { defaultValue: 'Active contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {activeContactsToDeactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name || contact.email}
@@ -1252,10 +1251,10 @@ export const ClientQuickView: React.FC<ClientQuickViewProps> = ({
               </p>
               {inactiveContactsToReactivate.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700 mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                     {t('clientDetails.inactiveContacts', { defaultValue: 'Inactive contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {inactiveContactsToReactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name || contact.email}

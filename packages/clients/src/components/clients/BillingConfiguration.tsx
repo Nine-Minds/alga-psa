@@ -12,6 +12,9 @@ import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
 import {
   getClientTaxRates,
+  getClientBillingSetupBundle,
+  type ClientBillingSetupBundle,
+  type BillingSetupBundlePart,
   addClientTaxRate,
   updateDefaultClientTaxRate,
   type ClientTaxRateDetails,
@@ -75,13 +78,62 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
     const [taxRates, setTaxRates] = useState<ITaxRate[]>([]);
     const [clientTaxRates, setClientTaxRates] = useState<ClientTaxRateDetails[]>([]);
 
+    // One server round trip for everything the Billing setup view reads on mount
+    // (server actions run serially per browser). A part that failed in the bundle
+    // is handed down as undefined, so its section fetches (and reports) on its own.
+    const [bundleState, setBundleState] = useState<'loading' | 'ready' | 'failed'>('loading');
+    const [bundle, setBundle] = useState<ClientBillingSetupBundle | null>(null);
+
     React.useEffect(() => {
+        let cancelled = false;
+        setBundleState('loading');
+        setBundle(null);
+        const load = async () => {
+            try {
+                const result = await getClientBillingSetupBundle(client.client_id);
+                if (cancelled) return;
+                if (!result || isReturnedActionError(result) || typeof result !== 'object') {
+                    setBundleState('failed');
+                    return;
+                }
+                setBundle(result);
+                setBundleState('ready');
+            } catch (error) {
+                if (cancelled) return;
+                console.error('Failed to load billing setup bundle, falling back to per-section loads:', error);
+                setBundleState('failed');
+            }
+        };
+        void load();
+        return () => {
+            cancelled = true;
+        };
+    }, [client.client_id]);
+
+    const part = <T,>(p: BillingSetupBundlePart<T> | undefined): T | undefined =>
+        p && p.ok ? p.data : undefined;
+
+    React.useEffect(() => {
+        if (bundleState === 'loading') return;
+        if (bundle) {
+            const bundledTaxRates = part(bundle.taxRates);
+            const bundledClientTaxRates = part(bundle.clientTaxRates);
+            if (bundledTaxRates && bundledClientTaxRates) {
+                setTaxRates(bundledTaxRates);
+                setClientTaxRates(bundledClientTaxRates);
+                setErrorMessage(null);
+                return;
+            }
+        }
         const fetchData = async () => {
             try {
-                const fetchedTaxRates = await getTaxRatesAsync();
+                // Independent reads: issue together rather than one after the other.
+                const [fetchedTaxRates, fetchedClientTaxRates] = await Promise.all([
+                    getTaxRatesAsync(),
+                    getClientTaxRates(client.client_id),
+                ]);
                 setTaxRates(fetchedTaxRates);
 
-                const fetchedClientTaxRates = await getClientTaxRates(client.client_id);
                 if (isReturnedActionError(fetchedClientTaxRates)) {
                     const message = getErrorMessage(fetchedClientTaxRates);
                     setErrorMessage(message);
@@ -99,7 +151,8 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
             }
         };
         fetchData();
-    }, [client.client_id, t]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [client.client_id, bundleState, bundle]);
 
     const handleSelectChange = (name: string) => async (value: string) => {
         setBillingConfig(prev => ({ ...prev, [name]: value }));
@@ -257,41 +310,67 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                         ClientContractAssignment, whose edit dialog has its own <form>; it must
                         never sit inside this one (nested forms are invalid HTML and React submit
                         events bubble to the outer onSubmit). */}
+                    {bundleState === 'loading' ? (
+                        <div className="py-8 text-center text-sm text-[rgb(var(--color-text-500))]" id="billing-setup-loading">
+                            {t('common.states.loading', { defaultValue: 'Loading...' })}
+                        </div>
+                    ) : (
                     <form onSubmit={handleSubmit}>
                         <BillingConfigForm
                             billingConfig={billingConfig}
                             handleSelectChange={handleSelectChange}
                             contacts={contacts}
                             clientId={client.client_id}
+                            initialTenantDefaultTerms={part(bundle?.tenantDefaultPaymentTerms)}
+                            initialTemplates={part(bundle?.invoiceTemplates)}
+                            initialDefaultTemplate={part(bundle?.defaultInvoiceTemplate)}
+                            initialTaxRegions={part(bundle?.taxRegions)}
                         />
 
-                        <ClientBillingSchedule clientId={client.client_id} />
+                        <ClientBillingSchedule
+                            clientId={client.client_id}
+                            initialConfig={part(bundle?.billingCycleAnchor)}
+                        />
 
-                        <ClientBillingProfiles clientId={client.client_id} />
+                        <ClientBillingProfiles
+                            clientId={client.client_id}
+                            initialProfiles={part(bundle?.billingProfiles)}
+                            initialAutopayByProfileId={part(bundle?.billingProfiles) ? bundle?.autopayByProfileId : undefined}
+                        />
 
                         <ClientZeroDollarInvoiceSettings
                             clientId={client.client_id}
+                            initialSettings={part(bundle?.contractLineSettings)}
                         />
 
                         <ClientDefaultTimeEntryServiceSettings
                             clientId={client.client_id}
+                            initialSettings={part(bundle?.contractLineSettings)}
+                            initialServices={part(bundle?.hourlyServices)}
                         />
 
                         <ClientCreditExpirationSettings
                             clientId={client.client_id}
+                            initialSettings={part(bundle?.contractLineSettings)}
                         />
 
                         <ClientPrepaidBalanceAlertSettings
                             clientId={client.client_id}
                             defaultCurrencyCode={client.default_currency_code}
+                            initialSettings={part(bundle?.prepaidAlertSettings)}
+                            initialContractOverrides={part(bundle?.prepaidContractOverrides)}
                         />
 
                         <ClientCreditDrawdownSettings
                             clientId={client.client_id}
+                            initialSettings={part(bundle?.contractLineSettings)}
+                            initialServiceTypes={part(bundle?.serviceTypes)}
+                            initialResolvedPolicy={part(bundle?.resolvedCreditDrawdownPolicy)}
                         />
 
                         <ClientExternalCreditSettings
                             clientId={client.client_id}
+                            initialSettings={part(bundle?.contractLineSettings)}
                         />
 
                         <DrawerFooter>
@@ -307,6 +386,7 @@ const BillingConfiguration: React.FC<BillingConfigurationProps> = ({ client, onS
                             </Button>
                         </DrawerFooter>
                     </form>
+                    )}
                 </TabsContent>
 
                 <TabsContent value="contracts" className="space-y-6">

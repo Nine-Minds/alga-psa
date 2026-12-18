@@ -22,7 +22,7 @@ const env = vi.hoisted(() => ({ tenant: 'internal' as string | null, pathname: '
 const flagChecker = vi.hoisted(() => vi.fn(async () => true));
 const resolvePublicQuoteRequest = vi.hoisted(() => vi.fn(async () => ({ reader: { locale: 'de' } })));
 
-vi.mock('next/font/local', () => ({ default: () => ({ className: 'font', variable: '--font' }) }));
+vi.mock('next/font/local', () => ({ default: () => ({ className: 'font', variable: '--font', style: { fontFamily: "'__Inter_test'" } }) }));
 vi.mock('next/headers.js', () => ({
   headers: async () => new Headers({ host: 'localhost:3000', 'x-pathname': env.pathname }),
   cookies: async () => ({ get: () => undefined, getAll: () => [] }),
