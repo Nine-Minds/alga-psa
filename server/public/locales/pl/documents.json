@@ -69,7 +69,8 @@
       "methods": {
         "emailLink": "Link w wiadomości e-mail",
         "portal": "Portal klienta",
-        "msp": "Zarejestrowane przez MSP"
+        "msp": "Zarejestrowane przez MSP",
+        "external": "Zamówienie zewnętrzne"
       }
     },
     "quoteNumber": "Oferta nr",

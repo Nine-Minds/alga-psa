@@ -3081,8 +3081,10 @@ export class BillingEngine {
         "usage_tracking.*",
         "service_catalog.service_name",
         "service_catalog.default_rate",
+        "service_catalog.item_kind",
         "service_catalog.tax_rate_id",
       );
+    const unpricedProductUsage: typeof blockedFromCatalogPricing = [];
 
     for (const record of usageRecords) {
       if (
@@ -3161,6 +3163,21 @@ export class BillingEngine {
             : undefined,
       });
 
+      if (
+        requireCatalogPricingDecision &&
+        record.item_kind === "product" &&
+        (record.custom_rate ?? record.default_rate) == null
+      ) {
+        // A product without a catalog price (an imported order created it). 0 would be a price,
+        // so generation refuses; the listing still shows the record.
+        unpricedProductUsage.push({
+          kind: "usage_record",
+          id: record.usage_id,
+          label: record.service_name ?? record.usage_id,
+        });
+        continue;
+      }
+
       const quantity = Math.max(0, Number(record.quantity ?? 0));
       const rate = Math.ceil(record.custom_rate ?? record.default_rate ?? 0);
       const total = Math.ceil(quantity * rate);
@@ -3215,6 +3232,14 @@ export class BillingEngine {
         unresolved_reason:
           unresolvedReasonByRecordId.get(record.usage_id) ?? null,
       } satisfies IUsageBasedCharge);
+    }
+
+    if (unpricedProductUsage.length > 0) {
+      const names = [...new Set(unpricedProductUsage.map((item) => item.label))].join(", ");
+      throw new UnresolvedCatalogPricingError(
+        `Usage was recorded for products that have no catalog price (${names}). Set their price, then bill again.`,
+        unpricedProductUsage,
+      );
     }
 
     if (blockedFromCatalogPricing.length > 0) {
