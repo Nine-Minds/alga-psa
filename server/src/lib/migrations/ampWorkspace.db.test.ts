@@ -360,7 +360,7 @@ describe('AMP workspace replacement', () => {
         expect(failures.map(row => row.errors)).toEqual([]);
         expect(job.state, job.error).toBe('completed');
         expect(publishWorkflowEvent).not.toHaveBeenCalled();
-        for (const entity of AMP_BILLING_TABLES) expect(await own(WORKSPACE_MAPPING[entity].table), entity).toHaveLength(expectedRows(entity));
+        for (const entity of AMP_BILLING_TABLES) expect(await own(WORKSPACE_MAPPING[entity].table), entity).toHaveLength((await db(WORKSPACE_MAPPING[entity].table).where({ tenant: source })).length);
         const restoredLocation = await own('client_locations').first();
         expect(restoredLocation).toMatchObject({ region_code: 'AMP', email: 'ap@example.invalid',
           is_active: false, is_default: false, is_billing_address: true });
