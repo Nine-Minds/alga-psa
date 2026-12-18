@@ -207,6 +207,11 @@ import {
   HuduAutoSyncJobData,
 } from './handlers/huduAutoSyncHandler';
 import {
+  MARKETPLACE_READER_INGEST_JOB,
+  marketplaceReaderIngestHandler,
+  type MarketplaceReaderIngestJobData,
+} from './handlers/marketplaceReaderIngestHandler';
+import {
   SEARCH_VISIBLE_USER_REINDEX_JOB_NAME,
   searchVisibleUserReindexHandler,
   SearchVisibleUserReindexJobData,
@@ -800,6 +805,20 @@ export async function registerAllJobHandlers(
       registerOpts
     );
 
+    // Marketplace reader ingestion (EE-only, dark posture: no recurring schedule;
+    // runs only when explicitly invoked for a configured connection & source).
+    JobHandlerRegistry.register<MarketplaceReaderIngestJobData & BaseJobData>(
+      {
+        name: MARKETPLACE_READER_INGEST_JOB,
+        handler: async (jobId, data) => {
+          await marketplaceReaderIngestHandler(jobId, data);
+        },
+        retry: { maxAttempts: 1 }, // runner owns bounded retryable backoff & checkpoint resume
+        timeoutMs: 600000, // 10 minutes
+      },
+      registerOpts
+    );
+
     JobHandlerRegistry.register<ExtensionScheduledInvocationJobData & BaseJobData>(
       {
         name: 'extension-scheduled-invocation',
@@ -1300,7 +1319,7 @@ export function getAvailableJobHandlers(): string[] {
       process.env.EDITION === 'enterprise'
       || process.env.EDITION === 'ee'
       || process.env.NEXT_PUBLIC_EDITION === 'enterprise'
-        ? ['cleanup-ai-session-keys', 'workflow-quota-resume-scan', 'accounting-sync-cycle']
+        ? ['cleanup-ai-session-keys', 'workflow-quota-resume-scan', 'accounting-sync-cycle', MARKETPLACE_READER_INGEST_JOB]
         : []
     ),
   ];
