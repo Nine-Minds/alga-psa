@@ -19,6 +19,7 @@ import { useClientPickerSearch } from '../context/ClientPickerSearchContext';
 import type { EntityAvatarProps } from './EntityAvatar';
 import { useTranslation } from '../lib/i18n/client';
 import { AsyncClientPicker, type ClientPickerSearchFn, type PickerClientOption } from './AsyncClientPicker';
+export type { PickerClientOption } from './AsyncClientPicker';
 
 import { ReflectionContainer } from '../ui-reflection/ReflectionContainer';
 import { useAutomationIdAndRegister } from '../ui-reflection/useAutomationIdAndRegister';

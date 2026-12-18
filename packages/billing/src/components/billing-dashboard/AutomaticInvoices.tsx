@@ -967,13 +967,11 @@ const AutomaticInvoices: React.FC<AutomaticInvoicesProps> = ({ onGenerateSuccess
     const timer = setTimeout(() => {
       const trimmed = clientFilter.trim();
       // A filter that settles back to the committed value changes nothing.
-      // Otherwise commit filter + page reset + selection clear in one batch so
-      // exactly one fetch (page 1, new filter) follows.
+      // Prior selections are cleared synchronously in handleClientFilterChange,
+      // so do not wipe a new selection checked while the debounce is pending.
       if (trimmed === debouncedClientFilterRef.current) return;
       setDebouncedClientFilter(trimmed);
       setCurrentReadyPage(1);
-      setSelectedTargets(new Set());
-      setExpandedParentGroups(new Set());
     }, 300);
     return () => clearTimeout(timer);
   }, [clientFilter]);

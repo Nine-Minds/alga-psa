@@ -17,7 +17,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@alga-psa/ui/components/Card";
-import { Heading } from "@radix-ui/themes";
 import { Badge } from "@alga-psa/ui/components/Badge";
 import { Button } from "@alga-psa/ui/components/Button";
 import { Alert, AlertDescription } from "@alga-psa/ui/components/Alert";
@@ -947,13 +946,9 @@ const ContractTemplateDetail: React.FC = () => {
             <Badge variant="outline">{templateCurrency}</Badge>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Heading
-              as="h2"
-              size="7"
-              className="text-[rgb(var(--color-text-900))]"
-            >
+            <h2 className="text-3xl font-bold text-[rgb(var(--color-text-900))]">
               {contract.contract_name}
-            </Heading>
+            </h2>
             <Button
               id="toggle-basics-editor"
               size="sm"
@@ -1797,15 +1792,11 @@ const ContractTemplateDetail: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Layers3 className="h-4 w-4 text-blue-600" />
-            <Heading
-              as="h3"
-              size="5"
-              className="text-[rgb(var(--color-text-900))]"
-            >
+            <h3 className="text-xl font-semibold text-[rgb(var(--color-text-900))]">
               {t("templateDetail.composition.title", {
                 defaultValue: "Template Composition",
               })}
-            </Heading>
+            </h3>
           </div>
           <Button
             id="toggle-services-editor"

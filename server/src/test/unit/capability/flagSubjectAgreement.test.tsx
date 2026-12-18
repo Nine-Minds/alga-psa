@@ -36,7 +36,7 @@ vi.mock('@alga-psa/db', () => ({
   tenantDb: () => ({ table: () => ({ first: async () => ({ created_at: 'x', status: 'active' }) }) }),
 }));
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'u1', tenant: 'internal' } } }) }));
-vi.mock('posthog-js/react', () => ({ usePostHog: () => posthogJs }));
+vi.mock('@alga-psa/ui/context/PostHogClientContext', () => ({ usePostHogClient: () => posthogJs }));
 
 import { registerFeatureFlagChecker } from '@alga-psa/core/features';
 import {

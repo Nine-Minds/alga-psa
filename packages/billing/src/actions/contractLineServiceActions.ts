@@ -30,12 +30,13 @@ import {
   isActionMessageError,
   isActionPermissionError,
   permissionError,
-  getActionErrorMessageKey,
 } from '@alga-psa/ui/lib/errorHandling';
-import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+import {
+  contractLineServiceActionErrorFrom,
+  type ContractLineServiceActionError,
+} from './contractLineServiceActionErrors';
 
-type TenantScopedKnex = Knex | Knex.Transaction;
-export type ContractLineServiceActionError = ActionMessageError | ActionPermissionError;
+export type { ContractLineServiceActionError };
 
 export interface ContractLineServiceMembershipAddition {
   serviceId: string;
@@ -81,55 +82,6 @@ function isReturnedActionError(value: unknown): value is ContractLineServiceActi
   return isActionMessageError(value) || isActionPermissionError(value);
 }
 
-function contractLineServiceActionErrorFrom(error: unknown): ContractLineServiceActionError | null {
-  if (error instanceof Error && error.message.startsWith('Permission denied:')) {
-    return permissionError(error.message, getActionErrorMessageKey(error));
-  }
-
-  if (error instanceof Error) {
-    if (
-      error.message === 'System-managed default contracts are attribution-only; contract-line service configuration authoring is disabled.' ||
-      error.message === 'Products can only be added to fixed-fee contract lines.' ||
-      error.message === TEMPLATE_RATE_TIERS_UNSUPPORTED ||
-      error.message.includes('cannot be attached to contract lines') ||
-      error.message.includes('does not have') ||
-      error.message.includes('requires an hourly rate') ||
-      error.message.includes('must be a numeric value') ||
-      error.message.includes('Configuration type')
-    ) {
-      return actionError(error.message);
-    }
-    if (error.message.includes('not found')) {
-      return actionError('The selected contract line service is no longer available. Please refresh and try again.', 'msp/contract-lines:errors.service.unavailable');
-    }
-  }
-
-  const dbError = error as { code?: string; column?: string };
-  if (dbError?.code === '22P02') {
-    return actionError('One of the selected service values is invalid. Please refresh and try again.', 'msp/service-catalog:errors.service.invalidValue');
-  }
-  if (dbError?.code === '23502') {
-    return dbError.column
-      ? actionError(
-          `Missing required service field: ${dbError.column}.`,
-          'msp/service-catalog:errors.service.missingFieldNamed',
-          { field: dbError.column },
-        )
-      : actionError('Missing required service field.', 'msp/service-catalog:errors.service.missingField');
-  }
-  if (dbError?.code === '23503') {
-    return actionError('The selected contract line or service no longer exists. Please refresh and try again.', 'msp/contract-lines:errors.service.referenceMissing');
-  }
-  if (dbError?.code === '23505') {
-    return actionError('This service is already associated with the selected contract line.', 'msp/contract-lines:errors.service.duplicate');
-  }
-  if (dbError?.code === '23514') {
-    return actionError('One of the service values is not allowed. Please review the form and try again.', 'msp/contract-lines:errors.service.notAllowed');
-  }
-
-  return null;
-}
-
 function mapTemplateServiceRow(row: any): IContractLineService {
   return {
     tenant: row.tenant,
@@ -156,7 +108,7 @@ export const getContractLineServices = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const templateLine = await findTemplateLine(trx, tenant, contractLineId);
       if (templateLine) {
         const services = await tenantScopedTable(trx, tenant, 'contract_template_line_services')
@@ -199,7 +151,7 @@ export const getContractLineServicesWithNames = withAuth(async (
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const facade = tenantDb(trx, tenant);
       const query = facade.table('contract_line_services as cls');
       facade.tenantJoin(query, 'service_catalog as sc', 'cls.service_id', 'sc.service_id', { type: 'left' });
@@ -242,7 +194,7 @@ export const getContractLineService = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
       const templateLine = await findTemplateLine(trx, tenant, contractLineId);
       if (templateLine) {
         const service = await tenantScopedTable(trx, tenant, 'contract_template_line_services')
@@ -523,7 +475,7 @@ export const getContractLineServicesWithConfigurations = withAuth(async (
     if (!tenant) {
       throw new Error('tenant context not found');
     }
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
     const templateLine = mode === 'auto' && await findTemplateLine(trx, tenant, contractLineId);
     if (templateLine) {
       const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
@@ -694,7 +646,7 @@ export const getTemplateLineServicesWithConfigurations = withAuth(async (
       return permissionError('Permission denied: billing read required', 'msp/billing:errors.permissions.billingRead');
     }
     const { knex: db } = await createTenantKnex();
-    return withTransaction(db, async (trx: Knex.Transaction) => {
+    return await withTransaction(db, async (trx: Knex.Transaction) => {
     const configurations = await tenantScopedTable(trx, tenant, 'contract_template_line_service_configuration')
       .where({
         template_line_id: templateLineId,

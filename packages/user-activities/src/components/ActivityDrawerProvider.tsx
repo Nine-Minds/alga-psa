@@ -3,11 +3,18 @@
 
 import React, { createContext, useContext, useState, useCallback, ReactNode, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { Activity, ActivityType } from "@alga-psa/types";
 import { useDrawer } from "@alga-psa/ui";
-import { ActivityDetailViewerDrawer } from "./ActivityDetailViewerDrawer";
 import { useActivitiesCache } from "../hooks/useActivitiesCache";
 import { ActivitiesCacheProvider, useActivitiesInvalidationSignal } from "../hooks/ActivitiesCacheProvider";
+
+// Loaded lazily: the drawer pulls in the rich-text editor and notification UI,
+// which are only needed once the user opens an activity.
+const ActivityDetailViewerDrawer = dynamic(
+  () => import('./ActivityDetailViewerDrawer').then((m) => m.ActivityDetailViewerDrawer),
+  { ssr: false }
+);
 
 /**
  * Context for managing activity drawer state

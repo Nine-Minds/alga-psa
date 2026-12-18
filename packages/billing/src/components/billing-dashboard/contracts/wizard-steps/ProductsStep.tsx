@@ -10,6 +10,7 @@ import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContai
 import { CurrencyInput } from '@alga-psa/ui/components/CurrencyInput';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
 import { primeProductCatalogRates, useProductCatalogRates } from '../../../../hooks/useProductCatalogRates';
+import { isProductMissingPrice } from '../../../../lib/productPricingStatus';
 import { productUnitMarginCents } from '../../../../lib/productUnitMargin';
 import { ServiceCatalogPicker, ServiceCatalogPickerItem } from '../ServiceCatalogPicker';
 import type { ContractWizardData } from '../ContractWizard';
@@ -125,9 +126,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
             // undefined = not known yet (lookup in flight): claim nothing about the price meanwhile.
             const currencyRate: number | null | undefined = lookup?.currency_rate;
             const legacyDefaultRate = lookup?.default_rate ?? null;
-            const isMissingPrice = Boolean(
-              line.service_id && currencyRate === null && line.custom_rate == null,
-            );
+            const isMissingPrice = isProductMissingPrice(line, lookup);
             const effectiveUnitPrice =
               line.custom_rate ?? (currencyRate != null && currencyRate > 0 ? currencyRate : null);
             const showCost = canViewCost && lookup?.cost != null;
@@ -212,7 +211,7 @@ export function ProductsStep({ data, updateData }: ProductsStepProps) {
                           })}{' '}
                           {money(currencyRate, data.currency_code)}
                         </div>
-                      ) : currencyRate === null && line.service_id ? (
+                      ) : isMissingPrice ? (
                         <div className="text-xs text-amber-700">
                           {legacyDefaultRate !== null && legacyDefaultRate > 0
                             ? t('wizardProducts.validation.noCurrencyPriceWithLegacyHint', {
