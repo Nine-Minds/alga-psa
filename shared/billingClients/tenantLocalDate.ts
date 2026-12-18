@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
-import { Temporal } from '@js-temporal/polyfill';
-import { localDateForInstant, resolveEffectiveTimeZone, resolveTenantToday } from '@alga-psa/db';
+import { resolveEffectiveTimeZone, resolveTenantToday } from '@alga-psa/db';
+import { toLocalDateInTimeZone } from './clientContractStatus';
 
 /**
  * Tenant IANA timezone from `tenant_settings.settings.timezone`, or null when unset/unreadable.
@@ -30,6 +30,6 @@ export async function getTenantLocalToday(
   try {
     return (await resolveTenantToday(conn, tenant)).toString();
   } catch {
-    return localDateForInstant(Temporal.Now.instant(), 'UTC').toString();
+    return toLocalDateInTimeZone(new Date(), null);
   }
 }

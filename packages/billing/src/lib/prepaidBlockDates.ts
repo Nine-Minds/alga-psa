@@ -1,6 +1,6 @@
 import { Temporal } from '@js-temporal/polyfill';
 import type { Knex } from 'knex';
-import { resolveEffectiveTimeZone, resolveTenantToday } from '@alga-psa/db';
+import { resolveEffectiveTimeZone } from '@alga-psa/db';
 import { dbDateObjectToDateOnly } from '@alga-psa/shared/billingClients/dbDateOnly';
 
 /**
@@ -49,11 +49,9 @@ export async function resolvePrepaidBlockBusinessDate(
   tenant: string,
   at?: string | Date,
 ): Promise<string> {
-  if (at === undefined) {
-    return (await resolveTenantToday(trx, tenant)).toString();
-  }
   const timeZone = await resolveEffectiveTimeZone(trx, tenant);
-  return toBusinessDate(at, timeZone);
+  const instant = at === undefined ? new Date(Temporal.Now.instant().epochMilliseconds) : at;
+  return toBusinessDate(instant, timeZone);
 }
 
 function toPlainDate(value: string | Date): Temporal.PlainDate {

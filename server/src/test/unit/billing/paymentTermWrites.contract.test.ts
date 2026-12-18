@@ -29,17 +29,23 @@ it.each([
   'packages/billing/src/actions/manualInvoiceActions.ts',
   'packages/billing/src/actions/hourBlockActions.ts',
   'packages/billing/src/actions/salesOrderInvoicingActions.ts',
+  'packages/billing/src/actions/creditActions.ts',
+  'packages/billing/src/services/prepaidBlockFollowOnInvoice.ts',
   'packages/billing/src/services/quoteConversionService.ts',
   'shared/workflow/runtime/actions/businessOperations/crmWorkerDal.ts',
   'server/src/lib/api/services/InvoiceService.ts',
+  'server/src/lib/api/services/FinancialService.ts',
 ])('stores resolved terms on %s', file => {
   expect(source(file)).toContain('invoiceTermSnapshot(');
 });
 
+it('routes bucket auto-replenishment through createHourBlockPurchaseInvoiceInternal without overriding dueDate', () => {
+  const code = source('packages/billing/src/lib/prepaidAutoReplenishment.ts');
+  expect(code).toContain('createHourBlockPurchaseInvoiceInternal(');
+  expect(code).not.toMatch(/\bdueDate\s*:/);
+});
+
 it.each([
-  ['packages/billing/src/actions/creditActions.ts', 'due_date: now'],
-  ['packages/billing/src/lib/prepaidAutoReplenishment.ts', 'dueDate: invoiceDate'],
-  ['packages/billing/src/services/prepaidBlockFollowOnInvoice.ts', 'due_date: today'],
   ['ee/server/src/lib/extensions/invoicingHostApi.ts', 'input.dueDate ?? invoiceDate'],
 ])('keeps due-on-issue behavior without a term in %s', (file, expression) => {
   const code = source(file);
