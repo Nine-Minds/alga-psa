@@ -104,7 +104,10 @@ function createQueryBuilder(rows: Row[], tableName: string) {
       });
       return builder;
     }),
+    // These fixtures have no marked allocations to exclude.
+    whereNotExists: vi.fn(() => builder),
     whereRaw: vi.fn((sql: string) => {
+      if (tableName === 'hour_block_time_allocations' && sql === '?? = ?? AND ?? = ??') return builder;
       const commercialOnly = commercialTimeEntryRowFilter(sql);
       if (!commercialOnly) throw new Error(`Unsupported whereRaw expression: ${sql}`);
       resultRows = resultRows.filter(commercialOnly);
