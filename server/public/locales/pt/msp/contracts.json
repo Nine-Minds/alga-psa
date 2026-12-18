@@ -1705,7 +1705,9 @@
       "recurringUnitRateRequired": "Informe uma tarifa unitária para cada serviço recorrente.",
       "recurringQuantityWholeNumber": "A quantidade recorrente deve ser um número inteiro.",
       "fixedQuantityInvalid": "A quantidade deve ser zero ou maior.",
-      "fixedLineNoService": "A linha fixa \"{{lineName}}\" tem um valor recorrente mas nenhum serviço sobre o qual faturá-lo. Adicione um serviço antes de concluir."
+      "fixedLineNoService": "A linha fixa \"{{lineName}}\" tem um valor recorrente mas nenhum serviço sobre o qual faturá-lo. Adicione um serviço antes de concluir.",
+      "productPricingMissing": "Nenhum preço de catálogo em {{currency}} nem substituição de preço unitário para {{products}}. Informe uma substituição de preço unitário antes de continuar.",
+      "productPricingUnknown": "Os preços de catálogo em {{currency}} ainda estão carregando ou não puderam ser verificados para {{products}}. Aguarde o carregamento dos preços ou informe uma substituição de preço unitário antes de continuar."
     },
     "nav": {
       "back": "Voltar",

@@ -59,6 +59,16 @@ vi.mock('./useOpportunityDetailsDrawer', () => ({
 vi.mock('./MspClientAssets', () => ({ default: () => null }));
 vi.mock('./MspClientTickets', () => ({ default: () => null }));
 vi.mock('./MspContactTickets', () => ({ default: () => null }));
+// Heavy targets are loaded via next/dynamic; vite resolves those import()
+// specifiers up front, so stub the ones this test does not exercise.
+vi.mock('../assets/MspAssetAudits', () => ({ MspAssetAudits: () => null }));
+vi.mock('../tickets/MspRecurringTickets', () => ({ MspRecurringTicketsClientSection: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/reports/SpendByBillingProfileReport', () => ({
+  SpendByBillingProfileReport: () => null,
+}));
+vi.mock('@alga-psa/billing/components/billing-dashboard/UnresolvedChargeReview', () => ({
+  UnresolvedChargeReview: () => null,
+}));
 
 const { MspClientCrossFeatureProvider } = await import('./MspClientCrossFeatureProvider');
 const { useClientCrossFeature } = await import('@alga-psa/clients/context/ClientCrossFeatureContext');
@@ -78,14 +88,15 @@ describe('MspClientCrossFeatureProvider hour-blocks injection', () => {
     hourBlocksProps.length = 0;
   });
 
-  it('provides renderHourBlocksSection rendering HourBlocksSection with the caller props', () => {
+  it('provides renderHourBlocksSection rendering HourBlocksSection with the caller props', async () => {
     render(
       <MspClientCrossFeatureProvider>
         <HourBlocksProbe />
       </MspClientCrossFeatureProvider>,
     );
 
-    expect(screen.getByTestId('hour-blocks-stub')).toBeTruthy();
+    // HourBlocksSection is a next/dynamic component, so it resolves asynchronously.
+    expect(await screen.findByTestId('hour-blocks-stub')).toBeTruthy();
     expect(hourBlocksProps).toEqual([{ clientId: 'client-1', currencyCode: 'EUR' }]);
   });
 });

@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { usePostHog } from 'posthog-js/react';
+import { usePostHogClient } from '@alga-psa/ui/context/PostHogClientContext';
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { usePerformanceTracking } from '@alga-psa/analytics/client';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -121,7 +121,7 @@ const featureCards: FeatureCardDefinition[] = [
 ];
 
 const FeatureCard = ({ icon: Icon, title, description, analyticsName }: FeatureCardProps) => {
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
 
   const handleHover = () => {
     posthog?.capture('feature_card_hovered', {
@@ -157,7 +157,7 @@ const WelcomeDashboard = ({
   selfHost = false,
   welcomeCompanyName = null,
 }: DashboardContainerProps) => {
-  const posthog = usePostHog();
+  const posthog = usePostHogClient();
   const { t } = useTranslation('msp/dashboard');
   const [mobileDismissed, setMobileDismissed] = useState(initialMobileAppCardDismissed);
   const [isMobilePending, startMobileTransition] = useTransition();

@@ -1705,7 +1705,9 @@
       "recurringUnitRateRequired": "Voer een eenheidstarief in voor elke terugkerende dienst.",
       "recurringQuantityWholeNumber": "De terugkerende hoeveelheid moet een geheel getal zijn.",
       "fixedQuantityInvalid": "De hoeveelheid moet nul of hoger zijn.",
-      "fixedLineNoService": "Vaste regel \"{{lineName}}\" heeft een terugkerend bedrag maar geen dienst om het op te factureren. Voeg een dienst toe voordat u afrondt."
+      "fixedLineNoService": "Vaste regel \"{{lineName}}\" heeft een terugkerend bedrag maar geen dienst om het op te factureren. Voeg een dienst toe voordat u afrondt.",
+      "productPricingMissing": "Geen {{currency}}-catalogusprijs of aangepaste prijs per eenheid voor {{products}}. Voer een aangepaste prijs per eenheid in voordat u doorgaat.",
+      "productPricingUnknown": "Catalogusprijzen in {{currency}} worden nog geladen of konden niet worden geverifieerd voor {{products}}. Wacht tot de prijzen zijn geladen of voer een aangepaste prijs per eenheid in voordat u doorgaat."
     },
     "nav": {
       "back": "Terug",

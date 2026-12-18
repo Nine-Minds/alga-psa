@@ -40,7 +40,8 @@
     "sessionDetails": "Detalhes da sessão (para suporte)",
     "sessionId": "ID da sessão:",
     "goToAccountManagement": "Vá para Gerenciamento de contas",
-    "enterpriseOnly": "Este recurso está disponível apenas no Pro."
+    "enterpriseOnly": "Este recurso está disponível apenas no Pro.",
+    "backToUsers": "Voltar para Usuários"
   },
   "subscriptionForm": {
     "title": "Gerenciar assinatura de licença",
@@ -1337,5 +1338,9 @@
   "common": {
     "cancel": "Cancelar",
     "save": "Salvar"
+  },
+  "billingErrors": {
+    "customerUnverified": "Não foi possível verificar a conta de cobrança deste espaço de trabalho, então as alterações de cobrança estão pausadas. Tentar novamente não vai ajudar: nossa equipe de suporte precisa verificar e vincular a conta.",
+    "contactSupport": "Falar com o suporte da Nine Minds"
   }
 }

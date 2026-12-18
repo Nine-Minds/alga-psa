@@ -1705,7 +1705,9 @@
       "recurringUnitRateRequired": "Podaj stawkę jednostkową dla każdej usługi cyklicznej.",
       "recurringQuantityWholeNumber": "Ilość cykliczna musi być liczbą całkowitą.",
       "fixedQuantityInvalid": "Ilość musi wynosić zero lub więcej.",
-      "fixedLineNoService": "Linia stała „{{lineName}}\" ma kwotę cykliczną, ale nie ma usługi, na której można ją rozliczyć. Dodaj usługę przed zakończeniem."
+      "fixedLineNoService": "Linia stała „{{lineName}}\" ma kwotę cykliczną, ale nie ma usługi, na której można ją rozliczyć. Dodaj usługę przed zakończeniem.",
+      "productPricingMissing": "Brak ceny katalogowej w walucie {{currency}} oraz nadpisanej ceny jednostkowej dla {{products}}. Wprowadź nadpisaną cenę jednostkową przed kontynuowaniem.",
+      "productPricingUnknown": "Ceny katalogowe w walucie {{currency}} nadal się ładują lub nie udało się ich zweryfikować dla {{products}}. Poczekaj na załadowanie cen lub wprowadź nadpisaną cenę jednostkową przed kontynuowaniem."
     },
     "nav": {
       "back": "Wstecz",

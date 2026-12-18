@@ -25,6 +25,7 @@ import {
 import { getUnsupportedRecurringAuthoringCombinationMessage } from '@shared/billingClients/recurringAuthoringValidation';
 import { getOwnerClientBillingCycleForContract } from '@shared/billingClients/clientCadenceLineFrequency';
 import { assertContractClientScope } from '../lib/billing/contractLineClientScope';
+import { lockTenantBilling } from '../lib/billing/billingMutationLock';
 import { DEFAULT_HOURLY_MINUTES } from '../constants/billing';
 
 
@@ -541,6 +542,7 @@ export const createCustomContractLine = withAuth(async (
             }
 
             // 1. Validate the input
+            await lockTenantBilling(trx, tenantId);
             await assertContractClientScope(trx, tenantId, user, contractId);
             if (!input.contract_line_name?.trim()) {
                 throw new ContractLinePresetDomainError('Contract line name is required');

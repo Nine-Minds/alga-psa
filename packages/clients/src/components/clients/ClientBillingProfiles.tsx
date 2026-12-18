@@ -41,16 +41,22 @@ import { useFeatureFlag } from '@alga-psa/ui/hooks/useFeatureFlag';
 
 interface ClientBillingProfilesProps {
   clientId: string;
+  /** Preloaded by the billing-setup bundle; absent callers fetch their own. */
+  initialProfiles?: ClientBillingProfile[];
+  initialAutopayByProfileId?: Record<string, unknown>;
 }
 
 const isReturnedActionError = (value: unknown) =>
   isActionMessageError(value) || isActionPermissionError(value);
 
-const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId }) => {
+const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId, initialProfiles, initialAutopayByProfileId }) => {
   const { t } = useTranslation('msp/clients');
   const { enabled: algaPayEnabled } = useFeatureFlag('alga-pay', { defaultValue: false });
-  const [profiles, setProfiles] = useState<ClientBillingProfile[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [profiles, setProfiles] = useState<ClientBillingProfile[]>(initialProfiles ?? []);
+  const [isLoading, setIsLoading] = useState(!initialProfiles);
+  // Autopay overviews from the bundle are only valid until the first reload.
+  const [autopayInitial, setAutopayInitial] = useState(initialAutopayByProfileId);
+  const hasInitialProfilesRef = React.useRef(!!initialProfiles);
   const [busyProfileId, setBusyProfileId] = useState<string | null>(null);
   const [newProfileName, setNewProfileName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
@@ -68,6 +74,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
         return;
       }
       setProfiles(result);
+      setAutopayInitial(undefined);
     } catch (error) {
       // The action can also *throw* (e.g. withAuth rejects before the action
       // body runs). Swallowing it into the toast keeps the promise returned by
@@ -80,6 +87,10 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
   }, [clientId]);
 
   useEffect(() => {
+    if (hasInitialProfilesRef.current) {
+      hasInitialProfilesRef.current = false;
+      return;
+    }
     void reload();
   }, [reload]);
 
@@ -312,7 +323,7 @@ const ClientBillingProfiles: React.FC<ClientBillingProfilesProps> = ({ clientId 
                       />
                     </div>
                   )}
-                  <ClientAutopaySettings clientId={clientId} billingProfileId={profile.billing_profile_id} profileName={profile.name} />
+                  <ClientAutopaySettings clientId={clientId} billingProfileId={profile.billing_profile_id} profileName={profile.name} initialOverview={autopayInitial?.[profile.billing_profile_id]} />
                   {algaPayEnabled && (
                     <AlgaPayBillingProfileAutopay
                       clientId={clientId}

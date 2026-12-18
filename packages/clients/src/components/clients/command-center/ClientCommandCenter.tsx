@@ -31,7 +31,8 @@ import {
   ServiceCard,
 } from './PulseCards';
 import { useCurrencyFormat } from '@alga-psa/ui/lib';
-import { formatCurrencyWithSymbol } from '@alga-psa/core/formatters';
+import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
+import { formatCurrencyFromMinorUnits } from '@alga-psa/core/formatters';
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -64,6 +65,10 @@ interface ClientCommandCenterProps {
   isAlgaDeskMode?: boolean;
   /** Whether the viewer holds `client:update` and should see RecordCard edit affordances. */
   canUpdateClient?: boolean;
+  /** Server-started first-paint data; each tile falls back to its client fetch when absent. */
+  initialPulse?: Promise<any>;
+  initialTimeline?: Promise<any>;
+  initialSoftware?: Promise<any>;
   t: TFn;
 }
 
@@ -100,6 +105,9 @@ export default function ClientCommandCenter({
   renderSurveySummaryCard,
   isAlgaDeskMode = false,
   canUpdateClient = false,
+  initialPulse,
+  initialTimeline,
+  initialSoftware,
   t,
 }: ClientCommandCenterProps) {
   const router = useRouter();
@@ -134,6 +142,7 @@ export default function ClientCommandCenter({
     () => getClientPulse(clientId),
     [clientId, pulseRefreshKey, refreshNonce],
     pulseFallback,
+    initialPulse,
   );
 
   const openContactQuickView = useContactQuickViewDrawer();
@@ -192,16 +201,15 @@ export default function ClientCommandCenter({
   }, [resolveTab, openFocus]);
 
   const { money } = useCurrencyFormat();
+  const { locale } = useFormatters();
   const currencyCode = pulse?.money?.currencyCode ?? 'USD';
-  const formatMoney = useCallback((cents: number) => {
+  const formatMoney = useCallback((cents: number, currency = currencyCode) => {
     try {
-      return formatCurrencyWithSymbol(cents / 100, undefined, currencyCode, {
-        maximumFractionDigits: cents % 100 === 0 ? 0 : 2,
-      });
+      return formatCurrencyFromMinorUnits(cents, locale, currency);
     } catch {
       return money(cents);
     }
-  }, [currencyCode, money]);
+  }, [currencyCode, locale, money]);
 
   const navigateToRef = useCallback((refType: string, refId: string) => {
     switch (refType) {
@@ -424,6 +432,7 @@ export default function ClientCommandCenter({
               getSummary={getSoftwareSummary}
               onOpen={focusOpener('software')}
               className={SPAN_HALF}
+              initial={initialSoftware}
               t={t}
             />
           )}
@@ -489,6 +498,7 @@ export default function ClientCommandCenter({
             formatMoney={formatMoney}
             onEventClick={handleTimelineEventClick}
             isAlgaDeskMode={isAlgaDeskMode}
+            initial={initialTimeline}
             t={t}
           />
         </div>

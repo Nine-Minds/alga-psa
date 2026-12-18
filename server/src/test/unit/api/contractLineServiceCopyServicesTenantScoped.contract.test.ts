@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
-const servicePath = resolve(__dirname, '../../../lib/api/services/ContractLineService.ts');
-const source = readFileSync(servicePath, 'utf8');
+// The REST copy delegates its service rows to the billing repository.
+const repositoryPath = resolve(__dirname, '../../../../../packages/billing/src/repositories/contractLineRepository.ts');
+const source = readFileSync(repositoryPath, 'utf8');
 
 function sectionBetween(startMarker: string, endMarker: string): string {
   const start = source.indexOf(startMarker);
@@ -17,14 +18,14 @@ function sectionBetween(startMarker: string, endMarker: string): string {
 
 describe('contract line service copy services tenant-scoped query contract', () => {
   it('uses structural tenant scoping for copy-service source configuration roots', () => {
-    const copySection = sectionBetween('private async copyPlanServices', 'private async copyPlanConfigurations');
-
-    expect(copySection).toContain('tenantDb(');
-    expect(copySection).toContain(".table('contract_line_service_configuration')");
-
-    expect(copySection).not.toMatch(
-      /trx\('contract_line_service_configuration'\)\s*\.(?:where|first|update|delete)/
+    const copySection = sectionBetween(
+      'async function cloneContractLineServiceRows',
+      "The usage state the source configuration bills under becomes the clone's OPENING",
     );
-    expect(copySection).not.toMatch(/\.where\('tenant', context\.tenant\)/);
+
+    expect(copySection).toContain("tenantScopedTable(trx, tenant, 'contract_line_service_configuration')");
+    expect(copySection).toContain("tenantScopedTable(trx, tenant, 'contract_pricing_schedules')");
+    expect(copySection).not.toMatch(/\btrx\s*\(/);
+    expect(copySection).not.toMatch(/\btrx\.(?:table|from)\(/);
   });
 });

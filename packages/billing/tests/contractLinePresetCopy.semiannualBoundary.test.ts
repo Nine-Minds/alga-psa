@@ -13,6 +13,7 @@ vi.mock('@alga-psa/db', () => ({ tenantDb: (trx: unknown) => trx }));
 vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
   createClientScopeContext: async () => ({ permits: async () => true }),
 }));
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 vi.mock('../src/models/contractLine', () => ({ default: { create: mocks.createLine } }));
 vi.mock('../src/models/contractLinePreset', () => ({ default: { findById: mocks.preset } }));
 vi.mock('../src/models/contractLinePresetFixedConfig', () => ({ default: {

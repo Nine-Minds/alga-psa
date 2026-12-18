@@ -1705,7 +1705,9 @@
       "recurringUnitRateRequired": "Geben Sie für jeden wiederkehrenden Service einen Stückpreis ein.",
       "recurringQuantityWholeNumber": "Die wiederkehrende Menge muss eine ganze Zahl sein.",
       "fixedQuantityInvalid": "Die Menge muss null oder größer sein.",
-      "fixedLineNoService": "Die feste Position „{{lineName}}\" hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu."
+      "fixedLineNoService": "Die feste Position „{{lineName}}\" hat einen wiederkehrenden Betrag, aber keinen Service, auf dem er abgerechnet werden kann. Fügen Sie vor dem Abschluss einen Service hinzu.",
+      "productPricingMissing": "Kein {{currency}}-Katalogpreis oder überschriebener Einheitspreis für {{products}}. Geben Sie einen überschriebenen Einheitspreis ein, bevor Sie fortfahren.",
+      "productPricingUnknown": "Katalogpreise in {{currency}} werden noch geladen oder konnten für {{products}} nicht überprüft werden. Warten Sie, bis die Preise geladen sind, oder geben Sie einen überschriebenen Einheitspreis ein, bevor Sie fortfahren."
     },
     "nav": {
       "back": "Zurück",

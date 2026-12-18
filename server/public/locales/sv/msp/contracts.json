@@ -1705,7 +1705,9 @@
       "recurringUnitRateRequired": "Ange ett enhetspris för varje återkommande tjänst.",
       "recurringQuantityWholeNumber": "Det återkommande antalet måste vara ett heltal.",
       "fixedQuantityInvalid": "Antalet måste vara noll eller större.",
-      "fixedLineNoService": "Den fasta raden \"{{lineName}}\" har ett återkommande belopp men ingen tjänst att fakturera det på. Lägg till en tjänst innan du slutför."
+      "fixedLineNoService": "Den fasta raden \"{{lineName}}\" har ett återkommande belopp men ingen tjänst att fakturera det på. Lägg till en tjänst innan du slutför.",
+      "productPricingMissing": "Inget katalogpris i {{currency}} eller anpassat enhetspris för {{products}}. Ange ett anpassat enhetspris innan du fortsätter.",
+      "productPricingUnknown": "Katalogpriser i {{currency}} läses fortfarande in eller kunde inte verifieras för {{products}}. Vänta tills priserna har lästs in eller ange ett anpassat enhetspris innan du fortsätter."
     },
     "nav": {
       "back": "Tillbaka",

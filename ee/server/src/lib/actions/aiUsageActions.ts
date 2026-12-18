@@ -16,6 +16,7 @@ import logger from '@alga-psa/core/logger';
 import type {
   AiAccountSummary,
   AiAutoTopupSettings,
+  AiCheckoutResult,
   AiGatewayResult,
   AiGatewayUnavailable,
   AiUsageActions,
@@ -32,6 +33,7 @@ import {
   createAiAddonCheckoutSession,
   createAiTopupCheckoutSession,
 } from '../aiGateway/checkout';
+import { billingCustomerUnverifiedResult } from '../stripe/billingCustomerUnverified';
 
 /**
  * Resolve the tenant from the session. Reads (account summary, usage history)
@@ -95,23 +97,34 @@ export async function setAiAutoTopup(
   return { status: 'ok', data: await aiGatewaySetAutoTopup(tenantId, settings) };
 }
 
-export async function startAiAddonCheckout(): Promise<AiGatewayResult<{ checkoutUrl: string }>> {
+/** A refused Stripe customer comes back as a code the screen names; anything else still throws. */
+async function checkout(start: () => Promise<{ checkoutUrl: string }>): Promise<AiCheckoutResult> {
+  try {
+    return { status: 'ok', data: await start() };
+  } catch (error) {
+    const unverified = billingCustomerUnverifiedResult(error);
+    if (unverified) return { status: 'refused', errorCode: unverified.errorCode };
+    throw error;
+  }
+}
+
+export async function startAiAddonCheckout(): Promise<AiCheckoutResult> {
   const tenantId = await requireBillingTenant();
   const unavailable = await gatewayUnavailable('startAiAddonCheckout');
   if (unavailable) return unavailable;
-  return { status: 'ok', data: await createAiAddonCheckoutSession(tenantId) };
+  return checkout(() => createAiAddonCheckoutSession(tenantId));
 }
 
 export async function startAiTopupCheckout(
   packPriceId: string,
-): Promise<AiGatewayResult<{ checkoutUrl: string }>> {
+): Promise<AiCheckoutResult> {
   const tenantId = await requireBillingTenant();
   if (!packPriceId || typeof packPriceId !== 'string') {
     throw new Error('A top-up pack must be selected');
   }
   const unavailable = await gatewayUnavailable('startAiTopupCheckout');
   if (unavailable) return unavailable;
-  return { status: 'ok', data: await createAiTopupCheckoutSession(tenantId, packPriceId) };
+  return checkout(() => createAiTopupCheckoutSession(tenantId, packPriceId));
 }
 
 /**

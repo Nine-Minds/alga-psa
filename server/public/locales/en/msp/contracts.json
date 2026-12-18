@@ -1705,7 +1705,9 @@
       "recurringUnitRateRequired": "Enter a unit rate for each recurring service.",
       "recurringQuantityWholeNumber": "Recurring quantity must be a whole number.",
       "fixedQuantityInvalid": "Quantity must be zero or greater.",
-      "fixedLineNoService": "Fixed line \"{{lineName}}\" has a recurring amount but no service to bill it on. Add a service before finishing."
+      "fixedLineNoService": "Fixed line \"{{lineName}}\" has a recurring amount but no service to bill it on. Add a service before finishing.",
+      "productPricingMissing": "No {{currency}} catalog price or unit price override for {{products}}. Enter a unit price override before continuing.",
+      "productPricingUnknown": "Catalog prices in {{currency}} are still loading or could not be verified for {{products}}. Wait for prices to load or enter a unit price override before continuing."
     },
     "nav": {
       "back": "Back",

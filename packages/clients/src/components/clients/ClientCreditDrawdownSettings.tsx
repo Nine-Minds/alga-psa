@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Text } from '@radix-ui/themes';
 import { Switch } from '@alga-psa/ui/components/Switch';
 import { Label } from '@alga-psa/ui/components/Label';
 import { Checkbox } from '@alga-psa/ui/components/Checkbox';
@@ -7,12 +6,9 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import toast from 'react-hot-toast';
 import { handleError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import {
-  getClientContractLineSettingsAsync,
-  updateClientContractLineSettingsAsync,
-  getServiceTypesForSelectionAsync,
-  getResolvedCreditDrawdownPolicyAsync,
-} from "../../lib/billingHelpers";
+import { getServiceTypesForSelectionAsync, getResolvedCreditDrawdownPolicyAsync } from "../../lib/billingHelpers";
+import { consumeInitial } from '../../lib/consumeInitial';
+import { getClientContractLineSettingsAsync, updateClientContractLineSettingsAsync } from "../../lib/clientContractLineSettingsClient";
 
 // Local type definition to avoid circular dependency
 interface BillingSettings {
@@ -52,10 +48,16 @@ function hasDrawdownOverrides(settings: BillingSettings | null): boolean {
 
 interface ClientCreditDrawdownSettingsProps {
   clientId: string;
+  initialSettings?: any | null;
+  initialServiceTypes?: Awaited<ReturnType<typeof getServiceTypesForSelectionAsync>>;
+  initialResolvedPolicy?: ResolvedDrawdownPolicy;
 }
 
-const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> = ({ clientId }) => {
+const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> = ({ clientId, initialSettings, initialServiceTypes, initialResolvedPolicy }) => {
   const { t } = useTranslation('msp/clients');
+  const initialSettingsRef = React.useRef(initialSettings);
+  const initialServiceTypesRef = React.useRef(initialServiceTypes);
+  const initialResolvedRef = React.useRef<ResolvedDrawdownPolicy | undefined>(initialResolvedPolicy);
   const [settings, setSettings] = useState<BillingSettings | null>(null);
   const [resolvedPolicy, setResolvedPolicy] = useState<ResolvedDrawdownPolicy | null>(null);
   const [useDefault, setUseDefault] = useState(true);
@@ -75,9 +77,9 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
       setUseDefault(true);
       try {
         const [clientSettings, serviceTypeResult, resolved] = await Promise.all([
-          getClientContractLineSettingsAsync(clientId),
-          getServiceTypesForSelectionAsync(),
-          getResolvedCreditDrawdownPolicyAsync(clientId),
+          consumeInitial(initialSettingsRef, () => getClientContractLineSettingsAsync(clientId)),
+          consumeInitial(initialServiceTypesRef, () => getServiceTypesForSelectionAsync()),
+          consumeInitial(initialResolvedRef, () => getResolvedCreditDrawdownPolicyAsync(clientId)),
         ]);
         if (cancelled) return;
         if (clientSettings) {
@@ -341,9 +343,9 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
   if (loadState !== 'ready' || !resolvedPolicy) {
     return (
       <div className="mt-6">
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
           {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit Draw-Down Settings' })}
-        </Text>
+        </div>
         <p className="text-sm text-muted-foreground">
           {loadState === 'error' || (loadState === 'ready' && !resolvedPolicy)
             ? t('clientCreditDrawdownSettings.loadError', { defaultValue: 'Failed to load settings' })
@@ -356,9 +358,9 @@ const ClientCreditDrawdownSettings: React.FC<ClientCreditDrawdownSettingsProps> 
   return (
     <div className="mt-6">
       <div>
-        <Text as="div" size="3" mb="4" weight="medium" className="text-gray-900">
+        <div className="text-base mb-4 font-medium text-[rgb(var(--color-text-900))]">
           {t('clientCreditDrawdownSettings.title', { defaultValue: 'Credit Draw-Down Settings' })}
-        </Text>
+        </div>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
             <Switch

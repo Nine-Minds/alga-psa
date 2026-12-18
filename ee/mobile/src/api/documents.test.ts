@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { deleteTicketDocument, getTicketDocuments, uploadTicketDocument } from "./documents";
+import { deleteDocument, listDocuments, ticketDocumentsPath, uploadDocument } from "./documents";
 import type { ApiClient } from "./client";
 
 function mockClient(response: unknown): ApiClient {
@@ -10,9 +10,9 @@ describe("documents api", () => {
   it("calls GET /api/v1/tickets/{id}/documents", async () => {
     const client = mockClient({ ok: true, data: { data: [] } });
 
-    await getTicketDocuments(client, {
+    await listDocuments(client, {
       apiKey: "api-key-1",
-      ticketId: "ticket-1",
+      documentsPath: ticketDocumentsPath("ticket-1"),
     });
 
     expect(client.request).toHaveBeenCalledWith({
@@ -27,9 +27,9 @@ describe("documents api", () => {
   it("calls POST /api/v1/tickets/{id}/documents with multipart form data", async () => {
     const client = mockClient({ ok: true, data: { data: { document_id: "doc-1" } } });
 
-    await uploadTicketDocument(client, {
+    await uploadDocument(client, {
       apiKey: "api-key-1",
-      ticketId: "ticket-1",
+      documentsPath: ticketDocumentsPath("ticket-1"),
       file: {
         uri: "file:///tmp/example.png",
         name: "example.png",
@@ -52,9 +52,9 @@ describe("documents api", () => {
   it("calls DELETE /api/v1/tickets/{id}/documents/{documentId}", async () => {
     const client = mockClient({ ok: true, data: { data: null } });
 
-    await deleteTicketDocument(client, {
+    await deleteDocument(client, {
       apiKey: "api-key-1",
-      ticketId: "ticket-1",
+      documentsPath: ticketDocumentsPath("ticket-1"),
       documentId: "doc-1",
     });
 

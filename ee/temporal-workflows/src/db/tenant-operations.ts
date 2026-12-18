@@ -710,9 +710,13 @@ export async function rollbackTenantInDB(
       const db = tenantDb(trx, tenantId);
       // Delete in proper order to avoid foreign key violations
 
-      // Delete user roles first (references users)
+      // Delete role assignments, grants, permissions and roles (user_roles also references users)
       // Whole-tenant teardown: admitted by the managed-role ownership guard (deletes of this tenant only).
-      await runAsTenantTeardown(tenantId, async () => await db.table('user_roles').delete());
+      await runAsTenantTeardown(tenantId, async () => {
+        for (const table of ['user_roles', 'role_permissions', 'permissions', 'roles']) {
+          await db.table(table).delete();
+        }
+      });
 
       // Delete users (references tenant)
       await db.table('users').delete();

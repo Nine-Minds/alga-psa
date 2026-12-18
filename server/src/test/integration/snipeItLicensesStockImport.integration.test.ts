@@ -220,6 +220,7 @@ async function createFixture(): Promise<Fixture> {
   ]);
   await grantUserPermissions(db, tenantId, ownerUserId, [
     { resource: 'contact', action: 'create' },
+    { resource: 'import_export', action: 'manage' },
     { resource: 'service', action: 'create' },
   ]);
 
