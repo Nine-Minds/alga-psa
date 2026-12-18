@@ -46,7 +46,7 @@ async function validateUpload(origin: StorageArtifactOrigin | undefined, mimeTyp
     await validateFileConfig(mimeType, fileSize);
 }
 import { LocalProviderConfig, S3ProviderConfig } from './types/storage';
-import { createTenantKnex } from '@alga-psa/db';
+import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { isValidUUID } from '@alga-psa/validation';
 import {
@@ -589,6 +589,11 @@ export class StorageService {
         }
     }
 
+    /**
+     * A document preview marked `kept_for_quotes` stays: a sent quote keeps its picture when the
+     * document is replaced, deleted or previewed again. The quote code clears the mark after the last
+     * line that shows the file, and then deletes it.
+     */
     static async deleteFile(file_id: string, deleted_by_id: string, transaction?: Knex.Transaction): Promise<void> {
         try {
             // Get file record
@@ -599,47 +604,70 @@ export class StorageService {
                 throw new Error('File not found');
             }
 
-            const config = await getStorageConfig();
-            const providerConfig = await this.getTypedProviderConfig<LocalProviderConfig | S3ProviderConfig>(config.defaultProvider);
-
-            // Get storage provider
-            const provider = await StorageProviderFactory.createProvider();
-
-            // Delete file from storage provider
-            await provider.delete(fileRecord.storage_path);
-
-            // Soft delete file record
-            await FileStoreModel.softDelete(knex, file_id, deleted_by_id);
-
-            try {
-              const deletedRecord = await FileStoreModel.findById(knex, file_id);
-              const deletedAt = deletedRecord?.deleted_at ?? new Date().toISOString();
-              const deletedByUserId = isValidUUID(deleted_by_id) ? deleted_by_id : undefined;
-
-              await publishWorkflowEvent({
-                eventType: 'DOCUMENT_DELETED',
-                payload: buildDocumentDeletedPayload({
-                  documentId: fileRecord.file_id,
-                  deletedByUserId,
-                  deletedAt,
-                }),
-                ctx: {
-                  tenantId: tenant!,
-                  occurredAt: deletedAt,
-                  actor: deletedByUserId
-                    ? { actorType: 'USER', actorUserId: deletedByUserId }
-                    : { actorType: 'SYSTEM' },
-                },
-                idempotencyKey: `document_deleted:${fileRecord.file_id}:${deletedAt}`,
-              });
-            } catch (error) {
-              console.error('[StorageService] Failed to publish DOCUMENT_DELETED workflow event', error);
+            // Only previews are ever shown on quotes, so every other file skips the check.
+            if (fileRecord.metadata?.context === 'document_preview') {
+                await withTransaction(knex, async (trx) => {
+                    // Waits for a quote line that is taking this file right now, then reads its mark.
+                    const current = await tenantDb(trx, fileRecord.tenant).table<FileStore>('external_files')
+                        .where({ file_id, is_deleted: false })
+                        .forUpdate()
+                        .first('metadata');
+                    if (!current || current.metadata?.kept_for_quotes) return;
+                    await this.removeStoredFile(trx, fileRecord, deleted_by_id, tenant!);
+                });
+                return;
             }
+            await this.removeStoredFile(knex, fileRecord, deleted_by_id, tenant!);
         } catch (error) {
             if (error instanceof StorageError) {
                 throw error;
             }
             throw new Error('Failed to delete file: ' + (error as Error).message);
+        }
+    }
+
+    private static async removeStoredFile(
+        knex: Knex | Knex.Transaction,
+        fileRecord: FileStore,
+        deleted_by_id: string,
+        tenant: string,
+    ): Promise<void> {
+        const file_id = fileRecord.file_id;
+        const config = await getStorageConfig();
+        const providerConfig = await this.getTypedProviderConfig<LocalProviderConfig | S3ProviderConfig>(config.defaultProvider);
+
+        // Get storage provider
+        const provider = await StorageProviderFactory.createProvider();
+
+        // Delete file from storage provider
+        await provider.delete(fileRecord.storage_path);
+
+        // Soft delete file record
+        await FileStoreModel.softDelete(knex, file_id, deleted_by_id);
+
+        try {
+          const deletedRecord = await FileStoreModel.findById(knex, file_id);
+          const deletedAt = deletedRecord?.deleted_at ?? new Date().toISOString();
+          const deletedByUserId = isValidUUID(deleted_by_id) ? deleted_by_id : undefined;
+
+          await publishWorkflowEvent({
+            eventType: 'DOCUMENT_DELETED',
+            payload: buildDocumentDeletedPayload({
+              documentId: fileRecord.file_id,
+              deletedByUserId,
+              deletedAt,
+            }),
+            ctx: {
+              tenantId: tenant!,
+              occurredAt: deletedAt,
+              actor: deletedByUserId
+                ? { actorType: 'USER', actorUserId: deletedByUserId }
+                : { actorType: 'SYSTEM' },
+            },
+            idempotencyKey: `document_deleted:${fileRecord.file_id}:${deletedAt}`,
+          });
+        } catch (error) {
+          console.error('[StorageService] Failed to publish DOCUMENT_DELETED workflow event', error);
         }
     }
 

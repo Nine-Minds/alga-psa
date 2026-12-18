@@ -31,6 +31,7 @@ import { enrichInvoiceViewModelWithLocations } from '../lib/adapters/invoiceAdap
 import { OPTIONAL_INCLUDED_LABEL, OPTIONAL_PENDING_LABEL, UNASSIGNED_LOCATION_LABEL, mapDbQuoteToViewModel } from '../lib/adapters/quoteAdapters';
 import { mapDbSalesOrderToViewModel } from '../lib/adapters/salesOrderAdapters';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
+import { attachQuoteLineImages } from './quoteLineImageService';
 import { evaluateTemplateAst } from '../lib/invoice-template-ast/evaluator';
 import { templateUsesComponentPricing } from '../lib/invoice-template-ast/componentPricing';
 import { INVOICE_TEMPLATE_BINDING_ALIASES } from '../lib/invoice-template-ast/bindingAliases';
@@ -989,6 +990,7 @@ export class PDFGenerationService {
       if (!templateAst) {
         throw new Error('No quote template AST available');
       }
+      await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
 
       const evaluation = evaluateTemplateAst(
         templateAst,
@@ -1214,6 +1216,7 @@ export class PDFGenerationService {
       if (!templateAst) {
         throw new Error('No quote template AST available for PDF generation');
       }
+      await attachQuoteLineImages(knex, this.tenant, quoteViewModel, templateAst);
 
       const evaluation = evaluateTemplateAst(
         templateAst,

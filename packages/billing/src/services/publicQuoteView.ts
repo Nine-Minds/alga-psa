@@ -23,6 +23,7 @@ import QuoteActivity from '../models/quoteActivity';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
 import { QUOTE_ACTIVITY_TYPES } from '../lib/quoteActivityTypes';
 import { resolveQuoteItemTaxesIfIncluded } from './quoteCalculationService';
+import { embedQuoteImages, resolveQuoteLineImageFiles } from './quoteLineImageService';
 
 export const PUBLIC_QUOTE_FIELDS = [
   'quote_number',
@@ -137,12 +138,19 @@ export function projectPublicQuoteView(
   return { quote: projectPublicQuote(quote), items, locations };
 }
 
-/** Loads the quote the way the portal does (Quote.getById) and returns only the allow-listed view. */
-export async function loadPublicQuoteView(
+export interface PublicQuoteContent {
+  /** Browser-bound. */
+  view: PublicQuoteView;
+  /** Stored picture of each line that has one, by `publicRef`. Server only: never send the file ids to a browser. */
+  imageFiles: ReadonlyMap<string, string>;
+}
+
+/** Loads the quote the way the portal does (Quote.getById): the allow-listed view and its pictures. */
+export async function loadPublicQuoteContent(
   knex: Knex | Knex.Transaction,
   tenant: string,
   quoteId: string,
-): Promise<PublicQuoteView | null> {
+): Promise<PublicQuoteContent | null> {
   const quote = await Quote.getById(knex, tenant, quoteId);
   // Templates and drafts are never client-facing (mirrors getAuthorizedClientQuote).
   if (!quote || quote.is_template || quote.status === 'draft') {
@@ -174,7 +182,30 @@ export async function loadPublicQuoteView(
       .whereIn('location_id', locationIds);
   }
 
-  return projectPublicQuoteView({ ...quote, quote_items: sourceItems }, locations);
+  const view = projectPublicQuoteView({ ...quote, quote_items: sourceItems }, locations);
+  const filesByItemId = await resolveQuoteLineImageFiles(knex, tenant, sourceItems);
+  const imageFiles = new Map(sourceItems.flatMap((item, index): Array<[string, string]> => {
+    const fileId = filesByItemId.get(item.quote_item_id);
+    return fileId ? [[view.items[index].publicRef, fileId]] : [];
+  }));
+  return { view, imageFiles };
+}
+
+export async function loadPublicQuoteView(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  quoteId: string,
+): Promise<PublicQuoteView | null> {
+  return (await loadPublicQuoteContent(knex, tenant, quoteId))?.view ?? null;
+}
+
+/** Small copies of the pictures as embedded data, by `publicRef`. */
+export async function loadPublicQuoteImages(
+  knex: Knex | Knex.Transaction,
+  tenant: string,
+  content: PublicQuoteContent,
+): Promise<Record<string, string>> {
+  return embedQuoteImages(knex, tenant, content.imageFiles, 'small');
 }
 
 /** Resolves opaque public item references inside the decision transaction only. */
@@ -216,9 +247,13 @@ function canonicalJson(value: unknown): string {
 
 /**
  * Pure: sha256 over everything the public page shows - the quote fields, the items
- * (stable order) and the locations (sorted by location_id).
+ * (stable order), the locations (sorted by location_id) and, only when a line has one, the stored
+ * pictures. A quote without pictures hashes exactly as it did before pictures existed.
  */
-export function fingerprintPublicQuoteView(view: Pick<PublicQuoteView, 'quote' | 'items' | 'locations'>): string {
+export function fingerprintPublicQuoteView(
+  view: Pick<PublicQuoteView, 'quote' | 'items' | 'locations'>,
+  imageFiles: ReadonlyMap<string, string> = new Map(),
+): string {
   const items = [...view.items].sort(
     (a, b) =>
       (Number(a.display_order) || 0) - (Number(b.display_order) || 0) ||
@@ -227,7 +262,10 @@ export function fingerprintPublicQuoteView(view: Pick<PublicQuoteView, 'quote' |
   const locations = [...(view.locations ?? [])].sort((a, b) =>
     String(a.publicRef).localeCompare(String(b.publicRef)),
   );
-  return createHash('sha256').update(canonicalJson({ quote: view.quote, items, locations }), 'utf8').digest('hex');
+  const images = imageFiles.size > 0 ? { images: Object.fromEntries(imageFiles) } : {};
+  return createHash('sha256')
+    .update(canonicalJson({ quote: view.quote, items, locations, ...images }), 'utf8')
+    .digest('hex');
 }
 
 /**
@@ -240,8 +278,8 @@ export async function computePublicQuoteFingerprint(
   tenant: string,
   quoteId: string,
 ): Promise<string | null> {
-  const view = await loadPublicQuoteView(knexOrTrx, tenant, quoteId);
-  return view ? fingerprintPublicQuoteView(view) : null;
+  const content = await loadPublicQuoteContent(knexOrTrx, tenant, quoteId);
+  return content ? fingerprintPublicQuoteView(content.view, content.imageFiles) : null;
 }
 
 const VIEW_DEBOUNCE_MS = 60_000;

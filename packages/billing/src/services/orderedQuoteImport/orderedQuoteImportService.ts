@@ -34,6 +34,7 @@ import Quote from '../../models/quote';
 import QuoteActivity from '../../models/quoteActivity';
 import QuoteItem from '../../models/quoteItem';
 import { decideQuote } from '../quoteDecisionService';
+import { generatePendingQuoteImagePreviews } from '../quoteLineImageService';
 import {
   convertQuoteToDraftContract,
   convertQuoteToDraftSalesOrder,
@@ -283,6 +284,8 @@ async function createAcceptedQuote(
   };
   const id = await insertImport(trx, tenant, order.source, quote.quote_id, metadata);
 
+  // The quote is accepted without ever being sent, so this is the last moment to store its pictures.
+  await generatePendingQuoteImagePreviews(trx, tenant, quote.quote_id);
   const decision = await decideQuote({
     tenantId: tenant,
     quoteId: quote.quote_id,

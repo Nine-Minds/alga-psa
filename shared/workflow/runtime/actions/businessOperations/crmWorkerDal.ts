@@ -1,6 +1,7 @@
 import { invoiceTermSnapshot } from '../../../../billingClients/invoiceTermSnapshot';
 import { resolveInvoiceBillingTerms } from '../../../../billingClients/invoiceBillingTerms';
 import { assertQuoteLifecycleTransition, recordQuoteLifecycleTransition, transitionQuoteStatus, type QuoteLifecycleOptions } from '../../../../lib/quotes/quoteLifecycleEvents';
+import { withQuoteLineImage, type QuoteLineImage, type QuoteLineImageSource } from '../../../../lib/quotes/quoteLineImages';
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
@@ -703,6 +704,8 @@ export const QuoteActivity = {
  */
 export type QuoteItemCreateOptions = {
   catalogDescriptionSnapshot?: string | null;
+  /** The picture of the source line. Without it a product line takes the product's current picture. */
+  imageSnapshot?: QuoteLineImage;
 };
 
 // LEVERAGE: friction quote-item-dal-dup — this QuoteItem DAL duplicates
@@ -749,6 +752,9 @@ export const QuoteItem = {
     // crm.create_quote_from_template).
     let resolvedItem = { ...item } as Record<string, unknown> & { service_id?: string | null; quote_id: string; display_order?: number; unit_price?: number | null; quantity?: number | null; description?: string | null; service_item_kind?: string | null; cost?: number | null; cost_currency?: string | null; is_taxable?: boolean; tax_region?: string | null };
     delete (resolvedItem as { catalog_description?: string | null }).catalog_description;
+    delete resolvedItem.image_document_id;
+    delete resolvedItem.image_file_id;
+    let imageSource: QuoteLineImageSource | null = options.imageSnapshot ? { copyOf: options.imageSnapshot } : null;
 
     const snapshotFromOptions =
       options.catalogDescriptionSnapshot !== undefined
@@ -797,6 +803,7 @@ export const QuoteItem = {
       }
 
       const resolvedItemKind = resolvedItem.service_item_kind ?? service.item_kind ?? 'service';
+      if (!imageSource && service.item_kind === 'product') imageSource = { productId: item.service_id };
 
       // Catalog-description snapshot policy: a trusted server-internal copy flow
       // that supplies `options.catalogDescriptionSnapshot` keeps that value
@@ -856,18 +863,20 @@ export const QuoteItem = {
     const totalPrice = quantity * unitPrice;
     const displayOrder = resolvedItem.display_order ?? await getNextQuoteItemDisplayOrder(knexOrTrx, tenant, item.quote_id);
 
-    const [createdItem] = await tenantScopedTable(knexOrTrx, tenant, 'quote_items')
-      .insert({
-        tenant,
-        ...resolvedItem,
-        quantity,
-        unit_price: unitPrice,
-        total_price: totalPrice,
-        net_amount: totalPrice,
-        tax_amount: 0,
-        display_order: displayOrder,
-      })
-      .returning('*');
+    const [createdItem] = await withQuoteLineImage(knexOrTrx, tenant, imageSource, async (conn, image) =>
+      tenantScopedTable(conn, tenant, 'quote_items')
+        .insert({
+          tenant,
+          ...resolvedItem,
+          ...image,
+          quantity,
+          unit_price: unitPrice,
+          total_price: totalPrice,
+          net_amount: totalPrice,
+          tax_amount: 0,
+          display_order: displayOrder,
+        })
+        .returning('*'));
 
     await recalculateQuoteFinancials(knexOrTrx, tenant, item.quote_id);
 

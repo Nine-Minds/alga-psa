@@ -72,6 +72,12 @@ const makeListQuery = (rows: any[]) => {
   return chain;
 };
 
+// Covered on real Postgres in server/src/test/integration/quoteLineImages.integration.test.ts.
+vi.mock('../../src/services/quoteLineImageService', () => ({
+  attachQuoteLineImages: vi.fn(),
+  generatePendingQuoteImagePreviews: vi.fn(),
+  loadQuoteLineThumbnails: vi.fn(async () => ({})),
+}));
 vi.mock('@alga-psa/db', () => ({
   createTenantKnex: (...args: any[]) => createTenantKnex(...args),
   withTransaction: (_conn: any, handler: (trx: typeof mockTrx) => Promise<unknown>) => handler(mockTrx),
@@ -603,7 +609,7 @@ describe('quoteActions', () => {
         is_recurring: true,
         billing_frequency: 'monthly',
       }),
-      { catalogDescriptionSnapshot: null }
+      { catalogDescriptionSnapshot: null, imageSnapshot: { image_document_id: null, image_file_id: null } }
     );
     expect(QuoteItem.create).toHaveBeenNthCalledWith(
       2,
@@ -615,7 +621,7 @@ describe('quoteActions', () => {
         is_optional: false,
         is_recurring: false,
       }),
-      { catalogDescriptionSnapshot: null }
+      { catalogDescriptionSnapshot: null, imageSnapshot: { image_document_id: null, image_file_id: null } }
     );
     expect(result).toMatchObject({ quote_id: QUOTE_ID, quote_items: templateQuote.quote_items });
   });

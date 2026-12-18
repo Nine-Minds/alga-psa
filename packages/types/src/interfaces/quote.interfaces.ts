@@ -67,6 +67,10 @@ export interface IQuoteItem extends TenantEntity {
   /** Read-only, client-portal payload only: exact percentage behind `tax_amount_if_included`, so the preview can re-tax the row on its discounted base. Never persisted. */
   tax_rate_if_included?: number | null;
   location_id?: string | null;
+  /** The document the line's picture came from. Server-written. */
+  image_document_id?: string | null;
+  /** The stored preview the quote shows; null while that preview is still being made. Server-written. */
+  image_file_id?: string | null;
   created_by?: string | null;
   updated_by?: string | null;
   created_at?: ISO8601String;
@@ -300,6 +304,10 @@ export interface QuoteViewModelLineItem {
   location_id?: string | null;
   /** Resolved location object, when available. */
   location?: QuoteViewModelLocation | null;
+  /** The line's picture as embedded data. Loaded only for a layout that shows it. */
+  image_url?: string | null;
+  /** Alternative text: the line name, never the document name. */
+  image_alt?: string | null;
 }
 
 export interface QuoteViewModelPhase {

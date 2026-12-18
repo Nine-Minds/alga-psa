@@ -27,7 +27,7 @@ import { InvoiceViewModel, IInvoiceTemplate } from '@alga-psa/types';
 import Invoice from '@alga-psa/billing/models/invoice';
 import Quote from '@alga-psa/billing/models/quote';
 import QuoteActivity from '@alga-psa/billing/models/quoteActivity';
-import { authorizePortalUserForQuote, decideQuote, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
+import { authorizePortalUserForQuote, decideQuote, loadQuoteLineThumbnails, resolveQuoteItemTaxesIfIncluded, type QuoteDecisionResult } from '@alga-psa/billing/services';
 import { withAuth } from '@alga-psa/auth';
 import { buildInvoiceEmailJobPayload } from '@alga-psa/billing/lib/invoiceEmailJobPayload';
 import { isClientUserType, JobStatus } from '@alga-psa/types';
@@ -594,6 +594,23 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
     console.error('Error fetching client quote details:', error);
     throw error;
   }
+});
+
+/**
+ * Small copies of the line pictures as embedded data, by quote_item_id. The browser gets no document
+ * id or file id, and the product documents stay internal.
+ */
+export const getClientQuoteImages = withAuth(async (
+  user,
+  { tenant },
+  quoteId: string
+): Promise<ClientBillingActionResult<Record<string, string>>> => {
+  const knex = await getConnection(tenant);
+  const quote = await withTransaction(knex, (trx: Knex.Transaction) => getAuthorizedClientQuote(trx, user, tenant, quoteId));
+  if (isClientBillingActionError(quote)) {
+    return quote;
+  }
+  return loadQuoteLineThumbnails(knex, tenant, quote.quote_items ?? []);
 });
 
 export const acceptClientQuote = withAuth(async (

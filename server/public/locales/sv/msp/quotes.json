@@ -262,7 +262,8 @@
       "resent": "Offerten har skickats igen.",
       "sent": "Offerten har skickats till kunden.",
       "submittedForApproval": "Offerten har skickats in för internt godkännande.",
-      "markedAccepted": "Offerten har markerats som accepterad."
+      "markedAccepted": "Offerten har markerats som accepterad.",
+      "imagesLeftOut": "Offerten skickades utan bild för: {{lines}}"
     },
     "readOnlyNotice": "Den här offerten är skrivskyddad. Skapa en ny version för att göra ändringar.",
     "validation": {
@@ -607,6 +608,11 @@
       "needMoreLocations": "Den här kunden har bara en aktiv plats. Lägg till en andra plats i kundinställningarna för att kunna skapa offerter för flera platser.",
       "allLocationsInUse": "Varje aktiv plats för den här kunden har redan en grupp i den här offerten.",
       "emptyGroup": "Inga rader för den här platsen ännu."
+    },
+    "image": {
+      "afterSave": "Den aktuella produktbilden används efter att du har sparat.",
+      "none": "Ingen bild",
+      "useProduct": "Använd aktuell produktbild"
     }
   },
   "quoteRecipients": {

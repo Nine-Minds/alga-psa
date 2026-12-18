@@ -22,6 +22,8 @@ import { decideQuote, listQuoteDecisions } from '../services/quoteDecisionServic
 import { renderResolvedQuoteEmail, resolveQuoteEmail, type QuoteTemplateName } from '../lib/quoteEmailRendering';
 import { loadQuoteAcceptance } from '../lib/quoteAcceptance';
 import { fetchTenantParty } from '../lib/adapters/tenantPartyAdapter';
+import { quoteLineImageOf, type QuoteLineImageChoice } from '@alga-psa/shared/lib/quotes/quoteLineImages';
+import { generatePendingQuoteImagePreviews, loadQuoteLineThumbnails } from '../services/quoteLineImageService';
 import { mapLoadedQuoteToViewModel, resolveQuoteAcceptedByName } from '../lib/adapters/quoteAdapters';
 import { buildTenantPortalUrl } from '@alga-psa/tenancy/server';
 import { resolveEmailLocale } from '@alga-psa/notifications/notifications/emailLocaleResolver';
@@ -78,8 +80,10 @@ export type CreateQuoteFromTemplateItemInput = Partial<
     | 'total_price'
     | 'net_amount'
     | 'tax_amount'
-    // Server-captured snapshot: never accepted from a caller.
+    // Server-captured snapshots: never accepted from a caller.
     | 'catalog_description'
+    | 'image_document_id'
+    | 'image_file_id'
     | 'created_at'
     | 'updated_at'
   >
@@ -89,6 +93,7 @@ export type CreateQuoteFromTemplateItemInput = Partial<
   quantity: number;
   /** Distinguishes a missing applicable catalog rate from an explicit zero. */
   needs_price?: boolean;
+  image_choice?: QuoteLineImageChoice;
 };
 
 type CreateQuoteFromTemplateInput = Pick<CreateQuoteInput, 'client_id' | 'quote_date' | 'valid_until'>
@@ -112,9 +117,9 @@ type CreateQuoteItemInput = Omit<
   | 'display_order'
   | 'created_at'
   | 'updated_at'
-> & Partial<Pick<IQuoteItem, 'display_order'>>;
+> & Partial<Pick<IQuoteItem, 'display_order'>> & { image_choice?: QuoteLineImageChoice };
 
-type UpdateQuoteItemInput = Partial<IQuoteItem>;
+type UpdateQuoteItemInput = Partial<IQuoteItem> & { image_choice?: QuoteLineImageChoice };
 
 interface SendQuoteInput {
   email_addresses?: string[];
@@ -954,6 +959,7 @@ export const updateQuote = withAuth(async (
   }));
 
   if (parsedInput.status === 'sent' || parsedInput.status === 'accepted') {
+    if (parsedInput.status === 'sent') await generatePendingQuoteImagePreviews(knex, tenant, quoteId);
     const updatedQuote = await withTransaction(knex, async (trx: Knex.Transaction) => {
       if (parsedInput.status === 'accepted') {
         // Acceptance always goes through the decision service (sent -> accepted only; see
@@ -1335,7 +1341,10 @@ export async function copyQuoteItemsToQuote(
       cost_currency: sourceItem.cost_currency ?? null,
       location_id: sourceItem.location_id ?? null,
       created_by: options.createdBy,
-    }, { catalogDescriptionSnapshot: sourceItem.catalog_description ?? null });
+    }, {
+      catalogDescriptionSnapshot: sourceItem.catalog_description ?? null,
+      imageSnapshot: quoteLineImageOf(sourceItem),
+    });
   };
 
   for (const item of baseItems) {
@@ -1416,6 +1425,7 @@ async function createDraftItemsOnQuote(
       cost: draft.cost ?? null,
       cost_currency: draft.cost_currency ?? null,
       location_id: options.resolveLocationId(draft.location_id),
+      image_choice: draft.image_choice,
       created_by: options.createdBy,
     } as any);
   };
@@ -2110,6 +2120,8 @@ export const sendQuote = withAuth(async (
     throw new Error('Only draft or approved quotes can be sent');
   }
 
+  await generatePendingQuoteImagePreviews(knex, tenant, quoteId);
+
   // Transition to "sent" first — this publishes the quote in the client portal
   const actorUserId = getActorUserId(user);
   await withTransaction(knex, async (trx: Knex.Transaction) => {
@@ -2613,6 +2625,22 @@ export const regenerateQuotePdf = withAuth(async (
   const fileId = await storeQuotePdf(tenant, quote, actorUserId);
   return fileId;
   });
+});
+
+/** Small copies of the line pictures as embedded data, keyed by quote_item_id. Lines without one are absent. */
+export const getQuoteLineImages = withAuth(async (
+  user,
+  { tenant },
+  quoteId: string,
+): Promise<Record<string, string> | ActionPermissionError> => {
+  const denied = await requireBillingReadPermission(user);
+  if (denied) {
+    return denied;
+  }
+
+  const { knex } = await createTenantKnex();
+  const quote = await getAuthorizedQuoteForRead(knex, tenant, user as BillingAuthUser, quoteId);
+  return quote ? loadQuoteLineThumbnails(knex, tenant, quote.quote_items ?? []) : {};
 });
 
 export const downloadQuotePdf = withAuth(async (

@@ -65,6 +65,28 @@ export async function findProductImages(
   return new Map(rows.map((row) => [row.entity_id, { document_id: row.document_id, is_marked: row.is_marked }]));
 }
 
+/**
+ * The picture a new quote line takes from a product: the marked image, else the oldest. An image whose
+ * preview is still being made counts only when it is marked or nothing else is ready. No viewer scope:
+ * whoever builds the quote gets the product's picture, as they get its price.
+ */
+export async function findProductImageDocumentId(
+  conn: Knex | Knex.Transaction,
+  tenant: string,
+  productId: string,
+): Promise<string | null> {
+  const db = tenantDb(conn, tenant);
+  const query = db.table('document_associations as da');
+  db.tenantJoin(query, 'documents', 'da.document_id', 'documents.document_id');
+  const row = await query
+    .where({ 'da.entity_type': PRODUCT_DOCUMENT_ENTITY_TYPE, 'da.entity_id': productId })
+    .whereILike('documents.mime_type', 'image/%')
+    .whereRaw('lower(documents.mime_type) <> all(?::text[])', [UNREADABLE_IMAGE_MIME_TYPES])
+    .orderByRaw('coalesce(da.is_entity_logo, false) desc, (documents.preview_file_id is not null) desc, da.created_at, documents.entered_at, da.association_id')
+    .first('da.document_id');
+  return row?.document_id ?? null;
+}
+
 export type MarkProductImageResult = 'marked' | 'not_attached' | 'not_an_image';
 
 /** Mark one attached image as the product picture. The caller authorizes and has locked the product. */

@@ -13,6 +13,7 @@ import {
   acceptClientQuote,
   downloadClientQuotePdf,
   getClientQuoteById,
+  getClientQuoteImages,
   getLocationsForClientQuote,
   rejectClientQuote,
   type ClientPortalLocationSummary,
@@ -36,6 +37,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const { t } = useTranslation('features/billing');
   const [quote, setQuote] = useState<ClientQuoteDetail | null>(null);
   const [clientLocations, setClientLocations] = useState<ClientPortalLocationSummary[]>([]);
+  const [images, setImages] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
@@ -81,6 +83,16 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
     };
 
     fetchQuote();
+  }, [quoteId]);
+
+  // Loaded on their own: the quote never waits for its pictures and stays readable without them.
+  useEffect(() => {
+    let cancelled = false;
+    setImages({});
+    getClientQuoteImages(quoteId)
+      .then((result) => { if (!cancelled && !isBillingActionError(result)) setImages(result); })
+      .catch((err) => console.error('Error loading quote images:', err));
+    return () => { cancelled = true; };
   }, [quoteId]);
 
   // (Re)initialise the local selection from the persisted `is_selected` values
@@ -288,6 +300,7 @@ const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
         quote={quote}
         items={previewItems}
         locations={clientLocations}
+        images={images}
         totals={displayTotals}
         preview={preview}
         selection={{

@@ -15,6 +15,7 @@ import { Pencil, Info } from 'lucide-react';
 import { Tooltip } from '@alga-psa/ui/components/Tooltip';
 import type { CatalogPickerItem } from '../../../actions/serviceActions';
 import ServiceCatalogPicker from '../contracts/ServiceCatalogPicker';
+import { QuoteLineImage } from './QuoteLineImage';
 import LocationPicker from '../locations/LocationPicker';
 import LocationAddress from '../locations/LocationAddress';
 import {
@@ -171,6 +172,8 @@ interface QuoteLineItemsEditorProps {
   currencyCode: string;
   disabled?: boolean;
   onChange: (items: DraftQuoteItem[]) => void;
+  /** Pictures of saved lines as embedded data, by quote_item_id. */
+  lineImages?: Record<string, string>;
   /**
    * Client locations available for assignment. When a second location is
    * chosen via "Add location", this dropdown feeds every group picker.
@@ -286,6 +289,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
   currencyCode,
   disabled = false,
   onChange,
+  lineImages = {},
   locations = [],
   showLocationGroups = false,
   extraGroupLocationIds = [],
@@ -555,6 +559,14 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
                 )
               }
             </div>
+            {!isDiscount && (
+              <QuoteLineImage
+                item={item}
+                savedImage={item.quote_item_id ? lineImages[item.quote_item_id] : undefined}
+                disabled={disabled}
+                onChoose={(image_choice) => updateItem(item.local_id, { image_choice })}
+              />
+            )}
             {!isDiscount && (
               <UnitOfMeasureInput
                 id={`quote-line-item-unit-${item.local_id}`}
