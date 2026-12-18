@@ -4,7 +4,8 @@ import { registerAfterCommit, tenantDb } from '@alga-psa/db';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { InvalidPaymentTermError, assertPaymentTermAssignment } from '@alga-psa/shared/billingClients/paymentTermValidation';
 import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
-import { CsvImportRowError, type CsvImportMessage } from '@alga-psa/shared/lib/csvImport/types';
+import { RecordsImportRowError, type RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
+import type { RecordsImportRowContext, RecordsImportRowImporter } from '@alga-psa/shared/lib/recordsImport/definition';
 import { createClientWithDefaults, type CreateClientWithDefaultsData } from '@alga-psa/shared/models/clientCreation';
 import { writeTagCell } from '@alga-psa/tags/lib/tagWriteCore';
 import { resolveTenantDefaultCountry } from '@alga-psa/tenancy/lib/tenantDefaultCountry';
@@ -21,23 +22,23 @@ import {
   TAGS_NOT_PERMITTED,
   TAGS_NOT_SAVED,
   createRowAccess,
+  findClientsByName,
   isPermissionDenied,
   refuseRow,
-  type CsvRowContext,
-  type CsvRowImporter,
-} from './rowAccess';
+  type RowAccess,
+} from '@alga-psa/shared/lib/recordsImport/rowAccess';
 
 type Row = Record<string, any>;
 type Country = { code: string; name: string };
 
-const message = (key: string, text: string, params?: CsvImportMessage['params']): CsvImportMessage => ({
+const message = (key: string, text: string, params?: RecordsImportMessage['params']): RecordsImportMessage => ({
   text,
   key: `msp/clients:clientsImportDialog.rows.${key}`,
   ...(params ? { params } : {}),
 });
 
-const fail = (key: string, text: string, params?: CsvImportMessage['params']): never => {
-  throw new CsvImportRowError(message(key, text, params));
+const fail = (key: string, text: string, params?: RecordsImportMessage['params']): never => {
+  throw new RecordsImportRowError(message(key, text, params));
 };
 
 /** Tenant settings every row needs, read once per run. */
@@ -88,7 +89,7 @@ function normalizeRow(payload: Row, country: Country): Row {
     email: row.email,
     phone_no: row.phone_number,
   });
-  if (!structural.success) throw new CsvImportRowError({ text: structural.error ?? 'Invalid client data' });
+  if (!structural.success) throw new RecordsImportRowError({ text: structural.error ?? 'Invalid client data' });
   const normalized = structural.data ?? {};
   row.client_name = normalized.client_name ?? row.client_name;
   if (normalized.url !== undefined) row.url = row.website = normalized.url;
@@ -114,7 +115,7 @@ const locationFields = (row: Row, country: Country) => ({
   email: row.email || '',
 });
 
-async function insertDefaultLocation({ trx, tenant, user }: CsvRowContext, clientId: string, row: Row, country: Country) {
+async function insertDefaultLocation({ trx, tenant, user }: RecordsImportRowContext, clientId: string, row: Row, country: Country) {
   const now = new Date().toISOString();
   const [location] = await tenantDb(trx, tenant).table('client_locations').insert({
     location_id: randomUUID(),
@@ -132,10 +133,10 @@ async function insertDefaultLocation({ trx, tenant, user }: CsvRowContext, clien
 }
 
 /**
- * CSV import writes clients directly rather than through createClient/updateClient, so it reports its own
+ * A records import writes clients directly rather than through createClient/updateClient, so it reports its own
  * lifecycle events, once each and only after the row has committed.
  */
-function queueClientEvents({ trx, tenant, user }: CsvRowContext, after: IClient, before?: IClient, updatedFieldKeys: string[] = []) {
+function queueClientEvents({ trx, tenant, user }: RecordsImportRowContext, after: IClient, before?: IClient, updatedFieldKeys: string[] = []) {
   const occurredAt = new Date().toISOString();
   const clientId = after.client_id;
   const ctx = { tenantId: tenant, occurredAt, actor: { actorType: 'USER' as const, actorUserId: user.user_id } };
@@ -185,7 +186,7 @@ function writesBilling(row: Row, updating: boolean): boolean {
   });
 }
 
-async function updateClient(context: CsvRowContext, existing: IClient, row: Row, values: {
+async function updateClient(context: RecordsImportRowContext, existing: IClient, row: Row, values: {
   country: Country; termId?: string; clientSince: string | null;
 }): Promise<IClient> {
   const { trx, tenant, user } = context;
@@ -225,7 +226,7 @@ async function updateClient(context: CsvRowContext, existing: IClient, row: Row,
   return saved;
 }
 
-async function createClient(context: CsvRowContext, row: Row, values: {
+async function createClient(context: RecordsImportRowContext, row: Row, values: {
   country: Country; termId?: string; clientSince: string | null; currencyCode: string;
 }): Promise<IClient> {
   const { trx, tenant } = context;
@@ -234,7 +235,7 @@ async function createClient(context: CsvRowContext, row: Row, values: {
     client_name: row.client_name,
     url: row.website || row.url || '',
     is_inactive: parseClientCsvBoolean(row.is_inactive),
-    is_tax_exempt: row.is_tax_exempt || false,
+    is_tax_exempt: parseClientCsvBoolean(row.is_tax_exempt),
     client_type: normalizeClientType(row.client_type),
     tenant,
     properties: { ...(row.properties ?? {}) },
@@ -243,7 +244,7 @@ async function createClient(context: CsvRowContext, row: Row, values: {
     billing_cycle: row.billing_cycle || 'monthly',
     credit_limit: row.credit_limit || 0,
     preferred_payment_method: row.preferred_payment_method || '',
-    auto_invoice: row.auto_invoice || false,
+    auto_invoice: parseClientCsvBoolean(row.auto_invoice),
     invoice_delivery_method: row.invoice_delivery_method || '',
     region_code: row.region_code || null,
     default_currency_code: row.default_currency_code || undefined,
@@ -257,12 +258,24 @@ async function createClient(context: CsvRowContext, row: Row, values: {
   return saved;
 }
 
-export async function createClientRowImporter(knex: Knex, tenant: string): Promise<CsvRowImporter> {
+/** The client this row is about. Hidden clients count as a match, and refuse the row. */
+async function findExisting({ trx, tenant }: RecordsImportRowContext, access: RowAccess, name: string): Promise<IClient | undefined> {
+  const matches = await findClientsByName(tenantDb(trx, tenant), name);
+  // Asked before anything else is said about a match, with "update existing" on or off.
+  for (const { client_id } of matches) await access.assertWritable('client', client_id, [client_id]);
+  if (matches.length > 1) fail('nameAmbiguous', `Several clients are named ${name} with different capitals`, { name });
+  return matches.length === 0
+    ? undefined
+    : tenantDb(trx, tenant).table('clients').where({ client_id: matches[0].client_id }).first<IClient>();
+}
+
+export async function createClientRowImporter(knex: Knex, tenant: string): Promise<RecordsImportRowImporter> {
   const lookups = await loadLookups(knex, tenant);
 
   return {
     async importRow(context, payload) {
-      const { trx, user, updateExisting } = context;
+      const { trx, user } = context;
+      const updateExisting = context.existing === 'update';
       if (!payload.client_name) fail('nameRequired', 'Client name is required');
       const country = resolveCountry(payload, lookups);
       const row = normalizeRow(payload, country);
@@ -270,14 +283,11 @@ export async function createClientRowImporter(knex: Knex, tenant: string): Promi
       if (clientSince === undefined) return fail('clientSinceInvalid', CLIENT_SINCE_FORMAT_MESSAGE);
 
       const access = await createRowAccess(context);
-      const existing = await tenantDb(trx, tenant).table('clients')
-        .where({ client_name: row.client_name }).first<IClient | undefined>();
-      // Asked before anything else is said about a match, with "update existing" on or off.
-      if (existing) await access.assertClientWritable(existing.client_id);
+      const existing = await findExisting(context, access, row.client_name);
       if (existing && !updateExisting) {
         return {
           outcome: 'skipped',
-          message: message('alreadyExists', `Client with name ${row.client_name} already exists`, { name: row.client_name }),
+          message: message('alreadyExists', `Client with name ${existing.client_name} already exists`, { name: existing.client_name }),
         };
       }
       if (!await access.can('client', existing ? 'update' : 'create')) refuseRow();
@@ -299,7 +309,7 @@ export async function createClientRowImporter(knex: Knex, tenant: string): Promi
           termId = undefined;
         }
       }
-      const warnings: CsvImportMessage[] = rawTerm && !termId
+      const warnings: RecordsImportMessage[] = rawTerm && !termId
         ? [{
           text: `Ignored unknown payment term “${rawTerm}”.`,
           key: 'msp/clients:errors.billingProfile.ignoredPaymentTerm',
@@ -313,12 +323,12 @@ export async function createClientRowImporter(knex: Knex, tenant: string): Promi
 
       if (typeof row.tags === 'string' && row.tags.trim()) {
         // Tagging a client takes client:update on screen, for a new client too.
-        if (!await access.can('client', 'update')) throw new CsvImportRowError(TAGS_NOT_PERMITTED);
+        if (!await access.can('client', 'update')) throw new RecordsImportRowError(TAGS_NOT_PERMITTED);
         try {
           const target = { tenant, user, entityId: saved.client_id, entityType: 'client' as const };
           if (!await writeTagCell(trx, target, row.tags, 'add')) warnings.push(TAGS_NOT_SAVED);
         } catch (error) {
-          if (isPermissionDenied(error)) throw new CsvImportRowError(TAGS_NOT_PERMITTED);
+          if (isPermissionDenied(error)) throw new RecordsImportRowError(TAGS_NOT_PERMITTED);
           throw error;
         }
       }
@@ -332,7 +342,7 @@ export async function createClientRowImporter(knex: Knex, tenant: string): Promi
     },
 
     describeError(error) {
-      if (error instanceof CsvImportRowError) return error.detail;
+      if (error instanceof RecordsImportRowError) return error.detail;
       if (error instanceof InvalidPaymentTermError) {
         return { text: error.message, key: 'msp/clients:errors.billingProfile.invalidPaymentTerms' };
       }

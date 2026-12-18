@@ -35,7 +35,6 @@ import {
   kbArticleImportHandler,
   KbArticleImportJobData,
 } from '@alga-psa/jobs/handlers/kbArticleImportHandler';
-import { CSV_IMPORT_JOB, csvImportHandler, CsvImportJobData } from '@alga-psa/jobs/handlers/csvImportHandler';
 import { expiredCreditsHandler, ExpiredCreditsJobData } from '@alga-psa/jobs/handlers/expiredCreditsHandler';
 import {
   expiringCreditsNotificationHandler,
@@ -607,7 +606,8 @@ export async function registerAllJobHandlers(
         await handleMigrationApplyJob({ id: jobId, data } as any);
       },
       retry: { maxAttempts: 3 },
-      timeoutMs: 60 * 60 * 1000, // preserve the Community pg-boss expiry
+      // Community pg-boss expiry. The largest CSV import a screen may start takes about an hour.
+      timeoutMs: 4 * 60 * 60 * 1000,
       workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000, // three four-hour activities plus retry backoff
     },
     registerOpts
@@ -624,22 +624,6 @@ export async function registerAllJobHandlers(
       },
       retry: { maxAttempts: 2 },
       timeoutMs: 600000, // 10 minutes for large imports
-    },
-    registerOpts
-  );
-
-  // Clients and Contacts CSV imports. Community runs them here, in the web process, one at a time and in
-  // small batches. Enterprise runs the same handler natively in the Temporal worker and only reads the
-  // time limits from this entry. Retries are safe: each row's outcome commits with the record it wrote.
-  JobHandlerRegistry.register<CsvImportJobData & BaseJobData>(
-    {
-      name: CSV_IMPORT_JOB,
-      handler: async (jobId, data) => {
-        await csvImportHandler(jobId, data);
-      },
-      retry: { maxAttempts: 3 },
-      timeoutMs: 4 * 60 * 60 * 1000,
-      workflowExecutionTimeoutMs: 13 * 60 * 60 * 1000, // three four-hour activities plus retry backoff
     },
     registerOpts
   );
@@ -1288,7 +1272,6 @@ export function getAvailableJobHandlers(): string[] {
     'asset_import',
     GENERATE_DOCUMENT_PREVIEWS_JOB,
     KB_ARTICLE_IMPORT_JOB,
-    CSV_IMPORT_JOB,
     // Usage & Reconciliation
     SEARCH_VISIBLE_USER_REINDEX_JOB_NAME,
     SEARCH_CLIENT_SCOPE_REINDEX_JOB_NAME,

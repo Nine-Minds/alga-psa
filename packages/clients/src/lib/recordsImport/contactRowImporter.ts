@@ -1,5 +1,6 @@
 import { tenantDb } from '@alga-psa/db';
-import { CsvImportRowError, type CsvImportMessage } from '@alga-psa/shared/lib/csvImport/types';
+import { RecordsImportRowError, type RecordsImportMessage } from '@alga-psa/shared/lib/recordsImport/types';
+import type { RecordsImportRowContext, RecordsImportRowImporter } from '@alga-psa/shared/lib/recordsImport/definition';
 import { queueContactUpdated } from '@alga-psa/shared/lib/contacts/contactEvents';
 import { assertContactCreateAllowed, createContactAs, isContactEmailInUseError } from '@alga-psa/shared/models/contactCreateCommand';
 import { ContactModel, type CreateContactInput, type UpdateContactInput } from '@alga-psa/shared/models/contactModel';
@@ -14,21 +15,23 @@ import {
   TAGS_NOT_PERMITTED,
   TAGS_NOT_SAVED,
   createRowAccess,
+  findClientsByName,
   isPermissionDenied,
   refuseRow,
-  type CsvRowContext,
-  type CsvRowImporter,
   type RowAccess,
-} from './rowAccess';
+} from '@alga-psa/shared/lib/recordsImport/rowAccess';
 
-const contactMessage = (key: string, text: string, params?: CsvImportMessage['params']): CsvImportMessage => ({
+/** The client is named as in the CSV, and resolved within what the importing user may see. */
+type ContactRow = ContactCsvImportData & { client?: string };
+
+const contactMessage = (key: string, text: string, params?: RecordsImportMessage['params']): RecordsImportMessage => ({
   text,
   key: `msp/contacts:errors.contact.${key}`,
   ...(params ? { params } : {}),
 });
 
-const fail = (key: string, text: string, params?: CsvImportMessage['params']): never => {
-  throw new CsvImportRowError(contactMessage(key, text, params));
+const fail = (key: string, text: string, params?: RecordsImportMessage['params']): never => {
+  throw new RecordsImportRowError(contactMessage(key, text, params));
 };
 
 const EMAIL_IN_USE = contactMessage('emailInUse', 'This email address is already in use');
@@ -41,24 +44,30 @@ function optionalText(value: string | null | undefined): string | undefined {
  * The client the row names. A name that matches nothing imports the contact without a client, as it always
  * has. A user limited to some clients gets one answer for a client that is hidden and one that is missing.
  */
-async function resolveClientId({ trx, tenant }: CsvRowContext, access: RowAccess, row: ContactCsvImportData): Promise<string | null> {
+async function resolveClientId({ trx, tenant }: RecordsImportRowContext, access: RowAccess, row: ContactRow): Promise<string | null> {
   if (!row.client_id && !row.client) return null;
   const missing = () => fail('importClientMissing', `Client not found for contact: ${row.full_name}`, { name: row.full_name! });
   if (!await access.can('client', 'read')) return missing();
 
-  const client = await tenantDb(trx, tenant).table('clients')
-    .where(row.client_id ? { client_id: row.client_id } : { client_name: row.client })
-    .first<{ client_id: string } | undefined>('client_id');
-  if (client && await access.scope.permits('client', client.client_id)) return client.client_id;
+  const db = tenantDb(trx, tenant);
+  const matches: Array<{ client_id: string }> = row.client_id
+    ? await db.table('clients').where({ client_id: row.client_id }).select('client_id')
+    : await findClientsByName(db, row.client!);
+  const visible: string[] = [];
+  for (const { client_id } of matches) if (await access.scope.permits('client', client_id)) visible.push(client_id);
+  if (visible.length === 1) return visible[0];
+  if (visible.length > 1) {
+    return fail('importClientAmbiguous', `Several clients are named ${row.client} with different capitals`, { name: row.client! });
+  }
   if (row.client_id || (await access.scope.narrowing('client')).narrowed) return missing();
   return null;
 }
 
 /** The contact this row is about: by any of its email addresses, then by name within the same client. */
 async function findExisting(
-  context: CsvRowContext,
+  context: RecordsImportRowContext,
   access: RowAccess,
-  row: ContactCsvImportData,
+  row: ContactRow,
   clientId: string | null,
   emails: string[],
 ): Promise<{ contact: IContact; by: 'email' | 'name' } | null> {
@@ -73,7 +82,7 @@ async function findExisting(
       if (await access.scope.permits('contact', id)) continue;
       // Whoever may not create here is not even told that the address is taken.
       await assertContactCreateAllowed(trx, { tenant, actor: user, clientId: clientId ?? undefined });
-      throw new CsvImportRowError(EMAIL_IN_USE);
+      throw new RecordsImportRowError(EMAIL_IN_USE);
     }
     if (ids.length > 1) fail('importMultipleMatches', 'Imported email addresses match multiple existing contacts');
     if (ids.length === 1) {
@@ -97,9 +106,9 @@ async function findExisting(
  * names the location: a quietly dropped site is the data loss this feature exists to prevent.
  */
 async function resolveLocations(
-  { trx, tenant }: CsvRowContext,
+  { trx, tenant }: RecordsImportRowContext,
   access: RowAccess,
-  row: ContactCsvImportData,
+  row: ContactRow,
   clientId: string | null | undefined,
 ): Promise<ContactLocationInput[] | undefined> {
   if (row.location_names === undefined) return undefined;
@@ -123,7 +132,7 @@ async function resolveLocations(
 }
 
 /** Changing the primary email keeps the contact's other addresses, and promotes one it already has. */
-function additionalEmailsForUpdate(row: ContactCsvImportData, existing: IContact): ContactEmailAddressInput[] | undefined {
+function additionalEmailsForUpdate(row: ContactRow, existing: IContact): ContactEmailAddressInput[] | undefined {
   const primary = normalizeContactCsvEmailValue(row.email);
   const currentPrimary = existing.email?.toLowerCase();
   if (!primary || primary === currentPrimary) return row.additional_email_addresses;
@@ -142,9 +151,9 @@ function additionalEmailsForUpdate(row: ContactCsvImportData, existing: IContact
 }
 
 async function updateContact(
-  { trx, tenant, user }: CsvRowContext,
+  { trx, tenant, user }: RecordsImportRowContext,
   existing: IContact,
-  row: ContactCsvImportData,
+  row: ContactRow,
   values: { clientId: string | null; phoneNumbers?: CreateContactInput['phone_numbers']; locations?: ContactLocationInput[] },
 ): Promise<IContact> {
   const update: UpdateContactInput = {
@@ -174,8 +183,8 @@ async function updateContact(
 }
 
 async function createContact(
-  { trx, tenant, user }: CsvRowContext,
-  row: ContactCsvImportData,
+  { trx, tenant, user }: RecordsImportRowContext,
+  row: ContactRow,
   values: { clientId: string | null; phoneNumbers?: CreateContactInput['phone_numbers']; locations?: ContactLocationInput[] },
 ): Promise<IContact> {
   const saved = await createContactAs(trx, {
@@ -201,11 +210,12 @@ async function createContact(
   return saved;
 }
 
-export function createContactRowImporter(): CsvRowImporter {
+export function createContactRowImporter(): RecordsImportRowImporter {
   return {
     async importRow(context, payload) {
-      const { trx, tenant, user, updateExisting } = context;
-      const row = { ...payload } as ContactCsvImportData;
+      const { trx, tenant, user } = context;
+      const updateExisting = context.existing === 'update';
+      const row = { ...payload } as ContactRow;
       if (!row.full_name?.trim()) fail('fullNameRequired', 'Full name is required');
       row.email = normalizeContactCsvEmailValue(row.email) ?? undefined;
       if (row.email && !isValidContactCsvEmailValue(row.email)) {
@@ -235,7 +245,7 @@ export function createContactRowImporter(): CsvRowImporter {
       if (existing) {
         if (!await access.can('contact', 'update')) refuseRow();
         const current = existing.client_id ?? null;
-        await access.assertContactWritable(existing.contact_name_id, [current, clientId ?? current]);
+        await access.assertWritable('contact', existing.contact_name_id, [current, clientId ?? current]);
       }
 
       const phoneNumbers = (row.phone_numbers as CreateContactInput['phone_numbers'])
@@ -256,13 +266,13 @@ export function createContactRowImporter(): CsvRowImporter {
         : await createContact(context, row, values);
 
       // A blank Tags cell is "no opinion": it neither clears nor writes tags.
-      const warnings: CsvImportMessage[] = [];
+      const warnings: RecordsImportMessage[] = [];
       if (typeof row.tags === 'string' && row.tags.trim()) {
         const target = { tenant, user, entityId: saved.contact_name_id, entityType: 'contact' as const };
         try {
           if (!await writeTagCell(trx, target, row.tags, existing ? 'replace' : 'add')) warnings.push(TAGS_NOT_SAVED);
         } catch (error) {
-          if (isPermissionDenied(error)) throw new CsvImportRowError(TAGS_NOT_PERMITTED);
+          if (isPermissionDenied(error)) throw new RecordsImportRowError(TAGS_NOT_PERMITTED);
           throw error;
         }
       }
@@ -278,7 +288,7 @@ export function createContactRowImporter(): CsvRowImporter {
     },
 
     describeError(error) {
-      if (error instanceof CsvImportRowError) return error.detail;
+      if (error instanceof RecordsImportRowError) return error.detail;
       if (isContactEmailInUseError(error)) return EMAIL_IN_USE;
       if (isPermissionDenied(error)) return ROW_NOT_PERMITTED;
       if (isContactLocationClientMismatch(error)) {

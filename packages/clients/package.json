@@ -103,9 +103,9 @@
       "import": "./src/providers/*.tsx",
       "types": "./src/providers/*.tsx"
     },
-    "./lib/csvImport/*": {
-      "types": "./src/lib/csvImport/*.ts",
-      "import": "./src/lib/csvImport/*.ts"
+    "./lib/recordsImport/*": {
+      "types": "./src/lib/recordsImport/*.ts",
+      "import": "./src/lib/recordsImport/*.ts"
     }
   },
   "scripts": {
