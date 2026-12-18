@@ -3,6 +3,7 @@
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
 import { TaxRegion } from '@alga-psa/types';
 import { withAuth, hasPermission } from '@alga-psa/auth';
+import { fetchTimeEntryServiceScope } from '../lib/timeEntryServiceScope';
 import {
   timeSheetActionErrorFrom,
   type TimeSheetActionError,
@@ -211,6 +212,38 @@ export const fetchServicesForTimeEntry = withAuth(async (
       );
 
     return services;
+  } catch (error) {
+    const expected = timeSheetActionErrorFrom(error);
+    if (expected) return expected;
+    throw error;
+  }
+});
+
+/**
+ * Which hourly time-entry services are "in scope" for a client: covered by a
+ * drawable prepaid hour block or on a billable hourly contract line. The time
+ * entry picker lists uncovered services under a lower "Out of Scope" heading
+ * only when the client's scope covers some (not all) of the offered services;
+ * with `coversAllLabor` (a drawable block with no burn scope) everything is
+ * covered and no grouping is applied.
+ */
+export const fetchTimeEntryServiceScopeFlags = withAuth(async (
+  user,
+  { tenant },
+  clientId: string
+): Promise<{ inScopeServiceIds: string[]; coversAllLabor: boolean } | TimeSheetActionError> => {
+  try {
+    const { knex } = await createTenantKnex();
+
+    if (!await hasPermission(user, 'time_entry', 'read', knex)) {
+      throw new Error('Permission denied: Cannot read time entry service scope');
+    }
+    if (!clientId) {
+      return { inScopeServiceIds: [], coversAllLabor: false };
+    }
+
+    const scope = await fetchTimeEntryServiceScope({ knex, tenant, clientId });
+    return { inScopeServiceIds: Array.from(scope.inScopeServiceIds), coversAllLabor: scope.coversAllLabor };
   } catch (error) {
     const expected = timeSheetActionErrorFrom(error);
     if (expected) return expected;
