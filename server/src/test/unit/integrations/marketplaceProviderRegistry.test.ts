@@ -509,10 +509,14 @@ describe('Community Edition marketplace stub counterpart', () => {
     expect(files.sort()).toEqual([
       'catalogMappingContracts.ts',
       'catalogMappingRepository.ts',
+      'conformance.ts',
       'contracts.ts',
       'evidenceRepository.ts',
+      'fingerprint.ts',
+      'fixtures.ts',
       'index.ts',
       'registry.ts',
+      'runner.ts',
     ]);
     for (const file of files) {
       const content = fs.readFileSync(path.join(stubDir, file), 'utf8');
