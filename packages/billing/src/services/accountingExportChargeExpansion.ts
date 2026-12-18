@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import { tenantDb } from '@alga-psa/db';
-import type { AccountingExportLine, InvoiceBundlePresentation } from '@alga-psa/types';
+import type { AccountingExportLine, InvoiceBundleComponentSnapshot, InvoiceBundlePresentation } from '@alga-psa/types';
 import { applyContractChangeDescriptionSources } from '../lib/billing/contractChangeInvoiceProjection';
 
 type Charge = {
@@ -22,6 +22,21 @@ async function describeInvoiceForCharge(
   } catch {
     return 'unknown';
   }
+}
+
+/** Recurring-seat (per-unit) members are separate sales, so they export under
+ * their service name; bundle members keep the line-level text. An explicit
+ * invoice-time override wins. Older snapshots cannot distinguish an override
+ * from a contract line name, so they retain the persisted parent text.
+ */
+function resolveChildDescription(
+  parent: Charge,
+  presentation: InvoiceBundlePresentation | null | undefined,
+  component: InvoiceBundleComponentSnapshot | undefined,
+): string | null | undefined {
+  if (presentation?.hasDescriptionOverride !== false) return parent.description;
+  if (component?.pricingBasis === 'unit' && component.name?.trim()) return component.name;
+  return parent.description;
 }
 
 /** Expand only canonical fixed-plan parents, using persisted allocations, never rates.
@@ -88,13 +103,14 @@ export async function expandAccountingExportCharges<T extends Charge>(
       const quantity = Number(child.quantity);
       const rate = child.rate == null ? null : Number(child.rate);
       const validQuantity = Number.isFinite(quantity) && quantity > 0;
-      const authoritativeQuantity = validQuantity && presentations.get(parent.item_id)?.components?.some(
-        component => component.pricingBasis === 'unit' && component.detailItemIds.includes(child.item_detail_id),
-      ) === true;
+      const presentation = presentations.get(parent.item_id);
+      const component = presentation?.components?.find(component => component.detailItemIds.includes(child.item_detail_id));
+      const authoritativeQuantity = validQuantity && component?.pricingBasis === 'unit';
       // Unknown/legacy and bundle-priced members preserve the stored pair only
       // when exact. Only snapshot-confirmed seat pricing may derive a new rate.
       const keepStoredPair = validQuantity && rate !== null && Number.isFinite(rate) && quantity * rate === amount;
       expanded.set(child.item_detail_id, { ...parent, item_id: child.item_detail_id,
+        description: resolveChildDescription(parent, presentation, component),
         service_id: child.service_id,
         quantity: authoritativeQuantity || keepStoredPair ? quantity : 1,
         unit_price: authoritativeQuantity || keepStoredPair ? rate : amount,
