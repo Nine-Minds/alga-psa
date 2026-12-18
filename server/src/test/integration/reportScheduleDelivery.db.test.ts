@@ -8,7 +8,7 @@ import path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import puppeteer from 'puppeteer';
 import { createWorkspaceTestDbConnection } from '../../../../packages/db/test-utils/workspaceConnection';
-import { seedDeferredRevenueFixtures } from '../../../../packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReport.fixtures';
+import { seedDeferredRevenueFixtures } from '../../../../packages/reporting/src/actions/report-actions/deferred-revenue/deferredRevenueReportFixtures';
 import { buildDeferredRevenueReport } from '../../../../packages/reporting/src/actions/report-actions/deferred-revenue/compose';
 
 const state = vi.hoisted(() => ({ tenant: '', owner: '', db: null as any, browser: null as any,

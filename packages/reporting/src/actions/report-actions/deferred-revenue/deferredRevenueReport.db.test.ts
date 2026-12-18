@@ -1,4 +1,4 @@
-import { seedDeferredRevenueFixtures } from './deferredRevenueReport.fixtures';
+import { seedDeferredRevenueFixtures } from './deferredRevenueReportFixtures';
 import { describe, expect, it } from 'vitest';
 import type { Knex } from 'knex';
 import { createWorkspaceTestDbConnection } from '../../../../../db/test-utils/workspaceConnection';
