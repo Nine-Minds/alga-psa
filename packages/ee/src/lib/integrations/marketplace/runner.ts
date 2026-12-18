@@ -78,6 +78,7 @@ export interface MarketplacePageCommitContext {
   readonly response: MarketplaceReaderResponse;
   readonly validRecords: readonly MarketplaceNormalizedRecord[];
   readonly committedObservations: readonly MarketplaceObservationRow[];
+  readonly inferredRemovals?: readonly MarketplaceObservationRow[];
   readonly now: Date;
 }
 
@@ -153,6 +154,7 @@ export interface MarketplaceReaderRunResult {
   readonly recordsAccepted: number;
   readonly recordsDeduplicated: number;
   readonly recordsRejected: number;
+  readonly inferredRemovals: number;
   readonly attemptCount: number;
   readonly truncatedByMaxPages: boolean;
   readonly supersededRunIds: readonly string[];

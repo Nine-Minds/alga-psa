@@ -117,3 +117,33 @@ The release gate is a draft and final invoice replay plus a real workflow run us
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
   - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**
+
+
+### Slice S3 — Ingestion Coverage, Removals, and Late / Out-of-Order Evidence (F007, F008, T003)
+
+- **Release posture:** Dark (interprets and queries stored evidence only; zero routes, menus, UI, recurring schedules, or default registered providers; `defaultMarketplaceProviderRegistry` remains empty).
+- **EE Migration:** `ee/server/migrations/20261218040000_create_marketplace_coverage_and_temporal_state.cjs` (`transaction: false`, Citus-distributed colocated with `tenants`, composite `(tenant, connection_id, ...)` PKs/FKs, unmerged-safe `citusDistribution.cjs` resolution, no `ON DELETE CASCADE`/`SET NULL`, no triggers, no RLS, clean `down()`):
+  - Tables:
+    1. `marketplace_scope_coverage` — PK `(tenant, connection_id, source_id)`; stores exact-scope metadata (`account_scope`, `provider_namespace`, `stream_key`, `feed_mode`, `removal_semantics`), separates `latest_*` committed/failed run state from `last_complete_*` authoritative coverage (never erased by partial, unknown, non-authoritative, truncated, row-rejected, or failed runs), and persists active multi-page snapshot cycle accumulators (`active_snapshot_cycle_id`, `active_snapshot_authoritative`, `active_snapshot_has_unknown_completeness`, `active_snapshot_has_row_rejections`, `active_snapshot_pages_committed`) plus inferred-removal audit counters.
+    2. `marketplace_snapshot_cycle_seen` — PK `(tenant, connection_id, source_id, snapshot_cycle_id, identity_id, measure)`; durably records every valid `(identity_id, measure)` observed across pages of a snapshot sweep (including S2-deduplicated records) so crash-resume and multi-page snapshots never falsely infer removal of unchanged subjects.
+  - Index: `marketplace_observations_scope_effective_idx` (`CREATE INDEX CONCURRENTLY IF NOT EXISTS`) on `(tenant, connection_id, source_id, identity_id, measure, effective_at, observed_at)`.
+  - Registered as `{ scope: 'tenant' }` in `packages/db/src/lib/tenantTableMetadata.ts`, `server/migrations/utils/tenantDb.cjs`, `ee/temporal-workflows/src/db/tenantTableManifest.ts`, `ee/temporal-workflows/src/activities/tenant-deletion-activities.ts`, and `ee/temporal-workflows/src/db/__tests__/tenantTableManifest.test.ts` (694 total deletion-order tables).
+- **Implementation files:**
+  - EE core: `ee/server/src/lib/integrations/marketplace/{coverageTemporal.ts,evidenceRepository.ts,runner.ts,fixtures.ts,conformance.ts,index.ts}`
+  - CE inert stubs (`edition_unavailable` / empty reads, importing nothing from `ee/`): `packages/ee/src/lib/integrations/marketplace/{coverageTemporal.ts,evidenceRepository.ts,runner.ts,fixtures.ts,conformance.ts,index.ts}`
+  - Tests: `server/src/test/unit/integrations/marketplaceCoverageTemporal.test.ts`, `server/src/test/integration/marketplaceCoverageTemporal.integration.test.ts` (T003), plus updated stub list in `marketplaceProviderRegistry.test.ts` and forward-compatible S2 rollback sequence in `marketplaceReaderRunner.integration.test.ts`.
+- **Notes for downstream slices (S8, S16, S19):**
+  - `runMarketplaceReader` wires `commitMarketplacePageCoverageAndRemovals` directly into its default atomic page-commit transaction (alongside `onPageCommitExtension`), so every run enforces strict absence-removal eligibility, multi-page crash-resume seen tracking, identity status reconciliation (`'removed'` iff all tracked measures resolve to `'removed'`; `'active'` on reactivation), and monotonic `first_observed_at`/`last_observed_at` updates.
+  - S8 (reconciliation) and S16 (operator sync health) should consume `getMarketplaceScopeHealth`, `listMarketplaceScopeHealth`, `readAsOfMarketplaceEvidence`, `readAsOfMarketplaceScopeEvidence`, `readLatestMarketplaceEvidence`, `readLatestMarketplaceScopeEvidence`, and `readMarketplaceObservationHistory`. When stale (explicit `value_status: 'stale'`, expired `staleAfterMs`, or inactive connection/source), reads surface `effectiveStatus: 'stale'` and `stalenessReasons` alongside retained `lastGoodObservation` so billing never silently lowers quantities or prices.
+  - S19 (conformance handoff) can compose `runMarketplaceCoverageTemporalConformance` alongside `runMarketplaceReaderConformance`.
+- **Verification results:**
+  - Unit, CE boundary & tenant manifest tests (`marketplaceProviderRegistry.test.ts`, `marketplaceReaderRunner.test.ts`, `marketplaceCatalogMapping.test.ts`, `marketplaceCoverageTemporal.test.ts`, `tenantTableManifest.golden.test.ts`, `tenantTableManifest.scope.test.ts`) — **6 files / 45 tests passed**
+  - EE temporal manifest test (`TEMPORAL_TEST_SKIP_ENV_BOOTSTRAP=1 npx vitest run --root ee/temporal-workflows src/db/__tests__/tenantTableManifest.test.ts`) — **1 file / 13 tests passed**
+  - Real PostgreSQL integration tests (`marketplaceEvidenceCore.integration.test.ts`, `marketplaceReaderRunner.integration.test.ts`, `marketplaceCatalogMapping.integration.test.ts`, `marketplaceCoverageTemporal.integration.test.ts`) — **4 files / 22 tests passed** (S1 + S2/T002 + S4/T004 + S3/T003)
+  - `npm run lint:migrations` — **0 violations, 0 undecided (1 file scanned)**
+  - `npm run guard:citus-sql` — **passed**
+  - `npm run guard:ee-import-counterparts` — **passed** (10,199 files checked)
+  - `npx tsx scripts/validate-tenant-management.ts` against freshly migrated CE+EE DB — **passed** (694 deletion-order tables, 689 DB tenant tables, 1,309 FKs verified)
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
+  - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**

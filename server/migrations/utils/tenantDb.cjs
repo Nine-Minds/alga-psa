@@ -374,6 +374,8 @@ const TENANT_TABLE_METADATA = {
   marketplace_ingestion_runs: { scope: 'tenant' },
   marketplace_ingestion_staged_pages: { scope: 'tenant' },
   marketplace_ingestion_row_rejections: { scope: 'tenant' },
+  marketplace_scope_coverage: { scope: 'tenant' },
+  marketplace_snapshot_cycle_seen: { scope: 'tenant' },
   marketplace_supplier_offers: { scope: 'tenant' },
   marketplace_offer_costs: { scope: 'tenant' },
   marketplace_account_mappings: { scope: 'tenant' },

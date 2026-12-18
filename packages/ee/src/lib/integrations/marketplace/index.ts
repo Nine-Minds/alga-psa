@@ -3,6 +3,7 @@ export * from './registry';
 export * from './evidenceRepository';
 export * from './fingerprint';
 export * from './runner';
+export * from './coverageTemporal';
 export * from './fixtures';
 export * from './conformance';
 export * from './catalogMappingContracts';
