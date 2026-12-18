@@ -55,7 +55,7 @@ import {
 } from '../workflow-designer/useWorkflowRunTriggerPresentation';
 import {
   buildRunDisplayError,
-  localizeWorkflowCadenceError,
+  localizeWorkflowActionError,
   getWorkflowRunLaunchFailure,
   buildStepDisplayError,
   getWorkflowErrorCode,
@@ -1578,7 +1578,7 @@ const WorkflowRunDetailsPanel: React.FC<WorkflowRunDetailsProps> = ({
                           {getWorkflowErrorCode(invocation.error_json)}
                         </Badge>
                       )}
-                      <div className="text-xs text-destructive mt-1">{localizeWorkflowCadenceError(invocation.error_json, invocation.error_message, t)}</div>
+                      <div className="text-xs text-destructive mt-1">{localizeWorkflowActionError(invocation.error_json, invocation.error_message, t)}</div>
                     </div>
                   )}
                   <div className="text-xs text-gray-500 mt-1">

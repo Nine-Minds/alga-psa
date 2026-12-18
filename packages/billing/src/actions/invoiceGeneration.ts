@@ -1823,6 +1823,8 @@ async function calculateBillingWithReconciledAttribution(params: {
 
   try {
     return await withTransaction(params.knex, async (trx: Knex.Transaction) => {
+      // Attribution writes usage rows, which have no billing trigger on Citus.
+      await lockTenantBilling(trx, params.tenant);
       await reconcileWindowAttribution({
         trx,
         tenant: params.tenant,
@@ -1831,7 +1833,6 @@ async function calculateBillingWithReconciledAttribution(params: {
         windowEnd: reconcileWindowEnd,
       });
 
-      await lockTenantBilling(trx, params.tenant);
       const billingResult = await calculateBillingForSelectionInputs({
         billingEngine: BillingEngine.forTransaction(trx, params.tenant),
         selectorInputs: params.selectorInputs,
