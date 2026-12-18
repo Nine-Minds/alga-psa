@@ -73,16 +73,6 @@ const call = { call_id: 'zoom-call', caller_number: number, callee_number: '+120
 
 beforeAll(async () => {
   ctx = await helpers.beforeAll({ cleanupTables: [] });
-  if (process.env.TEST_DB_BACKEND !== 'citus') return;
-  // Production distributes these two tables; the migrations leave them local.
-  // Release the context's locks first; beforeEach opens a new transaction.
-  await ctx.finishTestTransaction();
-  const { getAdminConnection } = await import('@alga-psa/db/admin');
-  const admin = await getAdminConnection();
-  await admin.raw('DROP TRIGGER IF EXISTS validate_interaction_type_trigger ON interactions');
-  for (const name of ['document_associations', 'interactions']) {
-    await admin.raw("SELECT create_distributed_table(?, 'tenant', colocate_with => 'tenants')", [name]);
-  }
 }, 900000);
 afterAll(async () => { vi.unstubAllEnvs(); await helpers.afterAll(); }, 900000);
 beforeEach(async () => {
