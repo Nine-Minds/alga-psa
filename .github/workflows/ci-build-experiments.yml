@@ -6,7 +6,7 @@ on:
       edition:
         description: Compiler edition or standalone experiment
         type: choice
-        options: [enterprise, community, replay-only, dependencies]
+        options: [enterprise, community, replay-only, dependencies, tier-pair]
         default: enterprise
       runs:
         description: Optional space-separated green production run IDs for timing replay
@@ -18,121 +18,627 @@ permissions:
   actions: read
 
 jobs:
-  dependencies:
-    if: inputs.edition == 'dependencies'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '26.1.0'
-      - name: Measure cold and warm production installs and local restore
-        id: install
-        run: bash scripts/benchmark-dependencies.sh
-      - name: Preserve install measurements
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: install-measurements-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/dependency-times.jsonl
-          if-no-files-found: error
-          retention-days: 30
-      - uses: docker/setup-buildx-action@v3
-        if: ${{ !cancelled() && steps.install.outcome != 'skipped' }}
-        id: builder
-      - name: Measure runtime image reuse and invalidation
-        if: ${{ !cancelled() && steps.builder.outcome == 'success' }}
-        run: bash scripts/benchmark-image-layers.sh
-      - name: Preserve image measurements
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: layer-measurements-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/layer-times.jsonl
-          if-no-files-found: error
-          retention-days: 30
+  images:
+    name: Pinned images
+    uses: ./.github/workflows/pinned-images.yml
 
-  benchmark:
-    if: inputs.edition != 'dependencies'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    env:
-      NEXT_BUILD_CPUS: '1'
-      NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
-      NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
-      NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: OpTnSkDAbqi/eI+2i8Tg20NhJwnUrrgPdz4I4p/3N+0=
+  check-changes:
+    name: Check for relevant changes
+    runs-on: ubuntu-latest
+    if: inputs.edition == 'tier-pair' && github.ref == 'refs/heads/codex/ci-tier1-capacity-audit'
+    outputs:
+      should_run: ${{ steps.filter.outputs.should_run }}
+      full: ${{ steps.filter.outputs.full }}
+      tier1_shards: ${{ steps.size.outcome == 'success' && steps.size.outputs.shards || '[1]' }}
+      tier1_total: ${{ steps.size.outcome == 'success' && steps.size.outputs.total || '1' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: scripts
+
       - uses: actions/setup-node@v4
         with:
-          node-version: '26.1.0'
-      - name: Replay production schedules
-        if: inputs.runs != '' || inputs.edition == 'replay-only'
+          node-version: '22'
+
+      - name: Check for changes that affect DB-backed tests
+        id: filter
         env:
-          RUN_IDS: ${{ inputs.runs }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          TIER1_BASE_SHA: HEAD^
+          TIER1_HEAD_SHA: ${{ github.sha }}
+        # Manual dispatch has no base, deliberately selecting full coverage.
+        # The same conservative policy drives selection inside the Tier-1 job.
+        run: node scripts/select-integration-tests.mjs
+
+      # This estimate can add workers but never selects tests. On timeout
+      # or missing tooling the original single worker runs the same set.
+      - name: Estimate Tier-1 integration work
+        id: size
+        if: steps.filter.outputs.should_run == 'true' && steps.filter.outputs.full == 'false' && github.event.inputs.edition != 'full'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          TIER1_BASE_SHA: HEAD^
+          TIER1_HEAD_SHA: ${{ github.sha }}
         run: |
-          read -ra ids <<< "$RUN_IDS"
-          node scripts/ci-benchmark.mjs "${ids[@]}" > "$RUNNER_TEMP/schedules.json"
-          jq -r '.[] | "Modeled median saving \(.medianModeledPercent * 10 | round / 10)% across \(.runs) runs with \(.scenario.browserSeconds)s browser advance and verifier overlap \(.scenario.overlapDiscovery).\n"' "$RUNNER_TEMP/schedules.json" >> "$GITHUB_STEP_SUMMARY"
-      - name: Retain timing replay independently
-        if: inputs.runs != '' || inputs.edition == 'replay-only'
-        uses: actions/upload-artifact@v4
+          git sparse-checkout disable
+          compiler="$(node -p "require('./package-lock.json').packages['node_modules/typescript'].version")"
+          npm install --prefix "$RUNNER_TEMP/tier1" --ignore-scripts --no-audit --no-fund --fetch-retries=1 "typescript@$compiler"
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/tier1/node_modules/typescript" node_modules/typescript
+          node scripts/size-tier1-integration.mjs
+
+
+      - name: Require a selected three-worker prediction
+        if: always()
+        run: |
+          test "${{ steps.filter.outputs.full }}" = false
+          test "${{ steps.size.outcome }}" = success
+          test "${{ steps.size.outputs.total }}" = 3
+          test "${{ steps.size.outputs.shards }}" = '[1,2,3]'
+
+  split-tests:
+    name: split integration shard ${{ matrix.shard }}
+    needs: [check-changes, images]
+    # `needs` is skipped entirely on schedule; `always()` lets the nightly run proceed.
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' && needs.check-changes.result == 'success' }}
+
+    # Pinned: `ubuntu-latest` rolled to ubuntu-26.04 on 2026-10-21 and the
+    # Chromium install below dies with "Playwright does not support chromium
+    # on ubuntu26.04-x64". Unpin once Playwright ships 26.04 dependencies.
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON((github.event_name == 'schedule' || github.event.inputs.edition == 'full' || needs.check-changes.outputs.full == 'true') && '[1,2,3,4]' || needs.check-changes.outputs.tier1_shards || '[1]') }}
+
+    services:
+      postgres:
+        image: ${{ needs.images.outputs.pgvector }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      comment-smtp:
+        image: greenmail/standalone:2.1.8
+        env:
+          GREENMAIL_OPTS: '-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.auth.disabled'
+        # Let Docker allocate available host ports; fixed high ports can collide
+        # with existing listeners before the job even reaches checkout.
+        ports:
+          - 3025
+          - 8080
+      # Event-bus integration paths need real Redis streams; the suite-wide
+      # `redis` stub alias is skipped via REAL_REDIS below.
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      INTEGRATION_SHARD_INDEX: ${{ matrix.shard }}
+      INTEGRATION_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.edition == 'full' || needs.check-changes.outputs.full == 'true') }}
+      INTEGRATION_SHARD_TOTAL: ${{ strategy.job-total }}
+      COMMENT_SMTP_ISOLATED: 'true'
+      RUN_SLA_GREENMAIL_SMOKE: '1'
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      # The migration-apply advisory lock refuses to run over a pooled
+      # connection (see server/src/lib/migrations/migrationApplyLock.ts); this
+      # service Postgres has no PgBouncer in front of it, so the direct admin
+      # endpoint is the same host/port as DB_HOST/DB_PORT.
+      DB_HOST_ADMIN: localhost
+      DB_PORT_ADMIN: '5432'
+      DB_USER_ADMIN: postgres
+      DB_PASSWORD_ADMIN: test_password
+      DB_USER_SERVER: app_user
+      DB_PASSWORD_SERVER: test_password
+      APP_ENV: test
+      NODE_ENV: test
+      # Keep CI off the production PostHog project (flag-request and event quotas).
+      ALGA_USAGE_STATS: 'false'
+      # Fail loudly instead of describe.skip when the DB is unreachable (see server/test-utils/requireDb.ts).
+      REQUIRE_DB: '1'
+      VITEST_SEED: '20260610'
+      # Use the real Redis service instead of the unit-suite stub alias
+      # (vitest.config.ts skips the `redis` stub when this is set).
+      REAL_REDIS: '1'
+      REDIS_HOST: localhost
+      REDIS_PORT: '6379'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          name: build-schedules-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/schedules.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Prepare production compilation
-        if: inputs.edition != 'replay-only'
-        run: |
-          sudo fallocate -l 8G /swapfile-alga-benchmark
-          sudo chmod 600 /swapfile-alga-benchmark
-          sudo mkswap /swapfile-alga-benchmark
-          sudo swapon /swapfile-alga-benchmark
-          npm install --include=optional --prefer-offline
-      - name: Measure the production Webpack control
-        if: inputs.edition != 'replay-only'
+          # Full runs execute the entire directory. Keep history for
+          # Tier 1 because Vitest uses a three-dot diff against the base.
+          fetch-depth: ${{ env.INTEGRATION_FULL == 'true' && 2 || 0 }}
+
+      - name: Configure isolated SMTP ports
         env:
-          BENCHMARK_EDITION: ${{ inputs.edition }}
+          SMTP_PORT: ${{ job.services['comment-smtp'].ports['3025'] }}
+          SMTP_API_PORT: ${{ job.services['comment-smtp'].ports['8080'] }}
+        run: |
+          echo "COMMENT_SMTP_PORT=$SMTP_PORT" >> "$GITHUB_ENV"
+          echo "COMMENT_SMTP_API_PORT=$SMTP_API_PORT" >> "$GITHUB_ENV"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Upgrade npm to version 11
+        run: npm install -g npm@11
+
+      # No npm install fallback: a failing npm ci means the lockfile is out of
+      # sync with a package.json, and regenerating dependencies on the fly once
+      # swapped vitest 3→4 and silently broke test-file serialization. Fail
+      # loudly instead.
+      - name: Install dependencies
+        run: node scripts/install-api-test-dependencies.mjs
+
+      # devServerStartup.integration.test.ts exercises real browser hydration.
+      # Install on every shard: suite selection can move it between shards.
+      - uses: ./.github/actions/prepare-apt
+      - name: Install Chromium and build shared libraries
+        id: integration_prerequisites
         shell: bash
         run: |
-          # Source the unmodified production recipe to inherit its exact edition,
-          # package preparation and build environment for the candidate compiler.
-          trap 'tail -100 "$RUNNER_TEMP/webpack.log"' ERR
-          # shellcheck disable=SC1091
-          source scripts/build-production-server.sh "$BENCHMARK_EDITION" > "$RUNNER_TEMP/webpack.log"
-          trap - ERR
-          grep "^==" "$RUNNER_TEMP/webpack.log"
-          node scripts/benchmark-compiler.mjs control
-          # Carry only the recipe's build settings across the upload step.
-          # Actions does not allow NODE_OPTIONS in GITHUB_ENV.
-          for name in EDITION NEXT_PUBLIC_EDITION NEXTAUTH_SECRET AUTH_SECRET NODE_ENV NEXT_TELEMETRY_DISABLED NEXT_PUBLIC_FORCE_FEATURE_FLAGS USE_PREBUILT; do
-            printf '%s=%s\n' "$name" "${!name}" >> "$GITHUB_ENV"
+          # Native imports from the onboarding seeds need built package exports.
+          # Nx and Playwright read the same completed install. Join both before
+          # proceeding to the remaining apt work or starting any tests.
+          NX_DAEMON=false NODE_OPTIONS=--max-old-space-size=8192 \
+            npx nx run-many -t build --projects=@alga-psa/db,@alga-psa/core,@alga-psa/shared,@alga-psa/types,@alga-psa/event-bus,@alga-psa/event-schemas,@alga-psa/validation,@alga-psa/formatting,@alga-psa/search --parallel=3 &
+          build=$!
+          status=0
+          npx --no-install playwright install --with-deps chromium || status=$?
+          wait "$build" || status=$?
+          exit "$status"
+
+      - name: Install PDF comparison tools
+        # poppler-utils provides pdftotext, a hard dependency of the invoice PDF
+        # integration tests. The runner image ships third-party apt sources we do
+        # not control: packages.microsoft.com has returned HTTP 403 for the Ubuntu
+        # InRelease file, `apt-get update` exits 100, and the job dies before
+        # running a single test. Only that failure mode is tolerated: the vendor
+        # source lists are dropped, and a remaining `apt-get update` failure is
+        # forgiven ONLY when every error line is an HTTP 403 fetch failure (or
+        # apt's own "index files failed" summary of it). Any other update error
+        # fails the step. The install itself is never tolerated failing, and
+        # pdftotext is verified afterwards, so a genuinely missing poppler still
+        # stops the job here instead of surfacing as an opaque test failure.
+        run: |
+          set -uo pipefail
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
+          update_log="$(mktemp)"
+          if ! { sudo apt-get update; } >"$update_log" 2>&1; then
+            cat "$update_log"
+            unexpected="$(grep -E '^E:' "$update_log" | grep -vE '403|Some index files failed to download' || true)"
+            if [ -n "$unexpected" ] || ! grep -qE '403' "$update_log"; then
+              echo "::error::apt-get update failed for a reason other than a third-party HTTP 403"
+              exit 1
+            fi
+            echo "::warning::apt-get update hit a third-party HTTP 403; continuing to the install, which must still succeed."
+          else
+            cat "$update_log"
+          fi
+          set -e
+          sudo apt-get install -y poppler-utils
+          pdftotext -v
+
+      - name: Install locked collaboration server for integration tests
+        run: npm ci --prefix hocuspocus --ignore-scripts
+
+      - name: Wait for Postgres to be ready
+        run: |
+          until pg_isready -h localhost -p 5432 -U postgres; do
+            echo "Waiting for postgres..."
+            sleep 2
           done
-          echo "BUILD_NODE_OPTIONS=$NODE_OPTIONS" >> "$GITHUB_ENV"
-      - name: Checkpoint the control before starting Turbopack
-        if: inputs.edition != 'replay-only'
+
+      # Suites that exercise the S3 storage provider end to end (resumable
+      # document uploads) default to MinIO's standard local address and
+      # credentials. They are deliberately not exported as STORAGE_S3_* for
+      # the whole job, which would switch every other suite's storage config.
+      - name: Start disposable object storage
+        uses: ./.github/actions/start-minio
+        with:
+          name: integration-test-minio
+          port: '9000'
+          access-key: minioadmin
+          secret-key: minioadmin
+
+      # Some tests read credentials from secrets/ files directly (getSecret falls back to env).
+      - name: Create secrets files
+        run: |
+          mkdir -p secrets
+          echo -n "test_password" > secrets/postgres_password
+          echo -n "test_password" > secrets/db_password_server
+          chmod 600 secrets/*
+
+      # Manifest floor + every suite whose import graph reaches the diff
+      # (scripts/run-tier1-integration.mjs). Schema/harness changes widen this
+      # to the full directory; unavailable change evidence also requires full coverage.
+      - name: Run Tier-1 integration subset
+        id: tier1
+        if: github.event_name != 'schedule' && github.event.inputs.edition != 'full' && needs.check-changes.outputs.full != 'true'
+        working-directory: ./server
+        run: npm run test:integration:tier1 -- --reporter=default --reporter=json --reporter=../scripts/lib/vitest-progress-reporter.mjs --outputFile.json=./test-results-integration.json
+        env:
+          TEST_PROGRESS_PATH: ../test-results/integration/progress.jsonl
+          NODE_OPTIONS: '--max-old-space-size=8192'
+          TIER1_BASE_SHA: HEAD^
+
+      - name: Run full integration suite
+        id: full
+        if: github.event_name == 'schedule' || github.event.inputs.edition == 'full' || needs.check-changes.outputs.full == 'true'
+        working-directory: ./server
+        # Use the same runner as Tier-1 so the mandatory floor is validated
+        # against actual collection even when the entire directory is selected.
+        run: npm run test:integration:tier1 -- --reporter=default --reporter=json --reporter=../scripts/lib/vitest-progress-reporter.mjs --outputFile.json=./test-results-integration.json
+        env:
+          TEST_PROGRESS_PATH: ../test-results/integration/progress.jsonl
+          NODE_OPTIONS: '--max-old-space-size=8192'
+          TIER1_BASE_SHA: ''
+
+      - name: Stop disposable object storage
+        if: always()
+        run: docker rm -f integration-test-minio || true
+
+      - name: Upload integration execution diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-control-${{ inputs.edition }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/benchmark/control.json
+          name: split-server-integration-shard-${{ matrix.shard }}
+          path: test-results/integration/
+          retention-days: 3
+
+  split-gate:
+    name: split integration execution complete
+    needs: [check-changes, split-tests]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      INTEGRATION_SHARD_TOTAL: ${{ (github.event_name == 'schedule' || github.event.inputs.edition == 'full' || needs.check-changes.outputs.full == 'true') && '4' || needs.check-changes.outputs.tier1_total || '1' }}
+      INTEGRATION_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.edition == 'full' || needs.check-changes.outputs.full == 'true') }}
+      INTEGRATION_JOB_RESULT: ${{ needs.split-tests.result }}
+      INTEGRATION_SELECTION_RESULT: ${{ needs.check-changes.result }}
+      INTEGRATION_EVENT: ${{ github.event_name }}
+      REAL_REDIS: '1'
+      TIER1_BASE_SHA: HEAD^
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Independent Tier-1 discovery needs the same merge base as the runner.
+          fetch-depth: ${{ env.INTEGRATION_FULL == 'true' && 2 || 0 }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install tooling for independent affected collection
+        if: env.INTEGRATION_FULL != 'true' && needs.split-tests.result == 'success'
+        run: |
+          npm install -g npm@11
+          node scripts/install-api-test-dependencies.mjs
+      - name: Download every integration shard
+        if: always() && needs.split-tests.result != 'skipped'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: split-server-integration-shard-*
+          path: test-results/integration-shards
+      - name: Restore canonical names for the independent verifier
+        if: always()
+        run: |
+          cd test-results/integration-shards
+          for dir in split-server-integration-shard-*; do
+            test -d "$dir"
+            mv "$dir" "${dir#split-}"
+          done
+      - name: Require complete combined integration execution
+        if: always()
+        run: node scripts/verify-integration-shards.mjs
+      - name: Preserve combined integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: split-integration-execution-gate
+          path: test-results/integration-aggregate/
           if-no-files-found: error
-          retention-days: 30
-      - name: Measure the isolated candidate on the same checkout
-        if: inputs.edition != 'replay-only'
-        run: NODE_OPTIONS="$BUILD_NODE_OPTIONS" node scripts/benchmark-compiler.mjs candidate
-      - name: Preserve measurements only
-        if: always() && inputs.edition != 'replay-only'
+          retention-days: 3
+
+  serial-tests:
+    name: serial integration shard ${{ matrix.shard }}
+    needs: [check-changes, images]
+    # `needs` is skipped entirely on schedule; `always()` lets the nightly run proceed.
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || needs.check-changes.outputs.should_run == 'true') && needs.images.result == 'success' && needs.check-changes.result == 'success' }}
+
+    # Pinned: `ubuntu-latest` rolled to ubuntu-26.04 on 2026-10-21 and the
+    # Chromium install below dies with "Playwright does not support chromium
+    # on ubuntu26.04-x64". Unpin once Playwright ships 26.04 dependencies.
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1]
+
+    services:
+      postgres:
+        image: ${{ needs.images.outputs.pgvector }}
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      comment-smtp:
+        image: greenmail/standalone:2.1.8
+        env:
+          GREENMAIL_OPTS: '-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.auth.disabled'
+        # Let Docker allocate available host ports; fixed high ports can collide
+        # with existing listeners before the job even reaches checkout.
+        ports:
+          - 3025
+          - 8080
+      # Event-bus integration paths need real Redis streams; the suite-wide
+      # `redis` stub alias is skipped via REAL_REDIS below.
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      INTEGRATION_SHARD_INDEX: ${{ matrix.shard }}
+      INTEGRATION_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.edition == 'full' || needs.check-changes.outputs.full == 'true') }}
+      INTEGRATION_SHARD_TOTAL: ${{ strategy.job-total }}
+      COMMENT_SMTP_ISOLATED: 'true'
+      RUN_SLA_GREENMAIL_SMOKE: '1'
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      # The migration-apply advisory lock refuses to run over a pooled
+      # connection (see server/src/lib/migrations/migrationApplyLock.ts); this
+      # service Postgres has no PgBouncer in front of it, so the direct admin
+      # endpoint is the same host/port as DB_HOST/DB_PORT.
+      DB_HOST_ADMIN: localhost
+      DB_PORT_ADMIN: '5432'
+      DB_USER_ADMIN: postgres
+      DB_PASSWORD_ADMIN: test_password
+      DB_USER_SERVER: app_user
+      DB_PASSWORD_SERVER: test_password
+      APP_ENV: test
+      NODE_ENV: test
+      # Keep CI off the production PostHog project (flag-request and event quotas).
+      ALGA_USAGE_STATS: 'false'
+      # Fail loudly instead of describe.skip when the DB is unreachable (see server/test-utils/requireDb.ts).
+      REQUIRE_DB: '1'
+      VITEST_SEED: '20260610'
+      # Use the real Redis service instead of the unit-suite stub alias
+      # (vitest.config.ts skips the `redis` stub when this is set).
+      REAL_REDIS: '1'
+      REDIS_HOST: localhost
+      REDIS_PORT: '6379'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Full runs execute the entire directory. Keep history for
+          # Tier 1 because Vitest uses a three-dot diff against the base.
+          fetch-depth: ${{ env.INTEGRATION_FULL == 'true' && 2 || 0 }}
+
+      - name: Configure isolated SMTP ports
+        env:
+          SMTP_PORT: ${{ job.services['comment-smtp'].ports['3025'] }}
+          SMTP_API_PORT: ${{ job.services['comment-smtp'].ports['8080'] }}
+        run: |
+          echo "COMMENT_SMTP_PORT=$SMTP_PORT" >> "$GITHUB_ENV"
+          echo "COMMENT_SMTP_API_PORT=$SMTP_API_PORT" >> "$GITHUB_ENV"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Upgrade npm to version 11
+        run: npm install -g npm@11
+
+      # No npm install fallback: a failing npm ci means the lockfile is out of
+      # sync with a package.json, and regenerating dependencies on the fly once
+      # swapped vitest 3→4 and silently broke test-file serialization. Fail
+      # loudly instead.
+      - name: Install dependencies
+        run: node scripts/install-api-test-dependencies.mjs
+
+      # devServerStartup.integration.test.ts exercises real browser hydration.
+      # Install on every shard: suite selection can move it between shards.
+      - uses: ./.github/actions/prepare-apt
+      - name: Install Chromium and build shared libraries
+        id: integration_prerequisites
+        shell: bash
+        run: |
+          # Native imports from the onboarding seeds need built package exports.
+          # Nx and Playwright read the same completed install. Join both before
+          # proceeding to the remaining apt work or starting any tests.
+          NX_DAEMON=false NODE_OPTIONS=--max-old-space-size=8192 \
+            npx nx run-many -t build --projects=@alga-psa/db,@alga-psa/core,@alga-psa/shared,@alga-psa/types,@alga-psa/event-bus,@alga-psa/event-schemas,@alga-psa/validation,@alga-psa/formatting,@alga-psa/search --parallel=3 &
+          build=$!
+          status=0
+          npx --no-install playwright install --with-deps chromium || status=$?
+          wait "$build" || status=$?
+          exit "$status"
+
+      - name: Install PDF comparison tools
+        # poppler-utils provides pdftotext, a hard dependency of the invoice PDF
+        # integration tests. The runner image ships third-party apt sources we do
+        # not control: packages.microsoft.com has returned HTTP 403 for the Ubuntu
+        # InRelease file, `apt-get update` exits 100, and the job dies before
+        # running a single test. Only that failure mode is tolerated: the vendor
+        # source lists are dropped, and a remaining `apt-get update` failure is
+        # forgiven ONLY when every error line is an HTTP 403 fetch failure (or
+        # apt's own "index files failed" summary of it). Any other update error
+        # fails the step. The install itself is never tolerated failing, and
+        # pdftotext is verified afterwards, so a genuinely missing poppler still
+        # stops the job here instead of surfacing as an opaque test failure.
+        run: |
+          set -uo pipefail
+          sudo rm -f /etc/apt/sources.list.d/*microsoft* /etc/apt/sources.list.d/*azure-cli*
+          update_log="$(mktemp)"
+          if ! { sudo apt-get update; } >"$update_log" 2>&1; then
+            cat "$update_log"
+            unexpected="$(grep -E '^E:' "$update_log" | grep -vE '403|Some index files failed to download' || true)"
+            if [ -n "$unexpected" ] || ! grep -qE '403' "$update_log"; then
+              echo "::error::apt-get update failed for a reason other than a third-party HTTP 403"
+              exit 1
+            fi
+            echo "::warning::apt-get update hit a third-party HTTP 403; continuing to the install, which must still succeed."
+          else
+            cat "$update_log"
+          fi
+          set -e
+          sudo apt-get install -y poppler-utils
+          pdftotext -v
+
+      - name: Install locked collaboration server for integration tests
+        run: npm ci --prefix hocuspocus --ignore-scripts
+
+      - name: Wait for Postgres to be ready
+        run: |
+          until pg_isready -h localhost -p 5432 -U postgres; do
+            echo "Waiting for postgres..."
+            sleep 2
+          done
+
+      # Suites that exercise the S3 storage provider end to end (resumable
+      # document uploads) default to MinIO's standard local address and
+      # credentials. They are deliberately not exported as STORAGE_S3_* for
+      # the whole job, which would switch every other suite's storage config.
+      - name: Start disposable object storage
+        uses: ./.github/actions/start-minio
+        with:
+          name: integration-test-minio
+          port: '9000'
+          access-key: minioadmin
+          secret-key: minioadmin
+
+      # Some tests read credentials from secrets/ files directly (getSecret falls back to env).
+      - name: Create secrets files
+        run: |
+          mkdir -p secrets
+          echo -n "test_password" > secrets/postgres_password
+          echo -n "test_password" > secrets/db_password_server
+          chmod 600 secrets/*
+
+      # Manifest floor + every suite whose import graph reaches the diff
+      # (scripts/run-tier1-integration.mjs). Schema/harness changes widen this
+      # to the full directory; unavailable change evidence also requires full coverage.
+      - name: Run Tier-1 integration subset
+        id: tier1
+        if: github.event_name != 'schedule' && github.event.inputs.edition != 'full' && needs.check-changes.outputs.full != 'true'
+        working-directory: ./server
+        run: npm run test:integration:tier1 -- --reporter=default --reporter=json --reporter=../scripts/lib/vitest-progress-reporter.mjs --outputFile.json=./test-results-integration.json
+        env:
+          TEST_PROGRESS_PATH: ../test-results/integration/progress.jsonl
+          NODE_OPTIONS: '--max-old-space-size=8192'
+          TIER1_BASE_SHA: HEAD^
+
+      - name: Run full integration suite
+        id: full
+        if: github.event_name == 'schedule' || github.event.inputs.edition == 'full' || needs.check-changes.outputs.full == 'true'
+        working-directory: ./server
+        # Use the same runner as Tier-1 so the mandatory floor is validated
+        # against actual collection even when the entire directory is selected.
+        run: npm run test:integration:tier1 -- --reporter=default --reporter=json --reporter=../scripts/lib/vitest-progress-reporter.mjs --outputFile.json=./test-results-integration.json
+        env:
+          TEST_PROGRESS_PATH: ../test-results/integration/progress.jsonl
+          NODE_OPTIONS: '--max-old-space-size=8192'
+          TIER1_BASE_SHA: ''
+
+      - name: Stop disposable object storage
+        if: always()
+        run: docker rm -f integration-test-minio || true
+
+      - name: Upload integration execution diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-experiment-${{ inputs.edition }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/benchmark/compiler.json
-          retention-days: 30
-          if-no-files-found: warn
+          name: serial-server-integration-shard-${{ matrix.shard }}
+          path: test-results/integration/
+          retention-days: 3
+
+  serial-gate:
+    name: serial integration execution complete
+    needs: [check-changes, serial-tests]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      INTEGRATION_SHARD_TOTAL: '1'
+      INTEGRATION_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.edition == 'full' || needs.check-changes.outputs.full == 'true') }}
+      INTEGRATION_JOB_RESULT: ${{ needs.serial-tests.result }}
+      INTEGRATION_SELECTION_RESULT: ${{ needs.check-changes.result }}
+      INTEGRATION_EVENT: ${{ github.event_name }}
+      REAL_REDIS: '1'
+      TIER1_BASE_SHA: HEAD^
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Independent Tier-1 discovery needs the same merge base as the runner.
+          fetch-depth: ${{ env.INTEGRATION_FULL == 'true' && 2 || 0 }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install tooling for independent affected collection
+        if: env.INTEGRATION_FULL != 'true' && needs.serial-tests.result == 'success'
+        run: |
+          npm install -g npm@11
+          node scripts/install-api-test-dependencies.mjs
+      - name: Download every integration shard
+        if: always() && needs.serial-tests.result != 'skipped'
+        uses: actions/download-artifact@v4
+        with:
+          pattern: serial-server-integration-shard-*
+          path: test-results/integration-shards
+      - name: Restore canonical names for the independent verifier
+        if: always()
+        run: |
+          cd test-results/integration-shards
+          for dir in serial-server-integration-shard-*; do
+            test -d "$dir"
+            mv "$dir" "${dir#serial-}"
+          done
+      - name: Require complete combined integration execution
+        if: always()
+        run: node scripts/verify-integration-shards.mjs
+      - name: Preserve combined integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: serial-integration-execution-gate
+          path: test-results/integration-aggregate/
+          if-no-files-found: error
+          retention-days: 3
