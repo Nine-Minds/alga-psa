@@ -256,6 +256,7 @@ export default defineConfig({
       'src/components/billing-dashboard/contracts/wizard-steps/ContractCreatedConfirmation.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/TemplateLinesStep.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/wizard-steps/HourlyServicesStep.hourlyTerms.test.tsx',
+      'src/components/billing-dashboard/contracts/wizard-steps/ProductsStep.resumePricing.test.tsx',
       'src/components/billing-dashboard/service-configurations/HourlyServiceConfigPanel.hourlyTerms.test.tsx',
       'src/components/billing-dashboard/contracts/ContractWizard.templateErrors.test.tsx',
       // Template saves must stay valid upserts on Citus distributed tables.
