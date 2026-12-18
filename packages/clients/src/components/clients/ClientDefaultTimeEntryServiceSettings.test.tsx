@@ -37,9 +37,6 @@ vi.mock('react-hot-toast', () => ({
   default: { success: (...args: unknown[]) => toastSuccess(...args), error: vi.fn() },
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 vi.mock('@alga-psa/ui/components/CustomSelect', () => ({
   default: ({ id, value, options, onValueChange, disabled }: any) => (

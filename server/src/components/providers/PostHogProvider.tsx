@@ -1,14 +1,17 @@
 'use client';
 
-import posthog from 'posthog-js';
-import { PostHogProvider as PHProvider, usePostHog } from 'posthog-js/react';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { isPostHogEnabled, posthogConfig } from '@alga-psa/analytics/client';
+import { attachPostHogClient, isPostHogEnabled, posthogConfig } from '@alga-psa/analytics/client';
 import { FeatureFlagBootstrapProvider } from '@alga-psa/ui/hooks';
+import {
+  PostHogClientProvider,
+  usePostHogClient,
+  type PostHogClientLike,
+} from '@alga-psa/ui/context/PostHogClientContext';
 
 function SuspendedPostHogPageView() {
-  const posthogClient = usePostHog();
+  const posthogClient = usePostHogClient();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -34,7 +37,7 @@ interface PostHogProviderProps {
 }
 
 export function PostHogProvider({ children, initialFeatureFlags = {} }: PostHogProviderProps) {
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [posthogClient, setPosthogClient] = useState<PostHogClientLike | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const initialFeatureFlagsRef = useRef(initialFeatureFlags);
 
@@ -52,38 +55,75 @@ export function PostHogProvider({ children, initialFeatureFlags = {} }: PostHogP
       return;
     }
 
-    posthog.init(posthogConfig.apiKey, {
-      api_host: posthogConfig.apiHost,
-      ui_host: posthogConfig.uiHost,
-      ...posthogConfig.defaultConfig,
-      debug: process.env.NODE_ENV === 'development',
-      loaded: (posthogClient) => {
-        // IMPORTANT:
-        // Do not call `identify()` here.
-        //
-        // `PostHogUserIdentifier` is responsible for identifying the current session with
-        // tenant/user properties and then reloading feature flags.
-        //
-        // Calling `identify()` here can race with (and overwrite) tenant identification,
-        // leaving PostHog with `distinct_id=anonymous_<hostname>` and no tenant properties,
-        // which breaks tenant-scoped feature flags for newly logged-in users.
-        setIsInitialized(true);
-      },
-      bootstrap: {
-        distinctID: undefined,
-        isIdentifiedID: false,
-        featureFlags: initialFeatureFlagsRef.current,
-      },
-      disable_session_recording: posthogConfig.features.sessionRecording === false,
-    });
+    let cancelled = false;
+    const loadPostHog = async () => {
+      try {
+        const { default: posthog } = await import('posthog-js');
+        if (cancelled) return;
+        posthog.init(posthogConfig.apiKey, {
+          api_host: posthogConfig.apiHost,
+          ui_host: posthogConfig.uiHost,
+          ...posthogConfig.defaultConfig,
+          debug: process.env.NODE_ENV === 'development',
+          loaded: (client) => {
+            if (cancelled) return;
+            // IMPORTANT:
+            // Do not call `identify()` here.
+            //
+            // `PostHogUserIdentifier` is responsible for identifying the current session with
+            // tenant/user properties and then reloading feature flags.
+            //
+            // Calling `identify()` here can race with (and overwrite) tenant identification,
+            // leaving PostHog with `distinct_id=anonymous_<hostname>` and no tenant properties,
+            // which breaks tenant-scoped feature flags for newly logged-in users.
+            const adapter = client as unknown as PostHogClientLike;
+            attachPostHogClient(adapter);
+            setPosthogClient(adapter);
+          },
+          bootstrap: {
+            distinctID: undefined,
+            isIdentifiedID: false,
+            featureFlags: initialFeatureFlagsRef.current,
+          },
+          disable_session_recording: posthogConfig.features.sessionRecording === false,
+        });
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Failed to lazily load PostHog:', error);
+        }
+      }
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    let idleHandle: number | undefined;
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+
+    if (typeof win.requestIdleCallback === 'function') {
+      idleHandle = win.requestIdleCallback(() => {
+        void loadPostHog();
+      }, { timeout: 1500 });
+    } else {
+      timeoutHandle = setTimeout(() => {
+        void loadPostHog();
+      }, 1500);
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleHandle !== undefined) win.cancelIdleCallback?.(idleHandle);
+      if (timeoutHandle !== undefined) clearTimeout(timeoutHandle);
+    };
   }, [isHydrated]);
 
   return (
-    <PHProvider client={posthog}>
+    <PostHogClientProvider client={posthogClient}>
       <FeatureFlagBootstrapProvider initialFeatureFlags={initialFeatureFlagsRef.current}>
-        {isInitialized && <SuspendedPostHogPageView />}
+        {posthogClient && <SuspendedPostHogPageView />}
         {children}
       </FeatureFlagBootstrapProvider>
-    </PHProvider>
+    </PostHogClientProvider>
   );
 }

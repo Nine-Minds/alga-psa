@@ -3,7 +3,7 @@
 
 import { resolveUnitOfMeasure } from '@alga-psa/core/unitOfMeasure';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
 import { Label } from '@alga-psa/ui/components/Label';
@@ -1312,22 +1312,22 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="8">
+      <Card>
+        <div className="p-8">
           <LoadingIndicator
             layout="stacked"
             className="py-6 text-muted-foreground"
             spinnerProps={{ size: 'md' }}
             text={t('contractLines.loading.contractLines', { defaultValue: 'Loading contract lines' })}
           />
-        </Box>
+        </div>
       </Card>
     );
   }
 
   return (
-    <Card size="2">
-      <Box p="4" className="space-y-4">
+    <Card>
+      <div className="p-4 space-y-4">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h3 className="text-lg font-medium">
@@ -2609,7 +2609,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
             })}
           </div>
         )}
-      </Box>
+      </div>
 
       {!isReadOnly ? (
         <>

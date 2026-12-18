@@ -1,13 +1,27 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as LucideIcons from 'lucide-react';
 import {
+  ArrowLeftRight,
+  BookOpen,
   ExternalLink,
+  FileText,
+  GitBranch,
+  Github,
+  Globe,
+  Hash,
+  Link,
   Link2,
   Loader2,
+  Mail,
+  MessageSquare,
+  MessagesSquare,
   MoreVertical,
+  Plug,
   Plus,
+  SquareKanban,
+  Ticket,
+  Webhook,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -72,9 +86,28 @@ function toLucideName(iconName: string): string {
     .join('');
 }
 
+const EXTERNAL_SYSTEM_ICON_MAP: Record<string, LucideIcon> = {
+  ArrowLeftRight,
+  BookOpen,
+  ExternalLink,
+  FileText,
+  GitBranch,
+  Github,
+  Globe,
+  Hash,
+  Link,
+  Link2,
+  Mail,
+  MessageSquare,
+  MessagesSquare,
+  Plug,
+  SquareKanban,
+  Ticket,
+  Webhook,
+};
+
 function ExternalSystemIcon({ iconName, className = 'h-4 w-4' }: { iconName: string; className?: string }) {
-  const iconExports = LucideIcons as unknown as Record<string, LucideIcon>;
-  const IconComponent = iconExports[toLucideName(iconName)] ?? Link2;
+  const IconComponent = EXTERNAL_SYSTEM_ICON_MAP[toLucideName(iconName)] ?? Link2;
   return <IconComponent className={className} aria-hidden />;
 }
 
