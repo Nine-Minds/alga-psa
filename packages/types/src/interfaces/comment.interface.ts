@@ -114,6 +114,8 @@ export interface IComment extends TenantEntity {
   scheduled_response_event_id?: string | null;
   scheduled_previous_response_state?: string | null;
   scheduled_response_dispatched_at?: string | null;
+  /** Time logged together with this comment. Read-time, MSP readers with time entry access only; never a column. */
+  time_entries?: { entry_id: string; minutes: number }[];
   /** Structured references to external records attached to this comment. */
   external_links?: IExternalEntityLink[];
   /**

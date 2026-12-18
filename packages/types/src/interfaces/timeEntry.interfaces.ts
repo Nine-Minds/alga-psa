@@ -181,6 +181,23 @@ export interface TicketTimeEntrySummaryEntry {
   is_own: boolean;
   /** Display name of the principal this entry was created through (EE); absent otherwise. */
   via_principal_name?: string | null;
+  /** The ticket comment this entry was logged with, when it came from the comment composer. */
+  source_comment_id?: string | null;
+}
+
+/** Time the comment composer logs together with the comment, in one submit. */
+export interface TicketCommentTimeEntryInput {
+  durationMinutes: number;
+  serviceId?: string | null;
+  /** Omitted means billable, as in the time entry form. */
+  isBillable?: boolean;
+  /** Log (and close) this open stopwatch session of the author instead of a plain entry. */
+  stopwatchSessionId?: string | null;
+  /**
+   * The work description typed on the ticket's time panel. It becomes the entry's notes when the
+   * comment is not client-visible, because that comment's text is never copied.
+   */
+  workDescription?: string | null;
 }
 
 export interface TicketTimeEntriesSummary {

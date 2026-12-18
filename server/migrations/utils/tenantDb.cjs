@@ -141,6 +141,7 @@ const TENANT_TABLE_METADATA = {
   contact_phone_type_definitions: { scope: 'tenant' },
   contacts: { scope: 'tenant' },
   comment_threads: { scope: 'tenant' },
+  comment_time_entries: { scope: 'tenant' },
   contracts: { scope: 'tenant' },
   contract_pricing_schedules: { scope: 'tenant' },
   contract_lines: { scope: 'tenant' },
