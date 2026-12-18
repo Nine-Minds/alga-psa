@@ -326,6 +326,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
+      FULL_VERIFIER_INPUTS: |
+        /.gitignore
+        /scripts/
+        /server/src/test/integration/tier1.manifest.json
       INTEGRATION_SHARD_TOTAL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') && '4' || needs.check-changes.outputs.tier1_total || '1' }}
       INTEGRATION_FULL: ${{ (github.event_name == 'schedule' || github.event.inputs.suite == 'full' || needs.check-changes.outputs.full == 'true') }}
       INTEGRATION_JOB_RESULT: ${{ needs.integration-tests.result }}
@@ -338,9 +342,16 @@ jobs:
         with:
           # Independent Tier-1 discovery needs the same merge base as the runner.
           fetch-depth: ${{ env.INTEGRATION_FULL == 'true' && 2 || 0 }}
+          # Only the full-suite verifier can use the index alone. Tier 1
+          # needs the complete tree and history for independent collection.
+          sparse-checkout: ${{ env.INTEGRATION_FULL == 'true' && env.FULL_VERIFIER_INPUTS || '' }}
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check full integration inventory and manifest
+        if: env.INTEGRATION_FULL == 'true'
+        run: node scripts/verify-sparse-checkout.mjs integration
       - name: Install tooling for independent affected collection
         if: env.INTEGRATION_FULL != 'true' && needs.integration-tests.result == 'success'
         run: |
