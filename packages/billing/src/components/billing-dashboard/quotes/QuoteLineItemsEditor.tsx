@@ -819,6 +819,7 @@ const QuoteLineItemsEditor: React.FC<QuoteLineItemsEditorProps> = ({
         onAddCustom={(description) => handleAddCustomItemForLocation(description, locationId)}
         disabled={disabled}
         currencyCode={currencyCode}
+        showProductImages
         placeholder={t('quoteLineItems.placeholders.servicePicker', { defaultValue: 'Search or type custom item name...' })}
       />
     </div>
