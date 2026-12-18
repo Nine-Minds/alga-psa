@@ -23,20 +23,19 @@ const note = (overrides: Partial<WorkspaceExclusionNote> & Pick<WorkspaceExclusi
 describe('exclusions as the exports screen reads them', () => {
   it('carries the code and values of a structured note', () => {
     const notes = new Map<string, WorkspaceExclusionNote>([
-      ['workspace-exclusion-0', note({ packageRecordId: 'workspace-exclusion-0', code: 'FIELDS_NOT_PROVISIONED', entity: 'time_records', fields: 'tax_region' })],
+      ['workspace-exclusion-0', note({ packageRecordId: 'workspace-exclusion-0', code: 'FIELDS_NOT_PROVISIONED', entity: 'time_records' })],
     ]);
     expect(
       summarizeExclusions(
-        [{ package_record_id: 'workspace-exclusion-0', reason: 'deferred', detail: 'time_records: this installation does not provision fields tax_region.' }],
+        [{ package_record_id: 'workspace-exclusion-0', reason: 'deferred', detail: 'time_records: this installation does not store some details of this record type, so they were left out.' }],
         notes
       )
     ).toEqual([
       {
         reason: 'deferred',
-        detail: 'time_records: this installation does not provision fields tax_region.',
+        detail: 'time_records: this installation does not store some details of this record type, so they were left out.',
         code: 'FIELDS_NOT_PROVISIONED',
         entity: 'time_records',
-        fields: 'tax_region',
       },
     ]);
   });
@@ -91,6 +90,12 @@ describe('the sentence an admin reads', () => {
       expect(message, code).not.toBe('server prose');
       expect(message, code).not.toContain('{{');
     }
+  });
+
+  it('names no column when this installation lacks a mapped one', () => {
+    expect(exportExclusionDetailMessage(
+      { reason: 'deferred', detail: 'server prose', code: 'FIELDS_NOT_PROVISIONED', entity: 'workflow_history', fields: 'user_name' }, translate
+    )).toBe('Workflow history: this installation does not store some details of this record type, so they were left out.');
   });
 
   // The producer's prose is English package content. When the sentence this

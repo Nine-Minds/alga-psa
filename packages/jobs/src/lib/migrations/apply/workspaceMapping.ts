@@ -296,7 +296,9 @@ export const WORKSPACE_MAPPING = {
     action: 'action',
     previous_state: 'from_status',
     state: 'to_status',
-    author_name: 'user_name',
+    // The table stores who acted only as a user id. `author_name` has no native
+    // column: the extractor reads it from that user.
+    author_package_record_id: 'user_id',
     occurred_at: 'timestamp',
     details: 'details',
   } },

@@ -516,6 +516,7 @@
       "action": "action example",
       "previous_state": "previous_state example",
       "state": "state example",
+      "author_package_record_id": "people-example",
       "author_name": "author_name example",
       "occurred_at": "2026-11-01T12:00:00Z",
       "details": "{\"content\": \"example\"}"

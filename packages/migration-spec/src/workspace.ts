@@ -319,6 +319,7 @@ export const AMP_WORKSPACE_FIELDS = {
     action: { kind: 'text', required: true },
     previous_state: { kind: 'text' },
     state: { kind: 'text' },
+    author_package_record_id: { kind: 'reference', target: 'people' },
     author_name: { kind: 'text' },
     occurred_at: { kind: 'timestamp' },
     details: { kind: 'json' },

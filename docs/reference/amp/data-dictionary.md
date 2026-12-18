@@ -258,7 +258,7 @@ JSON text, not native serialized rows. See the shipped row schemas for required 
 | `workflow_form_schemas` | `form_package_record_id`, `schema`, `layout`, `defaults` |
 | `workflow_task_types` | `name`, `description`, `form_package_record_id`, `kind` |
 | `workflow_tasks` | `title`, `description`, `type_package_record_id`, `state`, `priority`, `due_at`, `completed_at`, `response` |
-| `workflow_history` | `task_package_record_id`, `action`, `previous_state`, `state`, `author_name`, `occurred_at`, `details` |
+| `workflow_history` | `task_package_record_id`, `action`, `previous_state`, `state`, `author_package_record_id`, `author_name`, `occurred_at`, `details` |
 | `teams` | `name`, `manager_package_record_id` |
 | `roles` | `name`, `description`, `internal`, `external` |
 | `permissions` | `resource`, `action`, `description`, `internal`, `external` |

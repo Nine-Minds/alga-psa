@@ -85,7 +85,15 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
           continue;
         }
         if (entity === 'workflow_history' || entity === 'workflow_tasks') {
-          if (!await own.table('audit_logs').where({ audit_id: id }).first()) throw new Error('Missing workflow evidence');
+          const evidence = await own.table('audit_logs').where({ audit_id: id }).first('details');
+          if (!evidence) throw new Error('Missing workflow evidence');
+          for (const edge of AMP_ENTITY_REFERENCES[entity]) {
+            const expectedId = payload[edge.column] == null ? null
+              : await context.resolveReference(trx, edge.targetTable, payload[edge.column]);
+            if ((payload[edge.column] != null && !expectedId) || (evidence.details?.amp_references?.[edge.column]?.id ?? null) !== expectedId) {
+              throw new Error(`Workflow evidence reference mismatch for ${entity}.${edge.column}`);
+            }
+          }
           continue;
         }
         const projection = core[entity] ?? WORKSPACE_MAPPING[entity as AmpWorkspaceEntity];
@@ -110,6 +118,7 @@ export async function reconcileTransfer(trx: Knex.Transaction, context: ApplierC
         }
         if (entity === 'people' && (!native.is_inactive || native.user_type !== payload.principal_type ||
           (!payload.contact_package_record_id && native.contact_id))) throw new Error('Principal classification or login hold mismatch');
+        if (entity === 'contacts' && !payload.organization_package_record_id && native.client_id) throw new Error('Contact without a client was assigned one');
         if (entity === 'contacts' && native.is_inactive !== contactInactive(payload.extension_json)) throw new Error('Contact activity mismatch');
         if (entity === 'locations') {
           if (native.region_code !== locationTaxRegion(payload.extension_json)) throw new Error('Location tax region mismatch');

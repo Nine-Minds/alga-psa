@@ -1583,7 +1583,7 @@ export const EXPORT_EXCLUSION_COPY = {
   CONVERSATION_FILE_UNREADABLE: 'A conversation attachment could not be read or was over a size limit.',
   DOMAIN_NOT_PROVISIONED: '{{entity}}: this installation does not have this record type.',
   FINANCIAL_HISTORY_UNSUPPORTED: 'Unsupported pricing records prevent a complete transfer. Review the package exclusions.',
-  FIELDS_NOT_PROVISIONED: '{{entity}}: this installation does not have the fields {{fields}}.',
+  FIELDS_NOT_PROVISIONED: '{{entity}}: this installation does not store some details of this record type, so they were left out.',
   COMMERCIAL_TIME: '{{count}} commercial time record(s) were left out.',
   ASSET_ATTRIBUTE_UNDECLARED: 'An inventory attribute with no declared field was left out.',
   DOCUMENTS_COMMERCIAL: '{{count}} billing-generated or commercially linked document(s), and the content that depends on them, were left out.',
@@ -1591,6 +1591,7 @@ export const EXPORT_EXCLUSION_COPY = {
   CREDIT_HISTORY_MISSING: 'Credit allocation history is missing. Repair it at the source and export again.',
   USAGE_HISTORY_UNSUPPORTED: 'Unsupported usage or recurring billing history prevents transfer. Check the package exclusions.',
   PRODUCT_ARTIFACTS: 'Excluded {{count}} export or migration files.',
+  MANAGED_ROLES: '{{count}} role(s) managed by the system were left out. The destination creates them when the feature that uses them is set up.',
   FOLDER_RULE_UNCLASSIFIED: 'A filing rule for commercial or unclassified content was left out.',
   THREAD_WITHOUT_ROOT: 'Conversation details with no exported first message were left out; the messages themselves travel.',
   CONTENT_TOO_LARGE: '{{entity}}: {{count}} content field(s) over the transferable size were left out. The records themselves travel.',
@@ -1599,7 +1600,7 @@ export const EXPORT_EXCLUSION_COPY = {
   REFERENCE_CLEARED: '{{entity}}: the link {{fields}} was cleared because its target is not in this export. The records themselves travel.',
 };
 
-const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
+const COUNTED_EXCLUSIONS = new Set(['COMMERCIAL_TIME', 'DOCUMENTS_COMMERCIAL', 'DOCUMENTS_RESTRICTED', 'PRODUCT_ARTIFACTS', 'MANAGED_ROLES', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
 const ENTITY_EXCLUSIONS = new Set(['DOMAIN_NOT_PROVISIONED', 'FIELDS_NOT_PROVISIONED', 'PARENT_UNAVAILABLE', 'REFERENCE_CLEARED', 'CONTENT_TOO_LARGE', 'TEXT_SHORTENED']);
 
 export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, translate: MigrationTranslate): string {
@@ -1609,7 +1610,7 @@ export function exportExclusionDetailMessage(exclusion: TenantExportExclusion, t
     known &&
     (!COUNTED_EXCLUSIONS.has(code!) || exclusion.count != null) &&
     (!ENTITY_EXCLUSIONS.has(code!) || Boolean(exclusion.entity)) &&
-    (!['FIELDS_NOT_PROVISIONED', 'REFERENCE_CLEARED', 'TEXT_SHORTENED'].includes(code!) || Boolean(exclusion.fields));
+    (!['REFERENCE_CLEARED', 'TEXT_SHORTENED'].includes(code!) || Boolean(exclusion.fields));
   // An unknown or incomplete code would otherwise render the package's own
   // English prose to a reader in another language. Say what is known instead,
   // and keep the producer's statement alongside it rather than as the message.

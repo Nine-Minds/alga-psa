@@ -164,7 +164,7 @@ export class MigrationPlanner {
     if ((stagedCounts.product_stock ?? 0) > 0) {
       issues.push(...(await this.checkStockInventorySettingsChanges(migrationJobId)));
     }
-    issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts)));
+    issues.push(...(await this.checkOrphanPlacement(migrationJobId, configuration, stagedCounts, Boolean(transfer))));
     issues.push(...(await this.blockReconciliationConflicts(migrationJobId, reconciliation)));
 
     // An operator skip has no target. An identity skip still resolves through the ledger.
@@ -1306,7 +1306,8 @@ export class MigrationPlanner {
   private async checkOrphanPlacement(
     migrationJobId: string,
     configuration: MigrationJobConfiguration,
-    stagedCounts: Partial<Record<AmpEntityType, number>>
+    stagedCounts: Partial<Record<AmpEntityType, number>>,
+    transfer = false
   ): Promise<PreflightIssue[]> {
     const issues: PreflightIssue[] = [];
     const db = tenantDb(this.knex, this.tenant);
@@ -1323,7 +1324,8 @@ export class MigrationPlanner {
       }
     }
 
-    for (const entityType of ['contacts', 'assets'] as const) {
+    // A transfer restores a contact without a client as it stood at the source.
+    for (const entityType of transfer ? (['assets'] as const) : (['contacts', 'assets'] as const)) {
       if ((stagedCounts[entityType] ?? 0) === 0) {
         continue;
       }

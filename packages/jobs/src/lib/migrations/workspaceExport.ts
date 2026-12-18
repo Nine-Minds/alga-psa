@@ -1,3 +1,4 @@
+import logger from '@alga-psa/core/logger';
 import { recurringSchedule, supportedPeriod } from './workspaceBillingSupport';
 import { creditProvenance } from './workspaceCredit';
 import { calendarDateFromSqlDate } from '@alga-psa/billing/lib/billing/dateOnly';
@@ -150,6 +151,25 @@ export function withholdProductArtifacts(
   return carried.length;
 }
 
+/**
+ * A role a capability owns (`roles.managed_by`) is the platform's, not the
+ * tenant's: its owner writes it, its grants and its members when an arrangement
+ * is admitted, and the destination refuses anyone else creating it. The
+ * arrangements it serves belong to another tenant's relationship and do not
+ * travel either.
+ */
+export function withholdManagedRoles(rows: AmpPackageRows, roleIds: readonly string[], exclude: WorkspaceExclude): void {
+  if (roleIds.length === 0) return;
+  const output = rows as Record<string, Record<string, unknown>[]>;
+  const withheld = new Set<unknown>(roleIds.map(id => workspaceId('roles', id)));
+  output.roles = (output.roles ?? []).filter(row => !withheld.has(row.package_record_id));
+  for (const entity of ['role_grants', 'person_roles']) {
+    output[entity] = (output[entity] ?? []).filter(row => !withheld.has(row.role_package_record_id));
+  }
+  exclude('deferred', `${roleIds.length} role(s) managed by the system, with their permissions and assignments, were not carried; the destination creates them when the feature that uses them is set up.`,
+    { code: 'MANAGED_ROLES', count: roleIds.length });
+}
+
 /** Partial progress; the caller merges updates into whatever it persists. */
 export interface WorkspaceExportProgressUpdate {
   entity: string | null;
@@ -186,6 +206,7 @@ export type WorkspaceExclusionCode =
   | 'DOCUMENTS_COMMERCIAL'
   | 'DOCUMENTS_RESTRICTED'
   | 'PRODUCT_ARTIFACTS'
+  | 'MANAGED_ROLES'
   | 'FOLDER_RULE_UNCLASSIFIED'
   | 'THREAD_WITHOUT_ROOT'
   /** The record travels; one authored content field was over the content limit. */
@@ -283,7 +304,8 @@ export async function exportWorkspaceRecords(
   const own = tenantDb(trx, tenant);
   const output = rows as Record<string, Record<string, unknown>[]>;
   const exclude: WorkspaceExclude = (reason, detail, note) => {
-    const packageRecordId = note.code === 'PRODUCT_ARTIFACTS' ? 'product-artifacts-excluded' : `workspace-exclusion-${rows.exclusions?.length ?? 0}`;
+    const packageRecordId = note.code === 'PRODUCT_ARTIFACTS' ? 'product-artifacts-excluded'
+      : note.code === 'MANAGED_ROLES' ? 'managed-roles-excluded' : `workspace-exclusion-${rows.exclusions?.length ?? 0}`;
     appendRow(rows, 'exclusions', { package_record_id: packageRecordId, reason, detail });
     signals?.onExclusion?.({ packageRecordId, reason, detail, ...note });
   };
@@ -329,7 +351,12 @@ export async function exportWorkspaceRecords(
     const info = await trx(mapping.table).columnInfo();
     for (const timestamp of ['created_at', 'updated_at']) if (info[timestamp]) columns.add(timestamp);
     const missing = [...columns].filter(column => !info[column]);
-    if (missing.length && !(profile.includeBilling && entity === 'workflow_history' && !await own.table(mapping.table).first(mapping.key))) exclude('deferred', `${entity}: this installation does not provision fields ${missing.join(', ')}.`, { code: 'FIELDS_NOT_PROVISIONED', entity, fields: missing.join(', ') });
+    if (missing.length) {
+      // Column names are for the operator's log; the package and the Exports
+      // screen are read by customers.
+      logger.warn('[tenant_export] mapped columns are missing from this schema', { entity, table: mapping.table, columns: missing });
+      exclude('deferred', `${entity}: this installation does not store some details of this record type, so they were left out.`, { code: 'FIELDS_NOT_PROVISIONED', entity });
+    }
     for (const column of missing) columns.delete(column);
     let query = own.table(mapping.table).select([...columns]).orderBy([...identity]).limit(WORKSPACE_EXPORT_ROWS_PER_ENTITY + 1);
     if (entity === 'files') query = query.where({ is_deleted: false });
@@ -440,6 +467,13 @@ export async function exportWorkspaceRecords(
       exclude('deferred', `${oversizedContent} ${entity} content field(s) exceeded the AMP content limit and were left out; the records themselves travel.`,
         { code: 'CONTENT_TOO_LARGE', entity, count: oversizedContent });
     }
+    if (entity === 'workflow_history') {
+      // People precede workflow history in the catalog. The name stays readable
+      // to a consumer that does not import the author as a user.
+      const names = new Map((output.people ?? []).map(row => [row.package_record_id,
+        [row.first_name, row.last_name].filter(Boolean).join(' ') || row.username]));
+      for (const row of output[entity]) row.author_name = names.get(row.author_package_record_id) ?? null;
+    }
     if (entity === 'contract_line_service_configs') {
       for (const row of output[entity]) row.extension_json = await readPricing(trx, tenant, String(row.source_record_id));
     }
@@ -476,6 +510,7 @@ export async function exportWorkspaceRecords(
       }
     }
   }
+  if (profile.includeBilling) withholdManagedRoles(rows, await own.table('roles').whereNotNull('managed_by').pluck('role_id'), exclude);
   // Asset attributes are user-defined business fields, not an opaque dump of native storage.
   // Only keys declared by the exported inventory type schema travel in AMP's custom-field form.
   const assetTypes = new Map((output.asset_kinds ?? []).map(row => [row.slug, typeof row.fields === 'string' ? JSON.parse(row.fields) : []]));

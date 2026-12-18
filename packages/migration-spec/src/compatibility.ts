@@ -27,6 +27,7 @@ export const AMP_FORMAT_SERIES = `${currentMinor}.x` as const;
  */
 export const AMP_ADDITIVE_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   people: ['principal_type', 'contact_package_record_id', 'inactive'],
+  workflow_history: ['author_package_record_id'],
   tickets: ['source_ticket_number'],
   assets: ['asset_tag'],
   checkouts: ['stock_location_package_record_id'],

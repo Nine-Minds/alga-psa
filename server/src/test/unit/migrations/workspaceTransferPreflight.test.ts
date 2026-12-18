@@ -106,12 +106,27 @@ describe('read-only full-transfer preflight', () => {
 
   it('accepts only the reserved product exclusion and still blocks business omissions', async () => {
     const artifact = { package_record_id: 'product-artifacts-excluded', reason: 'deferred', detail: 'Earlier package' };
-    for (const [row, blocked] of [[artifact, false], [{ ...artifact, reason: 'commercial' }, true],
+    for (const [row, blocked] of [[artifact, false], [{ ...artifact, package_record_id: 'managed-roles-excluded' }, false], [{ ...artifact, reason: 'commercial' }, true],
       [{ ...artifact, package_record_id: 'missing-business-record' }, true]] as const) {
       const path = await pkg({}, { exclusions: [row] });
       const report = await preflightWorkspaceTransfer(database().db, path, randomUUID());
       expect(report.issues.some(issue => issue.code === 'TRANSFER_EXCLUSIONS')).toBe(blocked);
     }
+  });
+
+  it('refuses a role whose name the destination reserves, and nothing that only resembles it', async () => {
+    const role = { package_record_id: 'r', source_record_id: 'r', external_identifier_namespace: 'alga:source', name: ' seat technician ', internal: 1, external: 0 };
+    for (const [row, blocked] of [[role, true], [{ ...role, name: 'Technician' }, false], [{ ...role, internal: 0, external: 1 }, false]] as const) {
+      const report = await preflightWorkspaceTransfer(database().db, await pkg({}, { roles: [row] }), randomUUID());
+      expect(report.issues.some(issue => issue.code === 'TRANSFER_ROLE_RESERVED')).toBe(blocked);
+    }
+  });
+
+  it('does not ask for a client on a contact, which Alga does not require', async () => {
+    const base = { package_record_id: 'x', source_record_id: 'x', external_identifier_namespace: 'alga:source' };
+    const path = await pkg({}, { contacts: [{ ...base, first_name: 'Independent' }], tickets: [{ ...base, title: 'Orphan' }] });
+    const report = await preflightWorkspaceTransfer(database().db, path, randomUUID());
+    expect(report.issues.filter(issue => issue.code === 'TRANSFER_OWNER_MISSING').map(issue => issue.entity)).toEqual(['tickets']);
   });
 
   it('refuses newer formats before any destination lookup', async () => {
