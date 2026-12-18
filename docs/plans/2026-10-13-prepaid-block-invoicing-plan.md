@@ -437,9 +437,17 @@ replenishmentBucketUsageId?, notes })`.
 - **Listing.** In `getAvailableRecurringDueWork` (`packages/billing/src/actions/billingAndTax.ts:1845-2048`),
   add `fetchPrepaidBlockIssuanceDueWorkRows`, modelled on `fetchUnresolvedNonContractDueWorkRows`
   (`:996-1090`).
-  - **Window.** The client billing cycle containing `due_date` if it is uninvoiced, else the earliest
-    uninvoiced cycle after it. The candidate windows come from the same `client_billing_cycles` query
-    (`:300-378`). Contract-cadence assignments use the contract cadence window instead.
+  - **Window.** Client cadence uses a persisted client-cadence invoice window containing `due_date`,
+    or derives it from the client's billing schedule when no period is materialized. Contract cadence
+    uses the **issuing line's service period** containing `due_date` as the block's advance window,
+    not the Hourly stream's later arrears invoice window or another line's schedule. An already-invoiced
+    hourly period does not prevent listing a new block issuance. Missing contract service-period
+    coverage is logged with the line and due date so it can be repaired.
+    Contract line schedule uses that line's materialized, line-anchored service period, not the
+    contract assignment anniversary; creation persists the selected cadence anchor before period sync.
+  - **Readiness.** Only `due_date <= tenant business date` makes a block generatable. The invoice
+    window groups the charge; it must not defer an otherwise-due block. Blocks do not claim a
+    `billing_cycle_id`. Hourly time and overage continue to use their unchanged arrears periods.
   - **Row fields.** `chargeType: 'PrepaidBlock'`, `amountCents = block_price`, and a selector with
     schedule key `schedule:{tenant}:prepaid_block:{issuanceId}`.
   - **Type-list changes.** Extend `normalizeChargeType` (`:772-784`) and the UI order list in

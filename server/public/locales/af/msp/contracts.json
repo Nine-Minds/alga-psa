@@ -80,7 +80,8 @@
   "billing": {
     "cadenceOwner": {
       "client": "Kliëntskedule",
-      "contract": "Volgens die kontrak se begindatum"
+      "contract": "Volgens die kontrak se begindatum",
+      "contractLine": "Volgens die kontrakreël se begindatum"
     },
     "frequency": {
       "annually": "Jaarliks",
