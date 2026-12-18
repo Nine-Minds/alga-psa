@@ -8,6 +8,7 @@ import Spinner from '@alga-psa/ui/components/Spinner';
 import { getDocumentPreview } from '../actions/documentActions';
 import { isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { getDocumentDownloadUrl, downloadDocument } from '@alga-psa/documents/lib/documentUtils';
+import { Badge } from '@alga-psa/ui/components/Badge';
 import { Button } from '@alga-psa/ui/components/Button';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import {
@@ -675,9 +676,9 @@ function DocumentStorageCardComponent({
                                 </p>
                             )}
                             {(productImage === 'chosen' || productImage === 'default') && (
-                                <span className="mt-2 inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                                <Badge variant="success" size="sm" className="mt-2">
                                     {t('documents.productImage.current', 'Product image')}
-                                </span>
+                                </Badge>
                             )}
                             {showVisibilityControls && (
                                 <div className="mt-2 flex items-center gap-2">
