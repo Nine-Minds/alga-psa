@@ -1,6 +1,6 @@
 {
   "name": "@alga-psa/core",
-  "version": "2.0.7",
+  "version": "2.0.8",
   "private": true,
   "type": "module",
   "sideEffects": false,

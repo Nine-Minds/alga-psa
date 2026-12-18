@@ -158,6 +158,17 @@ describeDb('Marketplace reader runner S2 (T002, real PostgreSQL)', () => {
   it('runs S2 migration down -> up -> down -> up cleanly and enforces composite FKs (23503) and partial unique dedupe indexes (23505)', async () => {
     const admin = await createAdminKnex(databaseName);
     try {
+      // Roll back any newer EE migrations depending on S2 tables in reverse order before
+      // exercising S2's isolated down -> up -> down -> up roundtrip, then restore to latest.
+      const newerEeMigrations = fs
+        .readdirSync(path.join(repoRoot, 'ee/server/migrations'))
+        .filter((name) => /^\d+_/.test(name) && name > S2_MIGRATION_FILENAME)
+        .sort()
+        .reverse();
+      for (const newer of newerEeMigrations) {
+        await admin.migrate.down({ name: newer });
+      }
+
       await admin.migrate.down({ name: S2_MIGRATION_FILENAME });
       expect(await admin.schema.hasTable('marketplace_stream_checkpoints')).toBe(false);
       expect(await admin.schema.hasTable('marketplace_ingestion_runs')).toBe(false);
@@ -174,6 +185,7 @@ describeDb('Marketplace reader runner S2 (T002, real PostgreSQL)', () => {
 
       await admin.migrate.down({ name: S2_MIGRATION_FILENAME });
       await admin.migrate.up({ name: S2_MIGRATION_FILENAME });
+      await admin.migrate.latest();
     } finally {
       await admin.destroy();
     }
