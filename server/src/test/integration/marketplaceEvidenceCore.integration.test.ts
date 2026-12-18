@@ -863,4 +863,27 @@ describeDb('Marketplace evidence core S1 (T001, real PostgreSQL)', () => {
       })
     ).rejects.toMatchObject(sqlstate(UNIQUE_VIOLATION));
   });
+
+  it('loads and executes directly from ee/server/migrations/ without a local utils/ directory (unmerged multi-dir runner compatibility)', async () => {
+    const directEeMigrationPath = path.join(repoRoot, 'ee/server/migrations', MIGRATION_FILENAME);
+    expect(fs.existsSync(path.join(repoRoot, 'ee/server/migrations/utils'))).toBe(false);
+
+    const directMigration = require(directEeMigrationPath) as {
+      up: (knex: Knex) => Promise<void>;
+      down: (knex: Knex) => Promise<void>;
+    };
+
+    const admin = await createAdminKnex(databaseName);
+    try {
+      await directMigration.down(admin);
+      expect(await admin.schema.hasTable('marketplace_connections')).toBe(false);
+      await directMigration.up(admin);
+      expect(await admin.schema.hasTable('marketplace_connections')).toBe(true);
+      expect(await admin.schema.hasTable('marketplace_sources')).toBe(true);
+      expect(await admin.schema.hasTable('marketplace_external_identities')).toBe(true);
+      expect(await admin.schema.hasTable('marketplace_observations')).toBe(true);
+    } finally {
+      await admin.destroy();
+    }
+  });
 });

@@ -20,11 +20,14 @@
  *   - no ON DELETE CASCADE, no ON DELETE SET NULL, no triggers, no RLS policies.
  */
 
+const { resolve } = require('node:path');
 const {
   ensureTenantDistribution,
   ensureCompositeFk,
   hasConstraint,
-} = require('./utils/citusDistribution.cjs');
+} = require(require.resolve('./utils/citusDistribution.cjs', {
+  paths: [__dirname, resolve(__dirname, '../../../server/migrations')],
+}));
 
 // Creation order == dependency order; `down` drops in reverse order.
 const CREATION_ORDER = [
