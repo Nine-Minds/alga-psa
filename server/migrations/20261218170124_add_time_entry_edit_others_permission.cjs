@@ -7,7 +7,7 @@ exports.up = async function up(knex) {
 };
 
 exports.down = async function down() {
-  throw new Error('Cannot remove time_entry:edit_others without reviewing custom role assignments.');
+  // Keep the catalog entry and any explicit grants. The older application does not check this action.
 };
 
 exports.config = { transaction: false };
