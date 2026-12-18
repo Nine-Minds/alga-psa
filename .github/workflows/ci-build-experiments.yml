@@ -5,14 +5,14 @@ on:
     inputs:
       edition:
         type: choice
-        options: [hosted-pair]
-        default: hosted-pair
+        options: [order-control]
+        default: order-control
         description: Local compiler and packaging only
 permissions:
   contents: read
 jobs:
   compiler:
-    if: github.run_attempt == '1' && inputs.edition == 'hosted-pair'
+    if: github.run_attempt == '1' && inputs.edition == 'order-control'
     strategy:
       fail-fast: false
       matrix:
@@ -20,7 +20,7 @@ jobs:
           - {edition: community, prebuild: true, dockerfile: Dockerfile, service: server}
           - {edition: enterprise, prebuild: true, dockerfile: ee/server/Dockerfile, service: server-ee}
     runs-on: ubuntu-24.04
-    timeout-minutes: 95
+    timeout-minutes: 110
     env:
       IMAGE_TRANSPORT: registry
       EDITION_NAME: ${{ matrix.edition }}
@@ -48,15 +48,35 @@ jobs:
           test ! -e .nx/cache
           # Both sides of this disposable experiment use the same build ID.
           sed -i "s/return 'build-' + Date.now();/return 'build-1797531334000';/" server/next.config.mjs
+          flight=node_modules/next/dist/build/webpack/plugins/flight-client-entry-plugin.js
+          echo "706cc85161af67344b454f0c32d4e0080a97910a3f6e81f71e23d181aa48cc60  $flight" | sha256sum -c -
+          node --input-type=module - "$flight" <<'JS'
+          import { readFileSync, writeFileSync, realpathSync } from 'node:fs';
+          import { resolve } from 'node:path';
+          import assert from 'node:assert/strict';
+          const file = process.argv[2];
+          assert.equal(realpathSync(file), resolve(file));
+          const value = readFileSync(file, 'utf8');
+          const input = 'const actionsArray = Array.from(actions.entries());';
+          assert.equal(value.split(input).length, 2);
+          writeFileSync(file, value.replace(input, `const actionsArray = require(process.env.TRACE_TOOL_DIR + '/benchmark-actions.cjs')
+                    .observe(Array.from(actions.entries()),{entryName,bundlePath,fromClient,isEdgeServer:this.isEdgeServer});`));
+          JS
+          echo 'aab78c9bcf68a4ac94b2138382f408c41e402e6ece6225728d0c31ab4db42457  node_modules/next/dist/build/webpack/plugins/flight-client-entry-plugin.js' | sha256sum -c -
+          echo "TRACE_TOOL_DIR=$PWD/scripts" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/"{natural,match}/{inputs,verified}
+          echo "ACTION_ORDER_DIR=$RUNNER_TEMP/natural" >> "$GITHUB_ENV"
           cp -a --reflink=auto "$PWD" "$RUNNER_TEMP/pristine"
-      - name: Create fresh stock builder
+          cp -a --reflink=auto "$PWD" "$RUNNER_TEMP/second"
+
+      - name: Create fresh natural builder
         run: |
           test ! -e server/.next
           test ! -e .nx/cache
-          builder=pair-$GITHUB_RUN_ID-stock
+          builder=pair-$GITHUB_RUN_ID-natural
           docker buildx create --driver docker-container --name "$builder" --bootstrap
           echo "BUILDX_BUILDER=$builder" >> "$GITHUB_ENV"
-          date +%s%3N > "$RUNNER_TEMP/stock-start"
+          date +%s%3N > "$RUNNER_TEMP/natural-start"
       - name: Build the production application on the runner
         if: matrix.prebuild
         env:
@@ -83,7 +103,7 @@ jobs:
           # The full Dockerfile still produces the only published image.
           timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
             --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --provenance=false \
-            --output type=image,push=false,compression=gzip,compression-level=1 --metadata-file "$RUNNER_TEMP/stock.json" . &
+            --output type=image,push=false,compression=gzip,compression-level=1 --metadata-file "$RUNNER_TEMP/natural.json" . &
           deps_pid=$!
           scripts/build-production-server.sh "$EDITION_NAME"
           if ! wait "$deps_pid"; then
@@ -100,19 +120,19 @@ jobs:
           JS
           du -sh server/.next .nx/cache 2>/dev/null || true
 
-      - name: Package stock locally and verify its runtime layers
+      - name: Package natural locally and verify its runtime layers
         run: |
-          date +%s%3N > "$RUNNER_TEMP/stock-compiled"
+          date +%s%3N > "$RUNNER_TEMP/natural-compiled"
           test "$(cat server/.next/BUILD_ID)" = build-1797531334000
           local_image() {
             timeout --kill-after=15s 12m docker buildx build --file "$RUNTIME_DOCKERFILE" --platform linux/amd64 \
               --output type=image,push=false,compression=gzip,compression-level=1 --provenance=false "$@" .
           }
-          local_image --metadata-file "$RUNNER_TEMP/stock-packed.json"
-          date +%s%3N > "$RUNNER_TEMP/stock-end"
-          local_image --target runtime-dependencies --metadata-file "$RUNNER_TEMP/stock-repeat.json"
+          local_image --metadata-file "$RUNNER_TEMP/natural-packed.json"
+          date +%s%3N > "$RUNNER_TEMP/natural-end"
+          local_image --target runtime-dependencies --metadata-file "$RUNNER_TEMP/natural-repeat.json"
           docker buildx rm "$BUILDX_BUILDER"
-          node scripts/hosted-pair.mjs stock
+          node scripts/hosted-pair.mjs natural
       - name: Restore clean install at the same absolute path
         run: |
           mkdir "$RUNNER_TEMP/first"
@@ -120,6 +140,7 @@ jobs:
           mv -- ./* "$RUNNER_TEMP/first/"
           mv -- "$RUNNER_TEMP/pristine/"* .
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "ACTION_ORDER_DIR=$RUNNER_TEMP/match" >> "$GITHUB_ENV"
       - name: Create fresh candidate builder
         run: |
           test ! -e server/.next
@@ -238,6 +259,78 @@ jobs:
           local_image --target runtime-dependencies --metadata-file "$RUNNER_TEMP/candidate-repeat.json"
           docker buildx rm "$BUILDX_BUILDER"
           node scripts/hosted-pair.mjs candidate
+      - name: Restore clean install at the same absolute path
+        run: |
+          mkdir "$RUNNER_TEMP/trial"
+          shopt -s dotglob
+          mv -- ./* "$RUNNER_TEMP/trial/"
+          mv -- "$RUNNER_TEMP/second/"* .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          touch "$RUNNER_TEMP/match/replay"
+      - name: Create fresh stock builder
+        run: |
+          test ! -e server/.next
+          test ! -e .nx/cache
+          builder=pair-$GITHUB_RUN_ID-stock
+          docker buildx create --driver docker-container --name "$builder" --bootstrap
+          echo "BUILDX_BUILDER=$builder" >> "$GITHUB_ENV"
+          date +%s%3N > "$RUNNER_TEMP/stock-start"
+      - name: Build the production application on the runner
+        if: matrix.prebuild
+        env:
+          NEXT_BUILD_CPUS: '1'
+          # Next can collect server file dependencies during the client
+          # build. The serial trace phase took 121–221s across ten builds.
+          NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
+          NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
+          EDITION_NAME: ${{ matrix.edition }}
+          RUNTIME_DOCKERFILE: ${{ matrix.dockerfile }}
+          # Fixed, public encryption key for test-only server actions. Deployment
+          # builds (nm-kube-config) must use a secret of their own.
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: OpTnSkDAbqi/eI+2i8Tg20NhJwnUrrgPdz4I4p/3N+0=
+        run: |
+          free -h
+          df -h /
+          # Keep memory, swap and I/O samples even if the runner shuts down.
+          vmstat -w 15 &
+          resource_monitor_pid=$!
+          trap 'kill "$resource_monitor_pid" 2>/dev/null || true' EXIT
+          # Warm only this job's BuildKit cache, after npm has finished
+          # writing the lockfile. Compress the dependency layers locally at
+          # the final export's gzip level while Next builds. No tag or push.
+          # The full Dockerfile still produces the only published image.
+          timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
+            --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --provenance=false \
+            --output type=image,push=false,compression=gzip,compression-level=1 --metadata-file "$RUNNER_TEMP/stock.json" . &
+          deps_pid=$!
+          scripts/build-production-server.sh "$EDITION_NAME"
+          if ! wait "$deps_pid"; then
+            echo "::warning::Runtime dependency warm-up failed. Packaging will build any missing layers."
+          fi
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          for (const name of ['next-server', 'next-minimal-server']) {
+            const file = `server/.next/${name}.js.nft.json`;
+            const { files } = JSON.parse(readFileSync(file, 'utf8'));
+            if (!Array.isArray(files) || !files.length) throw new Error(`Empty server trace: ${file}`);
+            console.log(`${name} traced ${files.length} files`);
+          }
+          JS
+          du -sh server/.next .nx/cache 2>/dev/null || true
+
+      - name: Package stock locally and verify its runtime layers
+        run: |
+          date +%s%3N > "$RUNNER_TEMP/stock-compiled"
+          test "$(cat server/.next/BUILD_ID)" = build-1797531334000
+          local_image() {
+            timeout --kill-after=15s 12m docker buildx build --file "$RUNTIME_DOCKERFILE" --platform linux/amd64 \
+              --output type=image,push=false,compression=gzip,compression-level=1 --provenance=false "$@" .
+          }
+          local_image --metadata-file "$RUNNER_TEMP/stock-packed.json"
+          date +%s%3N > "$RUNNER_TEMP/stock-end"
+          local_image --target runtime-dependencies --metadata-file "$RUNNER_TEMP/stock-repeat.json"
+          docker buildx rm "$BUILDX_BUILDER"
+          node scripts/hosted-pair.mjs stock
       - name: Retain paired measurements only
         uses: actions/upload-artifact@v4
         with:
