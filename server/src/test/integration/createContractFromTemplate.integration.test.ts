@@ -216,7 +216,7 @@ async function seedFullTemplate(templateCurrency = 'USD'): Promise<Seeded> {
     id: serviceTypeId,
     tenant: tenantId,
     name: `Clone Type ${serviceTypeId.slice(0, 6)}`,
-    order_number: Math.floor(Math.random() * 1_000_000),
+    order_number: Math.floor(Math.random() * 2_000_000_000),
     created_at: db.fn.now(),
     updated_at: db.fn.now(),
   });
@@ -693,7 +693,7 @@ describe('create a client contract from a template (alga-2026-0002371)', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: `Unrated Type ${serviceTypeId.slice(0, 6)}`,
-      order_number: Math.floor(Math.random() * 1_000_000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now(),
     });
@@ -1405,7 +1405,7 @@ describe('create a client contract from a template (alga-2026-0002371)', () => {
         id: serviceTypeId,
         tenant: tenantId,
         name: `Bundle Type ${serviceTypeId.slice(0, 6)}`,
-        order_number: Math.floor(Math.random() * 1_000_000),
+        order_number: Math.floor(Math.random() * 2_000_000_000),
         created_at: db.fn.now(),
         updated_at: db.fn.now(),
       });
