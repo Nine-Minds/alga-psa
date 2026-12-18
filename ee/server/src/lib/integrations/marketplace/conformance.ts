@@ -17,6 +17,11 @@ import {
   type MarketplaceReaderResponse,
 } from './contracts';
 import {
+  getMarketplaceScopeHealth,
+  readLatestMarketplaceScopeEvidence,
+  readMarketplaceObservationHistory,
+} from './coverageTemporal';
+import {
   getMarketplaceStreamCheckpoint,
   insertMarketplaceConnection,
   insertMarketplaceSource,
@@ -180,6 +185,8 @@ async function assertNoSecretLeakageInTenantDb(
     tables.ingestionRuns().select('*'),
     tables.stagedPages().select('*'),
     tables.rowRejections().select('*'),
+    tables.scopeCoverage().select('*'),
+    tables.snapshotCycleSeen().select('*'),
   ]);
   const serialized = JSON.stringify(snapshots);
   for (const secret of secretValues) {
@@ -740,6 +747,266 @@ export async function runMarketplaceReaderConformance(
       .join('\n');
     throw new Error(
       `Marketplace reader conformance failed for provider "${provider.providerKey}":\n${failedLines}`
+    );
+  }
+
+  return report;
+}
+
+export interface RunMarketplaceCoverageTemporalConformanceOptions {
+  readonly conn: Knex;
+  readonly tenant: string;
+  readonly provider: MarketplaceProviderRegistration;
+  readonly accountScopeAlpha?: string;
+  readonly accountScopeBeta?: string;
+  readonly providerNamespace?: string;
+  readonly pageSize?: number;
+  readonly syntheticSecretValues?: Readonly<Record<string, string>>;
+  readonly throwOnFailure?: boolean;
+}
+
+/**
+ * Reusable S3 coverage, removal-eligibility, and temporal-read conformance
+ * runner for any provider registration (reusable by T003 and S19).
+ */
+export async function runMarketplaceCoverageTemporalConformance(
+  options: RunMarketplaceCoverageTemporalConformanceOptions
+): Promise<MarketplaceConformanceReport> {
+  const {
+    conn,
+    tenant,
+    provider,
+    accountScopeAlpha = `conf-cov-alpha-${randomUUID().slice(0, 6)}`,
+    accountScopeBeta = `conf-cov-beta-${randomUUID().slice(0, 6)}`,
+    providerNamespace = `conformance.coverage.${provider.providerKey}`,
+    pageSize = 2,
+    syntheticSecretValues,
+    throwOnFailure = true,
+  } = options;
+
+  const checks: MarketplaceConformanceCheckResult[] = [];
+  const runCheck = async (
+    name: string,
+    fn: () => Promise<string> | string
+  ): Promise<void> => {
+    try {
+      const details = await fn();
+      checks.push({ name, passed: true, details });
+    } catch (error) {
+      checks.push({
+        name,
+        passed: false,
+        details: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  const snapshotStream =
+    provider.streams.find((s) => s.feedModes.includes('snapshot')) ?? provider.streams[0];
+  assertCheck(Boolean(snapshotStream), `Provider "${provider.providerKey}" declares no streams.`);
+
+  const secrets = buildSyntheticSecretFixture(provider, syntheticSecretValues);
+  const noopSleep = async () => {};
+  const baseRegistry = createMarketplaceProviderRegistry();
+  baseRegistry.register(provider);
+
+  const connection = await insertMarketplaceConnection(conn, tenant, {
+    providerKey: provider.providerKey,
+    contractVersion: provider.contractVersion,
+    displayName: `Coverage Conformance ${provider.providerKey}`,
+    credentialSecretRefs: secrets.secretRefs,
+  });
+
+  const sourceAlpha = await insertMarketplaceSource(conn, tenant, {
+    connectionId: connection.connection_id,
+    accountScope: accountScopeAlpha,
+    providerNamespace,
+    readerKind: snapshotStream.readerKind,
+    streamKey: snapshotStream.streamKey,
+    feedMode: snapshotStream.feedModes.includes('snapshot') ? 'snapshot' : snapshotStream.feedModes[0],
+    removalSemantics: snapshotStream.removalSemantics,
+  });
+
+  const sourceBeta = await insertMarketplaceSource(conn, tenant, {
+    connectionId: connection.connection_id,
+    accountScope: accountScopeBeta,
+    providerNamespace,
+    readerKind: snapshotStream.readerKind,
+    streamKey: snapshotStream.streamKey,
+    feedMode: snapshotStream.feedModes.includes('snapshot') ? 'snapshot' : snapshotStream.feedModes[0],
+    removalSemantics: snapshotStream.removalSemantics,
+  });
+
+  let alphaCompleteRunId: string | null = null;
+  let alphaCompleteAt: string | null = null;
+
+  await runCheck('authoritative_complete_coverage_and_dual_account_isolation', async () => {
+    const runAlpha = await runMarketplaceReader({
+      conn,
+      tenant,
+      connectionId: connection.connection_id,
+      sourceId: sourceAlpha.source_id,
+      registry: baseRegistry,
+      pageSize,
+      sleep: noopSleep,
+      resolveSecret: secrets.resolveSecret,
+    });
+    const runBeta = await runMarketplaceReader({
+      conn,
+      tenant,
+      connectionId: connection.connection_id,
+      sourceId: sourceBeta.source_id,
+      registry: baseRegistry,
+      pageSize,
+      sleep: noopSleep,
+      resolveSecret: secrets.resolveSecret,
+    });
+
+    assertCheck(runAlpha.status === 'completed', `Alpha run failed: ${runAlpha.status}`);
+    assertCheck(runBeta.status === 'completed', `Beta run failed: ${runBeta.status}`);
+
+    const healthAlpha = await getMarketplaceScopeHealth(
+      conn,
+      tenant,
+      connection.connection_id,
+      sourceAlpha.source_id
+    );
+    const healthBeta = await getMarketplaceScopeHealth(
+      conn,
+      tenant,
+      connection.connection_id,
+      sourceBeta.source_id
+    );
+    assertCheck(
+      healthAlpha !== null &&
+        healthAlpha.lastCompleteRunId === runAlpha.runId &&
+        healthAlpha.latestAuthoritative === true &&
+        healthAlpha.latestCompleteness === 'complete',
+      'Alpha scope did not record complete authoritative coverage.'
+    );
+    assertCheck(
+      healthBeta !== null &&
+        healthBeta.lastCompleteRunId === runBeta.runId &&
+        healthBeta.latestAuthoritative === true,
+      'Beta scope did not record complete authoritative coverage.'
+    );
+
+    alphaCompleteRunId = healthAlpha.lastCompleteRunId;
+    alphaCompleteAt = healthAlpha.lastCompleteAt;
+
+    return `Recorded complete authoritative coverage for ${accountScopeAlpha} and ${accountScopeBeta}.`;
+  });
+
+  await runCheck('partial_and_non_authoritative_preserve_last_complete_coverage', async () => {
+    const baseReader = provider.readers[snapshotStream.readerKind]!;
+    const degradedRegistry = createMarketplaceProviderRegistry();
+    degradedRegistry.register({
+      ...provider,
+      readers: {
+        ...provider.readers,
+        [snapshotStream.readerKind]: {
+          kind: snapshotStream.readerKind,
+          async readPage(req: MarketplaceReaderRequest): Promise<MarketplaceReaderResponse> {
+            const page = await baseReader.readPage(req);
+            return {
+              ...page,
+              records: page.records.slice(0, 1),
+              nextCheckpoint: null,
+              completeness: 'partial',
+              coverage: { ...page.coverage, authoritative: false },
+            };
+          },
+        },
+      },
+    });
+
+    const partialRun = await runMarketplaceReader({
+      conn,
+      tenant,
+      connectionId: connection.connection_id,
+      sourceId: sourceAlpha.source_id,
+      registry: degradedRegistry,
+      pageSize,
+      sleep: noopSleep,
+      resolveSecret: secrets.resolveSecret,
+    });
+    assertCheck(partialRun.status === 'completed', `Partial run failed: ${partialRun.status}`);
+    assertCheck(
+      partialRun.inferredRemovals === 0,
+      `Partial non-authoritative run inferred ${partialRun.inferredRemovals} removal(s); expected 0.`
+    );
+
+    const healthAfter = await getMarketplaceScopeHealth(
+      conn,
+      tenant,
+      connection.connection_id,
+      sourceAlpha.source_id
+    );
+    assertCheck(
+      healthAfter !== null &&
+        healthAfter.latestRunId === partialRun.runId &&
+        healthAfter.latestCompleteness === 'partial' &&
+        healthAfter.latestAuthoritative === false &&
+        healthAfter.lastCompleteRunId === alphaCompleteRunId &&
+        healthAfter.lastCompleteAt === alphaCompleteAt,
+      'Partial non-authoritative run clobbered last_complete_* authoritative coverage.'
+    );
+
+    return 'Verified partial/non-authoritative run preserves last-complete coverage and infers 0 removals.';
+  });
+
+  await runCheck('temporal_latest_and_history_reads_with_staleness', async () => {
+    const latestAlpha = await readLatestMarketplaceScopeEvidence(conn, tenant, {
+      connectionId: connection.connection_id,
+      accountScope: accountScopeAlpha,
+      providerNamespace,
+      asOfNow: '2026-12-20T00:00:00.000Z',
+    });
+    assertCheck(
+      latestAlpha.length >= 1 && latestAlpha.every((item) => item.found),
+      'Expected non-empty resolved latest evidence for alpha scope.'
+    );
+
+    const staleAlpha = await readLatestMarketplaceScopeEvidence(conn, tenant, {
+      connectionId: connection.connection_id,
+      accountScope: accountScopeAlpha,
+      providerNamespace,
+      asOfNow: '2027-06-01T00:00:00.000Z',
+      staleAfterMs: 1_000,
+    });
+    assertCheck(
+      staleAlpha.some((item) => item.isStale && item.lastGoodObservation !== null),
+      'Expected expired staleness window to surface isStale while retaining lastGoodObservation.'
+    );
+
+    const historyAlpha = await readMarketplaceObservationHistory(conn, tenant, {
+      connectionId: connection.connection_id,
+      accountScope: accountScopeAlpha,
+      providerNamespace,
+    });
+    assertCheck(
+      historyAlpha.length >= latestAlpha.length,
+      'Expected observation audit history to retain all committed observations.'
+    );
+
+    return `Verified latest (${latestAlpha.length}), stale-window retention, and audit history (${historyAlpha.length}) reads.`;
+  });
+
+  const passed = checks.every((c) => c.passed);
+  const report: MarketplaceConformanceReport = {
+    passed,
+    providerKey: provider.providerKey,
+    readerKinds: provider.readerKinds,
+    checks,
+  };
+
+  if (!passed && throwOnFailure) {
+    const failedLines = checks
+      .filter((c) => !c.passed)
+      .map((c) => `- ${c.name}: ${c.details}`)
+      .join('\n');
+    throw new Error(
+      `Marketplace coverage/temporal conformance failed for provider "${provider.providerKey}":\n${failedLines}`
     );
   }
 
