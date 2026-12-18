@@ -621,6 +621,37 @@ describe('AMP migration pipeline integration', () => {
     expect(await tenantTable(fixture.tenantId, 'migration_identity_mappings').where({ migration_job_id: jobId })).toHaveLength(identities.length);
   }, 180_000);
 
+  it('rejects a deleted interaction type when a resumed apply reuses its mapping', async () => {
+    const fixture = await createFixture();
+    const { tenantId: tenant, ownerUserId } = fixture;
+    const migration_job_id = await createJob(fixture);
+    await tenantTable(tenant, 'migration_jobs').where({ migration_job_id }).update({
+      created_target: true,
+      target_policies: { createTargetTenant: true, deactivateImportedUsers: true, requireReauthForConnections: true, pauseDispatch: true },
+    });
+    const staged = { tenant, migration_job_id, namespace: 'workspace', validation_state: 'valid' };
+    await tenantTable(tenant, 'migration_staged_records').insert({
+      ...staged, entity_type: 'interaction_kinds', package_record_id: 'call', source_record_id: 'call',
+      payload: { name: 'Imported call' },
+    });
+    const apply = () => new MigrationDomainApplier(db, tenant).applyJob(migration_job_id, ownerUserId);
+    expect(await apply()).toMatchObject({ created: 1, failed: 0 });
+    const mapping = await tenantTable(tenant, 'migration_identity_mappings')
+      .where({ migration_job_id, entity_type: 'interaction_kinds' }).first();
+    expect(await tenantTable(tenant, 'interaction_types').where({ type_id: mapping.target_entity_id }).del()).toBe(1);
+
+    const migration_staged_record_id = uuidv4();
+    await tenantTable(tenant, 'migration_staged_records').insert({
+      ...staged, migration_staged_record_id, entity_type: 'interactions', package_record_id: 'note', source_record_id: 'note',
+      payload: { title: 'Call notes', kind_package_record_id: 'call' },
+    });
+    expect(await apply()).toMatchObject({ skipped: 1, created: 0, failed: 1 });
+    expect(await tenantTable(tenant, 'migration_record_outcomes').where({ migration_staged_record_id }).first())
+      .toMatchObject({ action: 'failed', errors: ['INTERACTION_TYPE_MISSING'] });
+    expect(await tenantTable(tenant, 'interactions').where({ type_id: mapping.target_entity_id })).toHaveLength(0);
+    expect(await tenantTable(tenant, 'migration_identity_mappings').where({ migration_job_id, entity_type: 'interactions' })).toHaveLength(0);
+  }, HOOK_TIMEOUT);
+
   it('T015 honors cancel_requested_at through the native package handler', async () => {
     const fixture = await createFixture();
     const jobId = await stageAndConfigure(fixture, buildPackage('native-cancel-mc3'));
@@ -796,6 +827,85 @@ describe('AMP migration pipeline integration', () => {
       permissionGrants.allowed = previous;
     }
   });
+
+  it('imports selected ConnectWise history, then adds assets without duplicating history', async () => {
+    const fixture = await createFixture();
+    const { tenantId, ownerUserId } = fixture;
+    const csv: Record<string, string> = {
+      'companies.csv': 'Company_RecID,Company_Name,Website_URL,PhoneNbr\n101,Northwind Dental,,',
+      'sites.csv': 'Site_RecID,Company_RecID,Site_Name,Address_Line1,Address_Line2,City,State_ID,Zip,Country\n201,101,Main,100 Main St,,Springfield,IL,62701,US',
+      'contacts.csv': 'Contact_RecID,Company_RecID,First_Name,Last_Name,Email,Phone,Title\n301,101,Dana,Whitfield,dana@example.org,,',
+      'service_tickets.csv': 'SR_Service_RecID,Company_RecID,Contact_RecID,Summary,Detail_Description,Status_Description,Urgency,SR_Board_Name,Date_Entered_UTC,Last_Update_UTC,Date_Closed_UTC,Config_RecID\n401,101,301,Offline,Check WAN,Open,High,Service,1/5/2026 9:30,1/5/2026 10:15,,601',
+      'ticket_notes.csv': 'SR_Detail_RecID,SR_Service_RecID,Contact_RecID,Detail_Notes,Internal_Flag,Date_Created_UTC\n501,401,301,Rebooted,N,1/5/2026 9:35',
+      'configurations.csv': 'Config_RecID,Company_RecID,Config_Name,Config_Type,Serial_Nbr,Manufacturer_Name,Model_Nbr,Purchase_Date\n601,101,Gateway,Firewall,NW-601,Acme,G1,3/15/2023',
+      'time_entries.csv': 'Time_RecID,SR_Service_RecID,Member_RecID,Time_Start_UTC,Hours_Actual,AGR_Header_RecID\n701,401,tech,1/5/2026 9:40,0.5,801',
+      'agreements.csv': 'AGR_Header_RecID,Company_RecID,AGR_Name,Status\n801,101,Support,active',
+    };
+    await runWithTenant(tenantId, async () => {
+      const stored: string[] = [];
+      const jobs: string[] = [];
+      const previous = permissionGrants.allowed;
+      permissionGrants.allowed = new Set(['import_export:manage', 'time_entry:create']);
+      try {
+        for (const excludeRecordTypes of [['assets', 'contracts'], ['contracts']]) {
+          const fileIds: string[] = [];
+          for (const [name, contents] of Object.entries(csv)) {
+            const input = path.join(packageDir, name);
+            fs.writeFileSync(input, contents);
+            const file = await StorageService.uploadStream(tenantId, fs.createReadStream(input), name, {
+              size: Buffer.byteLength(contents), mime_type: 'text/csv', uploaded_by_id: ownerUserId, origin: 'system-artifact',
+            });
+            stored.push(file.file_id);
+            fileIds.push(file.file_id);
+          }
+          const job = await createJob(fixture);
+          jobs.push(job);
+          const jobRow = () => tenantTable(tenantId, 'migration_jobs').where({ migration_job_id: job });
+          await jobRow().update({
+            state: 'uploaded', source_type: 'connectwise-psa-csv', source_account_key: 'northwind',
+            source_file_ids: JSON.stringify(fileIds), pull_options: JSON.stringify({ excludeRecordTypes }),
+          });
+          await handleMigrationPrepareJob(uuidv4(), { tenantId, userId: ownerUserId, migrationJobId: job });
+          const prepared = await jobRow().first();
+          if (prepared.source_file_id) stored.push(prepared.source_file_id);
+          expect(prepared.state).toBe('needs_configuration');
+          const counts = await stagedCountsByEntity(tenantId, job);
+          expect(counts).toMatchObject({ tickets: 1, time_entries: 1 });
+          expect(counts.contracts).toBeUndefined();
+          const first = excludeRecordTypes.includes('assets');
+          if (first) {
+            expect(counts.assets).toBeUndefined();
+            const report = await tenantTable(tenantId, 'migration_reports')
+              .where({ migration_job_id: job, report_type: 'conversion' }).first();
+            const notes = typeof report.summary === 'string' ? JSON.parse(report.summary) : report.summary;
+            for (const target of ['assets', 'contracts']) {
+              expect(notes.diagnostics).toContainEqual(expect.objectContaining({
+                severity: 'warning', code: 'EXCLUDED_REFERENCE_CLEARED', params: expect.objectContaining({ target }),
+              }));
+            }
+            const ticket = await tenantTable(tenantId, 'migration_staged_records')
+              .where({ migration_job_id: job, entity_type: 'tickets' }).first();
+            expect(JSON.stringify(ticket.custom_field_values)).not.toContain('Config_RecID');
+          }
+          await configureJob(fixture, job, { ...fullConfiguration(fixture), technicians: { userMapping: { tech: ownerUserId } } });
+          const preview = await new MigrationPlanner(db, tenantId).preflight(job);
+          expect(preview.state).toBe('ready');
+          expect(preview.excludedRecordTypes?.map(item => item.type)).toEqual(excludeRecordTypes);
+          const result = await new MigrationDomainApplier(db, tenantId).applyJob(job, ownerUserId);
+          expect(result.failed).toBe(0);
+          if (!first) expect(result).toMatchObject({ created: 1, skipped: 6 });
+          expect(await tenantTable(tenantId, 'tickets')).toHaveLength(1);
+          expect(await tenantTable(tenantId, 'time_entries')).toHaveLength(1);
+          expect(await tenantTable(tenantId, 'assets')).toHaveLength(first ? 0 : 1);
+          expect(await tenantTable(tenantId, 'contracts')).toHaveLength(0);
+        }
+      } finally {
+        permissionGrants.allowed = previous;
+        await tenantTable(tenantId, 'migration_jobs').whereIn('migration_job_id', jobs).update({ source_file_id: null });
+        for (const id of stored) await StorageService.deleteFile(id, ownerUserId);
+      }
+    });
+  }, 180_000);
 
   it.each([
     { starts_on: '2025-02-03', ends_on: '2027-02-03' },

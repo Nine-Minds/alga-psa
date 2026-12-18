@@ -66,6 +66,10 @@
       "import": "./src/lib/getCurrentUser.ts",
       "types": "./src/lib/getCurrentUser.ts"
     },
+    "./lib/authRenderScope": {
+      "import": "./src/lib/authRenderScope.ts",
+      "types": "./src/lib/authRenderScope.ts"
+    },
     "./client": {
       "import": "./src/client.ts",
       "types": "./src/client.ts"

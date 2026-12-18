@@ -13,6 +13,7 @@ vi.mock('@alga-psa/auth', () => ({
   withAuth: (action: any) => (...args: any[]) => action({ user_id: 'user', tenant: 'tenant' }, { tenant: 'tenant' }, ...args),
 }));
 vi.mock('@alga-psa/auth/rbac', () => ({ hasPermission: async () => true }));
+vi.mock('../src/lib/billing/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 vi.mock('../src/lib/billing/contractAuthorization', () => ({
   assertContractLineMutationAuthorized: state.authorize,
   ContractScopeError: class extends Error {},

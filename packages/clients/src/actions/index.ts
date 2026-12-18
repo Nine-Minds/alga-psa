@@ -17,6 +17,7 @@ export * from './clientLocaleActions';
 export * from './clientTaxRateActions';
 export * from './clientBillingProfileActions';
 export * from './algapayBillingProfileActions';
+export * from './clientBillingSetupBundleActions';
 export * from './portalBillingProfileAccessActions';
 export * from './billingProfileContactActions';
 export * from './clientMergeActions';
@@ -58,3 +59,4 @@ export * from './clientTicketStatsActions';
 // - clientTaxRateActions.ts (replaces clientTaxRateActions.ts)
 // - clientContractLineActions.ts (replaces clientContractLineActions.ts)
 // - clientContractActions.ts (replaces clientContractActions.ts)
+export { getQuickAddContactBootstrap } from './contactBootstrapActions';

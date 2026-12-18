@@ -176,6 +176,17 @@ describe('migration_prepare', () => {
     vi.restoreAllMocks();
   });
 
+  it('revalidates a narrowed upload and passes its exclusions to the worker', async () => {
+    hoisted.job = {
+      ...connectWiseJob('uploaded'), source_file_ids: JSON.stringify(CONNECTWISE_IDS.slice(0, -1)),
+      pull_options: { excludeRecordTypes: ['assets'] },
+    };
+    hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));
+    await runPrepare();
+    expect(hoisted.runConversionTask.mock.calls[0][0]).toMatchObject({ kind: 'connector', excludeRecordTypes: ['assets'] });
+    expect(hoisted.stage).toHaveBeenCalledOnce();
+  });
+
   it('converts, stores and stages natively from the same local package', async () => {
     hoisted.job = connectWiseJob('uploaded');
     hoisted.runConversionTask.mockImplementation(conversionProducing(VALID_VALIDATION));

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('@alga-psa/shared/billingClients/billingMutationLock', () => ({ lockTenantBilling: vi.fn() }));
 const withTransaction = vi.fn();
 const syncLinePeriods = vi.fn();
 vi.mock('@alga-psa/billing/actions/recurringServicePeriodSync', () => ({
