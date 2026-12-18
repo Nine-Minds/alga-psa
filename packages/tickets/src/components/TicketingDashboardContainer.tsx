@@ -1264,7 +1264,6 @@ export default function TicketingDashboardContainer({
   const listViews = useListViews({
     adapter: ticketListViewAdapter,
     live: listViewLive,
-    searchText: activeFilters.searchQuery,
     onApply: handleListViewApply,
     // A link that names filters wins over the user's personal default.
     urlHasExplicitState: entryUrlHasFilterOpinion.current,
@@ -1337,7 +1336,12 @@ export default function TicketingDashboardContainer({
         savedViewSettings={savedViewForActiveTab}
         hasStoredDefaultView={hasStoredDefaultForActiveTab}
         onSavedViewChanged={handleSavedViewChanged}
-        listViewPicker={<ListViewPicker id="tickets-view-picker" controller={listViews} />}
+        renderListViewPicker={(searchText) => (
+          <ListViewPicker
+            id="tickets-view-picker"
+            controller={{ ...listViews, currentSearch: searchText.trim() }}
+          />
+        )}
         columnSizing={columnSizing}
         onColumnSizingChange={setColumnSizing}
         listCallout={listCallout}
