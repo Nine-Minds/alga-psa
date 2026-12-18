@@ -287,7 +287,8 @@
       "fixedAmount": "Fast belopp"
     },
     "errors": {
-      "serviceRequired": "Tilldela en tjänst till avgiften innan du sparar."
+      "serviceRequired": "Tilldela en tjänst till avgiften innan du sparar.",
+      "priceRequired": "Artikeln har inget katalogpris. Ange ett pris innan du sparar."
     }
   },
   "contractLineServices": {
