@@ -4,66 +4,28 @@ on:
   workflow_dispatch:
     inputs:
       edition:
-        description: Compiler edition or standalone experiment
         type: choice
-        options: [enterprise, community, replay-only, dependencies]
-        default: enterprise
-      runs:
-        description: Optional space-separated green production run IDs for timing replay
-        type: string
-        default: ''
-
+        options: [hosted-pair]
+        default: hosted-pair
+        description: Local compiler and packaging only
 permissions:
   contents: read
-  actions: read
-
 jobs:
-  dependencies:
-    if: inputs.edition == 'dependencies'
+  compiler:
+    if: github.run_attempt == '1' && inputs.edition == 'hosted-pair'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {edition: community, prebuild: true, dockerfile: Dockerfile, service: server}
+          - {edition: enterprise, prebuild: true, dockerfile: ee/server/Dockerfile, service: server-ee}
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '26.1.0'
-      - name: Measure cold and warm production installs and local restore
-        id: install
-        run: bash scripts/benchmark-dependencies.sh
-      - name: Preserve install measurements
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: install-measurements-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/dependency-times.jsonl
-          if-no-files-found: error
-          retention-days: 30
-      - uses: docker/setup-buildx-action@v3
-        if: ${{ !cancelled() && steps.install.outcome != 'skipped' }}
-        id: builder
-      - name: Measure runtime image reuse and invalidation
-        if: ${{ !cancelled() && steps.builder.outcome == 'success' }}
-        run: bash scripts/benchmark-image-layers.sh
-      - name: Preserve image measurements
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: layer-measurements-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/layer-times.jsonl
-          if-no-files-found: error
-          retention-days: 30
-
-  benchmark:
-    if: inputs.edition != 'dependencies'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 95
     env:
-      NEXT_BUILD_CPUS: '1'
-      NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
-      NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
-      NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: OpTnSkDAbqi/eI+2i8Tg20NhJwnUrrgPdz4I4p/3N+0=
+      IMAGE_TRANSPORT: registry
+      EDITION_NAME: ${{ matrix.edition }}
+      RUNTIME_DOCKERFILE: ${{ matrix.dockerfile }}
+      SERVICE: ${{ matrix.service }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,68 +33,215 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '26.1.0'
-      - name: Replay production schedules
-        if: inputs.runs != '' || inputs.edition == 'replay-only'
-        env:
-          RUN_IDS: ${{ inputs.runs }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          read -ra ids <<< "$RUN_IDS"
-          node scripts/ci-benchmark.mjs "${ids[@]}" > "$RUNNER_TEMP/schedules.json"
-          jq -r '.[] | "Modeled median saving \(.medianModeledPercent * 10 | round / 10)% across \(.runs) runs with \(.scenario.browserSeconds)s browser advance and verifier overlap \(.scenario.overlapDiscovery).\n"' "$RUNNER_TEMP/schedules.json" >> "$GITHUB_STEP_SUMMARY"
-      - name: Retain timing replay independently
-        if: inputs.runs != '' || inputs.edition == 'replay-only'
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-schedules-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/schedules.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Prepare production compilation
-        if: inputs.edition != 'replay-only'
+      - name: Prepare isolated compiler capacity
         run: |
           sudo fallocate -l 8G /swapfile-alga-benchmark
           sudo chmod 600 /swapfile-alga-benchmark
           sudo mkswap /swapfile-alga-benchmark
           sudo swapon /swapfile-alga-benchmark
-          npm install --include=optional --prefer-offline
-      - name: Measure the production Webpack control
-        if: inputs.edition != 'replay-only'
-        env:
-          BENCHMARK_EDITION: ${{ inputs.edition }}
-        shell: bash
+      - name: Install repository dependencies
+        run: npm install --include=optional --prefer-offline
+      - name: Take a private snapshot before either build
         run: |
-          # Source the unmodified production recipe to inherit its exact edition,
-          # package preparation and build environment for the candidate compiler.
-          trap 'tail -100 "$RUNNER_TEMP/webpack.log"' ERR
-          # shellcheck disable=SC1091
-          source scripts/build-production-server.sh "$BENCHMARK_EDITION" > "$RUNNER_TEMP/webpack.log"
-          trap - ERR
-          grep "^==" "$RUNNER_TEMP/webpack.log"
-          node scripts/benchmark-compiler.mjs control
-          # Carry only the recipe's build settings across the upload step.
-          # Actions does not allow NODE_OPTIONS in GITHUB_ENV.
-          for name in EDITION NEXT_PUBLIC_EDITION NEXTAUTH_SECRET AUTH_SECRET NODE_ENV NEXT_TELEMETRY_DISABLED NEXT_PUBLIC_FORCE_FEATURE_FLAGS USE_PREBUILT; do
-            printf '%s=%s\n' "$name" "${!name}" >> "$GITHUB_ENV"
-          done
-          echo "BUILD_NODE_OPTIONS=$NODE_OPTIONS" >> "$GITHUB_ENV"
-      - name: Checkpoint the control before starting Turbopack
-        if: inputs.edition != 'replay-only'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test ! -e server/.next
+          test ! -e .nx/cache
+          # Both sides of this disposable experiment use the same build ID.
+          sed -i "s/return 'build-' + Date.now();/return 'build-1797531334000';/" server/next.config.mjs
+          cp -a --reflink=auto "$PWD" "$RUNNER_TEMP/pristine"
+      - name: Create fresh stock builder
+        run: |
+          test ! -e server/.next
+          test ! -e .nx/cache
+          builder=pair-$GITHUB_RUN_ID-stock
+          docker buildx create --driver docker-container --name "$builder" --bootstrap
+          echo "BUILDX_BUILDER=$builder" >> "$GITHUB_ENV"
+          date +%s%3N > "$RUNNER_TEMP/stock-start"
+      - name: Build the production application on the runner
+        if: matrix.prebuild
+        env:
+          NEXT_BUILD_CPUS: '1'
+          # Next can collect server file dependencies during the client
+          # build. The serial trace phase took 121–221s across ten builds.
+          NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
+          NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
+          EDITION_NAME: ${{ matrix.edition }}
+          RUNTIME_DOCKERFILE: ${{ matrix.dockerfile }}
+          # Fixed, public encryption key for test-only server actions. Deployment
+          # builds (nm-kube-config) must use a secret of their own.
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: OpTnSkDAbqi/eI+2i8Tg20NhJwnUrrgPdz4I4p/3N+0=
+        run: |
+          free -h
+          df -h /
+          # Keep memory, swap and I/O samples even if the runner shuts down.
+          vmstat -w 15 &
+          resource_monitor_pid=$!
+          trap 'kill "$resource_monitor_pid" 2>/dev/null || true' EXIT
+          # Warm only this job's BuildKit cache, after npm has finished
+          # writing the lockfile. Compress the dependency layers locally at
+          # the final export's gzip level while Next builds. No tag or push.
+          # The full Dockerfile still produces the only published image.
+          timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
+            --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --provenance=false \
+            --output type=image,push=false,compression=gzip,compression-level=1 --metadata-file "$RUNNER_TEMP/stock.json" . &
+          deps_pid=$!
+          scripts/build-production-server.sh "$EDITION_NAME"
+          if ! wait "$deps_pid"; then
+            echo "::warning::Runtime dependency warm-up failed. Packaging will build any missing layers."
+          fi
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          for (const name of ['next-server', 'next-minimal-server']) {
+            const file = `server/.next/${name}.js.nft.json`;
+            const { files } = JSON.parse(readFileSync(file, 'utf8'));
+            if (!Array.isArray(files) || !files.length) throw new Error(`Empty server trace: ${file}`);
+            console.log(`${name} traced ${files.length} files`);
+          }
+          JS
+          du -sh server/.next .nx/cache 2>/dev/null || true
+
+      - name: Package stock locally and verify its runtime layers
+        run: |
+          date +%s%3N > "$RUNNER_TEMP/stock-compiled"
+          test "$(cat server/.next/BUILD_ID)" = build-1797531334000
+          local_image() {
+            timeout --kill-after=15s 12m docker buildx build --file "$RUNTIME_DOCKERFILE" --platform linux/amd64 \
+              --output type=image,push=false,compression=gzip,compression-level=1 --provenance=false "$@" .
+          }
+          local_image --metadata-file "$RUNNER_TEMP/stock-packed.json"
+          date +%s%3N > "$RUNNER_TEMP/stock-end"
+          local_image --target runtime-dependencies --metadata-file "$RUNNER_TEMP/stock-repeat.json"
+          docker buildx rm "$BUILDX_BUILDER"
+          node scripts/hosted-pair.mjs stock
+      - name: Restore clean install at the same absolute path
+        run: |
+          mkdir "$RUNNER_TEMP/first"
+          shopt -s dotglob
+          mv -- ./* "$RUNNER_TEMP/first/"
+          mv -- "$RUNNER_TEMP/pristine/"* .
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Create fresh candidate builder
+        run: |
+          test ! -e server/.next
+          test ! -e .nx/cache
+          builder=pair-$GITHUB_RUN_ID-candidate
+          docker buildx create --driver docker-container --name "$builder" --bootstrap
+          echo "BUILDX_BUILDER=$builder" >> "$GITHUB_ENV"
+          date +%s%3N > "$RUNNER_TEMP/candidate-start"
+      - name: Verify and prepare the hosted compiler
+        if: matrix.prebuild && env.IMAGE_TRANSPORT == 'registry'
+        env:
+          BUILD_RUNNER: ${{ runner.environment }}
+        run: |
+          node --test scripts/tests/next-trace-parity.test.mjs
+          node .github/ci/next-tracing/install.mjs
+
+      # Each worker inherits the 14 GB heap allowance. Two workers exhausted
+      # the 16 GB runner and its swap on both attempts of run 42159685683.
+      # Use the single-worker recipe validated by the enterprise build guard
+      # for both candidate editions, including the compilation/minifier phase.
+      - name: Build the production application on the runner
+        id: compile
+        if: matrix.prebuild
+        env:
+          NEXT_BUILD_CPUS: '1'
+          # Next can collect server file dependencies during the client
+          # build. The serial trace phase took 121–221s across ten builds.
+          NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
+          NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
+          EDITION_NAME: ${{ matrix.edition }}
+          RUNTIME_DOCKERFILE: ${{ matrix.dockerfile }}
+          # Fixed, public encryption key for test-only server actions. Deployment
+          # builds (nm-kube-config) must use a secret of their own.
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: OpTnSkDAbqi/eI+2i8Tg20NhJwnUrrgPdz4I4p/3N+0=
+        run: |
+          free -h
+          df -h /
+          # Keep memory, swap and I/O samples even if the runner shuts down.
+          vmstat -w 15 &
+          resource_monitor_pid=$!
+          trap 'kill "$resource_monitor_pid" 2>/dev/null || true' EXIT
+          # Warm only this job's BuildKit cache, after npm has finished
+          # writing the lockfile. Compress the dependency layers locally at
+          # the final export's gzip level while Next builds. No tag or push.
+          # The full Dockerfile still produces the only published image.
+          warm_runtime() {
+            timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
+              --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --provenance=false \
+              --output type=image,push=false,compression=gzip,compression-level=1 "$@" .
+          }
+          if [[ "$IMAGE_TRANSPORT" == registry && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            node .github/ci/server-compiler.mjs start
+            if warm_runtime --metadata-file "$RUNNER_TEMP/server-compiler/metadata.json" &&
+                node .github/ci/server-compiler.mjs receipt; then
+              echo "warm=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::No early release. The final export will build any missing layers."
+            fi
+          else
+            warm_runtime &
+            deps_pid=$!
+            scripts/build-production-server.sh "$EDITION_NAME"
+            if ! wait "$deps_pid"; then
+              echo "::warning::Runtime dependency warm-up failed. Packaging will build any missing layers."
+            fi
+          fi
+
+      # Scheduling only. A missing upload never substitutes for the actual
+      # compiler exit, final build record or immutable image checks.
+      - name: Record local runtime dependency export
+        if: matrix.prebuild && steps.compile.outputs.warm == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
         uses: actions/upload-artifact@v4
         with:
-          name: build-control-${{ inputs.edition }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/benchmark/control.json
+          name: runtime-dependencies-${{ matrix.service }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/server-compiler/warm.json
           if-no-files-found: error
-          retention-days: 30
-      - name: Measure the isolated candidate on the same checkout
-        if: inputs.edition != 'replay-only'
-        run: NODE_OPTIONS="$BUILD_NODE_OPTIONS" node scripts/benchmark-compiler.mjs candidate
-      - name: Preserve measurements only
-        if: always() && inputs.edition != 'replay-only'
+          retention-days: 1
+
+      - name: Await production compiler exit
+        if: matrix.prebuild
+        env:
+          EDITION_NAME: ${{ matrix.edition }}
+        run: |
+          if [[ "$IMAGE_TRANSPORT" == registry && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            vmstat -w 15 &
+            resource_monitor_pid=$!
+            trap 'kill "$resource_monitor_pid" 2>/dev/null || true' EXIT
+            status=0
+            node .github/ci/server-compiler.mjs join || status=$?
+            cat "$RUNNER_TEMP/server-compiler/build.log"
+            if [[ "$status" != 0 ]]; then exit "$status"; fi
+          fi
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          for (const name of ['next-server', 'next-minimal-server']) {
+            const file = `server/.next/${name}.js.nft.json`;
+            const { files } = JSON.parse(readFileSync(file, 'utf8'));
+            if (!Array.isArray(files) || !files.length) throw new Error(`Empty server trace: ${file}`);
+            console.log(`${name} traced ${files.length} files`);
+          }
+          JS
+          du -sh server/.next .nx/cache 2>/dev/null || true
+
+      - name: Package candidate locally and verify its runtime layers
+        run: |
+          date +%s%3N > "$RUNNER_TEMP/candidate-compiled"
+          test "$(cat server/.next/BUILD_ID)" = build-1797531334000
+          local_image() {
+            timeout --kill-after=15s 12m docker buildx build --file "$RUNTIME_DOCKERFILE" --platform linux/amd64 \
+              --output type=image,push=false,compression=gzip,compression-level=1 --provenance=false "$@" .
+          }
+          local_image --metadata-file "$RUNNER_TEMP/candidate-packed.json"
+          date +%s%3N > "$RUNNER_TEMP/candidate-end"
+          local_image --target runtime-dependencies --metadata-file "$RUNNER_TEMP/candidate-repeat.json"
+          docker buildx rm "$BUILDX_BUILDER"
+          node scripts/hosted-pair.mjs candidate
+      - name: Retain paired measurements only
         uses: actions/upload-artifact@v4
         with:
-          name: build-experiment-${{ inputs.edition }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/benchmark/compiler.json
-          retention-days: 30
-          if-no-files-found: warn
+          name: paired-${{ matrix.edition }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/paired.json
+          if-no-files-found: error
+          retention-days: 7
