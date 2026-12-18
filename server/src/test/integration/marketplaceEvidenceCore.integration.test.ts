@@ -67,6 +67,9 @@ function buildMergedCeEeMigrationsDir(): string {
   });
   for (const entry of fs.readdirSync(eeDir, { withFileTypes: true })) {
     if (entry.name === '__tests__') continue;
+    // Only include EE migrations up through S1 so later slices' FKs on S1 tables
+    // do not block S1's isolated down/up roundtrip test.
+    if (/^\d+_/.test(entry.name) && entry.name > MIGRATION_FILENAME) continue;
     const src = path.join(eeDir, entry.name);
     const dst = path.join(tempDir, entry.name);
     fs.cpSync(src, dst, { recursive: true, force: true });

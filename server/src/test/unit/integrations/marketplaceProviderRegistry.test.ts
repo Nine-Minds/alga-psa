@@ -507,6 +507,8 @@ describe('Community Edition marketplace stub counterpart', () => {
     );
     const files = fs.readdirSync(stubDir).filter((file) => file.endsWith('.ts'));
     expect(files.sort()).toEqual([
+      'catalogMappingContracts.ts',
+      'catalogMappingRepository.ts',
       'contracts.ts',
       'evidenceRepository.ts',
       'index.ts',
