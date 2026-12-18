@@ -933,12 +933,18 @@
     "accepted": {
       "emailLink": "⟦Ȧƈƈḗƥŧḗḓ ƀẏ {{signer}} ṽīȧ ḗḿȧīŀ ŀīƞķ, {{date}}⟧",
       "portal": "⟦Ȧƈƈḗƥŧḗḓ ƀẏ {{signer}} ṽīȧ ŧħḗ ƈŀīḗƞŧ ƥȯřŧȧŀ, {{date}}⟧",
-      "mspMarked": "⟦Ḿȧřķḗḓ ȧş ȧƈƈḗƥŧḗḓ ƀẏ ḾŞƤ ȯƞ ƀḗħȧŀƒ ȯƒ ŧħḗ ƈŀīḗƞŧ, {{date}}⟧"
+      "mspMarked": "⟦Ḿȧřķḗḓ ȧş ȧƈƈḗƥŧḗḓ ƀẏ ḾŞƤ ȯƞ ƀḗħȧŀƒ ȯƒ ŧħḗ ƈŀīḗƞŧ, {{date}}⟧",
+      "external": "⟦Ȯřḓḗřḗḓ ƀẏ {{signer}} īƞ ȧƞ ḗẋŧḗřƞȧŀ ʠŭȯŧīƞɠ ŧȯȯŀ, {{date}}⟧"
     },
     "rejected": {
       "emailLink": "⟦Řḗĵḗƈŧḗḓ ƀẏ {{signer}} ṽīȧ ḗḿȧīŀ ŀīƞķ, {{date}}⟧",
       "portal": "⟦Řḗĵḗƈŧḗḓ ƀẏ {{signer}} ṽīȧ ŧħḗ ƈŀīḗƞŧ ƥȯřŧȧŀ, {{date}}⟧"
     },
     "title": "⟦({{title}})⟧"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "⟦Ȯřḓḗřḗḓ īƞ {{source}}, #{{number}}⟧",
+    "ordered": "⟦Ȯřḓḗřḗḓ īƞ {{source}}⟧",
+    "open": "⟦Ȯƥḗƞ īƞ {{source}}⟧"
   }
 }

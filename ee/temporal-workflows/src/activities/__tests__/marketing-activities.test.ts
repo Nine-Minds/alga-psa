@@ -12,6 +12,9 @@ const tenantDbMock = vi.fn();
 const flipDuePostsInternalMock = vi.fn();
 const expireStaleTargetsInternalMock = vi.fn();
 const sendDueSequenceStepsInternalMock = vi.fn();
+const listTenantsWithDuePostFlipsMock = vi.fn();
+const listTenantsWithStaleTargetsMock = vi.fn();
+const listTenantsWithDueSequenceStepsMock = vi.fn();
 const logInfoMock = vi.fn();
 const logErrorMock = vi.fn();
 
@@ -42,11 +45,25 @@ vi.mock('@alga-psa/db', () => ({
 vi.mock('@alga-psa/marketing/lib/posts', () => ({
   flipDuePostsInternal: flipDuePostsInternalMock,
   expireStaleTargetsInternal: expireStaleTargetsInternalMock,
+  listTenantsWithDuePostFlips: listTenantsWithDuePostFlipsMock,
+  listTenantsWithStaleTargets: listTenantsWithStaleTargetsMock,
 }));
 
 vi.mock('@alga-psa/marketing/lib/sequences', () => ({
   sendDueSequenceStepsInternal: sendDueSequenceStepsInternalMock,
+  listTenantsWithDueSequenceSteps: listTenantsWithDueSequenceStepsMock,
 }));
+
+const EMPTY_SEND_SUMMARY = { sent: 0, completed: 0, stopped: 0, failed: 0, skipped: 0 };
+
+/** Stands in for a tenant with a due step: resolves the send configuration. */
+async function resolveSendConfig(
+  _knex: unknown,
+  _tenant: string,
+  options: { baseUrl: () => string; signingSecret: () => string },
+) {
+  return { signingSecret: options.signingSecret(), baseUrl: options.baseUrl() };
+}
 
 describe('marketing activities', () => {
   const originalNextAuthSecret = process.env.NEXTAUTH_SECRET;
@@ -80,7 +97,38 @@ describe('marketing activities', () => {
     else process.env.NEXT_PUBLIC_APP_URL = originalPublicAppUrl;
   });
 
-  it('enumerates every unsuspended tenant with an explicit unscoped query in deterministic order', async () => {
+  it.each([
+    [MARKETING_FLIP_DUE_POSTS_JOB, listTenantsWithDuePostFlipsMock, []],
+    [MARKETING_EXPIRE_STALE_TARGETS_JOB, listTenantsWithStaleTargetsMock, [48]],
+    [MARKETING_SEND_SEQUENCE_STEPS_JOB, listTenantsWithDueSequenceStepsMock, []],
+  ])('discovers only tenants with due work for %s', async (jobName, discovery, extraArgs) => {
+    const admin = { name: 'admin-knex' };
+    getAdminConnectionMock.mockResolvedValue(admin);
+    discovery.mockResolvedValue(['tenant-a']);
+    const { listMarketingTenantIds } = await import('../marketing-activities');
+
+    await expect(listMarketingTenantIds({ jobName })).resolves.toEqual(['tenant-a']);
+
+    expect(discovery).toHaveBeenCalledWith(admin, ...extraArgs);
+    for (const other of [
+      listTenantsWithDuePostFlipsMock,
+      listTenantsWithStaleTargetsMock,
+      listTenantsWithDueSequenceStepsMock,
+    ]) {
+      if (other !== discovery) expect(other).not.toHaveBeenCalled();
+    }
+    expect(tenantDbMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects discovery for an unknown job name', async () => {
+    const { listMarketingTenantIds } = await import('../marketing-activities');
+
+    await expect(listMarketingTenantIds({ jobName: 'marketing:unknown' } as never))
+      .rejects.toThrow('Unknown marketing job name');
+    expect(getAdminConnectionMock).not.toHaveBeenCalled();
+  });
+
+  it('without input (workflow from the previous worker version) enumerates every unsuspended tenant with an explicit unscoped query in deterministic order', async () => {
     const select = vi.fn().mockResolvedValue([
       { tenant: 'tenant-a' },
       { tenant: 'tenant-b' },
@@ -125,8 +173,7 @@ describe('marketing activities', () => {
   });
 
   it('passes the public URL and signing secret to sequence sending', async () => {
-    const summary = { sent: 1, completed: 0, stopped: 0, failed: 1, skipped: 0 };
-    sendDueSequenceStepsInternalMock.mockResolvedValue(summary);
+    sendDueSequenceStepsInternalMock.mockImplementation(resolveSendConfig);
     const { runMarketingJobForTenant } = await import('../marketing-activities');
 
     const result = await runMarketingJobForTenant({
@@ -134,57 +181,78 @@ describe('marketing activities', () => {
       tenantId: 'tenant-1',
     });
 
-    expect(sendDueSequenceStepsInternalMock).toHaveBeenCalledWith(knex, 'tenant-1', {
+    expect(sendDueSequenceStepsInternalMock).toHaveBeenCalledWith(knex, 'tenant-1', expect.any(Object));
+    expect(result.operation).toEqual({
       baseUrl: 'https://public.example.test',
       signingSecret: 'test-signing-secret',
     });
-    expect(result.operation).toEqual(summary);
+  });
+
+  it('succeeds with nothing due when no base URL or signing secret is configured', async () => {
+    delete process.env.NEXT_PUBLIC_BASE_URL;
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    delete process.env.APPLICATION_URL;
+    delete process.env.NEXTAUTH_SECRET;
+    sendDueSequenceStepsInternalMock.mockResolvedValue(EMPTY_SEND_SUMMARY);
+    const { runMarketingJobForTenant } = await import('../marketing-activities');
+
+    await expect(runMarketingJobForTenant({
+      jobName: MARKETING_SEND_SEQUENCE_STEPS_JOB,
+      tenantId: 'tenant-1',
+    })).resolves.toMatchObject({ operation: EMPTY_SEND_SUMMARY });
+    expect(logErrorMock).not.toHaveBeenCalled();
   });
 
   it('falls back to NEXT_PUBLIC_APP_URL without using internal worker hosts', async () => {
     delete process.env.NEXT_PUBLIC_BASE_URL;
-    sendDueSequenceStepsInternalMock.mockResolvedValue({
-      sent: 0,
-      completed: 0,
-      stopped: 0,
-      failed: 0,
-      skipped: 0,
-    });
+    sendDueSequenceStepsInternalMock.mockImplementation(resolveSendConfig);
     const { runMarketingJobForTenant } = await import('../marketing-activities');
 
-    await runMarketingJobForTenant({
+    await expect(runMarketingJobForTenant({
       jobName: MARKETING_SEND_SEQUENCE_STEPS_JOB,
       tenantId: 'tenant-1',
-    });
-
-    expect(sendDueSequenceStepsInternalMock).toHaveBeenCalledWith(
-      knex,
-      'tenant-1',
-      expect.objectContaining({ baseUrl: 'https://fallback.example.test' }),
-    );
+    })).resolves.toMatchObject({ operation: { baseUrl: 'https://fallback.example.test' } });
   });
 
-  it('fails closed when only internal worker URLs are configured', async () => {
+  it('falls back to a public APPLICATION_URL when both NEXT_PUBLIC URLs are unset', async () => {
     delete process.env.NEXT_PUBLIC_BASE_URL;
     delete process.env.NEXT_PUBLIC_APP_URL;
+    process.env.APPLICATION_URL = 'https://app.example.test/';
+    sendDueSequenceStepsInternalMock.mockImplementation(resolveSendConfig);
+    const { runMarketingJobForTenant } = await import('../marketing-activities');
+
+    await expect(runMarketingJobForTenant({
+      jobName: MARKETING_SEND_SEQUENCE_STEPS_JOB,
+      tenantId: 'tenant-1',
+    })).resolves.toMatchObject({ operation: { baseUrl: 'https://app.example.test' } });
+  });
+
+  it.each([
+    'http://alga-core.msp.svc.cluster.local:3000',
+    'http://alga-core.msp.svc:3000',
+    'not a url',
+  ])('fails closed when only an unusable worker URL is configured: %s', async (applicationUrl) => {
+    delete process.env.NEXT_PUBLIC_BASE_URL;
+    delete process.env.NEXT_PUBLIC_APP_URL;
+    process.env.APPLICATION_URL = applicationUrl;
+    sendDueSequenceStepsInternalMock.mockImplementation(resolveSendConfig);
     const { runMarketingJobForTenant } = await import('../marketing-activities');
 
     await expect(runMarketingJobForTenant({
       jobName: MARKETING_SEND_SEQUENCE_STEPS_JOB,
       tenantId: 'tenant-1',
     })).rejects.toThrow('No public marketing base URL available');
-    expect(sendDueSequenceStepsInternalMock).not.toHaveBeenCalled();
   });
 
-  it('fails closed before sequence sending when NEXTAUTH_SECRET is absent', async () => {
+  it('fails closed for due steps when NEXTAUTH_SECRET is absent', async () => {
     delete process.env.NEXTAUTH_SECRET;
+    sendDueSequenceStepsInternalMock.mockImplementation(resolveSendConfig);
     const { runMarketingJobForTenant } = await import('../marketing-activities');
 
     await expect(runMarketingJobForTenant({
       jobName: MARKETING_SEND_SEQUENCE_STEPS_JOB,
       tenantId: 'tenant-1',
     })).rejects.toThrow('No marketing signing secret available');
-    expect(sendDueSequenceStepsInternalMock).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown job name at runtime', async () => {
