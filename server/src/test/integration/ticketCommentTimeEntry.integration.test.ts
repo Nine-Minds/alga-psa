@@ -56,6 +56,7 @@ let ticketId: string;
 let periodId: string;
 let addTicketCommentWithCache: any;
 let findCommentsByTicketId: any;
+let findCommentById: any;
 let fetchTimeEntriesForTicketCore: any;
 let deleteTimeEntryCore: any;
 let stopwatch: typeof import('@alga-psa/scheduling/lib/stopwatch/stopwatchCore');
@@ -115,7 +116,7 @@ beforeAll(async () => {
   const { registerCommentTimeEntryIntegration } = await import('@alga-psa/msp-composition/tickets/registerCommentTimeEntryIntegration');
   registerCommentTimeEntryIntegration();
   ({ addTicketCommentWithCache } = await import('@alga-psa/tickets/actions/optimizedTicketActions'));
-  ({ findCommentsByTicketId } = await import('@alga-psa/tickets/actions/comment-actions/commentActions'));
+  ({ findCommentsByTicketId, findCommentById } = await import('@alga-psa/tickets/actions/comment-actions/commentActions'));
   ({ fetchTimeEntriesForTicketCore } = await import('@alga-psa/scheduling/actions/timeEntryTicketActions'));
   ({ deleteTimeEntryCore } = await import('@alga-psa/scheduling/lib/timeEntryWriteCore'));
   stopwatch = await import('@alga-psa/scheduling/lib/stopwatch/stopwatchCore');
@@ -151,12 +152,40 @@ describe('comment with time', () => {
 
     const [read] = await findCommentsByTicketId(ticketId);
     expect(read.time_entries).toEqual([{ entry_id: entry.entry_id, minutes: 2 }]);
+    expect((await findCommentById(comment.comment_id)).time_entries).toEqual(read.time_entries);
     const summary = await fetchTimeEntriesForTicketCore(currentUser, tenantId, db, ticketId);
     expect(summary.entries[0].source_comment_id).toBe(comment.comment_id);
 
     await db.transaction((trx) => deleteTimeEntryCore(trx, tenantId, entry.entry_id));
     expect(await table('comment_time_entries').where({ entry_id: entry.entry_id })).toEqual([]);
     expect(await comments()).toHaveLength(1);
+  });
+
+  it('shows the time on a comment only to readers the Time list shows the entry to', async () => {
+    const author = currentUser;
+    const comment = await post({ durationMinutes: 2, serviceId });
+    const shown = async () => {
+      const summary = await fetchTimeEntriesForTicketCore(currentUser, tenantId, db, ticketId);
+      const [listed] = await findCommentsByTicketId(ticketId);
+      const single = await findCommentById(comment.comment_id);
+      expect(single.time_entries).toEqual(listed.time_entries);
+      expect((listed.time_entries ?? []).map((entry: any) => entry.entry_id))
+        .toEqual(summary.entries.map((entry: any) => entry.entry_id));
+      return listed.time_entries?.length ?? 0;
+    };
+    expect(await shown()).toBe(1);
+
+    // A colleague with time_entry:read, who does not manage the author.
+    currentUser = await createAgent();
+    expect(await shown()).toBe(0);
+
+    const teamId = randomUUID();
+    await table('teams').insert({ tenant: tenantId, team_id: teamId, team_name: 'Bench', manager_id: currentUser.user_id });
+    await table('team_members').insert({ tenant: tenantId, team_id: teamId, user_id: author.user_id });
+    expect(await shown()).toBe(1);
+
+    currentUser = await createAgent([]);
+    expect((await findCommentsByTicketId(ticketId))[0].time_entries).toBeUndefined();
   });
 
   it('keeps internal text out of the entry, and honors non-billable', async () => {

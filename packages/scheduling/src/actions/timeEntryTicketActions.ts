@@ -13,19 +13,11 @@ import type {
   TicketTimeEntrySummaryEntry,
   TicketTimeEntriesSummary,
 } from '@alga-psa/types';
-import {
-  BuiltinAuthorizationKernelProvider,
-  BundleAuthorizationKernelProvider,
-  RequestLocalAuthorizationCache,
-  createAuthorizationKernel,
-  type AuthorizationSubject,
-} from '@alga-psa/authorization/kernel';
-import { resolveBundleNarrowingRulesForEvaluation } from '@alga-psa/authorization/bundles/service';
-import { resolveManagedSubjectUserIds } from './timeEntryDelegationAuth';
 import { tableHasColumn, resolveViaPrincipalNames } from '@alga-psa/shared/lib/viaPrincipal/viaPrincipalNames';
 import { assertPsaOnlyTenantAccess, ProductAccessError } from '@shared/services/productAccessGuard';
 import { delegateToTimeSource } from '../lib/timeSource';
 import { resolveTimeEntryReadScope } from '../lib/timeEntryAuthorizationSql';
+import { createTimeEntryReadAuthorizer } from '../lib/timeEntryReadAuthorizer';
 import {
   timeSheetActionErrorFrom,
   type TimeSheetActionError,
@@ -134,31 +126,7 @@ export async function fetchTimeEntriesForTicketCore(
     }
   }
 
-  const managedUserIds = await resolveManagedSubjectUserIds(db, tenant, user);
-
-  // LEVERAGE: pattern authorization-subject-resolution — time-entry ticket reads hand-build a subject with no roles or teams; the shared resolver (packages/authorization/src/subject) already builds this subject, and S2 left this site to its own slice.
-  const subject: AuthorizationSubject = {
-    tenant,
-    userId: user.user_id,
-    userType: user.user_type,
-    clientId: user.clientId ?? null,
-    roleIds: [],
-    teamIds: [],
-    managedUserIds,
-    portfolioClientIds: user.clientId ? [user.clientId] : [],
-  };
-
-  const kernel = createAuthorizationKernel({
-    builtinProvider: new BuiltinAuthorizationKernelProvider({
-      relationshipRules: [{ template: 'own_or_managed' }],
-    }),
-    bundleProvider: new BundleAuthorizationKernelProvider({
-      resolveRules: async (input) => resolveBundleNarrowingRulesForEvaluation(db, input),
-    }),
-    rbacEvaluator: async () => true,
-  });
-
-  const requestCache = new RequestLocalAuthorizationCache();
+  const authorizeEntry = await createTimeEntryReadAuthorizer(db, tenant, user);
 
   const visible: TicketTimeEntrySummaryEntry[] = [];
   let ownTotal = 0;
@@ -182,19 +150,7 @@ export async function fetchTimeEntriesForTicketCore(
       othersCount += 1;
     }
 
-    const decision = isOwn
-      ? { allowed: true, redactedFields: [] as string[] }
-      : await kernel.authorizeResource({
-          subject,
-          resource: { type: 'time_entry', action: 'read' },
-          record: {
-            id: row.entry_id,
-            ownerUserId: row.user_id,
-            assignedUserIds: [row.user_id],
-          },
-          requestCache,
-          knex: db,
-        });
+    const decision = await authorizeEntry(row);
 
     if (!decision.allowed) {
       continue;

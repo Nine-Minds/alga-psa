@@ -245,7 +245,8 @@ export const findCommentById = withAuth(async (user, { tenant }, commentId: stri
       const threads = isMspPrincipalUserType(user.user_type)
         ? undefined
         : await loadThreadVisibility(trx, tenant!, [comment]);
-      const [projected] = projectCommentsForPrincipal(user, [comment], threads);
+      const [projected] = projectCommentsForPrincipal(
+        user, await attachCommentTimeEntries(trx, tenant!, user, comment.ticket_id, [comment]), threads);
       if (!projected) {
         throw commentReadNotFound();
       }

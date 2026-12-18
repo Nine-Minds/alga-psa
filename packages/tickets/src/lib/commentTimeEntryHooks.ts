@@ -1,6 +1,6 @@
 import { globalSlot } from '@alga-psa/core/globalSlot';
 import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
-import type { IUserWithRoles, TicketCommentTimeEntryInput } from '@alga-psa/types';
+import type { IUser, IUserWithRoles, TicketCommentTimeEntryInput } from '@alga-psa/types';
 import type { Knex } from 'knex';
 
 /**
@@ -23,6 +23,12 @@ export type CommentTimeEntryWriter = (
     notes: string | null;
   },
 ) => Promise<{ entryIds: string[]; publishEvents: () => Promise<void> }>;
+
+/** Reads the time linked to a ticket's comments, limited to the entries this user may see one by one. */
+export type CommentTimeEntryReader = (
+  db: Knex | Knex.Transaction,
+  params: { tenant: string; user: IUser; ticketId: string },
+) => Promise<Array<{ comment_id: string; entry_id: string; minutes: number }>>;
 
 const COMMENT_TIME_ENTRY_REFUSED = 'COMMENT_TIME_ENTRY_REFUSED';
 
@@ -53,6 +59,18 @@ export function getCommentTimeEntryWriter(): CommentTimeEntryWriter | null {
   return slot().writer;
 }
 
+const readerSlot = globalSlot<{ reader: CommentTimeEntryReader | null }>('alga.tickets.commentTimeEntryReader', () => ({
+  reader: null,
+}));
+
+export function registerCommentTimeEntryReader(reader: CommentTimeEntryReader): void {
+  readerSlot().reader = reader;
+}
+
+export function getCommentTimeEntryReader(): CommentTimeEntryReader | null {
+  return readerSlot().reader;
+}
+
 /** Startup guard: log loudly, do not throw. Without a writer a comment carrying time is refused. */
 export function assertCommentTimeEntryWriterRegistered(entrypoint: string): boolean {
   if (slot().writer) return true;
@@ -64,7 +82,8 @@ export function assertCommentTimeEntryWriterRegistered(entrypoint: string): bool
   return false;
 }
 
-/** Test seam: forget the writer. Never called by product code. */
+/** Test seam: forget the writer and the reader. Never called by product code. */
 export function clearCommentTimeEntryWriterForTest(): void {
   slot().writer = null;
+  readerSlot().reader = null;
 }
