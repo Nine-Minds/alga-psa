@@ -472,6 +472,8 @@ export const tenantTableMetadata: Record<string, TenantTableScope> = {
   marketplace_account_mappings: { scope: 'tenant' },
   marketplace_subject_mappings: { scope: 'tenant' },
   marketplace_mapping_reviews: { scope: 'tenant' },
+  marketplace_pool_funding_links: { scope: 'tenant' },
+  marketplace_pool_allocation_shares: { scope: 'tenant' },
   mcp_agent_audit: { scope: 'tenant' },
   msp_sso_domain_verification_challenges: { scope: 'tenant' },
   msp_sso_tenant_login_domains: { scope: 'tenant' },
