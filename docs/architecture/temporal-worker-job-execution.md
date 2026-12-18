@@ -239,8 +239,8 @@ publication/recovery and quote finalization/notifications.
 
 The activity heartbeats every 30 seconds, has a two-minute heartbeat timeout,
 four hours per attempt and three attempts. Its Temporal-only
-`workflowExecutionTimeoutMs` budget is 13 hours; the shared `timeoutMs` stays
-at one hour so Community pg-boss expiry is unchanged.
+`workflowExecutionTimeoutMs` budget is 13 hours; the shared `timeoutMs`, which
+is the Community pg-boss expiry, is four hours.
 Activity cancellation or a lost database session interrupts the dedicated lock
 session, leaving the migration applying for retry. Each committed target write
 and identity ledger entry shares a transaction; redelivery skips those records.
@@ -291,47 +291,3 @@ disk headroom remain operator deployment actions.
 Drain in-flight phase 1 preparations before upgrading, as described above.
 Native migration activity logs include handler, stack, task queue, namespace
 and attempt so a provisioned slot can establish where execution happened.
-
-### CSV imports (`csv-import`)
-
-The Clients and Contacts import dialogs run as one job, `csv-import`, native in the Temporal worker in Enterprise
-and under pg-boss in Community. Nothing is forwarded, and the job needs no file storage: the rows are in
-PostgreSQL.
-
-| Part | Where |
-| --- | --- |
-| Tables | `csv_import_runs` (one per import) and `csv_import_rows` (one per CSV line) |
-| Upload, start, lease, progress, cancel, recovery, retention | `shared/lib/csvImport/runStore.ts` |
-| Handler | `packages/jobs/src/lib/handlers/csvImportHandler.ts` |
-| What a row does | `packages/clients/src/lib/csvImport/` |
-| Server actions | `packages/clients/src/actions/csvImportActions.ts` |
-
-**Once only.** Each row has its own short transaction, which also stores the row's outcome. A retry starts at the
-first row without one. Events go out after the commit, so a crash in that moment can lose one row's events but
-never sends them twice.
-
-**One worker per run.** A worker holds a run through a 90-second lease and renews it with every batch and every
-30 seconds. A second delivery watches the lease: if it is renewed, the holder is alive and the delivery ends; if
-it runs out, the delivery takes the run over. Temporal's retry can arrive before a dead worker's lease has run
-out, so a delivery must never simply leave when it finds one.
-
-**One import per process.** A busy process hands the run back for two minutes later, like `migration_prepare`.
-Community shares the web process, so a batch is 50 rows and the event loop gets a turn after each.
-
-**Lost runs.** A run that was never enqueued, sat in the queue for ten minutes, or lost its worker is enqueued
-again by the hourly `csv-import-maintenance` job, two minutes after a server start, and whenever its requester
-looks at it. A run that loses its worker five times without finishing another row fails as `interrupted`.
-
-**Permissions.** The handler loads the requester again for every batch and checks access to each record in the
-row's own transaction: the client, the contact, its locations, tags and billing settings. A refused row gets
-the same answer whether the record is hidden or does not exist.
-
-**Limits and retention.** 100,000 rows per file and 64 KB per row. The text of a row is dropped once it is
-imported. Rows are deleted 7 days after the run ends, unfinished uploads after 24 hours and run summaries after
-90 days.
-
-**Deploy the worker before the web app.** An older worker has no `csv-import` handler and fails those jobs. The
-runs themselves stay in the database and are recovered once a worker has the handler.
-
-To add an importer, implement `CsvRowImporter`, register it in the handler's `IMPORTERS` and in the entity map of
-the server actions. `ee/docs/plans/2026-12-17-background-imports-exports/TRACKING.md` lists what is still to move.

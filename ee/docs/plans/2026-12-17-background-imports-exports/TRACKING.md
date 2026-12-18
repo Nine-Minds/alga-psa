@@ -23,14 +23,19 @@ was approved the same day.
 
 ## Cards
 
+One engine for imports and one for exports. Every import runs on the migration engine as a records import
+([docs/architecture/records-imports.md](../../../../docs/architecture/records-imports.md)). Every export runs on the tenant data
+export machinery from `feature/amp_export`: background export jobs, stored files, authorized downloads, expiry and download
+history. Changed on 2026-12-18; before that, cards 1 and 3 each had their own run tables.
+
 | Card | Delivers | Waits for | Status | PR |
 |---|---|---|---|---|
-| 1. Clients and Contacts imports | Both dialogs in the background, the import run tables and the recovery that card 2 reuses | Nothing | converted | Branch `feature/csv_imports_background_jobs` |
-| 2. Tickets, project tasks, opening balances | The same for these three imports | Card 1 | open | |
-| 3. List and REST exports | Export runs, stored files, authorized downloads, expiry; all list and REST exports | Card 1, `feature/amp_export` | open | |
-| 4. Accounting | Export batches, CSV tax, Xero clients, external tax, QuickBooks items, Stripe customers | Cards 1 and 3 | open | |
+| 1. Clients and Contacts imports | PR 1: records imports on the migration engine, for any record type. PR 2: both dialogs use it | Nothing | open: PR 1 in review, PR 2 after it merges | Branch `feature/csv_imports_background_jobs` |
+| 2. Tickets, project tasks, stock balances | New record types on the same engine | Card 1 | open | |
+| 3. List and REST CSV exports | All list and REST exports, on the tenant export machinery | Tenant data export card (`feature/amp_export`) | open | |
+| 4. Accounting | Customer and item imports on the migration engine, tax imports as background jobs because they change existing invoices, exports on the tenant export machinery | Cards 1 and 3 | open | |
 | 5. Jobs that still run in the web process | Invoice ZIP and email, Hudu and the co-managed export made native; operator dump streamed; tenant export verified | Card 3, `feature/amp_export` | open | |
-| 6. Migration leftovers | Preflight, price book parsing, migration reports; decision on the legacy asset import | `feature/amp_export` | open | |
+| 6. Migration leftovers | Preflight, price book parsing, migration reports, retention for ordinary migrations; decision on the legacy asset import | `feature/amp_export` | open | |
 | 7. Heavy reports | Measured reports generated in the worker; scheduled delivery made native | `feature/reports_scheduled_delivery` | open | |
 
 Decided for later cards: how REST exports behave is decided in card 3, and the legacy asset import API in card 6.
@@ -39,8 +44,8 @@ Decided for later cards: how REST exports behave is decided in card 3, and the l
 
 | Path | Limits at audit | Ran in | Disposition | Card | Status | PR |
 |---|---|---|---|---|---|---|
-| Clients CSV (`clientActions.ts:1796`) | 26 MB, no row limit | Web request | Convert | 1 | converted | Card 1 |
-| Contacts CSV (`contactActions.tsx:1313`) | 26 MB, no row limit, one transaction | Web request | Convert | 1 | converted | Card 1 |
+| Clients CSV (`clientActions.ts:1796`) | 26 MB, no row limit | Web request | Engine ready with PR 1; the dialog still imports in the request until PR 2 | 1 | open | |
+| Contacts CSV (`contactActions.tsx:1313`) | 26 MB, no row limit, one transaction | Web request | Engine ready with PR 1; the dialog still imports in the request until PR 2 | 1 | open | |
 | Tickets CSV (`ticketImportActions.ts:411`) | 26 MB, one transaction, loads every contact in the tenant | Web request | Convert | 2 | open | |
 | Project phases and tasks (`phaseTaskImportActions.ts:691`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
 | Opening stock balances (`openingBalanceActions.ts:74`) | 26 MB, one transaction | Web request | Convert | 2 | open | |
@@ -96,51 +101,34 @@ Decided for later cards: how REST exports behave is decided in card 3, and the l
 | Single invoice, quote or label PDF, single document | One item | Web request | Exception expected. Card 5 confirms a size limit for label sheets | 5 | open | |
 | `migration-cli`, `scripts/*`, `import-amp-workspace.ts` | Operator machine | Own process | Never in a web process | – | verified exception | |
 
-## Card 1 evidence
+## Card 1, PR 1 evidence
 
-Measured on a laptop with Docker; the PostgreSQL, Redis and Temporal containers belonged to this card alone.
+PR 1 changes nothing on screen: both dialogs still import inside the web request. It adds the engine part, which nothing starts
+yet. Measured on 2026-12-18 on a laptop that other work kept busy, with containers that belonged to this card alone.
 
-**Enterprise, native in the Temporal worker.** A separate process uploaded 20,000 client rows (each with a
-location, phone, client-since date and a tag; 20 duplicates and 20 invalid rows) and queued the job. Upload took
-0.55 s and queuing 43 ms, and then that process exited. The built worker (`dist/.../worker.js`, task queue
-`alga-jobs`) logged `Executing native handler … csvImportHandler` and ran at about 29 rows per second, with a
-resident size of 420 to 810 MB.
+**Enterprise, in the built Temporal worker.** A separate process uploaded 20,000 client rows (2.9 MB) and started the import. The
+upload took 80 ms and the start 45 ms, and then that process exited. The worker was killed with `kill -9` after 5,016 and 12,038
+rows. Each time a new worker continued at the next row, about two and a half and three and a half minutes later, once Temporal
+noticed the missing heartbeat.
 
-The worker was killed with `kill -9` twice:
+| Rows | Created | Skipped | Failed | Clients, locations, billing profiles, tags |
+|---|---|---|---|---|
+| 20,000 | 19,960 | 20 (same name in other capitals) | 20 (no name) | 19,960 of each, one per name |
 
-- After the first kill, Temporal's retry arrived a few seconds before the dead worker's 90-second lease ran out.
-  It found the run held and ended, which would have left the import waiting for recovery. That is fixed: a
-  delivery now watches a held lease and takes the run over once the lease runs out. Recovery then queued the
-  stranded run again.
-- After the second kill, Temporal retried on its own (attempt 2, new process) and continued at row 5,192.
-
-Final result: 19,960 created, 20 skipped, 20 failed. There was exactly one client, one location, one tag mapping
-and one billing profile per name, a single tag definition, and two `jobs` rows, both completed.
-
-**Community, pg-boss in the web process.** The same handler, under the real `PgBossJobRunner` in the test process,
-imported 20,000 such rows in 721 s, about 28 rows per second. Event-loop delay was sampled at 10 ms resolution,
-so every figure includes that 10 ms:
+**Community, pg-boss in the web process.** 20,000 rows took 508 seconds, about 39 rows per second. 100 rows took 6 seconds from
+start to finish. Event-loop delay was sampled every 10 ms, so each figure includes that 10 ms:
 
 | Mean | p50 | p99 | p99.9 | Max |
 |---|---|---|---|---|
-| 10.5 ms | 10.2 ms | 15.7 ms | 23.8 ms | 129.2 ms |
+| 10.3 ms | 10.1 ms | 13.8 ms | 23.4 ms | 106.6 ms |
 
-At p99 the import added less than 6 ms to every other request in that process. The single 129 ms pause was the
-worst in 12 minutes.
+**Not shown by these runs.** Events sent in the moment of a kill: Redis had already trimmed them from the stream. The recovery
+suite checks the same thing with an interruption between two rows: 70 rows, 70 events.
 
-**Limits.** At these rates, 100,000 rows take about an hour, well inside the four-hour activity limit.
+## What PR 2 still does
 
-**Citus.** The migration, the recovery suite and the permission suite ran on `citusdata/citus:12.1` with the
-combined migrations. The permission suite found that the existing check "may this user use this tag" joined
-coordinator-local tag tables to distributed clients and contacts, which Citus refuses. For client and contact tags
-it is now asked in two steps.
-
-## What card 1 leaves for card 2
-
-- `csv_import_runs` and `csv_import_rows` hold any kind of import. `entity_type` has no database check.
-- `shared/lib/csvImport/runStore.ts` owns upload, start, lease, progress, cancel, recovery and retention.
-- `packages/jobs/src/lib/handlers/csvImportHandler.ts` runs the rows. A new importer implements `CsvRowImporter`
-  (`packages/clients/src/lib/csvImport/rowAccess.ts`) and is added to its `IMPORTERS` map. The server actions map entity
-  types to permissions in `packages/clients/src/actions/csvImportActions.ts`.
-- `packages/clients/src/components/csvImport/` has the progress and results view.
-- `server/test-utils/csvImportHarness.ts` drives an import through the real store and handler in database tests.
+- An upload purpose for these files, and thin server actions around `recordsImport/service.ts`.
+- Both dialogs and a shared progress view on those actions, with the translations for `common:recordsImport.*` and the two new
+  messages `nameAmbiguous` and `importClientAmbiguous`.
+- Removes `importClientsFromCSV` and `importContactsFromCSV`. Until then their row code exists twice.
+- The earlier version of the dialogs and progress view is in commit `74f4904e11` of this branch.

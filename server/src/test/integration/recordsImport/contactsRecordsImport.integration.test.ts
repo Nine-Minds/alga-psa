@@ -1,12 +1,11 @@
 /**
- * Contacts CSV import through the background job, on a real database. Emails, phones, locations and tags have
- * their own suites (contactCsvPhoneImportExport, contactLocationsCsv); this one covers matching, updates and
+ * Contacts CSV import as a job of the migration engine, on a real database: matching, updates, linked records and
  * the isolation of bad rows.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
-import { captureCsvImportJobs, runCsvImport } from '../../../../test-utils/csvImportHarness';
+import { captureJobs, runImport, useDirectDatabaseEndpoint } from '../../../../test-utils/recordsImportHarness';
 import { grantUserPermissions } from '../../../../test-utils/rbacTestHelpers';
 import { createClient, createTenant, createUser } from '../../../../test-utils/testDataFactory';
 
@@ -28,11 +27,12 @@ describe('contacts CSV import', () => {
 
   const contact = (email: string) => db('contacts').where({ tenant, email }).first();
   const run = (rows: Array<Record<string, unknown>>, updateExisting = false) =>
-    runCsvImport(db, { tenant, userId, entityType: 'contacts', rows, updateExisting });
+    runImport(db, { tenant, userId, recordType: 'contacts', rows, updateExisting });
   const outcomes = (result: Awaited<ReturnType<typeof run>>) => result.rows.map((row) => row.outcome);
 
   beforeAll(async () => {
     db = await createTestDbConnection();
+    useDirectDatabaseEndpoint();
     ref.knex = db;
     tenant = await createTenant(db, 'CSV contacts');
     userId = await createUser(db, tenant);
@@ -43,17 +43,19 @@ describe('contacts CSV import', () => {
     ]);
   }, 900_000);
   afterAll(async () => { await db?.destroy(); });
-  beforeEach(() => { captureCsvImportJobs(); ref.events.length = 0; });
+  beforeEach(() => { captureJobs(); ref.events.length = 0; });
 
   it('links the client a row names, and imports without one when the name matches nothing', async () => {
     const result = await run([
       { full_name: 'Alice', email: 'alice@x.example', client: 'Acme' },
-      { full_name: 'Bob', email: 'bob@x.example', client: 'acme' },
+      { full_name: 'Bob', email: 'bob@x.example', client: 'Acme Ltd' },
+      { full_name: 'Ada', email: 'ada@x.example', client: 'ACME' },
     ]);
-    expect(outcomes(result)).toEqual(['created', 'created']);
+    expect(outcomes(result)).toEqual(['created', 'created', 'created']);
     expect((await contact('alice@x.example')).client_id).toBe(clientId);
     expect((await contact('bob@x.example')).client_id).toBeNull();
-    expect(ref.events.filter((event) => event.eventType === 'CONTACT_CREATED')).toHaveLength(2);
+    expect((await contact('ada@x.example')).client_id).toBe(clientId);
+    expect(ref.events.filter((event) => event.eventType === 'CONTACT_CREATED')).toHaveLength(3);
   });
 
   it('skips a match by email, then by name within the client, also within one file', async () => {
@@ -77,12 +79,38 @@ describe('contacts CSV import', () => {
     expect((await contact('dee@x.example')).work_arrangement).toBeNull();
   });
 
+  it('stores extra addresses, labels, phones, locations and tags, and replaces the tags on update', async () => {
+    const locationId = (await db('client_locations').insert({
+      tenant, location_id: db.raw('gen_random_uuid()'), client_id: clientId, location_name: 'Warehouse',
+      address_line1: '1 Main St', city: 'Town', country_code: 'US', country_name: 'United States', is_active: true,
+    }).returning('location_id'))[0].location_id;
+    const row = {
+      full_name: 'Full', email: 'full@x.example', client: 'Acme', primary_email_canonical_type: 'work',
+      additional_email_addresses: [{ email_address: 'full.home@x.example', canonical_type: 'personal', display_order: 0 }],
+      phone_number: '+1 212 555 0107', location_names: ['warehouse'], primary_location_name: 'Warehouse', tags: 'One, Two',
+    };
+    const created = await run([row]);
+    expect(created.rows[0]).toMatchObject({ outcome: 'created', warnings: [] });
+    const contact_name_id = created.rows[0].recordId!;
+    expect(await db('contact_additional_email_addresses').where({ tenant, contact_name_id }).pluck('email_address')).toEqual(['full.home@x.example']);
+    expect(await db('contact_phone_numbers').where({ tenant, contact_name_id })).toHaveLength(1);
+    expect(await db('contact_locations').where({ tenant, contact_name_id }).first()).toMatchObject({ location_id: locationId, is_primary: true });
+    const tags = () => db('tag_mappings as m').join('tag_definitions as d', function () { this.on('d.tenant', 'm.tenant').andOn('d.tag_id', 'm.tag_id'); })
+      .where({ 'm.tenant': tenant, 'm.tagged_id': contact_name_id }).orderBy('d.tag_text').pluck('d.tag_text');
+    expect(await tags()).toEqual(['One', 'Two']);
+
+    // Matched by its second address. One unknown location undoes the whole row, its tags included.
+    const updated = await run([{ full_name: 'Full', email: 'full.home@x.example', client: 'Acme', tags: 'Two, Three', location_names: ['Nowhere'] }], true);
+    expect(updated.rows[0]).toMatchObject({ outcome: 'failed', messageKey: 'msp/contacts:errors.contact.importLocationUnknown' });
+    expect(await tags()).toEqual(['One', 'Two']);
+  });
+
   it('refuses a row whose addresses belong to several contacts', async () => {
     await run([{ full_name: 'E1', email: 'e1@x.example' }, { full_name: 'E2', email: 'e2@x.example' }]);
     const result = await run([{
       full_name: 'E', email: 'e1@x.example', additional_email_addresses: [{ email_address: 'e2@x.example', canonical_type: 'work', display_order: 0 }],
     }], true);
-    expect(result.rows[0]).toMatchObject({ outcome: 'failed', message_key: 'msp/contacts:errors.contact.importMultipleMatches' });
+    expect(result.rows[0]).toMatchObject({ outcome: 'failed', messageKey: 'msp/contacts:errors.contact.importMultipleMatches' });
   });
 
   // Before, one database error undid every row of the file, yet the rows before it were reported as imported.
@@ -109,7 +137,7 @@ describe('contacts CSV import', () => {
       { full_name: 'G6', email: 'g6@x.example', phone_number: '+1 212 555 0107 ext. 9' },
     ]);
     expect(outcomes(result)).toEqual(['failed', 'failed', 'failed', 'failed', 'failed', 'created']);
-    expect(result.rows.slice(0, 4).map((row) => row.message_key)).toEqual([
+    expect(result.rows.slice(0, 4).map((row) => row.messageKey)).toEqual([
       'msp/contacts:errors.contact.fullNameRequired',
       'msp/contacts:errors.contact.importEmailInvalid',
       'msp/contacts:errors.contact.phoneNumberInvalid',

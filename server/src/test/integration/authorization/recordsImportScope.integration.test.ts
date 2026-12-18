@@ -8,34 +8,30 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
-import { captureCsvImportJobs, queueCsvImport, readCsvImport, runCsvImport } from '../../../../test-utils/csvImportHarness';
+import {
+  captureJobs, deliver, latestJob, queueImport, readImport, runImport, storeImportFile, useDirectDatabaseEndpoint,
+} from '../../../../test-utils/recordsImportHarness';
 import { grantUserPermissions, revokeTestRole } from '../../../../test-utils/rbacTestHelpers';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import { createAuthorizationBundle, createBundleAssignment, publishBundleRevision, upsertBundleRule } from '@alga-psa/authorization/bundles/service';
 
-const ref = vi.hoisted(() => ({ knex: null as Knex | null, tenant: '', user: null as any, onEvent: null as null | ((event: any) => void) }));
+const ref = vi.hoisted(() => ({ knex: null as Knex | null, onEvent: null as null | ((event: any) => void) }));
 vi.mock('@alga-psa/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@alga-psa/db')>();
-  return { ...actual, createTenantKnex: vi.fn(async (tenant?: string) => ({ knex: ref.knex, tenant: tenant ?? ref.tenant })) };
+  return { ...actual, createTenantKnex: vi.fn(async (tenant?: string) => ({ knex: ref.knex, tenant })) };
 });
-vi.mock('@alga-psa/auth', async (importOriginal) => ({
-  ...(await importOriginal<any>()),
-  withAuth: (action: any) => (...args: any[]) => action(ref.user, { tenant: ref.tenant }, ...args),
-}));
 vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
   ...(await importOriginal<any>()),
   publishWorkflowEvent: vi.fn(async (event: any) => { ref.onEvent?.(event); }),
 }));
 
-import { csvImportHandler } from '@alga-psa/jobs/handlers/csvImportHandler';
-import * as actions from '../../../../../packages/clients/src/actions/csvImportActions';
-import { checkExistingClients } from '../../../../../packages/clients/src/actions/clientActions';
+import * as imports from '@alga-psa/jobs/lib/migrations/recordsImport/service';
 
 const NOT_PERMITTED = 'You do not have permission to import this row.';
 const IN_USE = 'This email address is already in use';
 const TAGS = 'You do not have permission to change these tags. The row was not imported.';
 
-describe('CSV import stays inside the importing user\'s access', () => {
+describe('records import stays inside the importing user\'s access', () => {
   let db: Knex;
   let tenant: string;
   let otherTenant: string;
@@ -48,8 +44,8 @@ describe('CSV import stays inside the importing user\'s access', () => {
     { resource: 'tag', action: 'create' },
   ];
 
-  const run = (entityType: 'clients' | 'contacts', rows: Array<Record<string, unknown>>, updateExisting: boolean, userId = restrictedId) =>
-    runCsvImport(db, { tenant, userId, entityType, rows, updateExisting });
+  const run = (recordType: 'clients' | 'contacts', rows: Array<Record<string, unknown>>, updateExisting: boolean, userId = restrictedId) =>
+    runImport(db, { tenant, userId, recordType, rows, updateExisting });
   const told = (result: Awaited<ReturnType<typeof run>>) => result.rows.map((row) => [row.outcome, row.message]);
   /** Everything an import could change on the hidden client and contacts. */
   const hidden = async () => ({
@@ -60,10 +56,7 @@ describe('CSV import stays inside the importing user\'s access', () => {
     links: await db('contact_locations').where({ tenant }).whereIn('contact_name_id', [ids.cy, ids.orphan]),
     tags: await db('tag_mappings').where({ tenant }).whereIn('tagged_id', [ids.charlie, ids.cy, ids.orphan]).orderBy('mapping_id'),
   });
-  const as = (userId: string, forTenant = tenant) => {
-    ref.tenant = forTenant;
-    ref.user = { user_id: userId, user_type: 'internal', tenant: forTenant, roles: [] };
-  };
+  const as = (userId: string, forTenant = tenant) => ({ user_id: userId, user_type: 'internal', tenant: forTenant, roles: [] }) as any;
   const withPermissions = async <T>(userId: string, perms: typeof base, work: () => Promise<T>): Promise<T> => {
     const role = await grantUserPermissions(db, tenant, userId, perms);
     try { return await work(); } finally { await revokeTestRole(db, tenant, role); }
@@ -71,6 +64,7 @@ describe('CSV import stays inside the importing user\'s access', () => {
 
   beforeAll(async () => {
     db = await createTestDbConnection();
+    useDirectDatabaseEndpoint();
     ref.knex = db;
     tenant = await createTenant(db, 'CSV scope');
     otherTenant = await createTenant(db, 'CSV scope other');
@@ -103,7 +97,7 @@ describe('CSV import stays inside the importing user\'s access', () => {
     await createBundleAssignment(db, { tenant, bundleId: bundle.bundleId, targetType: 'user', targetId: restrictedId, actorUserId: adminId });
   }, 900_000);
   afterAll(async () => { await db?.destroy(); });
-  beforeEach(() => { captureCsvImportJobs(); ref.onEvent = null; });
+  beforeEach(() => { captureJobs(); ref.onEvent = null; });
 
   describe.each([['off', false], ['on', true]])('with "update existing" %s', (_label, updateExisting) => {
     it('refuses rows for a hidden client and imports the rows around them', async () => {
@@ -112,12 +106,14 @@ describe('CSV import stays inside the importing user\'s access', () => {
       const result = await run('clients', [
         { client_name: `Before ${mark}` },
         { client_name: 'Charlie', notes: 'changed', website: 'https://evil.example', city: 'Elsewhere', tags: 'Owned', is_inactive: 'true' },
+        { client_name: 'CHARLIE', notes: 'changed' },
         { client_name: 'Alpha', notes: 'original' },
         { client_name: `After ${mark}` },
       ], updateExisting);
-      expect(result.run.state).toBe('completed');
+      expect(result.job.state).toBe('completed_with_errors');
       expect(told(result)).toEqual([
         ['created', 'Client created'],
+        ['failed', NOT_PERMITTED],
         ['failed', NOT_PERMITTED],
         updateExisting ? ['updated', 'Client updated'] : ['skipped', 'Client with name Alpha already exists'],
         ['created', 'Client created'],
@@ -131,7 +127,7 @@ describe('CSV import stays inside the importing user\'s access', () => {
       const result = await run('contacts', [
         { full_name: 'Cy', email: 'cy@x.example', client: 'Alpha', notes: 'changed', tags: 'Owned' },
         { full_name: 'Olive', email: 'olive@x.example', client: 'Alpha', notes: 'changed' },
-        { full_name: `New ${mark}`, email: `new-${mark}@x.example`, client: 'Charlie', tags: 'Owned' },
+        { full_name: `New ${mark}`, email: `new-${mark}@x.example`, client: 'charlie', tags: 'Owned' },
         { full_name: `New ${mark}`, email: `new-${mark}@x.example`, client: 'No such client' },
         { full_name: `New ${mark}`, email: `new-${mark}@x.example`, client_id: ids.charlie },
         { full_name: `New ${mark}`, email: `new-${mark}@x.example`, client: 'Alpha', location_names: ['Charlie HQ'] },
@@ -224,77 +220,72 @@ describe('CSV import stays inside the importing user\'s access', () => {
 
     ref.onEvent = null;
     await db('contacts').where({ tenant }).where('email', 'like', 'late-%').delete();
-    const importRunId = await queueCsvImport(db, { tenant, userId: user, entityType: 'contacts', rows });
+    const revoked = await queueImport(db, { tenant, userId: user, recordType: 'contacts', rows });
     await revokeTestRole(db, tenant, role);
-    await csvImportHandler('job', { tenantId: tenant, importRunId });
-    expect((await readCsvImport(db, tenant, importRunId)).run).toMatchObject({ state: 'failed', failure_code: 'permission_denied', processed_rows: 0 });
+    await deliver(latestJob(revoked));
+    expect(await readImport(db, tenant, revoked)).toMatchObject({ job: { state: 'failed', failure_code: 'permission_denied' }, counts: { created: 0 } });
 
     await grantUserPermissions(db, tenant, user, base);
-    const second = await queueCsvImport(db, { tenant, userId: user, entityType: 'contacts', rows });
+    const left = await queueImport(db, { tenant, userId: user, recordType: 'contacts', rows });
     await db('users').where({ tenant, user_id: user }).update({ is_inactive: true });
-    await csvImportHandler('job', { tenantId: tenant, importRunId: second });
-    expect((await readCsvImport(db, tenant, second)).run).toMatchObject({ state: 'failed', failure_code: 'requester_unavailable', processed_rows: 0 });
+    await deliver(latestJob(left));
+    expect(await readImport(db, tenant, left)).toMatchObject({ job: { state: 'failed', failure_code: 'requester_unavailable' }, counts: { created: 0 } });
     expect(await db('contacts').where({ tenant }).where('email', 'like', 'late-%')).toEqual([]);
   });
 
-  it('shows and controls a run only for its requester, while they hold the permission', async () => {
-    const { importRunId } = await run('contacts', [
+  it('shows and controls an import only for the person who started it, while they hold the permission', async () => {
+    const { migrationJobId: id } = await run('contacts', [
       { full_name: 'Mine', email: 'mine@x.example', client: 'Alpha' },
       { full_name: '', email: 'bad@x.example' },
     ], false);
     const page = { page: 1, pageSize: 10, onlyProblems: false };
-    const everything = async () => [
-      await actions.getCsvImportStatus(importRunId),
-      await actions.getCsvImportResults(importRunId, page),
-      await actions.cancelCsvImport(importRunId),
-      await actions.uploadCsvImportRows(importRunId, 0, [{ full_name: 'x' }]),
-      await actions.startCsvImport(importRunId),
-    ];
-    const gone = expect.objectContaining({ actionError: 'This import no longer exists.' });
-
-    as(restrictedId);
-    expect(await actions.getLatestCsvImport('contacts')).toMatchObject({ importRunId, state: 'completed', created: 1, failed: 1 });
-    expect(await actions.getCsvImportResults(importRunId, page)).toMatchObject({
-      total: 2,
-      rows: [{ outcome: 'created', name: 'Mine', email: 'mine@x.example', originalData: null }, { outcome: 'failed', originalData: { email: 'bad@x.example' } }],
+    const answers = async (user: any, forTenant = tenant) => (await Promise.allSettled([
+      imports.getRecordsImportStatus(db, forTenant, user, id),
+      imports.getRecordsImportResults(db, forTenant, user, id, page),
+      imports.cancelRecordsImport(db, forTenant, user, id),
+      imports.dismissRecordsImport(db, forTenant, user, id),
+    ])).map((answer) => (answer.status === 'rejected' ? answer.reason.code : 'answered'));
+    const create = async (userId: string, recordType: string, existing: 'skip' | 'update') => imports.createRecordsImport(db, tenant, as(userId), {
+      recordType, existing, fileName: 'x.csv', fileId: await storeImportFile(tenant, userId, '"full_name"\r\n"x"\r\n'),
     });
-    // Asking for another run through the paging argument changes nothing.
-    const others = await run('contacts', [{ full_name: 'Admins', email: 'admins@x.example' }], false, adminId);
-    expect(await actions.getCsvImportResults(importRunId, { ...page, importRunId: others.importRunId } as any)).toMatchObject({ total: 2 });
+
+    expect(await imports.getLatestRecordsImport(db, tenant, as(restrictedId), 'contacts')).toMatchObject({
+      migrationJobId: id, state: 'completed', total: 2, created: 1, failed: 1, dismissed: false,
+    });
+    expect(await imports.getRecordsImportResults(db, tenant, as(restrictedId), id, page)).toMatchObject({
+      total: 2,
+      rows: [
+        { rowNumber: 1, outcome: 'created', name: 'Mine', detail: 'mine@x.example', values: null },
+        { rowNumber: 2, outcome: 'failed', values: { email: 'bad@x.example' } },
+      ],
+    });
+    expect((await imports.getRecordsImportResults(db, tenant, as(restrictedId), id, { ...page, onlyProblems: true })).rows.map((row) => row.rowNumber)).toEqual([2]);
 
     // The saved contact has since moved to a client the user cannot see: its name is no longer shown.
     await db('contacts').where({ tenant, email: 'mine@x.example' }).update({ client_id: ids.charlie, full_name: 'Secret name' });
-    const after = JSON.stringify(await actions.getCsvImportResults(importRunId, page));
-    expect(after).not.toMatch(/Secret name|mine@x\.example/);
+    expect(JSON.stringify(await imports.getRecordsImportResults(db, tenant, as(restrictedId), id, page))).not.toMatch(/Secret name|mine@x\.example/);
     await db('contacts').where({ tenant, email: 'mine@x.example' }).delete();
 
-    as(adminId);
-    expect(await everything()).toEqual([gone, gone, gone, gone, gone]);
-    await actions.acknowledgeCsvImport(importRunId);
-    expect((await readCsvImport(db, tenant, importRunId)).run.acknowledged_at).toBeNull();
+    expect(await answers(as(adminId))).toEqual(Array(4).fill('not_found'));
     const stranger = await createUser(db, otherTenant);
-    as(stranger, otherTenant);
     await grantUserPermissions(db, otherTenant, stranger, base);
-    expect(await everything()).toEqual([gone, gone, gone, gone, gone]);
+    expect(await answers(as(stranger, otherTenant), otherTenant)).toEqual(Array(4).fill('not_found'));
+    // The right user id in the wrong tenant is nobody either.
+    expect(await answers(as(restrictedId, otherTenant), otherTenant)).toEqual(Array(4).fill('not_found'));
+    expect((await readImport(db, tenant, id)).job.records_import_dismissed_at).toBeNull();
 
     await revokeTestRole(db, tenant, restrictedRole);
-    as(restrictedId);
-    const denied = expect.objectContaining({ permissionError: expect.any(String) });
-    expect(await everything()).toEqual([denied, denied, denied, denied, denied]);
-    expect(await actions.createCsvImport({ entityType: 'contacts', totalRows: 1, updateExisting: false })).toEqual(denied);
-    expect(await actions.getLatestCsvImport('contacts')).toBeNull();
+    expect(await answers(as(restrictedId))).toEqual(Array(4).fill('permission'));
+    await expect(create(restrictedId, 'contacts', 'skip')).rejects.toMatchObject({ code: 'permission' });
+    expect(await imports.getLatestRecordsImport(db, tenant, as(restrictedId), 'contacts')).toBeNull();
     restrictedRole = await grantUserPermissions(db, tenant, restrictedId, base.filter(({ action }) => action !== 'update'));
-    expect(await actions.createCsvImport({ entityType: 'contacts', totalRows: 1, updateExisting: true })).toEqual(denied);
-    expect(await actions.createCsvImport({ entityType: 'contacts', totalRows: 1, updateExisting: false })).toEqual({ importRunId: expect.any(String) });
-    expect(await actions.createCsvImport({ entityType: 'tickets' as any, totalRows: 1, updateExisting: false })).toEqual(denied);
+    await expect(create(restrictedId, 'contacts', 'update')).rejects.toMatchObject({ code: 'permission' });
+    await expect(create(restrictedId, 'no-such-type', 'skip')).rejects.toMatchObject({ code: 'permission' });
+    await expect(create(restrictedId, 'contacts', 'skip')).resolves.toEqual({ migrationJobId: expect.any(String) });
     await revokeTestRole(db, tenant, restrictedRole);
     restrictedRole = await grantUserPermissions(db, tenant, restrictedId, base);
-  });
 
-  it('the preview names only clients the user may see', async () => {
-    as(restrictedId);
-    expect(await checkExistingClients(['Alpha', 'Charlie', 'alpha', 'Nope'])).toEqual(['Alpha']);
-    as(adminId);
-    expect(((await checkExistingClients(['Alpha', 'Charlie'])) as string[]).sort()).toEqual(['Alpha', 'Charlie']);
+    await imports.dismissRecordsImport(db, tenant, as(restrictedId), id);
+    expect(await imports.getRecordsImportStatus(db, tenant, as(restrictedId), id)).toMatchObject({ dismissed: true });
   });
 });

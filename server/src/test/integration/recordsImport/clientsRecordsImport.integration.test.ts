@@ -1,11 +1,11 @@
 /**
- * Clients CSV import through the background job, on a real database: what a row creates, updates, skips and
- * refuses. Matching, defaults and messages are those of the in-request import this replaced.
+ * Clients CSV import as a job of the migration engine, on a real database: what a row creates, updates, skips and
+ * refuses. Defaults and messages are those of the in-request import.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Knex } from 'knex';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
-import { captureCsvImportJobs, runCsvImport } from '../../../../test-utils/csvImportHarness';
+import { captureJobs, runImport, useDirectDatabaseEndpoint } from '../../../../test-utils/recordsImportHarness';
 import { grantUserPermissions } from '../../../../test-utils/rbacTestHelpers';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 
@@ -34,11 +34,12 @@ describe('clients CSV import', () => {
     .where({ 'tm.tenant': tenant, 'tm.tagged_id': (await client(client_name)).client_id, 'tm.tagged_type': 'client' })
     .pluck('td.tag_text')).sort();
   const run = (rows: Array<Record<string, unknown>>, updateExisting = false) =>
-    runCsvImport(db, { tenant, userId, entityType: 'clients', rows, updateExisting });
+    runImport(db, { tenant, userId, recordType: 'clients', rows, updateExisting });
   const outcomes = (result: Awaited<ReturnType<typeof run>>) => result.rows.map((row) => row.outcome);
 
   beforeAll(async () => {
     db = await createTestDbConnection();
+    useDirectDatabaseEndpoint();
     ref.knex = db;
     tenant = await createTenant(db, 'CSV clients');
     userId = await createUser(db, tenant);
@@ -48,7 +49,7 @@ describe('clients CSV import', () => {
     ]);
   }, HOOK_TIMEOUT);
   afterAll(async () => { await db?.destroy(); });
-  beforeEach(() => { captureCsvImportJobs(); ref.events.length = 0; });
+  beforeEach(() => { captureJobs(); ref.events.length = 0; });
 
   it('creates a client with the defaults of a hand-made one, its location and its tags', async () => {
     await db('default_billing_settings').insert({ tenant, zero_dollar_invoice_handling: 'normal', default_currency_code: 'EUR' })
@@ -59,10 +60,11 @@ describe('clients CSV import', () => {
       tags: 'VIP, vip, Royal',
     }]);
 
-    expect(result.run).toMatchObject({ state: 'completed', processed_rows: 1, created_count: 1, failed_count: 0 });
-    expect(result.rows[0]).toMatchObject({ outcome: 'created', payload: null, message_key: 'msp/clients:clientsImportDialog.rows.created' });
+    expect(result.job.state).toBe('completed');
+    expect(result.counts).toEqual({ planned: 1, created: 1, updated: 0, skipped: 0, failed: 0 });
+    expect(result.rows[0]).toMatchObject({ outcome: 'created', messageKey: 'msp/clients:clientsImportDialog.rows.created' });
     const saved = await client('Wonderland');
-    expect(saved).toMatchObject({ client_id: result.rows[0].record_id, client_type: 'company', default_currency_code: 'EUR', billing_cycle: 'monthly' });
+    expect(saved).toMatchObject({ client_id: result.rows[0].recordId, client_type: 'company', default_currency_code: 'EUR', billing_cycle: 'monthly' });
     expect(saved.url).toContain('wonderland.example');
     expect(saved.properties.website).toBe(saved.url);
     expect((await db.raw('select client_since::text as day from clients where tenant = ? and client_id = ?', [tenant, saved.client_id])).rows[0].day)
@@ -89,10 +91,54 @@ describe('clients CSV import', () => {
   it('skips an existing name, also within one file, and changes nothing', async () => {
     const result = await run([{ client_name: 'Twice', notes: 'first' }, { client_name: 'Twice', notes: 'second', tags: 'New' }]);
     expect(outcomes(result)).toEqual(['created', 'skipped']);
-    expect(result.rows[1]).toMatchObject({ message: 'Client with name Twice already exists', message_params: { name: 'Twice' } });
+    expect(result.rows[1]).toMatchObject({ message: 'Client with name Twice already exists', messageParams: { name: 'Twice' } });
     expect(result.rows[1].payload).toMatchObject({ notes: 'second' });
     expect((await client('Twice')).notes).toBe('first');
     expect(await tags('Twice')).toEqual([]);
+  });
+
+  it('treats names that differ only in case as one client, unless both spellings already exist', async () => {
+    await run([{ client_name: 'Case Co', notes: 'kept' }]);
+    const skipped = await run([{ client_name: 'CASE CO' }, { client_name: ' case co ' }]);
+    expect(outcomes(skipped)).toEqual(['skipped', 'skipped']);
+    expect(skipped.rows[0].message).toBe('Client with name Case Co already exists');
+    expect(outcomes(await run([{ client_name: 'case co', notes: 'updated' }], true))).toEqual(['updated']);
+    expect(await client('Case Co')).toMatchObject({ notes: 'updated' });
+
+    // Two spellings from before this rule: an exact one is used, any other is ambiguous and changes neither.
+    const { client_id, ...copy } = await client('Case Co');
+    await db('clients').insert({ ...copy, client_id: db.raw('gen_random_uuid()'), client_name: 'CASE CO', properties: JSON.stringify(copy.properties) });
+    const both = await run([{ client_name: 'CASE CO', notes: 'upper' }, { client_name: 'case co', notes: 'lower' }], true);
+    expect(outcomes(both)).toEqual(['updated', 'failed']);
+    expect(both.rows[1].messageKey).toBe('msp/clients:clientsImportDialog.rows.nameAmbiguous');
+    expect((await client('CASE CO')).notes).toBe('upper');
+    expect((await client('Case Co')).notes).toBe('updated');
+  });
+
+  it('honours inactive, also on update, where an unmapped column changes nothing', async () => {
+    await run([{ client_name: 'Dormant', is_inactive: true }, { client_name: 'Awake', is_inactive: false }]);
+    expect(await client('Dormant')).toMatchObject({ is_inactive: true });
+    await run([{ client_name: 'Dormant', notes: 'n' }], true);
+    expect(await client('Dormant')).toMatchObject({ is_inactive: true, notes: 'n' });
+    await run([{ client_name: 'Dormant', is_inactive: false }, { client_name: 'Awake', is_inactive: true }], true);
+    expect(await client('Dormant')).toMatchObject({ is_inactive: false });
+    expect(await client('Awake')).toMatchObject({ is_inactive: true });
+  });
+
+  it('imports the same file again as a new import', async () => {
+    const rows = [{ client_name: 'Same file', notes: 'n' }];
+    expect(outcomes(await run(rows))).toEqual(['created']);
+    expect(outcomes(await run(rows))).toEqual(['skipped']);
+    expect(outcomes(await run(rows, true))).toEqual(['updated']);
+  });
+
+  it('announces an update once, naming the user who imported', async () => {
+    await run([{ client_name: 'Changed', notes: 'a' }]);
+    ref.events.length = 0;
+    await run([{ client_name: 'Changed', notes: 'b' }], true);
+    const updated = ref.events.filter((event) => event.eventType === 'CLIENT_UPDATED');
+    expect(updated).toHaveLength(1);
+    expect(updated[0].ctx.actor).toEqual({ actorType: 'USER', actorUserId: userId });
   });
 
   it('with "update existing" applies the rows of one name in file order', async () => {
@@ -150,6 +196,7 @@ describe('clients CSV import', () => {
     ]);
     expect(result.rows.map((row) => row.message).join()).not.toMatch(/insert into|uuid/i);
     expect(await db('clients').where({ tenant }).where('client_name', 'like', 'Bad %')).toEqual([]);
-    expect(result.run).toMatchObject({ state: 'completed', processed_rows: 9, created_count: 2, failed_count: 7 });
+    expect(result.job.state).toBe('completed_with_errors');
+    expect(result.counts).toEqual({ planned: 9, created: 2, updated: 0, skipped: 0, failed: 7 });
   });
 });
