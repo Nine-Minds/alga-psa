@@ -770,10 +770,23 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     fetchUser();
   }, []);
 
-  // Fetch MSP users once or when needed
+  const [activeFocusTab, setActiveFocusTab] = useState<string | null>(
+    () => searchParams?.get('tab')?.toLowerCase() || null
+  );
+  const urlTab = searchParams?.get('tab')?.toLowerCase() || 'details';
+  const [drawerActiveTab, setDrawerActiveTab] = useState<string>(urlTab);
   useEffect(() => {
+    setDrawerActiveTab(urlTab);
+    setActiveFocusTab(searchParams?.get('tab')?.toLowerCase() || null);
+  }, [urlTab, searchParams]);
+
+  const isDetailsTabActive = isInDrawer ? drawerActiveTab === 'details' : activeFocusTab === 'details';
+  const isTicketsTabActive = isInDrawer ? drawerActiveTab === 'tickets' : activeFocusTab === 'tickets';
+
+  // Fetch MSP users only when the Details tab is active (Account Manager picker).
+  useEffect(() => {
+    if (!isDetailsTabActive || internalUsers.length > 0) return;
     const fetchAllUsers = async () => {
-      if (internalUsers.length > 0) return;
       setIsLoadingUsers(true);
       try {
         const users = await getAllUsersBasicAsync();
@@ -785,12 +798,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchAllUsers();
-  }, [internalUsers.length]);
+  }, [isDetailsTabActive, internalUsers.length]);
 
-  // Separate useEffect for ticket form options
+  // Ticket form options are only consumed by the Tickets tab.
   useEffect(() => {
+    if (!isTicketsTabActive || !currentUser || ticketFormOptions) return;
     const fetchTicketFormOptions = async () => {
-      if (!currentUser) return;
       try {
         const options = await getTicketFormOptions();
         if (isClientActionError(options)) {
@@ -812,13 +825,16 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     };
 
     fetchTicketFormOptions();
-  }, [currentUser?.user_id]);
+  }, [isTicketsTabActive, currentUser?.user_id, ticketFormOptions]);
 
-  // Fetch tags when component mounts
+  // Fetch tags only when the Details tab is active.
   useEffect(() => {
+    if (!isDetailsTabActive) return;
+    let cancelled = false;
     const fetchTags = async () => {
       try {
         const clientTags = await findTagsByEntityId(client.client_id, 'client');
+        if (cancelled) return;
         if (isTagActionError(clientTags)) {
           console.error('Error fetching tags:', clientTags);
           setTags([]);
@@ -830,12 +846,13 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchTags();
-  }, [client.client_id]);
+    return () => { cancelled = true; };
+  }, [isDetailsTabActive, client.client_id]);
 
-  // Fetch SLA policies
+  // Fetch SLA policies only when the Details tab is active.
   useEffect(() => {
+    if (!isDetailsTabActive || slaPolicies.length > 0) return;
     const fetchSlaPolicies = async () => {
-      if (slaPolicies.length > 0) return;
       setIsLoadingSlaPolicies(true);
       try {
         const policies = await getSlaPolicies();
@@ -847,7 +864,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchSlaPolicies();
-  }, [slaPolicies.length]);
+  }, [isDetailsTabActive, slaPolicies.length]);
 
   const handleFieldChange = async (field: string, value: string | boolean | null) => {
     // Check if client is being deactivated (is_inactive changing from false to true)
@@ -1123,12 +1140,6 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     setTags(updatedTags);
   }, []);
 
-  const urlTab = searchParams?.get('tab')?.toLowerCase() || 'details';
-  const [drawerActiveTab, setDrawerActiveTab] = useState<string>(urlTab);
-  useEffect(() => {
-    setDrawerActiveTab(urlTab);
-  }, [urlTab]);
-
   const handleTabChange = useCallback(async (tabValue: string) => {
     const params = new URLSearchParams(searchParams?.toString() || '');
     params.set('tab', tabValue);
@@ -1141,6 +1152,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   }, [handleTabChange]);
 
   const requestOpenTab = useCallback((tabId: string) => {
+    setActiveFocusTab(tabId);
     setOpenTabRequest((prev) => ({ tabId, nonce: (prev?.nonce ?? 0) + 1 }));
   }, []);
 
@@ -1155,6 +1167,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   // Command-center focus views sync ?tab= with replace (no history spam), and
   // clear it when the focus view closes (D3).
   const handleFocusTabUrlChange = useCallback((tabId: string | null) => {
+    setActiveFocusTab(tabId);
     const params = new URLSearchParams(searchParams?.toString() || '');
     if (tabId) {
       params.set('tab', tabId);
@@ -1205,6 +1218,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(false);
 
   useEffect(() => {
+    if (!isDetailsTabActive) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1223,9 +1237,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient.client_id]);
+  }, [isDetailsTabActive, editedClient.client_id]);
 
   useEffect(() => {
+    if (!isDetailsTabActive || inboundDestinationOptions.length > 0) return;
     let cancelled = false;
     (async () => {
       setIsInboundDestinationOptionsLoading(true);
@@ -1257,7 +1272,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isDetailsTabActive, inboundDestinationOptions.length]);
 
   const normalizeInboundDomain = useCallback((raw: string) => {
     const trimmed = (raw ?? '').trim().toLowerCase();
@@ -1328,6 +1343,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [isAliasBusy, setIsAliasBusy] = useState(false);
 
   useEffect(() => {
+    if (!isDetailsTabActive) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1346,7 +1362,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient.client_id]);
+  }, [isDetailsTabActive, editedClient.client_id]);
 
   const handleAddClientNameAlias = useCallback(async () => {
     const alias = aliasDraft.replace(/\s+/g, ' ').trim();
@@ -2126,16 +2142,18 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           />
         )}
 
-        {renderQuickAddTicket({
-          id: `${id}-quick-add-ticket`,
-          open: isQuickAddTicketOpen,
-          onOpenChange: setIsQuickAddTicketOpen,
-          onTicketAdded: handleTicketAdded,
-          prefilledClient: {
-            id: editedClient.client_id,
-            name: editedClient.client_name,
-          },
-        })}
+        {isQuickAddTicketOpen
+          ? renderQuickAddTicket({
+              id: `${id}-quick-add-ticket`,
+              open: isQuickAddTicketOpen,
+              onOpenChange: setIsQuickAddTicketOpen,
+              onTicketAdded: handleTicketAdded,
+              prefilledClient: {
+                id: editedClient.client_id,
+                name: editedClient.client_name,
+              },
+            })
+          : null}
 
         <MergeClientsDialog
           isOpen={isMergeDialogOpen}

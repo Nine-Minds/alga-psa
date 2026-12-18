@@ -492,3 +492,87 @@ export const getDefaultClientLocation = withAuth(async (user, { tenant }, client
     return location || null;
   });
 });
+
+export interface ClientLocationsWithContacts {
+  locations: IClientLocation[];
+  contactsByLocation: Record<string, ClientLocationContact[]>;
+}
+
+/**
+ * Single-round-trip read for the MSP Client Locations view: loads active locations
+ * and (when the caller also holds MSP `contact:read`) the contacts at each location
+ * in one transaction. Strictly MSP-only — client portal callers use `getClientLocations`
+ * with `showContacts={false}` and are refused here.
+ */
+export const getClientLocationsWithContacts = withAuth(async (
+  user,
+  { tenant },
+  clientId: string
+): Promise<ClientLocationsWithContacts | ClientLocationActionError> => {
+  const { knex } = await createTenantKnex();
+
+  try {
+    return await withTransaction(knex, async (trx: Knex.Transaction) => {
+      await assertMspPermission(
+        user,
+        'client',
+        'read',
+        'Permission denied: Cannot read client locations',
+        trx
+      );
+
+      const db = tenantDb(trx, tenant);
+      const locations = await db.table<IClientLocation>('client_locations')
+        .where({
+          client_id: clientId,
+          is_active: true
+        })
+        .orderBy('is_default', 'desc')
+        .orderBy('location_name', 'asc');
+
+      let canReadContacts = false;
+      try {
+        await assertMspPermission(
+          user,
+          'contact',
+          'read',
+          'Permission denied: Cannot read contacts',
+          trx
+        );
+        canReadContacts = true;
+      } catch {
+        canReadContacts = false;
+      }
+
+      if (!canReadContacts || locations.length === 0) {
+        return { locations, contactsByLocation: {} };
+      }
+
+      const query = db.table('contact_locations as cl');
+      db.tenantJoin(query, 'contacts as c', 'c.contact_name_id', 'cl.contact_name_id');
+      db.tenantJoin(query, 'client_locations as loc', 'loc.location_id', 'cl.location_id');
+
+      const rows = await query
+        .where('loc.client_id', clientId)
+        .select('cl.location_id', 'c.contact_name_id', 'c.full_name', 'cl.is_primary')
+        .orderBy('c.full_name', 'asc') as Array<ClientLocationContact & { location_id: string }>;
+
+      const contactsByLocation: Record<string, ClientLocationContact[]> = {};
+      for (const row of rows) {
+        (contactsByLocation[row.location_id] ??= []).push({
+          contact_name_id: row.contact_name_id,
+          full_name: row.full_name,
+          is_primary: Boolean(row.is_primary),
+        });
+      }
+
+      return { locations, contactsByLocation };
+    });
+  } catch (error) {
+    const expected = clientLocationActionErrorFrom(error);
+    if (expected) {
+      return expected;
+    }
+    throw error;
+  }
+});

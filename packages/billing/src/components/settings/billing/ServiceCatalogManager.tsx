@@ -17,7 +17,7 @@ import toast from 'react-hot-toast';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 // Import new action and types
 import { getServices, updateService, updateServicePricing, previewServicePriceRemoval, deleteService, getServiceTypesForSelection, PaginatedServicesResponse, createServiceTypeInline, updateServiceTypeInline, deleteServiceTypeInline } from '../../../actions/serviceActions';
-import { getServiceContractUsage, applyServicePriceChange, type ServiceContractUsage } from '../../../actions/servicePriceRolloutActions';
+import { getServiceContractUsage, getServiceContractUsageBatch, applyServicePriceChange, type ServiceContractUsage } from '../../../actions/servicePriceRolloutActions';
 import PriceChangeRolloutDialog from './PriceChangeRolloutDialog';
 import RateReviewDialog from './RateReviewDialog';
 import { getDefaultBillingSettings } from '../../../actions/billingSettingsActions';
@@ -296,9 +296,9 @@ const ServiceCatalogManager: React.FC = () => {
   const [isUpdatingService, setIsUpdatingService] = useState(false);
   
   /**
-   * One indexed aggregate per visible service (plan §3.2). Counts are fetched
-   * for the current page only; a failed count degrades to no badge, never to a
-   * broken table.
+   * Batched indexed aggregate for the visible services on the current page (plan §3.2).
+   * One Server Action replaces N per-row calls (which Next.js serializes one by one);
+   * a failed count degrades to no badge, never to a broken table.
    */
   const loadUsageCounts = useCallback(async (pageServices: IService[]) => {
     const ids = pageServices
@@ -306,25 +306,18 @@ const ServiceCatalogManager: React.FC = () => {
       .filter((id): id is string => Boolean(id));
     if (ids.length === 0) return;
 
-    const results = await Promise.all(
-      ids.map(async (serviceId) => {
-        try {
-          const usage = await getServiceContractUsage(serviceId);
-          return [serviceId, 'contractCount' in usage ? usage : null] as const;
-        } catch (usageError) {
-          console.error(`Error loading contract usage for service ${serviceId}:`, usageError);
-          return [serviceId, null] as const;
-        }
-      }),
-    );
-
-    setUsageByService((prev) => {
-      const next = { ...prev };
-      for (const [serviceId, usage] of results) {
-        if (usage) next[serviceId] = usage;
+    try {
+      const batch = await getServiceContractUsageBatch(ids);
+      if (isActionMessageError(batch) || isActionPermissionError(batch)) {
+        return;
       }
-      return next;
-    });
+      setUsageByService((prev) => ({
+        ...prev,
+        ...batch,
+      }));
+    } catch (usageError) {
+      console.error('Error loading contract usage batch for services:', usageError);
+    }
   }, []);
 
   const fetchServices = async (preservePage = false) => {

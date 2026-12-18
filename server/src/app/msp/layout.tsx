@@ -17,7 +17,6 @@ import { productUsesWorkspaceOnboarding } from '@/lib/workspaceOnboardingPolicy'
 import { getTenantDefaultCurrencyCode } from "@alga-psa/billing/actions/billingCurrencyActions";
 import { getDateFormatPreference } from "@alga-psa/clients/actions/countryActions";
 import { SYSTEM_DATE_FORMAT } from "@alga-psa/core/i18n/countryDateFormat";
-import { isDirectoryListRoute } from '@alga-psa/core/i18n/config';
 import { preloadLocaleResources } from "@/lib/i18n/preloadLocaleResources";
 import { isSelfHostLicensingForRender } from "@/lib/getRenderLicenseState";
 import { isEnterprise } from "@alga-psa/core/features";
@@ -173,7 +172,10 @@ export default async function MspLayout({
   })();
 
   const selfHostRequest = isSelfHostLicensingForRender();
-  const directoryShell = pathname && isDirectoryListRoute(pathname) &&
+  // Stream the PSA shell's initial reads from the server on every non-onboarding
+  // MSP hard load so the browser doesn't queue ~17 strictly serialized Next.js
+  // Server Action POSTs on first paint (each adding a full RTT on high-latency links).
+  const directoryShell = pathname !== '/msp/onboarding' &&
     productCode !== 'algadesk' && productCode !== 'co_managed' && session.user.id && session.user.tenant
       ? (await import('@/lib/loadDirectoryShell')).loadDirectoryShell(session.user.id, session.user.tenant, selfHostRequest)
       : undefined;

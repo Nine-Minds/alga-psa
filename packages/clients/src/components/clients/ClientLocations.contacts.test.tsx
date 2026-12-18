@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   getClientLocations: vi.fn(),
-  getClientLocationContacts: vi.fn(),
+  getClientLocationsWithContacts: vi.fn(),
   deleteClientLocation: vi.fn(),
   toast: vi.fn(),
 }));
@@ -36,7 +36,7 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => {
 
 vi.mock('@alga-psa/clients/actions', () => ({
   getClientLocations: hoisted.getClientLocations,
-  getClientLocationContacts: hoisted.getClientLocationContacts,
+  getClientLocationsWithContacts: hoisted.getClientLocationsWithContacts,
   createClientLocation: vi.fn(),
   updateClientLocation: vi.fn(),
   deleteClientLocation: hoisted.deleteClientLocation,
@@ -69,11 +69,14 @@ const warehouse: any = {
 beforeEach(() => {
   vi.clearAllMocks();
   hoisted.getClientLocations.mockResolvedValue([warehouse]);
-  hoisted.getClientLocationContacts.mockResolvedValue({
-    'loc-warehouse': [
-      { contact_name_id: 'contact-1', full_name: 'Dorothy Gale', is_primary: true },
-      { contact_name_id: 'contact-2', full_name: 'Toto', is_primary: false },
-    ],
+  hoisted.getClientLocationsWithContacts.mockResolvedValue({
+    locations: [warehouse],
+    contactsByLocation: {
+      'loc-warehouse': [
+        { contact_name_id: 'contact-1', full_name: 'Dorothy Gale', is_primary: true },
+        { contact_name_id: 'contact-2', full_name: 'Toto', is_primary: false },
+      ],
+    },
   });
 });
 
@@ -87,7 +90,7 @@ describe('ClientLocations contact chip', () => {
       return found!;
     });
     expect(chip).toHaveTextContent('2 contacts');
-    expect(hoisted.getClientLocationContacts).toHaveBeenCalledWith('acme');
+    expect(hoisted.getClientLocationsWithContacts).toHaveBeenCalledWith('acme');
 
     // Collapsed by default: the names appear only once the operator asks for them.
     expect(screen.queryByText('Dorothy Gale')).toBeNull();

@@ -78,7 +78,12 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
   const [internalOpen, setInternalOpen] = useState(false)
   const [defaultCurrency, setDefaultCurrency] = useState('USD');
 
+  // In controlled mode, use external state; in uncontrolled mode, use internal state
+  const dialogOpen = isControlled ? isOpen : internalOpen;
+  const [hasLoadedDialogLookups, setHasLoadedDialogLookups] = useState(false);
+
   useEffect(() => {
+    if (!dialogOpen || hasLoadedDialogLookups) return;
     getDefaultBillingSettings()
       .then((settings) => {
         const currency = settings.defaultCurrencyCode || 'USD';
@@ -87,10 +92,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
         setServiceData((prev) => ({ ...prev, currency_code: currency }));
       })
       .catch(() => {});
-  }, [t]);
-
-  // In controlled mode, use external state; in uncontrolled mode, use internal state
-  const dialogOpen = isControlled ? isOpen : internalOpen;
+  }, [dialogOpen, hasLoadedDialogLookups, t]);
 
   // Handler for closing the dialog - resets form state and calls appropriate close handler
   const handleDialogClose = () => {
@@ -171,6 +173,9 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
 
   // This useEffect might be removable if categories are fully replaced by service types
   useEffect(() => {
+    if (!dialogOpen || hasLoadedDialogLookups) return;
+    setHasLoadedDialogLookups(true);
+
     const fetchCategories = async () => {
       try {
         const fetchedCategories = await getServiceCategories()
@@ -219,11 +224,12 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
 
      fetchCategories(); // Keep fetching categories for now
      fetchTaxRates(); // Call fetchTaxRates
-   }, [t]);
+   }, [dialogOpen, hasLoadedDialogLookups, t]);
 
   // Fetch the tenant default separately so a late settings response can label
   // the inherit option without overwriting a user's explicit tax choice.
   useEffect(() => {
+    if (!dialogOpen) return;
     let cancelled = false;
     getTenantTaxSettings()
       .then((settings) => {
@@ -240,7 +246,7 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [dialogOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

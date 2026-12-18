@@ -93,3 +93,13 @@ it('makes no call-link read on Community', async () => {
   expect(shell.callLinkState).toBeNull();
   expect(mocks.callLink).not.toHaveBeenCalled();
 });
+
+it('streams the shell seed across all non-onboarding PSA routes in MspLayout (not only directory lists)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const layoutSource = readFileSync(join(process.cwd(), 'src/app/msp/layout.tsx'), 'utf8');
+
+  expect(layoutSource).toContain("pathname !== '/msp/onboarding'");
+  expect(layoutSource).toContain("productCode !== 'algadesk' && productCode !== 'co_managed'");
+  expect(layoutSource).not.toContain('isDirectoryListRoute(pathname)');
+});
