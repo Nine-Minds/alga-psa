@@ -287,7 +287,8 @@
       "fixedAmount": "Importo fisso"
     },
     "errors": {
-      "serviceRequired": "Assegna un servizio a questo addebito prima di salvare."
+      "serviceRequired": "Assegna un servizio a questo addebito prima di salvare.",
+      "priceRequired": "Questo articolo non ha un prezzo di listino. Inserisci una tariffa prima di salvare."
     }
   },
   "contractLineServices": {

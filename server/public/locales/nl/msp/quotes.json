@@ -933,12 +933,18 @@
     "accepted": {
       "emailLink": "Geaccepteerd door {{signer}} via e-maillink, {{date}}",
       "portal": "Geaccepteerd door {{signer}} via het klantenportaal, {{date}}",
-      "mspMarked": "Door de MSP namens de klant als geaccepteerd gemarkeerd, {{date}}"
+      "mspMarked": "Door de MSP namens de klant als geaccepteerd gemarkeerd, {{date}}",
+      "external": "Besteld door {{signer}} in een externe offertetool, {{date}}"
     },
     "rejected": {
       "emailLink": "Afgewezen door {{signer}} via e-maillink, {{date}}",
       "portal": "Afgewezen door {{signer}} via het klantenportaal, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Besteld in {{source}}, nr. {{number}}",
+    "ordered": "Besteld in {{source}}",
+    "open": "Openen in {{source}}"
   }
 }

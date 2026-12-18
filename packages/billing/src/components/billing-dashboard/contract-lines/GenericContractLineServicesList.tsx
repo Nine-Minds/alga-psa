@@ -67,7 +67,7 @@ interface EnhancedPlanService extends IContractLineService {
   service_type_name?: string; // Changed from service_category
   billing_method?: 'fixed' | 'hourly' | 'usage' | null;
   unit_of_measure?: string;
-  default_rate?: number;
+  default_rate?: number | null;
 }
 
 const GenericPlanServicesList: React.FC<GenericPlanServicesListProps> = ({ contractLineId, onServicesChanged, disableEditing = false, currencyCode }) => {
