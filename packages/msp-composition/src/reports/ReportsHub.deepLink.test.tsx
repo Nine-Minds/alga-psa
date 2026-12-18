@@ -2,7 +2,7 @@ const scheduleMocks = vi.hoisted(() => ({ capabilities: vi.fn(), listMounted: vi
 vi.mock('@alga-psa/reporting/actions/reportScheduleActions', () => ({
   getReportScheduleCapabilities: scheduleMocks.capabilities,
 }));
-vi.mock('./ScheduledReportsList', () => ({ default: () => {
+vi.mock('./ScheduledReportsList', () => ({ default: function ScheduledReportsList() {
   React.useEffect(() => { scheduleMocks.listMounted(); }, []);
   return <section aria-label="Scheduled reports" />;
 } }));
