@@ -13,6 +13,12 @@ const LazyAgentScheduleView = dynamic(
   { ssr: false }
 );
 
+const LazyCommentTimeLogFields = dynamic(
+  () => import('../components/time-management/time-entry/time-sheet/CommentTimeLogFields')
+    .then((mod) => mod.CommentTimeLogFields),
+  { ssr: false }
+);
+
 interface SchedulingProviderWithCallbacksProps {
   children: React.ReactNode;
 }
@@ -30,6 +36,7 @@ export const SchedulingProviderWithCallbacks: React.FC<SchedulingProviderWithCal
       const { launchScheduleEntryForWorkItem } = await import('../lib/scheduleEntryLauncher');
       return launchScheduleEntryForWorkItem(params);
     },
+    renderCommentTimeLog: (props) => <LazyCommentTimeLogFields {...props} />,
     fetchTimeEntriesForTicket: async (ticketId) => {
       const result = await fetchTimeEntriesForTicket(ticketId);
       if (isActionMessageError(result) || isActionPermissionError(result)) {

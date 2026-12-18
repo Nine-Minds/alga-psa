@@ -560,7 +560,7 @@ export const PALETTE_BASELINE = new Map<string, number>([
   ['packages/scheduling/src/components/time-management/time-entry/time-sheet/SuggestedEntriesSection.tsx', 6],
   ['packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeEntryChangeRequestFeedback.tsx', 16],
   ['packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeEntryDialog.tsx', 2],
-  ['packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeEntryEditForm.tsx', 18],
+  ['packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeEntryEditForm.tsx', 15],
   ['packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeEntryReadOnly.tsx', 8],
   ['packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetHeader.tsx', 19],
   ['packages/scheduling/src/components/time-management/time-entry/time-sheet/TimeSheetListView.tsx', 44],

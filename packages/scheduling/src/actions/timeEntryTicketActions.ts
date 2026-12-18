@@ -44,6 +44,7 @@ interface RawRow {
   approval_status: TimeSheetStatus;
   service_id: string | null;
   service_name: string | null;
+  source_comment_id: string | null;
 }
 
 function normalizeWorkDate(value: Date | string | null): string | null {
@@ -94,6 +95,8 @@ export async function fetchTimeEntriesForTicketCore(
   scopedDb.tenantJoin(query, 'users', 'time_entries.user_id', 'users.user_id', { type: 'left' });
   scopedDb.tenantJoin(query, 'service_catalog', 'time_entries.service_id', 'service_catalog.service_id', { type: 'left' });
 
+  scopedDb.tenantJoin(query, 'comment_time_entries', 'time_entries.entry_id', 'comment_time_entries.entry_id', { type: 'left' });
+
   const rows: RawRow[] = await query
     .where({
       'time_entries.work_item_type': 'ticket',
@@ -112,6 +115,7 @@ export async function fetchTimeEntriesForTicketCore(
       'time_entries.approval_status',
       'time_entries.service_id',
       'service_catalog.service_name',
+      'comment_time_entries.comment_id as source_comment_id',
       db.raw(`TRIM(CONCAT_WS(' ', NULLIF(users.first_name, ''), NULLIF(users.last_name, ''))) AS user_name`),
     );
 
@@ -209,6 +213,7 @@ export async function fetchTimeEntriesForTicketCore(
       service_id: row.service_id,
       service_name: row.service_name,
       is_own: isOwn,
+      source_comment_id: row.source_comment_id ?? null,
       ...(viaNames.has(row.entry_id) ? { via_principal_name: viaNames.get(row.entry_id) } : {}),
     };
 
