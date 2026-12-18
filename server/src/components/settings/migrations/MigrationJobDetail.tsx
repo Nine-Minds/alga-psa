@@ -384,6 +384,7 @@ const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }):
         </AlertDescription>
       </Alert>
       <DiagnosticsList details={details} />
+      <ConversionNotes details={details} />
       {details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}</h4>

@@ -1439,6 +1439,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configurez au moins un taux de taxes actif avant de créer les paramètres fiscaux par défaut.",
+      "componentInUse": "Retirez ce composant des taux de taxe composites avant de le supprimer.",
       "componentNotFound": "Composant de taxes introuvable. Il a peut-être été mis à jour ou supprimé. Veuillez actualiser la page et réessayer.",
       "bracketNotFound": "Tranche d’imposition introuvable. Elle a peut-être été mise à jour ou supprimée. Veuillez actualiser la page et réessayer.",
       "holidayNotFound": "Exonération fiscale introuvable. Elle a peut-être été mise à jour ou supprimée. Veuillez actualiser la page et réessayer.",

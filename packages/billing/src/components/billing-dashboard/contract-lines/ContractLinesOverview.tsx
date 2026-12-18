@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { Box, Card, Heading } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { toast } from 'react-hot-toast'; // Import toast
 import { getErrorMessage, handleError, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import { Button } from '@alga-psa/ui/components/Button';
@@ -207,12 +207,12 @@ const ContractLinesOverview: React.FC = () => {
   };
 
   return (
-    <Card size="2">
-      <Box p="4">
+    <Card>
+      <div className="p-4">
         <div className="flex justify-between items-center mb-4">
-          <Heading as="h3" size="4">
+          <h3 className="text-lg font-semibold">
             {t('overview.heading', { defaultValue: 'Contract Line Presets' })}
-          </Heading>
+          </h3>
           <ContractLineDialog
             onPlanAdded={(newPresetId) => {
               if (newPresetId) {
@@ -308,7 +308,7 @@ const ContractLinesOverview: React.FC = () => {
             rowClassName={() => "cursor-pointer"}
           />
         )}
-      </Box>
+      </div>
     </Card>
   );
 };

@@ -3,6 +3,7 @@
 import { createTenantKnex, tenantDb, withTransaction, type TenantDb } from '@alga-psa/db';
 import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
+import { canReadPrices, sourceContainsPrices, visibleConversionNotes } from './migrationPriceAccess';
 import { featureFlags } from '@alga-psa/core/server';
 import { minorUnitsToDecimalText } from '@alga-psa/core/formatters';
 import { AMP_ASSUMED_CURRENCY_EXTENSION_KEY, AMP_PRICE_TEXT_EXTENSION_KEY } from '@alga-psa/migration-spec';
@@ -22,16 +23,18 @@ import { isLicensedUserType } from '@alga-psa/types';
 import { loadTicketBoardChoices, validateTicketBoardConfiguration, type TicketBoardChoices } from './ticketBoardConfiguration';
 import { reconcileMigrationRunnerFailure } from './migrationRunnerRecovery';
 import { listSourceConnections } from './sourceConnections';
-import { listPullers } from '@alga-psa/migration-sources';
+import { getPuller, listPullers } from '@alga-psa/migration-sources';
 import { loadPullOutboundPolicy, manualOutboundAddresses } from '@alga-psa/jobs/lib/migrations/pullDeployment';
+import { withReviewGuidance } from '@alga-psa/jobs/lib/migrations/pullReview';
 import { livePullRunnerAddresses } from '@alga-psa/jobs/lib/migrations/pullRunners';
 import { MigrationPlanner, parseConfiguration } from './MigrationPlanner';
 import { MIGRATION_CREATE_RESOURCES } from '@alga-psa/jobs/lib/migrations/applyPermissions';
 import { activeMspTechnicians, extractTechnicianIdentity } from '@alga-psa/jobs/lib/migrations/technicianUserMapping';
 import { extractCheckoutUserHolderIdentity } from './checkoutUserMapping';
 import { isMigrationFailureCode } from '@alga-psa/jobs/lib/migrations/migrationFailure';
-import { MigrationReportService } from './MigrationReportService';
+import { MigrationReportService, exclusionCsvRows } from './MigrationReportService';
 import {
+  selectionPreview,
   loadMigrationPreflightRecords,
   saveMigrationConflictResolution,
   saveMigrationRecordImporterWinsFields,
@@ -40,6 +43,7 @@ import {
 import {
   EXCLUSION_REPORT_PREFIX,
   isMigrationSourceOrigin,
+  isMigrationSourceType,
   migrationTargetPolicies,
   type MigrationConflictResolution,
   type MigrationEntityProgress,
@@ -51,7 +55,7 @@ import {
   type MigrationOutcomeSummary,
   type MigrationPreflightRecordsResult,
   type MigrationPullCapabilities,
-  type MigrationPullOptionsRecord,
+  parsePullOptionsRecord,
   type MigrationPullProgress,
   type MigrationSkipProvenance,
   type MigrationSourceConnectionSummary,
@@ -196,7 +200,9 @@ export async function getMigrationPullCapabilities(): Promise<MigrationPullCapab
         ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
         ...(field.requiredUnless ? { requiredUnless: [...field.requiredUnless] } : {}),
       })),
-      options: { ...puller.options },
+      options: { since: puller.options.since, excludeBoards: puller.options.excludeBoards,
+        excludeRecordTypes: puller.options.excludeRecordTypes },
+      recordTypes: puller.recordTypes,
       needsOutboundAddresses: puller.needsOutboundAddresses ?? false,
       feeds: puller.feeds.map((feed) => ({ feed: feed.feed, fileName: feed.fileName })),
     })),
@@ -240,11 +246,20 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     .where({ migration_job_id: migrationJobId, report_type: 'conversion' })
     .first();
   const conversionSummary = parseReportSummary(conversionReport?.summary);
+  const pullOptions = parsePullOptionsRecord(job.pull_options);
+  const puller = getPuller(job.source_type);
+  const pullProgress = withReviewGuidance(parsePullProgress(job.pull_progress), puller?.feeds ?? []);
+  const user = await getCurrentUser();
+  const notes = Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [];
+  const preview = selectionPreview(pullOptions?.excludeRecordTypes ?? [], pullProgress, await visibleConversionNotes(user, notes));
 
   return {
     ...toSummary(job, entities),
-    conversionNotes: Array.isArray(conversionSummary.diagnostics) ? conversionSummary.diagnostics : [],
-    conversionNoteCount: typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0,
+    sourceType: isMigrationSourceType(job.source_type) ? job.source_type : undefined,
+    recordTypes: puller?.recordTypes,
+    ...preview,
+    conversionNoteCount: Math.max(preview.conversionNotes.length,
+      typeof conversionSummary.diagnosticCount === 'number' ? conversionSummary.diagnosticCount : 0),
     failureDiagnostics: parseDiagnostics(job.failure_diagnostics),
     manifest: typeof job.manifest === 'string' ? JSON.parse(job.manifest) : job.manifest,
     configuration: parseConfiguration(job.configuration),
@@ -252,20 +267,9 @@ export async function getMigrationJobDetails(migrationJobId: string): Promise<Mi
     preflightedAt: job.preflighted_at ? new Date(job.preflighted_at).toISOString() : null,
     startedAt: job.started_at ? new Date(job.started_at).toISOString() : null,
     sourceConnectionId: (job.source_connection_id as string | null) ?? null,
-    pullOptions: parsePullOptionsRecord(job.pull_options),
-    pullProgress: parsePullProgress(job.pull_progress),
-    sourceFiles: await migrationJobSourceFiles(db, job),
-  };
-}
-
-/** The job's own pull options, however the driver hands jsonb back. */
-function parsePullOptionsRecord(raw: unknown): MigrationPullOptionsRecord | null {
-  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const options = value as { since?: unknown; excludeBoards?: unknown };
-  return {
-    since: typeof options.since === 'string' ? options.since : null,
-    excludeBoards: Array.isArray(options.excludeBoards) ? options.excludeBoards.map(String) : [],
+    pullOptions,
+    pullProgress,
+    sourceFiles: await migrationJobSourceFiles(db, job, user),
   };
 }
 
@@ -289,6 +293,7 @@ function parsePullProgress(raw: unknown): MigrationPullProgress | null {
 async function migrationJobSourceFiles(
   db: TenantDb,
   job: Record<string, unknown>,
+  user: Awaited<ReturnType<typeof getCurrentUser>>,
 ): Promise<MigrationJobSourceFile[]> {
   if (job.source_origin !== 'pull') return [];
   const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
@@ -299,7 +304,10 @@ async function migrationJobSourceFiles(
     .whereIn('file_id', ids)
     .where({ is_deleted: false })
     .select('file_id', 'original_name', 'file_size');
-  const stored = new Map(rows.map((row: { file_id: string; original_name: string; file_size: string | number }) => (
+  const sensitive = new Set(rows.filter(row => sourceContainsPrices(job, row.original_name)));
+  const visible = sensitive.size && !(await canReadPrices(user))
+    ? rows.filter(row => !sensitive.has(row)) : rows;
+  const stored = new Map(visible.map((row: { file_id: string; original_name: string; file_size: string | number }) => (
     [row.file_id, row]
   )));
   // In the job row's order — which is feed and part order — and silent about an
@@ -994,15 +1002,16 @@ export async function getMigrationReportCsv(
     if (!report) {
       return '';
     }
-    return reports.toCsv(
-      report.issues.map((issue) => ({
+    return reports.toCsv([
+      ...report.issues.map((issue) => ({
         severity: issue.severity,
         code: issue.code,
         entity_type: issue.entityType ?? '',
         record_count: issue.recordCount ?? '',
         message: issue.message,
-      }))
-    );
+      })),
+      ...await exclusionCsvRows(report),
+    ]);
   }
 
   const records = await reports.getOutcomeRecords(migrationJobId, { limit: 100_000 });

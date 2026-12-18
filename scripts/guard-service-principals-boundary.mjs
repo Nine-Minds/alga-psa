@@ -32,11 +32,13 @@ export const ALLOWED_PREFIXES = ['ee/', 'packages/product-service-principals/', 
 // codes by design; they are produced from the EE decorator under
 // packages/product-service-principals/ee (sdk/scripts/generate-openapi.ts --edition ee).
 // The Community documents (alga-openapi.{ce,}.*) stay subject to the guard.
+// The Citus shape manifest lists every public table by name, whichever edition creates it.
 export const SELF_EXEMPT_PATHS = [
   'scripts/guard-service-principals-boundary.mjs',
   'server/src/test/unit/editionBoundary/servicePrincipalsBoundary.guard.test.ts',
   'sdk/docs/openapi/alga-openapi.ee.json',
   'sdk/docs/openapi/alga-openapi.ee.yaml',
+  'scripts/lib/citus-shape-manifest.json',
 ];
 
 const SCANNED_EXTENSIONS = /\.(ts|tsx|js|jsx|mjs|cjs|json|sql|ya?ml|sh)$/;

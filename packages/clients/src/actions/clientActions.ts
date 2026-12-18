@@ -1,6 +1,7 @@
 'use server'
 
 import { assertPaymentTermAssignment, InvalidPaymentTermError } from '@alga-psa/shared/billingClients/paymentTermValidation';
+import { lockTenantBilling } from '@alga-psa/shared/billingClients/billingMutationLock';
 import { listPaymentTerms } from '@alga-psa/shared/billingClients/tenantPaymentTerms';
 import { CLIENT_BILLING_PERMISSION, canReadClientBilling, omitClientBillingColumns, projectClientForSubject, projectClientsForSubject } from '@alga-psa/auth/lib/clientBillingProjection';
 import { trackContactUpdates } from '@alga-psa/shared/lib/contacts/contactEvents';
@@ -1256,7 +1257,7 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
       };
     }
 
-    const result = await deleteEntityWithValidation('client', clientId, db, tenant, async (trx, tenantId) => {
+    const removeClient = async (trx: Knex.Transaction, tenantId: string) => {
       await deleteEntityTags(trx, clientId, 'client');
 
       // A knowledge base article restricted to this client loses the client, not the
@@ -1384,6 +1385,12 @@ export const deleteClient = withAuth(async (user, { tenant }, clientId: string):
       if (!deleted || deleted === 0) {
         throw new Error('Client record not found or could not be deleted');
       }
+    };
+    const result = await withTransaction(db, async (trx: Knex.Transaction) => {
+      // Billing writers lock billing, then reference the client. Deletion locks
+      // the client row, so it must take the billing lock first or they deadlock.
+      await lockTenantBilling(trx, tenant);
+      return deleteEntityWithValidation('client', clientId, trx, tenant, removeClient);
     });
 
     const counts = result.dependencies.reduce<Record<string, number>>((acc, dependency) => {

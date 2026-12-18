@@ -79,7 +79,9 @@ import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect
 import ViewSwitcher, { ViewSwitcherOption } from '@alga-psa/ui/components/ViewSwitcher';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@alga-psa/ui/components/Tabs';
 import { Eye, EyeOff } from 'lucide-react';
-import { getLicenseUsageAction } from '@/lib/actions/licensingActions';
+import { getLicenseUsageAction, getUserSeatAvailabilityAction, type UserSeatAvailability } from '@/lib/actions/licensingActions';
+import { LicenseLimitMessage } from './LicenseLimitMessage';
+import { useRouter } from 'next/navigation';
 import type { LicenseUsage } from '@alga-psa/licensing/server';
 import { translateFieldValidation, validateContactName, validateEmailAddress, validateEmailAddressField, validatePassword, getPasswordRequirements, isValidEmail } from '@alga-psa/validation';
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
@@ -150,6 +152,9 @@ const UserManagement = (): React.JSX.Element => {
   });
   const [requirePwdChange, setRequirePwdChange] = useState(false);
   const [licenseUsage, setLicenseUsage] = useState<LicenseUsage | null>(null);
+  const [seatAvailability, setSeatAvailability] = useState<UserSeatAvailability | null>(null);
+  const [errorIsSeatLimit, setErrorIsSeatLimit] = useState(false);
+  const router = useRouter();
   // Seat technicians are listed apart from staff only while the seat capability is open; closed, this screen is unchanged.
   const seatCapability = useCapability('co-managed-seat');
   const seatsListed = portalType === 'msp' && (seatCapability.enabled || seatCapability.admitted);
@@ -178,6 +183,22 @@ const UserManagement = (): React.JSX.Element => {
   const { isSolo } = useTier();
   const soloMspUserLimitReached = portalType === 'msp' && isSolo && (licenseUsage?.used ?? 0) >= 1;
   const soloMspLimitMessage = 'Solo plan is limited to 1 user. Upgrade to Pro to add more users.';
+  // Seat state as the server's own seat checks answer it, never recomputed here.
+  // An invitation also counts pending invitations, so it is refused first.
+  const mspSeatLimitReached = portalType === 'msp' && seatAvailability?.inviteRefusal === 'LICENSE_LIMIT_REACHED';
+  const seatsHeldByInvitations = mspSeatLimitReached
+    && seatAvailability?.createRefusal === null
+    && seatAvailability.pendingInvitations > 0;
+  const formSeatLimitReached = portalType === 'msp' && (
+    newUser.password ? seatAvailability?.createRefusal : seatAvailability?.inviteRefusal
+  ) === 'LICENSE_LIMIT_REACHED';
+  const seatLimitMessage = seatsHeldByInvitations
+    ? t('users.license.invitationsHoldSeats', {
+        count: seatAvailability?.pendingInvitations ?? 0,
+        defaultValue_one: '{{count}} pending invitation is holding the last free license, so no new invitation can be sent. Revoke it or add licenses.',
+        defaultValue_other: '{{count}} pending invitations are holding the remaining licenses, so no new invitation can be sent. Revoke one or add licenses.',
+      })
+    : t('users.license.limitReached', { defaultValue: 'All of your MSP user licenses are in use.' });
 
   const extractErrorMessage = (error: unknown): string => {
     if (typeof error === 'string') {
@@ -238,6 +259,7 @@ const UserManagement = (): React.JSX.Element => {
     if (portalType === 'msp') {
       fetchPendingInvitations();
       fetchInvitationSettings();
+      fetchSeatAvailability();
     }
     if (portalType === 'client') {
       fetchContacts();
@@ -248,6 +270,17 @@ const UserManagement = (): React.JSX.Element => {
     if (portalType !== 'msp') {
       setUserView('list');
     }
+  }, [portalType]);
+
+  // Licenses bought in another tab show up here as soon as this tab is back in front.
+  useEffect(() => {
+    if (portalType !== 'msp') return;
+    const refreshSeats = () => {
+      void fetchSeatAvailability();
+      void fetchLicenseUsage();
+    };
+    window.addEventListener('focus', refreshSeats);
+    return () => window.removeEventListener('focus', refreshSeats);
   }, [portalType]);
 
   useEffect(() => {
@@ -344,6 +377,15 @@ const UserManagement = (): React.JSX.Element => {
     }
   };
 
+  const fetchSeatAvailability = async (): Promise<void> => {
+    try {
+      setSeatAvailability(await getUserSeatAvailabilityAction());
+    } catch (err) {
+      console.error('Error fetching seat availability:', err);
+      setSeatAvailability(null);
+    }
+  };
+
   const fetchPendingInvitations = async (): Promise<void> => {
     try {
       const invitations = await getUserInvitations();
@@ -430,6 +472,7 @@ const UserManagement = (): React.JSX.Element => {
       if (result.success) {
         toast.success(t('users.messages.success.invitationRevoked', { defaultValue: 'Invitation revoked' }));
         await fetchPendingInvitations();
+        void fetchSeatAvailability();
       } else {
         toast.error(translateUserInvitationError(result, 'users.messages.error.revokeInvitation'));
       }
@@ -559,6 +602,7 @@ const UserManagement = (): React.JSX.Element => {
     try {
       // Clear any previous errors
       setError(null);
+      setErrorIsSeatLimit(false);
       
       // Validate all fields first
       const fieldsValid = validateAllFields();
@@ -673,6 +717,10 @@ const UserManagement = (): React.JSX.Element => {
           const message = translateUserInvitationError(invitationResult, 'users.messages.error.sendInvitation');
           toast.error(message);
           setError(message);
+          if (invitationResult.errorCode === 'LICENSE_LIMIT_REACHED') {
+            setErrorIsSeatLimit(true);
+            void fetchSeatAvailability();
+          }
           return;
         }
 
@@ -710,6 +758,10 @@ const UserManagement = (): React.JSX.Element => {
           const message = (keysByCode[result.code] ? t(keysByCode[result.code] as string, { defaultValue: result.error }) : result.error);
           toast.error(message);
           setError(message);
+          if (result.code === 'LICENSE_LIMIT_REACHED') {
+            setErrorIsSeatLimit(true);
+            void fetchSeatAvailability();
+          }
           return;
         }
 
@@ -723,6 +775,7 @@ const UserManagement = (): React.JSX.Element => {
       setShowNewUserForm(false);
       // Refresh license usage after creating a user
       fetchLicenseUsage();
+      if (portalType === 'msp') void fetchSeatAvailability();
       // Reset newUser state with the default role
       setNewUser({
         firstName: '',
@@ -749,6 +802,7 @@ const UserManagement = (): React.JSX.Element => {
   const handleDeleteSuccess = () => {
     fetchUsers();
     fetchLicenseUsage();
+    if (portalType === 'msp') void fetchSeatAvailability();
   };
 
   const handlePortalTypeChange = (type: 'msp' | 'client') => {
@@ -765,6 +819,7 @@ const UserManagement = (): React.JSX.Element => {
       reportsTo: ''
     });
     setError(null);
+    setErrorIsSeatLimit(false);
     setFieldErrors({
       first_name: [],
       last_name: [],
@@ -796,7 +851,28 @@ const UserManagement = (): React.JSX.Element => {
       </h3>
       {error && (
         <Alert variant="destructive" className="mb-4">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>
+            {errorIsSeatLimit ? (
+              <LicenseLimitMessage
+                message={error}
+                access={seatAvailability}
+                buttonId="new-user-error-add-licenses-btn"
+                t={t}
+              />
+            ) : error}
+          </AlertDescription>
+        </Alert>
+      )}
+      {formSeatLimitReached && seatAvailability?.purchaseInApp && !errorIsSeatLimit && (
+        <Alert id="new-user-license-limit-notice" variant="warning" className="mb-4">
+          <AlertDescription>
+            <LicenseLimitMessage
+              message={seatLimitMessage}
+              access={seatAvailability}
+              buttonId="new-user-form-add-licenses-btn"
+              t={t}
+            />
+          </AlertDescription>
         </Alert>
       )}
       <div className="space-y-2">
@@ -1038,21 +1114,10 @@ const UserManagement = (): React.JSX.Element => {
         <div className="flex gap-2 justify-end">
           <Button
             id={`submit-new-${portalType}-user-btn`}
-            variant={
-              portalType === 'msp' && licenseUsage?.limit !== null && licenseUsage?.remaining === 0
-                ? 'secondary'
-                : 'default'
-            }
-            onClick={
-              portalType === 'msp' && licenseUsage?.limit !== null && licenseUsage?.remaining === 0
-                ? () => window.location.href = '/msp/licenses/purchase'
-                : handleCreateUser
-            }
+            onClick={handleCreateUser}
             disabled={portalType === 'client' && !newUser.password && !!contactValidationError}
           >
-            {portalType === 'msp' && licenseUsage?.limit !== null && licenseUsage?.remaining === 0
-              ? t('users.license.addLicense')
-              : newUser.password
+            {newUser.password
                 ? t('users.actions.createUser')
                 : portalType === 'client'
                   ? t('users.actions.sendInvitation')
@@ -1073,6 +1138,7 @@ const UserManagement = (): React.JSX.Element => {
                 reportsTo: ''
               });
               setError(null);
+              setErrorIsSeatLimit(false);
               setFieldErrors({
                 first_name: [],
                 last_name: [],
@@ -1104,6 +1170,17 @@ const UserManagement = (): React.JSX.Element => {
           {portalType === 'msp' && soloMspUserLimitReached && (
             <span className="text-sm text-muted-foreground">
               {soloMspLimitMessage}
+            </span>
+          )}
+          {mspSeatLimitReached && !soloMspUserLimitReached && seatAvailability?.purchaseInApp && (
+            <span id="msp-user-license-limit-hint" className="text-sm text-muted-foreground">
+              <LicenseLimitMessage
+                message={seatLimitMessage}
+                access={seatAvailability}
+                buttonId="create-user-add-licenses-btn"
+                t={t}
+                onNavigate={(path) => router.push(path)}
+              />
             </span>
           )}
         </div>
@@ -1145,10 +1222,16 @@ const UserManagement = (): React.JSX.Element => {
                     : t('users.license.noLimit')
                 })}
               </span>
-              {licenseUsage.limit !== null && licenseUsage.remaining === 0 && (
-                <span>
-                  {t('users.license.addLicensePrompt')}
-                </span>
+              {(seatAvailability?.purchaseInApp
+                ? mspSeatLimitReached
+                : licenseUsage.limit !== null && licenseUsage.remaining === 0) && (
+                <LicenseLimitMessage
+                  message={seatAvailability?.purchaseInApp ? seatLimitMessage : t('users.license.addLicensePrompt')}
+                  access={seatAvailability}
+                  buttonId="msp-licence-usage-add-licenses-btn"
+                  t={t}
+                  onNavigate={showNewUserForm ? undefined : (path) => router.push(path)}
+                />
               )}
             </AlertDescription>
           </Alert>

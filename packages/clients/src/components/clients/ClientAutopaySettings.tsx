@@ -29,7 +29,7 @@ const defaultChargeableMethod = (enrollmentMethodId: string | undefined, chargea
     ?? chargeableMethods[0]?.payment_method_id
     ?? '';
 
-export function ClientAutopaySettings({ clientId, billingProfileId, profileName }: { clientId: string; billingProfileId: string; profileName: string }) {
+export function ClientAutopaySettings({ clientId, billingProfileId, profileName, initialOverview }: { clientId: string; billingProfileId: string; profileName: string; initialOverview?: unknown }) {
   const { t } = useTranslation('msp/clients');
   const [overview, setOverview] = useState<AutopayOverview | null>(null);
   const [methodId, setMethodId] = useState('');
@@ -49,7 +49,19 @@ export function ClientAutopaySettings({ clientId, billingProfileId, profileName 
     }
   }, [clientId, billingProfileId]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  // The billing-setup bundle may already carry the overview; only the first
+  // load per profile is served from it, later refreshes refetch.
+  const initialOverviewRef = React.useRef(initialOverview as AutopayOverview | null | undefined);
+  useEffect(() => {
+    const initial = initialOverviewRef.current;
+    if (initial !== undefined && initial !== null) {
+      initialOverviewRef.current = undefined;
+      setOverview(initial);
+      setMethodId(defaultChargeableMethod(initial.enrollment?.payment_method_id, initial.chargeableMethods ?? []));
+      return;
+    }
+    void reload();
+  }, [reload]);
 
   const changeEnrollment = async (enabled: boolean) => {
     setBusy(true);

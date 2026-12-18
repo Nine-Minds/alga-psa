@@ -94,6 +94,45 @@ const account = () => ({
 });
 
 describe('MSP Manager puller', () => {
+  it('allows review and exclusion of denied assets and comments without skipping them silently', async () => {
+    const source = createFakeSource({ feeds: account() });
+    const denied = createFakeSource({ feeds: {}, scripted: Array(8).fill({ status: 403 }) });
+    const client = puller(request => /\/(AssetsView|TicketsNotes|TicketsResponses)\b/.test(request.url.toString())
+      ? denied.request(request) : source.request(request));
+    const initial = await client.check(connection(), {}, context());
+    expect(initial.feeds.find(feed => feed.feed === 'TicketTimeEntriesView')).toMatchObject({ atSource: 2, selected: null });
+    expect(initial.unreadable).toEqual(['AssetsView', 'TicketsNotes', 'TicketsResponses']);
+    await expect(client.pull(connection(), {}, new MemoryPullSink(), context()))
+      .rejects.toMatchObject({ code: 'source_permission_missing' });
+
+    const options = { excludeRecordTypes: ['assets', 'ticket_comments'] };
+    denied.requests.length = 0;
+    const check = await client.check(connection(), options, context());
+    expect(check.unreadable).toEqual([]);
+    expect(check.feeds.filter(feed => feed.excluded).map(feed => feed.feed)).toEqual(initial.unreadable);
+    await client.pull(connection(), options, new MemoryPullSink(), context());
+    expect(denied.requests.map(request => new URL(request.url).pathname)).toEqual([
+      '/odata/AssetsView/$count', '/odata/TicketsNotes/$count', '/odata/TicketsResponses/$count',
+    ]);
+  });
+
+  it('still rejects denied access to required customers', async () => {
+    const source = createFakeSource({ feeds: account(), scripted: [{ status: 403 }] });
+    await expect(puller(source.request).check(connection(), {}, context()))
+      .rejects.toMatchObject({ code: 'source_permission_missing' });
+  });
+
+  it('counts exclusions without downloading excluded feeds or expanding rates', async () => {
+    const options = { excludeRecordTypes: ['assets', 'contracts', 'attachments', 'ticket_comments'] };
+    const source = createFakeSource({ feeds: account() });
+    const client = puller(source.request);
+    const check = await client.check(connection(), options, context());
+    expect(check.feeds.find(feed => feed.feed === 'AssetsView')).toMatchObject({ excluded: true, selected: null, atSource: 1 });
+    source.requests.length = 0;
+    await client.pull(connection(), options, new MemoryPullSink(), context());
+    expect(source.requests.map(request => request.url).join(' ')).not.toMatch(/AssetsView|ServiceItem|TicketsAttachments|TicketsNotes|TicketsResponses/);
+  });
+
   it('refuses a connection that can read only optional feeds', async () => {
     const { ServiceItems, TicketTimeEntriesView, TicketsAttachments } = account();
     const source = puller(createFakeSource({ feeds: { ServiceItems, TicketTimeEntriesView, TicketsAttachments } }).request);
@@ -124,7 +163,10 @@ describe('MSP Manager puller', () => {
   it('writes files the unmodified connector converts, with the expected row counts', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'pull-mspmanager-'));
     temporary.push(directory);
-    const source = createFakeSource({ feeds: account(), pageSize: 2 });
+    const feeds = account();
+    Object.assign(feeds.TicketsView[0], { AssetId: 'ast-1' });
+    Object.assign(feeds.TicketTimeEntriesView[0], { ServiceItemId: 'agreement' });
+    const source = createFakeSource({ feeds, pageSize: 2 });
     const result = await puller(source.request).pull(
       connection(), { since: null, excludeBoards: [] }, new DirectoryPullSink(directory), context(),
     );
@@ -153,6 +195,17 @@ describe('MSP Manager puller', () => {
     expect(produced.rowCounts.tickets).toBe(3);
     expect(produced.rowCounts.ticket_comments).toBe(4);
     expect(produced.rowCounts).toMatchObject({ time_entries: 2, contracts: 1, catalog_prices: 1, exclusions: 2 });
+    const excludeRecordTypes = ['assets', 'contracts', 'attachments'];
+    const narrowed = await mspManagerODataConnector.produce({
+      inputDir: directory, outputPath: join(directory, 'selected.amp'), namespace: 'selected', excludeRecordTypes,
+    });
+    expect(narrowed.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED')).toMatchObject([
+      { severity: 'warning', params: { target: 'assets' } },
+      { severity: 'warning', params: { target: 'contracts' } },
+    ]);
+    expect(narrowed.rowCounts.time_entries).toBe(produced.rowCounts.time_entries);
+    for (const type of [...excludeRecordTypes, 'catalog_prices', 'exclusions']) expect(narrowed.rowCounts[type]).toBeUndefined();
+    expect(narrowed.diagnostics?.filter(note => note.code === 'RECORD_TYPE_EXCLUDED')).toHaveLength(excludeRecordTypes.length);
     expect(source.requests.some(req => req.url.includes('$expand=ServiceItemRates'))).toBe(true);
     const reader = new AmpSqliteReader(outputPath);
     try {

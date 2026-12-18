@@ -40,7 +40,8 @@
     "sessionDetails": "Sessiedetails (voor ondersteuning)",
     "sessionId": "Sessie-ID:",
     "goToAccountManagement": "Ga naar accountbeheer",
-    "enterpriseOnly": "Deze functie is alleen beschikbaar in Pro."
+    "enterpriseOnly": "Deze functie is alleen beschikbaar in Pro.",
+    "backToUsers": "Terug naar Gebruikers"
   },
   "subscriptionForm": {
     "title": "Licentieabonnement beheren",
@@ -1337,5 +1338,9 @@
   "common": {
     "cancel": "Annuleren",
     "save": "Opslaan"
+  },
+  "billingErrors": {
+    "customerUnverified": "We konden het factureringsaccount van deze werkruimte niet verifiëren, daarom zijn wijzigingen in de facturering gepauzeerd. Opnieuw proberen helpt niet: ons supportteam moet het account verifiëren en koppelen.",
+    "contactSupport": "Neem contact op met Nine Minds-support"
   }
 }

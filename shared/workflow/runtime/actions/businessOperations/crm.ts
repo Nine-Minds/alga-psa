@@ -29,6 +29,7 @@ import {
   requirePermission,
   writeRunAudit,
   throwActionError,
+  validateInteractionTypeId,
   rethrowAsStandardError,
   type TenantTxContext,
 } from './shared';
@@ -525,29 +526,6 @@ function collectChangedFields(
   }
 
   return [...changed].sort((left, right) => left.localeCompare(right));
-}
-
-async function validateInteractionTypeId(
-  ctx: any,
-  tx: TenantTxContext,
-  typeId: string,
-  fieldName: 'type_id'
-): Promise<void> {
-  const [tenantType, systemType] = await Promise.all([
-    tenantScopedTable(tx, 'interaction_types').where('type_id', typeId).first(),
-    tenantScopedTable(tx, 'system_interaction_types').where({ type_id: typeId }).first(),
-  ]);
-
-  if (tenantType || systemType) {
-    return;
-  }
-
-  throwActionError(ctx, {
-    category: 'ValidationError',
-    code: 'VALIDATION_ERROR',
-    message: `${fieldName} is not a valid interaction type id for this tenant`,
-    details: { [fieldName]: typeId },
-  });
 }
 
 async function validateInteractionStatusId(
@@ -1384,6 +1362,7 @@ export function registerCrmActions(): void {
           };
         }
 
+        await validateInteractionTypeId(ctx, tx, before.type_id, 'type_id');
         try {
           const updatedCount = await tenantScopedTable(tx, 'interactions')
             .where({ interaction_id: input.activity_id })
@@ -2619,9 +2598,7 @@ export function registerCrmActions(): void {
           await validateInteractionStatusId(ctx, tx, input.patch.status_id, 'status_id');
         }
 
-        if (input.patch.type_id) {
-          await validateInteractionTypeId(ctx, tx, input.patch.type_id, 'type_id');
-        }
+        await validateInteractionTypeId(ctx, tx, input.patch.type_id ?? before.type_id, 'type_id');
 
         const startForValidation = input.patch.start_time ?? before.start_time;
         const endForValidation = input.patch.end_time ?? before.end_time;

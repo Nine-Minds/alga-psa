@@ -1,14 +1,17 @@
 'use client';
 
 import React, { useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { SchedulingCallbackProvider } from '@alga-psa/ui/context';
 import type { SchedulingCallbacks } from '@alga-psa/ui/context';
-import AgentScheduleView from '../components/schedule/AgentScheduleView';
-import { launchTimeEntryForWorkItem } from '../lib/timeEntryLauncher';
-import { launchScheduleEntryForWorkItem } from '../lib/scheduleEntryLauncher';
 import { fetchTimeEntriesForTicket } from '../actions/timeEntryTicketActions';
 import { deleteTimeEntry } from '../actions/timeEntryActions';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
+
+const LazyAgentScheduleView = dynamic(
+  () => import('../components/schedule/AgentScheduleView'),
+  { ssr: false }
+);
 
 interface SchedulingProviderWithCallbacksProps {
   children: React.ReactNode;
@@ -17,10 +20,16 @@ interface SchedulingProviderWithCallbacksProps {
 export const SchedulingProviderWithCallbacks: React.FC<SchedulingProviderWithCallbacksProps> = ({ children }) => {
   const callbacks = useMemo<SchedulingCallbacks>(() => ({
     renderAgentSchedule: (agentId, workItemContext) => (
-      <AgentScheduleView agentId={agentId} workItemContext={workItemContext} />
+      <LazyAgentScheduleView agentId={agentId} workItemContext={workItemContext} />
     ),
-    launchTimeEntry: (params) => launchTimeEntryForWorkItem(params),
-    launchScheduleEntry: (params) => launchScheduleEntryForWorkItem(params),
+    launchTimeEntry: async (params) => {
+      const { launchTimeEntryForWorkItem } = await import('../lib/timeEntryLauncher');
+      return launchTimeEntryForWorkItem(params);
+    },
+    launchScheduleEntry: async (params) => {
+      const { launchScheduleEntryForWorkItem } = await import('../lib/scheduleEntryLauncher');
+      return launchScheduleEntryForWorkItem(params);
+    },
     fetchTimeEntriesForTicket: async (ticketId) => {
       const result = await fetchTimeEntriesForTicket(ticketId);
       if (isActionMessageError(result) || isActionPermissionError(result)) {

@@ -261,11 +261,20 @@ jobs:
         if: matrix.prebuild
         run: npm install --include=optional --prefer-offline
 
+      - name: Verify and prepare the hosted compiler
+        if: matrix.prebuild && env.IMAGE_TRANSPORT == 'registry'
+        env:
+          BUILD_RUNNER: ${{ runner.environment }}
+        run: |
+          node --test scripts/tests/next-trace-parity.test.mjs
+          node .github/ci/next-tracing/install.mjs
+
       # Each worker inherits the 14 GB heap allowance. Two workers exhausted
       # the 16 GB runner and its swap on both attempts of run 42159685683.
       # Use the single-worker recipe validated by the enterprise build guard
       # for both candidate editions, including the compilation/minifier phase.
       - name: Build the production application on the runner
+        id: compile
         if: matrix.prebuild
         env:
           NEXT_BUILD_CPUS: '1'
@@ -289,13 +298,54 @@ jobs:
           # writing the lockfile. Compress the dependency layers locally at
           # the final export's gzip level while Next builds. No tag or push.
           # The full Dockerfile still produces the only published image.
-          timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
-            --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --provenance=false \
-            --output type=image,push=false,compression=gzip,compression-level=1 . &
-          deps_pid=$!
-          scripts/build-production-server.sh "$EDITION_NAME"
-          if ! wait "$deps_pid"; then
-            echo "::warning::Runtime dependency warm-up failed. Packaging will build any missing layers."
+          warm_runtime() {
+            timeout --kill-after=15s 5m docker buildx build --platform linux/amd64 \
+              --file "$RUNTIME_DOCKERFILE" --target runtime-dependencies --provenance=false \
+              --output type=image,push=false,compression=gzip,compression-level=1 "$@" .
+          }
+          if [[ "$IMAGE_TRANSPORT" == registry && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            node .github/ci/server-compiler.mjs start
+            if warm_runtime --metadata-file "$RUNNER_TEMP/server-compiler/metadata.json" &&
+                node .github/ci/server-compiler.mjs receipt; then
+              echo "warm=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::No early release. The final export will build any missing layers."
+            fi
+          else
+            warm_runtime &
+            deps_pid=$!
+            scripts/build-production-server.sh "$EDITION_NAME"
+            if ! wait "$deps_pid"; then
+              echo "::warning::Runtime dependency warm-up failed. Packaging will build any missing layers."
+            fi
+          fi
+
+      # Scheduling only. A missing upload never substitutes for the actual
+      # compiler exit, final build record or immutable image checks.
+      - name: Record local runtime dependency export
+        if: matrix.prebuild && steps.compile.outputs.warm == 'true'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-dependencies-${{ matrix.service }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/server-compiler/warm.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Await production compiler exit
+        if: matrix.prebuild
+        env:
+          EDITION_NAME: ${{ matrix.edition }}
+        run: |
+          if [[ "$IMAGE_TRANSPORT" == registry && "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            vmstat -w 15 &
+            resource_monitor_pid=$!
+            trap 'kill "$resource_monitor_pid" 2>/dev/null || true' EXIT
+            status=0
+            node .github/ci/server-compiler.mjs join || status=$?
+            cat "$RUNNER_TEMP/server-compiler/build.log"
+            if [[ "$status" != 0 ]]; then exit "$status"; fi
           fi
           node --input-type=module <<'JS'
           import { readFileSync } from 'node:fs';
@@ -430,6 +480,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           IMAGE_TRANSPORT: ${{ needs.changes.outputs.image_transport }}
+          CANDIDATE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: node scripts/wait-for-candidate-images.mjs
 
   # One job definition, run once per shard. Every shard installs the same
@@ -1048,89 +1099,12 @@ jobs:
         if: steps.install_docker_compose.outcome == 'success'
         id: wait_for_setup
         run: |
-          echo "Waiting for setup service to complete..."
-          MAX_ATTEMPTS=60 # 10 minutes (60 attempts * 10 seconds)
-          ATTEMPT_NUM=1
-          
-          # Get the container ID before the loop, it might be gone after exit
-          SETUP_CONTAINER_ID=$(docker-compose -p alga-e2e-test ps -q setup)
-          if [ -z "$SETUP_CONTAINER_ID" ]; then
-            echo "Critical: Could not get initial container ID for setup service. Assuming it failed to start."
-            docker-compose -p alga-e2e-test logs setup
+          if ! node scripts/wait-for-install-setup.mjs; then
             echo "status=failure" >> "$GITHUB_OUTPUT"
+            docker-compose -p alga-e2e-test logs setup temporal-dev
             exit 1
           fi
-          echo "Monitoring Setup Container ID: $SETUP_CONTAINER_ID"
-
-          while [ $ATTEMPT_NUM -le $MAX_ATTEMPTS ]; do
-            # Check if the setup container is still running
-            if ! docker-compose -p alga-e2e-test ps setup | grep -q "Up"; then
-              # Container has exited, check its exit code using the stored ID
-              echo "Setup container (ID: $SETUP_CONTAINER_ID) is no longer 'Up'. Checking exit code."
-              # Use the stored SETUP_CONTAINER_ID
-              if [ -z "$SETUP_CONTAINER_ID" ]; then # Should not happen if initial check passed
-                echo "Error: Lost setup container ID." # Should be redundant due to initial check
-                SETUP_EXIT_CODE="1" 
-              else
-                echo "Inspecting container ID: $SETUP_CONTAINER_ID"
-                INSPECT_OUTPUT=$(docker inspect -f '{{.State.ExitCode}} {{.State.Error}}' "$SETUP_CONTAINER_ID" 2>/dev/null)
-                echo "Inspect output: '$INSPECT_OUTPUT'"
-                SETUP_EXIT_CODE=$(echo "$INSPECT_OUTPUT" | awk '{print $1}')
-                # If SETUP_EXIT_CODE is empty or not a number, default to 1
-                if ! [[ "$SETUP_EXIT_CODE" =~ ^[0-9]+$ ]]; then
-                    echo "Failed to parse exit code from inspect output, defaulting to 1."
-                    SETUP_EXIT_CODE="1"
-                fi
-              fi
-              
-              echo "Reported Setup Exit Code: $SETUP_EXIT_CODE"
-              if [ "$SETUP_EXIT_CODE" -eq 0 ]; then
-                echo "Setup service completed successfully."
-                echo "status=success" >> "$GITHUB_OUTPUT"
-                exit 0
-              else
-                echo "Setup service failed with exit code $SETUP_EXIT_CODE."
-                docker-compose -p alga-e2e-test logs setup
-                echo "status=failure" >> "$GITHUB_OUTPUT"
-                exit 1
-              fi
-            fi
-
-            # Check logs for completion message as a secondary check (optional, primary is exit code)
-            if docker-compose -p alga-e2e-test logs setup | grep -q "Setup completed!"; then
-               echo "Setup completion message found in logs. Waiting a bit for container to exit."
-               sleep 5 # Give it a moment to exit gracefully
-               # Re-check exit status using the stored ID
-                if ! docker-compose -p alga-e2e-test ps setup | grep -q "Up"; then
-                    # Use the stored SETUP_CONTAINER_ID
-                    INSPECT_OUTPUT_LOG_CHECK=$(docker inspect -f '{{.State.ExitCode}}' "$SETUP_CONTAINER_ID" 2>/dev/null)
-                    SETUP_EXIT_CODE_LOG_CHECK=$(echo "$INSPECT_OUTPUT_LOG_CHECK" | awk '{print $1}')
-                    if ! [[ "$SETUP_EXIT_CODE_LOG_CHECK" =~ ^[0-9]+$ ]]; then
-                        echo "Failed to parse exit code from inspect output (log check), defaulting to 1."
-                        SETUP_EXIT_CODE_LOG_CHECK="1"
-                    fi
-
-                    if [ "$SETUP_EXIT_CODE_LOG_CHECK" -eq 0 ]; then
-                        echo "Setup service completed successfully after log check (Exit Code: $SETUP_EXIT_CODE_LOG_CHECK)."
-                        echo "status=success" >> "$GITHUB_OUTPUT"
-                        exit 0 # Successful exit from the script
-                    else
-                        echo "Setup service showed completion log but exited with code $SETUP_EXIT_CODE_LOG_CHECK."
-                        docker-compose -p alga-e2e-test logs setup
-                        echo "status=failure" >> "$GITHUB_OUTPUT"
-                        exit 1 # Failed exit from the script
-                    fi
-                fi
-            fi
-
-            echo "Attempt $ATTEMPT_NUM/$MAX_ATTEMPTS: Setup service still running. Waiting 10 seconds..."
-            sleep 10
-            ATTEMPT_NUM=$((ATTEMPT_NUM+1))
-          done
-          echo "Timeout: Setup service did not complete within the allocated time."
-          docker-compose -p alga-e2e-test logs
-          echo "status=failure" >> "$GITHUB_OUTPUT"
-          exit 1
+          echo "status=success" >> "$GITHUB_OUTPUT"
         shell: bash
 
       - name: PgBouncer requires password authentication
@@ -1165,6 +1139,8 @@ jobs:
         env:
           EDITION: ${{ matrix.edition }}
         run: |
+          # Recheck Temporal immediately before starting workers. Archive
+          # jobs still start it here for the first time.
           docker-compose -p alga-e2e-test up --no-build --no-deps --wait --wait-timeout 180 -d temporal-dev
           workers=(workflow-worker)
           if [ "$EDITION" = enterprise ]; then workers+=(temporal-worker); fi
@@ -1405,6 +1381,7 @@ jobs:
           retention-days: 7
 
       - name: Stop background consumers before API fixtures and database switches
+        id: stop_consumers
         if: ${{ !cancelled() && steps.wait_for_setup.outputs.status == 'success' }}
         env:
           EDITION: ${{ matrix.edition }}
@@ -1704,6 +1681,8 @@ jobs:
       # the Teams verdict separately, including when a setup failure prevents it.
       - name: Start explicit Teams development configuration
         id: teams_development_server
+        env:
+          STOP_TOGETHER: ${{ runner.environment == 'github-hosted' && !env.ACT && env.IMAGE_TRANSPORT == 'registry' && steps.stop_consumers.outcome == 'success' }}
         if: ${{ !cancelled() && steps.shard.outputs.teams == 'true' && steps.capture_creds.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 10
@@ -1742,7 +1721,17 @@ jobs:
           # but release worker memory before compiling the development app.
           # The EE development server still uses Temporal for job initialization.
           # Keep its frontend available while releasing the consumer processes.
-          docker-compose -p alga-e2e-test stop email-service hocuspocus workflow-worker temporal-worker
+          # The server will be replaced below. Give it its normal stop
+          # interval alongside the other services after consumers have stopped.
+          server_pid=
+          if [[ "$STOP_TOGETHER" == true ]]; then
+            docker-compose -p alga-e2e-test stop server &
+            server_pid=$!
+          fi
+          stop_exit=0
+          docker-compose -p alga-e2e-test stop email-service hocuspocus workflow-worker temporal-worker || stop_exit=$?
+          if [[ -n "$server_pid" ]]; then wait "$server_pid" || stop_exit=$?; fi
+          if (( stop_exit )); then exit "$stop_exit"; fi
           docker-compose -p alga-e2e-test up --no-build --no-deps --force-recreate -d server
           docker-compose -p alga-e2e-test exec -T server node -e 'const fs = require("node:fs"); const probe = "/app/server/node_modules/.cache/webpack/.write-probe"; fs.writeFileSync(probe, "cache-writable", { flag: "wx" }); fs.unlinkSync(probe);'
           ready=false
@@ -1931,6 +1920,7 @@ jobs:
         shell: bash
 
       - name: Upload logs as artifacts
+        id: uploaded_logs
         if: always() && steps.install_docker_compose.outcome == 'success' && github.actor != 'nektos/act'
         uses: actions/upload-artifact@v4
         with:
@@ -1939,13 +1929,19 @@ jobs:
           retention-days: 7
 
       - name: Cleanup Docker Compose
+        env:
+          DISPOSABLE_STACK: ${{ runner.environment == 'github-hosted' && !env.ACT && env.IMAGE_TRANSPORT == 'registry' && steps.uploaded_logs.outcome == 'success' }}
         timeout-minutes: 3
         if: always() && steps.install_docker_compose.outcome == 'success' # Ensure docker-compose was attempted to be installed
         run: |
           echo "Cleaning up Docker Compose environment..."
           # Check if docker-compose command is available before trying to use it
           if command -v docker-compose &> /dev/null; then
-            timeout --kill-after=10s 120s docker-compose -p alga-e2e-test down -v --remove-orphans || echo "Docker Compose cleanup failed, but continuing."
+            # Evidence and logs have already been collected. Only shorten
+            # the final shutdown of the disposable hosted stack.
+            grace=()
+            if [[ "$DISPOSABLE_STACK" == true ]]; then grace=(--timeout 2); fi
+            timeout --kill-after=10s 120s docker-compose -p alga-e2e-test down -v --remove-orphans "${grace[@]}" || echo "Docker Compose cleanup failed, but continuing."
           else
             echo "docker-compose command not found, skipping cleanup."
           fi

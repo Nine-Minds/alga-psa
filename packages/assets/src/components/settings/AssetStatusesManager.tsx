@@ -22,6 +22,7 @@ import {
   updateAssetStatus,
 } from '../../actions/assetStatusActions';
 import { ASSET_STATUS_KINDS, type AssetStatusRegistryError } from '../../lib/assetStatusSchema';
+import { invalidateAssetStatusCache } from '../shared/useAssetStatusOptions';
 
 /**
  * Settings → Assets → Statuses (FR-B4). Statuses are archived, never deleted,
@@ -124,6 +125,7 @@ export default function AssetStatusesManager() {
         return;
       }
       setIsEditorOpen(false);
+      invalidateAssetStatusCache();
       await load();
     } finally {
       setIsSaving(false);
@@ -150,6 +152,7 @@ export default function AssetStatusesManager() {
     }
     // Reload rather than trust the returned rows: this table also shows the
     // in-use count, which the reorder does not recompute.
+    invalidateAssetStatusCache();
     await load();
   }, [load, registryErrorMessage]);
 
@@ -242,6 +245,7 @@ export default function AssetStatusesManager() {
         return;
       }
       setArchiving(null);
+      invalidateAssetStatusCache();
       await load();
     } finally {
       setIsSaving(false);
@@ -258,6 +262,7 @@ export default function AssetStatusesManager() {
       toast.error(registryErrorMessage(result.error));
       return;
     }
+    invalidateAssetStatusCache();
     await load();
   };
 

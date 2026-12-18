@@ -1439,6 +1439,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure at least one active tax rate before creating default tax settings.",
+      "componentInUse": "Remove this component from composite tax rates before deleting it.",
       "componentNotFound": "Tax component not found. It may have been updated or deleted. Please refresh and try again.",
       "bracketNotFound": "Tax bracket not found. It may have been updated or deleted. Please refresh and try again.",
       "holidayNotFound": "Tax holiday not found. It may have been updated or deleted. Please refresh and try again.",
