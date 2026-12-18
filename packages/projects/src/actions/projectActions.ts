@@ -1,11 +1,17 @@
 'use server';
 
-import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { isMspPrincipalUserType } from '@alga-psa/types';
+import { deriveSearchIdentifierMatch } from '@alga-psa/shared/ticketClients/searchIdentifier';
 import { Knex } from 'knex';
 import ProjectModel from '../models/project';
 import ProjectTaskModel from '../models/projectTask';
 import type {
+  IClient,
+  IClientLocation,
+  ClientLocationView,
+  ClientQuickViewAccess,
+  ClientLocationMutation,
+  IClientWithLocation,
   IProject,
   IProjectPhase,
   IProjectStatusMapping,
@@ -26,6 +32,12 @@ import type {
 import { getAllUsers, findUserById } from '@alga-psa/user-composition/actions/userQueryActions';
 // eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- server action calling another server action; cannot use React context composition
 import { getContactByContactNameId } from '@alga-psa/clients/actions/contact-actions/contactActions';
+// eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- secure Projects client quick-view loader composes the existing detailed client query after its own authorization decision
+import { getClientById } from '@alga-psa/clients/actions/queryActions';
+// eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- retain the existing client mutation workflow behind this authorization and redaction boundary
+import { updateClient } from '@alga-psa/clients/actions/clientActions';
+// eslint-disable-next-line custom-rules/no-feature-to-feature-imports -- preserve location write semantics after applying this drawer's source and field authorization
+import { createClientLocation, deleteClientLocation, setDefaultClientLocation, updateClientLocation } from '@alga-psa/clients/actions/clientLocationActions';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { validateArray, validateData } from '@alga-psa/validation';
@@ -55,18 +67,43 @@ import TagMapping from '@alga-psa/tags/models/tagMapping';
 import { filterAuthorizedTicketIds } from './projectTaskActions';
 import { applyTicketLinkRestriction } from '../lib/taskTicketMapping';
 import { revalidatePath } from 'next/cache';
-import {
-  assertProjectMutationAllowed,
-  assertProjectReadAllowed,
-} from '../lib/projectReadAuthorization';
-import { projectFamilyRow, projectFamilyRows } from '../lib/projectFamilyProjection';
-import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
-import { createProjectReadDecider } from '../lib/projectReadAuthorization';
-import { assertProjectCreateAllowed } from '../lib/projectReadAuthorization';
-import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
+import { assertProjectCreateAllowed, assertProjectMutationAllowed, createClientReadDecider, createProjectReadAuthorizer, createProjectReadDecider } from '../lib/projectReadAuthorization';
+import { loadProjectRowsByDecision, projectPickerProjection } from '../lib/projectListProjection';
 import { countActiveStockClaims } from '@alga-psa/inventory/lib/staging';
+import { isCoManagedReadFieldHidden } from '@alga-psa/co-managed/sharedWorkRedaction';
+import { isCoManagedResourceHidden } from '@alga-psa/co-managed/sharedWorkProjection';
+import { isClientQuickViewFieldHidden, isClientLocationFieldHidden, isClientLocationResourceHidden } from '@alga-psa/authorization/clientFieldRedaction';
+import { createClientAccessDecider } from '@alga-psa/authorization/clientReadAuthorization';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { resolveResourceSurface } from '@alga-psa/authorization/recordCreateAuthorization';
+import { isRecordFieldHidden, projectReadableRecord } from '@alga-psa/authorization/recordProjection';
+import { projectFamilyRows } from '../lib/projectFamilyProjection';
+import type { ClientPickerOption } from '@alga-psa/ui/components/ClientPicker';
 
 type ProjectActionError = ActionMessageError | ActionPermissionError;
+
+export const getProjectSurfaceAccess = withAuth(async (user, { tenant }): Promise<{ closedFields: string[]; closedOperations: string[] }> => {
+  const { knex } = await createTenantKnex();
+  return resolveResourceSurface(knex, { tenant, user, resourceType: 'project' });
+});
+
+const CLIENT_QUICK_VIEW_READ_ONLY_FIELDS = new Set([
+  'client_id', 'tenant', 'created_at', 'updated_at', 'account_manager_full_name',
+  'logoUrl', 'logoWideUrl', 'location_email', 'location_phone', 'location_phone_extension',
+  'location_country_code', 'location_address', 'quickViewAccess',
+]);
+
+const CLIENT_LOCATION_READ_ONLY_FIELDS = new Set([
+  'location_id', 'client_id', 'tenant', 'created_at', 'updated_at', 'redactedFields',
+]);
+
+function isClientQuickViewPropertyHidden(redactedFields: readonly string[], property: string): boolean {
+  const propertyPath = `properties.${property}`;
+  // `url` and `properties.website` are legacy/current copies of one value.
+  // Apply the aliases in both directions when filtering a nested JSON patch.
+  return isClientQuickViewFieldHidden(redactedFields, propertyPath)
+    || (property === 'website' && isClientQuickViewFieldHidden(redactedFields, 'url'));
+}
 
 type ProjectScheduleAmountRow = {
     schedule_entry_id: string;
@@ -157,6 +194,9 @@ function projectActionErrorFrom(error: unknown): ProjectActionError | null {
     }
 
     if (error instanceof Error) {
+        if (error.message === 'Permission denied by record authorization: Cannot read project') {
+            return permissionError('Permission denied: Cannot read project');
+        }
         if (error.message === 'Permission denied: Cannot read project') {
             return actionError('Project not found');
         }
@@ -338,17 +378,16 @@ async function decideAuthorizedProjects<T extends Partial<IProject>>(
   );
 }
 
-/**
- * The projects the caller may read, each as the caller may see it: fields the decision redacts are omitted the
- * way the REST project endpoints omit them, and a project whose identity is redacted is dropped. Rows of a
- * caller without redactions are returned untouched.
- */
 async function filterAuthorizedProjects<T extends Partial<IProject>>(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   projects: T[]
 ): Promise<T[]> {
+  if (projects.length === 0) {
+    return [];
+  }
+
   const authorized = await decideAuthorizedProjects(trx, tenant, user, projects);
   return authorized.flatMap(({ project, redactedFields }) => {
     const readable = projectReadableRecord('project', project, redactedFields);
@@ -356,34 +395,56 @@ async function filterAuthorizedProjects<T extends Partial<IProject>>(
   });
 }
 
-/** Asserts the project is readable and returns the fields the caller's decision redacts on it. */
+async function assertProjectReadAllowed(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  projectId: string
+): Promise<IProject> {
+  const project = await ProjectModel.getById(trx, tenant, projectId);
+  if (!project) {
+    throw new Error('Project not found');
+  }
+
+  const authorizeProjectRead = await createProjectReadAuthorizer(trx, tenant, user);
+  if (!await authorizeProjectRead(project)) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+
+  return project;
+}
+
 async function assertProjectReadableWithRedactions(
   trx: Knex.Transaction,
   tenant: string,
   user: IUserWithRoles,
   projectId: string
 ): Promise<string[]> {
-  const project = await assertProjectReadAllowed(trx, tenant, user, projectId);
+  let project: IProject;
+  try {
+    project = await assertProjectReadAllowed(trx, tenant, user, projectId);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('Permission denied')) {
+      throw new Error('Permission denied by record authorization: Cannot read project');
+    }
+    throw error;
+  }
   const [decided] = await decideAuthorizedProjects(trx, tenant, user, [project]);
   if (!decided || !projectReadableRecord('project', project, decided.redactedFields)) {
-    throw new Error('Permission denied: Cannot read project');
+    throw new Error('Permission denied by record authorization: Cannot read project');
   }
   return decided.redactedFields;
 }
 
-/** The detail payload's project and the records derived from its fields, as the reader may see them. */
 function readableProjectDetail<Contact, AssignedUser>(
   project: IProject,
   contact: Contact,
   assignedUser: AssignedUser,
   redactedFields: readonly string[]
 ): { project: IProject; contact: Contact | undefined; assignedUser: AssignedUser | null } {
-  const readable = projectReadableRecord('project', project, redactedFields);
-  if (!readable) {
-    throw new Error('Permission denied: Cannot read project');
-  }
+  if (!projectReadableRecord('project', project, redactedFields)) throw new Error('Permission denied: Cannot read project');
   return {
-    project: readable,
+    project,
     contact: isRecordFieldHidden('project', 'contact_name', redactedFields) ? undefined : contact,
     assignedUser: isRecordFieldHidden('project', 'assigned_user_name', redactedFields) ? null : assignedUser,
   };
@@ -413,16 +474,404 @@ async function resolveProjectIdsForStatus(
   return Array.from(new Set(rows.map((row) => row.project_id)));
 }
 
-/**
- * What the project screen must not offer the signed-in user, decided on the server from the same seat authority that
- * enforces it: the project columns its reads leave out and the operations (service catalog, materials, billing,
- * management) it closes. Empty for everyone no resolver governs, so the MSP screen is the native one. The page reads
- * it once and hands it to the screen as data; a control that is merely disabled is not enough.
- */
-export const getProjectSurfaceAccess = withAuth(async (user, { tenant }): Promise<{ closedFields: string[]; closedOperations: string[] }> => {
-    const { knex } = await createTenantKnex();
-    return resolveResourceSurface(knex, { tenant, user, resourceType: 'project' });
+export type ProjectPickerClient = ClientPickerOption & { logoUrl: string | null };
+
+async function getAuthorizedProjectPickerClients(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+): Promise<Array<{ client: ClientPickerOption; redactedFields: string[] }>> {
+  if (!await hasPermission(user, 'client', 'read', trx)) return [];
+  const scopedQuery = tenantScopedTable(trx, 'clients as c', tenant)
+    .select('c.client_id', 'c.client_name', 'c.client_type', 'c.is_inactive').orderBy('c.client_name', 'asc');
+  (await createClientScopeContext(trx, tenant, user).then((scope) => scope.narrowing('client', 'c'))).apply(scopedQuery);
+  const rows = await scopedQuery;
+  const decide = await createClientReadDecider(trx, tenant, user);
+  const clients = rows as Array<{ client_id: string; client_name: string; client_type: IClient['client_type']; is_inactive: boolean }>;
+  const decisions = await Promise.all(clients.map((client) => decide(client)));
+  const redactionsByClientId = new Map(clients.map((client, index) => [client.client_id, decisions[index]?.redactedFields ?? []]));
+  return projectPickerProjection(clients, decisions)
+    .filter((client) => client.client_name !== null)
+    .map((client) => ({ client: { ...client, client_name: client.client_name! }, redactedFields: redactionsByClientId.get(client.client_id) ?? [] }));
+}
+
+export const getAllClientsForProjects = withAuth(async (user, { tenant }): Promise<ProjectPickerClient[]> => {
+  const { knex: db } = await createTenantKnex();
+  if (!await hasPermission(user, 'client', 'read', db)) return [];
+
+  const clients = await withTransaction(db, async (trx: Knex.Transaction) => {
+    return getAuthorizedProjectPickerClients(trx, tenant, user as IUserWithRoles);
+  });
+
+  if (clients.length === 0) {
+    return [];
+  }
+
+  // Redact identity-derived presentation before logo hydration: a policy that hides a client's
+  // name or logo must not trigger a lookup for that client's stored image.
+  const logoEligibleIds = clients
+    .filter(({ redactedFields }) => !isClientQuickViewFieldHidden(redactedFields, 'logoUrl'))
+    .map(({ client }) => client.client_id);
+  const logoUrlsMap = logoEligibleIds.length > 0
+    ? await getClientLogoUrlsBatch(logoEligibleIds, tenant)
+    : new Map<string, string | null>();
+
+  return clients.map(({ client, redactedFields }) => ({
+    ...client,
+    logoUrl: isClientQuickViewFieldHidden(redactedFields, 'logoUrl') ? null : logoUrlsMap.get(client.client_id) ?? null,
+  }));
 });
+
+/** Detailed client hydration for the Projects quick view. Picker fields are never used as a detail fallback. */
+export const getProjectClientQuickView = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  sourceProjectId?: string,
+): Promise<IClientWithLocation | null> => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'client', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read clients');
+  }
+  if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+
+  const decision = await withTransaction(knex, (trx: Knex.Transaction) =>
+    authorizeProjectClientQuickView(trx, tenant, user as IUserWithRoles, clientId, sourceProjectId));
+  if (!decision) return null;
+
+  // This detailed action is called only after both coarse and record authorization. Mask again at the
+  // returning boundary because the shared legacy query itself is not redaction-aware.
+  const client = await getClientById(clientId);
+  if (!client) return null;
+  const masked = { ...client } as Record<string, unknown>;
+  for (const field of Object.keys(masked)) {
+    if (field === 'properties' && client.properties && typeof client.properties === 'object') {
+      const visibleProperties: Record<string, unknown> = { ...client.properties };
+      for (const property of Object.keys(visibleProperties)) {
+        if (isClientQuickViewPropertyHidden(decision, property)) visibleProperties[property] = null;
+      }
+      masked.properties = visibleProperties;
+      continue;
+    }
+    if (isClientQuickViewFieldHidden(decision, field)) masked[field] = null;
+  }
+  const identitySensitiveImage = isClientQuickViewFieldHidden(decision, 'client_name')
+    || isClientQuickViewFieldHidden(decision, 'logoUrl')
+    || isClientQuickViewFieldHidden(decision, 'logoWideUrl');
+  if (identitySensitiveImage) {
+    masked.logoUrl = null;
+    masked.logoWideUrl = null;
+  }
+  const [update, remove, createTicket] = await Promise.all([
+    hasPermission(user, 'client', 'update', knex),
+    hasPermission(user, 'client', 'delete', knex),
+    hasPermission(user, 'ticket', 'create', knex),
+  ]);
+  const recordCapabilities = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const decideUpdate = await createClientAccessDecider(trx, tenant, user as IUserWithRoles, 'update');
+    const decideDelete = await createClientAccessDecider(trx, tenant, user as IUserWithRoles, 'delete');
+    return { update: update && (await decideUpdate({ client_id: clientId })).allowed,
+      delete: remove && (await decideDelete({ client_id: clientId })).allowed };
+  });
+  const access: ClientQuickViewAccess = {
+    redactedFields: decision,
+    canUpdate: recordCapabilities.update,
+    canDelete: recordCapabilities.delete,
+    canManageLocations: recordCapabilities.update && !isClientLocationResourceHidden(decision),
+    canCreateTicket: createTicket && !isClientQuickViewFieldHidden(decision, 'client_name'),
+  };
+  return { ...masked, quickViewAccess: access } as unknown as IClientWithLocation;
+});
+
+export interface ClientQuickViewContactOption {
+  contact_name_id: string;
+  full_name: string;
+  email: string | null;
+  client_id: string;
+  is_inactive: boolean;
+}
+
+/** Minimal active contacts for the client drawer's default-contact picker. */
+export const getProjectClientQuickViewContacts = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  sourceProjectId?: string,
+): Promise<ClientQuickViewContactOption[]> => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'client', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read clients');
+  }
+  if (!await hasPermission(user, 'contact', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read contacts');
+  }
+  if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const clientRedactions = await authorizeProjectClientQuickView(
+      trx, tenant, user as IUserWithRoles, clientId, sourceProjectId,
+    );
+    if (!clientRedactions) return [];
+
+    // Reapply both client and contact scope to the option query. It deliberately
+    // selects no client display fields and performs no logo/avatar hydration.
+    const scope = await createClientScopeContext(trx, tenant, user as IUserWithRoles);
+    const clientNarrowing = await scope.narrowing('client', 'clients');
+    const contactNarrowing = await scope.narrowing('contact', 'contacts');
+    const facade = tenantDb(trx, tenant);
+    const query = facade.table('contacts')
+      .where('contacts.client_id', clientId)
+      .whereRaw('coalesce(contacts.is_inactive, false) = false')
+      .select<ClientQuickViewContactOption[]>(
+        'contacts.contact_name_id', 'contacts.full_name', 'contacts.email',
+        'contacts.client_id', 'contacts.is_inactive',
+      )
+      .orderBy('contacts.full_name', 'asc');
+    facade.tenantJoin(query, 'clients', 'contacts.client_id', 'clients.client_id');
+    clientNarrowing.apply(query);
+    contactNarrowing.apply(query);
+    return await query as ClientQuickViewContactOption[];
+  });
+});
+
+/** Load drawer locations only after rechecking its client and optional project authorization. */
+export const getProjectClientLocationsQuickView = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  sourceProjectId?: string,
+): Promise<ClientLocationView[] | null> => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'client', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read clients');
+  }
+  if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+
+  return withTransaction(knex, async (trx: Knex.Transaction) => {
+    const redactedFields = await authorizeProjectClientQuickView(
+      trx, tenant, user as IUserWithRoles, clientId, sourceProjectId,
+    );
+    if (!redactedFields) return null;
+    if (isClientLocationResourceHidden(redactedFields)) return [];
+
+    const locations = await tenantDb(trx, tenant).table<IClientLocation>('client_locations')
+      .where({ client_id: clientId, is_active: true })
+      .orderBy('is_default', 'desc')
+      .orderBy('location_name', 'asc');
+
+    return locations.map((location) => {
+      const hiddenFields = Object.keys(location).filter((field) => isClientLocationFieldHidden(redactedFields, field));
+      const masked: Record<string, unknown> = { ...location };
+      for (const field of hiddenFields) {
+        masked[field] = null;
+      }
+      return { ...masked, redactedFields: hiddenFields } as ClientLocationView;
+    });
+  });
+});
+
+export const updateProjectClientLocationQuickView = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  locationId: string,
+  updateData: Partial<Omit<IClientLocation, 'location_id' | 'tenant' | 'client_id' | 'created_at'>>,
+  sourceProjectId?: string,
+): Promise<void | ActionMessageError | ActionPermissionError> => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'client', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read clients');
+  }
+  if (!await hasPermission(user, 'client', 'update', knex)) {
+    throw new Error('Permission denied: Cannot update client locations');
+  }
+  if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+
+  const authorization = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const redactedFields = await authorizeProjectClientQuickView(
+      trx, tenant, user as IUserWithRoles, clientId, sourceProjectId,
+    );
+    if (!redactedFields) return null;
+    const canUpdate = await createClientAccessDecider(trx, tenant, user as IUserWithRoles, 'update');
+    if (!(await canUpdate({ client_id: clientId })).allowed) throw new Error('Permission denied: Cannot update clients');
+    if (isClientLocationResourceHidden(redactedFields)) {
+      throw new Error('Permission denied: Cannot read client locations');
+    }
+    const location = await tenantDb(trx, tenant).table<IClientLocation>('client_locations')
+      .where({ client_id: clientId, location_id: locationId, is_active: true })
+      .first();
+    return location ? { redactedFields } : null;
+  });
+  if (!authorization) return actionError('Location not found');
+
+  const safePatch = { ...updateData } as Record<string, unknown>;
+  for (const field of Object.keys(safePatch)) {
+    if (CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) || isClientLocationFieldHidden(authorization.redactedFields, field)) {
+      delete safePatch[field];
+    }
+  }
+
+  const result = await updateClientLocation(locationId, safePatch as Partial<Omit<IClientLocation, 'location_id' | 'tenant' | 'client_id' | 'created_at'>>);
+  if (isActionMessageError(result) || isActionPermissionError(result)) {
+    return result as ActionMessageError | ActionPermissionError;
+  }
+  return;
+});
+
+/** Location commands return no record; all subsequent reads use the masked loader. */
+export const mutateProjectClientLocationQuickView = withAuth(async (
+  user, { tenant }, clientId: string, mutation: ClientLocationMutation, sourceProjectId?: string,
+): Promise<void | ActionMessageError | ActionPermissionError> => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'client', 'read', knex)
+    || !await hasPermission(user, 'client', 'update', knex)) {
+    throw new Error('Permission denied: Cannot update client locations');
+  }
+  if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+  const fields = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const redactions = await authorizeProjectClientQuickView(trx, tenant, user as IUserWithRoles, clientId, sourceProjectId);
+    if (!redactions) throw new Error('Client not found');
+    const decide = await createClientAccessDecider(trx, tenant, user as IUserWithRoles, 'update');
+    if (!(await decide({ client_id: clientId })).allowed || isClientLocationResourceHidden(redactions)) {
+      throw new Error('Permission denied: Cannot update client locations');
+    }
+    if (mutation.kind !== 'create') {
+      const row = await tenantDb(trx, tenant).table('client_locations')
+        .where({ client_id: clientId, location_id: mutation.locationId, is_active: true }).first('location_id');
+      if (!row) throw new Error('Location not found');
+    }
+    return redactions;
+  });
+  let result;
+  switch (mutation.kind) {
+    case 'create': {
+      const safeData = { ...mutation.data } as Record<string, unknown>;
+      for (const field of Object.keys(safeData)) {
+        if (CLIENT_LOCATION_READ_ONLY_FIELDS.has(field) || isClientLocationFieldHidden(fields, field)) delete safeData[field];
+      }
+      result = await createClientLocation(clientId, { ...safeData, client_id: clientId } as Parameters<typeof createClientLocation>[1]);
+      break;
+    }
+    case 'delete': result = await deleteClientLocation(mutation.locationId); break;
+    case 'setDefault':
+      if (isClientLocationFieldHidden(fields, 'is_default')) throw new Error('Permission denied: Cannot update default location');
+      result = await setDefaultClientLocation(mutation.locationId); break;
+    default: throw new Error('Invalid location operation');
+  }
+  if (isActionMessageError(result) || isActionPermissionError(result)) return result as ActionMessageError | ActionPermissionError;
+});
+
+/** Save only changed fields, keeping redacted database values server-side and returning a masked row. */
+export const updateProjectClientQuickView = withAuth(async (
+  user,
+  { tenant },
+  clientId: string,
+  updateData: Partial<Omit<IClient, 'account_manager_full_name'>>,
+  sourceProjectId?: string,
+): Promise<IClientWithLocation | IClient | ActionMessageError | ActionPermissionError | null> => {
+  const { knex } = await createTenantKnex();
+  if (!await hasPermission(user, 'client', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read clients');
+  }
+  if (!await hasPermission(user, 'client', 'update', knex)) {
+    throw new Error('Permission denied: Cannot update clients');
+  }
+  if (sourceProjectId && !await hasPermission(user, 'project', 'read', knex)) {
+    throw new Error('Permission denied: Cannot read project');
+  }
+
+  const authorized = await withTransaction(knex, async (trx: Knex.Transaction) => {
+    const redactedFields = await authorizeProjectClientQuickView(
+      trx, tenant, user as IUserWithRoles, clientId, sourceProjectId,
+    );
+    if (!redactedFields) return null;
+    const canUpdate = await createClientAccessDecider(trx, tenant, user as IUserWithRoles, 'update');
+    if (!(await canUpdate({ client_id: clientId })).allowed) throw new Error('Permission denied: Cannot update clients');
+    const billingFields = await tenantScopedTable(trx, 'clients', tenant)
+      .where({ client_id: clientId })
+      .first<{ billing_contact_id?: string | null; billing_email?: string | null }>(
+        'billing_contact_id', 'billing_email',
+      );
+    return billingFields ? { redactedFields, billingFields } : null;
+  });
+  if (!authorized) return null;
+
+  const safePatch = { ...updateData } as Record<string, unknown>;
+  for (const field of Object.keys(safePatch)) {
+    if (field === 'properties' && safePatch.properties && typeof safePatch.properties === 'object' && !Array.isArray(safePatch.properties)) {
+      const permittedProperties = { ...safePatch.properties as Record<string, unknown> };
+      for (const property of Object.keys(permittedProperties)) {
+        if (isClientQuickViewPropertyHidden(authorized.redactedFields, property)) delete permittedProperties[property];
+      }
+      // updateClient merges this partial JSONB patch with the current stored
+      // object. Omitting redacted keys keeps their latest stored values intact.
+      if (Object.keys(permittedProperties).length) safePatch.properties = permittedProperties;
+      else delete safePatch.properties;
+      continue;
+    }
+    if (CLIENT_QUICK_VIEW_READ_ONLY_FIELDS.has(field) || isClientQuickViewFieldHidden(authorized.redactedFields, field)) {
+      delete safePatch[field];
+    }
+  }
+  // updateClient historically treats omitted billing values as clears. This boundary
+  // supplies the stored values so omitted or redacted billing fields stay unchanged.
+  if (!Object.prototype.hasOwnProperty.call(safePatch, 'billing_contact_id')) {
+    safePatch.billing_contact_id = authorized.billingFields.billing_contact_id ?? null;
+  }
+  if (!Object.prototype.hasOwnProperty.call(safePatch, 'billing_email')) {
+    safePatch.billing_email = authorized.billingFields.billing_email ?? null;
+  }
+
+  const updateResult = await updateClient(clientId, safePatch as Partial<Omit<IClient, 'account_manager_full_name'>>);
+  if (!updateResult || typeof updateResult !== 'object' || !('client_id' in updateResult)) {
+    return updateResult as ActionMessageError | ActionPermissionError | null;
+  }
+
+  // Reload through the read boundary: neither the mutation's full row nor hidden
+  // fields from it become part of this browser action response.
+  return getProjectClientQuickView(clientId, sourceProjectId);
+});
+
+async function authorizeProjectClientQuickView(
+  trx: Knex.Transaction,
+  tenant: string,
+  user: IUserWithRoles,
+  clientId: string,
+  sourceProjectId?: string,
+): Promise<string[] | null> {
+  const clientScope = await createClientScopeContext(trx, tenant, user);
+  if (!await clientScope.permits('client', clientId)) return null;
+
+  if (sourceProjectId) {
+    const project = await loadAuthorizedProjectRow(trx, tenant, user, sourceProjectId);
+    if (!project || project.client_id !== clientId || !project.client_name) {
+      throw new Error('Permission denied: Cannot read project client');
+    }
+  }
+
+  const identity = await tenantScopedTable(trx, 'clients', tenant)
+    .where({ client_id: clientId })
+    .first<{ client_id: string }>('client_id');
+  if (!identity) return null;
+  const decide = await createClientReadDecider(trx, tenant, user);
+  const result = await decide(identity);
+  if (!result.allowed
+    || isCoManagedResourceHidden(result.redactedFields, ['client', 'clients'])
+    || isCoManagedReadFieldHidden(result.redactedFields, ['client_id', 'clients.client_id', 'id'])) {
+    throw new Error('Permission denied: Cannot read clients');
+  }
+  return result.redactedFields;
+}
 
 export const getProjects = withAuth(async (user, { tenant }): Promise<IProject[] | ActionPermissionError> => {
     try {
@@ -432,11 +881,13 @@ export const getProjects = withAuth(async (user, { tenant }): Promise<IProject[]
         if (denied) return denied;
 
         const projects = await withTransaction(knex, async (trx: Knex.Transaction) => {
-            const rows = await ProjectModel.getAll(trx, tenant, true);
-            return await filterAuthorizedProjects(trx, tenant, user as IUserWithRoles, rows);
+            const rows = await tenantScopedTable(trx, 'projects', tenant)
+                .select<IProject[]>('project_id', 'assigned_to', 'client_id')
+                .orderBy('created_at', 'desc').orderBy('project_number', 'desc');
+            return loadDecisionAwareProjectRows(trx, tenant, user as IUserWithRoles, rows);
         });
 
-        return await withClientLogos(withAssignedUsers(projects), tenant);
+        return withAssignedUsers(projects);
     } catch (error) {
         console.error('Error fetching projects:', error);
         throw error;
@@ -464,22 +915,41 @@ function withAssignedUsers(projects: IProject[]): IProject[] {
     });
 }
 
-/**
- * Attaches `client_logo_url` for the distinct clients on these rows with one batched lookup,
- * so the list never needs the whole client table just to draw logos.
- */
-async function withClientLogos(projects: IProject[], tenant: string): Promise<IProject[]> {
-    const clientIds = Array.from(new Set(projects.map((p) => p.client_id).filter(Boolean)));
-    if (clientIds.length === 0) return projects;
-    const logoUrlsMap = await getClientLogoUrlsBatch(clientIds, tenant);
-    return projects.map((project) => ({
-        ...project,
-        client_logo_url: logoUrlsMap.get(project.client_id) ?? null,
-    }));
-}
-
 function uniqueProjectIds(projectIds: string[]): string[] {
     return Array.from(new Set(projectIds.filter((id) => typeof id === 'string' && id.length > 0)));
+}
+
+/** Read rows only after deciding access from identity columns; each projection is fetched under its own redaction set. */
+async function loadDecisionAwareProjectRows(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    identityRows: IProject[],
+    callerRedactions?: Record<string, string[]>
+): Promise<IProject[]> {
+    const allowed = await decideAuthorizedProjects(trx, tenant, user, identityRows);
+    return loadProjectRowsByDecision({
+        identities: identityRows,
+        decisions: allowed.map(({ project, redactedFields }) => ({ project, redactedFields, allowed: true })),
+        callerRedactions,
+        loadUnmasked: (ids) => ProjectModel.getByIds(trx, tenant, ids),
+        loadMasked: (ids, fields) => ProjectModel.getMaskedByIds(trx, tenant, ids, fields),
+    });
+}
+
+/** Single-record counterpart of the list loader; never returns a boolean-authorized raw row. */
+async function loadAuthorizedProjectRow(
+    trx: Knex.Transaction,
+    tenant: string,
+    user: IUserWithRoles,
+    projectId: string
+): Promise<IProject | null> {
+    const identity = await tenantScopedTable(trx, 'projects', tenant)
+        .where({ project_id: projectId })
+        .first<IProject>('project_id', 'assigned_to', 'client_id');
+    if (!identity) return null;
+    const rows = await loadDecisionAwareProjectRows(trx, tenant, user, [identity]);
+    return rows[0] ?? null;
 }
 
 /**
@@ -574,31 +1044,13 @@ export const loadProjectListItemsByIds = withAuth(async (
         const identityRows = await tenantScopedTable(trx, 'projects', tenant)
             .whereIn('project_id', requestedIds)
             .select<IProject[]>('project_id', 'assigned_to', 'client_id');
-        const authorizedIdentities = await decideAuthorizedProjects(trx, tenant, user as IUserWithRoles, identityRows);
-        const groups = new Map<string, { redactedFields: string[]; ids: string[] }>();
-        for (const { project, redactedFields } of authorizedIdentities) {
-            const fields = Array.from(new Set([...redactedFields, ...(callerRedactions?.[project.project_id] ?? [])])).sort();
-            const key = JSON.stringify(fields);
-            const group = groups.get(key) ?? { redactedFields: fields, ids: [] };
-            group.ids.push(project.project_id);
-            groups.set(key, group);
-        }
-        const authorized: IProject[] = [];
-        for (const group of groups.values()) {
-            authorized.push(...(group.redactedFields.length === 0
-                ? await ProjectModel.getByIds(trx, tenant, group.ids)
-                // The masked read NULLs a hidden column to keep the row shape; the key itself must not leave either.
-                : (await ProjectModel.getMaskedByIds(trx, tenant, group.ids, group.redactedFields))
-                    .flatMap((row) => projectReadableRecord('project', row, group.redactedFields) ?? [])));
-        }
-        const byId = new Map(authorized.map((project) => [project.project_id, project] as const));
-        const ordered = requestedIds
-            .map((projectId) => byId.get(projectId))
-            .filter((project): project is IProject => Boolean(project));
+        const identitiesById = new Map(identityRows.map((row) => [row.project_id, row] as const));
+        const orderedIdentities = requestedIds.flatMap((id) => identitiesById.has(id) ? [identitiesById.get(id)!] : []);
+        const filteredOrder = await loadDecisionAwareProjectRows(trx, tenant, user as IUserWithRoles, orderedIdentities, callerRedactions);
 
         const projectTags: Record<string, ITag[]> = {};
-        if (ordered.length > 0) {
-            const tagRows = await TagMapping.getByEntities(trx, tenant, ordered.map((project) => project.project_id), 'project');
+        if (filteredOrder.length > 0) {
+            const tagRows = await TagMapping.getByEntities(trx, tenant, filteredOrder.map((project) => project.project_id), 'project');
             for (const tag of tagRows) {
                 const list = projectTags[tag.tagged_id] ?? (projectTags[tag.tagged_id] = []);
                 list.push({
@@ -614,7 +1066,7 @@ export const loadProjectListItemsByIds = withAuth(async (
             }
         }
 
-        return { projects: await withClientLogos(withAssignedUsers(ordered), tenant), metadata: { projectTags } };
+        return { projects: withAssignedUsers(filteredOrder), metadata: { projectTags } };
     });
 });
 
@@ -808,7 +1260,7 @@ export const getProjectsWithPhases = withAuth(async (
 
       const [projects, phases, statusMappings] = await Promise.all([
         tenantScopedTable(trx, 'projects', tenant)
-          .select('project_id', 'project_name', 'is_inactive', 'client_id', 'assigned_to')
+          .select('project_id', 'client_id', 'assigned_to')
           .orderBy('project_name'),
         tenantScopedTable(trx, 'project_phases', tenant)
           .select('phase_id', 'project_id', 'phase_name', 'wbs_code')
@@ -849,16 +1301,9 @@ export const getProjectsWithPhases = withAuth(async (
         phasesByProject.set(phase.project_id, list);
       }
 
-      const authorizedProjects = await filterAuthorizedProjects(
-        trx,
-        tenant,
-        user as IUserWithRoles,
-        projects as Array<Partial<IProject>>
-      ) as Array<{
-        project_id: string;
-        project_name: string;
-        is_inactive: boolean;
-      }>;
+      const authorizedProjects = await loadDecisionAwareProjectRows(
+        trx, tenant, user as IUserWithRoles, projects as IProject[]
+      );
 
       return authorizedProjects.map((p) => ({
         project_id: p.project_id,
@@ -884,9 +1329,17 @@ export const getProjectPhase = withAuth(async (user, { tenant }, phaseId: string
             if (!projectId) {
                 return null;
             }
-            const redactions = await assertProjectReadableWithRedactions(trx, tenant, user as IUserWithRoles, projectId);
-            const found = await ProjectModel.getPhaseById(trx, tenant, phaseId);
-            return found ? projectFamilyRow('phase', found, redactions) : found;
+            const projectIdentity = await tenantScopedTable(trx, 'projects', tenant)
+                .where({ project_id: projectId })
+                .first<IProject>('project_id', 'assigned_to', 'client_id');
+            if (!projectIdentity) return null;
+            const [authorized] = await decideAuthorizedProjects(trx, tenant, user as IUserWithRoles, [projectIdentity]);
+            if (!authorized || !projectReadableRecord('project', projectIdentity, authorized.redactedFields)) {
+                throw new Error('Permission denied: Cannot read project');
+            }
+            const phase = await ProjectModel.getPhaseById(trx, tenant, phaseId);
+            if (!phase) return null;
+            return projectReadableRecord('phase', phase, authorized.redactedFields) as IProjectPhase | null;
         });
         return phase;
     } catch (error) {
@@ -903,16 +1356,13 @@ export const getProjectTreeData = withAuth(async (user, { tenant }, projectId?: 
     if (denied) return denied;
 
     return await withTransaction(knex, async (trx: Knex.Transaction) => {
-      const projects = projectId ?
-        [await ProjectModel.getById(trx, tenant, projectId)] :
-        await ProjectModel.getAll(trx, tenant, true);
-
-      const validProjects = projects.filter((p): p is NonNullable<typeof p> => p !== null);
-      const authorizedProjects = await filterAuthorizedProjects(
-        trx,
-        tenant,
-        user as IUserWithRoles,
-        validProjects
+      const query = tenantScopedTable(trx, 'projects', tenant)
+        .select<IProject[]>('project_id', 'assigned_to', 'client_id')
+        .orderBy('created_at', 'desc').orderBy('project_number', 'desc');
+      if (projectId) query.where({ project_id: projectId });
+      const identities = await query;
+      const authorizedProjects = await loadDecisionAwareProjectRows(
+        trx, tenant, user as IUserWithRoles, identities
       );
 
       if (authorizedProjects.length === 0) {
@@ -1462,13 +1912,7 @@ export const getProject = withAuth(async (user, { tenant }, projectId: string): 
         if (denied) return denied;
 
         return await withTransaction(knex, async (trx: Knex.Transaction) => {
-            const project = await ProjectModel.getById(trx, tenant, projectId);
-            if (!project) {
-                return null;
-            }
-
-            const authorizedProjects = await filterAuthorizedProjects(trx, tenant, user as IUserWithRoles, [project]);
-            return authorizedProjects[0] ?? null;
+            return loadAuthorizedProjectRow(trx, tenant, user as IUserWithRoles, projectId);
         });
     } catch (error) {
         console.error('Error fetching project:', error);
@@ -1569,6 +2013,11 @@ export const createProject = withAuth(async (
         const createProjectInTransaction = async (trx: Knex.Transaction) => {
             // Permission already checked before transaction
 
+            await assertProjectCreateAllowed(trx, tenant, user as IUserWithRoles, {
+                client_id: validatedData.client_id,
+                assigned_to: validatedData.assigned_to,
+            });
+
             // Generate project number
             const projectNumber = await SharedNumberingService.getNextNumber(
                 'PROJECT',
@@ -1595,11 +2044,6 @@ export const createProject = withAuth(async (
 
             // Add debug logging before database insert
             console.log('Creating project with data:', projectDataWithStatus);
-
-            await assertProjectCreateAllowed(trx, tenant, user, {
-                client_id: validatedData.client_id,
-                assigned_to: validatedData.assigned_to,
-            });
 
             const newProject = await ProjectModel.create(trx, tenant, {
                 ...projectDataWithStatus,
@@ -1931,8 +2375,7 @@ export const deleteProject = withAuth(async (
         if (denied) return denied;
 
         // Hide dependency details for projects the caller cannot read/delete.
-        // Keep the callback check too so validation and deletion stay guarded
-        // inside the wrapper's transaction.
+        // Keep the callback check too so validation and deletion stay guarded inside the wrapper's transaction.
         await assertProjectMutationAllowed(knex, tenant, user as IUserWithRoles, projectId, 'delete');
 
         const result = await deleteEntityWithValidation('project', projectId, knex, tenant, async (trx, tenantId) => {
@@ -2007,6 +2450,7 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
     users: IUserWithRoles[];
     contact?: { full_name: string };
     assignedUser: IUserWithRoles | null;
+    clients: ClientPickerOption[];
 }> => {
     try {
         const { knex } = await createTenantKnex();
@@ -2014,30 +2458,27 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
         const denied = await checkPermission(user, 'project', 'read', knex);
         if (denied) return denied;
 
-        const projectRedactions = await withTransaction(knex, async (trx: Knex.Transaction) =>
+        const projectRedactions = await withTransaction(knex, (trx: Knex.Transaction) =>
             assertProjectReadableWithRedactions(trx, tenant, user as IUserWithRoles, projectId)
         );
 
         // Fetch data that doesn't need to be in a transaction
-        const [statuses, users] = await Promise.all([
+        const [statuses, users, clients] = await Promise.all([
             getProjectTaskStatusesInternal2(tenant, projectId, user),
-            getAllUsers()
+            getAllUsers(),
+            getAllClientsForProjectsInternal(tenant, user as IUserWithRoles)
         ]);
 
         // Fetch project-specific data within a transaction
-        const projectData = await withTransaction(knex, async (trx: Knex.Transaction) => {
+        const { project, phases: rawPhases } = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const [project, phases] = await Promise.all([
-                ProjectModel.getById(trx, tenant, projectId),
-                ProjectModel.getPhases(trx, tenant, projectId)
+                loadAuthorizedProjectRow(trx, tenant, user as IUserWithRoles, projectId),
+                ProjectModel.getPhases(trx, tenant, projectId),
             ]);
-
             return { project, phases };
         });
-
-        const { project, phases } = projectData;
-        if (!project) {
-            throw new Error('Project not found');
-        }
+        if (!project) throw new Error('Permission denied by record authorization: Cannot read project');
+        const phases = projectFamilyRows('phase', rawPhases, projectRedactions);
 
         // Fetch assigned user details if assigned_to exists
         let assignedUser: IUserWithRoles | null = null;
@@ -2048,7 +2489,7 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
 
         // Fetch contact details if needed
         let contact: { full_name: string } | undefined;
-        if (project.contact_name_id) {
+        if (project.contact_name_id && !isRecordFieldHidden('project', 'contact_name', projectRedactions)) {
             const contactData = await withTransaction(knex, async (trx: Knex.Transaction) => {
                 return await tenantDb(trx, tenant).table('contacts')
                     .where({ contact_name_id: project.contact_name_id })
@@ -2060,9 +2501,10 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
 
         return {
             ...readableProjectDetail(project, contact, assignedUser, projectRedactions),
-            phases: projectFamilyRows('phase', phases, projectRedactions),
+            phases,
             statuses,
-            users
+            users,
+            clients
         };
     } catch (error) {
         console.error('Error getting project metadata:', error);
@@ -2073,6 +2515,13 @@ export const getProjectMetadata = withAuth(async (user, { tenant }, projectId: s
         throw error;
     }
 });
+
+// Internal helper for getAllClientsForProjects
+async function getAllClientsForProjectsInternal(tenant: string, user: IUserWithRoles): Promise<ClientPickerOption[]> {
+    const { knex: db } = await createTenantKnex();
+    const clients = await withTransaction(db, (trx: Knex.Transaction) => getAuthorizedProjectPickerClients(trx, tenant, user));
+    return clients.map(({ client }) => client);
+}
 
 // Internal helper for getProjectTaskStatuses
 async function getProjectTaskStatusesInternal2(
@@ -2214,6 +2663,7 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
     users: IUserWithRoles[];
     contact?: { full_name: string };
     assignedUser: IUserWithRoles | null;
+    clients: ClientPickerOption[];
 }> => {
     try {
         const { knex } = await createTenantKnex();
@@ -2221,20 +2671,21 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
         const denied = await checkPermission(user, 'project', 'read', knex);
         if (denied) return denied;
 
-        const projectRedactions = await withTransaction(knex, async (trx: Knex.Transaction) =>
+        const projectRedactions = await withTransaction(knex, (trx: Knex.Transaction) =>
             assertProjectReadableWithRedactions(trx, tenant, user as IUserWithRoles, projectId)
         );
 
         // Fetch data that doesn't need to be in a transaction
-        const [statuses, users] = await Promise.all([
+        const [statuses, users, clients] = await Promise.all([
             getProjectTaskStatusesInternal2(tenant, projectId, user),
-            getAllUsers()
+            getAllUsers(),
+            getAllClientsForProjectsInternal(tenant, user as IUserWithRoles)
         ]);
 
         // Fetch project-specific data within a transaction
         const projectData = await withTransaction(knex, async (trx: Knex.Transaction) => {
             const [project, phases, rawTasks, checklistItemsMap, ticketLinksMap, taskResourcesMap] = await Promise.all([
-                ProjectModel.getById(trx, tenant, projectId),
+                loadAuthorizedProjectRow(trx, tenant, user as IUserWithRoles, projectId),
                 ProjectModel.getPhases(trx, tenant, projectId),
                 ProjectTaskModel.getTasks(trx, tenant, projectId),
                 ProjectTaskModel.getAllTaskChecklistItems(trx, tenant, projectId),
@@ -2245,11 +2696,9 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
             return { project, phases, rawTasks, checklistItemsMap, ticketLinksMap, taskResourcesMap };
         });
 
-        const { project, phases, rawTasks, checklistItemsMap, ticketLinksMap, taskResourcesMap } = projectData;
-
-        if (!project) {
-            throw new Error('Project not found');
-        }
+        const { project, phases: rawPhases, rawTasks, checklistItemsMap, ticketLinksMap, taskResourcesMap } = projectData;
+        if (!project) throw new Error('Permission denied by record authorization: Cannot read project');
+        const phases = projectFamilyRows('phase', rawPhases, projectRedactions);
 
         // Fetch assigned user details if assigned_to exists
         if (project.assigned_to) {
@@ -2257,14 +2706,14 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
             project.assigned_user = assignedUser || null;
         }
 
-        const tasks = rawTasks.map((task): IProjectTask & {
+        const tasks = projectFamilyRows('task', rawTasks.map((task): IProjectTask & {
             checklist_items: ITaskChecklistItem[],
             resources: any[]
         } => ({
             ...task,
             checklist_items: checklistItemsMap[task.task_id] || [],
             resources: taskResourcesMap[task.task_id] || []
-        }));
+        })), projectRedactions);
 
         const ticketLinks = Object.values(ticketLinksMap).flat();
         const allowedTicketIds = await withTransaction(knex, async (trx: Knex.Transaction) =>
@@ -2277,17 +2726,18 @@ export const getProjectDetails = withAuth(async (user, { tenant }, projectId: st
         );
         const authorizedTicketLinks = ticketLinks.map((link) => applyTicketLinkRestriction(link, allowedTicketIds));
 
-        const contact = project.contact_name ? {
+        const contact = project.contact_name && !isRecordFieldHidden('project', 'contact_name', projectRedactions) ? {
             full_name: project.contact_name
         } : undefined;
 
         return {
             ...readableProjectDetail(project, contact, project.assigned_user || null, projectRedactions),
-            phases: projectFamilyRows('phase', phases, projectRedactions),
-            tasks: projectFamilyRows('task', tasks, projectRedactions),
+            phases,
+            tasks,
             ticketLinks: authorizedTicketLinks,
             statuses,
-            users
+            users,
+            clients
         };
     } catch (error) {
         console.error('Error fetching project details:', error);

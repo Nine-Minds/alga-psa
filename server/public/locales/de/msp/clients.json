@@ -1760,6 +1760,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Kundendetails konnten nicht geladen werden.",
+    "permissionDenied": "Sie haben keine Berechtigung, diesen Kunden anzuzeigen.",
     "loading": "Laden...",
     "notFound": "Kunde nicht gefunden."
   },

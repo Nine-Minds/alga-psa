@@ -11,6 +11,7 @@ import { TextArea } from '@alga-psa/ui/components/TextArea';
 import { Input } from '@alga-psa/ui/components/Input';
 import { DatePicker } from '@alga-psa/ui/components/DatePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
+import type { ClientPickerOption } from '@alga-psa/ui/components/ClientPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { TagManager } from '@alga-psa/tags/components';
@@ -44,6 +45,7 @@ import { useTranslation } from 'react-i18next';
 
 interface ProjectDetailsEditProps {
   initialProject: IProject;
+  clients?: ClientPickerOption[];
   onSave: (updatedProject: IProject) => void;
   onCancel: () => void;
   onChange?: () => void;
@@ -55,6 +57,7 @@ function isReturnedActionError(value: unknown): value is { actionError: string }
 
 const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
   initialProject,
+  clients,
   onSave,
   onCancel,
 }) => {
@@ -334,6 +337,7 @@ const ProjectDetailsEdit: React.FC<ProjectDetailsEditProps> = ({
             </label>
             <ClientPicker
               id='client-picker'
+              clients={clients}
               selectedClientId={project.client_id}
               onSelect={handleClientSelect}
               filterState="all"

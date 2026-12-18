@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import type { IClient, IContact, ISlaPolicy, ITag, SurveyClientSatisfactionSummary } from '@alga-psa/types';
+import type { IClient, IClientLocation, ClientLocationView, IContact, ISlaPolicy, ITag, SurveyClientSatisfactionSummary } from '@alga-psa/types';
+import type { ActionMessageError, ActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
 import type { IUser } from '@shared/interfaces/user.interfaces';
 import { TagManager } from '@alga-psa/tags/components';
 import { getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
@@ -20,6 +21,7 @@ import { dateFromString, dateToString } from '@alga-psa/ui/lib/dateInput';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Flex, Text } from '@radix-ui/themes';
+import { isClientQuickViewFieldHidden } from '@alga-psa/authorization/clientFieldRedaction';
 import { clientSinceInputValue } from '../../lib/clientSince';
 import QuickAddContact from '../contacts/QuickAddContact';
 import { ClientLanguagePreference } from './ClientLanguagePreference';
@@ -64,6 +66,7 @@ const SwitchDetailItem: React.FC<{
 };
 
 const TextDetailItem: React.FC<{
+  disabled?: boolean;
   label: string;
   value: string;
   onEdit: (value: string) => void;
@@ -72,7 +75,7 @@ const TextDetailItem: React.FC<{
   /** Structural error blocks; the warnings it also returns never do. */
   validateField?: (value: string) => FieldValidation;
   warnings?: string[];
-}> = ({ label, value, onEdit, automationId, validate, validateField, warnings: externalWarnings }) => {
+}> = ({ disabled, label, value, onEdit, automationId, validate, validateField, warnings: externalWarnings }) => {
   const [localValue, setLocalValue] = useState(value);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
@@ -117,6 +120,7 @@ const TextDetailItem: React.FC<{
       <Input
         id={automationId ? `${automationId}-input` : undefined}
         type="text"
+        disabled={disabled}
         value={localValue}
         onChange={(e) => {
           setLocalValue(e.target.value);
@@ -164,6 +168,8 @@ const FieldContainer: React.FC<{
 
 export interface ClientDetailsTabContentProps {
   id: string;
+  /** Enforce quick-view capabilities when this shared content is hosted by a secure drawer. */
+  enforceQuickViewAccess?: boolean;
   editedClient: IClient;
   tags: ITag[];
   internalUsers: IUser[];
@@ -178,6 +184,11 @@ export interface ClientDetailsTabContentProps {
   isLoadingSlaPolicies: boolean;
   isInDrawer: boolean;
   locationsRefreshKey: number;
+  loadQuickViewLocations?: () => Promise<ClientLocationView[] | null>;
+  updateQuickViewLocation?: (
+    locationId: string,
+    patch: Partial<Omit<IClientLocation, 'location_id' | 'tenant' | 'client_id' | 'created_at'>>,
+  ) => Promise<void | ActionMessageError | ActionPermissionError>;
   surveySummary: SurveyClientSatisfactionSummary | null;
   isAlgaDeskMode?: boolean;
   inboundDestinationOptions: SelectOption[];
@@ -208,6 +219,7 @@ export interface ClientDetailsTabContentProps {
 
 export function ClientDetailsTabContent({
   id,
+  enforceQuickViewAccess = false,
   editedClient,
   tags,
   internalUsers,
@@ -221,6 +233,8 @@ export function ClientDetailsTabContent({
   isLoadingSlaPolicies,
   isInDrawer,
   locationsRefreshKey,
+  loadQuickViewLocations,
+  updateQuickViewLocation,
   surveySummary,
   isAlgaDeskMode = false,
   inboundDestinationOptions,
@@ -250,16 +264,18 @@ export function ClientDetailsTabContent({
 }: ClientDetailsTabContentProps) {
   const [isQuickAddContactOpen, setIsQuickAddContactOpen] = useState(false);
   const { t } = useTranslation('msp/clients');
+  const quickViewCanUpdate = !enforceQuickViewAccess || editedClient.quickViewAccess?.canUpdate === true;
 
   return (
     <div className="space-y-6 bg-white p-6 rounded-lg shadow-sm">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="space-y-6">
+        <fieldset disabled={!quickViewCanUpdate} className="space-y-6 min-w-0">
           <TextDetailItem
             label={t('clientDetails.clientName', { defaultValue: 'Client name' })}
             value={editedClient.client_name}
             onEdit={(value) => onFieldChange('client_name', value)}
             automationId="client-name-field"
+            disabled={isClientQuickViewFieldHidden(editedClient.quickViewAccess?.redactedFields ?? [], 'client_name')}
             validateField={validateClientNameField}
             warnings={fieldWarnings?.client_name}
           />
@@ -583,6 +599,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.website || ''}
             onEdit={(value) => onFieldChange('properties.website', value)}
             automationId="website-field"
+            disabled={isClientQuickViewFieldHidden(editedClient.quickViewAccess?.redactedFields ?? [], 'properties.website')}
             validateField={validateWebsiteUrlField}
           />
 
@@ -591,6 +608,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.industry || ''}
             onEdit={(value) => onFieldChange('properties.industry', value)}
             automationId="industry-field"
+            disabled={isClientQuickViewFieldHidden(editedClient.quickViewAccess?.redactedFields ?? [], 'properties.industry')}
             validateField={validateIndustryField}
           />
 
@@ -599,6 +617,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.company_size || ''}
             onEdit={(value) => onFieldChange('properties.company_size', value)}
             automationId="company-size-field"
+            disabled={isClientQuickViewFieldHidden(editedClient.quickViewAccess?.redactedFields ?? [], 'properties.company_size')}
             validateField={validateCompanySizeField}
           />
 
@@ -607,6 +626,7 @@ export function ClientDetailsTabContent({
             value={editedClient.properties?.annual_revenue || ''}
             onEdit={(value) => onFieldChange('properties.annual_revenue', value)}
             automationId="annual-revenue-field"
+            disabled={isClientQuickViewFieldHidden(editedClient.quickViewAccess?.redactedFields ?? [], 'properties.annual_revenue')}
             validateField={validateAnnualRevenueField}
           />
 
@@ -661,7 +681,7 @@ export function ClientDetailsTabContent({
               useInlineInput={isInDrawer}
             />
           </div>
-        </div>
+        </fieldset>
 
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -670,6 +690,7 @@ export function ClientDetailsTabContent({
             </Text>
             <Button
               id="locations-button"
+              disabled={editedClient.quickViewAccess?.canManageLocations === false}
               size="sm"
               variant="outline"
               onClick={onManageLocations}
@@ -683,6 +704,8 @@ export function ClientDetailsTabContent({
               key={locationsRefreshKey}
               clientId={editedClient.client_id}
               isEditing={false}
+              loadLocations={loadQuickViewLocations}
+              updateLocation={updateQuickViewLocation}
             />
           </div>
           {!isAlgaDeskMode ? renderSurveySummaryCard({ summary: surveySummary }) : null}
@@ -698,7 +721,7 @@ export function ClientDetailsTabContent({
         <Button
           id="save-client-changes-btn"
           onClick={onSave}
-          disabled={isSaving}
+          disabled={isSaving || !quickViewCanUpdate}
         >
           {isSaving
             ? t('common.actions.saving', { defaultValue: 'Saving...' })
@@ -706,6 +729,7 @@ export function ClientDetailsTabContent({
         </Button>
         <Button
           id="add-ticket-btn"
+          disabled={editedClient.quickViewAccess?.canCreateTicket === false}
           onClick={onAddTicket}
           variant="default"
         >

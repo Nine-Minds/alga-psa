@@ -1751,6 +1751,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Det gick inte att läsa in kunduppgifterna.",
+    "permissionDenied": "Du har inte behörighet att visa den här kunden.",
     "loading": "Läser in…",
     "notFound": "Kunden hittades inte."
   },

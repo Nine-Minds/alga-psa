@@ -16,7 +16,8 @@ export * from './scheduleReminderJob';
 export * from './ceMaintenanceSchedules';
 export * from './accountingDiscountMapping';
 export * from './accountingMappingTargetPolicy';
-export * from './userResponseSanitizer';
+// User response projection is exported from the package root via lib/userResponse.
+// Keep the constants subpath compatibility module available for direct imports.
 export * from './seatTechnician';
 export * from './principalApiKey';
 export * from './timeEntryBillingMode';

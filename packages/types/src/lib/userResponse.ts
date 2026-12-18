@@ -70,6 +70,37 @@ export type PublicUserWithRoles = PublicUser & {
 // Compatibility name for existing API consumers.
 export type SafeApiUser = PublicUserWithRoles;
 
+/** Fields returned to user and team pickers; credentials and unrelated profile data stay private. */
+export type PublicUserPicker = Pick<IUserWithRoles,
+  'user_id' | 'username' | 'first_name' | 'last_name' | 'email' | 'icon' |
+  'is_inactive' | 'tenant' | 'user_type' | 'reports_to'
+>;
+
+const USER_PICKER_FIELDS = [
+  'user_id', 'username', 'first_name', 'last_name', 'email', 'icon',
+  'is_inactive', 'tenant', 'user_type', 'reports_to'
+] as const satisfies readonly (keyof PublicUserPicker)[];
+
+export function projectUserForPicker(user: Record<string, unknown>): PublicUserPicker {
+  const projected: Record<string, unknown> = {};
+  for (const field of USER_PICKER_FIELDS) {
+    if (field in user) projected[field] = user[field];
+  }
+  return projected as PublicUserPicker;
+}
+
+export type PublicTicketPageUser = Pick<IUserWithRoles, 'user_id' | 'first_name' | 'last_name' | 'email' | 'tenant'>;
+
+export function projectUserForTicketPage(user: PublicTicketPageUser): PublicTicketPageUser {
+  return {
+    user_id: user.user_id,
+    first_name: user.first_name,
+    last_name: user.last_name,
+    email: user.email,
+    tenant: user.tenant,
+  };
+}
+
 /** Project fields explicitly: new database columns are private until allowlisted. */
 export function sanitizeUserFields<T extends Record<string, any>>(user: T): PublicUser {
   const sanitized: Record<string, any> = {};

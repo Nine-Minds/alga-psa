@@ -23,6 +23,10 @@ import {
 } from '@alga-psa/authorization/projectReadAuthorization';
 import ProjectModel from '../models/project';
 
+// Keep the project package's existing name while delegating client decisions
+// to main's shared client authorization API.
+export { createClientAccessDecider as createClientReadDecider } from '@alga-psa/authorization/clientReadAuthorization';
+
 export {
   createProjectActionDecider,
   toProjectAuthorizationRecord,

@@ -3,24 +3,20 @@
 import type { IProject, IProjectTask, ITimeEntry } from '@alga-psa/types';
 import { createTenantKnex, tenantDb, withTransaction } from '@alga-psa/db';
 import { withAuth } from '@alga-psa/auth';
-import { Knex } from 'knex';
-import { isResolverGovernedUser } from '@alga-psa/authorization/recordCreateAuthorization';
-import type { IUserWithRoles } from '@alga-psa/types';
+import { hasPermission } from '@alga-psa/auth/rbac';
 import { createProjectReadDecider } from './projectReadAuthorization';
+import { isCoManagedReadFieldHidden } from '@alga-psa/co-managed/sharedWorkRedaction';
+import { coManagedProjectFamilyMask } from '@alga-psa/co-managed/projectFieldMask';
+import { Knex } from 'knex';
 
 export interface ProjectCompletionMetrics {
   taskCompletionPercentage: number;
+  hoursCompletionPercentage: number | null;
   totalTasks: number;
   completedTasks: number;
-  /**
-   * The hours figures derive from the project's budget (`budgeted_hours`). They are ABSENT, not zero, for a reader the
-   * kernel closes that column to (a seat technician): a budget of 0 would read as "no budget", and the key itself is
-   * commercial. Screens render the hours section only when `budgetedHours` is present.
-   */
-  hoursCompletionPercentage?: number;
-  budgetedHours?: number;
-  spentHours?: number;
-  remainingHours?: number;
+  budgetedHours: number | null;
+  spentHours: number;
+  remainingHours: number | null;
 }
 
 /**
@@ -37,28 +33,38 @@ export const calculateProjectCompletion = withAuth(async (
   return await withTransaction(db, async (trx: Knex.Transaction) => {
     const scopedDb = tenantDb(trx, tenant);
 
-    // A subject the kernel governs (a seat technician) may compute metrics only for a project it may read, and never
-    // sees the budget-derived hours. Everyone else is unchanged: this returns after the cached tenant probe.
-    // LEVERAGE: pattern resolver-governed-gate — "is this user governed by a built-in resolver?" is answered with the cached tenant probe at
-    // each write/read site that only a seat technician is held to (here, task writes via ProjectReadDecision.governed, time entries, comments).
-    let budgetClosed = false;
-    if (await isResolverGovernedUser(trx, { tenant, user })) {
-      const project = await scopedDb.table('projects').where({ project_id: projectId }).first('project_id', 'client_id', 'assigned_to');
-      const decision = project ? await (await createProjectReadDecider(trx, tenant, user as IUserWithRoles))(project) : null;
-      if (!decision?.allowed) throw new Error('Permission denied: Cannot read project');
-      budgetClosed = decision.redactedFields.includes('budgeted_hours');
+    if (!await hasPermission(user, 'project', 'read', trx)) {
+      throw new Error('Permission denied: Cannot read project');
     }
 
-    // Get project details
+    // Load only the identity fields needed for the shared record decision. Metrics are not queried before
+    // both coarse and record-level authorization succeeds.
     const project = await scopedDb.table('projects')
       .where({
         project_id: projectId,
       })
-      .first() as IProject | undefined;
+      .select('project_id', 'client_id', 'assigned_to')
+      .first() as Pick<IProject, 'project_id' | 'client_id' | 'assigned_to'> | undefined;
 
     if (!project) {
       throw new Error(`Project with ID ${projectId} not found`);
     }
+
+    const decideProjectRead = await createProjectReadDecider(trx, tenant, user);
+    const decision = await decideProjectRead(project);
+    if (!decision.allowed) {
+      throw new Error('Permission denied: Cannot read project');
+    }
+    if (coManagedProjectFamilyMask(decision.redactedFields, 'project').dropRow) {
+      throw new Error('Permission denied: Cannot read project');
+    }
+    const budgetHidden = isCoManagedReadFieldHidden(decision.redactedFields, [
+      'budgeted_hours', 'projects.budgeted_hours', 'fields.budgeted_hours',
+    ]);
+    const budgetRow = budgetHidden ? undefined : await scopedDb.table('projects')
+      .where({ project_id: projectId })
+      .select('budgeted_hours')
+      .first<{ budgeted_hours: number | string | null }>();
 
     // Get all tasks for the project
     const tasksQuery = scopedDb.table<IProjectTask>('project_tasks');
@@ -84,8 +90,6 @@ export const calculateProjectCompletion = withAuth(async (
     const completedTasks = tasks.filter(task => task.is_closed === true).length;
     const taskCompletionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
-    if (budgetClosed) return { taskCompletionPercentage, totalTasks, completedTasks };
-
     // Get time entries for the project
     const timeEntriesQuery = scopedDb.table<ITimeEntry>('time_entries');
     scopedDb.tenantJoin(timeEntriesQuery, 'project_tasks', 'time_entries.work_item_id', 'project_tasks.task_id', {
@@ -99,12 +103,12 @@ export const calculateProjectCompletion = withAuth(async (
       .select('time_entries.billable_duration');
 
     // Calculate hours-based completion
-    const budgetedHours = Number(project.budgeted_hours || 0) / 60; // Convert minutes to hours
+    const budgetedHours = budgetHidden ? null : Number(budgetRow?.budgeted_hours || 0) / 60; // Convert minutes to hours
     // Convert billable_duration from minutes to hours
     const spentMinutes = timeEntries.reduce((total, entry) => total + entry.billable_duration, 0);
     const spentHours = spentMinutes / 60; // Convert minutes to hours for display
-    const remainingHours = Math.max(0, budgetedHours - spentHours);
-    const hoursCompletionPercentage = budgetedHours > 0 ? Math.min(100, (spentHours / budgetedHours) * 100) : 0;
+    const remainingHours = budgetedHours === null ? null : Math.max(0, budgetedHours - spentHours);
+    const hoursCompletionPercentage = budgetedHours === null ? null : budgetedHours > 0 ? Math.min(100, (spentHours / budgetedHours) * 100) : 0;
 
     return {
       taskCompletionPercentage,

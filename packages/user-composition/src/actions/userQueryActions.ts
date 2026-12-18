@@ -4,7 +4,7 @@
 import User from '@alga-psa/db/models/user';
 import {
   isInteractiveUserType, USER_RESPONSE_FIELD_NAMES, USER_RESPONSE_COLUMNS,
-  sanitizeUserFields, sanitizeUserForResponse,
+  projectUserForPicker, sanitizeUserFields, sanitizeUserForResponse,
   type IUser, type IRole, type PublicUser, type PublicUserWithRoles, type IRoleWithPermissions,
 } from '@alga-psa/types';
 import { createTenantKnex, tenantDb } from '@alga-psa/db';
@@ -105,7 +105,7 @@ export const getAllUsersBasic = withAuth(async (
       return users.filter(user =>
         user.tenant === tenant &&
         (userType ? user.user_type === userType : true)
-      ).map(sanitizeUserFields);
+      ).map((user) => projectUserForPicker(sanitizeUserFields(user) as unknown as Record<string, unknown>));
     });
   } catch (error) {
     logger.error('Failed to fetch users:', error);

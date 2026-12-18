@@ -1626,7 +1626,7 @@ export default function ProjectDetail({
         if (stale) return;
 
         // A seat technician's metrics carry no budget-derived hours (the keys are absent); there is nothing to show.
-        if (metrics && metrics.budgetedHours !== undefined) setProjectMetrics({
+        if (metrics && metrics.budgetedHours != null) setProjectMetrics({
           taskCompletionPercentage: metrics.taskCompletionPercentage,
           hoursCompletionPercentage: metrics.hoursCompletionPercentage ?? 0,
           budgetedHours: metrics.budgetedHours,

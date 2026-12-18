@@ -13,10 +13,10 @@ type MspTicketsPageClientProps = Omit<
 >;
 
 export default function MspTicketsPageClient(props: MspTicketsPageClientProps) {
-  const renderClientDetails = useCallback(({ id, client }: { id: string; client: IClient }) => {
+  const renderClientDetails = useCallback(({ id, clientId }: { id: string; clientId: string }) => {
     return (
       <MspClientQuickViewProvider>
-        <ClientQuickView id={id} client={client} isInDrawer={true} quickView={true} />
+        <ClientQuickView id={id} clientId={clientId} isInDrawer={true} quickView={true} />
       </MspClientQuickViewProvider>
     );
   }, []);

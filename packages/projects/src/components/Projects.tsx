@@ -5,14 +5,14 @@ import { parse } from 'date-fns';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { DataTable } from '@alga-psa/ui/components/DataTable';
-import ClientNameCell from '@alga-psa/ui/components/ClientNameCell';
 import { ColumnDefinition } from '@alga-psa/types';
-import { IProject, IClient, DeletionValidationResult } from '@alga-psa/types';
+import { IProject, DeletionValidationResult } from '@alga-psa/types';
 import { ITag } from '@alga-psa/types';
 import { Button } from '@alga-psa/ui/components/Button';
 import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import ProjectQuickAdd from './ProjectQuickAdd';
-import { deleteProject, loadProjectListItemsByIds, searchProjectListIds } from '../actions/projectActions';
+import { ProjectClientCell } from './ProjectClientCell';
+import { deleteProject, loadProjectListItemsByIds, searchProjectListIds, type ProjectPickerClient } from '../actions/projectActions';
 import { findUserById } from '@alga-psa/user-composition/actions';
 import { findTagsByEntityIds, findAllTagsByType, isTagActionError } from '@alga-psa/tags/actions';
 import { TagFilter } from '@alga-psa/ui/components';
@@ -20,11 +20,11 @@ import { TagManager } from '@alga-psa/tags/components';
 import { useTagPermissions } from '@alga-psa/tags/hooks';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { toast } from 'react-hot-toast';
-import { MoreVertical, Pen, Trash2, XCircle, ExternalLink, FileText, Sparkles } from 'lucide-react';
+import { Search, MoreVertical, Pen, Trash2, XCircle, ExternalLink, FileText, Sparkles } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@alga-psa/ui/components/DropdownMenu';
-import { useDrawer, useClientDrawer } from "@alga-psa/ui";
+import { useClientDrawer, useDrawer } from "@alga-psa/ui";
 import ProjectDetailsEdit from './ProjectDetailsEdit';
-import { SearchInput } from '@alga-psa/ui/components/SearchInput';
+import { Input } from '@alga-psa/ui/components/Input';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { ContactPicker } from '@alga-psa/ui/components/ContactPicker';
 import UserPicker from '@alga-psa/ui/components/UserPicker';
@@ -37,7 +37,6 @@ import { DeadlineFilter, DeadlineFilterValue } from './DeadlineFilter';
 import { IContact } from '@alga-psa/types';
 import { IUser } from '@shared/interfaces/user.interfaces';
 import { getAllUsersBasic, getUserAvatarUrlsBatchAction } from '@alga-psa/user-composition/actions';
-import Drawer from '@alga-psa/ui/components/Drawer';
 import { ApplyTemplateDialog } from './project-templates/ApplyTemplateDialog';
 import { useClientIntegration } from '../context/ClientIntegrationContext';
 import { useTranslation } from 'react-i18next';
@@ -45,13 +44,10 @@ import { useFormatters } from '@alga-psa/ui/lib/i18n/client';
 import { ShortcutActiveRegion, usePageCreateShortcut } from '@alga-psa/ui/keyboard-shortcuts';
 import { LIST_VIEW_URL_PARAM } from '@alga-psa/list-views';
 import { useListViews } from '@alga-psa/list-views/hooks';
-import { getListView } from '@alga-psa/list-views/actions';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
-  collectViewClientIds,
   createProjectListViewAdapter,
   pickProjectViewFilters,
-  resolveKnownClientIds,
   type ProjectListLiveState,
 } from '../lib/projectListViewAdapter';
 
@@ -167,6 +163,8 @@ function parseFiltersFromSearch(search: string): ProjectListFilters {
 
 interface ProjectsProps {
   initialProjects: IProject[];
+  clients: ProjectPickerClient[];
+  projectClientMetadata: ProjectPickerClient[];
   initialFilters?: Partial<ProjectListFilters>;
   initialProjectTags?: Record<string, ITag[]>;
   initialAllUniqueTags?: ITag[];
@@ -191,13 +189,13 @@ export const DEFAULT_PROJECT_FILTERS: ProjectListFilters = {
   pageSize: 10,
 };
 
-export default function Projects({ initialProjects, initialFilters, initialProjectTags, initialAllUniqueTags, canCreateProjects = true, smartSearchAvailable = false }: ProjectsProps) {
+export default function Projects({ initialProjects, clients, projectClientMetadata, initialFilters, initialProjectTags, initialAllUniqueTags, canCreateProjects = true, smartSearchAvailable = false }: ProjectsProps) {
   const { t } = useTranslation(['features/projects', 'common']);
   // toLocaleDateString() with no locale follows the browser, not the app.
   const { formatDate } = useFormatters();
   const projectListT = useCallback((key: string, fallback: string, options?: Record<string, unknown>) =>
     t(`projectList.${key}`, { defaultValue: fallback, ...(options ?? {}) }), [t]);
-  const { getAllContacts, getContactByContactNameId, getClientById, getExistingClientIds, renderQuickAddContact, renderClientDetails } = useClientIntegration();
+  const { getAllContacts, getContactByContactNameId, renderQuickAddContact } = useClientIntegration();
   // Pre-fetch tag permissions to prevent individual API calls
   useTagPermissions(['project']);
 
@@ -262,10 +260,6 @@ export default function Projects({ initialProjects, initialFilters, initialProje
   // Data for pickers
   const [contacts, setContacts] = useState<IContact[]>([]);
   const [users, setUsers] = useState<IUser[]>([]);
-
-  // Quick View state
-  const [quickViewClient, setQuickViewClient] = useState<IClient | null>(null);
-  const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
 
   // Ref to track last applied URL search string (prevents duplicate updates)
   const lastAppliedSearchRef = useRef<string>('');
@@ -410,19 +404,12 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     columnSizing,
   }), [activeFilters, tableSort, columnSizing]);
 
-  // Saved views are checked against only the clients they reference (never the whole
-  // client table). Until that lookup has run for the loaded views, `ready` holds the
-  // hook back from applying one, so a view is never sanitised against an unchecked set.
-  const [knownClientIds, setKnownClientIds] = useState<ReadonlySet<string>>(() => new Set());
-  const [savedViewClientsChecked, setSavedViewClientsChecked] = useState(false);
-  const checkedViewClientIdsRef = useRef<Set<string>>(new Set());
-
   const projectListViewAdapter = useMemo(() => createProjectListViewAdapter({
     defaultFilters: pickProjectViewFilters(DEFAULT_PROJECT_FILTERS as Record<string, unknown>),
     defaultSort: DEFAULT_PROJECT_SORT,
     defaultPageSize: DEFAULT_PROJECT_FILTERS.pageSize ?? 10,
-    known: { clientIds: knownClientIds },
-  }), [knownClientIds]);
+    known: { clientIds: new Set(clients.map((client) => client.client_id)) },
+  }), [clients]);
 
   const handleListViewApply = useCallback((next: ProjectListLiveState, meta: { viewId: string | null }) => {
     if (filterUpdateTimeoutRef.current) {
@@ -452,42 +439,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     urlHasExplicitState: entryUrlHasFilters.current,
     // Projects mirror their filters into the URL, so they own the single write.
     ownsUrl: true,
-    ready: savedViewClientsChecked,
   });
-
-  const savedViews = listViews.views;
-  const savedViewsLoading = listViews.isLoading;
-  useEffect(() => {
-    if (savedViewsLoading) return;
-    let cancelled = false;
-    void (async () => {
-      const referenced = new Set(collectViewClientIds(savedViews));
-      // A `?view=` link can open a view the list does not include; its client counts too.
-      const requestedViewId = new URLSearchParams(window.location.search).get(LIST_VIEW_URL_PARAM);
-      if (requestedViewId && !savedViews.some((view) => view.view_id === requestedViewId)) {
-        try {
-          const requested = await getListView(requestedViewId);
-          if (requested && !('actionError' in requested) && !('permissionError' in requested)) {
-            collectViewClientIds([requested as { settings: { filters?: { clientId?: string } | null } }])
-              .forEach((id) => referenced.add(id));
-          }
-        } catch (error) {
-          console.error('[projects] failed to load requested view', error);
-        }
-      }
-      const unchecked = Array.from(referenced).filter((id) => !checkedViewClientIdsRef.current.has(id));
-      if (unchecked.length > 0) {
-        const existing = await resolveKnownClientIds(unchecked, getExistingClientIds);
-        if (cancelled) return;
-        unchecked.forEach((id) => checkedViewClientIdsRef.current.add(id));
-        setKnownClientIds((previous) => new Set([...previous, ...existing]));
-      }
-      if (!cancelled) setSavedViewClientsChecked(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [savedViews, savedViewsLoading, getExistingClientIds]);
 
   const handleTagsChange = (projectId: string, tags: ITag[]) => {
     projectTagsRef.current[projectId] = tags;
@@ -760,6 +712,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     openDrawer(
       <ProjectDetailsEdit
         initialProject={project}
+        clients={clients}
         onSave={(updatedProject) => {
           setProjects(prevProjects =>
             prevProjects.map((p): IProject =>
@@ -840,24 +793,6 @@ export default function Projects({ initialProjects, initialFilters, initialProje
     }
   };
 
-  const onQuickViewClient = (clientId: string) => {
-    if (clientDrawer) {
-      clientDrawer.openClientDrawer(clientId);
-      return;
-    }
-    void (async () => {
-      try {
-        const client = await getClientById(clientId);
-        if (client) {
-          setQuickViewClient(client);
-          setIsQuickViewOpen(true);
-        }
-      } catch (error) {
-        console.error('[projects] failed to load client for quick view', error);
-      }
-    })();
-  };
-
   const formatDisplayDate = (value: unknown): string => {
     if (value == null) return projectListT('notAvailable', 'N/A');
 
@@ -909,23 +844,13 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       title: projectListT('columns.client', 'Client'),
       dataIndex: 'client_id',
       width: '12%',
-      render: (value, record) => {
-        if (!value || !record.client_name) return <ClientNameCell clientName={null} />;
-
-        return (
-          <ClientNameCell clientId={value} clientName={record.client_name} logoUrl={record.client_logo_url ?? null}>
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onQuickViewClient(value);
-              }}
-              className="text-blue-500 hover:underline text-left whitespace-normal break-words"
-            >
-              {record.client_name}
-            </button>
-          </ClientNameCell>
-        );
-      }
+      render: (_value, record) => <ProjectClientCell
+        project={record}
+        clients={projectClientMetadata}
+        onOpenClient={clientDrawer
+          ? (clientId, projectId) => clientDrawer.openClientDrawer(clientId, { projectId })
+          : undefined}
+      />
     },
     {
       title: projectListT('columns.contact', 'Contact'),
@@ -1123,17 +1048,17 @@ export default function Projects({ initialProjects, initialFilters, initialProje
       </div>
 
       {/* Filter section */}
-      <div className="mb-6 flex flex-wrap items-center gap-2">
+      <div className="mb-6 flex flex-wrap items-center gap-2 [&>div]:max-w-full">
           {/* Search bar */}
-          <div className="relative p-0.5 shrink-0">
-            <SearchInput
+          <div className="relative p-0.5 w-64 max-w-full min-w-0 shrink-0">
+            <Input
+              type="text"
               placeholder={smartSearchAvailable
                 ? projectListT('searchSmart', 'Search projects, tasks, and comments… Enter for smart search')
                 : projectListT('searchPlaceholder', 'Search projects, tasks, and comments')}
-              className="py-2 w-64 h-9 text-sm"
+              className={`pl-10 py-2 ${activeFilters.searchQuery ? 'pr-11' : 'pr-4'}`}
               value={activeFilters.searchQuery || ''}
               onChange={(e) => handleFilterChange({ searchQuery: e.target.value || undefined })}
-              onClear={() => handleFilterChange({ searchQuery: undefined })}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && smartSearchAvailable && (activeFilters.searchQuery ?? '').trim().length > 0) {
                   e.preventDefault();
@@ -1143,6 +1068,18 @@ export default function Projects({ initialProjects, initialFilters, initialProje
                 }
               }}
             />
+            <Search size={20} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+            {activeFilters.searchQuery && (
+              <button
+                id="projects-search-clear"
+                type="button"
+                aria-label={projectListT('clearSearch', 'Clear search')}
+                onClick={() => handleFilterChange({ searchQuery: undefined })}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-gray-600"
+              >
+                <XCircle size={16} />
+              </button>
+            )}
           </div>
           {smartSearchAvailable && (
             <Button
@@ -1188,6 +1125,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
           {/* Client filter */}
           <ClientPicker
             id="project-client-filter"
+            clients={clients}
             onSelect={(clientId) => handleFilterChange({ clientId: clientId || undefined })}
             selectedClientId={activeFilters.clientId || null}
             filterState={clientFilterState}
@@ -1195,7 +1133,8 @@ export default function Projects({ initialProjects, initialFilters, initialProje
             clientTypeFilter={clientClientTypeFilter}
             onClientTypeFilterChange={setClientClientTypeFilter}
             fitContent={true}
-            triggerButtonClassName="bg-white dark:bg-[rgb(var(--color-card))]"
+            className="max-w-full"
+            triggerButtonClassName="max-w-full bg-white dark:bg-[rgb(var(--color-card))]"
           />
 
           {/* Contact filter */}
@@ -1225,6 +1164,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
               handleFilterChange({ contactId: newContact.contact_name_id });
               setIsQuickAddContactOpen(false);
             },
+            clients,
             selectedClientId: activeFilters.clientId || undefined,
           })}
 
@@ -1350,6 +1290,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
         <ProjectQuickAdd
           onClose={() => setShowQuickAdd(false)}
           onProjectAdded={handleProjectAdded}
+          clients={clients}
         />
       )}
 
@@ -1376,20 +1317,6 @@ export default function Projects({ initialProjects, initialFilters, initialProje
         isDeleting={isDeleteProcessing}
       />
 
-      {/* Client Quick View Drawer */}
-      <Drawer
-        isOpen={isQuickViewOpen}
-        onClose={() => {
-          setIsQuickViewOpen(false);
-          setQuickViewClient(null);
-        }}
-      >
-        {quickViewClient && renderClientDetails({
-            client: quickViewClient,
-            isInDrawer: true,
-            quickView: true,
-          })}
-      </Drawer>
     </div>
   );
 }

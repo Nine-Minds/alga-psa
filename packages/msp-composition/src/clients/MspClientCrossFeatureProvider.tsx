@@ -29,6 +29,14 @@ import { MspAssetAudits } from '../assets/MspAssetAudits';
 import ClientAssets from './MspClientAssets';
 import MspClientTickets from './MspClientTickets';
 import MspContactTickets from './MspContactTickets';
+import {
+  getProjectClientQuickView,
+  getProjectClientQuickViewContacts,
+  getProjectClientLocationsQuickView,
+  updateProjectClientQuickView,
+  updateProjectClientLocationQuickView,
+  mutateProjectClientLocationQuickView,
+} from '@alga-psa/projects/actions/projectActions';
 
 export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegration }: {
   children: ReactNode;
@@ -220,6 +228,12 @@ export function MspClientCrossFeatureProvider({ children, clientCoManagedIntegra
 
   const value = useMemo<ClientCrossFeatureCallbacks>(
     () => ({
+      loadClientQuickView: getProjectClientQuickView,
+      loadClientQuickViewContacts: getProjectClientQuickViewContacts,
+      updateClientQuickView: updateProjectClientQuickView,
+      loadClientQuickViewLocations: getProjectClientLocationsQuickView,
+      updateClientQuickViewLocation: updateProjectClientLocationQuickView,
+      mutateClientQuickViewLocation: mutateProjectClientLocationQuickView,
       renderQuickAddTicket,
       getTicketFormOptions,
       renderSurveySummaryCard,

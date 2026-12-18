@@ -84,6 +84,18 @@ describe('projects smart search wiring contract', () => {
     expect(source).toContain("} else if (e.key === 'Escape' && smartSearch.active) {");
   });
 
+  it('keeps the search and filter controls reachable when the row wraps, and clears the active search value', () => {
+    const toolbarStart = source.indexOf('{/* Filter section */}');
+    const toolbarEnd = source.indexOf('<div className="bg-white shadow rounded-lg p-4">', toolbarStart);
+    const toolbar = source.slice(toolbarStart, toolbarEnd);
+    expect(toolbar).toContain('flex flex-wrap items-center gap-2');
+    expect(toolbar).toContain('shrink-0');
+    expect(toolbar).toContain('w-64');
+    expect(toolbar).toContain("onClick={() => handleFilterChange({ searchQuery: undefined })}");
+    expect(toolbar).toContain("onChange={(e) => handleFilterChange({ searchQuery: e.target.value || undefined })}");
+    expect(toolbar).toContain("${activeFilters.searchQuery ? 'pr-11' : 'pr-4'}");
+  });
+
   it('does not mirror smart mode into the URL', () => {
     expect(source).not.toMatch(/params\.set\(['"]smart/);
     const builderStart = source.indexOf('function buildURLFromFilters');

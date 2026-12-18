@@ -1,0 +1,164 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({
+  permittedClientIds: new Set<string>(['client-1']),
+  clientRows: [] as any[],
+  client: null as any,
+  contacts: [] as any[],
+  locations: [] as any[],
+  filterLocations: [] as any[],
+  lastClientNarrowing: false,
+  lastContactNarrowing: false,
+  redactedFieldsOverride: null as string[] | null,
+}));
+const permissionMock = vi.fn(async () => true);
+const permissionsMock = vi.fn(async () => [{ granted: true }, { granted: false }]);
+const clientModelMock = vi.fn(async () => state.client);
+const contactsByClientMock = vi.fn(async (_trx: any, _tenant: any, _id: any, _status: any, _sort: any, _direction: any, scope: any) => {
+  scope?.narrowQuery?.({ where: () => { state.lastContactNarrowing = true; return {} as any; } });
+  return state.contacts;
+});
+const searchClientsMock = vi.fn(async (_trx: any, _tenant: any, _user: any, _params: any, scope: any) => {
+  scope?.narrowQuery?.({ where: () => { state.lastClientNarrowing = true; return {} as any; } });
+  const clients = state.clientRows.filter((client) => state.permittedClientIds.has(client.client_id));
+  return { clients, total: clients.length };
+});
+
+vi.mock('@alga-psa/auth', () => ({
+  withAuth: (handler: any) => (...args: any[]) => Reflect.apply(handler, null, [{ user_id: 'user-1', user_type: 'internal', roles: [] }, { tenant: 'tenant-1' }, ...args]),
+  hasPermission: (...args: any[]) => Reflect.apply(permissionMock, null, args),
+  checkMultiplePermissions: () => permissionsMock(),
+}));
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: {} }),
+  withTransaction: async (_db: any, callback: any) => callback({}),
+  tenantDb: () => ({ tenantJoin: vi.fn(), table: (table: string) => {
+    const rows = table === 'client_locations as loc' ? state.filterLocations : [];
+    const query: any = { where: () => query, select: () => query, orderBy: () => query,
+      first: async () => undefined,
+      then: (resolve: (value: any[]) => unknown, reject: (error: unknown) => unknown) => Promise.resolve(rows).then(resolve, reject) };
+    return query;
+  } }),
+}));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({
+    narrowing: async (resource: string) => ({ apply: (query: any) => {
+      if (resource === 'client') state.lastClientNarrowing = true;
+      query.where?.(() => {});
+    } }),
+    permits: async (_resource: string, id: string) => state.permittedClientIds.has(id),
+  }),
+}));
+vi.mock('@alga-psa/authorization/clientReadAuthorization', () => ({
+  createClientAccessDecider: async () => async (row: any) => state.redactedFieldsOverride
+    ? { allowed: true, redactedFields: state.redactedFieldsOverride }
+    : row.client_id === 'client-denied'
+    ? { allowed: false, redactedFields: [] }
+    : row.client_id === 'client-location-redacted'
+      ? { allowed: true, redactedFields: ['location_address'] }
+      : row.client_id === 'client-location-id-hidden'
+        ? { allowed: true, redactedFields: ['client_id'] }
+      : row.client_id === 'client-redacted'
+      ? { allowed: true, redactedFields: ['client_name', 'billing_email'] }
+      : { allowed: true, redactedFields: [] },
+}));
+vi.mock('@alga-psa/shared/ticketClients/clients', () => ({ getClientById: (...args: any[]) => Reflect.apply(clientModelMock, null, args) }));
+vi.mock('@alga-psa/shared/ticketClients/contacts', () => ({
+  getContactByContactNameId: vi.fn(), getAllActiveContacts: vi.fn(), getContactsByClient: (...args: any[]) => Reflect.apply(contactsByClientMock, null, args),
+}));
+vi.mock('@alga-psa/shared/ticketClients/clientPicker', () => ({ searchClientsForPicker: (...args: any[]) => Reflect.apply(searchClientsMock, null, args) }));
+vi.mock('@alga-psa/shared/ticketClients/locations', () => ({ getClientLocations: async () => state.locations }));
+vi.mock('@alga-psa/shared/models/contactLocation', () => ({ getContactLocations: vi.fn(), resolveContactLocationId: vi.fn() }));
+vi.mock('@alga-psa/shared/billingClients/billingProfiles', () => ({ listClientBillingProfiles: vi.fn() }));
+vi.mock('@alga-psa/tags/lib/displayTags', () => ({ attachDisplayTags: async (_db: any, _tenant: any, _user: any, _type: any, rows: any[]) => rows.map((row) => ({ ...row, displayTags: [] })) }));
+vi.mock('@alga-psa/formatting/avatarUtils', () => ({ getClientLogoUrl: vi.fn(async () => 'https://logo.invalid/client.png') }));
+
+import { getClientById, getClientLocations, getContactsByClient, searchClientsForPicker, listTicketFilterLocations } from './clientLookupActions';
+
+describe('ticket client lookup authorization integration', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.permittedClientIds = new Set(['client-1']);
+    state.clientRows = [];
+    state.client = null;
+    state.contacts = [];
+    state.locations = [];
+    state.filterLocations = [];
+    state.lastClientNarrowing = false;
+    state.lastContactNarrowing = false;
+    state.redactedFieldsOverride = null;
+    permissionsMock.mockResolvedValue([{ granted: true }, { granted: false }]);
+  });
+
+  it('refuses contacts for an out-of-scope client and applies contact narrowing to allowed reads', async () => {
+    await expect(getContactsByClient('client-denied')).rejects.toThrow('VALIDATION_ERROR');
+    expect(contactsByClientMock).not.toHaveBeenCalled();
+
+    state.contacts = [{ contact_name_id: 'contact-1', full_name: 'Visible contact' }];
+    await expect(getContactsByClient('client-1')).resolves.toEqual(state.contacts);
+    expect(state.lastContactNarrowing).toBe(true);
+  });
+
+  it('preserves billing projection on client detail reads', async () => {
+    state.client = { client_id: 'client-1', client_name: 'Visible client', billing_email: 'billing-canary@example.test', billing_contact_id: 'contact-billing' };
+    const result = await getClientById('client-1');
+    expect(result).toMatchObject({ client_id: 'client-1', client_name: 'Visible client' });
+    expect(result).not.toHaveProperty('billing_email');
+    expect(result).not.toHaveProperty('billing_contact_id');
+  });
+
+  it('masks nested client properties and the website aliases on detail reads', async () => {
+    state.client = {
+      client_id: 'client-1', client_name: 'Visible client', url: 'https://private.example',
+      properties: { website: 'https://private.example', industry: 'Private industry', status: 'Active' },
+    };
+    state.redactedFieldsOverride = ['properties.industry', 'url'];
+
+    const result = await getClientById('client-1');
+
+    expect(result).not.toHaveProperty('url');
+    expect(result?.properties).toEqual({ status: 'Active' });
+  });
+
+  it('keeps ticket location reads scoped and masks address fields before returning them', async () => {
+    state.locations = [{ location_id: 'location-1', client_id: 'client-location-redacted', location_name: 'Office', address_line1: 'Hidden street' }];
+    state.permittedClientIds.add('client-location-redacted');
+    const result = await getClientLocations('client-location-redacted');
+    expect(result).toEqual([{ location_id: 'location-1', client_id: 'client-location-redacted', location_name: 'Office', address_line1: null }]);
+    await expect(getClientLocations('client-denied')).resolves.toEqual([]);
+
+    state.permittedClientIds.add('client-location-id-hidden');
+    await expect(getClientLocations('client-location-id-hidden')).resolves.toEqual([]);
+  });
+
+  it('does not use a redacted street address as a ticket filter fallback label', async () => {
+    state.permittedClientIds.add('client-location-redacted');
+    state.filterLocations = [
+      { location_id: 'location-hidden-address', location_name: null, address_line1: 'Hidden street canary', client_id: 'client-location-redacted', client_name: 'Client' },
+      { location_id: 'location-named', location_name: 'Permitted Office', address_line1: 'Visible street', client_id: 'client-1', client_name: 'Client' },
+    ];
+    const options = await listTicketFilterLocations();
+    expect(options).toEqual([
+      { location_id: 'location-hidden-address', location_name: 'location-hidden-address', client_id: 'client-location-redacted', client_name: 'Client' },
+      { location_id: 'location-named', location_name: 'Permitted Office', client_id: 'client-1', client_name: 'Client' },
+    ]);
+    expect(JSON.stringify(options)).not.toContain('Hidden street canary');
+  });
+
+  it('filters record-denied clients and masks record-redacted picker identity', async () => {
+    state.permittedClientIds = new Set(['client-1', 'client-denied', 'client-redacted']);
+    state.clientRows = [
+      { client_id: 'client-1', client_name: 'Visible client', client_type: 'company', is_inactive: false, notes: 'private' },
+      { client_id: 'client-denied', client_name: 'Denied client', client_type: 'company', is_inactive: false },
+      { client_id: 'client-redacted', client_name: 'Hidden name', client_type: 'company', is_inactive: false },
+      { client_id: 'client-out-of-scope', client_name: 'Out of scope', client_type: 'company', is_inactive: false },
+    ];
+    const result = await searchClientsForPicker();
+    expect(result.clients).toEqual([
+      { client_id: 'client-1', client_name: 'Visible client', client_type: 'company', is_inactive: false, logoUrl: null, displayTags: [] },
+      { client_id: 'client-redacted', client_name: null, client_type: 'company', is_inactive: false, logoUrl: null, displayTags: [] },
+    ]);
+    expect(result.total).toBe(2);
+    expect(state.lastClientNarrowing).toBe(true);
+  });
+});

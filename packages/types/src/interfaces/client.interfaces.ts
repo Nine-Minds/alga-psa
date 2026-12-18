@@ -10,9 +10,22 @@ export interface IClientSummary extends TenantEntity {
     contractLine?: IContractLine;
 }
 
+export interface ClientQuickViewAccess {
+  redactedFields: string[];
+  canUpdate: boolean;
+  canDelete: boolean;
+  canManageLocations: boolean;
+  canCreateTicket: boolean;
+}
+
+export type ClientLocationMutation =
+  | { kind: 'create'; data: Omit<IClientLocation, 'location_id' | 'tenant' | 'created_at' | 'updated_at'> }
+  | { kind: 'delete' | 'setDefault'; locationId: string };
+
 export interface IClient extends TenantEntity, ITaggable {
   /** Chip tags for the viewer (display rules); set by picker/list loaders, not stored. */
   displayTags?: IDisplayTag[];
+  quickViewAccess?: ClientQuickViewAccess;
   client_id: string;
   client_name: string;
   client_type?: 'company' | 'individual' | null;
@@ -122,6 +135,13 @@ export interface IClientLocation extends TenantEntity {
   created_at?: ISO8601String;
   updated_at?: ISO8601String;
 }
+
+/** A location read projection; hidden values are null and cannot be edited in the form. */
+export type ClientLocationView = {
+  [Field in keyof IClientLocation]: IClientLocation[Field] | null;
+} & Pick<IClientLocation, 'location_id' | 'client_id'> & {
+  redactedFields?: Array<keyof IClientLocation>;
+};
 
 // Type for client with default location data joined
 export interface IClientWithLocation extends IClient {

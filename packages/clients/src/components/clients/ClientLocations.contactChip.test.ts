@@ -17,11 +17,11 @@ describe('ClientLocations contact chip', () => {
 
   it('only reads and renders the contacts when the caller asks for them', () => {
     expect(source).toContain('showContacts = true');
-    expect(source).toContain('if (showContacts) {\n        const fetchedContacts = await getClientLocationContacts(clientId);');
-    expect((source.match(/contacts=\{showContacts \? contactsByLocation/g) ?? []).length).toBe(2);
-    // Nothing renders the chip or the MSP link outside that gate.
+    expect(source).toMatch(/if \(showContacts && !loadAuthorizedLocations\) \{\s*const fetchedContacts = await getClientLocationContacts\(clientId\);/);
+    expect(source).toContain('setContactsByLocation({});');
+    expect((source.match(/contacts=\{contactsByLocation\[location\.location_id\] \?\? \[\]\}/g) ?? []).length).toBe(2);
+    // When contacts are disabled, the guarded load leaves the chip inputs empty.
     expect(source).toContain('href={`/msp/contacts/${contact.contact_name_id}`}');
-    expect(source.includes('contacts={contactsByLocation')).toBe(false);
   });
 
   it('is off in the client portal, in both the read-only line and the manage dialog', () => {

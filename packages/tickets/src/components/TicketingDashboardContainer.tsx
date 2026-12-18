@@ -203,7 +203,7 @@ interface TicketingDashboardContainerProps {
     /** The handoff the reader may start on selected tickets (MSP staff: to client IT; a seat technician: to the MSP). Absent: none. */
     seatHandoffDirection?: 'client_it' | 'msp';
   };
-  currentUser: IUser;
+  currentUser: Pick<IUser, 'user_id' | 'first_name' | 'last_name' | 'email' | 'tenant'>;
   initialFilters?: Partial<ITicketListFilters>;
   initialPage?: number;
   initialPageSize?: number;

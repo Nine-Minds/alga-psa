@@ -222,12 +222,12 @@ interface TicketingDashboardProps {
   onFilterChange: (update: Partial<ITicketListFilters>, options?: TicketFilterChangeOptions) => void;
   filterValues: Partial<ITicketListFilters>;
   isLoadingMore: boolean;
-  user?: IUser;
+  user?: Pick<IUser, 'user_id' | 'tenant'>;
   displaySettings?: TicketingDisplaySettings;
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';
   onSortChange: (sortBy: string, sortDirection: 'asc' | 'desc') => void;
-  renderClientDetails?: (args: { id: string; client: IClient }) => React.ReactNode;
+  renderClientDetails?: (args: { id: string; clientId: string }) => React.ReactNode;
   renderContactDetails?: (args: { id: string; contact: IContact; clients: IClient[]; userId?: string }) => React.ReactNode;
   initialAgentAvatarUrls?: Record<string, string | null>;
   initialTeamAvatarUrls?: Record<string, string | null>;
@@ -1200,19 +1200,9 @@ const TicketingDashboard: React.FC<TicketingDashboardProps> = ({
       '900px'
     );
     try {
-      const client = await getClientById(clientId);
-      if (!client) {
-        replaceDrawer(
-          <div className="p-4 text-sm text-gray-600">
-            {t('dashboard.drawer.clientNotFound', 'Client not found.')}
-          </div>
-        );
-        return;
-      }
-
       replaceDrawer(
         renderClientDetails
-          ? renderClientDetails({ id: `${id}-client-details`, client })
+          ? renderClientDetails({ id: `${id}-client-details`, clientId })
           : (
             <div className="p-4 text-sm text-gray-600">
               {t('dashboard.drawer.clientRendererMissing', 'Client details are unavailable in this context.')}

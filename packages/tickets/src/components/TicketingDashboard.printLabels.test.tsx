@@ -16,9 +16,9 @@ import userEvent from '@testing-library/user-event';
 import TicketingDashboard from './TicketingDashboard';
 import { TicketsRouteProvider, useTicketsRouteState } from './TicketsRouteProvider';
 
-function ReviewSelectOffPageTicket() {
+function SelectOffPageTicket() {
   const { setSelectedTicketIds } = useTicketsRouteState();
-  return <button onClick={() => setSelectedTicketIds(new Set(['t-99']))}>Review select offpage</button>;
+  return <button onClick={() => setSelectedTicketIds(new Set(['t-99']))}>Select off-page ticket</button>;
 }
 
 const h = vi.hoisted(() => {
@@ -26,9 +26,9 @@ const h = vi.hoisted(() => {
   const searchState: { batches: any[][]; rows: any[]; callbacks: Map<number, (metadata: any) => void> } = {
     batches: [], rows: [], callbacks: new Map(),
   };
-  const reviewPrint: { prepare?: () => Promise<void> } = {};
-  const loadByIds = vi.fn();
   const tagCallbacks: Array<(tags: any[]) => void> = [];
+  const print = { prepare: null as null | (() => Promise<void>) };
+  const loadByIds = vi.fn(async (_scope: unknown, ids: string[]) => ({ tickets: ids.map((id) => ({ ticket_id: id, title: `Hydrated ${id}` })), metadata: { ticketTags: {}, agentAvatarUrls: {}, teamAvatarUrls: {} } }));
   const autoMock = (overrides: Record<string, unknown> = {}) => () =>
     new Proxy(overrides, {
       has: () => true,
@@ -50,9 +50,10 @@ const h = vi.hoisted(() => {
     }, [props.runToken, props.onRowMetadata]);
     const row = searchState.rows[props.runToken - 1] ?? { ticket_id: 't-0', title: 'Ticket 0' };
     const title = props.columns.find((column: any) => column.dataIndex === 'title');
-    return React.createElement('div', { 'data-testid': 'smart-search-row' }, title?.render?.(row.title, row, 0) ?? row.title);
+    const selection = props.columns.find((column: any) => column.dataIndex === 'selection');
+    return React.createElement('div', { 'data-testid': 'smart-search-row' }, selection?.render?.(undefined, row, 0), title?.render?.(row.title, row, 0) ?? row.title);
   };
-  return { autoMock, NullComponent, searchState, SmartSearchResults, reviewPrint, loadByIds, tagCallbacks };
+  return { autoMock, NullComponent, searchState, SmartSearchResults, print, loadByIds, tagCallbacks };
 });
 
 vi.mock('@alga-psa/ui/components', () => ({
@@ -104,10 +105,7 @@ vi.mock('@alga-psa/ui/keyboard-shortcuts', () => ({
   useCatalogShortcut: () => undefined,
   useShortcutScope: () => undefined,
 }));
-vi.mock('@alga-psa/tags/hooks', async () => {
-  const actual = await vi.importActual<any>('@alga-psa/tags/hooks');
-  return { ...actual, useTagPermissions: () => undefined };
-});
+vi.mock('@alga-psa/tags/hooks', () => ({ useTagPermissions: () => undefined, useSeedTags: () => undefined }));
 vi.mock('@alga-psa/ui/ui-reflection/ReflectionContainer', () => ({
   ReflectionContainer: ({ children }: any) => <div>{children}</div>,
 }));
@@ -116,8 +114,8 @@ vi.mock('@alga-psa/ui/ui-reflection/withDataAutomationId', () => ({
   withUIReflectionId: (c: unknown) => c,
 }));
 vi.mock('@alga-psa/ui/hooks', async () => {
-  const actual = await vi.importActual<any>('@alga-psa/ui/hooks');
-  return { ...actual, useRangeSelection: actual.useRangeSelection };
+  const actual = await vi.importActual<any>('@alga-psa/ui/hooks/useRangeSelection');
+  return { useRangeSelection: actual.useRangeSelection, useCapability: () => ({ enabled: false }) };
 });
 
 vi.mock('@alga-psa/ui/components/Button', () => ({
@@ -135,18 +133,19 @@ vi.mock('@alga-psa/ui/components/DropdownMenu', () => ({
   DropdownMenuItem: ({ children }: any) => <div>{children}</div>,
   DropdownMenuSeparator: () => null,
 }));
-// Render only the selection column of each row.
+// Render the dashboard's real column definitions, including tags and client links.
 vi.mock('@alga-psa/ui/components/DataTable', () => ({
   DataTable: ({ id, data = [], columns = [] }: any) => {
     const selection = columns.find((c: any) => c.dataIndex === 'selection');
-    const title = columns.find((c: any) => c.dataIndex === 'title');
     return (
-      <table id={id} data-columns={columns.map((c: any) => c.dataIndex).join(',')}>
+      <table id={id} data-columns={columns.map((column: any) => column.dataIndex).join(',')}>
         <tbody>
           {data.map((record: any, i: number) => (
             <tr key={record.ticket_id ?? i}>
               <td>{selection?.render ? selection.render(undefined, record, i) : null}</td>
-              <td>{title?.render ? title.render(record.title, record, i) : record.title}</td>
+              {columns.filter((column: any) => column.dataIndex !== 'selection').map((column: any) => (
+                <td key={String(column.dataIndex)}>{column.render ? column.render(record[column.dataIndex], record, i) : record[column.dataIndex]}</td>
+              ))}
             </tr>
           ))}
         </tbody>
@@ -180,11 +179,13 @@ vi.mock('@alga-psa/ui/components/ClientPicker', h.autoMock());
 vi.mock('@alga-psa/ui/components/tags/TagFilter', h.autoMock());
 vi.mock('@alga-psa/ui/components/tags', h.autoMock());
 vi.mock('@alga-psa/ui/components/PrintableTable', () => ({
-  PrintableTable: ({ rows, columns }: any) => (
-    <div data-testid="review-print">{rows.map((row: any) => <span key={row.ticket_id}>{columns.find((column: any) => column.key === 'tags')?.render(row)}</span>)}</div>
+  PrintableTable: ({ rows = [], columns = [] }: any) => (
+    <div data-testid="print-rows">{rows.map((row: any) => (
+      <div key={row.ticket_id}>{row.title}<span>{columns.find((column: any) => column.key === 'tags')?.render(row)}</span></div>
+    ))}</div>
   ),
 }));
-vi.mock('@alga-psa/ui/components/ShareActionsMenu', h.autoMock());
+vi.mock('@alga-psa/ui/components/ShareActionsMenu', () => ({ ShareActionsMenu: ({ actions = [] }: any) => <div>{actions.map((action: any) => <button key={action.id} id={action.id} disabled={action.disabled}>{action.label}</button>)}</div> }));
 vi.mock('@alga-psa/ui/components/Dialog', h.autoMock());
 vi.mock('@alga-psa/ui/components/Alert', h.autoMock());
 vi.mock('@alga-psa/ui/components/Spinner', h.autoMock());
@@ -192,13 +193,10 @@ vi.mock('@alga-psa/ui/components/MultiUserAndTeamPicker', h.autoMock());
 vi.mock('@alga-psa/ui/components/DatePicker', h.autoMock());
 vi.mock('@alga-psa/teams/actions', h.autoMock());
 vi.mock('@alga-psa/user-composition/actions', h.autoMock());
-vi.mock('../actions/ticketActions', h.autoMock({ getTicketBoardIds: vi.fn(async () => []) }));
+vi.mock('../actions/ticketActions', h.autoMock());
 vi.mock('../actions/board-actions/boardTicketStatusActions', h.autoMock());
 vi.mock('../actions/board-actions/boardActions', h.autoMock());
-vi.mock('../actions/optimizedTicketActions', h.autoMock({
-  getTicketBoardIds: vi.fn(async () => []),
-  loadTicketListItemsByIds: h.loadByIds,
-}));
+vi.mock('../actions/optimizedTicketActions', h.autoMock({ loadTicketListItemsByIds: h.loadByIds, getTicketBoardIds: vi.fn(async (ids: string[]) => ids.map((ticket_id) => ({ ticket_id, board_id: 'board-1' }))), getTicketChangeCounts: vi.fn(async () => ({})) }));
 vi.mock('../actions/ticketDisplaySettings', h.autoMock());
 vi.mock('../actions/clientLookupActions', h.autoMock());
 vi.mock('./BulkBundleDialog', h.autoMock());
@@ -222,7 +220,7 @@ vi.mock('@alga-psa/ui/components/PrintOptionsDialog', () => {
 });
 vi.mock('@alga-psa/ui/components/PrintButton', () => {
   const action = { triggerPrint: () => undefined, isPreparing: false };
-  return { PrintButton: () => null, usePrintAction: (options: any) => { h.reviewPrint.prepare = options.onBeforePrint; return action; } };
+  return { PrintButton: () => null, usePrintAction: (options: any) => { h.print.prepare = options.onBeforePrint; return action; } };
 });
 vi.mock('@alga-psa/ui/components/ListToolbar', () => ({
   ListToolbarSurface: ({ children }: any) => <div>{children}</div>,
@@ -234,7 +232,7 @@ vi.mock('@alga-psa/ui/components/ListToolbar', () => ({
   ListFilterPanel: ({ children }: any) => <div>{children}</div>,
   ListFilterRow: ({ children }: any) => <div>{children}</div>,
   ListFilterChips: () => null,
-  ListPageHeading: ({ children }: any) => <div>{children}</div>,
+  ListPageHeading: ({ children, actions }: any) => <div>{children}{actions}</div>,
   ListCard: ({ children }: any) => <div>{children}</div>,
   useDebouncedValue: (value: any) => value,
   LIST_FILTER_DENSITY_PRESETS: [],
@@ -247,9 +245,14 @@ vi.mock('./templates/useTicketTemplatePermissions', () => {
   const perms = { canCreate: false, canUse: false, canManage: false };
   return { useTicketTemplatePermissions: () => perms };
 });
+vi.mock('./ticketActionsColumn', () => ({ createTicketActionsColumn: () => ({ dataIndex: 'actions', render: () => null }) }));
+vi.mock('@alga-psa/tickets/lib', async () => {
+  const actual = await vi.importActual<any>('@alga-psa/tickets/lib');
+  return { ...actual, createTicketColumns: (options: any) => actual.createTicketColumns(options) };
+});
 
 function ticket(i: number) {
-  return { ticket_id: `t-${i}`, ticket_number: `T-${i}`, title: `Ticket ${i}`, tenant: 'tenant-1' } as any;
+  return { ticket_id: `t-${i}`, ticket_number: `T-${i}`, title: `Ticket ${i}`, tenant: 'tenant-1', client_id: `client-${i}`, client_name: `Client ${i}` } as any;
 }
 
 // Stable references: the dashboard's `= {}` prop defaults are new objects each render and feed effects that
@@ -258,27 +261,23 @@ const AVATARS: Record<string, string | null> = {};
 const TICKET_TAGS: Record<string, never[]> = {};
 const USER = { user_id: 'u1' } as any;
 
-function renderDashboard(
-  count: number,
-  options: boolean | { smartSearchAvailable?: boolean; initialTicketTags?: Record<string, any[]>; workspaceReadOnly?: boolean } = {},
-) {
-  const normalizedOptions = typeof options === 'boolean' ? { workspaceReadOnly: options } : options;
+function renderDashboard(count: number, options: { smartSearchAvailable?: boolean; initialTicketTags?: Record<string, any[]>; renderClientDetails?: (args: { id: string; clientId: string }) => React.ReactNode; workspaceReadOnly?: boolean; totalCount?: number; currentPage?: number } = {}) {
   const tickets = Array.from({ length: count }, (_, i) => ticket(i));
   const noop = vi.fn();
   render(
     <TicketsRouteProvider>
-    <ReviewSelectOffPageTicket />
+    <SelectOffPageTicket />
     <TicketingDashboard
       initialTickets={tickets}
       loadedAt={Date.now()}
       loadedFilters={{}}
-      onRefreshListForChanges={async () => true}
+      onRefreshListForChanges={async () => false}
       initialBoards={[]}
       initialStatuses={[]}
       initialPriorities={[]}
       initialCategories={[]}
-      totalCount={count}
-      currentPage={1}
+      totalCount={options.totalCount ?? count}
+      currentPage={options.currentPage ?? 1}
       pageSize={count}
       onPageChange={noop}
       onPageSizeChange={noop}
@@ -289,13 +288,18 @@ function renderDashboard(
       user={USER}
       initialAgentAvatarUrls={AVATARS}
       initialTeamAvatarUrls={AVATARS}
-      smartSearchAvailable={normalizedOptions.smartSearchAvailable}
-      initialTicketTags={normalizedOptions.initialTicketTags ?? TICKET_TAGS}
-      workspaceReadOnly={normalizedOptions.workspaceReadOnly}
+      smartSearchAvailable={options.smartSearchAvailable}
+      workspaceReadOnly={options.workspaceReadOnly}
+      initialTicketTags={options.initialTicketTags ?? TICKET_TAGS}
+      renderClientDetails={options.renderClientDetails}
     />
     </TicketsRouteProvider>,
   );
 }
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+});
 
 const pick = (id: string) =>
   waitFor(() => {
@@ -306,6 +310,45 @@ const pick = (id: string) =>
 
 describe('TicketingDashboard bulk print labels', () => {
   afterEach(cleanup);
+
+  it('forwards the selected client id to the secure drawer renderer', async () => {
+    const renderClientDetails = vi.fn(() => null);
+    renderDashboard(1, { renderClientDetails });
+    await userEvent.click(screen.getByRole('button', { name: /Client 0/ }));
+    expect(renderClientDetails).toHaveBeenCalledWith({ id: 'ticketing-dashboard-client-details', clientId: 'client-0' });
+  });
+
+  it('offers write controls in a writable workspace and preserves printing in a read-only workspace', async () => {
+    renderDashboard(1);
+    expect(document.getElementById('add-ticket-button')).not.toBeNull();
+    expect(document.querySelector('table')!.getAttribute('data-columns')).toContain('actions');
+    await userEvent.click(await pick('ticketing-dashboard-select-t-0'));
+    await pick('ticketing-dashboard-bulk-delete-button');
+    cleanup();
+    window.sessionStorage.clear();
+    renderDashboard(1, { workspaceReadOnly: true });
+    expect(document.getElementById('add-ticket-button')).toBeNull();
+    expect(document.getElementById('ticketing-dashboard-share-import')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Print$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Export CSV/ })).toBeInTheDocument();
+    expect(document.querySelector('table')!.getAttribute('data-columns')).not.toContain('actions');
+    await userEvent.click(await pick('ticketing-dashboard-select-t-0'));
+    await pick('ticketing-dashboard-bulk-print-labels-button');
+    expect(document.getElementById('ticketing-dashboard-bulk-delete-button')).toBeNull();
+  });
+
+  it('hydrates an authorized off-page Smart Search selection for printing', async () => {
+    h.searchState.rows = [{ ...ticket(8), title: 'Authorized off-page ticket' }];
+    h.loadByIds.mockClear();
+    renderDashboard(1, { smartSearchAvailable: true, totalCount: 10, currentPage: 2 });
+    await userEvent.type(screen.getByPlaceholderText(/search tickets/i), 'authorized');
+    await userEvent.click(screen.getByRole('button', { name: /smart search/i }));
+    await screen.findByTestId('smart-search-row');
+    await userEvent.click(await pick('ticketing-dashboard-select-t-8'));
+    await act(async () => { await h.print.prepare?.(); });
+    expect(h.loadByIds).toHaveBeenCalledWith(expect.anything(), ['t-8']);
+    expect(screen.getByText('Hydrated t-8')).toBeInTheDocument();
+  });
 
   it('opens the work-tag dialog for exactly the selected ticket ids', async () => {
     renderDashboard(3);
@@ -318,21 +361,6 @@ describe('TicketingDashboard bulk print labels', () => {
     const dialog = screen.getByTestId('label-dialog');
     expect(dialog.getAttribute('data-label-class')).toBe('ticket-work-tag');
     expect(JSON.parse(dialog.getAttribute('data-ids')!).sort()).toEqual(['t-0', 't-2']);
-  });
-
-  it('writable workspace offers row actions and read-only workspace keeps printing available', async () => {
-    renderDashboard(2);
-    expect(document.querySelector('table')!.getAttribute('data-columns')).toContain('actions');
-    await userEvent.click(await pick('ticketing-dashboard-select-t-0'));
-    await pick('ticketing-dashboard-bulk-delete-button');
-
-    cleanup();
-    renderDashboard(2, true);
-    await userEvent.click(await pick('ticketing-dashboard-select-t-0'));
-    expect(document.getElementById('add-ticket-button')).toBeNull();
-    expect(document.querySelector('table')!.getAttribute('data-columns')).not.toContain('actions');
-    await pick('ticketing-dashboard-bulk-print-labels-button');
-    expect(document.getElementById('ticketing-dashboard-bulk-delete-button')).toBeNull();
   });
 });
 
@@ -391,7 +419,7 @@ describe('TicketingDashboard Smart Search metadata ownership', () => {
   it('ignores metadata delivered by an obsolete run callback', async () => {
     h.searchState.batches = [
       [],
-      [{ agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: {} }],
+      [{ agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: { 't-0': [permittedTag] } }],
     ];
     renderDashboard(1, { smartSearchAvailable: true });
 
@@ -399,9 +427,11 @@ describe('TicketingDashboard Smart Search metadata ownership', () => {
     const obsoleteCallback = h.searchState.callbacks.get(1);
     fireEvent.click(screen.getByRole('button', { name: /smart search/i }));
     await waitFor(() => expect(h.searchState.callbacks.has(2)).toBe(true));
+    expect(screen.getByText('REVIEW426 permitted tag')).toBeInTheDocument();
 
-    act(() => obsoleteCallback?.({ agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: { 't-0': [permittedTag] } }));
-    expect(screen.queryByText('REVIEW426 permitted tag')).not.toBeInTheDocument();
+    act(() => obsoleteCallback?.({ agentAvatarUrls: {}, teamAvatarUrls: {}, ticketTags: { 't-0': [{ tag_id: 'old', tag_text: 'Obsolete tag' }] } }));
+    expect(screen.getByText('REVIEW426 permitted tag')).toBeInTheDocument();
+    expect(screen.queryByText('Obsolete tag')).not.toBeInTheDocument();
   });
 
   it('ignores a TagManager edit callback saved by a previous run', async () => {
@@ -438,22 +468,21 @@ describe('TicketingDashboard Smart Search metadata ownership', () => {
 describe('TicketingDashboard ordinary-mode selected printing', () => {
   afterEach(cleanup);
 
-  it('prints permitted tags hydrated for a selected off-page ticket', async () => {
-    window.sessionStorage.setItem('tickets:route-selection', JSON.stringify({ ids: ['t-99'], details: [], sharedBoardId: null }));
-    h.loadByIds.mockResolvedValue({
+  it('prints authorized tags hydrated for a selected off-page ticket', async () => {
+    h.loadByIds.mockClear();
+    h.loadByIds.mockResolvedValueOnce({
       tickets: [ticket(99)],
       metadata: {
-        agentAvatarUrls: {},
-        teamAvatarUrls: {},
+        agentAvatarUrls: {}, teamAvatarUrls: {},
         ticketTags: { 't-99': [{ tag_id: 'print-tag', tag_text: 'AUTHORIZED-OFFPAGE-PRINT-TAG' }] },
       },
     });
     renderDashboard(1);
-    fireEvent.click(screen.getByText('Review select offpage'));
-
-    await act(async () => { await h.reviewPrint.prepare?.(); });
-
-    expect(h.loadByIds).toHaveBeenCalled();
-    expect(screen.getByTestId('review-print')).toHaveTextContent('AUTHORIZED-OFFPAGE-PRINT-TAG');
+    fireEvent.click(screen.getByRole('button', { name: 'Select off-page ticket' }));
+    await act(async () => { await h.print.prepare?.(); });
+    expect(h.loadByIds).toHaveBeenCalledWith(expect.anything(), ['t-99']);
+    expect(screen.getByTestId('print-rows')).toHaveTextContent('AUTHORIZED-OFFPAGE-PRINT-TAG');
+    expect(screen.getByTestId('print-rows')).toHaveTextContent('Ticket 99');
+    expect(screen.getByTestId('print-rows')).not.toHaveTextContent('Ticket 0');
   });
 });

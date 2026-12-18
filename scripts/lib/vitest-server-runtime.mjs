@@ -6,5 +6,5 @@ import { fileURLToPath } from 'node:url';
 // or mocking any server implementation. Never use this in application builds.
 export const serverOnlyAlias = {
   find: /^server-only$/,
-  replacement: fileURLToPath(new URL('../../node_modules/server-only/empty.js', import.meta.url)),
+  replacement: fileURLToPath(new URL('./vitest-server-only-empty.mjs', import.meta.url)),
 };

@@ -1760,6 +1760,7 @@
   },
   "clientDrawer": {
     "loadFailed": "Kan klantgegevens niet laden.",
+    "permissionDenied": "U heeft geen toestemming om deze klant te bekijken.",
     "loading": "Laden...",
     "notFound": "Klant niet gevonden."
   },

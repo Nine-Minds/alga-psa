@@ -15,8 +15,8 @@
       "types": "./src/kernel/index.ts"
     },
     "./kernel/*": {
-      "types": "./src/kernel/*.ts",
-      "import": "./dist/kernel/*.js"
+      "import": "./dist/kernel/*.js",
+      "types": "./src/kernel/*"
     },
     "./quoteSelfApproval": {
       "import": "./dist/quoteSelfApproval.js",
@@ -161,6 +161,18 @@
     "./recordCreateAuthorization": {
       "import": "./dist/recordCreateAuthorization.js",
       "types": "./src/recordCreateAuthorization.ts"
+    },
+    "./clientReadAuthorization": {
+      "types": "./src/clientReadAuthorization.ts",
+      "import": "./dist/clientReadAuthorization.js"
+    },
+    "./redaction": {
+      "types": "./src/redaction.ts",
+      "import": "./dist/redaction.js"
+    },
+    "./clientFieldRedaction": {
+      "types": "./src/clientFieldRedaction.ts",
+      "import": "./dist/clientFieldRedaction.js"
     }
   },
   "scripts": {

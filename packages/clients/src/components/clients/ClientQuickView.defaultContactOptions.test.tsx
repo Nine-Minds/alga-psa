@@ -4,10 +4,13 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IClient, IContact } from '@alga-psa/types';
 
-const { getContactsByClientMock, toastErrorMock, checkPermissionsMock } = vi.hoisted(() => ({
+const { getContactsByClientMock, toastErrorMock, checkPermissionsMock, loadClientMock, updateClientMock, loadContactOptionsMock } = vi.hoisted(() => ({
   getContactsByClientMock: vi.fn(),
   toastErrorMock: vi.fn(),
   checkPermissionsMock: vi.fn(),
+  loadClientMock: vi.fn(),
+  updateClientMock: vi.fn(),
+  loadContactOptionsMock: vi.fn(),
 }));
 
 vi.mock('@alga-psa/auth/actions/permissionActions', () => ({
@@ -59,6 +62,9 @@ vi.mock('../../context/ClientCrossFeatureContext', () => ({
     renderQuickAddTicket: () => null,
     renderSurveySummaryCard: () => null,
     getSlaPolicies: vi.fn().mockResolvedValue([]),
+    loadClientQuickView: loadClientMock,
+    loadClientQuickViewContacts: loadContactOptionsMock,
+    updateClientQuickView: updateClientMock,
   }),
 }));
 vi.mock('./useEntraSyncPermission', () => ({
@@ -130,6 +136,9 @@ describe('ClientQuickView default contact options', () => {
     getContactsByClientMock.mockReset();
     toastErrorMock.mockReset();
     checkPermissionsMock.mockReset();
+    loadClientMock.mockReset().mockImplementation(async () => client);
+    updateClientMock.mockReset().mockImplementation(async () => client);
+    loadContactOptionsMock.mockReset().mockResolvedValue([]);
     checkPermissionsMock.mockResolvedValue([{ resource: 'contact', action: 'read', granted: true }]);
   });
 
@@ -138,7 +147,7 @@ describe('ClientQuickView default contact options', () => {
   });
 
   it('loads the client active contacts so the saved default contact can be shown', async () => {
-    getContactsByClientMock.mockResolvedValue([
+    loadContactOptionsMock.mockResolvedValue([
       { contact_name_id: 'contact-1', full_name: 'Dana Default', is_inactive: false },
       { contact_name_id: 'contact-2', full_name: 'Sam Second', is_inactive: false },
     ]);
@@ -147,11 +156,11 @@ describe('ClientQuickView default contact options', () => {
 
     await waitFor(() => expect(screen.getByText('Dana Default')).toBeTruthy());
     expect(screen.getByText('Sam Second')).toBeTruthy();
-    expect(getContactsByClientMock).toHaveBeenCalledWith('client-1', 'active');
+    expect(loadContactOptionsMock).toHaveBeenCalledWith('client-1', undefined);
   });
 
   it('surfaces a toast when the contacts cannot be loaded', async () => {
-    getContactsByClientMock.mockRejectedValue(new Error('boom'));
+    loadContactOptionsMock.mockRejectedValue(new Error('boom'));
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     render(<ClientQuickView client={client} />);
