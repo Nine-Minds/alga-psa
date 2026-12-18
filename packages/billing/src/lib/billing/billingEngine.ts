@@ -18,6 +18,7 @@ import {
   normalizeResolvedContractCharge,
 } from "./domain/calculateContractCharge";
 import { createTenantKnex, tenantDb, withTransaction } from "@alga-psa/db";
+import { markedPrepaidDraws } from "./prepaidAllocationAttribution";
 import { commercialTimeEntrySql } from "@alga-psa/types";
 import { ensureUtcMidnightIsoDate, normalizeAnchorSettingsForCycle } from "@alga-psa/shared/billingClients/billingCycleAnchors";
 import type { CadenceAdvanceRule } from "@alga-psa/shared/billingClients/cadenceBoundaryAdvance";
@@ -2779,6 +2780,7 @@ export class BillingEngine {
       .where("time_entries.invoiced", false)
       .whereRaw(commercialTimeEntrySql("time_entries"))
       .whereNull("time_entries.contract_line_id")
+      .whereNotExists(markedPrepaidDraws(db, "time_entries"))
       .whereNotNull("time_entries.service_id")
       .where("time_entries.approval_status", "APPROVED")
       .where("time_entries.billable_duration", ">", 0)
@@ -3264,9 +3266,9 @@ export class BillingEngine {
   /**
    * Zero-dollar informational lines for prepaid-hour-block consumption in the
    * invoice window: one `hour_block` charge per block with burn, carrying the
-   * fully-covered entry ids so invoiceService marks them invoiced. Burns only
-   * ever come from non-contract (block-eligible) entries, so a covered entry
-   * is by construction never billed hourly — no double-billing.
+   * fully-covered entry ids so invoiceService marks them invoiced. Entries
+   * inferred to belong to a prepaid line can also have a null stored line;
+   * their marked draws are reported by that line, not by this reader.
    */
   private async calculateHourBlockUsageCharges(
     clientId: string,
@@ -3303,6 +3305,7 @@ export class BillingEngine {
       })
       .whereRaw(commercialTimeEntrySql("te"))
       .whereNull("te.contract_line_id")
+      .whereNotExists(markedPrepaidDraws(db, "te"))
       .where("te.approval_status", "APPROVED")
       .where("te.start_time", ">=", billingPeriod.startDate)
       .where("te.end_time", "<", billingPeriod.endDate)
@@ -3334,11 +3337,34 @@ export class BillingEngine {
     } as IClientContractLine;
   }
 
-  /**
-   * Data supply for the shared resolver's hourBlockDraw family: the
-   * allocation rows of one contract line's own blocks inside its service
-   * period, oldest block first. Which of them count is the resolver's call.
-   */
+  /** Shared ownership predicate for coverage and the invoice's draw lines. */
+  private prepaidDrawsForLine(
+    query: Knex.QueryBuilder,
+    tenant: string,
+    contractLineId: string,
+  ): Knex.QueryBuilder {
+    const workDate = this.knex.raw(
+      "COALESCE(te.work_date::text, to_char(te.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD'))",
+    );
+    const owner = blockOwnerAtDate(this.knex, tenant, workDate, "contract_line_id");
+    return query.where(function () {
+      this.whereRaw("? = ?", [owner, contractLineId]).orWhere(function () {
+        this.whereNull("hb.contract_line_id")
+          .where("hba.prepaid_contract_line_id", contractLineId)
+          .whereIn("hb.status", ["active", "expired"])
+          .where(function () {
+            this.whereNull("te.contract_line_id").orWhere("te.contract_line_id", contractLineId);
+          })
+          .where(function () {
+            this.whereNull("hb.valid_from").orWhereRaw("hb.valid_from <= (?)::date", [workDate]);
+          })
+          .where(function () {
+            this.whereNull("hb.expiration_date").orWhereRaw("hb.expiration_date >= (?)::date", [workDate]);
+          });
+      });
+    });
+  }
+
   /**
    * Earlier invoice-claimed windows whose approved time rides this line's
    * next invoice (see lateHourlyTime.ts). The hourly load and the block draw
@@ -3395,17 +3421,11 @@ export class BillingEngine {
       timing.servicePeriodStartExclusive,
       timing.servicePeriodEndExclusive,
     );
-    query
+    this.prepaidDrawsForLine(query, this.tenant, clientContractLine.contract_line_id)
       .where({
         "hb.client_id": clientId,
         "te.invoiced": false,
       })
-      .whereRaw("? = ?", [
-        blockOwnerAtDate(this.knex, this.tenant,
-          this.knex.raw("COALESCE(te.work_date::text, to_char(te.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD'))"),
-          "contract_line_id"),
-        clientContractLine.contract_line_id,
-      ])
       .whereRaw(commercialTimeEntrySql("te"))
       .where("te.approval_status", "APPROVED");
     if (carriedWindows.length === 0) {
@@ -3413,6 +3433,8 @@ export class BillingEngine {
         .where("te.start_time", ">=", timing.servicePeriodStartExclusive)
         .where("te.end_time", "<", timing.servicePeriodEndExclusive);
     } else {
+      const contractLineId = clientContractLine.contract_line_id;
+      const markedDraws = markedPrepaidDraws(db, "te", contractLineId);
       query.where(function (this: Knex.QueryBuilder) {
         this.where(function (this: Knex.QueryBuilder) {
           this.where("te.start_time", ">=", timing.servicePeriodStartExclusive).where(
@@ -3426,7 +3448,12 @@ export class BillingEngine {
         // the entry (same windows and line rule as the hourly load).
         for (const window of carriedWindows) {
           this.orWhere(function (this: Knex.QueryBuilder) {
-            this.where("te.contract_line_id", clientContractLine.contract_line_id)
+            this.where(function () {
+              this.where("te.contract_line_id", contractLineId)
+                .orWhere(function () {
+                  this.whereNull("te.contract_line_id").whereExists(markedDraws);
+                });
+            })
               .where("te.start_time", ">=", window.startInclusive)
               .where("te.start_time", "<", window.endExclusive);
           });
@@ -6175,6 +6202,9 @@ export class BillingEngine {
     const contributed = joinContributedTimeEntryWork(
       this.knex, client.tenant, query, contributors,
     );
+    const contractLineId = clientContractLine.contract_line_id;
+    const markedDraws = markedPrepaidDraws(db, "time_entries", contractLineId);
+    const anyMarkedDraw = markedPrepaidDraws(db, "time_entries");
     query
       .where({
         "time_entries.tenant": client.tenant,
@@ -6184,20 +6214,19 @@ export class BillingEngine {
       .whereIn("time_entries.service_id", configuredServiceIds)
       .where("time_entries.billable_duration", ">", 0)
       .where(function (this: Knex.QueryBuilder) {
-        // Either the time entry has the specific contract line ID (use contract_line_id for contract associations)
-        this.where(
-          "time_entries.contract_line_id",
-          clientContractLine.contract_line_id,
-        );
-        if (uniquelyAssignableServiceIds.length > 0) {
-          // Unassigned time is allocatable only when service-to-line matching is unique.
-          this.orWhere(function (this: Knex.QueryBuilder) {
-            this.whereNull("time_entries.contract_line_id").whereIn(
-              "time_entries.service_id",
-              uniquelyAssignableServiceIds,
-            );
+        this.where("time_entries.contract_line_id", contractLineId)
+          .orWhere(function () {
+            this.whereNull("time_entries.contract_line_id").andWhere(function () {
+              this.whereExists(markedDraws);
+              // Keep the existing unique-service fallback for unmarked time only.
+              if (uniquelyAssignableServiceIds.length > 0) {
+                this.orWhere(function () {
+                  this.whereNotExists(anyMarkedDraw)
+                    .whereIn("time_entries.service_id", uniquelyAssignableServiceIds);
+                });
+              }
+            });
           });
-        }
       })
       .where(function (this: Knex.QueryBuilder) {
         this.where(function (this: Knex.QueryBuilder) {
@@ -6244,7 +6273,9 @@ export class BillingEngine {
     }
 
     if (projectTarget) {
-      query.where("projects.project_id", projectTarget.projectId);
+      // Project runs don't load prepaid coverage/draw lines. Leave marked
+      // entries (including any overage) for the corresponding prepaid run.
+      query.where("projects.project_id", projectTarget.projectId).whereNotExists(anyMarkedDraw);
     } else {
       query.where(function (this: Knex.QueryBuilder) {
         this.where(function (this: Knex.QueryBuilder) {
@@ -6255,12 +6286,14 @@ export class BillingEngine {
           ).where("time_entries.end_time", "<", servicePeriodEndExclusive);
         });
         for (const window of carriedWindows) {
-          // Carried time is only the line's own assigned time.
+          // A marked draw also records ownership for inferred prepaid time.
           this.orWhere(function (this: Knex.QueryBuilder) {
-            this.where(
-              "time_entries.contract_line_id",
-              clientContractLine.contract_line_id,
-            )
+            this.where(function () {
+              this.where("time_entries.contract_line_id", contractLineId)
+                .orWhere(function () {
+                  this.whereNull("time_entries.contract_line_id").whereExists(markedDraws);
+                });
+            })
               .where("time_entries.start_time", ">=", window.startInclusive)
               .where("time_entries.start_time", "<", window.endExclusive);
           });
@@ -6400,15 +6433,16 @@ export class BillingEngine {
   /**
    * Data supply for the resolver's prepaid coverage (see applyPrepaidCoverage
    * in chargeResolution/prepaidBlockRules.ts): the allocations of the given
-   * time entries to blocks owned by this contract line on the work date, with the block status.
-   * Ad-hoc blocks are untouched. Lines without blocks pay one indexed lookup.
+   * time entries to blocks owned by this line on the work date or to standalone
+   * blocks drawn for this line. Ordinary standalone draws are untouched.
    */
   private async loadPrepaidCoverageRows(
     contractLineId: string,
     entryIds: string[],
   ): Promise<PrepaidCoverageRow[]> {
     if (entryIds.length === 0) return [];
-    const db = tenantDb(this.knex, this.tenant as string);
+    const tenant = this.tenant as string;
+    const db = tenantDb(this.knex, tenant);
     const query = db.table("hour_block_time_allocations as hba");
     db.tenantJoin(query, "hour_blocks as hb", "hba.block_id", "hb.block_id");
     db.tenantJoin(query, "time_entries as te", "hba.time_entry_id", "te.entry_id");
@@ -6420,13 +6454,7 @@ export class BillingEngine {
       start_time: unknown;
       valid_from: unknown;
       expiration_date: unknown;
-    }> = await query
-      .whereRaw("? = ?", [
-        blockOwnerAtDate(this.knex, this.tenant as string,
-          this.knex.raw("COALESCE(te.work_date::text, to_char(te.start_time AT TIME ZONE 'UTC', 'YYYY-MM-DD'))"),
-          "contract_line_id"),
-        contractLineId,
-      ])
+    }> = await this.prepaidDrawsForLine(query, tenant, contractLineId)
       .whereIn("hba.time_entry_id", entryIds)
       .whereRaw(commercialTimeEntrySql("te"))
       .select(

@@ -31,7 +31,7 @@ function buildClientCadenceServicePeriodRow(overrides: Row = {}): Row {
   };
 }
 
-function createQueryBuilder(rows: Row[]) {
+function createQueryBuilder(rows: Row[], tableName: string) {
   let resultRows = [...rows];
 
   // Columns sourced from joined tables are not present on the base-table rows;
@@ -75,7 +75,10 @@ function createQueryBuilder(rows: Row[]) {
       resultRows = resultRows.filter((row) => row[normalizeColumn(column)] == null);
       return builder;
     }),
+    // These fixtures have no marked allocations to exclude.
+    whereNotExists: vi.fn(() => builder),
     whereRaw: vi.fn((sql: string) => {
+      if (tableName === 'hour_block_time_allocations' && sql === '?? = ?? AND ?? = ??') return builder;
       const commercialOnly = commercialTimeEntryRowFilter(sql);
       if (!commercialOnly) throw new Error(`Unsupported whereRaw expression: ${sql}`);
       resultRows = resultRows.filter(commercialOnly);
@@ -152,9 +155,10 @@ const mocks = vi.hoisted(() => {
     default_billing_settings: [],
   };
 
-  const knex = vi.fn((tableName: string) =>
-    createQueryBuilder(rowsByTable[normalizeTableName(tableName)] ?? []),
-  ) as any;
+  const knex = vi.fn((tableName: string) => {
+    const table = normalizeTableName(tableName);
+    return createQueryBuilder(rowsByTable[table] ?? [], table);
+  }) as any;
   knex.raw = vi.fn((sql: string) => sql);
 
   const createTenantKnex = vi.fn(async () => ({ knex }));
@@ -218,6 +222,7 @@ vi.mock('@alga-psa/db', () => ({
   auditLog: vi.fn(),
   tenantDb: (conn: any, tenant: string) => ({
     table: (t: string) => conn(t),
+    subquery: (t: string) => conn(t),
     unscoped: (t: string) => conn(t),
     tenantJoin: (q: any, t: string, _l?: any, _r?: any, o: any = {}) =>
       o?.type === 'left' ? (q.leftJoin?.(t) ?? q) : (q.join?.(t) ?? q),

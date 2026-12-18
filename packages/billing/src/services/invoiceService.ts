@@ -2113,6 +2113,7 @@ export async function persistPrepaidBlockIssuance(params: {
   clientId: string;
   createdBy: string | null;
   now: string;
+  deferRedraw?: boolean;
 }): Promise<void> {
   const { tx, tenant, invoiceId, invoiceChargeId, charge } = params;
 
@@ -2172,8 +2173,9 @@ export async function persistPrepaidBlockIssuance(params: {
       updated_at: params.now,
     });
 
-  // Overflow already logged against the line lands on the new pending block.
-  await reconcileLineAllocations(tx, tenant, charge.contract_line_id);
+  if (!params.deferRedraw) {
+    await reconcileLineAllocations(tx, tenant, charge.contract_line_id, params.clientId);
+  }
 }
 
 /**
@@ -2326,6 +2328,19 @@ export async function persistInvoiceCharges(
     claimedServicePeriodRecordIds,
   );
 
+  const prepaid = otherCharges.filter((charge): charge is IPrepaidBlockCharge => charge.type === 'prepaid_block');
+  if (prepaid.length > 0) {
+    // Later charges must not acquire a config lock after an earlier redraw locked the shared pool.
+    await tenantScopedTable(tx, tenant, 'contract_line_prepaid_blocks')
+      .whereIn('contract_line_id', [...new Set(prepaid.map((charge) => charge.contract_line_id))])
+      .orderBy('contract_line_id', 'asc').forUpdate().select('contract_line_id');
+    const issuanceIds = prepaid.flatMap((charge) => charge.issuance_id ? [charge.issuance_id] : []);
+    if (issuanceIds.length > 0) {
+      await tenantScopedTable(tx, tenant, 'contract_line_block_issuances')
+        .whereIn('issuance_id', issuanceIds).orderBy('issuance_id', 'asc').forUpdate().select('issuance_id');
+    }
+  }
+
   // --- Handle Other Billing Charge Types (Usage, Hourly, Product, License etc.) ---
   for (const charge of otherCharges) {
     // Add specific handling for each type if needed, otherwise use generic approach
@@ -2406,7 +2421,6 @@ export async function persistInvoiceCharges(
       && shouldPersistDetail
       && requiresRecurringServicePeriodLinkage(charge);
 
-    let cadenceBlockToReconcile: string | null = null;
     if (charge.type === 'prepaid_block' && !(charge as IPrepaidBlockCharge).issuance_id) {
       // Cadence block: created pending and linked to its service period (below)
       // like any recurring charge; no issuance row exists to flip.
@@ -2419,7 +2433,6 @@ export async function persistInvoiceCharges(
         clientId: client.client_id,
         createdBy: session.user.id,
       });
-      cadenceBlockToReconcile = (charge as IPrepaidBlockCharge).contract_line_id;
     } else if (charge.type === 'prepaid_block') {
       await persistPrepaidBlockIssuance({
         tx,
@@ -2430,6 +2443,7 @@ export async function persistInvoiceCharges(
         clientId: client.client_id,
         createdBy: session.user.id,
         now,
+        deferRedraw: true,
       });
       otherSubtotal += netAmount;
       continue;
@@ -2503,12 +2517,13 @@ export async function persistInvoiceCharges(
       }
     }
 
-    if (cadenceBlockToReconcile) {
-      // Overflow already logged against the line lands on the new pending block.
-      await reconcileLineAllocations(tx, tenant, cadenceBlockToReconcile);
-    }
-
     otherSubtotal += netAmount;
+  }
+
+  // Source links lock time entries. Take those locks before the block pool,
+  // in the same order as edits, and redraw only time this invoice did not bill.
+  for (const lineId of [...new Set(prepaid.map((charge) => charge.contract_line_id))].sort()) {
+    await reconcileLineAllocations(tx, tenant, lineId, client.client_id);
   }
 
   return fixedSubtotal + otherSubtotal; // Return total subtotal

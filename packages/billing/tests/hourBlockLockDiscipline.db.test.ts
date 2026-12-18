@@ -473,13 +473,24 @@ describe.runIf(enabled)('hour block lock discipline (29.8.18 mitigation round 3)
     await cleanup();
   }
 
-  it('race: reconcileLineAllocations parks on ANY block of the line (even a voided one) held by another writer, then converges', async () => {
+  it.each(['voided line block', 'standalone block'])('race: line reconciliation waits for a locked %s and then converges', async (lockedBlock) => {
     const s = await seedBlockLine();
     const holderDb = knexLib({ client: 'pg', connection: config, pool: { min: 0, max: 1 } });
+    let holderTrx: Knex.Transaction | undefined;
     try {
-      const holderTrx = await holderDb.transaction();
-      // A writer mid-flight on the VOIDED block (e.g. release/void bookkeeping).
-      await holderTrx('hour_blocks').where({ tenant, block_id: s.voidedBlockId }).select('block_id').forUpdate();
+      const standaloneId = '00000000-0000-4000-8000-000000000000';
+      if (lockedBlock === 'standalone block') {
+        await db('hour_blocks').insert({
+          block_id: standaloneId, tenant, client_id: s.clientId, service_id: s.serviceId,
+          total_minutes: 30, remaining_minutes: 30, hourly_rate: 10000, purchase_amount: 5000,
+          currency_code: 'USD', status: 'active', purchased_at: new Date().toISOString(),
+          expiration_date: s.entry.work_date, source_type: 'purchase',
+        });
+      }
+      holderTrx = await holderDb.transaction();
+      await holderTrx('hour_blocks')
+        .where({ tenant, block_id: lockedBlock === 'standalone block' ? standaloneId : s.voidedBlockId })
+        .select('block_id').forUpdate();
 
       let settled = false;
       const reconcilePromise = (async () => {
@@ -488,13 +499,14 @@ describe.runIf(enabled)('hour block lock discipline (29.8.18 mitigation round 3)
         return n;
       })();
       await sleep(300);
-      expect(settled, 'line reconcile must lock every block of the line up front').toBe(false);
+      expect(settled, 'line reconcile must lock the entire pool up front').toBe(false);
 
       await holderTrx.commit();
       expect(await reconcilePromise).toBe(1);
       const active = await db('hour_blocks').where({ tenant, block_id: s.activeBlockId }).first();
-      expect(Number(active.remaining_minutes)).toBe(480);
+      expect(Number(active.remaining_minutes)).toBe(lockedBlock === 'standalone block' ? 510 : 480);
     } finally {
+      if (holderTrx && !holderTrx.isCompleted()) await holderTrx.rollback();
       await holderDb.destroy();
       await cleanupBlockLine();
     }

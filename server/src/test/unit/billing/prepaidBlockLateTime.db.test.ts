@@ -144,7 +144,7 @@ describe.runIf(enabled)('Prepaid Block late time on a cadence line (real engine,
   }
 
   /** Approved, billable time on the block line, drawn against the line's live blocks like the save hook does. */
-  async function logApprovedHours(world: World, date: string, minutes: number): Promise<string> {
+  async function logApprovedHours(world: World, date: string, minutes: number, funding: 'reconcile' | 'fixture' = 'reconcile'): Promise<string> {
     const ticketId = await createTicket(
       { db, tenantId: context.tenantId },
       { clientId: context.clientId, title: 'Late block work', ticketNumber: `LB-${uuidv4().slice(0, 8)}` },
@@ -152,13 +152,15 @@ describe.runIf(enabled)('Prepaid Block late time on a cadence line (real engine,
     const entryId = uuidv4();
     const start = new Date(`${date}T08:00:00Z`);
     await db('time_entries').insert({
-      tenant: context.tenantId, entry_id: entryId, contract_line_id: world.hourlyLineId,
+      tenant: context.tenantId, entry_id: entryId, contract_line_id: funding === 'fixture' ? null : world.hourlyLineId,
       work_item_id: ticketId, work_item_type: 'ticket', user_id: context.userId, service_id: world.hourlyServiceId,
       work_date: date, start_time: start.toISOString(),
       end_time: new Date(start.getTime() + minutes * 60_000).toISOString(),
       billable_duration: minutes, invoiced: false, approval_status: 'APPROVED', work_timezone: 'UTC',
     });
-    await db.transaction((trx) => reconcileLineAllocations(trx, context.tenantId, world.hourlyLineId));
+    if (funding === 'reconcile') {
+      await db.transaction((trx) => reconcileLineAllocations(trx, context.tenantId, world.hourlyLineId));
+    }
     return entryId;
   }
 
@@ -239,6 +241,53 @@ describe.runIf(enabled)('Prepaid Block late time on a cadence line (real engine,
     expect((await db('time_entries').where({ tenant: context.tenantId, entry_id: entryId }).first()).invoiced).toBe(true);
     const feb = await invoiceWindow(world, FEB);
     expect(feb.rows.filter((row) => text(row).includes('late time'))).toEqual([]);
+  }, 300_000);
+
+  it('invoices late inferred entries with marked standalone draws exactly once', async () => {
+    const world = await seedWorld(1);
+    await invoiceWindow(world, NOV, { finalize: true });
+    await invoiceWindow(world, DEC, { finalize: true });
+    const mixed = await logApprovedHours(world, '2025-11-10', 90, 'fixture');
+    const grantOnly = await logApprovedHours(world, '2025-11-11', 60, 'fixture');
+    const tenant = context.tenantId;
+    const grant = uuidv4();
+    const novemberBlock = await db('hour_blocks')
+      .where({ tenant, contract_line_id: world.hourlyLineId, valid_from: NOV.start })
+      .first('block_id');
+    expect(novemberBlock).toBeDefined();
+    await db('hour_blocks').insert({
+      tenant, block_id: grant, client_id: context.clientId, service_id: world.hourlyServiceId,
+      source_type: 'grant', status: 'active', total_minutes: 90, remaining_minutes: 0,
+      hourly_rate: 15_000, purchase_amount: 0, currency_code: 'USD',
+      purchased_at: '2025-11-01T00:00:00Z', expiration_date: '2025-11-30',
+    });
+    await db('hour_blocks').where({ tenant, block_id: novemberBlock.block_id }).update({ remaining_minutes: 570 });
+    await db('hour_block_time_allocations').insert([
+      { tenant, block_id: novemberBlock.block_id, time_entry_id: mixed, minutes: 30 },
+      { tenant, block_id: grant, time_entry_id: mixed, minutes: 30, prepaid_contract_line_id: world.hourlyLineId },
+      { tenant, block_id: grant, time_entry_id: grantOnly, minutes: 60, prepaid_contract_line_id: world.hourlyLineId },
+    ]);
+
+    const jan = await invoiceWindow(world, JAN, { finalize: true });
+    const overage = jan.rows.filter(isOverage);
+    expect(overage).toHaveLength(1);
+    expect(Number(overage[0].quantity)).toBe(0.5);
+    expect(Number(overage[0].net_amount)).toBe(7_500);
+    expect(text(overage[0])).toContain('late time, service period 2025-11-01');
+    const draws = jan.rows.filter((row) => text(row).startsWith('Prepaid hour block'));
+    expect(draws.map((row) => Number(row.quantity)).sort()).toEqual([0.5, 1.5]);
+    expect(draws.every((row) => Number(row.net_amount) === 0)).toBe(true);
+    const entries = await db('time_entries').where({ tenant }).whereIn('entry_id', [mixed, grantOnly])
+      .select('contract_line_id', 'invoiced');
+    expect(entries).toEqual([
+      { contract_line_id: null, invoiced: true },
+      { contract_line_id: null, invoiced: true },
+    ]);
+    const links = await db('invoice_time_entries').where({ tenant, invoice_id: jan.invoiceId }).pluck('entry_id');
+    expect(links.sort()).toEqual([mixed, grantOnly].sort());
+
+    const feb = await invoiceWindow(world, FEB);
+    expect(feb.rows.filter((row) => isOverage(row) || text(row).startsWith('Prepaid hour block'))).toEqual([]);
   }, 300_000);
 
   it.each([

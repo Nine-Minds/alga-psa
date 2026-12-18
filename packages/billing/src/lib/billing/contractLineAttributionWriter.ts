@@ -7,6 +7,7 @@ import {
 } from '@alga-psa/shared/billingClients/ticketProjectAttribution';
 import type { ISO8601String } from '@alga-psa/types';
 import { commercialTimeEntrySql } from '@alga-psa/types';
+import { markedPrepaidDraws } from './prepaidAllocationAttribution';
 import {
   buildContractLineAttributionDecision,
   resolveDeterministicContractLineSelection,
@@ -144,6 +145,8 @@ async function loadWindowRecords(params: {
       .where('time_entries.invoiced', false)
       .whereRaw(commercialTimeEntrySql('time_entries'))
       .whereNull('time_entries.contract_line_id')
+      // The draw has already resolved this time to its prepaid line.
+      .whereNotExists(markedPrepaidDraws(db, 'time_entries'))
       .whereNotNull('time_entries.service_id')
       .where('time_entries.approval_status', 'APPROVED')
       .where('time_entries.billable_duration', '>', 0)

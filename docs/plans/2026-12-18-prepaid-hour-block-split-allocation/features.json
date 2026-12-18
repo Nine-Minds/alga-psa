@@ -1,0 +1,17 @@
+[
+  {
+    "id": "F001",
+    "description": "Split one entry across eligible standalone grants and its assigned prepaid contract blocks, using soonest expiry first and oldest purchase for ties.",
+    "implemented": true
+  },
+  {
+    "id": "F002",
+    "description": "Keep each draw attributed to its own block and count it exactly once toward coverage before charging overage.",
+    "implemented": true
+  },
+  {
+    "id": "F003",
+    "description": "Preserve scope, funding eligibility, and atomic reversal and reconciliation of mixed draws.",
+    "implemented": true
+  }
+]
