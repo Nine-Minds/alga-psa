@@ -33,7 +33,7 @@ export interface DocumentsCrossFeatureCallbacks {
     useFileSystemAPI?: boolean
   ) => Promise<unknown>;
   getDocumentDownloadUrl: (documentId: string, fileName?: string) => Promise<string>;
-  getDocumentsByEntity: (entityId: string, entityType: any) => Promise<any>;
+  getDocumentsByEntity: (entityId: string, entityType: any, filters?: any, page?: number, limit?: number) => Promise<any>;
   /**
    * One document by id, through the authorised action: the document, null when it does not
    * exist, or a `{ permissionError }` result when the caller may not read it.

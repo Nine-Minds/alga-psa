@@ -1444,6 +1444,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configureer minstens één actief belastingtarief voordat u standaardbelastinginstellingen aanmaakt.",
+      "componentInUse": "Verwijder dit onderdeel eerst uit de samengestelde belastingtarieven voordat u het wist.",
       "componentNotFound": "Belastingcomponent niet gevonden. Mogelijk is deze bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "bracketNotFound": "Belastingschijf niet gevonden. Mogelijk is deze bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "holidayNotFound": "Belastingvrijstelling niet gevonden. Mogelijk is deze bijgewerkt of verwijderd. Vernieuw de pagina en probeer het opnieuw.",

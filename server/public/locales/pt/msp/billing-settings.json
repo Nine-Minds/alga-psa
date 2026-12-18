@@ -1444,6 +1444,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure pelo menos uma alíquota de imposto ativa antes de criar as configurações fiscais padrão.",
+      "componentInUse": "Remova este componente das taxas de imposto compostas antes de excluí-lo.",
       "componentNotFound": "Componente de imposto não encontrado. Ele pode ter sido atualizado ou excluído. Atualize a página e tente novamente.",
       "bracketNotFound": "Faixa de imposto não encontrada. Ela pode ter sido atualizada ou excluída. Atualize a página e tente novamente.",
       "holidayNotFound": "Isenção fiscal não encontrada. Ela pode ter sido atualizada ou excluída. Atualize a página e tente novamente.",

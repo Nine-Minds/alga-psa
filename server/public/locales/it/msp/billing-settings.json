@@ -1444,6 +1444,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configurare almeno un’aliquota d’imposta attiva prima di creare le impostazioni fiscali predefinite.",
+      "componentInUse": "Rimuovere questo componente dalle aliquote fiscali composite prima di eliminarlo.",
       "componentNotFound": "Componente d’imposta non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiornare la pagina e riprovare.",
       "bracketNotFound": "Scaglione d’imposta non trovato. Potrebbe essere stato aggiornato o eliminato. Aggiornare la pagina e riprovare.",
       "holidayNotFound": "Esenzione fiscale non trovata. Potrebbe essere stata aggiornata o eliminata. Aggiornare la pagina e riprovare.",

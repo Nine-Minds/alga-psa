@@ -1444,6 +1444,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Konfigurera minst en aktiv skattesats innan du skapar standardskatteinställningar.",
+      "componentInUse": "Ta bort komponenten från sammansatta skattesatser innan du raderar den.",
       "componentNotFound": "Skattekomponenten hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "bracketNotFound": "Skatteintervallet hittades inte. Det kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",
       "holidayNotFound": "Skattebefrielseperioden hittades inte. Den kan ha uppdaterats eller raderats. Ladda om sidan och försök igen.",

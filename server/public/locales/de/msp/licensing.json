@@ -40,7 +40,8 @@
     "sessionDetails": "Sitzungsdetails (für den Support)",
     "sessionId": "Sitzungs-ID:",
     "goToAccountManagement": "Zur Kontoverwaltung",
-    "enterpriseOnly": "Diese Funktion ist nur in Pro verfügbar."
+    "enterpriseOnly": "Diese Funktion ist nur in Pro verfügbar.",
+    "backToUsers": "Zurück zu Benutzern"
   },
   "subscriptionForm": {
     "title": "Lizenzabonnement verwalten",
@@ -1337,5 +1338,9 @@
   "common": {
     "cancel": "Abbrechen",
     "save": "Speichern"
+  },
+  "billingErrors": {
+    "customerUnverified": "Wir konnten das Abrechnungskonto dieses Arbeitsbereichs nicht verifizieren, daher sind Änderungen an der Abrechnung ausgesetzt. Ein erneuter Versuch hilft nicht: Unser Support-Team muss das Konto prüfen und verknüpfen.",
+    "contactSupport": "Nine Minds Support kontaktieren"
   }
 }

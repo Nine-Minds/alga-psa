@@ -64,6 +64,7 @@ export default defineConfig({
       { find: /^@alga-psa\/authorization(.*)$/, replacement: path.resolve(__dirname, '../authorization/src$1') },
       { find: /^@alga-psa\/auth(.*)$/, replacement: path.resolve(__dirname, '../auth/src$1') },
       { find: /^@alga-psa\/core$/, replacement: path.resolve(__dirname, '../core/src/index.ts') },
+      ...exportedSourceAliases('@alga-psa/core', path.resolve(__dirname, '../core')),
       // The generic core rule below maps subpaths into src/lib, but the
       // "./server" export lives at src/server.ts (mirrors the package's
       // exports map); without this, suites importing scheduleActions fail
