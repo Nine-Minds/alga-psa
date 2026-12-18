@@ -97,10 +97,6 @@ vi.mock('@alga-psa/ui/lib/i18n/client', () => ({
   }),
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Card: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  Box: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
 
 vi.mock('@alga-psa/ui/components/Alert', () => ({
   Alert: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

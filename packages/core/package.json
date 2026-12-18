@@ -3,6 +3,7 @@
   "version": "2.0.7",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {
@@ -45,6 +46,22 @@
     "./formatters": {
       "import": "./dist/lib/formatters.js",
       "types": "./src/lib/formatters.ts"
+    },
+    "./version": {
+      "import": "./dist/lib/version.js",
+      "types": "./src/lib/version.ts"
+    },
+    "./constants/currency": {
+      "import": "./dist/constants/currency.js",
+      "types": "./src/constants/currency.ts"
+    },
+    "./csvParser": {
+      "import": "./dist/lib/csvParser.js",
+      "types": "./src/lib/csvParser.ts"
+    },
+    "./documentServingPolicy": {
+      "import": "./dist/lib/documentServingPolicy.js",
+      "types": "./src/lib/documentServingPolicy.ts"
     },
     "./address": {
       "import": "./dist/lib/address.js",

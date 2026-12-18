@@ -430,7 +430,21 @@ The request body is JSON. Identify the target entity with `entity_type` (`ticket
 - `{ "type": "url", "url": "https://…" }` — AlgaPSA downloads the file and streams it into storage
 - `{ "type": "base64", "content": "…" }` — base64-encoded content provided inline
 
-`file_name` and `mime_type` are optional. `POST /api/v1/documents` does not accept multipart; a multipart upload to a ticket goes through `POST /api/v1/tickets/{id}/documents`.
+`file_name` and `mime_type` are optional. `POST /api/v1/documents` does not accept multipart; a multipart upload to a ticket goes through `POST /api/v1/tickets/{id}/documents`, and to a project task through `POST /api/v1/projects/tasks/{taskId}/documents`.
+
+**Project task documents.** Project tasks have their own document routes, mirroring the ticket ones, so API-key clients such as the mobile app can list, upload and preview a task's files:
+
+| Method | Path | Purpose |
+|--------|------|-------|
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents` | List the documents attached to the task |
+| `POST` | `/api/v1/projects/tasks/{taskId}/documents` | Upload a file (`multipart/form-data`, `file` field) and attach it to the task |
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents/{documentId}` | Download the original file |
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents/{documentId}/thumbnail` | Thumbnail image variant |
+| `GET` | `/api/v1/projects/tasks/{taskId}/documents/{documentId}/preview` | Preview-sized image variant |
+
+- Reading (list, download, thumbnail, preview) requires `project:read` and `document:read`; uploading requires `project:update` and `document:create`. Every route also requires record-level access to the task's parent project; a document that is not attached to the task returns `404`.
+- Uploads run through the shared `attachDocument` core (target `project_task`), so storage limits and document policies are the same as for other attachments. The route does not read `is_client_visible`: files uploaded here are always internal. Use `POST /api/v1/documents` with `is_client_visible: true` for a client-visible task document.
+- Listing and file metadata go through the shared document read authorization, and thumbnail/preview generation shares `documentVariant.ts` with the ticket document routes.
 
 **Client visibility:** documents attached through the API are internal-only by default. The optional boolean `is_client_visible` (default `false`) lets the caller make the document visible in the client portal. It is accepted in the `POST /api/v1/documents` JSON body, as a multipart form field on `POST /api/v1/tickets/{id}/documents` (the strings `true`/`false`; absent or empty means `false`), and on the `attach_file` MCP tool.
 

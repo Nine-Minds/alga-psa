@@ -1,5 +1,6 @@
 import type { Knex } from 'knex';
 import { describe, expect, it, vi } from 'vitest';
+import { releaseClientMemberships } from './clientDeletionGuard';
 import { DELETION_CONFIGS, getDeletionConfig } from './index';
 
 const capabilityServed = vi.hoisted(() => vi.fn(async () => true));
@@ -40,6 +41,10 @@ function makeJoinTrx(count = 0) {
 }
 
 describe('deletion configs', () => {
+  it('releases memberships and refuses the default client before a client delete', () => {
+    expect(DELETION_CONFIGS.client.beforeDelete).toBe(releaseClientMemberships);
+  });
+
   it('T019: client config has correct foreign keys', () => {
     const config = DELETION_CONFIGS.client;
     const deps = Object.fromEntries(config.dependencies.map((dep) => [dep.type, dep]));

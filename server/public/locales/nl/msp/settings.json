@@ -173,7 +173,13 @@
       "noLimit": " (Geen limiet)",
       "ofLimit": " van {{limit}}",
       "addLicensePrompt": "Om een nieuwe gebruiker toe te voegen moet u aanvullende licenties aanschaffen",
-      "addLicense": "Licentie toevoegen"
+      "addLicense": "Licentie toevoegen",
+      "addLicenses": "Licenties toevoegen",
+      "limitReached": "Al uw MSP-gebruikerslicenties zijn in gebruik.",
+      "invitationsHoldSeats_one": "{{count}} openstaande uitnodiging houdt de laatste vrije licentie bezet, dus er kan geen nieuwe uitnodiging worden verzonden. Trek deze in of voeg licenties toe.",
+      "invitationsHoldSeats_other": "{{count}} openstaande uitnodigingen houden de resterende licenties bezet, dus er kan geen nieuwe uitnodiging worden verzonden. Trek er één in of voeg licenties toe.",
+      "askAdmin": "Vraag een accountbeheerder om licenties toe te voegen.",
+      "opensInNewTab": "Opent in een nieuw tabblad, zodat wat u hier hebt ingevuld blijft staan."
     },
     "search": "Gebruikers zoeken",
     "filter": {
@@ -2686,9 +2692,9 @@
         "priceBookPermissionDenied": "U hebt toestemming nodig om facturatie te bekijken om een prijslijst te importeren.",
         "catalogCreatePermissionDenied": "Voor deze import hebt u toestemming nodig om catalogusitems aan te maken.",
         "pricesPermissionDenied": "U hebt toestemming nodig om facturering te bekijken om prijzen te downloaden.",
-        "cwFilesInvalid": "Selecteer alle zes niet-lege ConnectWise CSV-bestanden met de gedocumenteerde bestandsnamen.",
+        "cwFilesInvalid": "Selecteer de CSV-bestanden van ConnectWise voor de gekozen recordtypen. Gebruik de bestandsnamen uit de documentatie en controleer of geen enkel bestand leeg is.",
         "cwFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de vermelde ConnectWise CSV-bestandsnamen.",
-        "mspFilesInvalid": "Selecteer de acht niet-lege bestanden met hun originele namen.",
+        "mspFilesInvalid": "Selecteer voor de gekozen recordtypen niet-lege MSP Manager-bestanden met hun oorspronkelijke namen of één XLSX-werkmap met de vereiste werkbladen.",
         "mspFeedMissing": "Ontbrekende feeds: {{files}}. Voeg deze bestanden toe en selecteer de volledige set opnieuw.",
         "mspFeedDuplicate": "Dubbele feeds: {{files}}. Selecteer slechts één bestand per feed, ook als de formaten verschillen.",
         "mspFeedUnknown": "Onbekende bestanden: {{files}}. Gebruik alleen de vermelde feeds met hun originele namen.",
@@ -2727,7 +2733,9 @@
         "snipeItTokenMissing": "Voer een Snipe-IT API-token in om gegevens op te halen.",
         "snipeItAuthFailed": "Snipe-IT heeft het API-token geweigerd. Controleer het token en de leesrechten.",
         "snipeItRateLimited": "Snipe-IT heeft het verzoek beperkt vanwege de snelheidslimiet. Wacht even en probeer het opnieuw.",
-        "snipeItPullFailed": "Kon geen gegevens ophalen uit Snipe-IT. Controleer de basis-URL, verbinding en het API-token."
+        "snipeItPullFailed": "Kon geen gegevens ophalen uit Snipe-IT. Controleer de basis-URL, verbinding en het API-token.",
+        "recordTypeInvalid": "Kies recordtypen die voor deze bron beschikbaar zijn.",
+        "recordTypeRequired": "Een vereist recordtype kan niet worden uitgesloten."
       },
       "carried": {
         "title": "Behouden geschiedenis",
@@ -3093,7 +3101,7 @@
       },
       "connectWise": {
         "instructions": "Selecteer alle zes ConnectWise CSV-exports tegelijk: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik de gedocumenteerde kolomkoppen. Ticketdatums, oorspronkelijke nummers, reactiedatums, contactverwijzingen en zichtbaarheid blijven behouden. Optionele bestanden zijn products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Contracten worden als inactieve concepten geïmporteerd. Koppel technici om niet-factureerbare tijd te importeren. De metadata van bijlagen vermelden de uitgesloten bestanden. Facturen, documenten, borden, technici en workflowregels zijn uitgesloten.",
+        "omissions": "Facturen, documenten, borden, technici en workflowregels zijn uitgesloten.",
         "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde ConnectWise-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
       },
       "mspManager": {
@@ -3101,7 +3109,7 @@
         "generic": "AMP-pakket of algemene CSV/XLSX",
         "instructions": "Selecteer alle acht MSP Manager-bestanden samen: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses en Users. Behoud de originele namen met .csv, .xlsx of .json. Datums, ticketnummers, auteurs en zichtbaarheid van opmerkingen blijven behouden. Optionele bestanden zijn ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Eén Excel-werkmap die ze als afzonderlijke werkbladen bevat, kan ook worden geselecteerd. Werkbladen worden herkend aan hun naam of, bij algemene namen, aan hun kolommen.",
-        "omissions": "Contracten worden als inactieve concepten geïmporteerd. Koppel technici om niet-factureerbare tijd te importeren. De metadata van bijlagen vermelden de uitgesloten bestanden. Users maakt geen accounts aan. Kennisbankitems, facturen, projecten, wachtrijen en technicustoewijzingen zijn uitgesloten.",
+        "omissions": "Users maakt geen accounts aan. Kennisbankitems, facturen, projecten, wachtrijen en technicustoewijzingen zijn uitgesloten.",
         "accountLabel": "Sleutel van bronaccount",
         "accountHelp": "Gebruik deze sleutel voor elke export van hetzelfde MSP Manager-account, inclusief correcties. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
       },
@@ -3121,6 +3129,7 @@
         "BOARD_STATUS_INVALID": "De geselecteerde status is ongeldig voor het doelbord. Selecteer deze opnieuw.",
         "BOARD_PRIORITY_INVALID": "De geselecteerde prioriteit is ongeldig voor het doelbord. Selecteer deze opnieuw.",
         "BOARD_CATEGORY_INVALID": "De geselecteerde categorie is ongeldig voor het doelbord. Selecteer deze opnieuw.",
+        "INTERACTION_TYPE_MISSING": "Het gekoppelde interactietype bestaat niet meer in deze tenant.",
         "BOARD_SUBCATEGORY_INVALID": "De subcategorie moet bij de geselecteerde categorie op het doelbord horen.",
         "TICKET_SOURCE_DATES_UNUSABLE": "De ticketdatums kunnen niet worden behouden: ze moeten geldig, niet toekomstig, chronologisch en in overeenstemming met de gekoppelde status zijn. De importtijd wordt gebruikt.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "De reactiedatum kan niet worden behouden: deze moet geldig, niet toekomstig en op of na de werkelijke openingsdatum van het ticket zijn. De importtijd wordt gebruikt.",
@@ -3163,7 +3172,8 @@
         "referencedRowSkipped": "Verwijzing {{column}} wijst naar een overgeslagen record. De rij is overgeslagen.",
         "textTruncated": "De tekst in {{column}} was langer dan de import toestaat en is ingekort.",
         "rowIds": "Bron-ID’s ontbraken voor {{count}} rijen. Rijnummers zijn gebruikt; laat de export ongewijzigd.",
-        "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten."
+        "tooLarge": "Een waarde overschreed de toegestane grootte en is weggelaten.",
+        "excludedReference": "De koppelingen in {{column}} zijn verwijderd omdat het doeltype is uitgesloten. Betrokken rijen: {{count}}."
       },
       "entities": {
         "organizations": "Organisaties",
@@ -3460,16 +3470,17 @@
           "pending": "Wacht",
           "pulling": "Kopiëren",
           "stored": "Gekopieerd",
-          "failed": "Mislukt"
+          "failed": "Mislukt",
+          "excluded": "Uitgesloten door de gebruiker"
         },
         "options": {
           "sinceLabel": "Alleen records die zijn gewijzigd op of na",
-          "sinceHelp": "Laat dit leeg om alles over te halen. Klanten, locaties, contacten en assets komen altijd volledig mee, zodat geen ticket zonder hen aankomt.",
+          "sinceHelp": "De datum filtert alleen tickets en hun opmerkingen, tijdregistraties en bijlagen.",
           "boardsLabel": "Borden die wegblijven",
           "boardOption": "{{board}}: {{count}} tickets",
           "changed": "De aantallen hierboven horen bij de vorige keuze. Werk ze bij om te zien wat deze keuze zou overhalen.",
           "since": "Records gewijzigd op of na {{date}}",
-          "sinceNone": "Alles wat de bron bevat",
+          "sinceNone": "Alle datums",
           "excluded": "Weggelaten borden: {{count}}"
         },
         "limit": {
@@ -3480,7 +3491,7 @@
           "adviceBoards": "Laat meer borden weg, zodat de keuze onder de grens blijft.",
           "adviceFixed": "Deze records komen altijd volledig over, dus geen enkele optie hier kan ze kleiner maken. Deze bron kan nog niet in één keer worden geïmporteerd: annuleer deze import en vraag de Alga-support hoe u die in etappes overbrengt.",
           "unknown": "{{feed}}: de bron bevat in totaal {{selected}} records, en één import kan er {{limit}} converteren. Hoeveel daarvan deze opties kiezen, blijkt pas wanneer de kopie loopt.",
-          "unknownPackage": "De bron bevat in totaal {{selected}} records, en één import kan er {{limit}} converteren. Hoeveel daarvan deze opties kiezen, blijkt pas wanneer de kopie loopt.",
+          "unknownPackage": "De geselecteerde feeds kunnen {{selected}} rijen opleveren. De importlimiet is {{limit}} rijen. Het exacte aantal hangt af van de gekopieerde records.",
           "unknownAdvice": "U kunt de kopie starten. Komen er meer records dan de grens aan, dan weigert de conversie ze en wordt er niets geïmporteerd; een krappere keuze is daarom veiliger."
         },
         "unreadable": "Dit kon met deze verbinding niet worden gelezen: {{feeds}}",
@@ -3532,6 +3543,31 @@
         "omissions": "Hardware wordt eerst vergeleken met bestaande RMM-gesynchroniseerde apparaten voordat er iets wordt weggeschreven. Licenties worden geïmporteerd met de houders van hun plaatsen; accessoires, verbruiksartikelen en componenten worden als voorraad geïmporteerd op één voorraadlocatie per Snipe-IT-locatie. Productsleutels worden nooit opgehaald.",
         "pulling": "Ophalen uit Snipe-IT…",
         "connectSubmit": "Ophalen en import starten"
+      },
+      "selection": {
+        "title": "Te importeren recordtypen",
+        "preset": "Alleen tickets en tijdregistraties",
+        "attachments": "Bijlagen",
+        "always": "Vereist voor deze bron",
+        "requiredBy": "Vereist voor {{name}}",
+        "excluded": "{{name}} — Uitgesloten door de gebruiker",
+        "excludedCount": "{{name}} — Uitgesloten door de gebruiker ({{atSource}} in de bron)",
+        "leftOut": "Uitgesloten typen — {{names}}",
+        "upload": "Upload de bestanden voor de geselecteerde typen. Bestanden voor uitgesloten typen kunt u weglaten.",
+        "contractDrafts": "Contracten worden als inactieve concepten geïmporteerd.",
+        "technicians": "Koppel technici om niet-factureerbare tijd te importeren.",
+        "attachmentMetadata": "De metadata van bijlagen vermelden de uitgesloten bestanden.",
+        "limit": "Sluit recordtypen uit om de selectie te verkleinen en werk de aantallen bij.",
+        "connectWisePullComments": "Bij weglaten worden ticketnotities, antwoorden en ticketbeschrijvingen niet geïmporteerd.",
+        "omit": {
+          "tickets": "Bij uitsluiting — Geen tickets of ticketgeschiedenis.",
+          "ticket_comments": "Bij uitsluiting — Geen ticketnotities of antwoorden.",
+          "time_entries": "Bij uitsluiting — Geen tijdregistraties voor tickets.",
+          "attachments": "Bij uitsluiting — Geen overzicht van namen en bestandsgroottes van bijlagen.",
+          "assets": "Bij uitsluiting — Geen bedrijfsmiddelen of ticketkoppelingen naar bedrijfsmiddelen.",
+          "contracts": "Bij uitsluiting — Geen conceptcontracten of koppelingen naar contractregels.",
+          "products": "Bij uitsluiting — Geen producten of eenheidsprijzen."
+        }
       }
     },
     "jobDetails": {

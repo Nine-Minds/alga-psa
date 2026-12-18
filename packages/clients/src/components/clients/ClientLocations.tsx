@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { displayAddressField, displayCountry } from '@alga-psa/core';
+import React, { useState, useEffect, useRef } from 'react';
+import { displayAddressField, displayCountry } from '@alga-psa/core/formatters';
 import type { IClientLocation } from '@alga-psa/types';
 import { 
   getClientLocations, 
@@ -536,9 +536,24 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
 
   useEffect(() => {
     loadLocations();
-    loadTaxRegions();
-    loadCountries();
   }, [clientId]);
+
+  // The tax-region / country lists only feed the add/edit dialog (cards render stored
+  // names), so they are fetched the first time the dialog opens.
+  const lookupsRequestedRef = useRef(false);
+  const [areLookupsLoaded, setAreLookupsLoaded] = useState(false);
+
+  const loadDialogLookups = async () => {
+    if (lookupsRequestedRef.current) return;
+    lookupsRequestedRef.current = true;
+    setIsLoadingCountries(true);
+    try {
+      await Promise.all([loadTaxRegions(), loadCountries()]);
+      setAreLookupsLoaded(true);
+    } finally {
+      setIsLoadingCountries(false);
+    }
+  };
 
   const loadTaxRegions = async () => {
     try {
@@ -555,8 +570,6 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
   };
 
   const loadCountries = async () => {
-    if (isLoadingCountries || countries.length > 0) return;
-    setIsLoadingCountries(true);
     try {
       // A missing tenant default must not empty the picker, so it fails soft.
       const [countriesData, tenantCountry] = await Promise.all([
@@ -566,14 +579,13 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       setCountries(countriesData);
       setTenantDefaultCountry(tenantCountry);
     } catch (error) {
+      lookupsRequestedRef.current = false;
       console.error('Error loading countries:', error);
       toast({
         title: t('status.error', 'Error'),
         description: t('clients.locations.errors.loadCountries', 'Failed to load countries'),
         variant: 'destructive',
       });
-    } finally {
-      setIsLoadingCountries(false);
     }
   };
 
@@ -623,7 +635,28 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
     setIsDialogOpen(true);
     setHasAttemptedSubmit(false);
     setValidationErrors([]);
+    void loadDialogLookups();
   };
+
+  // Lookups arrive after the dialog opened: apply the tenant default country to an untouched
+  // add form, and repair legacy country aliases on an edit form.
+  useEffect(() => {
+    if (!areLookupsLoaded || !isDialogOpen) return;
+    setFormData((prev) => {
+      if (editingLocation) {
+        const fixed = storedCountryForPicker(editingLocation);
+        if (prev.country_code === editingLocation.country_code && prev.country_name === editingLocation.country_name) {
+          return { ...prev, ...fixed };
+        }
+        return prev;
+      }
+      if (!prev.country_code && tenantDefaultCountry) {
+        return { ...prev, country_code: tenantDefaultCountry.code, country_name: tenantDefaultCountry.name };
+      }
+      return prev;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [areLookupsLoaded, isDialogOpen]);
 
   /**
    * The picker is keyed on the ISO code, so a row saved with a legacy alias
@@ -667,6 +700,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
       is_default: location.is_default || false
     });
     setIsDialogOpen(true);
+    void loadDialogLookups();
   };
 
   const clearErrorIfSubmitted = () => {
@@ -1124,6 +1158,7 @@ export default function ClientLocations({ clientId, isEditing, showContacts = tr
                   }))
                 ]}
                 placeholder={t('clients.locations.form.placeholder.taxRegion', 'Select a tax region...')}
+                disabled={isLoadingCountries}
               />
             </div>
             

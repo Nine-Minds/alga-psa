@@ -173,7 +173,15 @@
       "noLimit": " (Bez limitu)",
       "ofLimit": " z {{limit}}",
       "addLicensePrompt": "Aby dodać nowego użytkownika, należy zakupić dodatkowe licencje",
-      "addLicense": "Dodaj licencję"
+      "addLicense": "Dodaj licencję",
+      "addLicenses": "Dodaj licencje",
+      "limitReached": "Wszystkie licencje użytkowników MSP są w użyciu.",
+      "invitationsHoldSeats_one": "{{count}} oczekujące zaproszenie zajmuje ostatnią wolną licencję, więc nie można wysłać nowego zaproszenia. Odwołaj je lub dodaj licencje.",
+      "invitationsHoldSeats_few": "{{count}} oczekujące zaproszenia zajmują pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "invitationsHoldSeats_many": "{{count}} oczekujących zaproszeń zajmuje pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "invitationsHoldSeats_other": "{{count}} oczekującego zaproszenia zajmuje pozostałe licencje, więc nie można wysłać nowego zaproszenia. Odwołaj jedno z nich lub dodaj licencje.",
+      "askAdmin": "Poproś administratora konta o dodanie licencji.",
+      "opensInNewTab": "Otwiera się w nowej karcie, więc wprowadzone tu dane pozostaną bez zmian."
     },
     "search": "Szukaj użytkowników",
     "filter": {
@@ -2694,9 +2702,9 @@
         "priceBookPermissionDenied": "Aby zaimportować cennik, potrzebujesz uprawnienia do przeglądania rozliczeń.",
         "catalogCreatePermissionDenied": "Aby wykonać ten import, potrzebujesz uprawnienia do tworzenia pozycji w katalogu.",
         "pricesPermissionDenied": "Aby pobrać ceny, potrzebujesz uprawnienia do wyświetlania rozliczeń.",
-        "cwFilesInvalid": "Wybierz wszystkie sześć niepustych plików CSV ConnectWise z udokumentowanymi nazwami.",
+        "cwFilesInvalid": "Wybierz pliki CSV ConnectWise dla wybranych typów rekordów. Użyj nazw plików podanych w dokumentacji i sprawdź, czy żaden plik nie jest pusty.",
         "cwFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko wymienionych nazw plików CSV ConnectWise.",
-        "mspFilesInvalid": "Wybierz osiem niepustych plików z oryginalnymi nazwami.",
+        "mspFilesInvalid": "Wybierz niepuste pliki MSP Manager o oryginalnych nazwach dla wybranych typów rekordów lub jeden skoroszyt XLSX z wymaganymi arkuszami.",
         "mspFeedMissing": "Brakujące źródła: {{files}}. Dodaj te pliki i ponownie wybierz pełny zestaw.",
         "mspFeedDuplicate": "Powielone źródła: {{files}}. Wybierz tylko jeden plik na źródło, nawet przy różnych formatach.",
         "mspFeedUnknown": "Nierozpoznane pliki: {{files}}. Użyj tylko wymienionych źródeł z oryginalnymi nazwami.",
@@ -2735,7 +2743,9 @@
         "snipeItTokenMissing": "Wprowadź token API Snipe-IT, aby pobrać dane.",
         "snipeItAuthFailed": "Snipe-IT odrzucił token API. Sprawdź token i jego uprawnienia do odczytu.",
         "snipeItRateLimited": "Snipe-IT ograniczył liczbę żądań. Poczekaj chwilę i spróbuj ponownie.",
-        "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API."
+        "snipeItPullFailed": "Nie udało się pobrać danych ze Snipe-IT. Sprawdź bazowy adres URL, połączenie i token API.",
+        "recordTypeInvalid": "Wybierz typy rekordów dostępne dla tego źródła.",
+        "recordTypeRequired": "Nie można wykluczyć wymaganego typu rekordu."
       },
       "carried": {
         "title": "Zachowana historia",
@@ -3109,7 +3119,7 @@
       },
       "connectWise": {
         "instructions": "Wybierz razem wszystkie sześć eksportów CSV z ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Użyj udokumentowanych nagłówków kolumn. Daty i numery źródłowe zgłoszeń, daty komentarzy, odwołania do kontaktów oraz widoczność zostaną zachowane. Możesz też dołączyć products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Umowy są importowane jako nieaktywne wersje robocze. Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu. Metadane załączników wskazują pominięte pliki. Pomijane są faktury, dokumenty, tablice, technicy i reguły workflow.",
+        "omissions": "Pomijane są faktury, dokumenty, tablice, technicy i reguły workflow.",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta ConnectWise, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "mspManager": {
@@ -3117,7 +3127,7 @@
         "generic": "Pakiet AMP lub standardowy plik CSV/XLSX",
         "instructions": "Wybierz razem osiem plików MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses i Users. Zachowaj oryginalne nazwy z rozszerzeniami .csv, .xlsx lub .json. Daty, numery zgłoszeń, autorzy i widoczność komentarzy zostaną zachowane. Możesz też dołączyć ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Możesz też wybrać jeden skoroszyt programu Excel, który zawiera je w osobnych arkuszach. Arkusze są rozpoznawane po nazwie, a jeśli mają ogólne nazwy, po kolumnach.",
-        "omissions": "Umowy są importowane jako nieaktywne wersje robocze. Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu. Metadane załączników wskazują pominięte pliki. Plik Users dostarcza dane tożsamości, ale nie tworzy kont. Pomijane są elementy bazy wiedzy, rachunki, faktury, projekty, kolejki i przypisania techników.",
+        "omissions": "Plik Users dostarcza dane tożsamości, ale nie tworzy kont. Pomijane są elementy bazy wiedzy, rachunki, faktury, projekty, kolejki i przypisania techników.",
         "accountLabel": "Klucz konta źródłowego",
         "accountHelp": "Używaj tego klucza przy każdym eksporcie z tego samego konta MSP Manager, także po korektach. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
@@ -3137,6 +3147,7 @@
         "BOARD_STATUS_INVALID": "Wybrany status jest nieprawidłowy dla tablicy docelowej. Wybierz go ponownie.",
         "BOARD_PRIORITY_INVALID": "Wybrany priorytet jest nieprawidłowy dla tablicy docelowej. Wybierz go ponownie.",
         "BOARD_CATEGORY_INVALID": "Wybrana kategoria jest nieprawidłowa dla tablicy docelowej. Wybierz ją ponownie.",
+        "INTERACTION_TYPE_MISSING": "Przypisany typ interakcji nie istnieje już w tej organizacji.",
         "BOARD_SUBCATEGORY_INVALID": "Podkategoria musi należeć do wybranej kategorii na tablicy docelowej.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Nie można zachować źródłowych dat zgłoszenia: muszą być poprawne, nie mogą przypadać w przyszłości, data zamknięcia nie może być wcześniejsza niż data otwarcia, a obie daty muszą być zgodne ze zmapowanym statusem otwartym lub zamkniętym. Zamiast nich zostanie użyta bieżąca data i godzina.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "Nie można zachować źródłowej daty komentarza: musi być poprawna, nie może przypadać w przyszłości ani być wcześniejsza niż data otwarcia zgłoszenia przyjęta podczas importu. Zamiast niej zostanie użyta bieżąca data i godzina.",
@@ -3179,7 +3190,8 @@
         "referencedRowSkipped": "Odwołanie {{column}} wskazuje na pominięty rekord. Wiersz został pominięty.",
         "textTruncated": "Tekst w kolumnie {{column}} przekraczał rozmiar dozwolony przy imporcie i został skrócony.",
         "rowIds": "Liczba wierszy bez identyfikatorów źródłowych: {{count}}. Użyto numerów wierszy; nie zmieniaj eksportu.",
-        "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta."
+        "tooLarge": "Wartość przekroczyła dozwolony rozmiar i została pominięta.",
+        "excludedReference": "Usunięto powiązania w kolumnie {{column}}, ponieważ wykluczono typ docelowy. Liczba wierszy: {{count}}."
       },
       "entities": {
         "organizations": "Organizacje",
@@ -3476,16 +3488,17 @@
           "pending": "Oczekuje",
           "pulling": "Kopiowanie",
           "stored": "Skopiowano",
-          "failed": "Niepowodzenie"
+          "failed": "Niepowodzenie",
+          "excluded": "Wykluczono przez operatora"
         },
         "options": {
           "sinceLabel": "Tylko rekordy zmienione od dnia",
-          "sinceHelp": "Pozostaw puste, aby przenieść wszystko. Klienci, lokalizacje, kontakty i zasoby zawsze przenoszone są w całości, aby żadne zgłoszenie nie dotarło bez nich.",
+          "sinceHelp": "Data filtruje tylko zgłoszenia oraz ich komentarze, wpisy czasu i załączniki.",
           "boardsLabel": "Tablice do pominięcia",
           "boardOption": "{{board}} ({{count}} zgłoszeń)",
           "changed": "Liczby powyżej dotyczą poprzedniego wyboru. Zaktualizuj je, aby zobaczyć, co przeniósłby ten wybór.",
           "since": "Rekordy zmienione od {{date}}",
-          "sinceNone": "Wszystko, co zawiera źródło",
+          "sinceNone": "Wszystkie daty",
           "excluded": "Pominięte tablice: {{count}}"
         },
         "limit": {
@@ -3496,7 +3509,7 @@
           "adviceBoards": "Pomiń więcej tablic, aby wybór zmieścił się w limicie.",
           "adviceFixed": "Te rekordy są zawsze kopiowane w całości, więc żadna opcja tutaj ich nie zmniejszy. Tego źródła nie da się jeszcze zaimportować w jednym przebiegu: anuluj ten import i zapytaj wsparcie Alga o przeniesienie go etapami.",
           "unknown": "{{feed}}: źródło zawiera łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}. Ile z nich wybiorą te opcje, wiadomo dopiero w trakcie kopiowania.",
-          "unknownPackage": "Źródło zawiera łącznie {{selected}} rekordów, a jeden import potrafi przekształcić {{limit}}. Ile z nich wybiorą te opcje, wiadomo dopiero w trakcie kopiowania.",
+          "unknownPackage": "Wybrane źródła mogą wygenerować {{selected}} wierszy. Limit importu wynosi {{limit}} wierszy. Dokładna liczba zależy od skopiowanych rekordów.",
           "unknownAdvice": "Kopiowanie można rozpocząć. Jeśli przyjdzie więcej rekordów niż limit, przekształcenie je odrzuci i nic nie zostanie zaimportowane, więc węższy wybór jest bezpieczniejszy."
         },
         "unreadable": "Tego nie udało się odczytać tym połączeniem: {{feeds}}",
@@ -3548,6 +3561,31 @@
         "omissions": "Sprzęt jest uzgadniany z istniejącymi urządzeniami zsynchronizowanymi przez RMM przed zapisem. Licencje są importowane wraz z posiadaczami stanowisk; akcesoria, materiały eksploatacyjne i komponenty są importowane jako zapas w jednej lokalizacji magazynowej na każdą lokalizację Snipe-IT. Klucze produktów nigdy nie są pobierane.",
         "pulling": "Pobieranie ze Snipe-IT…",
         "connectSubmit": "Pobierz i rozpocznij import"
+      },
+      "selection": {
+        "title": "Typy rekordów do zaimportowania",
+        "preset": "Tylko zgłoszenia i wpisy czasu",
+        "attachments": "Załączniki",
+        "always": "Wymagane dla tego źródła",
+        "requiredBy": "Wymagane przez {{name}}",
+        "excluded": "{{name}} — Wykluczono przez operatora",
+        "excludedCount": "{{name}} — Wykluczono przez operatora ({{atSource}} w źródle)",
+        "leftOut": "Wykluczone typy — {{names}}",
+        "upload": "Prześlij pliki dla wybranych typów. Pliki dla wykluczonych typów można pominąć.",
+        "contractDrafts": "Umowy są importowane jako nieaktywne wersje robocze.",
+        "technicians": "Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu.",
+        "attachmentMetadata": "Metadane załączników wskazują pominięte pliki.",
+        "limit": "Wyklucz typy rekordów, aby ograniczyć wybór, a następnie odśwież liczniki.",
+        "connectWisePullComments": "Pominięcie komentarzy wyklucza z importu notatki, odpowiedzi i opisy zgłoszeń.",
+        "omit": {
+          "tickets": "Po pominięciu — Bez zgłoszeń i ich historii.",
+          "ticket_comments": "Po pominięciu — Bez notatek i odpowiedzi na zgłoszenia.",
+          "time_entries": "Po pominięciu — Bez czasu zarejestrowanego w zgłoszeniach.",
+          "attachments": "Po pominięciu — Bez listy nazw i rozmiarów załączników.",
+          "assets": "Po pominięciu — Bez zasobów i ich powiązań ze zgłoszeniami.",
+          "contracts": "Po pominięciu — Bez wersji roboczych umów i powiązań z pozycjami umów.",
+          "products": "Po pominięciu — Bez produktów i cen jednostkowych."
+        }
       }
     },
     "jobDetails": {
