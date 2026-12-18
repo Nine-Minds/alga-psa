@@ -287,7 +287,8 @@
       "fixedAmount": "Stała kwota"
     },
     "errors": {
-      "serviceRequired": "Przypisz usługę do tej pozycji przed zapisaniem."
+      "serviceRequired": "Przypisz usługę do tej pozycji przed zapisaniem.",
+      "priceRequired": "Ta pozycja nie ma ceny katalogowej. Wprowadź stawkę przed zapisaniem."
     }
   },
   "contractLineServices": {

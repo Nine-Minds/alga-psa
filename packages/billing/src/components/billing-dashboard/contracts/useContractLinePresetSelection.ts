@@ -32,7 +32,7 @@ const isReturnedActionError = (value: unknown) =>
 
 export interface ContractLinePresetServiceWithName extends IContractLinePresetService {
   service_name?: string;
-  default_rate?: number;
+  default_rate?: number | null;
 }
 
 export interface PresetServiceOverrides {
@@ -60,14 +60,17 @@ export interface UseContractLinePresetSelectionOptions {
   onDetailsError?: (message: string) => void;
 }
 
-/** Rate shown for a preset service: its custom rate when set, else the catalog default. */
-const serviceRateInCents = (service: ContractLinePresetServiceWithName): number => {
+/** Rate shown for a preset service: its custom rate when set, else the catalog default; null when neither exists. */
+const serviceRateInCents = (service: ContractLinePresetServiceWithName): number | null => {
   const customRateValue = service.custom_rate !== undefined && service.custom_rate !== null
     ? (typeof service.custom_rate === 'string' ? parseFloat(service.custom_rate) : service.custom_rate)
     : null;
 
-  return customRateValue !== null ? customRateValue : (service.default_rate || 0);
+  return customRateValue !== null ? customRateValue : (service.default_rate ?? null);
 };
+
+const formatRateInput = (cents: number | null): string =>
+  cents === null ? '' : (cents / 100).toFixed(2);
 
 const hourlyDefaults = (preset: IContractLinePreset | undefined) => ({
   minimum_billable_time: preset?.minimum_billable_time !== undefined && preset?.minimum_billable_time !== null
@@ -215,7 +218,7 @@ export function useContractLinePresetSelection({
           service_name: serviceDetails?.service_name || t('addLines.services.unknownService', {
             defaultValue: 'Unknown Service',
           }),
-          default_rate: serviceDetails?.default_rate || 0,
+          default_rate: serviceDetails?.default_rate ?? null,
         };
       });
 
@@ -228,7 +231,7 @@ export function useContractLinePresetSelection({
       const serviceInputs: Record<string, { rate: string }> = {};
       enhancedServices.forEach(service => {
         serviceInputs[service.service_id] = {
-          rate: (serviceRateInCents(service) / 100).toFixed(2),
+          rate: formatRateInput(serviceRateInCents(service)),
         };
       });
 
@@ -328,7 +331,7 @@ export function useContractLinePresetSelection({
 
   const getServiceRateInput = useCallback((presetId: string, service: ContractLinePresetServiceWithName) => {
     const existing = presetServiceInputs[presetId]?.[service.service_id];
-    return existing ? existing.rate : (serviceRateInCents(service) / 100).toFixed(2);
+    return existing ? existing.rate : formatRateInput(serviceRateInCents(service));
   }, [presetServiceInputs]);
 
   const handleServiceRateChange = useCallback((presetId: string, serviceId: string, rawValue: string) => {
@@ -347,7 +350,10 @@ export function useContractLinePresetSelection({
 
   const handleServiceRateBlur = useCallback((presetId: string, service: ContractLinePresetServiceWithName) => {
     const serviceId = service.service_id;
-    const dollars = parseFloat(getServiceRateInput(presetId, service)) || 0;
+    const input = getServiceRateInput(presetId, service).trim();
+    // No catalog price and nothing typed: keep it unset rather than committing a 0 rate.
+    if (input === '') return;
+    const dollars = parseFloat(input) || 0;
     const cents = Math.round(dollars * 100);
 
     setPresetServiceOverrides(prev => ({

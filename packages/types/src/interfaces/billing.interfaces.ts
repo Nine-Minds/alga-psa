@@ -654,7 +654,7 @@ export interface IService extends TenantEntity {
   service_name: string;
   custom_service_type_id: string;   // FK to service_types (now required)
   billing_method: 'fixed' | 'hourly' | 'usage'; // Billing method specific to this service instance (Now required)
-  default_rate: number; // Convenience field: primary rate (typically first/USD price)
+  default_rate: number | null; // Convenience field: primary rate (typically first/USD price). Null: the item has no catalog price yet.
   category_id: string | null;
   unit_of_measure: string;
   unit_code?: string | null;
