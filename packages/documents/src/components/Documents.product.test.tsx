@@ -5,6 +5,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { IDocument } from '@alga-psa/types';
 import Documents from './Documents.tsx';
+import { getDocumentsByEntity } from '../actions/documentActions';
 import { getProductImage, setProductImage } from '../actions/productImageActions';
 
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: 'unauthenticated' }) }));
@@ -36,7 +37,11 @@ vi.mock('./DocumentEditor', () => ({ DocumentEditor: () => null }));
 vi.mock('./DocumentViewer', () => ({ DocumentViewer: () => null }));
 vi.mock('@alga-psa/ui/editor', () => ({ TextEditor: () => null }));
 vi.mock('./ShareLinkDialog', () => ({ default: () => null }));
-vi.mock('./DocumentUpload', () => ({ default: () => null }));
+vi.mock('./DocumentUpload', () => ({
+  default: ({ onAllUploadsComplete }: any) => (
+    <button id="finish-upload" onClick={() => onAllUploadsComplete({ succeeded: 1, failed: 0 })} />
+  ),
+}));
 vi.mock('./DocumentSelector', () => ({ default: () => null }));
 vi.mock('./FolderSelectorModal', () => ({ default: () => null }));
 
@@ -85,6 +90,25 @@ describe('Documents on a product', () => {
     expect(useButton('second')).toBeNull();
     expect(document.getElementById('d-upload-btn')).toBeNull();
     expect(document.querySelector('[id^="disassociate-document-"]')).toBeNull();
+  });
+
+  it('still lists every file, without a pager, after an upload', async () => {
+    const many = Array.from({ length: 20 }, (_, i) => file(`photo-${i}`, 'image/png'));
+    vi.mocked(getDocumentsByEntity).mockImplementation(async (_id, _type, _filters, page = 1, limit = 15) => ({
+      documents: many.slice((page - 1) * limit, page * limit), totalCount: many.length, currentPage: page,
+      totalPages: Math.ceil(many.length / limit),
+    }) as never);
+    renderFor('product');
+    const clickWhenShown = (id: string) => waitFor(() => {
+      const button = document.getElementById(id);
+      expect(button).not.toBeNull();
+      fireEvent.click(button!);
+    });
+    await clickWhenShown('d-upload-btn');
+    await clickWhenShown('finish-upload');
+    await waitFor(() => expect(useButton('photo-19')).not.toBeNull());
+    expect(document.querySelectorAll('[id^="use-as-product-image-"]')).toHaveLength(20);
+    expect(document.querySelector('[id*="pagination"]')).toBeNull();
   });
 
   it('leaves other entities as they were', async () => {

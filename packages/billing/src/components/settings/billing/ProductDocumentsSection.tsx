@@ -15,7 +15,8 @@ export function ProductDocumentsSection({ productId }: { productId: string }): R
   const [documents, setDocuments] = useState<IDocument[] | null>(null);
 
   const loadDocuments = useCallback(async () => {
-    const result = await getDocumentsByEntity(productId, 'product');
+    // All files: the list has no pager, and the default product image is the oldest one.
+    const result = await getDocumentsByEntity(productId, 'product', undefined, 1, 1000);
     setDocuments(isActionPermissionError(result) || isActionMessageError(result) ? null : result.documents);
   }, [getDocumentsByEntity, productId]);
 

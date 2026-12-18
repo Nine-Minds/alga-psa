@@ -12,7 +12,7 @@ import sharp from 'sharp';
 import { v4 as uuidv4 } from 'uuid';
 import type { IUser } from '@alga-psa/types';
 import { runWithTenant, tenantDb } from '@alga-psa/db';
-import { createTestDbConnection } from '../../../test-utils/dbConfig';
+import { createTestDbConnection, wireLocalTestDbEnv } from '../../../test-utils/dbConfig';
 import { createClient, createContact, createTenant, createUser } from '../../../test-utils/testDataFactory';
 import { createMockUser, setMockUser, setupCommonMocks } from '../../../test-utils/testMocks';
 
@@ -150,6 +150,7 @@ async function postDocument(body: object) {
 }
 
 beforeAll(async () => {
+  wireLocalTestDbEnv();
   db = await createTestDbConnection();
   ref.knex = db;
   ref.tenant = await createTenant(db, 'Product documents');
