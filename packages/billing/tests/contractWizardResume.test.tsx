@@ -221,6 +221,16 @@ vi.mock('@alga-psa/billing/actions/billingClientsActions', () => ({
   getClientByIdForBilling: vi.fn(async (clientId: string) => ({ client_id: clientId, billing_cycle: 'monthly' })),
 }));
 
+vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
+  getServiceCatalogRatesForCurrency: vi.fn(async (ids: string[]) =>
+    Object.fromEntries(ids.map((id) => [id, 10000])),
+  ),
+  getServiceCatalogCostInfo: vi.fn(async (ids: string[]) => ({
+    canViewCost: false,
+    items: Object.fromEntries(ids.map((id) => [id, { default_rate: 0, cost: null, cost_currency: null }])),
+  })),
+}));
+
 describe('ContractWizard resume behavior', () => {
   // Imported once here rather than inside each test. Compiling ContractWizard
   // and its inlined next-auth/@auth/core/next deps is expensive, and doing it
