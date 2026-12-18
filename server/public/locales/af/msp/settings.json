@@ -173,7 +173,13 @@
       "noLimit": " (Onbeperk)",
       "ofLimit": " van {{limit}}",
       "addLicensePrompt": "U moet bykomende lisensies koop om ’n nuwe gebruiker by te voeg.",
-      "addLicense": "Voeg lisensie by"
+      "addLicense": "Voeg lisensie by",
+      "addLicenses": "Voeg lisensies by",
+      "limitReached": "Al u MSP-gebruikerlisensies is in gebruik.",
+      "invitationsHoldSeats_one": "{{count}} hangende uitnodiging hou die laaste vrye lisensie beset, dus kan geen nuwe uitnodiging gestuur word nie. Herroep dit of voeg lisensies by.",
+      "invitationsHoldSeats_other": "{{count}} hangende uitnodigings hou die oorblywende lisensies beset, dus kan geen nuwe uitnodiging gestuur word nie. Herroep een of voeg lisensies by.",
+      "askAdmin": "Vra ’n rekeningadministrateur om lisensies by te voeg.",
+      "opensInNewTab": "Maak in ’n nuwe oortjie oop, sodat wat u hier ingevul het behoue bly."
     },
     "search": "Soek gebruikers",
     "filter": {
@@ -2675,11 +2681,11 @@
         "serverNoDetails": "Die bediener kon nie die versoek voltooi nie en het geen besonderhede teruggestuur nie. Probeer oor ’n oomblik weer.",
         "serverNoDetailsReference": "Die bediener kon nie die versoek voltooi nie en het geen besonderhede teruggestuur nie. Probeer oor ’n oomblik weer. As dit aanhou gebeur, gee die verwysing {{reference}} aan die ondersteuningspan.",
         "jobNotFound": "Agtergrondtaak vir migrasie nie gevind nie.",
-        "cwFilesInvalid": "Kies al ses ConnectWise-CSV-lêers met die lêername soos gedokumenteer. Geen lêer mag leeg wees nie.",
+        "cwFilesInvalid": "Kies die ConnectWise-CSV-lêers vir die gekose rekordtipes. Gebruik die gedokumenteerde lêername en maak seker dat geen lêer leeg is nie.",
         "cwFeedUnknown": "Onherkende lêers: {{files}}. Gebruik slegs die gelyste ConnectWise-CSV-lêername.",
         "haloFilesInvalid": "Kies die CSV-lêers van een HaloPSA-aflaai gelyktydig, met hul oorspronklike lêername. Geen lêer mag leeg wees nie.",
         "haloFeedUnknown": "Onherkende lêers: {{files}}. Gebruik slegs die CSV-lêers wat ’n HaloPSA-aflaai skryf.",
-        "mspFilesInvalid": "Kies die agt toevoerlêers met hul oorspronklike lêername. Geen lêer mag leeg wees nie.",
+        "mspFilesInvalid": "Kies nieleë MSP Manager-lêers met hul oorspronklike name vir die gekose rekordtipes, of een XLSX-werkboek met die vereiste werkblaaie.",
         "mspFeedMissing": "Ontbrekende toevoere: {{files}}. Voeg hierdie lêers by en kies weer die volledige stel.",
         "mspFeedDuplicate": "Duplikaattoevoere: {{files}}. Kies net een lêer per toevoer, selfs al verskil die formate.",
         "mspFeedUnknown": "Onherkende lêers: {{files}}. Gebruik slegs die gelyste toevoere met hul oorspronklike lêername.",
@@ -2718,7 +2724,9 @@
         "snipeItTokenMissing": "Voer ’n Snipe-IT-API-token in om data te gaan haal.",
         "snipeItAuthFailed": "Snipe-IT het die API-token verwerp. Gaan die token en sy leestoestemmings na.",
         "snipeItRateLimited": "Snipe-IT se versoeklimiet is bereik. Wag ’n oomblik en probeer weer.",
-        "snipeItPullFailed": "Kon nie data uit Snipe-IT haal nie. Gaan die basis-URL, verbinding en API-token na."
+        "snipeItPullFailed": "Kon nie data uit Snipe-IT haal nie. Gaan die basis-URL, verbinding en API-token na.",
+        "recordTypeInvalid": "Kies rekordtipes wat vir hierdie bron beskikbaar is.",
+        "recordTypeRequired": "’n Vereiste rekordtipe kan nie uitgesluit word nie."
       },
       "carried": {
         "title": "Geskiedenis behou",
@@ -3084,7 +3092,7 @@
       },
       "connectWise": {
         "instructions": "Kies al ses CSV-lêers uit ConnectWise gelyktydig: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Gebruik die gedokumenteerde kolomopskrifte. Datums van ondersteuningskaartjies, bronnommers, datums van opmerkings, verwysings na kontakpersone en sigbaarheid bly behoue. Opsionele lêers sluit die volgende in products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Kontrakte word as onaktiewe konsepte ingevoer. Koppel tegnici om nie-faktureerbare tyd in te voer. Aanhegselmetadata lys uitgeslote lêers. Fakture, dokumente, borde, tegnici en werkvloeireëls word uitgesluit.",
+        "omissions": "Fakture, dokumente, borde, tegnici en werkvloeireëls word uitgesluit.",
         "accountHelp": "Hergebruik hierdie sleutel vir elke uitvoer uit dieselfde ConnectWise-rekening, ook vir reggestelde uitvoere. Gebruik net vir ’n ander rekening ’n ander sleutel. Rekords wat reeds ingevoer is, word oorgeslaan en nie bygewerk nie."
       },
       "mspManager": {
@@ -3092,7 +3100,7 @@
         "generic": "AMP-pakket of generiese CSV/XLSX",
         "instructions": "Kies al agt toevoerlêers van MSP Manager saam: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses en Users. Gebruik die oorspronklike name met die lêeruitbreidings .csv, .xlsx of .json. Datums, ondersteuningskaartjienommers, skrywers van opmerkings en sigbaarheid bly behoue. Opsionele lêers sluit die volgende in ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "U kan ook een Excel-werkboek kies wat die toevoere as afsonderlike werkblaaie bevat. Werkblaaie word volgens naam uitgeken of volgens hul kolomme as hulle generiese name het.",
-        "omissions": "Kontrakte word as onaktiewe konsepte ingevoer. Koppel tegnici om nie-faktureerbare tyd in te voer. Aanhegselmetadata lys uitgeslote lêers. Users skep geen rekeninge nie. Kennisbasisitems, rekeninge, fakture, projekte, toue en tegnikustoewysings word uitgesluit.",
+        "omissions": "Users skep geen rekeninge nie. Kennisbasisitems, rekeninge, fakture, projekte, toue en tegnikustoewysings word uitgesluit.",
         "accountLabel": "Bronrekeningsleutel",
         "accountHelp": "Hergebruik hierdie sleutel vir elke uitvoer uit dieselfde MSP Manager-rekening, ook vir reggestelde uitvoere. Gebruik net vir ’n ander rekening ’n ander sleutel. Rekords wat reeds ingevoer is, word oorgeslaan en nie bygewerk nie."
       },
@@ -3117,6 +3125,7 @@
         "BOARD_STATUS_INVALID": "Die gekose status is nie geldig vir die bestemmingsbord nie. Kies weer ’n status.",
         "BOARD_PRIORITY_INVALID": "Die gekose prioriteit is nie geldig vir die bestemmingsbord nie. Kies weer ’n prioriteit.",
         "BOARD_CATEGORY_INVALID": "Die gekose kategorie is nie geldig vir die bestemmingsbord nie. Kies weer ’n kategorie.",
+        "INTERACTION_TYPE_MISSING": "Die gekoppelde interaksietipe bestaan nie meer in hierdie huurder nie.",
         "BOARD_SUBCATEGORY_INVALID": "Die gekose subkategorie moet op die bestemmingsbord aan die gekose kategorie behoort.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Die ondersteuningskaartjie se brondatums kan nie behou word nie. Hulle moet geldig wees, van opening tot sluiting in volgorde wees en met die gekarteerde oop of geslote status strook. Hulle mag nie in die toekoms wees nie. Die invoer gebruik die huidige tyd.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "Die brondatum van die opmerking kan nie behou word nie. Dit moet geldig wees en op of ná die werklike openingsdatum van die ondersteuningskaartjie val. Dit mag nie in die toekoms wees nie. Die invoer gebruik die huidige tyd.",
@@ -3161,7 +3170,8 @@
         "referencedRowSkipped": "Verwysing {{column}} wys na ’n rekord wat oorgeslaan is. Die ry is oorgeslaan.",
         "textTruncated": "Die teks in {{column}} was langer as wat die invoer toelaat en is verkort.",
         "rowIds": "Rye sonder bron-ID’s: {{count}}. Rynommers is gebruik. Laat die uitgevoerde data onveranderd.",
-        "tooLarge": "’n Waarde het die toegelate grootte oorskry en is weggelaat."
+        "tooLarge": "’n Waarde het die toegelate grootte oorskry en is weggelaat.",
+        "excludedReference": "Die skakels in {{column}} is verwyder omdat die teikentipe uitgesluit is. Rye geraak: {{count}}."
       },
       "entities": {
         "organizations": "Organisasies",
@@ -3472,16 +3482,17 @@
           "pending": "Wag tans",
           "pulling": "Kopieer tans",
           "stored": "Gekopieer",
-          "failed": "Misluk"
+          "failed": "Misluk",
+          "excluded": "Deur operateur uitgesluit"
         },
         "options": {
           "sinceLabel": "Slegs rekords wat verander het op of ná",
-          "sinceHelp": "Laat dit leeg om alles oor te dra. Kliënte, liggings, kontakpersone en bates word altyd volledig oorgedra sodat geen ondersteuningskaartjie daarsonder aankom nie.",
+          "sinceHelp": "Die datum filtreer net kaartjies en hul opmerkings, tydinskrywings en aanhegsels.",
           "boardsLabel": "Borde om uit te sluit",
           "boardOption": "{{board}} ({{count}} ondersteuningskaartjies)",
           "changed": "Die tellings hier bo is vir die vorige seleksie. Werk hulle by om te sien wat hierdie seleksie sou oordra.",
           "since": "Rekords wat op of ná {{date}} verander het",
-          "sinceNone": "Alles wat die bron bevat",
+          "sinceNone": "Alle datums",
           "excluded": "Borde uitgesluit: {{count}}"
         },
         "limit": {
@@ -3492,7 +3503,7 @@
           "adviceBoards": "Sluit meer borde uit om die seleksie onder die limiet te bring.",
           "adviceFixed": "Hierdie rekords word altyd volledig oorgedra, dus kan geen opsie hier die aantal verminder nie. Hierdie bron kan nog nie in een slag ingevoer word nie: kanselleer hierdie invoer en vra Alga se ondersteuningsdiens oor die oordrag daarvan in fases.",
           "unknown": "{{feed}}: die bron bevat altesaam {{selected}} rekords, en een invoer kan {{limit}} omskakel. Hoeveel daarvan deur hierdie opsies geselekteer word, is eers bekend wanneer die kopiëring aan die gang is.",
-          "unknownPackage": "Die bron bevat altesaam {{selected}} rekords, en een invoer kan {{limit}} omskakel. Hoeveel daarvan deur hierdie opsies geselekteer word, is eers bekend wanneer die kopiëring aan die gang is.",
+          "unknownPackage": "Die gekose datastrome kan {{selected}} rye lewer. Die invoerlimiet is {{limit}} rye. Die presiese getal hang af van die rekords wat gekopieer word.",
           "unknownAdvice": "U kan die kopiëring begin. As meer as die limiet ontvang word, word dit tydens omskakeling geweier en niks word ingevoer nie. ’n Kleiner seleksie is dus die veiliger keuse."
         },
         "unreadable": "Die volgende kon nie met hierdie verbinding gelees word nie: {{feeds}}",
@@ -3544,6 +3555,31 @@
         "omissions": "Voordat enige data geskryf word, word hardeware met bestaande toestelle wat via RMM gesinchroniseer is, gerekonsilieer. Lisensies, bykomstighede, verbruiksgoedere en komponente word afsonderlik ingevoer.",
         "pulling": "Haal tans data uit Snipe-IT…",
         "connectSubmit": "Haal data en begin invoer"
+      },
+      "selection": {
+        "title": "Rekordtipes om in te voer",
+        "preset": "Slegs kaartjies en tydinskrywings",
+        "attachments": "Aanhegsels",
+        "always": "Vereis vir hierdie bron",
+        "requiredBy": "Vereis deur {{name}}",
+        "excluded": "{{name}} — Deur operateur uitgesluit",
+        "excludedCount": "{{name}} — Deur operateur uitgesluit ({{atSource}} by die bron)",
+        "leftOut": "Uitgeslote tipes — {{names}}",
+        "upload": "Laai die lêers vir die gekose tipes op. U kan lêers vir uitgeslote tipes uitlaat.",
+        "contractDrafts": "Kontrakte word as onaktiewe konsepte ingevoer.",
+        "technicians": "Koppel tegnici om nie-faktureerbare tyd in te voer.",
+        "attachmentMetadata": "Aanhegselmetadata lys uitgeslote lêers.",
+        "limit": "Laat rekordtipes uit om die keuse te verklein en werk dan die tellings by.",
+        "connectWisePullComments": "Indien weggelaat — Geen kaartjienotas, antwoorde of kaartjiebeskrywings nie.",
+        "omit": {
+          "tickets": "Indien weggelaat — Geen kaartjies of kaartjiegeskiedenis nie.",
+          "ticket_comments": "Indien weggelaat — Geen kaartjienotas of antwoorde nie.",
+          "time_entries": "Indien weggelaat — Geen tyd op kaartjies aangeteken nie.",
+          "attachments": "Indien weggelaat — Geen lys van aanhegselname en -groottes nie.",
+          "assets": "Indien weggelaat — Geen bates of kaartjieskakels na bates nie.",
+          "contracts": "Indien weggelaat — Geen konsepkontrakte of skakels na kontrakreëls nie.",
+          "products": "Indien weggelaat — Geen produkte of eenheidspryse nie."
+        }
       }
     },
     "jobDetails": {

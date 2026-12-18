@@ -24,6 +24,11 @@ it('renders a persisted structured location warning in the operator locale with 
     'Der Kontaktstandort location-42 wurde nicht importiert. Der Kontakt wurde ohne diesen Standort importiert.');
 });
 
+it('renders a missing interaction type on resumed imports in the operator locale', async () => {
+  expect(translateMigrationMessage('INTERACTION_TYPE_MISSING', await german())).toBe(
+    'Der zugeordnete Interaktionstyp existiert in diesem Mandanten nicht mehr.');
+});
+
 /** A product skipped because its SKU already exists is a translated line too. */
 it('renders a SKU match in the operator locale, from a code or from an older outcome', async () => {
   const t = await german();

@@ -40,7 +40,8 @@
     "sessionDetails": "Szczegóły sesji (dla wsparcia)",
     "sessionId": "ID sesji:",
     "goToAccountManagement": "Przejdź do zarządzania kontem",
-    "enterpriseOnly": "Ta funkcja jest dostępna tylko w Pro."
+    "enterpriseOnly": "Ta funkcja jest dostępna tylko w Pro.",
+    "backToUsers": "Wróć do użytkowników"
   },
   "subscriptionForm": {
     "title": "Zarządzaj subskrypcją licencji",
@@ -1359,5 +1360,9 @@
   "common": {
     "cancel": "Anuluj",
     "save": "Zapisz"
+  },
+  "billingErrors": {
+    "customerUnverified": "Nie udało się zweryfikować konta rozliczeniowego tego obszaru roboczego, dlatego zmiany w rozliczeniach są wstrzymane. Ponowna próba nie pomoże: nasz zespół wsparcia musi zweryfikować i połączyć konto.",
+    "contactSupport": "Skontaktuj się z pomocą techniczną Nine Minds"
   }
 }

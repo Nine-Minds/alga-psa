@@ -1,3 +1,4 @@
+import { canReadPrices, sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
 import { Readable } from 'node:stream';
 import { NextResponse } from 'next/server';
 import { createTenantKnex, runWithTenant, tenantDb } from '@alga-psa/db';
@@ -5,7 +6,6 @@ import { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { hasPermission } from '@alga-psa/auth';
 import { StorageService } from '@alga-psa/storage/StorageService';
 import { logMigrationUploadFailure } from '@alga-psa/jobs/lib/migrations/migrationUploadErrors';
-import { sourceFileRevealsPrices } from '@/lib/migrations/sourceFilePriceGuard';
 
 export const runtime = 'nodejs';
 
@@ -17,8 +17,7 @@ export const runtime = 'nodejs';
  * is a document, so the documents route cannot serve them. The authorisation is
  * the job's: `import_export:read` in the caller's tenant, and the file id must
  * be one this job names — an id from another job, or from anywhere else, reads
- * as not found. A file that can reveal prices or costs also requires
- * `billing:read`.
+ * as not found. Rate-bearing files also require `billing:read`.
  */
 export async function GET(
   _request: Request,
@@ -35,7 +34,7 @@ export async function GET(
       const job = await tenantDb(knex, user.tenant!)
         .table('migration_jobs')
         .where({ migration_job_id: jobId })
-        .first('source_file_ids', 'source_file_id', 'source_type', 'source_system');
+        .first('source_file_ids', 'source_file_id', 'source_type', 'source_system', 'price_book_id');
       if (!job) return NextResponse.json({ error: 'AMP_SOURCE_FILES_UNKNOWN' }, { status: 404 });
       const raw = typeof job.source_file_ids === 'string' ? JSON.parse(job.source_file_ids) : job.source_file_ids;
       const ids = new Set<string>([
@@ -46,8 +45,7 @@ export async function GET(
         return NextResponse.json({ error: 'AMP_SOURCE_FILES_UNKNOWN' }, { status: 404 });
       }
       const metadata = await StorageService.getFileMetadata(fileId);
-      if (sourceFileRevealsPrices(job, String(metadata.original_name ?? ''))
-        && !(await hasPermission(user, 'billing', 'read'))) {
+      if (sourceContainsPrices(job, metadata.original_name) && !(await canReadPrices(user))) {
         return NextResponse.json({ error: 'IMPORT_EXPORT_PERMISSION_DENIED' }, { status: 403 });
       }
       // An instance method, not a static one: the provider is resolved per

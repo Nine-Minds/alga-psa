@@ -48,6 +48,7 @@ export async function POST(request: Request) {
         connectionId: body.connectionId,
         connectionName: body.connectionName,
         pullOptions: body.pullOptions,
+        excludeRecordTypes: body.excludeRecordTypes,
       });
       return NextResponse.json(created, { status: 201 });
     });

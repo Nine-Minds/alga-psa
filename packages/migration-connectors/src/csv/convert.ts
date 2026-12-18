@@ -67,6 +67,7 @@ export interface RunConversionOptions {
   sourceSystem: string;
   producerName: string;
   producerVersion: string;
+  excludeRecordTypes?: readonly string[];
   /** Entities whose source ids also travel in `external_identifiers`. None by default. */
   externalIdentifierTypes?: readonly AmpEntityType[];
   ticketAttachments?: AsyncIterable<{ id: string; ticket: string; name: string; size: string }>;
@@ -161,6 +162,9 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
   const diagnostics: CsvConversionDiagnostic[] = options.extraDiagnostics ?? [];
   // Keep the established 500 package findings and a truncation count. Returned
   // diagnostics also stay bounded; small exports retain identical diagnostics.
+  for (const type of options.excludeRecordTypes ?? []) {
+    diagnostics.push({ severity: 'info', code: 'RECORD_TYPE_EXCLUDED', message: `${type}: Excluded by operator`, params: { type } });
+  }
   let diagnosticCount = diagnostics.length;
   diagnostics.length = Math.min(diagnostics.length, MAX_DIAGNOSTIC_ROWS);
   Object.defineProperty(diagnostics, 'push', { configurable: true, value: (...items: CsvConversionDiagnostic[]) => {
@@ -176,7 +180,7 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
   let manifest: AmpManifest;
   let rowCounts: Record<string, number>;
   try {
-    rowCounts = await appendEntityRows(builder, options.inputs, options.namespace, diagnostics, options.externalIdentifierTypes);
+    rowCounts = await appendEntityRows(builder, options.inputs, options.namespace, diagnostics, options.excludeRecordTypes, options.externalIdentifierTypes);
     if (options.ticketAttachments) {
       const owner = builder.stagingDatabase.prepare('SELECT 1 FROM tickets WHERE package_record_id = ?');
       const batch: Record<string, unknown>[] = [];

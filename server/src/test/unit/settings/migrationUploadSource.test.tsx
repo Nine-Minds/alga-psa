@@ -15,6 +15,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const uploads = vi.hoisted(() => ({
   upload: vi.fn(),
+  capabilities: vi.fn(async () => ({ sources: [], outboundAddresses: [], allowPrivateAddresses: false })),
   limit: vi.fn(async () => ({ maxFileSize: 500 * 1024 * 1024 })),
 }));
 
@@ -30,7 +31,7 @@ vi.mock('@/lib/migrations/migrationActions', () => ({
   getMigrationUploadLimit: uploads.limit,
   // The dialog asks which sources can be connected to when it opens. None
   // here: these cases are about the upload half.
-  getMigrationPullCapabilities: async () => ({ sources: [], outboundAddresses: [], allowPrivateAddresses: false }),
+  getMigrationPullCapabilities: uploads.capabilities,
   listMigrationSourceConnections: async () => [],
 }));
 vi.mock('@alga-psa/documents/lib/uploadSessionClient', async (importOriginal) => ({
@@ -97,6 +98,25 @@ it('uploads each source file through the session client, then creates the job an
     sourceType: 'connectwise-psa-csv',
     sourceAccountKey: 'cw-primary',
   });
+});
+
+it.each(['connectwise-psa-csv', 'mspmanager-odata'])('keeps %s upload selection when pull discovery fails', async sourceType => {
+  uploads.capabilities.mockRejectedValueOnce(new Error('Pull runner unavailable'));
+  storingFiles();
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ migrationJobId: 'upload', state: 'uploaded' }) });
+  vi.stubGlobal('fetch', fetch);
+  render(<MigrationJobsHome onSelectJob={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Upload package' }));
+  selectSource(sourceType);
+  fireEvent.click(await screen.findByText('Tickets and time entries only'));
+  const connectWise = sourceType === 'connectwise-psa-csv';
+  chooseFiles(connectWise ? connectWiseFiles().slice(0, -1) : [new File(['data'], 'export.xlsx')]);
+  fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  const body = JSON.parse(fetch.mock.calls[0][1].body);
+  expect(body.sourceType).toBe(sourceType);
+  expect(body.excludeRecordTypes.sort()).toEqual(connectWise
+    ? ['assets', 'attachments', 'contracts', 'products'] : ['assets', 'attachments', 'contracts']);
 });
 
 it('shows per-file and overall progress while it uploads', async () => {

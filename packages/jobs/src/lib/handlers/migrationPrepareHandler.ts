@@ -45,6 +45,7 @@ import {
   type ConversionTask,
   type ConversionValidation,
 } from '../migrations/conversionWorker';
+import { parsePullOptionsRecord } from '../migrations/types';
 import { validateConnectWiseFiles } from '../migrations/connectWiseUpload';
 import {
   CONVERSION_DEFER_MS,
@@ -101,6 +102,7 @@ interface MigrationJobRow {
   source_file_name: string;
   source_file_ids: unknown;
   source_type: string | null;
+  pull_options: unknown;
   source_account_key: string | null;
   entity_type: string | null;
 }
@@ -378,6 +380,7 @@ async function conversionFor(
   // The canonical basenames come from the connector's own allowlist, never from
   // the uploaded file names, and the set is re-checked here: the files were
   // validated at job creation, but the job row is what this attempt reads.
+  const excludeRecordTypes = parsePullOptionsRecord(job.pull_options)?.excludeRecordTypes ?? [];
   const rows = await uploadedNames(fileIds);
   const validate = sourceType === 'connectwise-psa-csv'
     ? validateConnectWiseFiles
@@ -390,9 +393,9 @@ async function conversionFor(
     // A pulled job's sources are the part objects a pull stored (FR22), so the
     // feed the connector reads is the assembly of its parts. The file set is
     // validated by feed name, with each feed's size the sum of its parts.
-    await assemblePulledSources(rows, directory, validate);
+    await assemblePulledSources(rows, directory, validate, excludeRecordTypes);
   } else {
-    const validated = validate(rows.map(({ name, size }) => ({ name, size })), { maxTotalBytes: null });
+    const validated = validate(rows.map(({ name, size }) => ({ name, size })), { maxTotalBytes: null, excludeRecordTypes });
     const requests = validated.map((file, index) => ({ fileId: rows[index].fileId, name: file.name }));
     await downloadMigrationSources(requests, directory);
   }
@@ -400,6 +403,7 @@ async function conversionFor(
   return {
     kind: 'connector',
     connector: sourceType,
+    excludeRecordTypes,
     inputDir: directory,
     outputPath,
     namespace: mspManagerImportNamespace(tenant, job.source_account_key ?? 'default'),
@@ -422,6 +426,7 @@ async function assemblePulledSources(
   rows: readonly { fileId: string; name: string; size: number }[],
   directory: string,
   validate: typeof validateMspManagerFiles,
+  excludeRecordTypes: readonly string[],
 ): Promise<void> {
   const grouped = groupPullParts(rows.map((row) => ({
     name: row.name,
@@ -440,7 +445,7 @@ async function assemblePulledSources(
     name: feedFile,
     size: parts.reduce((total, part) => total + (rows.find((row) => row.name === part.name)?.size ?? 0), 0),
   }));
-  validate(feeds, { maxTotalBytes: null });
+  validate(feeds, { maxTotalBytes: null, excludeRecordTypes });
 
   for (const [feedFile, parts] of grouped) {
     const assembled = await assemblePullFeed(feedFile, parts, directory);

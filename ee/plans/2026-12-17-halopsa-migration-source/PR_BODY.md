@@ -11,19 +11,15 @@ until a customer supplies a pulled directory.
 
 ## Not finished: do not merge yet
 
-These parts build on "Exclude record types from migrations"
-(`feature/migration_exclude_record_types`), which is not on `main`:
+These parts build on "Exclude record types from migrations" (#4877), which is
+now on `main` and merged into this branch:
 
-- [x] **Price protection on downloads** (done here, independent of that
-      branch). `server/src/lib/migrations/sourceFilePriceGuard.ts`: HaloPSA
-      `Items.csv`, `ItemSuppliers.csv`, `Contracts.csv`, their parts and any
-      unrecognized HaloPSA file need `billing:read` to download, and so does
-      every file of a source type this build does not know. Other sources keep
-      their current behaviour. Tested in
+- [x] **Price protection on downloads.** `sourceContainsPrices` in
+      `server/src/lib/migrations/migrationPriceAccess.ts`: HaloPSA `Items.csv`,
+      `ItemSuppliers.csv`, `Contracts.csv`, their parts and any unrecognized
+      HaloPSA file need `billing:read` to list or download, and so does every
+      file of a source type this build does not know. Tested in
       `migrationSourceFileDownloadRoute.test.ts`.
-- [ ] When that branch merges, fold the HaloPSA rule and the unknown-source
-      rule into its `sourceContainsPrices` in `migrationPriceAccess.ts` and drop
-      `sourceFilePriceGuard.ts`. The route will conflict; keep its check.
 - [ ] The HaloPSA record types and the file-to-type map, so an operator can leave
       types out. Excluding comments also excludes time entries.
 - [ ] Skipping excluded files in the puller, the connector and the file check.

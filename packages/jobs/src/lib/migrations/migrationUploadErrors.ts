@@ -63,6 +63,8 @@ export const MIGRATION_UPLOAD_ERROR_CODES = [
   'AMP_PULL_CONNECTION_LIMIT',
   /** A since date or an excluded board the source cannot apply. */
   'AMP_PULL_OPTION_UNSUPPORTED',
+  'AMP_PULL_RECORD_TYPE_INVALID',
+  'AMP_PULL_RECORD_TYPE_REQUIRED',
   /** The job is not in a state this pull action applies to. */
   'AMP_PULL_STATE_INVALID',
   /** The selection is larger than conversion can currently take (FR26). */

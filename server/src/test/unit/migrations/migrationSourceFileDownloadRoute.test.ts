@@ -5,7 +5,7 @@
 import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { HALOPSA_FILES } from '@alga-psa/migration-connectors';
-import { sourceFileRevealsPrices } from '@/lib/migrations/sourceFilePriceGuard';
+import { sourceContainsPrices } from '@/lib/migrations/migrationPriceAccess';
 
 const mocks = vi.hoisted(() => ({
   user: { tenant: 't-1', user_id: 'u-1' } as Record<string, unknown> | null,
@@ -84,19 +84,19 @@ describe('source file download and prices', () => {
     expect((await download()).status).toBe(403);
   });
 
-  it('leaves the sources that predate the rule as they were', () => {
-    expect(sourceFileRevealsPrices({ source_type: 'generic' }, 'clients.csv')).toBe(false);
-    expect(sourceFileRevealsPrices({ source_type: 'mspmanager-odata' }, 'Products.json')).toBe(false);
-    expect(sourceFileRevealsPrices({ source_type: 'connectwise-psa-csv' }, 'Products.csv')).toBe(false);
-    expect(sourceFileRevealsPrices({ source_type: 'snipeit' }, 'assets.json')).toBe(false);
-    expect(sourceFileRevealsPrices({ source_type: null, source_system: 'halopsa' }, 'Items.csv')).toBe(true);
+  it('keeps the rules of the other sources', () => {
+    expect(sourceContainsPrices({ source_type: 'generic' }, 'clients.csv')).toBe(false);
+    expect(sourceContainsPrices({ source_type: 'mspmanager-odata' }, 'TicketsView.json')).toBe(false);
+    expect(sourceContainsPrices({ source_type: 'connectwise-psa-csv' }, 'products.csv')).toBe(true);
+    expect(sourceContainsPrices({ source_type: 'snipeit' }, 'assets.json')).toBe(false);
+    expect(sourceContainsPrices({ source_type: null, source_system: 'halopsa' }, 'Items.csv')).toBe(true);
   });
 
   it('counts every HaloPSA file with a price or cost column as containing prices', () => {
     const money = /price|cost|charge|amount/;
     for (const file of HALOPSA_FILES) {
       const hasMoney = file.columns.some((column) => money.test(column));
-      expect(sourceFileRevealsPrices({ source_type: 'halopsa-rest' }, file.fileName), file.fileName).toBe(hasMoney);
+      expect(sourceContainsPrices({ source_type: 'halopsa-rest' }, file.fileName), file.fileName).toBe(hasMoney);
     }
   });
 });

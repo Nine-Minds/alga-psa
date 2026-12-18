@@ -242,7 +242,7 @@ export function TaxRegionsAndRates() {
     try {
       const result: DeleteTaxRateResult = await deleteTaxRate(rateToDelete.tax_rate_id);
       if (!result.success) {
-        setDeleteValidation(result);
+        setDeleteValidation(isActionMessageError(result) ? { ...result, message: result.actionError } : result);
         return;
       }
       resetDelete();

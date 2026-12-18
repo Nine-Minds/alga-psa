@@ -6,13 +6,19 @@ import { MSP_MANAGER_REQUIRED_FEEDS, validateMspManagerFiles } from './mspManage
 
 it.each([
   { source: 'ConnectWise', validate: validateConnectWiseFiles, required: [...CONNECTWISE_REQUIRED_FILES],
-    extras: ['products.csv', 'agreements.csv', 'time_entries.csv', 'attachments.csv'], missing: 'AMP_CW_FEED_MISSING' },
+    extras: ['products.csv', 'agreements.csv', 'time_entries.csv', 'attachments.csv'], missing: 'AMP_CW_FEED_MISSING', selectable: true },
   { source: 'MSP Manager', validate: validateMspManagerFiles, required: MSP_MANAGER_REQUIRED_FEEDS.map(name => name + '.json'),
-    extras: ['ServiceItems.csv', 'ServiceItemRates.xlsx', 'TicketTimeEntriesView.json', 'TicketsAttachments.json'], missing: 'AMP_MSP_FEED_MISSING' },
+    extras: ['ServiceItems.csv', 'ServiceItemRates.xlsx', 'TicketTimeEntriesView.json', 'TicketsAttachments.json'], missing: 'AMP_MSP_FEED_MISSING', selectable: true },
   { source: 'HaloPSA', validate: validateHaloPsaFiles, required: [...HALOPSA_REQUIRED_UPLOAD_FILES],
-    extras: ['Attachments.csv', 'Items.csv', 'ItemSuppliers.csv', 'Contracts.csv'], missing: 'AMP_HALO_FEED_MISSING' },
-])('accepts optional $source exports without relaxing required files', ({ validate, required, extras, missing }) => {
+    extras: ['Attachments.csv', 'Items.csv', 'ItemSuppliers.csv', 'Contracts.csv'], missing: 'AMP_HALO_FEED_MISSING', selectable: false },
+])('accepts optional $source exports without relaxing required files', ({ validate, required, extras, missing, selectable }) => {
   const files = (names: string[]) => names.map(name => ({ name, size: 100 }));
+  const core = files(required.filter(name => !/configurations|assetsview|ticket/i.test(name)));
+  const excludeRecordTypes = ['assets', 'tickets', 'ticket_comments', 'attachments', 'time_entries'];
+  if (selectable) expect(validate(core, { excludeRecordTypes })).toEqual(core);
+  // HaloPSA has no record type selection yet, so its required files stay required.
+  else expect(() => validate(core, { excludeRecordTypes })).toThrow(missing);
+  expect(() => validate(core, { excludeRecordTypes: ['assets'] })).toThrow(missing);
   expect(validate(files(required))).toEqual(files(required));
   expect(validate(files([...required, ...extras]))).toEqual(files([...required, ...extras]));
   expect(() => validate(files([...required.slice(0, -1), ...extras]))).toThrow(missing);

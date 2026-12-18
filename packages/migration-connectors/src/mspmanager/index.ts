@@ -1,3 +1,4 @@
+import { selectedExclusions, mspManagerRecordTypes, mspManagerFeeds } from '../recordTypeSelection';
 import { AMP_FORMAT_SERIES } from '@alga-psa/migration-spec';
 import { parseMoneyToMinorUnits } from '../csv/values';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
@@ -95,6 +96,7 @@ async function feedSource(
 }
 
 export const mspManagerODataDescriptor: AmpConnectorDescriptor = {
+  recordTypes: mspManagerRecordTypes,
   name: 'mspmanager-odata',
   version: CONNECTOR_VERSION,
   supportedAmpVersions: AMP_FORMAT_SERIES,
@@ -121,21 +123,24 @@ export const mspManagerODataDescriptor: AmpConnectorDescriptor = {
 export const mspManagerODataConnector: AmpConnector = {
   descriptor: mspManagerODataDescriptor,
 
-  async produce({ inputDir, outputPath, namespace, defaultCurrency }) {
+  async produce({ inputDir, outputPath, namespace, defaultCurrency, excludeRecordTypes }) {
+    const excluded = selectedExclusions(mspManagerRecordTypes, excludeRecordTypes);
     requireNonEmpty(inputDir, 'inputDir');
     requireNonEmpty(outputPath, 'outputPath');
     requireNonEmpty(namespace, 'namespace');
 
     const extraDiagnostics: CsvConversionDiagnostic[] = [];
     // Feeds saved together as one workbook; a per-feed file may not duplicate a sheet.
-    const workbookFeeds = await readWorkbookFeeds(inputDir, WORKBOOK_FEED_SPECS);
+    const workbookFeeds = await readWorkbookFeeds(inputDir, WORKBOOK_FEED_SPECS,
+      Object.keys(mspManagerFeeds).filter(feed => excluded.includes(mspManagerFeeds[feed])));
     const workbook = workbookFeeds.feeds;
     const usersFile = await feedSource(inputDir, workbook, 'Users', USER_COLUMNS);
-    const attachments = await feedSource(inputDir, workbook, 'TicketsAttachments', ATTACHMENT_COLUMNS);
+    const attachments = excluded.includes('attachments') ? null : await feedSource(inputDir, workbook, 'TicketsAttachments', ATTACHMENT_COLUMNS);
 
     const files = new Map<string, FeedFile>();
     const missing: string[] = [];
-    for (const feed of MSPMANAGER_FEEDS) {
+    const selectedFeeds = MSPMANAGER_FEEDS.filter(feed => !excluded.includes(mspManagerFeeds[feed.feed]));
+    for (const feed of selectedFeeds) {
       const file = await feedSource(inputDir, workbook, feed.feed, feedColumns(feed));
       if (!file) {
         if (!feed.optional) missing.push(feed.feed);
@@ -150,7 +155,7 @@ export const mspManagerODataConnector: AmpConnector = {
       }
       throw new MspManagerMissingFeedsError(
         `MSP Manager dump directory ${inputDir} is missing feed(s): ${missing.join(', ')}. ` +
-          `Expected Users and ${MSPMANAGER_FEEDS.filter(feed => !feed.optional).map((feed) => feed.feed).join(', ')} as .json, .csv or .xlsx, ` +
+          `Expected Users and ${selectedFeeds.filter(feed => !feed.optional).map((feed) => feed.feed).join(', ')} as .json, .csv or .xlsx, ` +
           `or as worksheets of one workbook (run "alga-migrate mspmanager pull" to download them).`,
         missing
       );
@@ -168,7 +173,7 @@ export const mspManagerODataConnector: AmpConnector = {
     const customers = await customerIndex(files.get('TicketsView'), files.get('Contacts'), files.get('Customers'));
 
     const inputs: StreamingEntityRowsInput[] = [];
-    for (const feed of MSPMANAGER_FEEDS) {
+    for (const feed of selectedFeeds) {
       const file = files.get(feed.feed);
       if (!file) continue;
       const prepared = await prepareFeed(feed, file, { users, contactsByEmail, contactNames, customers, defaultCurrency });
@@ -186,6 +191,7 @@ export const mspManagerODataConnector: AmpConnector = {
     }
 
     const result = await runConversion({
+      excludeRecordTypes: excluded,
       ticketAttachments: !attachments ? undefined : (async function* () {
         for await (const row of attachments.rows) yield {
           id: row.TicketAttachmentId, ticket: row.TicketId, name: row.FileName, size: row.Size,
@@ -396,8 +402,9 @@ function deriveRow(
   if (feed.entityType === 'catalog_prices') return { __kind: 'service' };
   if (feed.entityType === 'time_entries') {
     const user = context.users.get(row.UserId?.trim().toLowerCase());
+    const timestamp = (raw: string) => Date.parse(normalizeTimestamp(raw ?? '') ?? '');
     const minutes = row.TimeActualHrs?.trim() ? Number(row.TimeActualHrs) * 60
-      : row.TimeActual?.trim() ? Number(row.TimeActual) : (Date.parse(row.EndTime) - Date.parse(row.StartTime)) / 60000;
+      : row.TimeActual?.trim() ? Number(row.TimeActual) : (timestamp(row.EndTime) - timestamp(row.StartTime)) / 60000;
     return {
       __email: user?.email || row.UserEmailAddress || '',
       __name: user?.name || [row.UserFirstName, row.UserLastName].filter(Boolean).join(' '),
