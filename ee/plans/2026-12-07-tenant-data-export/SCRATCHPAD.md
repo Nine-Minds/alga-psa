@@ -1413,3 +1413,61 @@ Evidence (all on disposable containers `export-pg-mc4`, `export-citus-mc4`, `tem
 Not changed: on SIGTERM the worker process exits without draining activities (`worker.ts`
 `shutdownHandler`), so a redeploy is handled as a lost worker (restart after the heartbeat
 timeout) rather than an orderly hand-off.
+
+## Round: this build's own export transfers into this build (2026-12-18)
+
+1. **`user_name` — confirmed, fixed.** All 134 workspace mappings were compared with the slot's
+   schema; this was the only wrong column (`handoff_history` is an optional table it lacks).
+   `author_package_record_id` (people) now maps to `user_id` and goes through the identity ledger;
+   `author_name` is read from that user. It is an additive column in the unpublished 2.7. The
+   mapping is shared, so the co-managed package gains the author too and loses its false exclusion.
+   The special case that hid the missing column when the table was empty is gone.
+2. **Client-less contacts — carried.** `contacts.client_id` is nullable and the product allows it.
+   Preflight and the planner each refused them; both now pass, and reconciliation fails if one is
+   given a client. `tickets.client_id` and `assets.client_id` are NOT NULL, so those checks stay.
+3. **105 unreadable files — an artefact of the clone, confirmed.** 105 of the main tenant's 108 live
+   files are not on disk in this slot. Files uploaded through the app round-trip by hash (below).
+   Its own package now reports only `TRANSFER_EXCLUSIONS`: those files, the product catalog and the
+   other business exclusions it declares.
+4. **Found by the proof: managed roles.** The first transfer failed in the worker: the package
+   carried the co-managed "Seat Technician" role, whose name `tenantDb` reserves, so the role and
+   its 24 grants were refused after the destination existed. Such roles are now withheld and
+   declared, and a package still carrying the name is refused at preflight. Preflight accepts the
+   new `managed-roles-excluded` statement the way it accepts `product-artifacts-excluded`.
+
+**Database suites.** They could not authenticate because the lane took `.env.localtest`'s port 5472,
+another checkout's Postgres. `TEST_DB_PORT` now pins the runner, and the transfer suites have no
+default port. In CI, `ampWorkspaceDirection` would have refused the lane's `test_database` name;
+fixed. The lane was run here the way CI runs it; CI itself has not run yet. Result on a private
+Postgres 16: 8 files, 43 tests passed, including `licenseSubscriptionContext`,
+`rmmConditionMigrations`, `usageComments` and `zeroPendingExternalFixedDetailTax`.
+
+**Proof** — one Enterprise installation, synthetic source tenant. Three files were uploaded through
+the app's upload API in a signed-in browser; the other records were seeded in the database. Export
+from Settings > Import/Export > Exports, run by the Temporal worker; AMP 2.7.0, sha256 `9b6826e67109b655abf3ca7175fee196da19e0f08bffe89bf4a52bd0adb4f8ea`.
+`--check-transfer` exit 0, no issues. `--transfer` into a fresh UUID: completed by the worker.
+
+| Compared | Source | Restored |
+| --- | --- | --- |
+| Clients / locations / contacts (one client-less) | 2 / 1 / 2 | 2 / 1 / 2 |
+| Tickets / threads / comments | 3 / 3 / 6 | 3 / 3 / 6 |
+| Assets / projects / phases / tasks | 1 / 1 / 1 / 1 | 1 / 1 / 1 / 1 |
+| Documents / document links / files | 3 / 2 / 3 | 3 / 2 / 3 |
+| File sha256 (`runbook.txt`, `notes.md`, `diagram.pdf`) | `4b5866d2…` `e04ef49f…` `c814910d…` | identical |
+| Contract / assignment / line / service / configuration | 1 each | 1 each |
+| Tax region / tax rate / service / service price | 1 each | 1 each |
+| Invoice / charge / payment | 1 each | 1 each |
+| INV-000412 total / tax / paid / outstanding (USD minor units) | 10500 / 500 / 3500 / 7000 | 10500 / 500 / 3500 / 7000 |
+| Workflow history (action, states, time, author) | 4 | 4, as audit evidence |
+| Permissions | 310 | 310 |
+| Roles / role grants | 10 / 655 | 9 / 631 (the managed role and its 24 grants) |
+| Users | 1 | 2 (plus the inactive import actor) |
+| Boards | 1 | 2 (plus the import's holding board) |
+
+Exclusions on that package: credentials, provider state, other tenants' stores, 2 earlier export
+artifacts, 1 managed role. The same `--transfer` again: `completed`, `resumed: true`, every compared
+value unchanged. The target stays suspended for review with no active user; activation was not run
+in this proof (the database suites cover it).
+
+**Still unverified:** a transfer between two separately deployed installations, and delivery through
+a live pg-boss runner.

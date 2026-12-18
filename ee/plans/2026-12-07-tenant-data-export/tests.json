@@ -1128,5 +1128,32 @@
       "F096"
     ],
     "commitGroup": "billing-spec"
+  },
+  {
+    "id": "T121",
+    "description": "DB: every WORKSPACE_MAPPING column exists in the migrated schema; workflow history restores with its author in both directions.",
+    "implemented": true,
+    "featureIds": [
+      "F097"
+    ],
+    "commitGroup": "transfer-restore"
+  },
+  {
+    "id": "T122",
+    "description": "Unit and DB: a client-less contact passes preflight and is restored without a client; a ticket without one is refused.",
+    "implemented": true,
+    "featureIds": [
+      "F098"
+    ],
+    "commitGroup": "transfer-restore"
+  },
+  {
+    "id": "T123",
+    "description": "Unit and DB: a managed role and its grants and assignments stay out of the transfer while ordinary roles travel; a reserved lookalike is refused.",
+    "implemented": true,
+    "featureIds": [
+      "F099"
+    ],
+    "commitGroup": "transfer-restore"
   }
 ]

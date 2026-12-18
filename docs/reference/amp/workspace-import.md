@@ -442,7 +442,13 @@ compatible legacy operations. Upgrade an older destination or re-export from
 a compatible source. Never edit the manifest, strip records or remove exclusions.
 
 Expected exclusions cover the credential vault, provider state, cross-tenant
-stores and generated export or migration artifacts. Deleted files are omitted.
+stores, generated export or migration artifacts and roles managed by the system
+(`managed-roles-excluded`). A managed role, such as the co-managed Seat
+Technician, belongs to the feature that created it: the destination reserves its
+name and creates it when that feature is set up. Its permissions and assignments
+stay out with it; the people who held it travel, inactive and without that role.
+A role that only shares the reserved name is refused as `TRANSFER_ROLE_RESERVED`;
+rename it at the source. Deleted files are omitted.
 Missing bytes for a live reference block transfer. Sessions, secrets, payment provider tokens and accounting
 bindings must be re-established independently. Business data exclusions block
 transfer. Examples include product catalogs, unsupported commercial documents,
@@ -471,6 +477,16 @@ customer quotes. A source date that breaks the historical-ticket invariants is
 reported as `TICKET_SOURCE_DATES_UNUSABLE` on the record's outcome, and a number
 another ticket already claimed as `SOURCE_NUMBER_CONFLICT`; reconciliation
 accepts only those declared cases.
+
+A contact that belongs to no client is restored without one. Tickets and assets
+always have a client in Alga, so a package where one does not is refused
+(`TRANSFER_OWNER_MISSING`).
+
+Workflow tasks and their history are restored as audit evidence, not as live
+tasks: `audit_logs` rows with operation `amp_workflow_history_imported` keep the
+action, the states, the time, the author's name and the restored user it resolves
+to. The destination's `workflow_tasks` and `workflow_task_history` stay empty, and
+a later export carries the evidence again.
 
 Require a completed job and a `transfer` report. Compare its identity counts
 and per-currency minor-unit totals with the original source. Review contract
@@ -525,7 +541,19 @@ counts, relationships, attachment hashes and balances.
 )
 ```
 
-Neither directional Settings walkthrough in a browser nor delivery through a live
-pg-boss or Temporal deployment has been verified: the suite claims the admitted
-attempt exactly as `dispatch` hands it over and then runs the registered handler
-in process. Run both on disposable installations before relying on cutover.
+CI runs both transfer suites in the workspace database lane, on its own database.
+To run that lane from a checkout, pin a Postgres of your own; the runner reads its
+passwords from `secrets/`:
+
+```bash
+TEST_DB_PORT=<port> TEST_DB_NAME=<name> node scripts/run-workspace-db-tests.mjs \
+  server/src/lib/migrations/ampWorkspace.db.test.ts \
+  server/src/lib/migrations/ampWorkspaceDirection.db.test.ts
+```
+
+The suites claim the admitted attempt exactly as `dispatch` hands it over and then
+run the registered handler in process. Export from Settings and apply through a
+live Temporal worker have been verified within one Enterprise installation.
+Delivery through a live pg-boss runner, and a transfer between two separately
+deployed installations, have not. Run both on disposable installations before
+relying on cutover.

@@ -865,5 +865,32 @@
     "prdRefs": [
       "FR27"
     ]
+  },
+  {
+    "id": "F097",
+    "description": "Map workflow history authors to workflow_task_history.user_id, export the display name, and name no column in the missing-details notice",
+    "implemented": true,
+    "commitGroup": "transfer-restore",
+    "prdRefs": [
+      "FR42"
+    ]
+  },
+  {
+    "id": "F098",
+    "description": "Transfer contacts that belong to no client through preflight, planner, applier and reconciliation",
+    "implemented": true,
+    "commitGroup": "transfer-restore",
+    "prdRefs": [
+      "FR43"
+    ]
+  },
+  {
+    "id": "F099",
+    "description": "Withhold and declare capability-owned roles in tenant-owner exports and refuse reserved role names at preflight",
+    "implemented": true,
+    "commitGroup": "transfer-restore",
+    "prdRefs": [
+      "FR44"
+    ]
   }
 ]

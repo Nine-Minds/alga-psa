@@ -561,3 +561,10 @@ exclusion, so one oversized page never costs a tenant its transfer.
   with a localized `TOO_LARGE` failure naming what it needs and what is available; the package is
   sealed and validated off the host's main thread.
 - Measurements are in `docs/reference/amp/workspace-import.md` (Memory) and the scratchpad.
+- FR42. Every mapped column exists in the migrated schema. Workflow history carries its author
+  as a `people` reference (`workflow_task_history.user_id`) plus a display name, and a notice
+  about details an installation does not store names no column.
+- FR43. A contact without a client transfers as it stands. Tickets and assets still require one.
+- FR44. Roles a capability owns (`roles.managed_by`) are withheld from a tenant-owner export with
+  their grants and assignments, and declared; a package carrying a reserved role name is refused
+  at preflight, before a destination exists.
