@@ -1,5 +1,5 @@
 'use client'
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Dialog, DialogContent } from '@alga-psa/ui/components/Dialog'
 import { Button } from '@alga-psa/ui/components/Button'
 import { Input } from '@alga-psa/ui/components/Input'
@@ -81,21 +81,34 @@ export function QuickAddService({ onServiceAdded, allServiceTypes, onServiceType
   // In controlled mode, use external state; in uncontrolled mode, use internal state
   const dialogOpen = isControlled ? isOpen : internalOpen;
   const [hasLoadedDialogLookups, setHasLoadedDialogLookups] = useState(false);
+  const hasLoadedDefaultCurrencyRef = useRef(false);
+  const hasEditedPricesRef = useRef(false);
 
   useEffect(() => {
-    if (!dialogOpen || hasLoadedDialogLookups) return;
+    if (!dialogOpen || hasLoadedDefaultCurrencyRef.current) return;
+    let cancelled = false;
     getDefaultBillingSettings()
       .then((settings) => {
+        if (cancelled) return;
+        hasLoadedDefaultCurrencyRef.current = true;
         const currency = settings.defaultCurrencyCode || 'USD';
         setDefaultCurrency(currency);
-        setPrices([{ currency_code: currency, rate: 0 }]);
+        setPrices((prev) =>
+          !hasEditedPricesRef.current && prev.length === 1 && prev[0].rate === 0
+            ? [{ currency_code: currency, rate: 0 }]
+            : prev
+        );
         setServiceData((prev) => ({ ...prev, currency_code: currency }));
       })
       .catch(() => {});
-  }, [dialogOpen, hasLoadedDialogLookups, t]);
+    return () => {
+      cancelled = true;
+    };
+  }, [dialogOpen]);
 
   // Handler for closing the dialog - resets form state and calls appropriate close handler
   const handleDialogClose = () => {
+    hasEditedPricesRef.current = false;
     setPrices([{ currency_code: defaultCurrency, rate: 0 }]);
     setPriceInputs(['']);
     setHasAttemptedSubmit(false);
@@ -397,6 +410,7 @@ if (isActionMessageError(createdService)) {
         seat_limit: 0,
         license_term: 'monthly'
       })
+      hasEditedPricesRef.current = false
       setPrices([{ currency_code: defaultCurrency, rate: 0 }])
       setPriceInputs([''])
       setError(null)
@@ -585,6 +599,7 @@ if (isActionMessageError(createdService)) {
                     const usedCurrencies = prices.map(p => p.currency_code);
                     const availableCurrency = CURRENCY_OPTIONS.find(c => !usedCurrencies.includes(c.value));
                     if (availableCurrency) {
+                      hasEditedPricesRef.current = true;
                       setPrices([...prices, { currency_code: availableCurrency.value, rate: 0 }]);
                       setPriceInputs([...priceInputs, '']);
                     }
@@ -607,6 +622,7 @@ if (isActionMessageError(createdService)) {
                         ).map(c => ({ value: c.value, label: c.label }))}
                         value={price.currency_code}
                         onValueChange={(value) => {
+                          hasEditedPricesRef.current = true;
                           const newPrices = [...prices];
                           newPrices[index] = { ...newPrices[index], currency_code: value };
                           setPrices(newPrices);
@@ -630,12 +646,14 @@ if (isActionMessageError(createdService)) {
                           const value = e.target.value.replace(/[^0-9.]/g, '');
                           const decimalCount = (value.match(/\./g) || []).length;
                           if (decimalCount <= 1) {
+                            hasEditedPricesRef.current = true;
                             const newInputs = [...priceInputs];
                             newInputs[index] = value;
                             setPriceInputs(newInputs);
                           }
                         }}
                         onBlur={() => {
+                          hasEditedPricesRef.current = true;
                           // Convert to the currency's minor units and update prices on blur
                           const inputValue = priceInputs[index] ?? '';
                           const minorUnits = rateTextToMinorUnits(inputValue, price.currency_code);

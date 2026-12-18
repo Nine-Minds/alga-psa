@@ -224,4 +224,82 @@ describe('QuickAddService tax selection', () => {
 
     expect(taxSelect().value).toBe(NON_TAXABLE_VALUE);
   });
+
+  it('defers dialog lookups while closed and does not clobber an edited rate when default billing settings resolve late', async () => {
+    let resolveBillingSettings: (value: { defaultCurrencyCode: string }) => void = () => undefined;
+    mocks.getDefaultBillingSettings.mockReturnValue(
+      new Promise((resolve) => {
+        resolveBillingSettings = resolve;
+      }),
+    );
+
+    const { rerender } = render(
+      <QuickAddService
+        onServiceAdded={vi.fn()}
+        allServiceTypes={[{ id: 'st1', name: 'Standard' }]}
+        onServiceTypesChange={vi.fn()}
+        isOpen={false}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(mocks.getDefaultBillingSettings).not.toHaveBeenCalled();
+    expect(mocks.getServiceCategories).not.toHaveBeenCalled();
+    expect(mocks.getTaxRates).not.toHaveBeenCalled();
+    expect(mocks.getTenantTaxSettings).not.toHaveBeenCalled();
+
+    rerender(
+      <QuickAddService
+        onServiceAdded={vi.fn()}
+        allServiceTypes={[{ id: 'st1', name: 'Standard' }]}
+        onServiceTypesChange={vi.fn()}
+        isOpen
+        onClose={vi.fn()}
+      />,
+    );
+
+    await waitFor(() => expect(document.getElementById('price-rate-0')).toBeTruthy());
+    await waitFor(() => expect(mocks.getDefaultBillingSettings).toHaveBeenCalledTimes(1));
+
+    // User enters and blurs a rate before the slow billing settings response returns.
+    const serviceNameInput = document.getElementById('serviceName') as HTMLInputElement;
+    const serviceTypeSelect = document.getElementById('service-type-select') as HTMLSelectElement;
+    fireEvent.change(serviceNameInput, { target: { value: 'AU Managed Support' } });
+    fireEvent.change(serviceTypeSelect, { target: { value: 'st1' } });
+    fireEvent.change(billingMethodSelect(), { target: { value: 'hourly' } });
+    const rateInput = document.getElementById('price-rate-0') as HTMLInputElement;
+    fireEvent.change(rateInput, { target: { value: '150' } });
+    fireEvent.blur(rateInput);
+    expect(rateInput.value).toBe('150.00');
+
+    resolveBillingSettings({ defaultCurrencyCode: 'AUD' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(rateInput.value).toBe('150.00');
+
+    submitForm();
+    await waitFor(() => expect(mocks.createService).toHaveBeenCalledTimes(1));
+    const pricesArg = mocks.createService.mock.calls[0][1] as Array<{
+      currency_code: string;
+      rate: number;
+    }>;
+    expect(pricesArg).toEqual([{ currency_code: 'USD', rate: 15000 }]);
+  });
+
+  it('applies tenant default currency when default billing settings resolve before the user edits prices', async () => {
+    mocks.getDefaultBillingSettings.mockResolvedValue({ defaultCurrencyCode: 'AUD' });
+
+    await renderForm();
+    await waitFor(() => expect(mocks.getDefaultBillingSettings).toHaveBeenCalledTimes(1));
+
+    fillRequiredFields();
+    submitForm();
+
+    await waitFor(() => expect(mocks.createService).toHaveBeenCalledTimes(1));
+    const pricesArg = mocks.createService.mock.calls[0][1] as Array<{
+      currency_code: string;
+      rate: number;
+    }>;
+    expect(pricesArg).toEqual([{ currency_code: 'AUD', rate: 10000 }]);
+  });
 });

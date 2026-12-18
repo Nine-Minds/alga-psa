@@ -13,6 +13,7 @@ import {
   isActionPermissionError,
 } from '@alga-psa/ui/lib/errorHandling';
 import { isSeatTimePrincipal } from '../lib/seatTimeAccess';
+import { workDateInTimeZone } from '../lib/timeEntryPeriodSelection';
 import {
   getClientIdForWorkItem,
   getEligibleContractLinesForUI,
@@ -98,6 +99,22 @@ function isReturnedActionError(value: unknown): value is TimeSheetActionError {
   return isActionMessageError(value) || isActionPermissionError(value);
 }
 
+function resolveSubjectWorkDate(
+  effectiveDate: string | undefined,
+  workTimeZone: string | null | undefined,
+): string {
+  const raw = effectiveDate?.trim();
+  if (raw && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return raw;
+  }
+  const instant = raw || new Date().toISOString();
+  try {
+    return workDateInTimeZone(instant, workTimeZone);
+  } catch {
+    return workDateInTimeZone(new Date(), workTimeZone);
+  }
+}
+
 async function loadCommercialBootstrap(params: {
   workItemId: string;
   workItemType: string;
@@ -105,6 +122,7 @@ async function loadCommercialBootstrap(params: {
   existingServiceId?: string | null;
   isExistingEntry: boolean;
   effectiveDate?: string;
+  workTimeZone: Promise<string | null | undefined>;
 }): Promise<TimeEntryBootstrapCommercialData | TimeSheetActionError> {
   const needsClientId =
     params.workItemType === 'ticket' || params.workItemType === 'project_task';
@@ -125,6 +143,8 @@ async function loadCommercialBootstrap(params: {
 
   const services = servicesResult;
   const serviceIds = new Set(services.map((service) => service.id));
+  const resolvedTimeZone = await params.workTimeZone;
+  const workDate = resolveSubjectWorkDate(params.effectiveDate, resolvedTimeZone);
 
   const shouldResolveTicketDefault =
     params.workItemType === 'ticket' &&
@@ -137,7 +157,7 @@ async function loadCommercialBootstrap(params: {
     shouldResolveTicketDefault && clientId
       ? resolveDefaultTicketTimeEntryService({
           clientId,
-          effectiveDate: params.effectiveDate,
+          effectiveDate: workDate,
         }).catch(() => null)
       : Promise.resolve(null),
   ]);
@@ -166,10 +186,8 @@ async function loadCommercialBootstrap(params: {
 
   let eligibleContractLines: TimeEntryBootstrapCommercialData['eligibleContractLines'] = null;
   if (clientId && effectiveServiceId) {
-    const dateInput = params.effectiveDate || new Date().toISOString();
-    const workDate = dateInput.slice(0, 10);
     try {
-      const lines = await getEligibleContractLinesForUI(clientId, effectiveServiceId, dateInput);
+      const lines = await getEligibleContractLinesForUI(clientId, effectiveServiceId, workDate);
       eligibleContractLines = {
         clientId,
         serviceId: effectiveServiceId,
@@ -254,6 +272,7 @@ export const bootstrapWorkItemTimeEntry = withAuth(async (
                 typeof existingEntry.start_time === 'string'
                   ? existingEntry.start_time
                   : undefined,
+              workTimeZone: Promise.resolve(existingEntry.work_timezone ?? null),
             }),
       ]);
 
@@ -274,9 +293,14 @@ export const bootstrapWorkItemTimeEntry = withAuth(async (
       };
     }
 
+    const userTimeZonePromise = getTimeEntryUserTimeZone();
+    const resolvedTimeZonePromise = userTimeZonePromise
+      .then((tz) => (typeof tz === 'string' ? tz : null))
+      .catch(() => null);
+
     const [periods, userTimeZone, commercial] = await Promise.all([
       fetchTimePeriods(user.user_id),
-      getTimeEntryUserTimeZone(),
+      userTimeZonePromise,
       operationalMode
         ? Promise.resolve(null)
         : loadCommercialBootstrap({
@@ -285,6 +309,7 @@ export const bootstrapWorkItemTimeEntry = withAuth(async (
             workItemServiceId: input.workItemServiceId,
             isExistingEntry: false,
             effectiveDate: input.effectiveDate,
+            workTimeZone: resolvedTimeZonePromise,
           }),
     ]);
 

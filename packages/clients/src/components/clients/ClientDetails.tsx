@@ -780,7 +780,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     setActiveFocusTab(searchParams?.get('tab')?.toLowerCase() || null);
   }, [urlTab, searchParams]);
 
-  const isDetailsTabActive = isInDrawer ? drawerActiveTab === 'details' : activeFocusTab === 'details';
+  const isDetailsTabActive =
+    quickView || (isInDrawer ? drawerActiveTab === 'details' : activeFocusTab === 'details');
   const isTicketsTabActive = isInDrawer ? drawerActiveTab === 'tickets' : activeFocusTab === 'tickets';
 
   // Fetch MSP users only when the Details tab is active (Account Manager picker).

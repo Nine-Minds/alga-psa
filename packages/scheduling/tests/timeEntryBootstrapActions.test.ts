@@ -120,7 +120,76 @@ describe('bootstrapWorkItemTimeEntry', () => {
       },
     });
     expect(mocks.fetchTimePeriods).toHaveBeenCalledWith('user-1');
-    expect(mocks.getEligibleContractLinesForUI).toHaveBeenCalledWith('client-1', 'svc-1', '2026-12-18T08:00:00.000Z');
+    expect(mocks.resolveDefaultTicketTimeEntryService).toHaveBeenCalledWith({
+      clientId: 'client-1',
+      effectiveDate: '2026-12-18',
+    });
+    expect(mocks.getEligibleContractLinesForUI).toHaveBeenCalledWith('client-1', 'svc-1', '2026-12-18');
+  });
+
+  it('resolves workDate in the subject timezone (Australia/Brisbane morning UTC rollover) for new and existing entries', async () => {
+    mocks.getTimeEntryUserTimeZone.mockResolvedValueOnce('Australia/Brisbane');
+
+    const newResult = await bootstrapWorkItemTimeEntry({
+      workItemId: 'ticket-1',
+      workItemType: 'ticket',
+      effectiveDate: '2026-12-17T23:30:00.000Z', // 09:30 AEST on 2026-12-18
+    });
+
+    expect(newResult).toMatchObject({
+      kind: 'new',
+      userTimeZone: 'Australia/Brisbane',
+      commercial: {
+        eligibleContractLines: {
+          workDate: '2026-12-18',
+        },
+      },
+    });
+    expect(mocks.resolveDefaultTicketTimeEntryService).toHaveBeenCalledWith({
+      clientId: 'client-1',
+      effectiveDate: '2026-12-18',
+    });
+    expect(mocks.getEligibleContractLinesForUI).toHaveBeenCalledWith('client-1', 'svc-1', '2026-12-18');
+
+    vi.clearAllMocks();
+    mocks.isSeatTimePrincipal.mockResolvedValue(false);
+    mocks.isServiceOptionalForWorkItem.mockResolvedValue(false);
+    mocks.fetchServicesForTimeEntry.mockResolvedValue([
+      { id: 'svc-1', name: 'Support', type: 'hourly', tax_rate_id: null, tax_percentage: null },
+    ]);
+    mocks.getClientIdForWorkItem.mockResolvedValue('client-1');
+    mocks.getSchedulingClientById.mockResolvedValue({ client_id: 'client-1', region_code: 'QLD' });
+    mocks.getEligibleContractLinesForUI.mockResolvedValue([]);
+    mocks.getTimeEntryById.mockResolvedValueOnce({
+      entry_id: 'entry-au',
+      time_sheet_id: 'sheet-au',
+      service_id: 'svc-1',
+      start_time: '2026-12-17T23:30:00.000Z',
+      end_time: '2026-12-18T00:30:00.000Z',
+      work_timezone: 'Australia/Brisbane',
+    });
+    mocks.fetchTimeSheet.mockResolvedValueOnce({
+      id: 'sheet-au',
+      approval_status: 'DRAFT',
+      tenant: 'tenant-a',
+      time_period: { period_id: 'p-1', start_date: '2026-12-14', end_date: '2026-12-21' },
+    });
+
+    const existingResult = await bootstrapWorkItemTimeEntry({
+      workItemId: 'ticket-1',
+      workItemType: 'ticket',
+      existingEntryId: 'entry-au',
+    });
+
+    expect(existingResult).toMatchObject({
+      kind: 'existing',
+      commercial: {
+        eligibleContractLines: {
+          workDate: '2026-12-18',
+        },
+      },
+    });
+    expect(mocks.getEligibleContractLinesForUI).toHaveBeenCalledWith('client-1', 'svc-1', '2026-12-18');
   });
 
   it('invokes zero commercial reads when the caller is an operational seat technician', async () => {
