@@ -114,6 +114,12 @@ vi.mock('../src/components/billing-dashboard/contracts/wizard-steps/ContractBasi
       <button type="button" onClick={() => onTemplateSelect?.('template-1')}>
         Apply Template
       </button>
+      <button type="button" onClick={() => updateData({ billing_timing: 'arrears' })}>
+        Set Basics Timing Arrears
+      </button>
+      <button type="button" onClick={() => updateData({ billing_timing: 'advance' })}>
+        Set Basics Timing Advance
+      </button>
     </div>
   ),
 }));
@@ -1138,5 +1144,70 @@ describe('ContractWizard resume behavior', () => {
 
     const [submission] = (createClientContractFromWizard as any).mock.calls[0];
     expect(submission.cadence_owner).toBe('client');
+  });
+
+  it('preserves inherited vs overridden fixed and products billing_timing when Basics default changes on resume', async () => {
+    const { createClientContractFromWizard } = await import('@alga-psa/billing/actions/contractWizardActions');
+    (createClientContractFromWizard as any).mockResolvedValue({ contract_id: 'contract-timing' });
+
+    render(
+      <ContractWizard
+        open={true}
+        onOpenChange={vi.fn()}
+        editingContract={{
+          contract_id: 'contract-timing',
+          is_draft: true,
+          client_id: 'client-1',
+          contract_name: 'Timing Resume Draft',
+          start_date: '2026-01-01',
+          billing_frequency: 'monthly',
+          currency_code: 'USD',
+          cadence_owner: 'contract',
+          billing_timing: 'advance',
+          enable_proration: false,
+          fixed_lines: [
+            {
+              line_key: 'fixed-inherit',
+              contract_line_name: 'Inheriting Fixed',
+              enable_proration: false,
+              billing_timing: undefined,
+              base_rate: 10000,
+              services: [{ service_id: 'svc-1', quantity: 1, pricing_basis: 'bundle' }],
+            },
+            {
+              line_key: 'fixed-override',
+              contract_line_name: 'Overridden Fixed',
+              enable_proration: false,
+              billing_timing: 'arrears',
+              base_rate: 20000,
+              services: [{ service_id: 'svc-2', quantity: 1, pricing_basis: 'bundle' }],
+            },
+          ],
+          product_services: [{ service_id: 'prod-1', quantity: 1, custom_rate: 500 }],
+          product_billing_timing: 'arrears',
+          hourly_services: [],
+          usage_services: [],
+        }}
+      />,
+    );
+
+    await screen.findByTestId('step-contract-basics');
+    await waitFor(() => expect(screen.getByText('Next')).toBeEnabled());
+    const user = userEvent.setup();
+    await act(async () => {
+      await user.click(screen.getByText('Set Basics Timing Arrears'));
+      await user.click(screen.getByText('Save Draft'));
+    });
+
+    await waitFor(() => {
+      expect(createClientContractFromWizard).toHaveBeenCalledTimes(1);
+    });
+
+    const [submission, options] = (createClientContractFromWizard as any).mock.calls[0];
+    expect(options).toEqual({ isDraft: true });
+    expect(submission.billing_timing).toBe('arrears');
+    expect(submission.fixed_lines[0].billing_timing).toBeUndefined();
+    expect(submission.fixed_lines[1].billing_timing).toBe('arrears');
+    expect(submission.product_billing_timing).toBe('arrears');
   });
 });

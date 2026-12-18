@@ -106,6 +106,20 @@ vi.mock('../src/actions/bucketOverlayActions', () => ({
   upsertBucketOverlayInTransaction: vi.fn(),
 }));
 
+const createClientContractAssignmentMock = vi.fn(async (_trx: unknown, _tenant: string, input: any) => ({
+  client_contract_id: 'cc-1',
+  ...input,
+}));
+const resolveClientContractCurrencyMock = vi.fn(async () => 'USD');
+vi.mock('@alga-psa/shared/billingClients', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    createClientContractAssignment: (...args: any[]) => (createClientContractAssignmentMock as any)(...args),
+    resolveClientContractCurrency: (...args: any[]) => (resolveClientContractCurrencyMock as any)(...args),
+  };
+});
+
 type KnexRow = Record<string, unknown> | null;
 
 const makeKnex = (rows: {
@@ -1242,5 +1256,471 @@ describe('createClientContractFromWizard: a renewal draft is not rebuilt', () =>
       'tenant-1',
       ['draft-1'],
     );
+  });
+});
+
+describe('billing_timing persistence and inherit/override resume round-trip', () => {
+  const member = (id: string, extra: Record<string, unknown> = {}) => ({
+    service: { service_id: id, service_name: `Svc ${id}`, item_kind: 'service' },
+    configuration: { quantity: 1 },
+    bucketConfig: null,
+    ...extra,
+  });
+
+  const productMember = (id: string, extra: Record<string, unknown> = {}) => ({
+    service: { service_id: id, service_name: `Prod ${id}`, item_kind: 'product' },
+    configuration: { quantity: 2, custom_rate: 500 },
+    bucketConfig: null,
+    ...extra,
+  });
+
+  const hourlyMember = (id: string) => ({
+    service: { service_id: id, service_name: `Hourly ${id}`, item_kind: 'service' },
+    configuration: {},
+    typeConfig: { hourly_rate: 12500 },
+    bucketConfig: null,
+  });
+
+  const makeDraftRow = (overrides: Record<string, unknown> = {}) => ({
+    contract_id: 'contract-1',
+    contract_name: 'Draft Timing',
+    contract_description: null,
+    status: 'draft',
+    billing_frequency: 'monthly',
+    billing_timing: null,
+    currency_code: 'USD',
+    renewal_of_contract_id: null,
+    ...overrides,
+  });
+
+  const makeClientContractRow = () => ({
+    contract_id: 'contract-1',
+    client_id: 'client-1',
+    start_date: '2026-01-01T00:00:00.000Z',
+    end_date: null,
+    po_required: false,
+    po_number: null,
+    po_amount: null,
+    template_contract_id: null,
+  });
+
+  const arrangeResume = (
+    contractOverrides: Record<string, unknown>,
+    lines: any[],
+    membersByLine: Record<string, any[]>,
+  ) => {
+    createTenantKnex.mockResolvedValue({
+      knex: makeKnex({
+        contracts: makeDraftRow(contractOverrides),
+        client_contracts: makeClientContractRow(),
+      }),
+    });
+    fetchDetailedContractLines.mockResolvedValue(lines);
+    getContractLineServicesWithConfigurations.mockImplementation(async (lineId: string) => membersByLine[lineId] ?? []);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(hasPermission).mockReturnValue(true);
+    getContractMonthlyFixedValuesByContract.mockResolvedValue(new Map([['contract-1', { monthlyValueCents: 0 }]]));
+  });
+
+  it('hydrates an inheriting fixed line as undefined when stored timing matches persisted contract default', async () => {
+    arrangeResume(
+      { billing_timing: 'advance' },
+      [
+        {
+          contract_line_id: 'f1',
+          contract_line_name: 'Core',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'advance',
+          rate: 10000,
+        },
+      ],
+      { f1: [member('s1')] },
+    );
+
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    const result = (await getDraftContractForResume('contract-1')) as any;
+
+    expect(result.messageKey).toBeUndefined();
+    expect(result.billing_timing).toBe('advance');
+    expect(result.fixed_lines).toHaveLength(1);
+    expect(result.fixed_lines[0].billing_timing).toBeUndefined();
+  });
+
+  it('preserves a single fixed line explicit override against persisted contract billing_timing', async () => {
+    arrangeResume(
+      { billing_timing: 'advance' },
+      [
+        {
+          contract_line_id: 'f1',
+          contract_line_name: 'Pinned Arrears',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'arrears',
+          rate: 10000,
+        },
+      ],
+      { f1: [member('s1')] },
+    );
+
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    const result = (await getDraftContractForResume('contract-1')) as any;
+
+    expect(result.messageKey).toBeUndefined();
+    expect(result.billing_timing).toBe('advance');
+    expect(result.fixed_lines[0].billing_timing).toBe('arrears');
+  });
+
+  it('prevents mis-inference when an overridden arrears fixed line precedes an inheriting advance fixed line', async () => {
+    arrangeResume(
+      { billing_timing: 'advance' },
+      [
+        {
+          contract_line_id: 'f1',
+          contract_line_name: 'Overridden First',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'arrears',
+          rate: 10000,
+        },
+        {
+          contract_line_id: 'f2',
+          contract_line_name: 'Inheriting Second',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'advance',
+          rate: 20000,
+        },
+      ],
+      { f1: [member('s1')], f2: [member('s2')] },
+    );
+
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    const result = (await getDraftContractForResume('contract-1')) as any;
+
+    expect(result.messageKey).toBeUndefined();
+    expect(result.billing_timing).toBe('advance');
+    expect(result.fixed_lines[0].billing_timing).toBe('arrears');
+    expect(result.fixed_lines[1].billing_timing).toBeUndefined();
+  });
+
+  it('applies identical inherit vs override rules to products line', async () => {
+    arrangeResume(
+      { billing_timing: 'advance' },
+      [
+        {
+          contract_line_id: 'f1',
+          contract_line_name: 'Core',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'advance',
+          rate: 10000,
+        },
+        {
+          contract_line_id: 'p1',
+          contract_line_name: 'Products',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'advance',
+        },
+      ],
+      { f1: [member('s1')], p1: [productMember('prod-1')] },
+    );
+
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    const inherited = (await getDraftContractForResume('contract-1')) as any;
+    expect(inherited.messageKey).toBeUndefined();
+    expect(inherited.billing_timing).toBe('advance');
+    expect(inherited.product_billing_timing).toBeUndefined();
+
+    arrangeResume(
+      { billing_timing: 'advance' },
+      [
+        {
+          contract_line_id: 'f1',
+          contract_line_name: 'Core',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'advance',
+          rate: 10000,
+        },
+        {
+          contract_line_id: 'p1',
+          contract_line_name: 'Products',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'arrears',
+        },
+      ],
+      { f1: [member('s1')], p1: [productMember('prod-1')] },
+    );
+
+    const overridden = (await getDraftContractForResume('contract-1')) as any;
+    expect(overridden.messageKey).toBeUndefined();
+    expect(overridden.billing_timing).toBe('advance');
+    expect(overridden.fixed_lines[0].billing_timing).toBeUndefined();
+    expect(overridden.product_billing_timing).toBe('arrears');
+  });
+
+  it('falls back to line-based inference on legacy drafts with null contracts.billing_timing', async () => {
+    arrangeResume(
+      { billing_timing: null },
+      [
+        {
+          contract_line_id: 'h1',
+          contract_line_name: 'Support',
+          contract_line_type: 'Hourly',
+          billing_frequency: 'monthly',
+          billing_timing: 'arrears',
+        },
+        {
+          contract_line_id: 'f1',
+          contract_line_name: 'Primary Fixed',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'advance',
+          rate: 10000,
+        },
+        {
+          contract_line_id: 'f2',
+          contract_line_name: 'Override Fixed',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'arrears',
+          rate: 15000,
+        },
+        {
+          contract_line_id: 'p1',
+          contract_line_name: 'Products',
+          contract_line_type: 'Fixed',
+          billing_frequency: 'monthly',
+          billing_timing: 'advance',
+        },
+      ],
+      {
+        h1: [hourlyMember('hs-1')],
+        f1: [member('s1')],
+        f2: [member('s2')],
+        p1: [productMember('prod-1')],
+      },
+    );
+
+    const { getDraftContractForResume } = await import('../src/actions/contractWizardActions');
+    const result = (await getDraftContractForResume('contract-1')) as any;
+
+    expect(result.messageKey).toBeUndefined();
+    // Fixed lines take precedence over preceding Hourly lines.
+    expect(result.billing_timing).toBe('advance');
+    expect(result.fixed_lines[0].billing_timing).toBeUndefined();
+    expect(result.fixed_lines[1].billing_timing).toBe('arrears');
+    expect(result.product_billing_timing).toBeUndefined();
+  });
+
+  it('persists contracts.billing_timing on insert and update, and round-trips inherit vs override across Basics default switches', async () => {
+    const ContractLine = (await import('../src/models/contractLine')).default;
+    const ContractLineFixedConfig = (await import('../src/models/contractLineFixedConfig')).default;
+    const { ContractLineServiceConfigurationService } = await import(
+      '../src/services/contractLineServiceConfigurationService'
+    );
+
+    let storedContract: Record<string, any> | null = null;
+    const insertedContracts: Array<Record<string, any>> = [];
+    const updatedContracts: Array<Record<string, any>> = [];
+    let createdLines: Array<Record<string, any>> = [];
+    let lineSeq = 0;
+
+    const createSpy = vi.spyOn(ContractLine, 'create').mockImplementation(async (_trx: any, data: any) => {
+      lineSeq += 1;
+      const row = {
+        ...data,
+        contract_line_id: `line-${lineSeq}`,
+        rate: data.custom_rate ?? null,
+      };
+      createdLines.push(row);
+      return row;
+    });
+    const fixedConfigUpsertSpy = vi
+      .spyOn(ContractLineFixedConfig.prototype, 'upsert')
+      .mockImplementation(async (data: any) => {
+        const target = createdLines.find((l) => l.contract_line_id === data.contract_line_id);
+        if (target) {
+          target.rate = data.base_rate ?? null;
+          target.enable_proration = Boolean(data.enable_proration);
+        }
+        return data;
+      });
+    const createConfigSpy = vi
+      .spyOn(ContractLineServiceConfigurationService.prototype, 'createConfiguration')
+      .mockResolvedValue({ config_id: 'cfg-1' } as any);
+
+    const makeWritableKnex = () => {
+      const knex: any = vi.fn((table: string) => {
+        const builder: any = {};
+        builder.where = vi.fn(() => builder);
+        builder.andWhere = vi.fn((...args: any[]) => {
+          if (typeof args[0] === 'function') {
+            const wb = { whereNull: vi.fn(() => wb), orWhere: vi.fn(() => wb) };
+            args[0](wb);
+          }
+          return builder;
+        });
+        builder.whereIn = vi.fn(() => builder);
+        builder.orderBy = vi.fn(() => builder);
+        builder.pluck = vi.fn(async () => []);
+        builder.delete = vi.fn(async () => 0);
+        builder.select = vi.fn(async () => {
+          if (table === 'service_catalog') {
+            return [
+              { service_id: 'svc-1', service_name: 'Managed', item_kind: 'service', default_rate: 10000 },
+              { service_id: 'svc-2', service_name: 'Backup', item_kind: 'service', default_rate: 20000 },
+              { service_id: 'prod-1', service_name: 'Licence', item_kind: 'product', default_rate: 500 },
+            ];
+          }
+          return [];
+        });
+        builder.first = vi.fn(async () => {
+          if (table === 'contracts') return storedContract;
+          if (table === 'client_contracts') {
+            return storedContract ? { ...makeClientContractRow(), contract_id: storedContract.contract_id } : null;
+          }
+          if (table === 'clients as c') return { billing_cycle: 'monthly' };
+          return null;
+        });
+        builder.insert = vi.fn(async (payload: any) => {
+          if (table === 'contracts') {
+            storedContract = { ...payload, renewal_of_contract_id: null };
+            insertedContracts.push(payload);
+          }
+          return [payload];
+        });
+        builder.update = vi.fn(async (payload: any) => {
+          if (table === 'contracts' && storedContract) {
+            storedContract = { ...storedContract, ...payload };
+            updatedContracts.push(payload);
+          }
+          return 1;
+        });
+        return builder;
+      });
+      return knex;
+    };
+
+    try {
+      const knex = makeWritableKnex();
+      createTenantKnex.mockResolvedValue({ knex });
+
+      const { createClientContractFromWizard, getDraftContractForResume } = await import(
+        '../src/actions/contractWizardActions'
+      );
+
+      // 1. Insert new draft: Basics default 'advance', overridden fixed line 'arrears' first,
+      //    inheriting fixed line second, inheriting products line.
+      const saved = (await createClientContractFromWizard(
+        {
+          client_id: 'client-1',
+          contract_name: 'Timing Draft',
+          start_date: '2026-01-01',
+          cadence_owner: 'contract',
+          billing_frequency: 'monthly',
+          currency_code: 'USD',
+          billing_timing: 'advance',
+          fixed_lines: [
+            {
+              line_key: 'override-first',
+              contract_line_name: 'Pinned Arrears',
+              enable_proration: false,
+              billing_timing: 'arrears',
+              base_rate: 10000,
+              services: [{ service_id: 'svc-1', quantity: 1, pricing_basis: 'bundle' }],
+            },
+            {
+              line_key: 'inherit-second',
+              contract_line_name: 'Inheriting Advance',
+              enable_proration: false,
+              billing_timing: undefined,
+              base_rate: 20000,
+              services: [{ service_id: 'svc-2', quantity: 1, pricing_basis: 'bundle' }],
+            },
+          ],
+          product_services: [{ service_id: 'prod-1', service_name: 'Licence', quantity: 2, custom_rate: 500 }],
+          product_billing_timing: undefined,
+          hourly_services: [],
+          usage_services: [],
+        } as any,
+        { isDraft: true },
+      )) as any;
+
+      expect(insertedContracts).toHaveLength(1);
+      expect(insertedContracts[0].billing_timing).toBe('advance');
+      expect(createdLines.map((l) => [l.contract_line_name, l.billing_timing])).toEqual([
+        ['Pinned Arrears', 'arrears'],
+        ['Inheriting Advance', 'advance'],
+        ['Timing Draft - Products', 'advance'],
+      ]);
+
+      // 2. Resume the saved draft from stored state.
+      const savedLinesSnapshot = [...createdLines];
+      fetchDetailedContractLines.mockResolvedValue(savedLinesSnapshot);
+      getContractLineServicesWithConfigurations.mockImplementation(async (lineId: string) => {
+        if (lineId === savedLinesSnapshot[0].contract_line_id) return [member('svc-1')];
+        if (lineId === savedLinesSnapshot[1].contract_line_id) return [member('svc-2')];
+        if (lineId === savedLinesSnapshot[2].contract_line_id) return [productMember('prod-1')];
+        return [];
+      });
+
+      const resumed = (await getDraftContractForResume(saved.contract_id)) as any;
+      expect(resumed.messageKey).toBeUndefined();
+      expect(resumed.billing_timing).toBe('advance');
+      expect(resumed.fixed_lines[0].billing_timing).toBe('arrears');
+      expect(resumed.fixed_lines[1].billing_timing).toBeUndefined();
+      expect(resumed.product_billing_timing).toBeUndefined();
+
+      // 3. Switch Basics default to 'arrears' and re-save (update path): inheriting lines follow to 'arrears',
+      //    while overridden line stays 'arrears'. Also pin products to 'advance' and verify it survives update.
+      createdLines = [];
+      await createClientContractFromWizard(
+        {
+          ...resumed,
+          billing_timing: 'arrears',
+          product_billing_timing: 'advance',
+        } as any,
+        { isDraft: true },
+      );
+
+      expect(updatedContracts).toHaveLength(1);
+      expect(updatedContracts[0].billing_timing).toBe('arrears');
+      expect(createdLines.map((l) => [l.contract_line_name, l.billing_timing])).toEqual([
+        ['Pinned Arrears', 'arrears'],
+        ['Inheriting Advance', 'arrears'],
+        ['Timing Draft - Products', 'advance'],
+      ]);
+
+      // 4. Direct caller omitting billing_timing writes NULL to contracts.billing_timing.
+      storedContract = null;
+      createdLines = [];
+      await createClientContractFromWizard(
+        {
+          client_id: 'client-1',
+          contract_name: 'Direct Caller Draft',
+          start_date: '2026-01-01',
+          cadence_owner: 'contract',
+          billing_frequency: 'monthly',
+          currency_code: 'USD',
+          fixed_lines: [],
+          product_services: [],
+          hourly_services: [],
+          usage_services: [],
+        } as any,
+        { isDraft: true },
+      );
+      expect(insertedContracts[1].billing_timing).toBeNull();
+    } finally {
+      createSpy.mockRestore();
+      fixedConfigUpsertSpy.mockRestore();
+      createConfigSpy.mockRestore();
+    }
   });
 });
