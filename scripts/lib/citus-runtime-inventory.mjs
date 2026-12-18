@@ -6,6 +6,7 @@ export const citusRuntimeFiles = Object.freeze([
   'server/src/test/integration/importJobReferences.integration.test.ts',
   'server/src/test/integration/invoiceTicketImmutable.integration.test.ts',
   'server/src/test/integration/remainingBucketUnits.integration.test.ts',
+  'server/src/test/integration/orderedQuoteImport.integration.test.ts',
   'server/src/test/integration/emailOAuthGrants.citus.integration.test.ts',
   'server/src/test/integration/ampMigrationLedger.integration.test.ts',
   'server/src/test/integration/migrationPreflightResolution.integration.test.ts',
