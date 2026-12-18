@@ -157,7 +157,7 @@ export function ServiceConfigurationPanel({ serviceId, onUpdate }: ServiceConfig
               </h3>
               <p className="text-sm text-muted-foreground mb-2">
                 {t('serviceDetail.baseRate.summary', {
-                  rate: formatCurrency(
+                  rate: service.default_rate == null ? '—' : formatCurrency(
                     service.default_rate,
                     service.prices?.[0]?.currency_code || 'USD',
                   ),

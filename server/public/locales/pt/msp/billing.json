@@ -287,7 +287,8 @@
       "fixedAmount": "Valor Fixo"
     },
     "errors": {
-      "serviceRequired": "Atribua um serviço a este encargo antes de guardar."
+      "serviceRequired": "Atribua um serviço a este encargo antes de guardar.",
+      "priceRequired": "Este item não tem preço de catálogo. Introduza uma tarifa antes de guardar."
     }
   },
   "contractLineServices": {
