@@ -167,11 +167,6 @@ jobs:
           sudo apt-get install -y poppler-utils
           pdftotext -v
 
-      # The AMP conversion thread imports connector sources with plain Node, so
-      # @alga-psa/core/formatters resolves to the package's built dist.
-      - name: Build @alga-psa/core for the AMP conversion thread
-        run: NX_DAEMON=false npx nx run-many -t build --projects=@alga-psa/core
-
       - name: Run workflow and invoice regressions on distributed tables
         working-directory: server
         env:
