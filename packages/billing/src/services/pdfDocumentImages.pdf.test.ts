@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TEMPLATE_AST_VERSION, type TemplateAst } from '@alga-psa/types';
 
 const files = vi.hoisted(() => new Map<string, { mime_type: string; bytes: Buffer }>());
@@ -86,7 +86,6 @@ const picture = (width: number, format: 'png' | 'jpeg') =>
     .toBuffer();
 
 beforeAll(async () => {
-  vi.stubEnv('NEXTAUTH_URL', HOST);
   files.set('aaaa-0001', { mime_type: 'image/png', bytes: await picture(101, 'png') });
   files.set('aaaa-0002', { mime_type: 'image/jpeg', bytes: await picture(102, 'jpeg') });
   files.set('bbbb-0001', { mime_type: 'application/pdf', bytes: Buffer.from('%PDF-1.4') });
@@ -98,8 +97,16 @@ beforeAll(async () => {
   });
 });
 
-afterAll(async () => {
+// Per test, not once: the server unit lane undoes env stubs after every test.
+beforeEach(() => {
+  vi.stubEnv('NEXTAUTH_URL', HOST);
+});
+
+afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+afterAll(async () => {
   await browserPoolService.cleanup();
 });
 
