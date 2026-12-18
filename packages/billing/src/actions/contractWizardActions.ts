@@ -76,6 +76,11 @@ import {
   recurringShapeFromWizard,
   type StoredRecurringLine,
 } from '../lib/contractRecurringShape';
+import {
+  normalizeContractBillingTiming,
+  resolveResumedContractBillingTiming,
+  resolveResumedLineBillingTiming,
+} from '../lib/contractWizardBillingTiming';
 import { getContractMonthlyFixedValuesByContract } from '@alga-psa/shared/billingClients/contractMonthlyValue';
 import {
   CadenceOwner,
@@ -1611,6 +1616,7 @@ async function runClientContractWizardSave(
       followsClientSchedule && clientBillingCycle
         ? clientBillingCycle
         : submission.billing_frequency ?? 'monthly';
+    const headerBillingTiming = normalizeContractBillingTiming(submission.billing_timing);
 
     if (existingContractId) {
       const existing = await tenantDb(trx, tenant).table('contracts')
@@ -1672,6 +1678,7 @@ async function runClientContractWizardSave(
           contract_description: submission.description ?? null,
           owner_client_id: submission.client_id,
           billing_frequency: headerBillingFrequency,
+          billing_timing: headerBillingTiming,
           currency_code: resolvedCurrencyCode,
           is_active: !isDraft,
           status: isDraft ? 'draft' : 'active',
@@ -1685,6 +1692,7 @@ async function runClientContractWizardSave(
         contract_description: submission.description ?? null,
         owner_client_id: submission.client_id,
         billing_frequency: headerBillingFrequency,
+        billing_timing: headerBillingTiming,
         currency_code: resolvedCurrencyCode,
         is_active: !isDraft,
         status: isDraft ? 'draft' : 'active',
@@ -3344,7 +3352,6 @@ export const getDraftContractForResume = withAuth(async (
   let roundUpToNearest: number | undefined;
   let enableProration = false;
   let cadenceOwner: CadenceOwner = 'client';
-  let billingTiming: 'arrears' | 'advance' = 'arrears';
   let storedProductsTiming: 'arrears' | 'advance' | undefined;
   const servicesByLineId = new Map<
     string,
@@ -3389,8 +3396,8 @@ export const getDraftContractForResume = withAuth(async (
   );
 
   // Cadence owner comes from the first non-fixed line when there is one, else the first fixed
-  // line, instead of whichever line happens to be last. Billing timing is only a real choice on
-  // Fixed lines (Hourly/Usage always bill in arrears), so it is derived from Fixed lines first.
+  // line, instead of whichever line happens to be last. Billing timing uses the persisted
+  // contract-wide default when stored, falling back to Fixed-first line inference for legacy drafts.
   const linesByPrecedence = [
     ...detailedLines.filter((l) => l.contract_line_type !== 'Fixed'),
     ...detailedLines.filter((l) => l.contract_line_type === 'Fixed'),
@@ -3398,9 +3405,7 @@ export const getDraftContractForResume = withAuth(async (
   cadenceOwner = detailedLines.some((line) => (line.cadence_owner ?? 'client') === 'client')
     ? 'client'
     : linesByPrecedence.find((l) => l.cadence_owner)?.cadence_owner ?? cadenceOwner;
-  billingTiming =
-    [...detailedLines.filter((l) => l.contract_line_type === 'Fixed'), ...detailedLines]
-      .find((l) => l.billing_timing)?.billing_timing ?? billingTiming;
+  const billingTiming = resolveResumedContractBillingTiming(contract.billing_timing, detailedLines);
 
   for (const line of detailedLines) {
     const servicesWithConfig = servicesByLineId.get(line.contract_line_id) ?? [];
@@ -3522,7 +3527,11 @@ export const getDraftContractForResume = withAuth(async (
         storedProductsTiming = line.billing_timing as 'arrears' | 'advance';
       }
       if (mapped.fixedLine) {
-        fixedLines.push({ ...mapped.fixedLine, cadence_owner: line.cadence_owner !== cadenceOwner ? line.cadence_owner : undefined });
+        fixedLines.push({
+          ...mapped.fixedLine,
+          cadence_owner: line.cadence_owner !== cadenceOwner ? line.cadence_owner : undefined,
+          billing_timing: resolveResumedLineBillingTiming(mapped.fixedLine.billing_timing, billingTiming),
+        });
         enableProration = enableProration || mapped.fixedLine.enable_proration;
       }
     } else if (line.contract_line_type === 'Hourly') {
@@ -3813,8 +3822,7 @@ export const getDraftContractForResume = withAuth(async (
     po_required: Boolean(clientContract.po_required),
     fixed_lines: fixedLines,
     // Explicit only when it differs from the contract default, so an inheriting products line stays inheriting.
-    product_billing_timing:
-      storedProductsTiming && storedProductsTiming !== billingTiming ? storedProductsTiming : undefined,
+    product_billing_timing: resolveResumedLineBillingTiming(storedProductsTiming, billingTiming),
     product_services: productServices,
     enable_proration: enableProration,
     recurring_baseline: {

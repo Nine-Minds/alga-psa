@@ -2681,9 +2681,9 @@
         "priceBookPermissionDenied": "Zum Import einer Preisliste benötigen Sie die Berechtigung, Abrechnungsdaten einzusehen.",
         "catalogCreatePermissionDenied": "Für diesen Import benötigen Sie die Berechtigung, Katalogeinträge zu erstellen.",
         "pricesPermissionDenied": "Sie benötigen die Berechtigung zum Anzeigen der Abrechnung, um Preise herunterzuladen.",
-        "cwFilesInvalid": "Wählen Sie alle sechs nicht leeren ConnectWise-CSV-Dateien mit den dokumentierten Dateinamen aus.",
+        "cwFilesInvalid": "Wählen Sie die ConnectWise-CSV-Dateien für die ausgewählten Datensatztypen aus. Verwenden Sie die dokumentierten Dateinamen und prüfen Sie, dass keine Datei leer ist.",
         "cwFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die aufgeführten ConnectWise-CSV-Dateinamen.",
-        "mspFilesInvalid": "Wählen Sie die acht nicht leeren Dateien mit ihren Originalnamen aus.",
+        "mspFilesInvalid": "Wählen Sie für die ausgewählten Datensatztypen nicht leere MSP Manager-Dateien mit ihren ursprünglichen Namen oder eine XLSX-Arbeitsmappe mit den erforderlichen Arbeitsblättern aus.",
         "mspFeedMissing": "Fehlende Feeds: {{files}}. Ergänzen Sie diese Dateien und wählen Sie den vollständigen Satz erneut aus.",
         "mspFeedDuplicate": "Doppelte Feeds: {{files}}. Wählen Sie auch bei verschiedenen Formaten nur eine Datei pro Feed aus.",
         "mspFeedUnknown": "Unbekannte Dateien: {{files}}. Verwenden Sie nur die angegebenen Feeds mit ihren Originalnamen.",
@@ -2722,7 +2722,9 @@
         "snipeItTokenMissing": "Geben Sie ein Snipe-IT-API-Token zum Abrufen der Daten ein.",
         "snipeItAuthFailed": "Snipe-IT hat das API-Token abgelehnt. Überprüfen Sie das Token und seine Leseberechtigungen.",
         "snipeItRateLimited": "Snipe-IT hat die Abrufanfrage gedrosselt. Warten Sie einen Moment und versuchen Sie es erneut.",
-        "snipeItPullFailed": "Daten konnten nicht von Snipe-IT abgerufen werden. Prüfen Sie Basis-URL, Verbindung und API-Token."
+        "snipeItPullFailed": "Daten konnten nicht von Snipe-IT abgerufen werden. Prüfen Sie Basis-URL, Verbindung und API-Token.",
+        "recordTypeInvalid": "Wählen Sie Datensatztypen aus, die für diese Quelle verfügbar sind.",
+        "recordTypeRequired": "Ein erforderlicher Datensatztyp kann nicht ausgeschlossen werden."
       },
       "carried": {
         "title": "Übernommene Historie",
@@ -3088,7 +3090,7 @@
       },
       "connectWise": {
         "instructions": "Wählen Sie alle sechs ConnectWise-CSV-Exporte zusammen aus: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Verwenden Sie die dokumentierten Spaltenüberschriften. Ticketdaten, ursprüngliche Nummern, Kommentardaten, Kontaktverweise und Sichtbarkeit bleiben erhalten. Optional sind products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Verträge werden als inaktive Entwürfe importiert. Ordnen Sie Techniker zu, um nicht abrechenbare Zeiten zu importieren. Die Metadaten der Anhänge listen ausgeschlossene Dateien auf. Rechnungen, Dokumente, Boards, Techniker und Workflow-Regeln sind ausgeschlossen.",
+        "omissions": "Rechnungen, Dokumente, Boards, Techniker und Workflow-Regeln sind ausgeschlossen.",
         "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben ConnectWise-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
       },
       "mspManager": {
@@ -3096,7 +3098,7 @@
         "generic": "AMP-Paket oder generische CSV/XLSX-Datei",
         "instructions": "Wählen Sie alle acht MSP-Manager-Dateien zusammen aus: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses und Users. Behalten Sie die Originalnamen mit .csv, .xlsx oder .json bei. Datum, Ticketnummern, Kommentarautoren und Sichtbarkeit bleiben erhalten. Optional sind ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Sie können auch eine einzelne Excel-Arbeitsmappe auswählen, die sie als separate Arbeitsblätter enthält. Arbeitsblätter werden anhand ihres Namens zugeordnet oder, bei allgemeinen Namen, anhand ihrer Spalten.",
-        "omissions": "Verträge werden als inaktive Entwürfe importiert. Ordnen Sie Techniker zu, um nicht abrechenbare Zeiten zu importieren. Die Metadaten der Anhänge listen ausgeschlossene Dateien auf. Users erstellt keine Konten. Wissensdatenbankeinträge, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen sind ausgeschlossen.",
+        "omissions": "Users erstellt keine Konten. Wissensdatenbankeinträge, Rechnungen, Projekte, Warteschlangen und Technikerzuweisungen sind ausgeschlossen.",
         "accountLabel": "Schlüssel des Quellkontos",
         "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Export desselben MSP Manager-Kontos, auch für Korrekturen. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
       },
@@ -3159,7 +3161,8 @@
         "referencedRowSkipped": "Der Verweis {{column}} zeigt auf einen übersprungenen Datensatz. Die Zeile wurde übersprungen.",
         "textTruncated": "Der Text in {{column}} war länger als für den Import zulässig und wurde gekürzt.",
         "rowIds": "Für {{count}} Zeilen fehlten Quell-IDs. Zeilennummern wurden verwendet; lassen Sie den Export unverändert.",
-        "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen."
+        "tooLarge": "Ein Wert überschritt die zulässige Größe und wurde ausgelassen.",
+        "excludedReference": "Die Verknüpfungen in {{column}} wurden entfernt, weil der Zieltyp ausgeschlossen wurde. Betroffene Zeilen: {{count}}."
       },
       "entities": {
         "organizations": "Organisationen",
@@ -3456,16 +3459,17 @@
           "pending": "Wartet",
           "pulling": "Wird kopiert",
           "stored": "Kopiert",
-          "failed": "Fehlgeschlagen"
+          "failed": "Fehlgeschlagen",
+          "excluded": "Vom Benutzer ausgeschlossen"
         },
         "options": {
           "sinceLabel": "Nur Datensätze, die sich seit diesem Datum geändert haben",
-          "sinceHelp": "Leer lassen, um alles zu übernehmen. Kunden, Standorte, Kontakte und Assets werden immer vollständig übernommen, damit kein Ticket ohne sie ankommt.",
+          "sinceHelp": "Das Datum filtert nur Tickets und deren Kommentare, Zeiteinträge und Anhänge.",
           "boardsLabel": "Auszulassende Boards",
           "boardOption": "{{board}} ({{count}} Tickets)",
           "changed": "Die obigen Zahlen gelten für die vorige Auswahl. Aktualisieren Sie sie, um zu sehen, was diese Auswahl übernehmen würde.",
           "since": "Datensätze mit Änderung ab {{date}}",
-          "sinceNone": "Alles, was das Quellsystem enthält",
+          "sinceNone": "Alle Daten",
           "excluded": "Ausgelassene Boards: {{count}}"
         },
         "limit": {
@@ -3476,7 +3480,7 @@
           "adviceBoards": "Lassen Sie weitere Boards aus, damit die Auswahl unter der Grenze liegt.",
           "adviceFixed": "Diese Datensätze werden immer vollständig übernommen, daher kann keine Option hier sie verkleinern. Diese Quelle lässt sich noch nicht in einem Durchgang importieren: Brechen Sie diesen Import ab und fragen Sie den Alga-Support, wie er sich in Etappen übernehmen lässt.",
           "unknown": "{{feed}}: die Quelle enthält insgesamt {{selected}} Datensätze, ein Import kann {{limit}} konvertieren. Wie viele davon diese Optionen auswählen, steht erst fest, wenn die Kopie läuft.",
-          "unknownPackage": "Die Quelle enthält insgesamt {{selected}} Datensätze, ein Import kann {{limit}} konvertieren. Wie viele davon diese Optionen auswählen, steht erst fest, wenn die Kopie läuft.",
+          "unknownPackage": "Die ausgewählten Datenquellen könnten {{selected}} Zeilen ergeben. Das Importlimit liegt bei {{limit}} Zeilen. Die genaue Anzahl hängt von den kopierten Datensätzen ab.",
           "unknownAdvice": "Sie können die Kopie starten. Kommen mehr Datensätze als die Grenze an, lehnt die Konvertierung sie ab und es wird nichts importiert; eine engere Auswahl ist daher sicherer."
         },
         "unreadable": "Folgendes konnte mit dieser Verbindung nicht gelesen werden: {{feeds}}",
@@ -3528,6 +3532,31 @@
         "omissions": "Hardware wird vor dem Schreiben mit vorhandenen RMM-synchronisierten Geräten abgeglichen. Lizenzen werden mit ihren Platzinhabern importiert; Zubehör, Verbrauchsmaterialien und Komponenten werden als Bestand in je einem Lagerort pro Snipe-IT-Standort importiert. Produktschlüssel werden nie abgerufen.",
         "pulling": "Abruf von Snipe-IT…",
         "connectSubmit": "Abrufen & Import starten"
+      },
+      "selection": {
+        "title": "Zu importierende Datensatztypen",
+        "preset": "Nur Tickets und Zeiteinträge",
+        "attachments": "Anhänge",
+        "always": "Für diese Quelle erforderlich",
+        "requiredBy": "Erforderlich für {{name}}",
+        "excluded": "{{name}} — Vom Benutzer ausgeschlossen",
+        "excludedCount": "{{name}} — Vom Benutzer ausgeschlossen ({{atSource}} in der Quelle)",
+        "leftOut": "Ausgeschlossene Typen — {{names}}",
+        "upload": "Laden Sie die Dateien für die ausgewählten Typen hoch. Dateien für ausgeschlossene Typen können Sie weglassen.",
+        "contractDrafts": "Verträge werden als inaktive Entwürfe importiert.",
+        "technicians": "Ordnen Sie Techniker zu, um nicht abrechenbare Zeiten zu importieren.",
+        "attachmentMetadata": "Die Metadaten der Anhänge listen ausgeschlossene Dateien auf.",
+        "limit": "Schließen Sie Datensatztypen aus und aktualisieren Sie dann die Anzahl.",
+        "connectWisePullComments": "Bei Ausschluss fehlen Ticketnotizen, Antworten und Ticketbeschreibungen.",
+        "omit": {
+          "tickets": "Bei Ausschluss — Keine Tickets oder Ticketverläufe.",
+          "ticket_comments": "Bei Ausschluss — Keine Ticketnotizen oder Antworten.",
+          "time_entries": "Bei Ausschluss — Keine Zeiteinträge für Tickets.",
+          "attachments": "Bei Ausschluss — Keine Liste der Dateinamen und Größen der Anhänge.",
+          "assets": "Bei Ausschluss — Keine Assets oder Ticketverknüpfungen mit Assets.",
+          "contracts": "Bei Ausschluss — Keine Vertragsentwürfe oder Verknüpfungen mit Vertragspositionen.",
+          "products": "Bei Ausschluss — Keine Produkte oder Stückpreise."
+        }
       }
     },
     "jobDetails": {
