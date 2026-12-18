@@ -257,5 +257,3 @@ describe('AssetForm actions in a drawer', () => {
     expect(mockRouterBack).not.toHaveBeenCalled();
   });
 });
-
-// Synthetic integration dependency input for the isolated timing comparison.

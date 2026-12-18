@@ -38,5 +38,3 @@ export default function AssetFormClient({ assetId, onSaved, onCancel, hideAction
     />
   );
 }
-
-// Synthetic integration dependency input for the isolated timing comparison.

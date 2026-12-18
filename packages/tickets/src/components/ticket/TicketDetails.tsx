@@ -5436,5 +5436,3 @@ const handleClose = () => {
 };
 
 export default TicketDetails;
-
-// Synthetic integration dependency input for the isolated timing comparison.

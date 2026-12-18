@@ -350,5 +350,3 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
     </>
   );
 };
-
-// Synthetic integration dependency input for the isolated timing comparison.

@@ -54,5 +54,3 @@ export default async function AssetsPage() {
 }
 
 export const dynamic = "force-dynamic";
-
-// Synthetic integration dependency input for the isolated timing comparison.

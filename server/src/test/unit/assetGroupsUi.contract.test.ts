@@ -135,5 +135,3 @@ describe('asset group surfaces', () => {
     expect(text).toContain('group_removed');
   });
 });
-
-// Synthetic integration dependency input for the isolated timing comparison.

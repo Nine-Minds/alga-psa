@@ -150,5 +150,3 @@ describe('AssetDetailDrawerClient holder row (asset-checkout flag)', () => {
     expect(document.getElementById('asset-drawer-holder-chip')).toBeNull();
   });
 });
-
-// Synthetic integration dependency input for the isolated timing comparison.

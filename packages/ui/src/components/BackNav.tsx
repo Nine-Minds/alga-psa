@@ -62,5 +62,3 @@ export default function BackNav({ children, href, id = 'back-navigation-button',
     </Button>
   );
 }
-
-// Synthetic integration dependency input for the isolated timing comparison.

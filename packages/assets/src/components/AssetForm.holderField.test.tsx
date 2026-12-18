@@ -389,5 +389,3 @@ describe('AssetForm holder field (asset-checkout flag)', () => {
     });
   });
 });
-
-// Synthetic integration dependency input for the isolated timing comparison.

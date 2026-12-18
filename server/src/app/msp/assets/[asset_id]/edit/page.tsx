@@ -30,5 +30,3 @@ export default async function AssetEditPage({ params }: AssetEditPageProps) {
     </div>
   );
 }
-
-// Synthetic integration dependency input for the isolated timing comparison.

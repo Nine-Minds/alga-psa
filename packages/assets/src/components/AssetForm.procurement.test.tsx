@@ -271,5 +271,3 @@ describe('AssetForm make & purchase fields', () => {
     if (!hiddenFields.includes('manufacturer')) expect(payload.manufacturer).toBe('Lenovo');
   });
 });
-
-// Synthetic integration dependency input for the isolated timing comparison.

@@ -691,5 +691,3 @@ describe('AssetForm date pickers use local calendar parts (alga0002283)', () => 
     );
   });
 });
-
-// Synthetic integration dependency input for the isolated timing comparison.

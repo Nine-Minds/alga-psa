@@ -58,5 +58,3 @@ describe('AssetDetailHeader print label', () => {
     expect(JSON.parse(dialog.getAttribute('data-ids')!)).toEqual(['asset-123']);
   });
 });
-
-// Synthetic integration dependency input for the isolated timing comparison.
