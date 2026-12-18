@@ -3626,6 +3626,8 @@ export class StripeService {
       };
     } catch (error: any) {
       logger.error(`[StripeService] Failed to get upgrade preview for tenant ${tenantId}:`, error);
+      // The action turns it into a code the screen translates; its message is not for display.
+      if (error instanceof StripeOwnershipError) throw error;
       return { success: false, error: error.message || 'Failed to get upgrade preview' };
     }
   }
@@ -3974,6 +3976,7 @@ export class StripeService {
       };
     } catch (error: any) {
       logger.error(`[StripeService] Failed to purchase add-on ${addOn} for tenant ${tenantId}:`, error);
+      if (error instanceof StripeOwnershipError) throw error;
       return {
         success: false,
         error: error.message || 'Failed to purchase add-on',

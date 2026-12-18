@@ -12,7 +12,7 @@ import {
   getAddLicensesPreviewAction,
   getPaymentMethodInfoAction,
   createCustomerPortalSessionAction,
-} from 'ee/server/src/lib/actions/license-actions';
+} from '@ee/lib/actions/license-actions';
 import type { Stripe } from '@stripe/stripe-js';
 import { loadStripe } from '@stripe/stripe-js/pure';
 import {
@@ -24,6 +24,8 @@ import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
 import { Dialog } from '@alga-psa/ui/components/Dialog';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { useTier } from 'server/src/context/TierContext';
+import { isBillingCustomerUnverified, NO_EXISTING_SUBSCRIPTION } from '../../lib/billingErrorCodes';
+import BillingCustomerUnverifiedNotice from './BillingCustomerUnverifiedNotice';
 
 interface LicensePurchaseFormProps {
   className?: string;
@@ -51,6 +53,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [customerUnverified, setCustomerUnverified] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
 
   // Confirmation modal state
@@ -129,6 +132,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
   // Handle purchase button click - show confirmation modal
   const handlePurchase = async () => {
     setError(null);
+    setCustomerUnverified(false);
     setLoading(true);
 
     try {
@@ -148,9 +152,15 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
 
         setShowConfirmModal(true);
         setLoading(false);
-      } else {
+      } else if (previewResult.errorCode === NO_EXISTING_SUBSCRIPTION) {
         // No existing subscription - go straight to checkout
         await processLicenseUpdate();
+      } else if (isBillingCustomerUnverified(previewResult)) {
+        setCustomerUnverified(true);
+        setLoading(false);
+      } else {
+        setError(t('subscriptionForm.errors.prepareUpdate', { defaultValue: 'Failed to prepare license update' }));
+        setLoading(false);
       }
     } catch (err) {
       console.error('Error preparing confirmation:', err);
@@ -172,6 +182,14 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
 
     try {
       const result = await addLicensesAction(additional);
+
+      if (isBillingCustomerUnverified(result)) {
+        setCustomerUnverified(true);
+        setShowConfirmModal(false);
+        setConfirmLoading(false);
+        setLoading(false);
+        return;
+      }
 
       if (!result.success || !result.data) {
         throw new Error(
@@ -538,6 +556,8 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             </Alert>
           )}
 
+          {customerUnverified && <BillingCustomerUnverifiedNotice className="mb-4" />}
+
           {/* Error Display */}
           {error && (
             <Alert variant="destructive" className="mb-4">
@@ -630,7 +650,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
             <Button
               id="purchase-licenses-button"
               onClick={handlePurchase}
-              disabled={loading || !pricing || additional < 1}
+              disabled={loading || !pricing || additional < 1 || customerUnverified}
               className="w-full"
             >
               {loading

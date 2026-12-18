@@ -173,7 +173,13 @@
       "noLimit": " (Geen limiet)",
       "ofLimit": " van {{limit}}",
       "addLicensePrompt": "Om een nieuwe gebruiker toe te voegen moet u aanvullende licenties aanschaffen",
-      "addLicense": "Licentie toevoegen"
+      "addLicense": "Licentie toevoegen",
+      "addLicenses": "Licenties toevoegen",
+      "limitReached": "Al uw MSP-gebruikerslicenties zijn in gebruik.",
+      "invitationsHoldSeats_one": "{{count}} openstaande uitnodiging houdt de laatste vrije licentie bezet, dus er kan geen nieuwe uitnodiging worden verzonden. Trek deze in of voeg licenties toe.",
+      "invitationsHoldSeats_other": "{{count}} openstaande uitnodigingen houden de resterende licenties bezet, dus er kan geen nieuwe uitnodiging worden verzonden. Trek er één in of voeg licenties toe.",
+      "askAdmin": "Vraag een accountbeheerder om licenties toe te voegen.",
+      "opensInNewTab": "Opent in een nieuw tabblad, zodat wat u hier hebt ingevuld blijft staan."
     },
     "search": "Gebruikers zoeken",
     "filter": {

@@ -173,7 +173,13 @@
       "noLimit": "(Sem limite)",
       "ofLimit": "de {{limit}}",
       "addLicensePrompt": "Para adicionar um novo usuário você deve adquirir licenças adicionais",
-      "addLicense": "Adicionar licença"
+      "addLicense": "Adicionar licença",
+      "addLicenses": "Adicionar licenças",
+      "limitReached": "Todas as suas licenças de usuário MSP estão em uso.",
+      "invitationsHoldSeats_one": "{{count}} convite pendente está ocupando a última licença livre, então nenhum convite novo pode ser enviado. Revogue-o ou adicione licenças.",
+      "invitationsHoldSeats_other": "{{count}} convites pendentes estão ocupando as licenças restantes, então nenhum convite novo pode ser enviado. Revogue um ou adicione licenças.",
+      "askAdmin": "Peça a um administrador da conta para adicionar licenças.",
+      "opensInNewTab": "Abre em uma nova aba, para que o que você preencheu aqui seja mantido."
     },
     "search": "Pesquisar usuários",
     "filter": {

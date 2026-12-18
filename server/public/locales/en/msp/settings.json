@@ -173,7 +173,13 @@
       "noLimit": " (No limit)",
       "ofLimit": " of {{limit}}",
       "addLicensePrompt": "To add a new user you must purchase additional licenses",
-      "addLicense": "Add License"
+      "addLicense": "Add License",
+      "addLicenses": "Add licenses",
+      "limitReached": "All of your MSP user licenses are in use.",
+      "invitationsHoldSeats_one": "{{count}} pending invitation is holding the last free license, so no new invitation can be sent. Revoke it or add licenses.",
+      "invitationsHoldSeats_other": "{{count}} pending invitations are holding the remaining licenses, so no new invitation can be sent. Revoke one or add licenses.",
+      "askAdmin": "Ask an account administrator to add licenses.",
+      "opensInNewTab": "Opens in a new tab, so what you entered here stays as it is."
     },
     "search": "Search users",
     "filter": {
