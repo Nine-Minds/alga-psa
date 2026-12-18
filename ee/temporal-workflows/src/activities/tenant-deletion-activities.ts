@@ -58,6 +58,10 @@ export {
  */
 export const TENANT_TABLES_DELETION_ORDER: string[] = [
   'service_principals',
+  'marketplace_observations',
+  'marketplace_external_identities',
+  'marketplace_sources',
+  'marketplace_connections',
   'algapay_reconciliation_discrepancies',
   'algapay_disputes',
   'algapay_payouts',
