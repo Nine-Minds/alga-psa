@@ -3,6 +3,7 @@
 import type { ContactListViewFilters } from '@alga-psa/list-views';
 import { getCurrentUser } from '@alga-psa/auth';
 import { getContactsListPage, getContactListOutput } from './queryActions';
+import { searchClientsForPicker } from './clientPickerActions';
 import { exportContactsToCSV } from './contact-actions/contactActions';
 import type { ContactListFilters } from '../lib/contactListQuery';
 import {
@@ -13,6 +14,18 @@ import {
 import { CONTACTS_PAGE_SIZE_SETTING, DEFAULT_CONTACTS_PAGE_SIZE } from '../lib/contactListPreferences';
 import { loadInitialListView } from '../lib/loadInitialListView';
 import { loadListTagPermissions } from '../lib/listTagSeed';
+
+/** Which of a view's clients still exist and are readable; all of them when that cannot be checked. */
+async function verifyViewClientIds(ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  try {
+    const { clients } = await searchClientsForPicker({ ids });
+    return clients.map((client) => client.client_id);
+  } catch (error) {
+    console.error('Error checking the clients of a Contacts view:', error);
+    return ids;
+  }
+}
 
 export async function loadContactsPage(requestedView?: string) {
   // Wave 1: everything that does not depend on another read starts here. The page-size preference
@@ -31,7 +44,11 @@ export async function loadContactsPage(requestedView?: string) {
   const userRequest = getCurrentUser();
   userRequest.catch(() => undefined); // surfaced where it is awaited below
   const listViews = await loadInitialListView<ContactListViewFilters>('contacts', requestedView);
-  const adapter = createContactListViewAdapter({ defaultPageSize: DEFAULT_CONTACTS_PAGE_SIZE });
+  const verifiedClientIds = await verifyViewClientIds(listViews.view?.settings.filters?.clientIds ?? []);
+  const adapter = createContactListViewAdapter({
+    defaultPageSize: DEFAULT_CONTACTS_PAGE_SIZE,
+    knownClientIds: new Set(verifiedClientIds),
+  });
   const baseline = {
     filters: DEFAULT_CONTACT_LIST_FILTERS,
     sort: DEFAULT_CONTACT_LIST_SORT,
@@ -47,6 +64,7 @@ export async function loadContactsPage(requestedView?: string) {
     sortDirection: live.sort.direction,
     search: '',
     tags: live.filters.tags ?? [],
+    clientIds: live.filters.clientIds ?? [],
     page: 1,
     pageSize: pageSize ?? DEFAULT_CONTACTS_PAGE_SIZE,
   });
@@ -81,7 +99,7 @@ export async function loadContactsPage(requestedView?: string) {
 
   return {
     page, query, pageSize, listViews, live, userId: user?.user_id,
-    tagPermissions,
+    tagPermissions, verifiedClientIds,
   };
 }
 

@@ -448,6 +448,7 @@ export default function Projects({ initialProjects, initialFilters, initialProje
   const listViews = useListViews({
     adapter: projectListViewAdapter,
     live: listViewLive,
+    searchText: activeFilters.searchQuery,
     onApply: handleListViewApply,
     urlHasExplicitState: entryUrlHasFilters.current,
     // Projects mirror their filters into the URL, so they own the single write.

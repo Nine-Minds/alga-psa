@@ -1264,6 +1264,7 @@ export default function TicketingDashboardContainer({
   const listViews = useListViews({
     adapter: ticketListViewAdapter,
     live: listViewLive,
+    searchText: activeFilters.searchQuery,
     onApply: handleListViewApply,
     // A link that names filters wins over the user's personal default.
     urlHasExplicitState: entryUrlHasFilterOpinion.current,
