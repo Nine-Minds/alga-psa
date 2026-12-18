@@ -142,7 +142,7 @@ describe('createContractTemplateFromWizard with Currency Support', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: serviceTypeName,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now()
     });
@@ -206,7 +206,7 @@ describe('createContractTemplateFromWizard with Currency Support', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: serviceTypeName,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now()
     });
@@ -269,7 +269,7 @@ describe('createContractTemplateFromWizard with Currency Support', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: serviceTypeName,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now()
     });
@@ -332,7 +332,7 @@ describe('createContractTemplateFromWizard with Currency Support', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: serviceTypeName,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now()
     });
@@ -419,7 +419,7 @@ describe('createContractTemplateFromWizard with Currency Support', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: serviceTypeName,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now()
     });
@@ -480,7 +480,7 @@ describe('createContractTemplateFromWizard with Currency Support', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: serviceTypeName,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now()
     });
@@ -571,7 +571,7 @@ describe('createContractTemplateFromWizard with Currency Support', () => {
       id: serviceTypeId,
       tenant: tenantId,
       name: `JPY Service Type ${serviceTypeId.slice(0, 8)}`,
-      order_number: Math.floor(Math.random() * 1000000),
+      order_number: Math.floor(Math.random() * 2_000_000_000),
       created_at: db.fn.now(),
       updated_at: db.fn.now()
     });
@@ -659,7 +659,7 @@ describe('createContractTemplateFromWizard with Currency Support', () => {
         id: serviceTypeId,
         tenant: tenantId,
         name: `Service Type ${serviceTypeId.slice(0, 8)}`,
-        order_number: Math.floor(Math.random() * 1000000),
+        order_number: Math.floor(Math.random() * 2_000_000_000),
         created_at: db.fn.now(),
         updated_at: db.fn.now()
       });

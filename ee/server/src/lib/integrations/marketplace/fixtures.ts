@@ -72,6 +72,17 @@ export interface MarketplaceFixtureFaultConfig {
    */
   completenessByCheckpoint?: Record<string, MarketplaceCompleteness>;
   /**
+   * Override `coverage.authoritative` for a specific checkpoint (or `'*'`).
+   */
+  authoritativeByCheckpoint?: Record<string, boolean>;
+  /**
+   * Override `coverage.windowStart` / `coverage.windowEnd` for a specific checkpoint (or `'*'`).
+   */
+  windowByCheckpoint?: Record<
+    string,
+    { readonly windowStart?: string | null; readonly windowEnd?: string | null }
+  >;
+  /**
    * Optional spy/barrier invoked at the start of every `readPage` call.
    */
   onReadPage?: (request: MarketplaceReaderRequest, callIndex: number) => Promise<void> | void;
@@ -83,6 +94,12 @@ export interface CreateFixtureProviderOptions {
   readonly observedAt?: string;
   readonly faults?: MarketplaceFixtureFaultConfig;
   readonly customRecordsByStream?: Readonly<Record<string, readonly MarketplaceNormalizedRecord[]>>;
+  readonly getRecordsForStream?: (params: {
+    streamKey: string;
+    accountScope: string;
+    providerNamespace: string;
+    checkpoint: string | null;
+  }) => readonly MarketplaceNormalizedRecord[] | undefined;
 }
 
 const PROCUREMENT_CREDENTIAL_REQUIREMENTS: readonly MarketplaceCredentialRequirement[] = Object.freeze([
@@ -685,7 +702,8 @@ function createFixtureReader(params: {
   getRecordsForStream: (
     streamKey: string,
     accountScope: string,
-    providerNamespace: string
+    providerNamespace: string,
+    checkpoint: string | null
   ) => readonly MarketplaceNormalizedRecord[];
 }): MarketplaceReader {
   let callIndex = 0;
@@ -744,7 +762,8 @@ function createFixtureReader(params: {
       const dataset = params.getRecordsForStream(
         request.streamKey,
         request.accountScope,
-        request.providerNamespace
+        request.providerNamespace,
+        request.checkpoint
       );
       const { offset, atDeltaEnd } = parseFixtureOffset(
         request.streamKey,
@@ -774,6 +793,21 @@ function createFixtureReader(params: {
       const completeness =
         lookupFaultByCheckpoint(params.faults?.completenessByCheckpoint, request.checkpoint) ??
         (hasMore ? 'partial' : 'complete');
+      const authoritative =
+        lookupFaultByCheckpoint(params.faults?.authoritativeByCheckpoint, request.checkpoint) ??
+        true;
+      const windowOverride = lookupFaultByCheckpoint(
+        params.faults?.windowByCheckpoint,
+        request.checkpoint
+      );
+      const windowStart =
+        windowOverride && 'windowStart' in windowOverride
+          ? (windowOverride.windowStart ?? null)
+          : '2026-11-27T00:00:00.000Z';
+      const windowEnd =
+        windowOverride && 'windowEnd' in windowOverride
+          ? (windowOverride.windowEnd ?? null)
+          : '2026-12-27T00:00:00.000Z';
 
       return {
         records: [...slice, ...extraRecords],
@@ -782,9 +816,9 @@ function createFixtureReader(params: {
           accountScope: request.accountScope,
           providerNamespace: request.providerNamespace,
           streamKey: request.streamKey,
-          windowStart: '2026-11-27T00:00:00.000Z',
-          windowEnd: '2026-12-27T00:00:00.000Z',
-          authoritative: true,
+          windowStart,
+          windowEnd,
+          authoritative,
         },
         mode,
         completeness,
@@ -809,7 +843,16 @@ export function createProcurementFixtureProvider(
     streamsByKey,
     observedAt,
     faults: options.faults,
-    getRecordsForStream: (streamKey, accountScope, providerNamespace) => {
+    getRecordsForStream: (streamKey, accountScope, providerNamespace, checkpoint) => {
+      const dynamic = options.getRecordsForStream?.({
+        streamKey,
+        accountScope,
+        providerNamespace,
+        checkpoint,
+      });
+      if (dynamic) {
+        return dynamic;
+      }
       if (options.customRecordsByStream?.[streamKey]) {
         return options.customRecordsByStream[streamKey];
       }
@@ -849,7 +892,16 @@ export function createConsumptionFixtureProvider(
     streamsByKey,
     observedAt,
     faults: options.faults,
-    getRecordsForStream: (streamKey, accountScope, providerNamespace) => {
+    getRecordsForStream: (streamKey, accountScope, providerNamespace, checkpoint) => {
+      const dynamic = options.getRecordsForStream?.({
+        streamKey,
+        accountScope,
+        providerNamespace,
+        checkpoint,
+      });
+      if (dynamic) {
+        return dynamic;
+      }
       if (options.customRecordsByStream?.[streamKey]) {
         return options.customRecordsByStream[streamKey];
       }
