@@ -13,9 +13,14 @@ interface BackNavProps extends AutomationProps {
   id?: string;
   variant?: 'soft' | 'ghost';
   size?: 'default' | 'sm';
+  /**
+   * When true and the current URL carries `returnFilters`, append that query
+   * string to `href` so the list the user came from is restored with its filters.
+   */
+  restoreReturnFilters?: boolean;
 }
 
-export default function BackNav({ children, href, id = 'back-navigation-button', variant = 'soft', size = 'default' }: BackNavProps) {
+export default function BackNav({ children, href, id = 'back-navigation-button', variant = 'soft', size = 'default', restoreReturnFilters = false }: BackNavProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -25,16 +30,14 @@ export default function BackNav({ children, href, id = 'back-navigation-button',
   const handleNavigation = () => {
     const navigateAction = () => {
       if (href) {
-        // Check if there are returnFilters in the current URL
-        // NOTE: This filter persistence works even when tickets are opened in new tabs,
-        // as the returnFilters query param is preserved in the URL
-        const returnFilters = searchParams?.get('returnFilters') ?? null;
+        // useSearchParams().get() already decodes `returnFilters` once, which
+        // yields the list's raw query string. Do not decode it again.
+        // NOTE: this works even when the record was opened in a new tab, as
+        // the returnFilters query param is preserved in the URL.
+        const filtersQuery = restoreReturnFilters ? (searchParams?.get('returnFilters') ?? '') : '';
 
-        if (returnFilters && href === '/msp/tickets') {
-          // Decode the filters and append them to the tickets URL
-          const filtersQuery = decodeURIComponent(returnFilters);
-          const urlWithFilters = filtersQuery ? `${href}?${filtersQuery}` : href;
-          router.push(urlWithFilters);
+        if (filtersQuery) {
+          router.push(`${href}${href.includes('?') ? '&' : '?'}${filtersQuery}`);
         } else {
           router.push(href);
         }

@@ -89,6 +89,17 @@ import { Monitor, Server, Smartphone, Printer, Network, Boxes, Clock, AlertTrian
 import { MAX_LABELS_PER_REQUEST } from '@alga-psa/types';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import { useListViews } from '@alga-psa/list-views/hooks';
+import {
+  DEFAULT_ASSET_LIST_URL_STATE,
+  assetDetailHref,
+  assetListQueryKey,
+  buildAssetListSearch,
+  buildAssetQueryParams,
+  encodeAssetListFilters,
+  hasExplicitAssetListState,
+  parseAssetListFilters,
+  type AssetListUrlState,
+} from '../lib/assetListUrlState';
 import { ListViewPicker } from '@alga-psa/list-views/components';
 import {
   assetColumnsFromView,
@@ -99,6 +110,11 @@ import {
 
 interface AssetDashboardClientProps {
   initialAssets: AssetListResponse;
+  /**
+   * The list state the server parsed from the URL and fetched `initialAssets` with.
+   * Absent: the dashboard starts from its defaults and fetches on mount.
+   */
+  initialListState?: AssetListUrlState;
 }
 
 /** The column chooser's starting selection, in display order. */
@@ -165,7 +181,8 @@ const STATUS_KIND_BADGE: Record<string, { pill: string; dot: string }> = {
 const TYPE_OPTIONS: string[] = ['workstation', 'server', 'network_device', 'mobile_device', 'printer'];
 const ASSETS_PRINT_PAGE_SIZE = 5000;
 
-export default function AssetDashboardClient({ initialAssets }: AssetDashboardClientProps) {
+export default function AssetDashboardClient({ initialAssets, initialListState }: AssetDashboardClientProps) {
+  const seed = initialListState ?? DEFAULT_ASSET_LIST_URL_STATE;
   // What the server's seat authority closes for this user: those controls are left out, not disabled.
   const { canCreate, canUpdate, canDelete } = useAssetSurfaceControls();
   const { t } = useTranslation('msp/assets');
@@ -204,28 +221,28 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   const [assets, setAssets] = useState<Asset[]>(initialAssets.assets);
   const [totalAssets, setTotalAssets] = useState(initialAssets.total);
   const [assetTypeCounts, setAssetTypeCounts] = useState(initialAssets.asset_type_counts);
-  const [pageSize, setPageSize] = useState(initialAssets.limit || 10);
-  const [currentPage, setCurrentPage] = useState(initialAssets.page || 1);
+  const [pageSize, setPageSize] = useState(initialListState?.pageSize ?? (initialAssets.limit || 10));
+  const [currentPage, setCurrentPage] = useState(initialListState?.page ?? (initialAssets.page || 1));
   const [maintenanceSummaries, setMaintenanceSummaries] = useState<Record<string, ClientMaintenanceSummary>>({});
   const [assetsLoading, setAssetsLoading] = useState(false);
   const [maintenanceLoading, setMaintenanceLoading] = useState(false);
   const loading = assetsLoading || maintenanceLoading;
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-  const [sourceIdFilter, setSourceIdFilter] = useState('');
-  const [debouncedSourceIdFilter, setDebouncedSourceIdFilter] = useState('');
-  const [sortBy, setSortBy] = useState<string>('created_at');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
-  const [statusFilters, setStatusFilters] = useState<string[]>([]);
+  const [searchTerm, setSearchTerm] = useState(seed.search);
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState(seed.search);
+  const [sourceIdFilter, setSourceIdFilter] = useState(seed.sourceId);
+  const [debouncedSourceIdFilter, setDebouncedSourceIdFilter] = useState(seed.sourceId);
+  const [sortBy, setSortBy] = useState<string>(seed.sortBy);
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>(seed.sortDirection);
+  const [statusFilters, setStatusFilters] = useState<string[]>(seed.statuses);
   // F021: status filter + bulk options come from the tenant's status registry.
   const { statuses: assetStatuses } = useAssetStatusRegistry();
-  const [typeFilters, setTypeFilters] = useState<string[]>([]);
-  const [clientFilters, setClientFilters] = useState<string[]>([]);
+  const [typeFilters, setTypeFilters] = useState<string[]>(seed.types);
+  const [clientFilters, setClientFilters] = useState<string[]>(seed.clientIds);
   const [clientFilterState, setClientFilterState] = useState<'all' | 'active' | 'inactive'>('active');
   const [clientTypeFilter, setClientTypeFilter] = useState<'all' | 'company' | 'individual'>('all');
-  const [agentStatusFilters, setAgentStatusFilters] = useState<string[]>([]);
-  const [rmmManagedFilter, setRmmManagedFilter] = useState<string[]>([]);
+  const [agentStatusFilters, setAgentStatusFilters] = useState<string[]>(seed.agentStatuses);
+  const [rmmManagedFilter, setRmmManagedFilter] = useState<string[]>(seed.rmmManaged);
   const [visibleColumnIds, setVisibleColumnIds] = useState<ColumnKey[]>(() => [...DEFAULT_VISIBLE_ASSET_COLUMNS]);
   const [columnSizing, setColumnSizing] = useState<Record<string, number> | undefined>(undefined);
   const [selectedAssetIds, setSelectedAssetIds] = useState<string[]>([]);
@@ -241,19 +258,19 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   const [bulkGroupId, setBulkGroupId] = useState<string>('');
   const [newGroupName, setNewGroupName] = useState('');
   const [newGroupKind, setNewGroupKind] = useState<AssetGroupKind>('bundle');
-  const [groupFilter, setGroupFilter] = useState<string>('');
+  const [groupFilter, setGroupFilter] = useState<string>(seed.group);
   // C4: '' = any. Ownership and "in MSP custody" are server-side listAssets params.
-  const [ownershipFilter, setOwnershipFilter] = useState<'' | 'client' | 'msp'>('');
-  const [inCustodyFilter, setInCustodyFilter] = useState<'' | 'yes' | 'no'>('');
+  const [ownershipFilter, setOwnershipFilter] = useState<'' | 'client' | 'msp'>(seed.ownership);
+  const [inCustodyFilter, setInCustodyFilter] = useState<'' | 'yes' | 'no'>(seed.inCustody);
   // Site audits: one select over two server params — the last verdict, or
   // "nothing has looked at this device in 90 days".
-  const [auditFilter, setAuditFilter] = useState<'' | 'present' | 'missing' | 'never' | 'stale90'>('');
+  const [auditFilter, setAuditFilter] = useState<'' | 'present' | 'missing' | 'never' | 'stale90'>(seed.audit);
   // S36 / F022-F023 (asset-checkout flag): holder/due filters and bulk Check out / Check in. Off: none of this renders.
   const checkoutFlag = useFeatureFlag('asset-checkout', { defaultValue: false });
   const checkoutEnabled = checkoutFlag.enabled === true;
-  const [holderKindFilter, setHolderKindFilter] = useState<'' | CheckoutHolderKind>('');
-  const [overdueFilter, setOverdueFilter] = useState<'' | 'overdue'>('');
-  const [acceptanceFilter, setAcceptanceFilter] = useState<'' | CheckoutAcceptanceState>('');
+  const [holderKindFilter, setHolderKindFilter] = useState<'' | CheckoutHolderKind>(seed.holderKind);
+  const [overdueFilter, setOverdueFilter] = useState<'' | 'overdue'>(seed.overdue);
+  const [acceptanceFilter, setAcceptanceFilter] = useState<'' | CheckoutAcceptanceState>(seed.acceptance);
   const [isBulkCheckOutOpen, setIsBulkCheckOutOpen] = useState(false);
   const [isBulkCheckInOpen, setIsBulkCheckInOpen] = useState(false);
   const [confirmBulkWorkspace, setConfirmBulkWorkspace] = useState(false);
@@ -278,8 +295,13 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
   const { renderQuickAddTicket } = useAssetCrossFeature();
   const lastRequestIdRef = useRef<number>(0);
   const lastAssetsRequestIdRef = useRef<number>(0);
-  const lastAssetsQueryKeyRef = useRef<string>('');
+  // null until the first fetch effect runs. Which query the list last settled on,
+  // so a change resets to page 1 but an externally applied state (popstate) keeps its page.
+  const lastAssetsQueryKeyRef = useRef<string | null>(null);
+  // The signature (query + page + refresh) SSR already fetched; matching it skips the duplicate mount fetch.
+  const ssrFetchSignatureRef = useRef<string | null | undefined>(initialListState ? undefined : null);
   const [refreshCounter, setRefreshCounter] = useState(0);
+  const liveListStateRef = useRef<AssetListUrlState>(seed);
 
   const refreshAssets = useCallback(() => {
     setRefreshCounter((prev) => prev + 1);
@@ -362,8 +384,14 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     window.history.replaceState(window.history.state, '', `/msp/assets?${params.toString()}`);
   }, []);
 
+  // Raw list query the record pages carry as `returnFilters` (encoded once, in assetDetailHref).
+  const getReturnFilters = useCallback(
+    () => encodeAssetListFilters(liveListStateRef.current, { checkoutEnabled }).toString(),
+    [checkoutEnabled],
+  );
+
   const openAssetRecordPage = useCallback((assetId: string, options?: { newTab?: boolean }) => {
-    const url = `/msp/assets/${assetId}`;
+    const url = assetDetailHref(assetId, { returnFilters: getReturnFilters() });
     if (options?.newTab) {
       if (typeof window !== 'undefined') {
         window.open(url, '_blank', 'noopener,noreferrer');
@@ -373,7 +401,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
 
     if (typeof window === 'undefined') return;
     window.location.assign(url);
-  }, []);
+  }, [getReturnFilters]);
 
   const handleCommandSelectAsset = useCallback((asset: Asset) => {
     openDrawerForAsset(asset);
@@ -529,56 +557,93 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     setSortDirection(direction);
   }, [sortBy, sortDirection]);
 
-  const getAssetListParams = useCallback((overrides: Partial<AssetQueryParams> = {}): AssetQueryParams => {
-    const rmmManaged =
-      rmmManagedFilter.length === 0
-        ? undefined
-        : rmmManagedFilter.includes('managed') && rmmManagedFilter.includes('unmanaged')
-          ? undefined
-          : rmmManagedFilter.includes('managed');
-
-    return {
-      search: debouncedSearchTerm || undefined,
-      source_id: debouncedSourceIdFilter || undefined,
-      status: statusFilters.length > 0 ? statusFilters[0] : undefined,
-      asset_types: typeFilters.length > 0 ? typeFilters : undefined,
-      client_id: clientFilters.length > 0 ? clientFilters[0] : undefined,
-      agent_status: agentStatusFilters.length > 0 ? (agentStatusFilters[0] as AssetQueryParams['agent_status']) : undefined,
-      rmm_managed: rmmManaged,
-      group_id: groupFilter || undefined,
-      ownership: ownershipFilter || undefined,
-      in_custody: inCustodyFilter === '' ? undefined : inCustodyFilter === 'yes',
-      last_audit_result: auditFilter === '' || auditFilter === 'stale90' ? undefined : auditFilter,
-      not_audited_days: auditFilter === 'stale90' ? 90 : undefined,
-      // S36: server-side so paging stays correct; only sent with the flag on.
-      holder_kind: checkoutEnabled && holderKindFilter ? holderKindFilter : undefined,
-      checkout_overdue: checkoutEnabled && overdueFilter === 'overdue' ? true : undefined,
-      checkout_acceptance_state: checkoutEnabled && acceptanceFilter ? acceptanceFilter : undefined,
-      // Patch/OS state lives on the per-type extension row.
-      include_extension_data: true,
-      sort_by: sortBy,
-      sort_direction: sortDirection,
-      ...overrides,
-    };
-  }, [
-    agentStatusFilters,
-    acceptanceFilter,
-    auditFilter,
-    checkoutEnabled,
-    clientFilters,
-    debouncedSearchTerm,
-    debouncedSourceIdFilter,
-    groupFilter,
-    holderKindFilter,
-    inCustodyFilter,
-    overdueFilter,
-    ownershipFilter,
-    rmmManagedFilter,
+  // The list's URL-visible state. Search uses the debounced values, like the fetch.
+  const liveListState = useMemo<AssetListUrlState>(() => ({
+    search: debouncedSearchTerm,
+    sourceId: debouncedSourceIdFilter,
+    statuses: statusFilters,
+    types: typeFilters,
+    clientIds: clientFilters,
+    agentStatuses: agentStatusFilters,
+    rmmManaged: rmmManagedFilter,
+    group: groupFilter,
+    ownership: ownershipFilter,
+    inCustody: inCustodyFilter,
+    audit: auditFilter,
+    holderKind: holderKindFilter,
+    overdue: overdueFilter,
+    acceptance: acceptanceFilter,
     sortBy,
     sortDirection,
-    statusFilters,
-    typeFilters,
+    pageSize,
+    page: currentPage,
+  }), [
+    acceptanceFilter, agentStatusFilters, auditFilter, clientFilters, currentPage, debouncedSearchTerm,
+    debouncedSourceIdFilter, groupFilter, holderKindFilter, inCustodyFilter, overdueFilter, ownershipFilter,
+    pageSize, rmmManagedFilter, sortBy, sortDirection, statusFilters, typeFilters,
   ]);
+  liveListStateRef.current = liveListState;
+
+  // The single writer of the list's address bar (filters, sort, paging and `?view=`).
+  // replaceState with null state, like the list-views hook: no router push or refresh.
+  const updateAssetsUrl = useCallback((state: AssetListUrlState, viewId?: string | null) => {
+    if (typeof window === 'undefined') return;
+    const search = buildAssetListSearch(window.location.search, state, { checkoutEnabled, viewId });
+    const next = `${window.location.pathname}${search}${window.location.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== current) {
+      window.history.replaceState(null, '', next);
+    }
+  }, [checkoutEnabled]);
+
+  useEffect(() => {
+    updateAssetsUrl(liveListState);
+  }, [liveListState, updateAssetsUrl]);
+
+  // Back/forward and bfcache restores: the address bar is the source of truth.
+  useEffect(() => {
+    const applyLocationState = () => {
+      const parsed = parseAssetListFilters(window.location.search, { checkoutEnabled });
+      // Keep the restored page: the key is already "settled" on this query.
+      lastAssetsQueryKeyRef.current = assetListQueryKey(parsed, { checkoutEnabled });
+      setSearchTerm(parsed.search);
+      setDebouncedSearchTerm(parsed.search);
+      setSourceIdFilter(parsed.sourceId);
+      setDebouncedSourceIdFilter(parsed.sourceId);
+      setStatusFilters(parsed.statuses);
+      setTypeFilters(parsed.types);
+      setClientFilters(parsed.clientIds);
+      setAgentStatusFilters(parsed.agentStatuses);
+      setRmmManagedFilter(parsed.rmmManaged);
+      setGroupFilter(parsed.group);
+      setOwnershipFilter(parsed.ownership);
+      setInCustodyFilter(parsed.inCustody);
+      setAuditFilter(parsed.audit);
+      setHolderKindFilter(parsed.holderKind);
+      setOverdueFilter(parsed.overdue);
+      setAcceptanceFilter(parsed.acceptance);
+      setSortBy(parsed.sortBy);
+      setSortDirection(parsed.sortDirection);
+      setPageSize(parsed.pageSize);
+      setCurrentPage(parsed.page);
+    };
+    const onPopState = () => applyLocationState();
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) applyLocationState();
+    };
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [checkoutEnabled]);
+
+  const getAssetListParams = useCallback(
+    (overrides: Partial<AssetQueryParams> = {}): AssetQueryParams =>
+      buildAssetQueryParams(liveListState, overrides, { checkoutEnabled }),
+    [checkoutEnabled, liveListState],
+  );
 
   const preparePrintAssets = useCallback(async () => {
     const selectedAssetSet = new Set(selectedAssetIds);
@@ -602,28 +667,19 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
       : response.assets);
   }, [assets, getAssetListParams, pageSize, selectedAssetIds, totalAssets]);
 
-  const assetsQueryKey = useMemo(() => {
-    return JSON.stringify({
-      search: debouncedSearchTerm,
-      sourceId: debouncedSourceIdFilter,
-      status: statusFilters,
-      type: typeFilters,
-      client: clientFilters,
-      agentStatus: agentStatusFilters,
-      rmmManaged: rmmManagedFilter,
-      ownership: ownershipFilter,
-      inCustody: inCustodyFilter,
-      audit: auditFilter,
-      holderKind: checkoutEnabled ? holderKindFilter : '',
-      overdue: checkoutEnabled ? overdueFilter : '',
-      acceptance: checkoutEnabled ? acceptanceFilter : '',
-      pageSize,
-      sortBy,
-      sortDirection,
-    });
-  }, [acceptanceFilter, agentStatusFilters, auditFilter, checkoutEnabled, clientFilters, debouncedSearchTerm, debouncedSourceIdFilter, holderKindFilter, inCustodyFilter, overdueFilter, ownershipFilter, pageSize, rmmManagedFilter, sortBy, sortDirection, statusFilters, typeFilters]);
+  const assetsQueryKey = useMemo(
+    () => assetListQueryKey(liveListState, { checkoutEnabled }),
+    [checkoutEnabled, liveListState],
+  );
 
   useEffect(() => {
+    const signature = `${assetsQueryKey}|${currentPage}|${refreshCounter}`;
+    if (ssrFetchSignatureRef.current === undefined) {
+      // First run after SSR: the server's query is the baseline, so neither a
+      // page reset nor a fetch is due.
+      ssrFetchSignatureRef.current = signature;
+      lastAssetsQueryKeyRef.current = assetsQueryKey;
+    }
     const queryChanged = assetsQueryKey !== lastAssetsQueryKeyRef.current;
     if (queryChanged) {
       lastAssetsQueryKeyRef.current = assetsQueryKey;
@@ -632,6 +688,13 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
         return;
       }
     }
+
+    // The server already fetched exactly this query/page: keep its rows instead of
+    // fetching them again on mount. Only until the first real fetch has happened.
+    if (ssrFetchSignatureRef.current === signature) {
+      return;
+    }
+    ssrFetchSignatureRef.current = null;
 
     const requestId = lastAssetsRequestIdRef.current + 1;
     lastAssetsRequestIdRef.current = requestId;
@@ -1473,7 +1536,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
               id={`view-asset-${record.asset_id}`}
               onSelect={() => {
                 if (typeof window !== 'undefined') {
-                  window.location.assign(`/msp/assets/${record.asset_id}`);
+                  window.location.assign(assetDetailHref(record.asset_id, { returnFilters: getReturnFilters() }));
                 }
               }}
             >
@@ -1484,7 +1547,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
                 id={`edit-asset-${record.asset_id}`}
                 onSelect={() => {
                   if (typeof window !== 'undefined') {
-                    window.location.assign(`/msp/assets/${record.asset_id}/edit`);
+                    window.location.assign(assetDetailHref(record.asset_id, { edit: true, returnFilters: getReturnFilters() }));
                   }
                 }}
               >
@@ -1511,6 +1574,7 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     getAssetTypeIcon,
     renderAssetDetails,
     openAssetRecordPage,
+    getReturnFilters,
     clientDrawer,
     getAssetStatusLabel,
     getAssetTypeLabel,
@@ -1584,10 +1648,12 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
     knownClientIds: verifiedClientIds,
   }), [allColumnIds, verifiedClientIds]);
 
-  const handleListViewApply = useCallback((next: AssetListLiveState) => {
+  const handleListViewApply = useCallback((next: AssetListLiveState, meta: { viewId: string | null }) => {
     // A view replaces the whole filter set; search text is not part of it.
     setSearchTerm('');
+    setDebouncedSearchTerm('');
     setSourceIdFilter('');
+    setDebouncedSourceIdFilter('');
     setStatusFilters(next.filters.statuses ?? []);
     setTypeFilters(next.filters.types ?? []);
     setClientFilters(next.filters.clientIds ?? []);
@@ -1604,12 +1670,30 @@ export default function AssetDashboardClient({ initialAssets }: AssetDashboardCl
       allColumnIds,
       DEFAULT_VISIBLE_ASSET_COLUMNS,
     ));
-  }, [allColumnIds]);
+    // `ownsUrl`: the filters and `?view=` go out in this one history write; the
+    // hook does not write `view` itself.
+    updateAssetsUrl({
+      ...liveListStateRef.current,
+      search: '',
+      sourceId: '',
+      statuses: next.filters.statuses ?? [],
+      types: next.filters.types ?? [],
+      clientIds: next.filters.clientIds ?? [],
+      agentStatuses: next.filters.agentStatuses ?? [],
+      rmmManaged: next.filters.rmmManaged ?? [],
+      sortBy: next.sort.by,
+      sortDirection: next.sort.direction,
+      pageSize: next.pageSize,
+      page: 1,
+    }, meta.viewId);
+  }, [allColumnIds, updateAssetsUrl]);
 
   const listViews = useListViews({
     adapter: assetListViewAdapter,
     live: listViewLive,
     onApply: handleListViewApply,
+    ownsUrl: true,
+    urlHasExplicitState: hasExplicitAssetListState(encodeAssetListFilters(seed, { checkoutEnabled: true })),
     // Hold off applying a view until the client ids it references are checked.
     ready: savedViewClientsChecked,
   });

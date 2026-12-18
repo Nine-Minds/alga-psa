@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import useSWR from 'swr';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { formatCpuSummary } from '../lib/extensionDisplay';
@@ -53,6 +53,12 @@ import { unwrapAssetActionResult } from '../actions/assetActionErrors';
 import { CheckoutHolderChip } from './checkouts/CheckoutHolderChip';
 import { assetCheckoutsCacheKey } from './checkouts/checkoutUiUtils';
 import { formatImportSourceSystem } from '../lib/assetImportSourceDisplay';
+import {
+  assetDetailHref,
+  encodeAssetListFilters,
+  parseAssetListFilters,
+  readReturnFiltersFromSearch,
+} from '../lib/assetListUrlState';
 
 interface AssetDetailDrawerClientProps {
   isOpen: boolean;
@@ -109,6 +115,19 @@ export function AssetDetailDrawerClient({
 }: AssetDetailDrawerClientProps) {
   const { t } = useTranslation('msp/assets');
   const router = useRouter();
+  const searchParams = useSearchParams();
+  // On the list page the drawer's "open record" carries the list's own filters
+  // (read at click time, never during render); on a record page it forwards
+  // the returnFilters that page already carries.
+  const returnFiltersForOpenRecord = () => {
+    const forwarded = readReturnFiltersFromSearch(searchParams);
+    if (forwarded) return forwarded;
+    if (typeof window === 'undefined' || window.location.pathname !== '/msp/assets') return '';
+    return encodeAssetListFilters(
+      parseAssetListFilters(window.location.search, { checkoutEnabled: true }),
+      { checkoutEnabled: true },
+    ).toString();
+  };
   const clientDrawer = useClientDrawer();
   const desiredTab = activeTab;
   const [hasTemplateLinks, setHasTemplateLinks] = useState(false);
@@ -206,6 +225,7 @@ export function AssetDetailDrawerClient({
           history: history ?? [],
           maintenanceReport: maintenanceReport ?? null,
           router,
+          returnFiltersForOpenRecord,
           statusBadge,
           statusLabel: translateStatus(asset.status),
           onClose,
@@ -245,6 +265,7 @@ export function AssetDetailDrawerClient({
     maintenanceHistory,
     maintenanceReport,
     router,
+    searchParams,
     shouldShowSkeleton,
     statusBadge,
     tickets,
@@ -303,6 +324,7 @@ type OverviewTabProps = {
   maintenanceReport: AssetMaintenanceReport | null;
   history: AssetHistory[];
   router: ReturnType<typeof useRouter>;
+  returnFiltersForOpenRecord: () => string;
   statusBadge: ReactNode;
   statusLabel: string;
   onClose: () => void;
@@ -312,7 +334,7 @@ type OverviewTabProps = {
   hasTemplateLinks: boolean;
 };
 
-function renderOverviewTab({ asset, maintenanceReport, history, router, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
+function renderOverviewTab({ asset, maintenanceReport, history, router, returnFiltersForOpenRecord, statusBadge, statusLabel, onClose, defaultBoardId, t, onClientClick, hasTemplateLinks }: OverviewTabProps) {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -347,7 +369,7 @@ function renderOverviewTab({ asset, maintenanceReport, history, router, statusBa
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button id="asset-drawer-open-record" variant="default" size="sm" className="gap-2" onClick={() => router.push(`/msp/assets/${asset.asset_id}`)}>
+          <Button id="asset-drawer-open-record" variant="default" size="sm" className="gap-2" onClick={() => router.push(assetDetailHref(asset.asset_id, { returnFilters: returnFiltersForOpenRecord() }))}>
             <FileText className="h-4 w-4" />
             {t('assetDetailDrawer.actions.openAssetRecord', { defaultValue: 'Open asset record' })}
           </Button>

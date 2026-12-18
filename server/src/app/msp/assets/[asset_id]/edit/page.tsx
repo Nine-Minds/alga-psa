@@ -8,6 +8,7 @@ interface AssetEditPageProps {
   params: Promise<{
     asset_id: string;
   }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,13 +20,16 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function AssetEditPage({ params }: AssetEditPageProps) {
+export default async function AssetEditPage({ params, searchParams }: AssetEditPageProps) {
   const resolvedParams = await params;
+  const rawReturnFilters = (await searchParams)?.returnFilters;
+  // Next has already decoded this once; pass the raw list query string through as-is.
+  const returnFilters = (Array.isArray(rawReturnFilters) ? rawReturnFilters[0] : rawReturnFilters) || undefined;
   const { t } = await getServerTranslation(undefined, 'msp/assets');
   return (
     <div className="px-4 sm:px-6 lg:px-8 py-6">
       <Suspense fallback={<AssetFormSkeleton title={t('assetEdit.pageTitle')} isEdit={true} />}>
-        <AssetFormClient assetId={resolvedParams.asset_id} />
+        <AssetFormClient assetId={resolvedParams.asset_id} returnFilters={returnFilters} />
       </Suspense>
     </div>
   );

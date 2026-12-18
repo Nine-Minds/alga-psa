@@ -1,6 +1,6 @@
 import { useAssetSurfaceControls } from '../context/AssetSurfaceAccessContext';
 import React, { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useSWRConfig } from 'swr';
 import {
   Laptop,
@@ -20,6 +20,7 @@ import { Button } from '@alga-psa/ui/components/Button';
 import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { LabelPrintDialog } from '@alga-psa/ui/components/labels/LabelPrintDialog';
 import BackNav from '@alga-psa/ui/components/BackNav';
+import { assetDetailHref, readReturnFiltersFromSearch } from '../lib/assetListUrlState';
 import { DeleteEntityDialog } from '@alga-psa/ui';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { StatusBadge } from './shared/StatusBadge';
@@ -79,6 +80,9 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
   useEffect(() => { void hasRemoteAccessLinks().then((result) => setHasTemplateLinks(result === true)).catch(() => setHasTemplateLinks(false)); }, []);
   const { t } = useTranslation('msp/assets');
   const router = useRouter();
+  const searchParams = useSearchParams();
+  // Raw list query the user came from; restored by Back, kept across Edit and Delete.
+  const returnFilters = readReturnFiltersFromSearch(searchParams);
   const [isTicketDialogOpen, setIsTicketDialogOpen] = useState(false);
   const [isPrintLabelOpen, setIsPrintLabelOpen] = useState(false);
   const [isRebootDialogOpen, setIsRebootDialogOpen] = useState(false);
@@ -149,7 +153,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
           return;
         }
         resetDeleteState();
-        router.push('/msp/assets');
+        router.push(returnFilters ? `/msp/assets?${returnFilters}` : '/msp/assets');
       } catch (err) {
         console.error('Failed to delete asset:', err);
         setDeleteValidation({
@@ -165,13 +169,13 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
         setIsDeleteProcessing(false);
       }
     });
-  }, [asset.asset_id, resetDeleteState, router, t]);
+  }, [asset.asset_id, resetDeleteState, returnFilters, router, t]);
 
   return (
     <>
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 p-4 bg-white border-b border-gray-200">
         <div className="flex items-center gap-4">
-          <BackNav href="/msp/assets">
+          <BackNav href="/msp/assets" restoreReturnFilters>
             <div className="flex items-center gap-2">
               <ArrowLeft size={16} />
               <span className="hidden sm:inline">
@@ -281,7 +285,7 @@ export const AssetDetailHeader: React.FC<AssetDetailHeaderProps> = ({
               {canUpdate && (
                 <DropdownMenuItem
                   id="edit-asset-action"
-                  onSelect={() => (onEdit ? onEdit() : router.push(`/msp/assets/${asset.asset_id}/edit`))}
+                  onSelect={() => (onEdit ? onEdit() : router.push(assetDetailHref(asset.asset_id, { edit: true, returnFilters })))}
                 >
                   <Edit className="mr-2 h-4 w-4" />
                   {t('assetDetailHeader.actions.editAsset', { defaultValue: 'Edit Asset' })}
