@@ -73,10 +73,13 @@ vi.mock('../../lib/clientPortalFeatureSettingsDb', () => ({
   getClientPortalFeatureSettingsForTenant: async () => featureSettings,
 }));
 
-async function reportAccess(): Promise<boolean> {
+async function permissions() {
   const { checkClientPortalPermissions } = await import('./clientUserActions');
-  const permissions = await checkClientPortalPermissions();
-  return permissions.hasServiceSummaryReportAccess;
+  return checkClientPortalPermissions();
+}
+
+async function reportAccess(): Promise<boolean> {
+  return (await permissions()).hasServiceSummaryReportAccess;
 }
 
 describe('client portal Reports navigation gate', () => {
@@ -92,7 +95,12 @@ describe('client portal Reports navigation gate', () => {
     };
     granted = new Set(['service_summary_report:read']);
     tierAllowed = true;
-    featureSettings = { serviceSummaryEnabled: true };
+    featureSettings = {
+      reportsEnabled: true,
+      warrantyReportEnabled: true,
+      auditReportEnabled: true,
+      serviceSummaryEnabled: true,
+    };
   });
 
   it('shows Reports when the grant, the switch and the tier all line up', async () => {
@@ -111,10 +119,39 @@ describe('client portal Reports navigation gate', () => {
   });
 
   it('hides Reports while the MSP has the report switched off', async () => {
-    featureSettings = { serviceSummaryEnabled: false };
+    featureSettings.serviceSummaryEnabled = false;
     await expect(reportAccess()).resolves.toBe(false);
     // No point asking the licence a question the switch already answered.
     expect(tierProbe).not.toHaveBeenCalled();
+  });
+
+  it('hides every report while the Reports section is switched off', async () => {
+    granted = new Set(['warranty_report:read', 'audit_report:read', 'service_summary_report:read']);
+    featureSettings.reportsEnabled = false;
+    await expect(permissions()).resolves.toMatchObject({
+      hasWarrantyReportAccess: false,
+      hasAuditReportAccess: false,
+      hasServiceSummaryReportAccess: false,
+    });
+  });
+
+  it('hides only the report whose own switch is off', async () => {
+    granted = new Set(['warranty_report:read', 'audit_report:read', 'service_summary_report:read']);
+    featureSettings.warrantyReportEnabled = false;
+    await expect(permissions()).resolves.toMatchObject({
+      hasWarrantyReportAccess: false,
+      hasAuditReportAccess: true,
+      hasServiceSummaryReportAccess: true,
+    });
+  });
+
+  it('does not open a report on its switch alone', async () => {
+    granted = new Set();
+    await expect(permissions()).resolves.toMatchObject({
+      hasWarrantyReportAccess: false,
+      hasAuditReportAccess: false,
+      hasServiceSummaryReportAccess: false,
+    });
   });
 
   it('hides Reports on a tenant below the feature tier', async () => {

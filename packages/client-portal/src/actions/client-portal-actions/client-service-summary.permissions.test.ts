@@ -123,6 +123,7 @@ describe('getClientPortalServiceSummary access gates', () => {
     projectGranted = true;
     tierAllowed = true;
     featureSettings = {
+      reportsEnabled: true,
       serviceSummaryEnabled: true,
       serviceSummarySlaEnabled: true,
       serviceSummaryHoursEnabled: true,
@@ -196,6 +197,17 @@ describe('getClientPortalServiceSummary access gates', () => {
 
   it('refuses when the MSP switch is off, even with the role grant', async () => {
     featureSettings.serviceSummaryEnabled = false;
+    const { getClientPortalServiceSummary } = await import('./client-service-summary');
+
+    const result: any = await getClientPortalServiceSummary(90);
+
+    expect(result.permissionError).toBe('This report is not available in your portal');
+    expect(result.messageKey).toBe('client-portal:errors.access.reportDisabled');
+    expect(buildCalls).toHaveLength(0);
+  });
+
+  it('is refused while the whole Reports section is switched off', async () => {
+    featureSettings.reportsEnabled = false;
     const { getClientPortalServiceSummary } = await import('./client-service-summary');
 
     const result: any = await getClientPortalServiceSummary(90);

@@ -63,7 +63,17 @@ export const updateClientPortalFeatureSettings = withAuth(async (
     ...(updated.invitationValidityDays === undefined
       ? {}
       : { invitationValidityDays: clampPortalInvitationValidityDays(updated.invitationValidityDays) }),
-    // One flag per portal report, so enabling one never enables another.
+    // The Reports section, then one flag per report, so enabling one report
+    // never enables another.
+    ...(updated.reportsEnabled === undefined
+      ? {}
+      : { reportsEnabled: updated.reportsEnabled }),
+    ...(updated.warrantyReportEnabled === undefined
+      ? {}
+      : { warrantyReportEnabled: updated.warrantyReportEnabled }),
+    ...(updated.auditReportEnabled === undefined
+      ? {}
+      : { auditReportEnabled: updated.auditReportEnabled }),
     ...(updated.serviceSummaryEnabled === undefined
       ? {}
       : { serviceSummaryEnabled: updated.serviceSummaryEnabled }),

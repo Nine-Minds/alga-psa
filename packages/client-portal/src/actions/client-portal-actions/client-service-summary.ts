@@ -8,7 +8,8 @@
  * Three independent things have to be true before any number is returned:
  *   1. the portal role holds `service_summary_report:read` (a client-only permission —
  *      `reports:read` stays MSP-only, see the catalog entry),
- *   2. the MSP switched this report on for the portal (off by default),
+ *   2. the MSP offers the portal's Reports section and switched this report on
+ *      (off by default),
  *   3. the tenant's tier includes the feature.
  * Beyond that each section carries its own gate, and a contact who only sees
  * their own tickets gets no client-wide ticket, SLA or satisfaction figures.
@@ -43,6 +44,7 @@ import { clientPortalActionErrorFrom, type ClientPortalActionError } from './cli
 import { hasClientProjectReadPermission } from './clientProjectPermissions';
 import { getPermittedBillingProfileIds } from './clientBillingProfileAccess';
 import { hasClientBillingReadPermission } from './clientBillingPermissions';
+import { clientPortalReportEnabled } from '../../lib/clientPortalFeatureSettings';
 import { getClientPortalFeatureSettingsForTenant } from '../../lib/clientPortalFeatureSettingsDb';
 
 export type { ClientServiceSummary } from '@alga-psa/reporting/actions/report-actions/clientServiceSummary';
@@ -98,7 +100,7 @@ export const getClientPortalServiceSummary = withAuth(async (
     }
 
     const featureSettings = await getClientPortalFeatureSettingsForTenant(knex, tenant);
-    if (!featureSettings.serviceSummaryEnabled) {
+    if (!clientPortalReportEnabled(featureSettings, 'serviceSummaryEnabled')) {
       return notAvailable();
     }
 

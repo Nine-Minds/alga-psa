@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clientPortalReportEnabled,
   DEFAULT_CLIENT_PORTAL_FEATURE_SETTINGS,
   normalizeTenantSettings,
   resolveClientPortalFeatureSettings,
@@ -49,6 +50,25 @@ describe('client portal feature settings', () => {
     expect(resolveClientPortalFeatureSettings({
       clientPortal: { serviceSummarySlaEnabled: false, serviceSummaryHoursEnabled: false },
     })).toMatchObject({ serviceSummarySlaEnabled: false, serviceSummaryHoursEnabled: false });
+  });
+
+  it('keeps the reports that shipped before these switches on for existing tenants', () => {
+    const settings = resolveClientPortalFeatureSettings({ clientPortal: {} });
+    expect(clientPortalReportEnabled(settings, 'warrantyReportEnabled')).toBe(true);
+    expect(clientPortalReportEnabled(settings, 'auditReportEnabled')).toBe(true);
+    expect(clientPortalReportEnabled(settings, 'serviceSummaryEnabled')).toBe(false);
+  });
+
+  it('turns every report off with the Reports section, and one report with its own switch', () => {
+    const sectionOff = resolveClientPortalFeatureSettings({
+      clientPortal: { reportsEnabled: false, serviceSummaryEnabled: true },
+    });
+    const warrantyOff = resolveClientPortalFeatureSettings({
+      clientPortal: { warrantyReportEnabled: false, serviceSummaryEnabled: true },
+    });
+    const reports = ['warrantyReportEnabled', 'auditReportEnabled', 'serviceSummaryEnabled'] as const;
+    expect(reports.map((report) => clientPortalReportEnabled(sectionOff, report))).toEqual([false, false, false]);
+    expect(reports.map((report) => clientPortalReportEnabled(warrantyOff, report))).toEqual([false, true, true]);
   });
 
   it('normalizes JSON strings and ignores malformed settings', () => {

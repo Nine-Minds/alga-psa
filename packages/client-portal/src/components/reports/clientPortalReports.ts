@@ -27,11 +27,11 @@ export interface ClientPortalReportEntry {
 }
 
 export interface ClientPortalReportAccess {
-  /** `warranty_report:read`, granted per portal role by the MSP. */
+  /** `warranty_report:read` plus the MSP's portal switches, resolved on the server. */
   hasWarrantyReportAccess?: boolean;
-  /** `audit_report:read`, granted per portal role by the MSP. */
+  /** `audit_report:read` plus the MSP's portal switches, resolved on the server. */
   hasAuditReportAccess?: boolean;
-  /** `service_summary_report:read` plus the report's portal switch, product and tier, resolved on the server. */
+  /** `service_summary_report:read` plus the MSP's portal switches, product and tier, resolved on the server. */
   hasServiceSummaryReportAccess?: boolean;
 }
 

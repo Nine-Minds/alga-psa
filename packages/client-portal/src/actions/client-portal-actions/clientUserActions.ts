@@ -24,6 +24,7 @@ import { isClientUserType, TIER_FEATURES } from '@alga-psa/types';
 import { assertPsaOnlyTenantAccess } from '@shared/services/productAccessGuard';
 import { assertTenantTierAccess } from '@alga-psa/licensing';
 import { canManageContactAvatar } from '@alga-psa/user-composition/lib/contactAvatarAuthorization';
+import { clientPortalReportEnabled } from '../../lib/clientPortalFeatureSettings';
 import { getClientPortalFeatureSettingsForTenant } from '../../lib/clientPortalFeatureSettingsDb';
 
 /**
@@ -879,10 +880,18 @@ export const checkClientPortalPermissions = withAuth(async (
       hasPermission(currentUser, 'service_summary_report', 'read')
     ]);
 
-    // The service summary also has a portal-wide switch and a tier.
+    // The grant opens a report only while the MSP offers it in the portal.
+    const portalSettings = hasWarrantyReport || hasAuditReport || hasServiceSummaryReport
+      ? await getClientPortalFeatureSettingsForTenant(knex, tenant)
+      : null;
+    const hasWarrantyReportAccess = hasWarrantyReport
+      && !!portalSettings && clientPortalReportEnabled(portalSettings, 'warrantyReportEnabled');
+    const hasAuditReportAccess = hasAuditReport
+      && !!portalSettings && clientPortalReportEnabled(portalSettings, 'auditReportEnabled');
+    // The service summary also has a tier.
     const hasServiceSummaryReportAccess = hasServiceSummaryReport
       && isClientUserType(currentUser.user_type) && !!currentUser.contact_id
-      && (await getClientPortalFeatureSettingsForTenant(knex, tenant)).serviceSummaryEnabled
+      && !!portalSettings && clientPortalReportEnabled(portalSettings, 'serviceSummaryEnabled')
       && await tenantTierHasServiceSummary(tenant, currentUser.user_id);
 
     let hasVisibilityGroupAccess = false;
@@ -929,8 +938,8 @@ export const checkClientPortalPermissions = withAuth(async (
       // permissions server-side.
       hasProjectAccess: hasProject,
       hasDocumentAccess: hasDocument,
-      hasWarrantyReportAccess: hasWarrantyReport,
-      hasAuditReportAccess: hasAuditReport,
+      hasWarrantyReportAccess,
+      hasAuditReportAccess,
       hasServiceSummaryReportAccess,
       // Only the Nine Minds distribution tenant (with distribution enabled) sees
       // the appliance-license surface.
