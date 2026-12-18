@@ -13,7 +13,6 @@ import {
   IBucketUsage,
   IQuote,
   IService,
-  IQuoteWithClient,
   IUserWithRoles
 } from '@alga-psa/types';
 import {
@@ -49,6 +48,12 @@ import {
   hasClientBillingReadPermission as hasBillingPermission,
 } from './clientBillingPermissions';
 import { selectJobArtifactFileId } from './jobArtifact';
+import {
+  projectClientQuoteDetail,
+  projectClientQuoteListItem,
+  type ClientQuoteDetail,
+  type ClientQuoteListItem,
+} from './clientQuoteProjection';
 
 export type ClientBillingActionError =
   | ActionMessageErrorShape
@@ -484,7 +489,7 @@ export const getClientCreditHistory = withAuth(async (user, { tenant }): Promise
   }
 });
 
-export const getClientQuotes = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<IQuoteWithClient[]>> => {
+export const getClientQuotes = withAuth(async (user, { tenant }): Promise<ClientBillingActionResult<ClientQuoteListItem[]>> => {
   const knex = await getConnection(tenant);
 
   try {
@@ -507,7 +512,9 @@ export const getClientQuotes = withAuth(async (user, { tenant }): Promise<Client
     }
 
     const quotes = await Quote.listByClient(knex, tenant, clientId);
-    return quotes.filter((quote) => quote.status && quote.status !== 'draft');
+    return quotes
+      .filter((quote) => quote.status && quote.status !== 'draft')
+      .map(projectClientQuoteListItem);
   } catch (error) {
     const expected = billingActionErrorFrom(error);
     if (expected) {
@@ -518,7 +525,7 @@ export const getClientQuotes = withAuth(async (user, { tenant }): Promise<Client
   }
 });
 
-export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: string): Promise<ClientBillingActionResult<IQuote>> => {
+export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: string): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
 
   try {
@@ -577,7 +584,7 @@ export const getClientQuoteById = withAuth(async (user, { tenant }, quoteId: str
         });
       }
 
-      return updatedQuote;
+      return projectClientQuoteDetail(updatedQuote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -594,7 +601,7 @@ export const acceptClientQuote = withAuth(async (
   { tenant },
   quoteId: string,
   selectedOptionalQuoteItemIds: string[] = []
-): Promise<ClientBillingActionResult<IQuote>> => {
+): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
 
   try {
@@ -610,7 +617,7 @@ export const acceptClientQuote = withAuth(async (
         return quoteDecisionErrorFor(result);
       }
 
-      return result.quote;
+      return projectClientQuoteDetail(result.quote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);
@@ -627,7 +634,7 @@ export const rejectClientQuote = withAuth(async (
   { tenant },
   quoteId: string,
   rejectionReason: string
-): Promise<ClientBillingActionResult<IQuote>> => {
+): Promise<ClientBillingActionResult<ClientQuoteDetail>> => {
   const knex = await getConnection(tenant);
   const trimmedReason = rejectionReason.trim();
 
@@ -648,7 +655,7 @@ export const rejectClientQuote = withAuth(async (
         return quoteDecisionErrorFor(result);
       }
 
-      return result.quote;
+      return projectClientQuoteDetail(result.quote);
     });
   } catch (error) {
     const expected = billingActionErrorFrom(error);

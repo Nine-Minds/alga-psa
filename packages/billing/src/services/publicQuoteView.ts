@@ -9,11 +9,10 @@
  * client ids, converted contract / invoice ids, opportunity id, activities,
  * tax-resolution inputs, or any other MSP-only column.
  *
- * Note: the authenticated portal action (getClientQuoteById) returns the whole
- * Quote.getById() row, so there is no existing client-facing projection to
- * reuse; this module is that projection, written as an allow-list so a new
- * column never leaks by default. Item and location joins use page-local opaque
- * references, never database identifiers.
+ * Note: the authenticated portal has its own, wider allow-list
+ * (clientQuoteProjection.ts in client-portal) because it needs item ids to send
+ * back selections. This page has no session, so item and location joins use
+ * page-local opaque references, never database identifiers.
  */
 import { createHash } from 'node:crypto';
 import type { Knex } from 'knex';

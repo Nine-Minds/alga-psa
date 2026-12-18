@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogDescription } from '@alga-psa/ui/component
 import LoadingIndicator from '@alga-psa/ui/components/LoadingIndicator';
 import { ArrowLeft, Download } from 'lucide-react';
 import { Card } from '@alga-psa/ui/components/Card';
-import type { IQuote } from '@alga-psa/types';
 import {
   acceptClientQuote,
   downloadClientQuotePdf,
@@ -17,6 +16,7 @@ import {
   getLocationsForClientQuote,
   rejectClientQuote,
   type ClientPortalLocationSummary,
+  type ClientQuoteDetail,
 } from '@alga-psa/client-portal/actions';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { getErrorMessage, isActionMessageError, isActionPermissionError } from '@alga-psa/ui/lib/errorHandling';
@@ -34,7 +34,7 @@ interface QuoteDetailPageProps {
 const QuoteDetailPage: React.FC<QuoteDetailPageProps> = ({ quoteId }) => {
   const router = useRouter();
   const { t } = useTranslation('features/billing');
-  const [quote, setQuote] = useState<IQuote | null>(null);
+  const [quote, setQuote] = useState<ClientQuoteDetail | null>(null);
   const [clientLocations, setClientLocations] = useState<ClientPortalLocationSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
