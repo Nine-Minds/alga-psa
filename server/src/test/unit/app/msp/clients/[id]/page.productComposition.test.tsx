@@ -88,8 +88,8 @@ vi.mock('@enterprise/lib/actions/integrations/huduDataActions', () => ({
   getHuduClientContext: vi.fn(),
 }));
 
-vi.mock('@enterprise/lib/actions/credentials/credentialActions', () => ({
-  getCredentialsContext: vi.fn(),
+vi.mock('@alga-psa/clients/lib/credentialsVaultProbe', () => ({
+  probeCredentialsVaultTierOk: vi.fn(),
 }));
 
 vi.mock('@enterprise/lib/actions/coManagedSeatTrialRecovery', () => ({

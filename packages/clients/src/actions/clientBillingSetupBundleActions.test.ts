@@ -23,12 +23,19 @@ const fns = vi.hoisted(() => {
     getClientBillingCycleAnchorAsync: vi.fn(async (..._a: any[]) => {
       throw new Error('boom');
     }),
+    permits: vi.fn(async () => true),
   };
 });
 
 vi.mock('@alga-psa/auth', () => ({
   withAuth: (fn: any) => (...args: any[]) =>
     fn({ user_id: 'u1', user_type: 'internal' }, { tenant: 't1' }, ...args),
+}));
+vi.mock('@alga-psa/db', () => ({
+  createTenantKnex: async () => ({ knex: {} }),
+}));
+vi.mock('@alga-psa/authorization/clientScopeAuthorization', () => ({
+  createClientScopeContext: async () => ({ permits: fns.permits }),
 }));
 vi.mock('../lib/billingHelpers', () => fns);
 vi.mock('./clientBillingProfileActions', () => ({
@@ -39,7 +46,21 @@ vi.mock('./clientBillingProfileActions', () => ({
 vi.mock('./clientTaxRateActions', () => ({ getClientTaxRates: fns.getClientTaxRates }));
 
 describe('getClientBillingSetupBundle', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fns.permits.mockResolvedValue(true);
+  });
+
+  it('rejects out-of-scope clients without querying billing loaders', async () => {
+    fns.permits.mockResolvedValue(false);
+    const { getClientBillingSetupBundle } = await import('./clientBillingSetupBundleActions');
+
+    await expect(getClientBillingSetupBundle('client-forbidden')).rejects.toThrow('Client not found');
+    expect(fns.permits).toHaveBeenCalledWith('client', 'client-forbidden');
+    expect(fns.getTenantDefaultPaymentTerms).not.toHaveBeenCalled();
+    expect(fns.getClientBillingProfiles).not.toHaveBeenCalled();
+    expect(fns.getClientTaxRates).not.toHaveBeenCalled();
+  });
 
   it('returns every part and isolates failed or denied parts', async () => {
     const { getClientBillingSetupBundle } = await import('./clientBillingSetupBundleActions');

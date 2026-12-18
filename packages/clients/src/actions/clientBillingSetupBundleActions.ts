@@ -1,6 +1,9 @@
 'use server'
 
 import { withAuth } from '@alga-psa/auth';
+import { createClientScopeContext } from '@alga-psa/authorization/clientScopeAuthorization';
+import { createTenantKnex } from '@alga-psa/db';
+import type { IUserWithRoles } from '@alga-psa/types';
 import {
   getErrorMessage,
   isActionMessageError,
@@ -75,10 +78,16 @@ async function settle<T>(load: () => Promise<T>): Promise<BillingSetupBundlePart
  * used to call, so permission semantics are unchanged per part.
  */
 export const getClientBillingSetupBundle = withAuth(async (
-  _user,
-  _ctx,
+  user,
+  { tenant },
   clientId: string,
 ): Promise<ClientBillingSetupBundle> => {
+  const { knex: db } = await createTenantKnex();
+  const clientScope = await createClientScopeContext(db, tenant, user as IUserWithRoles);
+  if (!(await clientScope.permits('client', clientId))) {
+    throw new Error('Client not found');
+  }
+
   const [
     tenantDefaultPaymentTerms,
     billingProfiles,

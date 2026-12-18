@@ -85,6 +85,10 @@
       "import": "./src/lib/clientWebsiteUpdate.ts",
       "types": "./src/lib/clientWebsiteUpdate.ts"
     },
+    "./lib/credentialsVaultProbe": {
+      "import": "./src/lib/credentialsVaultProbe.ts",
+      "types": "./src/lib/credentialsVaultProbe.ts"
+    },
     "./context/ClientCrossFeatureContext": {
       "types": "./src/context/ClientCrossFeatureContext.tsx",
       "import": "./dist/context/ClientCrossFeatureContext.js",

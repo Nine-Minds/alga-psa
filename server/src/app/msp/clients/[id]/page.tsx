@@ -16,7 +16,7 @@ import { currentUserCanSubmitOnBehalf } from '@/lib/service-requests/mspSubmitAc
 import { buildMspSubmitServiceRequestHref } from '@/lib/service-requests/mspSubmitRoute';
 import { isEnterprise } from '@alga-psa/core/features';
 import { getHuduClientContext } from '@enterprise/lib/actions/integrations/huduDataActions';
-import { getCredentialsContext } from '@enterprise/lib/actions/credentials/credentialActions';
+import { probeCredentialsVaultTierOk } from '@alga-psa/clients/lib/credentialsVaultProbe';
 import { hasSeatTrialRecoveryAction } from '@enterprise/lib/actions/coManagedSeatTrialRecovery';
 import type { Metadata } from 'next';
 
@@ -138,7 +138,7 @@ const ClientPage = async ({ params }: { params: Promise<{ id: string }> }) => {
       : Promise.resolve(undefined);
     const credentialsTierOkPromise = eeProbes
       ? optionalValue<boolean>(
-          getCredentialsContext().then((ctx: any) => (ctx && typeof ctx.tierOk === 'boolean' ? ctx.tierOk : undefined)),
+          probeCredentialsVaultTierOk(),
           'credentials context',
           isBoolean
         )

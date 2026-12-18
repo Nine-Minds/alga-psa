@@ -59,7 +59,7 @@ vi.mock('@alga-psa/assets/actions/softwareActions', () => ({ getClientSoftwareSu
 vi.mock('@alga-psa/clients/actions/clientPulseActions', () => ({ getClientPulse: async () => ({}) }));
 vi.mock('@alga-psa/clients/actions/clientTimelineActions', () => ({ listClientTimeline: async () => ({ events: [] }) }));
 vi.mock('@enterprise/lib/actions/integrations/huduDataActions', () => ({ getHuduClientContext: async () => ({ connected: false, mapped: false }) }));
-vi.mock('@enterprise/lib/actions/credentials/credentialActions', () => ({ getCredentialsContext: async () => ({ tierOk: false }) }));
+vi.mock('@alga-psa/clients/lib/credentialsVaultProbe', () => ({ probeCredentialsVaultTierOk: async () => false }));
 vi.mock('@enterprise/lib/actions/coManagedSeatTrialRecovery', () => ({ hasSeatTrialRecoveryAction: async () => false }));
 vi.mock('@alga-psa/ui/lib/errorHandling', () => ({ isActionPermissionError: () => false }));
 vi.mock('@alga-psa/clients/actions', () => ({
