@@ -118,7 +118,6 @@ The release gate is a draft and final invoice replay plus a real workflow run us
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
   - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**
 
-
 ### Slice S3 — Ingestion Coverage, Removals, and Late / Out-of-Order Evidence (F007, F008, T003)
 
 - **Release posture:** Dark (interprets and queries stored evidence only; zero routes, menus, UI, recurring schedules, or default registered providers; `defaultMarketplaceProviderRegistry` remains empty).
@@ -127,7 +126,7 @@ The release gate is a draft and final invoice replay plus a real workflow run us
     1. `marketplace_scope_coverage` — PK `(tenant, connection_id, source_id)`; stores exact-scope metadata (`account_scope`, `provider_namespace`, `stream_key`, `feed_mode`, `removal_semantics`), separates `latest_*` committed/failed run state from `last_complete_*` authoritative coverage (never erased by partial, unknown, non-authoritative, truncated, row-rejected, or failed runs), and persists active multi-page snapshot cycle accumulators (`active_snapshot_cycle_id`, `active_snapshot_authoritative`, `active_snapshot_has_unknown_completeness`, `active_snapshot_has_row_rejections`, `active_snapshot_pages_committed`) plus inferred-removal audit counters.
     2. `marketplace_snapshot_cycle_seen` — PK `(tenant, connection_id, source_id, snapshot_cycle_id, identity_id, measure)`; durably records every valid `(identity_id, measure)` observed across pages of a snapshot sweep (including S2-deduplicated records) so crash-resume and multi-page snapshots never falsely infer removal of unchanged subjects.
   - Index: `marketplace_observations_scope_effective_idx` (`CREATE INDEX CONCURRENTLY IF NOT EXISTS`) on `(tenant, connection_id, source_id, identity_id, measure, effective_at, observed_at)`.
-  - Registered as `{ scope: 'tenant' }` in `packages/db/src/lib/tenantTableMetadata.ts`, `server/migrations/utils/tenantDb.cjs`, `ee/temporal-workflows/src/db/tenantTableManifest.ts`, `ee/temporal-workflows/src/activities/tenant-deletion-activities.ts`, and `ee/temporal-workflows/src/db/__tests__/tenantTableManifest.test.ts` (694 total deletion-order tables).
+  - Registered as `{ scope: 'tenant' }` in `packages/db/src/lib/tenantTableMetadata.ts`, `server/migrations/utils/tenantDb.cjs`, `ee/temporal-workflows/src/db/tenantTableManifest.ts`, `ee/temporal-workflows/src/activities/tenant-deletion-activities.ts`, and `ee/temporal-workflows/src/db/__tests__/tenantTableManifest.test.ts` (696 total deletion-order tables after merging S5).
 - **Implementation files:**
   - EE core: `ee/server/src/lib/integrations/marketplace/{coverageTemporal.ts,evidenceRepository.ts,runner.ts,fixtures.ts,conformance.ts,index.ts}`
   - CE inert stubs (`edition_unavailable` / empty reads, importing nothing from `ee/`): `packages/ee/src/lib/integrations/marketplace/{coverageTemporal.ts,evidenceRepository.ts,runner.ts,fixtures.ts,conformance.ts,index.ts}`
@@ -144,6 +143,36 @@ The release gate is a draft and final invoice replay plus a real workflow run us
   - `npm run guard:citus-sql` — **passed**
   - `npm run guard:ee-import-counterparts` — **passed** (10,199 files checked)
   - `npx tsx scripts/validate-tenant-management.ts` against freshly migrated CE+EE DB — **passed** (694 deletion-order tables, 689 DB tenant tables, 1,309 FKs verified)
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
+  - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**
+
+### Slice S5 — Shared Licence Pools Allocate Seats Across Clients with Residuals Kept (F013, F014, T005)
+
+- **Release posture:** Dark (additive EE schema, identity-partition resolver seam, pure lossless evaluators, persistence/read services, and inert CE stubs; no HTTP routes, UI components, menus, jobs, or billing mutations).
+- **EE Migration:** `ee/server/migrations/20261218040000_create_marketplace_pool_allocation.cjs` (`transaction: false`, Citus-distributed colocated with `tenants`, composite `(tenant, ...)` PKs/FKs, no `ON DELETE CASCADE`/`SET NULL`, no triggers, no RLS, no Citus-unsupported `EXCLUDE` constraints, unmerged-safe `citusDistribution.cjs` resolution).
+  - Tables:
+    1. `marketplace_pool_funding_links` — PK `(tenant, funding_link_id)`, UNIQUE `(tenant, pool_subject_mapping_id, subscription_subject_mapping_id)`; explicitly links one or more mapped procurement `subscription_term` subject mappings (different offers/suppliers/terms) to a single mapped consumption `pool` subject mapping with matching `service_id`, compatible `unit_of_measure`, and half-open `[effective_start, effective_end)` funding window.
+    2. `marketplace_pool_allocation_shares` — PK `(tenant, allocation_share_id)`, UNIQUE `(tenant, pool_subject_mapping_id, allocation_subject_key, effective_start)`, partial UNIQUE `(tenant, pool_subject_mapping_id, allocation_subject_key) WHERE effective_end IS NULL`; persists effective-dated `[effective_start, effective_end)` shares with explicit `allocation_status` (`unique` | `unallocated` | `conflicting`), `client_id` / `candidate_client_ids` / `is_held` CHECK invariants, exact `numeric(20, 6)` quantity, explicit `unit`, `effective_date_basis` + `observed_at`, resolver confidence/partition provenance, and operator conflict-resolution provenance.
+  - Registered as `{ scope: 'tenant' }` in `packages/db/src/lib/tenantTableMetadata.ts` and `server/migrations/utils/tenantDb.cjs`, and in Enterprise tenant deletion lifecycle (`ee/temporal-workflows/src/db/tenantTableManifest.ts`, `ee/temporal-workflows/src/activities/tenant-deletion-activities.ts`, `ee/temporal-workflows/src/db/__tests__/tenantTableManifest.test.ts` — 690 total tables).
+- **Implementation files:**
+  - EE: `ee/server/src/lib/integrations/marketplace/{poolAllocationContracts.ts,poolAllocationRepository.ts,index.ts}`
+  - CE inert stubs: `packages/ee/src/lib/integrations/marketplace/{poolAllocationContracts.ts,poolAllocationRepository.ts,index.ts}`
+  - Unit & CE boundary tests: `server/src/test/unit/integrations/marketplacePoolAllocation.test.ts` (plus updated stub file list in `marketplaceProviderRegistry.test.ts`)
+  - T005 DB integration test: `server/src/test/integration/marketplacePoolAllocation.integration.test.ts`
+- **Notes for downstream slices (S8, S10, S13, S17):**
+  - `MarketplaceIdentityPartitionResolver` (`poolAllocationContracts.ts`) is the pluggable seam for directory/Entra partition integrations and synthetic fixtures; `applyIdentityPartitionResolver` applies outcomes atomically inside `withTransaction` with `FOR UPDATE` locking, exact `[t0, T)` / `[T, null)` transfer handoffs, idempotent replay, and `overlap_conflict` rejection.
+  - `readPoolAllocationAsOf` and `readPoolAllocationForPeriod` aggregate multi-subscription funding capacity from S1 `marketplace_observations` while counting pool assignments **exactly once**, keeping residual (`funded - assigned`) strictly at pool scope, and distinguishing `available`, `explicit_zero`, `missing`, `partial`, `unit_mismatch`, and `isOverAllocated` without silently treating missing evidence as `0`.
+  - `readClientPoolAllocationsAsOf` and `readClientPoolAllocationsForPeriod` return client-scoped attributed shares and contiguous dated segments plus held-conflict exposure flags without leaking other clients' shares/IDs or attributing pool residual to any client.
+  - Undated `linkSubscriptionToPool` calls default `effectiveStart` to `1970-01-01T00:00:00.000Z` so historical `asOf` reads see undated links while explicitly dated links still honor exact half-open `[effectiveStart, effectiveEnd)` boundaries.
+- **Verification results:**
+  - `npx vitest run --root server src/test/unit/integrations/marketplaceProviderRegistry.test.ts src/test/unit/integrations/marketplaceCatalogMapping.test.ts src/test/unit/integrations/marketplacePoolAllocation.test.ts ../packages/db/src/lib/tenantTableManifest.golden.test.ts ../packages/db/src/lib/tenantTableManifest.scope.test.ts --coverage.enabled=false` — **5 files / 35 tests passed**
+  - `TEMPORAL_TEST_SKIP_ENV_BOOTSTRAP=1 npx vitest run --root ee/temporal-workflows src/db/__tests__/tenantTableManifest.test.ts --coverage.enabled=false` — **1 file / 13 tests passed**
+  - `REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplaceEvidenceCore.integration.test.ts src/test/integration/marketplaceCatalogMapping.integration.test.ts src/test/integration/marketplacePoolAllocation.integration.test.ts --coverage.enabled=false` — **3 files / 16 tests passed** (S1: 5, S4/T004: 6, S5/T005: 5)
+  - `npm run lint:migrations` — **0 violations, 0 undecided (1 file scanned)**
+  - `npm run guard:citus-sql` — **passed**
+  - `npm run guard:ee-import-counterparts` — **passed** (10,183 files checked)
+  - `npx tsx scripts/validate-tenant-management.ts` against migrated CE+EE DB — **passed** (690 deletion-order tables, 685 tenant-scoped DB tables, 1,297 FKs verified)
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
   - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**

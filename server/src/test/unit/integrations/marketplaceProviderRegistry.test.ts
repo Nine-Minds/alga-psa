@@ -516,6 +516,8 @@ describe('Community Edition marketplace stub counterpart', () => {
       'fingerprint.ts',
       'fixtures.ts',
       'index.ts',
+      'poolAllocationContracts.ts',
+      'poolAllocationRepository.ts',
       'registry.ts',
       'runner.ts',
     ]);

@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { citusRuntimeFiles } from '../lib/citus-runtime-inventory.mjs';
-import { ensureCitusSharedPackagesBuilt } from '../lib/citus-shared-build.mjs';
 
 test('Citus runner records actual Vitest collection and fails before execution when a required suite disappears', t => {
   const source = fileURLToPath(new URL('../../', import.meta.url));
@@ -46,34 +45,31 @@ test('Citus runner records actual Vitest collection and fails before execution w
   assert.equal(read('collected'), null);
 });
 
-test('ensureCitusSharedPackagesBuilt builds workspace dist outputs when missing in a full checkout', t => {
+test('ensureSharedLibrariesBuilt builds workspace packages only when core dist is missing', async t => {
+  const { ensureSharedLibrariesBuilt } = await import('../run-citus-runtime-tests.mjs');
   const root = mkdtempSync(path.join(tmpdir(), 'citus-shared-build-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(path.join(root, 'packages/core'), { recursive: true });
-  writeFileSync(path.join(root, 'nx.json'), '{}');
-  writeFileSync(path.join(root, 'packages/core/package.json'), '{}');
+  const write = (file, content = '') => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), content);
+  };
+  write('packages/core/package.json', '{"name":"@alga-psa/core"}');
+  write('node_modules/nx/dist/bin/nx.js', '// nx stub');
 
   const calls = [];
-  const fakeSpawn = (cmd, args, opts) => {
+  const ran = ensureSharedLibrariesBuilt(root, (cmd, args, opts) => {
     calls.push({ cmd, args, opts });
+    write('packages/core/dist/lib/formatters.js', 'export {};\n');
     return { status: 0 };
-  };
-
-  const first = ensureCitusSharedPackagesBuilt(root, fakeSpawn);
-  assert.equal(first.built, true);
+  });
+  assert.equal(ran, true);
   assert.equal(calls.length, 1);
   assert.ok(calls[0].args.includes('run-many'));
-  assert.ok(calls[0].args.some(a => a.includes('@alga-psa/core')));
+  assert.match(calls[0].args.join(' '), /@alga-psa\/core/);
+  assert.equal(calls[0].opts.env.NX_DAEMON, 'false');
 
-  mkdirSync(path.join(root, 'packages/core/dist/lib'), { recursive: true });
-  mkdirSync(path.join(root, 'packages/db/dist'), { recursive: true });
-  mkdirSync(path.join(root, 'shared/dist'), { recursive: true });
-  writeFileSync(path.join(root, 'packages/core/dist/lib/formatters.js'), '');
-  writeFileSync(path.join(root, 'packages/db/dist/index.js'), '');
-  writeFileSync(path.join(root, 'shared/dist/index.js'), '');
-
-  const second = ensureCitusSharedPackagesBuilt(root, fakeSpawn);
-  assert.equal(second.built, false);
-  assert.equal(second.reason, 'already_built');
-  assert.equal(calls.length, 1);
+  // Once core dist exists, subsequent runs skip the build cleanly.
+  assert.equal(ensureSharedLibrariesBuilt(root, () => {
+    throw new Error('should not rebuild when dist already exists');
+  }), false);
 });

@@ -404,6 +404,8 @@
     "marketplace_mapping_reviews": "distributed",
     "marketplace_observations": "distributed",
     "marketplace_offer_costs": "distributed",
+    "marketplace_pool_allocation_shares": "distributed",
+    "marketplace_pool_funding_links": "distributed",
     "marketplace_scope_coverage": "distributed",
     "marketplace_snapshot_cycle_seen": "distributed",
     "marketplace_sources": "distributed",
