@@ -1,6 +1,6 @@
 import { admittedTransferDelivery } from '@alga-psa/jobs/lib/migrations/transferDispatch';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import knex, { type Knex } from 'knex';
+import type { Knex } from 'knex';
 import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -23,6 +23,7 @@ vi.mock('@alga-psa/storage/StorageProviderFactory', async original => ({
   delete: async (path: string) => { objects.delete(path); },
 }) } }));
 vi.mock('@alga-psa/event-bus/publishers', () => ({ publishWorkflowEvent: vi.fn(() => { throw new Error('dispatch during import'); }) }));
+import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 vi.mock('@alga-psa/db', async original => ({ ...await original<typeof import('@alga-psa/db')>(), getConnection: async () => db, createTenantKnex: async (tenant = source) => ({ knex: db, tenant }) }));
@@ -47,15 +48,8 @@ const ids = Object.fromEntries(['person', 'client', 'status', 'project', 'phase'
 const bytes = Buffer.from('workspace document bytes\u0000');
 
 beforeAll(async () => {
-  // The suite writes tenants and may apply the migration, so it only runs against an isolated database:
-  // an explicit amp_*_test database, or the migrated database the workspace DB runner
-  // (scripts/run-workspace-db-tests.mjs) provisions and announces with REQUIRE_DB=1 + TEST_DB_NAME.
-  const explicit = process.env.AMP_WORKSPACE_TEST_DATABASE;
-  const database = explicit ?? (process.env.REQUIRE_DB === '1' ? process.env.TEST_DB_NAME : undefined);
-  const isolated = explicit ? /^amp_.*_test$/.test(explicit) : !!database;
-  if (!database || !isolated) throw new Error('Set AMP_WORKSPACE_TEST_DATABASE to an isolated amp_*_test database');
-  db = knex({ client: 'pg', connection: { host: process.env.DB_HOST ?? '127.0.0.1', port: Number(process.env.DB_PORT ?? 5472), database,
-    user: process.env.DB_USER_ADMIN ?? 'postgres', password: process.env.DB_PASSWORD_ADMIN ?? readFileSync('../secrets/postgres_password', 'utf8').trim() }, pool: { min: 0, max: 12 } });
+  // The suite writes tenants and may apply the migration, so it only runs against an isolated database.
+  db = openAmpTestDatabase(ampTestDatabaseName(), 12);
   // A fully migrated database already carries the change; re-running it would re-add its constraints NOT VALID.
   const migrated = await db('knex_migrations').where({ name: '20261128120000_amp_workspace_import.cjs' }).first().catch(() => undefined);
   if (!migrated) await createRequire(import.meta.url)('../../../migrations/20261128120000_amp_workspace_import.cjs').up(db);
@@ -504,6 +498,18 @@ describe('AMP workspace replacement', () => {
     }
   }, 60000);
 
+  it('maps every workspace entity to columns the migrated schema has', async () => {
+    const missing: string[] = [];
+    for (const [entity, mapping] of Object.entries(WORKSPACE_MAPPING)) {
+      const columns = await db(mapping.table).columnInfo();
+      if (Object.keys(columns).length === 0) { missing.push(`${entity}: ${mapping.table}`); continue; }
+      for (const column of ['tenant', mapping.key, ...Object.values(mapping.columns)]) {
+        if (!columns[column]) missing.push(`${entity}: ${mapping.table}.${column}`);
+      }
+    }
+    // Handoff history is an Enterprise table; this schema is Community's.
+    expect(missing.filter(item => !item.startsWith('handoff_activity:'))).toEqual([]);
+  });
   it('maps tenant-owner billing projections to real migrated columns', async () => {
     for (const entity of AMP_BILLING_TABLES) {
       const mapping = WORKSPACE_MAPPING[entity];

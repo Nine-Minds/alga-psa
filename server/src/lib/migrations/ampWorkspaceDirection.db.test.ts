@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import knex, { type Knex } from 'knex';
+import type { Knex } from 'knex';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -49,6 +49,7 @@ vi.mock('@alga-psa/db', async original => ({
 vi.mock('@alga-psa/auth', () => ({ hasPermission: async () => session.allowed }));
 vi.mock('@alga-psa/user-composition/actions', () => ({ getCurrentUser: async () => session.user }));
 
+import { ampTestDatabaseName, openAmpTestDatabase } from '../../../test-utils/ampTestDatabase';
 import { handleMigrationApplyJob } from '@alga-psa/jobs/handlers/migrationApplyHandler';
 import { publishWorkflowEvent } from '@alga-psa/event-bus/publishers';
 import { preflightWorkspaceTransfer } from '@alga-psa/jobs/lib/migrations/workspaceTransferPreflight';
@@ -62,20 +63,10 @@ type Installation = 'first' | 'second';
 const connections = {} as Record<Installation, Knex>;
 let directory: string;
 
-/** An isolated, disposable database per installation; never one holding tenant data. */
-function open(database: string): Knex {
-  if (!/^amp_.*_test$/.test(database)) throw new Error('Transfer databases must be isolated amp_*_test databases');
-  return knex({ client: 'pg', connection: { host: process.env.DB_HOST ?? '127.0.0.1', port: Number(process.env.DB_PORT ?? 5472), database,
-    user: process.env.DB_USER_ADMIN ?? 'postgres', password: process.env.DB_PASSWORD_ADMIN ?? readFileSync('../secrets/postgres_password', 'utf8').trim() }, pool: { min: 0, max: 8 } });
-}
-
 beforeAll(async () => {
-  const explicit = process.env.AMP_WORKSPACE_TEST_DATABASE;
-  const database = explicit ?? (process.env.REQUIRE_DB === '1' ? process.env.TEST_DB_NAME : undefined);
-  if (!database) throw new Error('Set AMP_WORKSPACE_TEST_DATABASE to an isolated amp_*_test database');
-  connections.first = open(database);
+  connections.first = openAmpTestDatabase(ampTestDatabaseName());
   const peer = process.env.AMP_TRANSFER_PEER_DATABASE;
-  connections.second = peer ? open(peer) : connections.first;
+  connections.second = peer ? openAmpTestDatabase(ampTestDatabaseName(peer)) : connections.first;
   directory = await mkdtemp(join(tmpdir(), 'amp-direction-test-'));
   providers = {
     first: new LocalStorageProvider({ type: 'local', basePath: join(directory, 'first-storage'), maxFileSize: 50_000_000, allowedMimeTypes: ['*/*'], retentionDays: 7 }),
@@ -94,12 +85,25 @@ async function seedSourceTenant(db: Knex, tenant: string, options: { coManagemen
   const id = Object.fromEntries(['user', 'client', 'contact', 'board', 'status', 'ticket', 'thread', 'comment', 'reply',
     'assetKind', 'asset', 'projectStatus', 'project', 'phase', 'task', 'file', 'document', 'profile', 'region', 'rate',
     'serviceType', 'service', 'contract', 'assignment', 'line', 'config', 'invoice', 'charge', 'payment', 'credit',
-    'deposit', 'sponsor', 'sponsorClient', 'relationship'].map(key => [key, randomUUID()])) as Record<string, string>;
+    'deposit', 'independentContact', 'role', 'managedRole', 'permission', 'workflowTask', 'workflowCreated', 'workflowCompleted', 'sponsor', 'sponsorClient', 'relationship'].map(key => [key, randomUUID()])) as Record<string, string>;
   const insert = (table: string, row: Record<string, unknown>) => db(table).insert({ ...row, tenant });
   await db('tenants').insert({ tenant, client_name: 'Transferring workspace', email: `owner-${tenant}@example.invalid`, product_code: 'psa' });
-  await insert('users', { user_id: id.user, username: `owner-${id.user}`, email: `${id.user}@example.invalid`, hashed_password: 'not-a-login', user_type: 'internal', is_inactive: false });
+  await insert('users', { user_id: id.user, username: `owner-${id.user}`, email: `${id.user}@example.invalid`, hashed_password: 'not-a-login', user_type: 'internal', is_inactive: false, first_name: 'Robin', last_name: 'Operator' });
+  // A platform-owned role the destination would refuse, beside an ordinary one that travels.
+  await insert('roles', { role_id: id.role, role_name: 'Dispatcher', msp: true, client: false });
+  await insert('roles', { role_id: id.managedRole, role_name: 'Seat Technician', msp: true, client: false, managed_by: 'co-managed-seat' });
+  await insert('permissions', { permission_id: id.permission, resource: 'ticket', action: 'read', msp: true, client: false });
+  for (const role_id of [id.role, id.managedRole]) {
+    await insert('role_permissions', { role_id, permission_id: id.permission });
+    await insert('user_roles', { user_id: id.user, role_id });
+  }
   await insert('clients', { client_id: id.client, client_name: 'Customer organization', default_currency_code: 'USD' });
   await insert('contacts', { contact_name_id: id.contact, client_id: id.client, full_name: 'Customer Contact', email: 'primary@example.invalid' });
+  // The product allows a contact that belongs to no client.
+  await insert('contacts', { contact_name_id: id.independentContact, full_name: 'Independent Contact', email: 'independent@example.invalid' });
+  await insert('workflow_tasks', { task_id: id.workflowTask, execution_id: randomUUID(), task_definition_type: 'system', system_task_definition_task_type: 'workflow_error', title: 'Approve the quote', status: 'completed', created_by: id.user });
+  await insert('workflow_task_history', { history_id: id.workflowCreated, task_id: id.workflowTask, action: 'create', to_status: 'pending', user_id: id.user, timestamp: '2026-10-01T09:00:00.000Z' });
+  await insert('workflow_task_history', { history_id: id.workflowCompleted, task_id: id.workflowTask, action: 'complete', from_status: 'pending', to_status: 'completed', user_id: id.user, timestamp: '2026-10-02T09:00:00.000Z', details: JSON.stringify({ approved: true }) });
   await insert('boards', { board_id: id.board, board_name: 'Service Desk' });
   await insert('statuses', { status_id: id.status, name: 'Open', status_type: 'ticket', item_type: 'ticket', order_number: 0, board_id: id.board });
   await insert('tickets', { ticket_id: id.ticket, ticket_number: 'T-77', title: 'Transferred request', client_id: id.client,
@@ -173,7 +177,7 @@ async function census(db: Knex, tenant: string) {
     totals: { total: Number(invoice.total_amount), tax: Number(invoice.tax), applied: Number(invoice.credit_applied), paid: Number(paid?.value ?? 0) },
     outstanding: Number(invoice.total_amount) - Number(invoice.credit_applied) - Number(paid?.value ?? 0),
     remainingCredit: Number(credit.remaining_amount),
-    contactOfAsset: (await own('assets').first()).contact_name_id === (await own('contacts').first()).contact_name_id,
+    contactOfAsset: (await own('assets').first()).contact_name_id === (await own('contacts').where({ email: 'primary@example.invalid' }).first()).contact_name_id,
     taskOfProject: (await own('project_tasks').first()).phase_id === (await own('project_phases').first()).phase_id,
     storagePath: file.storage_path,
   };
@@ -284,6 +288,18 @@ describe('Alga to Alga tenant transfer, both directions', () => {
         expect(after.remainingCredit).toBe(before.remainingCredit);
         expect(after.contactOfAsset).toBe(true);
         expect(after.taskOfProject).toBe(true);
+        expect(await destinationDb('contacts').where({ tenant: destinationTenant, email: 'independent@example.invalid' }).first())
+          .toMatchObject({ full_name: 'Independent Contact', client_id: null });
+        expect((await destinationDb('roles').where({ tenant: destinationTenant })).map(row => row.role_name)).toEqual(['Dispatcher']);
+        expect(await destinationDb('role_permissions').where({ tenant: destinationTenant })).toHaveLength(1);
+        expect(await destinationDb('user_roles').where({ tenant: destinationTenant })).toHaveLength(1);
+        // Workflow history is restored as evidence of who did what and when, not as a live task.
+        const evidence = (await destinationDb('audit_logs').where({ tenant: destinationTenant, operation: 'amp_workflow_history_imported', table_name: 'workflow_task_history' }))
+          .map(row => row.details).sort((left, right) => left.amp_record.occurred_at.localeCompare(right.amp_record.occurred_at));
+        const author = await destinationDb('users').where({ tenant: destinationTenant, username: `owner-${seeded.user}` }).first();
+        expect(evidence.map(item => [item.amp_record.action, item.amp_record.previous_state, item.amp_record.state, item.amp_record.author_name, item.amp_references.author_package_record_id.id])).toEqual([
+          ['create', null, 'pending', 'Robin Operator', author.user_id], ['complete', 'pending', 'completed', 'Robin Operator', author.user_id]]);
+        expect(await destinationDb('workflow_tasks').where({ tenant: destinationTenant })).toHaveLength(0);
         // The bytes travelled in the package and were written to the destination's own storage.
         expect(after.storagePath).not.toBe(before.storagePath);
         const restored = await providers[installations.roles.destination].getReadStream(after.storagePath);
