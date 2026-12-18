@@ -195,11 +195,49 @@ function calleeName(call) {
   return null;
 }
 
-/** Resolved declaration name of a call's callee (follows `import { a as b }` and barrels). */
-function resolvedCalleeName(call) {
+/**
+ * Every name a rule-relevant function can be called by: the names the rules compare against, plus
+ * each import/export alias that (transitively, through barrels and default exports) renames one.
+ */
+function collectRuleCalleeNames(sourceFiles) {
+  const renames = []; // [original name, introduced name]
+  const visit = (node) => {
+    if (ts.isImportSpecifier(node) || ts.isExportSpecifier(node)) {
+      if (node.propertyName) renames.push([node.propertyName.text, node.name.text]);
+    } else if (ts.isImportClause(node) && node.name) {
+      renames.push(['default', node.name.text]);
+    } else if (ts.isExportAssignment(node)) {
+      const target = ts.isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression;
+      if (ts.isIdentifier(target)) renames.push([target.text, 'default']);
+    } else if (ts.isImportEqualsDeclaration(node) && ts.isQualifiedName(node.moduleReference)) {
+      renames.push([node.moduleReference.right.text, node.name.text]);
+    }
+    if (ts.isSourceFile(node) || ts.isImportDeclaration(node) || ts.isImportClause(node) || ts.isNamedImports(node) ||
+        ts.isExportDeclaration(node) || ts.isNamedExports(node) || ts.isModuleDeclaration(node) || ts.isModuleBlock(node)) {
+      ts.forEachChild(node, visit);
+    }
+  };
+  sourceFiles.forEach(visit);
+  const names = new Set([...PUBLISHER_NAMES, 'builtWorkflowPayload', 'publishUnregisteredEventType']);
+  for (let size = -1; size !== names.size; ) {
+    size = names.size;
+    for (const [original, introduced] of renames) if (names.has(original)) names.add(introduced);
+  }
+  return names;
+}
+
+/**
+ * Resolved declaration name of a call's callee (follows `import { a as b }` and barrels).
+ *
+ * Memory: resolving `a.b` makes the checker infer the type of `a`; doing so for every method call
+ * of every product file retained >1GB. Only `ruleCalleeNames` can resolve to a name a rule looks
+ * for, so any other callee keeps its written name.
+ */
+function resolvedCalleeName(call, ruleCalleeNames) {
   const expr = call.getExpression();
   const id = Node.isIdentifier(expr) ? expr : Node.isPropertyAccessExpression(expr) ? expr.getNameNode() : null;
   if (!id) return null;
+  if (!ruleCalleeNames.has(id.getText())) return id.getText();
   const symbol = id.getSymbol();
   if (!symbol) return id.getText();
   let resolved = symbol;
@@ -421,11 +459,12 @@ export function analyzeWorkflowEventEmitSites(rootDir, userOptions = {}) {
    * builders), so a branded value is, by construction, builder output. A call to a registry-
    * reachable function is accepted without needing the type (e.g. an unresolved external type).
    */
+  const ruleCalleeNames = collectRuleCalleeNames(project.getProgram().compilerObject.getSourceFiles());
   const isBuiltPayloadExpression = (expr) => {
     const e = unwrap(expr);
     if (Node.isAsExpression(e) || Node.isTypeAssertion(e) || Node.isObjectLiteralExpression(e) || Node.isSatisfiesExpression(e)) return false;
     if (Node.isCallExpression(e)) {
-      if (resolvedCalleeName(e) === 'builtWorkflowPayload') return false; // inline mint at the publish site
+      if (resolvedCalleeName(e, ruleCalleeNames) === 'builtWorkflowPayload') return false; // inline mint at the publish site
       const callee = e.getExpression();
       const id = Node.isPropertyAccessExpression(callee) ? callee.getNameNode() : callee;
       if (callableDeclarations(id.getSymbol?.()).some((d) => reachable.has(functionKey(d)))) return true;
@@ -447,7 +486,9 @@ export function analyzeWorkflowEventEmitSites(rootDir, userOptions = {}) {
   };
 
   // ---- Per call-site rules. ----
-  for (const sf of productFiles) {
+  // Memory: ts-morph retains every node it wraps. Violations are plain data, so each file's wrappers
+  // are released before the next file is checked.
+  const checkProductFile = (sf) => {
     const relPath = rel(root, sf.getFilePath());
     const wrapperHere = options.untypedWrappers.filter((w) => w.file === relPath);
     // (6) A publisher referenced anywhere but a direct call (`(publishWorkflowEvent as any)(...)`,
@@ -471,7 +512,7 @@ export function analyzeWorkflowEventEmitSites(rootDir, userOptions = {}) {
       }
     }
     for (const call of sf.getDescendantsOfKind(SyntaxKind.CallExpression)) {
-      const name = resolvedCalleeName(call);
+      const name = resolvedCalleeName(call, ruleCalleeNames);
       const localName = calleeName(call);
       if (!name) continue;
 
@@ -583,7 +624,9 @@ export function analyzeWorkflowEventEmitSites(rootDir, userOptions = {}) {
         }
       }
     }
-  }
+  };
+  for (const sf of productFiles) project.forgetNodesCreatedInBlock(() => checkProductFile(sf));
+  phase('call-sites');
 
   // (4c) calls to declared untyped wrappers (calendar publisher, legacy raw publishers)
   for (const wrapper of options.untypedWrappers) {

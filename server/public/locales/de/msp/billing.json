@@ -287,7 +287,8 @@
       "fixedAmount": "Fester Betrag"
     },
     "errors": {
-      "serviceRequired": "Weisen Sie dieser Position vor dem Speichern einen Dienst zu."
+      "serviceRequired": "Weisen Sie dieser Position vor dem Speichern einen Dienst zu.",
+      "priceRequired": "Für diesen Artikel gibt es keinen Katalogpreis. Geben Sie vor dem Speichern einen Preis ein."
     }
   },
   "contractLineServices": {

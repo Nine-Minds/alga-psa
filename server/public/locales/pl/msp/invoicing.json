@@ -437,6 +437,7 @@
       "CLIENT_NOT_FOUND": "Nie znaleziono wybranego klienta. Odśwież stronę i spróbuj ponownie.",
       "SERVICE_NOT_FOUND": "Nie znaleziono usługi {{serviceId}}. Odśwież stronę i spróbuj ponownie.",
       "INVALID_QUANTITY": "Ilość musi być większa od zera.",
+      "priceRequired": "Ta pozycja nie ma ceny katalogowej. Wprowadź stawkę przed zapisaniem.",
       "NO_TAX_RATE": "Nie znaleziono aktywnej stawki podatku dla regionu {{region}} w dniu {{date}}.",
       "DISCOUNT_TARGET_NOT_FOUND": "Nie znaleziono usługi {{serviceId}} dla tego rabatu.",
       "INVALID_PAYMENT_TERM": "Ten termin płatności jest niedostępny. Odśwież stronę i wybierz aktywny termin.",
