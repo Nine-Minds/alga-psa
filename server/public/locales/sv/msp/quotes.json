@@ -933,12 +933,18 @@
     "accepted": {
       "emailLink": "Godkänd av {{signer}} via e-postlänk, {{date}}",
       "portal": "Godkänd av {{signer}} via kundportalen, {{date}}",
-      "mspMarked": "Markerad som godkänd av MSP på kundens vägnar, {{date}}"
+      "mspMarked": "Markerad som godkänd av MSP på kundens vägnar, {{date}}",
+      "external": "Beställd av {{signer}} i ett externt offertverktyg, {{date}}"
     },
     "rejected": {
       "emailLink": "Avvisad av {{signer}} via e-postlänk, {{date}}",
       "portal": "Avvisad av {{signer}} via kundportalen, {{date}}"
     },
     "title": "({{title}})"
+  },
+  "quoteExternalSource": {
+    "orderedWithNumber": "Beställd i {{source}}, nr {{number}}",
+    "ordered": "Beställd i {{source}}",
+    "open": "Öppna i {{source}}"
   }
 }

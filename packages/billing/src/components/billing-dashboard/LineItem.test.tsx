@@ -143,6 +143,36 @@ it('publishes the current expanded editor draft immediately without collapsing',
   expect(document.getElementById('collapse-line-item-button')).toBeTruthy();
 });
 
+it('asks for a price when the picked product has no catalog price instead of prefilling 0', () => {
+  const onChange = vi.fn();
+  render(
+    <LineItem
+      item={baseItem}
+      index={0}
+      isExpanded
+      serviceOptions={[...serviceOptions, { value: 'prod-unpriced', label: '[Product] Imported switch', tax_rate_id: null }]}
+      onRemove={vi.fn()}
+      onChange={onChange}
+      onToggleExpand={vi.fn()}
+      currencyCode="USD"
+    />,
+  );
+
+  fireEvent.change(document.getElementById('service-select-item-1')!, { target: { value: 'prod-unpriced' } });
+
+  expect((document.getElementById('rate-input') as HTMLInputElement).value).toBe('');
+  expect(screen.getByText('This item has no catalog price. Enter a rate before saving.')).toBeTruthy();
+  expect((document.getElementById('collapse-line-item-button') as HTMLButtonElement).disabled).toBe(true);
+
+  fireEvent.change(document.getElementById('rate-input')!, { target: { value: '80' } });
+  expect(screen.queryByText('This item has no catalog price. Enter a rate before saving.')).toBeNull();
+  fireEvent.click(document.getElementById('collapse-line-item-button')!);
+
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({ service_id: 'prod-unpriced', rate: 8000, needs_price: false }),
+  );
+});
+
 // A rate of 50 on a zero-decimal currency is ¥50, not 5000 minor units: the fixed ×100
 // banked ¥5,000 and the invoice (which scales by the currency's exponent) billed ¥5,000.
 it('banks a yen rate as whole yen, not hundredths', () => {
