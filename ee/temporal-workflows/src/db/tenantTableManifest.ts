@@ -5,13 +5,19 @@ import {
 
 // Enterprise lifecycle consumers compose their additional tables with the shared
 // manifest. Children precede their parents (row rejections -> staged pages -> runs /
-// checkpoints / observations -> identities/sources -> connections).
+// checkpoints; reviews -> subject/account mappings/costs -> offers -> observations ->
+// identities/sources -> connections).
 export const TENANT_TABLE_MANIFEST: readonly TenantTableEntry[] = [
   { table: 'service_principals', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_ingestion_row_rejections', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_ingestion_staged_pages', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_ingestion_runs', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_stream_checkpoints', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_mapping_reviews', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_subject_mappings', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_account_mappings', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_offer_costs', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
+  { table: 'marketplace_supplier_offers', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_observations', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_external_identities', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },
   { table: 'marketplace_sources', deletion: 'ordered', scope: { scope: 'tenant' }, citus: 'distributed' },

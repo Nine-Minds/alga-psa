@@ -22,6 +22,11 @@ describe('Enterprise tenant lifecycle manifest', () => {
       'marketplace_ingestion_staged_pages',
       'marketplace_ingestion_runs',
       'marketplace_stream_checkpoints',
+      'marketplace_mapping_reviews',
+      'marketplace_subject_mappings',
+      'marketplace_account_mappings',
+      'marketplace_offer_costs',
+      'marketplace_supplier_offers',
       'marketplace_observations',
       'marketplace_external_identities',
       'marketplace_sources',
@@ -36,6 +41,15 @@ describe('Enterprise tenant lifecycle manifest', () => {
     expect(enterpriseOrder.indexOf('marketplace_ingestion_staged_pages')).toBeLessThan(enterpriseOrder.indexOf('marketplace_ingestion_runs'));
     expect(enterpriseOrder.indexOf('marketplace_ingestion_runs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
     expect(enterpriseOrder.indexOf('marketplace_stream_checkpoints')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_account_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_subject_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_subject_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_account_mappings')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_offer_costs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
+    expect(enterpriseOrder.indexOf('marketplace_offer_costs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_observations'));
+    expect(enterpriseOrder.indexOf('marketplace_supplier_offers')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
     expect(enterpriseOrder.indexOf('marketplace_observations')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
     expect(enterpriseOrder.indexOf('marketplace_observations')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
     expect(enterpriseOrder.indexOf('marketplace_external_identities')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
@@ -63,10 +77,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 687 unique ordered names, including marketplace ingestion runtime & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+  it('has 692 unique ordered names, including marketplace ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(687);
-    expect(new Set(order).size).toBe(687);
+    expect(order).toHaveLength(692);
+    expect(new Set(order).size).toBe(692);
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
     expect(order).toContain('tenant_payment_terms');

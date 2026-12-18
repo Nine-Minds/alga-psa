@@ -5,3 +5,5 @@ export * from './fingerprint';
 export * from './runner';
 export * from './fixtures';
 export * from './conformance';
+export * from './catalogMappingContracts';
+export * from './catalogMappingRepository';
