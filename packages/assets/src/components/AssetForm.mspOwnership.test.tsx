@@ -104,6 +104,10 @@ vi.mock('@alga-psa/ui/components/Card', () => ({
   Card: ({ children, id }: any) => <div id={id}>{children}</div>,
 }));
 
+vi.mock('@alga-psa/ui/components/ConfirmationDialog', () => ({
+  ConfirmationDialog: () => null,
+}));
+
 vi.mock('@alga-psa/ui/components/Button', () => ({
   Button: ({ children, ...props }: any) => <button {...props}>{children}</button>,
 }));
