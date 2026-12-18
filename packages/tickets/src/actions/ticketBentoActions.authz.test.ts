@@ -25,6 +25,9 @@ vi.mock('@alga-psa/auth/rbac', () => ({
 }));
 
 vi.mock('@alga-psa/core', () => ({ workedMinutes: () => 0 }));
+vi.mock('@alga-psa/shared/billingClients/hourBlockService', () => ({
+  hasClientTimeCoverage: vi.fn(async () => false),
+}));
 
 vi.mock('@alga-psa/db', () => {
   const makeQuery = (table: string) => {
@@ -198,6 +201,7 @@ describe('ticket Bento record authorization', () => {
       entryCount: 0,
       uninvoicedBillableMinutes: 0,
       contractName: null,
+      hasTimeCoverage: false,
     });
     expect(state.authorizationCalls[0]).toMatchObject({ ticketId: 'ticket-1', action: 'read' });
     expect(state.clientContractClientIds).toEqual(['authorized-client-for-ticket-1']);
