@@ -122,8 +122,18 @@ describeDb('Marketplace evidence core S1 (T001, real PostgreSQL)', () => {
     expect(defaultMarketplaceProviderRegistry.discoverCapabilities()).toEqual([]);
 
     const admin = await createAdminKnex(databaseName);
+    const [completedMigrations] = (await admin.migrate.list()) as [Array<{ name: string }>, unknown];
+    const newerMigrations = completedMigrations
+      .map((m) => (typeof m === 'string' ? m : m.name))
+      .filter((name) => name > MIGRATION_FILENAME)
+      .sort()
+      .reverse();
     try {
-      // Step 1: Roll back our S1 migration so we simulate upgrading a pre-S1 populated database.
+      // Step 1: Roll back any newer dependent migrations (e.g. S2+) and S1 so we simulate
+      // upgrading a pre-S1 populated database.
+      for (const newer of newerMigrations) {
+        await admin.migrate.down({ name: newer });
+      }
       await admin.migrate.down({ name: MIGRATION_FILENAME });
       expect(await admin.schema.hasTable('marketplace_connections')).toBe(false);
       expect(await admin.schema.hasTable('marketplace_sources')).toBe(false);
@@ -249,6 +259,9 @@ describeDb('Marketplace evidence core S1 (T001, real PostgreSQL)', () => {
     } finally {
       if (!(await admin.schema.hasTable('marketplace_connections'))) {
         await admin.migrate.up({ name: MIGRATION_FILENAME });
+      }
+      if (newerMigrations.length > 0) {
+        await admin.migrate.latest();
       }
       await admin.destroy();
     }
@@ -874,7 +887,16 @@ describeDb('Marketplace evidence core S1 (T001, real PostgreSQL)', () => {
     };
 
     const admin = await createAdminKnex(databaseName);
+    const [completedMigrations] = (await admin.migrate.list()) as [Array<{ name: string }>, unknown];
+    const newerMigrations = completedMigrations
+      .map((m) => (typeof m === 'string' ? m : m.name))
+      .filter((name) => name > MIGRATION_FILENAME)
+      .sort()
+      .reverse();
     try {
+      for (const newer of newerMigrations) {
+        await admin.migrate.down({ name: newer });
+      }
       await directMigration.down(admin);
       expect(await admin.schema.hasTable('marketplace_connections')).toBe(false);
       await directMigration.up(admin);
@@ -883,6 +905,12 @@ describeDb('Marketplace evidence core S1 (T001, real PostgreSQL)', () => {
       expect(await admin.schema.hasTable('marketplace_external_identities')).toBe(true);
       expect(await admin.schema.hasTable('marketplace_observations')).toBe(true);
     } finally {
+      if (!(await admin.schema.hasTable('marketplace_connections'))) {
+        await directMigration.up(admin);
+      }
+      if (newerMigrations.length > 0) {
+        await admin.migrate.latest();
+      }
       await admin.destroy();
     }
   });

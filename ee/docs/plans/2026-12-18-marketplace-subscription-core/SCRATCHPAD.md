@@ -51,3 +51,37 @@ The release gate is a draft and final invoice replay plus a real workflow run us
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
   - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**
+
+### Slice S2 — Reader Runner, Atomic Checkpoints, and Fixture Readers (F005, F006, F009, T002)
+
+- **Release posture:** Dark (no UI, routes, menus, or automatic recurring schedules; runs only when explicitly invoked for an active configured connection & source; `defaultMarketplaceProviderRegistry` remains empty with zero registered providers).
+- **EE Migration:** `ee/server/migrations/20261218030000_create_marketplace_ingestion_runtime.cjs` (`transaction: false`, Citus-distributed colocated with `tenants`, composite `(tenant, connection_id, ...)` PKs/FKs, no `ON DELETE CASCADE`/`SET NULL`, no triggers, no RLS, no raw credential value columns, clean `down()`):
+  - Tables:
+    1. `marketplace_stream_checkpoints` — PK `(tenant, connection_id, source_id)`, CAS `checkpoint_version`, single-writer lease (`active_run_id`, `lease_owner`, `lease_acquired_at`, `lease_heartbeat_at`, `lease_expires_at`), last committed cursor/completeness/feed_mode/coverage.
+    2. `marketplace_ingestion_runs` — PK `(tenant, connection_id, run_id)`, nullable `job_id`, status lifecycle (`running`, `completed`, `failed_retryable`, `failed_auth`, `failed_validation`, `failed_conflict`, `interrupted`), starting/committed checkpoints, counters, scrubbed `failure_code`/`failure_message`, `superseded_by_run_id`.
+    3. `marketplace_ingestion_staged_pages` — PK `(tenant, connection_id, staged_page_id)`, UNIQUE `(tenant, connection_id, run_id, page_sequence)`, staging lifecycle (`staged` → `committed` / `aborted`).
+    4. `marketplace_ingestion_row_rejections` — PK `(tenant, connection_id, rejection_id)`, durable per-row rejections linked to run/staged page without losing valid sibling rows.
+  - Structural observation deduplication on `marketplace_observations` (with Citus coordinator local-heap truncation guard before concurrent index creation):
+    - `marketplace_observations_dedupe_revision_ux` — `UNIQUE INDEX CONCURRENTLY` on `(tenant, connection_id, source_id, identity_id, measure, source_revision) WHERE source_revision IS NOT NULL`.
+    - `marketplace_observations_dedupe_fingerprint_ux` — `UNIQUE INDEX CONCURRENTLY` on `(tenant, connection_id, source_id, identity_id, measure, content_fingerprint) WHERE source_revision IS NULL`.
+  - Registered as `{ scope: 'tenant' }` in `packages/db/src/lib/tenantTableMetadata.ts`, `server/migrations/utils/tenantDb.cjs`, `ee/temporal-workflows/src/db/tenantTableManifest.ts`, `ee/temporal-workflows/src/activities/tenant-deletion-activities.ts`, and `ee/temporal-workflows/src/db/__tests__/tenantTableManifest.test.ts` (687 total deletion-order tables).
+- **Implementation files:**
+  - EE runtime, fixtures & conformance: `ee/server/src/lib/integrations/marketplace/{evidenceRepository.ts,fingerprint.ts,runner.ts,fixtures.ts,conformance.ts,index.ts}`
+  - CE inert stubs (`edition_unavailable`, importing nothing from `ee/`): `packages/ee/src/lib/integrations/marketplace/{evidenceRepository.ts,fingerprint.ts,runner.ts,fixtures.ts,conformance.ts,index.ts}`
+  - Dark EE-only job handler wiring: `server/src/lib/jobs/handlers/marketplaceReaderIngestHandler.ts` (`marketplace-reader-ingest`), registered strictly under `if (includeEnterprise)` in `server/src/lib/jobs/registerAllHandlers.ts` and forwarded in `ee/temporal-workflows/src/activities/job-activities.ts` (no recurring schedule).
+  - Tests: `server/src/test/unit/integrations/marketplaceReaderRunner.test.ts`, `server/src/test/integration/marketplaceReaderRunner.integration.test.ts` (T002), updated `server/src/test/unit/integrations/marketplaceProviderRegistry.test.ts` and `server/src/test/integration/marketplaceEvidenceCore.integration.test.ts`.
+- **Seams prepared for downstream slices (S3, S19):**
+  - `MarketplaceRunnerLifecycleHooks.onPageCommitExtension(trx, ctx)` runs inside the exact same atomic page-commit transaction after CAS checkpoint advance and deduplicated observation inserts so S3 can layer completeness-driven removal (F007) and late/out-of-order tracking (F008) without rewriting the runner commit path.
+  - `runMarketplaceReaderConformance` + `assertZeroIoCapabilityDiscovery` are vendor-agnostic and ready for reuse in S3 and S19 against procurement-only, consumption-only, and combined adapters.
+  - S1 integration test (`marketplaceEvidenceCore.integration.test.ts`) rolls back any newer dependent EE migrations in reverse order before exercising S1 `down -> up` and restores with `migrate.latest()`, keeping S1 resilient as S2–S8 add dependent migrations.
+- **Verification results:**
+  - Unit, manifest & parity tests (`marketplaceProviderRegistry.test.ts`, `marketplaceReaderRunner.test.ts`, `tenantTableManifest.golden.test.ts`, `tenantTableManifest.scope.test.ts`, `forwardedJobNameParity.contract.test.ts`) — **5 files / 35 tests passed**
+  - EE manifest test (`TEMPORAL_TEST_SKIP_ENV_BOOTSTRAP=1 npx vitest run --root ee/temporal-workflows src/db/__tests__/tenantTableManifest.test.ts`) — **1 file / 13 tests passed**
+  - Real PostgreSQL integration tests (`marketplaceEvidenceCore.integration.test.ts` + `marketplaceReaderRunner.integration.test.ts`) — **2 files / 11 tests passed** (S1 + T002 including crash between pages + resume, retryable recovery, invalid credentials with zero secret leakage, unsupported measure, durable row rejections alongside valid siblings, lease & commit-time CAS race, and reusable conformance suite on procurement, consumption, and combined fixtures)
+  - `npm run lint:migrations` — **0 violations, 0 undecided**
+  - `npm run guard:citus-sql` — **passed**
+  - `npm run guard:ee-import-counterparts` — **passed** (10,184 production source files checked)
+  - `npx tsx scripts/validate-tenant-management.ts` against migrated CE+EE DB — **passed** (687 deletion-order tables, 682 DB tenant tables, 1,277 FKs verified)
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
+  - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**
