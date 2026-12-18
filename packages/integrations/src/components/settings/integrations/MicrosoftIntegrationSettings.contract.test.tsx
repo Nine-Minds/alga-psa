@@ -404,10 +404,10 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     expect(screen.getByRole('button', { name: 'New app registration' })).toBeInTheDocument();
   });
 
-  it('keeps manual app management open when toggled before platform status finishes loading', async () => {
+  it('waits for initial status before rendering the enterprise manual apps toggle and keeps it open across refreshes', async () => {
     const user = userEvent.setup();
     let resolveStatus!: (value: ReturnType<typeof buildStatus>) => void;
-    getMicrosoftIntegrationStatusMock.mockImplementation(
+    getMicrosoftIntegrationStatusMock.mockImplementationOnce(
       () => new Promise((resolve) => {
         resolveStatus = resolve;
       }),
@@ -415,22 +415,18 @@ describe('MicrosoftIntegrationSettings contracts', () => {
 
     render(<MicrosoftIntegrationSettings />);
 
-    await user.click(await screen.findByRole('button', { name: /Manual Microsoft apps/i }));
-    const addProfileButton = screen.getByRole('button', { name: 'New app registration' });
-    expect(addProfileButton).toBeDisabled();
+    // Wait briefly to confirm initial loading does not expose an uninitialized closed toggle.
+    await waitFor(() => expect(getMicrosoftIntegrationStatusMock).toHaveBeenCalledTimes(1));
+    expect(document.getElementById('microsoft-advanced-app-toggle')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New app registration' })).not.toBeInTheDocument();
 
-    resolveStatus(buildStatus({
-      emailSetup: {
-        state: 'ready',
-        source: 'platform',
-        hosted: true,
-        platformOffered: true,
-        automatedCreationAvailable: true,
-      },
-    }));
+    resolveStatus(buildStatus());
 
-    expect(await screen.findByText('Microsoft email is ready to connect')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'New app registration' })).toBeEnabled();
+    const addProfileButton = await screen.findByRole('button', { name: 'New app registration' });
+    expect(addProfileButton).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByRole('button', { name: 'New app registration' })).toBeEnabled();
   });
 
   it('opens inbound email provider configuration from the hosted Microsoft CTA', async () => {

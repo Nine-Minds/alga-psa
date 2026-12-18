@@ -824,7 +824,7 @@ export function MicrosoftIntegrationSettings({
             </Alert>
           )}
 
-          {isEnterpriseEdition && (
+          {isEnterpriseEdition && status !== null && (
             <Button
               id="microsoft-advanced-app-toggle"
               type="button"
@@ -847,7 +847,7 @@ export function MicrosoftIntegrationSettings({
             </Button>
           )}
 
-          {(!isEnterpriseEdition || advancedOpen) && (
+          {(!isEnterpriseEdition || (status !== null && advancedOpen)) && (
             <div id="microsoft-advanced-app-settings" className="space-y-6">
               {isEnterpriseEdition && emailSetup?.hosted && emailSetup.platformOffered && (
                 <Alert variant="warning">
