@@ -1608,6 +1608,7 @@ describe('billing_timing persistence and inherit/override resume round-trip', ()
         });
         return builder;
       });
+      knex.raw = vi.fn();
       return knex;
     };
 
