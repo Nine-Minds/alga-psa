@@ -6,7 +6,7 @@ on:
       edition:
         description: Compiler edition or standalone experiment
         type: choice
-        options: [enterprise, community, replay-only, dependencies]
+        options: [enterprise, community, replay-only, dependencies, startup]
         default: enterprise
       runs:
         description: Optional space-separated green production run IDs for timing replay
@@ -18,121 +18,87 @@ permissions:
   actions: read
 
 jobs:
-  dependencies:
-    if: inputs.edition == 'dependencies'
+  startup:
+    if: inputs.edition == 'startup' && github.ref == 'refs/heads/codex/ci-shutdown-audit'
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [serial, overlap]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '26.1.0'
-      - name: Measure cold and warm production installs and local restore
-        id: install
-        run: bash scripts/benchmark-dependencies.sh
-      - name: Preserve install measurements
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: install-measurements-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/dependency-times.jsonl
-          if-no-files-found: error
-          retention-days: 30
-      - uses: docker/setup-buildx-action@v3
-        if: ${{ !cancelled() && steps.install.outcome != 'skipped' }}
-        id: builder
-      - name: Measure runtime image reuse and invalidation
-        if: ${{ !cancelled() && steps.builder.outcome == 'success' }}
-        run: bash scripts/benchmark-image-layers.sh
-      - name: Preserve image measurements
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: layer-measurements-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/layer-times.jsonl
-          if-no-files-found: error
-          retention-days: 30
+          sparse-checkout: |
+            scripts
+            postgres
+      - name: Install production lane Compose
+        run: |
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors "https://github.com/docker/compose/releases/download/v2.36.0/docker-compose-$(uname -s)-$(uname -m)" -o "$RUNNER_TEMP/docker-compose"
+          chmod +x "$RUNNER_TEMP/docker-compose"
+          version=$("$RUNNER_TEMP/docker-compose" version --short)
+          test "${version#v}" = 2.36.0
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
-  benchmark:
-    if: inputs.edition != 'dependencies'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    env:
-      NEXT_BUILD_CPUS: '1'
-      NEXT_PARALLEL_SERVER_BUILD_TRACES: '1'
-      NEXT_BUILD_MAX_OLD_SPACE_SIZE: '14336'
-      NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: OpTnSkDAbqi/eI+2i8Tg20NhJwnUrrgPdz4I4p/3N+0=
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '26.1.0'
-      - name: Replay production schedules
-        if: inputs.runs != '' || inputs.edition == 'replay-only'
+      - name: Exercise simultaneous stop and final teardown on the disposable stack
         env:
-          RUN_IDS: ${{ inputs.runs }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          MODE: ${{ matrix.profile }}
         run: |
-          read -ra ids <<< "$RUN_IDS"
-          node scripts/ci-benchmark.mjs "${ids[@]}" > "$RUNNER_TEMP/schedules.json"
-          jq -r '.[] | "Modeled median saving \(.medianModeledPercent * 10 | round / 10)% across \(.runs) runs with \(.scenario.browserSeconds)s browser advance and verifier overlap \(.scenario.overlapDiscovery).\n"' "$RUNNER_TEMP/schedules.json" >> "$GITHUB_STEP_SUMMARY"
-      - name: Retain timing replay independently
-        if: inputs.runs != '' || inputs.edition == 'replay-only'
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-schedules-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/schedules.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Prepare production compilation
-        if: inputs.edition != 'replay-only'
-        run: |
-          sudo fallocate -l 8G /swapfile-alga-benchmark
-          sudo chmod 600 /swapfile-alga-benchmark
-          sudo mkswap /swapfile-alga-benchmark
-          sudo swapon /swapfile-alga-benchmark
-          npm install --include=optional --prefer-offline
-      - name: Measure the production Webpack control
-        if: inputs.edition != 'replay-only'
-        env:
-          BENCHMARK_EDITION: ${{ inputs.edition }}
-        shell: bash
-        run: |
-          # Source the unmodified production recipe to inherit its exact edition,
-          # package preparation and build environment for the candidate compiler.
-          trap 'tail -100 "$RUNNER_TEMP/webpack.log"' ERR
-          # shellcheck disable=SC1091
-          source scripts/build-production-server.sh "$BENCHMARK_EDITION" > "$RUNNER_TEMP/webpack.log"
-          trap - ERR
-          grep "^==" "$RUNNER_TEMP/webpack.log"
-          node scripts/benchmark-compiler.mjs control
-          # Carry only the recipe's build settings across the upload step.
-          # Actions does not allow NODE_OPTIONS in GITHUB_ENV.
-          for name in EDITION NEXT_PUBLIC_EDITION NEXTAUTH_SECRET AUTH_SECRET NODE_ENV NEXT_TELEMETRY_DISABLED NEXT_PUBLIC_FORCE_FEATURE_FLAGS USE_PREBUILT; do
-            printf '%s=%s\n' "$name" "${!name}" >> "$GITHUB_ENV"
-          done
-          echo "BUILD_NODE_OPTIONS=$NODE_OPTIONS" >> "$GITHUB_ENV"
-      - name: Checkpoint the control before starting Turbopack
-        if: inputs.edition != 'replay-only'
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-control-${{ inputs.edition }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/benchmark/control.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Measure the isolated candidate on the same checkout
-        if: inputs.edition != 'replay-only'
-        run: NODE_OPTIONS="$BUILD_NODE_OPTIONS" node scripts/benchmark-compiler.mjs candidate
-      - name: Preserve measurements only
-        if: always() && inputs.edition != 'replay-only'
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-experiment-${{ inputs.edition }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/benchmark/compiler.json
-          retention-days: 30
-          if-no-files-found: warn
+          set -euo pipefail
+          export COMPOSE_FILE="$RUNNER_TEMP/trial.json"
+          node --input-type=module <<'JS'
+          import {pinnedImage} from './scripts/lib/pinned-images.mjs';
+          import {writeFileSync} from 'node:fs';
+          const image = pinnedImage('pgvector');
+          if (!/@sha256:[a-f0-9]{64}$/.test(image)) throw new Error('Expected pinned fixture image');
+          const services={};
+          for (const [name, deps] of Object.entries({
+              'temporal-dev': [], hocuspocus: [], server: ['hocuspocus'], 'email-service':['server'],
+              'workflow-worker':['temporal-dev'], 'temporal-worker':['temporal-dev'],
+            })) {
+            const slow = ['server','email-service'].includes(name);
+            services[name] = {
+              image, entrypoint:['/bin/bash','-c'], command:[(slow ? "trap '' TERM; " : "trap 'exit 0' TERM; ")+
+                "echo started; while true; do sleep 0.2; done"],
+              depends_on:deps, network_mode:'none', security_opt:['no-new-privileges:true'], user:'1000:1000',
+            };
+          }
+          writeFileSync(process.env.COMPOSE_FILE,JSON.stringify({services}));
+          JS
+          dc() { docker-compose -p alga-e2e-test "$@"; }
+          dc up --no-build --quiet-pull -d
+          dc stop workflow-worker temporal-worker
+          frontend=$(dc ps --quiet temporal-dev)
+          server=$(dc ps --quiet server)
+          [[ "$frontend" =~ ^[0-9a-f]{64}$ && "$server" =~ ^[0-9a-f]{64}$ ]]
+          export STOP_TOGETHER=false DISPOSABLE_STACK=false
+          if [[ "$MODE" == overlap ]]; then STOP_TOGETHER=true; DISPOSABLE_STACK=true; fi
+          begin=$(date +%s%3N)
+          server_pid=
+          if [[ "$STOP_TOGETHER" == true ]]; then
+            docker-compose -p alga-e2e-test stop server &
+            server_pid=$!
+          fi
+          stop_exit=0
+          docker-compose -p alga-e2e-test stop email-service hocuspocus workflow-worker temporal-worker || stop_exit=$?
+          if [[ -n "$server_pid" ]]; then wait "$server_pid" || stop_exit=$?; fi
+          if (( stop_exit )); then exit "$stop_exit"; fi
+          docker-compose -p alga-e2e-test up --no-build --no-deps --force-recreate -d server
+
+          replaced=$(date +%s%3N)
+          test "$frontend" = "$(dc ps --quiet temporal-dev)"
+          test "$server" != "$(dc ps --quiet server)"
+          test "$(dc ps --services --status running | sort | paste -sd , -)" = server,temporal-dev
+          dc logs --no-color > "$RUNNER_TEMP/logs"
+          grep -q started "$RUNNER_TEMP/logs"
+          logs=$(date +%s%3N)
+          grace=()
+          if [[ "$DISPOSABLE_STACK" == true ]]; then grace=(--timeout 2); fi
+          timeout --kill-after=10s 120s docker-compose -p alga-e2e-test down -v --remove-orphans "${grace[@]}" || echo "Docker Compose cleanup failed, but continuing."
+
+          finished=$(date +%s%3N)
+          test -z "$(dc ps --all --quiet)"
+          echo "MEASURE $GITHUB_SHA $MODE $((replaced-begin)) $((finished-logs))"
