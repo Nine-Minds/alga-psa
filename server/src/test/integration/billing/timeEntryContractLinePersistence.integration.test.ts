@@ -65,6 +65,7 @@ async function seedContractCovering(clientId: string, serviceId: string, name: s
 }
 
 describe('time entry contract line persistence (picker -> persistTimeEntry -> DB)', () => {
+  let clientId: string;
   let ticketId: string;
   let ambiguousServiceId: string;
   let uniqueServiceId: string;
@@ -113,7 +114,7 @@ describe('time entry contract line persistence (picker -> persistTimeEntry -> DB
     });
     setupCommonMocks({ tenantId, userId, permissionCheck: () => true });
 
-    const clientId = uuidv4();
+    clientId = uuidv4();
     await table('clients').insert({
       tenant: tenantId, client_id: clientId, client_name: 'LP Client', billing_cycle: 'monthly',
       created_at: db.fn.now(), updated_at: db.fn.now(),
@@ -184,5 +185,53 @@ describe('time entry contract line persistence (picker -> persistTimeEntry -> DB
     const row = await readRow(saved.entry.entry_id);
     expect(row.contract_line_id).toBe(uniqueLine);
     expect(row.contract_line_source).toMatch(/^auto_/);
+  }, HOOK_TIMEOUT);
+
+  it('saves one prepaid hour, draws 30 minutes from each source, and restores both on delete', async () => {
+    const serviceId = uuidv4();
+    const { custom_service_type_id } = await table('service_catalog').where('service_id', uniqueServiceId).first('custom_service_type_id');
+    await table('service_catalog').insert({
+      tenant: tenantId, service_id: serviceId, service_name: 'Mixed remote support',
+      billing_method: 'per_unit', custom_service_type_id, default_rate: 100,
+    });
+    const lineId = await seedContractCovering(clientId, serviceId, 'Mixed support');
+    await table('contract_line_prepaid_blocks').insert({
+      tenant: tenantId, contract_line_id: lineId, block_minutes: 90, block_price: 15000,
+    });
+    const grantId = uuidv4();
+    const blockId = uuidv4();
+    const blockDefaults = {
+      tenant: tenantId, client_id: clientId, service_id: serviceId, hourly_rate: 10000,
+      currency_code: 'USD', status: 'active', purchased_at: '2025-05-01T12:00:00Z',
+    };
+    await table('hour_blocks').insert([
+      { ...blockDefaults, block_id: grantId, source_type: 'grant', total_minutes: 30, remaining_minutes: 30, purchase_amount: 0, expiration_date: '2025-06-01', contract_line_id: null, service_period_record_id: null },
+      { ...blockDefaults, block_id: blockId, source_type: 'contract', total_minutes: 90, remaining_minutes: 90, purchase_amount: 15000, expiration_date: '2025-07-01', contract_line_id: lineId, service_period_record_id: uuidv4() },
+    ]);
+
+    const notes = 'One mixed prepaid entry';
+    const saved = await save({ service_id: serviceId, contract_line_id: lineId, notes });
+    const entryId = saved.entry.entry_id;
+    expect(await table('time_entries').where({ work_item_id: ticketId, notes }).pluck('entry_id')).toEqual([entryId]);
+    const draws = await table('hour_block_time_allocations').where({ time_entry_id: entryId })
+      .select('block_id', 'minutes', 'prepaid_contract_line_id');
+    expect(draws).toHaveLength(2);
+    expect(draws).toEqual(expect.arrayContaining([
+      { block_id: grantId, minutes: 30, prepaid_contract_line_id: lineId },
+      { block_id: blockId, minutes: 30, prepaid_contract_line_id: null },
+    ]));
+    const balances = async () => ({
+      grant: Number((await table('hour_blocks').where({ block_id: grantId }).first('remaining_minutes')).remaining_minutes),
+      line: Number((await table('hour_blocks').where({ block_id: blockId }).first('remaining_minutes')).remaining_minutes),
+    });
+    expect(await balances()).toEqual({ grant: 0, line: 60 });
+
+    await save({ entry_id: entryId, service_id: serviceId, contract_line_id: lineId, notes, billable_duration: 45 });
+    expect(await balances()).toEqual({ grant: 0, line: 75 });
+    const { deleteTimeEntryCore } = await import('@alga-psa/scheduling/lib/timeEntryWriteCore');
+    await db.transaction((trx) => deleteTimeEntryCore(trx, tenantId, entryId));
+    expect(await readRow(entryId)).toBeUndefined();
+    expect(await table('hour_block_time_allocations').where({ time_entry_id: entryId })).toEqual([]);
+    expect(await balances()).toEqual({ grant: 30, line: 90 });
   }, HOOK_TIMEOUT);
 });

@@ -52,7 +52,7 @@ import {
   settlePrepaidReplenishmentInvoice as settlePrepaidReplenishmentInvoiceCore,
 } from '../services/prepaidReplenishmentSettlement';
 import {
-  lockInvoiceBlocksWithLineSiblings,
+  lockInvoiceBlockPools,
   lockPrepaidBlockOwnersForInvoice,
   redrawContractLines,
   releaseAndVoidLinkedBlock,
@@ -401,10 +401,10 @@ async function voidPendingHourBlocksForDeletedInvoice(
   now: string,
 ): Promise<void> {
   // Lock order (plan Risk 6): Prepaid Block config + issuance rows first, then
-  // the invoice's blocks together with their lines' other blocks in one
+  // the invoice's affected client pools in one
   // canonical block_id-ordered statement (the later re-draw locks the same set).
-  const { contractLineIds } = await lockPrepaidBlockOwnersForInvoice(trx, tenant, invoiceId);
-  const linkedBlocks = await lockInvoiceBlocksWithLineSiblings(trx, tenant, invoiceId, contractLineIds);
+  await lockPrepaidBlockOwnersForInvoice(trx, tenant, invoiceId);
+  const linkedBlocks = await lockInvoiceBlockPools(trx, tenant, invoiceId);
 
   // Non-pending, non-voided linked blocks are an impossible state for a draft
   // invoice deletion — refuse rather than silently voiding an active/expired
@@ -453,7 +453,7 @@ async function voidPendingHourBlocksForDeletedInvoice(
   }
 
   // Released minutes fall to overage (or another block of the line).
-  await redrawContractLines(trx, tenant, linesToRedraw);
+  await redrawContractLines(trx, tenant, linkedBlocks, linesToRedraw);
 }
 
 type ProjectDepositCreditEvent = {

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { v4 as uuidv4 } from 'uuid';
 import knexLib from 'knex';
 import type { Knex } from 'knex';
+import type { IBillingCharge, ITimeBasedCharge } from '@alga-psa/types';
 import { BillingEngine } from '../src/lib/billing/billingEngine';
 import { persistInvoiceCharges } from '../src/services/invoiceService';
 import { applyPrepaidCoverage } from '../src/lib/billing/chargeResolution/prepaidBlockRules';
@@ -122,7 +123,7 @@ afterEach(async () => {
   if (!db) return;
   for (const table of [
     'prepaid_balance_alerts', 'hour_block_time_allocations', 'hour_block_audit', 'hour_block_service_scopes', 'hour_blocks',
-    'contract_line_block_issuances', 'transactions', 'invoice_charges', 'invoices', 'time_entries', 'tickets',
+    'contract_line_block_issuances', 'transactions', 'invoice_time_entries', 'invoice_charges', 'invoices', 'time_entries', 'tickets',
     'contract_line_prepaid_blocks', 'contract_line_services', 'client_billing_profiles', 'contract_lines', 'client_contracts',
     'contracts', 'service_catalog', 'service_types', 'users', 'clients', 'tenants',
   ]) {
@@ -156,7 +157,7 @@ async function makeInvoice(w: World, invoiceDate: string) {
 }
 
 /** Generates the block charge for the world's issuance onto a new draft invoice (pending block). */
-async function generateDraft(w: World, invoiceDate = '2026-03-31') {
+async function generateDraft(w: World, invoiceDate = '2026-03-31', additionalCharges: IBillingCharge[] = []) {
   const invoiceId = await makeInvoice(w, invoiceDate);
   await db.transaction(async (trx) => {
     const engine = BillingEngine.forTransaction(trx, tenant);
@@ -164,7 +165,7 @@ async function generateDraft(w: World, invoiceDate = '2026-03-31') {
       w.clientId, { startDate: '2026-03-31T00:00:00Z', endDate: '2026-04-01T00:00:00Z' }, [w.issuanceId],
     );
     const subtotal = await persistInvoiceCharges(
-      trx, invoiceId, charges, { client_id: w.clientId, tax_region: null },
+      trx, invoiceId, [...charges, ...additionalCharges], { client_id: w.clientId, tax_region: null },
       { user: { id: userId } } as any, tenant, { requireRecurringServicePeriodLinkage: false },
     );
     await trx('invoices').where({ tenant, invoice_id: invoiceId }).update({ subtotal, total_amount: subtotal });
@@ -183,6 +184,33 @@ async function allocationsFor(entryId: string) {
 }
 
 describe.runIf(enabled)('Prepaid Block lifecycle: finalize', () => {
+  it('only uses a new pending block for entries not billed by the same invoice', async () => {
+    const w = await setup({ blockMinutes: 180 });
+    const billed = await insertEntry(w, 60, 0);
+    const unbilled = await insertEntry(w, 60, 1);
+    const timeCharge: ITimeBasedCharge = {
+      tenant,
+      type: 'time',
+      entryId: billed,
+      serviceId: w.serviceId,
+      serviceName: 'Support',
+      userId,
+      duration: 1,
+      quantity: 1,
+      rate: 10000,
+      total: 10000,
+      tax_amount: 0,
+      tax_rate: 0,
+      is_taxable: false,
+    };
+
+    const { blockId } = await generateDraft(w, '2026-03-31', [timeCharge]);
+
+    expect(await db('time_entries').where({ tenant, entry_id: billed }).first('invoiced')).toEqual({ invoiced: true });
+    expect(await allocationsFor(billed)).toEqual([]);
+    expect(await allocationsFor(unbilled)).toMatchObject([{ block_id: blockId, minutes: 60 }]);
+  });
+
   it('activates at finalize, recomputes expiry from the final invoice date, uses the authoritative total, keeps gap draws, schedules the expiry issuance', async () => {
     // 3 h for 1000.01: quantity x unit_price (3 x 33334 = 100002) differs from the authoritative total (100001).
     const w = await setup({ blockMinutes: 180, blockPrice: 100001 });

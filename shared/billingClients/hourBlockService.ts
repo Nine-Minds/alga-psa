@@ -17,18 +17,17 @@
  * docs/plans/2026-10-13-prepaid-block-invoicing-plan.md D3):
  *  - Every entry resolves to a BURN TARGET (`resolveBlockBurnTarget`):
  *    `{ kind: 'contract', contractLineId }` when the entry's resolved contract
- *    line carries a `contract_line_prepaid_blocks` config (draws ONLY blocks
- *    issued for that line: active FIFO first, then the line's pending block as
- *    a gap draw), `{ kind: 'adhoc' }` for the rule below, or null. Contract
- *    blocks are never drawn by other lines' or non-contract time; ad-hoc blocks
- *    (contract_line_id IS NULL) are never drawn by contract time.
- *  - Ad-hoc blocks catch billable time NOT matched to any contract line — contracts
- *    always win. An entry is eligible when `contract_line_id` is null AND its
+ *    line carries a `contract_line_prepaid_blocks` config (draws its own
+ *    and standalone paid blocks in FIFO order, then its pending blocks),
+ *    `{ kind: 'adhoc' }` for the rule below, or null. Contract blocks are
+ *    never drawn by other lines' or non-contract time.
+ *  - The standalone burn target catches billable time not matched to a contract
+ *    line. An entry is eligible when `contract_line_id` is null AND its
  *    service is not deterministically assignable to exactly one active
  *    contract line for the client at the entry's date.
  *  - FIFO across a client's blocks by expiration-then-purchase; one entry can
  *    span blocks. When blocks run dry, the remainder stays unallocated and is
- *    billed as ordinary non-contract time.
+ *    billed normally for its burn target.
  *  - Burns are recorded in `hour_block_time_allocations` (one row per
  *    block/entry pair) and `remaining_minutes` is decremented in the same
  *    transaction. On update the entry is reversed then re-allocated (clean
@@ -596,20 +595,18 @@ async function selectEligibleBlocks(
   clientId: string,
   entry: BlockBurnTimeEntry,
   target: BlockBurnTarget,
-): Promise<EligibleBlock[]> {
+): Promise<Array<EligibleBlock & { contract_line_id: string | null }>> {
   const db = tenantDb(trx, tenant);
   const workDate = toDateOnly(entry.work_date) ?? toDateOnly(entry.start_time);
   if (!workDate) return [];
   const timeZone = await resolveEffectiveTimeZone(trx, tenant);
 
-  // Lock the client's blocks on this line before reading invoice and termination state.
+  // Lock the shared client pool before reading invoice and termination state.
   // If an expiry or reversal owns a block lock, the following eligibility
   // statement then starts after it commits and sees its audit and invoice
   // changes as well as the new block status.
   if (target.kind === 'contract') {
-    await db.table('hour_blocks as hb').where({ 'hb.client_id': clientId })
-      .whereRaw('? = ?', [blockOwnerAtDate(trx, tenant, workDate, 'contract_line_id'), target.contractLineId])
-      .select('block_id').orderBy('block_id', 'asc').forUpdate();
+    await lockHourBlockClientPools(trx, tenant, [clientId]);
   }
 
   const rows: any[] = await db.table('hour_blocks as hb')
@@ -618,7 +615,10 @@ async function selectEligibleBlocks(
       if (target.kind === 'contract') {
         // The work date, not the date the entry is approved, determines whether
         // a paid contract block can cover it. Pending blocks still hold gap draws.
-        this.whereRaw('? = ?', [blockOwnerAtDate(trx, tenant, workDate, 'contract_line_id'), target.contractLineId]).whereIn('hb.status', ['active', 'expired', 'pending']);
+        this.where(function () {
+          this.whereRaw('? = ?', [blockOwnerAtDate(trx, tenant, workDate, 'contract_line_id'), target.contractLineId])
+            .whereIn('hb.status', ['active', 'expired', 'pending']);
+        }).orWhere({ 'hb.status': 'active', 'hb.contract_line_id': null });
       } else {
         this.whereNull('hb.contract_line_id').where('hb.status', 'active');
       }
@@ -708,13 +708,14 @@ async function selectEligibleBlocks(
           .where('s2.service_id', entry.service_id ?? '');
       });
     })
-    .select('hb.block_id', 'hb.status', 'hb.remaining_minutes', 'hb.expiration_date', 'hb.purchased_at', 'hb.created_at')
+    .select('hb.block_id', 'hb.status', 'hb.contract_line_id', 'hb.remaining_minutes', 'hb.expiration_date', 'hb.purchased_at', 'hb.created_at')
     .orderBy('hb.block_id', 'asc')
     .forUpdate();
 
   const locked = rows.map((row) => ({
     block_id: row.block_id,
     status: row.status as string,
+    contract_line_id: row.contract_line_id,
     remaining_minutes: Number(row.remaining_minutes),
     expiration_date: row.expiration_date ? toDateOnly(row.expiration_date) : null,
     purchased_at: row.purchased_at ? new Date(row.purchased_at).toISOString() : null,
@@ -786,12 +787,16 @@ export async function allocateTimeEntryDetailed(
 
   const db = tenantDb(trx, tenant);
   const now = new Date().toISOString();
+  const standaloneBlocks = new Set(blocks.filter((block) => block.contract_line_id === null).map((block) => block.block_id));
   for (const allocation of allocations) {
     await db.table('hour_block_time_allocations').insert({
       tenant,
       block_id: allocation.block_id,
       time_entry_id: entry.entry_id,
       minutes: allocation.minutes,
+      prepaid_contract_line_id: target.kind === 'contract' && standaloneBlocks.has(allocation.block_id)
+        ? target.contractLineId
+        : null,
     });
     await db.table('hour_blocks')
       .where({ tenant, block_id: allocation.block_id })
@@ -818,35 +823,21 @@ export async function reverseTimeEntryAllocations(
   trx: Knex.Transaction,
   tenant: string,
   timeEntryId: string,
+  redrawClientId?: string | null,
 ): Promise<void> {
   const db = tenantDb(trx, tenant);
-  const allocatedBlocks = await db.table('hour_block_time_allocations')
-    .where({ tenant, time_entry_id: timeEntryId })
-    .select('block_id');
+  const allocated = db.table('hour_block_time_allocations as hba');
+  db.tenantJoin(allocated, 'hour_blocks as hb', 'hba.block_id', 'hb.block_id');
+  const clients: Array<{ client_id: string }> = await allocated
+    .where('hba.time_entry_id', timeEntryId)
+    .distinct('hb.client_id');
+  if (clients.length === 0 && !redrawClientId) return;
 
-  if (allocatedBlocks.length === 0) return;
-
-  // A reversal is the first half of a redraw. Lock the whole affected lines,
-  // not just the allocated blocks: a subsequent burn locks every line block,
-  // including earlier voided/pending blocks. Taking that earlier lock only
-  // after restoring a later block deadlocks against a line reconciliation.
-  // The subquery expands all affected lines in one canonically ordered lock
-  // statement; ad-hoc allocations retain their individual block locks.
-  const blockIds = allocatedBlocks.map((allocation) => allocation.block_id);
-  await db.table('hour_blocks')
-    .where({ tenant })
-    .where(function (this: Knex.QueryBuilder) {
-      this.whereIn('block_id', blockIds).orWhereIn(
-        'contract_line_id',
-        db.table('hour_blocks as allocated_block')
-          .whereIn('allocated_block.block_id', blockIds)
-          .whereNotNull('allocated_block.contract_line_id')
-          .select('allocated_block.contract_line_id'),
-      );
-    })
-    .select('block_id')
-    .orderBy('block_id', 'asc')
-    .forUpdate();
+  // Lock both the old and new pools together when a redraw can move clients.
+  await lockHourBlockClientPools(trx, tenant, [
+    ...clients.map(({ client_id }) => client_id),
+    ...(redrawClientId ? [redrawClientId] : []),
+  ]);
 
   // A concurrent redraw may have changed the allocations while we waited.
   // Restore only the balances represented by the now-committed rows.
@@ -1007,38 +998,22 @@ export async function reconcileClientAllocations(
 
   const clientEligible = await selectClientEligibleEntries(trx, tenant, clientId);
 
-  const entryById = new Map<string, BlockBurnTimeEntry>();
-  for (const entry of clientEligible) {
-    entryById.set(entry.entry_id, entry);
-  }
-  // Entries with allocations but no longer eligible need their full row state
-  // for the eligibility re-check; fetch those not already loaded.
-  const missingIds = withAllocations.filter((id) => !entryById.has(id));
-  if (missingIds.length > 0) {
-    const staleRows = await db.table('time_entries')
-      .whereIn('entry_id', missingIds)
-      .where('invoiced', false)
-      .select('entry_id', 'service_id', 'billable_duration', 'contract_line_id', 'work_item_id', 'work_item_type', 'work_date', 'start_time');
-    for (const row of staleRows) {
-      entryById.set(row.entry_id, row);
-    }
-  }
-
   // Lock every block of the client up front in canonical block_id order so the
   // per-entry selects below (which lock subsets) can never acquire out of
   // order against another writer. Issuance/config locks are taken by callers
   // before this point.
-  await lockBlocks(trx, tenant, { clientId });
+  await lockHourBlockClientPools(trx, tenant, [clientId]);
 
+  const entryById = await lockRedrawEntries(trx, tenant, [
+    ...withAllocations,
+    ...clientEligible.map((entry) => entry.entry_id),
+  ]);
   // Oldest work first, so a gap-draw on a pending block is deterministic.
-  const candidateIds = sortEntryIdsByWorkDate(
-    new Set<string>([...withAllocations, ...entryById.keys()]),
-    entryById,
-  );
+  const candidateIds = sortEntryIdsByWorkDate(new Set(entryById.keys()), entryById);
 
-  let reconciled = 0;
+  const redraw: BlockBurnTimeEntry[] = [];
   for (const entryId of candidateIds) {
-    const entry = entryById.get(entryId) ?? { entry_id: entryId };
+    const entry = entryById.get(entryId)!;
 
     // An entry with allocations against this client's blocks must resolve to
     // this client. If it does not (work item deleted/moved), reverse only the
@@ -1051,38 +1026,42 @@ export async function reconcileClientAllocations(
 
     await reverseClientTimeEntryAllocations(trx, tenant, clientId, entryId);
     if (await isEntryEligibleForBlockBurn(trx, tenant, entry, clientId)) {
-      await allocateTimeEntry(trx, tenant, clientId, entry);
-      reconciled += 1;
+      redraw.push(entry);
     }
   }
 
-  return reconciled;
+  for (const entry of redraw) {
+    await allocateTimeEntry(trx, tenant, clientId, entry);
+  }
+  return redraw.length;
 }
 
-/**
- * Locks hour_blocks rows FOR UPDATE in canonical block_id order (the order
- * every other hour_blocks check-then-act site uses). Returns the locked rows.
- */
-async function lockBlocks(
+/** Lock all affected client pools together, before locking or mutating any constituent block. */
+export async function lockHourBlockClientPools(
   trx: Knex.Transaction,
   tenant: string,
-  scope: { clientId: string } | { contractLineId: string },
-): Promise<Array<{ block_id: string; status: string }>> {
-  const query = tenantDb(trx, tenant).table('hour_blocks as hb');
-  if ('contractLineId' in scope) {
-    query.where(function () {
-      this.where('hb.contract_line_id', scope.contractLineId).orWhereExists(function () {
-        this.select(trx.raw('1')).from('hour_block_audit as handoff')
-          .where('handoff.tenant', tenant).whereRaw('handoff.tenant = hb.tenant')
-          .whereRaw('handoff.block_id = hb.block_id').where('handoff.type', 'reassignment')
-          .whereRaw("handoff.metadata->>'from_contract_line_id' = ?", [scope.contractLineId])
-          .whereRaw("handoff.metadata->>'effective_start_date' IS NOT NULL");
-      });
-    });
-  } else {
-    query.where('hb.client_id', scope.clientId);
-  }
-  return await query.select('hb.block_id', 'hb.status').orderBy('hb.block_id', 'asc').forUpdate();
+  clientIds: Iterable<string>,
+): Promise<void> {
+  const ids = [...new Set(clientIds)];
+  if (ids.length === 0) return;
+  await tenantDb(trx, tenant).table('hour_blocks')
+    .whereIn('client_id', ids).select('block_id').orderBy('block_id', 'asc').forUpdate();
+}
+
+async function lockRedrawEntries(
+  trx: Knex.Transaction,
+  tenant: string,
+  entryIds: string[],
+): Promise<Map<string, BlockBurnTimeEntry>> {
+  if (entryIds.length === 0) return new Map();
+  // Edits lock the entry before its pools. Never wait for one while holding
+  // a pool lock; the edit will redraw on save, or the next reconcile will.
+  const rows: BlockBurnTimeEntry[] = await tenantDb(trx, tenant).table('time_entries')
+    .whereIn('entry_id', [...new Set(entryIds)])
+    .where('invoiced', false)
+    .orderBy('entry_id', 'asc').forUpdate().skipLocked()
+    .select('entry_id', 'service_id', 'billable_duration', 'contract_line_id', 'work_item_id', 'work_item_type', 'work_date', 'start_time');
+  return new Map(rows.map((entry) => [entry.entry_id, entry]));
 }
 
 function sortEntryIdsByWorkDate(
@@ -1100,14 +1079,14 @@ function sortEntryIdsByWorkDate(
 
 /**
  * Re-draw for one Prepaid Block line: reverses and re-allocates the line's
- * uninvoiced time entries (approved or not) against the line's blocks, oldest
- * work first. Call after a pending block is created (overflow already logged
+ * uninvoiced time against its eligible blocks, oldest work first.
+ * Call after a pending block is created (overflow already logged
  * lands on it), after a pending block is voided/deleted (released minutes
  * fall back to overage), and after a contract block expires.
  *
  * Idempotent: the result depends only on current entry state and block state.
- * Locks ALL of the line's blocks in canonical block_id order up front (callers
- * take issuance/config locks first). Invoiced entries are never touched.
+ * Locks the affected client pools in canonical block_id order up front
+ * (callers take issuance/config locks first). Invoiced entries are never touched.
  * Uninvoiced entries are rechecked against current work-date eligibility,
  * including historical blocks and any assignment-end boundary.
  */
@@ -1115,14 +1094,25 @@ export async function reconcileLineAllocations(
   trx: Knex.Transaction,
   tenant: string,
   contractLineId: string,
+  clientId?: string,
 ): Promise<number> {
   const db = tenantDb(trx, tenant);
-
-  const lockedBlocks = await lockBlocks(trx, tenant, { contractLineId });
-  if (lockedBlocks.length === 0) {
-    // No block ever issued for the line: nothing could be drawn or released.
-    return 0;
-  }
+  const lineBlocks = () => db.table('hour_blocks as hb').where(function () {
+    this.where('hb.contract_line_id', contractLineId).orWhereExists(function () {
+      this.select(trx.raw('1')).from('hour_block_audit as handoff')
+        .where('handoff.tenant', tenant).whereRaw('handoff.tenant = hb.tenant')
+        .whereRaw('handoff.block_id = hb.block_id').where('handoff.type', 'reassignment')
+        .whereRaw("handoff.metadata->>'from_contract_line_id' = ?", [contractLineId])
+        .whereRaw("handoff.metadata->>'effective_start_date' IS NOT NULL");
+    });
+  });
+  const affected = clientId
+    ? new Set([clientId])
+    : new Set<string>((await lineBlocks().distinct('hb.client_id')).map((row) => row.client_id));
+  if (affected.size === 0) return 0;
+  await lockHourBlockClientPools(trx, tenant, affected);
+  const ownedBlocks: Array<{ block_id: string; client_id: string }> = await lineBlocks()
+    .whereIn('hb.client_id', [...affected]).select('hb.block_id', 'hb.client_id');
   const entries: Array<BlockBurnTimeEntry & { entry_id: string }> = await db.table('time_entries as te')
     .where({ 'te.contract_line_id': contractLineId, 'te.invoiced': false })
     .whereNotNull('te.service_id')
@@ -1166,7 +1156,7 @@ export async function reconcileLineAllocations(
         );
       for (const candidate of unassigned) {
         const candidateClientId = await resolveClientIdForWorkItem(trx, tenant, candidate.work_item_id, candidate.work_item_type);
-        if (!candidateClientId) continue;
+        if (!candidateClientId || !affected.has(candidateClientId)) continue;
         const candidateTarget = await resolveBlockBurnTarget(trx, tenant, candidate, candidateClientId);
         if (candidateTarget?.kind === 'contract' && candidateTarget.contractLineId === contractLineId) {
           entries.push(candidate);
@@ -1175,44 +1165,59 @@ export async function reconcileLineAllocations(
     }
   }
 
-  // Entries that carry an allocation against this line's blocks but no longer
-  // qualify (e.g. duration zeroed) still need their draw reversed.
-  const allocated: string[] = await db.table('hour_block_time_allocations as hba')
-    .whereIn('hba.block_id', lockedBlocks.map((b) => b.block_id))
-    .distinct('hba.time_entry_id')
-    .then((rows: any[]) => rows.map((r) => r.time_entry_id));
-
-  const entryById = new Map(entries.map((e) => [e.entry_id, e] as const));
-  const staleIds = allocated.filter((id) => !entryById.has(id));
-  if (staleIds.length > 0) {
-    const stale = await db.table('time_entries')
-      .whereIn('entry_id', staleIds)
-      .where('invoiced', false)
-      .select('entry_id', 'service_id', 'billable_duration', 'contract_line_id', 'work_item_id', 'work_item_type', 'work_date', 'start_time');
-    for (const row of stale) entryById.set(row.entry_id, row);
+  // An entry may have drawn only standalone minutes before it stopped qualifying.
+  const allocationQuery = db.table('hour_block_time_allocations as hba');
+  db.tenantJoin(allocationQuery, 'hour_blocks as b', 'hba.block_id', 'b.block_id');
+  const allocated: Array<{ time_entry_id: string; client_id: string }> = await allocationQuery
+    .whereIn('b.client_id', [...affected])
+    .where(function () {
+      this.whereIn('hba.block_id', ownedBlocks.map((block) => block.block_id))
+        .orWhere('hba.prepaid_contract_line_id', contractLineId);
+    })
+    .distinct('hba.time_entry_id', 'b.client_id');
+  const allocatedClients = new Map<string, Set<string>>();
+  for (const row of allocated) {
+    const clients = allocatedClients.get(row.time_entry_id) ?? new Set<string>();
+    clients.add(row.client_id);
+    allocatedClients.set(row.time_entry_id, clients);
   }
 
-  let redrawn = 0;
+  const entryById = await lockRedrawEntries(trx, tenant, [
+    ...entries.map((entry) => entry.entry_id),
+    ...allocatedClients.keys(),
+  ]);
+
+  const redraw: Array<{ entry: BlockBurnTimeEntry; clientId: string }> = [];
   for (const entryId of sortEntryIdsByWorkDate(new Set(entryById.keys()), entryById)) {
     const entry = entryById.get(entryId)!;
-    await reverseTimeEntryAllocations(trx, tenant, entryId);
+    const entryClientId = await resolveClientIdForWorkItem(trx, tenant, entry.work_item_id, entry.work_item_type);
+    const reverseClients = allocatedClients.get(entryId) ?? new Set<string>();
+    if (entryClientId && affected.has(entryClientId)) reverseClients.add(entryClientId);
+    for (const priorClient of reverseClients) {
+      await reverseClientTimeEntryAllocations(trx, tenant, priorClient, entryId);
+    }
 
-    const clientId = await resolveClientIdForWorkItem(trx, tenant, entry.work_item_id, entry.work_item_type);
-    if (!clientId) continue;
+    if (!entryClientId || !affected.has(entryClientId)) continue;
     // Re-allocate this line's entries and historical draws from its inherited blocks.
-    const target = await resolveBlockBurnTarget(trx, tenant, entry, clientId);
+    const target = await resolveBlockBurnTarget(trx, tenant, entry, entryClientId);
     if (target?.kind !== 'contract') continue;
     if (target.contractLineId !== contractLineId) {
       // The current owner's reconciliation also sees draws made before a renewal.
       // Re-draw them against their dated owner instead of turning purchased time into overage.
       const handoff = await db.table('hour_block_audit')
-        .whereIn('block_id', lockedBlocks.map((block) => block.block_id))
+        .whereIn('block_id', ownedBlocks.filter((block) => block.client_id === entryClientId).map((block) => block.block_id))
         .where('type', 'reassignment')
         .whereRaw("metadata->>'from_contract_line_id' = ?", [target.contractLineId])
         .whereRaw("metadata->>'effective_start_date' IS NOT NULL").first('audit_id');
       if (!handoff) continue;
     }
-    const { allocations } = await allocateTimeEntryDetailed(trx, tenant, clientId, entry);
+    redraw.push({ entry, clientId: entryClientId });
+  }
+  let redrawn = 0;
+  // Restore every affected draw before re-allocating, so younger work cannot
+  // retain shared capacity that an earlier entry should receive.
+  for (const { entry, clientId: entryClientId } of redraw) {
+    const { allocations } = await allocateTimeEntryDetailed(trx, tenant, entryClientId, entry);
     if (allocations.length > 0) redrawn += 1;
   }
   return redrawn;
