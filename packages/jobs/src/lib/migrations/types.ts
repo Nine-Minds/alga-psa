@@ -1,4 +1,5 @@
 import { AMP_ENTITY_TABLES, AMP_ENTITY_REFERENCES, AMP_POLYMORPHIC_REFERENCES } from '@alga-psa/migration-spec';
+import type { MigrationRecordType } from '@alga-psa/migration-connectors/recordTypeSelection';
 import type { MigrationFailureCode } from './migrationFailure';
 import { type MigrationSourceType } from './sourceTypes';
 import type { AmpDiagnostic } from '@alga-psa/migration-sdk';
@@ -85,11 +86,25 @@ export interface MigrationPullOptionsRecord {
   since: string | null;
   /** Board ids left out, with their tickets' comments. */
   excludeBoards: string[];
+  excludeRecordTypes: string[];
 }
 
-export type MigrationPullFeedState = 'pending' | 'pulling' | 'stored' | 'failed';
+/** Both origins use this column. Older jobs predate record selection. */
+export function parsePullOptionsRecord(raw: unknown): MigrationPullOptionsRecord | null {
+  const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  return {
+    since: typeof value.since === 'string' ? value.since : null,
+    excludeBoards: Array.isArray(value.excludeBoards) ? value.excludeBoards.map(String) : [],
+    excludeRecordTypes: Array.isArray(value.excludeRecordTypes) ? value.excludeRecordTypes.map(String) : [],
+  };
+}
+
+export type MigrationPullFeedState = 'excluded' | 'pending' | 'pulling' | 'stored' | 'failed';
 
 export interface MigrationPullFeedStatus {
+  projectedRows?: Record<string, number | null>;
+  recordType?: string;
   feed: string;
   fileName: string;
   /** What the source holds; null when it cannot say. */
@@ -111,7 +126,7 @@ export interface MigrationPullBoardChoice {
 }
 
 /** Which of the review step's options can make a selection smaller. */
-export type MigrationPullNarrowing = 'since' | 'excludeBoards';
+export type MigrationPullNarrowing = 'since' | 'excludeBoards' | 'excludeRecordTypes';
 
 /** A selection the pipeline cannot convert yet (FR26). */
 export interface MigrationPullLimitBreach {
@@ -121,11 +136,9 @@ export interface MigrationPullLimitBreach {
   selected: number;
   limit: number;
   /**
-   * Where `selected` came from. `atSource` means the feed's own selection is
-   * not knowable before the pull (a comment feed under a `since` date follows
-   * its tickets), so the number is what the source holds in total — an upper
-   * bound no option can bring down, which is why such a breach warns rather
-   * than refuses. Absent on a row an older build wrote; read as `selected`.
+   * `selected` counts confirmed AMP rows. `atSource` includes potential
+   * rows whose selection or projection cannot be counted before copying.
+   * Only confirmed breaches block a start. Legacy rows default to selected.
    */
   basis?: 'selected' | 'atSource';
   /**
@@ -243,7 +256,8 @@ export interface MigrationPullFieldDescriptor {
 export interface MigrationPullSourceDescriptor {
   sourceType: MigrationSourceType;
   fields: MigrationPullFieldDescriptor[];
-  options: { since: boolean; excludeBoards: boolean };
+  recordTypes?: readonly MigrationRecordType[];
+  options: { since: boolean; excludeBoards: boolean; excludeRecordTypes?: boolean };
   /** True when the operator has to allow the runner's address at the source. */
   needsOutboundAddresses: boolean;
   feeds: Array<{ feed: string; fileName: string }>;
@@ -399,6 +413,9 @@ export interface MigrationConversionNote {
 }
 
 export interface MigrationJobDetails extends MigrationJobSummary {
+  sourceType?: MigrationSourceType;
+  recordTypes?: readonly MigrationRecordType[];
+  excludedRecordTypes?: Array<{ type: string; atSource: number | null }>;
   /** The converter's notes about this job's source, as persisted (bounded). */
   conversionNotes: MigrationConversionNote[];
   /** Notes before bounding, so a truncated list can say how many it left out. */
@@ -579,6 +596,7 @@ export interface PreflightCarriedSummary {
 }
 
 export interface PreflightResult {
+  excludedRecordTypes?: MigrationJobDetails['excludedRecordTypes'];
   state: Extract<MigrationJobState, 'ready' | 'blocked'>;
   issues: PreflightIssue[];
   plan: PreflightEntityPlan[];
