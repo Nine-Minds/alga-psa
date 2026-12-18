@@ -1,3 +1,4 @@
+import { KIT_COMPONENT_UNPRICED_MESSAGE } from './kitPricing';
 import {
   actionError,
   permissionError,
@@ -37,6 +38,8 @@ export function kitActionErrorFrom(error: unknown): KitActionError | null {
         return actionError('Update the parent kit line instead of an individual component line.', 'features/inventory:errors.kits.updateParentLine');
       case 'Fixed kit price must be greater than 0':
         return actionError('Set a fixed kit price greater than 0, or switch this kit to sum-of-components pricing.', 'features/inventory:errors.kits.fixedPriceRequired');
+      case KIT_COMPONENT_UNPRICED_MESSAGE:
+        return actionError(error.message);
       case 'Kit name is required':
         return actionError('Enter a name for this kit.', 'features/inventory:errors.kits.nameRequired');
       case 'Product type is required':

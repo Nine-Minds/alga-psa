@@ -615,6 +615,7 @@ CE,/api/v1/quotes/{id}/resend,POST,server/src/app/api/v1/quotes/[id]/resend/rout
 CE,/api/v1/quotes/{id}/revisions,GET POST,server/src/app/api/v1/quotes/[id]/revisions/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/send,POST,server/src/app/api/v1/quotes/[id]/send/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/quotes/{id}/submit-for-approval,POST,server/src/app/api/v1/quotes/[id]/submit-for-approval/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
+CE,/api/v1/quotes/import-ordered,POST,server/src/app/api/v1/quotes/import-ordered/route.ts,ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController,server/src/lib/api/controllers/ApiQuoteController.ts
 CE,/api/v1/rbac/analytics,GET,server/src/app/api/v1/rbac/analytics/route.ts,ApiRoleController,@/lib/api/controllers/ApiRoleController,server/src/lib/api/controllers/ApiRoleController.ts
 CE,/api/v1/rbac/audit,GET,server/src/app/api/v1/rbac/audit/route.ts,ApiPermissionController,@/lib/api/controllers/ApiPermissionController,server/src/lib/api/controllers/ApiPermissionController.ts
 CE,/api/v1/roles,GET POST,server/src/app/api/v1/roles/route.ts,ApiRoleController,@/lib/api/controllers/ApiRoleController,server/src/lib/api/controllers/ApiRoleController.ts
