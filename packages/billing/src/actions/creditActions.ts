@@ -14,6 +14,8 @@ import { getAvailableCredit } from '../lib/creditBalance';
 import { deriveInvoiceStatus } from '../lib/balanceDue';
 import { resolveCreditExpirationDate } from '../lib/creditExpirationDate';
 import { resolvePaymentBillingProfileId } from '@alga-psa/shared/billingClients/billingProfilePayments';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { resolveInvoiceDates } from '../lib/billing/invoiceDueDate';
 import { withAuth } from '@alga-psa/auth';
 import { hasPermission } from '@alga-psa/auth/rbac';
 import { getAnalyticsAsync } from '../lib/authHelpers';
@@ -803,27 +805,31 @@ export async function createPrepaymentInvoiceInternal(
     if (!Number.isInteger(amount) || amount <= 0) {
         throw new Error('Prepayment amount must be a positive integer in minor units');
     }
-    const now = new Date().toISOString();
     const prepaymentProfileId = await resolvePaymentBillingProfileId(
         trx,
         tenant,
         clientId,
         billingProfileId ?? null,
     );
+    const { invoiceDate, billingTerms } = await resolveInvoiceDates(trx, tenant, {
+        clientId,
+        billingProfileId: prepaymentProfileId,
+    });
     const [createdInvoice] = await tenantScopedTable(trx, tenant, 'invoices')
         .insert({
             client_id: clientId,
             billing_profile_id: prepaymentProfileId,
+            payment_method: billingTerms!.paymentMethod,
             tenant,
-            invoice_date: now,
-            due_date: now,
+            invoice_date: invoiceDate,
+            ...invoiceTermSnapshot(billingTerms!),
             subtotal: amount,
             tax: 0,
             total_amount: amount,
             status: 'draft',
             invoice_number: invoiceNumber,
-            billing_period_start: now,
-            billing_period_end: now,
+            billing_period_start: invoiceDate,
+            billing_period_end: invoiceDate,
             credit_applied: 0,
             currency_code: client.default_currency_code || 'USD',
             is_prepayment: true,

@@ -27,6 +27,8 @@ import {
   clearDefaultPaymentMethod,
   resolvePaymentBillingProfileId,
 } from '@alga-psa/shared/billingClients/billingProfilePayments';
+import { invoiceTermSnapshot } from '@alga-psa/shared/billingClients/invoiceTermSnapshot';
+import { resolveInvoiceDates } from '@alga-psa/billing/lib/billing/invoiceDueDate';
 import {
   whereInvoiceIsFinalized,
   whereInvoiceIsReceivable,
@@ -810,11 +812,13 @@ export class FinancialService extends BaseService<ITransaction> {
     }
 
     const createdInvoice = await withTransaction(knex, async (trx) => {
-      const now = new Date().toISOString();
       const clientCurrency = client.default_currency_code || 'USD';
 
       // Generate invoice number
       const invoiceNumber = await SharedNumberingService.getNextNumber('INVOICE', { knex: trx, tenant });
+      const { invoiceDate, billingTerms } = await resolveInvoiceDates(trx, tenant, {
+        clientId: request.client_id,
+      });
 
       // Create the prepayment invoice. No credit is issued here: the
       // credit_issuance transaction and credit_tracking entry are created at
@@ -824,18 +828,20 @@ export class FinancialService extends BaseService<ITransaction> {
       const [invoice] = await tenantDb(trx, tenant).table('invoices')
         .insert({
           client_id: request.client_id,
+          billing_profile_id: billingTerms!.billingProfileId,
+          payment_method: billingTerms!.paymentMethod,
           tenant,
-          invoice_date: now,
-          due_date: now,
+          invoice_date: invoiceDate,
+          ...invoiceTermSnapshot(billingTerms!),
           subtotal: request.amount,
           tax: 0,
           total_amount: request.amount,
           status: 'draft',
           invoice_number: invoiceNumber,
           // `billing_period_start/end` stores the invoice window, not a service period.
-          // Prepayment credits are not service-backed, so window = "now". Rename pending.
-          billing_period_start: now,
-          billing_period_end: now,
+          // Prepayment credits are not service-backed, so window = invoiceDate. Rename pending.
+          billing_period_start: invoiceDate,
+          billing_period_end: invoiceDate,
           credit_applied: 0,
           currency_code: clientCurrency,
           is_prepayment: true,

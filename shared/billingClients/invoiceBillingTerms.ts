@@ -1,5 +1,7 @@
 import type { Knex } from 'knex';
 import type { ISO8601String } from '@alga-psa/types';
+import { toISODate, toPlainDate } from '@alga-psa/core';
+import { resolveTenantToday } from '@alga-psa/db';
 import { resolveEffectiveBillingIdentity } from './billingProfileSettings';
 import { dueDateForPaymentTerms } from './paymentDueDate';
 import { InvalidPaymentTermError } from './paymentTermValidation';
@@ -26,6 +28,31 @@ export interface InvoiceBillingTerms {
   term: PaymentTerm;
   source: PaymentTermsSource | 'invoice';
   paymentMethod: PreferredPaymentMethod | null;
+}
+
+export interface ResolveInvoiceDatesOptions {
+  invoiceDate?: string | null;
+  dueDate?: string | null;
+  clientId?: string | null;
+  billingProfileId?: string | null;
+  paymentTermId?: string | null;
+  billingTerms?: InvoiceBillingTerms | null;
+  /** Pre-resolved billing identity (avoids an extra DB lookup on hot paths such as recurring generation). */
+  billingIdentity?: EffectiveBillingIdentity | null;
+}
+
+export interface ResolvedInvoiceDates {
+  invoiceDate: string;
+  dueDate: string;
+  billingTerms?: InvoiceBillingTerms;
+}
+
+function normalizePlainDate(value: string, fieldName: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new Error(`${fieldName} must be a non-empty ISO date string`);
+  }
+  return toISODate(toPlainDate(trimmed));
 }
 
 /**
@@ -63,6 +90,70 @@ export function invoiceTermsFromIdentity(
     source: selected ? 'invoice' : identity.paymentTermsSource,
     dueDate: dueDateForPaymentTerms(invoiceDate, term.rule),
     paymentMethod: identity.preferredPaymentMethod,
+  };
+}
+
+/**
+ * Resolve plain YYYY-MM-DD `invoiceDate` and `dueDate` for a new invoice.
+ *
+ * - `invoiceDate` respects an explicit caller date (normalized to plain YYYY-MM-DD),
+ *   otherwise defaults to the tenant's local calendar date via `resolveTenantToday`.
+ * - `billingTerms` is reused when supplied, derived from `billingIdentity` when supplied,
+ *   or resolved via `resolveInvoiceBillingTerms` when `clientId` is provided.
+ * - `dueDate` respects an explicit caller date (normalized to plain YYYY-MM-DD),
+ *   otherwise takes `billingTerms.dueDate`.
+ * - Never falls back to due-on-receipt: throws if neither explicit `dueDate`,
+ *   `billingTerms`, `billingIdentity`, nor `clientId` is supplied.
+ */
+export async function resolveInvoiceDates(
+  trx: Knex | Knex.Transaction,
+  tenant: string,
+  options: ResolveInvoiceDatesOptions = {},
+): Promise<ResolvedInvoiceDates> {
+  const explicitInvoiceDate = options.invoiceDate?.trim();
+  const invoiceDate = explicitInvoiceDate
+    ? normalizePlainDate(explicitInvoiceDate, 'invoiceDate')
+    : (await resolveTenantToday(trx, tenant)).toString();
+
+  const explicitDueDate = options.dueDate?.trim();
+  let billingTerms: InvoiceBillingTerms | undefined = options.billingTerms ?? undefined;
+  if (!billingTerms && options.billingIdentity) {
+    const selected = options.paymentTermId
+      ? await findPaymentTerm(trx, tenant, options.paymentTermId)
+      : null;
+    if (options.paymentTermId != null && options.paymentTermId !== '' && !selected?.active) {
+      throw new InvalidPaymentTermError();
+    }
+    billingTerms = invoiceTermsFromIdentity(options.billingIdentity, invoiceDate, selected);
+  } else if (!billingTerms && options.clientId) {
+    billingTerms = await resolveInvoiceBillingTerms(
+      trx,
+      tenant,
+      options.clientId,
+      invoiceDate,
+      options.billingProfileId,
+      options.paymentTermId,
+    );
+  }
+
+  if (explicitDueDate) {
+    return {
+      invoiceDate,
+      dueDate: normalizePlainDate(explicitDueDate, 'dueDate'),
+      ...(billingTerms ? { billingTerms } : {}),
+    };
+  }
+
+  if (!billingTerms) {
+    throw new Error(
+      'resolveInvoiceDates requires an explicit dueDate, billingTerms, billingIdentity, or clientId to compute dueDate',
+    );
+  }
+
+  return {
+    invoiceDate,
+    dueDate: normalizePlainDate(billingTerms.dueDate, 'dueDate'),
+    billingTerms,
   };
 }
 
