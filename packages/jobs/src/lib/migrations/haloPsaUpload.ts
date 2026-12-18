@@ -1,3 +1,4 @@
+import { haloPsaFiles } from '@alga-psa/migration-connectors/recordTypeSelection';
 import { MspManagerUploadError, type FeedUpload, type FileSetBounds } from './mspManagerUpload';
 
 /**
@@ -27,7 +28,7 @@ export function validateHaloPsaFiles(input: unknown, bounds: FileSetBounds = {})
     if (!Number.isSafeInteger(file.size) || file.size <= 0) throw new MspManagerUploadError('AMP_HALO_FILES_INVALID', [name]);
     return { name, size: file.size as number };
   });
-  const missing = HALOPSA_REQUIRED_UPLOAD_FILES.filter((name) => !seen.has(name));
+  const missing = HALOPSA_REQUIRED_UPLOAD_FILES.filter((name) => !seen.has(name) && !bounds.excludeRecordTypes?.includes(haloPsaFiles[name]));
   if (missing.length > 0) throw new MspManagerUploadError('AMP_HALO_FEED_MISSING', missing);
   const maxTotalBytes = bounds.maxTotalBytes ?? null;
   if (maxTotalBytes !== null && files.reduce((sum, file) => sum + file.size, 0) > maxTotalBytes) throw new MspManagerUploadError('AMP_LIMIT_EXCEEDED');

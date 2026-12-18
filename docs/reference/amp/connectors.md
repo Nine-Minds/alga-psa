@@ -105,25 +105,28 @@ Choose record types before connecting or uploading an export. You can
 change the selection during pull review and update the counts.
 **Tickets and time entries only** keeps tickets, comments and time entries
 along with organizations, locations and contacts. These three core types are
-always required. MSP Manager also needs the `Users` lookup. Map technicians
+always required. MSP Manager also needs the `Users` lookup, and HaloPSA `Agents.csv`. Map technicians
 in Configure to import their time.
 
-| Type to exclude | ConnectWise PSA | MSP Manager |
-| --- | --- | --- |
-| `assets` | configurations.csv | AssetsView |
-| `contracts` | agreements.csv | ServiceItems and ServiceItemRates |
-| `products` | products.csv, including unit prices | Unavailable |
-| `attachments` | attachments.csv | TicketsAttachments |
-| `time_entries` | time_entries.csv | TicketTimeEntriesView |
-| `ticket_comments` | ticket_notes.csv and the first problem note used as the description on direct pulls | TicketsNotes and TicketsResponses |
-| `tickets` | service_tickets.csv | TicketsView |
+| Type to exclude | ConnectWise PSA | MSP Manager | HaloPSA |
+| --- | --- | --- | --- |
+| `assets` | configurations.csv | AssetsView | Assets.csv |
+| `contracts` | agreements.csv | ServiceItems and ServiceItemRates | Contracts.csv |
+| `products` | products.csv, including unit prices | Unavailable | Items.csv and ItemSuppliers.csv, including prices and supplier offers |
+| `attachments` | attachments.csv | TicketsAttachments | Attachments.csv |
+| `time_entries` | time_entries.csv | TicketTimeEntriesView | The time on the actions. Actions.csv is still needed for the comments |
+| `ticket_comments` | ticket_notes.csv and the first problem note used as the description on direct pulls | TicketsNotes and TicketsResponses | Actions.csv |
+| `tickets` | service_tickets.csv | TicketsView | Tickets.csv |
 
-To clear tickets, first clear comments, time entries and attachments. Contract
+To clear tickets, first clear comments, time entries and attachments. In HaloPSA
+one action holds both the comment and its time, so clear time entries before
+comments. Contract
 drafts and nonbillable time entries do not require catalog products. Excluding
 assets or contracts clears corresponding export links with a conversion warning.
 
 Excluded feeds are counted where possible during review and skipped during
-download. Their files may be absent from uploads. Conversion ignores them
+download. HaloPSA has no count without a record, so nothing is requested for an
+excluded type. Their files may be absent from uploads. Conversion ignores them
 even if present. Configure and Preflight show **Excluded by operator** and
 any known source count. To import a type later, create another job with the
 same source account key, include that type and cover the desired dates.
@@ -137,7 +140,8 @@ array to clear `excludeBoards` or `excludeRecordTypes`.
 
 Downloading a source file that can contain rates requires `billing:read`, like
 the deferred prices CSV. This covers ConnectWise products and agreements, MSP
-Manager service items and rates, combined MSP Manager workbooks and AMP packages.
+Manager service items and rates, combined MSP Manager workbooks, HaloPSA items,
+item suppliers and contracts, AMP packages, and every file of an unknown source.
 
 ### `connectwise-psa-csv`
 
@@ -268,7 +272,7 @@ version once one has been done.
 
 In **Settings → Migrations → Upload package**, choose **HaloPSA**. **Connect**
 pulls the account with a HaloPSA API application. **Upload files** takes the CSV
-files of an earlier pull. Seven are required: `Clients.csv`, `Sites.csv`,
+files of an earlier pull. For the default selection, seven are required: `Clients.csv`, `Sites.csv`,
 `Users.csv`, `Agents.csv`, `Tickets.csv`, `Actions.csv` and `Assets.csv`. Four
 are optional: `Attachments.csv`, `Items.csv`, `ItemSuppliers.csv` and
 `Contracts.csv`.

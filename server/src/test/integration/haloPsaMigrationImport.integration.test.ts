@@ -131,13 +131,14 @@ async function storeParts(fixture: Fixture, files: string[], extraActions: strin
 }
 
 /** A pulled job, prepared and configured, as it stands before the operator applies it. */
-async function prepareImport(fixture: Fixture, files = ALL_FILES, extraActions: string[] = []): Promise<string> {
+async function prepareImport(fixture: Fixture, files = ALL_FILES, extraActions: string[] = [], excludeRecordTypes: string[] = []): Promise<string> {
   const job = uuidv4();
   await runWithTenant(fixture.tenant, async () => {
     const ids = await storeParts(fixture, files, extraActions);
     await table(fixture.tenant, 'migration_jobs').insert({
       tenant: fixture.tenant, migration_job_id: job, owner_user_id: fixture.owner, source_file_name: 'HaloPSA', source_type: 'halopsa-rest',
       source_account_key: 'main', source_origin: 'pull', source_file_ids: JSON.stringify(ids), state: 'uploaded',
+      ...(excludeRecordTypes.length ? { pull_options: JSON.stringify({ excludeRecordTypes }) } : {}),
     });
     await handleMigrationPrepareJob(uuidv4(), { tenantId: fixture.tenant, userId: fixture.owner, migrationJobId: job });
   });
@@ -246,6 +247,40 @@ describe('HaloPSA import', () => {
     expect((await table(tenant, 'vendors').orderBy('vendor_name')).map((row) => row.vendor_name)).toEqual(['Example Distribution', 'Second Source Example']);
     // No Halo sales price was published: it waits for review in Price Books.
     expect((await table(tenant, 'service_prices')).map((row) => Number(row.rate)).filter((rate) => rate === 19999 || rate === 800)).toEqual([]);
+  }, HOOK_TIMEOUT);
+
+  it('imports without the excluded types, repeats without duplicates, and adds them when they are included later', async () => {
+    const fixture = await createFixture();
+    const { tenant } = fixture;
+    const excluded = ['assets', 'contracts', 'products'];
+    const dropped = ['Assets.csv', 'Contracts.csv', 'Items.csv', 'ItemSuppliers.csv'];
+    const files = ALL_FILES.filter((file) => !dropped.includes(file));
+    const first = await prepareImport(fixture, files, [], excluded);
+    const staged = { organizations: 2, locations: 2, contacts: 2, tickets: 3, ticket_comments: 5, time_entries: 3 };
+    expect(await stagedCounts(fixture, first)).toEqual(staged);
+    const plan = await preflight(fixture, first);
+    expect(plan.issues.filter((issue) => issue.severity === 'blocking')).toEqual([]);
+    expect(plan.excludedRecordTypes?.map((entry) => entry.type).sort()).toEqual(excluded);
+    expect(await apply(fixture, first)).toMatchObject({ failed: 0 });
+
+    const names = ['clients', 'client_locations', 'contacts', 'tickets', 'comments', 'time_entries', 'assets', 'contracts', 'vendors', 'vendor_products', 'migration_identity_mappings'];
+    const totals = async () => Object.fromEntries(await Promise.all(names.map(async (name) =>
+      [name, Number((await table(tenant, name).count({ count: '*' }).first())!.count)])));
+    const before = await totals();
+    expect(before).toMatchObject({ tickets: 3, assets: 0, contracts: 0, vendors: 0, vendor_products: 0 });
+
+    // The same exclusions again, this time with the excluded files present.
+    const again = await prepareImport(fixture, ALL_FILES, [], excluded);
+    expect(await stagedCounts(fixture, again)).toEqual(staged);
+    await preflight(fixture, again);
+    expect(await apply(fixture, again)).toMatchObject({ created: 0, failed: 0 });
+    expect(await totals()).toEqual(before);
+
+    const later = await prepareImport(fixture, ALL_FILES);
+    await preflight(fixture, later);
+    // Two assets, two products, two supplier offers and two contracts.
+    expect(await apply(fixture, later)).toMatchObject({ created: 8, failed: 0 });
+    expect(await totals()).toMatchObject({ tickets: 3, assets: 2, contracts: 2, vendor_products: 2 });
   }, HOOK_TIMEOUT);
 
   it.each([

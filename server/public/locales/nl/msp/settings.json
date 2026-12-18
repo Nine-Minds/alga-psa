@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Selecteer de CSV-bestanden van één HaloPSA-export tegelijk: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Gebruik de oorspronkelijke namen. Datums, ticketnummers, auteurs van reacties en zichtbaarheid blijven behouden. Optionele bestanden zijn Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Contracten worden als inactieve concepten geïmporteerd. Koppel technici om niet-factureerbare tijd te importeren. De metadata van bijlagen vermelden de uitgesloten bestanden. Verkoopkansen, offertes, orders, voorraadniveaus, facturen, projecten, afspraken, kennisbankartikelen, wachtwoordvelden en agenten en teams als records zijn uitgesloten.",
+        "omissions": "Verkoopkansen, offertes, orders, voorraadniveaus, facturen, projecten, afspraken, kennisbankartikelen, wachtwoordvelden en agenten en teams als records zijn uitgesloten.",
         "accountHelp": "Gebruik deze sleutel voor elke import uit hetzelfde HaloPSA-account. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
       },
       "boardMapping": {

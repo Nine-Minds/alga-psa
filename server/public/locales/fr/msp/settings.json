@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Sélectionnez ensemble les fichiers CSV d’une même extraction HaloPSA : Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Conservez leurs noms d’origine. Les dates, les numéros de ticket, les auteurs des commentaires et la visibilité sont conservés. Vous pouvez aussi inclure Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Les contrats sont importés comme brouillons inactifs. Associez les techniciens pour importer les heures non facturables. Les métadonnées des pièces jointes indiquent les fichiers exclus. Les opportunités, devis, commandes, niveaux de stock, factures, projets, rendez-vous, articles de la base de connaissances, champs de mot de passe, ainsi que les agents et équipes en tant qu’enregistrements sont exclus.",
+        "omissions": "Les opportunités, devis, commandes, niveaux de stock, factures, projets, rendez-vous, articles de la base de connaissances, champs de mot de passe, ainsi que les agents et équipes en tant qu’enregistrements sont exclus.",
         "accountHelp": "Réutilisez cette clé pour chaque import depuis le même compte HaloPSA. Utilisez une autre clé uniquement pour un autre compte. Les enregistrements déjà importés sont ignorés, pas mis à jour."
       },
       "boardMapping": {

@@ -39,8 +39,12 @@ before promising anyone a source is free.
      `requiredUnless` expresses "an API key, *or* a user name and password".
    - `feeds` — one per file the connector reads, with the connector's own file
      name and its format (`odata-json` or `csv`, with `columns` for CSV).
-   - `options` — whether the source can apply `since` and `excludeBoards`. An
-     option declared `false` is *refused* when asked for, never ignored.
+   - `options` — whether the source can apply `since`, `excludeBoards` and
+     `excludeRecordTypes`. An option declared `false` is *refused* when asked
+     for, never ignored.
+   - `recordTypes` — the types an operator may leave out, from
+     `recordTypeSelection.ts`. Each feed names its `recordType`. Skip an excluded
+     feed in `check` and `pull`, without requesting it.
    - `needsOutboundAddresses` — true when the source sits behind a firewall and
      the operator has to allow the runner's address.
    - `check` — authenticate and count, downloading no records.
@@ -180,16 +184,20 @@ server/src/test/integration/haloPsaMigrationImport.integration.test.ts  the impo
 ```
 packages/migration-connectors/src/framework.ts, index.ts     listConnectors, exports
 packages/migration-connectors/worker/conversionWorker.mjs    the connector for the thread
+packages/migration-connectors/src/recordTypeSelection.ts     record types, and the file of each
+packages/migration-connectors/src/csv/engine.ts              EXPORT_REFERENCE_COLUMNS, its id columns
 packages/migration-sources/src/index.ts                      registerPuller(haloPsaPuller)
 packages/jobs/src/lib/migrations/sourceTypes.ts              the type, and isExternalPsaSource
 packages/jobs/src/lib/migrations/conversionWorker.ts         its connector name
 packages/jobs/src/lib/migrations/migrationUploadErrors.ts    its upload codes
 packages/jobs/src/lib/handlers/migrationPrepareHandler.ts    its file validator
+packages/jobs/src/lib/migrations/MigrationStager.ts          tables that follow an excluded type
 packages/jobs/src/lib/migrations/apply/carriedHistory.ts     its product name
 packages/assets/src/lib/assetImportSourceDisplay.ts          its product name
 server/src/lib/migrations/migrationJobCreation.ts            display name, files, account key
+server/src/lib/migrations/migrationPriceAccess.ts            files that need billing:read
 server/src/components/settings/migrations/migrationUi.ts     picker entry, upload messages
-server/src/components/settings/migrations/MigrationJobsHome.tsx            SOURCE_UPLOAD
+server/src/components/settings/migrations/MigrationJobsHome.tsx            SOURCE_UPLOAD, uploadRoster
 server/src/components/settings/migrations/migrationConversionMessages.ts   diagnostic codes
 server/public/locales/*/msp/settings.json                    all of its copy
 scripts/lib/citus-runtime-inventory.mjs                      the database test

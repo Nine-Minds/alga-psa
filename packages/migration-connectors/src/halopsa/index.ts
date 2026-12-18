@@ -13,6 +13,7 @@ import {
 } from '../csv/index';
 import { normalizeBooleanFlag, parseMoneyToMinorUnits } from '../csv/values';
 import { htmlToPlainText, odataDatePart } from '../sourceValues';
+import { haloPsaFiles, haloPsaRecordTypes, selectedExclusions } from '../recordTypeSelection';
 import { HALOPSA_FILES, HALOPSA_REQUIRED_FILES, haloPsaFile, type HaloPsaFeedName } from './feeds';
 
 /**
@@ -27,6 +28,7 @@ const SOURCE_SYSTEM = 'halopsa';
 type Row = Record<string, string>;
 
 export const haloPsaDescriptor: AmpConnectorDescriptor = {
+  recordTypes: haloPsaRecordTypes,
   name: 'halopsa-rest',
   version: '1.0.0',
   supportedAmpVersions: AMP_FORMAT_SERIES,
@@ -555,13 +557,16 @@ async function prepare(
 export const haloPsaConnector: AmpConnector = {
   descriptor: haloPsaDescriptor,
 
-  async produce({ inputDir, outputPath, namespace, defaultCurrency }) {
+  async produce({ inputDir, outputPath, namespace, defaultCurrency, excludeRecordTypes }) {
+    const excluded = selectedExclusions(haloPsaRecordTypes, excludeRecordTypes);
     for (const [name, value] of Object.entries({ inputDir, outputPath, namespace })) {
       if (typeof value !== 'string' || !value.trim()) throw new Error(`halopsa-rest requires a non-empty "${name}".`);
     }
     const sheets = new Map<HaloPsaFeedName, StreamingSheet>();
     const missing: string[] = [];
     for (const file of HALOPSA_FILES) {
+      // Left out even when the file is there, so nothing can point into it.
+      if (excluded.includes(haloPsaFiles[file.fileName])) continue;
       const sheet = await readSheet(inputDir, file.feed);
       if (sheet) sheets.set(file.feed, sheet);
       else if (!('optional' in file)) missing.push(file.fileName);
@@ -577,11 +582,13 @@ export const haloPsaConnector: AmpConnector = {
     const inputs: StreamingEntityRowsInput[] = [];
     for (const projection of PROJECTIONS) {
       const sheet = sheets.get(projection.feed);
-      if (sheet) inputs.push(await prepare(projection, sheet, index, defaultCurrency, diagnostics, flattened));
+      // Time is left out on its own by keeping the actions as comments only.
+      if (sheet && !excluded.includes(projection.entityType)) inputs.push(await prepare(projection, sheet, index, defaultCurrency, diagnostics, flattened));
     }
 
     const attachments = sheets.get('Attachments');
     const result = await runConversion({
+      excludeRecordTypes: excluded,
       outputPath,
       namespace: `halopsa:${namespace}`,
       sourceSystem: SOURCE_SYSTEM,

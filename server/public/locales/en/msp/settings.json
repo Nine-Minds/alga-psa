@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Select the CSV files of one HaloPSA pull together: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Use their original names. Dates, ticket numbers, comment authors and visibility are preserved. Optional files include Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Contracts arrive as inactive drafts. Map technicians to import nonbillable time. Attachment metadata lists excluded files. Opportunities, quotes, orders, stock levels, invoices, projects, appointments, knowledge base articles, password fields, and agents and teams as records are excluded.",
+        "omissions": "Opportunities, quotes, orders, stock levels, invoices, projects, appointments, knowledge base articles, password fields, and agents and teams as records are excluded.",
         "accountHelp": "Reuse this key for every import from the same HaloPSA account. Use a different key only for a different account. Already imported records are skipped, not updated."
       },
       "boardMapping": {

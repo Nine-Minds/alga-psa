@@ -115,7 +115,7 @@ npx alga-migrate pull connectwise-psa-csv ./cw-history \
   --exclude-type assets --exclude-type contracts --exclude-type products --exclude-type attachments
 ```
 
-For MSP Manager, omit the products flag. Unknown types and exclusions that
+For HaloPSA, use the same flags. For MSP Manager, omit the products flag. Unknown types and exclusions that
 would leave a dependency missing are refused before any feed is copied.
 When uploading the resulting files, select the same exclusions in the dialog.
 For programmatic conversion, pass the returned `options.excludeRecordTypes`

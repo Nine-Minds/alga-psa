@@ -23,7 +23,7 @@ beforeAll(async () => { workDir = await mkdtemp(join(tmpdir(), 'amp-halopsa-test
 afterAll(async () => { await rm(workDir, { recursive: true, force: true }); });
 
 /** Convert the fixtures with some files replaced, or removed when null. */
-async function convert(changes: Record<string, string | null> = {}, currency: string | null = 'USD') {
+async function convert(changes: Record<string, string | null> = {}, currency: string | null = 'USD', excludeRecordTypes?: string[]) {
   const inputDir = join(workDir, `input-${++run}`);
   await cp(fixtures, inputDir, { recursive: true });
   for (const [name, content] of Object.entries(changes)) {
@@ -31,7 +31,7 @@ async function convert(changes: Record<string, string | null> = {}, currency: st
     else await writeFile(join(inputDir, name), content);
   }
   const outputPath = join(workDir, `out-${run}.amp`);
-  const result = await haloPsaConnector.produce({ inputDir, outputPath, namespace: 'example', ...(currency ? { defaultCurrency: currency } : {}) });
+  const result = await haloPsaConnector.produce({ inputDir, outputPath, namespace: 'example', excludeRecordTypes, ...(currency ? { defaultCurrency: currency } : {}) });
   const reader = new AmpSqliteReader(outputPath);
   const tables = Object.fromEntries([...Object.keys(EXPECTED_COUNTS), 'external_identifiers', 'custom_field_values', 'exclusions', 'attachments']
     .map((table) => [table, reader.allRows(table as 'tickets') as unknown as Record<string, any>[]]));
@@ -69,6 +69,40 @@ describe('halopsa-rest', () => {
     expect(report.conformant).toBe(true);
     expect(tables.attachments).toHaveLength(0);
     expect(tables.exclusions).toMatchObject([{ entity_package_record_id: 'tickets-1001', detail: expect.stringContaining('jam.jpg (20480 bytes)') }]);
+  });
+
+  it.each([
+    [['assets', 'contracts'], ['Assets.csv', 'Contracts.csv'], ['assets', 'contracts']],
+    [['products'], ['Items.csv', 'ItemSuppliers.csv'], ['products', 'catalog_prices', 'vendor_products']],
+    [['ticket_comments', 'time_entries'], ['Actions.csv'], ['ticket_comments', 'time_entries']],
+    [['time_entries'], [], ['time_entries']],
+    [['tickets', 'ticket_comments', 'time_entries', 'attachments'], ['Tickets.csv', 'Actions.csv', 'Attachments.csv'],
+      ['tickets', 'ticket_comments', 'time_entries', 'exclusions']],
+  ])('leaves out %j whether or not the files are there', async (excluded, files, empty) => {
+    for (const changes of [{}, Object.fromEntries(files.map((file) => [file, null]))]) {
+      const { tables, outputPath, diagnostics } = await convert(changes, 'USD', excluded);
+      for (const [table, count] of Object.entries({ ...EXPECTED_COUNTS, exclusions: 1 })) {
+        expect(tables[table].length, table).toBe(empty.includes(table) ? 0 : count);
+      }
+      expect(checkProducerConformance(outputPath, { expectedCounts: {} }).conformant).toBe(true);
+      expect(diagnostics.filter((item) => item.code === 'RECORD_TYPE_EXCLUDED').map((item) => item.params.type)).toEqual([...excluded].sort());
+    }
+  });
+
+  it('refuses a selection that leaves a record without its parent', async () => {
+    await expect(convert({}, 'USD', ['ticket_comments'])).rejects.toThrow(/ticket_comments while time_entries/);
+    await expect(convert({}, 'USD', ['contacts'])).rejects.toThrow(/contacts/);
+  });
+
+  it('clears links to excluded records and keeps other custom fields', async () => {
+    const fields = JSON.stringify({ asset_id: '41', contract_id: '71', item_id: '51', Rack: 'B2' }).replaceAll('"', '""');
+    const tickets = (await readFile(join(fixtures, 'Tickets.csv'), 'utf8')).split('\n');
+    const row = `1004,12,21,31,Ada Byron,Linked,Text,New,Low,,,,,2026-06-01T09:00:00Z,,,Incident,1st Line,Tess Tech,"${fields}"`;
+    const { tables } = await convert({ 'Tickets.csv': `${tickets.join('\n').trimEnd()}\n${row}\n` }, 'USD', ['assets', 'contracts', 'products']);
+    const kept = tables.custom_field_values.filter((value) => value.entity_package_record_id === 'tickets-1004');
+    const text = JSON.stringify(kept);
+    expect(text).toContain('Rack');
+    expect(text).not.toMatch(/asset_id|contract_id|item_id/);
   });
 
   it('converts the same files to the same content', async () => {

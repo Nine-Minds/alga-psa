@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Kies die CSV-lêers van een HaloPSA-aflaai gelyktydig: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Gebruik hul oorspronklike name. Datums, kaartjienommers, outeurs van opmerkings en sigbaarheid bly behoue. Opsionele lêers sluit die volgende in: Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Kontrakte word as onaktiewe konsepte ingevoer. Koppel tegnici om nie-faktureerbare tyd in te voer. Aanhegselmetadata lys uitgeslote lêers. Verkoopsgeleenthede, kwotasies, bestellings, voorraadvlakke, fakture, projekte, afsprake, kennisbasisartikels, wagwoordvelde, en agente en spanne as rekords word uitgesluit.",
+        "omissions": "Verkoopsgeleenthede, kwotasies, bestellings, voorraadvlakke, fakture, projekte, afsprake, kennisbasisartikels, wagwoordvelde, en agente en spanne as rekords word uitgesluit.",
         "accountHelp": "Hergebruik hierdie sleutel vir elke invoer uit dieselfde HaloPSA-rekening. Gebruik net vir ’n ander rekening ’n ander sleutel. Rekords wat reeds ingevoer is, word oorgeslaan en nie bygewerk nie."
       },
       "boardMapping": {

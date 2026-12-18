@@ -9,7 +9,7 @@
  * account. Each assumption the documentation does not settle is marked
  * "unconfirmed" here and listed in `HALOPSA_UNCONFIRMED`, next to the connector.
  */
-import type { HaloPsaFeedName } from '@alga-psa/migration-connectors';
+import { haloPsaDescriptor, type HaloPsaFeedName } from '@alga-psa/migration-connectors';
 import type { LookupFn } from '@alga-psa/core/net/safeFetch';
 import {
   PullError,
@@ -38,6 +38,7 @@ import {
   HALOPSA_REQUEST_INTERVAL_MS,
 } from './feeds';
 
+const recordTypes = haloPsaDescriptor.recordTypes!;
 const SOURCE_TYPE = 'halopsa-rest';
 const LABELS = 'importExport.migration.pull.fields.halopsa';
 
@@ -488,6 +489,9 @@ class HaloAccount {
   }
 }
 
+const isExcluded = (feed: PullFeedDescriptor, options: PullOptions): boolean =>
+  Boolean(feed.recordType && options.excludeRecordTypes?.includes(feed.recordType));
+
 const mayHaveFiles = (row: HaloRow): boolean => Number(row.attachment_count ?? 1) !== 0;
 
 function withCustomFields(row: HaloRow): HaloRow {
@@ -535,7 +539,8 @@ export function createHaloPsaPuller(deps: HaloPsaPullerDeps = {}): MigrationPull
     fields: HALOPSA_FIELDS,
     feeds: HALOPSA_PULL_FEEDS,
     // Halo's teams are what the dialog calls boards.
-    options: { since: true, excludeBoards: true },
+    recordTypes,
+    options: { since: true, excludeBoards: true, excludeRecordTypes: true, recordTypes },
 
     async check(connection, options, context): Promise<PullCheckResult> {
       const session = new HaloSession(connection, context, deps);
@@ -574,6 +579,12 @@ export function createHaloPsaPuller(deps: HaloPsaPullerDeps = {}): MigrationPull
       const feeds: PullCheckFeed[] = [];
       const unreadable: string[] = [];
       for (const feed of HALOPSA_PULL_FEEDS) {
+        if (isExcluded(feed, options)) {
+          // HaloPSA has no count without a record, so a left out type is not
+          // asked for. The review keeps the total of an earlier check.
+          feeds.push({ feed: feed.feed, fileName: feed.fileName, reachable: false, atSource: null, selected: null, excluded: true });
+          continue;
+        }
         try {
           const atSource = await counts[feed.feed]();
           feeds.push({
@@ -582,17 +593,21 @@ export function createHaloPsaPuller(deps: HaloPsaPullerDeps = {}): MigrationPull
             selected: feed.filteredBySince && filtered ? null : atSource,
           });
         } catch (error) {
-          if (!HALOPSA_OPTIONAL_FEEDS.has(feed.feed) || !isUnavailable(error)) throw error;
+          // A required file that is refused can still be left out in the review.
+          // Left selected, it fails the pull.
+          const optional = HALOPSA_OPTIONAL_FEEDS.has(feed.feed);
+          if (!(optional || feed.excludable) || !isUnavailable(error)) throw error;
           const message = error instanceof Error ? error.message : String(error);
-          context.logger.warn('[pull:halopsa] optional feed could not be read', { feed: feed.feed, message });
+          context.logger.warn('[pull:halopsa] feed could not be read', { feed: feed.feed, message });
           unreadable.push(feed.feed);
-          // Zero, not null: null would count the feed at what the source holds.
-          feeds.push({ feed: feed.feed, fileName: feed.fileName, reachable: false, atSource: null, selected: 0, message });
+          // Zero for a file the pull goes on without: null would count it at what the source holds.
+          feeds.push({ feed: feed.feed, fileName: feed.fileName, reachable: false, atSource: null, selected: optional ? 0 : null, message });
         }
       }
 
       const boards: PullBoardChoice[] = [];
-      for (const team of await account.teamRows()) {
+      const ticketsRead = feeds.some((feed) => feed.feed === 'Tickets' && feed.reachable);
+      for (const team of ticketsRead ? await account.teamRows() : []) {
         const id = positive(team.id), name = text(team.name);
         if (!id || !name) continue;
         const { total } = await first('Tickets', 'tickets', { domain: 'reqs', team: id });
@@ -609,7 +624,7 @@ export function createHaloPsaPuller(deps: HaloPsaPullerDeps = {}): MigrationPull
       const stored: PullFeedStored[] = [];
 
       for (const feed of HALOPSA_PULL_FEEDS) {
-        if (completed.has(feed.feed)) continue;
+        if (completed.has(feed.feed) || isExcluded(feed, options)) continue;
         const resuming = checkpoint.feed === feed.feed;
         const firstPart = resuming ? (checkpoint.nextPart ?? 1) : 1;
         const before = resuming ? (checkpoint.records ?? 0) : 0;

@@ -2,7 +2,7 @@ import type { MigrationConversionNote } from './types';
 import { hasPermission } from '@alga-psa/auth';
 import type { getCurrentUser } from '@alga-psa/user-composition/actions';
 import { isMigrationSourceType } from '@alga-psa/jobs/lib/migrations/sourceTypes';
-import { connectWiseFiles, mspManagerFeeds } from '@alga-psa/migration-connectors/recordTypeSelection';
+import { connectWiseFiles, haloPsaFiles, mspManagerFeeds } from '@alga-psa/migration-connectors/recordTypeSelection';
 
 type Actor = Awaited<ReturnType<typeof getCurrentUser>>;
 
@@ -10,13 +10,6 @@ type Actor = Awaited<ReturnType<typeof getCurrentUser>>;
 export async function canReadPrices(user: Actor): Promise<boolean> {
   return Boolean(user && await hasPermission(user, 'billing', 'read'));
 }
-
-// HaloPSA files that carry no price or cost column. Every other Halo file
-// (Items, ItemSuppliers, Contracts, or a name this list does not know) does.
-const haloPsaFilesWithoutPrices = new Set([
-  'clients.csv', 'sites.csv', 'users.csv', 'agents.csv',
-  'tickets.csv', 'actions.csv', 'attachments.csv', 'assets.csv',
-]);
 
 // Use the stored source type even before staging supplies a manifest. Only
 // known non-billing feeds are safe. A workbook can contain the entire export.
@@ -37,7 +30,9 @@ export function sourceContainsPrices(job: Record<string, unknown>, originalName 
     return !feed || mspManagerFeeds[feed] === 'contracts';
   }
   if (job.source_type === 'halopsa-rest' || job.source_system === 'halopsa') {
-    return !haloPsaFilesWithoutPrices.has(name);
+    if (name === 'agents.csv') return false;
+    const file = Object.keys(haloPsaFiles).find(key => key.toLowerCase() === name);
+    return !file || haloPsaFiles[file] === 'products' || haloPsaFiles[file] === 'contracts';
   }
   // A source type this build does not know may hold prices.
   return Boolean(job.source_type) && !isMigrationSourceType(job.source_type);

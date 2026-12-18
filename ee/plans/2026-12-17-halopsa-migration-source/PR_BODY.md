@@ -9,24 +9,28 @@ also be uploaded, and `alga-migrate pull halopsa-rest <dir>` writes them.
 documentation and OpenAPI file Halo publishes. The mapping stays unverified
 until a customer supplies a pulled directory.
 
-## Not finished: do not merge yet
+## Leaving record types out
 
-These parts build on "Exclude record types from migrations" (#4877), which is
-now on `main` and merged into this branch:
+HaloPSA uses the record type picker from #4877, like ConnectWise and MSP Manager:
 
 - [x] **Price protection on downloads.** `sourceContainsPrices` in
       `server/src/lib/migrations/migrationPriceAccess.ts`: HaloPSA `Items.csv`,
       `ItemSuppliers.csv`, `Contracts.csv`, their parts and any unrecognized
       HaloPSA file need `billing:read` to list or download, and so does every
-      file of a source type this build does not know. Tested in
-      `migrationSourceFileDownloadRoute.test.ts`.
-- [ ] The HaloPSA record types and the file-to-type map, so an operator can leave
-      types out. Excluding comments also excludes time entries.
-- [ ] Skipping excluded files in the puller, the connector and the file check.
-- [ ] `MigrationStager`: excluding products also excludes prices and supplier
+      file of a source type this build does not know.
+- [x] The HaloPSA record types and the file-to-type map. An action is both a
+      comment and its time, so comments can only be left out together with time.
+      Time can be left out on its own.
+- [x] Excluded files are skipped in the puller, the connector and the file check.
+      Nothing is requested from HaloPSA for an excluded type, not even a count.
+- [x] `MigrationStager`: excluding products also excludes prices and supplier
       offers.
-- [ ] `csv/engine.ts`: the HaloPSA id columns in `EXPORT_REFERENCE_COLUMNS`.
-- [ ] The HaloPSA upload form and omissions text with the record type picker.
+- [x] `csv/engine.ts`: the HaloPSA id columns in `EXPORT_REFERENCE_COLUMNS`.
+- [x] The HaloPSA upload form offers the picker. What the selection already says
+      is no longer repeated in the omissions text, in every locale.
+
+If HaloPSA refuses tickets, actions or assets, the review still opens and names
+them, so they can be left out. Left selected, the pull fails.
 
 ## What it imports
 
@@ -64,6 +68,9 @@ Opportunities and stock levels are the likeliest follow-ups.
 - The conversion engine can write external identifiers and report a source row
   number. Both are off unless a connector asks, so the other sources produce the
   same packages.
+- `EXPORT_REFERENCE_COLUMNS` gained `contract_id`, `item_id`, `action_id` and
+  `attachment_id`. For any source, an unmapped column with one of those names is
+  now dropped with a warning when the type it points to is excluded.
 - A supplier offer from an external PSA import needs `vendor:update`, and
   `vendor:create` for a new vendor. Spreadsheet vendor lists are unchanged.
 - There is no migration and no new application SQL.
@@ -73,11 +80,17 @@ Opportunities and stock levels are the likeliest follow-ups.
 - Connector: conformance and row counts, each mapping, references across files,
   missing optional files, malformed rows.
 - Puller, against a fake account: paging, short lists and histories, token
-  renewal, rate limits, GET only, resume, `since`, team exclusion, secrets.
-- Server and browser: upload, missing files, copy in every locale.
+  renewal, rate limits, GET only, resume, `since`, team exclusion, secrets. With
+  types excluded, the request log shows no call to their endpoints.
+- Server and browser: upload, missing files, excluded files, copy in every
+  locale, price files listed and downloaded only with `billing:read`.
 - Real database: pulled parts through prepare, plan and apply, repeat import,
-  later import, work dates across midnight, missing permissions. The test is in
-  the Citus runtime list.
+  later import, work dates across midnight, missing permissions, and the same
+  exclusions twice without duplicates. The test is in the Citus runtime list. The
+  exclusion case has run on Postgres only so far, not on Citus.
+- By hand in the app, against a mock HaloPSA server with invented data: assets
+  and contracts excluded, shown as left out in the review, never requested, and
+  the import completed without them.
 
 ## HaloPSA facts its documentation does not confirm
 

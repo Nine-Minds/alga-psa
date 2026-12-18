@@ -12,7 +12,7 @@ import { HALOPSA_FILES, haloPsaConnector } from '@alga-psa/migration-connectors'
 import type { PullRequestFn } from '../src/transport';
 import {
   createRedactingLogger, pullSecretValues, validatePullConnection,
-  type PullCheckpoint, type PullContext, type PullFeedProgress,
+  type PullCheckpoint, type PullContext, type PullFeedProgress, type PullOptions,
 } from '../src/framework';
 import { DirectoryPullSink } from '../src/sinks/directorySink';
 import { MemoryPullSink } from '../src/sinks/memorySink';
@@ -156,7 +156,7 @@ function table(sink: MemoryPullSink, fileName: string): Row[] {
   return lines.map((line) => Object.fromEntries(header.split(',').map((name, index) => [name, cells(line)[index]])));
 }
 
-async function pull(source: ReturnType<typeof fakeHalo>, options = ALL as { since: string | null; excludeBoards: string[] }, deps: HaloPsaPullerDeps = {}) {
+async function pull(source: ReturnType<typeof fakeHalo>, options: PullOptions = ALL, deps: HaloPsaPullerDeps = {}) {
   const run = harness(source, deps);
   const sink = new MemoryPullSink();
   const result = await run.puller.pull(connection(), options, sink, run.context);
@@ -374,7 +374,49 @@ describe('HaloPSA puller', () => {
     const run = harness(refuse('Item', 'ClientContract', 'Attachment'));
     const check = await run.puller.check(connection(), ALL, run.context);
     expect(check.unreadable).toEqual(['Attachments', 'Items', 'ItemSuppliers', 'Contracts']);
+    // A refused ticket list can be left out in the review, so the check says so and the copy fails.
+    const denied = await harness(refuse('Tickets')).puller.check(connection(), ALL, run.context);
+    expect(denied).toMatchObject({ unreadable: ['Tickets'] });
+    expect(denied.boards).toBeUndefined();
+    await expect(pull(refuse('Tickets'))).rejects.toMatchObject({ code: 'source_permission_missing' });
     await expect(pull(refuse('Users'))).rejects.toMatchObject({ code: 'source_permission_missing', message: expect.stringContaining('/Users') });
+  });
+
+  /** Every `/api/<resource>` the fake account was asked for. */
+  const asked = (source: ReturnType<typeof fakeHalo>) =>
+    new Set(source.requests.filter((seen) => seen.path.startsWith('/api/')).map((seen) => seen.path.split('/')[2]));
+
+  it.each([
+    [['assets', 'contracts'], ['Asset', 'ClientContract'], ['Assets', 'Contracts']],
+    [['products'], ['Item'], ['Items', 'ItemSuppliers']],
+    [['ticket_comments', 'time_entries'], ['Actions'], ['Actions']],
+    [['tickets', 'ticket_comments', 'time_entries', 'attachments'],
+      ['Tickets', 'Actions', 'Attachment', 'Status', 'Priority', 'TicketType', 'Team'], ['Tickets', 'Actions', 'Attachments']],
+  ])('never asks HaloPSA for the excluded %j, at the check or the copy', async (excludeRecordTypes, endpoints, feeds) => {
+    const options = { ...ALL, excludeRecordTypes };
+    const checked = fakeHalo();
+    const run = harness(checked);
+    const check = await run.puller.check(connection(), options, run.context);
+    expect(check.feeds.filter((feed) => feed.excluded).map((feed) => feed.feed)).toEqual(feeds);
+    expect(check.unreadable).toEqual([]);
+
+    const copied = fakeHalo();
+    const path = await directory();
+    const copy = harness(copied);
+    const result = await copy.puller.pull(connection(), options, new DirectoryPullSink(path), copy.context);
+    for (const source of [checked, copied]) {
+      expect([...asked(source)].filter((resource) => endpoints.includes(resource))).toEqual([]);
+    }
+    expect(result.feeds.map((feed) => feed.feed)).toEqual(HALOPSA_PULL_FEEDS.map((feed) => feed.feed).filter((feed) => !feeds.includes(feed)));
+    // The smaller set of files still converts under the same selection.
+    const produced = await haloPsaConnector.produce({ inputDir: path, outputPath: join(path, 'out.amp'), namespace: 'example', defaultCurrency: 'USD', excludeRecordTypes });
+    for (const type of excludeRecordTypes) expect(produced.rowCounts[type] ?? 0, type).toBe(0);
+  });
+
+  it('still reads the actions when only time is left out', async () => {
+    const source = fakeHalo();
+    const { sink } = await pull(source, { ...ALL, excludeRecordTypes: ['time_entries'] });
+    expect(table(sink, 'Actions.csv')).toHaveLength(3);
   });
 
   it('leaves no half-written file behind a failure', async () => {

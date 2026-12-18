@@ -27,6 +27,16 @@ In **Settings → Migrations**, choose **HaloPSA**.
 Keep the same **Source account key** for every import from one HaloPSA account.
 Records that were imported before are skipped, not updated.
 
+Record types can be left out on either path. An excluded type is not requested
+from HaloPSA, its files are not needed, and they are ignored when present.
+
+- Excluding products also leaves out prices and supplier offers.
+- An action is both the comment and its time. Time can be left out on its own.
+  Comments can be left out only together with time.
+- Clients, sites and users are always required, and so is `Agents.csv`.
+- A field that carries the id of an excluded asset, contract or item is dropped
+  with a warning.
+
 ## Files
 
 Each file has the columns listed here, and no others: the puller writes an

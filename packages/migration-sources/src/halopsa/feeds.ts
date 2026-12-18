@@ -6,6 +6,7 @@
  * as a stream and the actions of a large account do not fit in its memory.
  */
 import { HALOPSA_FILES, type HaloPsaFeedName } from '@alga-psa/migration-connectors';
+import { haloPsaFiles, haloPsaRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import type { PullFeedDescriptor } from '../framework';
 
 /** Documented for Tickets only; the other lists are asked for the same (unconfirmed). */
@@ -26,8 +27,20 @@ export const HALOPSA_ACTION_COUNT = 500;
 /** Tickets and what hangs off them follow the review step's options. */
 const TICKET_FEEDS: ReadonlySet<HaloPsaFeedName> = new Set(['Tickets', 'Actions', 'Attachments']);
 
+/** Where a file feeds other tables than its record type alone. */
+const AMP_ENTITIES: Partial<Record<HaloPsaFeedName, readonly string[]>> = {
+  Agents: [],
+  Actions: ['ticket_comments', 'time_entries'],
+  Attachments: [],
+  Items: ['products', 'catalog_prices'],
+  ItemSuppliers: ['vendor_products'],
+};
+
 export const HALOPSA_PULL_FEEDS: readonly (PullFeedDescriptor & { feed: HaloPsaFeedName })[] = HALOPSA_FILES.map((file) => ({
   feed: file.feed,
+  recordType: haloPsaFiles[file.fileName],
+  ...(AMP_ENTITIES[file.feed] ? { ampEntities: AMP_ENTITIES[file.feed] } : {}),
+  excludable: haloPsaRecordTypes.some((item) => item.type === haloPsaFiles[file.fileName] && !item.always),
   fileName: file.fileName,
   format: 'csv' as const,
   columns: file.columns,

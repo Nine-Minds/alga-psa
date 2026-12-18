@@ -16,7 +16,7 @@ import CustomSelect from '@alga-psa/ui/components/CustomSelect';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@alga-psa/ui/components/Tabs';
 import type { AmpEntityType } from '@alga-psa/migration-spec';
-import { connectWiseRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
+import { connectWiseRecordTypes, haloPsaRecordTypes, mspManagerRecordTypes } from '@alga-psa/migration-connectors/recordTypeSelection';
 import {
   UploadSessionClientError,
   uploadFileInSession,
@@ -329,7 +329,8 @@ const UploadPackageDialog = ({ isOpen, onClose, onCreated }: UploadPackageDialog
   // Uploads can use the connectors' data-only rosters even while pull
   // discovery is pending or unavailable.
   const uploadRoster = source === 'connectwise-psa-csv' ? connectWiseRecordTypes
-    : source === 'mspmanager-odata' ? mspManagerRecordTypes : undefined;
+    : source === 'mspmanager-odata' ? mspManagerRecordTypes
+      : source === 'halopsa-rest' ? haloPsaRecordTypes : undefined;
 
   useEffect(() => {
     if (!isOpen) return;

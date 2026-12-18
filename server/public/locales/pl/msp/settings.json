@@ -3124,7 +3124,7 @@
       },
       "haloPsa": {
         "instructions": "Wybierz razem pliki CSV z jednego pobrania z HaloPSA: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Zachowaj ich oryginalne nazwy. Daty, numery zgłoszeń, autorzy komentarzy i widoczność zostaną zachowane. Możesz też dołączyć Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Umowy są importowane jako nieaktywne wersje robocze. Przypisz techników, aby zaimportować czas niepodlegający rozliczeniu. Metadane załączników wskazują pominięte pliki. Pomijane są szanse sprzedaży, oferty, zamówienia, stany magazynowe, faktury, projekty, spotkania, artykuły bazy wiedzy, pola haseł oraz agenci i zespoły jako rekordy.",
+        "omissions": "Pomijane są szanse sprzedaży, oferty, zamówienia, stany magazynowe, faktury, projekty, spotkania, artykuły bazy wiedzy, pola haseł oraz agenci i zespoły jako rekordy.",
         "accountHelp": "Używaj tego klucza przy każdym imporcie z tego samego konta HaloPSA. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "boardMapping": {

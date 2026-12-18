@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Wählen Sie die CSV-Dateien eines HaloPSA-Abrufs zusammen aus: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Verwenden Sie die ursprünglichen Namen. Datumsangaben, Ticketnummern, Kommentarautoren und Sichtbarkeit bleiben erhalten. Optional sind Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Verträge werden als inaktive Entwürfe importiert. Ordnen Sie Techniker zu, um nicht abrechenbare Zeiten zu importieren. Die Metadaten der Anhänge listen ausgeschlossene Dateien auf. Verkaufschancen, Angebote, Bestellungen, Lagerbestände, Rechnungen, Projekte, Termine, Artikel der Wissensdatenbank, Kennwortfelder sowie Agenten und Teams als Datensätze sind ausgeschlossen.",
+        "omissions": "Verkaufschancen, Angebote, Bestellungen, Lagerbestände, Rechnungen, Projekte, Termine, Artikel der Wissensdatenbank, Kennwortfelder sowie Agenten und Teams als Datensätze sind ausgeschlossen.",
         "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Import aus demselben HaloPSA-Konto. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
       },
       "boardMapping": {
