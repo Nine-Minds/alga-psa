@@ -365,20 +365,18 @@ class HaloAccount {
   /**
    * The tickets whose actions and files belong in the import, in id order. After
    * a restart the ticket file is already stored and cannot be read back, so the
-   * ids come from HaloPSA again.
+   * ids come from HaloPSA again. Each page yields an empty batch: it reports on
+   * the file being pulled, and leaves the stored ticket file's row alone.
    */
-  private async selectedTickets(): Promise<Map<string, boolean>> {
-    if (this.selected) return this.selected;
+  private async* rebuildSelection(position: string): AsyncGenerator<Batch> {
     const lookups = await this.lookups();
     const selected = new Map<string, boolean>();
     for await (const batch of this.ticketPages(null)) {
       for (const row of this.select(batch.rows, lookups)) selected.set(idOf(row.id), mayHaveFiles(row));
-      // A report, so the idle watch sees that the source still answers.
-      await this.context.onProgress(progressOf('Tickets', selected.size, 0, 'stored'));
+      yield { rows: [], position };
     }
     this.context.logger.info('[pull:halopsa] rebuilt the selected ticket set after a resume', { tickets: selected.size });
     this.selected = selected;
-    return selected;
   }
 
   private async* perTicket(
@@ -386,7 +384,8 @@ class HaloAccount {
     read: (ticket: string, files: boolean) => Promise<HaloRow[]> | HaloRow[],
   ): AsyncGenerator<Batch> {
     const after = position === null ? 0 : Number(position);
-    const tickets = [...await this.selectedTickets()].sort(([left], [right]) => Number(left) - Number(right));
+    if (!this.selected) yield* this.rebuildSelection(String(after));
+    const tickets = [...this.selected ?? []].sort(([left], [right]) => Number(left) - Number(right));
     for (const [id, files] of tickets) {
       if (Number(id) > after) yield { rows: await read(id, files), position: id };
     }

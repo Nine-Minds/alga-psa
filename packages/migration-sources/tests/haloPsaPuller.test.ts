@@ -440,13 +440,20 @@ describe('HaloPSA puller', () => {
     await expect(run.puller.pull(connection(), ALL, sink, run.context)).rejects.toThrow();
     expect(run.saved.at(-1)).toMatchObject({ feed: 'Actions', position: '1002', nextPart: 3, records: 4 });
 
+    const tickets = run.progress.filter((item) => item.feed === 'Tickets').at(-1);
+    expect(tickets).toMatchObject({ received: 3, parts: 2, state: 'stored' });
+
     down = false;
     source.requests.length = 0;
+    run.progress.length = 0;
     const result = await run.puller.pull(connection(), ALL, sink, run.context);
     expect(source.of('Actions').map((request) => request.query.get('ticket_id'))).toEqual(['1003']);
     expect(source.of('Client')).toHaveLength(0);
     expect(table(sink, 'Actions.csv').map((row) => row.note)).toEqual(data.Actions.map((row) => row.note));
     expect(result.feeds.find((feed) => feed.feed === 'Actions')).toMatchObject({ records: 6, parts: 3 });
+    // Reading the ticket ids again reports on the actions, never on the stored ticket file.
+    expect(run.progress.filter((item) => item.feed === 'Tickets')).toEqual([]);
+    expect(run.progress[0]).toMatchObject({ feed: 'Actions', received: 4, parts: 2, state: 'pulling' });
   });
 
   it('resumes a paged file at the page after the last stored one', async () => {
