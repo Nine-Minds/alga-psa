@@ -91,10 +91,11 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 696 unique ordered names, including marketplace pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
+  it('has 697 unique ordered names, including the ticket email event ledger, marketplace pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms and task description image tables', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(696);
-    expect(new Set(order).size).toBe(696);
+    expect(order).toHaveLength(697);
+    expect(new Set(order).size).toBe(697);
+    expect(order).toContain('ticket_email_event_deliveries');
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
     expect(order).toContain('tenant_payment_terms');

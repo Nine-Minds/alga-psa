@@ -201,6 +201,7 @@ function emailTemplateDefs() {
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetAcceptanceRequest.cjs')).getTemplate());
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetCheckinReminder.cjs')).getTemplate());
   defs.push(require(path.join(migrationsDir, 'utils/templates/email/assets/assetCheckoutOverdue.cjs')).getTemplate());
+  defs.push(require(path.join(migrationsDir, 'utils/templates/email/system/userMentioned.cjs')).getTemplate());
   return defs;
 }
 

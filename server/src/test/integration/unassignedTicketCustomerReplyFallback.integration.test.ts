@@ -47,6 +47,7 @@ vi.mock('../../lib/notifications/sendEventEmail', async (importOriginal) => ({
       recipientUserId: params.recipientUserId,
       replyContext: params.replyContext,
     });
+    return [params.to];
   }),
 }));
 

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import inventory from "../../../../../docs/plans/2026-07-17-email-template-variables-inventory.json";
 import {
   getSampleDataForPreview,
+  previewConditionPredicate,
   replaceTemplateSampleVariables,
 } from "../templateSampleData";
 import { getNestedTemplateExampleData } from "./exampleData";
@@ -107,6 +108,14 @@ describe("email template variable registry", () => {
     }
   });
 
+  it("types the mention comment body as raw HTML for template insertion", () => {
+    expect(
+      templateVariableRegistry["user-mentioned"].variables.find(
+        variable => variable.path === "comment.contentHtml",
+      )?.type,
+    ).toBe("raw-html");
+  });
+
   it("strictly renders every locale using registry examples", () => {
     const templates = inventory.categories.flatMap(
       (category) => category.templates,
@@ -162,8 +171,7 @@ describe("email template variable registry", () => {
         require(path.join(repositoryRoot, inventoryTemplate.sourceFile)) as TemplateModule
       ).getTemplate();
       for (const translation of template.translations) {
-        // The preview and the test send build their sample data the same way;
-        // the test send additionally gates {{#if}} on the sample keys.
+        // The test send additionally gates conditionals on the sample keys.
         const sampleData = getSampleDataForPreview(
           template.templateName,
           `${translation.htmlContent}\n${translation.textContent}`,
@@ -175,8 +183,8 @@ describe("email template variable registry", () => {
           translation.textContent,
         ];
         for (const show of [
-          undefined,
-          (condition: string) => Object.hasOwn(sampleData, condition),
+          previewConditionPredicate(template.templateName),
+          previewConditionPredicate(template.templateName, sampleData),
         ]) {
           const rendered = pieces
             .map((piece) => replaceTemplateSampleVariables(piece, sampleData, show))
@@ -187,6 +195,31 @@ describe("email template variable registry", () => {
           ).toEqual([]);
         }
       }
+    }
+  });
+
+  it("shows a sample ticket description but omits it when the ticket came from email", () => {
+    const templateName = "ticket-created-client";
+    const entry = inventory.categories.flatMap(({ templates }) => templates)
+      .find((template) => template.templateName === templateName);
+    if (!entry) throw new Error(`Missing template inventory entry: ${templateName}`);
+    const template = (
+      require(path.join(repositoryRoot, entry.sourceFile)) as TemplateModule
+    ).getTemplate();
+    const preview = template.translations.find((translation) => translation.language === "en")!;
+    const sampleData = getSampleDataForPreview(templateName, `${preview.htmlContent}\n${preview.textContent}`);
+    for (const [source, descriptionKey] of [
+      [preview.htmlContent, "ticket.descriptionHtml"],
+      [preview.textContent, "ticket.description"],
+    ]) {
+      for (const show of [
+        previewConditionPredicate(templateName),
+        previewConditionPredicate(templateName, sampleData),
+      ]) {
+        expect(replaceTemplateSampleVariables(source, sampleData, show)).toContain(sampleData[descriptionKey]);
+      }
+      const emailOriginData = { ...sampleData, "ticket.fromEmail": "true" };
+      expect(replaceTemplateSampleVariables(source, emailOriginData)).not.toContain(sampleData[descriptionKey]);
     }
   });
 });
