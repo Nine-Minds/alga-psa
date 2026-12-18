@@ -196,6 +196,34 @@ describe('contractRecurringShape', () => {
       const stored = recurringShapeFromStoredLines([storedAdvanceFixed, storedHourly('advance'), storedUsage], ctx);
       expect(diffRecurringShapes(stored, recurringShapeFromWizard(advanceWizard)).length).toBeGreaterThan(0);
     });
+
+    it('matches stored lines when inheriting fixed lines resume as undefined and overridden fixed lines stay explicit', () => {
+      const stored = recurringShapeFromStoredLines(
+        [
+          storedFixed('Overridden', { billing_timing: 'arrears', custom_rate: 1000, members: [member('s1')] }),
+          storedFixed('Inheriting', { billing_timing: 'advance', custom_rate: 2000, members: [member('s2')] }),
+          storedFixed('Products', {
+            billing_timing: 'advance',
+            members: [member('p1', { item_kind: 'product', quantity: 2, custom_rate: 500 })],
+          }),
+          storedHourly('arrears'),
+          storedUsage,
+        ],
+        ctx,
+      );
+      const resumed = recurringShapeFromWizard({
+        ...base,
+        billing_timing: 'advance',
+        fixed_lines: [
+          wizardLine('Overridden', { billing_timing: 'arrears', base_rate: 1000, services: [svc('s1')] }),
+          wizardLine('Inheriting', { billing_timing: undefined, base_rate: 2000, services: [svc('s2')] }),
+        ],
+        product_services: [{ service_id: 'p1', service_name: 'p1', quantity: 2, custom_rate: 500 }],
+        hourly_services: [{ service_id: 'h1', hourly_rate: 12000 }],
+        usage_services: [{ service_id: 'u1', unit_rate: 500, unit_of_measure: 'GB' }],
+      });
+      expect(diffRecurringShapes(stored, resumed)).toEqual([]);
+    });
   });
 });
 

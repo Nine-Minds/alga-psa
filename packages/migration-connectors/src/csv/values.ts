@@ -7,6 +7,11 @@
 
 import { decimalTextToMinorUnits, isSupportedCurrency, MoneyInputError } from '@alga-psa/core/formatters';
 
+/** Spreadsheet exports vary the case and separators of source identifiers. */
+export function spreadsheetKey(key: string): string {
+  return key.trim().toLowerCase().replace(/[\s_-]+/g, '');
+}
+
 const RFC3339_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME_NO_OFFSET = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?(\.\d+)?$/;
@@ -42,9 +47,16 @@ export function normalizeTimestamp(raw: string): string | undefined {
   }
   const withOffset = value.match(DATE_TIME_WITH_OFFSET);
   if (withOffset) {
+    // Check the source wall time before the offset can hide a rollover
+    // such as February 30 becoming March 2.
+    const local = `${withOffset[1]}T${withOffset[2]}:${withOffset[3] ?? '00'}`;
+    const unshifted = new Date(`${local}Z`);
+    if (!(unshifted.getUTCFullYear() > 0) || unshifted.toISOString().slice(0, 19) !== local) {
+      return undefined;
+    }
     // Shift whole seconds only; Date would truncate source sub-millisecond
     // precision. An offset never changes the fractional part of a second.
-    const parsed = new Date(`${withOffset[1]}T${withOffset[2]}:${withOffset[3] ?? '00'}${withOffset[5]}`);
+    const parsed = new Date(local + withOffset[5]);
     if (Number.isNaN(parsed.getTime())) {
       return undefined;
     }

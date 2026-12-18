@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useFormatters, useTranslation } from '@alga-psa/ui/lib/i18n/client';
-import { Card, Box } from '@radix-ui/themes';
+import { Card } from '@alga-psa/ui/components/Card';
 import { Alert, AlertDescription, AlertTitle } from '@alga-psa/ui/components/Alert';
 import { Button } from '@alga-psa/ui/components/Button';
 import { Input } from '@alga-psa/ui/components/Input';
@@ -1587,8 +1587,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
 
   if (isLoading) {
     return (
-      <Card size="2">
-        <Box p="4">
+      <Card>
+        <div className="p-4">
           <LoadingIndicator
             className="py-12 text-muted-foreground"
             layout="stacked"
@@ -1596,7 +1596,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             text={t('quoteForm.loading', { defaultValue: 'Loading quote form...' })}
             textClassName="text-muted-foreground"
           />
-        </Box>
+        </div>
       </Card>
     );
   }
@@ -1657,8 +1657,8 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
       })();
 
   return (
-    <Card size="2">
-      <Box p="4" className="space-y-6">
+    <Card>
+      <div className="p-4 space-y-6">
         <Button
           id="quote-form-back-to-list"
           variant="soft"
@@ -2305,7 +2305,7 @@ const QuoteForm: React.FC<QuoteFormProps> = ({
             </aside>
           )}
         </div>
-      </Box>
+      </div>
 
       {/* Send dialog */}
       <Dialog

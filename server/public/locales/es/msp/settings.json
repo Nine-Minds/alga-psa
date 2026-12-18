@@ -173,7 +173,13 @@
       "noLimit": " (Sin límite)",
       "ofLimit": " de {{limit}}",
       "addLicensePrompt": "Para agregar un nuevo usuario debe adquirir licencias adicionales",
-      "addLicense": "Agregar licencia"
+      "addLicense": "Agregar licencia",
+      "addLicenses": "Agregar licencias",
+      "limitReached": "Todas sus licencias de usuario MSP están en uso.",
+      "invitationsHoldSeats_one": "{{count}} invitación pendiente ocupa la última licencia libre, por lo que no se puede enviar una invitación nueva. Revóquela o agregue licencias.",
+      "invitationsHoldSeats_other": "{{count}} invitaciones pendientes ocupan las licencias restantes, por lo que no se puede enviar una invitación nueva. Revoque una o agregue licencias.",
+      "askAdmin": "Pida a un administrador de la cuenta que agregue licencias.",
+      "opensInNewTab": "Se abre en una pestaña nueva, así lo que ingresó aquí se conserva."
     },
     "search": "Buscar usuarios",
     "filter": {
@@ -2675,9 +2681,9 @@
         "priceBookPermissionDenied": "Necesita permiso para ver la facturación para importar una lista de precios.",
         "catalogCreatePermissionDenied": "Para realizar esta importación, necesita permiso para crear elementos del catálogo.",
         "pricesPermissionDenied": "Necesita permiso para ver la facturación para descargar los precios.",
-        "cwFilesInvalid": "Seleccione los seis archivos CSV de ConnectWise no vacíos con los nombres documentados.",
+        "cwFilesInvalid": "Seleccione los archivos CSV de ConnectWise para los tipos de registro elegidos. Use los nombres de archivo documentados y compruebe que ningún archivo esté vacío.",
         "cwFeedUnknown": "Archivos no reconocidos: {{files}}. Use solo los nombres de archivo CSV de ConnectWise indicados.",
-        "mspFilesInvalid": "Seleccione los ocho archivos no vacíos con sus nombres originales.",
+        "mspFilesInvalid": "Seleccione los archivos no vacíos de MSP Manager con sus nombres originales para los tipos de registro elegidos, o un único libro XLSX con las hojas necesarias.",
         "mspFeedMissing": "Faltan fuentes: {{files}}. Añada estos archivos y seleccione de nuevo el conjunto completo.",
         "mspFeedDuplicate": "Fuentes duplicadas: {{files}}. Seleccione solo un archivo por fuente, aunque los formatos sean distintos.",
         "mspFeedUnknown": "Archivos no reconocidos: {{files}}. Use solo las fuentes indicadas con sus nombres originales.",
@@ -2716,7 +2722,9 @@
         "snipeItTokenMissing": "Introduzca un token de API de Snipe-IT para extraer los datos.",
         "snipeItAuthFailed": "Snipe-IT rechazó el token de API. Verifique el token y sus permisos de lectura.",
         "snipeItRateLimited": "Snipe-IT limitó la velocidad de la solicitud. Espere un momento e inténtelo de nuevo.",
-        "snipeItPullFailed": "No se pudieron extraer los datos de Snipe-IT. Compruebe la URL base, la conectividad y el token de API."
+        "snipeItPullFailed": "No se pudieron extraer los datos de Snipe-IT. Compruebe la URL base, la conectividad y el token de API.",
+        "recordTypeInvalid": "Seleccione los tipos de registros disponibles para este origen.",
+        "recordTypeRequired": "No se puede excluir un tipo de registro obligatorio."
       },
       "carried": {
         "title": "Historial conservado",
@@ -3082,7 +3090,7 @@
       },
       "connectWise": {
         "instructions": "Seleccione juntos los seis archivos CSV exportados de ConnectWise: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Use los encabezados de columna documentados. Se conservan las fechas y los números originales de los tickets, las fechas de los comentarios, las referencias a contactos y la visibilidad. También puede incluir products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Los contratos se importan como borradores inactivos. Asigne los técnicos para importar tiempo no facturable. Los metadatos de los adjuntos indican qué archivos se excluyeron. Se excluyen las facturas, los documentos, los tableros, los técnicos y las reglas de flujo de trabajo.",
+        "omissions": "Se excluyen las facturas, los documentos, los tableros, los técnicos y las reglas de flujo de trabajo.",
         "accountHelp": "Reutilice esta clave para cada exportación de la misma cuenta de ConnectWise, incluidas las correcciones. Use otra clave solo para otra cuenta. Los registros ya importados se omiten, no se actualizan."
       },
       "mspManager": {
@@ -3090,7 +3098,7 @@
         "generic": "Paquete AMP o CSV/XLSX genérico",
         "instructions": "Seleccione juntos los ocho archivos de MSP Manager: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses y Users. Conserve sus nombres y las extensiones .csv, .xlsx o .json. Se conservan las fechas, números de ticket, autores y visibilidad de los comentarios. También puede incluir ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "También puede seleccionar un único libro de Excel que los contenga como hojas separadas. Las hojas se identifican por su nombre o, si tienen nombres genéricos, por sus columnas.",
-        "omissions": "Los contratos se importan como borradores inactivos. Asigne los técnicos para importar tiempo no facturable. Los metadatos de los adjuntos indican qué archivos se excluyeron. Users no crea cuentas. Se excluyen los artículos de conocimiento, las facturas, los proyectos, las colas y las asignaciones de técnicos.",
+        "omissions": "Users no crea cuentas. Se excluyen los artículos de conocimiento, las facturas, los proyectos, las colas y las asignaciones de técnicos.",
         "accountLabel": "Clave de la cuenta de origen",
         "accountHelp": "Reutilice esta clave para cada exportación de la misma cuenta de MSP Manager, incluidas las correcciones. Use otra clave solo para otra cuenta. Los registros ya importados se omiten, no se actualizan."
       },
@@ -3110,6 +3118,7 @@
         "BOARD_STATUS_INVALID": "El estado seleccionado no es válido para el tablero de destino. Selecciónelo de nuevo.",
         "BOARD_PRIORITY_INVALID": "La prioridad seleccionada no es válida para el tablero de destino. Selecciónela de nuevo.",
         "BOARD_CATEGORY_INVALID": "La categoría seleccionada no es válida para el tablero de destino. Selecciónela de nuevo.",
+        "INTERACTION_TYPE_MISSING": "El tipo de interacción asignado ya no existe en este inquilino.",
         "BOARD_SUBCATEGORY_INVALID": "La subcategoría debe pertenecer a la categoría seleccionada en el tablero de destino.",
         "TICKET_SOURCE_DATES_UNUSABLE": "No se pueden conservar las fechas del ticket: deben ser válidas, no futuras, cronológicas y coherentes con el estado asignado. Se usará la hora de importación.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "No se puede conservar la fecha del comentario: debe ser válida, no futura y posterior o igual a la apertura efectiva del ticket. Se usará la hora de importación.",
@@ -3152,7 +3161,8 @@
         "referencedRowSkipped": "La referencia {{column}} apunta a un registro que se omitió. Se omitió la fila.",
         "textTruncated": "El texto de {{column}} superaba el tamaño permitido para la importación y se acortó.",
         "rowIds": "Faltaban los ID de origen de {{count}} filas. Se usaron números de fila; mantenga la exportación sin cambios.",
-        "tooLarge": "Un valor superó el tamaño permitido y se omitió."
+        "tooLarge": "Un valor superó el tamaño permitido y se omitió.",
+        "excludedReference": "Se eliminaron los vínculos de {{column}} porque se excluyó el tipo de destino. Filas afectadas: {{count}}."
       },
       "entities": {
         "organizations": "Organizaciones",
@@ -3449,16 +3459,17 @@
           "pending": "En espera",
           "pulling": "Copiando",
           "stored": "Copiado",
-          "failed": "Falló"
+          "failed": "Falló",
+          "excluded": "Excluido por el operador"
         },
         "options": {
           "sinceLabel": "Solo registros modificados a partir de",
-          "sinceHelp": "Déjelo vacío para traer todo. Clientes, ubicaciones, contactos y activos se traen siempre completos, para que ningún ticket llegue sin ellos.",
+          "sinceHelp": "La fecha solo filtra los tickets y sus comentarios, registros de tiempo y archivos adjuntos.",
           "boardsLabel": "Tableros que se excluyen",
           "boardOption": "{{board}}: {{count}} tickets",
           "changed": "Los recuentos de arriba corresponden a la selección anterior. Actualícelos para ver qué traería esta.",
           "since": "Registros modificados a partir del {{date}}",
-          "sinceNone": "Todo lo que contiene el origen",
+          "sinceNone": "Todas las fechas",
           "excluded": "Tableros excluidos: {{count}}"
         },
         "limit": {
@@ -3469,7 +3480,7 @@
           "adviceBoards": "Excluya más tableros para que la selección quede por debajo del límite.",
           "adviceFixed": "Estos registros siempre se traen completos, así que ninguna opción de aquí puede reducirlos. Esta fuente todavía no se puede importar de una sola vez: cancele esta importación y consulte al soporte de Alga cómo traerla por etapas.",
           "unknown": "{{feed}}: la fuente tiene {{selected}} registros en total, y una importación puede convertir {{limit}}. Cuántos de ellos seleccionan estas opciones solo se sabe cuando se ejecuta la copia.",
-          "unknownPackage": "La fuente tiene {{selected}} registros en total, y una importación puede convertir {{limit}}. Cuántos de ellos seleccionan estas opciones solo se sabe cuando se ejecuta la copia.",
+          "unknownPackage": "Las fuentes seleccionadas podrían generar {{selected}} filas. El límite de importación es de {{limit}} filas. La cantidad exacta depende de los registros que se copien.",
           "unknownAdvice": "Puede iniciar la copia. Si llegan más registros que el límite, la conversión los rechaza y no se importa nada, por lo que una selección más estrecha es la opción más segura."
         },
         "unreadable": "Esto no se pudo leer con esta conexión: {{feeds}}",
@@ -3521,6 +3532,31 @@
         "omissions": "El hardware se concilia con los dispositivos sincronizados por RMM existentes antes de escribir datos. Las licencias se importan con los titulares de sus puestos; los accesorios, consumibles y componentes se importan como existencias en una ubicación de inventario por cada ubicación de Snipe-IT. Las claves de producto nunca se extraen.",
         "pulling": "Extrayendo desde Snipe-IT…",
         "connectSubmit": "Extraer e iniciar importación"
+      },
+      "selection": {
+        "title": "Tipos de registros que se importarán",
+        "preset": "Solo tickets y registros de tiempo",
+        "attachments": "Archivos adjuntos",
+        "always": "Obligatorio para este origen",
+        "requiredBy": "Necesario para {{name}}",
+        "excluded": "{{name}} — Excluido por el operador",
+        "excludedCount": "{{name}} — Excluido por el operador ({{atSource}} en el origen)",
+        "leftOut": "Tipos excluidos — {{names}}",
+        "upload": "Cargue los archivos de los tipos seleccionados. Puede omitir los archivos de los tipos excluidos.",
+        "contractDrafts": "Los contratos se importan como borradores inactivos.",
+        "technicians": "Asigne los técnicos para importar tiempo no facturable.",
+        "attachmentMetadata": "Los metadatos de los adjuntos indican qué archivos se excluyeron.",
+        "limit": "Excluya tipos de registros para reducir la selección y actualice los recuentos.",
+        "connectWisePullComments": "Si omite los comentarios, no se importarán las notas, las respuestas ni las descripciones de los tickets.",
+        "omit": {
+          "tickets": "Si lo omite — Se omitirán los tickets y su historial.",
+          "ticket_comments": "Si lo omite — Se omitirán las notas y respuestas de los tickets.",
+          "time_entries": "Si lo omite — Se omitirá el tiempo registrado en los tickets.",
+          "attachments": "Si lo omite — Se omitirá la lista de nombres y tamaños de los archivos adjuntos.",
+          "assets": "Si lo omite — Se omitirán los activos y sus vínculos con los tickets.",
+          "contracts": "Si lo omite — Se omitirán los borradores de contratos y los vínculos a líneas de contrato.",
+          "products": "Si lo omite — Se omitirán los productos y los precios unitarios."
+        }
       }
     },
     "jobDetails": {

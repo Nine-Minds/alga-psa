@@ -8,7 +8,6 @@ import { BlockNoteView } from '@blocknote/mantine';
 import { BlockNoteSchema, defaultBlockSpecs } from '@blocknote/core';
 import { useAppTheme } from '@alga-psa/ui/hooks/useAppTheme';
 import type { CoManagedRichTextDocument } from '@alga-psa/co-managed/conversationRichText';
-import '@blocknote/core/fonts/inter.css';
 import '@alga-psa/ui/editor/blocknote-styles.css';
 
 // Resource-bearing blocks need an owner-qualified upload/read path. Keeping them
