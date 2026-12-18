@@ -158,10 +158,7 @@ export default function LicensePurchaseForm({ className }: LicensePurchaseFormPr
         setCustomerUnverified(true);
         setLoading(false);
       } else {
-        setError(
-          previewResult.error
-          || t('subscriptionForm.errors.prepareUpdate', { defaultValue: 'Failed to prepare license update' })
-        );
+        setError(t('subscriptionForm.errors.prepareUpdate', { defaultValue: 'Failed to prepare license update' }));
         setLoading(false);
       }
     } catch (err) {

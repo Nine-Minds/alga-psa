@@ -71,10 +71,11 @@ describe('LicensePurchaseForm preview failures', () => {
     await waitFor(() => expect(mocks.addLicenses).toHaveBeenCalledWith(1));
   });
 
-  it('shows any other preview failure instead of falling through to checkout', async () => {
+  it('shows any other preview failure translated instead of falling through to checkout', async () => {
     mocks.preview.mockResolvedValue({ success: false, error: 'Failed to get invoice preview' });
     await clickPurchase();
-    await waitFor(() => expect(screen.getByText('Failed to get invoice preview')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Failed to prepare license update')).toBeInTheDocument());
+    expect(screen.queryByText('Failed to get invoice preview')).toBeNull();
     expect(mocks.addLicenses).not.toHaveBeenCalled();
   });
 });
