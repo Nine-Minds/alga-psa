@@ -59,12 +59,13 @@ import {
 } from '../actions/clientLookupActions';
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
-import { Monitor, Network, Server, Smartphone, Printer as PrinterIcon, Router, Shield, Radio, Scale, MapPin, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Monitor, Network, Server, Smartphone, Printer as PrinterIcon, Router, Shield, Radio, Scale, MapPin, ExternalLink } from 'lucide-react';
 import { Text } from '@radix-ui/themes';
 import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUIComponent';
 import { useClientDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { assetDetailHref } from '../lib/assetListUrlState';
+import BackNav from '@alga-psa/ui/components/BackNav';
 
 interface AssetFormProps {
   assetId?: string;
@@ -1575,6 +1576,15 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   return (
     <div id="asset-form-container" className="space-y-4">
       <div id="asset-form-header" className="flex justify-between items-center">
+        {/* Full-page edit only: the drawer passes onCancel/hideActions and create has its own flow. */}
+        {!createMode && !onCancel && !hideActions && (
+          <BackNav id="asset-edit-back-button" href="/msp/assets" restoreReturnFilters>
+            <div className="flex items-center gap-2">
+              <ArrowLeft size={16} />
+              <span>{t('assetDetailHeader.backToAssets', { defaultValue: 'Back to Assets' })}</span>
+            </div>
+          </BackNav>
+        )}
         <h1 className="text-2xl font-bold text-[rgb(var(--color-text-900))]">
           {createMode ? t('fullIntake.title', { defaultValue: 'Add asset' }) : t('assetForm.heading', { defaultValue: 'Edit Asset' })}
         </h1>

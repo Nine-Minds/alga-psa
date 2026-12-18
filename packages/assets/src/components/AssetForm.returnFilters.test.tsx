@@ -58,8 +58,10 @@ vi.mock('../actions/assetStatusActions', () => ({
   ]),
 }));
 
+let mockSearch = '';
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockRouterPush, refresh: vi.fn(), back: mockRouterBack }),
+  useSearchParams: () => new URLSearchParams(mockSearch),
 }));
 
 vi.mock('next/link', () => ({
@@ -184,6 +186,7 @@ const asset = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockSearch = '';
   mockGetAssetTypes.mockResolvedValue(REGISTRY);
   mockGetAsset.mockResolvedValue(asset);
   mockGetVendors.mockResolvedValue([]);
@@ -240,5 +243,35 @@ describe('AssetForm returnFilters', () => {
     fireEvent.submit(document.getElementById('asset-edit-form')!);
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
     expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
+  describe('Back to Assets control', () => {
+    it('restores the list filters from the edit URL', async () => {
+      mockSearch = `returnFilters=${encodeURIComponent(FILTERS)}`;
+      render(<AssetForm assetId={ASSET_ID} returnFilters={FILTERS} />);
+      await screen.findByLabelText('name');
+      const back = document.getElementById('asset-edit-back-button')!;
+      expect(back.textContent).toContain('Back to Assets');
+      fireEvent.click(back);
+      expect(mockRouterPush).toHaveBeenCalledWith(`/msp/assets?${FILTERS}`);
+    });
+
+    it('goes to the plain list without returnFilters', async () => {
+      render(<AssetForm assetId={ASSET_ID} />);
+      await screen.findByLabelText('name');
+      fireEvent.click(document.getElementById('asset-edit-back-button')!);
+      expect(mockRouterPush).toHaveBeenCalledWith('/msp/assets');
+    });
+
+    it('is absent in create mode and in drawer mode', async () => {
+      const { unmount } = render(<AssetForm createMode />);
+      await screen.findByLabelText('name');
+      expect(document.getElementById('asset-edit-back-button')).toBeNull();
+      unmount();
+
+      render(<AssetForm assetId={ASSET_ID} onCancel={vi.fn()} hideActions />);
+      await screen.findByLabelText('name');
+      expect(document.getElementById('asset-edit-back-button')).toBeNull();
+    });
   });
 });
