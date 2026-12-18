@@ -154,7 +154,8 @@
       "durationSameDay": "Die Dauer muss am selben Tag enden",
       "endSameDay": "Die Endzeit muss am selben Tag wie die Startzeit liegen",
       "invalidTimeRange": "Geben Sie einen gültigen Zeitraum ein",
-      "billableExceedsDuration": "Die abrechenbare Dauer darf die Gesamtdauer nicht überschreiten"
+      "billableExceedsDuration": "Die abrechenbare Dauer darf die Gesamtdauer nicht überschreiten",
+      "servicesLoadFailed": "Die Dienste konnten nicht geladen werden. Schließen Sie dies und versuchen Sie es erneut."
     },
     "serviceSource": {
       "task": "Standard aus Aufgabe",

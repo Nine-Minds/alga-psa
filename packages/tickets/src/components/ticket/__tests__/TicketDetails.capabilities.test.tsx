@@ -146,6 +146,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: async () => undefined }),
   useSchedulingCallbacks: () => ({
     renderAgentSchedule: vi.fn(),
     launchTimeEntry: vi.fn(),

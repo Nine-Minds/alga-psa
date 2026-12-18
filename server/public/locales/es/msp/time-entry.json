@@ -154,7 +154,8 @@
       "durationSameDay": "La duración debe terminar el mismo día",
       "endSameDay": "La hora de finalización debe ser el mismo día que la hora de inicio",
       "invalidTimeRange": "Introduzca un rango de tiempo válido",
-      "billableExceedsDuration": "La duración facturable no puede superar la duración total"
+      "billableExceedsDuration": "La duración facturable no puede superar la duración total",
+      "servicesLoadFailed": "No se pudieron cargar los servicios. Cierre esto e inténtelo de nuevo."
     },
     "serviceSource": {
       "task": "Predeterminado de la tarea",

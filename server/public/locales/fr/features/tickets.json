@@ -628,6 +628,13 @@
       "attachments_other": "{{count}} pièces jointes",
       "show": "Afficher l'e-mail d'origine",
       "hide": "Masquer l'e-mail d'origine"
+    },
+    "timeLog": {
+      "logTime": "Enregistrer du temps",
+      "remove": "Ne pas enregistrer de temps",
+      "fromStopwatch": "Depuis le chronomètre. La publication l'arrête.",
+      "chip": "Temps enregistré avec ce commentaire",
+      "unavailableScheduled": "Impossible d'enregistrer du temps avec un commentaire planifié"
     }
   },
   "responseState": {
@@ -2122,7 +2129,8 @@
       "hr": "h",
       "hrs": "h",
       "min": "min"
-    }
+    },
+    "fromComment": "Depuis le commentaire"
   },
   "liveUpdates": {
     "editing": {

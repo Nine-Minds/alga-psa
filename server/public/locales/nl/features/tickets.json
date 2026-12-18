@@ -628,6 +628,13 @@
       "attachments_other": "{{count}} bijlagen",
       "show": "Originele e-mail tonen",
       "hide": "Originele e-mail verbergen"
+    },
+    "timeLog": {
+      "logTime": "Tijd registreren",
+      "remove": "Geen tijd registreren",
+      "fromStopwatch": "Van de stopwatch. Plaatsen stopt deze.",
+      "chip": "Tijd geregistreerd bij deze reactie",
+      "unavailableScheduled": "Bij een geplande reactie kan geen tijd worden geregistreerd"
     }
   },
   "responseState": {
@@ -2122,7 +2129,8 @@
       "hr": "uur",
       "hrs": "uur",
       "min": "min"
-    }
+    },
+    "fromComment": "Uit reactie"
   },
   "liveUpdates": {
     "editing": {

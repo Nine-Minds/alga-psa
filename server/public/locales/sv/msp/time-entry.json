@@ -154,7 +154,8 @@
       "durationSameDay": "Tidsintervallet måste sluta samma dag",
       "endSameDay": "Sluttiden måste vara samma dag som starttiden",
       "invalidTimeRange": "Ange ett giltigt tidsintervall",
-      "billableExceedsDuration": "Den fakturerbara tiden får inte överstiga den totala tiden"
+      "billableExceedsDuration": "Den fakturerbara tiden får inte överstiga den totala tiden",
+      "servicesLoadFailed": "Tjänsterna kunde inte läsas in. Stäng detta och försök igen."
     },
     "serviceSource": {
       "task": "Standard från uppgift",

@@ -154,7 +154,8 @@
       "durationSameDay": "Czas trwania musi kończyć się tego samego dnia",
       "endSameDay": "Godzina zakończenia musi przypadać tego samego dnia co godzina rozpoczęcia",
       "invalidTimeRange": "Wprowadź prawidłowy zakres czasu",
-      "billableExceedsDuration": "Czas rozliczalny nie może przekraczać całkowitego czasu trwania"
+      "billableExceedsDuration": "Czas rozliczalny nie może przekraczać całkowitego czasu trwania",
+      "servicesLoadFailed": "Nie udało się wczytać usług. Zamknij to i spróbuj ponownie."
     },
     "serviceSource": {
       "task": "Domyślnie z zadania",

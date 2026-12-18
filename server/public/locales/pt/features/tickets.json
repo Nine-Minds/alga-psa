@@ -628,6 +628,13 @@
       "attachments_other": "{{count}} anexos",
       "show": "Mostrar e-mail original",
       "hide": "Ocultar e-mail original"
+    },
+    "timeLog": {
+      "logTime": "Registrar tempo",
+      "remove": "Não registrar tempo",
+      "fromStopwatch": "Do cronômetro. A publicação o interrompe.",
+      "chip": "Tempo registrado com este comentário",
+      "unavailableScheduled": "Não é possível registrar tempo com um comentário agendado"
     }
   },
   "responseState": {
@@ -2122,7 +2129,8 @@
       "hr": "horas",
       "hrs": "horas",
       "min": "min"
-    }
+    },
+    "fromComment": "Do comentário"
   },
   "liveUpdates": {
     "editing": {

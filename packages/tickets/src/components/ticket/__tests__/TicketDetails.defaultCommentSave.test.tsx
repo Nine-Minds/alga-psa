@@ -29,6 +29,8 @@ const previewBundlePropagationMock = vi.fn();
 const findBoardByIdMock = vi.fn();
 const getTicketByIdMock = vi.fn();
 const fetchBundleChildrenMock = vi.fn();
+const refreshStopwatchMock = vi.fn(async () => undefined);
+const getCurrentUserPermissionsMock = vi.fn(async () => [] as string[]);
 let conversationProps: any;
 let ticketInfoProps: any;
 
@@ -72,6 +74,7 @@ vi.mock('@alga-psa/ui', () => ({
 }));
 
 vi.mock('@alga-psa/ui/context', () => ({
+  useStopwatch: () => ({ session: null, refresh: refreshStopwatchMock }),
   useSchedulingCallbacks: () => ({
     launchTimeEntry: vi.fn(),
     launchScheduleEntry: vi.fn(),
@@ -173,7 +176,7 @@ vi.mock('../../../actions/close-rules/closeRuleActions', () => ({
 vi.mock('@alga-psa/user-composition/actions', () => ({
   findUserById: vi.fn().mockResolvedValue(null),
   getCurrentUser: vi.fn().mockResolvedValue(null),
-  getCurrentUserPermissions: vi.fn().mockResolvedValue([]),
+  getCurrentUserPermissions: () => getCurrentUserPermissionsMock(),
   searchUsersForMentions: vi.fn().mockResolvedValue([]),
 }));
 
@@ -414,6 +417,59 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
     });
     expect(updateTicketMock).not.toHaveBeenCalled();
     expect(updateTicketWithCacheMock).not.toHaveBeenCalled();
+  });
+
+  describe('time logged with the comment', () => {
+    const time = { durationMinutes: 15, serviceId: 'service-1', stopwatchSessionId: 'session-1' };
+
+    async function submitWithTime(isResolution: boolean, statusId: string | null, schedule: any = null) {
+      getCurrentUserPermissionsMock.mockResolvedValue(['time_entry:create']);
+      await act(async () => { renderAsDrawerHost(); });
+      await act(async () => { conversationProps.onNewCommentContentChange(commentBlocks); });
+      let result: boolean | undefined;
+      await act(async () => {
+        result = await conversationProps.onAddNewComment(false, isResolution, statusId, undefined, schedule, undefined, undefined, time);
+      });
+      return result;
+    }
+
+    it('offers it from the permission a drawer host has to fetch, and passes it in the one call', async () => {
+      expect(await submitWithTime(false, 'status-waiting')).toBe(true);
+      expect(conversationProps.canLogTimeWithComment).toBe(true);
+      expect(addTicketCommentForCurrentUserMock).toHaveBeenCalledTimes(1);
+      const call = addTicketCommentForCurrentUserMock.mock.calls[0];
+      expect(call[9]).toMatchObject({ statusId: 'status-waiting' });
+      expect(call[10]).toEqual(time);
+      expect(refreshStopwatchMock).toHaveBeenCalled();
+    });
+
+    it('is not offered without time_entry:create', async () => {
+      getCurrentUserPermissionsMock.mockResolvedValue(['ticket:update']);
+      await act(async () => { renderAsDrawerHost(); });
+      expect(conversationProps.canLogTimeWithComment).toBe(false);
+    });
+
+    it('is dropped from a scheduled comment', async () => {
+      await submitWithTime(false, null, { publishAt: '2099-01-01T00:00:00.000Z', timeZone: 'UTC' });
+      expect(addTicketCommentForCurrentUserMock.mock.calls[0][10]).toBeUndefined();
+    });
+
+    it('tells the close check the time is coming, and an override still logs it', async () => {
+      checkTicketClosureMock.mockResolvedValue({
+        wouldClose: true, allowed: false, canOverride: true,
+        failures: [{ rule: 'checklist_incomplete', message: 'Checklist incomplete' }],
+      });
+      addTicketCommentWithCacheMock.mockResolvedValue({ comment_id: 'comment-1' });
+
+      expect(await submitWithTime(true, 'status-closed')).toBe(false);
+      expect(checkTicketClosureMock).toHaveBeenCalledWith('ticket-1', 'status-closed', null, { resolutionComment: true, timeEntry: true });
+      expect(addTicketCommentForCurrentUserMock).not.toHaveBeenCalled();
+
+      await act(async () => { fireEvent.click(screen.getByText('Close anyway')); });
+      await waitFor(() => expect(addTicketCommentWithCacheMock).toHaveBeenCalledTimes(1));
+      expect(addTicketCommentWithCacheMock.mock.calls[0][9]).toMatchObject({ statusId: 'status-closed', overrideCloseRules: true });
+      expect(addTicketCommentWithCacheMock.mock.calls[0][10]).toEqual(time);
+    });
   });
 
   it('posts a plain comment with no status rider when nothing was picked', async () => {

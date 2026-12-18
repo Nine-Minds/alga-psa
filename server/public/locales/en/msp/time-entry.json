@@ -154,7 +154,8 @@
       "durationSameDay": "Duration must end on the same day",
       "endSameDay": "End time must be on the same day as start time",
       "invalidTimeRange": "Enter a valid time range",
-      "billableExceedsDuration": "Billable duration cannot exceed total duration"
+      "billableExceedsDuration": "Billable duration cannot exceed total duration",
+      "servicesLoadFailed": "Services could not be loaded. Close this and try again."
     },
     "serviceSource": {
       "task": "Default from task",

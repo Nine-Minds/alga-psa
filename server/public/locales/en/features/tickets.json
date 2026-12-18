@@ -628,6 +628,13 @@
       "attachments_other": "{{count}} attachments",
       "show": "Show original email",
       "hide": "Hide original email"
+    },
+    "timeLog": {
+      "logTime": "Log time",
+      "remove": "Do not log time",
+      "fromStopwatch": "From the stopwatch. Posting stops it.",
+      "chip": "Time logged with this comment",
+      "unavailableScheduled": "Time cannot be logged with a scheduled comment"
     }
   },
   "responseState": {
@@ -2122,7 +2129,8 @@
       "hr": "hr",
       "hrs": "hrs",
       "min": "min"
-    }
+    },
+    "fromComment": "From comment"
   },
   "liveUpdates": {
     "editing": {
