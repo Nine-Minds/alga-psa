@@ -51,6 +51,7 @@ const RMM_DEVICE_SYNC_JOB = 'rmm-device-sync';
 const RMM_INVENTORY_SYNC_JOB = 'rmm-inventory-sync';
 const ACCOUNTING_SYNC_CYCLE_JOB = 'accounting-sync-cycle';
 const HUDU_AUTO_SYNC_JOB = 'hudu-auto-sync';
+const MARKETPLACE_READER_INGEST_JOB = 'marketplace-reader-ingest';
 const MIGRATION_APPLY_JOB = 'migration_apply';
 const MIGRATION_PREPARE_JOB = 'migration_prepare';
 const MIGRATION_PULL_JOB = 'migration_pull';
@@ -342,6 +343,7 @@ export async function initializeJobHandlersForWorker(): Promise<void> {
   registerForwardedJobHandler(RMM_INVENTORY_SYNC_JOB);
   registerForwardedJobHandler(ACCOUNTING_SYNC_CYCLE_JOB);
   registerForwardedJobHandler(HUDU_AUTO_SYNC_JOB);
+  registerForwardedJobHandler(MARKETPLACE_READER_INGEST_JOB);
   selfTenantedJobHandlers.add(MIGRATION_APPLY_JOB);
   registerJobHandlerForActivities(MIGRATION_APPLY_JOB, async (jobId, data) => {
     const activity = Context.current();

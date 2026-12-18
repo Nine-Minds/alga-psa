@@ -38,7 +38,11 @@ vi.mock('@alga-psa/clients/actions/contact-actions/contactActions', () => ({
 vi.mock('@alga-psa/client-portal/actions/portal-actions/portalInvitationActions', () => ({
   sendPortalInvitation: mocks.send, createClientPortalUser: mocks.create,
 }));
-vi.mock('@/lib/actions/licensingActions', () => ({ getLicenseUsageAction: vi.fn(async () => ({ success: false })) }));
+vi.mock('@/lib/actions/licensingActions', () => ({
+  getLicenseUsageAction: vi.fn(async () => ({ success: false })),
+  getUserSeatAvailabilityAction: vi.fn(async () => null),
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@alga-psa/clients/components/contacts/QuickAddContact', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/UserPicker', () => ({ default: () => null }));
 vi.mock('@alga-psa/ui/components/ClientPicker', () => ({ ClientPicker: () => null }));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { projectReadableRecord } from '@alga-psa/authorization/recordProjection';
 import {
   ASSET_MAINTENANCE_SCHEDULE_SOURCE,
   ASSET_RECORD_SOURCE,
@@ -16,6 +17,19 @@ import {
 } from '@alga-psa/authorization/recordProjectionDescriptors';
 
 describe('source-aware record projection policy', () => {
+  it.each(['start_time', 'time_entries.end_time', 'values.billable_duration'])(
+    'withholds worked hours when %s is hidden', (field) => {
+      const entry = {
+        entry_id: 'entry-1', start_time: '2026-02-01T09:00:00Z', end_time: '2026-02-01T10:30:00Z',
+        billable_duration: 0, duration_hours: 1.5,
+      };
+      expect(projectReadableRecord('time_entry', entry, [])).toEqual(entry);
+      const projected = projectReadableRecord('time_entry', entry, [field]);
+      expect(projected).toHaveProperty('entry_id', entry.entry_id);
+      expect(projected).not.toHaveProperty('duration_hours');
+    },
+  );
+
   it('does not borrow an unrelated assignee decision for a comment author from the same user table', () => {
     const policy = createRecordProjectionPolicy(['tickets.assigned_to'], TICKET_RECORD_SOURCE);
     const author = { comment_id: 'comment-1', user_id: 'author-1', created_by: 'author-1', note: 'Visible note' };

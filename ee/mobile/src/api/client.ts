@@ -1,6 +1,7 @@
 import type { ApiRequest, ApiResult } from "./types";
 import { analytics } from "../analytics/analytics";
 import { MobileAnalyticsEvents } from "../analytics/events";
+import { logger } from "../logging/logger";
 import { nextCorrelationId } from "../telemetry/correlation";
 
 type CreateApiClientOptions = {
@@ -269,6 +270,12 @@ export function createApiClient(options: CreateApiClientOptions): ApiClient {
             return { ok: false, error: { kind: "canceled", message: "Request canceled" } };
           }
 
+          // Anything thrown before a response lands here, including a body that could not be encoded.
+          logger.warn("API request failed without a response", {
+            method: req.method,
+            path: normalizePathForAnalytics(req.path),
+            error,
+          });
           return {
             ok: false,
             error: { kind: "network", message: "Network request failed", cause: error },

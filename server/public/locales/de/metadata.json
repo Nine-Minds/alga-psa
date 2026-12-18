@@ -205,6 +205,9 @@
       "title": "Lagerbestand",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Lagerwert"
       }
     },
     "knowledgeBase": {

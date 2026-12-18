@@ -222,6 +222,27 @@
       "missingDescription": "Daar is geen intekening op Gmail-stootkennisgewings vir {{mailbox}} nie. Geen inkomende e-pos sal dus hier aankom nie. Kies “Verfris Pub/Sub en monitering” om die intekening te registreer.",
       "expiringTitle": "Intekening op Gmail-stootkennisgewings verval binne ’n dag",
       "expiringDescription": "’n Intekening op Gmail-stootkennisgewings is sewe dae lank geldig. Kies “Verfris Pub/Sub en monitering” voordat die intekening verval. Anders sal die aflewering van inkomende e-pos sonder verdere kennisgewing stop."
+    },
+    "trustedGateway": {
+      "title": "Vertroude inkomende poort",
+      "description": "As 'n e-possekuriteitspoort boodskappe herskryf voordat hierdie posbus dit ontvang, kan die ontvangende bediener die sender se verifikasie laat misluk, al het die poort dit geverifieer. Kies hoe die poort se uitspraak vertrou moet word. Dit raak slegs die koppeling van die sender aan 'n kliëntkontak — dit geld nooit vir interne gebruikers nie.",
+      "modeLabel": "Poortvertrouensmodus",
+      "modes": {
+        "off": "Af (slegs ontvangende posbediener)",
+        "arcSealed": "Verifieer die poort se ARC-seël",
+        "mtaArcPass": "Steun op die posbediener se ARC-resultaat"
+      },
+      "idsLabel": "Vertroude authserv-ids",
+      "idsPlaceholder": "mx.example.net",
+      "idsHelp": "Kommageskei. Gebruik die naam wat die poort aan die begin van sy Authentication-Results-kopskrif plaas (byvoorbeeld mx.avanan.net). Slegs poorte wat u hier lys, word vertrou.",
+      "contactOnly": "Slegs kontaktoeskrywing. Boodskappe van adresse wat aan interne gebruikers behoort, word steeds slegs deur die ontvangende bediener geverifieer.",
+      "verifies": {
+        "arcSealed": "Alga kontroleer self die boodskap se ARC-seëls. 'n Gelyste poort word slegs vertrou wanneer die seël geverifieer word, die seël se ondertekeningsdomein die poort se authserv-id of 'n ouerdomein daarvan is, en die poort 'n belynde SPF- of DKIM-slaag rapporteer.",
+        "mtaArcPass": "Alga kontroleer nie self die ARC-seël nie. Dit steun daarop dat u ontvangende posbediener arc=pass rapporteer. 'n Gelyste poort word slegs vertrou wanneer die seël se ondertekeningsdomein sy authserv-id of 'n ouerdomein daarvan is, en dit 'n belynde SPF- of DKIM-slaag rapporteer."
+      },
+      "save": "Stoor",
+      "saved": "Instellings vir vertroude poort gestoor",
+      "saveFailed": "Kon nie instellings vir vertroude poort stoor nie"
     }
   },
   "forms": {

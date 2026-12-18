@@ -7,6 +7,7 @@ import '@/config/coManagedMenu';
 import { useCoManagedPurchaseNavigation } from '@enterprise/components/co-managed/useCoManagedPurchaseNavigation';
 import { CO_MANAGED_ACCESS_CHANGED } from '@/components/co-managed/accessRefresh';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
+import { canShowInventoryValue } from '@/lib/actions/inventoryValueNavigation';
 import Sidebar from './Sidebar';
 import {
   bottomMenuItems,
@@ -382,9 +383,24 @@ export default function SidebarWithFeatureFlags({ directoryShell, ...props }: Si
     () => filterNavigationSectionsByEdition(extensionsNavigationSections, edition),
     [edition],
   );
+  const [showInventoryValue, setShowInventoryValue] = useState(false);
+  useEffect(() => {
+    setShowInventoryValue(false);
+    if (props.mode !== 'inventory') return;
+    let active = true;
+    void canShowInventoryValue().then(
+      allowed => { if (active) setShowInventoryValue(allowed); },
+      () => { if (active) setShowInventoryValue(false); },
+    );
+    return () => { active = false; };
+  }, [props.mode, userPermissions]);
+
   const inventorySections = useMemo(
-    () => filterNavigationSectionsByEdition(inventoryNavigationSections, edition),
-    [edition],
+    () => filterNavigationSectionsByEdition(inventoryNavigationSections, edition).map(section => ({
+      ...section,
+      items: section.items.filter(item => item.href !== '/msp/inventory/value' || showInventoryValue),
+    })),
+    [edition, showInventoryValue],
   );
 
   return (

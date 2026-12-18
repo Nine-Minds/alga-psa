@@ -129,16 +129,19 @@ export const REPORT_IDS = [
   'employee-utilization',
   'project-hours',
   'sla',
+  'sla-breach',
   'csat-dashboard',
   'csat-analytics',
   'contract-reports',
   'profitability',
   'spend-by-billing-profile',
   'deferred-revenue',
+  'ar-aging',
   'opportunity-pipeline',
   'inventory-margin',
   'inventory-write-offs',
   'inventory-ghost-usage',
+  'inventory-value',
   'warranty-aging',
 ] as const;
 
@@ -286,6 +289,29 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     employeeScope: 'none',
   },
   {
+    id: 'sla-breach',
+    titleKey: 'reportsPage.reportCatalog.slaBreach.title',
+    titleDefault: 'SLA Breach Rate',
+    descriptionKey: 'reportsPage.reportCatalog.slaBreach.description',
+    descriptionDefault:
+      'Response and resolution breach rates per technician and per client, with the breached tickets behind each rate.',
+    category: 'service',
+    icon: 'shield-check',
+    // Same capability as SLA attainment: no policies to configure, no report to read.
+    products: ['psa'],
+    minimumTier: 'pro',
+    // Ticket-derived outcomes, so `ticket:read` — not `sla_policy:read`, which governs who may configure
+    // policies. The same pair the `sla` entry above carries, because it is the same data read two ways.
+    requiredPermissions: [READ_REPORTS, READ_TICKETS],
+    rangeMode: 'days',
+    clientScope: 'narrowed',
+    // Per-technician rows are breach outcomes on tickets, not timesheet data, so they follow the same
+    // rule as the technician breakdown the `sla` entry already shows rather than the roster rule that
+    // governs seeing someone else's hours. The action carries a `rowScope` so an "own rows only" mode
+    // is one predicate away if that is ever decided differently for both entries at once.
+    employeeScope: 'none',
+  },
+  {
     id: 'csat-dashboard',
     titleKey: 'reportsPage.reportCatalog.csatDashboard.title',
     titleDefault: 'CSAT Dashboard',
@@ -403,6 +429,28 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     employeeScope: 'none',
   },
   {
+    id: 'ar-aging',
+    titleKey: 'reportsPage.reportCatalog.arAging.title',
+    titleDefault: 'AR Aging',
+    descriptionKey: 'reportsPage.reportCatalog.arAging.description',
+    descriptionDefault:
+      'Outstanding invoice balances per client, aged into current, 1–30, 31–60, 61–90 and 90+ days.',
+    category: 'billing',
+    icon: 'hand-coins',
+    products: ['psa'],
+    minimumTier: 'pro',
+    requiredPermissions: [READ_REPORTS, READ_BILLING],
+    // A balance as of a day, not a span: a rolling "last 30 days" would filter nothing here, because
+    // what a client owes today includes every invoice still unpaid from before the window. So the
+    // header says what the figures are, and the as-of day is the report's own control in the pane.
+    rangeMode: 'none',
+    fixedWindowKey: 'reportsPage.dateRange.asOfDate',
+    fixedWindowDefault: 'Balances as of the date chosen below',
+    // Invoices hang off clients, so a narrowed viewer sees their clients' receivables.
+    clientScope: 'narrowed',
+    employeeScope: 'none',
+  },
+  {
     id: 'opportunity-pipeline',
     titleKey: 'reportsPage.reportCatalog.opportunityPipeline.title',
     titleDefault: 'Opportunity Pipeline',
@@ -481,6 +529,28 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     employeeScope: 'none',
   },
   {
+    id: 'inventory-value',
+    titleKey: 'reportsPage.reportCatalog.inventoryValue.title',
+    titleDefault: 'Inventory Value',
+    descriptionKey: 'reportsPage.reportCatalog.inventoryValue.description',
+    descriptionDefault: 'Stock on hand valued at cost, by product and location, totalled per currency.',
+    category: 'inventory',
+    icon: 'package',
+    products: ['psa'],
+    minimumTier: 'solo',
+    requiredPermissions: [READ_REPORTS, READ_INVENTORY],
+    href: '/msp/inventory/value',
+    // What is on the shelf right now. Valuing it "over the last 30 days" means nothing: a window would
+    // not change a single quantity on hand.
+    rangeMode: 'none',
+    fixedWindowKey: 'reportsPage.dateRange.stockOnHandNow',
+    fixedWindowDefault: 'Stock on hand now, valued at cost',
+    // The shop's own stock, bought with the MSP's money: there is no client to attribute a shelf to, so
+    // a narrowed viewer is refused rather than shown a valuation that is nobody's.
+    clientScope: { mode: 'unrestricted-only', reason: 'not_client_attributable', table: 'stock_levels' },
+    employeeScope: 'none',
+  },
+  {
     id: 'warranty-aging',
     titleKey: 'reportsPage.reportCatalog.warrantyAging.title',
     titleDefault: 'Warranty Aging',
@@ -509,7 +579,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
 ];
 
 /**
- * The three inventory reports carry no plan floor, and the catalog is where that is decided.
+ * The three pre-existing inventory reports carry no plan floor, and the catalog is where that is decided.
  *
  * Each of them has had a screen of its own, in the Inventory sidebar, since long before this hub, and
  * nothing in the app has ever gated inventory on the plan — there is no `TIER_FEATURES` entry for it, the
@@ -523,7 +593,11 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
  * not already read: the reports still require `inventory:read`, internal-only, and refuse a
  * client-restricted viewer where the figures are not a client's.
  */
-export const INVENTORY_HAS_NO_PLAN_FLOOR = ['inventory-margin', 'inventory-write-offs', 'inventory-ghost-usage'] as const;
+export const INVENTORY_HAS_NO_PLAN_FLOOR = [
+  'inventory-margin',
+  'inventory-write-offs',
+  'inventory-ghost-usage',
+] as const;
 
 const BY_ID = new Map<string, ReportCatalogEntry>(REPORT_CATALOG.map((entry) => [entry.id, entry]));
 

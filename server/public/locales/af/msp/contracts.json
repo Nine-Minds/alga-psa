@@ -1704,7 +1704,9 @@
       "recurringUnitRateRequired": "Voer ’n eenheidstarief vir elke herhalende diens in.",
       "recurringQuantityWholeNumber": "Die herhalende hoeveelheid moet ’n heelgetal wees.",
       "fixedQuantityInvalid": "Die hoeveelheid moet nul of meer wees.",
-      "fixedLineNoService": "Die vaste reël “{{lineName}}” het ’n herhalende bedrag, maar geen diens waarteen dit gefaktureer kan word nie. Voeg ’n diens by voordat u klaarmaak."
+      "fixedLineNoService": "Die vaste reël “{{lineName}}” het ’n herhalende bedrag, maar geen diens waarteen dit gefaktureer kan word nie. Voeg ’n diens by voordat u klaarmaak.",
+      "productPricingMissing": "Geen {{currency}}-katalogusprys of eenheidsprysoorskrywing vir {{products}} nie. Voer ’n eenheidsprysoorskrywing in voordat u voortgaan.",
+      "productPricingUnknown": "Kataloguspryse in {{currency}} laai steeds of kon nie vir {{products}} geverifieer word nie. Wag totdat pryse klaar gelaai het of voer ’n eenheidsprysoorskrywing in voordat u voortgaan."
     },
     "nav": {
       "back": "Terug",

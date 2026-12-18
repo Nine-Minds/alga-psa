@@ -105,6 +105,13 @@ export function useCoManagedPurchaseController(options: {
         setError('offerUnavailable');
         return 'unavailable' as const;
       }
+      if (result.kind === 'blocked') {
+        // Refused before any charge (the billing customer is unverified); retrying cannot help.
+        operation.current = null;
+        setPreview(null); setCheckout(null);
+        setError(result.reason);
+        return 'blocked' as const;
+      }
       if (result.kind === 'checkout') {
         if (!result.publishableKey) {
           // A session without a usable publishable key cannot render checkout;

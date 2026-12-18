@@ -71,6 +71,8 @@ export {
 export {
   ContractLineServiceConfigurationService,
   MidPeriodTrueUpError,
+  RecurringUnitRevisionError,
+  isRecurringUnitRevisionError,
   type MidPeriodTrueUpRequest,
   type UpdateConfigurationResult,
 } from './contractLineServiceConfigurationService';

@@ -37,6 +37,58 @@ function fallbackStatuses(): AssetStatus[] {
   }));
 }
 
+type StatusListResult = Awaited<ReturnType<typeof listAssetStatuses>>;
+const inFlightStatusLists = new Map<string, Promise<StatusListResult>>();
+const settledStatusLists = new Map<string, { at: number; rows: StatusListResult }>();
+/** How long a settled list may be reused by a hook instance mounting after the first call finished. */
+export const ASSET_STATUS_CACHE_TTL_MS = 8000;
+
+/**
+ * Drop every cached/in-flight status list. Call it after any status mutation
+ * (create, update, reorder, archive, restore) so the next mount refetches.
+ */
+export function invalidateAssetStatusCache(): void {
+  inFlightStatusLists.clear();
+  settledStatusLists.clear();
+}
+
+/**
+ * Hook instances mounting together (e.g. the asset list and QuickAddAsset) with
+ * identical args share one request, and a successfully settled result is reused
+ * for a short TTL so an instance mounting a moment later does not refetch.
+ * `fresh` (reload) always issues a new request and replaces the cache entry.
+ * Permission errors and failures are never cached.
+ */
+function fetchAssetStatusesShared(
+  args: { includeArchived: boolean; withUsage: boolean },
+  fresh: boolean
+): Promise<StatusListResult> {
+  const key = `${args.includeArchived}:${args.withUsage}`;
+  if (!fresh) {
+    const settled = settledStatusLists.get(key);
+    if (settled && Date.now() - settled.at < ASSET_STATUS_CACHE_TTL_MS) {
+      return Promise.resolve(settled.rows);
+    }
+    const existing = inFlightStatusLists.get(key);
+    if (existing) return existing;
+  }
+  settledStatusLists.delete(key);
+  const promise = listAssetStatuses(args);
+  inFlightStatusLists.set(key, promise);
+  promise.then(
+    (rows) => {
+      // Only record if nothing invalidated or superseded this request meanwhile.
+      if (inFlightStatusLists.get(key) !== promise) return;
+      inFlightStatusLists.delete(key);
+      if (Array.isArray(rows)) settledStatusLists.set(key, { at: Date.now(), rows });
+    },
+    () => {
+      if (inFlightStatusLists.get(key) === promise) inFlightStatusLists.delete(key);
+    }
+  );
+  return promise;
+}
+
 /** FR-B3: the tenant's status list, fetched once per mount when enabled. */
 export function useAssetStatusRegistry(
   enabled = true,
@@ -52,7 +104,7 @@ export function useAssetStatusRegistry(
     if (!enabled || requestedRef.current === nonce) return;
     requestedRef.current = nonce;
     let mounted = true;
-    listAssetStatuses({ includeArchived, withUsage })
+    fetchAssetStatusesShared({ includeArchived, withUsage }, nonce > 0)
       .then((rows) => {
         if (!mounted) return;
         if (isActionPermissionError(rows)) {

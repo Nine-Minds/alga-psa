@@ -67,6 +67,8 @@ export interface RunConversionOptions {
   sourceSystem: string;
   producerName: string;
   producerVersion: string;
+  excludeRecordTypes?: readonly string[];
+  ticketAttachments?: AsyncIterable<{ id: string; ticket: string; name: string; size: string }>;
   inputs: Iterable<StreamingEntityRowsInput> | AsyncIterable<StreamingEntityRowsInput>;
   /**
    * Diagnostics the caller produced before the mapping engine ran (a missing
@@ -158,6 +160,9 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
   const diagnostics: CsvConversionDiagnostic[] = options.extraDiagnostics ?? [];
   // Keep the established 500 package findings and a truncation count. Returned
   // diagnostics also stay bounded; small exports retain identical diagnostics.
+  for (const type of options.excludeRecordTypes ?? []) {
+    diagnostics.push({ severity: 'info', code: 'RECORD_TYPE_EXCLUDED', message: `${type}: Excluded by operator`, params: { type } });
+  }
   let diagnosticCount = diagnostics.length;
   diagnostics.length = Math.min(diagnostics.length, MAX_DIAGNOSTIC_ROWS);
   Object.defineProperty(diagnostics, 'push', { configurable: true, value: (...items: CsvConversionDiagnostic[]) => {
@@ -173,7 +178,28 @@ export async function runConversion(options: RunConversionOptions): Promise<CsvC
   let manifest: AmpManifest;
   let rowCounts: Record<string, number>;
   try {
-    rowCounts = await appendEntityRows(builder, options.inputs, options.namespace, diagnostics);
+    rowCounts = await appendEntityRows(builder, options.inputs, options.namespace, diagnostics, options.excludeRecordTypes);
+    if (options.ticketAttachments) {
+      const owner = builder.stagingDatabase.prepare('SELECT 1 FROM tickets WHERE package_record_id = ?');
+      const batch: Record<string, unknown>[] = [];
+      let count = 0;
+      for await (const file of options.ticketAttachments) {
+        if (!file.id?.trim() || !file.ticket?.trim()) throw new Error('Attachment metadata requires file and ticket identifiers.');
+        const ticket = `tickets-${file.ticket.trim()}`;
+        const detail = `Ticket ${file.ticket} — ${file.name} (${file.size} bytes). File contents unavailable.`;
+        batch.push({
+          package_record_id: `attachment-${file.id.trim()}`, reason: 'attachment_unreadable', detail,
+          // A ticket skipped for missing required fields still has an auditable source ID in detail.
+          ...(owner.get(ticket) ? { entity_type: 'tickets', entity_package_record_id: ticket } : {}),
+        });
+        if (batch.length === 500) builder.appendRows('exclusions', batch.splice(0));
+        count++;
+        diagnostics.push({ severity: 'warning', code: 'ATTACHMENT_UNREADABLE', message: detail,
+          params: { ticket: file.ticket, name: file.name, size: file.size } });
+      }
+      if (batch.length) builder.appendRows('exclusions', batch);
+      rowCounts.exclusions = count;
+    }
     builder.appendRows('package_diagnostics', toDiagnosticRows(diagnostics, diagnosticCount) as unknown as Record<string, unknown>[]);
     manifest = builder.finalize();
   } finally { builder.abort(); }
