@@ -205,6 +205,9 @@
       },
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Valor del inventario"
       }
     },
     "jobs": {

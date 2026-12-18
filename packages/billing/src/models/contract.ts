@@ -156,6 +156,9 @@ const Contract = {
     }
 
     try {
+      // Lock before the invoice check and before any row is locked or deleted.
+      await lockTenantBilling(knexOrTrx as Knex.Transaction, tenant);
+
       // Check if contract has any invoices - cannot delete if invoices exist
       const hasInvoices = await Contract.hasInvoices(knexOrTrx, tenant, contractId);
       if (hasInvoices) {
@@ -177,7 +180,6 @@ const Contract = {
         .pluck('contract_line_id');
 
       if (contractLineIds.length > 0) {
-        await lockTenantBilling(knexOrTrx as Knex.Transaction, tenant);
         await contractTable(knexOrTrx, tenant, 'recurring_service_periods')
           .whereIn('obligation_id', contractLineIds)
           .delete();

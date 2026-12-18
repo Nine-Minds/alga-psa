@@ -25,6 +25,7 @@ import {
   requirePermission,
   writeRunAudit,
   throwActionError,
+  validateInteractionTypeId,
   rethrowAsStandardError,
   parseJsonMaybe,
   normalizePhoneDigits,
@@ -1685,6 +1686,7 @@ export function registerContactActions(): void {
           }
         }
 
+        await validateInteractionTypeId(ctx, tx, input.interaction_type_id, 'interaction_type_id');
         const statusId = input.status_id ?? (await getDefaultInteractionStatusId(ctx, tx));
         const interactionDate = input.interaction_date ?? new Date().toISOString();
 

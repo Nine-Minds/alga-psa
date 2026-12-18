@@ -3,6 +3,7 @@ import type {
   InvoiceViewModel as SampleInvoiceViewModel,
   WasmInvoiceViewModel as RendererInvoiceViewModel,
 } from '@alga-psa/types';
+import { roundInvoiceQuantity } from '../lib/invoiceQuantity';
 
 const normalizeRecurringDetailPeriods = (
   periods: IInvoiceCharge['recurring_detail_periods']
@@ -31,7 +32,7 @@ export const mapSampleInvoiceToRendererViewModel = (
   items: sample.invoice_charges.map((item, index) => ({
     id: item.item_id || `sample-item-${index + 1}`,
     description: item.description,
-    quantity: item.quantity,
+    quantity: roundInvoiceQuantity(Number(item.quantity ?? 0)),
     unitPrice: item.unit_price,
     total: item.total_price,
     servicePeriodStart: item.service_period_start ?? null,

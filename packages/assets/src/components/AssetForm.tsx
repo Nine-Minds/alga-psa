@@ -60,7 +60,6 @@ import {
 import { useRouter } from 'next/navigation';
 import { toast } from 'react-hot-toast';
 import { Monitor, Network, Server, Smartphone, Printer as PrinterIcon, Router, Shield, Radio, Scale, MapPin, ExternalLink } from 'lucide-react';
-import { Text } from '@radix-ui/themes';
 import { useRegisterUIComponent } from '@alga-psa/ui/ui-reflection/useRegisterUIComponent';
 import { useClientDrawer } from '@alga-psa/ui';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
@@ -1548,7 +1547,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
   if (loading) {
     return (
         <div id="asset-form-loading" className="flex min-h-[400px] items-center justify-center">
-          <div className="flex items-center gap-2 rounded-lg border border-dashed border-gray-200 px-4 py-2 text-sm text-gray-500">
+          <div className="flex items-center gap-2 rounded-lg border border-dashed border-[rgb(var(--color-border-200))] px-4 py-2 text-sm text-[rgb(var(--color-text-500))]">
             <Spinner size="sm" className="text-primary-500" />
             {t('assetForm.loading.assetDetails', { defaultValue: 'Loading asset details...' })}
           </div>
@@ -1584,20 +1583,20 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
         <Card id="basic-info-section" className="p-4 border border-[rgb(var(--color-border-200))] space-y-4">
           <div id="asset-type-icon" className="flex flex-col items-center">
             {getAssetTypeIcon()}
-            <Text size="5" weight="medium" className="text-[rgb(var(--color-text-900))]">
+            <span className="text-xl font-medium text-[rgb(var(--color-text-900))]">
               {t('assetForm.sections.basicInformation', {
                 defaultValue: 'Basic Information'
               })}
-            </Text>
+            </span>
           </div>
 
           <div className="space-y-4">
             <div>
-              <Text size="4" weight="medium" className="text-[rgb(var(--color-text-900))]">
+              <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
                 {t('assetForm.sections.clientAndLocation', {
                   defaultValue: 'Client & Location'
                 })}
-              </Text>
+              </span>
               <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                 <div>
                   <label htmlFor="asset-client-select" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -1788,9 +1787,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
             </div>
 
             <div className="border-t border-[rgb(var(--color-border-200))] pt-6">
-              <Text size="4" weight="medium" className="text-[rgb(var(--color-text-900))]">
+              <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
                 {t('assetForm.sections.assetBasics', { defaultValue: 'Asset Basics' })}
-              </Text>
+              </span>
               <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                 <div className="md:col-span-2">
                   <label htmlFor="name" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -1934,9 +1933,9 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
             </div>
 
             <div className="border-t border-[rgb(var(--color-border-200))] pt-6">
-              <Text size="4" weight="medium" className="text-[rgb(var(--color-text-900))]">
+              <span className="text-lg font-medium text-[rgb(var(--color-text-900))]">
                 {t('assetForm.sections.procurement', { defaultValue: 'Make & Purchase' })}
-              </Text>
+              </span>
               <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
                 <div>
                   <label htmlFor="asset-manufacturer-input" className="block text-sm font-medium text-[rgb(var(--color-text-700))]">
@@ -2040,14 +2039,14 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
         {customTypeFields.length > 0 && (
           <Card id="custom-type-details" className="p-4 border border-[rgb(var(--color-border-200))]">
-            <Text size="5" weight="medium" className="block mb-3 text-[rgb(var(--color-text-900))]">
+            <span className="text-xl font-medium block mb-3 text-[rgb(var(--color-text-900))]">
               {selectedTypeEntry?.is_builtin
                 ? t('assetForm.additionalFields', { defaultValue: 'Additional fields' })
                 : t('assetForm.typeDetails.custom', {
                     defaultValue: '{{typeName}} Details',
                     typeName: selectedTypeEntry?.name,
                   })}
-            </Text>
+            </span>
             <CustomTypeFieldsPanel
               fields={customTypeFields}
               values={customAttributes}
@@ -2068,7 +2067,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
 
         {formData.asset_type === asset.asset_type && (asset.workstation || asset.network_device || asset.server || asset.mobile_device || asset.printer) && (
           <Card id="type-specific-details" className="p-4 border border-[rgb(var(--color-border-200))]">
-            <Text size="5" weight="medium" className="block mb-3 text-[rgb(var(--color-text-900))]">
+            <span className="text-xl font-medium block mb-3 text-[rgb(var(--color-text-900))]">
               {asset.workstation
                 ? t('assetForm.typeDetails.workstation', { defaultValue: 'Workstation Details' })
                 : asset.network_device
@@ -2084,7 +2083,7 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
                       : t('assetForm.typeDetails.printer', {
                         defaultValue: 'Printer Details'
                       })}
-            </Text>
+            </span>
             {asset.workstation && renderWorkstationFields()}
             {asset.network_device && renderNetworkDeviceFields()}
             {asset.server && renderServerFields()}

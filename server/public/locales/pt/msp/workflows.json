@@ -143,6 +143,7 @@
     }
   },
   "runDetails": {
+    "invalidInteractionType": "O tipo de interação selecionado não está disponível. Escolha outro tipo.",
     "common": {
       "emptyValue": "-"
     },

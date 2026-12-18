@@ -195,6 +195,9 @@
       "title": "Inventaris",
       "rma": {
         "title": "RMA"
+      },
+      "value": {
+        "title": "Voorraadwaarde"
       }
     },
     "jobs": {

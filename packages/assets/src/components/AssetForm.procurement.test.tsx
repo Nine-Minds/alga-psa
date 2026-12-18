@@ -73,9 +73,6 @@ vi.mock('react-hot-toast', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('@radix-ui/themes', () => ({
-  Text: ({ children }: any) => <span>{children}</span>,
-}));
 
 vi.mock('@alga-psa/ui', () => ({
   useClientDrawer: () => ({ openClientDrawer: vi.fn() }),

@@ -25,7 +25,6 @@ vi.mock('@alga-psa/ui/lib/errorHandling', () => ({
   isActionMessageError: () => false, isActionPermissionError: () => false,
   getErrorMessage: (e: any) => String(e), handleError: vi.fn(),
 }));
-vi.mock('@radix-ui/themes', () => ({ Card: ({ children }: any) => <div>{children}</div>, Box: ({ children }: any) => <div>{children}</div> }));
 vi.mock('@alga-psa/ui/components/Tabs', () => ({
   Tabs: ({ children }: any) => <div>{children}</div>, TabsContent: ({ children }: any) => <div>{children}</div>,
   TabsList: ({ children }: any) => <div>{children}</div>, TabsTrigger: ({ children }: any) => <button>{children}</button>,

@@ -12,12 +12,14 @@ type TFn = (key: string, options?: Record<string, unknown>) => string;
 const TOP_TITLES = 5;
 
 /** Command Center tile: top titles by asset count + total titles, linking to the Software focus view. */
-export default function SoftwareCard({ id, clientId, getSummary, onOpen, className, t }: {
+export default function SoftwareCard({ id, clientId, getSummary, onOpen, className, initial, t }: {
   id: string;
   clientId: string;
   getSummary: GetClientSoftwareSummary;
   onOpen: (() => void) | null;
   className?: string;
+  /** Server-started summary (first page, assets/desc); skips the mount fetch. */
+  initial?: Promise<ClientSoftwareSummaryResponse | { actionError?: unknown; permissionError?: unknown }>;
   t: TFn;
 }) {
   const fallback = useCallback(
@@ -28,6 +30,7 @@ export default function SoftwareCard({ id, clientId, getSummary, onOpen, classNa
     () => getSummary({ clientId, page: 1, sortBy: 'assets', sortDir: 'desc' }) as Promise<ClientSoftwareSummaryResponse>,
     [clientId, getSummary],
     fallback,
+    initial as Promise<any> | undefined,
   );
   const top = data?.rows.slice(0, TOP_TITLES) ?? [];
 

@@ -20,6 +20,11 @@ const useTier = vi.fn();
 const useProduct = vi.fn();
 const sidebarPropsSpy = vi.fn();
 const getLicenseStatus = vi.fn();
+const canShowInventoryValue = vi.fn();
+
+vi.mock('../../../lib/actions/inventoryValueNavigation', () => ({
+  canShowInventoryValue: () => canShowInventoryValue(),
+}));
 
 vi.mock('@alga-psa/ui/hooks', () => ({
   useFeatureFlag: (...args: unknown[]) => useFeatureFlag(...args),
@@ -60,6 +65,18 @@ describe('SidebarWithFeatureFlags product shell composition', () => {
     useTier.mockReturnValue({ hasFeature: () => true });
     useProduct.mockReturnValue({ productCode: 'psa', edition: 'enterprise' });
     getLicenseStatus.mockResolvedValue({ selfHostMode: false });
+  });
+
+  it.each([false, true])('shows Inventory Value only when the catalog allows it (%s)', async allowed => {
+    canShowInventoryValue.mockResolvedValue(allowed);
+    render(<SidebarWithFeatureFlags mode="inventory" sidebarOpen={true} setSidebarOpen={vi.fn()} />);
+    await waitFor(() => {
+      expect(canShowInventoryValue).toHaveBeenCalled();
+      const sections: NavigationSection[] = sidebarPropsSpy.mock.calls.at(-1)?.[0].inventorySectionsOverride;
+      const links = sections.flatMap(section => section.items.map(item => item.href));
+      expect(links).toContain('/msp/inventory/margin');
+      expect(links.includes('/msp/inventory/value')).toBe(allowed);
+    });
   });
 
   it('shows License settings only for self-hosted installs', async () => {

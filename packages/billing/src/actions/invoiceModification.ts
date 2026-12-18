@@ -668,7 +668,6 @@ async function releaseRecurringServicePeriodInvoiceLinkageForInvoice(
   invoiceId: string,
   releasedAt: string,
 ) {
-  await lockTenantBilling(trx, tenant);
   return tenantScopedTable(trx, tenant, 'recurring_service_periods')
     .where({
       tenant,
@@ -2818,6 +2817,9 @@ export async function deleteInvoiceWithKnex(
   let deletedAnnotationIds: string[] = [];
 
   await withTransaction(knex, async (trx: Knex.Transaction) => {
+    // Match usage edits and invoice generation before taking any row locks.
+    // Deleting a non-recurring invoice can release usage too.
+    await lockTenantBilling(trx, tenant);
     const now = new Date().toISOString();
     // 1. Get invoice details. Lock the invoice row first (invoice row, then
     // credit rows — the shared lock order every credit writer follows) so the

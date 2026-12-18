@@ -7,7 +7,6 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@alga-psa/db', () => ({
-  createTenantKnex: async () => ({ knex: { fn: { now: () => 'now' } }, tenant: 'tenant-1' }),
   tenantDb: (_db: unknown, tenant: string) => ({
     tenantJoin: (query: unknown) => query,
     table: (table: string) => {
@@ -37,6 +36,9 @@ vi.mock('@alga-psa/db', () => ({
 }));
 
 import ContractLineMapping from '../src/models/contractLineMapping';
+import type { Knex } from 'knex';
+
+const trx = { fn: { now: () => 'now' } } as unknown as Knex.Transaction;
 
 describe('removing a priced preset line from a contract', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -66,7 +68,7 @@ describe('removing a priced preset line from a contract', () => {
       billing_frequency: frequency, cadence_owner: owner, rate_provenance: provenance, custom_rate: rate,
     });
 
-    await ContractLineMapping.removeContractLine('contract-1', 'line-1');
+    await ContractLineMapping.removeContractLine(trx, 'tenant-1', 'contract-1', 'line-1');
 
     expect(state.line).toMatchObject({
       contract_id: null,
@@ -87,7 +89,7 @@ describe('removing a priced preset line from a contract', () => {
   it('still refuses to unlink a line from an invoiced contract', async () => {
     state.invoiceCount = 1;
 
-    await expect(ContractLineMapping.removeContractLine('contract-1', 'line-1'))
+    await expect(ContractLineMapping.removeContractLine(trx, 'tenant-1', 'contract-1', 'line-1'))
       .rejects.toThrow('the contract has associated invoices');
 
     expect(state.writes).toEqual([]);
@@ -95,7 +97,7 @@ describe('removing a priced preset line from a contract', () => {
   });
 
   it('does not unlink a line belonging to a different contract', async () => {
-    await expect(ContractLineMapping.removeContractLine('other-contract', 'line-1'))
+    await expect(ContractLineMapping.removeContractLine(trx, 'tenant-1', 'other-contract', 'line-1'))
       .rejects.toThrow('is not linked to contract other-contract');
 
     expect(state.writes).toEqual([]);

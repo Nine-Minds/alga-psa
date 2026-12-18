@@ -384,6 +384,7 @@ const PreparationFailurePanel = ({ details }: { details: MigrationJobDetails }):
         </AlertDescription>
       </Alert>
       <DiagnosticsList details={details} />
+      <ConversionNotes details={details} />
       {details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.failureDetails', { defaultValue: 'Failure details' })}</h4>
@@ -405,7 +406,8 @@ const RejectionPanel = ({ details }: { details: MigrationJobDetails }): React.JS
       </Alert>
       <DiagnosticsList details={details} />
       <ConversionNotes details={details} />
-      {details.error && (
+      {/* The persisted summary repeats the diagnostics in the validator’s language. */}
+      {details.failureDiagnostics.length === 0 && details.error && (
         <div className="rounded-md border border-border bg-muted/40 p-4">
           <h4 className="text-sm font-semibold text-foreground">{t('importExport.migration.detail.rejectionDetails', { defaultValue: 'Rejection details' })}</h4>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{details.error}</p>

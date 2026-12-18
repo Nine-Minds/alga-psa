@@ -134,7 +134,10 @@ async function createFixture(label = 'enrich'): Promise<Fixture> {
     ...(hasColumn(userColumns, 'updated_at') ? { updated_at: db.fn.now() } : {}),
   });
 
-  await grantUserPermissions(db, tenantId, ownerUserId, [{ resource: 'contact', action: 'create' }]);
+  await grantUserPermissions(db, tenantId, ownerUserId, [
+    { resource: 'contact', action: 'create' },
+    { resource: 'import_export', action: 'manage' },
+  ]);
 
   await tenantTable(tenantId, 'asset_statuses').insert([
     {
