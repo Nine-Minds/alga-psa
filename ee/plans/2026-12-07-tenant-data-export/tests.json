@@ -120,11 +120,12 @@
   {
     "id": "T014",
     "description": "Unit: exceeding packageBytes during file capture raises the typed limit error",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-profile",
     "featureIds": [
       "F013"
-    ]
+    ],
+    "coveredBy": "server/src/test/unit/migrations/workspaceFileLimits.test.ts: refuses the whole package for a tenant-owner export"
   },
   {
     "id": "T015",
@@ -275,11 +276,12 @@
   {
     "id": "T031",
     "description": "Integration: cancel request during run ends as cancelled with no stored artifact",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-runner",
     "featureIds": [
       "F028"
-    ]
+    ],
+    "coveredBy": "server/src/test/integration/tenantExportHandler.integration.test.ts: ends as cancelled and keeps nothing"
   },
   {
     "id": "T032",
@@ -402,38 +404,42 @@
   {
     "id": "T045",
     "description": "Integration: download is refused for another tenant's export id, a client-portal user, a cross-site request and a user whose permission was revoked after completion",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-api",
     "featureIds": [
       "F041"
-    ]
+    ],
+    "coveredBy": "server/src/test/unit/migrations/tenantExportDownload.test.ts: refuses other-tenant, portal, read-only, cross-origin and revoked requests"
   },
   {
     "id": "T046",
     "description": "Integration: download response carries no-store, nosniff, sandbox CSP and attachment disposition",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-api",
     "featureIds": [
       "F042"
-    ]
+    ],
+    "coveredBy": "server/src/test/unit/migrations/tenantExportDownload.test.ts: binds the stream to the authorized job"
   },
   {
     "id": "T047",
     "description": "Integration: each download adds one download row with user and artifact",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-api",
     "featureIds": [
       "F043"
-    ]
+    ],
+    "coveredBy": "server/src/lib/migrations/ampWorkspace.db.test.ts: one tenant_export_downloads row per download; tenantExportDownload.test.ts checks its user and artifact"
   },
   {
     "id": "T048",
     "description": "Integration: download of expired, cancelled and failed exports returns the documented error",
-    "implemented": false,
+    "implemented": true,
     "commitGroup": "export-api",
     "featureIds": [
       "F044"
-    ]
+    ],
+    "coveredBy": "server/src/test/unit/migrations/tenantExportDownload.test.ts: refuses each non-completed state and an expired export"
   },
   {
     "id": "T049",
@@ -771,11 +777,12 @@
   {
     "id": "T085",
     "description": "No charges, invoice delivery, payments, notifications, workflows or accounting sync replay; users inactive until review",
-    "implemented": false,
+    "implemented": true,
     "featureIds": [
       "F084"
     ],
-    "commitGroup": "transfer-safety"
+    "commitGroup": "transfer-safety",
+    "coveredBy": "server/src/lib/migrations/ampWorkspace.db.test.ts, ampWorkspaceDirection.db.test.ts and ampWorkspaceBillingDetail.db.test.ts: the event publisher throws when called, users stay inactive"
   },
   {
     "id": "T086",
@@ -784,7 +791,8 @@
     "featureIds": [
       "F085"
     ],
-    "commitGroup": "transfer-proof"
+    "commitGroup": "transfer-proof",
+    "note": "ampWorkspaceDirection.db.test.ts runs this direction from the real export to activation with login, permissions and the storage factory mocked. Open: two separately deployed installations and a live pg-boss runner."
   },
   {
     "id": "T087",
@@ -793,7 +801,8 @@
     "featureIds": [
       "F086"
     ],
-    "commitGroup": "transfer-proof"
+    "commitGroup": "transfer-proof",
+    "note": "ampWorkspaceDirection.db.test.ts runs this direction from the real export to activation with login, permissions and the storage factory mocked. Open: two separately deployed installations and a live pg-boss runner."
   },
   {
     "id": "T088",
@@ -1155,5 +1164,43 @@
       "F099"
     ],
     "commitGroup": "transfer-restore"
+  },
+  {
+    "id": "T124",
+    "description": "DB: a tenant using every newly carried billing table, column and embedded identity exports without exclusions, passes preflight, and is restored with equal row counts, values and links; changing a prepaid balance or a billing profile afterwards blocks activation.",
+    "implemented": true,
+    "featureIds": [
+      "F100",
+      "F101"
+    ],
+    "commitGroup": "transfer-billing-apply"
+  },
+  {
+    "id": "T125",
+    "description": "DB: rows in an uncarried billing table, a tax rule without a tenant column, a set uncarried column and an unknown identity inside a document are each declared, block preflight and leave no destination behind.",
+    "implemented": true,
+    "featureIds": [
+      "F102"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T126",
+    "description": "DB: every column of the restored billing tables is carried, left behind on purpose, or on the pinned list of columns that block.",
+    "implemented": true,
+    "featureIds": [
+      "F101",
+      "F102"
+    ],
+    "commitGroup": "transfer-billing-spec"
+  },
+  {
+    "id": "T127",
+    "description": "Unit: every table in the tenant table manifest and metadata is carried, declared or reviewed as outside billing; a new table fails until it is classified.",
+    "implemented": true,
+    "featureIds": [
+      "F102"
+    ],
+    "commitGroup": "transfer-billing-spec"
   }
 ]

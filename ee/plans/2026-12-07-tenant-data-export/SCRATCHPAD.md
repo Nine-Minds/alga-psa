@@ -1479,3 +1479,37 @@ transactions in its two unit suites had neither, so six upload-policy tests fail
 the policy. The stubs now answer those reads and the action is unchanged. Three new cases cover the
 refusal of a marked export, an unmarked migration upload and an unmarked migration job source; all
 three fail when the check is removed. The refusal is not exercised against a real database here.
+
+## Round: billing that was neither carried nor declared (2026-12-18)
+
+1. **Whole tables — confirmed.** The writer named nine tables. Comparing the mappings with the
+   tenant table manifest (680 tables) and the migrated schema found the reviewer's list and more.
+   `invoice_charge_fixed_details` has a row for every fixed-fee invoice detail, and
+   `quote_activities` one for every quote, so declaring them would have refused almost every tenant;
+   they are restored. 18 entities were added. `user_type_rates` joins the pricing child rows.
+   Everything else is declared by `workspaceTableCoverage.ts`.
+2. **Tax rules are not in the manifest.** `tax_holidays`, `tax_rate_thresholds` and
+   `composite_tax_mappings` have no tenant column. They are read through the tenant's tax rates, and
+   the coverage test also reads `tenantTableMetadata`, which does list them.
+3. **Columns — confirmed, and wider than listed.** Also missing: the renewal setup of contract
+   assignments, quote section titles, unit codes, adjustment detail, the billing profile on tickets,
+   assets, locations and projects, the client's tax id and exemption certificate, and all tenant
+   billing defaults except the currency. `declareUncarriedBilling` compares the live schema with the
+   mapping on every export, so a column added later is declared even before anyone maps it.
+4. **Source ids inside JSON — found here.** `client_billing_settings.credit_eligible_service_type_ids`
+   was copied as it stood, so a restored client pointed at service types of another installation.
+   The new documents (billed time snapshots, bundles, manual line detail, quote decisions) have the
+   same shape. `workspaceJsonReferences.ts` maps them; an identity it does not know is cleared and
+   declared.
+5. `payment_terms` keep their id, because clients, profiles, defaults and invoices store it as text.
+
+Format 2.7 is still unpublished and was extended in place. A 2.7 package from an earlier build of
+this branch lacks the new tables and is refused as incomplete.
+
+**Evidence** (private Postgres 16 `export-pg-mc4`, removed afterwards). The three transfer suites
+ran through `run-workspace-db-tests.mjs` on the Community schema: 3 files, 25 tests passed; also on
+a Community + Enterprise schema. Unit migrations and settings translations: 1,161. `migration-sdk`
+109, `jobs` 397, `test:i18n` 87.
+
+**Not run:** Citus, a browser transfer, and the two gaps already listed above (two separately
+deployed installations, a live pg-boss runner).

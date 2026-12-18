@@ -892,5 +892,32 @@
     "prdRefs": [
       "FR44"
     ]
+  },
+  {
+    "id": "F100",
+    "description": "Restore the billing records an ordinary tenant uses and the export left out without saying so: prepaid hour blocks with their use, scope and history, contract price schedules, project billing (configuration, schedule, caps, phase rates), fixed-fee ticket services, fixed-fee invoice detail, payment terms, units of measure, per-mode service prices, per-user-type and labor cost rates, invoice notes, quote decisions and activity",
+    "implemented": true,
+    "commitGroup": "transfer-billing-apply",
+    "prdRefs": [
+      "FR45"
+    ]
+  },
+  {
+    "id": "F101",
+    "description": "Restore every billing column of a restored record that AMP can express, including the billing profile of tickets, assets, locations and projects, client tax identity and tenant billing defaults; resolve identities inside JSON documents through the ledger",
+    "implemented": true,
+    "commitGroup": "transfer-billing-apply",
+    "prdRefs": [
+      "FR46"
+    ]
+  },
+  {
+    "id": "F102",
+    "description": "Declare every non-empty billing table and every set billing column AMP cannot express, so preflight blocks; derive the table list check from the tenant table manifest",
+    "implemented": true,
+    "commitGroup": "transfer-billing-spec",
+    "prdRefs": [
+      "FR47"
+    ]
   }
 ]

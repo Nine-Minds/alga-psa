@@ -568,3 +568,23 @@ exclusion, so one oversized page never costs a tenant its transfer.
 - FR44. Roles a capability owns (`roles.managed_by`) are withheld from a tenant-owner export with
   their grants and assignments, and declared; a package carrying a reserved role name is refused
   at preflight, before a destination exists.
+
+## Review round: billing data that was neither carried nor declared (2026-12-18)
+
+- FR45. A full transfer restores the billing records an ordinary tenant uses: prepaid hour blocks,
+  contract price schedules, project billing, fixed-fee ticket services, fixed-fee invoice detail,
+  payment terms, units of measure, service prices per billing mode, per-user-type and labor cost
+  rates, invoice notes, and quote decisions and activity.
+- FR46. A restored billing record keeps every column AMP can express. An identity inside a JSON
+  document travels as a package reference and is resolved at the destination; no source id is
+  copied. Tenant billing defaults, client tax identity and the billing profile a ticket, an asset,
+  a location or a project bills through are part of this.
+- FR47. The writer declares every billing table that holds rows and every billing column that holds
+  a value AMP cannot express, and preflight refuses the package. A table added to the product fails
+  a test until someone decides which of these applies.
+
+Not restored, and therefore refused when a tenant has them: contract line buckets, prepaid block
+configuration and unit pricing revisions, discounts, contract templates and line presets, ticket
+and project materials, sales orders, custom invoice and quote layouts, portal access per billing
+profile, external tax import records, aggregate usage, and tax holidays, thresholds and composite
+rates. The full list is `packages/jobs/src/lib/migrations/workspaceTableCoverage.ts`.
