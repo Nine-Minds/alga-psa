@@ -13,7 +13,6 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { parseCSV } from '@alga-psa/core';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
-import { importContactRows } from '../../../test-utils/csvImportHarness';
 
 const state = vi.hoisted(() => ({
   knex: null as Knex | null,
@@ -47,6 +46,7 @@ import { tenantDb } from '@alga-psa/db';
 import {
   exportContactsToCSV,
   generateContactCSVTemplate,
+  importContactsFromCSV,
 } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
 import { getContactsByClient } from '../../../../packages/clients/src/actions/queryActions';
 import { buildContactCsvImportRows } from '../../../../packages/clients/src/lib/contactCsvImportPayload';
@@ -60,8 +60,6 @@ let warehouseId: string;
 let headOfficeId: string;
 
 const scoped = () => tenantDb(db, state.tenant);
-const importContacts = (rows: object[], updateExisting: boolean) =>
-  importContactRows(db, { tenant: state.tenant, userId: state.userId }, rows, updateExisting);
 
 function uniqueEmail(prefix: string) {
   return `${prefix}-${uuidv4().slice(0, 8)}@example.com`;
@@ -134,7 +132,7 @@ describe('contact locations through CSV (integration)', () => {
 
   it('T075: resolves location names within the client and marks the primary', async () => {
     const email = uniqueEmail('csv-linked');
-    const results = await importContacts([
+    const results = await importContactsFromCSV([
       {
         full_name: 'CSV Linked Contact',
         email,
@@ -155,7 +153,7 @@ describe('contact locations through CSV (integration)', () => {
   it('T075: an unknown location fails that row by name and leaves the others alone', async () => {
     const goodEmail = uniqueEmail('csv-good');
     const badEmail = uniqueEmail('csv-bad');
-    const results = await importContacts([
+    const results = await importContactsFromCSV([
       {
         full_name: 'CSV Good Row',
         email: goodEmail,
@@ -180,7 +178,7 @@ describe('contact locations through CSV (integration)', () => {
 
   it('T076: locations with no client on the row are refused', async () => {
     const email = uniqueEmail('csv-noclient');
-    const results = await importContacts([
+    const results = await importContactsFromCSV([
       {
         full_name: 'CSV Clientless Row',
         email,
@@ -196,7 +194,7 @@ describe('contact locations through CSV (integration)', () => {
 
   it('T074: export writes the arrangement, the joined names and the primary; the template advertises them', async () => {
     const email = uniqueEmail('csv-export');
-    const [created] = await importContacts([
+    const [created] = await importContactsFromCSV([
       {
         full_name: 'CSV Export Contact',
         email,
@@ -248,9 +246,10 @@ describe('contact locations through CSV (integration)', () => {
         primary_location: 'Head office',
       } as any],
       mappings,
+      [{ client_id: clientId, client_name: clientName }],
     );
 
-    const results = await importContacts(rows, false);
+    const results = await importContactsFromCSV(rows as any, false);
     expect(results[0]?.success).toBe(true);
     expect(await linksOf(results[0]!.contact!.contact_name_id)).toEqual(['Head office*', 'Warehouse']);
     const stored = await scoped().table('contacts').where({ email }).first('work_arrangement');

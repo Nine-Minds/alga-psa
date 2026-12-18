@@ -35,7 +35,6 @@ export const CE_SHARED_MAINTENANCE_JOBS: ReadonlyArray<string> = [
   'renew-google-gmail-watch',
   'inbound-email-recovery',
   'provider-disconnect-retry',
-  'csv-import-maintenance',
   'process-renewal-queue',
   'cleanup-temporary-workflow-forms',
   'cleanup-webhook-deliveries',

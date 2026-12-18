@@ -2359,55 +2359,5 @@
       "enter": "Modo de foco",
       "exit": "Sair do modo de foco"
     }
-  },
-  "csvImport": {
-    "rowNotPermitted": "Você não tem permissão para importar esta linha.",
-    "tagsNotPermitted": "Você não tem permissão para alterar estas tags. A linha não foi importada.",
-    "tagsNotSaved": "Não foi possível salvar as tags.",
-    "rowFailed": "Não foi possível importar esta linha devido a um erro inesperado.",
-    "rowNotProcessed": "Não importada: a importação terminou antes desta linha.",
-    "startFailed": "Não foi possível iniciar a importação. Tente novamente.",
-    "statusUnavailable": "Não foi possível carregar o progresso. A importação em si não é afetada.",
-    "resultsUnavailable": "Não foi possível carregar os resultados. Tente novamente.",
-    "uploading": "Enviando linhas: {{done}} de {{total}}",
-    "uploadingHint": "Mantenha esta página aberta até que todas as linhas sejam enviadas.",
-    "queued": "Aguardando início: {{total}} linhas",
-    "running": "Importando: {{done}} de {{total}} linhas",
-    "stopping": "Parando...",
-    "backgroundHint": "Você pode fechar esta janela ou sair da página. A importação continua e, ao abrir esta janela novamente, você verá o progresso.",
-    "stop": "Parar importação",
-    "completed": "Importação concluída",
-    "completedWithErrors": "Importação concluída com erros",
-    "cancelled": "Importação interrompida",
-    "failed": "Não foi possível concluir a importação",
-    "summary": "{{created}} criados, {{updated}} atualizados, {{skipped}} já existiam, {{failed}} com falha",
-    "notProcessed": "Linhas não processadas: {{rows}}",
-    "skippedHint": "Os registros que já existem não foram alterados. Para alterá-los, importe o arquivo novamente com a atualização de registros existentes ativada.",
-    "resultsExpired": "Os detalhes das linhas desta importação não são mais armazenados.",
-    "another": "Importar outro arquivo",
-    "showPrevious": "Mostrar os resultados da última importação",
-    "failure": {
-      "requester_unavailable": "O usuário que a iniciou não está mais ativo.",
-      "permission_denied": "O usuário que a iniciou não tem mais permissão para importar estes registros.",
-      "interrupted": "Ela foi interrompida muitas vezes. Importe as linhas restantes novamente.",
-      "unsupported": "Este tipo de importação não é compatível."
-    },
-    "errors": {
-      "permission": "Você não tem permissão para importar estes registros.",
-      "not_found": "Esta importação não existe mais.",
-      "empty": "Não há linhas para importar.",
-      "too_many_rows": "Um arquivo pode conter no máximo 100.000 linhas.",
-      "row_too_large": "Uma linha deste arquivo é grande demais para ser importada.",
-      "incomplete": "Algumas linhas não chegaram. Tente novamente.",
-      "already_running": "Outra importação deste tipo ainda está em andamento. Aguarde até que ela termine."
-    },
-    "table": {
-      "status": "Status",
-      "imported": "Importada",
-      "notImported": "Não importada",
-      "name": "Nome",
-      "email": "E-mail",
-      "message": "Mensagem"
-    }
   }
 }

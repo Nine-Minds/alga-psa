@@ -13,13 +13,11 @@ import {
 /** One CSV row keyed by the contact field its column is mapped to. */
 export type ContactCsvRecord = Partial<Record<MappableField, string>>;
 
-/** The row shape the background contacts import stores and reads. */
+/** The row shape `importContactsFromCSV` receives. */
 export type ContactCsvImportData = Omit<Partial<IContact>, 'additional_email_addresses' | 'primary_email_type' | 'locations'> & {
   additional_email_addresses?: ContactEmailAddressInput[];
   primary_email_custom_type?: string | null;
   tags?: string;
-  /** The client name as written in the CSV. The import resolves it, within what its user may see. */
-  client?: string;
   /** "Warehouse; Head office" as written in the CSV; resolved to ids by name during the import. */
   location_names?: string[];
   /** The name in the primary_location column, which must also appear in location_names. */
@@ -27,7 +25,7 @@ export type ContactCsvImportData = Omit<Partial<IContact>, 'additional_email_add
 };
 
 /**
- * Turns mapped CSV records into the rows the contact import stores.
+ * Turns mapped CSV records into the rows the contact import action receives.
  *
  * Tags presence is decided by two conditions: the Tags column is mapped AND the
  * row's trimmed cell is non-empty. A blank cell means "no opinion", so the row
@@ -38,11 +36,13 @@ export type ContactCsvImportData = Omit<Partial<IContact>, 'additional_email_add
 export function buildContactCsvImportRows(
   records: ContactCsvRecord[],
   columnMappings: ICSVColumnMapping[],
+  clients: { client_id: string; client_name: string }[],
 ): ContactCsvImportData[] {
   const tagsMapped = columnMappings.some((mapping) => mapping.contactField === 'tags');
   const locationsMapped = columnMappings.some((mapping) => mapping.contactField === 'locations');
 
   return records.map((record): ContactCsvImportData => {
+    const client = clients.find((c) => c.client_name === record.client);
     const parsedPrimaryEmailType = record.primary_email_type
       ? parseContactCsvEmailType(record.primary_email_type)
       : {};
@@ -54,7 +54,7 @@ export function buildContactCsvImportRows(
       full_name: record.full_name,
       email: record.email,
       phone_number: record.phone_number,
-      client: record.client || undefined,
+      client_id: client?.client_id || null,
       role: record.role,
       notes: record.notes,
       is_inactive: false,

@@ -173,14 +173,10 @@ describe('genericJobWorkflow', () => {
 });
 
 
-it.each(['migration_apply', 'csv-import'])('gives native %s heartbeats, bounded retries and a multi-hour activity budget', async (jobName) => {
+it('gives native apply heartbeats, bounded retries and a multi-hour activity budget', async () => {
   mockActivities = { executeJobHandler: vi.fn().mockResolvedValue({ success: true }), updateJobStatus: vi.fn(), createJobDetail: vi.fn() };
-  const { proxyActivities } = await import('@temporalio/workflow');
-  vi.mocked(proxyActivities).mockClear();
   const { genericJobWorkflow } = await loadWorkflow();
-  await genericJobWorkflow({ jobId: 'native', jobName, tenantId: 'tenant', data: {} });
-  // One proxy per job, so the count proves both declare the policy and neither borrows the other's.
-  const policies = vi.mocked(proxyActivities).mock.calls.map(([options]) => options);
-  expect(policies.filter((options) => options.startToCloseTimeout === '4h' && options.heartbeatTimeout === '2m' && options.retry?.maximumAttempts === 3))
-    .toHaveLength(2);
+  await genericJobWorkflow({ jobId: 'apply', jobName: 'migration_apply', tenantId: 'tenant', data: {} });
+  const { proxyActivities } = await import('@temporalio/workflow');
+  expect(proxyActivities).toHaveBeenCalledWith(expect.objectContaining({ startToCloseTimeout: '4h', heartbeatTimeout: '2m', retry: expect.objectContaining({ maximumAttempts: 3 }) }));
 });

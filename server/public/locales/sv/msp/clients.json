@@ -1183,20 +1183,7 @@
     "updateExistingMessage": "Kunder som redan finns: {{count}}. Vill du uppdatera dem med nya data?",
     "invalidRowsBlocked": "Rätta {{count}} ogiltiga rader eller aktivera ”Hoppa över ogiltiga poster” innan du importerar.",
     "noValidRows": "Det finns inga giltiga kundrader att importera.",
-    "serverFailures": "Det gick inte att importera {{failed}} av {{total}} kunder. Granska radproblemen nedan.",
-    "rows": {
-      "nameRequired": "Kundnamn krävs",
-      "alreadyExists": "Det finns redan en kund med namnet {{name}}",
-      "created": "Kunden har skapats",
-      "updated": "Kunden har uppdaterats",
-      "phoneInvalid": "Ange ett giltigt telefonnummer",
-      "extensionInvalid": "Ange ett giltigt anknytningsnummer",
-      "unknownCountry": "Okänt land: {{value}}",
-      "clientSinceInvalid": "”Kund sedan” måste vara ett datum i formatet ÅÅÅÅ-MM-DD",
-      "clientTypeInvalid": "Kundtypen måste vara ”company” eller ”individual”",
-      "nameTaken": "Kundnamnet används redan",
-      "invalidData": "Raden innehåller ett värde som inte kan sparas"
-    }
+    "serverFailures": "Det gick inte att importera {{failed}} av {{total}} kunder. Granska radproblemen nedan."
   },
   "clientsList": {
     "name": "Namn",

@@ -13,7 +13,6 @@ import type { Knex } from 'knex';
 import { v4 as uuidv4 } from 'uuid';
 import { runWithTenant } from '@alga-psa/db';
 import { createTestDbConnection } from '../../../../test-utils/dbConfig';
-import { importContactRows } from '../../../../test-utils/csvImportHarness';
 import { createTenant, createUser } from '../../../../test-utils/testDataFactory';
 import {
   createAuthorizationBundle,
@@ -58,9 +57,10 @@ vi.mock('@alga-psa/event-bus/publishers', async (importOriginal) => ({
 import {
   addContact,
   createClientContact,
+  importContactsFromCSV,
 } from '../../../../../packages/clients/src/actions/contact-actions/contactActions';
 
-const OUT_OF_SCOPE = /Permission denied|do not have permission/i;
+const OUT_OF_SCOPE = /Permission denied/i;
 
 describe('T001: one contact create command behind addContact, createClientContact and the CSV import', () => {
   let db: Knex;
@@ -96,7 +96,7 @@ describe('T001: one contact create command behind addContact, createClientContac
     createClientContact: (email: string, clientId?: string) =>
       outcome(() => run(() => createClientContact({ clientId: clientId as string, fullName: `Via client ${email}`, email }))),
     csvImport: (email: string, clientId?: string) =>
-      outcome(() => run(() => importContactRows(db, { tenant: ref.tenant, userId: ref.user.user_id }, [{ full_name: `Via csv ${email}`, email, client_id: clientId ?? null }]))),
+      outcome(() => run(() => importContactsFromCSV([{ full_name: `Via csv ${email}`, email, client_id: clientId ?? null } as any], false))),
   };
 
   beforeAll(async () => {
@@ -195,7 +195,7 @@ describe('T001: one contact create command behind addContact, createClientContac
         const result = await outcome(() => run(() => {
           if (name === 'addContact') return addContact({ full_name: `P ${name}`, email: withClient, client_id: ids.plainClient } as any);
           if (name === 'createClientContact') return createClientContact({ clientId: ids.plainClient, fullName: `P ${name}`, email: withClient });
-          return importContactRows(db, { tenant: plainTenant, userId: ref.user.user_id }, [{ full_name: `P ${name}`, email: withClient, client_id: ids.plainClient }]);
+          return importContactsFromCSV([{ full_name: `P ${name}`, email: withClient, client_id: ids.plainClient } as any], false);
         }, plainTenant));
         expect(result.ok, `${name}: ${result.message}`).toBe(true);
         expect(await rows(withClient, plainTenant)).toBe(1);

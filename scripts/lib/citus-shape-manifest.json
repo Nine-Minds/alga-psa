@@ -252,8 +252,6 @@
     "credentials": "distributed",
     "credit_allocations": "local",
     "credit_tracking": "distributed",
-    "csv_import_rows": "distributed",
-    "csv_import_runs": "distributed",
     "custom_fields": "distributed",
     "custom_reports": "distributed",
     "custom_task_types": "distributed",

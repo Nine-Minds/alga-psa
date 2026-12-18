@@ -2359,55 +2359,5 @@
       "enter": "Focusmodus",
       "exit": "Focusmodus verlaten"
     }
-  },
-  "csvImport": {
-    "rowNotPermitted": "U hebt geen toestemming om deze rij te importeren.",
-    "tagsNotPermitted": "U hebt geen toestemming om deze tags te wijzigen. De rij is niet geïmporteerd.",
-    "tagsNotSaved": "De tags konden niet worden opgeslagen.",
-    "rowFailed": "Deze rij kon door een onverwachte fout niet worden geïmporteerd.",
-    "rowNotProcessed": "Niet geïmporteerd: de import eindigde vóór deze rij.",
-    "startFailed": "De import kon niet worden gestart. Probeer het opnieuw.",
-    "statusUnavailable": "De voortgang kon niet worden geladen. Dit heeft geen invloed op de import zelf.",
-    "resultsUnavailable": "De resultaten konden niet worden geladen. Probeer het opnieuw.",
-    "uploading": "Rijen verzenden: {{done}} van {{total}}",
-    "uploadingHint": "Houd deze pagina open totdat alle rijen zijn verzonden.",
-    "queued": "Wacht op start: {{total}} rijen",
-    "running": "Importeren: {{done}} van {{total}} rijen",
-    "stopping": "Wordt gestopt...",
-    "backgroundHint": "U kunt dit venster sluiten of de pagina verlaten. De import gaat door en als u dit venster opnieuw opent, ziet u de voortgang.",
-    "stop": "Import stoppen",
-    "completed": "Import voltooid",
-    "completedWithErrors": "Import voltooid met fouten",
-    "cancelled": "Import gestopt",
-    "failed": "De import kon niet worden voltooid",
-    "summary": "{{created}} aangemaakt, {{updated}} bijgewerkt, {{skipped}} bestonden al, {{failed}} mislukt",
-    "notProcessed": "Niet verwerkte rijen: {{rows}}",
-    "skippedHint": "Records die al bestaan, zijn niet gewijzigd. Als u ze wilt wijzigen, importeert u het bestand opnieuw met het bijwerken van bestaande records ingeschakeld.",
-    "resultsExpired": "De rijdetails van deze import worden niet meer bewaard.",
-    "another": "Nog een bestand importeren",
-    "showPrevious": "Resultaten van de laatste import tonen",
-    "failure": {
-      "requester_unavailable": "De gebruiker die de import startte, is niet meer actief.",
-      "permission_denied": "De gebruiker die de import startte, mag deze records niet meer importeren.",
-      "interrupted": "De import is te vaak onderbroken. Importeer de resterende rijen opnieuw.",
-      "unsupported": "Dit type import wordt niet ondersteund."
-    },
-    "errors": {
-      "permission": "U hebt geen toestemming om deze records te importeren.",
-      "not_found": "Deze import bestaat niet meer.",
-      "empty": "Er zijn geen rijen om te importeren.",
-      "too_many_rows": "Een bestand mag maximaal 100.000 rijen bevatten.",
-      "row_too_large": "Een rij in dit bestand is te groot om te importeren.",
-      "incomplete": "Sommige rijen zijn niet aangekomen. Probeer het opnieuw.",
-      "already_running": "Er loopt nog een andere import van dit type. Wacht tot deze is voltooid."
-    },
-    "table": {
-      "status": "Status",
-      "imported": "Geïmporteerd",
-      "notImported": "Niet geïmporteerd",
-      "name": "Naam",
-      "email": "E-mail",
-      "message": "Bericht"
-    }
   }
 }

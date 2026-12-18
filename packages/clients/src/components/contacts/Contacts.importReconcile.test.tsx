@@ -1,18 +1,22 @@
 /**
  * @vitest-environment jsdom
  *
- * A CSV import runs in the background, so the dialog cannot hand over what it
- * changed. When it ends, the list is loaded again and shows every change once.
+ * A CSV import returns both the contacts it created and the ones it updated.
+ * The list must fold them in by id: an updated contact replaces its row (no
+ * duplicate until reload) and only contacts with new ids are appended. The
+ * import returns bare contact rows, so the row must keep the list-only fields
+ * the import does not carry (avatar) and stay searchable by client name.
  */
 import '@testing-library/jest-dom/vitest';
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IContact } from '@alga-psa/types';
 
 const hoisted = vi.hoisted(() => ({
   getAllContacts: vi.fn(),
   getCurrentUserAsync: vi.fn(),
+  importedContacts: [] as any[],
 }));
 
 vi.mock('@alga-psa/clients/actions', () => ({
@@ -128,10 +132,10 @@ vi.mock('./bento/ContactQuickView', () => ({ default: () => null }));
 vi.mock('../clients/ClientQuickView', () => ({ default: () => null }));
 vi.mock('./EntraContactBadge', () => ({ EntraContactBadge: () => null }));
 vi.mock('./ContactsSkeleton', () => ({ default: () => <div data-testid="contacts-skeleton" /> }));
-// The import dialog only says that the import ended.
+// The import dialog's contract with the list is `onImportComplete(contacts)`.
 vi.mock('./ContactsImportDialog', () => ({
   default: ({ onImportComplete }: any) => (
-    <button type="button" onClick={() => onImportComplete()}>
+    <button type="button" onClick={() => onImportComplete(hoisted.importedContacts)}>
       finish-import
     </button>
   ),
@@ -161,21 +165,82 @@ describe('Contacts — CSV import reconciliation', () => {
     hoisted.getCurrentUserAsync.mockResolvedValue({ user_id: 'user-1' });
   });
 
-  it('loads the list again when an import ends, and leaves the dialog open for its results', async () => {
+  it('replaces an updated contact in place and appends only new ids', async () => {
     render(<Contacts initialContacts={[ada, grace]} />);
     await waitFor(() => expect(screen.getByTestId('row-grace')).toBeInTheDocument());
 
-    hoisted.getAllContacts.mockResolvedValue([
-      contact('ada', 'Ada King', { client_id: 'client-globex', client_name: 'Globex' }), grace, contact('linus', 'Linus Torvalds'),
-    ]);
+    hoisted.importedContacts = [
+      contact('ada', 'Ada King, Countess of Lovelace'),
+      contact('linus', 'Linus Torvalds'),
+    ];
     fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
     fireEvent.click(await screen.findByText('finish-import'));
 
-    await waitFor(() => expect(
+    expect(screen.getAllByTestId('row-ada')).toHaveLength(1);
+    expect(screen.getByTestId('row-ada')).toHaveTextContent('Ada King, Countess of Lovelace');
+    expect(screen.getAllByTestId('row-grace')).toHaveLength(1);
+    expect(screen.getAllByTestId('row-linus')).toHaveLength(1);
+    expect(
       screen.getAllByTestId(/^row-/).map((row) => row.getAttribute('data-testid')),
-    ).toEqual(['row-ada', 'row-grace', 'row-linus']));
+    ).toEqual(['row-ada', 'row-grace', 'row-linus']);
+  });
+
+  it('keeps contact avatars and uses client names resolved by the import dialog', async () => {
+    // As getAllContacts returns them: with avatarUrl and the joined client_name.
+    const listedAda = contact('ada', 'Ada Lovelace', {
+      client_id: 'client-acme',
+      client_name: 'Acme Corp',
+      avatarUrl: '/avatars/ada.png',
+      client_logo_url: '/logos/acme.png',
+    });
+    const listedGrace = contact('grace', 'Grace Hopper', {
+      client_id: 'client-acme',
+      client_name: 'Acme Corp',
+      avatarUrl: '/avatars/grace.png',
+      client_logo_url: '/logos/acme.png',
+    });
+    hoisted.getAllContacts.mockResolvedValue([listedAda, listedGrace]);
+    render(<Contacts initialContacts={[listedAda, listedGrace]} />);
+    await waitFor(() => expect(screen.getByTestId('row-grace')).toBeInTheDocument());
+
+    // The dialog adds names from its targeted lookup. An import without a
+    // client column leaves Ada assigned to the same client.
+    hoisted.importedContacts = [
+      contact('ada', 'Ada King', { client_id: 'client-acme' }),
+      contact('grace', 'Grace Hopper', { client_id: 'client-globex', client_name: 'Globex' }),
+      contact('linus', 'Linus Torvalds', { client_id: 'client-globex', client_name: 'Globex' }),
+    ];
+    fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
+    fireEvent.click(await screen.findByText('finish-import'));
+
     expect(screen.getByTestId('row-ada')).toHaveTextContent('Ada King');
-    expect(screen.getByTestId('row-ada')).toHaveAttribute('data-client-name', 'Globex');
-    expect(screen.getByText('finish-import')).toBeInTheDocument();
+    expect(screen.getByTestId('row-ada')).toHaveAttribute('data-avatar', '/avatars/ada.png');
+    expect(screen.getByTestId('row-ada')).toHaveAttribute('data-client-name', 'Acme Corp');
+    expect(screen.getByTestId('row-ada')).toHaveAttribute('data-client-logo', '/logos/acme.png');
+    expect(screen.getByTestId('row-grace')).toHaveAttribute('data-avatar', '/avatars/grace.png');
+    expect(screen.getByTestId('row-grace')).toHaveAttribute('data-client-name', 'Globex');
+    expect(screen.getByTestId('row-grace')).toHaveAttribute('data-client-logo', '');
+    expect(screen.getByTestId('row-linus')).toHaveAttribute('data-client-name', 'Globex');
+
+    // Client-name search still finds the edited contact without a refetch.
+    fireEvent.change(screen.getByTestId('filter-contacts'), { target: { value: 'acme' } });
+    await waitFor(() =>
+      expect(
+        screen.getAllByTestId(/^row-/).map((row) => row.getAttribute('data-testid')),
+      ).toEqual(['row-ada']),
+    );
+  });
+
+  it('clears the previous client name when an imported contact becomes unassigned', async () => {
+    const listedAda = contact('ada', 'Ada Lovelace', {
+      client_id: 'client-acme', client_name: 'Acme Corp',
+    });
+    hoisted.getAllContacts.mockResolvedValue([listedAda]);
+    render(<Contacts initialContacts={[listedAda]} />);
+    await waitFor(() => expect(screen.getByTestId('row-ada')).toBeInTheDocument());
+    hoisted.importedContacts = [contact('ada', 'Ada King')];
+    fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
+    fireEvent.click(await screen.findByText('finish-import'));
+    await waitFor(() => expect(screen.getByTestId('row-ada')).toHaveAttribute('data-client-name', ''));
   });
 });

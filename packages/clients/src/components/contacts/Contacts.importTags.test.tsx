@@ -16,6 +16,7 @@ const hoisted = vi.hoisted(() => ({
   getAllContacts: vi.fn(),
   getAllClients: vi.fn(),
   getCurrentUserAsync: vi.fn(),
+  importedContacts: [] as any[],
   // Tag mappings as the server currently has them, by contact id.
   serverTags: {} as Record<string, any[]>,
   findTagsByEntityIds: vi.fn(),
@@ -150,10 +151,10 @@ vi.mock('./bento/ContactQuickView', () => ({ default: () => null }));
 vi.mock('../clients/ClientQuickView', () => ({ default: () => null }));
 vi.mock('./EntraContactBadge', () => ({ EntraContactBadge: () => null }));
 vi.mock('./ContactsSkeleton', () => ({ default: () => <div data-testid="contacts-skeleton" /> }));
-// The import runs in the background; the dialog only says that it ended.
+// The import dialog's contract with the list is `onImportComplete(contacts)`.
 vi.mock('./ContactsImportDialog', () => ({
   default: ({ onImportComplete }: any) => (
-    <button type="button" onClick={() => onImportComplete()}>
+    <button type="button" onClick={() => onImportComplete(hoisted.importedContacts)}>
       finish-import
     </button>
   ),
@@ -187,7 +188,7 @@ describe('Contacts — CSV import refreshes row tags', () => {
   const grace = contact('grace', 'Grace Hopper');
 
   beforeEach(() => {
-    hoisted.getAllContacts.mockImplementation(async () => [ada, grace]);
+    hoisted.getAllContacts.mockResolvedValue([ada, grace]);
     hoisted.getAllClients.mockResolvedValue([]);
     hoisted.getCurrentUserAsync.mockResolvedValue({ user_id: 'user-1' });
     hoisted.serverTags = { ada: [tag('tag-a', 'A', 'ada')], grace: [tag('tag-g', 'G', 'grace')] };
@@ -202,7 +203,8 @@ describe('Contacts — CSV import refreshes row tags', () => {
     expect(chipsFor('grace')).toEqual(['G']);
   }
 
-  async function finishImport() {
+  async function finishImport(updated: IContact) {
+    hoisted.importedContacts = [updated];
     fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
     fireEvent.click(await screen.findByText('finish-import'));
   }
@@ -211,7 +213,7 @@ describe('Contacts — CSV import refreshes row tags', () => {
     await renderWithTagA();
 
     // A blank cell writes nothing, so the server still holds tag A.
-    await finishImport();
+    await finishImport(contact('ada', 'Ada Lovelace'));
 
     await waitFor(() => expect(chipsFor('ada')).toEqual(['A']));
     expect(chipsFor('grace')).toEqual(['G']);
@@ -222,7 +224,7 @@ describe('Contacts — CSV import refreshes row tags', () => {
     await renderWithTagA();
 
     hoisted.serverTags = { ...hoisted.serverTags, ada: [tag('tag-b', 'B', 'ada')] };
-    await finishImport();
+    await finishImport(contact('ada', 'Ada Lovelace'));
 
     await waitFor(() => expect(chipsFor('ada')).toEqual(['B']));
     expect(chipsFor('grace')).toEqual(['G']);

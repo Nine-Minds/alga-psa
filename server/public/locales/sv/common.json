@@ -2359,55 +2359,5 @@
       "enter": "Fokusläge",
       "exit": "Avsluta fokusläge"
     }
-  },
-  "csvImport": {
-    "rowNotPermitted": "Du har inte behörighet att importera den här raden.",
-    "tagsNotPermitted": "Du har inte behörighet att ändra de här taggarna. Raden importerades inte.",
-    "tagsNotSaved": "Det gick inte att spara taggarna.",
-    "rowFailed": "Det gick inte att importera raden på grund av ett oväntat fel.",
-    "rowNotProcessed": "Inte importerad: importen avslutades före den här raden.",
-    "startFailed": "Det gick inte att starta importen. Försök igen.",
-    "statusUnavailable": "Det gick inte att läsa in förloppet. Själva importen påverkas inte.",
-    "resultsUnavailable": "Det gick inte att läsa in resultaten. Försök igen.",
-    "uploading": "Skickar rader: {{done}} av {{total}}",
-    "uploadingHint": "Håll sidan öppen tills alla rader har skickats.",
-    "queued": "Väntar på att starta: {{total}} rader",
-    "running": "Importerar: {{done}} av {{total}} rader",
-    "stopping": "Stoppar...",
-    "backgroundHint": "Du kan stänga fönstret eller lämna sidan. Importen fortsätter, och när du öppnar fönstret igen visas förloppet.",
-    "stop": "Stoppa importen",
-    "completed": "Importen är klar",
-    "completedWithErrors": "Importen slutfördes med fel",
-    "cancelled": "Importen stoppades",
-    "failed": "Importen kunde inte slutföras",
-    "summary": "{{created}} skapade, {{updated}} uppdaterade, {{skipped}} fanns redan, {{failed}} misslyckades",
-    "notProcessed": "Rader som inte bearbetades: {{rows}}",
-    "skippedHint": "Poster som redan finns ändrades inte. Om du vill ändra dem importerar du filen igen med uppdatering av befintliga poster aktiverad.",
-    "resultsExpired": "Radinformationen för den här importen sparas inte längre.",
-    "another": "Importera en annan fil",
-    "showPrevious": "Visa resultatet av den senaste importen",
-    "failure": {
-      "requester_unavailable": "Användaren som startade importen är inte längre aktiv.",
-      "permission_denied": "Användaren som startade importen har inte längre behörighet att importera de här posterna.",
-      "interrupted": "Importen avbröts för många gånger. Importera de återstående raderna igen.",
-      "unsupported": "Den här typen av import stöds inte."
-    },
-    "errors": {
-      "permission": "Du har inte behörighet att importera de här posterna.",
-      "not_found": "Den här importen finns inte längre.",
-      "empty": "Det finns inga rader att importera.",
-      "too_many_rows": "En fil får innehålla högst 100 000 rader.",
-      "row_too_large": "En rad i filen är för stor för att importeras.",
-      "incomplete": "Vissa rader kom inte fram. Försök igen.",
-      "already_running": "En annan import av samma typ pågår fortfarande. Vänta tills den är klar."
-    },
-    "table": {
-      "status": "Status",
-      "imported": "Importerad",
-      "notImported": "Inte importerad",
-      "name": "Namn",
-      "email": "E-post",
-      "message": "Meddelande"
-    }
   }
 }

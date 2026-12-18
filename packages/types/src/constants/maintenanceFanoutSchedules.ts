@@ -46,8 +46,6 @@ export const MAINTENANCE_FANOUT_SCHEDULES: ReadonlyArray<{ jobName: string; cron
   { jobName: 'workflow-quota-resume-scan', cron: '*/5 * * * *' },
   { jobName: 'inbound-email-recovery', cron: '*/1 * * * *' },
   { jobName: 'provider-disconnect-retry', cron: '*/5 * * * *' },
-  // Lost CSV imports and expired import rows. Hourly is enough: opening the import also recovers it.
-  { jobName: 'csv-import-maintenance', cron: '40 * * * *' },
   // Nightly contract-cadence service-period replenishment. Runs on the
   // durable Temporal schedule for Essentials/Solo/Pro; the handler is
   // executed server-side via the maintenance subscriber because the worker

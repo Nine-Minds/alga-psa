@@ -6,7 +6,6 @@ import { v4 as uuidv4 } from 'uuid';
 
 import { parseCSV } from '@alga-psa/core';
 import { createTestDbConnection } from '../../../test-utils/dbConfig';
-import { importContactRows } from '../../../test-utils/csvImportHarness';
 
 const testState = vi.hoisted(() => ({
   tenant: 'test-tenant',
@@ -77,6 +76,7 @@ vi.mock('@alga-psa/event-bus/publishers', () => ({
 import {
   exportContactsToCSV,
   generateContactCSVTemplate,
+  importContactsFromCSV,
 } from '../../../../packages/clients/src/actions/contact-actions/contactActions';
 import { buildContactCsvImportRows } from '../../../../packages/clients/src/lib/contactCsvImportPayload';
 
@@ -86,11 +86,6 @@ async function createTenant(db: Knex, tenantId: string) {
     client_name: `Contact CSV Tenant ${tenantId.slice(0, 6)}`,
     email: `${tenantId.slice(0, 6)}@example.com`,
   });
-  // The job loads its requester, and tag mappings record their creator, so the actor is a real user.
-  testState.userId = uuidv4();
-  await db('users').insert({ tenant: tenantId, user_id: testState.userId, username: testState.userId,
-    email: `${testState.userId}@example.test`, first_name: 'CSV', last_name: 'Importer', user_type: 'internal',
-    hashed_password: 'unused' });
 }
 
 async function createClient(db: Knex, tenantId: string, clientId: string) {
@@ -112,8 +107,6 @@ const contactsImportDialogSource = readFileSync(
 
 describe('contact CSV hybrid email import/export integration', () => {
   let db: Knex;
-  const importContacts = (rows: object[], updateExisting: boolean) =>
-    importContactRows(db, { tenant: testState.tenant, userId: testState.userId }, rows, updateExisting);
 
   beforeAll(async () => {
     db = await createTestDbConnection();
@@ -144,7 +137,7 @@ describe('contact CSV hybrid email import/export integration', () => {
     await createTenant(db, tenantId);
     await createClient(db, tenantId, clientId);
 
-    const results = await importContacts([
+    const results = await importContactsFromCSV([
       {
         full_name: 'CSV Import Contact',
         email: `csv-import-${tenantId}@acme.com`,
@@ -207,7 +200,12 @@ describe('contact CSV hybrid email import/export integration', () => {
       const tenantId = uuidv4();
       const clientId = uuidv4();
       testState.tenant = tenantId;
+      // Tag mappings record their creator, so the actor must be a real user.
+      testState.userId = uuidv4();
       await createTenant(db, tenantId);
+      await db('users').insert({ tenant: tenantId, user_id: testState.userId, username: testState.userId,
+        email: `${testState.userId}@example.test`, first_name: 'CSV', last_name: 'Importer', user_type: 'internal',
+        hashed_password: 'unused' });
       await createClient(db, tenantId, clientId);
       return { tenantId, clientId };
     };
@@ -215,7 +213,7 @@ describe('contact CSV hybrid email import/export integration', () => {
     const seedTaggedContact = async () => {
       const { tenantId, clientId } = await seedTenant();
       const email = `tagged-${tenantId}@acme.com`;
-      const [created] = await importContacts([
+      const [created] = await importContactsFromCSV([
         { full_name: 'Tagged CSV Contact', email, client_id: clientId, tags: 'VIP, Board' } as any,
       ], false);
       expect(created?.success).toBe(true);
@@ -232,7 +230,7 @@ describe('contact CSV hybrid email import/export integration', () => {
     it('re-imports an overlapping tag set without hanging and leaves one mapping per tag', async () => {
       const { tenantId, clientId, email, contactId } = await seedTaggedContact();
 
-      const results = await settlesWithin5s(importContacts([
+      const results = await settlesWithin5s(importContactsFromCSV([
         { full_name: 'Tagged CSV Contact', email, client_id: clientId, tags: 'Board, Newcomer' } as any,
       ], true));
 
@@ -244,7 +242,7 @@ describe('contact CSV hybrid email import/export integration', () => {
     it('de-duplicates repeated tag texts case-insensitively into one mapping', async () => {
       const { tenantId, clientId } = await seedTenant();
 
-      const [created] = await settlesWithin5s(importContacts([
+      const [created] = await settlesWithin5s(importContactsFromCSV([
         { full_name: 'Dup Tags', email: `dup-${tenantId}@acme.com`, client_id: clientId, tags: 'VIP, vip , VIP,  ,' } as any,
       ], false));
 
@@ -258,7 +256,7 @@ describe('contact CSV hybrid email import/export integration', () => {
       const { tenantId, clientId } = await seedTenant();
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       try {
-        const [created] = await importContacts([
+        const [created] = await importContactsFromCSV([
           { full_name: 'Mixed Tags', email: `mixed-${tenantId}@acme.com`, client_id: clientId,
             tags: `Good, café, ${'x'.repeat(51)}, Fine` } as any,
         ], false);
@@ -289,7 +287,7 @@ describe('contact CSV hybrid email import/export integration', () => {
         }
       });
 
-      const [created] = await importContacts([
+      const [created] = await importContactsFromCSV([
         { full_name: 'Event Tags', email, client_id: clientId, tags: 'Alpha, Beta' } as any,
       ], false);
 
@@ -310,7 +308,7 @@ describe('contact CSV hybrid email import/export integration', () => {
         }));
       const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       try {
-        await importContacts([
+        await importContactsFromCSV([
           { full_name: 'Rolled Back', email, client_id: clientId, tags: 'Ghost' } as any,
         ], false).catch(() => undefined);
       } finally {
@@ -328,24 +326,25 @@ describe('contact CSV hybrid email import/export integration', () => {
 
       // Built by the dialog's transformation from a mapped Tags column with a blank cell.
       const rows = buildContactCsvImportRows(
-        [{ full_name: 'Tagged CSV Contact', email, client: `Client ${clientId.slice(0, 6)}`, tags: '' }],
+        [{ full_name: 'Tagged CSV Contact', email, client: 'Tagged Client', tags: '' }],
         ['full_name', 'email', 'client', 'tags'].map((field) => ({ csvHeader: field, contactField: field as any })),
+        [{ client_id: clientId, client_name: 'Tagged Client' }],
       );
       expect(Object.prototype.hasOwnProperty.call(rows[0], 'tags')).toBe(false);
 
-      const results = await importContacts(rows, true);
+      const results = await importContactsFromCSV(rows, true);
 
       expect(results).toEqual([expect.objectContaining({ success: true, message: 'Contact updated successfully' })]);
       expect(await tagsOf(tenantId, contactId)).toEqual(['Board', 'VIP']);
       expect(tagEvents()).toEqual([]);
     }, 20_000);
 
-    it('keeps existing tags when the stored row carries a blank tags value', async () => {
+    it('keeps existing tags when the action itself receives a blank tags value', async () => {
       const { tenantId, clientId, email, contactId } = await seedTaggedContact();
       testState.publishWorkflowEventMock.mockClear();
 
       for (const tags of ['', '   ']) {
-        const results = await importContacts([
+        const results = await importContactsFromCSV([
           { full_name: 'Tagged CSV Contact', email, client_id: clientId, tags } as any,
         ], true);
         expect(results).toEqual([expect.objectContaining({ success: true })]);
@@ -362,7 +361,7 @@ describe('contact CSV hybrid email import/export integration', () => {
       testState.canCreateTags = false;
       testState.publishWorkflowEventMock.mockClear();
 
-      const results = await settlesWithin5s(importContacts([
+      const results = await settlesWithin5s(importContactsFromCSV([
         { full_name: 'Tagged CSV Contact', email, client_id: clientId, tags: 'VIP, Fresh' } as any,
       ], true));
 
@@ -371,14 +370,13 @@ describe('contact CSV hybrid email import/export integration', () => {
       expect(await mappingCount(tenantId, contactId)).toBe(2);
       // ...so the VIP mapping that was queued before the refusal must not be announced.
       expect(tagEvents()).toEqual([]);
-      // The user may not make this change, so the whole row is refused.
-      expect(results).toEqual([expect.objectContaining({ success: false, message: expect.stringMatching(/permission to change these tags/) })]);
+      expect(results).toHaveLength(1);
     }, 20_000);
 
     it('replaces the tag set when the Tags cell is non-blank', async () => {
       const { tenantId, clientId, email, contactId } = await seedTaggedContact();
 
-      const results = await importContacts([
+      const results = await importContactsFromCSV([
         { full_name: 'Tagged CSV Contact', email, client_id: clientId, tags: 'Replacement' } as any,
       ], true);
 
@@ -389,7 +387,7 @@ describe('contact CSV hybrid email import/export integration', () => {
     it('leaves existing tags in place when the import carries no Tags column', async () => {
       const { tenantId, clientId, email, contactId } = await seedTaggedContact();
 
-      const results = await importContacts([
+      const results = await importContactsFromCSV([
         { full_name: 'Renamed CSV Contact', email, client_id: clientId } as any,
       ], true);
 
@@ -405,7 +403,7 @@ describe('contact CSV hybrid email import/export integration', () => {
       const mappingsBefore = await db('tag_mappings').where({ tenant: tenantId }).orderBy('mapping_id');
 
       for (const tags of ['', 'Replaced']) {
-        const results = await importContacts([
+        const results = await importContactsFromCSV([
           { full_name: 'Duplicate CSV Contact', email, client_id: clientId, tags } as any,
         ], false);
         expect(results).toEqual([expect.objectContaining({
@@ -460,7 +458,7 @@ describe('contact CSV hybrid email import/export integration', () => {
     await createTenant(db, tenantId);
     await createClient(db, tenantId, clientId);
 
-    const createResults = await importContacts([
+    const createResults = await importContactsFromCSV([
       {
         full_name: 'Hybrid CSV Contact',
         email: `owner-${tenantId}@acme.com`,
@@ -505,7 +503,7 @@ describe('contact CSV hybrid email import/export integration', () => {
       }),
     ]);
 
-    const updateResults = await importContacts([
+    const updateResults = await importContactsFromCSV([
       {
         full_name: 'Hybrid CSV Contact',
         email: `billing-${tenantId}@acme.com`,

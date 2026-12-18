@@ -1192,20 +1192,7 @@
     "updateExistingMessage": "{{count}}-clients bestaan ​​al. Wilt u ze updaten met de nieuwe gegevens?",
     "invalidRowsBlocked": "Corrigeer {{count}} ongeldige rijen of schakel 'Ongeldige records overslaan' in voordat u importeert.",
     "noValidRows": "Er zijn geen geldige klantrijen om te importeren.",
-    "serverFailures": "Importeren van {{failed}} van {{total}} klanten is mislukt. Controleer de onderstaande problemen per rij.",
-    "rows": {
-      "nameRequired": "De klantnaam is verplicht",
-      "alreadyExists": "Er bestaat al een klant met de naam {{name}}",
-      "created": "Klant aangemaakt",
-      "updated": "Klant bijgewerkt",
-      "phoneInvalid": "Voer een geldig telefoonnummer in",
-      "extensionInvalid": "Voer een geldig toestelnummer in",
-      "unknownCountry": "Onbekend land: {{value}}",
-      "clientSinceInvalid": "'Klant sinds' moet een datum zijn in de notatie JJJJ-MM-DD",
-      "clientTypeInvalid": "Het klanttype moet 'company' of 'individual' zijn",
-      "nameTaken": "Deze klantnaam is al in gebruik",
-      "invalidData": "Deze rij bevat een waarde die niet kan worden opgeslagen"
-    }
+    "serverFailures": "Importeren van {{failed}} van {{total}} klanten is mislukt. Controleer de onderstaande problemen per rij."
   },
   "clientsList": {
     "name": "Naam",

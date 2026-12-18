@@ -180,15 +180,6 @@ const migrationApplyActivities = proxyActivities<Pick<typeof activities, 'execut
   retry: { maximumAttempts: 3, initialInterval: '1m', maximumInterval: '2m', backoffCoefficient: 2 },
 });
 
-// A CSV import commits row by row, so a retry continues at the first unfinished row. A retry that arrives
-// before the dead worker's 90-second lease ran out waits for it inside the handler.
-const CSV_IMPORT_JOB = 'csv-import';
-const csvImportActivities = proxyActivities<Pick<typeof activities, 'executeJobHandler'>>({
-  startToCloseTimeout: '4h',
-  heartbeatTimeout: '2m',
-  retry: { maximumAttempts: 3, initialInterval: '10s', maximumInterval: '2m', backoffCoefficient: 2 },
-});
-
 // Define signals
 export const cancelJobSignal = defineSignal<[CancelJobSignal]>('cancelJob');
 export const updateProgressSignal = defineSignal<[UpdateProgressSignal]>('updateProgress');
@@ -319,9 +310,7 @@ export async function genericJobWorkflow(
           ? migrationPullActivities
           : jobName === MIGRATION_APPLY_JOB
             ? migrationApplyActivities
-            : jobName === CSV_IMPORT_JOB
-              ? csvImportActivities
-              : activities;
+            : activities;
     const result = await handlerActivities.executeJobHandler({
       jobId,
       jobName,
