@@ -85,6 +85,8 @@ const READ_ALLOW_LIST = new Map([
   ['server/src/lib/eventBus/subscribers/ticketEmailSubscriber.ts', `${LABEL_LOOKUP} (the email payload’s priority and category names)`],
   // The data-migration export labels existing ticket rows.
   ['server/src/lib/migrations/AmpExportService.ts', `${DISPLAY_JOIN} (an export of existing tickets)`],
+  // Not our table: a key in another system's API response.
+  ['packages/migration-sources/src/halopsa/index.ts', 'HaloPSA API response key (`/Priority`), not the priorities table; the puller has no database access'],
   // Pickers and feeds that list across boards on purpose, through the shared rule or its R9 helper.
   ['packages/tickets/src/actions/optimizedTicketActions.ts', 'ticket feeds: categories through listCategoriesForBoard / standardCategoryFilterOptions, priorities filtered by the client helper'],
   ['packages/tickets/src/actions/ticketActions.ts', 'ticket feeds: display joins and the subcategory parent check beside prepareTicketFieldPatchOrThrow'],
