@@ -176,3 +176,24 @@ The release gate is a draft and final invoice replay plus a real workflow run us
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
   - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
   - `npx tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 packages/ee/src/lib/integrations/marketplace/index.ts` — **passed**
+
+### Slice S19 — Marketplace Adapter Author Guide & Runnable Conformance Command (F037, T019)
+
+- **Release posture:** Dark (documentation, developer conformance CLI, independent example fixture adapter, and unit/integration tests only; zero routes, menus, UI, migrations, or default registered providers; `defaultMarketplaceProviderRegistry` remains empty).
+- **Deliverables:**
+  - Adapter Author Guide: `ee/docs/guides/marketplace-adapter-author-guide.md`
+  - Independent fixture adapter (zero reuse of `fixtures.ts`, zero vendor credentials, zero Billing/Products/Workflows/Invoice imports): `ee/docs/examples/marketplace-adapter/independentFixtureAdapter.ts` (`procurement`, `consumption`, and `combined` modes)
+  - Runnable conformance CLI: `ee/scripts/marketplace-conformance.ts`, `ee/scripts/vite.marketplace-conformance.config.mjs`, and root `package.json` script `"marketplace:conformance": "vite-node --config ee/scripts/vite.marketplace-conformance.config.mjs ee/scripts/marketplace-conformance.ts"`
+  - Unit & guide-grounding tests: `server/src/test/unit/integrations/marketplaceAdapterConformance.test.ts`
+  - Real-PostgreSQL T019 integration test: `server/src/test/integration/marketplaceAdapterConformance.integration.test.ts`
+- **Design note for S20 / downstream adapter authors:**
+  - The CLI runs through `vite-node` with a dedicated minimal alias config (`ee/scripts/vite.marketplace-conformance.config.mjs`) rather than `tsx --tsconfig ee/server/tsconfig.json` because root `package.json` sets `"type": "module"` while `ee/server/package.json` is CJS; `tsx` hits Node ESM/CJS named-reexport errors on `@ee/lib/integrations/marketplace` barrels when loading adapters outside `ee/server/`, whereas `vite-node` transparently transforms both `@ee/*` aliases and external `.ts` `--adapter` modules.
+  - The CLI provisions an ephemeral PostgreSQL database (`marketplace_conformance_*`), merges CE+EE migrations into a temporary directory under `server/` (not `/tmp`), seeds two isolated tenants, executes both S2 (`runMarketplaceReaderConformance`) and S3 (`runMarketplaceCoverageTemporalConformance`) conformance suites plus a default-registry cleanliness check, and tears down both the ephemeral DB and temporary migration directory in `finally` even on failure.
+- **Verification results:**
+  - `npm run marketplace:conformance -- --help` — **exited 0** (clean usage output)
+  - `npm run marketplace:conformance -- --adapter ee/docs/examples/marketplace-adapter/independentFixtureAdapter.ts --mode all` — **exited 0** (**27/27 checks passed** across `procurement`, `consumption`, and `combined` modes; `defaultMarketplaceProviderRegistry` clean; zero leftover `server/.ee-*` dirs or ephemeral DBs)
+  - `npx vitest run --root server src/test/unit/integrations/marketplaceProviderRegistry.test.ts src/test/unit/integrations/marketplaceReaderRunner.test.ts src/test/unit/integrations/marketplaceCoverageTemporal.test.ts src/test/unit/integrations/marketplaceAdapterConformance.test.ts --coverage.enabled=false` — **4 files / 30 tests passed**
+  - `REQUIRE_DB=1 TEST_DB_PORT=5432 DB_HOST=127.0.0.1 DB_PORT=5432 npx vitest run --root server src/test/integration/marketplaceAdapterConformance.integration.test.ts --coverage.enabled=false` — **1 file / 4 tests passed** (S2+S3 conformance across procurement, consumption, combined; complementary procurement+consumption in one tenant with isolation and zero secret leakage; end-to-end CLI `--adapter ... --mode all --json` exit 0 with teardown; broken adapter exit 1 with teardown)
+  - `npm run guard:ee-import-counterparts` — **passed** (10,199 production source files checked)
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w server run typecheck` — **passed**
+  - `NODE_OPTIONS=--max-old-space-size=16384 npm -w ee/server run typecheck` — **passed**
