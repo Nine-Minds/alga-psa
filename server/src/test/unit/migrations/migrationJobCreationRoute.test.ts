@@ -146,6 +146,20 @@ describe('migration job creation endpoint', () => {
     for (const call of hoisted.tenantDb.mock.calls) expect(call[1]).toBe('tenant-1');
   });
 
+  it('stores upload exclusions and permits the corresponding files to be absent', async () => {
+    const fileIds = (await connectWiseSet()).slice(0, -1);
+    const { POST } = await import('@/app/api/migrations/jobs/route');
+    const create = (excludeRecordTypes: unknown) => POST(post({ fileIds, sourceType: 'connectwise-psa-csv', excludeRecordTypes }));
+    for (const invalid of ['assets', ['unknown'], [null]]) {
+      expect((await (await create(invalid)).json()).error).toBe('AMP_PULL_RECORD_TYPE_INVALID');
+    }
+    expect((await (await create(['tickets'])).json()).error).toBe('AMP_PULL_RECORD_TYPE_REQUIRED');
+    expect((await create(['contracts', 'assets'])).status).toBe(201);
+    expect(hoisted.inserted).toHaveLength(1);
+    expect(JSON.parse(String(hoisted.inserted[0].pull_options))).toEqual({ excludeRecordTypes: ['assets', 'contracts'] });
+    expect(hoisted.inserted[0].source_origin).not.toBe('pull');
+  });
+
   it('schedules migration_prepare for the job it created', async () => {
     const fileIds = await connectWiseSet();
     const { POST } = await import('@/app/api/migrations/jobs/route');

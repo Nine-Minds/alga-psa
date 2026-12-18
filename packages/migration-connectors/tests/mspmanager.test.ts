@@ -46,6 +46,16 @@ async function produce(inputDir: string, name: string) {
 }
 
 describe('mspmanager-odata', () => {
+  it('reports malformed rates without quoting source JSON or the working path', async () => {
+    const inputDir = join(workDir, 'malformed-rates');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'ServiceItemRates.json'), '[{"Rate": $142.56}]');
+    const error = await produce(inputDir, 'malformed-rates').catch(reason => reason);
+    expect(error.message).toBe('MSP Manager feed ServiceItemRates.json is not valid JSON.');
+    expect(error.message).not.toContain('142.56');
+    expect(error.message).not.toContain(inputDir);
+  });
+
   it.each(['json', 'xlsx'])('retains subsecond chronology from %s history', async (format) => {
     const inputDir = join(workDir, `fractional-history-${format}`);
     await mkdir(inputDir);
@@ -79,6 +89,18 @@ describe('mspmanager-odata', () => {
       expect(Date.parse(String(comments[0].created_at))).toBeGreaterThan(Date.parse(String(ticket.created_at)));
       expect(checkProducerConformance(outputPath, { expectedCounts: EXPECTED_COUNTS }).conformant).toBe(true);
     } finally { reader.close(); }
+  });
+
+  it('skips an impossible offset start date instead of importing work in March', async () => {
+    const inputDir = join(workDir, 'invalid-start');
+    await cp(fixturesDir, inputDir, { recursive: true });
+    await writeFile(join(inputDir, 'TicketTimeEntriesView.json'), JSON.stringify({ value: [{
+      TicketTimeEntryId: 'work', TicketId: 'e1111111-1111-4111-8111-111111111111',
+      StartTime: '2026-02-30T09:00:00-05:00', TimeActualHrs: 1,
+    }] }));
+    const result = await produce(inputDir, 'invalid-start');
+    expect(result.rowCounts.time_entries ?? 0).toBe(0);
+    expect(result.diagnostics).toContainEqual(expect.objectContaining({ code: 'MSPM_INVALID_TIMESTAMP' }));
   });
 
   it('uses the Users lookup and preserves customer agreements, rates and attachment omissions', async () => {
@@ -486,6 +508,83 @@ describe('mspmanager-odata', () => {
     }
     await workbook.xlsx.writeFile(join(dir, 'mspmanagerdata1.xlsx'));
   }
+
+  it('allows omitted worksheets and ignores present worksheets for excluded types', async () => {
+    const inputDir = join(workDir, 'selected-workbook');
+    await writeWorkbook(inputDir, { omit: ['AssetsView', 'TicketsNotes'] });
+    const result = await mspManagerODataConnector.produce({
+      inputDir, outputPath: join(workDir, 'selected-workbook.amp'), namespace: 'fixture.example',
+      excludeRecordTypes: ['assets', 'ticket_comments'],
+    });
+    expect(result.rowCounts).toEqual({ organizations: 2, contacts: 2, locations: 2, tickets: 2 });
+  });
+
+  it('counts cleared links per column so they cannot hide a skipped row', async () => {
+    const inputDir = join(workDir, 'many-links');
+    await writeWorkbook(inputDir, { omit: ['TicketsView', 'AssetsView', 'TicketsNotes', 'TicketsResponses'] });
+    await writeFile(join(inputDir, 'TicketsView.csv'), [
+      'TicketId,CustomerId,TicketTitle',
+      'ticket,11111111-1111-4111-8111-111111111111,Printer jam',
+    ].join('\n'));
+    const rows = Array.from({ length: 1000 }, (_, index) =>
+      `time-${index},ticket,user,${index === 999 ? '2026-02-30T09:00:00+00:00' : '2026-03-02T15:00:00Z'},1,agreement,${index < 600 ? 'rate' : ''}`);
+    await writeFile(join(inputDir, 'TicketTimeEntriesView.csv'), [
+      'TicketTimeEntryId,TicketId,UserId,StartTime,TimeActualHrs,ServiceItemId,ServiceItemRateId', ...rows,
+    ].join('\n'));
+    const outputPath = join(workDir, 'many-links.amp');
+    const result = await mspManagerODataConnector.produce({
+      inputDir, outputPath, namespace: 'fixture.example',
+      excludeRecordTypes: ['assets', 'contracts', 'attachments', 'ticket_comments'],
+    });
+    expect(result.rowCounts.time_entries).toBe(999);
+    const cleared = result.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED');
+    expect(cleared).toHaveLength(2);
+    expect(cleared).toMatchObject([
+      { severity: 'warning', params: { column: 'ServiceItemId', target: 'contracts', count: 1000 } },
+      { severity: 'warning', params: { column: 'ServiceItemRateId', target: 'contracts', count: 600 } },
+    ]);
+    for (const note of cleared ?? []) expect(note).not.toHaveProperty('sourceRow');
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const stored = reader.allRows('package_diagnostics');
+      expect(stored.map(row => row.code)).toContain('MSPM_INVALID_TIMESTAMP');
+      expect(stored.map(row => row.code)).not.toContain('CSV_DIAGNOSTICS_TRUNCATED');
+      expect(stored.filter(row => row.code === 'EXCLUDED_REFERENCE_CLEARED').map(row => row.message))
+        .toEqual([expect.stringContaining('1000 row(s)'), expect.stringContaining('600 row(s)')]);
+    } finally { reader.close(); }
+  });
+
+  it('clears excluded links across spreadsheet spellings without losing unrelated custom fields', async () => {
+    const inputDir = join(workDir, 'link-headers');
+    await writeWorkbook(inputDir, { omit: ['TicketsView', 'AssetsView', 'TicketsNotes', 'TicketsResponses'] });
+    await writeFile(join(inputDir, 'TicketsView.csv'), [
+      'TicketId,CustomerId,TicketTitle,Asset ID,ASSETID,Asset Label,ServiceItemId,Service Item Rate Id',
+      'ticket,11111111-1111-4111-8111-111111111111,Printer jam,asset-a,asset-b,Printer,agreement,rate',
+    ].join('\n'));
+    await writeFile(join(inputDir, 'TicketTimeEntriesView.csv'), [
+      'TicketTimeEntryId,TicketId,UserId,StartTime,TimeActualHrs,Service Item ID,ServiceItemRateID,service_item-rate_id',
+      'time,ticket,u1111111-1111-4111-8111-111111111111,2026-03-02T15:00:00Z,1,contract,rate-a,rate-b',
+    ].join('\n'));
+    const outputPath = join(workDir, 'link-headers.amp');
+    const result = await mspManagerODataConnector.produce({
+      inputDir, outputPath, namespace: 'fixture.example', excludeRecordTypes: ['assets', 'contracts', 'ticket_comments'],
+    });
+    expect(result.rowCounts).toMatchObject({ tickets: 1, time_entries: 1 });
+    const columns = ['Asset ID', 'ASSETID', 'ServiceItemId', 'Service Item Rate Id', 'Service Item ID', 'ServiceItemRateID', 'service_item-rate_id'];
+    expect(result.diagnostics?.filter(note => note.code === 'EXCLUDED_REFERENCE_CLEARED')).toMatchObject(
+      columns.map(column => ({ severity: 'warning', params: { column } })),
+    );
+    expect(result.diagnostics?.filter(note => note.code === 'CSV_UNMAPPED_COLUMN'
+      && columns.some(column => note.message.includes(`"${column}"`)))).toEqual([]);
+    const reader = new AmpSqliteReader(outputPath);
+    try {
+      const names = reader.allRows('custom_field_values').map(row => row.field_name);
+      expect(names).toContain('Asset Label');
+      expect(names.filter(name => columns.includes(String(name)))).toEqual([]);
+    } finally {
+      reader.close();
+    }
+  });
 
   it('reads all feeds from one workbook whose worksheets are named after them', async () => {
     const dir = join(workDir, 'workbook-named');

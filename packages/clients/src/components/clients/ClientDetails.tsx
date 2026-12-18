@@ -5,17 +5,12 @@ import type { DeletionValidationResult, IDocument } from '@alga-psa/types';
 import { IContact } from '@alga-psa/types';
 import type { IClient, ITag } from '@alga-psa/types';
 import { findTagsByEntityId, isTagActionError } from '@alga-psa/tags/actions';
-import { useTags } from '@alga-psa/tags/context';
 import { getAllUsersBasicAsync, getCurrentUserAsync } from '../../lib/usersHelpers';
 import type { ISlaPolicy } from '@alga-psa/types';
 import { BillingCycleType } from '@alga-psa/types';
 import { useDocumentsCrossFeature } from '@alga-psa/core/context/DocumentsCrossFeatureContext';
 import { translateFieldValidation, validateClientNameField } from '@alga-psa/validation';
-import ClientContactsList from '../contacts/ClientContactsList';
-import QuickAddContact from '../contacts/QuickAddContact';
-import { Text, Heading } from '@radix-ui/themes';
 import { DrawerFooter } from '@alga-psa/ui/components/Drawer';
-import BillingConfiguration from './BillingConfiguration';
 import { getClientById } from '@alga-psa/clients/actions';
 import {
   updateClient,
@@ -37,10 +32,10 @@ import {
   removeClientNameAlias,
   listInboundTicketDestinationOptions,
   startClientEntraSync,
+  getContactsByClient,
 } from '@alga-psa/clients/actions';
 import { ConfirmationDialog } from '@alga-psa/ui/components/ConfirmationDialog';
 import { DeleteEntityDialog } from '@alga-psa/ui';
-import ClientChecklistsTab from './ClientChecklistsTab';
 import CustomTabs from '@alga-psa/ui/components/CustomTabs';
 import { useClientCrossFeature } from '../../context/ClientCrossFeatureContext';
 import type { ClientCoManagedSlots } from '../../context/ClientCrossFeatureContext';
@@ -49,17 +44,14 @@ import { PrintButton } from '@alga-psa/ui/components/PrintButton';
 import { PrintableDetailHeader, type PrintableDetailField } from '@alga-psa/ui/components/PrintableDetailHeader';
 import { ArrowLeft, ClipboardPlus, ExternalLink, Merge, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import BackNav from '@alga-psa/ui/components/BackNav';
-import InteractionsFeed from '../interactions/InteractionsFeed';
-import MergeClientsDialog from './MergeClientsDialog';
 import { IInteraction } from '@alga-psa/types';
 import { useDrawer } from "@alga-psa/ui";
 import TimezonePicker from '@alga-psa/ui/components/TimezonePicker';
 import { ClientPicker } from '@alga-psa/ui/components/ClientPicker';
 import { searchClientsForPicker } from '../../actions/clientPickerActions';
 import { IUser } from '@shared/interfaces/user.interfaces';
+import dynamic from 'next/dynamic';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
-import ClientLocations from './ClientLocations';
-import TaxSettingsForm from './TaxSettingsForm';
 import { IBoard, ITicket, ITicketCategory } from '@alga-psa/types';
 import CustomSelect, { SelectOption } from '@alga-psa/ui/components/CustomSelect';
 import { Card } from '@alga-psa/ui/components/Card';
@@ -68,8 +60,6 @@ import { withDataAutomationId } from '@alga-psa/ui/ui-reflection/withDataAutomat
 import { ReflectionContainer } from '@alga-psa/ui/ui-reflection/ReflectionContainer';
 import { useAutomationIdAndRegister } from '@alga-psa/ui/ui-reflection/useAutomationIdAndRegister';
 import { FormFieldComponent } from '@alga-psa/ui/ui-reflection/types';
-import ClientContractLineDashboard from './ClientContractLineDashboard';
-import { ClientNotesPanel } from './panels/ClientNotesPanel';
 import { toast } from 'react-hot-toast';
 import { handleError } from '@alga-psa/ui';
 import {
@@ -101,16 +91,51 @@ function isClientActionError(value: unknown): value is ActionMessageError | Acti
 import { ClientDetailsTabContent } from './ClientDetailsTabContent';
 import ClientCommandCenter from './command-center/ClientCommandCenter';
 import ClientSoftwareView from './command-center/ClientSoftwareView';
-import HuduClientTab from './HuduClientTab';
-import HuduClientPasswordsTab from './HuduClientPasswordsTab';
-import HuduClientDocumentsSection from './HuduClientDocumentsSection';
 import { useHuduClientTab } from './useHuduClientTab';
 import { useCredentialsVaultTab } from './useCredentialsVaultTab';
-import { ClientCredentialsTab } from './ClientCredentialsTab';
 import { useClientEquipmentTab } from './useClientEquipmentTab';
 import { useClientAuditsTab } from './useClientAuditsTab';
 import { useClientServiceSummaryTab } from './useClientServiceSummaryTab';
-import { ClientEquipmentTab } from './ClientEquipmentTab';
+
+// Code-split everything that does not render on the command-center landing:
+// focus-view tabs and dialogs load on first use instead of in the initial chunk.
+const dynamicFallback = (minHeightClass: string) => () => (
+  <div className={`${minHeightClass} animate-pulse rounded-md bg-[rgb(var(--color-border-100))]`} aria-hidden="true" />
+);
+const TabFallback = dynamicFallback('h-40');
+const ClientContactsList = dynamic(() => import('../contacts/ClientContactsList'), { loading: TabFallback });
+const BillingConfiguration = dynamic(() => import('./BillingConfiguration'), { loading: TabFallback });
+const ClientChecklistsTab = dynamic(() => import('./ClientChecklistsTab'), { loading: TabFallback });
+const InteractionsFeed = dynamic(() => import('../interactions/InteractionsFeed'), { loading: TabFallback });
+const ClientLocations = dynamic(() => import('./ClientLocations'), { loading: TabFallback });
+const TaxSettingsForm = dynamic(() => import('./TaxSettingsForm'), { loading: TabFallback });
+const ClientContractLineDashboard = dynamic(() => import('./ClientContractLineDashboard'), { loading: TabFallback });
+const ClientNotesPanel = dynamic(
+  () => import('./panels/ClientNotesPanel').then((m) => m.ClientNotesPanel),
+  { ssr: false, loading: TabFallback },
+);
+const HuduClientTab = dynamic(() => import('./HuduClientTab'), { loading: TabFallback });
+const HuduClientPasswordsTab = dynamic(() => import('./HuduClientPasswordsTab'), { loading: TabFallback });
+const HuduClientDocumentsSection = dynamic(() => import('./HuduClientDocumentsSection'), { loading: TabFallback });
+const ClientCredentialsTab = dynamic(
+  () => import('./ClientCredentialsTab').then((m) => m.ClientCredentialsTab),
+  { loading: TabFallback },
+);
+const ClientEquipmentTab = dynamic(
+  () => import('./ClientEquipmentTab').then((m) => m.ClientEquipmentTab),
+  { loading: TabFallback },
+);
+// Dialogs: no loading fallback (nothing visible until opened) and only mounted
+// after the first open, see useHasOpened below.
+const MergeClientsDialog = dynamic(() => import('./MergeClientsDialog'));
+const QuickAddContact = dynamic(() => import('../contacts/QuickAddContact'));
+
+/** True once `open` has been true at least once; lets dialogs mount lazily but stay mounted. */
+function useHasOpened(open: boolean): boolean {
+  const [hasOpened, setHasOpened] = useState(open);
+  if (open && !hasOpened) setHasOpened(true);
+  return hasOpened;
+}
 
 const EMPTY_CONTACTS: IContact[] = [];
 const EMPTY_DOCUMENTS: IDocument[] = [];
@@ -159,7 +184,7 @@ const TextDetailItem: React.FC<{
   
   return (
     <div className="space-y-2" {...automationIdProps}>
-      <Text as="label" size="2" className="text-gray-700 font-medium">{label}</Text>
+      <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">{label}</label>
       <Input
         id={automationId ? `${automationId}-input` : undefined}
         type="text"
@@ -175,11 +200,11 @@ const TextDetailItem: React.FC<{
         className={`w-full px-3 py-2 text-sm border rounded-md focus:outline-none focus:ring-2 transition-all duration-200 ${
           error
             ? 'border-red-500 focus:ring-red-500 focus:border-red-500'
-            : 'border-gray-200 focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent'
+            : 'border-[rgb(var(--color-border-200))] focus:ring-[rgb(var(--color-primary-500))] focus:border-transparent'
         }`}
       />
       {error && (
-        <Text size="1" className="text-red-600 mt-1">{error}</Text>
+        <span className="text-xs text-red-600 mt-1">{error}</span>
       )}
     </div>
   );
@@ -192,28 +217,99 @@ interface ClientDetailsProps {
   contacts?: IContact[];
   isInDrawer?: boolean;
   quickView?: boolean;
-  surveySummary?: SurveyClientSatisfactionSummary | null;
+  surveySummary?: SurveyClientSatisfactionSummary | null | PromiseLike<SurveyClientSatisfactionSummary | null>;
   isAlgaDeskMode?: boolean;
   /** Prebuilt "submit a service request for this client" route; the page only passes it when the user may read services. */
-  submitServiceRequestHref?: string;
+  submitServiceRequestHref?: string | PromiseLike<string | undefined>;
+  /**
+   * Optional server-prefetched, landing-critical data (full-page route). When a
+   * prop is provided (not undefined) the matching client probe is skipped.
+   * Everything the legacy tabs need (users, tags, SLA policies, inbound email
+   * config, contacts, documents, ...) is NOT prefetched: on the full page it
+   * loads lazily when the relevant focus view opens. In drawer / quick view
+   * those still load on mount as before. Values must stay serializable.
+   */
+  initialCanManageEntraSync?: boolean | PromiseLike<boolean | undefined>;
+  initialHasInventoryRead?: boolean | PromiseLike<boolean | undefined>;
+  initialHasClientAuditsAccess?: boolean | PromiseLike<boolean | undefined>;
+  initialHuduContext?: { connected: boolean; mapped: boolean } | PromiseLike<{ connected: boolean; mapped: boolean } | undefined>;
+  initialCredentialsTierOk?: boolean | PromiseLike<boolean | undefined>;
+  initialCanUpdateClient?: boolean | PromiseLike<boolean | undefined>;
+  /** Optional server-seeded seat-trial recovery eligibility for the co-managed integration seam. */
+  initialSeatTrialRecovery?: boolean | PromiseLike<boolean>;
+  /** Server-started command-center tile data (un-awaited promises); full-page route only. */
+  initialPulse?: Promise<any>;
+  initialTimeline?: Promise<any>;
+  initialSoftware?: Promise<any>;
 }
+
+const mapInboundDestinationOptions = (rows: any[]): SelectOption[] =>
+  rows.map((row: any) => ({
+    value: row.id,
+    label: row.is_active
+      ? `${row.display_name} (${row.short_name})`
+      : `${row.display_name} (${row.short_name}) [inactive]`,
+  })) as SelectOption[];
+
+/**
+ * Mounted only while the Tickets tab content is rendered; triggers the lazy
+ * ticket form options fetch the first time it is shown.
+ */
+const ClientTicketsTabContent: React.FC<{
+  hasOptions: boolean;
+  loadOptions: () => Promise<void>;
+  loadingLabel: string;
+  children: React.ReactNode;
+}> = ({ hasOptions, loadOptions, loadingLabel, children }) => {
+  useEffect(() => {
+    if (!hasOptions) void loadOptions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!hasOptions) {
+    return (
+      <div className="flex justify-center items-center h-32">
+        <span>{loadingLabel}</span>
+      </div>
+    );
+  }
+  return <>{children}</>;
+};
+
+/** Fires `onMount` once when a focus view's content mounts (lazy data request). */
+const RequestOnMount: React.FC<{ onMount: () => void }> = ({ onMount }) => {
+  useEffect(() => {
+    onMount();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+};
 
 const ClientDetails: React.FC<ClientDetailsProps> = ({
   id = 'client-details',
   client,
-  documents = EMPTY_DOCUMENTS,
-  contacts = EMPTY_CONTACTS,
+  documents: documentsProp,
+  contacts: contactsProp,
   isInDrawer = false,
   quickView = false,
-  surveySummary = null,
+  surveySummary: surveySummaryProp = null,
   isAlgaDeskMode = false,
-  submitServiceRequestHref,
+  submitServiceRequestHref: submitServiceRequestHrefProp,
+  initialCanManageEntraSync,
+  initialHasInventoryRead,
+  initialHasClientAuditsAccess,
+  initialHuduContext,
+  initialCredentialsTierOk,
+  initialCanUpdateClient,
+  initialSeatTrialRecovery,
+  initialPulse,
+  initialTimeline,
+  initialSoftware,
 }) => {
   const { t } = useTranslation('msp/clients');
   // Field messages live under common:clients.validation.*, not this page's namespace.
   const { t: tValidation } = useTranslation('common');
   const { renderQuickAddTicket, getTicketFormOptions, renderSurveySummaryCard, renderClientAssets, renderClientAudits, hasClientAuditsAccess, renderClientServiceSummary, hasClientServiceSummaryAccess, getClientSoftwareSummary, renderHourBlocksSection, renderClientOpportunities, renderClientTickets, renderClientRecurringTickets, getSlaPolicies, openTicketDetails, renderClientCoManagedIntegration } = useClientCrossFeature();
-  const { renderDocuments } = useDocumentsCrossFeature();
+  const { renderDocuments, getDocumentsByEntity } = useDocumentsCrossFeature();
   const [editedClient, setEditedClient] = useState<IClient>(() => ({
     ...client,
     client_type: client.client_type || 'company',
@@ -229,9 +325,30 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   // Bumped after quick-adds so the command center refetches the pulse cards.
   const [pulseRefreshNonce, setPulseRefreshNonce] = useState(0);
   const [interactions, setInteractions] = useState<IInteraction[]>([]);
+  // Full-page landing renders the command center, which needs none of the legacy
+  // tab data. That data loads lazily when the relevant focus view mounts; drawer
+  // and quick view render tabs directly, so they keep loading on mount.
+  const commandCenterMode = !isInDrawer && !quickView;
+  const [detailsRequested, setDetailsRequested] = useState(!commandCenterMode);
+  const [documentsRequested, setDocumentsRequested] = useState(!commandCenterMode);
+  const [contactsRequested, setContactsRequested] = useState(false);
+  const [lazyContacts, setLazyContacts] = useState<IContact[] | null>(null);
+  const [lazyDocuments, setLazyDocuments] = useState<IDocument[] | null>(null);
+  const contacts = useMemo(
+    () => contactsProp ?? (commandCenterMode ? lazyContacts ?? EMPTY_CONTACTS : EMPTY_CONTACTS),
+    [contactsProp, commandCenterMode, lazyContacts]
+  );
+  const contactsLoaded = contactsProp !== undefined || !commandCenterMode || lazyContacts !== null;
+  const documents = documentsProp ?? lazyDocuments ?? EMPTY_DOCUMENTS;
+  const requestDetailsData = useCallback(() => {
+    setDetailsRequested(true);
+    setContactsRequested(true);
+  }, []);
+  const requestContacts = useCallback(() => setContactsRequested(true), []);
+  const requestDocuments = useCallback(() => setDocumentsRequested(true), []);
   const [currentUser, setCurrentUser] = useState<IUser | null>(null);
   const [internalUsers, setInternalUsers] = useState<IUser[]>([]);
-  const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(commandCenterMode);
   const [isDocumentSelectorOpen, setIsDocumentSelectorOpen] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   // Options for the parent-client picker (Additional Info).
@@ -264,6 +381,20 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   } | null>(null);
   const [isLocationsDialogOpen, setIsLocationsDialogOpen] = useState(false);
   const [isMergeDialogOpen, setIsMergeDialogOpen] = useState(false);
+  const hasOpenedMergeDialog = useHasOpened(isMergeDialogOpen);
+  const hasOpenedAddContact = useHasOpened(isAddContactOpen);
+  const hasOpenedLocationsDialog = useHasOpened(isLocationsDialogOpen);
+  const hasOpenedQuickAddTicket = useHasOpened(isQuickAddTicketOpen);
+  const quickAddKnownClients = useMemo(
+    () => [{
+      client_id: client.client_id,
+      client_name: client.client_name,
+      client_type: client.client_type,
+      is_inactive: client.is_inactive,
+      logoUrl: client.logoUrl,
+    }],
+    [client.client_id, client.client_name, client.client_type, client.is_inactive, client.logoUrl],
+  );
   const [locationsRefreshKey, setLocationsRefreshKey] = useState(0);
   const [tags, setTags] = useState<ITag[]>([]);
   const [defaultContactOptions, setDefaultContactOptions] = useState<IContact[]>(contacts);
@@ -272,8 +403,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const [fieldWarnings, setFieldWarnings] = useState<Record<string, string[]>>({});
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [slaPolicies, setSlaPolicies] = useState<ISlaPolicy[]>([]);
-  const [isLoadingSlaPolicies, setIsLoadingSlaPolicies] = useState(false);
-  const { tags: allTags } = useTags();
+  const [isLoadingSlaPolicies, setIsLoadingSlaPolicies] = useState(commandCenterMode);
   const router = useRouter();
   const memoizedRouter = useMemo(() => router, [router]);
   const pathname = usePathname();
@@ -284,9 +414,41 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   const entraClientSyncFlag = useFeatureFlag('entra-integration-client-sync-action', {
     defaultValue: false,
   });
-  const entraSyncPermission = useEntraSyncPermission();
-  const clientUpdatePermission = useClientUpdatePermission();
+  const entraSyncPermission = useEntraSyncPermission(initialCanManageEntraSync);
+  const clientUpdatePermission = useClientUpdatePermission(initialCanUpdateClient);
   const canUpdateClient = clientUpdatePermission.canUpdate;
+
+  const isSurveyPromise = typeof surveySummaryProp === 'object' && surveySummaryProp !== null && 'then' in surveySummaryProp;
+  const [surveySummary, setSurveySummary] = useState<SurveyClientSatisfactionSummary | null>(
+    isSurveyPromise ? null : (surveySummaryProp as SurveyClientSatisfactionSummary | null)
+  );
+  useEffect(() => {
+    if (!isSurveyPromise) {
+      setSurveySummary(surveySummaryProp as SurveyClientSatisfactionSummary | null);
+      return;
+    }
+    let cancelled = false;
+    void Promise.resolve(surveySummaryProp)
+      .then((value) => { if (!cancelled) setSurveySummary(value ?? null); })
+      .catch(() => { if (!cancelled) setSurveySummary(null); });
+    return () => { cancelled = true; };
+  }, [surveySummaryProp, isSurveyPromise]);
+
+  const isSubmitHrefPromise = typeof submitServiceRequestHrefProp === 'object' && submitServiceRequestHrefProp !== null && 'then' in submitServiceRequestHrefProp;
+  const [submitServiceRequestHref, setSubmitServiceRequestHref] = useState<string | undefined>(
+    isSubmitHrefPromise ? undefined : (submitServiceRequestHrefProp as string | undefined)
+  );
+  useEffect(() => {
+    if (!isSubmitHrefPromise) {
+      setSubmitServiceRequestHref(submitServiceRequestHrefProp as string | undefined);
+      return;
+    }
+    let cancelled = false;
+    void Promise.resolve(submitServiceRequestHrefProp)
+      .then((value) => { if (!cancelled) setSubmitServiceRequestHref(typeof value === 'string' ? value : undefined); })
+      .catch(() => { if (!cancelled) setSubmitServiceRequestHref(undefined); });
+    return () => { cancelled = true; };
+  }, [submitServiceRequestHrefProp, isSubmitHrefPromise]);
   const showEntraSyncAction = shouldShowEntraSyncAction(
     isEEAvailable ? 'enterprise' : process.env.NEXT_PUBLIC_EDITION,
     entraClientSyncFlag.enabled,
@@ -295,15 +457,15 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   );
   const shouldRenderPsaOnlyClientSurfaces = !isAlgaDeskMode;
   // F070: EE + Hudu connected + this client mapped.
-  const huduClientTab = useHuduClientTab(client.client_id);
+  const huduClientTab = useHuduClientTab(client.client_id, initialHuduContext);
   // Credentials vault: EE + tier. When visible the unified Passwords tab
   // replaces the Hudu-only one; otherwise the legacy tab registration above
   // is preserved exactly.
-  const credentialsVaultTab = useCredentialsVaultTab();
+  const credentialsVaultTab = useCredentialsVaultTab(initialCredentialsTierOk);
   // F023: shown only when the current user has inventory:read.
-  const clientEquipmentTab = useClientEquipmentTab();
+  const clientEquipmentTab = useClientEquipmentTab(initialHasInventoryRead);
   // Site audits: shown only when the current user has asset:read.
-  const clientAuditsTab = useClientAuditsTab(hasClientAuditsAccess);
+  const clientAuditsTab = useClientAuditsTab(hasClientAuditsAccess, initialHasClientAuditsAccess);
   // Service summary: internal user with reports:read, on a tier that includes
   // the report, for a client inside their own client scope.
   const clientServiceSummaryTab = useClientServiceSummaryTab(client.client_id, hasClientServiceSummaryAccess);
@@ -759,8 +921,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     setHasUnsavedChanges(false);
   }, [client]);
 
-  // Fetch current user once on mount
+  // Current user is only needed by the Documents tab; load it when that view
+  // (or, outside the command center, the component itself) mounts.
   useEffect(() => {
+    if (!documentsRequested) return;
     const fetchUser = async () => {
       try {
         const user = await getCurrentUserAsync();
@@ -772,12 +936,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchUser();
-  }, []);
+  }, [documentsRequested]);
 
   // Fetch MSP users once or when needed
   useEffect(() => {
     const fetchAllUsers = async () => {
-      if (internalUsers.length > 0) return;
+      if (!detailsRequested || internalUsers.length > 0) return;
       setIsLoadingUsers(true);
       try {
         const users = await getAllUsersBasicAsync();
@@ -789,37 +953,35 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchAllUsers();
-  }, [internalUsers.length]);
+  }, [internalUsers.length, detailsRequested]);
 
-  // Separate useEffect for ticket form options
-  useEffect(() => {
-    const fetchTicketFormOptions = async () => {
-      if (!currentUser) return;
-      try {
-        const options = await getTicketFormOptions();
-        if (isClientActionError(options)) {
-          console.error('Error fetching ticket form options:', getErrorMessage(options));
-          return;
-        }
-        setTicketFormOptions({
-          statusOptions: options.statusOptions,
-          priorityOptions: options.priorityOptions,
-          boardOptions: options.boardOptions,
-          categories: options.categories,
-          categoryAliases: (options as { categoryAliases?: Record<string, string> }).categoryAliases,
-          tags: options.tags,
-          users: options.users
-        });
-      } catch (error) {
-        console.error('Error fetching ticket form options:', error);
+  // Ticket form options are loaded lazily by the Tickets tab (see ClientTicketsTabContent),
+  // not on mount.
+  const loadTicketFormOptions = useCallback(async () => {
+    try {
+      const options = await getTicketFormOptions();
+      if (isClientActionError(options)) {
+        console.error('Error fetching ticket form options:', getErrorMessage(options));
+        return;
       }
-    };
-
-    fetchTicketFormOptions();
-  }, [currentUser?.user_id]);
+      setTicketFormOptions({
+        statusOptions: options.statusOptions,
+        priorityOptions: options.priorityOptions,
+        boardOptions: options.boardOptions,
+        categories: options.categories,
+        categoryAliases: (options as { categoryAliases?: Record<string, string> }).categoryAliases,
+        tags: options.tags,
+        // Reuse already-loaded users instead of requiring a refetch where available.
+        users: options.users ?? (internalUsers.length > 0 ? internalUsers : undefined)
+      });
+    } catch (error) {
+      console.error('Error fetching ticket form options:', error);
+    }
+  }, [getTicketFormOptions, internalUsers]);
 
   // Fetch tags when component mounts
   useEffect(() => {
+    if (!detailsRequested) return;
     const fetchTags = async () => {
       try {
         const clientTags = await findTagsByEntityId(client.client_id, 'client');
@@ -834,12 +996,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchTags();
-  }, [client.client_id]);
+  }, [client.client_id, detailsRequested]);
 
   // Fetch SLA policies
   useEffect(() => {
     const fetchSlaPolicies = async () => {
-      if (slaPolicies.length > 0) return;
+      if (!detailsRequested || slaPolicies.length > 0) return;
       setIsLoadingSlaPolicies(true);
       try {
         const policies = await getSlaPolicies();
@@ -851,7 +1013,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       }
     };
     fetchSlaPolicies();
-  }, [slaPolicies.length]);
+  }, [slaPolicies.length, detailsRequested]);
 
   const handleFieldChange = async (field: string, value: string | boolean | null) => {
     // Check if client is being deactivated (is_inactive changing from false to true)
@@ -1159,14 +1321,25 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   // Command-center focus views sync ?tab= with replace (no history spam), and
   // clear it when the focus view closes (D3).
   const handleFocusTabUrlChange = useCallback((tabId: string | null) => {
-    const params = new URLSearchParams(searchParams?.toString() || '');
+    // Prefer the live URL: it is always current right after a prior replaceState.
+    const params = new URLSearchParams(
+      typeof window !== 'undefined' ? window.location.search : (searchParams?.toString() || ''),
+    );
     if (tabId) {
       params.set('tab', tabId);
     } else {
       params.delete('tab');
     }
     const queryString = params.toString();
-    memoizedRouter.replace(queryString ? `${pathname}?${queryString}` : pathname);
+    const newUrl = queryString ? `${pathname}?${queryString}` : pathname;
+    // History API instead of router.replace: this route is force-dynamic, so a
+    // router navigation would re-render the whole server tree on every focus-tab
+    // click. Next syncs useSearchParams/usePathname from replaceState.
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(window.history.state, '', newUrl);
+    } else {
+      memoizedRouter.replace(newUrl);
+    }
   }, [pathname, memoizedRouter, searchParams]);
 
   const clientActiveContacts = useMemo(() => {
@@ -1176,6 +1349,42 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
   useEffect(() => {
     setDefaultContactOptions(contacts);
   }, [contacts]);
+
+  // Contacts (default-contact picker, billing config) load on demand on the full page.
+  useEffect(() => {
+    if (!contactsRequested || contactsProp !== undefined || lazyContacts !== null) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await getContactsByClient(client.client_id, 'all');
+        if (cancelled) return;
+        setLazyContacts(Array.isArray(result) ? result : []);
+      } catch (error) {
+        if (cancelled) return;
+        console.error('Error fetching client contacts:', error);
+        setLazyContacts([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [contactsRequested, contactsProp, lazyContacts, client.client_id]);
+
+  // Documents load on demand on the full page (server page no longer prefetches them).
+  const loadClientDocuments = useCallback(async () => {
+    try {
+      const result: any = await getDocumentsByEntity(client.client_id, 'client', undefined, 1, 1000);
+      setLazyDocuments(Array.isArray(result?.documents) ? result.documents : []);
+    } catch (error) {
+      console.error('Error fetching client documents:', error);
+      setLazyDocuments((prev) => prev ?? []);
+    }
+  }, [client.client_id, getDocumentsByEntity]);
+
+  useEffect(() => {
+    if (!commandCenterMode || !documentsRequested || documentsProp !== undefined || lazyDocuments !== null) return;
+    void loadClientDocuments();
+  }, [commandCenterMode, documentsRequested, documentsProp, lazyDocuments, loadClientDocuments]);
 
   const handleDefaultContactChange = useCallback((contactId: string) => {
     const selected = contactId ? clientActiveContacts.find((c) => c.contact_name_id === contactId) : undefined;
@@ -1202,13 +1411,18 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     });
   }, [clientActiveContacts, editedClient, client]);
 
-  const [inboundEmailDomains, setInboundEmailDomains] = useState<Array<{ id: string; domain: string; auto_create_contacts: boolean }>>([]);
+  const [inboundEmailDomains, setInboundEmailDomains] = useState<Array<{ id: string; domain: string; auto_create_contacts: boolean }>>(
+    []
+  );
   const [inboundDomainDraft, setInboundDomainDraft] = useState('');
   const [isInboundDomainBusy, setIsInboundDomainBusy] = useState(false);
-  const [inboundDestinationOptions, setInboundDestinationOptions] = useState<SelectOption[]>([]);
-  const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(false);
+  const [inboundDestinationOptions, setInboundDestinationOptions] = useState<SelectOption[]>(
+    []
+  );
+  const [isInboundDestinationOptionsLoading, setIsInboundDestinationOptionsLoading] = useState(commandCenterMode);
 
   useEffect(() => {
+    if (!detailsRequested) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1227,9 +1441,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient.client_id]);
+  }, [editedClient.client_id, detailsRequested]);
 
   useEffect(() => {
+    if (!detailsRequested) return;
     let cancelled = false;
     (async () => {
       setIsInboundDestinationOptionsLoading(true);
@@ -1241,13 +1456,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           setInboundDestinationOptions([]);
           return;
         }
-        const options = (rows ?? []).map((row: any) => ({
-          value: row.id,
-          label: row.is_active
-            ? `${row.display_name} (${row.short_name})`
-            : `${row.display_name} (${row.short_name}) [inactive]`,
-        })) as SelectOption[];
-        setInboundDestinationOptions(options);
+        setInboundDestinationOptions(mapInboundDestinationOptions(rows ?? []));
       } catch (error) {
         if (cancelled) return;
         console.error('Failed to load inbound ticket destination options:', error);
@@ -1261,7 +1470,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [detailsRequested]);
 
   const normalizeInboundDomain = useCallback((raw: string) => {
     const trimmed = (raw ?? '').trim().toLowerCase();
@@ -1327,11 +1536,14 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     }
   }, [editedClient.client_id]);
 
-  const [clientNameAliases, setClientNameAliases] = useState<Array<{ id: string; alias: string }>>([]);
+  const [clientNameAliases, setClientNameAliases] = useState<Array<{ id: string; alias: string }>>(
+    []
+  );
   const [aliasDraft, setAliasDraft] = useState('');
   const [isAliasBusy, setIsAliasBusy] = useState(false);
 
   useEffect(() => {
+    if (!detailsRequested) return;
     let cancelled = false;
     (async () => {
       try {
@@ -1350,7 +1562,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [editedClient.client_id]);
+  }, [editedClient.client_id, detailsRequested]);
 
   const handleAddClientNameAlias = useCallback(async () => {
     const alias = aliasDraft.replace(/\s+/g, ' ').trim();
@@ -1403,6 +1615,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'details',
       label: t('clientDetails.details', { defaultValue: 'Details' }),
       content: (
+        <>
+        <RequestOnMount onMount={requestDetailsData} />
         <ClientDetailsTabContent
           id={id}
           editedClient={editedClient}
@@ -1445,13 +1659,19 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           onAddTicket={() => setIsQuickAddTicketOpen(true)}
           renderSurveySummaryCard={renderSurveySummaryCard}
         />
+        </>
       )
     },
     {
       id: 'tickets',
       label: t('clientDetails.tickets', { defaultValue: 'Tickets' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+          <ClientTicketsTabContent
+            hasOptions={ticketFormOptions !== null}
+            loadOptions={loadTicketFormOptions}
+            loadingLabel={t('clientDetails.loadingTicketFilters', { defaultValue: 'Loading ticket filters...' })}
+          >
           {ticketFormOptions ? (
             renderClientTickets({
               clientId: client.client_id,
@@ -1464,11 +1684,8 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               initialTags: ticketFormOptions.tags || [],
               initialUsers: ticketFormOptions.users || [],
             })
-          ) : (
-            <div className="flex justify-center items-center h-32">
-              <span>{t('clientDetails.loadingTicketFilters', { defaultValue: 'Loading ticket filters...' })}</span>
-            </div>
-          )}
+          ) : null}
+          </ClientTicketsTabContent>
         </div>
       )
     },
@@ -1476,7 +1693,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'recurring-tickets',
       label: t('clientDetails.recurringTickets', { defaultValue: 'Recurring tickets' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           {renderClientRecurringTickets({ clientId: client.client_id })}
         </div>
       ),
@@ -1507,7 +1724,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'audits',
       label: t('clientDetails.audits', { defaultValue: 'Audits' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           {renderClientAudits({ clientId: client.client_id })}
         </div>
       ),
@@ -1535,7 +1752,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'opportunities',
       label: t('clientDetails.opportunities', { defaultValue: 'Opportunities' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           {renderClientOpportunities({ clientId: client.client_id, clientName: client.client_name, clientLifecycleStatus: client.lifecycle_status ?? null })}
         </div>
       ),
@@ -1549,12 +1766,17 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'billing',
       label: t('clientDetails.billing', { defaultValue: 'Billing' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
-          <BillingConfiguration
-            client={editedClient}
-            onSave={handleBillingConfigSave}
-            contacts={contacts}
-          />
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+          <RequestOnMount onMount={requestContacts} />
+          {contactsLoaded ? (
+            <BillingConfiguration
+              client={editedClient}
+              onSave={handleBillingConfigSave}
+              contacts={contacts}
+            />
+          ) : (
+            <div>{t('common.states.loading', { defaultValue: 'Loading...' })}</div>
+          )}
         </div>
       )
     },
@@ -1562,7 +1784,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'billing-dashboard',
       label: t('clientDetails.billingDashboard', { defaultValue: 'Billing Dashboard' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm space-y-6">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm space-y-6">
           <ClientContractLineDashboard clientId={client.client_id} />
           {renderHourBlocksSection?.({
             clientId: client.client_id,
@@ -1575,7 +1797,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'contacts',
       label: t('clientDetails.contacts', { defaultValue: 'Contacts' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <ClientContactsList
             clientId={client.client_id}
             client={client}
@@ -1588,8 +1810,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       label: t('clientDetails.documents', { defaultValue: 'Documents' }),
       content: (
         shouldRenderPsaOnlyClientSurfaces ? (
-          <div className="bg-white p-6 rounded-lg shadow-sm">
-            {currentUser ? renderDocuments({
+          <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+            <RequestOnMount onMount={requestDocuments} />
+            {currentUser && (documentsProp !== undefined || lazyDocuments !== null || !commandCenterMode) ? renderDocuments({
                 id: `${id}-documents`,
                 documents,
                 gridColumns: 3,
@@ -1597,7 +1820,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                 entityId: client.client_id,
                 entityType: 'client',
                 onDocumentCreated: async () => {
-                  memoizedRouter.refresh();
+                  if (commandCenterMode && documentsProp === undefined) {
+                    await loadClientDocuments();
+                  } else {
+                    memoizedRouter.refresh();
+                  }
                 },
             }) : (
               <div>{t('common.states.loading', { defaultValue: 'Loading...' })}</div>
@@ -1613,7 +1840,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'tax-settings',
       label: t('clientDetails.taxSettings', { defaultValue: 'Tax Settings' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <Suspense fallback={<div>{t('clientDetails.loadingTaxSettings', { defaultValue: 'Loading tax settings...' })}</div>}>
             <TaxSettingsForm clientId={client.client_id} />
           </Suspense>
@@ -1624,7 +1851,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'additional-info',
       label: t('clientDetails.additionalInfo', { defaultValue: 'Additional Info' }),
       content: (
-        <div className="space-y-6 bg-white p-6 rounded-lg shadow-sm">
+        <div className="space-y-6 bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <div className="grid grid-cols-2 gap-4">
             <FieldContainer
               label={t('clientDetails.lifecycleStatus', { defaultValue: 'Lifecycle' })}
@@ -1635,9 +1862,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               })}
               automationId="client-lifecycle-field"
             >
-              <Text as="label" size="2" className="text-gray-700 font-medium">
+              <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
                 {t('clientDetails.lifecycleStatus', { defaultValue: 'Lifecycle' })}
-              </Text>
+              </label>
               <CustomSelect
                 id="client-lifecycle-select"
                 value={editedClient.lifecycle_status ?? 'active'}
@@ -1662,9 +1889,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               automationId="payment-terms-field"
             />
             <div className="space-y-2" data-automation-id="parent-client-field">
-              <Text as="label" size="2" className="text-gray-700 font-medium">
+              <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
                 {t('clientDetails.parentClient', { defaultValue: 'Parent Client' })}
-              </Text>
+              </label>
               <div className="flex items-center gap-2">
                 <ClientPicker
                   id="parent-client-picker"
@@ -1706,12 +1933,12 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </div>
               {/* Legacy free-text value (pre-picker) — shown until a real parent is linked. */}
               {!editedClient.properties?.parent_client_id && editedClient.properties?.parent_client_name && (
-                <Text size="1" className="text-gray-500">
+                <span className="text-xs text-[rgb(var(--color-text-500))]">
                   {t('clientDetails.parentClientLegacy', {
                     defaultValue: 'Previously entered as text: {{name}}',
                     name: editedClient.properties.parent_client_name,
                   })}
-                </Text>
+                </span>
               )}
             </div>
             <FieldContainer
@@ -1723,9 +1950,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               })}
               automationId="timezone-field"
             >
-              <Text as="label" size="2" className="text-gray-700 font-medium">
+              <label className="text-sm text-[rgb(var(--color-text-700))] font-medium">
                 {t('clientDetails.timezone', { defaultValue: 'Timezone' })}
-              </Text>
+              </label>
               <TimezonePicker
                 value={editedClient.timezone ?? ""}
                 onValueChange={(value) => handleFieldChange('timezone', value)}
@@ -1735,9 +1962,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           
           <DrawerFooter className="items-center gap-4">
             {hasAttemptedSubmit && Object.keys(fieldErrors).some(key => fieldErrors[key]) && (
-              <Text size="2" className="text-red-600 mr-2" role="alert">
+              <span role="alert" className="text-sm text-red-600 mr-2">
                 {t('clientDetails.requiredFields', { defaultValue: 'Please fill in all required fields' })}
-              </Text>
+              </span>
             )}
             <Button
               id="save-additional-info-btn"
@@ -1756,7 +1983,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'notes',
       label: t('clientDetails.notes', { defaultValue: 'Notes' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <ClientNotesPanel
             clientId={editedClient.client_id}
             legacyNotes={editedClient.notes}
@@ -1768,7 +1995,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'interactions',
       label: t('clientDetails.interactions', { defaultValue: 'Interactions' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <InteractionsFeed
             entityId={client.client_id}
             entityType="client"
@@ -1787,7 +2014,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'hudu',
       label: t('clientDetails.huduTab', { defaultValue: 'Hudu' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <HuduClientTab clientId={client.client_id} />
         </div>
       )
@@ -1796,7 +2023,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'credentials',
       label: t('clientDetails.huduPasswordsTab', { defaultValue: 'Passwords' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <ClientCredentialsTab clientId={client.client_id} />
         </div>
       )
@@ -1804,7 +2031,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       id: 'hudu-passwords',
       label: t('clientDetails.huduPasswordsTab', { defaultValue: 'Passwords' }),
       content: (
-        <div className="bg-white p-6 rounded-lg shadow-sm">
+        <div className="bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
           <HuduClientPasswordsTab clientId={client.client_id} />
         </div>
       )
@@ -1832,10 +2059,19 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
     setIsQuickAddTicketOpen,
     isAlgaDeskMode,
     ticketFormOptions,
+    loadTicketFormOptions,
     client.client_id,
     client.client_name,
     handleBillingConfigSave,
     contacts,
+    contactsLoaded,
+    requestDetailsData,
+    requestContacts,
+    requestDocuments,
+    commandCenterMode,
+    documentsProp,
+    lazyDocuments,
+    loadClientDocuments,
     handleDefaultContactChange,
     inboundDestinationOptions,
     isInboundDestinationOptionsLoading,
@@ -1969,15 +2205,9 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             />
 
             <div className="flex items-center gap-2.5 min-w-0">
-              <Heading
-                size="6"
-                className="truncate min-w-0"
-                title={editedClient.client_name}
-                tabIndex={quickView ? 0 : undefined}
-                autoFocus={quickView}
-              >
+              <h2 title={editedClient.client_name} tabIndex={quickView ? 0 : undefined} autoFocus={quickView} className="text-2xl font-semibold truncate min-w-0">
                 {editedClient.client_name}
-              </Heading>
+              </h2>
               {canUpdateClient && !quickView && (
                 <Button
                   id={`${id}-edit-details-button`}
@@ -2118,7 +2348,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
         ) : (
           // Full-page client screen: command center replaces the tab bar (D1);
           // legacy tab contents stay reachable as focus views via the registry (D2).
+          <React.Suspense fallback={<div id={`${id}-cc-loading`} className="min-h-[200px]" aria-busy="true" />}>
           <ClientCommandCenter
+            initialPulse={initialPulse}
+            initialTimeline={initialTimeline}
+            initialSoftware={initialSoftware}
             idPrefix={`${id}-cc`}
             clientId={client.client_id}
             tabs={clientTabs}
@@ -2142,9 +2376,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             canUpdateClient={canUpdateClient}
             t={t}
           />
+          </React.Suspense>
         )}
 
-        {renderQuickAddTicket({
+        {hasOpenedQuickAddTicket && renderQuickAddTicket({
           id: `${id}-quick-add-ticket`,
           open: isQuickAddTicketOpen,
           onOpenChange: setIsQuickAddTicketOpen,
@@ -2155,13 +2390,16 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
           },
         })}
 
+        {hasOpenedMergeDialog && (
         <MergeClientsDialog
           isOpen={isMergeDialogOpen}
           onClose={() => setIsMergeDialogOpen(false)}
           targetClientId={client.client_id}
           onMerged={() => setPulseRefreshNonce((nonce) => nonce + 1)}
         />
+        )}
 
+        {hasOpenedAddContact && (
         <QuickAddContact
           isOpen={isAddContactOpen}
           onClose={() => setIsAddContactOpen(false)}
@@ -2170,8 +2408,11 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             setPulseRefreshNonce((nonce) => nonce + 1);
           }}
           selectedClientId={client.client_id}
+          knownClients={quickAddKnownClients}
         />
+        )}
 
+        {hasOpenedLocationsDialog && (
         <Dialog
           isOpen={isLocationsDialogOpen}
           onClose={() => {
@@ -2187,6 +2428,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
             />
           </DialogContent>
         </Dialog>
+        )}
 
         {/* Delete Confirmation Dialog */}
         <DeleteEntityDialog
@@ -2218,10 +2460,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </p>
               {activeContactsToDeactivate.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700 mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                     {t('clientDetails.activeContacts', { defaultValue: 'Active contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {activeContactsToDeactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name}
@@ -2231,7 +2473,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
                   </ul>
                 </div>
               )}
-              <p className="text-sm text-gray-500 mt-2">
+              <p className="text-sm text-[rgb(var(--color-text-500))] mt-2">
                 {t('clientDetails.deactivatePortalWarning', {
                   defaultValue: 'Deactivated users will not be able to log into the client portal.',
                 })}
@@ -2262,10 +2504,10 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
               </p>
               {inactiveContactsToReactivate.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-sm font-medium text-gray-700 mb-2">
+                  <p className="text-sm font-medium text-[rgb(var(--color-text-700))] mb-2">
                     {t('clientDetails.inactiveContacts', { defaultValue: 'Inactive contacts:' })}
                   </p>
-                  <ul className="list-disc list-inside space-y-1 text-sm text-gray-600 max-h-40 overflow-y-auto">
+                  <ul className="list-disc list-inside space-y-1 text-sm text-[rgb(var(--color-text-600))] max-h-40 overflow-y-auto">
                     {inactiveContactsToReactivate.map((contact) => (
                       <li key={contact.contact_name_id}>
                         {contact.full_name}
@@ -2294,6 +2536,7 @@ const ClientDetails: React.FC<ClientDetailsProps> = ({
       clientName: client.client_name,
       idPrefix: `${id}-co-managed`,
       relationshipId: searchParams?.get('relationshipId') ?? null,
+      initialSeatTrialRecovery,
       onOpenTab: requestOpenTab,
       children: renderClientBody,
     });

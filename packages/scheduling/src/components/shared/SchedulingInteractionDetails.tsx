@@ -2,7 +2,6 @@
 
 import React from 'react';
 import type { IInteraction } from '@alga-psa/types';
-import { Heading, Text, Flex } from '@radix-ui/themes';
 import { RichTextViewer } from '@alga-psa/ui/editor';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 
@@ -54,18 +53,18 @@ export function SchedulingInteractionDetails({
   const noteContent = renderNotes(interaction.notes);
 
   return (
-    <div className="h-full bg-white p-6 rounded-lg shadow-sm">
-      <Flex direction="column" gap="4">
-        <Heading size="6">{t('interactionDetails.title', { defaultValue: 'Interaction Details' })}</Heading>
+    <div className="h-full bg-[rgb(var(--color-card))] p-6 rounded-lg shadow-sm">
+      <div className="flex flex-col gap-4">
+        <h2 className="text-2xl font-semibold">{t('interactionDetails.title', { defaultValue: 'Interaction Details' })}</h2>
 
         <div>
-          <Text size="2" weight="bold">{t('interactionDetails.fields.title', { defaultValue: 'Title' })}</Text>
-          <Text size="2" className="block mt-1">{interaction.title || t('interactionDetails.noTitle', { defaultValue: 'No title' })}</Text>
+          <span className="text-sm font-bold">{t('interactionDetails.fields.title', { defaultValue: 'Title' })}</span>
+          <span className="text-sm block mt-1">{interaction.title || t('interactionDetails.noTitle', { defaultValue: 'No title' })}</span>
         </div>
 
         {noteContent && (
           <div>
-            <Text size="2" weight="bold">{t('interactionDetails.fields.notes', { defaultValue: 'Notes' })}</Text>
+            <span className="text-sm font-bold">{t('interactionDetails.fields.notes', { defaultValue: 'Notes' })}</span>
             <div className="mt-2 prose max-w-none">
               <RichTextViewer content={noteContent} />
             </div>
@@ -73,40 +72,40 @@ export function SchedulingInteractionDetails({
         )}
 
         <div>
-          <Text size="2" weight="bold">{t('interactionDetails.fields.status', { defaultValue: 'Status' })}</Text>
-          <Text size="2" className="block mt-1">{interaction.status_name || t('interactionDetails.notAvailable', { defaultValue: 'N/A' })}</Text>
+          <span className="text-sm font-bold">{t('interactionDetails.fields.status', { defaultValue: 'Status' })}</span>
+          <span className="text-sm block mt-1">{interaction.status_name || t('interactionDetails.notAvailable', { defaultValue: 'N/A' })}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('interactionDetails.fields.user', { defaultValue: 'User' })}</Text>
-          <Text size="2" className="block mt-1">{interaction.user_name || t('interactionDetails.unknownUser', { defaultValue: 'Unknown' })}</Text>
+          <span className="text-sm font-bold">{t('interactionDetails.fields.user', { defaultValue: 'User' })}</span>
+          <span className="text-sm block mt-1">{interaction.user_name || t('interactionDetails.unknownUser', { defaultValue: 'Unknown' })}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('interactionDetails.fields.client', { defaultValue: 'Client' })}</Text>
-          <Text size="2" className="block mt-1">{interaction.client_name || t('interactionDetails.noClient', { defaultValue: 'No client associated' })}</Text>
+          <span className="text-sm font-bold">{t('interactionDetails.fields.client', { defaultValue: 'Client' })}</span>
+          <span className="text-sm block mt-1">{interaction.client_name || t('interactionDetails.noClient', { defaultValue: 'No client associated' })}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('interactionDetails.fields.contact', { defaultValue: 'Contact' })}</Text>
-          <Text size="2" className="block mt-1">{interaction.contact_name || t('interactionDetails.noContact', { defaultValue: 'No contact associated' })}</Text>
+          <span className="text-sm font-bold">{t('interactionDetails.fields.contact', { defaultValue: 'Contact' })}</span>
+          <span className="text-sm block mt-1">{interaction.contact_name || t('interactionDetails.noContact', { defaultValue: 'No contact associated' })}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('interactionDetails.fields.startTime', { defaultValue: 'Start Time' })}</Text>
-          <Text size="2" className="block mt-1">{formatDateTime(interaction.start_time, t)}</Text>
+          <span className="text-sm font-bold">{t('interactionDetails.fields.startTime', { defaultValue: 'Start Time' })}</span>
+          <span className="text-sm block mt-1">{formatDateTime(interaction.start_time, t)}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('interactionDetails.fields.endTime', { defaultValue: 'End Time' })}</Text>
-          <Text size="2" className="block mt-1">{formatDateTime(interaction.end_time, t)}</Text>
+          <span className="text-sm font-bold">{t('interactionDetails.fields.endTime', { defaultValue: 'End Time' })}</span>
+          <span className="text-sm block mt-1">{formatDateTime(interaction.end_time, t)}</span>
         </div>
 
         <div>
-          <Text size="2" weight="bold">{t('interactionDetails.fields.duration', { defaultValue: 'Duration' })}</Text>
-          <Text size="2" className="block mt-1">{formatDuration(interaction.duration, t)}</Text>
+          <span className="text-sm font-bold">{t('interactionDetails.fields.duration', { defaultValue: 'Duration' })}</span>
+          <span className="text-sm block mt-1">{formatDuration(interaction.duration, t)}</span>
         </div>
-      </Flex>
+      </div>
     </div>
   );
 }

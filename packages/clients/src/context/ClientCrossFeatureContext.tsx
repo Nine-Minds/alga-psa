@@ -183,6 +183,8 @@ export interface ClientCoManagedIntegrationProps {
   relationshipId?: string | null;
   /** Opens a registered client tab in place without a server navigation. */
   onOpenTab?: (tabId: string) => void;
+  /** Optional server-seeded seat-trial recovery eligibility (skips mount-time client probe when provided). */
+  initialSeatTrialRecovery?: boolean | PromiseLike<boolean>;
   /** Render the client body with the current feature slots (or none). */
   children: (slots: ClientCoManagedSlots | null) => ReactNode;
 }

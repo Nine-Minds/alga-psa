@@ -40,7 +40,8 @@
     "sessionDetails": "Détails de la session (pour le support)",
     "sessionId": "ID de session :",
     "goToAccountManagement": "Aller à la gestion du compte",
-    "enterpriseOnly": "Cette fonctionnalité est disponible uniquement dans Pro."
+    "enterpriseOnly": "Cette fonctionnalité est disponible uniquement dans Pro.",
+    "backToUsers": "Retour aux utilisateurs"
   },
   "subscriptionForm": {
     "title": "Gérer l'abonnement de licences",
@@ -1337,5 +1338,9 @@
   "common": {
     "cancel": "Annuler",
     "save": "Enregistrer"
+  },
+  "billingErrors": {
+    "customerUnverified": "Nous n'avons pas pu vérifier le compte de facturation de cet espace de travail : les modifications de facturation sont suspendues. Réessayer ne servira à rien : notre équipe d'assistance doit vérifier et associer le compte.",
+    "contactSupport": "Contacter l'assistance Nine Minds"
   }
 }

@@ -44,3 +44,32 @@ test('Citus runner records actual Vitest collection and fails before execution w
   assert.equal(run(['one-file']).status, 1);
   assert.equal(read('collected'), null);
 });
+
+test('ensureSharedLibrariesBuilt builds workspace packages only when core dist is missing', async t => {
+  const { ensureSharedLibrariesBuilt } = await import('../run-citus-runtime-tests.mjs');
+  const root = mkdtempSync(path.join(tmpdir(), 'citus-shared-build-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const write = (file, content = '') => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), content);
+  };
+  write('packages/core/package.json', '{"name":"@alga-psa/core"}');
+  write('node_modules/nx/dist/bin/nx.js', '// nx stub');
+
+  const calls = [];
+  const ran = ensureSharedLibrariesBuilt(root, (cmd, args, opts) => {
+    calls.push({ cmd, args, opts });
+    write('packages/core/dist/lib/formatters.js', 'export {};\n');
+    return { status: 0 };
+  });
+  assert.equal(ran, true);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].args.includes('run-many'));
+  assert.match(calls[0].args.join(' '), /@alga-psa\/core/);
+  assert.equal(calls[0].opts.env.NX_DAEMON, 'false');
+
+  // Once core dist exists, subsequent runs skip the build cleanly.
+  assert.equal(ensureSharedLibrariesBuilt(root, () => {
+    throw new Error('should not rebuild when dist already exists');
+  }), false);
+});

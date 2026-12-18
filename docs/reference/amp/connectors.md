@@ -99,10 +99,50 @@ with source row numbers, validates the finished package, and returns the
 validation outcome with per-entity counts — an invalid result is returned,
 never silently discarded. See [cli.md](cli.md) for exit codes.
 
+### Choosing record types
+
+Choose record types before connecting or uploading an export. You can
+change the selection during pull review and update the counts.
+**Tickets and time entries only** keeps tickets, comments and time entries
+along with organizations, locations and contacts. These three core types are
+always required. MSP Manager also needs the `Users` lookup. Map technicians
+in Configure to import their time.
+
+| Type to exclude | ConnectWise PSA | MSP Manager |
+| --- | --- | --- |
+| `assets` | configurations.csv | AssetsView |
+| `contracts` | agreements.csv | ServiceItems and ServiceItemRates |
+| `products` | products.csv, including unit prices | Unavailable |
+| `attachments` | attachments.csv | TicketsAttachments |
+| `time_entries` | time_entries.csv | TicketTimeEntriesView |
+| `ticket_comments` | ticket_notes.csv and the first problem note used as the description on direct pulls | TicketsNotes and TicketsResponses |
+| `tickets` | service_tickets.csv | TicketsView |
+
+To clear tickets, first clear comments, time entries and attachments. Contract
+drafts and nonbillable time entries do not require catalog products. Excluding
+assets or contracts clears corresponding export links with a conversion warning.
+
+Excluded feeds are counted where possible during review and skipped during
+download. Their files may be absent from uploads. Conversion ignores them
+even if present. Configure and Preflight show **Excluded by operator** and
+any known source count. To import a type later, create another job with the
+same source account key, include that type and cover the desired dates.
+Existing identity mappings prevent duplicate imports.
+
+For `POST /api/migrations/jobs`, send `"excludeRecordTypes": ["assets", "contracts"]`
+alongside the file IDs or connection. For pull recount and start requests,
+send the field at the top level or inside `pullOptions`. Omitted options keep
+their saved values. Set `since` to `null` to clear the date, or send an empty
+array to clear `excludeBoards` or `excludeRecordTypes`.
+
+Downloading a source file that can contain rates requires `billing:read`, like
+the deferred prices CSV. This covers ConnectWise products and agreements, MSP
+Manager service items and rates, combined MSP Manager workbooks and AMP packages.
+
 ### `connectwise-psa-csv`
 
 In Settings > Migrations, choose **Upload package → ConnectWise PSA (Manage)**
-and select the six required CSV exports together: `companies.csv`, `sites.csv`,
+and, for the default selection, supply the six required CSV exports together: `companies.csv`, `sites.csv`,
 `contacts.csv`, `service_tickets.csv`, `ticket_notes.csv`, and `configurations.csv`.
 Use the documented connector headers. Keep the source account key unchanged for
 later exports from that instance; already imported records are skipped. The
@@ -124,7 +164,7 @@ for how Alga handles drafts, time, prices and attachments.
 ### `mspmanager-odata`
 
 In **Settings → Migrations → Upload package**, choose **N-able MSP Manager**.
-Select the eight required feeds and any optional feeds together. Upload one
+For the default selection, supply the eight required feeds and any optional feeds together. Upload one
 CSV, XLSX or OData JSON file per feed, or a single Excel workbook with one
 worksheet per feed. The workbook can have any file name. The connector reads
 worksheets by feed name, recognizes generically named worksheets by their
@@ -156,7 +196,7 @@ checked again on save, preflight, and apply. Unmapped source category names
 remain in ticket attributes. Generic single-entity CSV/XLSX and AMP uploads
 remain available under the other import-source option.
 
-The required feeds are `Customers`, `Locations`, `Contacts`, `AssetsView`,
+The default required feeds are `Customers`, `Locations`, `Contacts`, `AssetsView`,
 `TicketsView`, `TicketsNotes`, `TicketsResponses` and `Users`. Include `Users`
 even when empty. The connector uses it to identify authors and technicians.
 See `packages/migration-connectors/src/mspmanager/README.md`

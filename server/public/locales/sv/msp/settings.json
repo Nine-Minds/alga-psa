@@ -173,7 +173,13 @@
       "noLimit": " (Ingen gräns)",
       "ofLimit": " av {{limit}}",
       "addLicensePrompt": "Du måste köpa fler licenser för att lägga till en ny användare",
-      "addLicense": "Lägg till licens"
+      "addLicense": "Lägg till licens",
+      "addLicenses": "Lägg till licenser",
+      "limitReached": "Alla dina MSP-användarlicenser används.",
+      "invitationsHoldSeats_one": "{{count}} väntande inbjudan upptar den sista lediga licensen, så ingen ny inbjudan kan skickas. Återkalla den eller lägg till licenser.",
+      "invitationsHoldSeats_other": "{{count}} väntande inbjudningar upptar de återstående licenserna, så ingen ny inbjudan kan skickas. Återkalla en eller lägg till licenser.",
+      "askAdmin": "Be en kontoadministratör att lägga till licenser.",
+      "opensInNewTab": "Öppnas i en ny flik, så det du har fyllt i här finns kvar."
     },
     "search": "Sök användare",
     "filter": {
@@ -2684,9 +2690,9 @@
         "priceBookPermissionDenied": "Du behöver behörighet att visa fakturering för att importera en prislista.",
         "catalogCreatePermissionDenied": "Du behöver behörighet att skapa katalogposter för att kunna köra importen.",
         "pricesPermissionDenied": "Du behöver behörighet att visa fakturering för att ladda ned priser.",
-        "cwFilesInvalid": "Välj alla sex icke-tomma CSV-filer från ConnectWise med de dokumenterade filnamnen.",
+        "cwFilesInvalid": "Välj CSV-filerna från ConnectWise för de valda posttyperna. Använd filnamnen i dokumentationen och kontrollera att ingen fil är tom.",
         "cwFeedUnknown": "Okända filer: {{files}}. Använd endast de angivna CSV-filnamnen för ConnectWise.",
-        "mspFilesInvalid": "Välj de åtta icke-tomma filerna med deras originalnamn.",
+        "mspFilesInvalid": "Välj icke-tomma MSP Manager-filer med ursprungliga namn för de valda posttyperna eller en enda XLSX-arbetsbok med de blad som krävs.",
         "mspFeedMissing": "Flöden saknas: {{files}}. Lägg till dessa filer och välj hela uppsättningen igen.",
         "mspFeedDuplicate": "Dubbla flöden: {{files}}. Välj bara en fil per flöde, även om formaten skiljer sig åt.",
         "mspFeedUnknown": "Okända filer: {{files}}. Använd bara de angivna flödena med deras originalnamn.",
@@ -2725,7 +2731,9 @@
         "snipeItTokenMissing": "Ange en Snipe-IT API-token för att hämta data.",
         "snipeItAuthFailed": "Snipe-IT avvisade API-token. Kontrollera token och dess läsbehörigheter.",
         "snipeItRateLimited": "Snipe-IT begränsade begäran. Vänta en stund och försök igen.",
-        "snipeItPullFailed": "Kunde inte hämta data från Snipe-IT. Kontrollera bas-URL, anslutning och API-token."
+        "snipeItPullFailed": "Kunde inte hämta data från Snipe-IT. Kontrollera bas-URL, anslutning och API-token.",
+        "recordTypeInvalid": "Välj posttyper som är tillgängliga för den här källan.",
+        "recordTypeRequired": "Det går inte att utesluta en obligatorisk posttyp."
       },
       "carried": {
         "title": "Bevarad historik",
@@ -3091,7 +3099,7 @@
       },
       "connectWise": {
         "instructions": "Välj alla sex CSV-exporter från ConnectWise tillsammans: companies.csv, sites.csv, contacts.csv, service_tickets.csv, ticket_notes.csv, configurations.csv. Använd de dokumenterade kolumnrubrikerna. Ärendedatum, ursprungliga nummer, kommentarsdatum, kontaktreferenser och synlighet bevaras. Du kan även ta med products.csv, agreements.csv, time_entries.csv, attachments.csv.",
-        "omissions": "Avtal importeras som inaktiva utkast. Koppla tekniker för att importera ej debiterbar tid. Bilagornas metadata visar vilka filer som utelämnas. Fakturor, dokument, tavlor, tekniker och arbetsflödesregler utelämnas.",
+        "omissions": "Fakturor, dokument, tavlor, tekniker och arbetsflödesregler utelämnas.",
         "accountHelp": "Återanvänd nyckeln för varje export från samma ConnectWise-konto, även korrigerade exporter. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."
       },
       "mspManager": {
@@ -3099,7 +3107,7 @@
         "generic": "AMP-paket eller generell CSV/XLSX",
         "instructions": "Välj alla åtta MSP Manager-filer tillsammans: Customers, Locations, Contacts, AssetsView, TicketsView, TicketsNotes, TicketsResponses och Users. Behåll originalnamnen med .csv, .xlsx eller .json. Datum, ärendenummer, kommentarsförfattare och synlighet bevaras. Du kan även ta med ServiceItems, ServiceItemRates, TicketTimeEntriesView, TicketsAttachments.",
         "workbook": "Du kan också välja en enda Excel-arbetsbok som innehåller dem som separata kalkylblad. Kalkylbladen identifieras efter namn eller, om de har generiska namn, efter sina kolumner.",
-        "omissions": "Avtal importeras som inaktiva utkast. Koppla tekniker för att importera ej debiterbar tid. Bilagornas metadata visar vilka filer som utelämnas. Users skapar inga konton. Kunskapsbasinnehåll, fakturor, projekt, köer och teknikertilldelningar utelämnas.",
+        "omissions": "Users skapar inga konton. Kunskapsbasinnehåll, fakturor, projekt, köer och teknikertilldelningar utelämnas.",
         "accountLabel": "Nyckel för källkonto",
         "accountHelp": "Återanvänd nyckeln för varje export från samma MSP Manager-konto, även korrigerade exporter. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."
       },
@@ -3119,6 +3127,7 @@
         "BOARD_STATUS_INVALID": "Den valda statusen är ogiltig för måltavlan. Välj den igen.",
         "BOARD_PRIORITY_INVALID": "Den valda prioriteten är ogiltig för måltavlan. Välj den igen.",
         "BOARD_CATEGORY_INVALID": "Den valda kategorin är ogiltig för måltavlan. Välj den igen.",
+        "INTERACTION_TYPE_MISSING": "Den kopplade interaktionstypen finns inte längre i den här klientorganisationen.",
         "BOARD_SUBCATEGORY_INVALID": "Underkategorin måste tillhöra den valda kategorin på måltavlan.",
         "TICKET_SOURCE_DATES_UNUSABLE": "Ärendets datum kan inte behållas: de måste vara giltiga, inte framtida, kronologiska och förenliga med den mappade statusen. Importtiden används i stället.",
         "COMMENT_SOURCE_DATE_UNUSABLE": "Kommentarens datum kan inte behållas: det måste vara giltigt, inte framtida och tidigast ärendets faktiska öppningsdatum. Importtiden används i stället.",
@@ -3161,7 +3170,8 @@
         "referencedRowSkipped": "Referensen {{column}} pekar på en post som hoppades över. Raden hoppades över.",
         "textTruncated": "Texten i {{column}} var längre än importen tillåter och kortades ned.",
         "rowIds": "Käll-ID saknades för {{count}} rader. Radnummer användes; behåll exporten oförändrad.",
-        "tooLarge": "Ett värde överskred tillåten storlek och utelämnades."
+        "tooLarge": "Ett värde överskred tillåten storlek och utelämnades.",
+        "excludedReference": "Länkarna i {{column}} togs bort eftersom måltypen uteslöts. Berörda rader: {{count}}."
       },
       "entities": {
         "organizations": "Organisationer",
@@ -3458,16 +3468,17 @@
           "pending": "Väntar",
           "pulling": "Kopierar",
           "stored": "Kopierad",
-          "failed": "Misslyckad"
+          "failed": "Misslyckad",
+          "excluded": "Uteslutet av operatören"
         },
         "options": {
           "sinceLabel": "Endast poster ändrade från och med",
-          "sinceHelp": "Lämna tomt för att hämta allt. Kunder, platser, kontakter och tillgångar hämtas alltid i sin helhet, så att inget ärende kommer utan dem.",
+          "sinceHelp": "Datumet filtrerar bara ärenden och deras kommentarer, tidposter och bilagor.",
           "boardsLabel": "Tavlor som utesluts",
           "boardOption": "{{board}} ({{count}} ärenden)",
           "changed": "Antalen ovan hör till det tidigare valet. Uppdatera dem för att se vad det här valet skulle hämta.",
           "since": "Poster ändrade från och med {{date}}",
-          "sinceNone": "Allt som källan innehåller",
+          "sinceNone": "Alla datum",
           "excluded": "Uteslutna tavlor: {{count}}"
         },
         "limit": {
@@ -3478,7 +3489,7 @@
           "adviceBoards": "Uteslut fler tavlor, så att valet hamnar under gränsen.",
           "adviceFixed": "Dessa poster kopieras alltid i sin helhet, så inget val här kan minska dem. Den här källan kan ännu inte importeras i ett svep: avbryt importen och fråga Algas support hur den kan hämtas i etapper.",
           "unknown": "{{feed}}: källan innehåller {{selected}} poster totalt, och en import klarar att konvertera {{limit}}. Hur många av dem dessa val omfattar vet man först när kopieringen körs.",
-          "unknownPackage": "Källan innehåller {{selected}} poster totalt, och en import klarar att konvertera {{limit}}. Hur många av dem dessa val omfattar vet man först när kopieringen körs.",
+          "unknownPackage": "De valda flödena kan ge {{selected}} rader. Importgränsen är {{limit}} rader. Det exakta antalet beror på vilka poster som kopieras.",
           "unknownAdvice": "Du kan starta kopieringen. Kommer fler poster än gränsen in avvisar konverteringen dem och inget importeras, så ett snävare val är säkrare."
         },
         "unreadable": "Det här kunde inte läsas med den här anslutningen: {{feeds}}",
@@ -3530,6 +3541,31 @@
         "omissions": "Hårdvara avstäms mot befintliga RMM-synkroniserade enheter innan något skrivs. Licenser importeras med sina platsinnehavare; tillbehör, förbrukningsartiklar och komponenter importeras som lager på en lagerplats per Snipe-IT-plats. Produktnycklar hämtas aldrig.",
         "pulling": "Hämtar från Snipe-IT…",
         "connectSubmit": "Hämta & starta import"
+      },
+      "selection": {
+        "title": "Posttyper att importera",
+        "preset": "Endast ärenden och tidposter",
+        "attachments": "Bilagor",
+        "always": "Krävs för den här källan",
+        "requiredBy": "Krävs för {{name}}",
+        "excluded": "{{name}} — Uteslutet av operatören",
+        "excludedCount": "{{name}} — Uteslutet av operatören ({{atSource}} i källan)",
+        "leftOut": "Uteslutna typer — {{names}}",
+        "upload": "Ladda upp filerna för de valda typerna. Du kan utelämna filer för uteslutna typer.",
+        "contractDrafts": "Avtal importeras som inaktiva utkast.",
+        "technicians": "Koppla tekniker för att importera ej debiterbar tid.",
+        "attachmentMetadata": "Bilagornas metadata visar vilka filer som utelämnas.",
+        "limit": "Uteslut posttyper för att minska urvalet och uppdatera sedan antalen.",
+        "connectWisePullComments": "Om du utelämnar kommentarer importeras inga ärendeanteckningar, svar eller ärendebeskrivningar.",
+        "omit": {
+          "tickets": "Om typen utelämnas — Inga ärenden eller ärendehistorik.",
+          "ticket_comments": "Om typen utelämnas — Inga ärendeanteckningar eller svar.",
+          "time_entries": "Om typen utelämnas — Ingen registrerad tid för ärenden.",
+          "attachments": "Om typen utelämnas — Ingen lista över bilagornas namn och storlek.",
+          "assets": "Om typen utelämnas — Inga tillgångar eller länkar från ärenden till tillgångar.",
+          "contracts": "Om typen utelämnas — Inga avtalsutkast eller länkar till avtalsrader.",
+          "products": "Om typen utelämnas — Inga produkter eller styckpriser."
+        }
       }
     },
     "jobDetails": {

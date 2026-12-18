@@ -59,6 +59,16 @@ vi.mock('./useOpportunityDetailsDrawer', () => ({
 vi.mock('./MspClientAssets', () => ({ default: () => null }));
 vi.mock('./MspClientTickets', () => ({ default: () => null }));
 vi.mock('./MspContactTickets', () => ({ default: () => null }));
+// Heavy targets are loaded via next/dynamic; vite resolves those import()
+// specifiers up front, so stub the ones this test does not exercise.
+vi.mock('../assets/MspAssetAudits', () => ({ MspAssetAudits: () => null }));
+vi.mock('../tickets/MspRecurringTickets', () => ({ MspRecurringTicketsClientSection: () => null }));
+vi.mock('@alga-psa/billing/components/billing-dashboard/reports/SpendByBillingProfileReport', () => ({
+  SpendByBillingProfileReport: () => null,
+}));
+vi.mock('@alga-psa/billing/components/billing-dashboard/UnresolvedChargeReview', () => ({
+  UnresolvedChargeReview: () => null,
+}));
 
 // Keep this composition test at its injection boundary: none of the other
 // feature renderers should load database/workflow bundles just to mount it.
@@ -92,14 +102,15 @@ describe('MspClientCrossFeatureProvider hour-blocks injection', () => {
     hourBlocksProps.length = 0;
   });
 
-  it('provides renderHourBlocksSection rendering HourBlocksSection with the caller props', () => {
+  it('provides renderHourBlocksSection rendering HourBlocksSection with the caller props', async () => {
     render(
       <MspClientCrossFeatureProvider>
         <HourBlocksProbe />
       </MspClientCrossFeatureProvider>,
     );
 
-    expect(screen.getByTestId('hour-blocks-stub')).toBeTruthy();
+    // HourBlocksSection is a next/dynamic component, so it resolves asynchronously.
+    expect(await screen.findByTestId('hour-blocks-stub')).toBeTruthy();
     expect(hourBlocksProps).toEqual([{ clientId: 'client-1', currencyCode: 'EUR' }]);
   });
 });
@@ -110,9 +121,9 @@ function SummaryProbe() {
     <button onClick={() => hasClientServiceSummaryAccess?.('client-a')}>Probe summary</button></>;
 }
 
-it('injects the fixed-client summary and its per-client server access probe', () => {
+it('injects the fixed-client summary and its per-client server access probe', async () => {
   render(<MspClientCrossFeatureProvider><SummaryProbe /></MspClientCrossFeatureProvider>);
-  expect(screen.getByTestId('summary').textContent).toBe('client-a:Client A');
+  expect((await screen.findByTestId('summary')).textContent).toBe('client-a:Client A');
   fireEvent.click(screen.getByText('Probe summary'));
   expect(summaryProbe).toHaveBeenCalledWith('client-a');
 });
