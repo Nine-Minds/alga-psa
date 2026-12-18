@@ -379,6 +379,35 @@ describeDb('Marketplace catalog mapping & dated costs S4 (T004, real PostgreSQL)
     expect(alphaOffers).toHaveLength(2);
     expect(alphaOffers.map((o) => o.commitment_term).sort()).toEqual(['P1M', 'P1Y']);
 
+    // Regression: re-upserting an already-mapped offer while omitting serviceId & mappingStatus
+    // (e.g. provider sync refreshing offerName/vendorSku/billingTerm) must preserve its mapping
+    // and never violate marketplace_supplier_offers_service_link_check.
+    const refreshedMonthly = await upsertSupplierOffer(db, tenant, {
+      vendorId: fixture.vendorAId,
+      connectionId: connection.connection_id,
+      externalIdentityId: alphaMonthlyId.identity_id,
+      vendorSku: 'ALPHA-M365-BP-M-V2',
+      offerName: 'M365 Business Premium — Monthly (Refreshed)',
+      billingTerm: 'monthly',
+      commitmentTerm: 'P1M',
+    });
+    expect(refreshedMonthly.supplier_offer_id).toBe(offerAlphaMonthly.supplier_offer_id);
+    expect(refreshedMonthly.service_id).toBe(fixture.productId);
+    expect(refreshedMonthly.mapping_status).toBe('mapped');
+    expect(refreshedMonthly.vendor_sku).toBe('ALPHA-M365-BP-M-V2');
+    expect(refreshedMonthly.offer_name).toBe('M365 Business Premium — Monthly (Refreshed)');
+
+    // Explicitly passing mappingStatus: 'unmapped' while leaving existing mapped serviceId intact
+    // must fail fast with invalid_mapping_state (not hit a raw DB CHECK error).
+    await expect(
+      upsertSupplierOffer(db, tenant, {
+        connectionId: connection.connection_id,
+        externalIdentityId: alphaMonthlyId.identity_id,
+        offerName: 'M365 Business Premium — Monthly (Bad Unmap)',
+        mappingStatus: 'unmapped',
+      })
+    ).rejects.toMatchObject({ name: 'MarketplaceMappingError', code: 'invalid_mapping_state' });
+
     // Legacy vendor_products upsert and preferred-vendor reads remain completely intact!
     await db.transaction((trx) =>
       upsertVendorProductCore(trx, tenant, {
@@ -678,6 +707,46 @@ describeDb('Marketplace catalog mapping & dated costs S4 (T004, real PostgreSQL)
     expect(obligationSummary.uncoveredEstimatedEntries).toHaveLength(0);
     expect(obligationSummary.effectiveTotalByCurrency).toEqual({ USD: '3380.000000' });
 
+    // Regression: standalone final statement (no estimated entries covering the period)
+    // still resolves monotonically under cost_authority_policy = 'provider_api'.
+    const offerStatementOnly = await upsertSupplierOffer(db, tenant, {
+      offerKey: `offer-stmt-only:${fixture.vendorAId}:M365`,
+      vendorId: fixture.vendorAId,
+      serviceId: fixture.productId,
+      offerName: 'M365 Statement-Only Period Offer',
+      costAuthorityPolicy: 'provider_api',
+    });
+    const standaloneStmt = await recordSupplierOfferCost(db, tenant, {
+      supplierOfferId: offerStatementOnly.supplier_offer_id,
+      sourceKind: 'statement',
+      finality: 'final',
+      entryKind: 'statement_charge',
+      unit: 'seat_month',
+      currencyCode: 'USD',
+      unitCost: '86.000000',
+      quantity: '10.000000',
+      totalAmount: '860.000000',
+      effectiveStart: '2027-01-01T00:00:00.000Z',
+      effectiveEnd: '2027-02-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2027-02-02T00:00:00.000Z',
+      statementPeriodStart: '2027-01-01T00:00:00.000Z',
+      statementPeriodEnd: '2027-02-01T00:00:00.000Z',
+      sourceEvidenceRef: 'stmt:2027-01:line-1',
+      contentFingerprint: 'fp-stmt-standalone-jan-860',
+    });
+    const resolvedStandaloneStmt = await resolveEffectiveOfferCost(db, tenant, {
+      supplierOfferId: offerStatementOnly.supplier_offer_id,
+      asOf: '2027-01-15T00:00:00.000Z',
+      preferFinalOverEstimated: true,
+    });
+    expect(resolvedStandaloneStmt.status).toBe('resolved');
+    expect(resolvedStandaloneStmt.governingSource).toBe('statement');
+    expect(resolvedStandaloneStmt.effectiveCost?.cost_entry_id).toBe(
+      standaloneStmt.entry.cost_entry_id
+    );
+    expect(resolvedStandaloneStmt.coveredEstimatedEntries).toHaveLength(0);
+
     // 4. Manual attributed cost (requires attribution; supports first_observed without backdating).
     await expect(
       recordSupplierOfferCost(db, tenant, {
@@ -734,12 +803,13 @@ describeDb('Marketplace catalog mapping & dated costs S4 (T004, real PostgreSQL)
       currencyCode: 'USD',
       entryKind: 'unit_cost',
     });
-    expect(productCosts).toHaveLength(2);
+    expect(productCosts).toHaveLength(3);
     const byOffer = new Map(
       productCosts.map((item) => [item.offer.supplier_offer_id, item.resolution])
     );
     expect(byOffer.get(offerA.supplier_offer_id)?.effectiveCost?.unit_cost).toBe('83.500000');
     expect(byOffer.get(offerB.supplier_offer_id)?.effectiveCost?.unit_cost).toBe('79.250500');
+    expect(byOffer.get(offerStatementOnly.supplier_offer_id)?.status).toBe('missing');
   });
 
   it('maps supplier accounts, procurement subscriptions, and pools independently, retains unmapped/ambiguous items for operator resolution, and replays observations idempotently (F012)', async () => {
@@ -885,7 +955,7 @@ describeDb('Marketplace catalog mapping & dated costs S4 (T004, real PostgreSQL)
       displayName: 'Distributor Unmatched SKU Offer',
     });
 
-    // Retain two dated cost observations in S1 marketplace_observations BEFORE mapping exists!
+    // Retain dated cost observations (present, explicit_zero, and missing) in S1 marketplace_observations BEFORE mapping exists!
     await insertMarketplaceObservation(db, tenant, {
       connectionId: procConn.connection_id,
       sourceId: procSource.source_id,
@@ -919,6 +989,41 @@ describeDb('Marketplace catalog mapping & dated costs S4 (T004, real PostgreSQL)
       contentFingerprint: 'fp-retained-dec-84.25',
       valueStatus: 'present',
       completeness: 'complete',
+    });
+    // Regression: explicit_zero monetary observation must be replayed (distinct from missing/unsupported).
+    await insertMarketplaceObservation(db, tenant, {
+      connectionId: procConn.connection_id,
+      sourceId: procSource.source_id,
+      identityId: unmappedOfferIdentity.identity_id,
+      entityFamily: 'offer',
+      measure: 'unit_wholesale_cost',
+      unit: 'seat_month',
+      unitAmount: '0.000000',
+      currencyCode: 'USD',
+      effectiveStart: '2027-01-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2027-01-01T02:00:00.000Z',
+      sourceEvidenceRef: 'offer-page-3:row-99-zero',
+      contentFingerprint: 'fp-retained-jan-explicit-zero',
+      valueStatus: 'explicit_zero',
+      completeness: 'complete',
+    });
+    await insertMarketplaceObservation(db, tenant, {
+      connectionId: procConn.connection_id,
+      sourceId: procSource.source_id,
+      identityId: unmappedOfferIdentity.identity_id,
+      entityFamily: 'offer',
+      measure: 'unit_wholesale_cost',
+      unit: 'seat_month',
+      unitAmount: null,
+      currencyCode: 'USD',
+      effectiveStart: '2027-02-01T00:00:00.000Z',
+      effectiveDateBasis: 'source_effective',
+      observedAt: '2027-02-01T02:00:00.000Z',
+      sourceEvidenceRef: 'offer-page-4:row-99-missing',
+      contentFingerprint: 'fp-retained-feb-missing',
+      valueStatus: 'missing',
+      completeness: 'partial',
     });
 
     const productsCountBefore = Number(
@@ -1063,21 +1168,22 @@ describeDb('Marketplace catalog mapping & dated costs S4 (T004, real PostgreSQL)
       mappingId: unmappedOffer.supplier_offer_id,
       reviewId: autoUnmapped.review!.review_id,
     });
-    expect(replay1.observationsEvaluated).toBe(2);
-    expect(replay1.createdCostEntries).toBe(2);
+    expect(replay1.observationsEvaluated).toBe(4);
+    expect(replay1.createdCostEntries).toBe(3); // 2 present + 1 explicit_zero
     expect(replay1.deduplicatedCostEntries).toBe(0);
-    expect(replay1.skippedObservations).toBe(0);
+    expect(replay1.skippedObservations).toBe(1); // 1 missing
 
     const replay2 = await replayRetainedObservationsForMappedSubject(db, tenant, {
       subjectKind: 'offer',
       mappingId: unmappedOffer.supplier_offer_id,
       reviewId: autoUnmapped.review!.review_id,
     });
-    expect(replay2.observationsEvaluated).toBe(2);
+    expect(replay2.observationsEvaluated).toBe(4);
     expect(replay2.createdCostEntries).toBe(0);
-    expect(replay2.deduplicatedCostEntries).toBe(2);
+    expect(replay2.deduplicatedCostEntries).toBe(3);
+    expect(replay2.skippedObservations).toBe(1);
 
-    // Replayed historical and current costs are now immediately readable as-of!
+    // Replayed historical, current, and explicit_zero costs are now immediately readable as-of!
     const replayedNov = await resolveEffectiveOfferCost(db, tenant, {
       supplierOfferId: unmappedOffer.supplier_offer_id,
       asOf: '2026-11-15T00:00:00.000Z',
@@ -1086,8 +1192,52 @@ describeDb('Marketplace catalog mapping & dated costs S4 (T004, real PostgreSQL)
       supplierOfferId: unmappedOffer.supplier_offer_id,
       asOf: '2026-12-15T00:00:00.000Z',
     });
+    const replayedJanZero = await resolveEffectiveOfferCost(db, tenant, {
+      supplierOfferId: unmappedOffer.supplier_offer_id,
+      asOf: '2027-01-15T00:00:00.000Z',
+    });
     expect(replayedNov.effectiveCost?.unit_cost).toBe('80.000000');
     expect(replayedDec.effectiveCost?.unit_cost).toBe('84.250000');
+    expect(replayedJanZero.effectiveCost?.unit_cost).toBe('0.000000');
+
+    // Regression: subsequent unambiguous autoMatchAccountToClient and autoMatchSubjectToProduct
+    // must automatically transition their previously open review rows to 'resolved'.
+    const autoResolvedAccount = await autoMatchAccountToClient(db, tenant, {
+      connectionId: procConn.connection_id,
+      accountScope: 'acct-unknown-999',
+      providerNamespace: 'dist.csp',
+      explicitCandidates: [
+        { targetId: clientA, targetKind: 'client', label: 'Acme Corp', matchedOn: 'entra_tenant_id' },
+      ],
+      actor: 'auto_match_sync',
+    });
+    expect(autoResolvedAccount.outcome).toBe('mapped');
+    expect(autoResolvedAccount.review?.review_id).toBe(unmappedAccount.review!.review_id);
+    expect(autoResolvedAccount.review?.review_status).toBe('resolved');
+    expect(autoResolvedAccount.review?.resolved_target_kind).toBe('client');
+    expect(autoResolvedAccount.review?.resolved_target_id).toBe(clientA);
+    expect(autoResolvedAccount.review?.resolved_by).toBe('auto_match_sync');
+
+    const autoResolvedPool = await autoMatchSubjectToProduct(db, tenant, {
+      connectionId: consConn.connection_id,
+      externalIdentityId: unmappedPoolIdentity.identity_id,
+      subjectFamily: 'pool',
+      explicitCandidates: [
+        { targetId: fixture.productId, targetKind: 'product', label: 'M365 BP', matchedOn: 'sku' },
+      ],
+      actor: 'auto_match_sync',
+    });
+    expect(autoResolvedPool.outcome).toBe('mapped');
+    expect(autoResolvedPool.review?.review_id).toBe(ambiguousPool.review!.review_id);
+    expect(autoResolvedPool.review?.review_status).toBe('resolved');
+    expect(autoResolvedPool.review?.resolved_target_kind).toBe('product');
+    expect(autoResolvedPool.review?.resolved_target_id).toBe(fixture.productId);
+    expect(autoResolvedPool.review?.resolved_by).toBe('auto_match_sync');
+
+    // All 4 previously open reviews are now resolved!
+    expect(
+      await listMappingReviews(db, tenant, { reviewStatus: ['unmapped', 'ambiguous'] })
+    ).toHaveLength(0);
 
     const updatedReview = await getMappingReview(db, tenant, autoUnmapped.review!.review_id);
     expect(updatedReview?.replay_count).toBe(2);

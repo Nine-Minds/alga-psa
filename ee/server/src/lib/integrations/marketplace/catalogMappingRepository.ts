@@ -372,33 +372,6 @@ export async function upsertSupplierOffer(
     );
   }
 
-  const mappingStatus: MarketplaceMappingStatus =
-    input.mappingStatus ?? (input.serviceId ? 'mapped' : 'unmapped');
-
-  if (mappingStatus === 'mapped' && !input.serviceId) {
-    throw new MarketplaceMappingError(
-      'invalid_mapping_state',
-      'serviceId is required when mappingStatus is "mapped".'
-    );
-  }
-  if ((mappingStatus === 'unmapped' || mappingStatus === 'ambiguous') && input.serviceId) {
-    throw new MarketplaceMappingError(
-      'invalid_mapping_state',
-      `serviceId must be null when mappingStatus is "${mappingStatus}".`
-    );
-  }
-  if (input.serviceId) {
-    await assertCanonicalCatalogProduct(conn, tenant, input.serviceId);
-  }
-
-  const nowIso = new Date().toISOString();
-  const resolvedAtIso =
-    input.resolvedAt != null
-      ? parseIsoTimestampMs(input.resolvedAt, 'resolvedAt').iso
-      : mappingStatus === 'mapped' && input.resolvedBy
-        ? nowIso
-        : null;
-
   const tables = marketplaceCatalogTables(conn, tenant);
   const existing =
     (input.connectionId && input.externalIdentityId
@@ -412,6 +385,41 @@ export async function upsertSupplierOffer(
       : null) ??
     (await tables.supplierOffers().where({ offer_key: offerKey }).first());
 
+  const effectiveServiceId =
+    input.serviceId !== undefined ? input.serviceId : (existing?.service_id ?? null);
+  const mappingStatus: MarketplaceMappingStatus =
+    input.mappingStatus !== undefined
+      ? input.mappingStatus
+      : input.serviceId !== undefined
+        ? input.serviceId
+          ? 'mapped'
+          : 'unmapped'
+        : (existing?.mapping_status ?? (effectiveServiceId ? 'mapped' : 'unmapped'));
+
+  if (mappingStatus === 'mapped' && !effectiveServiceId) {
+    throw new MarketplaceMappingError(
+      'invalid_mapping_state',
+      'serviceId is required when mappingStatus is "mapped".'
+    );
+  }
+  if ((mappingStatus === 'unmapped' || mappingStatus === 'ambiguous') && effectiveServiceId) {
+    throw new MarketplaceMappingError(
+      'invalid_mapping_state',
+      `serviceId must be null when mappingStatus is "${mappingStatus}".`
+    );
+  }
+  if (effectiveServiceId) {
+    await assertCanonicalCatalogProduct(conn, tenant, effectiveServiceId);
+  }
+
+  const nowIso = new Date().toISOString();
+  const resolvedAtIso =
+    input.resolvedAt != null
+      ? parseIsoTimestampMs(input.resolvedAt, 'resolvedAt').iso
+      : mappingStatus === 'mapped' && input.resolvedBy
+        ? nowIso
+        : null;
+
   if (existing) {
     const [updated] = await tables
       .supplierOffers()
@@ -419,7 +427,7 @@ export async function upsertSupplierOffer(
       .update({
         offer_key: offerKey,
         vendor_id: input.vendorId !== undefined ? input.vendorId : existing.vendor_id,
-        service_id: input.serviceId !== undefined ? input.serviceId : existing.service_id,
+        service_id: effectiveServiceId,
         connection_id:
           input.connectionId !== undefined ? input.connectionId : existing.connection_id,
         external_identity_id:
@@ -1955,6 +1963,41 @@ async function findProductCandidatesForMatch(
   return candidates;
 }
 
+async function resolveOpenMappingReviewOnAutoMatch(
+  tables: MarketplaceCatalogTableAccessors,
+  input: {
+    subjectKind: MarketplaceReviewSubjectKind;
+    subjectKey: string;
+    targetKind: MarketplaceResolvedTargetKind;
+    targetId: string;
+    actor: string;
+    nowIso: string;
+    resolutionNote: string;
+  }
+): Promise<MarketplaceMappingReviewRow | null> {
+  const existingReview = await tables
+    .mappingReviews()
+    .where({ subject_kind: input.subjectKind, subject_key: input.subjectKey })
+    .first();
+  if (!existingReview || existingReview.review_status === 'resolved') {
+    return null;
+  }
+  const [row] = await tables
+    .mappingReviews()
+    .where({ review_id: existingReview.review_id })
+    .update({
+      review_status: 'resolved',
+      resolved_target_kind: input.targetKind,
+      resolved_target_id: input.targetId,
+      resolved_by: input.actor,
+      resolved_at: input.nowIso,
+      resolution_note: input.resolutionNote,
+      updated_at: input.nowIso,
+    })
+    .returning('*');
+  return row ?? null;
+}
+
 export interface AutoMatchOfferResult {
   readonly outcome: 'mapped' | 'unmapped' | 'ambiguous';
   readonly offer: MarketplaceSupplierOfferRow;
@@ -2007,27 +2050,15 @@ export async function autoMatchOfferToProduct(
       resolvedAt: nowIso,
     });
 
-    const existingReview = await tables
-      .mappingReviews()
-      .where({ subject_kind: 'offer', subject_key: offer.offer_key })
-      .first();
-    let updatedReview: MarketplaceMappingReviewRow | null = null;
-    if (existingReview && existingReview.review_status !== 'resolved') {
-      const [row] = await tables
-        .mappingReviews()
-        .where({ review_id: existingReview.review_id })
-        .update({
-          review_status: 'resolved',
-          resolved_target_kind: 'product',
-          resolved_target_id: evaluation.matchedTargetId,
-          resolved_by: input.actor ?? 'auto_match',
-          resolved_at: nowIso,
-          resolution_note: 'Resolved automatically via unambiguous product match.',
-          updated_at: nowIso,
-        })
-        .returning('*');
-      updatedReview = row;
-    }
+    const updatedReview = await resolveOpenMappingReviewOnAutoMatch(tables, {
+      subjectKind: 'offer',
+      subjectKey: offer.offer_key,
+      targetKind: 'product',
+      targetId: evaluation.matchedTargetId,
+      actor: input.actor ?? 'auto_match',
+      nowIso,
+      resolutionNote: 'Resolved automatically via unambiguous product match.',
+    });
 
     return {
       outcome: 'mapped',
@@ -2158,10 +2189,23 @@ export async function autoMatchSubjectToProduct(
             resolutionNote: 'Unambiguous product match.',
           });
 
+    const updatedReview = await resolveOpenMappingReviewOnAutoMatch(
+      marketplaceCatalogTables(conn, tenant),
+      {
+        subjectKind: input.subjectFamily,
+        subjectKey,
+        targetKind: 'product',
+        targetId: evaluation.matchedTargetId,
+        actor: input.actor ?? 'auto_match',
+        nowIso,
+        resolutionNote: 'Resolved automatically via unambiguous product match.',
+      }
+    );
+
     return {
       outcome: 'mapped',
       mapping,
-      review: null,
+      review: updatedReview,
       candidates: evaluation.candidates,
     };
   }
@@ -2300,10 +2344,24 @@ export async function autoMatchAccountToClient(
       resolvedAt: nowIso,
       resolutionNote: 'Unambiguous client match.',
     });
+
+    const updatedReview = await resolveOpenMappingReviewOnAutoMatch(
+      marketplaceCatalogTables(conn, tenant),
+      {
+        subjectKind: 'account',
+        subjectKey,
+        targetKind: 'client',
+        targetId: evaluation.matchedTargetId,
+        actor: input.actor ?? 'auto_match',
+        nowIso,
+        resolutionNote: 'Resolved automatically via unambiguous client match.',
+      }
+    );
+
     return {
       outcome: 'mapped',
       mapping,
-      review: null,
+      review: updatedReview,
       candidates: evaluation.candidates,
     };
   }
@@ -2748,7 +2806,7 @@ export async function replayRetainedObservationsForMappedSubject(
     replayedObservationIds.push(obs.observation_id);
 
     const hasMonetaryCost =
-      obs.value_status === 'present' &&
+      (obs.value_status === 'present' || obs.value_status === 'explicit_zero') &&
       obs.currency_code !== null &&
       (obs.unit_amount !== null || obs.total_amount !== null);
 
@@ -2787,6 +2845,7 @@ export async function replayRetainedObservationsForMappedSubject(
         replayedFromObservationId: obs.observation_id,
         entityFamily: obs.entity_family,
         measure: obs.measure,
+        valueStatus: obs.value_status,
       },
     });
 

@@ -520,11 +520,13 @@ export function resolveCostCandidatesPure<
   if (distinctSources.length === 1) {
     const chosenSource = distinctSources[0];
     // If an explicit policy is configured and differs from the only remaining source:
-    // - If we promoted a final statement over estimates, allow final statement to govern.
+    // - If preferFinalOverEstimated is enabled and the remaining pool consists of
+    //   finalized statement entries, allow the final statement to govern whether or
+    //   not an estimated entry was also present for the period (monotonicity).
     // - Otherwise enforce the explicit policy so non-authoritative sources never silently win.
     const finalPromoted =
       preferFinalOverEstimated &&
-      coveredEstimatedEntries.length > 0 &&
+      chosenSource === 'statement' &&
       pool.every((entry) => entry.finality === 'final');
 
     if (authorityPolicy !== null && authorityPolicy !== chosenSource && !finalPromoted) {

@@ -213,6 +213,45 @@ describe('Marketplace catalog mapping contracts & validation (S4)', () => {
     expect(finalResult.governingSource).toBe('statement');
     expect(finalResult.coveredEstimatedEntries).toHaveLength(2);
 
+    // Monotonicity: a standalone final statement (no estimated entries for that period)
+    // still resolves when costAuthorityPolicy is 'provider_api' and preferFinalOverEstimated is true.
+    const standaloneFinalResult = resolveCostCandidatesPure([decFinalStatement], {
+      asOf: '2026-12-15T00:00:00.000Z',
+      costAuthorityPolicy: 'provider_api',
+      preferFinalOverEstimated: true,
+    });
+    expect(standaloneFinalResult.status).toBe('resolved');
+    expect(standaloneFinalResult.effectiveCost?.cost_entry_id).toBe(
+      decFinalStatement.cost_entry_id
+    );
+    expect(standaloneFinalResult.governingSource).toBe('statement');
+    expect(standaloneFinalResult.coveredEstimatedEntries).toHaveLength(0);
+
+    // Strict policy mode (preferFinalOverEstimated: false) still enforces costAuthorityPolicy.
+    const strictPolicyWithoutApi = resolveCostCandidatesPure([decFinalStatement], {
+      asOf: '2026-12-15T00:00:00.000Z',
+      costAuthorityPolicy: 'provider_api',
+      preferFinalOverEstimated: false,
+    });
+    expect(strictPolicyWithoutApi.status).toBe('missing');
+
+    // A non-statement final entry from a non-authoritative source (e.g. csv_import)
+    // does NOT override an explicit provider_api authority policy.
+    const finalCsvOnly = makeCostEntry({
+      cost_entry_id: '00000000-0000-4000-8000-000000000007',
+      source_kind: 'csv_import',
+      finality: 'final',
+      unit_cost: '82.000000',
+      effective_start: '2026-12-01T00:00:00.000Z',
+      effective_end: null,
+    });
+    const nonAuthFinalCsv = resolveCostCandidatesPure([finalCsvOnly], {
+      asOf: '2026-12-15T00:00:00.000Z',
+      costAuthorityPolicy: 'provider_api',
+      preferFinalOverEstimated: true,
+    });
+    expect(nonAuthFinalCsv.status).toBe('missing');
+
     // Mixed currencies without currency filter produce explicit currency_conflict (no FX).
     const decEur = makeCostEntry({
       cost_entry_id: '00000000-0000-4000-8000-000000000006',
