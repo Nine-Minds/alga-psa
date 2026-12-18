@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { validateData } from '@alga-psa/core';
 import { Knex } from 'knex';
 import { resolveCatalogUnitForCreate, resolveCatalogUnitForUpdate } from '@alga-psa/shared/billingClients/tenantUnitsOfMeasure';
+import { detachProductDocuments } from '@alga-psa/shared/lib/productDocuments';
 import { publishedServicePriceRows } from '../lib/catalog/publishedPriceBookRows';
 import { writeServiceCatalogPricing } from '../lib/catalog/serviceCatalogPricing';
 import { calendarDateFromSqlDate } from '../lib/billing/dateOnly';
@@ -779,6 +780,7 @@ const Service = {
             service_id
           })
           .del();
+        await detachProductDocuments(knexOrTrx, tenant, service_id);
 
         log.info(`[Service.delete] Deleted service ${service_id} for tenant ${tenant}. Affected rows: ${deletedCount}`);
         return deletedCount > 0;
@@ -845,6 +847,7 @@ const Service = {
               service_id
             })
             .del();
+          await detachProductDocuments(trx, tenant, service_id);
 
           log.info(`[Service.delete] Deleted service ${service_id} for tenant ${tenant}. Affected rows: ${deletedCount}`);
           return deletedCount > 0;

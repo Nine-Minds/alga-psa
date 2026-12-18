@@ -1056,6 +1056,11 @@
       "message": "Tem certeza de que deseja cancelar? Todas as alterações não salvas serão perdidas.",
       "confirm": "Descartar alterações",
       "cancel": "Continuar editando"
+    },
+    "productImage": {
+      "current": "Imagem do produto",
+      "use": "Usar como imagem do produto",
+      "setFailed": "Falha ao definir a imagem do produto"
     }
   },
   "surveys": {

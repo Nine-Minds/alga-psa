@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { BlockNoteEditor, PartialBlock } from '@blocknote/core';
 import type { Editor } from '@tiptap/react';
 import type { IDocument, DocumentFilters } from '@alga-psa/types';
-import DocumentStorageCard from './DocumentStorageCard';
+import DocumentStorageCard, { type ProductImageCardState } from './DocumentStorageCard';
 import DocumentUpload from './DocumentUpload';
 import Spinner from '@alga-psa/ui/components/Spinner';
 import DocumentSelector from './DocumentSelector';
@@ -62,6 +62,7 @@ import {
   updateBlockContent,
   createBlockDocument
 } from '../actions/documentBlockContentActions';
+import { getProductImage, setProductImage, type ProductImageState } from '../actions/productImageActions';
 import { syncCollabSnapshot } from '../actions/collaborativeEditingActions';
 import { DocumentEditor } from './DocumentEditor';
 import { DocumentViewer } from './DocumentViewer';
@@ -107,7 +108,7 @@ interface DocumentsProps {
   userId: string;
   searchTermFromParent?: string;
   entityId?: string;
-  entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity';
+  entityType?: 'ticket' | 'client' | 'contact' | 'asset' | 'project_task' | 'contract' | 'opportunity' | 'product';
   isLoading?: boolean;
   onDocumentCreated?: () => Promise<void>;
   isInDrawer?: boolean;
@@ -147,10 +148,10 @@ const Documents = ({
   namespace = 'common',
   getFoldersFn,
   forceUploadToRoot = false,
-  allowDocumentSharing = true,
+  allowDocumentSharing: allowDocumentSharingProp = true,
   allowLinkExistingDocuments = true,
   allowBlockDocuments = true,
-  readOnly = false,
+  readOnly: readOnlyProp = false,
 }: DocumentsProps): React.JSX.Element => {
   const { t } = useTranslation(namespace);
   const documentKeyPrefix = namespace === 'common' ? 'documents.' : '';
@@ -200,6 +201,13 @@ const Documents = ({
   const [isClientUserContext, setIsClientUserContext] = useState(false);
   const [aiAssistantEnabled, setAiAssistantEnabled] = useState(false);
   const [shareDialogDocument, setShareDialogDocument] = useState<IDocument | null>(null);
+
+  // Product files are internal: no client visibility switch and no share links, whatever the caller passes.
+  // Until the server says the viewer may change the product, its files are read-only.
+  const isProduct = entityType === 'product';
+  const [productImage, setProductImageState] = useState<ProductImageState | null>(null);
+  const allowDocumentSharing = allowDocumentSharingProp && !isProduct;
+  const readOnly = readOnlyProp || (isProduct && !productImage?.canUpdate);
 
   // Determine if we're in folder mode (no entity specified) early
   // This affects whether we need user preferences
@@ -538,6 +546,45 @@ const Documents = ({
       if (timer) clearTimeout(timer);
     };
   }, [pendingPreviewKey]);
+
+  const loadProductImage = useCallback(async () => {
+    if (!isProduct || !entityId) return;
+    try {
+      const result = await getProductImage(entityId);
+      setProductImageState(isDocumentActionError(result) ? null : result);
+    } catch (err) {
+      console.error('Error loading the product image:', err);
+      setProductImageState(null);
+    }
+  }, [isProduct, entityId]);
+  // The default image changes when files come and go, and when a thumbnail is finished.
+  const productFilesKey = isProduct
+    ? documentsToDisplay.map((doc) => `${doc.document_id}:${doc.thumbnail_file_id ?? ''}`).join(',')
+    : '';
+  useEffect(() => {
+    void loadProductImage();
+  }, [loadProductImage, productFilesKey]);
+
+  const handleUseAsProductImage = useCallback(async (document: IDocument) => {
+    if (!entityId) return;
+    try {
+      const result = await setProductImage(entityId, document.document_id);
+      if (isDocumentActionError(result)) {
+        handleError(result, getErrorMessage(result));
+        return;
+      }
+      await loadProductImage();
+    } catch (err) {
+      handleError(err, t(`${documentKeyPrefix}productImage.setFailed`, { defaultValue: 'Failed to set the product image' }) as string);
+    }
+  }, [entityId, loadProductImage, t, documentKeyPrefix]);
+
+  // Only an image with a thumbnail can be the picture; HEIC never gets one.
+  const productImageStateOf = (document: IDocument): ProductImageCardState | undefined => {
+    if (!isProduct || !document.thumbnail_file_id || !document.mime_type?.startsWith('image/')) return undefined;
+    if (productImage?.documentId !== document.document_id) return 'available';
+    return productImage.isMarked ? 'chosen' : 'default';
+  };
 
   // Shared post-save step for every drawer change (collab save, fallback save,
   // edit/rename, orphan delete on cancel). The change itself already succeeded,
@@ -1178,7 +1225,7 @@ const Documents = ({
   const gridColumnsClass = gridColumns === 4
     ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
     : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
-  const showVisibilityControls = !isClientUserContext;
+  const showVisibilityControls = !isClientUserContext && !isProduct;
 
   // Use refs to store click handlers to avoid recreating them
   const clickHandlersRef = useRef<Map<string, () => void>>(new Map());
@@ -1389,6 +1436,8 @@ const Documents = ({
             onToggleVisibility={handleToggleDocumentVisibility}
             isVisibilityUpdating={visibilityUpdatingIds.has(document.document_id)}
             onShare={allowDocumentSharing && !readOnly ? handleShareDocument : undefined}
+            productImage={productImageStateOf(document)}
+            onUseAsProductImage={isProduct && !readOnly ? handleUseAsProductImage : undefined}
             forceRefresh={editedDocumentId === document.document_id ? refreshTimestamp : undefined}
             onClick={getOrCreateClickHandler(document)}
             isContentDocument={!document.file_id}

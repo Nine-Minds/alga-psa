@@ -1222,6 +1222,11 @@
       },
       "barcode": {
         "label": "Streepjescode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Afbeeldingen en bestanden",
+        "help": "Alleen intern zichtbaar. Gebruik een JPEG of PNG voor de productafbeelding; HEIC-bestanden kunnen niet worden weergegeven.",
+        "saveFirst": "Als u afbeeldingen en bestanden wilt toevoegen, maakt u eerst het product aan en bewerkt u het daarna."
       }
     },
     "options": {

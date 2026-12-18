@@ -1056,6 +1056,11 @@
       "message": "Vill du avbryta? Alla osparade ändringar går förlorade.",
       "confirm": "Kasta ändringar",
       "cancel": "Fortsätt redigera"
+    },
+    "productImage": {
+      "current": "Produktbild",
+      "use": "Använd som produktbild",
+      "setFailed": "Det gick inte att ange produktbilden"
     }
   },
   "surveys": {

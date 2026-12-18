@@ -15,6 +15,7 @@ import {
     Trash2,
     FileText,
     Image,
+    ImagePlus,
     File,
     FileSpreadsheet,
     FileType,
@@ -245,6 +246,9 @@ function VideoModalComponent({ fileId, documentId, mimeType, fileName }: VideoMo
     );
 }
 
+/** `chosen`: picked by a user; `default`: the picture because it is the oldest image; `available`: another image. */
+export type ProductImageCardState = 'chosen' | 'default' | 'available';
+
 export interface DocumentStorageCardProps {
     id: string;
     document: IDocument;
@@ -258,6 +262,9 @@ export interface DocumentStorageCardProps {
     onToggleVisibility?: (document: IDocument, nextValue: boolean) => void | Promise<void>;
     isVisibilityUpdating?: boolean;
     onShare?: (document: IDocument) => void;
+    /** Set on the images of a product. */
+    productImage?: ProductImageCardState;
+    onUseAsProductImage?: (document: IDocument) => void | Promise<void>;
     onClick?: () => void;
     isContentDocument?: boolean;
     forceRefresh?: number; // Timestamp to trigger preview refresh
@@ -316,6 +323,8 @@ function DocumentStorageCardComponent({
     onToggleVisibility,
     isVisibilityUpdating = false,
     onShare,
+    productImage,
+    onUseAsProductImage,
     onClick,
     isContentDocument = false,
     forceRefresh
@@ -665,6 +674,11 @@ function DocumentStorageCardComponent({
                                     Type: {document.type_name}
                                 </p>
                             )}
+                            {(productImage === 'chosen' || productImage === 'default') && (
+                                <span className="mt-2 inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                                    {t('documents.productImage.current', 'Product image')}
+                                </span>
+                            )}
                             {showVisibilityControls && (
                                 <div className="mt-2 flex items-center gap-2">
                                     <span
@@ -850,6 +864,24 @@ function DocumentStorageCardComponent({
                                     className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-text-900))] hover:bg-[rgb(var(--color-border-100))] p-1.5"
                                 >
                                     <FileText className="w-4 h-4" />
+                                </Button>
+                            </Tooltip>
+                        )}
+                        {onUseAsProductImage && (productImage === 'available' || productImage === 'default') && (
+                            <Tooltip content={t('documents.productImage.use', 'Use as product image')}>
+                                <Button
+                                    id={`use-as-product-image-${document.document_id}-button`}
+                                    variant="ghost"
+                                    size="sm"
+                                    aria-label={t('documents.productImage.use', 'Use as product image')}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        void onUseAsProductImage(document);
+                                    }}
+                                    disabled={isDeleteProcessing}
+                                    className="text-[rgb(var(--color-text-600))] hover:text-[rgb(var(--color-primary-600))] hover:bg-[rgb(var(--color-primary-500)/0.1)] p-1.5"
+                                >
+                                    <ImagePlus className="w-4 h-4" />
                                 </Button>
                             </Tooltip>
                         )}
@@ -1043,6 +1075,8 @@ const DocumentStorageCard = memo(DocumentStorageCardComponent, (prevProps, nextP
         prevProps.showMove === nextProps.showMove &&
         prevProps.isContentDocument === nextProps.isContentDocument &&
         prevProps.onShare === nextProps.onShare &&
+        prevProps.productImage === nextProps.productImage &&
+        prevProps.onUseAsProductImage === nextProps.onUseAsProductImage &&
         prevProps.showVisibilityControls === nextProps.showVisibilityControls &&
         prevProps.onToggleVisibility === nextProps.onToggleVisibility &&
         prevProps.isVisibilityUpdating === nextProps.isVisibilityUpdating &&

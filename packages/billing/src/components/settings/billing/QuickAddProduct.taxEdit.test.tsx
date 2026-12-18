@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   getServiceCategories: vi.fn(),
 }));
 
+vi.mock('./ProductDocumentsSection', () => ({ ProductDocumentsSection: () => null }));
 vi.mock('@alga-psa/billing/actions/serviceActions', () => ({
   updateService: (...args: unknown[]) => mocks.updateService(...args),
   createServiceWithPricing: (...args: unknown[]) => mocks.createService(...args),

@@ -1,5 +1,10 @@
 import type { ZodTypeAny } from 'zod';
-import { createProductSchema, productListQuerySchema, updateProductSchema } from '../../schemas/productSchemas';
+import {
+  createProductSchema,
+  productListQuerySchema,
+  setProductPrimaryImageSchema,
+  updateProductSchema,
+} from '../../schemas/productSchemas';
 import { ApiOpenApiRegistry, zOpenApi } from '../registry';
 
 export function registerProductRoutes(
@@ -294,6 +299,101 @@ export function registerProductRoutes(
       'x-chat-rbac-resource': 'service',
       'x-chat-approval-required': true,
     },
+    edition: 'both',
+  });
+  const ProductDocument = registry.registerSchema(
+    'ProductDocument',
+    zOpenApi.object({
+      document_id: zOpenApi.string().guid(),
+      document_name: zOpenApi.string(),
+      mime_type: zOpenApi.string().nullable().optional(),
+      file_size: zOpenApi.number().nullable().optional(),
+      type_name: zOpenApi.string().nullable().optional(),
+      folder_path: zOpenApi.string().nullable().optional(),
+      created_by: zOpenApi.string().guid().nullable().optional(),
+      created_by_full_name: zOpenApi.string().nullable().optional(),
+      entered_at: zOpenApi.string().nullable().optional(),
+      updated_at: zOpenApi.string().nullable().optional(),
+      is_product_image: zOpenApi.boolean()
+        .describe('True for the image that shows the product: the one set with PUT primary-image, otherwise the oldest attached image. An image counts once its thumbnail has been generated.'),
+    }).describe('A file attached to a product. Product files are internal; client portal users never see them.'),
+  );
+  const ProductDocumentsEnvelope = registry.registerSchema(
+    'ProductDocumentsEnvelope',
+    zOpenApi.object({
+      data: zOpenApi.array(ProductDocument),
+      meta: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
+    }),
+  );
+  const ProductPrimaryImageEnvelope = registry.registerSchema(
+    'ProductPrimaryImageEnvelope',
+    zOpenApi.object({
+      data: zOpenApi.object({ document_id: zOpenApi.string().guid() }),
+      meta: zOpenApi.record(zOpenApi.string(), zOpenApi.unknown()).optional(),
+    }),
+  );
+  const ProductDocumentParams = registry.registerSchema(
+    'ProductDocumentParams',
+    zOpenApi.object({
+      id: zOpenApi.string().guid().describe('Product UUID.'),
+      documentId: zOpenApi.string().guid().describe('Document UUID.'),
+    }),
+  );
+
+  const documentErrors = {
+    400: { description: 'Invalid ID or body.', schema: deps.ErrorResponse },
+    401: { description: 'Authentication failed.', schema: deps.ErrorResponse },
+    403: { description: 'The service or the document permission is missing.', schema: deps.ErrorResponse },
+    404: { description: 'Product not found, or the document is not attached to it or not accessible.', schema: deps.ErrorResponse },
+  };
+  const documentExtensions = (displayName: string, approval: boolean) => ({
+    'x-tenant-header-required': true,
+    'x-rbac-resource': 'service',
+    'x-chat-callable': true,
+    'x-chat-display-name': displayName,
+    'x-chat-rbac-resource': 'service',
+    'x-chat-approval-required': approval,
+  });
+
+  registry.registerRoute({
+    method: 'get',
+    path: '/api/v1/products/{id}/documents',
+    summary: 'List product documents',
+    description: 'Lists the files attached to a product, newest first, and marks the image that shows the product. Requires service:read and document:read. Files the caller may not read are left out. Attach a file with POST /api/v1/documents and entity_type product.',
+    tags,
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProductIdParams },
+    responses: { 200: { description: 'Documents returned successfully.', schema: ProductDocumentsEnvelope }, ...documentErrors },
+    extensions: documentExtensions('List Product Documents', false),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'delete',
+    path: '/api/v1/products/{id}/documents/{documentId}',
+    summary: 'Detach product document',
+    description: 'Removes the link between a file and a product. The document stays in the document library. Requires service:update and document:update.',
+    tags,
+    security: [{ ApiKeyAuth: [] }],
+    request: { params: ProductDocumentParams },
+    responses: { 204: { description: 'Document detached.', emptyBody: true }, ...documentErrors },
+    extensions: documentExtensions('Detach Product Document', true),
+    edition: 'both',
+  });
+
+  registry.registerRoute({
+    method: 'put',
+    path: '/api/v1/products/{id}/primary-image',
+    summary: 'Set product image',
+    description: 'Chooses which attached image shows the product, replacing the previous choice. The document must already be attached to the product and be an image the server can read (HEIC is refused). Requires service:update and document:update.',
+    tags,
+    security: [{ ApiKeyAuth: [] }],
+    request: {
+      params: ProductIdParams,
+      body: { schema: setProductPrimaryImageSchema, description: 'The attached image to use.' },
+    },
+    responses: { 200: { description: 'Product image set.', schema: ProductPrimaryImageEnvelope }, ...documentErrors },
+    extensions: documentExtensions('Set Product Image', true),
     edition: 'both',
   });
 }

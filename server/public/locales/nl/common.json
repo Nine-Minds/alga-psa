@@ -879,6 +879,11 @@
       "message": "Weet u zeker dat u wilt annuleren? Alle niet-opgeslagen wijzigingen gaan verloren.",
       "confirm": "Wijzigingen verwerpen",
       "cancel": "Doorgaan met bewerken"
+    },
+    "productImage": {
+      "current": "Productafbeelding",
+      "use": "Gebruiken als productafbeelding",
+      "setFailed": "De productafbeelding kan niet worden ingesteld"
     }
   },
   "fields": {

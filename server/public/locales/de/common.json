@@ -879,6 +879,11 @@
       "message": "Möchten Sie wirklich abbrechen? Alle ungespeicherten Änderungen gehen verloren.",
       "confirm": "Änderungen verwerfen",
       "cancel": "Weiter bearbeiten"
+    },
+    "productImage": {
+      "current": "Produktbild",
+      "use": "Als Produktbild verwenden",
+      "setFailed": "Das Produktbild konnte nicht festgelegt werden"
     }
   },
   "fields": {

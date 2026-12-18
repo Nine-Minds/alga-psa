@@ -998,6 +998,11 @@
       "message": "Vuoi davvero annullare? Tutte le modifiche non salvate andranno perse.",
       "confirm": "Annulla modifiche",
       "cancel": "Continua a modificare"
+    },
+    "productImage": {
+      "current": "Immagine del prodotto",
+      "use": "Usa come immagine del prodotto",
+      "setFailed": "Impossibile impostare l'immagine del prodotto"
     }
   },
   "surveys": {

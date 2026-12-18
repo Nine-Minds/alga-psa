@@ -879,6 +879,11 @@
       "message": "Voulez-vous vraiment annuler ? Les modifications non enregistrées seront perdues.",
       "confirm": "Abandonner les modifications",
       "cancel": "Continuer la modification"
+    },
+    "productImage": {
+      "current": "Image du produit",
+      "use": "Utiliser comme image du produit",
+      "setFailed": "Impossible de définir l’image du produit"
     }
   },
   "fields": {

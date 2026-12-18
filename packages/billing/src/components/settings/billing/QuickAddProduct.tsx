@@ -28,6 +28,7 @@ import {
   toTaxRateCreateField,
   toTaxRateSelectionValue,
 } from './catalogTaxSelection';
+import { ProductDocumentsSection } from './ProductDocumentsSection';
 import {
   getProductInventorySettings,
   enableInventory,
@@ -1402,6 +1403,16 @@ export function QuickAddProduct({ isOpen, onClose, onProductAdded, product }: Qu
               onChange={(e) => setFormProduct({ ...formProduct, description: e.target.value })}
             />
           </div>
+
+          {product ? (
+            <ProductDocumentsSection productId={product.service_id} />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t('quickAddProduct.fields.documents.saveFirst', {
+                defaultValue: 'To add images and files, create the product first, then edit it.',
+              })}
+            </p>
+          )}
         </div>
       </DialogContent>
     </Dialog>

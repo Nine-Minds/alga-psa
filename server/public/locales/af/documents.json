@@ -207,6 +207,9 @@
       "typeNotAllowed": "Hierdie lêertipe word nie toegelaat nie.",
       "contentMismatch": "Die lêer is nie opgelaai nie omdat die inhoud nie met die lêertipe ooreenstem nie. Maak seker dat u die regte lêer gekies het.",
       "sessionRequired": "U moet aangemeld wees om dokumente op te laai. Meld asseblief weer aan."
+    },
+    "productImage": {
+      "notAnImage": "Slegs 'n JPEG, PNG of 'n ander leesbare beeld kan die produkbeeld wees."
     }
   },
   "time": {

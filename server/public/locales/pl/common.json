@@ -1000,6 +1000,11 @@
       "message": "Czy na pewno chcesz anulować? Wszystkie niezapisane zmiany zostaną utracone.",
       "confirm": "Odrzuć zmiany",
       "cancel": "Kontynuuj edycję"
+    },
+    "productImage": {
+      "current": "Zdjęcie produktu",
+      "use": "Użyj jako zdjęcia produktu",
+      "setFailed": "Nie udało się ustawić zdjęcia produktu"
     }
   },
   "surveys": {

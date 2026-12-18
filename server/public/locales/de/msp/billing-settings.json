@@ -1222,6 +1222,11 @@
       },
       "barcode": {
         "label": "Barcode (UPC/EAN)"
+      },
+      "documents": {
+        "label": "Bilder und Dateien",
+        "help": "Nur intern sichtbar. Verwenden Sie für das Produktbild ein JPEG oder PNG; HEIC-Dateien können nicht angezeigt werden.",
+        "saveFirst": "Um Bilder und Dateien hinzuzufügen, erstellen Sie zuerst das Produkt und bearbeiten Sie es anschließend."
       }
     },
     "options": {
