@@ -256,3 +256,6 @@ export {
   buildCheckoutAcceptanceReceiptHtml,
   type StoreReceiptResult,
 } from './checkoutAcceptanceReceiptService';
+
+// Quotes already ordered in an outside quoting tool: accept, convert, win the opportunity.
+export * from './orderedQuoteImport';

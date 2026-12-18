@@ -10,6 +10,13 @@ export const MARKETING_JOB_NAMES = [
 
 export type MarketingJobName = (typeof MARKETING_JOB_NAMES)[number];
 
+/** Grace period before an awaiting-manual-publish target auto-expires. */
+export const STALE_TARGET_GRACE_HOURS = 48;
+
+export interface MarketingTenantDiscoveryInput {
+  jobName: MarketingJobName;
+}
+
 export interface MarketingJobData extends Record<string, unknown> {
   tenantId: string;
 }
