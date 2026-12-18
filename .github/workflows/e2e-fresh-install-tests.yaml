@@ -1381,6 +1381,7 @@ jobs:
           retention-days: 7
 
       - name: Stop background consumers before API fixtures and database switches
+        id: stop_consumers
         if: ${{ !cancelled() && steps.wait_for_setup.outputs.status == 'success' }}
         env:
           EDITION: ${{ matrix.edition }}
@@ -1680,6 +1681,8 @@ jobs:
       # the Teams verdict separately, including when a setup failure prevents it.
       - name: Start explicit Teams development configuration
         id: teams_development_server
+        env:
+          STOP_TOGETHER: ${{ runner.environment == 'github-hosted' && !env.ACT && env.IMAGE_TRANSPORT == 'registry' && steps.stop_consumers.outcome == 'success' }}
         if: ${{ !cancelled() && steps.shard.outputs.teams == 'true' && steps.capture_creds.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 10
@@ -1718,7 +1721,17 @@ jobs:
           # but release worker memory before compiling the development app.
           # The EE development server still uses Temporal for job initialization.
           # Keep its frontend available while releasing the consumer processes.
-          docker-compose -p alga-e2e-test stop email-service hocuspocus workflow-worker temporal-worker
+          # The server will be replaced below. Give it its normal stop
+          # interval alongside the other services after consumers have stopped.
+          server_pid=
+          if [[ "$STOP_TOGETHER" == true ]]; then
+            docker-compose -p alga-e2e-test stop server &
+            server_pid=$!
+          fi
+          stop_exit=0
+          docker-compose -p alga-e2e-test stop email-service hocuspocus workflow-worker temporal-worker || stop_exit=$?
+          if [[ -n "$server_pid" ]]; then wait "$server_pid" || stop_exit=$?; fi
+          if (( stop_exit )); then exit "$stop_exit"; fi
           docker-compose -p alga-e2e-test up --no-build --no-deps --force-recreate -d server
           docker-compose -p alga-e2e-test exec -T server node -e 'const fs = require("node:fs"); const probe = "/app/server/node_modules/.cache/webpack/.write-probe"; fs.writeFileSync(probe, "cache-writable", { flag: "wx" }); fs.unlinkSync(probe);'
           ready=false
@@ -1907,6 +1920,7 @@ jobs:
         shell: bash
 
       - name: Upload logs as artifacts
+        id: uploaded_logs
         if: always() && steps.install_docker_compose.outcome == 'success' && github.actor != 'nektos/act'
         uses: actions/upload-artifact@v4
         with:
@@ -1915,13 +1929,19 @@ jobs:
           retention-days: 7
 
       - name: Cleanup Docker Compose
+        env:
+          DISPOSABLE_STACK: ${{ runner.environment == 'github-hosted' && !env.ACT && env.IMAGE_TRANSPORT == 'registry' && steps.uploaded_logs.outcome == 'success' }}
         timeout-minutes: 3
         if: always() && steps.install_docker_compose.outcome == 'success' # Ensure docker-compose was attempted to be installed
         run: |
           echo "Cleaning up Docker Compose environment..."
           # Check if docker-compose command is available before trying to use it
           if command -v docker-compose &> /dev/null; then
-            timeout --kill-after=10s 120s docker-compose -p alga-e2e-test down -v --remove-orphans || echo "Docker Compose cleanup failed, but continuing."
+            # Evidence and logs have already been collected. Only shorten
+            # the final shutdown of the disposable hosted stack.
+            grace=()
+            if [[ "$DISPOSABLE_STACK" == true ]]; then grace=(--timeout 2); fi
+            timeout --kill-after=10s 120s docker-compose -p alga-e2e-test down -v --remove-orphans "${grace[@]}" || echo "Docker Compose cleanup failed, but continuing."
           else
             echo "docker-compose command not found, skipping cleanup."
           fi
