@@ -1439,6 +1439,7 @@
     },
     "tax": {
       "defaultRequiresActiveRate": "Configure al menos una tasa de impuesto activa antes de crear los ajustes fiscales predeterminados.",
+      "componentInUse": "Quite este componente de los tipos impositivos compuestos antes de eliminarlo.",
       "componentNotFound": "No se encontró el componente fiscal. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "bracketNotFound": "No se encontró el tramo impositivo. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",
       "holidayNotFound": "No se encontró la exención fiscal. Es posible que se haya actualizado o eliminado. Actualice la página e inténtelo de nuevo.",

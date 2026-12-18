@@ -9,12 +9,12 @@ import { useTranslation } from "react-i18next";
 import { logger } from "../../../logging/logger";
 import type { ApiClient } from "../../../api";
 import {
-  deleteTicketDocument,
-  getTicketDocuments,
+  deleteDocument,
+  listDocuments,
   isImageDocument,
-  ticketDocumentUrl,
-  type TicketDocument,
-  type TicketDocumentUpload,
+  documentUrl,
+  type AttachedDocument,
+  type DocumentUpload,
 } from "../../../api/documents";
 import { Badge } from "../../../ui/components/Badge";
 import { Card } from "../../../ui/components/Card";
@@ -34,14 +34,14 @@ function formatBytes(value: number | null | undefined): string {
   return `${value} B`;
 }
 
-function getDocumentIcon(document: TicketDocument): keyof typeof Feather.glyphMap {
+function getDocumentIcon(document: AttachedDocument): keyof typeof Feather.glyphMap {
   const mimeType = document.mime_type ?? "";
   if (mimeType.startsWith("image/")) return "image";
   if (mimeType.includes("pdf")) return "file-text";
   return "paperclip";
 }
 
-function pickedImageToUpload(asset: ImagePicker.ImagePickerAsset, fallbackName: string): TicketDocumentUpload {
+function pickedImageToUpload(asset: ImagePicker.ImagePickerAsset, fallbackName: string): DocumentUpload {
   return {
     uri: asset.uri,
     name: asset.fileName ?? fallbackName,
@@ -52,23 +52,30 @@ function pickedImageToUpload(asset: ImagePicker.ImagePickerAsset, fallbackName: 
 export function DocumentsSection({
   client,
   apiKey,
-  ticketId,
+  documentsPath,
   baseUrl,
   initiallyCollapsed = false,
   canDelete = true,
+  canAttach = true,
+  hideIfUnavailable = false,
 }: {
   client: ApiClient | null;
   apiKey: string;
-  ticketId: string;
+  /** See ticketDocumentsPath / taskDocumentsPath. */
+  documentsPath: string;
   baseUrl: string | null;
   initiallyCollapsed?: boolean;
   /** False hides the delete control (an operational-only session may attach documents, not delete them). */
   canDelete?: boolean;
+  canAttach?: boolean;
+  /** Render nothing when the server has no such route (older server) or the user may not read documents. */
+  hideIfUnavailable?: boolean;
 }) {
   const { t } = useTranslation("tickets");
   const { colors, spacing, typography } = useTheme();
-  const [documents, setDocuments] = useState<TicketDocument[]>([]);
+  const [documents, setDocuments] = useState<AttachedDocument[]>([]);
   const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attachOptionsOpen, setAttachOptionsOpen] = useState(false);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
@@ -88,15 +95,17 @@ export function DocumentsSection({
     if (!client || !apiKey) return;
     if (!options.silent) setLoading(true);
     setError(null);
-    const result = await getTicketDocuments(client, { apiKey, ticketId });
+    const result = await listDocuments(client, { apiKey, documentsPath });
     if (!result.ok) {
+      setUnavailable(result.status === 403 || result.status === 404);
       setError(t("documents.errors.load"));
       setLoading(false);
       return;
     }
+    setUnavailable(false);
     setDocuments(result.data.data);
     setLoading(false);
-  }, [apiKey, client, t, ticketId]);
+  }, [apiKey, client, t, documentsPath]);
 
   useEffect(() => {
     void loadDocuments();
@@ -105,12 +114,12 @@ export function DocumentsSection({
   const uploads = useDocumentUploadQueue({
     client,
     apiKey,
-    ticketId,
+    documentsPath,
     onUploaded: () => loadDocuments({ silent: true }),
     fallbackError: t("documents.errors.upload"),
   });
 
-  const enqueueUploads = useCallback((files: TicketDocumentUpload[]) => {
+  const enqueueUploads = useCallback((files: DocumentUpload[]) => {
     if (files.length === 0) return;
     setError(null);
     setAttachOptionsOpen(false);
@@ -127,7 +136,7 @@ export function DocumentsSection({
     const result = await ImagePicker.launchCameraAsync({ quality: 0.8 });
     if (result.canceled || !result.assets?.[0]) return;
 
-    enqueueUploads([pickedImageToUpload(result.assets[0], `ticket-photo-${Date.now()}.jpg`)]);
+    enqueueUploads([pickedImageToUpload(result.assets[0], `photo-${Date.now()}.jpg`)]);
   }, [enqueueUploads, t]);
 
   const handlePhotosAttach = useCallback(async () => {
@@ -147,7 +156,7 @@ export function DocumentsSection({
     if (result.canceled || !result.assets?.length) return;
 
     const stamp = Date.now();
-    enqueueUploads(result.assets.map((asset, index) => pickedImageToUpload(asset, `ticket-photo-${stamp}-${index + 1}.jpg`)));
+    enqueueUploads(result.assets.map((asset, index) => pickedImageToUpload(asset, `photo-${stamp}-${index + 1}.jpg`)));
   }, [enqueueUploads, t]);
 
   const handleFileAttach = useCallback(async () => {
@@ -164,10 +173,10 @@ export function DocumentsSection({
     })));
   }, [enqueueUploads]);
 
-  const downloadDocumentFile = useCallback(async (document: TicketDocument): Promise<string | null> => {
+  const downloadDocumentFile = useCallback(async (document: AttachedDocument): Promise<string | null> => {
     if (!downloadBaseUrl || !document.document_id) return null;
 
-    const url = ticketDocumentUrl(downloadBaseUrl, ticketId, document.document_id);
+    const url = documentUrl(downloadBaseUrl, documentsPath, document.document_id);
     const destination = new ExpoFile(Paths.cache, document.document_name);
     if (destination.exists) {
       destination.delete();
@@ -175,9 +184,9 @@ export function DocumentsSection({
     const file = await ExpoFile.downloadFileAsync(url, destination, { headers: authHeaders });
 
     return file.uri;
-  }, [authHeaders, downloadBaseUrl, ticketId]);
+  }, [authHeaders, downloadBaseUrl, documentsPath]);
 
-  const shareDocument = useCallback(async (document: TicketDocument, failureKey: string) => {
+  const shareDocument = useCallback(async (document: AttachedDocument, failureKey: string) => {
     if (!downloadBaseUrl || !document.document_id) {
       setError(t("documents.errors.open"));
       return;
@@ -201,7 +210,7 @@ export function DocumentsSection({
     }
   }, [downloadBaseUrl, downloadDocumentFile, t]);
 
-  const handleOpenDocument = useCallback(async (document: TicketDocument) => {
+  const handleOpenDocument = useCallback(async (document: AttachedDocument) => {
     if (isImageDocument(document) && downloadBaseUrl) {
       const index = imageDocuments.findIndex((candidate) => candidate.document_id === document.document_id);
       if (index >= 0) {
@@ -231,7 +240,7 @@ export function DocumentsSection({
 
   // The 800x600 preview variant failed (older upload without a preview, or
   // offline cache miss): fall back to the original file once.
-  const handlePreviewError = useCallback(async (document: TicketDocument) => {
+  const handlePreviewError = useCallback(async (document: AttachedDocument) => {
     if (previewFallbackUris[document.document_id]) {
       setPreviewLoading(false);
       setError(t("documents.errors.preview"));
@@ -248,7 +257,7 @@ export function DocumentsSection({
     }
   }, [downloadDocumentFile, previewFallbackUris, t]);
 
-  const handleDeleteDocument = useCallback((document: TicketDocument) => {
+  const handleDeleteDocument = useCallback((document: AttachedDocument) => {
     Alert.alert(
       t("documents.deleteConfirmTitle"),
       t("documents.deleteConfirmMessage", { name: document.document_name }),
@@ -263,9 +272,9 @@ export function DocumentsSection({
               setDeleting(document.document_id);
               setError(null);
               try {
-                const result = await deleteTicketDocument(client, {
+                const result = await deleteDocument(client, {
                   apiKey,
-                  ticketId,
+                  documentsPath,
                   documentId: document.document_id,
                 });
                 if (!result.ok) {
@@ -284,7 +293,7 @@ export function DocumentsSection({
         },
       ],
     );
-  }, [apiKey, client, loadDocuments, t, ticketId]);
+  }, [apiKey, client, loadDocuments, t, documentsPath]);
 
   const attachOptionStyle = {
     flex: 1,
@@ -300,7 +309,7 @@ export function DocumentsSection({
     gap: spacing.xs,
   };
 
-  const renderThumbnail = (document: TicketDocument) => {
+  const renderThumbnail = (document: AttachedDocument) => {
     const showThumbnail = isImageDocument(document) && downloadBaseUrl && !brokenThumbnails[document.document_id];
     if (downloading === document.document_id) {
       return (
@@ -314,7 +323,7 @@ export function DocumentsSection({
         <Image
           testID={`document-thumbnail-${document.document_id}`}
           accessibilityIgnoresInvertColors
-          source={{ uri: ticketDocumentUrl(downloadBaseUrl, ticketId, document.document_id, "thumbnail"), headers: authHeaders }}
+          source={{ uri: documentUrl(downloadBaseUrl, documentsPath, document.document_id, "thumbnail"), headers: authHeaders }}
           onError={() => setBrokenThumbnails((current) => ({ ...current, [document.document_id]: true }))}
           style={{ width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE, borderRadius: 8, backgroundColor: colors.border }}
           resizeMode="cover"
@@ -330,9 +339,11 @@ export function DocumentsSection({
 
   const previewUri = previewDocument && downloadBaseUrl
     ? previewFallbackUris[previewDocument.document_id]
-      ?? ticketDocumentUrl(downloadBaseUrl, ticketId, previewDocument.document_id, "preview")
+      ?? documentUrl(downloadBaseUrl, documentsPath, previewDocument.document_id, "preview")
     : null;
   const previewUsesFallback = Boolean(previewDocument && previewFallbackUris[previewDocument.document_id]);
+
+  if (hideIfUnavailable && unavailable) return null;
 
   return (
     <Card accessibilityLabel={t("documents.title")}>
@@ -341,7 +352,7 @@ export function DocumentsSection({
         action={(
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
             <Badge label={String(documents.length)} tone="neutral" />
-            {!collapsed ? (
+            {!collapsed && canAttach ? (
               <PrimaryButton onPress={() => setAttachOptionsOpen((value) => !value)} accessibilityLabel={t("documents.attach")}>
                 {t("documents.attach")}
               </PrimaryButton>

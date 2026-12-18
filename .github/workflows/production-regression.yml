@@ -159,9 +159,18 @@ jobs:
           # Only the candidate and diff base are needed. readChangedFiles
           # fetches the exact base when a multi-commit push goes further back.
           fetch-depth: 2
+          # Git retains the full index. React discovery reads test sources.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.gitignore
+            /scripts/
+            *.test.*
+            *.spec.*
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check inventory index and materialized test files
+        run: node scripts/verify-sparse-checkout.mjs inventory
       # Only collection/evidence bundles; image archives are intentionally absent.
       # Keep directories separate so equal report filenames cannot overwrite.
       - name: Download runner collection artifacts from this run

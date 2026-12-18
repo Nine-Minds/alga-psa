@@ -1,6 +1,8 @@
+import { selectedExclusions, connectWiseRecordTypes } from '../recordTypeSelection';
+import { parseMoneyToMinorUnits } from '../csv/values';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AmpEntityType } from '@alga-psa/migration-spec';
+import { AMP_FORMAT_SERIES, type AmpEntityType } from '@alga-psa/migration-spec';
 import type { AmpConnector, AmpConnectorDescriptor } from '../framework';
 import { AmpConnectorValidationError } from '../validationError';
 import {
@@ -20,6 +22,7 @@ import {
 
 interface ConnectWiseFile {
   fileName: string;
+  optional?: boolean;
   entityType: AmpEntityType;
   mapping: Record<string, string>;
   /**
@@ -116,9 +119,33 @@ const CONNECTWISE_FILES: ConnectWiseFile[] = [
       Purchase_Date: 'purchase_date',
     },
   },
+  {
+    fileName: 'products.csv', optional: true, entityType: 'products',
+    mapping: {
+      IV_Item_RecID: 'source_record_id', Item_ID: 'sku', Description: 'name',
+      Long_Description: 'description', Unit_Cost: 'cost_minor', Currency: 'cost_currency',
+    },
+  },
+  {
+    fileName: 'agreements.csv', optional: true, entityType: 'contracts',
+    mapping: {
+      AGR_Header_RecID: 'source_record_id', Company_RecID: 'organization_package_record_id',
+      AGR_Name: 'name', Description: 'description', Status: 'status', Date_Start: 'starts_on',
+      Date_End: 'ends_on', Billing_Frequency: 'billing_frequency', Currency: 'currency',
+    },
+  },
+  {
+    fileName: 'time_entries.csv', optional: true, entityType: 'time_entries',
+    mapping: {
+      Time_RecID: 'source_record_id', SR_Service_RecID: 'ticket_package_record_id',
+      Member_RecID: 'technician_external_identifier', Member_Email: 'technician_email',
+      Member_Name: 'technician_name', Time_Start_UTC: 'starts_at', Time_End_UTC: 'ends_at',
+      Hours_Actual: 'duration_minutes', Notes: 'notes', Billable_Flag: 'billable',
+    },
+  },
 ];
 
-const TIMESTAMP_TARGETS = new Set(['created_at', 'updated_at', 'closed_at']);
+const TIMESTAMP_TARGETS = new Set(['created_at', 'updated_at', 'closed_at', 'starts_at', 'ends_at']);
 
 const CW_DATE_TIME = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 const CW_DATE = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
@@ -157,7 +184,8 @@ const transformConnectWiseValue: CsvValueTransform = (target, value, warn) => {
     }
     return normalized;
   }
-  if (target === 'purchase_date') {
+  if (target === 'duration_minutes') return String(Math.round(Number(value) * 60));
+  if (target === 'purchase_date' || target === 'starts_on' || target === 'ends_on') {
     const normalized = normalizeDateOnly(value) ?? parseConnectWiseDate(value);
     if (normalized === undefined) {
       warn(
@@ -172,9 +200,10 @@ const transformConnectWiseValue: CsvValueTransform = (target, value, warn) => {
 };
 
 export const connectwisePsaCsvDescriptor: AmpConnectorDescriptor = {
+  recordTypes: connectWiseRecordTypes,
   name: 'connectwise-psa-csv',
   version: '1.0.0',
-  supportedAmpVersions: '1.0.x',
+  supportedAmpVersions: AMP_FORMAT_SERIES,
   sourceSystem: 'connectwise-psa',
   sourceSystemVersions: 'ConnectWise PSA (Manage) CSV exports, 2023.1 and later',
   entityCoverage: {
@@ -184,12 +213,16 @@ export const connectwisePsaCsvDescriptor: AmpConnectorDescriptor = {
     tickets: 'service_tickets.csv (Service Tickets)',
     ticket_comments: 'ticket_notes.csv (Service Ticket Notes)',
     assets: 'configurations.csv (Configurations)',
+    contracts: 'agreements.csv (optional)',
+    products: 'products.csv (optional)',
+    catalog_prices: 'products.csv (unit prices)',
+    time_entries: 'time_entries.csv (optional)',
   },
   knownOmissions: [
-    'Time entries are not exported.',
-    'Agreements and agreement additions are not exported.',
+    'Time entries require mapped technicians and import as nonbillable work.',
+    'Agreements import as inactive client drafts. Agreement additions and active billing assignments are omitted.',
     'Invoices and other billing records are not exported.',
-    'This connector does not export attachments or documents.',
+    'SQL cannot read file contents. Ticket attachments with metadata appear in exclusions.',
     'Boards, members, statuses, and workflow rules are tenant taxonomy; only their names travel on tickets.',
   ],
   prerequisites: [
@@ -203,24 +236,66 @@ export const connectwisePsaCsvDescriptor: AmpConnectorDescriptor = {
 export const connectwisePsaCsvConnector: AmpConnector = {
   descriptor: connectwisePsaCsvDescriptor,
 
-  async produce({ inputDir, outputPath, namespace }) {
+  async produce({ inputDir, outputPath, namespace, defaultCurrency, excludeRecordTypes }) {
+    const excluded = selectedExclusions(connectWiseRecordTypes, excludeRecordTypes);
     requireNonEmpty(inputDir, 'inputDir');
     requireNonEmpty(outputPath, 'outputPath');
     requireNonEmpty(namespace, 'namespace');
 
-    const missing = CONNECTWISE_FILES.filter(
-      (file) => !existsSync(join(inputDir, file.fileName))
+    const selectedFiles = CONNECTWISE_FILES.filter(file => !excluded.includes(file.entityType));
+    const missing = selectedFiles.filter(
+      (file) => !file.optional && !existsSync(join(inputDir, file.fileName))
     ).map((file) => file.fileName);
     if (missing.length > 0) {
       throw new Error(
         `ConnectWise export directory ${inputDir} is missing required file(s): ${missing.join(', ')}. ` +
-          `Expected: ${CONNECTWISE_FILES.map((file) => file.fileName).join(', ')}.`
+          `Expected: ${selectedFiles.filter(file => !file.optional).map((file) => file.fileName).join(', ')}.`
       );
     }
 
     const inputs: StreamingEntityRowsInput[] = [];
-    for (const file of CONNECTWISE_FILES) {
-      const sheet = await streamSpreadsheet(join(inputDir, file.fileName));
+    for (const file of selectedFiles) {
+      const path = join(inputDir, file.fileName);
+      if (file.optional && !existsSync(path)) continue;
+      const sheet = await streamSpreadsheet(path);
+      if (file.optional) {
+        const mapping = Object.fromEntries(Object.entries(file.mapping).filter(([key]) => sheet.headers.includes(key)));
+        const sourceId = Object.keys(mapping).find(column => mapping[column] === 'source_record_id');
+        if (!sourceId) throw new Error(`${file.fileName} requires a source record ID column.`);
+        const agreement = file.entityType === 'contracts';
+        inputs.push({
+          label: file.fileName, entityType: file.entityType, mapping, defaultCurrency,
+          headers: agreement ? [...sheet.headers, 'rate_minor'] : sheet.headers,
+          extensionColumns: agreement ? ['rate_minor', 'Rate', 'Dollar_Limit', 'Hour_Limit'] : ['Unit_Price'],
+          transformValue: transformConnectWiseValue,
+          rows: { async *[Symbol.asyncIterator]() {
+            for await (const row of sheet.rows) {
+              if (!row[sourceId]?.trim()) throw new Error(`${file.fileName} requires ${sourceId} for each record.`);
+              const currency = row.Currency?.trim().toUpperCase() || defaultCurrency;
+              const rate = agreement && row.Rate && currency ? parseMoneyToMinorUnits(row.Rate, currency) : null;
+              yield rate?.ok ? { ...row, rate_minor: String(rate.minor) } : row;
+            }
+          } },
+        });
+        if (file.entityType === 'products' && sheet.headers.includes('Unit_Price')) {
+          // Reopen the stream for the second projection so a large catalog stays bounded.
+          const prices = await streamSpreadsheet(path);
+          inputs.push({
+            label: file.fileName, entityType: 'catalog_prices', defaultCurrency,
+            headers: ['id', 'product', 'kind', 'price', 'currency', 'name', 'sku'],
+            mapping: { id: 'source_record_id', product: 'product_package_record_id', kind: 'item_kind',
+              price: 'rate_minor', currency: 'currency', name: 'name', sku: 'sku' },
+            rows: { async *[Symbol.asyncIterator]() {
+              for await (const row of prices.rows) {
+                if (!row.Unit_Price?.trim()) continue;
+                yield { id: row.IV_Item_RecID, product: row.IV_Item_RecID, kind: 'product', price: row.Unit_Price,
+                  currency: row.Currency ?? '', name: row.Description ?? '', sku: row.Item_ID ?? '' };
+              }
+            } },
+          });
+        }
+        continue;
+      }
       inputs.push({
         entityType: file.entityType,
         label: file.fileName,
@@ -229,7 +304,15 @@ export const connectwisePsaCsvConnector: AmpConnector = {
       });
     }
 
+    const attachments = join(inputDir, 'attachments.csv');
     const result = await runConversion({
+      excludeRecordTypes: excluded,
+      ticketAttachments: excluded.includes('attachments') || !existsSync(attachments) ? undefined : (async function* () {
+        const sheet = await streamSpreadsheet(attachments);
+        for await (const row of sheet.rows) yield {
+          id: row.Doc_Attach_RecID, ticket: row.SR_Service_RecID, name: row.File_Name, size: row.File_Size,
+        };
+      })(),
       outputPath,
       namespace: `connectwise:${namespace}`,
       sourceSystem: connectwisePsaCsvDescriptor.sourceSystem,

@@ -40,7 +40,8 @@
     "sessionDetails": "Sessiebesonderhede (vir ondersteuning)",
     "sessionId": "Sessie-ID:",
     "goToAccountManagement": "Gaan na rekeningbestuur",
-    "enterpriseOnly": "Hierdie funksie is slegs in Pro beskikbaar."
+    "enterpriseOnly": "Hierdie funksie is slegs in Pro beskikbaar.",
+    "backToUsers": "Terug na Gebruikers"
   },
   "subscriptionForm": {
     "title": "Bestuur lisensie-intekening",
@@ -1337,5 +1338,9 @@
   "common": {
     "cancel": "Kanselleer",
     "save": "Stoor"
+  },
+  "billingErrors": {
+    "customerUnverified": "Ons kon nie die faktureringsrekening van hierdie werkruimte verifieer nie, dus is faktureringsveranderinge onderbreek. Om weer te probeer sal nie help nie: ons ondersteuningspan moet die rekening verifieer en koppel.",
+    "contactSupport": "Kontak Nine Minds-ondersteuning"
   }
 }
