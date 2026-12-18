@@ -830,7 +830,10 @@ export function MicrosoftIntegrationSettings({
               type="button"
               variant="ghost"
               className="h-auto w-full justify-start px-0 text-left"
-              onClick={() => setAdvancedOpen((current) => !current)}
+              onClick={() => {
+                advancedChoiceInitializedRef.current = true;
+                setAdvancedOpen((current) => !current);
+              }}
             >
               {advancedOpen ? <ChevronDown className="mr-2 h-4 w-4" /> : <ChevronRight className="mr-2 h-4 w-4" />}
               <span>

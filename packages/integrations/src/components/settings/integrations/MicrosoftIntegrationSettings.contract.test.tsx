@@ -404,6 +404,35 @@ describe('MicrosoftIntegrationSettings contracts', () => {
     expect(screen.getByRole('button', { name: 'New app registration' })).toBeInTheDocument();
   });
 
+  it('keeps manual app management open when toggled before platform status finishes loading', async () => {
+    const user = userEvent.setup();
+    let resolveStatus!: (value: ReturnType<typeof buildStatus>) => void;
+    getMicrosoftIntegrationStatusMock.mockImplementation(
+      () => new Promise((resolve) => {
+        resolveStatus = resolve;
+      }),
+    );
+
+    render(<MicrosoftIntegrationSettings />);
+
+    await user.click(await screen.findByRole('button', { name: /Manual Microsoft apps/i }));
+    const addProfileButton = screen.getByRole('button', { name: 'New app registration' });
+    expect(addProfileButton).toBeDisabled();
+
+    resolveStatus(buildStatus({
+      emailSetup: {
+        state: 'ready',
+        source: 'platform',
+        hosted: true,
+        platformOffered: true,
+        automatedCreationAvailable: true,
+      },
+    }));
+
+    expect(await screen.findByText('Microsoft email is ready to connect')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'New app registration' })).toBeEnabled();
+  });
+
   it('opens inbound email provider configuration from the hosted Microsoft CTA', async () => {
     const user = userEvent.setup();
     getMicrosoftIntegrationStatusMock.mockResolvedValue(buildStatus({
