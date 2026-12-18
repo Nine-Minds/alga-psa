@@ -122,6 +122,13 @@ export function timeSheetActionErrorFrom(error: unknown): TimeSheetActionError |
   }
 
   const dbError = error as { code?: string; column?: string };
+  // TimeEntryBillingModeError: a seat technician's save carried a service or another billing field.
+  if (dbError?.code === 'OPERATIONAL_TIME_COMMERCIAL_FIELDS') {
+    return actionError(
+      'Your time is recorded without a service or billing details. Please refresh the page and try again.',
+      'msp/time-entry:errors.timeEntry.operationalNoBilling',
+    );
+  }
   if (dbError?.code === '22P02') {
     return actionError('The selected time entry, time sheet, or work item is invalid. Please refresh and try again.', 'msp/time-entry:errors.timeEntry.invalidReference');
   }

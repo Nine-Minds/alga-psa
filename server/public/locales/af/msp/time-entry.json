@@ -474,6 +474,7 @@
     "timeEntry": {
       "notFoundRefresh": "Die tydinskrywing is nie gevind nie. Dit is moontlik geskrap. Verfris en probeer weer.",
       "serviceRequired": "Kies ’n diens voordat u hierdie tydinskrywing stoor.",
+      "operationalNoBilling": "U tyd word sonder ’n diens of faktureringsbesonderhede aangeteken. Verfris en probeer weer.",
       "alreadyInvoiced": "Hierdie tydinskrywing is reeds gefaktureer en kan nie gewysig word nie.",
       "workItemTypeUnsupported": "Die gekose tipe werkitem word nie vir tydinskrywings ondersteun nie.",
       "bucketUpdateFailed": "Die urepoel se verbruik kon nie vir hierdie tydinskrywing bygewerk word nie. Verfris en probeer weer.",

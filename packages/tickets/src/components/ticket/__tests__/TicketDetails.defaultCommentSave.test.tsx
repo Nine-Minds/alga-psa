@@ -30,6 +30,7 @@ const findBoardByIdMock = vi.fn();
 const getTicketByIdMock = vi.fn();
 const fetchBundleChildrenMock = vi.fn();
 const refreshStopwatchMock = vi.fn(async () => undefined);
+let renderCommentTimeLogMock: (() => null) | null = () => null;
 const getCurrentUserPermissionsMock = vi.fn(async () => [] as string[]);
 let conversationProps: any;
 let ticketInfoProps: any;
@@ -78,6 +79,7 @@ vi.mock('@alga-psa/ui/context', () => ({
   useSchedulingCallbacks: () => ({
     launchTimeEntry: vi.fn(),
     launchScheduleEntry: vi.fn(),
+    renderCommentTimeLog: renderCommentTimeLogMock,
     fetchTimeEntriesForTicket: vi.fn(),
     deleteTimeEntry: vi.fn(),
   }),
@@ -447,6 +449,19 @@ describe('TicketDetails default comment save (hosts that supply no handler)', ()
       getCurrentUserPermissionsMock.mockResolvedValue(['ticket:update']);
       await act(async () => { renderAsDrawerHost(); });
       expect(conversationProps.canLogTimeWithComment).toBe(false);
+    });
+
+    // Drawers get no seat capabilities, and a seat technician does hold time_entry:create: scheduling
+    // withholding its fields is what keeps the control away from them.
+    it('is neither offered nor sent when scheduling supplies no fields for this viewer', async () => {
+      renderCommentTimeLogMock = null;
+      try {
+        expect(await submitWithTime(false, null)).toBe(true);
+        expect(conversationProps.canLogTimeWithComment).toBe(false);
+        expect(addTicketCommentForCurrentUserMock.mock.calls[0][10]).toBeUndefined();
+      } finally {
+        renderCommentTimeLogMock = () => null;
+      }
     });
 
     it('is dropped from a scheduled comment', async () => {

@@ -93,7 +93,7 @@ export function CommentTimeLogControl({ idPrefix, ticketId, state, disabled, isS
       className="flex flex-wrap items-start gap-2"
     >
       <div className="space-y-1">
-        {renderCommentTimeLog({
+        {renderCommentTimeLog?.({
           idPrefix: `${idPrefix}-log-time`,
           ticketId,
           onChange: state.onDraftChange,

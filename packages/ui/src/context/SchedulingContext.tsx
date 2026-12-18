@@ -81,8 +81,11 @@ export interface SchedulingCallbacks {
     onComplete?: () => void;
     existingEntryId?: string;
   }) => Promise<void>;
-  /** The duration, service and billable fields for time logged together with a ticket comment. */
-  renderCommentTimeLog: (props: CommentTimeLogFieldsProps) => React.ReactNode;
+  /**
+   * The duration, service and billable fields for time logged together with a ticket comment.
+   * Null when this viewer cannot log time that way; the composer then does not offer it.
+   */
+  renderCommentTimeLog: ((props: CommentTimeLogFieldsProps) => React.ReactNode) | null;
   fetchTimeEntriesForTicket: (ticketId: string) => Promise<TicketTimeEntriesSummary>;
   deleteTimeEntry: (entryId: string) => Promise<void | ActionMessageError | ActionPermissionError>;
 }
@@ -108,7 +111,7 @@ const defaultSchedulingCallbacks: SchedulingCallbacks = {
   launchScheduleEntry: async () => {
     toast(translate('msp/schedule', 'fallback.scheduling', { defaultValue: 'Scheduling is managed in Scheduling.' }));
   },
-  renderCommentTimeLog: () => null,
+  renderCommentTimeLog: null,
   fetchTimeEntriesForTicket: async () => ({
     entries: [],
     ownTotalMinutes: 0,

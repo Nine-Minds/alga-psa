@@ -474,6 +474,7 @@
     "timeEntry": {
       "notFoundRefresh": "Time entry not found. It may have been deleted. Please refresh and try again.",
       "serviceRequired": "Select a service before saving this time entry.",
+      "operationalNoBilling": "Your time is recorded without a service or billing details. Please refresh the page and try again.",
       "alreadyInvoiced": "This time entry has already been invoiced and cannot be changed.",
       "workItemTypeUnsupported": "The selected work item type is not supported for time entries.",
       "bucketUpdateFailed": "Unable to update bucket usage for this time entry. Please refresh and try again.",

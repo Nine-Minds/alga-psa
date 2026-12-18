@@ -474,6 +474,7 @@
     "timeEntry": {
       "notFoundRefresh": "Zeiteintrag nicht gefunden. Er wurde möglicherweise gelöscht. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "serviceRequired": "Wählen Sie einen Dienst aus, bevor Sie diesen Zeiteintrag speichern.",
+      "operationalNoBilling": "Ihre Zeit wird ohne Dienst und ohne Abrechnungsdaten erfasst. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",
       "alreadyInvoiced": "Dieser Zeiteintrag wurde bereits abgerechnet und kann nicht geändert werden.",
       "workItemTypeUnsupported": "Der ausgewählte Arbeitselementtyp wird für Zeiteinträge nicht unterstützt.",
       "bucketUpdateFailed": "Der Verbrauch des Stundenkontingents kann für diesen Zeiteintrag nicht aktualisiert werden. Bitte aktualisieren Sie die Seite und versuchen Sie es erneut.",

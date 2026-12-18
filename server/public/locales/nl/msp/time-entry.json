@@ -474,6 +474,7 @@
     "timeEntry": {
       "notFoundRefresh": "Tijdregistratie niet gevonden. Mogelijk is deze verwijderd. Vernieuw de pagina en probeer het opnieuw.",
       "serviceRequired": "Selecteer een service voordat u deze tijdregistratie opslaat.",
+      "operationalNoBilling": "Uw tijd wordt geregistreerd zonder service of factureringsgegevens. Vernieuw de pagina en probeer het opnieuw.",
       "alreadyInvoiced": "Deze tijdregistratie is al gefactureerd en kan niet worden gewijzigd.",
       "workItemTypeUnsupported": "Het geselecteerde type werkitem wordt niet ondersteund voor tijdregistraties.",
       "bucketUpdateFailed": "Het verbruik van de urenbundel kan voor deze tijdregistratie niet worden bijgewerkt. Vernieuw de pagina en probeer het opnieuw.",

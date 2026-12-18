@@ -474,6 +474,7 @@
     "timeEntry": {
       "notFoundRefresh": "Lançamento de horas não encontrado. Ele pode ter sido excluído. Atualize a página e tente novamente.",
       "serviceRequired": "Selecione um serviço antes de salvar este lançamento de horas.",
+      "operationalNoBilling": "Seu tempo é registrado sem serviço nem dados de faturamento. Atualize a página e tente novamente.",
       "alreadyInvoiced": "Este lançamento de horas já foi faturado e não pode ser alterado.",
       "workItemTypeUnsupported": "O tipo de item de trabalho selecionado não é compatível com lançamentos de horas.",
       "bucketUpdateFailed": "Não é possível atualizar o consumo do banco de horas para este lançamento de horas. Atualize a página e tente novamente.",

@@ -500,7 +500,9 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     const effectiveHideBilling = hideBilling || !capabilities.billing;
     const effectiveHideScheduling = hideScheduling || !capabilities.scheduling;
     const effectiveHideTimeEntry = hideTimeEntry || !capabilities.timeEntry;
-    const canLogTimeWithComment = canCreateTimeEntries && capabilities.commentTimeEntry && !effectiveHideTimeEntry;
+    const { launchTimeEntry, deleteTimeEntry, launchScheduleEntry, renderCommentTimeLog } = useSchedulingCallbacks();
+    const canLogTimeWithComment = canCreateTimeEntries && capabilities.commentTimeEntry && !effectiveHideTimeEntry
+        && Boolean(renderCommentTimeLog);
     const effectiveHideMaterials = hideMaterials || !capabilities.materials;
     const effectiveSurveySummaryCard = capabilities.survey ? surveySummaryCard : undefined;
     const effectiveAssociatedAssets = capabilities.assets ? associatedAssets : null;
@@ -1695,7 +1697,6 @@ const TicketDetails: React.FC<TicketDetailsProps> = ({
     // NOTE: ITIL categories are now managed through the unified category system
 
     const { openDrawer, closeDrawer, replaceDrawer } = useDrawer();
-    const { launchTimeEntry, deleteTimeEntry, launchScheduleEntry } = useSchedulingCallbacks();
 
     const resetTicketDeleteState = useCallback(() => {
         if (isTicketDeleteProcessing) return;
