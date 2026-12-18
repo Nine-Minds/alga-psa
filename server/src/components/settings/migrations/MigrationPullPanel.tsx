@@ -1,5 +1,6 @@
 'use client';
 
+import { MigrationRecordTypePicker } from './MigrationRecordTypePicker';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '@alga-psa/ui/lib/i18n/client';
 import { Alert, AlertDescription } from '@alga-psa/ui/components/Alert';
@@ -18,6 +19,7 @@ import type {
 import { storedFeedPartGaps } from '@alga-psa/jobs/lib/migrations/pullPartLedger';
 import { pullBlockingBreaches } from '@alga-psa/jobs/lib/migrations/pullReview';
 import {
+  recordTypeLabel,
   formatMigrationSince,
   formatMigrationTimestamp,
   isMigrationPullStage,
@@ -51,17 +53,21 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
   const { t, i18n } = useTranslation('msp/settings');
   const progress: MigrationPullProgress | null = details.pullProgress;
   const reviewing = details.state === 'pull_review';
-  const [since, setSince] = useState<string>(details.pullOptions?.since?.slice(0, 10) ?? '');
+  // Only the date input needs a calendar date. Preserve a saved API timestamp
+  // when the operator edits other filters.
+  const [since, setSince] = useState<string>(details.pullOptions?.since ?? '');
   const [excluded, setExcluded] = useState<string[]>(details.pullOptions?.excludeBoards ?? []);
+  const [excludeRecordTypes, setExcludeRecordTypes] = useState<string[]>(details.pullOptions?.excludeRecordTypes ?? []);
   const [busy, setBusy] = useState<PullAction | null>(null);
   const [error, setError] = useState<MigrationDisplayError | null>(null);
 
   // The job's own options are the truth; a poll that brings new ones in (after
   // a recount, say) replaces what is on screen.
   useEffect(() => {
-    setSince(details.pullOptions?.since?.slice(0, 10) ?? '');
+    setSince(details.pullOptions?.since ?? '');
     setExcluded(details.pullOptions?.excludeBoards ?? []);
-  }, [details.pullOptions?.since, details.pullOptions?.excludeBoards]);
+    setExcludeRecordTypes(details.pullOptions?.excludeRecordTypes ?? []);
+  }, [details.pullOptions?.since, details.pullOptions?.excludeBoards, details.pullOptions?.excludeRecordTypes]);
 
   /**
    * Whether this panel is the pull in progress or the record of one that
@@ -113,16 +119,19 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
     const narrowing = new Set(blocking.flatMap((breach) => breach.narrowedBy ?? []));
     const byDate = narrowing.has('since');
     const byBoards = narrowing.has('excludeBoards') && boards.length > 0;
+    if (narrowing.has('excludeRecordTypes')) return 'adviceTypes';
     if (byDate && byBoards) return 'advice';
     if (byDate) return 'adviceSince';
     if (byBoards) return 'adviceBoards';
     return 'adviceFixed';
   }, [blocking, boards.length]);
   const optionsChanged = useMemo(() => {
-    const storedSince = details.pullOptions?.since?.slice(0, 10) ?? '';
+    const storedSince = details.pullOptions?.since ?? '';
     const storedBoards = [...(details.pullOptions?.excludeBoards ?? [])].sort().join(',');
-    return since !== storedSince || [...excluded].sort().join(',') !== storedBoards;
-  }, [details.pullOptions, excluded, since]);
+    const storedTypes = [...(details.pullOptions?.excludeRecordTypes ?? [])].sort().join(',');
+    return [...excludeRecordTypes].sort().join(',') !== storedTypes
+      || since !== storedSince || [...excluded].sort().join(',') !== storedBoards;
+  }, [details.pullOptions, excludeRecordTypes, excluded, since]);
 
   const act = useCallback(async (action: PullAction) => {
     setBusy(action);
@@ -134,7 +143,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
         body: JSON.stringify({
           action,
           ...(action === 'recount' || action === 'start'
-            ? { pullOptions: { since: since || null, excludeBoards: excluded } }
+            ? { pullOptions: { since: since || null, excludeBoards: excluded, excludeRecordTypes } }
             : {}),
         }),
       });
@@ -149,7 +158,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
     } finally {
       setBusy(null);
     }
-  }, [details.migrationJobId, excluded, onStateChanged, since]);
+  }, [details.migrationJobId, excludeRecordTypes, excluded, onStateChanged, since]);
 
   const source = details.sourceSystem ?? details.sourceFileName;
 
@@ -230,6 +239,8 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
 
       {reviewing && (
         <div className="space-y-4 rounded-md border border-border p-4">
+          <MigrationRecordTypePicker roster={details.recordTypes} pullSourceType={details.sourceType} excluded={excludeRecordTypes}
+            onChange={setExcludeRecordTypes} disabled={busy !== null} />
           <div className="space-y-1">
             <Label htmlFor="amp-pull-since">
               {t('importExport.migration.pull.options.sinceLabel', { defaultValue: 'Only records changed on or after' })}
@@ -237,13 +248,13 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
             <Input
               id="amp-pull-since"
               type="date"
-              value={since}
+              value={since.slice(0, 10)}
               disabled={busy !== null}
               onChange={(event) => setSince(event.target.value)}
             />
             <p className="text-xs text-muted-foreground">
               {t('importExport.migration.pull.options.sinceHelp', {
-                defaultValue: 'Leave this empty to bring everything across. Clients, locations, contacts and assets always come across in full, so no ticket arrives without them.',
+                defaultValue: 'The date only filters tickets and their comments, time entries and attachments.',
               })}
             </p>
           </div>
@@ -294,7 +305,8 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
                   </p>
                 ))}
                 <p>
-                  {advice === 'adviceSince'
+                  {advice === 'adviceTypes' ? t('importExport.migration.selection.limit')
+                    : advice === 'adviceSince'
                     ? t('importExport.migration.pull.limit.adviceSince', {
                       defaultValue: 'Choose a later date to bring the selection under the limit.',
                     })
@@ -327,7 +339,7 @@ const MigrationPullPanel = ({ details, onStateChanged }: MigrationPullPanelProps
                         limit: breach.limit,
                       })
                       : t('importExport.migration.pull.limit.unknownPackage', {
-                        defaultValue: 'The source holds {{selected}} records in total, and one import can convert {{limit}}. How many of them these options select is only known once the copy runs.',
+                        defaultValue: 'The selected feeds could produce {{selected}} rows. The import limit is {{limit}} rows. The exact count depends on the records copied.',
                         selected: breach.selected,
                         limit: breach.limit,
                       })}
@@ -436,7 +448,7 @@ const FeedTable = ({ feeds }: { feeds: readonly MigrationPullFeedStatus[] }): Re
             <TableCell className="font-medium text-foreground">{feed.feed}</TableCell>
             <TableCell className="text-right tabular-nums">{feed.atSource ?? unknown}</TableCell>
             <TableCell className="text-right tabular-nums">{feed.selected ?? unknown}</TableCell>
-            <TableCell className="text-right tabular-nums">{feed.received}</TableCell>
+            <TableCell className="text-right tabular-nums">{feed.state === 'excluded' ? unknown : feed.received}</TableCell>
             <TableCell>
               <Badge variant={feed.state === 'stored' ? 'success' : feed.state === 'failed' ? 'error' : feed.state === 'pulling' ? 'info' : 'default-muted'}>
                 {t(`importExport.migration.pull.feedState.${feed.state}`, { defaultValue: feed.state })}
@@ -461,7 +473,10 @@ const OptionsRecord = ({ details }: { details: MigrationJobDetails }): React.JSX
           defaultValue: 'Records changed on or after {{date}}',
           date: formatMigrationSince(options.since, i18n.language),
         })
-        : t('importExport.migration.pull.options.sinceNone', { defaultValue: 'Everything the source holds' })}
+        : t('importExport.migration.pull.options.sinceNone', { defaultValue: 'All dates' })}
+      {options.excludeRecordTypes?.length > 0 && ` · ${t('importExport.migration.selection.leftOut', {
+        names: options.excludeRecordTypes.map(type => recordTypeLabel(type, t)).join(', '),
+      })}`}
       {options.excludeBoards.length > 0 && ` · ${t('importExport.migration.pull.options.excluded', {
         defaultValue: 'Boards left out: {{count}}',
         count: options.excludeBoards.length,

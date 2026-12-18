@@ -18,6 +18,14 @@ describe('Enterprise tenant lifecycle manifest', () => {
     const enterpriseOrder = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
     const enterprisePrefix = [
       'service_principals',
+      'marketplace_pool_allocation_shares',
+      'marketplace_pool_funding_links',
+      'marketplace_snapshot_cycle_seen',
+      'marketplace_scope_coverage',
+      'marketplace_ingestion_row_rejections',
+      'marketplace_ingestion_staged_pages',
+      'marketplace_ingestion_runs',
+      'marketplace_stream_checkpoints',
       'marketplace_mapping_reviews',
       'marketplace_subject_mappings',
       'marketplace_account_mappings',
@@ -33,6 +41,20 @@ describe('Enterprise tenant lifecycle manifest', () => {
     }
     expect(enterpriseOrder).toEqual([...enterprisePrefix, ...sharedOrder]);
     expect(enterpriseOrder.indexOf('service_principals')).toBeLessThan(enterpriseOrder.indexOf('users'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_observations'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('marketplace_connections'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_allocation_shares')).toBeLessThan(enterpriseOrder.indexOf('clients'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_funding_links')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
+    expect(enterpriseOrder.indexOf('marketplace_pool_funding_links')).toBeLessThan(enterpriseOrder.indexOf('service_catalog'));
+    expect(enterpriseOrder.indexOf('marketplace_snapshot_cycle_seen')).toBeLessThan(enterpriseOrder.indexOf('marketplace_external_identities'));
+    expect(enterpriseOrder.indexOf('marketplace_snapshot_cycle_seen')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_scope_coverage')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_ingestion_row_rejections')).toBeLessThan(enterpriseOrder.indexOf('marketplace_ingestion_staged_pages'));
+    expect(enterpriseOrder.indexOf('marketplace_ingestion_staged_pages')).toBeLessThan(enterpriseOrder.indexOf('marketplace_ingestion_runs'));
+    expect(enterpriseOrder.indexOf('marketplace_ingestion_runs')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
+    expect(enterpriseOrder.indexOf('marketplace_stream_checkpoints')).toBeLessThan(enterpriseOrder.indexOf('marketplace_sources'));
     expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_subject_mappings'));
     expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_account_mappings'));
     expect(enterpriseOrder.indexOf('marketplace_mapping_reviews')).toBeLessThan(enterpriseOrder.indexOf('marketplace_supplier_offers'));
@@ -69,10 +91,10 @@ describe('tenant table manifest golden order', () => {
     expect(tenantDeletionOrder(TENANT_TABLE_MANIFEST)).toEqual(literal);
   });
 
-  it('has 690 unique ordered names, including marketplace catalog mapping and evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables and CSV import runs', () => {
+  it('has 698 unique ordered names, including marketplace pool allocation, coverage/temporal state, ingestion runtime, catalog mapping & evidence core, catalog price books, call ticket claims, board notification rule escalations, KB article client restrictions, the acceptance engine tables, asset checkout settings, the AlgaPay persistence tables, the close-delivery ledger, saved source connections, conversation file tables, tenant payment terms, task description image tables and CSV import runs', () => {
     const order = tenantDeletionOrder(TENANT_TABLE_MANIFEST);
-    expect(order).toHaveLength(690);
-    expect(new Set(order).size).toBe(690);
+    expect(order).toHaveLength(698);
+    expect(new Set(order).size).toBe(698);
     expect(order).toContain('project_task_description_upload_sessions');
     expect(order).toContain('project_template_task_images');
     expect(order).toContain('tenant_payment_terms');

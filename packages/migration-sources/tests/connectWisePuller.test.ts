@@ -259,6 +259,9 @@ function fakeDatabase(options: FakeDatabaseOptions = {}): PullSqlSession & { sta
       if (/FROM SR_Board AS b/.test(sql)) {
         return emit(tables.SR_Board.map((board) => ({ ...board })));
       }
+      if (sql.includes('COUNT_BIG(Unit_Price) AS total FROM IV_Item')) {
+        return emit([{ total: tables.IV_Item.filter(row => row.Unit_Price != null).length }]);
+      }
       if (/COUNT_BIG\(\*\) AS total FROM (\w+)/.test(sql)) {
         const table = /COUNT_BIG\(\*\) AS total FROM (\w+)/.exec(sql)![1] as keyof ReturnType<typeof database>;
         return emit([{ total: (tables[table] ?? []).length }]);
@@ -329,6 +332,42 @@ describe('the ConnectWise statements', () => {
 });
 
 describe('the ConnectWise puller', () => {
+  it('checks and copies tickets without reading the problem note when comments are excluded', async () => {
+    const options = { excludeRecordTypes: ['ticket_comments'], since: '2026-06-01', excludeBoards: ['2'] };
+    const session = fakeDatabase({ unreadable: ['SR_Detail'] });
+    const source = puller(session);
+    const check = await source.check(connection(), options, context());
+    expect(check.feeds.find(feed => feed.feed === 'SR_Service')).toMatchObject({ reachable: true, selected: 1 });
+    expect(check.feeds.find(feed => feed.feed === 'SR_Detail')).toMatchObject({ excluded: true });
+    const result = await source.pull(connection(), options, new MemoryPullSink(), context());
+    expect(result.feeds.find(feed => feed.feed === 'SR_Service')?.records).toBe(1);
+    expect(result.feeds.some(feed => feed.feed === 'SR_Detail')).toBe(false);
+    const reads = session.statements.filter(stmt => !stmt.sql.includes('COUNT_BIG'));
+    expect(reads.some(stmt => stmt.sql.includes('SR_Detail'))).toBe(false);
+    expect(reads.find(stmt => stmt.sql.includes('FROM SR_Service AS s'))?.sql).toContain('NULL AS Detail_Description');
+  });
+
+  it('counts the additional price rows only for selected products', async () => {
+    const session = fakeDatabase();
+    const checked = await puller(session).check(connection(), {}, context());
+    expect(checked.feeds.find(feed => feed.feed === 'IV_Item')).toMatchObject({
+      selected: 1, projectedRows: { catalog_prices: 1 },
+    });
+    const excluded = fakeDatabase();
+    await puller(excluded).check(connection(), { excludeRecordTypes: ['products'] }, context());
+    expect(excluded.statements.some(statement => statement.sql.includes('Unit_Price'))).toBe(false);
+  });
+
+  it('counts exclusions but never reads their rows or opens their sinks', async () => {
+    const options = { excludeRecordTypes: ['assets', 'contracts', 'products', 'attachments'] };
+    const check = await puller(fakeDatabase()).check(connection(), options, context());
+    expect(check.feeds.find(feed => feed.feed === 'Config')).toMatchObject({ excluded: true, selected: null, atSource: 1 });
+    const session = fakeDatabase();
+    const result = await puller(session).pull(connection(), options, new MemoryPullSink(), context());
+    expect(session.statements.some(stmt => /FROM (Config|AGR_Header|IV_Item|Doc_Attach)\b/.test(stmt.sql))).toBe(false);
+    expect(result.feeds.map(feed => feed.feed)).toEqual(['Company', 'Company_Address', 'Contact', 'SR_Service', 'SR_Detail', 'Time_Entry']);
+  });
+
   it('refuses a login with access only to optional tables and the board list', async () => {
     const unreadable = ['Company', 'Company_Address', 'Contact', 'SR_Service', 'SR_Detail', 'Config'];
     await expect(puller(fakeDatabase({ unreadable })).check(connection(), { since: null, excludeBoards: [] }, context()))
@@ -378,6 +417,13 @@ describe('the ConnectWise puller', () => {
     expect(produced.rowCounts.ticket_comments).toBe(3);
     expect(produced.rowCounts.assets).toBe(1);
     expect(produced.rowCounts).toMatchObject({ products: 1, contracts: 1, catalog_prices: 1, time_entries: 3, exclusions: 3 });
+    const excludeRecordTypes = ['assets', 'contracts', 'attachments', 'products'];
+    const narrowed = await connectwisePsaCsvConnector.produce({
+      inputDir: directory, outputPath: join(directory, 'selected.amp'), namespace: 'selected', excludeRecordTypes,
+    });
+    expect(narrowed.rowCounts.time_entries).toBe(produced.rowCounts.time_entries);
+    for (const type of [...excludeRecordTypes, 'catalog_prices', 'exclusions']) expect(narrowed.rowCounts[type]).toBeUndefined();
+    expect(narrowed.diagnostics?.filter(note => note.code === 'RECORD_TYPE_EXCLUDED')).toHaveLength(excludeRecordTypes.length);
     // Converted without a single complaint about a value. A purchase date sent
     // as a timestamp used to be dropped here, one `CW_INVALID_DATE` per asset,
     // and the row counts above stayed the same while the date went missing.
