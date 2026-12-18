@@ -132,7 +132,12 @@
     "unknownUser": "Sistema",
     "sourceContract": "Contrato: {{contract}}",
     "remainingValue": "Valor de las horas restantes: {{value}}",
-    "validFrom": "Válido desde {{date}}"
+    "validFrom": "Válido desde {{date}}",
+    "burnTicketLink": "Ticket n.º {{number}}",
+    "burnTicketLinkWithTitle": "Ticket n.º {{number}} · {{title}}",
+    "burnTicketLinkUntitled": "Ticket",
+    "burnTaskLink": "Tarea: {{title}}",
+    "burnTaskLinkUntitled": "Tarea del proyecto"
   },
   "expire": {
     "error": "No se pudo caducar el bloque de horas.",

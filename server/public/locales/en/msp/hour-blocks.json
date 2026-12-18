@@ -132,7 +132,12 @@
     "unknownUser": "System",
     "sourceContract": "Contract: {{contract}}",
     "remainingValue": "Value of remaining hours: {{value}}",
-    "validFrom": "Valid from {{date}}"
+    "validFrom": "Valid from {{date}}",
+    "burnTicketLink": "Ticket #{{number}}",
+    "burnTicketLinkWithTitle": "Ticket #{{number}} · {{title}}",
+    "burnTicketLinkUntitled": "Ticket",
+    "burnTaskLink": "Task: {{title}}",
+    "burnTaskLinkUntitled": "Project task"
   },
   "expire": {
     "error": "Could not expire the hour block.",

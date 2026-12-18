@@ -132,7 +132,12 @@
     "unknownUser": "Systeem",
     "sourceContract": "Contract: {{contract}}",
     "remainingValue": "Waarde van resterende uren: {{value}}",
-    "validFrom": "Geldig vanaf {{date}}"
+    "validFrom": "Geldig vanaf {{date}}",
+    "burnTicketLink": "Ticket nr. {{number}}",
+    "burnTicketLinkWithTitle": "Ticket nr. {{number}} · {{title}}",
+    "burnTicketLinkUntitled": "Ticket",
+    "burnTaskLink": "Taak: {{title}}",
+    "burnTaskLinkUntitled": "Projecttaak"
   },
   "expire": {
     "error": "Kan het urenblok niet laten vervallen.",

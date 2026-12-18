@@ -132,7 +132,12 @@
     "unknownUser": "System",
     "sourceContract": "Vertrag: {{contract}}",
     "remainingValue": "Wert der verbleibenden Stunden: {{value}}",
-    "validFrom": "Gültig ab {{date}}"
+    "validFrom": "Gültig ab {{date}}",
+    "burnTicketLink": "Ticket Nr. {{number}}",
+    "burnTicketLinkWithTitle": "Ticket Nr. {{number}} · {{title}}",
+    "burnTicketLinkUntitled": "Ticket",
+    "burnTaskLink": "Aufgabe: {{title}}",
+    "burnTaskLinkUntitled": "Projektaufgabe"
   },
   "expire": {
     "error": "Der Stundenblock konnte nicht als verfallen markiert werden.",

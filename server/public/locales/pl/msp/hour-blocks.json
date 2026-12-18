@@ -132,7 +132,12 @@
     "unknownUser": "System",
     "sourceContract": "Umowa: {{contract}}",
     "remainingValue": "Wartość pozostałych godzin: {{value}}",
-    "validFrom": "Obowiązuje od {{date}}"
+    "validFrom": "Obowiązuje od {{date}}",
+    "burnTicketLink": "Zgłoszenie nr {{number}}",
+    "burnTicketLinkWithTitle": "Zgłoszenie nr {{number}} · {{title}}",
+    "burnTicketLinkUntitled": "Zgłoszenie",
+    "burnTaskLink": "Zadanie: {{title}}",
+    "burnTaskLinkUntitled": "Zadanie projektu"
   },
   "expire": {
     "error": "Nie udało się wygasić pakietu godzin.",

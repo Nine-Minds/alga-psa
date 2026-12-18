@@ -132,7 +132,12 @@
     "unknownUser": "Sistema",
     "sourceContract": "Contratto: {{contract}}",
     "remainingValue": "Valore delle ore residue: {{value}}",
-    "validFrom": "Valido dal {{date}}"
+    "validFrom": "Valido dal {{date}}",
+    "burnTicketLink": "Ticket n. {{number}}",
+    "burnTicketLinkWithTitle": "Ticket n. {{number}} · {{title}}",
+    "burnTicketLinkUntitled": "Ticket",
+    "burnTaskLink": "Attività: {{title}}",
+    "burnTaskLinkUntitled": "Attività del progetto"
   },
   "expire": {
     "error": "Impossibile far scadere il blocco ore.",
