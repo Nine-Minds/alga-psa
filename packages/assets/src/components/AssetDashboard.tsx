@@ -10,3 +10,5 @@ interface AssetDashboardProps {
 export default function AssetDashboard({ initialAssets }: AssetDashboardProps) {
   return <AssetDashboardClient initialAssets={initialAssets} />;
 }
+
+// Synthetic integration dependency input for the isolated timing comparison.

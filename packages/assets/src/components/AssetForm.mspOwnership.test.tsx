@@ -283,3 +283,5 @@ describe('AssetForm MSP ownership binding (F087)', () => {
     });
   });
 });
+
+// Synthetic integration dependency input for the isolated timing comparison.

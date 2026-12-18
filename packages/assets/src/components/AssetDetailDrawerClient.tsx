@@ -932,3 +932,5 @@ function formatRelative(value: string, t: TranslationFn) {
   }
   return date.toLocaleDateString();
 }
+
+// Synthetic integration dependency input for the isolated timing comparison.

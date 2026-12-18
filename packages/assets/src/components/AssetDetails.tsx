@@ -789,3 +789,5 @@ function renderTabSkeleton(tabId: string) {
     </div>
   );
 }
+
+// Synthetic integration dependency input for the isolated timing comparison.

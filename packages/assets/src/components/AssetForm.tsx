@@ -2135,3 +2135,5 @@ export default function AssetForm({ assetId, createMode = false, onSaved, onCanc
     </div>
   );
 }
+
+// Synthetic integration dependency input for the isolated timing comparison.

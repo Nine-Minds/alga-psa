@@ -2752,3 +2752,5 @@ function SummaryTile({ id, title, helper, value, icon, isLoading }: SummaryTileP
     </Card>
   );
 }
+
+// Synthetic integration dependency input for the isolated timing comparison.
