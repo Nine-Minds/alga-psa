@@ -192,6 +192,7 @@ export default defineConfig({
       'src/lib/invoice-template-ast/printGeometry.pdf.test.ts',
       // Document pictures on paper: embedded, or left out without their alt text.
       'src/services/pdfDocumentImages.pdf.test.ts',
+      'src/services/quoteProductPages.pdf.test.ts',
       'src/lib/invoiceBundleComponents/**/*.test.ts',
       'src/lib/invoice-template-ast/react-renderer.test.tsx',
       // Template value wording (alga-2026-0003138): the shared formatter, the author's
