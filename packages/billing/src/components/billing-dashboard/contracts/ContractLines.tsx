@@ -2483,7 +2483,7 @@ const ContractLines: React.FC<ContractLinesProps> = ({ contract, clientId = null
                                                   </p>
                                                 ) : productCatalogLookup && productCatalogCurrencyRate === null && editData.base_rate == null ? (
                                                   <p
-                                                    className="mt-1 text-xs text-amber-700 dark:text-amber-400"
+                                                    className="mt-1 text-xs text-warning"
                                                     data-testid={`recurring-product-edit-missing-price-${serviceConfig.configuration.config_id}`}
                                                   >
                                                     {t('wizardProducts.validation.noCurrencyPriceEnterUnitPrice', {
