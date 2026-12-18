@@ -37,6 +37,7 @@ import type {
 } from '../types/tenant-deletion-types.js';
 import { insertStripeSubscriptionForTenant, bindStripeCustomerToTenant } from '../db/tenant-operations.js';
 import { updateSubscriptionMetadata } from '../services/stripe-service.js';
+import { sendBillingOpsAlert } from '../services/billing-ops-alert.js';
 
 export {
   suspendTenantEmailIngestion,
@@ -2522,7 +2523,6 @@ export async function triggerReactivationPasswordReset(
 export async function recordReactivationPaymentAlert(
   input: RecordReactivationPaymentAlertInput,
 ): Promise<{ success: boolean }> {
-  const log = Context.current().log;
   const knex = await getAdminConnection();
 
   await tenantDb(knex, input.tenantId).table('pending_reactivation_refunds').insert({
@@ -2534,37 +2534,20 @@ export async function recordReactivationPaymentAlert(
     created_at: knex.fn.now(),
   });
 
-  const opsEmail = process.env.REACTIVATION_REFUND_ALERT_EMAIL || process.env.BILLING_OPS_EMAIL;
-  if (opsEmail) {
-    try {
-      const { emailService: emailServicePromise } = await import('../services/email-service.js');
-      const emailServiceInstance = await emailServicePromise;
-      await emailServiceInstance.sendEmail({
-        to: opsEmail,
-        from: 'info@nineminds.com',
-        subject: `Manual reactivation payment review: ${input.reason}`,
-        html: [
-          '<h1>Manual reactivation payment review</h1>',
-          `<p>Tenant: ${input.tenantId}</p>`,
-          `<p>Reason: ${input.reason}</p>`,
-          `<p>Checkout session: ${input.stripeCheckoutSessionId ?? 'n/a'}</p>`,
-          `<p>Payment intent: ${input.stripePaymentIntentId ?? 'n/a'}</p>`,
-          `<p>Subscription: ${input.stripeSubscriptionExternalId ?? 'n/a'}</p>`,
-        ].join(''),
-        text: `Manual reactivation payment review\nTenant: ${input.tenantId}\nReason: ${input.reason}\nCheckout session: ${input.stripeCheckoutSessionId ?? 'n/a'}\nPayment intent: ${input.stripePaymentIntentId ?? 'n/a'}\nSubscription: ${input.stripeSubscriptionExternalId ?? 'n/a'}`,
-        metadata: {
-          tenantId: input.tenantId,
-          entityType: 'tenant_reactivation',
-          entityId: input.stripeCheckoutSessionId ?? input.tenantId,
-        },
-      });
-    } catch (error) {
-      log.error('Failed to send reactivation payment alert email', {
-        error: error instanceof Error ? error.message : 'Unknown error',
-        tenantId: input.tenantId,
-      });
-    }
-  }
+  await sendBillingOpsAlert({
+    tenantId: input.tenantId,
+    subject: `Manual reactivation payment review: ${input.reason}`,
+    title: 'Manual reactivation payment review',
+    lines: [
+      `Tenant: ${input.tenantId}`,
+      `Reason: ${input.reason}`,
+      `Checkout session: ${input.stripeCheckoutSessionId ?? 'n/a'}`,
+      `Payment intent: ${input.stripePaymentIntentId ?? 'n/a'}`,
+      `Subscription: ${input.stripeSubscriptionExternalId ?? 'n/a'}`,
+    ],
+    entityType: 'tenant_reactivation',
+    entityId: input.stripeCheckoutSessionId ?? input.tenantId,
+  });
 
   return { success: true };
 }
