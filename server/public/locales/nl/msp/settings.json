@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Selecteer de CSV-bestanden van één HaloPSA-export tegelijk: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Gebruik de oorspronkelijke namen. Datums, ticketnummers, auteurs van reacties en zichtbaarheid blijven behouden. Optionele bestanden zijn Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Verkoopkansen, offertes, orders, voorraadniveaus, facturen, projecten, afspraken, kennisbankartikelen, wachtwoordvelden en agenten en teams als records zijn uitgesloten.",
+        "omissions": "Verkoopkansen, offertes, orders, voorraadniveaus, facturen, projecten, afspraken, kennisbankartikelen, wachtwoordvelden en agenten en teams als records zijn uitgesloten. Inactieve klanten, locaties en contactpersonen worden als actief geïmporteerd.",
         "accountHelp": "Gebruik deze sleutel voor elke import uit hetzelfde HaloPSA-account. Gebruik alleen voor een ander account een andere sleutel. Reeds geïmporteerde records worden overgeslagen, niet bijgewerkt."
       },
       "boardMapping": {
@@ -3166,6 +3166,7 @@
         "unresolved": "Verwijzing {{column}} komt niet overeen met een geëxporteerd record. Los dit op vóór het importeren.",
         "referenceCleared": "Verwijzing {{column}} wijst naar een overgeslagen record. De verwijzing is verwijderd.",
         "referenceMissing": "Verwijzing {{column}} noemt {{value}}, maar die staat niet in de geëxporteerde bestanden. De verwijzing is verwijderd.",
+        "inactiveAsActive": "Records die in de bron inactief zijn: {{count}}. Ze worden als actief geïmporteerd.",
         "visibilityUnknown": "De bron geeft niet aan of de klant deze reactie kan zien. De reactie wordt als intern geïmporteerd.",
         "referencedRowSkipped": "Verwijzing {{column}} wijst naar een overgeslagen record. De rij is overgeslagen.",
         "textTruncated": "De tekst in {{column}} was langer dan de import toestaat en is ingekort.",

@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Välj CSV-filerna från en och samma HaloPSA-hämtning tillsammans: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Använd de ursprungliga namnen. Datum, ärendenummer, kommentarsförfattare och synlighet bevaras. Du kan även ta med Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Affärsmöjligheter, offerter, order, lagersaldon, fakturor, projekt, möten, kunskapsbasartiklar, lösenordsfält samt agenter och team som poster utelämnas.",
+        "omissions": "Affärsmöjligheter, offerter, order, lagersaldon, fakturor, projekt, möten, kunskapsbasartiklar, lösenordsfält samt agenter och team som poster utelämnas. Inaktiva kunder, platser och kontakter importeras som aktiva.",
         "accountHelp": "Återanvänd nyckeln för varje import från samma HaloPSA-konto. Använd en annan nyckel endast för ett annat konto. Redan importerade poster hoppas över, de uppdateras inte."
       },
       "boardMapping": {
@@ -3166,6 +3166,7 @@
         "unresolved": "Referensen {{column}} matchar ingen exporterad post. Åtgärda den före importen.",
         "referenceCleared": "Referensen {{column}} pekar på en post som hoppades över. Referensen togs bort.",
         "referenceMissing": "Referensen {{column}} anger {{value}}, som inte finns i de exporterade filerna. Referensen togs bort.",
+        "inactiveAsActive": "Poster som är inaktiva i källan: {{count}}. De importeras som aktiva.",
         "visibilityUnknown": "Källan anger inte om kunden kan se den här kommentaren. Den importeras som intern.",
         "referencedRowSkipped": "Referensen {{column}} pekar på en post som hoppades över. Raden hoppades över.",
         "textTruncated": "Texten i {{column}} var längre än importen tillåter och kortades ned.",

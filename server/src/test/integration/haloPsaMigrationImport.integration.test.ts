@@ -71,9 +71,10 @@ async function createFixture(grants: string[] = ALL_GRANTS): Promise<Fixture> {
     { tenant, status_id: open, board_id: board, name: 'Open', status_type: 'ticket', item_type: 'ticket', is_closed: false, is_default: true, order_number: 10, created_by: owner },
     { tenant, status_id: closed, board_id: board, name: 'Closed', status_type: 'ticket', item_type: 'ticket', is_closed: true, is_default: false, order_number: 90, created_by: owner },
   ]);
-  await table(tenant, 'asset_statuses').insert({
-    tenant, slug: 'active', label: 'Active', kind: 'deployable', is_builtin: true, is_active: true, display_order: 0,
-  });
+  await table(tenant, 'asset_statuses').insert([
+    { tenant, slug: 'active', label: 'Active', kind: 'deployable', is_builtin: true, is_active: true, display_order: 0 },
+    { tenant, slug: 'retired', label: 'Retired', kind: 'archived', is_builtin: true, is_active: true, display_order: 4 },
+  ]);
   return {
     tenant, owner, technician,
     configuration: {
@@ -201,6 +202,11 @@ describe('HaloPSA import', () => {
     expect(mapping.namespace).toBe(`halopsa:${mspManagerImportNamespace(tenant, 'main')}`);
     const client = await table(tenant, 'clients').where({ client_id: mapping.target_entity_id }).first();
     expect(client.client_name).toBe('Northwind Example');
+
+    // Halo names both "Active", and the second is inactive there.
+    expect(await table(tenant, 'assets').orderBy('asset_tag').select('asset_tag', 'status')).toEqual([
+      { asset_tag: 'AT-041', status: 'active' }, { asset_tag: 'AT-042', status: 'retired' },
+    ]);
 
     const ticketId = async (id: string) => (await table(tenant, 'migration_identity_mappings').where({ entity_type: 'tickets', source_record_id: id }).first()).target_entity_id;
     const jam = await ticketId('1001');

@@ -283,6 +283,9 @@ Notable mapping decisions:
 - An action becomes a comment, and also a time entry when it has time taken. An
   action that does not say whether the customer can see it imports as internal.
 - An id that names a record missing from the files is cleared and reported.
+- Asset statuses are mapped in **Configure**. An inactive asset is matched to an
+  archived status. Inactive clients, sites and users import as active, because
+  AMP has no status column for them. Their number is reported.
 - Contracts import as inactive drafts without lines. Item prices wait for review
   in Price Books. Supplier offers need `vendor:update`, and `vendor:create` for
   a new vendor.

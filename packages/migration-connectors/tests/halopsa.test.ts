@@ -166,6 +166,26 @@ describe('halopsa-rest', () => {
     expect(byId('assets', '42').name).toBe('AT-042');
   });
 
+  it('carries the asset status, and never an inactive asset under an active name', async () => {
+    const { byId } = await convert({ 'Assets.csv': await append('Assets.csv',
+      '43,12,21,AT-043,Laptop,,,,,,,,,,,,true,', '44,12,21,AT-044,Laptop,,,,,,,,,,,,false,') });
+    const status = (id: string) => [byId('assets', id).status, JSON.parse(byId('assets', id).extension_json ?? '{}').status_kind];
+    expect(status('41')).toEqual(['Active', undefined]);
+    expect(status('42')).toEqual(['Active (inactive)', 'archived']);
+    expect(status('43')).toEqual(['Inactive', 'archived']);
+    expect(status('44')).toEqual([null, undefined]);
+  });
+
+  it('reports inactive clients, sites and users, which import as active', async () => {
+    const { byId, diagnostics } = await convert({ 'Users.csv': await append('Users.csv',
+      '34,12,21,Left One,Left,One,,one@northwind.example,,,,,true,', '35,12,21,Left Two,Left,Two,,two@northwind.example,,,,,true,') });
+    expect(JSON.parse(byId('organizations', '13').extension_json).inactive).toBe('true');
+    expect(diagnostics.filter((item) => item.code === 'HALO_INACTIVE_AS_ACTIVE').map((item) => [item.entityType, item.params])).toEqual([
+      ['organizations', { feed: 'Clients.csv', count: 1 }], ['contacts', { feed: 'Users.csv', count: 2 }],
+    ]);
+    expect(haloPsaDescriptor.knownOmissions.join(' ')).toMatch(/inactive state of clients, sites and users/i);
+  });
+
   it('carries costs, prices and supplier offers, and records an assumed currency', async () => {
     const { byId } = await convert();
     expect(byId('products', '51')).toMatchObject({ cost_minor: 12050, sku: null, category_name: 'Network' });

@@ -3124,7 +3124,7 @@
       },
       "haloPsa": {
         "instructions": "Wybierz razem pliki CSV z jednego pobrania z HaloPSA: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Zachowaj ich oryginalne nazwy. Daty, numery zgłoszeń, autorzy komentarzy i widoczność zostaną zachowane. Możesz też dołączyć Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Pomijane są szanse sprzedaży, oferty, zamówienia, stany magazynowe, faktury, projekty, spotkania, artykuły bazy wiedzy, pola haseł oraz agenci i zespoły jako rekordy.",
+        "omissions": "Pomijane są szanse sprzedaży, oferty, zamówienia, stany magazynowe, faktury, projekty, spotkania, artykuły bazy wiedzy, pola haseł oraz agenci i zespoły jako rekordy. Nieaktywni klienci, lokalizacje i kontakty są importowani jako aktywni.",
         "accountHelp": "Używaj tego klucza przy każdym imporcie z tego samego konta HaloPSA. Innego klucza używaj tylko dla innego konta. Zaimportowane rekordy są pomijane, a nie aktualizowane."
       },
       "boardMapping": {
@@ -3184,6 +3184,7 @@
         "unresolved": "Odwołanie {{column}} nie odpowiada żadnemu wyeksportowanemu rekordowi. Popraw je przed importem.",
         "referenceCleared": "Odwołanie {{column}} wskazuje na pominięty rekord. Odwołanie zostało usunięte.",
         "referenceMissing": "Odwołanie {{column}} wskazuje {{value}}, którego nie ma w wyeksportowanych plikach. Odwołanie zostało usunięte.",
+        "inactiveAsActive": "Rekordy nieaktywne w źródle: {{count}}. Zostaną zaimportowane jako aktywne.",
         "visibilityUnknown": "Źródło nie określa, czy klient widzi ten komentarz. Zostanie zaimportowany jako wewnętrzny.",
         "referencedRowSkipped": "Odwołanie {{column}} wskazuje na pominięty rekord. Wiersz został pominięty.",
         "textTruncated": "Tekst w kolumnie {{column}} przekraczał rozmiar dozwolony przy imporcie i został skrócony.",

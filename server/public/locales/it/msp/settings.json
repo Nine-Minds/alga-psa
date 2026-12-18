@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Seleziona insieme i file CSV di una stessa estrazione da HaloPSA: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Mantieni i nomi originali. Vengono conservati date, numeri dei ticket, autori dei commenti e visibilità. Puoi includere anche Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Sono esclusi opportunità, preventivi, ordini, giacenze, fatture, progetti, appuntamenti, articoli della knowledge base, campi password e agenti e team come record.",
+        "omissions": "Sono esclusi opportunità, preventivi, ordini, giacenze, fatture, progetti, appuntamenti, articoli della knowledge base, campi password e agenti e team come record. I clienti, le sedi e i contatti inattivi vengono importati come attivi.",
         "accountHelp": "Riutilizzare questa chiave per ogni importazione dallo stesso account HaloPSA. Usare una chiave diversa solo per un altro account. I record già importati vengono saltati, non aggiornati."
       },
       "boardMapping": {
@@ -3166,6 +3166,7 @@
         "unresolved": "Il riferimento {{column}} non corrisponde a un record esportato. Correggerlo prima dell’importazione.",
         "referenceCleared": "Il riferimento {{column}} punta a un record saltato. Il riferimento è stato rimosso.",
         "referenceMissing": "Il riferimento {{column}} indica {{value}}, che non è nei file esportati. Il riferimento è stato rimosso.",
+        "inactiveAsActive": "Record inattivi nell’origine: {{count}}. Verranno importati come attivi.",
         "visibilityUnknown": "L’origine non indica se il cliente può vedere questo commento. Verrà importato come interno.",
         "referencedRowSkipped": "Il riferimento {{column}} punta a un record saltato. La riga è stata saltata.",
         "textTruncated": "Il testo in {{column}} superava la lunghezza consentita per l’importazione ed è stato accorciato.",

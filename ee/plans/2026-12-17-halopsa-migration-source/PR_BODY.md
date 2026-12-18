@@ -41,6 +41,11 @@ drafts. File names and sizes of attachments are listed as excluded.
 - An action that does not say whether the customer can see it imports as internal.
 - An id that names a record missing from the files is cleared and reported. Before,
   one such id would have rejected the whole package.
+- Asset statuses are mapped in **Configure**. An inactive asset is matched to an
+  archived status, normally Retired.
+- **Inactive clients, sites and contacts import as active**, because AMP has no
+  status column for them. The flag is kept as source data, and the report gives
+  their number per file.
 - Item prices are not applied. They wait for review in Price Books.
 - A later import with the same source account key adds only what is new.
 
@@ -86,8 +91,8 @@ Opportunities and stock levels are the likeliest follow-ups.
   locale, price files listed and downloaded only with `billing:read`.
 - Real database: pulled parts through prepare, plan and apply, repeat import,
   later import, work dates across midnight, missing permissions, and the same
-  exclusions twice without duplicates. The test is in the Citus runtime list. The
-  exclusion case has run on Postgres only so far, not on Citus.
+  exclusions twice without duplicates, and an inactive asset. The test is in the
+  Citus runtime list. It passes on Postgres and on Citus 12.1.
 - By hand in the app, against a mock HaloPSA server with invented data: assets
   and contracts excluded, shown as left out in the review, never requested, and
   the import completed without them.

@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Kies die CSV-lêers van een HaloPSA-aflaai gelyktydig: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Gebruik hul oorspronklike name. Datums, kaartjienommers, outeurs van opmerkings en sigbaarheid bly behoue. Opsionele lêers sluit die volgende in: Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Verkoopsgeleenthede, kwotasies, bestellings, voorraadvlakke, fakture, projekte, afsprake, kennisbasisartikels, wagwoordvelde, en agente en spanne as rekords word uitgesluit.",
+        "omissions": "Verkoopsgeleenthede, kwotasies, bestellings, voorraadvlakke, fakture, projekte, afsprake, kennisbasisartikels, wagwoordvelde, en agente en spanne as rekords word uitgesluit. Onaktiewe kliënte, liggings en kontakte word as aktief ingevoer.",
         "accountHelp": "Hergebruik hierdie sleutel vir elke invoer uit dieselfde HaloPSA-rekening. Gebruik net vir ’n ander rekening ’n ander sleutel. Rekords wat reeds ingevoer is, word oorgeslaan en nie bygewerk nie."
       },
       "boardMapping": {
@@ -3166,6 +3166,7 @@
         "unresolved": "Verwysing {{column}} stem nie met ’n uitgevoerde rekord ooreen nie. Stel dit reg voordat u die migrasie toepas.",
         "referenceCleared": "Verwysing {{column}} wys na ’n rekord wat oorgeslaan is. Die verwysing is uitgevee.",
         "referenceMissing": "Verwysing {{column}} noem {{value}}, wat nie in die uitgevoerde lêers is nie. Die verwysing is uitgevee.",
+        "inactiveAsActive": "Rekords wat by die bron onaktief is: {{count}}. Hulle sal as aktief ingevoer word.",
         "visibilityUnknown": "Die bron dui nie aan of die kliënt hierdie opmerking kan sien nie. Dit sal as intern ingevoer word.",
         "referencedRowSkipped": "Verwysing {{column}} wys na ’n rekord wat oorgeslaan is. Die ry is oorgeslaan.",
         "textTruncated": "Die teks in {{column}} was langer as wat die invoer toelaat en is verkort.",

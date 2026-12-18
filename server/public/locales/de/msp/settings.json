@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Wählen Sie die CSV-Dateien eines HaloPSA-Abrufs zusammen aus: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Verwenden Sie die ursprünglichen Namen. Datumsangaben, Ticketnummern, Kommentarautoren und Sichtbarkeit bleiben erhalten. Optional sind Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Verkaufschancen, Angebote, Bestellungen, Lagerbestände, Rechnungen, Projekte, Termine, Artikel der Wissensdatenbank, Kennwortfelder sowie Agenten und Teams als Datensätze sind ausgeschlossen.",
+        "omissions": "Verkaufschancen, Angebote, Bestellungen, Lagerbestände, Rechnungen, Projekte, Termine, Artikel der Wissensdatenbank, Kennwortfelder sowie Agenten und Teams als Datensätze sind ausgeschlossen. Inaktive Kunden, Standorte und Kontakte werden als aktiv importiert.",
         "accountHelp": "Verwenden Sie diesen Schlüssel für jeden Import aus demselben HaloPSA-Konto. Verwenden Sie nur für ein anderes Konto einen anderen Schlüssel. Bereits importierte Datensätze werden übersprungen, nicht aktualisiert."
       },
       "boardMapping": {
@@ -3166,6 +3166,7 @@
         "unresolved": "Der Verweis {{column}} entspricht keinem exportierten Datensatz. Beheben Sie dies vor dem Import.",
         "referenceCleared": "Der Verweis {{column}} zeigt auf einen übersprungenen Datensatz. Der Verweis wurde entfernt.",
         "referenceMissing": "Der Verweis {{column}} nennt {{value}}. Dieser Datensatz fehlt in den exportierten Dateien. Der Verweis wurde entfernt.",
+        "inactiveAsActive": "In der Quelle inaktive Datensätze: {{count}}. Sie werden als aktiv importiert.",
         "visibilityUnknown": "Die Quelle gibt nicht an, ob der Kunde diesen Kommentar sehen kann. Er wird als intern importiert.",
         "referencedRowSkipped": "Der Verweis {{column}} zeigt auf einen übersprungenen Datensatz. Die Zeile wurde übersprungen.",
         "textTruncated": "Der Text in {{column}} war länger als für den Import zulässig und wurde gekürzt.",

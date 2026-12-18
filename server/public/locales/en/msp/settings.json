@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Select the CSV files of one HaloPSA pull together: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Use their original names. Dates, ticket numbers, comment authors and visibility are preserved. Optional files include Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Opportunities, quotes, orders, stock levels, invoices, projects, appointments, knowledge base articles, password fields, and agents and teams as records are excluded.",
+        "omissions": "Opportunities, quotes, orders, stock levels, invoices, projects, appointments, knowledge base articles, password fields, and agents and teams as records are excluded. Inactive clients, sites and contacts are imported as active.",
         "accountHelp": "Reuse this key for every import from the same HaloPSA account. Use a different key only for a different account. Already imported records are skipped, not updated."
       },
       "boardMapping": {
@@ -3166,6 +3166,7 @@
         "unresolved": "Reference {{column}} does not match an exported record. Resolve it before applying.",
         "referenceCleared": "Reference {{column}} points to a record that was skipped. The reference was cleared.",
         "referenceMissing": "Reference {{column}} names {{value}}, which is not in the exported files. The reference was cleared.",
+        "inactiveAsActive": "Records that are inactive at the source: {{count}}. They will be imported as active.",
         "visibilityUnknown": "The source does not say whether the customer can see this comment. It will be imported as internal.",
         "referencedRowSkipped": "Reference {{column}} points to a record that was skipped. The row was skipped.",
         "textTruncated": "The text in {{column}} was longer than the import allows and was shortened.",

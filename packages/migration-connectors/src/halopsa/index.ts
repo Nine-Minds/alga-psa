@@ -61,6 +61,7 @@ export const haloPsaDescriptor: AmpConnectorDescriptor = {
     'Password fields and custom fields marked as encrypted or named like a credential.',
     'Notes on clients, sites, users and assets, and asset fields other than the three key fields.',
     'Inactive items, and supplier prices agreed for one client.',
+    'The inactive state of clients, sites and users. They import as active, and the flag is kept as source data. Inactive assets keep their state.',
   ],
   prerequisites: [
     'A HaloPSA API application using Client ID and Secret, linked to an agent that can read every client and ticket.',
@@ -101,7 +102,7 @@ function realCalendarDate(date: string): boolean {
 const MARKUP = /<\/?(?:p|div|br|span|a|b|i|u|strong|em|ul|ol|li|table|tbody|tr|td|th|h[1-6]|html|head|body|img|font|blockquote|pre|hr|style)(?:\s[^>]*)?\/?>/i;
 
 type HaloCode = 'HALO_REFERENCE_MISSING' | 'HALO_INVALID_DATE' | 'HALO_VISIBILITY_UNKNOWN' | 'HALO_RICH_TEXT_FLATTENED'
-  | 'CSV_INVALID_NUMBER' | 'CSV_MISSING_REQUIRED';
+  | 'HALO_INACTIVE_AS_ACTIVE' | 'CSV_INVALID_NUMBER' | 'CSV_MISSING_REQUIRED';
 
 /** Reports on one source row, and the value readers that need to. */
 class RowReader {
@@ -326,7 +327,9 @@ const PROJECTIONS: readonly Projection[] = [
       id: 'source_record_id', client_id: 'organization_package_record_id', site_id: 'location_package_record_id',
       name: 'name', inventory_number: 'asset_tag', assettype_name: 'asset_type_name', serial: 'serial_number',
       manufacturer_name: 'manufacturer', model: 'model', supplier_purchasedate: 'purchase_date', warranty_end: 'warranty_ends_on',
+      status: 'status',
     },
+    extensions: ['status_kind'],
     keep: ['status_name', 'username', 'inactive'],
     project: (read, index) => {
       const { row } = read;
@@ -341,6 +344,7 @@ const PROJECTIONS: readonly Projection[] = [
         model: named(/\bmodel\b/i),
         supplier_purchasedate: read.date('supplier_purchasedate'),
         warranty_end: read.date('warranty_end'),
+        ...assetStatus(row),
         ...Object.fromEntries(keys.filter((key) => key.name && key.value).map((key) => [customLabel(key.name, 'Assets'), key.value])),
       };
     },
@@ -412,6 +416,21 @@ const PROJECTIONS: readonly Projection[] = [
     },
   },
 ];
+
+const inactive = (row: Row): boolean => normalizeBooleanFlag(text(row.inactive)) === 1;
+
+/** AMP has no status column for these, so their inactive records arrive as active. */
+const WITHOUT_STATUS: ReadonlySet<AmpEntityType> = new Set<AmpEntityType>(['organizations', 'locations', 'contacts']);
+
+/**
+ * The status Configure maps. An inactive asset can still be named "Active", so
+ * it gets a name of its own, and a kind for when no Alga status has that name.
+ */
+function assetStatus(row: Row): { status: string; status_kind: string } {
+  const name = text(row.status_name);
+  if (!inactive(row)) return { status: name, status_kind: '' };
+  return { status: name ? `${name} (inactive)` : 'Inactive', status_kind: 'archived' };
+}
 
 const recurring = (row: Row): boolean => normalizeBooleanFlag(text(row.isrecurringitem)) === 1;
 
@@ -515,6 +534,7 @@ async function prepare(
 
   const rows = (report: CsvConversionDiagnostic[] | null) => ({ async *[Symbol.asyncIterator]() {
     let number = 0;
+    let inactiveRows = 0;
     for await (const source of sheet.rows) {
       number += 1;
       const row: Row = { ...source, id: idOf(source.id) };
@@ -528,6 +548,7 @@ async function prepare(
       }
       const projected = projection.project(read, index, currency);
       if (!projected) continue;
+      if (inactive(row)) inactiveRows += 1;
       const output: Row = Object.create(null) as Row;
       const custom = hasCustom ? customFields(source.custom_fields, projection.feed) : {};
       for (const [header, value] of Object.entries({ ...projected, ...custom })) {
@@ -535,6 +556,14 @@ async function prepare(
       }
       rowNumbers.set(output, number);
       yield output;
+    }
+    // One report per file: an old account can hold thousands of them.
+    if (inactiveRows > 0 && WITHOUT_STATUS.has(projection.entityType)) {
+      report?.push({
+        severity: 'warning', code: 'HALO_INACTIVE_AS_ACTIVE' satisfies HaloCode, entityType: projection.entityType,
+        message: `${fileName}: ${inactiveRows} record(s) are inactive in HaloPSA and import as active.`,
+        params: { feed: fileName, count: inactiveRows },
+      });
     }
   } });
 

@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Selecione juntos os arquivos CSV de uma mesma extração do HaloPSA: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Use os nomes originais. As datas, os números dos chamados, os autores dos comentários e a visibilidade são preservados. Você também pode incluir Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Oportunidades, orçamentos, pedidos, níveis de estoque, faturas, projetos, compromissos, artigos da base de conhecimento, campos de senha e agentes e equipes como registros ficam de fora.",
+        "omissions": "Oportunidades, orçamentos, pedidos, níveis de estoque, faturas, projetos, compromissos, artigos da base de conhecimento, campos de senha e agentes e equipes como registros ficam de fora. Clientes, locais e contatos inativos são importados como ativos.",
         "accountHelp": "Reutilize esta chave em cada importação da mesma conta do HaloPSA. Use outra chave apenas para outra conta. Registros já importados são ignorados, não atualizados."
       },
       "boardMapping": {
@@ -3166,6 +3166,7 @@
         "unresolved": "A referência {{column}} não corresponde a um registro exportado. Corrija-a antes de importar.",
         "referenceCleared": "A referência {{column}} aponta para um registro que foi ignorado. A referência foi removida.",
         "referenceMissing": "A referência {{column}} indica {{value}}, que não está nos arquivos exportados. A referência foi removida.",
+        "inactiveAsActive": "Registros inativos na origem: {{count}}. Eles serão importados como ativos.",
         "visibilityUnknown": "A origem não informa se o cliente pode ver este comentário. Ele será importado como interno.",
         "referencedRowSkipped": "A referência {{column}} aponta para um registro que foi ignorado. A linha foi ignorada.",
         "textTruncated": "O texto em {{column}} excedia o tamanho permitido para a importação e foi encurtado.",

@@ -88,6 +88,10 @@ Halo calls a client's contacts users.
 A user without an email address is skipped with a diagnostic, because an Alga
 contact needs one. This includes the "General User" of each site.
 
+**Inactive clients, sites and users import as active.** AMP has no status column
+for them. The `inactive` flag is kept, and one `HALO_INACTIVE_AS_ACTIVE`
+diagnostic per file gives the number of records.
+
 ### Agents.csv (lookup only)
 
 `id`, `name`, `firstname`, `surname`, `email` and `isdisabled` name the author of
@@ -163,11 +167,17 @@ Each becomes an `attachment_unreadable` exclusion. Transfer files separately.
 | `manufacturer_name` | `manufacturer` |
 | `supplier_purchasedate` | `purchase_date` |
 | `warranty_end` | `warranty_ends_on` |
+| `status_name` and `inactive` | `status`, and `status_kind` in `extension_json` |
 | `status_name`, `username`, `inactive`, `custom_fields` | kept |
 
 The key fields are `key_field`, `key_field2` and `key_field3`, named by
 `key_field_name`, `key_field2_name` and `key_field3_name`. Each is also kept
 under its name.
+
+Map the statuses in **Configure**. An inactive asset gets a status of its own,
+such as `Active (inactive)`, or `Inactive` when Halo names none. Its kind is
+`archived`, so it is matched to the first archived status, normally **Retired**,
+unless you choose another. An active asset without a status name imports as active.
 
 ### Items.csv (optional) → products and catalog_prices
 

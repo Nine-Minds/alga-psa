@@ -80,12 +80,12 @@ it.each(readdirSync(localesDir))('carries the HaloPSA form, upload and conversio
   for (const key of keys) expect(i18n.exists(key), `${locale} ${key}`).toBe(true);
   for (const [code, params] of [
     ['HALO_REFERENCE_MISSING', { column: 'client_id', value: '999' }], ['HALO_INVALID_DATE', { column: 'end_date' }],
-    ['HALO_VISIBILITY_UNKNOWN', {}], ['HALO_RICH_TEXT_FLATTENED', {}],
+    ['HALO_INACTIVE_AS_ACTIVE', { count: 7 }], ['HALO_VISIBILITY_UNKNOWN', {}], ['HALO_RICH_TEXT_FLATTENED', {}],
   ] as const) {
     const text = translateConversionDiagnostic({ code, message: 'raw english', sourceRow: 3, params: { feed: 'Actions.csv', ...params } }, t);
     expect(text).toContain('Actions.csv');
     expect(text).not.toContain('raw english');
     expect(text).not.toContain('importExport.');
-    for (const value of Object.values(params)) expect(text).toContain(value);
+    for (const value of Object.values(params)) expect(text).toContain(String(value));
   }
 });

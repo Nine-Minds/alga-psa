@@ -3106,7 +3106,7 @@
       },
       "haloPsa": {
         "instructions": "Seleccione juntos los archivos CSV de una misma extracción de HaloPSA: Clients.csv, Sites.csv, Users.csv, Agents.csv, Tickets.csv, Actions.csv, Assets.csv. Use sus nombres originales. Se conservan las fechas, los números de ticket, los autores de los comentarios y la visibilidad. También puede incluir Attachments.csv, Items.csv, ItemSuppliers.csv, Contracts.csv.",
-        "omissions": "Se excluyen las oportunidades, las cotizaciones, los pedidos, las existencias, las facturas, los proyectos, las citas, los artículos de la base de conocimientos, los campos de contraseña y los agentes y equipos como registros.",
+        "omissions": "Se excluyen las oportunidades, las cotizaciones, los pedidos, las existencias, las facturas, los proyectos, las citas, los artículos de la base de conocimientos, los campos de contraseña y los agentes y equipos como registros. Los clientes, las ubicaciones y los contactos inactivos se importan como activos.",
         "accountHelp": "Reutilice esta clave para cada importación de la misma cuenta de HaloPSA. Use otra clave solo para otra cuenta. Los registros ya importados se omiten, no se actualizan."
       },
       "boardMapping": {
@@ -3166,6 +3166,7 @@
         "unresolved": "La referencia {{column}} no coincide con ningún registro exportado. Resuélvala antes de importar.",
         "referenceCleared": "La referencia {{column}} apunta a un registro que se omitió. Se eliminó la referencia.",
         "referenceMissing": "La referencia {{column}} indica {{value}}, que no está en los archivos exportados. Se eliminó la referencia.",
+        "inactiveAsActive": "Registros inactivos en el origen: {{count}}. Se importarán como activos.",
         "visibilityUnknown": "El origen no indica si el cliente puede ver este comentario. Se importará como interno.",
         "referencedRowSkipped": "La referencia {{column}} apunta a un registro que se omitió. Se omitió la fila.",
         "textTruncated": "El texto de {{column}} superaba el tamaño permitido para la importación y se acortó.",
